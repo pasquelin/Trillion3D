@@ -46,7 +46,7 @@ test('every spec the emitter refuses for a bound fails the schema', () => {
     const full = { capacity: 8, ...spec } as ParticleEmitterSpec
     assert.throws(
       () => new ParticleEmitter(full),
-      undefined,
+      /^Error: PARTICLE_/,
       `the emitter refuses ${JSON.stringify(spec)}`,
     )
     assert.equal(valid(full), false, `the schema refuses ${JSON.stringify(spec)}`)
