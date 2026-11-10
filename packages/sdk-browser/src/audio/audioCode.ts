@@ -8,21 +8,24 @@ export { WorldAudio } from './runtime.ts'
 
 /** The page's one context, made by its first sound; every world mixes into it. */
 let made: AudioContext | null = null
-/** What a page does that lets a browser start its sound. */
-const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const
+/** What a page does that lets a browser start its sound: the HTML activation events — a key, a
+ *  mouse press, and on a touch screen the release (a touch's `pointerdown` counts for nothing). */
+const GESTURES = ['pointerup', 'touchend', 'keydown', 'mousedown'] as const
 
 /**
- * The page's one `AudioContext`. A browser makes it suspended until the page is first touched: the
- * first press, key or touch anywhere on the page resumes it, the engine listening for that once.
+ * The page's one `AudioContext`. A browser makes it suspended until the page is first touched: each
+ * gesture anywhere on the page asks it to resume, the engine listening until one really ran it — a
+ * gesture the browser did not count leaves it held, and the next one asks again.
  */
 export function pageAudioContext() {
   if (made) return made
   const context = (made = new AudioContext({ latencyHint: 'interactive' }))
   if (context.state === 'running' || typeof addEventListener !== 'function') return context
-  const wake = () => {
-    void context.resume()
+  const woken = () => {
+    if (context.state !== 'running') return
     for (const gesture of GESTURES) removeEventListener(gesture, wake, true)
   }
+  const wake = () => void context.resume().then(woken, woken)
   for (const gesture of GESTURES) addEventListener(gesture, wake, true)
   return context
 }
