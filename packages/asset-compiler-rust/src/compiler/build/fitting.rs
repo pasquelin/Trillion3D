@@ -34,6 +34,8 @@ pub fn fit_ragdoll(
     let strands = crate::hair_strands::take(&mut loaded.g, bin)?;
     let picked = pick(o, &mut loaded.g, bin, &strands)?;
     let settings = o.ragdoll()?.settings();
-    let ragdoll = fitted_table((&loaded.g, bin), &picked.mesh_map, settings, forced)?;
+    let world = crate::compiler::source::node_transform::world_matrices(&loaded.g)?;
+    let placed = (&picked.mesh_map, world.as_slice());
+    let ragdoll = fitted_table((&loaded.g, bin), placed, settings, forced)?;
     Ok(json!({"status": "ready", "ragdoll": ragdoll}))
 }

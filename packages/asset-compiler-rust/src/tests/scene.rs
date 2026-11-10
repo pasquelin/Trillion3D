@@ -13,7 +13,7 @@ pub(in crate::tests) mod partition;
 pub(in crate::tests) mod partition_bodies;
 pub(in crate::tests) mod partition_pages;
 pub(in crate::tests) mod partition_rows;
-mod ragdoll;
+pub(crate) mod ragdoll;
 pub(in crate::tests) mod scene_tables;
 pub(in crate::tests) mod surface_tables;
 pub(in crate::tests) mod visibility;

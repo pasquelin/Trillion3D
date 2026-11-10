@@ -7,7 +7,7 @@
 
 /// The rigs the humanoid is named and built by.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Rig {
+pub(crate) enum Rig {
     Mixamo,
     Mannequin,
     Plain,
