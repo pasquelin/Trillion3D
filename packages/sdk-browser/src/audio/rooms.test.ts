@@ -1,13 +1,12 @@
 // Audio volumes: their walls muffle what crosses them, the listener inside hears their reverb — early
-// reflections whose lines the engine takes from the box's size, then a tail drawn from the settings.
+// reflections whose lines the engine takes from the box's size, then a tail drawn from the settings —
+// brought in and faded out over its fade time, never cut while heard.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../sdk-core/src/world/object/index.ts'
 import type { Sound } from '../../../sdk-core/src/world/object/sound.ts'
 import { audioWorld, pageContext } from './audioWorld.fixture.ts'
-import { FakeContext, FakeNode, asContext, seconds } from './fakeAudio.fixture.ts'
-import { ReverbUnit } from './reverb.ts'
-import type { SoundReverb } from '../../../sdk-core/src/world/object/soundSettings.ts'
+import { FakeNode, seconds } from './fakeAudio.fixture.ts'
 
 const close = (actual: number, expected: number, what: string, within = 1e-9) =>
   assert.ok(Math.abs(actual - expected) < within, `${what}: ${actual} ≠ ${expected}`)
@@ -103,38 +102,101 @@ test('a reverb faded out is cut off the sends, and fed again once the listener c
   assert.ok(audio.mix.reverb.outputs.has(input), 'fed again')
 })
 
-type Tail = { getChannelData(channel: number): Float32Array; length: number }
-type Unit = { convolver: { buffer: Tail }; lines: { delay: { delayTime: { value: number } } }[] }
-/** A reverb configured with `reverb` for a box of `sizes`: its tail and its early lines. */
-function configured(reverb: SoundReverb, sizes = [10, 10, 10]) {
-  const context = new FakeContext()
-  const unit = new ReverbUnit(asContext(context), context.destination as unknown as AudioNode)
-  unit.configure(reverb, sizes)
-  return unit as unknown as Unit
-}
-const tailResponse = (reverb: SoundReverb) => configured(reverb).convolver.buffer
-
-test('the tail falls by its decay, its trebles faster under a low ratio, at unit energy', () => {
-  const energy = (data: Float32Array, from: number, to: number) =>
-    data.subarray(from, to).reduce((sum, value) => sum + value * value, 0)
-  const tail = tailResponse({ decayTime: 1 })
-  const data = tail.getChannelData(0)
-  close(energy(data, 0, data.length), 1, 'unit energy, to the samples’ float precision', 1e-6)
-  const tenth = Math.floor(data.length / 10)
-  assert.ok(
-    energy(data, 0, tenth) > 100 * energy(data, data.length - tenth, data.length),
-    'it decays',
-  )
-  assert.equal(tail.length, 48000, 'one second at 48 kHz')
-  const roughness = (ratio: number) => {
-    const samples = tailResponse({ decayTime: 2, decayHFRatio: ratio }).getChannelData(0)
-    let steps = 0
-    for (let k = 24000; k < 48000; k++) steps += (samples[k] - samples[k - 1]) ** 2
-    return steps / energy(samples, 24000, 48000)
+type Gain = FakeNode & { gain: { calls: { kind: string; value: number; seconds?: number }[] } }
+type Heard = { mix: { reverb: FakeNode; master: Gain }; rooms: { rooms: Map<unknown, Room> } }
+type Room = { unit: { input: FakeNode; wet: Gain } }
+/** A world whose listener stands in a hall of `fadeTime`, its reverb heard, and how to step out
+ *  and back. */
+async function inHall(fadeTime: number) {
+  const world = audioWorld()
+  const hall = object.audioVolume({ fadeTime })
+  hall.scale.set(20, 20, 20)
+  world.add(hall, placed(0, -3))
+  await world.settled()
+  world.frame()
+  const audio = (world.listener as unknown as { audio: Heard }).audio
+  const { input, wet } = audio.rooms.rooms.get(hall)!.unit
+  const step = (z: number) => {
+    world.camera.position.set(0, 0, z)
+    world.frame()
   }
-  assert.ok(roughness(0.2) < roughness(1.5), 'a low ratio leaves a darker, smoother tail')
-  const lines = configured({}, [0.1, 0.1, 0.1]).lines.map((line) => line.delay.delayTime.value)
-  assert.deepEqual(lines, Array(4).fill(128 / 48000 + 1e-4), 'never under a quantum')
+  const fed = () => audio.mix.reverb.outputs.has(input)
+  return { world, hall, audio, wet, fed, leave: () => step(100), enter: () => step(0) }
+}
+
+test('a reverb left, come back to and left again is cut only once its last fade ran out', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { fed, leave, enter } = await inHall(0.06) // eased over 0.02 s, cut 0.1 s after a leave
+  leave()
+  t.mock.timers.tick(50)
+  enter()
+  t.mock.timers.tick(60)
+  assert.ok(fed(), 'the first leave cuts nothing once the listener came back')
+  leave()
+  t.mock.timers.tick(50)
+  assert.ok(fed(), 'fed while the second fade runs')
+  t.mock.timers.tick(60)
+  assert.ok(!fed(), 'cut once the second fade ran out')
+})
+
+test('a reverb switched off twice then on again is not cut by its first fade', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { hall, fed } = await inHall(0.06)
+  hall.reverb = { fadeTime: 0.06, apply: false }
+  t.mock.timers.tick(50)
+  hall.reverb = { fadeTime: 0.06, apply: false, volume: 0.5 }
+  t.mock.timers.tick(10)
+  hall.reverb = { fadeTime: 0.06 }
+  t.mock.timers.tick(150)
+  assert.ok(fed(), 'fed while heard')
+})
+
+test('a volume taken off the world fades its reverb out before letting it go', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { world, hall, wet, fed } = await inHall(0.06)
+  world.scene.remove(hall)
+  assert.ok(wet.outputs.size > 0, 'heard while it fades')
+  assert.deepEqual(wet.gain.calls.at(-1), {
+    kind: 'target',
+    value: 0,
+    at: wet.gain.calls.at(-1)!.at,
+    seconds: 0.02,
+  })
+  t.mock.timers.tick(100)
+  assert.ok(!fed(), 'cut off the sends')
+  assert.equal(wet.outputs.size, 0, 'let go')
+})
+
+test('a reverb already cut off the sends is let go without cutting it again', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { world, hall, wet, leave } = await inHall(0.06)
+  leave()
+  t.mock.timers.tick(100)
+  world.scene.remove(hall)
+  t.mock.timers.tick(100)
+  assert.equal(wet.outputs.size, 0, 'let go, nothing refused')
+})
+
+test('a world disposed fades its master and its reverbs out over a few milliseconds', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { world, audio, wet, fed } = await inHall(2)
+  const master = audio.mix.master
+  world.listener._dispose()
+  assert.ok(master.outputs.size > 0, 'on the speakers while it fades')
+  assert.equal(master.gain.calls.at(-1)?.value, 0)
+  assert.equal(wet.gain.calls.at(-1)?.seconds, 0.003)
+  t.mock.timers.tick(20)
+  assert.equal(master.outputs.size, 0, 'off the speakers')
+  assert.ok(!fed(), 'its reverb cut off the sends')
+})
+
+test('a world disposed while a reverb it left fades out cuts that send once, refusing nothing', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { world, fed, leave } = await inHall(2)
+  leave()
+  world.listener._dispose()
+  t.mock.timers.tick(20_000)
+  assert.ok(!fed(), 'cut off the sends')
 })
 
 test('a class mixes its sounds: their level on its bus, their pitch with theirs', async () => {

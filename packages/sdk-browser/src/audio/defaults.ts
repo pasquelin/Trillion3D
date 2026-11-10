@@ -13,6 +13,11 @@ export const MIN_FILTER = 20
  *  `1/√2`, flat to its cutoff, its gain never above 1 — the Web Audio default (1 dB) lifts the
  *  cutoff by a quarter, which a feedback line rings on. The reference's filters are one-pole. */
 export const FLAT_Q = 20 * Math.log10(Math.SQRT1_2)
+/** The time constant an edge — a source let go or started inside its buffer, a world let go — is
+ *  eased over, and the seconds after which what was eased out is stopped: the reference's stop fade
+ *  of 512 frames (`FMixerSource::Stop`), so nothing steps the wave. */
+export const EDGE = 0.003
+export const EDGE_END = 0.012
 
 /** The attenuation a sound with every field left out has: the reference editor's, in metres. */
 export const ATTENUATION: Required<SoundAttenuation> = {

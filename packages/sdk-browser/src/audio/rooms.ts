@@ -1,7 +1,7 @@
 import type { AudioVolume } from '../../../sdk-core/src/world/object/audioVolume.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
-import { MAX_FILTER, REVERB, ZONE, read } from './defaults.ts'
+import { EDGE, MAX_FILTER, REVERB, ZONE, read } from './defaults.ts'
 import { ReverbUnit } from './reverb.ts'
 
 /** What the engine keeps of an audio volume: its world matrix's inverse at the version it read,
@@ -14,6 +14,9 @@ type Room = {
   sizes: number[]
   unit: ReverbUnit | null
   fed: boolean
+  /** The one timer of its fade out, while one runs: a new fade or the listener's return takes its
+   *  place. */
+  timer: ReturnType<typeof setTimeout> | undefined
 }
 
 /** Time constants a reverb fading out is given before its input is cut: under a hundredth left. */
@@ -55,6 +58,7 @@ export class Rooms {
       sizes: [1, 1, 1],
       unit: null,
       fed: false,
+      timer: undefined,
     }
     this.rooms.set(volume, made)
     volume.updateWorldMatrix(true, false)
@@ -77,21 +81,28 @@ export class Rooms {
       lz = n[2] * x + n[6] * y + n[10] * z + n[14]
     return Math.abs(lx) <= 0.5 && Math.abs(ly) <= 0.5 && Math.abs(lz) <= 0.5
   }
-  /** `volume`'s reverb fades out, then is cut off the sends unless the listener came back. */
-  private fadeOut(volume: AudioVolume) {
-    const room = this.rooms.get(volume),
-      unit = room?.unit
-    if (!room || !unit) return
-    const seconds = fadeOf(volume)
+  /** `room`'s reverb faded out over `seconds` (a time constant), then cut off the sends once silent
+   *  — unless the listener came back first (`hear` clears the timer) — and let go too where
+   *  `release` asks. Its one timer: an earlier fade's no longer cuts after a return. */
+  private fadeOut(room: Room, seconds: number, release: boolean) {
+    const unit = room.unit
+    if (!unit) return
+    clearTimeout(room.timer)
     unit.wet.gain.setTargetAtTime(0, this.context.currentTime, seconds)
-    setTimeout(
+    room.timer = setTimeout(
       () => {
-        if (this.heard === volume || !room.fed) return
-        this.reverbIn.disconnect(unit.input)
+        room.timer = undefined
+        if (room.fed) this.reverbIn.disconnect(unit.input)
         room.fed = false
+        if (release) unit.dispose()
       },
       FADED * seconds * 1000,
     )
+  }
+  /** The reverb the listener left, faded out over its own `fadeTime`. */
+  private leave(volume: AudioVolume) {
+    const room = this.rooms.get(volume)
+    if (room) this.fadeOut(room, fadeOf(volume), false)
   }
 
   /** Whether a volume of `volumes` moved, or was resized or turned, since its room was last read:
@@ -153,12 +164,15 @@ export class Rooms {
   /** The listener stands in `ear`: its reverb comes in, the one it left goes out, each over its
    *  own `fadeTime`; told again after a volume's settings changed. */
   hear(ear: AudioVolume | null) {
-    if (this.heard && this.heard !== ear) this.fadeOut(this.heard)
+    if (this.heard && this.heard !== ear) this.leave(this.heard)
     this.heard = ear
     if (!ear) return
     const reverb = ear.reverb
-    if (!reverb || !read(reverb, REVERB, 'apply')) return this.fadeOut(ear)
+    if (!reverb || !read(reverb, REVERB, 'apply')) return this.leave(ear)
     const room = this.roomOf(ear)
+    // Come back while it faded out: its fade's cut no longer due.
+    clearTimeout(room.timer)
+    room.timer = undefined
     if (!room.unit) {
       room.unit = new ReverbUnit(this.context, this.out)
       room.unit.configure(reverb, room.sizes)
@@ -174,15 +188,17 @@ export class Rooms {
     room?.unit?.configure(volume.reverb, room.sizes)
     if (this.heard === volume) this.hear(volume)
   }
-  /** A volume left the world: its reverb is let go. */
+  /** A volume left the world: its reverb fades out over its `fadeTime`, as when the listener leaves
+   *  it, then is let go. */
   forget(volume: AudioVolume) {
-    this.rooms.get(volume)?.unit?.dispose()
+    const room = this.rooms.get(volume)
     this.rooms.delete(volume)
     if (this.heard === volume) this.heard = null
+    if (room) this.fadeOut(room, fadeOf(volume), true)
   }
-  /** Every reverb let go. */
+  /** Every reverb faded out over a few milliseconds, then let go: the world's end steps nothing. */
   dispose() {
-    for (const room of this.rooms.values()) room.unit?.dispose()
+    for (const room of this.rooms.values()) this.fadeOut(room, EDGE, true)
     this.rooms.clear()
     this.heard = null
   }

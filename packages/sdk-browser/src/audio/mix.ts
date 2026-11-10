@@ -1,5 +1,5 @@
 import { clamp } from '../../../math/src/scalar/reals.ts'
-import { MIX } from './defaults.ts'
+import { EDGE, EDGE_END, MIX } from './defaults.ts'
 
 /** A sound class's mix (`world.listener.mixClass`): its level and pitch multipliers, and the seconds
  *  its level eases to the new one over. */
@@ -56,11 +56,15 @@ export function createMix(context: BaseAudioContext) {
     /** The world's level, eased over a few milliseconds. */
     setVolume: (volume: number) =>
       master.gain.setTargetAtTime(Math.max(0, volume), context.currentTime, 0.01),
-    /** Off the speakers: nothing of the world is heard any more. */
+    /** Off the speakers: its master eased out over a few milliseconds, then let go — nothing of the
+     *  world is heard any more, and nothing steps. The reverb send's outputs are the rooms' to cut
+     *  (`Rooms.dispose`), each once its own fade ran out. */
     dispose() {
-      for (const { bus } of classes.values()) bus.disconnect()
-      reverb.disconnect()
-      master.disconnect()
+      master.gain.setTargetAtTime(0, context.currentTime, EDGE)
+      setTimeout(() => {
+        for (const { bus } of classes.values()) bus.disconnect()
+        master.disconnect()
+      }, EDGE_END * 1000)
     },
   }
 }
