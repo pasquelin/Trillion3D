@@ -135,6 +135,16 @@ const NOT_IN_CORE: readonly NotInCore[] = [
     ],
   },
   {
+    // The saved scene's reader, fetched with the sceneRead family by the first `scene.fromJSON`.
+    name: 'the saved scene reader',
+    under: [
+      'sdk-browser/src/session/saved/read.js',
+      'sdk-browser/src/session/saved/legacySky.js',
+      'sdk-browser/src/session/saved/offsets.js',
+    ],
+    held: [],
+  },
+  {
     // The transform control's body — its handles built, drawn, picked and dragged —, fetched with
     // the transformControls family by the first `controls.transform`.
     name: 'the transform control',
