@@ -83,6 +83,8 @@ const LISENT_LA_POSE: Record<string, string> = {
   'camera/world.ts': 'the contract',
   'geometry/pages/raster.fixture.ts': 'host-graph raster oracle — resolves (callable alone)',
   'physics/view.ts': 'the eye, facing and range the physics worker is sent, once they change',
+  'terrain/terrainCode.ts':
+    'the eye a terrain chooses its levels and streams by, before each frame',
 }
 
 const RECEVEUR = String.raw`[A-Za-z_$]*[Cc]am[A-Za-z_$]*`

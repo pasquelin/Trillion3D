@@ -169,18 +169,17 @@ test('generated inventory and explicit facade files are current', async () => {
   // too), RayTracingTree, RectAtlasSlot, SceneFogScreenSpaceScattering, the material closures'
   // ClosureNode and Operand, and the water body's WaterBodyOptions, SavedWaterBody,
   // WaterExclusionMode and WaterExclusionVolume (browser only, as Object3D is).
-  // Why each image was drawn or held is public: its verdicts (FRAME_VERDICTS, FrameVerdict, in
-  // the common entry) and its reader's records (WhyHandle, WhyWindow, WhyImage, WhyCountsByName,
-  // WhyProgress, WhyViewRole, browser only). So is the frame's time its reader reads, in the
-  // common entry (TimeHandle, TimeOptions, TimeWindow, TimeStat, TimeImage, FrameWindow,
-  // FrameExplained, FrameBound, GpuTimeWindow, GpuStageTime), and the verdicts that drew no
-  // image (HELD_FRAME_VERDICTS). Each view mode names its group in the view list
-  // (DiagnosticGroup, in the common entry).
-  // The model compiler in the page is public in the browser entry: `prepareInBrowser`, its
-  // default memory (BROWSER_RAM_BUDGET_MB) and its shapes (BrowserSource, BrowserPrepareOptions,
-  // BrowserCompilation). So is a source's node list, on a machine and in the page (listNodes,
-  // ListNodesOptions, listNodesInBrowser, BrowserListOptions, CompiledNode, CompiledNodeList), with
-  // the settings each node compiles with (CompiledNodeSettings).
+  // Why each image was drawn or held is public: its verdicts (FRAME_VERDICTS, FrameVerdict, in the
+  // common entry) and its reader's records (WhyHandle, WhyWindow, WhyImage, WhyCountsByName,
+  // WhyProgress, WhyViewRole, browser only). So is the frame's time its reader reads, in the common
+  // entry (TimeHandle, TimeOptions, TimeWindow, TimeStat, TimeImage, FrameWindow, FrameExplained,
+  // FrameBound, GpuTimeWindow, GpuStageTime), and the verdicts that drew no image
+  // (HELD_FRAME_VERDICTS). Each view mode names its group in the view list (DiagnosticGroup, in the
+  // common entry). The model compiler in the page is public in the browser entry:
+  // `prepareInBrowser`, its default memory (BROWSER_RAM_BUDGET_MB) and its shapes (BrowserSource,
+  // BrowserPrepareOptions, BrowserCompilation). So is a source's node list, on a machine and in the
+  // page (listNodes, ListNodesOptions, listNodesInBrowser, BrowserListOptions, CompiledNode,
+  // CompiledNodeList), with the settings each node compiles with (CompiledNodeSettings).
   // A grid of HLOD layers' own is named by its shape on a machine (PartitionHlodLayerGrid), and
   // the instanced mesh `object.instanced` makes is public in the browser entry (InstancedMesh), as
   // are the copies of a compiled model `object.instances` makes (ModelInstances) and their shared
@@ -190,33 +189,30 @@ test('generated inventory and explicit facade files are current', async () => {
   // A scene written as glTF (`scene.exportGlb`, `scene.exportGltf`) names its results, options and
   // skips (GlbExport, GltfExport, GltfExportOptions, GltfSkipped, GltfSkipReason) and the document
   // it hands (GltfDocument, GltfNode, GltfMesh, GltfPrimitive, GltfAccessor, GltfImage), browser
-  // only.
-  // The character's settings name its spring arm and the input a game hands it in place of the
-  // keys (CharacterArmSettings, CharacterControlInput), browser only.
+  // only. The character's settings name its spring arm and the input a game hands it in place of
+  // the keys (CharacterArmSettings, CharacterControlInput), browser only.
   // The page's `material` checks and costs a graph by the calls it adds to the matter's
   // (GraphCalls, GraphBudget, GraphCost, GraphStageCost, GraphProblem, GraphReadingOptions), and
   // the blend a graph is read under, the reference's two composited modes beside the alpha modes
-  // (GraphBlend), browser only.
-  // A material's instance, a graph's material functions and parameter collections are public
-  // (GraphInstance, MaterialInstance, MaterialFunction, FunctionData, FunctionInputOptions,
-  // FunctionInputType, FunctionOutput, ParameterCollection, CollectionValue), and a node's preview
-  // names its options and its pixels (GraphNodePreviewOptions, GraphNodePreview).
-  // The guides an object adds and the transform handles' colours name their options
-  // (GuideAddOptions, TransformColours), and the HLOD cell a hit lies in, the one a world's
+  // (GraphBlend), browser only. A material's instance, a graph's material functions and parameter
+  // collections are public (GraphInstance, MaterialInstance, MaterialFunction, FunctionData,
+  // FunctionInputOptions, FunctionInputType, FunctionOutput, ParameterCollection, CollectionValue),
+  // and a node's preview names its options and its pixels (GraphNodePreviewOptions,
+  // GraphNodePreview). The guides an object adds and the transform handles' colours name their
+  // options (GuideAddOptions, TransformColours), and the HLOD cell a hit lies in, the one a world's
   // diagnostic describes and the one a partition's frame shows are named (HlodHit, HlodCellInfo,
-  // HlodCellView), browser only. The browser condition names every type `prepare`'s options,
-  // events and result carry, `prepareInBrowser` taking `prepare`'s options: one list both
-  // conditions export (`contracts/prepareTypes.ts`), which adds no row, the node condition's own
-  // already counted.
-  // The LLM kit is counted under its own entry (`trillion3d/llm`); it describes the structured
-  // fields of a body and of an object for the forms that draw them (STRUCTURED_FIELDS_SCHEMA), and
-  // the world's options, its settings, the sky and the material graph (WORLD_OPTIONS_SCHEMA,
-  // WORLD_SETTINGS_SCHEMA, WorldSettingSchema, SKY_SCHEMA, MATERIAL_GRAPH_SCHEMA,
-  // MaterialGraphSchema, MaterialNodeSchema, MaterialOutputSchema), a ragdoll's asset and
-  // controls (RAGDOLL_SCHEMA), and the default of every field a form draws of a material, a light,
-  // a camera, a mesh, a spline mesh, a body, the physics world, a sound and its settings, an audio
-  // volume and the listener, per kind (OBJECT_DEFAULTS_SCHEMA, ObjectDefaultsSchema, ObjectDefault,
-  // ObjectDefaultsType, JsonValue).
+  // HlodCellView), browser only. The browser condition names every type `prepare`'s options, events
+  // and result carry, `prepareInBrowser` taking `prepare`'s options: one list both conditions
+  // export (`contracts/prepareTypes.ts`), which adds no row, the node condition's own already
+  // counted. The LLM kit is counted under its own entry (`trillion3d/llm`); it describes the
+  // structured fields of a body and of an object for the forms that draw them
+  // (STRUCTURED_FIELDS_SCHEMA), and the world's options, its settings, the sky and the material
+  // graph (WORLD_OPTIONS_SCHEMA, WORLD_SETTINGS_SCHEMA, WorldSettingSchema, SKY_SCHEMA,
+  // MATERIAL_GRAPH_SCHEMA, MaterialGraphSchema, MaterialNodeSchema, MaterialOutputSchema), a
+  // ragdoll's asset and controls (RAGDOLL_SCHEMA), and the default of every field a form draws of a
+  // material, a light, a camera, a mesh, a spline mesh, a body, the physics world, a sound and its
+  // settings, an audio volume and the listener, per kind (OBJECT_DEFAULTS_SCHEMA,
+  // ObjectDefaultsSchema, ObjectDefault, ObjectDefaultsType, JsonValue).
   // A model's ragdoll names its asset, parts, joints, roles and modes, in both conditions
   // (RagdollAsset, RagdollPart, RagdollJoint, RagdollRole, RagdollVector, RagdollMode), and the
   // ragdoll, its parts' controls, options, events, reflexes, get-up clips and guides' colours,
@@ -249,7 +245,9 @@ test('generated inventory and explicit facade files are current', async () => {
   // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
   // A model's cell (ModelCell, browser only); a job's `ragdoll` option (RagdollOption, RagdollWire).
   // A guide's shape handle (GuideShapeHandle); the mesh edges' options and form (MeshEdges*).
-  assert.equal(inventory.exports.length, 1135) // + the animation graph's 14 types, browser only
+  // The terrain is its `create` and five types, browser only (terrain, Terrain, TerrainOptions,
+  // TerrainGrid, TerrainRegion, TerrainStreamingEvent): its code a family of its own.
+  assert.equal(inventory.exports.length, 1141) // + the animation graph's 14 types, browser only
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

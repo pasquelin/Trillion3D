@@ -1,0 +1,93 @@
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { TERRAIN_GRAINS } from '../../../sdk-core/src/contracts/terrainOptions.ts'
+
+/**
+ * THE GRID OF A TERRAIN: `componentsX` × `componentsZ` components of `grain` × `grain` quads,
+ * `quad` metres apart, sharing their border samples with their neighbours. Level `L` of a
+ * component keeps one sample in `2^L` of its level-0 grid on each axis, never resampled: level
+ * `levels - 1` is its four corners.
+ */
+export type TerrainGrid = {
+  readonly componentsX: number
+  readonly componentsZ: number
+  readonly grain: number
+  readonly quad: number
+  /** Levels a component draws at: `log2(grain) + 1`. */
+  readonly levels: number
+  /** Samples along x and z: `componentsX · grain + 1`, `componentsZ · grain + 1`. */
+  readonly samplesX: number
+  readonly samplesZ: number
+}
+
+/** A refusal of a terrain's shape or of a write into it, by name (`INVALID_TERRAIN`). */
+export const terrainRefusal = (what: string, details: Record<string, unknown> = {}) =>
+  new EngineError('INVALID_TERRAIN', `Terrain: ${what}`, details)
+
+const positiveInteger = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value > 0
+
+/**
+ * The grid of `components`, `grain` and `quad`, or a refusal: a grain other than 16, 32, 64, 128
+ * or 256 is `TERRAIN_GRAIN` — the terrain never resamples —, any other shape `INVALID_TERRAIN`.
+ */
+export function terrainGrid(
+  components: readonly [number, number],
+  grain: number,
+  quad: number,
+): TerrainGrid {
+  if (!TERRAIN_GRAINS.includes(grain))
+    throw new EngineError(
+      'TERRAIN_GRAIN',
+      `Terrain: a component is 16, 32, 64, 128 or 256 quads a side, not ${grain}; the terrain never resamples`,
+      { grain, grains: TERRAIN_GRAINS },
+    )
+  const [componentsX, componentsZ] = Array.isArray(components) ? components : []
+  if (!positiveInteger(componentsX) || !positiveInteger(componentsZ))
+    throw terrainRefusal('`components` is two whole numbers above 0', { components })
+  if (!(Number.isFinite(quad) && quad > 0))
+    throw terrainRefusal('`quad` is a distance above 0', { quad })
+  return {
+    componentsX,
+    componentsZ,
+    grain,
+    quad,
+    levels: Math.log2(grain) + 1,
+    samplesX: componentsX * grain + 1,
+    samplesZ: componentsZ * grain + 1,
+  }
+}
+
+/** The rank of component `(x, z)` in a grid's per-component lists, row by row along x. */
+export const componentRank = (grid: TerrainGrid, x: number, z: number) => z * grid.componentsX + x
+
+/** Whether `(x, z)` names a component of `grid`. */
+export const holdsComponent = (grid: TerrainGrid, x: number, z: number) =>
+  x >= 0 && z >= 0 && x < grid.componentsX && z < grid.componentsZ
+
+/** A region of samples or quads, `[x, z)` to `[x + width, z + depth)`. */
+export type TerrainRegion = { x: number; z: number; width: number; depth: number }
+
+/** `region` held to `width` × `depth` cells, or a refusal naming `what` when it leaves them or
+ *  `values` is not `cells · stride` long. */
+export function checkedRegion(
+  region: TerrainRegion,
+  width: number,
+  depth: number,
+  what: string,
+  values?: { length: number; stride: number },
+) {
+  const { x, z, width: w, depth: d } = region
+  const inside =
+    [x, z].every((v) => Number.isInteger(v) && v >= 0) &&
+    positiveInteger(w) &&
+    positiveInteger(d) &&
+    x + w <= width &&
+    z + d <= depth
+  if (!inside) throw terrainRefusal(`the ${what} region lies outside the terrain`, { region })
+  if (values && values.length !== w * d * values.stride)
+    throw terrainRefusal(`${what}: ${w * d * values.stride} values expected`, {
+      region,
+      length: values.length,
+    })
+  return region
+}

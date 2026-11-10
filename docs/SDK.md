@@ -66,6 +66,9 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Ray-traced sky light
 [sdk/ray-traced-sky-light.md](sdk/ray-traced-sky-light.md): the sky light's diffuse found by rays, its settings, its denoiser, its shading models and the strands' voxels
 
+## Terrain
+[sdk/terrain.md](sdk/terrain.md): Options · The terrain · Levels of detail · Costs
+
 ## Memory budgets
 [sdk/memory-budgets.md](sdk/memory-budgets.md): Out of memory is absorbed
 
