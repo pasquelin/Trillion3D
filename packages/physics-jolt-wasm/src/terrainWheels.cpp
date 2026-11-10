@@ -22,7 +22,7 @@ namespace trillion {
 namespace {
 
 /// The steepest ground a wheel's ray stands on, past it a wall: Jolt's testers' own, 80°.
-const float MAX_SLOPE = DegreesToRadians(80.0f);
+constexpr float MAX_SLOPE = DegreesToRadians(80.0f);
 
 /// What a wheel's cast meets, as Jolt's testers ask it: a tester's own filters where it has them,
 /// else its layer's and every body but the vehicle's.
