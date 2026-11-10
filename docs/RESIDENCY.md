@@ -70,7 +70,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 | Mechanism | Where |
 | - | - |
 | Requests per view, GPU priorities | `dag/request/request.ts`, `gpu/core/selection.ts` |
-| Requests, dependencies | `geometry/residency/pageRequests.ts` |
+| Requests, dependencies | `geometry/residency/pageRequests.ts`, `requestedUnits.ts`, `requestReach.ts` |
 | Update: pages, victims, installs | `geometry/residency/queue.ts`, `queueStarts.ts`, `queueInstalls.ts` |
 | Pool-pressure quality | `geometry/residency/poolPressure.ts`, `frame/render/gpuCut.ts` |
 | Nine settings | `packages/sdk-core/src/contracts/streamingOptions.ts` |
@@ -87,10 +87,25 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   `dag/queueGrowth.ts`). A cut past it is read by its head.
 - One update per frame; requests re-read when a view's readback is new. Requests: streaming pages of
   the leaves every view asks for, each at the highest priority any view gives one of its pages; plus
-  pages they depend on, each at one more than its highest dependent (one per hop). Requested pages
-  already started or resident move to the use order's end, views' own first. `prefetch` (residency
-  queue's third argument) asks pages at a caller priority, kept up to 0xffffffe0, none at 0; left
-  out, asked ahead of every view's request, nearer deadline higher.
+  pages they depend on, each at one more than its highest dependent (one per hop). A requested page
+  is never a victim; one that stops being requested moves to the use order's end. `prefetch`
+  (residency queue's third argument) asks pages at a caller priority, kept up to 0xffffffe0, none at
+  0; left out, asked ahead of every view's request, nearer deadline higher.
+- What a frame pays for its requests (`requestedUnits.ts`, `requestReach.ts`, `pageRequests.ts`):
+  which streaming pages are requested is kept from one update to the next, never rebuilt from the
+  whole cut. The pages every readback names (the drawn capture's, every view's, the shadow views',
+  the cards') and the prefetches' are listed, sorted and differenced with the last update's
+  (`cut/adoption/delta.ts`); what changed enters a counted group closure of the requests' own
+  (`cut/groupClosure.ts`, `apply`); its keys are counted by holder, the root cover apart
+  (`cut/adoption/keyUnion.ts`), and a streaming page holding one is requested with the pages it
+  depends on, walked up again only when a streaming page starts or stops holding one, or the cover
+  moves. The list is O(requests) a frame; the rest O(difference). Priorities are read by the starts
+  alone, for pages neither started nor resident: they are walked only on an update that can start
+  one (room under `streamingMaxPendingPages`), from the requests whose closure or lifts reach such a
+  page (marked down the groups from its records, through `structure.sources`), in a table dense by
+  streaming page and stamped by an epoch, no page hashed. A converged view walks none. Host memory:
+  16 bytes a streaming page of the catalogue, then tables sized by the requests and their closure.
+  Ties of priority break by the kept order, not the readbacks'.
 - Unique requests, as percent of the streaming slots the budget pays for (`pressureSlots`), scale the cut's screen error (GPU cut divides
   its pixel threshold by it): over `streamingQualityMaxPoolPercent` (85) two updates running, scale
   falls 3 % an update to `streamingQualityMinScale` (0.3); under `streamingQualityMinPoolPercent`
@@ -205,6 +220,8 @@ pool is redrawn at half its bytes, down to its floor.
 Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 
 - `pagesDetached` = cut churn; `cacheEvictions` = pressure signal. `uncoveredTriangles` is `null`.
+- `residencyRequestsWalked` = requests the streaming's last update walked for priorities (0 on a
+  converged view); `residencyUnitsWalked` = streaming pages it walked (0 when no request moved).
 - A failed URL is retried at most 3 times a session, then given up, `degraded`, never `fatal`. A
   cover page prepare cannot read or load leaves the cover (`frame/loop/bootstrap.ts`,
   `leaveRootCover`): no longer awaited nor pinned, never streamed again, its geometry said as
