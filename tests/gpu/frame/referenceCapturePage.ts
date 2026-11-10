@@ -3,14 +3,14 @@
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
-import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { flipRows } from '../../kit/device/patternImage.ts'
 import { box, H, image, largest, luma, shown, W } from './referenceReads.ts'
 import { exposure, mirror } from './referenceLight.ts'
-import { card, covered, emitter, flat, held, openWorld, pixelOf, wall } from './referenceWorld.ts'
+import { count, direct, edge } from './referenceTruth.ts'
+import { card, covered, flat, held, openWorld, pixelOf, wall } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
 
 /** Runs `point` on worlds it opens and closes, its readings or its error. */
@@ -130,44 +130,6 @@ const flatWall = (open: typeof openWorld) =>
     }
   })()
 
-/** (4) A bright emitter under the automatic exposure and the bloom: the reference against the frame
- *  the view shows, on the far wall and around the emitter. */
-const bloom = (open: typeof openWorld) =>
-  (async () => {
-    const lit = await open({ factor: 4 }, emitter)
-    const one = await shown(lit)
-    const heldExposure = lit.frames.at(-1)!.exposure
-    const reference = await image(lit)
-    const centre = [W / 2, H / 2]
-    const ring = box(0, 0, W, H).filter((p) => {
-      const d = length2((p % W) + 0.5 - centre[0]!, Math.floor(p / W) + 0.5 - centre[1]!)
-      return d > 5 && d < 9
-    })
-    const far = box(0, 0, 10, 10)
-    // Where the far wall's gap arises: the exposure read back before the capture and at its last
-    // sample; the same wall with the bloom off, and drawn flat (an exposure of one, no curve).
-    const farGap = async (look: (world: ProofWorld['world']) => void) => {
-      const other = await open({ factor: 4 }, emitter)
-      look(other.world)
-      other.held = await held(other.world)
-      const [plain, truth] = [await shown(other), await image(other)]
-      return mean(far.map((p) => luma(truth, p) - luma(plain, p)))
-    }
-    return {
-      held: lit.held,
-      ring: mean(ring.map((p) => luma(reference, p))),
-      far: mean(far.map((p) => luma(reference, p))),
-      farApart: largest(reference, one, far),
-      farMeanApart: mean(far.map((p) => luma(reference, p) - luma(one, p))),
-      ringOne: mean(ring.map((p) => luma(one, p))),
-      stages: {
-        exposure: [heldExposure, lit.frames.at(-1)!.exposure],
-        bloomOff: await farGap((world) => void (world.bloom = { bloomQuality: 'off' })),
-        flat: await farGap(flat),
-      },
-    }
-  })()
-
 /** (5) A white card's edges, straight and turned: the light each edge pixel holds against the share
  *  of it the card covers. */
 const edges = (open: typeof openWorld) =>
@@ -273,7 +235,9 @@ export async function run() {
     twice: await reading(twice),
     samples: await reading(samples),
     flatWall: await reading(flatWall),
-    bloom: await reading(bloom),
+    direct: await reading(direct),
+    edge: await reading(edge),
+    count: await reading(count),
     edges: await reading(edges),
     off: await reading(off),
     mirror: await reading(mirror),

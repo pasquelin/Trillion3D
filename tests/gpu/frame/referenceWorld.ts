@@ -165,14 +165,14 @@ export const wall =
   }
 
 /** A flat white card of `width × height` at `z = 0`, turned `turn` degrees about the view's axis,
- *  its left edge at `x`: emission alone, on black. */
+ *  its left edge at `x`: emission alone, of `glow`, on black. */
 export const card =
-  (x: number, turn = 0, width = 1.5, height = 1.2) =>
+  (x: number, turn = 0, width = 1.5, height = 1.2, glow = 1) =>
   (world: ReturnType<typeof createWorld>) => {
     const paint = material.meshStandard({
       color: 0x000000,
       emissive: 0xffffff,
-      emissiveIntensity: 1,
+      emissiveIntensity: glow,
     })
     const shape = object.mesh(geometry.box(width, height, 0.01), paint)
     const radians = turn * DEG2RAD
@@ -195,11 +195,11 @@ export function emitter(world: ReturnType<typeof createWorld>) {
   world.scene.add(lamp)
 }
 
-/** The display of a world drawn flat: an exposure of one, no tone curve, vignette, local exposure
- *  nor bloom, so a pixel shows the light it holds. */
-export function flat(world: ReturnType<typeof createWorld>) {
+/** The display of a world drawn flat: an exposure of one, no tone curve (kept with `curve`),
+ *  vignette, local exposure nor bloom, so a pixel shows the light it holds, through the curve alone. */
+export function flat(world: ReturnType<typeof createWorld>, curve = false) {
   world.exposure = 1
-  world.toneMapping = 'none'
+  if (!curve) world.toneMapping = 'none'
   world.vignette = 0
   world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
   world.bloom = { bloomQuality: 'off' }
