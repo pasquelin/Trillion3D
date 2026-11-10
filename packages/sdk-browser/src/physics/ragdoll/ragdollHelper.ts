@@ -84,6 +84,15 @@ function place(mark: Group, target: LoadedModel | Ragdoll, asset: RagdollAsset, 
   mark.quaternion.set(q[0], q[1], q[2], q[3])
 }
 
+/** `pick`, of a part of `was`, on the part of `now` that moves the same bone — where the part is
+ *  once an asset changed —; `null` when none does. */
+function onBone(pick: Lit, was: RagdollAsset, now: RagdollAsset): Lit {
+  if (!pick) return null
+  const bone = was.parts[pick.part]?.bone
+  const part = now.parts.findIndex((p) => p.bone === bone)
+  return part < 0 ? null : { part, kind: pick.kind }
+}
+
 /** Paints each capsule and cone its colour — selected, else hovered, else its own —, a colour that
  *  stays left as it is. */
 function paint(built: Built, colours: typeof COLOURS, lit: RagdollLit) {
@@ -134,7 +143,10 @@ export function fillRagdollHelper(
   group.update = () => {
     if ('parts' in target && target.asset !== asset) {
       group.clear()
+      const was = asset!
       built = build(group, model, (asset = target.asset), colours)
+      lit.selected = onBone(lit.selected, was, asset)
+      lit.hovered = onBone(lit.hovered, was, asset)
       paint(built, colours, lit)
     }
     for (let k = 0; k < built.marks.length; k++) place(built.marks[k], target, asset!, k)

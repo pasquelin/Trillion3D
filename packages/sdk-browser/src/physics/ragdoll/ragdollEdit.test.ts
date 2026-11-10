@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { BODY_INDEX, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -74,6 +78,33 @@ test('an asset of other parts: each bone keeps its asks and its place, a new par
   const off = gap(inForearm.elements, [-0.25, 0, 0])
   assert.ok(off < 0.05, `the hand hangs at the forearm's end (${off.toFixed(3)} m off)`)
   assert.ok(added.position.y < 0.5, `on the ground with its arm (${added.position.y.toFixed(3)})`)
+})
+
+test('a hit between setAsset and the next frame reaches no other body', async () => {
+  const world = await ragdollWorld()
+  // A crate 3 m off, in the first body slot: the ground after it.
+  const ground = world.scene.children[0]
+  world.scene.remove(ground)
+  const crate = new Mesh(box(0.5, 0.5, 0.5), new Material('meshStandard'))
+  crate.position.set(3, 0.25, 0)
+  crate.physics = { mass: 10 }
+  world.scene.add(crate, ground)
+  const { ragdoll, model } = world.place()
+  world.run(60)
+  // A hand comes under the forearm; hit at once, before the frame makes the ragdoll again.
+  const arm = ragdoll.part('lowerArm', -1).index
+  const hand = model.skeleton.bones.find(({ name }) => name === 'handL')!.index
+  const added = { bone: hand, parent: arm, center: [-0.08, 0, 0], halfHeight: 0 } as const
+  ragdoll.setAsset({ parts: [...ragdoll.asset.parts, { ...ragdoll.asset.parts[arm], ...added }] })
+  assert.equal(ragdoll.hit({ x: -0.08, y: 0, z: 0 }, { x: 0, y: 200, z: 0 }).bone, hand)
+  for (let f = 0; f < 10; f++) {
+    world.frame()
+    const count = world.step()
+    const words = world.jolt.poses(count)
+    for (let r = 0; r < count; r++)
+      assert.notEqual(words[r * POSE_WORDS] & BODY_INDEX, crate.physics._index, 'the crate moved')
+    world.receive()
+  }
 })
 
 test('a new root hangs from the first part a body framed, as the animation holds it', async () => {

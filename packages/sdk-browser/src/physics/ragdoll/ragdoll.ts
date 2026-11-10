@@ -230,9 +230,12 @@ export class RagdollHandle implements Ragdoll {
     this._asks++
     this._session?.invalidate()
   }
-  /** What it is made of, or whether it is, changed: its world's physics makes it again. */
+  /** What it is made of, or whether it is, changed: its world's physics makes it again. The link
+   *  to the session that made it goes with what it was made of — its parts' body slots —: a hit
+   *  before the next frame makes it again reaches no body. */
   _remade() {
     this._remakes++
+    this._session = null
     this.model._link?.collision?.(this.model)
   }
   /** The simulation told `status`: the events of the bits that rose are told, in the order a fall

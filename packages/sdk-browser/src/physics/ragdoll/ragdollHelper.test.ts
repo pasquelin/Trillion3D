@@ -147,3 +147,32 @@ test('guides follow setAsset, their selection kept; helper.ragdoll shows one set
   const met = guides.pick(down(top.x + 0.15, top.z))
   assert.deepEqual([met?.part, met?.kind], [head, 'capsule'], 'its new radius met')
 })
+
+test('across setAsset, the selection and the hover stay on their parts’ bones, not their ranks', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  world.run(2)
+  const guides = guidesOf(ragdoll)
+  const [spine, head, chest] = (['spine', 'head', 'chest'] as const).map((r) => ragdoll.part(r))
+  guides.select({ part: head.index, kind: 'capsule' })
+  guides.hover({ part: spine.index, kind: 'capsule' })
+  // The spine goes, the chest hangs from the pelvis: every part after it a rank up.
+  const rank = (k: number) => (k > spine.index ? k - 1 : k)
+  const { parts } = ragdoll.asset
+  ragdoll.setAsset({
+    parts: parts
+      .filter((_, k) => k !== spine.index)
+      .map((p) => ({
+        ...p,
+        parent: p.parent === spine.index ? 0 : p.parent < 0 ? -1 : rank(p.parent),
+      })),
+  })
+  world.run(1)
+  guides.update()
+  assert.equal(ragdoll.part('head').bone, head.bone)
+  assert.equal(colour(guides, rank(head.index)), 0x18a0fb, 'the head, a rank up, still selected')
+  assert.equal(colour(guides, head.index), 0xff8800, 'the part now at its old rank, not')
+  assert.equal(colour(guides, rank(chest.index)), 0xff8800, 'the spine gone, nothing hovered')
+  for (let k = 0; k < ragdoll.parts.length; k++)
+    if (k !== rank(head.index)) assert.equal(colour(guides, k), 0xff8800, `part ${k}: its own`)
+})

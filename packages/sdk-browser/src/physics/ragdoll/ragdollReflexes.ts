@@ -57,11 +57,13 @@ export class ReflexControl implements RagdollReflexes {
   set stagger(value: number) {
     this.#set('stagger', value)
   }
-  /** Sets each reflex `values` gives, every one checked before any is set. */
+  /** Sets each reflex `values` gives, every one checked before any is set: a name of the table's
+   *  own, never one every object inherits (`toString`). */
   assign(values: Partial<RagdollReflexes>) {
     const given = Object.entries(values) as [RagdollReflexName, number][]
     for (const [name, value] of given) {
-      if (!(name in RAGDOLL_REFLEXES)) throw new RangeError(`A ragdoll has no reflex ${name}.`)
+      if (!Object.hasOwn(RAGDOLL_REFLEXES, name))
+        throw new RangeError(`A ragdoll has no reflex ${name}.`)
       boundedReflex(name, value)
     }
     for (const [name, value] of given) this.#values[name] = value
