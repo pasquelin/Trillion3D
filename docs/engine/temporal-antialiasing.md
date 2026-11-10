@@ -117,6 +117,15 @@ history.
   the reprojection field sends it to, the least of the two; the bits (`REJECTION_BITS`) of the grid
   texel holding it, never interpolated.
 
+Against the analysis on the render texels it replaces, the image differs by design in five ways:
+the shading and flicker histories are no longer stored and requantized between the reprojection and
+the analysis; the anti-aliaser tests aliasing on the texel's own 3×3 LDR lumas; the analysis pools
+2 × 2 texels, its rejection the wider for it; the passes after it read the grid bilinearly; and a
+texel restarts, or is resurrected, by its own reprojection word. On the grid proofs' scene (a tile on
+a ground, an image of 96 × 96 pixels, `analysisGridPage.ts`) the first five images are equal to the bit;
+then a still view differs by up to 15 code values of 255 on 4 to 7 % of its pixels, a pan by up to
+47 on 12 %.
+
 Settings read each image (`world.temporal`, `TEMPORAL_RULES`):
 
 - The laws (`temporalHistorySampleCount`, `temporalShadingRejectionSampleCount`,
