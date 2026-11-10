@@ -2,8 +2,9 @@
 // the step 2 a grid texel's quad is the mean of its image's four texels and of its flicker luma's,
 // the OR of its reprojection words' flags, the least of their edges, the most its texels move, and
 // the texel of its closest surface; a quad past the drawn image's odd edge holds its texels inside
-// it, the textures' texels past the drawn image never read; at the step 1 each read is the texel's
-// own. Each claim is checked against its mutant — the shipped text with one operator changed —,
+// it, the textures' texels past the drawn image never read; at rest every grid texel, the odd edge's
+// too, brings its histories from its own centre in the last image's grid (`screenOfQuad`); at the
+// step 1 each read is the texel's own. Each claim is checked against its mutant — the shipped text with one operator changed —,
 // which must miss it: a proof no mutant breaks proves nothing.
 //
 //   node bench/dawn/proofs.ts tests/gpu/taa/analysis-grid-reads.gpu.ts
@@ -12,6 +13,7 @@ import assert from 'node:assert/strict'
 import { wgslProgram } from '../../../packages/math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../packages/math/src/wgsl/decl.ts'
 import { TAA_VIEW_WGSL } from '../../../packages/sdk-browser/src/post/taa/bindingsWgsl.ts'
+import { ndcToPixel } from '../../../packages/math/src/wgsl/projection.ts'
 import { ANALYSIS_GRID_WGSL } from '../../../packages/sdk-browser/src/post/taa/analysisGridWgsl.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
@@ -101,9 +103,13 @@ const kernel = (name: string, grid: string) =>
  out[i]=vec4f(quadColor(q),quadMeasuredLuma(q));
  let w=quadWord(q);
  out[i+1u]=vec4f(f32(w&0xffu),f32((w>>8u)&0xffu),f32(quadMoving(q)),0.0);
- out[i+2u]=vec4f(vec2f(quadClosest(q)),0.0,0.0);
+ out[i+2u]=vec4f(vec2f(quadClosest(q)),ndcToPixel(screenOfQuad(q),view.render.xy/f32(STEP)));
 }`,
-    [TAA_VIEW_WGSL, wgslBlock(`PROOF_GRID_${name}_WGSL`, ANALYSIS_GRID_WGSL.deps, grid)],
+    [
+      TAA_VIEW_WGSL,
+      ndcToPixel,
+      wgslBlock(`PROOF_GRID_${name}_WGSL`, ANALYSIS_GRID_WGSL.deps, grid),
+    ],
   )
 
 /** The kernel's bindings. */
@@ -173,6 +179,8 @@ function misses(run: Awaited<ReturnType<typeof reads>>, step: 1 | 2) {
         least: f32[o + 5] === e.edge,
         most: f32[o + 6] === e.moving,
         closest: f32[o + 8] === e.closest[0] && f32[o + 9] === e.closest[1],
+        // At rest the place in the last image's grid its histories are read at: its own centre.
+        place: near(f32[o + 10], gx + 0.5, 1e-4) && near(f32[o + 11], gy + 0.5, 1e-4),
       }
       for (const [what, held] of Object.entries(checks))
         if (!held) found.push(`${what} at ${gx},${gy}`)
@@ -192,6 +200,10 @@ const MUTANTS: Record<string, [string, string]> = {
   most: ['return max(max(m.x,m.y),max(m.z,m.w));', 'return min(min(m.x,m.y),min(m.z,m.w));'],
   closest: ['if(held.y>nearest){at=c+vec2i(1);}', ''],
   held: ['if(out.x){g.y=g.x;g.z=g.w;}', ''],
+  place: [
+    'uvToNdc((vec2f(q)+0.5)*f32(STEP)*view.render.zw)',
+    'uvToNdc(quadCentre(q)*view.render.zw)',
+  ],
 }
 
 test("the grid's pooled reads are the mean, the OR, the least and the most they claim", async () => {
