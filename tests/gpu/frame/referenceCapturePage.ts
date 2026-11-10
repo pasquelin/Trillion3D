@@ -4,6 +4,7 @@ import { sessionOf } from '../../../packages/sdk-browser/src/session/world/sessi
 import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { SPARE_TAKES } from '../../../packages/sdk-browser/src/gpu/core/readbackRing.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { apart, box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
 import { exposure, mirror } from './referenceLight.ts'
@@ -188,16 +189,23 @@ const off = (open: typeof openWorld) =>
       // A new image, then its capture, which reads it back: the engine's own, or the reference.
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
-      // Every world draws the frames a reference of two samples a side draws, at its pace: the frame
-      // the capture asks, the hold's, then four each read back. A readback ring keeps the most reads
-      // its world ever had in flight together (`readbackRing.ts`), so the worlds are drawn alike.
+      // Every world draws the frames a reference of two samples a side draws: the frame the capture
+      // asks, the hold's, then four, the last read back.
       if (asked) await image(made)
       else
         for (let frame = 0; frame < 6; frame++) {
           made.world.invalidate()
           made.world.render()
-          if (frame > 1) await sessionOf(made.world).engine.capture()
+          if (frame === 5) await sessionOf(made.world).engine.capture()
         }
+      // Past the takes a readback ring leaves a free staging buffer before destroying it
+      // (`SPARE_TAKES`): each world draws as many images more, their reads landed, so a burst's
+      // buffers are gone and the rings are their pace's.
+      for (let frame = 0; frame <= SPARE_TAKES; frame++) {
+        made.world.invalidate()
+        made.world.render()
+        await sessionOf(made.world).engine.flush({ image: false })
+      }
       // Past the idle hold of the device's capture ring, which any capture's read takes and keeps a
       // second after its last (`heldReadback.ts`): what is left then is the capture's own.
       await new Promise((done) => setTimeout(done, RING_IDLE_MS))
