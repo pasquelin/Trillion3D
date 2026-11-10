@@ -185,3 +185,17 @@ test('a steady pace makes and destroys nothing once it runs', async () => {
   }
   assert.deepEqual([made(), destroyed()], [before, gone])
 })
+
+test('an eager ring keeps every buffer it made at once as their reads come home', async () => {
+  const { device, buffers, destroyed } = fakeDevice()
+  const ring = createReadbackRing(
+    device,
+    { label: 'r', bytes: 16, count: 3, eager: true },
+    () => {},
+  )
+  for (let frame = 0; frame < 4; frame++) {
+    if (ring.take()) ring.submitted()
+    await settled()
+  }
+  assert.deepEqual([buffers.length, destroyed.length, ring.bytes], [3, 0, 48])
+})

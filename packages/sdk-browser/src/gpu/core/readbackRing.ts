@@ -153,9 +153,11 @@ function createStagingPool<T>(
     sized.bytes -= staging.buffer.size
     staging.buffer.destroy()
   }
-  /** A buffer whose read came home: free while the ring keeps fewer than `SPARES`, destroyed past them. */
+  /** The free buffers kept: an eager ring's are all its own, made for its life; another's `SPARES`. */
+  const spares = options.eager ? options.count : SPARES
+  /** A buffer whose read came home: free while the ring keeps fewer than `spares`, destroyed past them. */
   const home = (staging: Staging<T>) =>
-    void (free.length < SPARES ? free.push(staging) : drop(staging))
+    void (free.length < spares ? free.push(staging) : drop(staging))
   const room = () => !state.destroyed && all.length < options.count
   /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. */
   const freeOf = (bytes: number) => {
@@ -212,9 +214,9 @@ async function mapThenRead<T>(
  * samples nothing.
  *
  * At most `count` buffers under `label`, each of `bytes` bytes or what a take asks — a free one too
- * small for it is made again at its size —, made when first taken (all at once with `eager`), and
- * given back as their reads come home past one spare (`SPARES`): a burst grows the ring, quiet
- * brings it back to its pace's.
+ * small for it is made again at its size —, made when first taken and given back as their reads
+ * come home past one spare (`SPARES`): a burst grows the ring, quiet brings it back to its pace's.
+ * With `eager`, all are made at once and kept for the ring's life.
  * `read(mapped, staging, tag)` runs when a buffer maps, over the mapped range valid for that call
  * alone. With `chain`, a caller whose reads land in order is handed each read (`chain(read, tag)`)
  * to run behind its own work: the buffer is mapped only then, the read awaited there, and a mapping
