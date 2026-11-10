@@ -13,6 +13,10 @@ export type MaterialInstance = Material & {
   readonly isMaterialInstance: true
   /** Its graph: an instance of its parent's (`GraphInstance`), none while the parent wears none. */
   readonly graph: GraphInstance | undefined
+  /** Its own name, as an Unreal Material Instance has one: its parent's name followed by `_Inst`
+   *  where it is made — the parent's kind for a parent with none —, never following the parent's
+   *  since. The one field it writes: nothing drawn changes, no wearer hears it. */
+  name: string
 }
 
 type Heard = Material['_listeners']
@@ -60,7 +64,7 @@ const fieldRefused = (field: string) =>
  * program is the parent's: it costs no compile and no pipeline; a value written to its graph
  * (`instance.graph.set`) is written in place, as any parameter is. A field written to it is refused
  * (`INVALID_MATERIAL`): what changes the program — a blend, a side, a graph — is the parent's to
- * change.
+ * change. Its name alone is its own (`MaterialInstance.name`).
  *
  * Nothing of the parent holds it while no mesh of a world wears it: its version is its own writes
  * and the parent's, read when asked, and it hears the parent only while it is heard itself. Its
@@ -75,6 +79,7 @@ export function materialInstance(
     throw graphError('an instance writes the parameters of its parent’s graph: it wears none')
   let graph: GraphInstance | undefined
   let writes = 0
+  let name = `${typeof parent.name === 'string' && parent.name ? parent.name : parent.kind}_Inst`
   const listeners = relayListeners(() => parent._listeners)
   const heard = (values: boolean) => {
     writes++
@@ -97,25 +102,31 @@ export function materialInstance(
     version: () => writes + parent.version,
     _listeners: () => listeners,
     parent: () => parent,
+    name: () => name,
     isMaterialInstance: () => true,
     dispose: () => () => {
       graph?._listeners.unsubscribe(heard)
       listeners.clear()
     },
   }
-  return new Proxy(parent, instanceTraps(own)) as unknown as MaterialInstance
+  const named = (value: unknown) => void (name = value as string)
+  return new Proxy(parent, instanceTraps(own, named)) as unknown as MaterialInstance
 }
 
 /** The traps of an instance: a field `own` names read from it — its graph, its version, its
- *  listeners —, any other from the parent; a write refused. */
-function instanceTraps(own: Record<string, () => unknown>): ProxyHandler<Material> {
+ *  listeners, its name —, any other from the parent; a write refused, but of its name (`named`). */
+function instanceTraps(
+  own: Record<string, () => unknown>,
+  named: (value: unknown) => void,
+): ProxyHandler<Material> {
   const owned = (key: string | symbol): key is string =>
     typeof key === 'string' && Object.hasOwn(own, key)
   return {
     get: (target, key, receiver) => (owned(key) ? own[key]() : Reflect.get(target, key, receiver)),
-    set: (_, key) => {
-      if (key === 'needsUpdate') return true
-      throw fieldRefused(String(key))
+    set: (_, key, value) => {
+      if (key === 'name') named(value)
+      else if (key !== 'needsUpdate') throw fieldRefused(String(key))
+      return true
     },
     defineProperty: (_, key) => {
       throw fieldRefused(String(key))
@@ -125,10 +136,13 @@ function instanceTraps(own: Record<string, () => unknown>): ProxyHandler<Materia
     },
     ownKeys: (target) => {
       const keys = Reflect.ownKeys(target)
-      return own.graph() && !keys.includes('graph') ? [...keys, 'graph'] : keys
+      if (own.graph() && !keys.includes('graph')) keys.push('graph')
+      if (!keys.includes('name')) keys.push('name')
+      return keys
     },
     getOwnPropertyDescriptor: (target, key) => {
-      if (key !== 'graph' && key !== 'version') return Reflect.getOwnPropertyDescriptor(target, key)
+      if (key !== 'graph' && key !== 'version' && key !== 'name')
+        return Reflect.getOwnPropertyDescriptor(target, key)
       const value = own[key]()
       if (value === undefined) return undefined
       return { value, writable: true, enumerable: true, configurable: true }
