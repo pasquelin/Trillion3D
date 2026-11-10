@@ -93,3 +93,27 @@ test('the mode off draws and holds what a world never given it does; a capture l
   assert.deepEqual(off, never)
   assert.deepEqual(after, never)
 })
+
+test('a sharp edge reflected in a planar mirror is as narrow in the reference as the edge seen directly', async () => {
+  const { held, reference: ramps, shown, reflectedLight } = await point('mirror')
+  const reference = ramps as { direct: number; reflected: number }
+  assert.equal(held, true)
+  assert.ok(reflectedLight > 100, `the reflection drawn: ${reflectedLight}`)
+  console.log(`ramps, reference ${JSON.stringify(reference)}, frame ${JSON.stringify(shown)}`)
+  assert.ok(
+    reference.reflected <= reference.direct,
+    `reflected ${reference.reflected} px, direct ${reference.direct}`,
+  )
+})
+
+test('a reference taken with the meter caught mid-adaptation is the one taken with the meter settled, within the A/A bound', async () => {
+  const got = await point('exposure')
+  const { held, adapting, meanApart } = got
+  const [caught, references, views] = [got.caught, got.references, got.views] as number[][]
+  assert.deepEqual(held, [true, true, true], 'each view held before its meter was moved')
+  assert.equal(adapting, true, 'the meter caught on its way')
+  // The A/A bound: two settled worlds' references, or their held views, a display step apart.
+  const bound = Math.max(references![1]!, views![1]!)
+  console.log(`A/A bound ${bound}; caught ${JSON.stringify(caught)}, mean ${meanApart}`)
+  assert.ok(caught![1]! <= bound, `the caught reference ${caught![1]} apart, the bound ${bound}`)
+})

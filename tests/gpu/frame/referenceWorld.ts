@@ -16,7 +16,7 @@ import { perspectiveSlope } from '../../../packages/math/src/projection/camera.t
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
-import { settleBy } from '../world/proofWorld.ts'
+import { compiledFrame } from '../../kit/device/frame.ts'
 
 /** The canvas: small, every surface still many pixels wide. */
 export const SIZE = { width: 96, height: 64 }
@@ -37,6 +37,8 @@ type FrameProbe = {
   lent: number[] | null
   /** The velocity stage's word on the image's motion, where one runs. */
   motion: { moved: boolean; still: boolean } | null
+  /** Whether the automatic exposure is still adapting after the frame (`ExposureMeter.moving`). */
+  adapting: boolean | null
   drawCalls: number
   dispatches: number
   allocated: Record<string, number> | null
@@ -71,6 +73,7 @@ function probedEngine() {
         camera: [...rt.run.gate.cam.viewProjection],
         lent: lent && lent.grid[0]! > 0 ? [...lent.offset] : null,
         motion: velocity?.measured ? { moved: velocity.moved, still: velocity.still } : null,
+        adapting: rt.gpu.exposure?.moving ?? null,
         drawCalls: rt.run.gpuDrawCalls,
         dispatches: rt.run.gpuComputeDispatches,
         allocated: metrics.gpuAllocatedByLabel ? { ...metrics.gpuAllocatedByLabel } : null,
@@ -83,12 +86,22 @@ function probedEngine() {
 
 export type ProofWorld = Awaited<ReturnType<typeof openWorld>>
 
-/** Draws `world` until it holds its image; whether it did. */
-export const held = async (world: ReturnType<typeof createWorld>) =>
-  !!(await settleBy(
-    () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined),
-    () => (world.render(), lastFrameOf(world)),
-  ))
+/** The most frames a world is drawn to hold its image. */
+const HOLD_FRAMES = 640
+
+/** Draws `world` until it holds its image, each frame's work — its reads back among it — landed
+ *  before the next (`Engine.flush`), none drawn while a pipeline compiles: no read is left in flight
+ *  to grow a readback ring past the one the frame takes, so worlds drawn alike hold alike rings.
+ *  Whether it held. */
+export async function held(world: ReturnType<typeof createWorld>) {
+  for (let frame = 0; frame < HOLD_FRAMES; frame++) {
+    await compiledFrame(lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
+    world.render()
+    await sessionOf(world).engine.flush({ image: false })
+    if (lastFrameOf(world)?.frameHeld) return true
+  }
+  return false
+}
 
 /**
  * A world on a canvas of `SIZE`, no temporal pass, at a scale of one, in reference mode where
@@ -228,4 +241,23 @@ export function covered(corners: (readonly [number, number])[], px: number, py: 
       ),
     ) / 2
   )
+}
+
+/** A white card 1.8 m tall standing 0.1 m above a mirror floor at `y = -1` (`addPlanarReflection`,
+ *  its image at the main view's size, unblurred), on black, no light: its left edge at `x`, seen
+ *  directly above the floor and reflected in it below. */
+export const mirrored = (x: number) => (world: ReturnType<typeof createWorld>) => {
+  card(x, 0, 1.5, 1.8)(world)
+  const floor = object.mesh(
+    geometry.box(20, 0.2, 20),
+    material.meshStandard({ color: 0xffffff, metalness: 1, roughness: 0 }),
+  )
+  floor.position.set(0, -1.1, 0)
+  world.scene.add(floor)
+  sessionOf(world).addPlanarReflection({
+    id: 'floor',
+    matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -1, 0, 1],
+    screenPercentage: 100,
+    prefilterRoughness: 0,
+  })
 }
