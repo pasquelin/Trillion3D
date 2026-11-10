@@ -151,6 +151,19 @@ test('a reverb switched off twice then on again is not cut by its first fade', a
   assert.ok(fed(), 'fed while heard')
 })
 
+test('a reverb switched off, told so again while it fades, is cut when its first fade ran out', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { hall, wet, fed } = await inHall(0.06)
+  hall.reverb = { fadeTime: 0.06, apply: false }
+  t.mock.timers.tick(50)
+  hall.reverb = { fadeTime: 0.06, apply: false, volume: 0.5 }
+  t.mock.timers.tick(60)
+  assert.ok(!fed(), 'cut, not put off')
+  const written = wet.gain.calls.length
+  hall.reverb = { fadeTime: 0.06, apply: false, volume: 0.4 }
+  assert.equal(wet.gain.calls.length, written, 'cut already: nothing faded again')
+})
+
 test('a volume taken off the world fades its reverb out before letting it go', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { world, hall, wet, fed } = await inHall(0.06)
