@@ -82,10 +82,11 @@ export class Rooms {
   }
   /** `room`'s reverb faded out over `seconds` (a time constant), then cut off the sends once silent
    *  — unless the listener came back first (`hear` clears the timer) — and let go too where
-   *  `release` asks. Its one timer: an earlier fade's no longer cuts after a return. */
+   *  `release` asks. One fade at a time: a reverb fading out or cut already is left to it, so a
+   *  leave told again each frame never puts its cut off; a release takes its timer's place. */
   private fadeOut(room: Room, seconds: number, release: boolean) {
     const unit = room.unit
-    if (!unit) return
+    if (!unit || (!release && (!room.fed || room.timer !== undefined))) return
     clearTimeout(room.timer)
     unit.wet.gain.setTargetAtTime(0, this.context.currentTime, seconds)
     room.timer = setTimeout(
