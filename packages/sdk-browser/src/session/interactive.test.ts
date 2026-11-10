@@ -30,7 +30,6 @@ function start(
     width?: number
     height?: number
     pixelRatio?: number
-    /** The session's reference mode, as its options carry it (`referenceOptions`). */
     reference?: MeasuredWorldOptions['reference']
     /** The host's options the loop reads; the rest of a world's options stays out of it. */
     config?: Partial<MeasuredWorldOptions>
@@ -280,12 +279,9 @@ test('in reference mode the loop draws no frame while the capture draws its own,
   const frames = frameQueue()
   const turn = () => new Promise((wake) => setImmediate(wake))
   let drawn = 0,
-    done = () => {}
-  const explorer = {
-    render: () => (drawn++, {}),
-    resize() {},
-    capture: () => new Promise<Uint8Array>((taken) => (done = () => taken(new Uint8Array(4)))),
-  }
+    give = (_: Uint8Array) => {}
+  const capture = () => new Promise<Uint8Array>((taken) => (give = taken))
+  const explorer = { render: () => (drawn++, {}), resize() {}, capture }
   start(explorer, queued(frames), { reference: { factor: 2 } })
   assert.ok(frames.run())
   await turn()
@@ -296,7 +292,7 @@ test('in reference mode the loop draws no frame while the capture draws its own,
     await turn()
   }
   assert.equal(drawn, before, 'held while the reference draws')
-  done()
+  give(new Uint8Array(4))
   await taken
   await turn()
   assert.ok(frames.run(), 'a frame asked once it is over')
