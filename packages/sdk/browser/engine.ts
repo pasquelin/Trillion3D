@@ -190,6 +190,10 @@ export type {
 } from '../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 export type { RagdollMode } from '../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 export type { RagdollProblem } from '../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
+export type {
+  ReferenceMode,
+  ReferenceOptions,
+} from '../../sdk-browser/src/frame/reference/referenceMode.ts'
 export { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
 export type { SceneMaterial, SceneMaterialPatch } from '../../sdk-browser/src/api/materialValues.ts'
