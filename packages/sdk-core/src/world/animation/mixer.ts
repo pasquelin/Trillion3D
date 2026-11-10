@@ -455,7 +455,8 @@ export class Mixer {
     action.loop = 'once'
     action.timeScale = options.timeScale ?? 1
     action._blendOut = options.blendOut ?? 0.25
-    return action.fadeIn(blendIn)
+    // Blended in over no time, it counts whole at once, a seek of it too, as Unreal's montage.
+    return blendIn > 0 ? action.fadeIn(blendIn) : action.play()
   }
   /**
    * Hands what `action` plays — its clip at its time, its layer, mask, weight and fade — to an
@@ -662,6 +663,14 @@ export class Mixer {
     }
     if (!active) playing.delete(this)
   }
+}
+
+/** The first mixer playing on `root` itself but `other` — the one that animates a model, as
+ *  Unreal's anim instance does its mesh: what a montage over the model's animation plays on (a
+ *  ragdoll's get-up) —; `null` for none. */
+export function playingOn(root: Object3D, other: Mixer | null = null): Mixer | null {
+  for (const mixer of playing) if (mixer.root === root && mixer !== other) return mixer
+  return null
 }
 
 /** Advances the mixers whose root hangs under `scene`, and the clocks of the animation banks one of

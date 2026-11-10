@@ -6,7 +6,8 @@
 // update is the one it always was. Nothing here is made per frame: the order, the layers' sums,
 // the root's blends and its move are kept. The CDN core holds none of it: the animation graph's
 // family carries it, and installs it (`installRich`) once it arrived — before it, a mixer that asks
-// it keeps its seconds and its world's frame waits for it (`mixer.ts`).
+// it keeps its seconds and its world's frame waits for it (`mixer.ts`); the ragdoll's family too,
+// whose get-up plays a montage (`ragdollGetUp.ts`).
 import {
   dotQuaternion,
   multiplyQuaternion,

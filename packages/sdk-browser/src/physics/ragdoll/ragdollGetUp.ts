@@ -5,8 +5,10 @@
  * model is turned about up and moved across it so that its animation's pelvis — the get-up clip of
  * the side it lies on (`getUpClips`) posed at its first frame, else the animation it has — lies
  * where its body's lies, turned by the yaw between them; its pose is drawn from its bodies there,
- * kept, and blended into the animation as `recover` blends it. Once the blend is done and the clip
- * has played, it is `'active'` again and tells `'gotUp'`. Nothing per frame allocates.
+ * kept, and blended into the animation as `recover` blends it. The clip plays as Unreal's get-up
+ * montage, over the model's own animation, and blends out into it at its end. Once the blend is
+ * done and the clip has played, it is `'active'` again and tells `'gotUp'`. Nothing per frame
+ * allocates.
  */
 import {
   conjugateQuaternion,
@@ -19,7 +21,7 @@ import {
   GET_UP_WAIT,
   RAGDOLL_CONTROLS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
-import { Mixer, type Action } from '../../../../sdk-core/src/world/animation/mixer.ts'
+import { Mixer, playingOn, type Action } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { Made } from './ragdollMade.ts'
 
@@ -37,15 +39,17 @@ const yaw = new Float64Array(4),
   out = new Float64Array(3)
 
 /** The get-up clip of `made`'s ragdoll for the side it lies on, posed at its first frame and
- *  played once; `null` for none. */
+ *  played once, as Unreal plays a get-up montage: over the model's own animation — on the mixer
+ *  playing on the model —, whole at once, blended out into it at its end. Nothing animating the
+ *  model, on a mixer of its own, its last frame kept. `null` for none. */
 function startClip(made: Made, faceDown: boolean) {
   const { ragdoll, getUp } = made
   const clip = faceDown ? ragdoll.getUpClips?.faceDown : ragdoll.getUpClips?.faceUp
   if (!clip) return null
+  const own = playingOn(ragdoll.model, getUp.mixer)
+  if (own) return own.playMontage(clip, { blendIn: 0 }).seek(0)
   getUp.mixer ??= new Mixer(ragdoll.model)
-  const action = getUp.mixer.clipAction(clip)
-  action.loop = 'once'
-  return action.seek(0).play()
+  return getUp.mixer.playMontage(clip, { blendIn: 0, blendOut: 0 }).seek(0)
 }
 
 /** Turns `made`'s model about up and moves it across up, in its parent's frame, so that its
