@@ -1,0 +1,67 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { assertSceneTables } from './tableContracts.ts'
+import { hasCode, tables } from './tableContracts.fixture.ts'
+
+/** A part as the compiler writes it: `bone` under part `parent`, a calf by default. */
+const part = (bone: number, parent: number, change: Record<string, unknown> = {}) => ({
+  ...{
+    bone,
+    parent,
+    role: 'calf',
+    side: -1,
+    center: [0.2, 0, 0],
+    rotation: [0, 0, -0.7071068, 0.7071068],
+  },
+  ...{ radius: 0.055, halfHeight: 0.17, mass: 3.4 },
+  joint: {
+    ...{ position: [0, 0, 0], twistAxis: [1, 0, 0], planeAxis: [0, 0, 1] },
+    ...{ normalHalfCone: 0, planeHalfCone: 1.2217305, twistMin: -0.08726646, twistMax: 0.08726646 },
+  },
+  ...change,
+})
+
+/** Two parts: a pelvis, a calf under it. */
+const ragdoll = () => ({ parts: [part(1, -1, { role: 'pelvis', side: 0 }), part(4, 0)] })
+
+test('tables of this version carry the ragdoll fitted to the skin, read whole and frozen', () => {
+  const read = assertSceneTables({ ...tables(), ragdoll: ragdoll() }).ragdoll
+  assert.deepEqual(read, ragdoll())
+  assert.ok(read && Object.isFrozen(read) && Object.isFrozen(read.parts[1].joint.twistAxis))
+  assert.equal(assertSceneTables(tables()).ragdoll, null, 'a model with no skin')
+})
+
+test('tables written before the ragdoll read none; tables of this version always name it', () => {
+  for (const version of [9, 10]) {
+    const { ragdoll: _none, ...older } = tables()
+    assert.equal(assertSceneTables({ ...older, version }).ragdoll, null, `version ${version}`)
+    // A field an older compiler never wrote is never read.
+    assert.equal(assertSceneTables({ ...tables(), version, ragdoll: 7 }).ragdoll, null)
+  }
+  const { ragdoll: _gone, ...unnamed } = tables()
+  assert.throws(() => assertSceneTables(unnamed), hasCode('INVALID_SCENE_TABLES'))
+})
+
+test('a ragdoll that is not the contract is refused by what is wrong', () => {
+  const broken = [
+    { parts: [] },
+    { parts: [part(1, 0)] },
+    { parts: [part(1, -1), part(2, 1)] },
+    { parts: [part(1, -1), part(2, -1)] },
+    { parts: [part(1.5, -1)] },
+    { parts: [part(1, -1, { role: 'tail' })] },
+    { parts: [part(1, -1, { side: 2 })] },
+    { parts: [part(1, -1, { radius: 0 })] },
+    { parts: [part(1, -1, { mass: -1 })] },
+    { parts: [part(1, -1, { center: [0, 0] })] },
+    { parts: [part(1, -1, { rotation: [0, 0, 0, Number.NaN] })] },
+    { parts: [part(1, -1, { joint: { ...part(1, -1).joint, twistMin: 1, twistMax: 0 } })] },
+    { parts: [part(1, -1, { joint: { ...part(1, -1).joint, planeHalfCone: -1 } })] },
+  ]
+  for (const ragdoll of broken)
+    assert.throws(
+      () => assertSceneTables({ ...tables(), ragdoll }),
+      hasCode('INVALID_SCENE_TABLES', 'ragdoll'),
+      JSON.stringify(ragdoll),
+    )
+})

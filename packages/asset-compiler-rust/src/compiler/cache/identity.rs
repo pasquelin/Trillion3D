@@ -11,6 +11,7 @@
 //! Identity is therefore built in two parts: what the source declares, stripped of
 //! its timings and run provenance, and the fingerprint of the resources compilation
 //! actually consumes — the geometry binary and each image file the scene cites.
+use crate::compiler::tables::ragdoll::abi::RAGDOLL_FIELD;
 use crate::hair_strands::abi::{HAIR_STRANDS_ENDING_POINT_FIELD, HAIR_STRANDS_GROUPS_FIELD};
 use crate::volumetric_lightmap::bake::abi::LIGHTMAP_BAKE_FIELD;
 use crate::*;
@@ -171,6 +172,10 @@ pub(crate) fn cache_key(
     // The settings of the groom's groups, only when the job names some.
     if let Some(named) = hair.and_then(HairOptions::groups_identity) {
         material[HAIR_STRANDS_GROUPS_FIELD] = named;
+    }
+    // The ragdoll, only when the job turns it off or tunes it: the defaults keep the key.
+    if let Some(named) = (o.ragdoll.as_ref().ok()).and_then(RagdollOptions::identity) {
+        material[RAGDOLL_FIELD] = named.clone();
     }
     keyed(material, crate::physics_cook::JOLT_COMMIT)
 }

@@ -1,0 +1,68 @@
+/**
+ * The ragdoll the compiler fits to a skinned model (`RagdollAsset`,
+ * `../physics/ragdoll/ragdollAsset.ts`), written once as rules and read by the job's resolver
+ * (`ragdollOptions.ts`), the options schema and the compiler's Rust
+ * (`scripts/build/shared-rules/ragdoll.ts` prints them into `compiler/tables/ragdoll/abi.rs`):
+ * Unreal's "Create Physics Asset" (`FPhysAssetCreateParams`, `PhysicsAssetUtils.cpp`) run at
+ * compile time. The job field `ragdoll` is `true` or none (the
+ * defaults), `false` (no ragdoll), or an object of the settings below, each left out for its
+ * default. Unreal's lengths are in centimetres; ours are metres.
+ *
+ * - `minBoneSize`: the size, in metres, under which a bone's vertices join its parent's instead of
+ *   making a part — the half diagonal of the box around its vertices in its frame, its small
+ *   children's added (Unreal's `MinBoneSize`, 20 cm on bones whose twist bones hold half their
+ *   vertices; 0.07 here keeps the neck, the hands and the feet of an adult).
+ * - `minWeldSize`: the size, in metres, under which a bone is passed over, neither a part nor
+ *   joined to its parent: a helper with no vertex (Unreal's `MinWeldSize`).
+ * - `minVertices`: the fewest vertices a part holds; a bone weighted to fewer joins its parent.
+ * - `vertexWeight`: which bones a vertex counts for — `dominant`, the bone of its largest weight,
+ *   or `any`, every bone weighting it (Unreal's `VertWeight`).
+ * - `bodyForAll`: every bone with a vertex makes a part, none joined (Unreal's `bBodyForAll`).
+ * - `radiusPercentile`: the share of a part's vertices its capsule's radius reaches around its
+ *   axis: a robust radius, never the farthest vertex's.
+ * - `mass`: the mass, in kilograms, of a body 1.8 m tall; a body of height `h` weighs
+ *   `mass × (h / 1.8)³`, shared by its parts in proportion to their volumes.
+ */
+import {
+  choiceSetting,
+  flagSetting,
+  integerSetting,
+  numberSetting,
+  ruleFields,
+  rulesOf,
+} from './settingRules.ts'
+
+/** The job field naming the ragdoll and the command line's flag holding it as JSON. */
+export const RAGDOLL_FIELD = 'ragdoll'
+export const RAGDOLL_OPTION = '--ragdoll='
+/** Which bones a vertex counts for: the bone of its largest weight, or every bone weighting it. */
+export const RAGDOLL_VERTEX_WEIGHTS = ['dominant', 'any'] as const
+
+/** The ragdoll's settings with their defaults. */
+export const RAGDOLL_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    numberSetting('minBoneSize', 0.07, [0, 10]),
+    numberSetting('minWeldSize', 0.000001, [0, 10]),
+    integerSetting('minVertices', 8, [1, 1000000]),
+    choiceSetting('vertexWeight', 'dominant', RAGDOLL_VERTEX_WEIGHTS),
+    flagSetting('bodyForAll', false),
+    numberSetting('radiusPercentile', 0.9, [0.5, 1]),
+    numberSetting('mass', 75, [0.001, 100000]),
+  ]))()
+
+/** The fields of `RAGDOLL_RULES`, in order. */
+export const RAGDOLL_SETTINGS = /* @__PURE__ */ ruleFields(RAGDOLL_RULES)
+
+/** The ragdoll's settings as the compiler reads them, each left out when not named. */
+export type RagdollWire = {
+  minBoneSize?: number
+  minWeldSize?: number
+  minVertices?: number
+  vertexWeight?: (typeof RAGDOLL_VERTEX_WEIGHTS)[number]
+  bodyForAll?: boolean
+  radiusPercentile?: number
+  mass?: number
+}
+
+/** The job's `ragdoll`: `true` the defaults, `false` none, or the settings. */
+export type RagdollOption = boolean | RagdollWire

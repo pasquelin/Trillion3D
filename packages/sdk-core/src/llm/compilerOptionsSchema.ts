@@ -21,6 +21,7 @@ import {
   HAIR_STRANDS_GROUPS_FIELD,
 } from '../contracts/hairStrandsAbi.ts'
 import { LIGHTMAP_BAKE_FIELD } from '../contracts/lightmapBakeAbi.ts'
+import { RAGDOLL_FIELD } from '../contracts/ragdollAbi.ts'
 import { PARTITION_SCHEME_FIELD } from '../contracts/partitionOptions.ts'
 import { hairEndingPoint } from './hairEndingPointSchema.ts'
 import { hairGroups } from './hairGroupsSchema.ts'
@@ -30,6 +31,7 @@ import { materials, responsive, temporalAntialiasing, voxelize } from './materia
 import { meshBuild } from './meshBuildSchema.ts'
 import { objectSettings } from './objectSchema.ts'
 import { partitionGrid, partitionGrids, partitionScheme } from './partitionSchema.ts'
+import { ragdollOption } from './ragdollOptionSchema.ts'
 import type { JsonSchemaObject, JsonSchemaProperty } from './types.ts'
 
 /** One property for each compile job field (`JOB_FIELDS`), no more and no fewer. */
@@ -88,8 +90,8 @@ const properties: Record<JobField, JsonSchemaProperty> = {
  * material options (`responsive`, `materials`) and the voxelized objects (`voxelize`), all in
  * `materialSchema.ts`, the partition's scheme and main grid (`partitionSchema.ts`), the mesh build
  * settings (`meshBuildSchema.ts`), the object settings (`objectSchema.ts`) and the volumetric
- * lightmap's bake (`lightmapBakeSchema.ts`) and the hair strands' ending point
- * (`hairEndingPointSchema.ts`). Built by a call
+ * lightmap's bake (`lightmapBakeSchema.ts`), the hair strands' ending point
+ * (`hairEndingPointSchema.ts`) and the ragdoll (`ragdollOptionSchema.ts`). Built by a call
  * marked pure, as the pieces it reads are: a bundle that never reads the schema drops all of them.
  */
 export const COMPILER_OPTIONS_SCHEMA: JsonSchemaObject = /* @__PURE__ */ (() => ({
@@ -111,6 +113,7 @@ export const COMPILER_OPTIONS_SCHEMA: JsonSchemaObject = /* @__PURE__ */ (() => 
     [LIGHTMAP_BAKE_FIELD]: lightmapBake,
     [HAIR_STRANDS_ENDING_POINT_FIELD]: hairEndingPoint,
     [HAIR_STRANDS_GROUPS_FIELD]: hairGroups,
+    [RAGDOLL_FIELD]: ragdollOption,
   },
   required: ['source', 'cache', 'resourceBaseUrl'] satisfies JobField[],
   additionalProperties: false,

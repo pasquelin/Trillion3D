@@ -68,6 +68,7 @@ pub(crate) fn options(source: PathBuf, cache: PathBuf) -> Options {
         object_settings: crate::ObjectSettings::read(None),
         lightmap_bake: crate::LightmapBakeOptions::read(None),
         hair_strands: crate::HairOptions::read(None, None),
+        ragdoll: crate::RagdollOptions::read(None),
         cancelled: Arc::new(AtomicBool::new(false)),
     }
 }

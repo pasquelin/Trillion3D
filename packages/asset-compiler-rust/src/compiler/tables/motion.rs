@@ -60,13 +60,13 @@ struct Channel {
 }
 
 /// A float as the shortest decimal that reads back to the same `f32`.
-fn short(value: f32) -> Value {
+pub(super) fn short(value: f32) -> Value {
     let text = value.to_string();
     json!(text.parse::<f64>().unwrap_or(f64::from(value)))
 }
 
 /// The floats accessor `id` holds, `name` naming it in a refusal.
-fn f32s(g: &Value, bin: &[u8], id: &Value, name: &str) -> Result<Vec<f32>> {
+pub(super) fn f32s(g: &Value, bin: &[u8], id: &Value, name: &str) -> Result<Vec<f32>> {
     accessor(g, bin, required_index(Some(id), name)?, None)?.collect_f32()
 }
 
@@ -76,7 +76,7 @@ fn shorts(values: &[f32]) -> Vec<Value> {
 }
 
 /// The joints of `skin`, as ranks among the document's `nodes` nodes.
-fn joints(skin: &Value, nodes: usize) -> Result<Vec<usize>> {
+pub(super) fn joints(skin: &Value, nodes: usize) -> Result<Vec<usize>> {
     (values(skin, "joints")?.iter())
         .map(|joint| bounded(joint, "skin.joints", nodes))
         .collect()
@@ -84,7 +84,12 @@ fn joints(skin: &Value, nodes: usize) -> Result<Vec<usize>> {
 
 /// The inverse bind matrices of `skin`, whose joints are `joints` — sixteen floats a joint,
 /// column-major —, none for identities; refused when their count is not its joints'.
-fn inverse_binds(g: &Value, bin: &[u8], skin: &Value, joints: usize) -> Result<Option<Vec<f32>>> {
+pub(super) fn inverse_binds(
+    g: &Value,
+    bin: &[u8],
+    skin: &Value,
+    joints: usize,
+) -> Result<Option<Vec<f32>>> {
     let matrices = match skin.get("inverseBindMatrices") {
         Some(id) => Some(f32s(g, bin, id, "skin.inverseBindMatrices")?),
         None => None,

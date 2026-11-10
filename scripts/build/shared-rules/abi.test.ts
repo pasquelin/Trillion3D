@@ -18,6 +18,7 @@ import {
 } from '../../../packages/sdk-core/src/contracts/compilerAbi.ts'
 import { PARTITION_SCHEME_FIELD } from '../../../packages/sdk-core/src/contracts/partitionOptions.ts'
 import { LIGHTMAP_BAKE_FIELD } from '../../../packages/sdk-core/src/contracts/lightmapBakeAbi.ts'
+import { RAGDOLL_FIELD } from '../../../packages/sdk-core/src/contracts/ragdollAbi.ts'
 import {
   HAIR_STRANDS_ENDING_POINT_FIELD,
   HAIR_STRANDS_GROUPS_FIELD,
@@ -64,6 +65,7 @@ test('the compiler reads the job fields, scopes and simplifications the schema n
       LIGHTMAP_BAKE_FIELD,
       HAIR_STRANDS_ENDING_POINT_FIELD,
       HAIR_STRANDS_GROUPS_FIELD,
+      RAGDOLL_FIELD,
     ].sort(),
   )
   assert.deepEqual(words(rust, 'pub const SCOPES'), [...ASSET_SCOPES])

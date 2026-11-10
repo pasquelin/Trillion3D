@@ -16,6 +16,7 @@ import type { MeshBuildOption } from './meshBuildOptions.ts'
 import type { HairEndingPointOption } from './hairEndingPointOptions.ts'
 import type { HairGroupsOption } from './hairGroupsOptions.ts'
 import type { LightmapBakeOption } from './lightmapBakeAbi.ts'
+import type { RagdollOption } from './ragdollAbi.ts'
 import type {
   DrawDistanceSettings,
   ObjectSettings,
@@ -224,6 +225,17 @@ export interface CompilerEvent {
    *  does); a setting left out follows the project's, as does a group not named (`resolveHairGroups`).
    *  Left out, every group follows the project; the cache key unchanged. */
   hairGroups?: HairGroupsOption
+  /** The ragdoll fitted to a skinned model, as Unreal's Create Physics Asset makes one — a capsule
+   *  a bone that counts, its swing-twist joint to its parent part with limits by its role, its mass
+   *  —, written into the scene tables and read as `model.skeleton.ragdoll`: `true` every default,
+   *  `false` none, or `{ minBoneSize, minWeldSize, minVertices, vertexWeight, bodyForAll,
+   *  radiusPercentile, mass }` — the size in metres under which a bone joins its parent (0.07), the
+   *  one under which it is passed over (0.000001), the fewest vertices of a part (8), whether a
+   *  vertex counts for its `'dominant'` bone or `'any'` weighting it, whether every bone makes a
+   *  part (`false`), the share of a part's vertices its radius reaches (0.9) and the kilograms of
+   *  a body 1.8 m tall (75) (`resolveRagdoll`). @defaultValue none: every default, the cache key
+   *  unchanged */
+  ragdoll?: RagdollOption
   /** Stops the job when aborted. */ signal?: AbortSignal
   /** Called on each event. */
   onProgress?: (event: CompilerEvent & Partial<PreparationProgress>) => void
@@ -353,6 +365,7 @@ export interface BatchJob extends Pick<
   | 'lightmapBake'
   | 'hairEndingPoint'
   | 'hairGroups'
+  | 'ragdoll'
 > {
   /** Its name. */ id?: string
   /** The source file. */ source: string

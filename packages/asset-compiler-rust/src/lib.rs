@@ -95,6 +95,9 @@ pub struct Options {
     /// The hair strands' settings (`hairEndingPoint`, `HairOptions::read`): the reference's when the
     /// job names none; `Err` with the job's refusal when they do not read.
     pub hair_strands: std::result::Result<HairOptions, String>,
+    /// The ragdoll fitted to a skinned model (`ragdoll`, `RagdollOptions::read`): the defaults when
+    /// the job names none; `Err` with the job's refusal when it does not read.
+    pub ragdoll: std::result::Result<RagdollOptions, String>,
     pub cancelled: Arc<AtomicBool>,
 }
 fn check(o: &Options) -> Result<()> {
@@ -118,7 +121,7 @@ use compiler::accessor::types::*;
 pub use compiler::args::{
     job_options, machine_threads, parse_compiler_args, positive, HairOptions, Hlod, HlodBuilder,
     HlodLayer, HlodLodSelection, JobDefaults, LightmapBakeOptions, MaterialOptions,
-    MeshBuildOptions, ObjectSettings, PartitionGrid, VoxelizeOptions, ID_FIELD,
+    MeshBuildOptions, ObjectSettings, PartitionGrid, RagdollOptions, VoxelizeOptions, ID_FIELD,
 };
 use compiler::build::progress::with_ratio;
 pub use compiler::build::{compile, list_nodes};

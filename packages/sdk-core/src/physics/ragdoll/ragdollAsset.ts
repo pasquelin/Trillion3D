@@ -6,8 +6,10 @@
  * ragdoll from them (`JPH::RagdollSettings`, one swing-twist constraint a joint).
  *
  * Frames: a part's capsule and joint stand in its bone's frame at rest (`ModelBone`, the rest pose
- * the model's skeleton keeps), in metres; angles in radians. The contract the compiler writes and
- * the physics reads: both sides change it together.
+ * the model's skeleton keeps), in metres; angles in radians. That frame is the bone's position and
+ * turn in the model at rest without its scale, in metres at model scale 1; the model's own scale
+ * applies on top. The contract the compiler writes and the physics reads: both sides change it
+ * together.
  */
 
 /** Three numbers: a point or a direction. */

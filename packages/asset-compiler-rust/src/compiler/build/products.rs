@@ -89,7 +89,7 @@ fn stage_tables(
                 o.partition_grid()?,
                 o.object_settings()?,
             ),
-            o.materials()?,
+            (o.materials()?, o.ragdoll()?.settings()),
         ),
         (source, &placement.world, mesh_map, parents),
         paged,

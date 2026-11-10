@@ -111,6 +111,7 @@ export type {
   PartitionHlodLayerGrid,
 } from '../../sdk-core/src/contracts/partitionGridOptions.ts'
 export type { PartitionSchemeOption } from '../../sdk-core/src/contracts/partitionOptions.ts'
+export type { RagdollOption, RagdollWire } from '../../sdk-core/src/contracts/ragdollAbi.ts'
 export type {
   RulesByField,
   SettingOptions,

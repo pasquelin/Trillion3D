@@ -12,11 +12,24 @@ import type { PageCache } from '../../../geometry/streaming/pageCache.ts'
 import { createPageStreamer } from '../../../geometry/streaming/pageStreamer.ts'
 import { loadImportedLights } from '../../../lighting/importedLights.ts'
 import { loadPreparedScene } from '../../../scene/drive/loadScene.ts'
+import type { ExplorerScene } from '../../prepare.ts'
 import { loadClusterManifest } from '../../../scene/manifestRead.ts'
-import { keepLights, keepWorldRoots, LoadedModel } from './loadedModel.ts'
+import { keepLights, keepWorldRoots, LoadedModel, type ModelRecord } from './loadedModel.ts'
 import type { ModelCell } from './modelCellRead.ts'
 import type { TablePartition } from '../../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { plannedFiles } from './modelFiles.ts'
+
+/** The record of a model whose manifest `head` names and whose loader read `scene`, and the world
+ *  roots the scene opened, which the model keeps apart: the ragdoll the scene tables carry moves
+ *  onto the record (`ModelRecord.ragdoll`, left out for none), the framing buffer is the
+ *  session's.
+ *  @internal */
+export function modelRecord(head: Omit<ModelRecord, 'scene' | 'ragdoll'>, scene: ExplorerScene) {
+  const { worldRoots, ragdoll, ...shown } = scene
+  const record: ModelRecord = { ...head, scene: { ...shown, framingLot: null } }
+  if (ragdoll) record.ragdoll = ragdoll
+  return { record, worldRoots }
+}
 
 /** @internal What `partition`'s root — a model's, its tables beside `base` — tells of its one
  *  cell: its one index page to read, or why it streams by cells; none for a model with no
@@ -103,15 +116,9 @@ export async function loadModel(manifestUrl: string, options: ModelReading): Pro
     loadImportedLights(base, signal, meter),
   ]).finally(() => queue.dispose())
   meter.settle()
-  const { worldRoots, ...shown } = scene
-  const model = new LoadedModel({
-    manifestUrl,
-    metadataUrl,
-    base,
-    metadata,
-    scene: { ...shown, framingLot: null },
-    ...(cell && { cell }),
-  })
+  const head = { manifestUrl, metadataUrl, base, metadata, ...(cell && { cell }) }
+  const { record, worldRoots } = modelRecord(head, scene)
+  const model = new LoadedModel(record)
   keepWorldRoots(model, worldRoots)
   keepLights(model, imported.lights)
   return model

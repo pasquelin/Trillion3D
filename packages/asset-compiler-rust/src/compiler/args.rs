@@ -1,3 +1,4 @@
+use crate::compiler::tables::ragdoll::abi::{RAGDOLL_FIELD, RAGDOLL_OPTION};
 use crate::hair_strands::abi::{
     HAIR_STRANDS_ENDING_POINT_FIELD, HAIR_STRANDS_ENDING_POINT_OPTION, HAIR_STRANDS_GROUPS_FIELD,
     HAIR_STRANDS_GROUPS_OPTION,
@@ -25,6 +26,7 @@ pub(crate) mod mesh_build;
 pub(crate) mod name_match;
 pub(crate) mod objects;
 mod partition;
+mod ragdoll;
 pub(crate) mod reader;
 mod texture_formats;
 mod usage;
@@ -37,6 +39,8 @@ pub use mesh_build::MeshBuildOptions;
 pub use objects::ObjectSettings;
 pub(crate) use partition::{GridSettings, SquareSettings};
 pub use partition::{PartitionGrid, PartitionScheme, StreamBounds};
+pub use ragdoll::RagdollOptions;
+pub(crate) use ragdoll::RagdollSettings;
 pub use voxelize::VoxelizeOptions;
 
 /// Job fields the command line gives as numbers.
@@ -77,8 +81,8 @@ pub const ID_FIELD: &str = "id";
 /// command line: the HLOD, the scene's temporal anti-aliasing, the responsive objects, the
 /// settings by material name, the voxelized objects, the partition's scheme and main grid or its
 /// several grids, the mesh build settings, each object's settings, the volumetric lightmap's
-/// bake and the hair strands' ending point and groups.
-const JSON_OPTIONS: [(&str, &str); 13] = [
+/// bake, the hair strands' ending point and groups, and the ragdoll.
+const JSON_OPTIONS: [(&str, &str); 14] = [
     (HLOD_OPTION, HLOD_FIELD),
     (TEMPORAL_AA_OPTION, TEMPORAL_AA_FIELD),
     (RESPONSIVE_OPTION, RESPONSIVE_FIELD),
@@ -95,6 +99,7 @@ const JSON_OPTIONS: [(&str, &str); 13] = [
         HAIR_STRANDS_ENDING_POINT_FIELD,
     ),
     (HAIR_STRANDS_GROUPS_OPTION, HAIR_STRANDS_GROUPS_FIELD),
+    (RAGDOLL_OPTION, RAGDOLL_FIELD),
 ];
 
 /// Whether `key` is a field a job names as JSON.
@@ -164,6 +169,7 @@ pub fn job_options(
             job.get(HAIR_STRANDS_ENDING_POINT_FIELD),
             job.get(HAIR_STRANDS_GROUPS_FIELD),
         ),
+        ragdoll: RagdollOptions::read(job.get(RAGDOLL_FIELD)),
         cancelled,
     })
 }

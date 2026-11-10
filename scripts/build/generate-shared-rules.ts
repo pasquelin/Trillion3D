@@ -39,6 +39,7 @@ import { physicsLayoutHeader } from './shared-rules/layout.ts'
 import { physicsCookRulesRust } from './shared-rules/physicsCook.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { pageEncoderAbiTs, pageFormatTs, runtimeCutAbiTs } from './shared-rules/pageFormat.ts'
+import { ragdollAbiRust } from './shared-rules/ragdoll.ts'
 import { rayTracingAbiRust } from './shared-rules/rayTracing.ts'
 import { waveModelHeader, waveTermsWgsl } from './shared-rules/waves.ts'
 
@@ -79,6 +80,7 @@ const outputs: Record<string, () => string> = {
   'packages/asset-compiler-rust/src/hair_strands/abi.rs': hairStrandsAbiRust,
   'packages/asset-compiler-rust/src/displace/abi.rs': displacementBakeAbiRust,
   'packages/asset-compiler-rust/src/volumetric_lightmap/bake/abi.rs': lightmapBakeAbiRust,
+  'packages/asset-compiler-rust/src/compiler/tables/ragdoll/abi.rs': ragdollAbiRust,
   'packages/asset-compiler-rust/src/hlod/flatten/bake/gpu/frame.wgsl': bakeFrameWgsl,
   'packages/sdk-browser/src/session/host/familyLoadFailedId.ts': familyLoadFailedId,
   'packages/sdk-core/src/llm/materialNodeDescriptions.ts': materialNodeDescriptionsTs,
