@@ -14,6 +14,35 @@ import { bufferOf, stepImage, type State } from './liveShadingState.ts'
 import { fitAvsmResolution } from './volumetricShadow/avsmBlockPlan.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
+/** The volumes placed in the image, as their shadows read them. */
+type ShadowPlaced = readonly {
+  toWorld: ArrayLike<number>
+  centre: readonly number[]
+  extent: readonly number[]
+}[]
+
+/** The resolution of the maps' faces: the setting's, halved where the maps keep lists of samples
+ *  until their lists and blocks fit the device's largest binding. */
+function shadowResolution(
+  device: GPUDevice,
+  settings: (field: HeterogeneousVolumeField) => number,
+  lights: ReturnType<typeof shadowLightsOf>,
+  adaptive: boolean,
+) {
+  const requested = settings('heterogeneousVolumesShadowsResolution')
+  // The voxel grids' shadows are lists of samples too, whichever map they are kept in.
+  const listed = adaptive || settings('heterogeneousVolumesShadowsPipeline') === 1
+  return listed
+    ? fitAvsmResolution(
+        requested,
+        lights.map((light) => light.faces),
+        avsmSettingsOf(settings).maxSampleCount,
+        device.limits.maxStorageBufferBindingSize,
+        2 + Math.max(maxOf(lights.map((light) => light.slice)), 0),
+      )
+    : requested
+}
+
 /** What one image holds for the maps of the volumes' shadows: the lights that have one, the size of their faces, how to reach the
  *  uniform and the images of a light, the count of volumes built into each, and the binding of a pass that builds none. The
  *  uniforms are written here (`placed` is given in the `shadows` phase only). */
@@ -21,13 +50,7 @@ export function shadowSetup(
   held: State,
   device: GPUDevice,
   rt: WebgpuPagesRuntime,
-  placed:
-    | readonly {
-        toWorld: ArrayLike<number>
-        centre: readonly number[]
-        extent: readonly number[]
-      }[]
-    | undefined,
+  placed: ShadowPlaced | undefined,
   settings: (field: HeterogeneousVolumeField) => number,
   beerFormat: GPUTextureFormat,
   /** Whether the device can bind the program that builds the adaptive map for every volume placed; else the maps are the Beer maps. */
@@ -40,18 +63,7 @@ export function shadowSetup(
       : []
   // The adaptive maps keep samples a texel: their resolution is halved until their lists and blocks fit the device's largest binding.
   const adaptive = adaptiveFits && settings('heterogeneousVolumesShadowsType') === 0
-  const requested = settings('heterogeneousVolumesShadowsResolution')
-  // The voxel grids' shadows are lists of samples too, whichever map they are kept in.
-  const listed = adaptive || settings('heterogeneousVolumesShadowsPipeline') === 1
-  const resolution = listed
-    ? fitAvsmResolution(
-        requested,
-        lights.map((light) => light.faces),
-        avsmSettingsOf(settings).maxSampleCount,
-        device.limits.maxStorageBufferBindingSize,
-        2 + Math.max(maxOf(lights.map((light) => light.slice)), 0),
-      )
-    : requested
+  const resolution = shadowResolution(device, settings, lights, adaptive)
   const uniformOf = (rank: number) =>
     bufferOf(
       held,
