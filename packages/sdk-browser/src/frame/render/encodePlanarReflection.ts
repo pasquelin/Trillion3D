@@ -19,6 +19,7 @@ import {
   type WebgpuView,
 } from '../backend/state/view.ts'
 import { viewRenderer } from '../backend/state/viewRenderer.ts'
+import { taaRenderProjection } from '../../post/taa/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { screenSpaceFrameInputs } from '../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
@@ -115,6 +116,7 @@ function createHeld(
   const plane = planarPlane(reflection)
   setViewSet(camera, plane, reflection.hidden)
   const jitter = createLentJitter()
+  const drawnView = { world: camera.matrix.elements, projection: new Float64Array(16), near: 0 }
   const view = createWebgpuView(1, 1, {
     role: VIEW_ROLE.planarReflection,
     scale: createViewScale(1, rt.views.main.scale),
@@ -122,7 +124,6 @@ function createHeld(
     overrides: mirroredOverrides((encoder, lit, drawn, allocated, depth) => {
       const held = state.held.get(id)
       if (!held) return
-      const cam = rt.run.gate.cam
       encodePlanarPrefilter(
         device,
         encoder,
@@ -130,7 +131,7 @@ function createHeld(
         held.gpu,
         held.reflection,
         held.plane,
-        cam,
+        drawnMirrorView(rt, rt.run.gate.cam, drawnView),
         lit,
         depth,
         drawn,
@@ -152,6 +153,23 @@ function createHeld(
     failed: false,
     jitter,
   }
+}
+
+/**
+ * The mirrored camera `cam` as its image is drawn, into `into`: its world matrix and near, and its projection shifted by the jitter the view is lent
+ * (`taaRenderProjection`, `followMainJitter`), so the composite reads each point where the image placed it — the unshifted projection would add the
+ * image's shift to the one the main view's point already carries. Jitter leaves the projection's scales, which the prefilter reads, as they are.
+ * @internal
+ */
+export function drawnMirrorView(
+  rt: WebgpuPagesRuntime,
+  cam: EngineCamera,
+  into: { world: ArrayLike<number>; projection: Float64Array; near: number },
+) {
+  into.world = cam.world
+  into.near = cam.near
+  taaRenderProjection(rt, cam, into.projection)
+  return into
 }
 
 /**

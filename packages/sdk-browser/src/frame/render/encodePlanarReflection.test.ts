@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import { createLentJitter, NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
-import { followMainJitter } from './encodePlanarReflection.ts'
+import { drawnMirrorView, followMainJitter } from './encodePlanarReflection.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { originCamera, pixelOf } from '../../post/taa/renderPixel.fixture.ts'
 
@@ -47,4 +47,27 @@ test('the mirrored view takes the main view’s lent offset in its own pixels, i
     'the main view steady, the mirror too',
   )
   assert.equal(broken.length, 2)
+})
+
+test('the composite reads the mirrored image through the projection it was drawn with: a point lands where the shifted image placed it', () => {
+  const { rt, lent, held } = runtime()
+  const cam = originCamera()
+  const point = [0.3, -0.2, -0.5, 1]
+  lent.offset.set([0.25, -0.375])
+  lent.grid.set([8, 4])
+  followMainJitter(rt, held, [6, 3])
+  const into = { world: [] as ArrayLike<number>, projection: new Float64Array(16), near: 0 }
+  const read = drawnMirrorView(rt, { ...cam, world: new Float64Array(16), near: 0.1 }, into)
+  // The camera at the origin: its view is the identity, so the composite's read is its projection's.
+  assert.deepEqual(
+    pixelOf(read.projection, point, 6, 3),
+    pixelOf(taaRenderMatrix(rt, cam), point, 6, 3),
+  )
+  assert.notDeepEqual(pixelOf(read.projection, point, 6, 3), pixelOf(cam.projection, point, 6, 3))
+  assert.deepEqual(
+    [read.projection[0], read.projection[5]],
+    [cam.projection[0], cam.projection[5]],
+    'the scales the prefilter reads',
+  )
+  assert.equal(read.near, 0.1)
 })
