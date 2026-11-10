@@ -17,6 +17,8 @@ import type {
 } from '../../../sdk-core/src/contracts/compilerJob.ts'
 import { clampLowWins } from '../../../math/src/scalar/reals.ts'
 import { readCompiledManifest } from '../../../sdk-core/src/manifest/compiled.ts'
+import type { RagdollAsset } from '../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import { readTableRagdoll } from '../../../sdk-core/src/scene/core/tableRagdoll.ts'
 import { createDeferred } from '../../../sdk-core/src/runtime/deferred.ts'
 import {
   CANCEL_GRACE_MS,
@@ -24,6 +26,7 @@ import {
   compilationResult,
   compilerOutcome,
   compilerStreams,
+  fitRagdollFlag,
   listArguments,
   prepareArguments,
   readyAnswer,
@@ -249,4 +252,20 @@ export async function listNodesInPage(
     listArguments(...pageJob(source, options), engineError),
   )
   return { ...readyAnswer(answer, engineError), files }
+}
+
+/** A ragdoll's fit (`FIT_RAGDOLL_OPTION`), the compile's own (`ragdoll.refit`, `ragdoll.fitPart`):
+ *  the job's answer, its ragdoll read as the tables' is (`readTableRagdoll`) — `null` for none —,
+ *  and the cache folder; the bones of the node ranks `forced` made parts too. */
+export async function fitRagdollInPage(
+  source: BrowserSource,
+  options: BrowserListOptions,
+  forced: readonly number[],
+): Promise<{ ragdoll: RagdollAsset | null } & Pick<BrowserCompilation, 'files'>> {
+  const { answer, files } = await answerInPage<{ status: 'ready'; ragdoll: unknown }>(
+    source,
+    options,
+    () => listArguments(...pageJob(source, options), engineError, fitRagdollFlag(forced)),
+  )
+  return { ragdoll: readTableRagdoll(readyAnswer(answer, engineError).ragdoll), files }
 }

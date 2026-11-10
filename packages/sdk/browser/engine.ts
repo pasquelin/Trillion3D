@@ -183,7 +183,11 @@ export { pose } from '../../sdk-browser/src/api/poseFamily.ts'
 export type { PosedWorld } from '../../sdk-browser/src/api/poseFamily.ts'
 export { probeWorldDevice } from '../../sdk-browser/src/api/capability/worldReady.ts'
 export { ragdoll } from '../../sdk-browser/src/api/ragdollFamily.ts'
-export type { RagdollCalls } from '../../sdk-browser/src/api/ragdollFamily.ts'
+export type {
+  RagdollCalls,
+  RagdollFitOptions,
+  RagdollPartFitOptions,
+} from '../../sdk-browser/src/api/ragdollFamily.ts'
 export type {
   Ragdoll,
   RagdollEvent,

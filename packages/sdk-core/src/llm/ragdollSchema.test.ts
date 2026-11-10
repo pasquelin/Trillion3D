@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
+import { ragdollOption } from './ragdollOptionSchema.ts'
 import type { RagdollPart } from '../physics/ragdoll/ragdollAsset.ts'
 import {
   boundedReflex,
   RAGDOLL_CONTROLS,
   RAGDOLL_EVENTS,
+  RAGDOLL_GUIDE_COLOURS,
   RAGDOLL_PART_BOUNDS,
   RAGDOLL_REFLEXES,
 } from '../physics/ragdoll/ragdollSpec.ts'
@@ -106,4 +108,12 @@ test('the schema gives every reflex its bounds and default, every event, the get
   }
   assert.deepEqual(on.event.enum, RAGDOLL_EVENTS)
   assert.deepEqual(Object.keys(getUpClips), ['faceUp', 'faceDown'])
+})
+
+test("the schema gives the settings a ragdoll is fitted with and its guides' colours", () => {
+  const { fit, guides } = RAGDOLL_SCHEMA
+  assert.deepEqual(fit.ragdoll.anyOf, ragdollOption.anyOf, "a compile's ragdoll option")
+  assert.deepEqual(Object.keys(guides), Object.keys(RAGDOLL_GUIDE_COLOURS))
+  for (const [name, colour] of Object.entries(RAGDOLL_GUIDE_COLOURS))
+    assert.equal(guides[name as keyof typeof guides].default, colour, name)
 })

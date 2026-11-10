@@ -5,10 +5,12 @@
  * `DEFAULT_PHYSICS_BUDGET`), as `SKY_SCHEMA` and `STRUCTURED_FIELDS_SCHEMA` publish theirs.
  */
 import type { JsonSchemaProperty } from './types.ts'
+import { ragdollOption } from './ragdollOptionSchema.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
 import {
   RAGDOLL_CONTROLS,
   RAGDOLL_EVENTS,
+  RAGDOLL_GUIDE_COLOURS,
   RAGDOLL_MODES,
   RAGDOLL_PART_BOUNDS,
   RAGDOLL_REFLEXES,
@@ -120,9 +122,20 @@ const PART: Record<string, JsonSchemaProperty> = {
   },
 }
 
+/** A colour of the guides (`RAGDOLL_GUIDE_COLOURS`) meaning `description`. */
+const guideColour = (
+  name: keyof typeof RAGDOLL_GUIDE_COLOURS,
+  description: string,
+): JsonSchemaProperty => ({
+  type: 'string',
+  default: RAGDOLL_GUIDE_COLOURS[name],
+  description: `${description} A colour: a CSS name or #rrggbb.`,
+})
+
 /** The schema of a ragdoll: its asset's part and joint, its controls, a part's controls, a
- *  recovery, its reflexes and the clips it gets up by, the events it tells, and the physics budget
- *  of ragdolls simulated at once. */
+ *  recovery, its reflexes and the clips it gets up by, the events it tells, the settings it is
+ *  fitted with at run time, its guides' colours, and the physics budget of ragdolls simulated at
+ *  once. */
 export const RAGDOLL_SCHEMA = {
   part: PART,
   ragdoll: {
@@ -131,7 +144,7 @@ export const RAGDOLL_SCHEMA = {
       enum: RAGDOLL_MODES,
       default: 'animated',
       description:
-        "'animated': kinematic, its parts follow the animation and push what they meet; 'active': driven toward the animation by its muscles and its hold, it reacts to hits and still looks animated; 'limp': a plain ragdoll.",
+        "'animated': kinematic, its parts follow the animation and push what they meet; 'active': driven toward the animation by its muscles and its hold, it reacts to hits and still looks animated; 'limp': a plain ragdoll. Set 'animated' from another, it is back on the animation at once, its bodies put there still, a paused world's too: the Physics Asset editor's simulation stop.",
     },
     strength: control(
       'strength',
@@ -203,6 +216,25 @@ export const RAGDOLL_SCHEMA = {
       description:
         "What a ragdoll tells: 'stumbled' a step to catch its balance (once a stagger), 'lostBalance', 'braced' a hand on the ground in its fall, 'fallen' its root below half its standing height, 'settled' every part at rest, 'gotUp' up again after its get-up.",
     },
+  },
+  fit: {
+    ragdoll: {
+      ...ragdollOption,
+      description:
+        "The settings ragdoll.refit and ragdoll.fitPart fit with, a compile's ragdoll option: the compiler itself fits the model's sources in the page, the very rules of a compile. fitPart makes its bone a part whatever its size or name, from the vertices it holds and those of the bones below it that hold none, as Unreal's editor adds a body to a bone.",
+    },
+  },
+  guides: {
+    capsule: guideColour('capsule', "Each part's capsule (helper.ragdoll)."),
+    joint: guideColour('joint', "Each joint's swing cone, on its parent part."),
+    selected: guideColour(
+      'selected',
+      'The capsule or cone shown selected (guides.select): Unreal’s editor selection colour.',
+    ),
+    hovered: guideColour(
+      'hovered',
+      'The capsule or cone under the pointer (guides.hover) unless it is the one selected.',
+    ),
   },
   budget: {
     ragdolls: {

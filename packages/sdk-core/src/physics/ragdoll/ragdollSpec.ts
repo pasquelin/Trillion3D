@@ -77,6 +77,16 @@ export const RAGDOLL_EVENTS = [
   'gotUp',
 ] as const
 
+/** The colours a ragdoll's guides are drawn in by default (`helper.ragdoll`,
+ *  `RagdollHelperColours`): the capsules orange, the joints' cones sky blue, the one selected in
+ *  Unreal's editor selection blue, the one hovered in the yellow of a hovered handle. */
+export const RAGDOLL_GUIDE_COLOURS = {
+  capsule: '#ff8800',
+  joint: '#00ccff',
+  selected: '#18a0fb',
+  hovered: '#ffff00',
+} as const
+
 /** Seconds a ragdoll at rest waits before it gets up, by `1 - getUp` of it: none at 1. */
 export const GET_UP_WAIT = 2
 
