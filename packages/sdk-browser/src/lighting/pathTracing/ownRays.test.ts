@@ -1,22 +1,21 @@
 // The path tracer traces the scene whatever the surface cache does, as Unreal's path tracer traces the ray tracing scene whatever
 // Lumen does (`ownRays.ts`): a world whose surface cache holds no card is path traced, and one whose surface cache lights is path
-// traced at every image through one trace, the tracer's own, the lighting making none for it.
+// traced at every image through one trace, the tracer's own, the lighting making none for it — cut by the graph masks the world's
+// materials hold, on a device that binds no more than WebGPU's four storage textures a stage.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { Light } from '../../../../sdk-core/src/world/light/light.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { engineWorld } from '../../session/world/engineWorld.fixture.ts'
 import { running } from '../../session/world/restyle.fixture.ts'
 import { SCENE_TRACE_PARAMS } from '../rays/sceneTrace/sceneTraceWgsl.ts'
 
-/** A world drawing a floor under a sun, on a device that binds the accumulation's five storage textures, as a browser's does. */
-async function litFloor(t: Parameters<typeof engineWorld>[0]) {
-  const limits = { ...BACKEND.limits, maxStorageTexturesPerShaderStage: 8 }
-  const world = engineWorld(t, undefined, { ...BACKEND, limits })
-  const floor = object.mesh(geometry.box(4, 0.1, 4), material.meshStandard())
+/** A world drawing a floor under a sun, wearing `worn`, on a device left at WebGPU's limits: four storage textures a stage. */
+async function litFloor(t: Parameters<typeof engineWorld>[0], worn = material.meshStandard()) {
+  const world = engineWorld(t)
+  const floor = object.mesh(geometry.box(4, 0.1, 4), worn)
   world.scene.add(floor, new Light('directional', { intensity: 3 }))
   await running(world, () => world.draws(floor))
   return world
@@ -85,4 +84,19 @@ test("a view no more path traced gives the tracer's own trace back", async (t) =
     made.filter((buffer) => !world.gpu.destroyed.includes(buffer)),
     [],
   )
+})
+
+test("the tracer's own trace cuts by the graph masks the world's materials hold", async (t) => {
+  const graph = material.graph('surface')
+  graph.output('opacityMask', graph.channel(graph.vectorParameter('cut', [0.6, 0, 0, 0]), 'r'))
+  const world = await litFloor(t, material.meshStandard({ graph }))
+  world.runtime.explorer!.setPathTracing('pathTracing', true)
+  // The trace's kernels made over the rasters' graph masks: their program cuts by the mask graph.
+  const cut = () =>
+    world.gpu.computePipelines.some(({ compute: { module } }) => {
+      const { label, code } = module as unknown as GPUShaderModuleDescriptor
+      return !!label?.startsWith('Trillion3D path tracer trace') && code.includes('maskGraphValue')
+    })
+  await running(world, () => passes(world).includes('Trillion3D path tracer sample') && cut())
+  assert.deepEqual(world.said.failed, [])
 })
