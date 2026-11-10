@@ -1,8 +1,9 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { PAUSE_MS } from './refreshClock.ts'
 
-/** The span of drawn frames the pace is judged over, ms: Swappy's `FRAME_DURATION_SAMPLE_SECONDS`,
- *  the frame pacer the reference ships for its Android RHIs (`AndroidPlatformFramePacer.cpp`). */
+/** The span of drawn frames the pace is judged over, ms: `FRAME_DURATION_SAMPLE_SECONDS` of
+ *  Swappy, the frame pacer the reference ships for its Android RHIs
+ *  (`ThirdParty/GoogleGameSDK/gamesdk/games-frame-pacing/common/SwappyCommon.h`). */
 const SAMPLE_MS = 2000
 /** What a frame's cost is given beside its own work to be shown on time, ms (`FRAME_MARGIN`). */
 const FRAME_MARGIN_MS = 1
@@ -50,13 +51,16 @@ function slide(ring: Ring, now: number) {
 const newest = (ring: Ring) => ring.at[(ring.first + ring.count - 1) % CAPACITY]
 
 /**
- * THE LOOP'S AUTOMATIC FRAME PACE, the reference's frame pacer on a vsync display (Swappy's auto
- * swap interval, `SwappyCommon::updateSwapInterval`): the fewest refreshes a drawn frame spans by
- * what the frames cost, so that a scene the device cannot draw on every refresh is drawn on every
- * `interval`-th one, each image shown for the same time, rather than as fast as the device takes
- * them — two images begun a refresh apart and shown three apart, the world's time stepping by
- * one refresh and then by several: the motion jerks. One frame a pace is also one frame on the
- * device: the next is begun once the last can be shown, never queued behind it.
+ * THE LOOP'S AUTOMATIC FRAME PACE, Swappy's automatic swap interval
+ * (`SwappyCommon::updateSwapInterval`). The reference presents on a whole number of refreshes its
+ * game names (`rhi.SyncInterval`, `FPlatformRHIFramePacer::SetFramePace`) and turns Swappy's choice
+ * off for it; a page names no pace beside its cap, so the engine takes Swappy's: the fewest
+ * refreshes a drawn frame spans by what the frames cost, so that a scene the device cannot draw on
+ * every refresh is drawn on every `interval`-th one, each image shown for the same time, rather
+ * than as fast as the device takes them — two images begun a refresh apart and shown three apart,
+ * the world's time stepping by one refresh and then by several: the motion jerks. One frame a pace
+ * is also one frame on the device: the next is begun once the last can be shown, never queued
+ * behind it.
  *
  * Over the last `SAMPLE_MS` of drawn frames: each frame's cost, the larger of its GPU time and the
  * CPU time of the engine's image — the two overlap, frame n+1 encoded while the GPU runs frame n
