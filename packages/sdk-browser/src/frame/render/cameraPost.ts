@@ -20,28 +20,34 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
 
 /** What a camera's post-process is read from. */
 type PostCamera = Pick<Camera, 'postProcessSettings' | 'postProcessBlendWeight'>
-/** What one camera's view context was made from — the session's context and its settings'
- *  revision, the camera's settings and weight —, and the context. */
+/** One camera's view context: what it was made from — the session's context, the camera's
+ *  settings and weight —, the camera's fields as the view reads them (`over`), blended at the
+ *  settings' revision `epoch` of the session's (`settingsRevision`), and the context. */
 type Made = {
   base: EngineContext
-  epoch: number
-  settings: object
+  settings: Readonly<Record<string, unknown>>
   weight: number
+  over: Record<string, unknown>
+  epoch: number
   context: EngineContext
 }
-/** The view context of each camera, made again when what it was made from moved. */
-const made = new WeakMap<object, Made>()
+/** The view context of each camera, by the session it draws in: made again when the camera's
+ *  settings or weight moved. Keyed by the session's context first, a camera that outlives its
+ *  session holds nothing of it. */
+const made = new WeakMap<EngineContext, WeakMap<object, Made>>()
 
 /**
- * The camera's settings over `base`, as Unreal's `FSceneView::OverridePostProcessSettings` takes
- * them: a number it blends (`LERP_PP`) `weight` of the way from the world's to the camera's, the
- * rest the camera's whole (`SET_PP`, `cameraPostBlendsWhole`); the vignette and sharpening, which
- * the world holds beside its settings, handed on with the weight (`cameraDisplay`).
+ * The camera's settings over `base`, written into `held.over`, as Unreal's
+ * `FSceneView::OverridePostProcessSettings` takes them: a number it blends (`LERP_PP`) `weight` of
+ * the way from the world's to the camera's, the rest the camera's whole (`SET_PP`,
+ * `cameraPostBlendsWhole`); the vignette and sharpening, which the world holds beside its settings,
+ * handed on with the weight (`cameraDisplay`). Its fields are the camera's settings' own, the same
+ * at each blend: nothing is allocated.
  */
-function blended(base: EngineContext, settings: Record<string, unknown>, weight: number) {
+function blend(held: Made) {
   const rules = cameraPostRules(),
-    over: Record<string, unknown> = {},
-    display: CameraDisplay = { weight }
+    { base, settings, weight, over } = held,
+    display = over.cameraDisplay as CameraDisplay
   for (const field in settings) {
     const rule = rules[field]!,
       value = settings[field]
@@ -52,29 +58,52 @@ function blended(base: EngineContext, settings: Record<string, unknown>, weight:
       over[field] = lerp(world as number, value as number, weight)
     }
   }
-  over.cameraDisplay = display
-  return over
+  held.epoch = settingsRevision(base)
 }
 
-/** `base` read through `over`: its fields where `over` names them, `base`'s own otherwise, live;
- *  every write lands on `base` — what a frame or a load it started writes there is the session's. */
-const overlaid = (base: EngineContext, over: Record<string, unknown>) =>
+/** `held.over`'s field `key`: blended again first where a write came since its last blend — the
+ *  world's value it blends from may have moved. */
+function overField(held: Made, key: string) {
+  if (held.epoch !== settingsRevision(held.base)) blend(held)
+  return held.over[key]
+}
+
+/** `base` read through `held.over`: its fields where `over` names them, `base`'s own otherwise,
+ *  live; every write lands on `base` — what a frame or a load it started writes there is the
+ *  session's. */
+const overlaid = (base: EngineContext, held: Made) =>
   new Proxy(base, {
     get: (target, key) =>
-      Object.hasOwn(over, key) ? over[key as string] : Reflect.get(target, key),
-    has: (target, key) => Object.hasOwn(over, key) || Reflect.has(target, key),
-    ownKeys: (target) => [...new Set([...Reflect.ownKeys(target), ...Reflect.ownKeys(over)])],
+      Object.hasOwn(held.over, key) ? overField(held, key as string) : Reflect.get(target, key),
+    has: (target, key) => Object.hasOwn(held.over, key) || Reflect.has(target, key),
+    ownKeys: (target) => [...new Set([...Reflect.ownKeys(target), ...Reflect.ownKeys(held.over)])],
     getOwnPropertyDescriptor: (target, key) =>
-      Object.hasOwn(over, key)
-        ? { value: over[key as string], writable: true, enumerable: true, configurable: true }
+      Object.hasOwn(held.over, key)
+        ? {
+            value: overField(held, key as string),
+            writable: true,
+            enumerable: true,
+            configurable: true,
+          }
         : Reflect.getOwnPropertyDescriptor(target, key),
   })
+
+/** The context of a camera of `settings` and `weight` over `base`, its fields blended. */
+function makeContext(base: EngineContext, settings: Made['settings'], weight: number) {
+  const over: Record<string, unknown> = { cameraDisplay: { weight } satisfies CameraDisplay }
+  const held: Made = { base, settings, weight, over, epoch: NaN, context: base }
+  blend(held)
+  held.context = trackSettings(overlaid(base, held))
+  return held
+}
 
 /**
  * The context the view drawn from `camera` reads its settings in: the session's own, `base`, for a
  * camera with no post-process or a weight of 0 or less — the path as it was, nothing made —, else
- * the camera's settings over it (`blended`), made again once the session's settings, the camera's
- * or its weight moved, the same object meanwhile: what a reading of the view is held against.
+ * the camera's settings over it (`blend`), made again once the camera's settings or its weight
+ * moved, the same object meanwhile: what a reading of the view is held against. A write of the
+ * world's settings leaves it: its readers' stamped readings read it again (`readingDiffers`), its
+ * blend made again at the first read.
  * @internal
  */
 export function cameraContext(base: EngineContext, camera: ViewCamera): EngineContext {
@@ -83,22 +112,18 @@ export function cameraContext(base: EngineContext, camera: ViewCamera): EngineCo
   if (!settings) return base
   const weight = Math.min(1, page.postProcessBlendWeight ?? 1)
   if (!(weight > 0)) return base
-  const epoch = settingsRevision(base),
-    held = made.get(page)
-  if (
-    held?.base === base &&
-    held.epoch === epoch &&
-    held.settings === settings &&
-    held.weight === weight
-  )
-    return held.context
-  const context = trackSettings(overlaid(base, blended(base, settings, weight)))
-  made.set(page, { base, epoch, settings, weight, context })
-  return context
+  let cameras = made.get(base)
+  if (!cameras) made.set(base, (cameras = new WeakMap()))
+  const held = cameras.get(page)
+  if (held?.settings === settings && held.weight === weight) return held.context
+  const next = makeContext(base, settings, weight)
+  cameras.set(page, next)
+  return next.context
 }
 
 /** The drawn view's camera, its context set: the view's held image is broken when it reads another
- *  context than the one it was drawn in — its camera's post-process moved —, never for the first. */
+ *  context than the one it was drawn in — its camera's post-process or weight moved —, never for
+ *  the first; a write of the world's settings breaks nothing here. */
 export function enterCameraContext(rt: WebgpuPagesRuntime, camera: ViewCamera) {
   const context = cameraContext(rt.context, camera),
     view = rt.views.active
