@@ -9,7 +9,7 @@ import { createTaaFilterHistory } from './layers.ts'
 import { createHistoryUpdate } from './historyUpdate.ts'
 import { createHistoryResolve } from './historyResolve.ts'
 import { createTaaAnalysis } from './analysis.ts'
-import type { AnalysisWork } from './levels.ts'
+import type { AnalysisStep, AnalysisWork } from './levels.ts'
 import { createShapeMemo, isUpscaled, sameShape, type HistoryShape } from './historyShape.ts'
 import { createFrameRing, type FrameSlices } from './historyFrames.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
@@ -18,6 +18,7 @@ import { createStandIns } from './frameStandIns.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { defaultExecution, type TaaExecution } from './waveOps.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
+import type { ShadingGridTerms } from './view.ts'
 
 /** The view's uniform and the sampler every group of the pass names. */
 function createViewResources(device: GPUDevice) {
@@ -38,20 +39,22 @@ interface Targets {
   readonly drop: () => void
 }
 
-/** Remakes the targets of `targets` for a history of `shape` and the render targets' `rw × rh`, the
- *  largest a frame is drawn at; the frame state `frame` follows the history. Another render size
- *  at the same history keeps every history. True when a history was reallocated — the
- *  render-resolution ones go with the analysis's targets — and so is gone: the frames the history
- *  keeps are those of the new shape (`FrameRing`). */
+/** Remakes the targets of `targets` for a history of `shape`, the render targets' `rw × rh`, the
+ *  largest a frame is drawn at, and the shading analysis's grid of `step`; the frame state `frame`
+ *  follows the history. Another render size or step at the same history keeps the display's
+ *  history. True when a history was reallocated — the analysis's go with its targets — and so is
+ *  gone: the frames the history keeps are those of the new shape (`FrameRing`). */
 function resizeTargets(
   { history, resolve, analysis, update, drop }: Targets,
   frame: Velocity['frame'],
   shape: HistoryShape,
   rw: number,
   rh: number,
+  step: AnalysisStep,
 ): boolean {
   const kept = !!history.shape && sameShape(history.shape, shape)
-  if (kept && rw === analysis.width && rh === analysis.height) return false
+  if (kept && rw === analysis.width && rh === analysis.height && step === analysis.shape?.step)
+    return false
   // The groups name the render-resolution targets: made again with them.
   update.regroup()
   if (!kept) {
@@ -70,6 +73,7 @@ function resizeTargets(
     field: shape.field,
     antiAlias: shape.antiAlias,
     formats: shape.formats,
+    step,
   })
   return true
 }
@@ -99,8 +103,10 @@ async function createTargets(
     sampler,
     uniform,
   })
-  /** The size the render-resolution histories are allocated at, the uniform's analysis grid. */
+  /** The size the render-resolution targets are allocated at, the uniform's analysis grid. */
   const analysisSize = [0, 0]
+  /** The grid the shading analysis runs on, the uniform's (`writeTaaView`). */
+  const shading: { grid: number[]; step: AnalysisStep } = { grid: [0, 0], step: 2 }
   const drop = () => {
     history.drop()
     update.drop()
@@ -115,20 +121,29 @@ async function createTargets(
     analysis,
     update,
     drop,
-    /** The size the analysis's targets and render-resolution histories are made at. */
+    /** The size the analysis's render-resolution targets are made at. */
     get analysisSize(): readonly number[] {
       analysisSize[0] = analysis.width
       analysisSize[1] = analysis.height
       return analysisSize
     },
+    /** The grid the shading analysis runs on: its targets' size and its step, those it was last made
+     *  for (`resize`), the step 2 before. */
+    get shading(): ShadingGridTerms {
+      const { width, height } = analysis.grid
+      shading.grid[0] = width
+      shading.grid[1] = height
+      shading.step = analysis.shape?.step ?? shading.step
+      return shading
+    },
     /** Bytes of the targets as allocated: what a capture must count beside its own. */
     get bytes() {
       return history.bytes + filterHistory.bytes + analysis.bytes + resolve.bytes
     },
-    /** Remakes the targets for a history of `shape` and the render targets' `rw × rh`: true when a
-     *  history was reallocated (`resizeTargets`). */
-    resize: (shape: HistoryShape, rw: number, rh: number): boolean =>
-      resizeTargets(targets, frame, shape, rw, rh),
+    /** Remakes the targets for a history of `shape`, the render targets' `rw × rh` and the shading
+     *  analysis's grid of `step`: true when a history was reallocated (`resizeTargets`). */
+    resize: (shape: HistoryShape, rw: number, rh: number, step: AnalysisStep): boolean =>
+      resizeTargets(targets, frame, shape, rw, rh, step),
   })
   return targets
 }
@@ -245,11 +260,11 @@ function passMembers(
  * history's size (`historyTargets.ts`, `historyFrames.ts`), one read as the last image's — and,
  * with the resurrection, another as the frame a pixel may be resurrected from — and one written
  * each frame, and, where the history is larger than the display's, the resolve that brings it down
- * to the colour composition reads (`historyResolve.ts`); and the render-resolution
- * histories of the analysis (`analysis.ts`) — the shading history of each frame, the flicker
- * measure —, one of each, read first and written last. The histories follow the display size and
- * the level's percent, the analysis the render targets' (`resize`). The analysis runs over the
- * rendered size, then the history update (`historyUpdate.ts`), a compute dispatch over the history,
+ * to the colour composition reads (`historyResolve.ts`); and the histories of the analysis
+ * (`analysis.ts`) on the grid its shading analysis runs on — the shading history of each frame, the
+ * flicker measure's —, read first and written last. The histories follow the display size and the
+ * level's percent, the analysis the render targets' and its grid's step (`resize`). The analysis
+ * runs over the rendered size, then the history update (`historyUpdate.ts`), a compute dispatch over the history,
  * one program for every render scale (`resolveWgsl.ts`), as `execution` runs it (`waveOps.ts`): the
  * device's wave variants at the reference's defaults where none is given.
  */
@@ -266,6 +281,9 @@ export async function createTemporalAntialiasing(
     ...passMembers(device, velocity, execution, packed, targets, uniform, standIns),
     get analysisSize() {
       return targets.analysisSize
+    },
+    get shading() {
+      return targets.shading
     },
     get historyBytes() {
       return targets.bytes

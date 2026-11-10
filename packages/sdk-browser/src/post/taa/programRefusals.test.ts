@@ -30,7 +30,7 @@ test('a device that refuses the wave programs runs the plain ones', async () => 
   raw.createComputePipeline = refuse(raw.createComputePipeline.bind(device))
   raw.createComputePipelineAsync = async (d) => refuse(raw.createComputePipeline)(d)
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
-  temporal.resize(taaShape(8, 4, 'high'), 8, 4)
+  temporal.resize(taaShape(8, 4, 'high'), 8, 4, 2)
   // An image asks the programs it skips; the next one runs them.
   for (let asked = true; asked;) {
     temporal.encode(device.createCommandEncoder(), taaInputs(), [8, 4], taaSlices())
@@ -66,7 +66,7 @@ test('a device that refuses the programs of the packed formats keeps the core’
     [shape.formats.color, shape.formats.validity, shape.formats.antiAlias],
     ['rgba16float', 'rgba8unorm', 'rgba8uint'],
   )
-  temporal.resize(shape, 8, 4)
+  temporal.resize(shape, 8, 4, 2)
   const formats = (name: string) =>
     textures
       .filter(({ label }) => label?.startsWith(`Trillion3D TAA ${name}`))
@@ -100,10 +100,9 @@ test('the LDR luma is a texture where the device stores to it, a buffer else', (
   const buffer = shapeFor({})
   assert.equal(buffer.formats.luma, 'buffer', 'no tier 1')
   // The byte a texel of the analysis takes for it, in either form, where the level runs the anti-aliaser.
-  for (const { sequence, field, formats } of [buffer, texture])
+  for (const { field, formats } of [buffer, texture])
     assert.equal(
-      analysisBytesPerPixel(sequence, field, true, formats) -
-        analysisBytesPerPixel(sequence, field, false, formats),
+      analysisBytesPerPixel(field, true, formats) - analysisBytesPerPixel(field, false, formats),
       1,
     )
   // The programs: one plain store, no atomic; the anti-aliaser loads the texture.

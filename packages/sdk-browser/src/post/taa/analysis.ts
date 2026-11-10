@@ -1,6 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { FULL_ANALYSIS, type AnalysisWork } from './levels.ts'
+import { FULL_ANALYSIS, analysisStepOf, type AnalysisWork } from './levels.ts'
 import type { TaaInputs } from './inputs.ts'
 import { createAnalysisGroups } from './analysisGroups.ts'
 import { createAnalysisLayouts, fusedVelocityFits } from './analysisLayouts.ts'
@@ -9,6 +9,7 @@ import type { FrameSlices } from './historyFrames.ts'
 import type { TaaExecution } from './waveOps.ts'
 import {
   createAnalysisTargets,
+  gridSizeOf,
   type AnalysisShape,
   type AnalysisTargetViews,
 } from './analysisTargets.ts'
@@ -36,31 +37,36 @@ type FusedDispatch = { pipeline: GPUComputePipeline; group: GPUBindGroup }
  *  group's among the groups of an image (`createAnalysisGroups`) — and its program: the one of
  *  `stages` for a history that `resurrects` where it does, as `run` executes it (`variantOf`): the 16-bit ones of
  *  the shading rejection and the anti-aliaser where it asks them and the device has them, the
- *  rejection's wave ones where the wave is the tile's width; the translucency's steps are those of `reduced` where the layers were
+ *  rejection's wave ones where the wave is the tile's width; the shading rejection's on the grid of
+ *  the work's step (`analysisStepOf`: `fine` on the render texels); the translucency's steps are those of `reduced` where the layers were
  *  drawn smaller than the image. */
 function* stagesOf(
-  { stages, reduced: reducedStage }: Pipelines,
+  { stages, reduced: reducedStage, fine }: Pipelines,
   work: AnalysisWork,
   resurrects: boolean,
   run: TaaExecution,
   reduced: boolean,
 ) {
   const variant = variantOf(run)
+  const step = analysisStepOf(work)
   for (const [at, dispatch] of DISPATCHES.entries()) {
     const { name } = dispatch
     if ((name === 'thin' || name === 'relaxation') && !work.thin) continue
     // The steps that read the translucency read the smaller layers through their own programs (`reducedStagesOf`).
     const stage =
       reduced && (name === 'reject' || name === 'relaxation')
-        ? reducedStage(name, resurrects, variant)
-        : stages[at][Number(resurrects)][variant]
+        ? reducedStage(name, resurrects, variant, step)
+        : name === 'reject' && step === 1
+          ? fine(resurrects, variant)
+          : stages[at][Number(resurrects)][variant]
     yield { at, dispatch, stage }
   }
 }
 
-/** The dispatches of the analysis over `render` texels, each in its compute pass of
- *  `DISPATCHES`, each over its group of `set` at its place (`stagesOf` for the programs); the nearest velocity's
- *  pipeline is `fused`, the one that flattens the motion blur's motion, where it is given. */
+/** The dispatches of the analysis over `render` texels — the shading rejection over its grid's
+ *  (`gridSizeOf`) —, each in its compute pass of `DISPATCHES`, each over its group of `set` at its
+ *  place (`stagesOf` for the programs); the nearest velocity's pipeline is `fused`, the one that
+ *  flattens the motion blur's motion, where it is given. */
 function dispatchAnalysis(
   steps: ComputeRun,
   programs: Pipelines,
@@ -84,9 +90,11 @@ function dispatchAnalysis(
       pass.dispatchWorkgroups(ceilDiv(render[0], FUSED_TILE), ceilDiv(render[1], FUSED_TILE))
       continue
     }
+    const [width, height] =
+      name === 'reject' ? gridSizeOf(render[0], render[1], analysisStepOf(work)) : render
     pass.setPipeline(pipeline)
     pass.setBindGroup(0, set[at])
-    pass.dispatchWorkgroups(ceilDiv(render[0], tile[0]), ceilDiv(render[1], tile[1]))
+    pass.dispatchWorkgroups(ceilDiv(width, tile[0]), ceilDiv(height, tile[1]))
   }
 }
 
@@ -366,18 +374,22 @@ function createMeasureEncoding(
  *    scatters the occluder words and, where the level reprojects by the field, writes each
  *    texel's jacobian and boundary;
  * 2. the history reprojection (`reprojectWgsl.ts`), which dilates the velocity stage's vectors by it
- *    and reads the occluder words: each texel's reprojection word and vector;
+ *    and reads the occluder words: each texel's reprojection word and vector; and the image's colour
+ *    for the passes after the analysis, the scene colour the history update reads and the LDR luma
+ *    the anti-aliaser browses;
  * 3. the thin geometry detection (`thinGeometryWgsl.ts`), which writes the thin geometry history
  *    and this image's mask, where the level runs it (`AnalysisWork`);
- * 4. the shading rejection (`rejectionWgsl.ts`), which brings its histories to this image — the
+ * 4. the shading rejection (`rejectionWgsl.ts`), on the grid of the step the work sets
+ *    (`analysisStepOf`: 2×2 render texels pooled, or the render texels where the thin geometry
+ *    detection runs), which brings its histories to this image — the
  *    shading history of the last image's frame and, where the history resurrects, of the frame a
  *    pixel may be resurrected from, and the flicker history (`analysisHistoriesWgsl.ts`) —, measures
  *    the flicker first (`flickerMeasureWgsl.ts`), where the level rejects by it, writing the flicker
  *    history of this image, rejects each frame's history widened by the flicker's error, decides the
  *    frame each pixel keeps, writes the rejection the history update reads, the shading history
- *    of this image's frame, the LDR luma, the reprojection of the pixels resurrected, and empties
- *    the occluder words for the next image;
- * 5. the spatial anti-aliaser (`spatialAntiAliasingWgsl.ts`), where the level runs one.
+ *    of this image's frame and the reprojection of the pixels resurrected;
+ * 5. the spatial anti-aliaser (`spatialAntiAliasingWgsl.ts`), which empties the occluder words for
+ *    the next image, and where the level runs one browses the edges the rejection asks it on.
  * Its layouts, programs, targets and groups are `analysisLayouts.ts`, `analysisPipelines.ts`,
  * `analysisTargets.ts` and `analysisGroups.ts`.
  */
@@ -410,6 +422,10 @@ export async function createTaaAnalysis(
     },
     get height() {
       return targets.height
+    },
+    /** The size the targets of the grid are made at (`gridSizeOf`). */
+    get grid() {
+      return targets.grid
     },
     /** The views of the targets the history update reads (`TAA_BINDINGS`). */
     get views() {

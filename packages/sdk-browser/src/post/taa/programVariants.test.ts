@@ -159,15 +159,33 @@ test('another execution compiles off the frame, the pass’s own serving meanwhi
   const { device, computePasses } = fakeDevice({ features: ['subgroups'] })
   grantSubgroups(device)
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
-  temporal.resize(taaShape(8, 4, 'high'), 8, 4)
+  temporal.resize(taaShape(8, 4, 'high'), 8, 4, 2)
   await new Promise((done) => setTimeout(done))
   const plain = taaExecutionOf(device, false, 0)
   const modules = () => resolveLabelsOf(computePasses)
   const encoder = device.createCommandEncoder()
-  temporal.encode(encoder, taaInputs(), [8, 4], taaSlices(), false, undefined, true, plain)
+  temporal.encode(
+    encoder,
+    taaInputs(),
+    [8, 4],
+    taaSlices(),
+    false,
+    TAA_LEVEL_KNOBS.high.work,
+    true,
+    plain,
+  )
   assert.deepEqual(modules(), ['TAA_UPDATE false true wave 32'], 'the base serves')
   await new Promise((done) => setImmediate(done))
-  temporal.encode(encoder, taaInputs(), [8, 4], taaSlices(), false, undefined, true, plain)
+  temporal.encode(
+    encoder,
+    taaInputs(),
+    [8, 4],
+    taaSlices(),
+    false,
+    TAA_LEVEL_KNOBS.high.work,
+    true,
+    plain,
+  )
   assert.deepEqual(modules().slice(1), ['TAA_UPDATE false true plain'])
   temporal.dispose()
 })
@@ -195,11 +213,20 @@ test('the 16-bit variants run where the device grants shader floats of 16 bits a
   const { device: kit, computePasses } = fakeDevice({ features: ['shader-f16'] })
   const velocity = createVelocity(kit)
   const temporal = await createTemporalAntialiasing(kit, velocity)
-  temporal.resize(taaShape(8, 4, 'high'), 8, 4)
+  temporal.resize(taaShape(8, 4, 'high'), 8, 4, 2)
   const dispatched = (run: ReturnType<typeof taaExecutionOf>) => {
     computePasses.length = 0
     const encoder = kit.createCommandEncoder()
-    temporal.encode(encoder, taaInputs(), [8, 4], taaSlices(), false, undefined, true, run)
+    temporal.encode(
+      encoder,
+      taaInputs(),
+      [8, 4],
+      taaSlices(),
+      false,
+      TAA_LEVEL_KNOBS.high.work,
+      true,
+      run,
+    )
     return computePasses.flatMap(({ commands }) =>
       commandArgs(commands, 'setPipeline')
         .map(([pipeline]) => (pipeline as { module: { label: string } }).module.label)

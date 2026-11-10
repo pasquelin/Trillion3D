@@ -41,7 +41,7 @@ import { ANALYSIS_HISTORIES_WGSL } from './analysisHistoriesWgsl.ts'
 import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
 import { LUMA_601_WGSL, SPATIAL_ANTI_ALIASER_MIN_LUMINANCE } from './spatialAntiAliasingWgsl.ts'
 import { THIN_COVERAGE_BITS, THIN_MASK_BITS, THIN_RUNS } from './thinGeometryWgsl.ts'
-import { TRANSLUCENCY_WGSL, layersRead } from './translucencyWgsl.ts'
+import { TRANSLUCENCY_WGSL, layersAt, layersRead } from './translucencyWgsl.ts'
 import type { Wave } from './waveOps.ts'
 
 /** The shading rejection's bindings. */
@@ -64,6 +64,7 @@ export const REJECT_SHADING_BINDINGS = {
   resurrectGuide: 19,
   vectors: 20,
   historySampler: 21,
+  nearestSampler: 22,
 } as const
 
 /** The shading rejection of each render texel, what the history update and the spatial anti-aliaser
@@ -200,6 +201,7 @@ const rejectionBindingsText = (guideFormat: GPUTextureFormat) => {
 @group(0) @binding(${B.prevGuide}) var prevGuide:texture_2d<f32>;
 @group(0) @binding(${B.resurrectGuide}) var resurrectGuide:texture_2d<f32>;
 @group(0) @binding(${B.historySampler}) var historySampler:sampler;
+@group(0) @binding(${B.nearestSampler}) var nearestSampler:sampler;
 @group(0) @binding(${B.vectors}) var vectors:texture_2d<u32>;
 @group(0) @binding(${B.marks}) var marks:texture_2d<u32>;
 @group(0) @binding(${B.thin}) var thin:texture_2d<f32>;
@@ -248,7 +250,7 @@ const tileEntryText = (rows: LaneRows, name: string, wave: Wave | undefined) => 
 fn ${name}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) groups:vec3u,@builtin(local_invocation_index) lane:u32${wave ? ',@builtin(subgroup_invocation_id) inSubgroup:u32' : ''}){
  laneX=i32(${wave ? 'inSubgroup' : `lane%${tile}u`});laneRow=i32(lane/${tile}u)*${rows};
  let origin=vec2i(wg.xy)*${REJECT_SHADING_STRIDE}-vec2i(${REJECT_SHADING_OVERSCAN});
- let size=vec2i(view.render.xy);
+ let size=gridSize();
  let scale=view.preExposure.y;
  let most=${wgslF32(LARGEST_SCENE_COLOR)}/scale;`
 }
@@ -261,10 +263,13 @@ const entryHeadText = (
 ) => `${tileEntryText(rows, 'rejectShading', wave)}
  var pixel:array<vec2i,${rows}>;var place:array<vec2i,${rows}>;
  var inner:array<bool,${rows}>;var writes:array<bool,${rows}>;
- var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;var back:array<vec2f,${rows}>;
+ var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;
+ var closest:array<vec2i,${rows}>;var back:array<vec2f,${rows}>;
  var relax:array<${F},${rows}>;`
 
-/** Each texel of the tile loaded once. */
+/** Each texel of the tile loaded once, a grid texel's quad pooled (`analysisGridWgsl.ts`): the
+ *  translucency at the quad's centre, by one bilinear tap, or through the size it was drawn at
+ *  (`layersAt`). */
 const loadText = (rows: LaneRows, reduced: boolean) => {
   const tile = REJECT_SHADING_TILE
   const overscan = REJECT_SHADING_OVERSCAN
@@ -274,11 +279,13 @@ const loadText = (rows: LaneRows, reduced: boolean) => {
   inner[r]=all(t>=vec2i(${overscan}))&&all(t<vec2i(${tile - overscan}));
   writes[r]=inner[r]&&all(g<size);
   let c=pixel[r];
-  word[r]=textureLoad(reprojected,c,0).r;
-  let raw=textureLoad(current,c,0).rgb;
-  let lay=${layersRead(reduced, 'c').text};
+  word[r]=quadWord(c);
+  let raw=quadColor(c);
+  var lay:vec4f;
+  if(STEP==1){lay=${layersRead(reduced, 'c').text};}else{lay=${layersAt(reduced, 'quadCentre(c)').text};}
   layers[r]=lay;opaque[r]=beforeLayers(raw,lay);composed[r]=min(raw,vec3f(most));
-  back[r]=historyPlace(c);
+  closest[r]=quadClosest(c);
+  back[r]=historyPlace(c,closest[r]);
  }
  // @cut load keep: if(f32(composed[0].x)+f32(composed[1].y)+f32(composed[${Math.min(2, rows - 1)}].z)+f32(composed[${Math.min(3, rows - 1)}].x)+f32(layers[0].w)+f32(word[0])+f32(word[1])+f32(word[${Math.min(2, rows - 1)}])+f32(word[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(1.0));}`
 }
@@ -287,9 +294,10 @@ const loadText = (rows: LaneRows, reduced: boolean) => {
 const relaxationText = (
   rows: LaneRows,
   { F, cast }: RejectionTypes,
-) => ` // The thin geometry's relaxation, where the detection runs and some texel of the tile has one.
+) => ` // The thin geometry's relaxation, where the detection runs — on the render texels alone
+ // (\`analysisStepOf\`) — and some texel of the tile has one.
  var relaxing=false;
- if(${THIN_RUNS}){
+ if(STEP==1&&${THIN_RUNS}){
   var some=false;
   for(var r=0;r<${rows};r++){relax[r]=${cast(F, 'relaxationOf(pixel[r])')};some=some||relax[r]>0.0;}
   relaxing=anyThread(some);
@@ -313,7 +321,7 @@ const historiesText = (
  var guide:array<${V4},${rows}>;var other:array<${V4},${rows}>;var blurIn:Px;
  for(var r=0;r<${rows};r++){
   guide[r]=${cast(V4, 'guideAt(back[r])')};
-  if(resurrecting){other[r]=${cast(V4, 'resurrectedGuideAt(pixel[r])')};}
+  if(resurrecting){other[r]=${cast(V4, 'resurrectedGuideAt(pixel[r],closest[r])')};}
   blurIn[r]=${cast(V4, 'select(layers[r],vec4f(composed[r],0.0),isAnimated(word[r]))')};
  }
  let blurred=blur3x3(blurIn);
@@ -401,10 +409,15 @@ const outputsText = (
  for(var r=0;r<${rows};r++){
   if(!writes[r]){continue;}
   let g=place[r];
+  // A resurrected quad's render texels each take that frame's reprojection.
   if(resurrect[r]){
-   let field=resurrectionField(screenOfTexel(g),closestDepthOf(g));
-   textureStore(fieldOut,g,${FIELD_LAYERS.vector},vec4u(encodeVector(field.vector),0u,0u,0u));
-   if(view.fraction.w!=0.0){textureStore(fieldOut,g,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(field.jacobian.j0,field.jacobian.j1),0u,0u,0u));}
+   for(var k=0;k<STEP*STEP;k++){
+    let t=quadCorner(g)+vec2i(k%STEP,k/STEP);
+    if(any(t>=vec2i(view.render.xy))){continue;}
+    let field=resurrectionField(screenOfTexel(t),closestDepthOf(t));
+    textureStore(fieldOut,t,${FIELD_LAYERS.vector},vec4u(encodeVector(field.vector),0u,0u,0u));
+    if(view.fraction.w!=0.0){textureStore(fieldOut,t,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(field.jacobian.j0,field.jacobian.j1),0u,0u,0u));}
+   }
   }
   let w=word[r];
   let restarted=isRestarted(w);
@@ -448,10 +461,16 @@ const entryText = (
   ].join('\n')
 
 /**
- * THE SHADING REJECTION, one workgroup per `REJECT_SHADING_STRIDE` square of render texels, after the
- * history reprojection and the thin geometry detection: how far each frame's history disagrees with
- * the image in shading, which history each pixel keeps, and what the later passes read of it —
- * every step in the workgroup's network (`networkOf`), no value of it stored between them.
+ * THE SHADING REJECTION, one workgroup per `REJECT_SHADING_STRIDE` square of the texels of its grid
+ * (`analysisGridWgsl.ts`: the render texels, or their 2×2 pooled, by the pipeline constant `STEP`
+ * the level sets, `analysisStepOf`), after the history reprojection and the thin geometry
+ * detection: how far each frame's history disagrees with the image in shading, which history each
+ * pixel keeps, and what the later passes read of it — every step in the workgroup's network
+ * (`networkOf`), no value of it stored between them. A grid texel loads its quad pooled: the
+ * image's colour, the translucency and the flicker luma as the mean of its texels, the reprojection
+ * words' flags by OR and their edges' least, how far they move the most; its histories along its
+ * closest texel's vector (`analysisHistoriesWgsl.ts`). Its outputs are the grid's, the field of a
+ * resurrected quad each of its render texels'.
  * - The flicker measure (`flickerMeasureWgsl.ts`), first, where the level rejects by it
  *   (`view.quality.x`) or an analysis view is shown: its error at each texel of the tile, none
  *   otherwise, and the flicker history it writes. The rejection widens by the error.
@@ -483,7 +502,7 @@ const entryText = (
  *   own.
  * The image's colour, the translucency, the reprojection word and the shading histories are loaded
  * once per texel of the tile; the flicker measure's error, the marks and the thin geometry mask where
- * the steps that read them run.
+ * the steps that read them run — the thin geometry on the render texels alone, where it runs.
  *
  * Run as a subgroup of the tile's width (`runAs`, `rejectionWaveOf`; else the plain program), the
  * network's horizontal exchange is a shuffle and its workgroup memory only the subgroups' first and
@@ -521,6 +540,7 @@ export const rejectShadingShader = (
       ANALYSIS_HISTORIES_WGSL,
       TRANSLUCENCY_WGSL,
       layersRead(reduced, '').uses,
+      ...layersAt(reduced, '').uses,
       measureWgsl(rows, p, wave),
       flickerMeasureWgsl(rejectionTypes(p), wave, rows),
       safeRcp,

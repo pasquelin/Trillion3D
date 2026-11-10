@@ -136,7 +136,8 @@ const measureLayouts = (layoutOf: LayoutOf, measure: GPUTextureFormat) => ({
 /** The entries of the shading rejection's layout: the image, the translucency, the reprojection word,
  *  the marks, the velocity stage's vectors, the thin geometry mask and the depth it reads, the last
  *  image's shading history and the resurrected frame's, which it brings to this image through the
- *  bilinear sampler, with the flicker history and the flicker luma the flicker measure reads; the
+ *  bilinear sampler, with the flicker history and the flicker luma the flicker measure reads, and
+ *  the nearest sampler its grid's gathers read through (`analysisGridWgsl.ts`); the
  *  shading history, the flicker history, the rejection and the reprojection field's layers it
  *  writes — four storage textures. */
 const rejectShadingEntries = (guide: GPUTextureFormat): GPUBindGroupLayoutEntry[] => [
@@ -147,6 +148,7 @@ const rejectShadingEntries = (guide: GPUTextureFormat): GPUBindGroupLayoutEntry[
   computeTextureEntry(REJECT_SHADING_BINDINGS.prevGuide, 'float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.resurrectGuide, 'float'),
   computeSamplerEntry(REJECT_SHADING_BINDINGS.historySampler, 'filtering'),
+  computeSamplerEntry(REJECT_SHADING_BINDINGS.nearestSampler, 'non-filtering'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.vectors, 'uint'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.marks, 'uint'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.thin, 'float'),
