@@ -38,16 +38,18 @@ function canvasOf(device: GPUDevice) {
 /**
  * A world its page leads (`interactive: false`), built in code — its side files none —, on the
  * engine's own session over a mock device `gpu` made with `device`'s options (`BACKEND`: pipelines
- * built at the call): `opening` hears the source of each opening before the session opens on it.
- * `said` keeps every content the session left out (`content-refused`) and
- * every failure; `heard`, where given, hears the engine's diagnostics (`onDiagnostic`); `seatOf` is the row a mesh is drawn from, and `draws` whether it draws now: its row
- * live, with every page of it resident (`sourceResident`).
+ * built at the call): `opening` hears the source of each opening before the session opens on it;
+ * `heard`, where given, the engine's diagnostics (`onDiagnostic`); `clock`, the world's clock of a
+ * world on a fixed time step (`WorldRuntimeInputs.clock`), else the wall clock. `said` keeps every
+ * content the session left out (`content-refused`) and every failure; `seatOf` is the row a mesh is
+ * drawn from, and `draws` whether it draws now: its row live, with every page of it resident
+ * (`sourceResident`).
  */
 export function engineWorld(
   t: TestContext,
   opening?: (source: ExplorerSource) => void,
   device: FakeDeviceOptions = BACKEND,
-  heard?: (diagnostic: EngineDiagnostic) => void,
+  { heard, clock }: { heard?: (diagnostic: EngineDiagnostic) => void; clock?: () => number } = {},
 ) {
   t.mock.method(console, 'error', () => {})
   t.mock.method(console, 'warn', () => {})
@@ -73,6 +75,7 @@ export function engineWorld(
   const runtime = createWorldRuntime({
     ...{ canvas, scene, open, ready: () => Promise.resolve() },
     camera: () => new Camera('perspective'),
+    clock,
     viewport: () => undefined,
     options: () => ({ manifestUrl: '', interactive: false }),
     ...{ opened() {}, frame() {}, drawn: () => false },

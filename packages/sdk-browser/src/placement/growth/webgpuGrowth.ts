@@ -13,8 +13,10 @@
  * more than the running cut and the one made —; the row cache is sized by the view, never by
  * the placements (#1232).
  *
- * One cut is made per image however many growths it brought (`startGrownCut`, at frame entry),
- * and takes the pool's residency as it stands at the swap. That cut is packed at a grown capacity (`grownLength`, twice what the session held at least): the
+ * One cut is made per image however many growths it brought (`startGrownCut`, at frame entry; as
+ * it lands for a join past the room, `cutAhead`), and takes the pool's residency as it stands at
+ * the swap. That cut is packed at a grown capacity (`grownLength`, twice what the session held at
+ * least, an open's placements at least, `placementRoom`): the
  * growths after it append their roots into the room it kept, in place, O(added), no cut made
  * (`GpuSelection.appendRoots`); only one past that room packs again — a logarithmic number of
  * times.

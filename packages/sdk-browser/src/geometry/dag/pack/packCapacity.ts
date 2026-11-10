@@ -56,16 +56,25 @@ const OPEN_ROOM = { pages: 4096, placements: 4096, levels: 16 }
 
 /** The capacity a session's first cut over `roots` is packed at (`OPEN_ROOM`). */
 export function openCapacity(roots: readonly DagRoot[]): DagCapacity {
-  const live = dagRootCounts(roots),
-    world = roots.reduce((count, root) => count + (root.hlod ? 1 : 0), 0),
-    members = live.worlds - world
+  const live = dagRootCounts(roots)
   return {
     pages: live.pages + OPEN_ROOM.pages,
     nodes: live.nodes + 2 * OPEN_ROOM.pages,
-    worlds: world + Math.min(members + OPEN_ROOM.placements, treeLevelCapacity(members)),
+    worlds: placementRoom(roots),
     past: OPEN_ROOM.pages,
     levels: OPEN_ROOM.levels,
   }
+}
+
+/** The placements a cut over `roots` keeps room for at least — a session's first, and every one
+ *  made beside it (`../../../placement/growth/grownCutStart.ts`) —: `OPEN_ROOM.placements` past its
+ *  members, up to the most its placement tree holds at its depth. Each batch a growth appends fills
+ *  groups of its own (`joinStart`), so a room of a few placements past its members would hold one
+ *  join, and every join after it would wait for a cut made beside — out of the image that follows. */
+export function placementRoom(roots: readonly DagRoot[]) {
+  const world = roots.reduce((count, root) => count + (root.hlod ? 1 : 0), 0),
+    members = roots.length - world
+  return world + Math.min(members + OPEN_ROOM.placements, treeLevelCapacity(members))
 }
 
 /** The least primitive nodes and records a growth's room (`DagCapacity.ahead`) keeps past the

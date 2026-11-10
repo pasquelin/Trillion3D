@@ -28,6 +28,7 @@ import { forEachMaterialTexture } from '../../materials/classes/materialTextures
 import { appendWebgpuTexture } from '../../frame/io/appendTexture.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { joinGrownRoots } from '../growth/webgpuGrowth.ts'
+import { cutAhead } from '../growth/grownCutStart.ts'
 import { shut } from '../growth/growthOf.ts'
 import { rootRankOfRow } from '../update.ts'
 import type { PlacementRows } from '../rows/rows.ts'
@@ -69,8 +70,8 @@ export function closed(rt: WebgpuPagesRuntime) {
 /**
  * The end of every join, once nothing refused what `into` collected: the catalogue ranks its pages
  * (`growCatalogue`), the pool is laid out for them, the cover holds what an open's would and loads
- * it, and its roots wait beside those a growth brings, `copies` with them (`joinGrownRoots`).
- * `undefined` once they wait, else the refusal by name.
+ * it, and its roots wait beside those a growth brings, `copies` with them (`joinGrownRoots`), in a
+ * cut's room. `undefined` once they wait, else the refusal by name.
  */
 export async function joinCatalogued(
   rt: WebgpuPagesRuntime,
@@ -97,7 +98,10 @@ export async function joinCatalogued(
   if (closed(rt)) return CLOSED
   appendAll(rt.setup.blendCopies, copies)
   joinGrownRoots(rt, into.roots, copies)
-  return undefined
+  // A join the cut's room no longer holds waits for the cut made over it, the image after it its
+  // first (`cutAhead`).
+  await cutAhead(rt)
+  return closed(rt) ? CLOSED : undefined
 }
 
 /** The session draws `source` too, from now on; `undefined` once its roots wait to join, else the

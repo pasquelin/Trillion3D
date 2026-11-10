@@ -199,6 +199,8 @@ export type GpuSelection = JoinedObject & {
    *  when they do not fit, or while it is `growing`: the caller makes a cut over every root, at a
    *  grown capacity, unless it waits for the growth to end. */
   appendRoots(roots: readonly DagRoot[]): boolean
+  /** Whether `roots` fit the room its tables kept, as `appendRoots` reads it: nothing appended. */
+  fitsRoots(roots: readonly DagRoot[]): boolean
   /** Its tables as a pass beside the cut reads them (`../../geometry/dag/cut/cutReaders.ts`), read again at each
    *  call: a growth lays them out anew. None once released. */
   cutTables(): CutTables | undefined

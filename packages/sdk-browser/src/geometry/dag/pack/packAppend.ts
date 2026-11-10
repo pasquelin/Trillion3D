@@ -34,13 +34,10 @@ export function appendDagRoots(
   packed: PackedDag,
   roots: readonly DagRoot[],
 ): DagAppended | undefined {
-  const { shared, live } = packed
-  if (!shared || !live) return undefined
-  // The tree asleep in the room wakes when the placements, these with them, ask it (`treeAsked`).
-  const wakes =
-    !!packed.roomTree &&
-    treeAsked(live.worlds, live.worlds + roots.length, packed.world?.roots.length ?? 0)
-  if (!fitsRoom(packed, roots, shared, wakes)) return undefined
+  if (!fitsDagRoots(packed, roots)) return undefined
+  const shared = packed.shared!,
+    live = packed.live!,
+    wakes = wakesWith(packed, live, roots.length)
   const from = { ...live },
     blocks = shared.records!.blocks,
     recordsFrom = shared.records!.count,
@@ -85,6 +82,20 @@ export function appendDagRoots(
     woke: wakes,
   }
 }
+
+/** Whether `roots`, appended as one batch, fit the room `packed` kept (`appendDagRoots`): nothing
+ *  written. */
+export function fitsDagRoots(packed: PackedDag, roots: readonly DagRoot[]) {
+  const { shared, live } = packed
+  return (
+    !!shared && !!live && fitsRoom(packed, roots, shared, wakesWith(packed, live, roots.length))
+  )
+}
+
+/** Whether the tree asleep in `packed`'s room wakes with `count` placements more: when the
+ *  placements, these with them, ask it (`treeAsked`). */
+const wakesWith = (packed: PackedDag, live: NonNullable<PackedDag['live']>, count: number) =>
+  !!packed.roomTree && treeAsked(live.worlds, live.worlds + count, packed.world?.roots.length ?? 0)
 
 /** The first record of `root`'s pages when they are an earlier placement's: those of the same page
  *  array, or of another array of the same primitive whose records are the same words — a source

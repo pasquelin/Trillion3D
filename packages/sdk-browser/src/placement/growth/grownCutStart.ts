@@ -2,7 +2,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { createSessionCut } from '../../frame/prepare/cut.ts'
 import { holdGrownWorlds, keepMovesFor } from './growthAnnounce.ts'
-import { dagRootCounts, type DagCapacity } from '../../geometry/dag/pack/packCapacity.ts'
+import { dagRootCounts, placementRoom } from '../../geometry/dag/pack/packCapacity.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { GrowthInFlight } from './webgpuGrowth.ts'
@@ -11,7 +11,8 @@ import { stopped } from '../../frame/io/lost.ts'
 /** THE GROWN CUT STARTED (`webgpuGrowth.ts`), at frame entry: the roots appended in place into a
  *  cut's room — the running one's, or one made beside it for fewer roots —, which join that very
  *  image, or a cut over every root made beside the running one, which a later swap adopts
- *  (`../webgpuGrownCut.ts`). */
+ *  (`../webgpuGrownCut.ts`); made as a join lands when the running cut's room cannot take it
+ *  (`cutAhead`). */
 
 /** At frame entry: the roots the growths since the last image brought, appended in place into the
  *  room of a cut made beside the running one for fewer roots (`takenBeside`), or of the running
@@ -54,6 +55,24 @@ export function startGrownCut(rt: WebgpuPagesRuntime) {
   return false
 }
 
+/**
+ * Between two frames, as the roots of a join land (`../append/webgpuAppend.ts`, `joinCatalogued`):
+ * when the running cut cannot take those waiting in place, the cut over every root is made now
+ * rather than at the next frame's entry, which adopts it with them (`takenBeside`) — a join that
+ * outgrows the room draws in the image that follows it, as any other. One cut is made at a time:
+ * a join that lands while one is made waits for it, and that frame's entry takes its roots into
+ * its room. Returns the cut in the making, if any.
+ */
+export function cutAhead(rt: WebgpuPagesRuntime) {
+  const growth = rt.growth,
+    cut = rt.run.gpuSelection
+  if (!growth || growth.making || !cut || stopped(rt)) return growth?.making
+  const added = growth.roots.slice(growth.appended)
+  if (!added.length || cut.fitsRoots(added)) return undefined
+  growth.making = makeCut(rt, growth).finally(() => (growth.making = undefined))
+  return growth.making
+}
+
 /** The cut made beside the running one, landed for fewer roots than wait now — those that came
  *  while it was made, or none, the cut an empty session opens with (`../../frame/prepare/cut.ts`)
  *  —, takes the rest into its room in place: its swap adopts it at once, nothing made again. */
@@ -76,16 +95,22 @@ function takenBeside(rt: WebgpuPagesRuntime, growth: GrowthInFlight) {
 /** The capacity a cut over `roots` is packed at: twice the pages and placements the session held
  *  at least (`grownLength`), nodes in the pages' proportion, and room for the primitives and
  *  sources later growths bring (`ahead`); the placements held, which the tree's rule reads
- *  (`DagCapacity.held`). */
-function grownCutCapacity(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[]) {
+ *  (`DagCapacity.held`). `ahead`, the placements of an open's room at least (`placementRoom`): each
+ *  join after it takes groups of its own, so a room of twice a few placements would hold one. */
+function grownCutCapacity(
+  rt: WebgpuPagesRuntime,
+  roots: readonly ClusterRoot<PageRec>[],
+  ahead: boolean,
+) {
   const needed = dagRootCounts(roots),
     pages = grownLength(rt.layout.packedPages.length, needed.pages),
-    held = rt.layout.selectionRoots.length
+    held = rt.layout.selectionRoots.length,
+    worlds = grownLength(held, needed.worlds)
   return {
     pages,
     nodes: ceilDiv(needed.nodes * pages, Math.max(1, needed.pages)),
-    worlds: grownLength(held, needed.worlds),
-    ahead: true,
+    worlds: ahead ? Math.max(worlds, placementRoom(roots)) : worlds,
+    ahead,
     held,
   }
 }
@@ -108,16 +133,15 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
   dropLanded(growth, roots.length)
   // The poses named while it is made reach it at its swap (`replayMoves`).
   keepMovesFor(rt)
-  const capacity = grownCutCapacity(rt, roots)
-  const make = (room: DagCapacity) =>
-    createSessionCut(rt, rt.gpu.device!, roots, room)
+  const make = (ahead: boolean) =>
+    createSessionCut(rt, rt.gpu.device!, roots, grownCutCapacity(rt, roots, ahead))
       .then((result) => ({ ...result, error: undefined as unknown }))
       .catch((failure: unknown) => ({ cut: undefined, refused: 'creation failed', error: failure }))
-  let attempt = await make(capacity)
-  // The room kept for the primitives and sources to come is an advance, not a need: a device that
-  // cannot hold the cut with it is asked for the cut over the roots at the grown pages and
+  let attempt = await make(true)
+  // The room kept for the primitives, sources and joins to come is an advance, not a need: a device
+  // that cannot hold the cut with it is asked for the cut over the roots at the grown pages and
   // placements alone.
-  if (!attempt.cut && !stopped(rt)) attempt = await make({ ...capacity, ahead: false })
+  if (!attempt.cut && !stopped(rt)) attempt = await make(false)
   const { cut, refused, error } = attempt
   if (stopped(rt)) return cut?.dispose()
   // The scene's roots no longer fit a cut this device holds: as an open would be, it is refused.
