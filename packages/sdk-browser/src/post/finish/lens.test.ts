@@ -69,6 +69,16 @@ test('the lens of a camera drawing a tile is the tile’s centre and scale in th
   )
 })
 
+test('a sample of the reference, a window of scale 1 shifted by a fraction of a pixel, moves the lens by that fraction', () => {
+  // A quarter pixel right of a 1000 × 500 image: the vignette, the fringe and the dirt mask are
+  // read at the place the sample looks at, a quarter pixel from the pixel's centre.
+  const sample = { scaleX: 1, scaleY: 1, offsetX: 0.0005, offsetY: -0.001 }
+  assert.deepEqual([...lensOf(sample)], [0.0005, -0.001, 1, 1])
+  const seen = finishingReads(lensOf(sample), [0.3, 0.6])
+  near(seen[0], 0.3 + 0.0005 / 2, 'the x moved by half the shift in NDC', 1e-9)
+  near(seen[1], 0.6 + 0.001 / 2, 'the y, up in the lens and down in the mask', 1e-9)
+})
+
 test('the finishing reads the dirt mask at the pixel’s place in the lens’ space', () => {
   assert.deepEqual(finishingReads(lensOf(null), [0.3, 0.6]), [0.3, 0.6], 'a view drawn whole')
   // The pixel's place in the wider view's square, x from −0.4 to −0.7, y up, then down into the

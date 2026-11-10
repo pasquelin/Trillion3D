@@ -25,7 +25,7 @@ export interface SegmentTruth {
 const read = (path: string) => decodePng(readFileSync(path))
 
 /** The mean LDR-FLIP error of `test` against `truth`, both RGBA8 images of one size. */
-export function flipAgainst(truth: ReturnType<typeof read>, test: ReturnType<typeof read>) {
+function flipAgainst(truth: ReturnType<typeof read>, test: ReturnType<typeof read>) {
   if (truth.width !== test.width || truth.height !== test.height)
     throw new Error(
       `BENCH_TRUTH_SIZE: a capture of ${test.width}×${test.height} against a truth of ${truth.width}×${truth.height}`,
@@ -58,6 +58,3 @@ export function withTruth(report: BenchReport, truths: ReadonlyMap<string, Truth
     }),
   }
 }
-
-/** The report judged against truths: the plays' type with each segment's `truth`. */
-export type JudgedReport = ReturnType<typeof withTruth>
