@@ -1,6 +1,6 @@
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../../math/src/wgsl/consts.ts'
-import { MAX_LIGHTS_PER_TILE } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
+import { MAX_LIGHTS_PER_TILE } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { DIRECT_LIGHT_WGSL } from '../../direct/lightWgsl.ts'
 import { declaredLightWgsl } from '../../direct/lightLoopWgsl.ts'
 import { lightStrengthWgsl } from '../../direct/lightStrengthWgsl.ts'
