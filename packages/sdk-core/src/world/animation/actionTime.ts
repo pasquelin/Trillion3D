@@ -12,9 +12,9 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
  * Moves `action` to `to` seconds of its own time and walks what it passed: each stretch of the
  * clip between two of its turning points — a lap's end, a ping-pong's turn, a once action's end —
  * as Unreal's `UAnimSequenceBase::GetAnimNotifies` splits a move at the loop. A `'once'` action
- * whose time moves onto its end stops there (`ends`), told by `onFinished`; one that stands still
- * at its end keeps playing, a held last pose. A driver that ends its actions itself passes `ends`
- * false (`animation.graph`).
+ * whose time moves onto its end stops there (`ends`), its fade and blend out ended with it, told by
+ * `onFinished`; one that stands still at its end keeps playing, a held last pose. A driver that
+ * ends its actions itself passes `ends` false (`animation.graph`).
  */
 export function moveAction(action: Action, to: number, ends = true) {
   const from = action.time
@@ -23,6 +23,7 @@ export function moveAction(action: Action, to: number, ends = true) {
   if (action.onEvent || action.onLoop || action.rootMotion) walkClip(action, from, to)
   if (ends && action.loop === 'once' && to > from && to >= action.clip.duration) {
     action.playingNow = false
+    action._endFade()
     action.onFinished?.(action)
   }
 }
