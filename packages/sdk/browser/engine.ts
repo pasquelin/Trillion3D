@@ -180,9 +180,11 @@ export { probeWorldDevice } from '../../sdk-browser/src/api/capability/worldRead
 export type {
   Ragdoll,
   RagdollEvent,
+  RagdollGetUpClips,
   RagdollHelperColours,
   RagdollOptions,
   RagdollPartControl,
+  RagdollReflexes,
 } from '../../sdk-browser/src/physics/ragdoll/ragdollTypes.ts'
 export type {
   RagdollAsset,

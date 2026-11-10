@@ -38,10 +38,11 @@ enum JointKind : uint32_t { FIXED = 0, POINT = 1, HINGE = 2, SLIDER = 3, DISTANC
 /// What a joint's motor does (layout.ts MOTOR).
 enum MotorMode : uint32_t { MOTOR_OFF = 0, MOTOR_VELOCITY = 1, MOTOR_POSITION = 2 };
 
-/// How a ragdoll moves (ragdollLayout.ts RAGDOLL_MODE) and the bits of its state's status
-/// (RAGDOLL_STATUS).
+/// How a ragdoll moves (ragdollLayout.ts RAGDOLL_MODE), the bits of its state's status
+/// (RAGDOLL_STATUS) and what a part is in a body (RAGDOLL_ROLE).
 enum RagdollMode : uint32_t { RAGDOLL_ANIMATED = 0, RAGDOLL_ACTIVE = 1, RAGDOLL_LIMP = 2, RAGDOLL_ASLEEP = 3 };
-enum RagdollStatus : uint32_t { RAGDOLL_STATUS_ASLEEP = 1, RAGDOLL_STATUS_FALLEN = 2 };
+enum RagdollStatus : uint32_t { RAGDOLL_STATUS_ASLEEP = 1, RAGDOLL_STATUS_FALLEN = 2, RAGDOLL_STATUS_STUMBLING = 4, RAGDOLL_STATUS_LOST = 8, RAGDOLL_STATUS_BRACED = 16, RAGDOLL_STATUS_RESTED = 32, RAGDOLL_STATUS_FACE_DOWN = 64 };
+enum RagdollRole : uint32_t { ROLE_PELVIS = 0, ROLE_SPINE = 1, ROLE_CHEST = 2, ROLE_NECK = 3, ROLE_HEAD = 4, ROLE_UPPER_ARM = 5, ROLE_LOWER_ARM = 6, ROLE_HAND = 7, ROLE_THIGH = 8, ROLE_CALF = 9, ROLE_FOOT = 10, ROLE_OTHER = 11 };
 
 /// Event types: a pair of bodies started touching, or stopped (layout.ts EVENT).
 enum EventType : uint32_t { EVENT_BEGIN = 1, EVENT_END = 2 };
@@ -61,7 +62,7 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 425845339u;
+constexpr uint32_t LAYOUT_DIGEST = 1590841402u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).
@@ -124,7 +125,7 @@ constexpr uint32_t WHEEL_STATE_WORDS = 7;
 constexpr uint32_t TORQUE_POINTS = 5;
 constexpr uint32_t MAX_GEARS = 6;
 constexpr uint32_t RAGDOLL_WORDS = 4;
-constexpr uint32_t RAGDOLL_PART_WORDS = 48;
+constexpr uint32_t RAGDOLL_PART_WORDS = 50;
 constexpr uint32_t RAGDOLL_AT_ENGINE = 0;
 constexpr uint32_t RAGDOLL_AT_PARENT = 1;
 constexpr uint32_t RAGDOLL_AT_MASS = 2;
@@ -134,7 +135,14 @@ constexpr uint32_t RAGDOLL_AT_JOINT_ON_PART = 21;
 constexpr uint32_t RAGDOLL_AT_LIMITS = 30;
 constexpr uint32_t RAGDOLL_AT_REST = 34;
 constexpr uint32_t RAGDOLL_AT_NOW = 41;
-constexpr uint32_t RAGDOLL_DRIVE_WORDS = 4;
+constexpr uint32_t RAGDOLL_AT_ROLE = 48;
+constexpr uint32_t RAGDOLL_AT_SIDE = 49;
+constexpr uint32_t RAGDOLL_DRIVE_WORDS = 9;
+constexpr uint32_t RAGDOLL_REFLEX_BALANCE = 4;
+constexpr uint32_t RAGDOLL_REFLEX_BRACE = 5;
+constexpr uint32_t RAGDOLL_REFLEX_PROTECT_HEAD = 6;
+constexpr uint32_t RAGDOLL_REFLEX_WRITHE = 7;
+constexpr uint32_t RAGDOLL_REFLEX_STAGGER = 8;
 constexpr uint32_t RAGDOLL_DRIVE_PART_WORDS = 3;
 constexpr uint32_t RAGDOLL_POSE_WORDS = 4;
 constexpr uint32_t PART_POSE_WORDS = 7;

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
+import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 
 /** Each part's distance from where the animation holds it, metres. */
@@ -11,6 +12,8 @@ function strays(ragdoll: Ragdoll, targets: readonly number[][]) {
 test('an active ragdoll holds the animated pose, and recovers after a hit', async () => {
   const world = await ragdollWorld()
   const { ragdoll, model } = world.place()
+  // The plain hold: no balance carries it off where a step caught it.
+  ragdoll.reflexes = NO_REFLEXES
   world.run(2)
   const targets = ragdoll.parts.map(({ position }) => [...position.elements])
   ragdoll.mode = 'active'
