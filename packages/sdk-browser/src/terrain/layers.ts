@@ -31,7 +31,25 @@ export type TerrainLayer = {
   minimumWeight?: number
 }
 
-/** `layers` checked: named, at most `MAX_TERRAIN_LAYERS`, weights within 0 to 1. */
+/** `material` checked: none, or named, its friction a number from 0 up, its restitution within 0
+ *  to 1 — what the physics takes (`PhysicsHeightField.materials`). */
+export function checkedPhysicalMaterial(material: TerrainPhysicalMaterial | undefined) {
+  if (material === undefined) return material
+  const { name, friction = 0, restitution = 0 } = material
+  if (
+    typeof name !== 'string' ||
+    !(Number.isFinite(friction) && friction >= 0) ||
+    !(restitution >= 0 && restitution <= 1)
+  )
+    throw terrainRefusal(
+      'a physical material is named, its friction 0 and up, its restitution within 0 to 1',
+      { material },
+    )
+  return material
+}
+
+/** `layers` checked: named, at most `MAX_TERRAIN_LAYERS`, weights within 0 to 1, each physical
+ *  material too (`checkedPhysicalMaterial`). */
 export function checkedLayers(layers: readonly TerrainLayer[] | undefined) {
   const list = layers ?? []
   if (list.length > MAX_TERRAIN_LAYERS)
@@ -40,6 +58,7 @@ export function checkedLayers(layers: readonly TerrainLayer[] | undefined) {
     const minimum = layer.minimumWeight ?? 0
     if (typeof layer.name !== 'string' || !(minimum >= 0 && minimum <= 1))
       throw terrainRefusal('a layer is named and its minimumWeight lies within 0 to 1', { layer })
+    checkedPhysicalMaterial(layer.physicalMaterial)
   }
   return list.map((layer) => ({ ...layer }))
 }

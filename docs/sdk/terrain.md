@@ -66,8 +66,13 @@ finite number, is refused (`INVALID_TERRAIN`) and writes nothing; so are such he
 as painted: a page painting weight-blended layers keeps a sample's weights summing to 1, as the
 reference's paint tool does. Each layer names how the surface mixes it (`blend`: `'weight'`,
 `'height'`, `'alpha'`, the reference's `LB_WeightBlend`, `LB_HeightBlend`, `LB_AlphaBlend`), what
-its quads are made of where it dominates (`physicalMaterial`: `name`, `friction`, `restitution`)
-and the least weight that lets it dominate (`minimumWeight`).
+its quads are made of where it dominates (`physicalMaterial`: `name`, `friction` 0 and up,
+`restitution` 0 to 1 — any other is refused, `INVALID_TERRAIN`, as it is for the terrain's and a
+component's) and the least weight that lets it dominate (`minimumWeight`).
+
+The agents' tools (`trillion3d_create_terrain`, `trillion3d_write_terrain_*`,
+`trillion3d_set_terrain_*`, `trillion3d_get_terrain_surface`, `trillion3d_dispose_terrain`) name
+their terrain by the `id` it was created with, as a light's do.
 
 ```ts
 const land = await terrain.create(world, {
