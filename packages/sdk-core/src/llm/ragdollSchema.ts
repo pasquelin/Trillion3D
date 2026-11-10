@@ -78,7 +78,13 @@ const PART: Record<string, JsonSchemaProperty> = {
   bone: {
     type: 'integer',
     minimum: 0,
-    description: 'The skeleton rank of the bone it moves; one part a bone.',
+    description:
+      'The skeleton rank of the bone it moves; one part a bone. What binds it when it names none (boneName).',
+  },
+  boneName: {
+    type: 'string',
+    description:
+      "The name of the bone it moves, not empty: what binds it on any skeleton, whatever rank its bone has there (a file saved again ranks its nodes anew), as Unreal's body names its bone. Left out, bone alone binds it.",
   },
   parent: {
     type: 'integer',

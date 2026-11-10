@@ -50,8 +50,13 @@ export interface RagdollJoint {
 
 /** One body of a ragdoll: a capsule moving with one bone of the model's skeleton. */
 export interface RagdollPart {
-  /** The skeleton rank of the bone it moves (`ModelBone.index`). */
+  /** The skeleton rank of the bone it moves (`ModelBone.index`): what it is bound by when it names
+   *  none (`boneName`). */
   readonly bone: number
+  /** The name of the bone it moves: what it is bound by on any skeleton, whatever rank the bone
+   *  has there — a file saved again ranks its nodes anew —, as Unreal's body names its bone
+   *  (`BoneName`). Left out, `bone` alone binds it. */
+  readonly boneName?: string
   /** The part it hangs from, by its rank in `parts`, always before it; -1 for the root. */
   readonly parent: number
   readonly role: RagdollRole

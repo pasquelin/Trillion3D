@@ -31,6 +31,21 @@ test('tables of this version carry the ragdoll fitted to the skin, read whole an
   assert.equal(assertSceneTables(tables()).ragdoll, null, 'a model with no skin')
 })
 
+test('each part names its bone, as its source does: one it leaves unnamed is bound by its rank', () => {
+  const named = {
+    parts: [part(1, -1, { role: 'pelvis', side: 0, boneName: 'pelvis' }), part(4, 0)],
+  }
+  const read = assertSceneTables({ ...tables(), ragdoll: named }).ragdoll!
+  assert.deepEqual(read, named)
+  assert.ok(!('boneName' in read.parts[1]), 'no name read where none was written')
+  for (const boneName of ['', null, 7])
+    assert.throws(
+      () => assertSceneTables({ ...tables(), ragdoll: { parts: [part(1, -1, { boneName })] } }),
+      hasCode('INVALID_SCENE_TABLES', 'ragdoll'),
+      String(boneName),
+    )
+})
+
 test('tables written before the ragdoll read none; tables of this version always name it', () => {
   for (const version of [9, 10]) {
     const { ragdoll: _none, ...older } = tables()

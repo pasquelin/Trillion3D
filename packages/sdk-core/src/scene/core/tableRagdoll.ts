@@ -51,6 +51,8 @@ function part(value: unknown, at: number): RagdollPart {
   const what = `parts[${at}]`
   return Object.freeze({
     bone: p.bone as number,
+    // A bone its source leaves unnamed is bound by its rank alone.
+    ...(p.boneName !== undefined && { boneName: p.boneName as string }),
     parent: p.parent as number,
     role: p.role as RagdollRole,
     side: p.side as RagdollPart['side'],

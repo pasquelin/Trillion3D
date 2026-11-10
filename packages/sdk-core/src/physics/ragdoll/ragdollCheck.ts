@@ -56,10 +56,12 @@ function placeProblems(
   { hasBone, seen }: { hasBone: (rank: number) => boolean; seen: Set<number> },
   found: Found,
 ) {
-  const { bone, parent, role, side } = part
+  const { bone, boneName, parent, role, side } = part
   if (!Number.isInteger(bone) || bone < 0 || !hasBone(bone))
     found('bone', `bone ${bone} is none of its skeleton's`)
   else if (seen.has(bone)) found('bone', `another part moves bone ${bone}: one part a bone`)
+  if (boneName !== undefined && (typeof boneName !== 'string' || !boneName))
+    found('boneName', `boneName ${String(boneName)} is not a bone's name`)
   if (index === 0 && parent !== -1) found('parent', 'the first part is the root: its parent is -1')
   if (index > 0 && !(Number.isInteger(parent) && parent >= 0 && parent < index))
     found('parent', `parent ${parent} is not the rank of a part before it`)
@@ -140,11 +142,15 @@ export function checkRagdollAsset(
   return problems
 }
 
-/** Throws `RangeError` on an asset no ragdoll can be made of, for a skeleton that has the bones
- *  `hasBone` says, naming its first problem (`checkRagdollAsset`). */
-export function assertRagdollAsset(asset: RagdollAsset, hasBone: (rank: number) => boolean) {
-  const [first] = checkRagdollAsset(asset, hasBone)
+/** Throws `RangeError` naming the first of an asset's `problems`, the runtime's refusal of it; none,
+ *  nothing. */
+export function refuseRagdollProblems([first]: readonly RagdollProblem[]) {
   if (!first) return
   if (first.part < 0) throw new RangeError(`A ragdoll: ${first.message}.`)
   throw new RangeError(`A ragdoll's part ${first.part}: ${first.message}.`)
 }
+
+/** Throws `RangeError` on an asset no ragdoll can be made of, for a skeleton that has the bones
+ *  `hasBone` says, naming its first problem (`checkRagdollAsset`). */
+export const assertRagdollAsset = (asset: RagdollAsset, hasBone: (rank: number) => boolean) =>
+  refuseRagdollProblems(checkRagdollAsset(asset, hasBone))

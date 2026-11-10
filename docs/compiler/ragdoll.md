@@ -6,7 +6,9 @@ A skinned model gets the ragdoll fitted to its skin at compile time: Unreal's Cr
 as `model.skeleton.ragdoll` (`RagdollAsset`, `core/physics/ragdoll/ragdollAsset.ts`): a capsule for
 each bone that counts, the swing-twist joint to its parent part, its mass and its role in the body.
 `null` for a model with no skin, no body worth one (fewer than two parts), or a job naming
-`ragdoll: false` (`rust/compiler/tables/ragdoll.rs`). Every cost is paid at compile time: one pass
+`ragdoll: false` (`rust/compiler/tables/ragdoll.rs`). Each part names its bone by its node's rank
+(`bone`) and its name (`boneName`, none for an unnamed node): the runtime binds a part by its bone's
+name on any skeleton, as Unreal's body names its bone, a file saved again ranking its nodes anew. Every cost is paid at compile time: one pass
 over the skinned vertices, then a few over the bones; the runtime reads it once, O(parts).
 
 1. **The skin at rest.** One skeleton is fitted: the joints of the published skins make trees, each

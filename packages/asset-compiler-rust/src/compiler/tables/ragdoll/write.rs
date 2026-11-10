@@ -1,5 +1,5 @@
 //! The ragdoll as the scene tables carry it (`RagdollAsset`): a capsule and a joint a part, in its
-//! bone's frame at rest, its scale left out, and its mass.
+//! bone's frame at rest, its scale left out, its mass, and its bone's rank and name.
 //!
 //! Masses: a body of height `h` — its vertices' extent along the model's up — weighs
 //! `mass × (h / 1.8)³` kilograms (75 kg at 1.8 m by default, a mass growing with the cube of
@@ -123,7 +123,7 @@ pub(super) fn table(bones: &[Bone], parts: &[Part], body: &Body, s: &RagdollSett
             .unwrap_or(capsule.axis);
         let frame = (bone.turned(body.facing), bone.turned(left));
         let joint = joint(body.roles[at], part.parent.is_none(), toward, frame);
-        json!({
+        let mut row = json!({
             "bone": bone.node,
             "parent": part.parent.map_or(-1, |p| p as i64),
             "role": body.roles[at].name(),
@@ -142,7 +142,13 @@ pub(super) fn table(bones: &[Bone], parts: &[Part], body: &Body, s: &RagdollSett
                 "twistMin": short((0.0 - joint.twist_limit) as f32),
                 "twistMax": short(joint.twist_limit as f32),
             },
-        })
+        });
+        // Its bone's name, which binds it on any skeleton whatever rank its node takes in a file
+        // saved again (Unreal's `BoneName`); a bone its source leaves unnamed binds by its rank.
+        if !bone.name.is_empty() {
+            row["boneName"] = json!(bone.name);
+        }
+        row
     });
     json!({ "parts": written.collect::<Vec<_>>() })
 }
