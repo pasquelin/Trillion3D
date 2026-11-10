@@ -89,7 +89,8 @@ centerOfMassOffset, inertiaScale, startAwake }`.
   and `applyTorque(torque)` (N·m) act over the simulated time of the frame that sends them, as
   the impulse `force × seconds` before its steps: applied each frame, the same push at any frame
   rate (`bodyPushes.test.ts`); paused, none. Over a frame of no step, sent with the next.
-- **Events.** `on('contact' | 'enter' | 'leave')` gives other object, impulse estimate, point;
+- **Events.** `on('contact' | 'enter' | 'leave')` gives other object — as a scene query names it:
+  the model for its cooked or ragdoll bodies (`contactsNamed.test.ts`) —, impulse estimate, point;
   merged in body pair key order (`contactThreads.test.ts`).
 
 ## Collision channels and responses
