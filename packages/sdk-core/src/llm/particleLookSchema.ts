@@ -1,5 +1,5 @@
 // The fields of a particle emitter's schema that say how its sprites are drawn
-// (`particleEmitterSchema.ts`): their facing, their stretch and their picture.
+// (`particleEmitterSchema.ts`): their facing, their stretch, their picture and their order.
 import { flag, number, object, range, vector, type Fields } from './particleSchemaKit.ts'
 
 /** A whole number of 1 or more. */
@@ -33,7 +33,7 @@ const FLIPBOOK = object(
   ['image'],
 )
 
-/** How an emitter's sprites are drawn: their facing, their stretch, their picture. */
+/** How an emitter's sprites are drawn: their facing, their stretch, their picture, their order. */
 export const LOOK: Fields = {
   align: {
     type: 'string',
@@ -47,4 +47,11 @@ export const LOOK: Fields = {
     0,
   ),
   flipbook: FLIPBOOK,
+  sort: {
+    type: 'string',
+    enum: ['none', 'viewDepth', 'viewDistance'],
+    default: 'none',
+    description:
+      'The order its particles are drawn in each image: as they lie, or the farthest first along the view or from the eye (smoke).',
+  },
 }

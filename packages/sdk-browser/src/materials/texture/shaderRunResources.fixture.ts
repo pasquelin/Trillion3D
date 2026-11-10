@@ -16,6 +16,7 @@ export const resources = {
   arrayLength: (p: Ref) => (p.get() as unknown as ArrayLike<number>).length,
   atomicAdd: (p: Ref, value: number) => swap(p, p.get() + value),
   atomicMax: (p: Ref, value: number) => swap(p, Math.max(p.get(), value)),
+  atomicMin: (p: Ref, value: number) => swap(p, Math.min(p.get(), value)),
   atomicLoad: (p: Ref) => p.get(),
   atomicStore: (p: Ref, value: number) => void p.set(value),
   atomicExchange: swap,

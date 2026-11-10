@@ -86,6 +86,14 @@ frame into the next. Pools of one picture share one texture and its mip levels; 
 its picture is on the device. A picture past the device's textures refuses its pool
 (`PARTICLE_FLIPBOOK`).
 
+## Its order
+
+`sort: 'viewDepth'` draws a pool's particles the farthest first along the view, `'viewDistance'`
+the farthest first from the eye (Niagara's sort mode): premultiplied smoke covers itself as it
+should. Each image sorts the pool on the GPU, its live particles ranked in 1,024 steps between its
+nearest and its farthest, for seven dispatches; `'none'`, the default, draws them as they lie in the
+pool. Pools themselves are drawn far to near by their origin.
+
 ## Over its life
 
 `colorOverLife`, `sizeOverLife`, `spinOverLife` and `speedOverLife` are curves: keys `{ at, value }`

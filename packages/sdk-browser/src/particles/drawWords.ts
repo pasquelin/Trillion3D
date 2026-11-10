@@ -1,5 +1,5 @@
-import { distanceSqVector3, writeDividedVector3 } from '../../../math/src/vector/vector.ts'
-import { inverseAtRenderOrigin } from '../../../math/src/projection/renderOrigin.ts'
+import { writeDividedVector3 } from '../../../math/src/vector/vector.ts'
+import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { composeMatrix4 } from '../../../math/src/matrix/matrix4Compose.ts'
@@ -11,7 +11,6 @@ import { BAKE_LAYOUT } from '../lighting/toneBakeWgsl.ts'
 import { fieldLayout } from '../gpu/core/fieldLayout.ts'
 import { wgslStruct } from '../../../math/src/wgsl/decl.ts'
 import { cameraForward } from '../camera/forward.ts'
-import { translucencyPassBit } from '../blend/translucencyPasses.ts'
 
 /** The words the particle draw gives a pool, one table for the shader's `Draw` struct and the
  *  words written into it: a clip matrix from the pool's origin and its inverse, made in double
@@ -126,6 +125,18 @@ function writeFrameWords(out: Float32Array, pool: ParticlePool, born: number) {
   out[DRAW.at.startFrame + 1] = typeof start === 'number' ? start : start[1]
 }
 
+/** The last `viewProj` inverted, and its inverse: the image's, every pool of it reading it. */
+const inverted = new Float64Array(16).fill(Number.NaN),
+  inverse = new Float64Array(16)
+
+/** The inverse of `viewProj`, in double precision, made again only for another matrix. */
+function inverseOf(viewProj: Vec) {
+  let same = true
+  for (let i = 0; i < 16 && same; i++) same = inverted[i] === viewProj[i]
+  if (!same) invertMatrix4(inverse, copyMatrix4(inverted, viewProj))
+  return inverse
+}
+
 /** `pool`'s clip matrix from the image's world `viewProj` and its inverse, in double precision, from
  *  its frame — a world-space pool's anchor, a local-space pool's place and turn now —: two
  *  matrices rewritten at each call, the draw's and a colliding step's (`gpu/collisionWgsl.ts`). */
@@ -134,7 +145,17 @@ export function poolClip(pool: ParticlePool, viewProj: Vec) {
     composeMatrix4(frame, pool.origin, pool.orientation, UNIT)
     multiplyMatrix4(clip, copyMatrix4(view, viewProj), frame)
     invertMatrix4(unclip, clip)
-  } else inverseAtRenderOrigin(unclip, clip, viewProj, pool.anchor)
+    return { clip, unclip } as const
+  }
+  // `viewProj · T(o)` and its inverse `T(−o) · viewProj⁻¹`: the inverse taken once an image, each
+  // pool's its rows moved by its anchor times the last.
+  const o = pool.anchor,
+    back = inverseOf(viewProj)
+  matrixAtRenderOrigin(clip, viewProj, o)
+  for (let c = 0; c < 16; c += 4) {
+    for (let r = 0; r < 3; r++) unclip[c + r] = back[c + r] - o[r] * back[c + 3]
+    unclip[c + 3] = back[c + 3]
+  }
   return { clip, unclip } as const
 }
 
@@ -170,42 +191,4 @@ export function writeDrawWords(
   rotateByQuaternion(turned, back, plane[0], plane[1], plane[2])
   out.set(turned, PLANE_AT)
   out[PLANE_AT + 3] = plane[3] + plane[0] * o[0] + plane[1] * o[1] + plane[2] * o[2]
-}
-
-const keys: number[] = []
-
-/** Whether `pool` draws: it has particles alive — paused or not —, in one of the set of passes
- *  `passes` (`translucencyPassBit`) where one is given. */
-const drawsPool = (pool: ParticlePool, passes?: number) =>
-  !pool.refused &&
-  pool.liveFor > 0 &&
-  (!passes || (passes & translucencyPassBit(pool.spawn.translucencyPass)) !== 0)
-
-/** Whether one of `pools` draws (`drawsPool`). */
-export function anyDrawn(pools: readonly ParticlePool[], passes?: number) {
-  for (const pool of pools) if (drawsPool(pool, passes)) return true
-  return false
-}
-
-/** The pools that draw (`drawsPool`), in `into`, far to near from `eye` by origin: one emitter's
- *  smoke over the one behind it, nothing sorted within a pool, nothing allocated. */
-export function drawOrder(
-  pools: readonly ParticlePool[],
-  eye: Vec,
-  into: ParticlePool[],
-  passes?: number,
-) {
-  into.length = 0
-  for (const pool of pools) {
-    if (!drawsPool(pool, passes)) continue
-    const key = distanceSqVector3(pool.origin, eye)
-    let at = into.length
-    for (; at > 0 && keys[at - 1] < key; at--) {
-      into[at] = into[at - 1]
-      keys[at] = keys[at - 1]
-    }
-    into[at] = pool
-    keys[at] = key
-  }
-  return into
 }
