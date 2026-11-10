@@ -6,6 +6,7 @@
  */
 import { DEFAULT_SCOPE } from '../../../sdk-core/src/contracts/base.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import type { EngineErrorCode } from '../../../sdk-core/src/contracts/errorCodes.ts'
 import {
   DEFAULT_TRIANGLE_BUDGET,
   MAX_THREADS,
@@ -54,7 +55,9 @@ const CACHE = '/cache'
 
 /** The page's errors: the engine's, carrying the compiler's code and, when the compiler printed
  *  it, its public id, its cause and its action (`compilerRun.ts`). */
-const engineError: CompilerErrorOf = (code, detail, told) => {
+const engineError: CompilerErrorOf = (printed, detail, told) => {
+  // The compiler's catalogue is its own: a code it prints is kept as it is.
+  const code = printed as EngineErrorCode
   const message = detail ?? code
   if (!told?.id) return new EngineError(code, message)
   const { id, cause, action } = told

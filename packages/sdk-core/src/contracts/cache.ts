@@ -5,6 +5,7 @@ import {
   type AssetScope,
 } from './base.ts'
 import { primitiveUsesClusterErrors, type ClusterManifest } from './geometry.ts'
+import type { EngineErrorCode } from './errorCodes.ts'
 import { isRecord } from './nameMatch.ts'
 import { TEXTURE_PREVIEW_VERSION } from './writtenFormats.ts'
 
@@ -14,10 +15,10 @@ import { TEXTURE_PREVIEW_VERSION } from './writtenFormats.ts'
  */
 export class EngineError extends Error {
   /** Which error it is, in capitals: the word a page tests. */
-  readonly code: string
+  readonly code: EngineErrorCode
   /** Facts about the error: the file, the value, the limit. */
   readonly details: Record<string, unknown>
-  constructor(code: string, message: string, details: Record<string, unknown> = {}) {
+  constructor(code: EngineErrorCode, message: string, details: Record<string, unknown> = {}) {
     super(message)
     this.name = 'EngineError'
     this.code = code

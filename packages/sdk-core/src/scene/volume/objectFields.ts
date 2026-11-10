@@ -1,5 +1,6 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
 import { EngineError } from '../../contracts/cache.ts'
+import type { EngineErrorCode } from '../../contracts/errorCodes.ts'
 
 /** What the objects of the volume (a fog volume, a heterogeneous volume, a local fog volume) share
  *  of their declaration: the identity placement, the refusal that names the object, the check of
@@ -13,7 +14,7 @@ export type VolumeRefusal = (id: unknown, message: string) => never
 
 /** The refusal of the objects `noun` names: `code`, and `noun id: message`. */
 export const volumeRefusal =
-  (code: string, noun: string): VolumeRefusal =>
+  (code: EngineErrorCode, noun: string): VolumeRefusal =>
   (id, message) => {
     throw new EngineError(code, `${noun} ${String(id)}: ${message}`, { id })
   }

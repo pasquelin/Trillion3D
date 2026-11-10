@@ -1,6 +1,7 @@
 import { ASLEEP_BIT, EVENT_WORDS, POSE_WORDS } from '../../../sdk-core/src/physics/layout.ts'
 import { MAX_CATCH_UP_STEPS, type PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
 import type { WaterSpec } from '../../../sdk-core/src/fluids/buoyancy.ts'
+import type { EngineErrorCode } from '../../../sdk-core/src/contracts/errorCodes.ts'
 import type { JoltThreadStart } from './joltThreads.ts'
 import type { CharacterReport } from './character/characterDriver.ts'
 import type { CharacterSettings } from '../../../sdk-core/src/collision/characterSettings.ts'
@@ -122,7 +123,7 @@ export type FromPhysics =
   | { type: 'overlap'; id: number; hits: Uint32Array }
   /** The joints a step broke, by id (`JOINT_WORDS`): the module took them out. */
   | { type: 'broken'; joints: number[] }
-  | { type: 'error'; code: string; message: string; fatal: boolean; bodies?: number[] }
+  | { type: 'error'; code: EngineErrorCode; message: string; fatal: boolean; bodies?: number[] }
 
 /** Word where a result buffer's earlier poses start: after one pose per body. Record `r` there
  *  is the pose of record `r`'s body one step before it (`step/tickResults.ts`). */

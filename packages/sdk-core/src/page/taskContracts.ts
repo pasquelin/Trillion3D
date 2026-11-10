@@ -1,3 +1,4 @@
+import type { EngineErrorCode } from '../contracts/errorCodes.ts'
 import type { RayTracing } from '../lighting/rayTracingFile.ts'
 import type { ClusterGroup, CullingHierarchy } from '../contracts/geometry.ts'
 import type { PreparedField } from '../lighting/distanceFieldGpu.ts'
@@ -194,7 +195,7 @@ type PageTaskFailureCode = 'PAGE_TASK_FAILED' | 'PAGE_TASK_WORKER'
   message: string
   /** The code of the engine's named refusal the task met (`EngineError`), which the caller raises
    *  again by that code; absent for any other failure. */
-  refusal?: string
+  refusal?: EngineErrorCode
 }
 /** A worker's answer to a page request: done or failed. */
 export type PageTaskAnswer = PageTaskDone | PageTaskFailed

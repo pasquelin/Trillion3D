@@ -5,6 +5,7 @@
  * (`manifest/paged.ts`) are read through it.
  */
 import { EngineError } from '../../contracts/cache.ts'
+import type { EngineErrorCode } from '../../contracts/errorCodes.ts'
 
 /** A kind of page (`partition/pages.rs`): the prefix of its files, the version every page carries,
  *  the member a region page lists its records under, and the codes of a refusal. */
@@ -14,8 +15,8 @@ export interface PageKind {
   /** Other versions it reads (`partition/pages.rs`, `GRIDS_CELL_PAGES`). */
   alsoVersions?: readonly number[]
   records: string
-  unsupported: string
-  invalid: string
+  unsupported: EngineErrorCode
+  invalid: EngineErrorCode
 }
 /** A page of an index a slot names, its box at the declared poses, and the core ranks listed
  *  beside it: for the cell index, the parents its cells hang nodes under. */
