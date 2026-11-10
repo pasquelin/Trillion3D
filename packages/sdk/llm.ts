@@ -13,6 +13,8 @@ export type {
   OpenAiToolDefinition,
   Trillion3dTool,
 } from '../sdk-core/src/llm/types.ts'
+export { checkRagdollAsset } from '../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
+export type { RagdollProblem } from '../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
 export { CINE_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from '../sdk-core/src/llm/sequenceSchema.ts'
 export { COMPILER_OPTIONS_SCHEMA } from '../sdk-core/src/llm/compilerOptionsSchema.ts'
 export {
