@@ -15,9 +15,9 @@ import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
  * `resurrectGuide`, the flicker history `prevFlicker` and the bilinear `historySampler`; the
  * histories' textures are the grid's allocated size (`view.shadingGrid`), each image's grid its
  * render grid over the step.
- * - `historyPlace`: the quad's centre (`screenOfQuad`) moved back along the reprojection vector of
- *   its closest texel `closest` (`quadClosest`, `dilatedVector`), in the last image's grid, as
- *   texture coordinates of the histories.
+ * - `historyPlace`: the quad's grid texel's centre (`screenOfQuad`) moved back along the
+ *   reprojection vector of its closest texel `closest` (`quadClosest`, `dilatedVector`), in the last
+ *   image's grid, as texture coordinates of the histories.
  * - `guideAt`: the shading history there, read by the five-tap Catmull-Rom (`catmullRomTaps`), each
  *   tap held half a texel inside the last image's grid, its light brought to this image's
  *   (`exposedShading`, `view.preExposure.x`); the reprojection edge in its alpha.
