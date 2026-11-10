@@ -2,10 +2,11 @@
 // `createWorld` (`referenceCapturePage.ts`): two worlds' references of one still lit view are as
 // close as the views they hold; each sample is a new image of the still view, its noise one index
 // on, the camera and the view's revision those of the held view; one ray a soft shadow is smoother
-// in the reference than in its samples; a flat wall is the same at one sample and at sixteen; the
-// effect chain is drawn and one exposure serves the image; an edge is drawn at its coverage; the
-// mode off, a frame's draws, dispatches and targets are a world's that never had the option, and a
-// capture leaves none behind.
+// in the reference than in its samples; a flat wall is the same at one sample and at sixteen; with no
+// random term the reference is the held frame, the bloom's halo too; a hard edge's pixel is the
+// display of the light its samples see; a noisy wall's mean does not drift with the samples' count;
+// an edge is drawn at its coverage; the mode off, a frame's draws, dispatches and targets are a
+// world's that never had the option, and a capture leaves none behind.
 //
 //   node bench/dawn/proofs.ts tests/gpu/frame/reference-capture.gpu.ts
 import test from 'node:test'
@@ -74,12 +75,42 @@ test('no pass sees motion while the samples draw, and a flat wall is the same at
   assert.ok(Math.abs(meanApart) <= 0.5, `and the same light: ${meanApart}`)
 })
 
-test('the reference holds the effect chain and one exposure for the whole image', async () => {
-  const { ring, far, ringOne, farApart, farMeanApart } = await point('bloom')
-  assert.ok(ring > far + 8, `the emitter's halo: ${ring} around it, ${far} far from it`)
-  assert.ok(Math.abs(ring - ringOne) < 6, `the halo the frame shows: ${ringOne}`)
-  assert.ok(farApart <= DITHER, `the far wall within the dither of the frame: ${farApart}`)
-  assert.ok(Math.abs(farMeanApart) <= 0.5, `at the exposure the view holds: ${farMeanApart}`)
+test('with no random term the reference is the frame the view holds, on the far wall and in the bloom’s halo', async () => {
+  const { held, exposure, halo, haloMean, far, farMean } = await point('direct')
+  type Region = { light: number; largest: number }
+  const [ring, wall] = [halo as Region, far as Region]
+  assert.equal(held, true)
+  console.log(`exposure before and after ${JSON.stringify(exposure)}`)
+  assert.ok(
+    ring.light > wall.light + 8,
+    `the emitter's halo: ${ring.light}, the far wall ${wall.light}`,
+  )
+  // One image's dither against the mean of sixteen: two steps at most a pixel, none in the mean.
+  const regions: [string, Region, number][] = [
+    ['halo', ring, haloMean],
+    ['far', wall, farMean],
+  ]
+  for (const [name, at, apart] of regions) {
+    assert.ok(at.largest <= DITHER, `${name}: a pixel ${at.largest} steps from the frame`)
+    assert.ok(Math.abs(apart) <= 0.5, `${name}: the mean ${apart} steps from the frame`)
+  }
+})
+
+test('a hard edge’s pixel is the display of the light its samples see, not the mean of the displayed images', async () => {
+  const { seen, patch, edge, worst, afterCurve } = await point('edge')
+  assert.ok(seen > 0.25 && seen < 0.75, `the edge's pixel half covered: ${seen}`)
+  // The proof tells the two apart: accumulated after the tone curve, the pixel would be far off.
+  assert.ok(Math.abs(afterCurve - patch) > 4, `after the curve ${afterCurve}, the display ${patch}`)
+  assert.ok(
+    worst <= 1,
+    `the edge ${edge} (worst row ${worst} off), the display of its light ${patch}, after the curve ${afterCurve}`,
+  )
+})
+
+test('a noisy wall’s mean light is the same at sixteen samples and at sixty-four', async () => {
+  const { held, apart, worst } = await point('count')
+  assert.deepEqual(held, [true, true])
+  assert.ok(worst <= 0.25, `a quarter's mean apart by ${worst} steps: ${JSON.stringify(apart)}`)
 })
 
 test('an edge is drawn at its coverage: within 1/N parallel to a side, within 1/factor turned', async () => {
