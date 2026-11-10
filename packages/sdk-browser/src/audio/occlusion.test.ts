@@ -150,3 +150,25 @@ test("the listener's line-of-sight query names what blocks, and how far along", 
   assert.ok(Math.abs(hit!.distance - 3.001) < 1e-9)
   assert.equal(await world.listener.trace({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -10 }), null)
 })
+
+test("on the physics, a sound on a part of a body's mesh passes through that body, its owner's", async () => {
+  const asked: Uint32Array[] = []
+  const radio = object.group()
+  const knob = object.group()
+  radio.add(knob)
+  const session = {
+    cast: async (words: Uint32Array) => {
+      asked.push(words.slice())
+      return new Uint32Array(HIT_WORDS * (words.length / CAST_WORDS)).fill(NO_INDEX)
+    },
+    objectOf: () => null,
+    engineIdOf: (node: Object3D) => (node === radio ? 3 : -1),
+  } as unknown as PhysicsSession
+  const world = audioWorld({ physics: session })
+  world.add(radio)
+  knob.add(object.sound(seconds(4), { loop: true, attenuation: muffled }))
+  await world.settled()
+  world.frame()
+  await settle()
+  assert.equal(asked[0][CAST_AT.ignored], 3, 'the body of the radio, the nearest above it')
+})

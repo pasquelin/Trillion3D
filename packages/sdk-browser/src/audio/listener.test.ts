@@ -76,3 +76,10 @@ test('a listener node destroyed hands the ears back to the camera, as the refere
   const panner = (sound._voice as unknown as { panner: { positionX: { value: number } } }).panner
   assert.ok(Math.abs(panner.positionX.value) < 1e-9, 'heard from the camera again')
 })
+
+test('a class mix that is not finite, or below 0, is refused by its name', () => {
+  const world = audioWorld()
+  assert.throws(() => world.listener.mixClass('music', { volume: Number.NaN }), /mixClass/)
+  assert.throws(() => world.listener.mixClass('music', { pitch: -1 }), /mixClass/)
+  assert.throws(() => world.listener.mixClass('music', { fadeTime: Infinity }), /mixClass/)
+})

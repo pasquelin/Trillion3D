@@ -7,7 +7,7 @@ import type { Engine } from '../session/engine/types.ts'
 import { createMix, type SoundClassMix } from './mix.ts'
 import { Rooms } from './rooms.ts'
 import { createTracer, type TracePoint } from './trace.ts'
-import { createEars, hear, readEars } from './hearing.ts'
+import { createEars, hear, paceEars, paced, readEars } from './hearing.ts'
 import { traceOcclusion } from './occlusion.ts'
 import { admitted, rankVoices } from './concurrency.ts'
 import { HOLD, spatialOf, Voice } from './voice.ts'
@@ -82,6 +82,8 @@ export class WorldAudio {
     this.rooms = new Rooms(this.context, this.mix.master, this.mix.reverb)
     this.tracer = createTracer(needs.physics, needs.engine)
     this.clock = createClock(this.context)
+    // A pause or a pace the page set before the world's first sound holds from its start.
+    this.clock.set(this.state.paused || this.state.timeScale === 0, this.state.timeScale)
     this.stopFrames = needs.frames.add((frame) => this.heardFrame(frame))
   }
   private worldHolds(sound: Sound) {
@@ -96,7 +98,7 @@ export class WorldAudio {
   /** Reads the listener outside a frame: a move it finds is kept for the next frame's pass, which
    *  then hears every voice again, not only the one heard now. */
   private glance() {
-    if (this.listen(0)) this.listenerMoved = true
+    if (this.listen()) this.listenerMoved = true
   }
   /** Drops the voices that ended since the last look, in place. */
   private compact() {
@@ -119,9 +121,9 @@ export class WorldAudio {
     return this.needs.camera()
   }
   /** Reads the listener and the volume it stands in; whether it or the rooms moved. */
-  private listen(delta: number) {
+  private listen() {
     const ears = this.ears,
-      moved = readEars(ears, this.earsNode(), delta)
+      moved = readEars(ears, this.earsNode())
     if (!moved && !this.roomsMoved) return false
     const at = ears.at
     const room = this.volumes.length ? this.rooms.at(this.volumes, at[0], at[1], at[2]) : null
@@ -129,11 +131,18 @@ export class WorldAudio {
     ears.room = room
     return true
   }
-  /** Hears `voice` now, `delta` seconds after its last place, and paces it. */
-  private readonly heardNow = (voice: Voice, delta = 0) => {
-    voice.sound.updateWorldMatrix(true, false)
-    voice.version = voice.sound._worldVersion
-    hear(voice, this.ears, this.rooms, this.volumes, delta)
+  /** Hears `voice` now and paces it; at a frame, `delta` seconds after the last, its Doppler read
+   *  too. Off a frame (`delta` NaN) the Doppler and the place it reads from are left to the next
+   *  frame, which hears the sound again if it moved since the last: a field written between two
+   *  frames erases no speed. */
+  private readonly heardNow = (voice: Voice, delta = Number.NaN) => {
+    const sound = voice.sound
+    sound.updateWorldMatrix(true, false)
+    hear(voice, this.ears, this.rooms, this.volumes)
+    if (!Number.isNaN(delta) || voice.version < 0) {
+      voice.version = sound._worldVersion
+      paced(voice, this.ears, delta)
+    }
     voice.setRate(this.rateOf(voice))
   }
   /** A trace changed what blocks `voice`: heard again, the voices ranked by their new loudness. */
@@ -212,10 +221,12 @@ export class WorldAudio {
   private heardFrame(frame: FrameInfo) {
     const voices = this.voices
     this.compact()
-    if (!voices.length) return
+    // No voice: no frame paces the ears, and the next one reads no speed from a place long left.
+    if (!voices.length) return void (this.ears.framedNode = null)
     if (this.volumes.length && this.rooms.moved(this.volumes)) this.roomsMoved = true
     const now = this.context.currentTime,
-      moved = this.listen(frame.delta) || this.listenerMoved
+      moved = this.listen() || this.listenerMoved
+    paceEars(this.ears, frame.delta)
     this.roomsMoved = this.listenerMoved = false
     let shifted = false,
       changed = false
