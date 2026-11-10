@@ -126,13 +126,27 @@ overscan included): one mesh draws a component in all of them, at the finest lev
 as the reference picks a landscape's level in each view. Every view's eye is a streaming source too.
 Still views and sources cost one comparison each a frame.
 
+## Builds over frames
+
+What a component is made of is built over frames, as the reference registers a streamed level's
+components a few at a time: a loaded component's collision, box, level errors and weight textures
+(its load), then the lists of each level it keeps, one row of samples a piece. A world's terrains
+spend the engine's main-thread share of a frame on them (2 ms, its first piece always admitted);
+before the world's first image, the whole frame. The components drawing nothing come first, then
+those whose level is not built yet, then the levels kept ahead, each the nearest a streaming source
+first. A component is drawn and solid once its load is through — its coarsest level first —, and
+draws the level it wears until the one the views ask is built whole: a camera cut never stalls a
+frame, and the image converges to the levels the views ask. A write over a level being built lands
+in it.
+
 ## Costs
 
 Measured in Node on an Apple M-series, a terrain of 8 × 8 components of 256 quads, 4 km²:
 choosing the levels while the eye moves costs 2.4 µs a frame (median; 51 µs at the 99th
-percentile), 0.3 µs a still frame; a frame that switches a level and builds it costs 0.2 ms
-(median), up to 53 ms for a component's finest level (66 049 vertices). A brush dab of 21 × 21
-samples writes in 0.06 ms; the frame that uploads it, the world's dynamic read included, 3.9 ms
-(median) for 176 KB sent. Loading the 64 components at once: 0.3 to 0.9 s on the main thread (as
-busy as the machine is), their collision about 0.1 s of it with 4 layers — 34 MB of ADD words for
-the physics worker, packed in 25 to 60 ms; a dab then sends it 1.9 KB (0.02 to 0.03 ms).
+percentile), 0.3 µs a still frame; building a level costs up to 53 ms for a component's finest
+(66 049 vertices), spread over frames ([Builds over frames](#builds-over-frames)). A brush dab of
+21 × 21 samples writes in 0.06 ms; the frame that uploads it, the world's dynamic read included,
+3.9 ms (median) for 176 KB sent. Loading the 64 components costs 0.3 to 0.9 s of main thread (as
+busy as the machine is), spread over frames, their collision about 0.1 s of it with 4 layers — 34
+MB of ADD words for the physics worker, packed in 25 to 60 ms; a dab then sends it 1.9 KB (0.02 to
+0.03 ms).

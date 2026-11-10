@@ -1,5 +1,5 @@
 import { componentRank, holdsComponent } from './grid.ts'
-import { dropLevel, edgeKept, keepLevel, touchKept, type HeldComponent } from './component.ts'
+import { dropLevel, edgeKept, touchKept, type HeldComponent } from './component.ts'
 import type { TerrainState } from './state.ts'
 
 /** The neighbour across each side of a component (`levelMesh.ts`'s order), and the side it faces
@@ -59,30 +59,24 @@ export function drawEdges(state: TerrainState) {
   }
 }
 
-/** The levels `held` keeps while it wears `level`: from the one finer — cut before a nearer eye
- *  asks it — to the coarsest, and the one it may still draw. Others are let go. */
-function keepAround(state: TerrainState, held: HeldComponent, level: number) {
-  const add = (keeper: Parameters<typeof state.root.add>[0]) => void state.root.add(keeper)
-  for (let l = 0; l < held.kept.length; l++) {
-    const wanted = l >= level - 1 || l === held.previous
-    if (wanted) keepLevel(state.data, held, l, held.dress.material, add)
-    else dropLevel(held, l)
-  }
-}
-
 /**
- * `held` wears `level`: its drawn mesh takes that level's geometry, which the world hands it over
- * to once its pages are resident, drawing the level it wore until then (`seats.ts`, `handOver`) —
- * that one is `previous` until the world draws it as worn (`settle`). A first level has none.
+ * `held` wears `level`, kept: its drawn mesh takes that level's geometry, which the world hands it
+ * over to once its pages are resident, drawing the level it wore until then (`seats.ts`,
+ * `handOver`) — that one is `previous` until the world draws it as worn (`settle`). A first level
+ * has none: the component is drawn and solid from now, and told so. It keeps the levels from the
+ * one finer — cut before a nearer eye asks it, `builds.ts` — to the coarsest, and the one it may
+ * still draw; the others are let go.
  */
 export function wearLevel(state: TerrainState, held: HeldComponent, level: number) {
   const first = held.level < 0
   held.previous = first ? -1 : held.level
   held.level = level
-  keepAround(state, held, level)
+  for (let l = 0; l < level - 1; l++) if (l !== held.previous) dropLevel(held, l)
   held.mesh.geometry = held.kept[level]!.geometry
-  if (first) state.root.add(held.mesh)
-  else state.pending = true
+  if (first) {
+    state.root.add(held.mesh)
+    state.streaming.emit({ x: held.x, z: held.z, loaded: true })
+  } else state.pending = true
   edgesMoved(state, held)
 }
 

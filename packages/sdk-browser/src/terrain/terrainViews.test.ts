@@ -1,6 +1,8 @@
 // A terrain in a world of several views: each component drawn at the finest level any view asks,
-// at the zoom the engine draws each with, and held near every view's eye.
+// at the zoom the engine draws each with, and held near every view's eye; its builds whole before
+// the world's first image, within the world's budget after it.
 import assert from 'node:assert/strict'
+import type { FrameMetrics } from '../../../sdk-core/src/contracts/metrics.ts'
 import { test } from 'node:test'
 import { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
@@ -32,16 +34,19 @@ function viewedWorld(main: Camera, views: { camera: Camera; viewport?: object }[
     invalidate() {},
   }
   const sights = views.map((view) => ({ canvas, viewport: undefined, ...view }))
+  let drawn = false
   const access = {
     session: () => null,
-    last: () => null,
+    last: () => (drawn ? ({} as FrameMetrics) : null),
     awaitPages: async () => {},
     views: () => sights,
     mainRect: () => undefined,
   }
   registerWorld(world, access, { particles: [] })
   const frame = () => hooks.forEach((hook) => hook({ delta: 0, time: 0 }))
-  return { world: world as unknown as World, frame }
+  /** The world's first image drawn: no frame of it is drawn before. */
+  const show = () => void (drawn = true)
+  return { world: world as unknown as World, frame, show }
 }
 
 const cameraAt = (x: number, y: number, z: number) => {
@@ -93,4 +98,34 @@ test('a view is measured at the zoom the engine draws it with, its overscan incl
     'coarser levels while it draws wider',
   )
   terrain.dispose()
+})
+
+test("before the world's first image its terrains build whole; after it, within the budget", () => {
+  // Sixteen loads of 256 quads a side: far more than the 2 ms of a frame.
+  const grain = 256,
+    width = 4 * grain + 1
+  const big: TerrainOptions = {
+    components: [4, 4],
+    grain,
+    heights: Float32Array.from({ length: width ** 2 }, (_, k) =>
+      hills(k % width, Math.floor(k / width)),
+    ),
+  }
+  const main = cameraAt(512, 400, 512)
+  const { world, frame, show } = viewedWorld(main, [])
+  const first = createTerrain(world, big)
+  frame()
+  const state = stateOf(first)
+  assert.ok(
+    state.held.every((held) => held!.level >= 0 && !held!.build),
+    'every component drawn in the frame before the first image',
+  )
+  show()
+  const second = createTerrain(world, big)
+  frame()
+  assert.ok(
+    stateOf(second).held.some((held) => !held || held.level < 0),
+    'a terrain made later loads over frames',
+  )
+  for (const terrain of [first, second]) terrain.dispose()
 })

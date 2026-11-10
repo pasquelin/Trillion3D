@@ -92,20 +92,32 @@ export function levelIndices(data: TerrainSamples, place: LevelPlace) {
   return at === out.length ? out : out.slice(0, at)
 }
 
-/** The lists of level `level` of component `(cx, cz)`, every side drawn at the level's own grid. */
-export function levelLists(data: TerrainSamples, cx: number, cz: number, level: number) {
-  const place = levelPlace(data, cx, cz, level),
-    { x, z, n, step } = place,
-    count = (n + 1) * (n + 1)
-  const lists: LevelLists = {
+/** The lists of `place`, unwritten: its vertices' lists, zero, and no triangle yet
+ *  (`writeRow`, `levelIndices`). */
+export function unwrittenLists({ n }: LevelPlace): LevelLists {
+  const count = (n + 1) * (n + 1)
+  return {
     positions: new Float32Array(3 * count),
     normals: new Float32Array(3 * count),
     uvs: new Float32Array(2 * count),
-    indices: levelIndices(data, place),
+    indices: new Uint32Array(0),
   }
-  for (let j = 0; j <= n; j++)
-    for (let i = 0; i <= n; i++)
-      writeVertex(data, lists, place, vertexAt(n, i, j), x + i * step, z + j * step, step)
+}
+
+/** Row `j` of the vertices of `place` written into `lists`, every side at the level's own grid:
+ *  O(n). A level is built a row at a time (`builds.ts`). */
+export function writeRow(data: TerrainSamples, lists: LevelLists, place: LevelPlace, j: number) {
+  const { x, z, n, step } = place
+  for (let i = 0; i <= n; i++)
+    writeVertex(data, lists, place, vertexAt(n, i, j), x + i * step, z + j * step, step)
+}
+
+/** The lists of level `level` of component `(cx, cz)`, every side drawn at the level's own grid. */
+export function levelLists(data: TerrainSamples, cx: number, cz: number, level: number) {
+  const place = levelPlace(data, cx, cz, level),
+    lists = unwrittenLists(place)
+  for (let j = 0; j <= place.n; j++) writeRow(data, lists, place, j)
+  lists.indices = levelIndices(data, place)
   return lists
 }
 
