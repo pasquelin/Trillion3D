@@ -1,4 +1,4 @@
-import type { pooledDeformationRows } from '../../../deformation/pooledRows.ts'
+import type { PooledTable, pooledDeformationRows } from '../../../deformation/pooledRows.ts'
 import { hasPage } from '../../rows/page/pageSlots.ts'
 
 import type { PageRec, DeformationOutput } from '../../selection/types.ts'
@@ -8,7 +8,7 @@ import type { SessionDeformation } from '../../../deformation/session.ts'
 import { createVertexPool, type VertexPool } from './geometryPool.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 type GeometryBlocks = Map<Geometry['attributes'], GeometryBlock>
-type PooledRows = { table: GPUBuffer; count: number } | undefined
+type PooledRows = PooledTable | undefined
 /** The deformation rows of the float-pool blocks a pool holds after its records
  *  (`pooledDeformationRows`, deformation's code). */
 type PooledRowsOf = (...args: Parameters<typeof pooledDeformationRows>) => Pick<
@@ -51,19 +51,19 @@ interface Packing {
 }
 
 /** Places the deformation block after `count` vertices and the result blocks after it: a
- *  growth's table is written into the one placed before it while that holds it, else replaces it,
- *  which is freed. */
+ *  growth's table is written into the one placed before it while that holds it, the rows that
+ *  changed alone, else replaces it, which is freed. */
 const placePooled = (g: Packing, count: number) => {
   g.deformation?.place(count * 3)
   g.recordFloats = g.deformation?.floats ?? 0
-  const held = g.pooledDeformation?.table
+  const held = g.pooledDeformation
   g.pooledDeformation = g.pooled.upload(
     g.device,
     count * 3 + (g.deformation?.floats ?? 0),
     (attributes) => g.geometryBlocks.get(attributes)!,
     held,
   )
-  if (held !== g.pooledDeformation?.table) held?.destroy()
+  if (held && held.table !== g.pooledDeformation?.table) held.table.destroy()
 }
 
 /** The pool's buffers and the blocks re-placed, the owners told. */
