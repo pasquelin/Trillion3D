@@ -55,6 +55,10 @@ export const LOOK: Fields = {
     description:
       'The order its particles are drawn in each image: as they lie, or the farthest first along the view or from the eye (smoke).',
   },
+  sortPriority: number(
+    'Overrides the pools’ order by distance: a pool of a lower priority is drawn behind one of a higher, wherever each stands.',
+    0,
+  ),
   ribbon: object(
     'Drawn as one ribbon through its live particles from the oldest to the newest instead of sprites: a trail, a streamer, a bolt.',
     {

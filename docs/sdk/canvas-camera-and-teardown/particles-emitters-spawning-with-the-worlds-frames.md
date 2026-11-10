@@ -92,7 +92,10 @@ its picture is on the device. A picture past the device's textures refuses its p
 the farthest first from the eye (Niagara's sort mode): premultiplied smoke covers itself as it
 should. Each image sorts the pool on the GPU, its live particles ranked in 1,024 steps between its
 nearest and its farthest, for seven dispatches; `'none'`, the default, draws them as they lie in the
-pool. Pools themselves are drawn far to near by their origin.
+pool. Pools themselves are drawn far to near by their origin, unless their `sortPriority` says
+otherwise (Unreal's translucency sort priority, as a local fog volume's): a pool of a lower priority
+is drawn behind one of a higher wherever each stands — smoke of 0 under the fire of 1 it rises from
+—, those of one priority far to near; 0 by default, any finite number.
 
 ## A ribbon
 

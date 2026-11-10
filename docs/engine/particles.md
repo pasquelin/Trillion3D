@@ -62,7 +62,10 @@ from its share of its life, its age times a rate, or a draw at birth — its bir
 ring's slots took before the pool's next (`draw.born`), hashed with the seed as its newborn was —,
 blended into the next frame where it says so; the texel's colour multiplies the particle's and its
 opacity takes the disc's place. One texture a picture, its mip levels drawn by passes of their own
-ahead of the draw's the first time, every pool of it binding it (`particles/gpu/pictures.ts`).
+ahead of the draw's the first time, every pool of it binding it (`particles/gpu/pictures.ts`). The
+pools draw by their sort priority, the lower first, then far to near by their origin, those alike
+as they came (`particles/drawOrder.ts`, as Unreal orders its translucent primitives by their sort
+priority then their distance): a merge sort through lists kept from image to image.
 
 A sorted pool (`particles/gpu/poolSort.ts`, as Niagara's `NiagaraSortKeyGen.usf` keys a GPU
 emitter) is sorted at every image it draws, stepped or not, after the image's steps, its words a slot
@@ -83,6 +86,6 @@ draw of the mesh's corners, three a triangle, read by the vertex index from a ta
 mesh: its window's head — and its sorted list's — holds those corners for a disc's four, so the draw
 takes its window as instances with no dispatch of its own. Each corner is scaled by the particle's
 size, its height by its aspect, and turned: about an axis its birth number draws by its rotation and
-spin, or from x onto its velocity then about it; its triangles a list, the faces turned away culled. A world-space pool is
-drawn from its anchor, a local-space pool from its emitter's place and turn now, the view's axes and
-clip plane turned into its frame.
+spin, or from x onto its velocity then about it; its triangles a list, the faces turned away culled.
+A world-space pool is drawn from its anchor, a local-space pool from its emitter's place and turn
+now, the view's axes and clip plane turned into its frame.
