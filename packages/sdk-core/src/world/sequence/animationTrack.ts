@@ -5,7 +5,7 @@
 // held still (`timeScale` 0) and their time written: the pose depends on the head alone.
 import { clamp, wrap } from '../../../../math/src/scalar/reals.ts'
 import type { CurveChannel } from './curveData.ts'
-import { finite, invalidSequence } from './keys.ts'
+import { finite, invalidSequence, listed } from './keys.ts'
 import { registers, TIME } from './registers.ts'
 import { SEQUENCE_LAYER } from './trackDefaults.ts'
 import { easing, optionalCurve, restores, sampleInto, span, type TrackRun } from './trackRun.ts'
@@ -122,7 +122,7 @@ function played(mixer: SequenceMixer, section: AnimationSection, layer: number, 
 export function animationRun(track: AnimationTrack, last: number, what: string): TrackRun {
   if (typeof track.mixer?.clipAction !== 'function') throw invalidSequence(`${what} needs a mixer`)
   const layer = finite(track.layer ?? SEQUENCE_LAYER, `${what}'s layer`)
-  const sections = track.sections.map((section, at) =>
+  const sections = listed(track.sections, `${what} needs its sections`).map((section, at) =>
     played(track.mixer, section, layer, `${what}'s section ${at}`),
   )
   return new AnimationRun(sections, last, restores(track.completion, what))

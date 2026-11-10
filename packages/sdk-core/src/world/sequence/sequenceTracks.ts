@@ -4,7 +4,7 @@ import { animationRun } from './animationTrack.ts'
 import { audioRun } from './audioTrack.ts'
 import { cameraCutRun } from './cameraCutTrack.ts'
 import { EventRun, eventRun } from './eventTrack.ts'
-import { invalidSequence } from './keys.ts'
+import { invalidSequence, listed } from './keys.ts'
 import { boolRun, colorRun, enumRun, numberRun } from './propertyTracks.ts'
 import { Object3D } from '../object/object3d.ts'
 import { SequencePlayer, settingsOf, type CompiledTracks } from './sequencePlayer.ts'
@@ -46,10 +46,9 @@ function compileTrack(track: SequenceTrack, end: number, what: string): TrackRun
 /** Every track of `spec` compiled, in its order, for a sequence ending at `end`: the runs that
  *  write, and the event tracks. */
 function compileTracks(spec: SequenceSpec, end: number): CompiledTracks {
-  if (!Array.isArray(spec.tracks)) throw invalidSequence('it needs its tracks')
   const runs: TrackRun[] = [],
     events: EventRun[] = []
-  spec.tracks.forEach((track, at) => {
+  listed(spec.tracks, 'it needs its tracks').forEach((track, at) => {
     const run = compileTrack(track, end, `track ${at}`)
     if (run instanceof EventRun) events.push(run)
     else runs.push(run)

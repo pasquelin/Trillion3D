@@ -56,7 +56,9 @@ A property track writes only a value that changed. `completion` is what a track 
 sequence stops or ends: `'restore'` (the default, Unreal's project default) gives back what it found
 before its first write — an animation track gives the model its own animation, a camera cut the
 view its own camera —, `'keep'` the last frame. A track whose target, path, key or section the
-engine cannot play is refused when the sequence is made (`INVALID_SEQUENCE`, naming it).
+engine cannot play — a number track on a property holding no number, a boolean track on one holding
+no boolean, a transform of no node, keys or sections missing — is refused when the sequence is made
+(`INVALID_SEQUENCE`, naming it).
 
 ## Playing
 

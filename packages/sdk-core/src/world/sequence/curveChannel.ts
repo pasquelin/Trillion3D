@@ -5,7 +5,6 @@
 // seconds and tangents in units per second where Unreal counts ticks; the curve is the same. The
 // time is read from, and the value written into, the registers (`registers.ts`).
 import { bezier } from '../../../../math/src/scalar/reals.ts'
-import { lastAtMost } from '../../../../math/src/scalar/search.ts'
 import { CONSTANT, CUBIC, LINEAR, settleTangents } from './autoTangents.ts'
 import {
   ARRIVE_WEIGHED,
@@ -17,13 +16,14 @@ import {
   OSCILLATE,
   type CurveChannel,
 } from './curveData.ts'
-import { cycleTime } from './cycle.ts'
+import { cycleTime, keyAt } from './cycle.ts'
 import {
   EXTRAPOLATIONS,
   KEY_INTERPOLATIONS,
   KEY_TANGENT_MODES,
   KEY_WEIGHT_MODES,
   finite,
+  listed,
   rankOf,
   timeOrder,
   type CurveSpec,
@@ -37,7 +37,8 @@ const lap = new Float64Array(3)
 
 /** `spec` compiled: its keys sorted, each checked, the computed tangents set (`autoTangents.ts`). */
 export function compileCurve(spec: CurveSpec, what = 'a curve'): CurveChannel {
-  const order = timeOrder(spec.keys),
+  const keys = listed(spec?.keys, `${what} needs its keys`),
+    order = timeOrder(keys),
     n = order.length
   const channel: CurveChannel = {
     times: new Float64Array(n),
@@ -55,7 +56,7 @@ export function compileCurve(spec: CurveSpec, what = 'a curve'): CurveChannel {
     fallback: spec.defaultValue === undefined ? 0 : finite(spec.defaultValue, `${what}'s default`),
   }
   order.forEach((from, i) => {
-    const key = spec.keys[from],
+    const key = keys[from],
       named = `${what}'s key ${from}`
     channel.times[i] = finite(key.time, `${named} time`)
     channel.values[i] = finite(key.value, `${named} value`)
@@ -126,21 +127,6 @@ function extended(c: CurveChannel, mode: number, end: number, toward: number) {
   registers[VALUE] = slope === 0 ? value : slope * (registers[TIME] - c.times[end]) + value
 }
 
-/** The key at or before `registers[AT]` — `cursor[slot]`, the next, or found again: playing reads
- *  one segment after another, a jump searches. The key is kept in `cursor[slot]`. */
-function segmentOf(times: Float64Array, cursor: Int32Array, slot: number) {
-  const n = times.length,
-    at = registers[AT],
-    hint = cursor[slot]
-  let i: number
-  if (hint < n && times[hint] <= at && (hint + 1 >= n || at < times[hint + 1])) i = hint
-  else if (hint + 1 < n && times[hint + 1] <= at && (hint + 2 >= n || at < times[hint + 2]))
-    i = hint + 1
-  else i = lastAtMost(times, at)
-  cursor[slot] = i
-  return i
-}
-
 /**
  * The channel's value at `registers[TIME]` into `registers[VALUE]`; false where it gives none.
  * `cursor[slot]` holds the key the last read stood at and is moved to this one. Inside the keys,
@@ -173,7 +159,7 @@ export function curveValue(c: CurveChannel, cursor: Int32Array, slot: number) {
     mirror = lap[2] === 1
     if (mode === CYCLE_WITH_OFFSET) offset = (c.values[n - 1] - c.values[0]) * lap[1]
   }
-  const i = segmentOf(times, cursor, slot)
+  const i = keyAt(times, cursor, slot)
   if (i === n - 1) registers[VALUE] = c.values[i]
   else segmentValue(c, i, mirror)
   registers[VALUE] += offset

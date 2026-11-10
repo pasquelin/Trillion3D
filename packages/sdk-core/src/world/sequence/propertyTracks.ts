@@ -134,9 +134,20 @@ class ColorRun implements TrackRun {
   }
 }
 
+/** `track`'s property bound, refused unless it holds a value of `kind`: a number written over a
+ *  colour, a boolean over a number, would break what reads it. */
+function bindOf(track: NumberTrack | BoolTrack, kind: 'number' | 'boolean', what: string) {
+  const bound = bindPath(track.target, track.property, what)
+  if (typeof bound.owner[bound.field] !== kind)
+    throw invalidSequence(`${what}: "${track.property}" holds no ${kind}`, {
+      property: track.property,
+    })
+  return bound
+}
+
 /** A number track compiled against its property. */
 export function numberRun(track: NumberTrack, what: string): TrackRun {
-  const { owner, field } = bindPath(track.target, track.property, what)
+  const { owner, field } = bindOf(track, 'number', what)
   return new NumberRun(
     owner,
     field,
@@ -147,7 +158,7 @@ export function numberRun(track: NumberTrack, what: string): TrackRun {
 
 /** A boolean track compiled against its property. */
 export function boolRun(track: BoolTrack, what: string): TrackRun {
-  const { owner, field } = bindPath(track.target, track.property, what)
+  const { owner, field } = bindOf(track, 'boolean', what)
   const steps = compileSteps(track.channel, what, (value) => typeof value === 'boolean')
   return new StepRun(owner, field, steps, restores(track.completion, what))
 }

@@ -120,6 +120,13 @@ export function finite(value: unknown, what: string): number {
   return value
 }
 
+/** `list` — a sequence's tracks, a channel's keys, a track's sections —, refused unless it is an
+ *  array: `missing` says who needs it. */
+export function listed<T>(list: readonly T[] | undefined, missing: string): readonly T[] {
+  if (!Array.isArray(list)) throw invalidSequence(missing)
+  return list
+}
+
 /** The keys' order by time, stable: two keys at one time keep their order. */
 export function timeOrder(keys: readonly { time: number }[]): number[] {
   const order = keys.map((_, at) => at)
