@@ -67,17 +67,13 @@ const fusedVelocityGroup = (
     ],
   })
 
-/** The group of the reprojection of the frame `previous`, the frame `resurrection` a pixel may be
- *  resurrected from beside it: the velocity stage's vectors and depth, the targets, and their
- *  shading histories. */
-function reprojectGroup(
-  { device, layouts, uniform, sampler }: Context,
+/** The group of the reprojection: the velocity stage's vectors and depth, and the targets. */
+const reprojectGroup = (
+  { device, layouts, uniform }: Context,
   inputs: TaaInputs,
   t: AnalysisTargetViews,
-  previous: number,
-  resurrection: number,
-) {
-  return device.createBindGroup({
+) =>
+  device.createBindGroup({
     layout: layouts.reproject,
     entries: namedEntries(REPROJECT_BINDINGS, {
       view: { buffer: uniform },
@@ -85,19 +81,12 @@ function reprojectGroup(
       closest: t.closest,
       vectors: inputs.vectors,
       occluders: { buffer: t.occluders },
-      prevShading: t.guides[previous],
-      historySampler: sampler,
-      prevFlicker: t.flicker,
-      shading: t.guidesReprojected,
-      flicker: t.flickerReprojected,
       word: t.reprojected,
       field: t.field,
       prevThin: t.thinHistory,
       depth: inputs.depth,
-      resurrectGuide: t.guides[resurrection],
     }),
   })
-}
 
 /** The group of the thin geometry detection. */
 const thinGroup = (
@@ -136,13 +125,15 @@ const relaxationGroup = (
     }),
   })
 
-/** The group of the shading rejection writing the shading history of the frame `current`, with the
- *  flicker history it writes beside the reprojected one it reads. */
+/** The group of the shading rejection reading the shading histories of the frames `previous` and
+ *  `resurrection` of `slices` and writing the one of the frame `current`, and reading the flicker
+ *  history of slot `flicker` while it writes the other. */
 function rejectShadingGroup(
-  { device, layouts, uniform }: Context,
+  { device, layouts, uniform, sampler }: Context,
   inputs: TaaInputs,
   t: AnalysisTargetViews,
-  current: number,
+  { previous, resurrection, current }: FrameSlices,
+  flicker: number,
 ) {
   return device.createBindGroup({
     layout: layouts.rejectShading,
@@ -151,7 +142,10 @@ function rejectShadingGroup(
       current: inputs.current,
       translucency: inputs.translucency!,
       word: t.reprojected,
-      guides: t.guidesReprojected,
+      prevGuide: t.guides[previous],
+      resurrectGuide: t.guides[resurrection],
+      historySampler: sampler,
+      vectors: inputs.vectors,
       marks: t.marks,
       thin: t.thinMask,
       thinHistory: t.thinHistory,
@@ -163,19 +157,18 @@ function rejectShadingGroup(
       occluders: { buffer: t.occluders },
       sceneColor: { buffer: t.sceneColor },
       luma: t.luma,
-      flicker: t.flickerReprojected,
+      prevFlicker: t.flickers[flicker],
       measuredLuma: t.measureLuma,
-      flickerOut: t.flicker,
+      flickerOut: t.flickers[1 - flicker],
     }),
   })
 }
 
 /** What one identity of the inputs holds: the groups that do not depend on the frames' slots, and
- *  those that do — the reprojection's by the frames read, the shading rejection's by the frame
- *  written — as they were made. */
+ *  the shading rejection's, which does — by the frames read and written and the flicker history
+ *  read —, as they were made. */
 interface HeldGroups {
   groups: GPUBindGroup[]
-  reproject: Map<number, GPUBindGroup>
   rejectShading: Map<number, GPUBindGroup>
   /** The nearest velocity's that flattens the blur's motion, by the image it flattens into. */
   fused: Map<
@@ -202,24 +195,22 @@ const antiAliasGroup = ({ device, layouts, uniform }: Context, t: AnalysisTarget
     }),
   })
 
-/** The places of the groups the slots of the frames decide, in the order of the dispatches. */
-const REPROJECT_AT = 1,
-  REJECT_SHADING_AT = 4
+/** The place of the group the slots of the frames decide, in the order of the dispatches. */
+const REJECT_SHADING_AT = 4
 
 /** The groups of a new identity of the inputs: those that do not depend on the frames' slots, the
- *  others left to `of` (`REPROJECT_AT`, `REJECT_SHADING_AT`). */
+ *  shading rejection's left to `of` (`REJECT_SHADING_AT`). */
 function heldGroupsOf(context: Context, inputs: TaaInputs, t: AnalysisTargetViews): HeldGroups {
   const placed = undefined as never
   return {
     groups: [
       velocityGroup(context, inputs, t),
-      placed,
+      reprojectGroup(context, inputs, t),
       thinGroup(context, inputs, t),
       relaxationGroup(context, inputs, t),
       placed,
       antiAliasGroup(context, t),
     ],
-    reproject: new Map(),
     rejectShading: new Map(),
     fused: new Map(),
   }
@@ -250,9 +241,9 @@ function fusedGroupOf(
  * THE GROUPS OF THE ANALYSIS'S DISPATCHES that name the frame's inputs, in the order of their
  * pipelines: one set for each identity of the inputs, two held — the lit image is one of two
  * targets taking turns —, made again where what they name moved (`of`) and forgotten with the
- * targets they name (`clear`). The groups that name the shading histories of the frames — the
- * reprojection's, the shading rejection's — are made once for each slot the history walks
- * (`FrameSlices`).
+ * targets they name (`clear`). The shading rejection's, which names the shading histories of the
+ * frames and the flicker histories, is made once for each slots the history walks (`FrameSlices`)
+ * and flicker history it reads.
  */
 export function createAnalysisGroups(
   device: GPUDevice,
@@ -265,8 +256,9 @@ export function createAnalysisGroups(
   const held: (HeldGroups | undefined)[] = []
   const context: Context = { device, layouts, uniform, sampler }
   return {
-    /** The groups naming the frame's `inputs` and the targets `t`, for the frames of `slices`. */
-    of(inputs: TaaInputs, t: AnalysisTargetViews, slices: FrameSlices) {
+    /** The groups naming the frame's `inputs` and the targets `t`, for the frames of `slices` and
+     *  the flicker history of slot `flicker` read. */
+    of(inputs: TaaInputs, t: AnalysisTargetViews, slices: FrameSlices, flicker: number) {
       const { next } = identity
       for (let i = 0; i < ANALYSIS_INPUTS.length; i++) next[i] = inputs[ANALYSIS_INPUTS[i]]
       const moved = identity.moved()
@@ -274,13 +266,10 @@ export function createAnalysisGroups(
       if (moved || !kept) held[identity.slot] = kept = heldGroupsOf(context, inputs, t)
       const { groups } = kept
       const frames = t.guides.length
-      groups[REPROJECT_AT] = entryOf(
-        kept.reproject,
-        slices.previous * frames + slices.resurrection,
-        () => reprojectGroup(context, inputs, t, slices.previous, slices.resurrection),
-      )
-      groups[REJECT_SHADING_AT] = entryOf(kept.rejectShading, slices.current, () =>
-        rejectShadingGroup(context, inputs, t, slices.current),
+      const key =
+        ((slices.previous * frames + slices.resurrection) * frames + slices.current) * 2 + flicker
+      groups[REJECT_SHADING_AT] = entryOf(kept.rejectShading, key, () =>
+        rejectShadingGroup(context, inputs, t, slices, flicker),
       )
       return groups
     },

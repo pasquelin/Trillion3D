@@ -19,7 +19,7 @@ test('the measure runs inside the rejection, only where the level rejects by it 
     assert.match(text, /fn measureFlicker\(/)
     assert.match(
       text,
-      /var flick:Flicker;\n if\(flickerMeasured\(\)\)\{flick=measureFlicker\(pixel,place,writes,word,opaque,composed,layers,relax,relaxing&&thinAntiFlickers\(\),scale\);\}\n let cellError=flick\.error;/,
+      /var flick:Flicker;\n if\(flickerMeasured\(\)\)\{flick=measureFlicker\(pixel,place,writes,word,opaque,composed,layers,back,relax,relaxing&&thinAntiFlickers\(\),scale\);\}\n let cellError=flick\.error;/,
     )
     // The conditions are written once.
     assert.match(text, /fn flickerRejects\(\)->bool\{return view\.quality\.x>0\.0;\}/)
@@ -66,7 +66,7 @@ test('the rejection declares the flicker bindings its layout names, each once', 
     [...text.matchAll(/@binding\((\d+)\) var(?:<[^>]*>)? (\w+)/g)].map((m) => [Number(m[1]), m[2]])
   const found = declared(REJECT)
   for (const [at, name] of [
-    [REJECT_SHADING_BINDINGS.flicker, 'flicker'],
+    [REJECT_SHADING_BINDINGS.prevFlicker, 'prevFlicker'],
     [REJECT_SHADING_BINDINGS.measuredLuma, 'measuredLuma'],
     [REJECT_SHADING_BINDINGS.flickerOut, 'flickerOut'],
   ] as const)

@@ -29,7 +29,7 @@ test('each pass holds the fetch calls its table counts', () => {
   const P = TAA_PASS_FETCHES
   for (const [name, program, sites] of [
     ['velocity', velocityShader(), P.velocity.sites],
-    ['reproject', reprojectShader('rgba8unorm'), P.reproject.sites],
+    ['reproject', reprojectShader(), P.reproject.sites],
     ['thin', thinGeometryShader(), P.thin.sites],
     ['reject', rejectShadingShader('rgba8unorm', 'rgba16float'), P.reject.sites],
     ['antiAlias', spatialAntiAliasingShader(), P.antiAlias.sites],
@@ -46,13 +46,14 @@ test('a tiled pass reads its span at every stage: the tile and its rings, over i
   // the colour and the translucency target on the tile, is the weight relaxation's pass now).
   assert.equal(P.thin.perTexel, (26 * 26 * 4 + 20 * 20 + 16 * 16) / 256)
   // The shading rejection reads each texel of its 32×32 tile once and writes the inner 26×26.
-  assert.equal(P.reject.perTexel, (4 * 32 * 32) / (26 * 26))
+  assert.equal(P.reject.perTexel, (10 * 32 * 32) / (26 * 26))
   // The flicker measure, the first stage of its entry, takes the word, the colour and the
   // translucency from the rejection's loads and reads of each texel of the tile once more the
-  // flicker luma measured before the translucency, its history and the marks.
+  // flicker luma measured before the translucency and the marks, and its history at the point the
+  // rejection brought it from (`flickerAt`, of the histories' block).
   const flickerFetches = fetchCalls(flickerMeasureWgsl(rejectionTypes(FULL_PRECISION)))
-  assert.equal(flickerFetches, 3)
-  assert.equal(P.reject.flicker, (flickerFetches * 32 * 32) / (26 * 26))
+  assert.equal(flickerFetches, 2)
+  assert.equal(P.reject.flicker, ((flickerFetches + 1) * 32 * 32) / (26 * 26))
 })
 
 test('the analysis scales with the render texels a display pixel holds, the update with the history pixels', () => {
