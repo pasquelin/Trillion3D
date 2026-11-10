@@ -80,8 +80,6 @@ bool add(const uint32_t *w) {
   settings.mLinearDamping = f32(w + 21);
   settings.mAngularDamping = f32(w + 22);
   settings.mMaxAngularVelocity = f32(w + ADD_AT_MAX_ANGULAR_VELOCITY);
-  // Of its model's group, no filter of its own: that model's ragdoll never meets it (`ragdoll.cpp`).
-  if (w[ADD_AT_OWNER] != MISS) settings.mCollisionGroup = CollisionGroup(nullptr, CollisionGroup::GroupID(w[ADD_AT_OWNER]), 0);
   if (type == EMotionType::Dynamic) {
     float mass = f32(w + 16);
     if (mass <= 0) mass = f32(w + 17) * shape->GetMassProperties().mMass / SHAPE_DENSITY;

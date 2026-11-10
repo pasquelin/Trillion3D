@@ -16,7 +16,6 @@ import {
   rotateByQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
-import { collisionGroupOf } from '../bodies/collisionGroups.ts'
 import type { SessionParts } from '../session/sessionParts.ts'
 import type { createSimulatedIds } from '../simulatedIds.ts'
 import type { RagdollHandle } from './ragdoll.ts'
@@ -114,9 +113,7 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
   const made = createMade(r, -1, engines, rig, pose, start)
   made.id = ids.take(made)
   const filter = writer.filter(resolveCollision(r.collision, 'Ragdoll'), false)
-  // Of its model's group: the static tiles its skinned nodes placed are none of its parts' ground.
-  const owner = collisionGroupOf(r.model)
-  writeRagdoll(writer, made.id, [filter, owner], rig.words(engines, start))
+  writeRagdoll(writer, made.id, filter, rig.words(engines, start))
   writeDrive(made, writer)
   r._scale = scale
   r._session = {
