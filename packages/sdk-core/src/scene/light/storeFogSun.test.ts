@@ -131,7 +131,10 @@ test('the priority of a light for the forward light is a whole number of at leas
     forwardShadingPriority,
   })
   for (const bad of [-1, 1.5, Number.NaN, Infinity])
-    assert.throws(() => store.add(sun(bad)), /forwardShadingPriority expects a whole number/)
+    assert.throws(
+      () => store.add(sun(bad)),
+      /forwardShadingPriority must be a whole number of at least 0/,
+    )
   assert.throws(
     () => store.add({ ...LIGHT, forwardShadingPriority: 1 }),
     /forwardShadingPriority exists only for a directional light/,

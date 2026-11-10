@@ -88,7 +88,7 @@ test('a local light’s shadow resolution scale is a number of at least 0; a sun
   for (const bad of [-1, NaN, Infinity, '2', null])
     assert.throws(
       () => validateSceneLight({ ...casting, shadowResolutionScale: bad as number }),
-      /shadowResolutionScale must be >= 0/,
+      /shadowResolutionScale must be a finite number of at least 0/,
     )
   const sun = {
     ...{ id: 's', kind: 'directional', direction: [0, -1, 0], color: [1, 1, 1], intensity: 1 },
@@ -129,7 +129,7 @@ test('the air index of a directional light is 0 or 1, and no other light has one
   for (const index of [2, -1, 0.5, '1', null])
     assert.throws(
       () => validateSceneLight({ ...sun, atmosphereSunIndex: index as 0 }),
-      /atmosphereSunIndex expects 0 or 1/,
+      /atmosphereSunIndex must be a whole number from 0 to 1/,
     )
   const point = {
     ...sun,
@@ -142,6 +142,17 @@ test('the air index of a directional light is 0 or 1, and no other light has one
     () => validateSceneLight({ ...point, atmosphereSunIndex: 1 }),
     /exists only for a directional/,
   )
+})
+
+test('a spot’s cone stops short of a right angle, as its rule says in its refusal', () => {
+  const spot = { ...panel([0, -1, 0], [1, 0, 0]), kind: 'spot', size: undefined, right: undefined }
+  const cone = (outerConeAngle: number) => ({ ...spot, outerConeAngle }) as SceneLight
+  assert.equal(validateSceneLight(cone(Math.PI / 2 - 1e-6)).outerConeAngle, Math.PI / 2 - 1e-6)
+  for (const angle of [Math.PI / 2, 0])
+    assert.throws(
+      () => validateSceneLight(cone(angle)),
+      /outerConeAngle must be radians above 0 below π\/2/,
+    )
 })
 
 test('the shadow distance of a directional light is a finite number of metres, and no other light has one', () => {

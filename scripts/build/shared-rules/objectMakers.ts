@@ -17,6 +17,8 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { SplineMesh } from '../../../packages/sdk-core/src/world/spline/splineMesh.ts'
 import { ObjectPhysics } from '../../../packages/sdk-core/src/physics/objectPhysics.ts'
 import { physicsState } from '../../../packages/sdk-browser/src/physics/worldPhysicsState.ts'
+import { createWorldPhysics } from '../../../packages/sdk-browser/src/physics/worldPhysics.ts'
+import { WORLD_PHYSICS_RULES } from '../../../packages/sdk-browser/src/physics/worldPhysicsOptions.ts'
 import { WorldListener } from '../../../packages/sdk-browser/src/audio/listener.ts'
 import { reverbDistances } from '../../../packages/sdk-browser/src/audio/attenuation.ts'
 import { resolvedMobility } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
@@ -147,6 +149,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
       return { object: made, release: () => [made.target, made].forEach((n) => n.destroy()) }
     },
     rules: [SUN_LIGHT_RULES, LIGHT_SHAFT_LIGHT_RULES, CLOUD_SHADOW_LIGHT_RULES],
+    ranges: FIELD_RANGES.Light,
   },
   Camera: {
     plain: 'perspective',
@@ -166,6 +169,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
       const made = new Mesh(shape, matter, kind as Primitive)
       return { object: made, release: () => (made.destroy(), shape.dispose(), matter.dispose()) }
     },
+    ranges: FIELD_RANGES.Mesh,
   },
   SplineMesh: {
     plain: null,
@@ -193,6 +197,18 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
       if (!reads) throw new Error(`WorldPhysicsOptions.${field}: no reading of the physics state`)
       return reads(object as ReturnType<typeof physicsState>)
     },
+    ranges: [WORLD_PHYSICS_RULES],
+  },
+  // The running physics' fields by name, off a fresh world's handle.
+  PhysicsFields: {
+    plain: null,
+    kinds: () => [],
+    make: () => {
+      const runtime = { invalidate() {}, explorer: null }
+      const physics = createWorldPhysics(runtime, new Object3D(), () => camera.perspective())
+      return { object: physics.handle, release: () => physics.dispose() }
+    },
+    ranges: [WORLD_PHYSICS_RULES],
   },
   Sound: { plain: null, ...node(() => new Sound()) },
   SoundAttenuation: settings(audio.ATTENUATION, (_, field) => {

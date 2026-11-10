@@ -1,14 +1,15 @@
 import type { KnownName } from '../../../sdk-core/src/runtime/byName.ts'
 import type { World } from '../session/world/world.ts'
+import type { WorldPhysics } from './worldPhysics.ts'
 
-/** What each field of the running physics holds, by name: the world's own members
- *  (`world.physics.enabled`…). */
-export interface PhysicsFields {
-  enabled: boolean
-  paused: boolean
-  timeScale: number
-  simulationRange: number | null
-}
+/** The running physics' fields by name (`Fields.physics`): the world's own members
+ *  (`world.physics.enabled`…), as their declarations type and say them — what the LLM kit
+ *  publishes (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields`). The options read once, when the
+ *  physics starts (`WorldPhysicsOptions`' `step`, `restitutionThreshold`), are none of them. */
+export type PhysicsFields = Pick<
+  WorldPhysics,
+  'enabled' | 'paused' | 'timeScale' | 'simulationRange'
+>
 /** A field of the running physics a form names. */
 type PhysicsField = keyof PhysicsFields
 /** What field `N` holds; any field's value where the name is read at run time. */

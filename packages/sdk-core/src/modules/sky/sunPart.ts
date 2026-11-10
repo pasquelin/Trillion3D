@@ -2,9 +2,7 @@ import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { fieldsOf, refusal } from '../../contracts/nameMatch.ts'
 import {
   ANY_NUMBER as ANY,
-  countSetting as count,
   flagSetting as flag,
-  integerSetting as integer,
   nonNegativeSetting as nonNegative,
   numberSetting as number,
   resolveSettings,
@@ -14,6 +12,7 @@ import {
   colourSetting as colour,
 } from '../../contracts/settingRules.ts'
 import { DEFAULT_TEMPERATURE_KELVIN } from '../../scene/light/fields.ts'
+import { LIGHT_NUMBER_RULES } from '../../scene/light/lightNumberRules.ts'
 import { CLOUD_SHADOW_LIGHT_RULES, type CloudShadowLight } from './cloudShadow.ts'
 import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from './lightShafts.ts'
 
@@ -46,6 +45,7 @@ import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from './lightShafts.ts'
  * - `atmosphereSunIndex` (0): the air's first light or its second (0 or 1);
  * - `forwardShadingPriority` (0): its priority for the one directional light the translucent
  *   surfaces' cloud shade and the volumetric fog take (`SceneLight.forwardShadingPriority`);
+ *   these three the light's own rules (`LIGHT_NUMBER_RULES`), its default theirs;
  * - `transmittancePerPixel` (false) and `sunDiskTint` (white, linear): the air's per-point
  *   transmittance and the disk's colour factor.
  */
@@ -63,9 +63,9 @@ export const SUN_LIGHT_RULES = /* @__PURE__ */ (() =>
     nonNegative('distanceFieldShadowDistance', 300),
     flag('shadowsAir', true),
     flag('shadowsFog', true),
-    nonNegative('fogScattering', 1),
-    integer('atmosphereSunIndex', 0, [0, 1]),
-    count('forwardShadingPriority', 0, 0),
+    LIGHT_NUMBER_RULES.fogScattering,
+    LIGHT_NUMBER_RULES.atmosphereSunIndex,
+    LIGHT_NUMBER_RULES.forwardShadingPriority,
     flag('transmittancePerPixel', false),
     colour('sunDiskTint', [1, 1, 1]),
   ] as const))()

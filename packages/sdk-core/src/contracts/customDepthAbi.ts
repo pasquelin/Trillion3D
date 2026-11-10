@@ -1,3 +1,5 @@
+import { integerSetting } from './settingRules.ts'
+
 /**
  * THE CUSTOM DEPTH OF AN OBJECT, written once and read by every carrier of it: whether the object is drawn into the custom depth
  * (`renderCustomDepth`, false), the value its pixels write into the custom stencil (`customDepthStencilValue`, 0 to 255, 0) and how
@@ -34,12 +36,13 @@ const CUSTOM_DEPTH_RENDER_BIT = 1 << 16
 /** The words' fields, as masks. */
 export const CUSTOM_DEPTH_VALUE_MASK = 0xff
 
-/** Whether `value` is a stencil value: a whole number from 0 to 255. */
-export const isCustomDepthStencilValue = (value: unknown): value is number =>
-  typeof value === 'number' &&
-  Number.isInteger(value) &&
-  value >= 0 &&
-  value <= CUSTOM_DEPTH_STENCIL_MAX
+/** The rule of a stencil value (`OBJECT_SWITCH_RULES`): a whole number from 0 to 255, 0 by
+ *  default. */
+export const CUSTOM_DEPTH_STENCIL_VALUE_RULE = /* @__PURE__ */ integerSetting(
+  'customDepthStencilValue',
+  0,
+  [0, CUSTOM_DEPTH_STENCIL_MAX],
+)
 
 /** Whether `value` is a mask a write may take. */
 export const isCustomDepthStencilWriteMask = (

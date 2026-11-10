@@ -1,7 +1,7 @@
 import { DEG2RAD } from '../../../../math/src/constants.ts'
-import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
+import { nonNegativeSetting, numberSetting, rulesOf } from '../../contracts/settingRules.ts'
 import type { SceneLight } from './contracts.ts'
-import { bad } from './lightFunction.ts'
+import { validateRuledNumber } from './ruledFields.ts'
 import { unused } from './validateBasics.ts'
 
 /**
@@ -24,6 +24,13 @@ export const BARN_DOOR_FLAT_ANGLE = 88
 export const BARN_DOOR_MAX_ANGLE = 90
 /** The length of a rect's doors when it names none, in metres. */
 export const BARN_DOOR_DEFAULT_LENGTH = 0.2
+/** The rules of a rect's doors (`lightNumberRules.ts`): an angle from 0 to `BARN_DOOR_MAX_ANGLE`
+ *  degrees and a length of at least 0 metres. */
+export const BARN_DOOR_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    numberSetting('barnDoorAngle', BARN_DOOR_FLAT_ANGLE, [0, BARN_DOOR_MAX_ANGLE]),
+    nonNegativeSetting('barnDoorLength', BARN_DOOR_DEFAULT_LENGTH),
+  ]))()
 
 /** A rect's door angle in degrees: `BARN_DOOR_FLAT_ANGLE` when it names none. */
 const barnDoorAngleOf = (light: Pick<SceneLight, 'barnDoorAngle'>) =>
@@ -50,16 +57,8 @@ export function refuseBarnDoor(light: SceneLight) {
 
 /** A rect's doors, into `validated` where named: an angle from 0 to 90 degrees and a length of at least 0 metres. */
 export function validateBarnDoor(light: SceneLight, validated: SceneLight) {
-  const { id, barnDoorAngle: angle, barnDoorLength: length } = light
-  if (angle !== undefined) {
-    if (!isFiniteNumber(angle) || angle < 0 || angle > BARN_DOOR_MAX_ANGLE)
-      throw bad(id, 'barnDoorAngle expects degrees from 0 to 90', angle)
-    validated.barnDoorAngle = angle
-  }
-  if (length === undefined) return
-  if (!isFiniteNumber(length) || length < 0)
-    throw bad(id, 'barnDoorLength expects metres of at least 0', length)
-  validated.barnDoorLength = length
+  validateRuledNumber(light, validated, BARN_DOOR_RULES.barnDoorAngle)
+  validateRuledNumber(light, validated, BARN_DOOR_RULES.barnDoorLength)
 }
 
 /** Two lights whose doors open alike. */

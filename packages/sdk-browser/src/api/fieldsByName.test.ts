@@ -110,6 +110,22 @@ test('anything but a material, a light or a mesh is refused by name, a world sen
   assert.deepEqual(others[0], { roughness: 1 }, 'nothing written')
 })
 
+test('a material number held to its rule is refused at the call, by name as by its member: a volume’s extinction, a shadow’s density', () => {
+  for (const field of ['extinction', 'translucentShadowDensityScale']) {
+    const made = material.volume()
+    const takes = 'must be a finite number of at least 0, got -1'
+    assert.throws(
+      () => byName.set(made, field, -1),
+      new RegExp(`^TypeError: material\\.${field}: ${takes}`),
+    )
+    assert.throws(
+      () => Object.assign(made, { [field]: -1 }),
+      new RegExp(`^TypeError: ${field}: ${takes}`),
+    )
+    assert.deepEqual([made.volumeOutputs().extinction, made.version], [0, 0], 'nothing written')
+  }
+})
+
 test('a shadow number its member leaves unset reads back null by name, and is written back: a form writes what it read', () => {
   const made = material.meshStandard()
   for (const field of ['translucentShadowDensityScale', 'translucentBackscatteringExponent']) {

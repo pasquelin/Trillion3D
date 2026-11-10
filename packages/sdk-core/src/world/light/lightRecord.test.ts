@@ -97,8 +97,14 @@ test('a directional lamp is the air’s sun or its second light: the index reach
     false,
     'back to the default',
   )
-  assert.throws(() => (moon.atmosphereSunIndex = 2 as 0), /atmosphereSunIndex expects 0 or 1/)
-  assert.throws(() => new Light('directional', { atmosphereSunIndex: -1 as 0 }), /expects 0 or 1/)
+  assert.throws(
+    () => (moon.atmosphereSunIndex = 2 as 0),
+    /atmosphereSunIndex must be a whole number from 0 to 1/,
+  )
+  assert.throws(
+    () => new Light('directional', { atmosphereSunIndex: -1 as 0 }),
+    /must be a whole number from 0 to 1/,
+  )
 })
 
 test('a directional lamp’s shadow distance reaches its record unless it is the default, and its clone', () => {

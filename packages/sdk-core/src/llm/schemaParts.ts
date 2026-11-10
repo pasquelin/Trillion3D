@@ -44,6 +44,23 @@ export const numberTuple = (
   description,
 })
 
+/** The bounds a number `rule` holds a value to, as the runtime takes it (`settingFits`): its range's
+ *  start included — excluded for an `above` rule —, its end included — excluded where the rule
+ *  takes it out (`excluding`) —, and no bound where the range has none (`ANY_NUMBER`). */
+export function ruleBounds(
+  rule: Extract<SettingRule, { kind: 'int' | 'float' }>,
+): Partial<JsonSchemaProperty> {
+  const [low, high] = rule.range
+  return {
+    ...(low <= -Number.MAX_VALUE ? {} : rule.above ? { exclusiveMinimum: low } : { minimum: low }),
+    ...(high >= Number.MAX_SAFE_INTEGER
+      ? {}
+      : rule.excluding === high
+        ? { exclusiveMaximum: high }
+        : { maximum: high }),
+  }
+}
+
 /** The choice `rule` as a property: its names, and for a level rule — its first name `'off'` — a switch too,
  *  `true` its default level, `false` off (`resolveSetting`), as the temporal anti-aliasing's level takes them. */
 export const choiceSchema = (
