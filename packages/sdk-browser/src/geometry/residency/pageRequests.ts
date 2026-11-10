@@ -9,6 +9,8 @@ import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
 import { REQUEST_PRIORITY_MAX } from '../dag/request/request.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { PageUnits } from './pageUnits.ts'
+import { createRequestedUnits, type KeptOptions } from './requestedUnits.ts'
+import { createRequestReach, type ReachOptions, type RequestList } from './requestReach.ts'
 
 /** The highest priority a lift hands: a u32's. */
 const PRIORITY_MAX = 0xffffffff
@@ -16,6 +18,10 @@ const PRIORITY_MAX = 0xffffffff
 /** The updates a prefetch asks its pages for at most, whatever its asker names: a wrong count
  *  never keeps one for good. */
 const PREFETCH_UPDATES_MAX = 30
+
+/** The last epoch a walk takes before the stamps start again: the one above it, a lift's, still
+ *  fits a u32. */
+const EPOCH_MAX = 0xfffffffc
 
 /** A prefetch: packed pages, the updates it still asks them for, and their priority this update
  *  beside each, for the walk of what they depend on. */
@@ -39,28 +45,22 @@ type Streaming = {
   covers: (key: number) => boolean
 }
 
-/** The last epoch an update takes before the stamps start again: the one above it, a lift's, still
- *  fits a u32. */
-const EPOCH_MAX = 0xfffffffc
-
-/** The streaming pages requested in one update: each once, in the order first requested
- *  (`keys`, the first `count`), and beside each the record it was first requested by. Its priority
- *  and stamp are dense by streaming page — 8 bytes each of the catalogue, never of its placements —,
- *  and a page's priority is read only while its stamp names this update: a new update forgets the
- *  last by a count, no table cleared nor hashed. */
+/** The streaming pages one walk of the priorities notes: each once, in the order first noted
+ *  (`keys`, the first `count`). Its priority and stamp are dense by streaming page — 8 bytes each of
+ *  the catalogue, never of its placements —, and a page's priority is read only while its stamp
+ *  names this walk: a new walk forgets the last by a count, no table cleared nor hashed. */
 type RequestRecords = {
-  /** Each streaming page's priority, a u32: this update's where `stamp` names it. */
+  /** Each streaming page's priority, a u32: this walk's where `stamp` names it. */
   priority: Uint32Array
-  /** The update each streaming page was last requested in: its `epoch` — even —, or one above it
-   *  while a lift holds the page, so a hop back onto it ends the lift. */
+  /** The walk each streaming page was last noted in: its `epoch` — even —, or one above it while a
+   *  lift holds the page, so a hop back onto it ends the lift. */
   stamp: Uint32Array
   epoch: number
   keys: Int32Array
   count: number
-  records: PageRec[]
 }
 
-/** `unit`'s priority this update, 0 for one it does not request. */
+/** `unit`'s priority this walk, 0 for one it did not reach. */
 const priorityIn = (t: RequestRecords, unit: number) =>
   t.stamp[unit] >>> 1 === t.epoch >>> 1 ? t.priority[unit] : 0
 
@@ -75,16 +75,15 @@ function holdUnits(t: RequestRecords, units: number) {
   t.stamp = stamp
 }
 
-/** Streaming page `unit`, first requested by `rec`, joins the table. */
-function addUnit(t: RequestRecords, s: Streaming, unit: number, rec: PageRec) {
+/** Streaming page `unit` joins the walk. */
+function addUnit(t: RequestRecords, s: Streaming, unit: number) {
   if (unit >= t.stamp.length) holdUnits(t, Math.max(unit + 1, s.units.count))
   t.stamp[unit] = t.epoch
   t.keys = resized(t.keys, t.count + 1)
-  t.records[t.count] = rec
   t.keys[t.count++] = unit
 }
 
-/** `rec` requested at `asked`: its streaming page joins the table and is raised to `asked`. */
+/** `rec` requested at `asked`: its streaming page joins the walk and is raised to `asked`. */
 function noteRecord(t: RequestRecords, s: Streaming, rec: PageRec, asked: number) {
   // A record without a page — a world cluster no surface wears — is no streaming page: it has
   // no bytes to wait for, and one started would hold every install behind it.
@@ -93,7 +92,7 @@ function noteRecord(t: RequestRecords, s: Streaming, rec: PageRec, asked: number
   if (s.covers(key)) return
   const unit = s.units.of(key),
     held = priorityIn(t, unit)
-  if (held === 0) addUnit(t, s, unit, rec)
+  if (held === 0) addUnit(t, s, unit)
   if (asked > held) t.priority[unit] = asked
 }
 
@@ -109,9 +108,8 @@ function liftUnit(t: RequestRecords, s: Streaming, unit: number, asked: number) 
     const held = priorityIn(t, parent)
     if (above <= held || t.stamp[parent] === lifting || s.covers(s.units.keys(parent)[0])) continue
     if (held === 0) {
-      const rec = s.units.records(parent).find(hasPage)
-      if (!rec) continue
-      addUnit(t, s, parent, rec)
+      if (!s.units.records(parent).some(hasPage)) continue
+      addUnit(t, s, parent)
     }
     t.priority[parent] = above
     liftUnit(t, s, parent, above)
@@ -119,8 +117,8 @@ function liftUnit(t: RequestRecords, s: Streaming, unit: number, asked: number) 
   t.stamp[unit] = t.epoch
 }
 
-/** The table of one update's requests: `note` raises a page to the priority asked, `liftRequested`
- *  raises what every page asked depends on, a hop a streaming page. */
+/** The table of one walk of the priorities: `note` raises a page to the priority asked,
+ *  `liftNoted` raises what every page noted depends on, a hop a streaming page. */
 function createRequestTable(s: Streaming) {
   const t: RequestRecords = {
     priority: new Uint32Array(0),
@@ -128,14 +126,13 @@ function createRequestTable(s: Streaming) {
     epoch: 2,
     keys: new Int32Array(64),
     count: 0,
-    records: [],
   }
   const note = (rec: PageRec, asked: number) => noteRecord(t, s, rec, asked)
   return joined({
-    /** A new update: nothing requested — the stamps of the last name another epoch. Wrapped, every
+    /** A new walk: nothing noted — the stamps of the last name another epoch. Wrapped, every
      *  stamp is cleared once. */
     clear() {
-      t.count = t.records.length = 0
+      t.count = 0
       t.epoch += 2
       if (t.epoch <= EPOCH_MAX) return
       t.stamp.fill(0)
@@ -144,37 +141,31 @@ function createRequestTable(s: Streaming) {
     note,
     /** `note` as the group closure visits a record (`closeOver`). */
     visit: (_id: number, rec: PageRec, asked: number) => note(rec, asked),
-    /** What every page asked depends on, a hop a streaming page: each requested one, as it
-     *  stands. Those a lift adds are lifted by it, in turn: only the ones asked so far are walked. */
-    liftRequested() {
-      const requested = t.count
-      for (let at = 0; at < requested; at++) liftUnit(t, s, t.keys[at], t.priority[t.keys[at]])
+    /** What every page noted depends on, a hop a streaming page: each noted one, as it stands.
+     *  Those a lift adds are lifted by it, in turn: only the ones noted so far are walked. */
+    liftNoted() {
+      const noted = t.count
+      for (let at = 0; at < noted; at++) liftUnit(t, s, t.keys[at], t.priority[t.keys[at]])
     },
-    get keys() {
-      return t.keys
-    },
-    recordAt: (at: number) => t.records[at],
     get count() {
       return t.count
     },
-    requested: (unit: number) => priorityIn(t, unit) !== 0,
     priorityOf: (unit: number) => priorityIn(t, unit),
     get byteLength() {
-      return byteLengths(t.priority, t.stamp, t.keys) + t.records.length * 8
+      return byteLengths(t.priority, t.stamp, t.keys)
     },
   })
 }
 
 type RequestTable = ReturnType<typeof createRequestTable>
 
-/** The records the views' readbacks `cuts` ask for, each noted at its request's priority. */
-function noteCuts(
+/** The records the request lists `lists` ask for, each noted at its request's priority. */
+function noteLists(
   recordOf: (page: number) => PageRec | undefined,
   table: RequestTable,
-  cuts: readonly GpuCut[],
+  lists: readonly RequestList[],
 ) {
-  for (const { result } of cuts) {
-    const { pages, counts, priorities } = result.requests
+  for (const { pages, counts, priorities } of lists)
     for (let i = 0; i < pages.length; i++) {
       const asked = Math.max(1, priorities[i] >>> 0),
         named = Math.max(1, counts[i] | 0)
@@ -183,121 +174,190 @@ function noteCuts(
         if (rec) table.note(rec, asked)
       }
     }
-  }
 }
 
-/** The prefetches noted, each one update nearer its deadline. */
-function notePrefetches(
-  recordOf: (page: number) => PageRec | undefined,
-  table: RequestTable,
-  prefetches: Prefetch[],
-) {
-  for (const ask of prefetches) {
-    const asked = ask.priority ?? REQUEST_PRIORITY_MAX - ask.left
-    ask.left--
-    ask.ranks.fill(asked)
-    for (const id of ask.pages) {
-      const rec = recordOf(id)
-      if (rec) table.note(rec, asked)
-    }
-  }
-}
-
-/** The requests of `cuts`, the readbacks of the update, the drawn capture's first, then the
- *  prefetches' — each one update nearer its deadline, let go once there —, then what they
- *  depend on. */
-function takeRequests(
-  recordOf: (page: number) => PageRec | undefined,
-  table: RequestTable,
-  closure: Pick<GroupClosure, 'closeOver'>,
-  prefetches: Prefetch[],
-  cuts: readonly GpuCut[],
-) {
-  table.clear()
-  noteCuts(recordOf, table, cuts)
-  notePrefetches(recordOf, table, prefetches)
-  for (const { result } of cuts) {
-    const { pages, priorities } = result.requests
-    closure.closeOver(pages, table.visit, priorities)
-  }
-  for (const ask of prefetches) closure.closeOver(ask.pages, table.visit, ask.ranks)
-  table.liftRequested()
-  // Those whose updates are spent let go, the others kept in their order, in place.
+/** Each prefetch one update nearer its deadline — its pages' priority this update beside them —,
+ *  those whose updates the last update spent let go, the others kept in their order, in place. */
+function agePrefetches(prefetches: Prefetch[]) {
   let kept = 0
   for (const ask of prefetches) if (ask.left > 0) prefetches[kept++] = ask
   prefetches.length = kept
+  for (const ask of prefetches) {
+    ask.ranks.fill(ask.priority ?? REQUEST_PRIORITY_MAX - ask.left)
+    ask.left--
+  }
+}
+
+/** The priorities of the requests `lists` and of the prefetches: their pages, what they close over
+ *  (`../cut/groupClosure.ts`, `closeOver`), then what they depend on. */
+function walkPriorities(
+  recordOf: (page: number) => PageRec | undefined,
+  table: RequestTable,
+  closure: Pick<GroupClosure, 'closeOver'>,
+  prefetches: readonly Prefetch[],
+  lists: readonly RequestList[],
+) {
+  table.clear()
+  noteLists(recordOf, table, lists)
+  for (const ask of prefetches)
+    for (const id of ask.pages) {
+      const rec = recordOf(id)
+      if (rec) table.note(rec, ask.ranks[0])
+    }
+  for (const { pages, priorities } of lists) closure.closeOver(pages, table.visit, priorities)
+  for (const ask of prefetches) closure.closeOver(ask.pages, table.visit, ask.ranks)
+  table.liftNoted()
+}
+
+/** What the requests count, each update (#1563): the requests whose walk reaches a streaming page
+ *  neither started nor resident (`walkedRequests`), the streaming pages the update walked — those
+ *  kept requested, when one moved, and those the priorities noted (`walkedUnits`). */
+type RequestCounters = { walkedRequests: number; walkedUnits: number }
+
+type RequestOptions = Streaming &
+  Omit<KeptOptions, 'closure'> &
+  Omit<ReachOptions, 'recordOf'> & {
+    packedPages: PageList
+    /** A counted closure of the requests' own: never the publication's. */
+    closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'closeOver'>
+  }
+
+/** The requests' state: the kept set, the reach of the priorities, their walk, the prefetches still
+ *  asking — in the order asked — and the pages they ask, the update's request lists — the drawn
+ *  capture's first — and what the last update walked. */
+function requestsState(options: RequestOptions) {
+  const { recordOf } = createPageCatalogue(options.packedPages)
+  return {
+    options,
+    recordOf,
+    kept: createRequestedUnits(options),
+    reach: createRequestReach({ ...options, recordOf }),
+    table: createRequestTable(options),
+    prefetches: [] as Prefetch[],
+    asking: [] as (readonly number[])[],
+    lists: [] as RequestList[],
+    counters: { walkedRequests: 0, walkedUnits: 0 } as RequestCounters,
+  }
+}
+
+type Requests = ReturnType<typeof requestsState>
+
+/** The readbacks `cuts` of an update and the prefetches, each one update nearer its deadline: the
+ *  streaming pages requested follow. */
+function takeRequests(r: Requests, cuts: readonly GpuCut[]) {
+  agePrefetches(r.prefetches)
+  r.asking.length = r.lists.length = 0
+  for (const ask of r.prefetches) r.asking.push(ask.pages)
+  for (const { result } of cuts) r.lists.push(result.requests)
+  r.kept.take(r.lists, r.asking)
+  r.counters.walkedRequests = 0
+  r.counters.walkedUnits = r.kept.walked
+}
+
+/** The priorities of the requested streaming pages that are `missing`, walked from the requests
+ *  that reach one alone. */
+function prioritizeRequests(r: Requests, missing: (unit: number) => boolean) {
+  const { kept, table } = r
+  const reaching = r.reach.select(r.lists, kept.keys, kept.count, missing)
+  walkPriorities(r.recordOf, table, r.options.closure, r.prefetches, reaching)
+  r.counters.walkedRequests = r.reach.requests
+  r.counters.walkedUnits += table.count
+}
+
+/** Packed pages `pages` asked for `updates` updates, at `priority` when the asker gives one. */
+function askPrefetch(r: Requests, pages: readonly number[], updates: number, priority?: number) {
+  const left = clamp(updates, 1, PREFETCH_UPDATES_MAX)
+  const given =
+    priority === undefined ? undefined : clamp(Math.floor(priority), 1, REQUEST_PRIORITY_MAX)
+  const ask = { pages, left, ranks: new Uint32Array(pages.length), priority: given }
+  r.prefetches.push(ask)
+  return ask as { readonly left: number }
+}
+
+/** The record of streaming page `unit` a request asked, else its first with a page: the one it is
+ *  started by. */
+function recordOfUnit(r: Requests, unit: number) {
+  const { units } = r.options,
+    keys = units.keys(unit),
+    records = units.records(unit)
+  for (let i = 0; i < keys.length; i++) if (r.kept.holds(keys[i])) return records[i]
+  return records.find(hasPage)!
+}
+
+/** Bytes of the requests' tables: 16 a streaming page, then bounded by the requests, what they close
+ *  over and the prefetches asking. */
+function requestBytes(r: Requests) {
+  let bytes = r.table.byteLength + r.kept.byteLength + r.reach.byteLength
+  for (const ask of r.prefetches) bytes += ask.pages.length * 8 + ask.ranks.byteLength
+  return bytes
 }
 
 /**
- * THE REQUESTS OF ONE UPDATE, by STREAMING PAGE — the unit the residency streams
- * (`./pageUnits.ts`) —: the streaming pages of the leaves the views' readbacks ask for — a request
- * names a leaf's first page and how many pages it takes from there, every one asked, whichever
- * streaming page it lies in —, each at the highest priority a request of one of its pages takes — the GPU's, the larger the more
- * urgent (`../../gpu/core/selection.ts`, `SelectionResult.requests`) —; then the prefetches
- * (`prefetch`), each page at the highest priority a request takes less the updates left before
- * its asker draws it — above every view's, the nearer the deadline the higher —; then what they
- * all depend on: each group a request's cut rule needs, up to the roots, at its request's priority
- * (`../cut/groupClosure.ts`, `closeOver`), and each streaming page a requested one depends on at
- * one above it — one per hop from streaming page to streaming page, however many groups a page
- * holds —, and theirs in turn, as long as a priority rises (`lift`). The root cover is no
- * request: it is held apart (`covers`).
+ * THE REQUESTS, by STREAMING PAGE — the unit the residency streams (`./pageUnits.ts`) —, KEPT FROM
+ * ONE UPDATE TO THE NEXT. Which streaming pages are requested is kept by counts
+ * (`./requestedUnits.ts`): the pages the views' readbacks ask for — a request names a leaf's first
+ * page and how many pages it takes from there, every one asked, whichever streaming page it lies
+ * in —, the prefetches' (`prefetch`), what the cut rule needs of them up to the roots
+ * (`../cut/groupClosure.ts`), and each streaming page a requested one depends on (`parents`); the
+ * root cover is no request (`covers`). An update pays the list of what it is asked and what moved.
  *
- * `keys` lists the streaming pages once each, the views' requests first, in their readbacks'
- * order, then the prefetches', then what they depend on, in the walks' order: the order the
- * streaming moves them to the end of its use order (`./streamedPages.ts`). Their count is the
- * update's unique requests, what the pool's pressure reads (`./poolPressure.ts`). The priorities
- * are dense by streaming page, 8 bytes each of the catalogue's — never of its placements —, so no
- * request is hashed; the lists follow the requests.
+ * A requested page's PRIORITY is the highest a request reaching it gives — the GPU's, the larger
+ * the more urgent (`../../gpu/core/selection.ts`, `SelectionResult.requests`), a prefetch's above
+ * every view's, the nearer its deadline the higher —, through its group closure at its request's
+ * priority, and through a lift at one above each streaming page that depends on it — one per hop
+ * from streaming page to streaming page, however many groups a page holds —, as long as a priority
+ * rises. Only the starts read it, for the pages neither started nor resident (`prioritize`, called
+ * by `./queueStarts.ts`): it is walked from the requests that reach one of those alone
+ * (`./requestReach.ts`), and on a converged view not at all.
+ *
+ * `keys` lists the requested streaming pages once each, in the kept walk's order: the order the
+ * starts break ties of priority by. Their count is the update's unique requests, what the pool's
+ * pressure reads (`./poolPressure.ts`); those it stopped requesting (`left`) move to the end of the
+ * streaming's use order (`./streamedPages.ts`).
  */
-export function createPageRequests(
-  options: Streaming & {
-    packedPages: PageList
-    closure: Pick<GroupClosure, 'closeOver'>
-  },
-) {
-  const { closure } = options
-  const { recordOf } = createPageCatalogue(options.packedPages)
-  const table = createRequestTable(options)
-  /** The prefetches still asking, in the order asked. */
-  const prefetches: Prefetch[] = []
+export function createPageRequests(options: RequestOptions) {
+  const r = requestsState(options),
+    { kept } = r
   return joined({
-    /** The requests of `cuts`, the readbacks of the update, the drawn capture's first, then the
-     *  prefetches' — each one update nearer its deadline, let go once there —, then what they
-     *  depend on. */
-    take: (cuts: readonly GpuCut[]) => takeRequests(recordOf, table, closure, prefetches, cuts),
+    /** The readbacks `cuts` of the update, the drawn capture's first, and the prefetches — each one
+     *  update nearer its deadline, let go once there —: the streaming pages requested follow. */
+    take: (cuts: readonly GpuCut[]) => takeRequests(r, cuts),
+    /** The priorities of the requested streaming pages that are `missing` — neither started nor
+     *  resident —, walked from the requests that reach one alone: read by `priorityOf` until the
+     *  next update. */
+    prioritize: (missing: (unit: number) => boolean) => prioritizeRequests(r, missing),
     /** Asks packed pages `pages` for the next `updates` updates — at least one, at most
      *  `PREFETCH_UPDATES_MAX` —, the asker drawing them after: each update at
      *  `REQUEST_PRIORITY_MAX` less the updates left, ahead of the views' requests, the nearer the
      *  deadline the higher, or all at `priority` when the asker gives one (kept as it is, from 1 to
      *  `REQUEST_PRIORITY_MAX`). */
-    prefetch(pages: readonly number[], updates: number, priority?: number) {
-      const left = clamp(updates, 1, PREFETCH_UPDATES_MAX)
-      const given =
-        priority === undefined ? undefined : clamp(Math.floor(priority), 1, REQUEST_PRIORITY_MAX)
-      const ask = { pages, left, ranks: new Uint32Array(pages.length), priority: given }
-      prefetches.push(ask)
-      return ask as { readonly left: number }
-    },
-    /** The streaming pages requested, in the order above: read up to `count`. */
+    prefetch: (pages: readonly number[], updates: number, priority?: number) =>
+      askPrefetch(r, pages, updates, priority),
+    /** The streaming pages requested, in the kept walk's order: read up to `count`. */
     get keys() {
-      return table.keys
+      return kept.keys
     },
-    /** The record the streaming page at place `at` was first requested by. */
-    recordAt: table.recordAt,
+    /** The record streaming page `keys[at]` is started by: one a request asked. */
+    recordAt: (at: number) => recordOfUnit(r, kept.keys[at]),
     /** Unique streaming pages requested, the root cover apart. */
     get count() {
-      return table.count
+      return kept.count
     },
     /** Whether this update requests streaming page `unit`: one it uses, never a victim. */
-    requested: table.requested,
-    /** `unit`'s priority this update, 0 for one it does not request. */
-    priorityOf: table.priorityOf,
-    /** Bytes of its tables: 8 a streaming page, then bounded by the requests and the prefetches
-     *  asking. */
+    requested: kept.requested,
+    /** `unit`'s priority this update, once `prioritize` ranked it; 0 for one it did not. */
+    priorityOf: r.table.priorityOf,
+    /** The streaming pages this update stopped requesting, `leftCount` of them. */
+    get left() {
+      return kept.left
+    },
+    get leftCount() {
+      return kept.leftCount
+    },
+    /** What the last update walked. */
+    counters: r.counters as Readonly<RequestCounters>,
     get byteLength() {
-      let asking = 0
-      for (const ask of prefetches) asking += ask.pages.length * 8 + ask.ranks.byteLength
-      return table.byteLength + asking
+      return requestBytes(r)
     },
   })
 }

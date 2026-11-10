@@ -18,12 +18,19 @@ import { createFrameGate } from '../integration/frameBudget.ts'
 import { createPageRequests } from './pageRequests.ts'
 import { createUnitParents } from './queueHold.ts'
 import { createPoolPressure } from './poolPressure.ts'
+import type { ReachOptions } from './requestReach.ts'
 
 export type QueueOptions = {
   tracking: WebgpuPageTracking
   sets: WebgpuResidencySets
-  /** The groups a request's cut rule needs, up to the roots: what the pages it asks depend on. */
-  closure: Pick<GroupClosure, 'closeOver'>
+  /** The groups a request's cut rule needs, up to the roots: a counted closure of the requests'
+   *  own, never the publication's (`./requestedUnits.ts`). */
+  closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'closeOver'>
+  /** The placements and their structures, the requests reached through them (`./requestReach.ts`). */
+  roots: ReachOptions['roots']
+  placement: ReachOptions['placement']
+  /** A record's first packed rank, -1 for one no placement holds. */
+  rankOf: (rec: PageRec) => number
   /** The packed catalogue the readbacks' ids resolve in. */
   packedPages: PageList
   /** The streaming's settings (`streamingOptions.ts`): the session's context, which
@@ -155,7 +162,12 @@ function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitPar
       units: tracking.units,
       parents,
       covers: sets.covers,
+      coverHolders: sets.coverHolders,
+      followCover: sets.followCover,
       closure: o.closure,
+      roots: o.roots,
+      placement: o.placement,
+      rankOf: o.rankOf,
     }),
     /** The limits the last update read (`limitsOf`). */
     limits: limitsOf(o.settings),
@@ -213,5 +225,11 @@ function installState() {
 
 export function createQueueState(o: QueueOptions) {
   const parents = createUnitParents(o.parentsOf, o.tracking)
-  return { o, ...planningState(o, parents), ...installState() }
+  const s = { o, ...planningState(o, parents), ...installState() }
+  const { streamed } = o.sets
+  return Object.assign(s, {
+    /** Whether a requested streaming page is neither started nor resident, nor refused: one the
+     *  starts rank (`./queueStarts.ts`). */
+    missing: (unit: number) => !streamed.has(unit) && !s.refused.has(unit),
+  })
 }

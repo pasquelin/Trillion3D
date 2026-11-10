@@ -2,13 +2,37 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageRec } from '../selection/types.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
+import { REQUEST_PRIORITY_MAX } from '../dag/request/request.ts'
+import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { createWebgpuPageTracking } from '../rows/page/pageTracking.ts'
+import { createGroupClosure } from '../cut/groupClosure.ts'
 import { createPageRequests } from './pageRequests.ts'
-import { referenceRequests, requestFrames, requestWorld } from './pageRequests.fixture.ts'
+import {
+  referenceRequests,
+  requestFrames,
+  requestWorld,
+  type RequestFrame,
+  type RequestWorld,
+} from './pageRequests.fixture.ts'
 
-/** Each streaming page's priority in `table`, the catalogue's every one. */
-const priorities = (table: { priorityOf(unit: number): number }, units: number) =>
-  Array.from({ length: units }, (_, unit) => table.priorityOf(unit))
+/** The kept table and the rebuilt one over `world`, each update both taken: `check` reads them. */
+function bothTables(world: RequestWorld) {
+  const kept = createPageRequests(world.options()),
+    rebuilt = referenceRequests(world.options())
+  const take = ({ cuts, prefetch }: RequestFrame) => {
+    if (prefetch) {
+      kept.prefetch(prefetch.pages, prefetch.updates, prefetch.priority)
+      rebuilt.prefetch(prefetch)
+    }
+    kept.take(cuts)
+    rebuilt.take(cuts)
+  }
+  return { kept, rebuilt, take }
+}
+
+/** The streaming pages a table requests, in increasing order. */
+const requestedOf = (table: { keys: ArrayLike<number>; count: number }) =>
+  Array.from({ length: table.count }, (_, at) => table.keys[at]).sort((a, b) => a - b)
 
 test('the generated world holds what the tables must meet: a loop of streaming pages, a cover, a page without bytes', () => {
   const world = requestWorld()
@@ -16,41 +40,129 @@ test('the generated world holds what the tables must meet: a loop of streaming p
     { units } = world.tracking
   const looped = (unit: number, path = new Set<number>()): boolean =>
     path.has(unit) || parents(unit).some((parent) => looped(parent, new Set([...path, unit])))
-  assert.ok(
-    Array.from({ length: units.count }, (_, unit) => unit).some((unit) => looped(unit)),
-    'a lift meets a streaming page it is in',
-  )
-  assert.ok(world.covered.size > 0, 'a cover')
+  const anyLoop = (w: RequestWorld) =>
+    Array.from({ length: w.tracking.units.count }, (_, unit) => unit).some((unit) => looped(unit))
+  assert.ok(anyLoop(world), 'a lift meets a streaming page it is in')
+  assert.ok(units.count > 0 && world.coverHolders.some((held) => held > 0), 'a cover')
   assert.ok(
     world.packed.some((rec) => rec.url === ''),
     'a record with no page',
   )
 })
 
-test('the dense table names the requests the hashed one does, frame by frame: its keys, records, priorities and count', () => {
+test('the kept requests name the streaming pages the table rebuilt from the whole cut does, frame by frame: the views’, a shadow descent’s, the cards’, a capture’s, a truncated head, prefetches', () => {
   const world = requestWorld(),
-    units = world.tracking.units.count
-  const dense = createPageRequests(world.options()),
-    reference = referenceRequests(world.options())
-  let bounded = 0
-  for (const [f, { cuts, prefetch }] of requestFrames(world, 300).entries()) {
-    if (prefetch) {
-      dense.prefetch(prefetch.pages, prefetch.updates, prefetch.priority)
-      reference.prefetch(prefetch)
-    }
-    dense.take(cuts)
-    reference.take(cuts)
-    assert.equal(dense.count, reference.count, `frame ${f}: count`)
-    assert.deepEqual([...dense.keys.subarray(0, dense.count)], reference.keys, `frame ${f}: keys`)
-    for (let at = 0; at < dense.count; at++)
-      assert.equal(dense.recordAt(at), reference.recordAt(at), `frame ${f}: record ${at}`)
-    const held = priorities(dense, units)
-    assert.deepEqual(held, priorities(reference, units), `frame ${f}: priorities`)
-    for (let unit = 0; unit < units; unit++)
-      assert.equal(dense.requested(unit), held[unit] > 0, `frame ${f}: unit ${unit} requested`)
-    if (held.includes(0xffffffff)) bounded++
+    { kept, rebuilt, take } = bothTables(world)
+  let before: number[] = [],
+    moved = 0
+  for (const [f, frame] of requestFrames(world, 300).entries()) {
+    take(frame)
+    const requested = requestedOf(kept)
+    assert.deepEqual(
+      requested,
+      [...rebuilt.keys].sort((a, b) => a - b),
+      `frame ${f}: requested`,
+    )
+    for (let unit = 0; unit < world.tracking.units.count; unit++)
+      assert.equal(kept.requested(unit), rebuilt.priorityOf(unit) > 0, `frame ${f}: unit ${unit}`)
+    // Those no longer requested are named once, for the use order to move them.
+    const left = [...kept.left.subarray(0, kept.leftCount)].sort((a, b) => a - b)
+    const gone = before.filter((unit) => !requested.includes(unit))
+    assert.deepEqual(left, gone, `frame ${f}: left`)
+    moved += left.length
+    before = requested
   }
-  assert.ok(bounded > 0, 'a request at the largest word: no lift past it')
+  assert.ok(moved > 0, 'streaming pages stop being requested')
+})
+
+test('the dense walk gives every requested streaming page the priority the hashed table gives, when all are missing', () => {
+  const world = requestWorld(),
+    { kept, rebuilt, take } = bothTables(world)
+  let lifted = 0
+  for (const [f, frame] of requestFrames(world, 300).entries()) {
+    take(frame)
+    kept.prioritize(() => true)
+    for (let at = 0; at < kept.count; at++) {
+      const unit = kept.keys[at]
+      assert.equal(kept.priorityOf(unit), rebuilt.priorityOf(unit), `frame ${f}: unit ${unit}`)
+      if (rebuilt.priorityOf(unit) > REQUEST_PRIORITY_MAX) lifted++
+    }
+  }
+  assert.ok(lifted > 0, 'priorities lifted past the largest a request gives')
+})
+
+test('the starts rank the missing streaming pages at the priorities the rebuilt table gives them, walked from the requests that reach one alone', () => {
+  const world = requestWorld({ loops: false }),
+    { kept, rebuilt, take } = bothTables(world)
+  const random = mulberry32(3),
+    resident = new Set<number>()
+  let partial = 0,
+    still = 0
+  for (const [f, frame] of requestFrames(world, 300).entries()) {
+    take(frame)
+    // The pool holds most of what was requested; now and then everything.
+    for (let at = 0; at < kept.count; at++)
+      if (random() < (f % 13 === 0 ? 1 : 0.7)) resident.add(kept.keys[at])
+    const missing = (unit: number) => !resident.has(unit)
+    kept.prioritize(missing)
+    const requests = frame.cuts.reduce((n, cut) => n + cut.result.requests.pages.length, 0)
+    const { walkedRequests } = kept.counters
+    for (let at = 0; at < kept.count; at++) {
+      const unit = kept.keys[at]
+      if (missing(unit))
+        assert.equal(kept.priorityOf(unit), rebuilt.priorityOf(unit), `frame ${f}: unit ${unit}`)
+    }
+    if (!requestedOf(kept).some(missing)) {
+      assert.equal(walkedRequests, 0, `frame ${f}: none missing, none walked`)
+      still++
+    } else if (walkedRequests < requests) partial++
+    if (f % 17 === 0) resident.clear()
+  }
+  assert.ok(partial > 0 && still > 0, 'some updates walk part of their requests, some none')
+})
+
+test('a request naming pages of two streaming pages gives the second its priority, walked for it alone', () => {
+  const world = requestWorld(),
+    { kept, rebuilt, take } = bothTables(world)
+  // Every leaf of the second primitive's first placement asked at 10, its two roots at 1000.
+  const pages = world.roots[1].pages,
+    base = world.placement.baseOfRoot[1],
+    top = Math.max(...pages.map((rec) => rec.level ?? 0)),
+    root = pages.findIndex((rec) => rec.level === top)
+  assert.equal(pages[root + 1].level, top, 'two roots side by side')
+  const leaves = pages.flatMap((rec, at) => (rec.level === 0 ? [base + at] : []))
+  const asks = [
+    { pages: leaves, counts: leaves.map(() => 1), priorities: leaves.map(() => 10) },
+    { pages: [base + root], counts: [2], priorities: [1000] },
+  ]
+  take({
+    cuts: asks.map((requests) => ({ result: { requests } }) as unknown as GpuCut),
+    repeated: false,
+  })
+  const second = world.tracking.units.of(world.tracking.keyOf(pages[root + 1]))
+  kept.prioritize((unit) => unit === second)
+  assert.equal(rebuilt.priorityOf(second), 1000)
+  assert.equal(kept.priorityOf(second), 1000)
+})
+
+test('a page that joins the root cover stops being a request, and is one again once it leaves', () => {
+  const world = requestWorld(),
+    { kept, rebuilt, take } = bothTables(world)
+  const frames = requestFrames(world, 120)
+  const moving = world.packed.filter((rec, at) => at % 9 === 0 && rec.url !== '')
+  let dropped = 0
+  for (const [f, frame] of frames.entries()) {
+    if (f === 40 || f === 80) for (const rec of moving) world.holdCover(rec, f === 40)
+    take(frame)
+    const requested = requestedOf(kept)
+    assert.deepEqual(
+      requested,
+      [...rebuilt.keys].sort((a, b) => a - b),
+      `frame ${f}: requested`,
+    )
+    if (f === 40) dropped = kept.leftCount
+  }
+  assert.ok(dropped > 0, 'the pages the cover took left the requests')
 })
 
 test('a streaming page a source numbers after the table holds its arrays is requested as the first ones are', () => {
@@ -59,9 +171,12 @@ test('a streaming page a source numbers after the table holds its arrays is requ
     later = [rec('c'), rec('d')],
     packed = [...first, ...later]
   const tracking = createWebgpuPageTracking(first)
+  const placement = { baseOfRoot: new Int32Array(0), packedCount: 0 }
   const requests = createPageRequests({
     ...{ packedPages: packed, keyOf: tracking.keyOf, units: tracking.units },
-    ...{ parents: () => [], covers: () => false, closure: { closeOver() {} } },
+    ...{ parents: () => [], covers: () => false, coverHolders: new Uint8Array(8) },
+    ...{ followCover() {}, roots: [], placement, rankOf: () => -1 },
+    closure: createGroupClosure([], placement, packed),
   })
   const cut = (pages: number[]) =>
     ({
@@ -72,11 +187,12 @@ test('a streaming page a source numbers after the table holds its arrays is requ
   requests.take([cut([0, 1])])
   tracking.append(later)
   requests.take([cut([1, 3])])
+  requests.prioritize(() => true)
   const unit = (page: PageRec) => tracking.units.of(tracking.keyOf(page))
   assert.deepEqual(
     packed.map((page) => requests.priorityOf(unit(page))),
     [0, 11, 0, 13],
     'the later one at its priority, the one left out of the update at none',
   )
-  assert.equal(requests.count, 2)
+  assert.deepEqual(requestedOf(requests), [unit(packed[1]), unit(packed[3])])
 })
