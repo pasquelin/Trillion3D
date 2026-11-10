@@ -38,7 +38,7 @@ function stateOf(gpu: Gpu) {
 /** A pool of `capacity` living long on `gpu`, its programs landed, `born` births taken (`frame`
  *  steps an image), each slot then written as the GPU would hold its newest birth, tagged by its
  *  number in its colour. */
-async function bornPool(capacity: number, born: number, limits?: object) {
+async function bornPool(capacity: number, born: number, limits?: Record<string, number>) {
   const heard: unknown[] = []
   const gpu = fakeDevice(limits && { limits })
   const particles = createWebgpuParticles(gpu.device, (error) => heard.push(error))
