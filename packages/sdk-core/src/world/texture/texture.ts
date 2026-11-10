@@ -147,12 +147,9 @@ export class Texture implements TextureRecord {
   /** A new texture showing the same picture with the same settings. */
   clone() {
     const copy = new Texture(this.image, this.layout, this.format)
-    const { name, wrapS, wrapT, rotation, repeatFirst, minFilter, magFilter, colorSpace, flipY } =
-      this
-    Object.assign(copy, {
-      ...{ name, wrapS, wrapT, rotation, repeatFirst },
-      ...{ minFilter, magFilter, colorSpace, flipY },
-    })
+    const { name, wrapS, wrapT, rotation, minFilter, magFilter, colorSpace, flipY } = this
+    Object.assign(copy, { name, wrapS, wrapT, rotation, minFilter, magFilter, colorSpace, flipY })
+    copy.repeatFirst = this.repeatFirst
     copy.premultiplyAlpha = this.premultiplyAlpha
     copy.anisotropy = this.anisotropy
     copy.channel = this.channel
