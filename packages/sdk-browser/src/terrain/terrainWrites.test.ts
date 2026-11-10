@@ -1,6 +1,6 @@
 // A height field written by region in the module (`terrain.cpp`): in place within the room its
-// range was made with where Jolt's `SetHeights` keeps its range hierarchy (a power of two of
-// blocks), else made again over its heights untouched, every body meeting it after; waking the
+// range was made with, whatever its count of Jolt's blocks, else made again over its heights
+// untouched, every body meeting it after; waking the
 // bodies over the ground it changed alone; a quad rank past the materials the last material, never
 // a hole; a field of no ground written as any other.
 // Needs the module built with `terrain.cpp`'s room and `jolt_field_remakes` (layout 25).
@@ -26,7 +26,7 @@ function standsAt(
 }
 
 test("a flat field's first write and ten rising dabs stay in place, each where written", async () => {
-  // 32 samples a side: 16 blocks of Jolt's, a power of two, which it writes in place.
+  // 32 samples a side: 16 blocks of Jolt's.
   const field = fieldOf(32, () => 1.5)
   const ground = await fieldModule(field)
   ground.run(1)
@@ -159,7 +159,8 @@ const DROPS = [
 ]
 
 test('fresh cubes dropped in and out of a written region rest on it, raised 0.2 m or 1.5 m', async () => {
-  // 33 samples, a terrain component's: 17 blocks, no power of two; 32: 16 blocks.
+  // 33 samples, a terrain component's: 17 blocks, no power of two, where Jolt before its
+  // `SetHeights` fix (#2119) wrote the range hierarchy at half its stride; 32: 16 blocks.
   for (const count of [33, 32])
     for (const rise of [0.2, 1.5]) {
       const slope = (x: number) => 0.3 * x
@@ -170,6 +171,8 @@ test('fresh cubes dropped in and out of a written region rest on it, raised 0.2 
       shape(field, region, (i) => slope(i) + rise)
       ground.write('heights', region)
       ground.run(1)
+      // Read once the step took the write.
+      assert.equal(ground.jolt.remakes(), 0, `${count}, +${rise}: written in place`)
       DROPS.forEach(([x, z, raised], k) => ground.cube(k + 1, [x, slope(x) + rise * raised + 1, z]))
       ground.run(120)
       DROPS.forEach(([x, z, raised], k) => {

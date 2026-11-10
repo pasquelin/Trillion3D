@@ -61,20 +61,20 @@ its own range; a field of no ground gets one too, its samples kept), at 16 bits 
 most, the reference's own): a height write within that range goes in place, as fine as a field
 made again; one past it has the field made again over its heights, untouched (`remadeField`, about
 0.5 ms at grain 64, 3.7 ms at 256) — decided before anything is written, as the reference's
-`EditGeomData` resamples its whole field past its range. In place needs a power of two of Jolt's
-blocks: over any other count, the pinned Jolt's `SetHeights` writes its range hierarchy above the
-finest level at half its stride (fixed upstream), so bodies over the written ground are culled and
-fall through. A component, `grain + 1` samples a side, is such a field: each write makes it again
-until Jolt carries the fix. The page's heights are taken by the body's y scale. Before a write,
-the dynamic bodies and the character over the ground it changes (the written samples and a quad
-about them) are gathered, each with what it raises the ground under it — the most it raises a
-sample of the quads under the body, written against held at the same sample —; after it, each is
-lifted by that (`terrainLift.cpp`; Jolt's field meets a body from above alone, and the reference's
-character follows its floor) or woken, and no other body. A hole is rejected in `OnContactValidate`
-(`contacts.cpp`), skipped by the ray collector (`castRayPastHoles`, `restore.cpp`; both faces of
-triangles, as Jolt's closest-hit ray), by the wheels' testers (`terrainWheels.cpp`, Jolt's ray and
-cylinder cast but for holes) and by the character's listener (`character.cpp`); friction and
-restitution combine per sub-shape (`frictionAt`, `restitutionAt`, `world.cpp`).
+`EditGeomData` resamples its whole field past its range. A component, `grain + 1` samples a side,
+is written in place too: Jolt's `SetHeights` keeps its range hierarchy over any count of blocks
+since its fix #2119 (before, over a count no power of two, it wrote the levels above the finest at
+half their stride, and bodies over the written ground were culled and fell through). The page's
+heights are taken by the body's y scale. Before a write, the dynamic bodies and the character over
+the ground it changes (the written samples and a quad about them) are gathered, each with what it
+raises the ground under it — the most it raises a sample of the quads under the body, written
+against held at the same sample —; after it, each is lifted by that (`terrainLift.cpp`; Jolt's
+field meets a body from above alone, and the reference's character follows its floor) or woken, and
+no other body. A hole is rejected in `OnContactValidate` (`contacts.cpp`), skipped by the ray
+collector (`castRayPastHoles`, `restore.cpp`; both faces of triangles, as Jolt's closest-hit ray),
+by the wheels' testers (`terrainWheels.cpp`, Jolt's ray and cylinder cast but for holes) and by the
+character's listener (`character.cpp`); friction and restitution combine per sub-shape
+(`frictionAt`, `restitutionAt`, `world.cpp`).
 
 **Streaming.** `streaming.ts`: a present component is held while its box, seen from above, lies
 within `loadingRange` of the eye or a source, and let go 10 % past it (`UNLOAD_MARGIN`), as the world

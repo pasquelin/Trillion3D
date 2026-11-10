@@ -350,4 +350,4 @@ export const ANIMATION_BANK_LOOPING = 1
  * `packages/physics-jolt-wasm/JoltPhysics`, read from the index as the compiler's cook reads
  * the submodule head (`build.rs`).
  */
-export const JOLT_COMMIT = 'e77f175595e64cb44218cc9d9d56fc365ad0e36a'
+export const JOLT_COMMIT = '6a985659a781c5a196b8f34a8394b2ccf6a9e1cc'
