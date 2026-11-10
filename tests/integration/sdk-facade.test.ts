@@ -237,22 +237,17 @@ test('generated inventory and explicit facade files are current', async () => {
   // ParticleKey, ParticleColorKey, ParticleForces, ParticleWind, ParticleCurlNoise, ParticleVortex,
   // ParticleAttractor, ParticleKillVolume, ParticleCulling, ParticleQualityShare, ParticleVector,
   // ParticleCollision, ParticleColor), and the LLM kit its schema (PARTICLE_EMITTER_SCHEMA).
-  // A world's sound names its nodes and what they carry (Sound, SoundBuffer, SoundFields,
-  // SoundOptions, SoundPlayer, SoundStart, SoundVoiceState, AudioVolume), their settings
-  // (SoundAttenuation, SoundConcurrency, SoundReverb, SoundAmbientZone, SoundShape, SoundCurve,
-  // NaturalFalloff, ConcurrencyRule) and its listener (WorldListener, SoundClassMix, SoundTraceHit,
-  // TracePoint), browser only: its code a family of its own.
+  // A world's sound names its nodes (Sound*, AudioVolume), their settings (NaturalFalloff,
+  // ConcurrencyRule among them) and its listener (WorldListener, TracePoint), browser only.
   // The pivot gestures (PivotGestures, GestureChord); a model's cell (ModelCell, browser only); a
   // job's `ragdoll` (RagdollOption, RagdollWire); a guide's shape (GuideShapeHandle); MeshEdges*.
   // The terrain is its `create` and eight types, browser only (terrain, Terrain, TerrainOptions,
   // TerrainGrid, TerrainRegion, TerrainStreamingEvent, TerrainLayer, TerrainPhysicalMaterial,
   // TerrainSurface): its code a family of its own. A body's height field names its shape and the
   // region a write sends again (PhysicsHeightField, HeightFieldRegion, HeightFieldWritten). A saved
-  // scene's terrain (SavedTerrain), browser only. A joined object's brand (JoinedObject).
-  // A light's profile read from an IES file (LightProfile). The nodes a page places that the
-  // session draws objects of its own for (PlacedObject, PlanarReflection, ReflectionCapture,
-  // LocalFogVolume) and their settings (PlanarReflectionSettings, ReflectionCaptureSettings,
-  // LocalFogVolumeSettings).
+  // scene's terrain (SavedTerrain), browser only. A joined object's brand (JoinedObject). An IES
+  // profile read (LightProfile); the placed nodes the session draws objects of its own for
+  // (PlacedObject, PlanarReflection, ReflectionCapture, LocalFogVolume) and their three *Settings.
   assert.equal(inventory.exports.length, 1176) // + live edits: a camera projection, two particle types
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
