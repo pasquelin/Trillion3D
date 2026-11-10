@@ -122,6 +122,9 @@ test("heights written past a flat field's range land where written, by its scale
   terrain.scale.set(1, 2, 1)
   rig.run(1)
   sessionWrites(rig, terrain)
+  const down = async (x: number, z: number) =>
+    (await rig.raycast(new Ray(new Vector3(x, 50, z), new Vector3(0, -1, 0)), { exact: true }))
+      ?.point.y ?? NaN
   // Up past the flat field's one height, and a slope its first bits could not resolve.
   const slope = Array.from({ length: 81 }, (_, k) => 2 + 0.25 * (k % 9))
   terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, slope)
@@ -131,16 +134,15 @@ test("heights written past a flat field's range land where written, by its scale
     [4, 6],
     [8, 8],
   ]) {
-    const hit = await rig.raycast(new Ray(new Vector3(20 + i, 50, 20 + j), new Vector3(0, -1, 0)), {
-      exact: true,
-      maxDistance: 100,
-    })
     const want = 2 * (2 + 0.25 * i)
-    assert.ok(
-      hit && Math.abs(hit.point.y - want) < 0.01,
-      `(${i}, ${j}) at ${hit?.point.y}, not ${want}`,
-    )
+    const at = await down(20 + i, 20 + j)
+    assert.ok(Math.abs(at - want) < 0.01, `(${i}, ${j}) at ${at}, not ${want}`)
   }
+  // Within what the field holds now, a write stays in place: by its scale too.
+  terrain.writeHeights({ x: 22, z: 22, width: 3, depth: 3 }, new Array(9).fill(3))
+  rig.run(1)
+  const at = await down(23, 23)
+  assert.ok(Math.abs(at - 6) < 0.01, `in place at ${at}, not 6`)
 })
 
 /** The height of the character's feet after a second standing still at `feet` on a flat field
