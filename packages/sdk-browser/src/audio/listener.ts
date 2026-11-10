@@ -2,12 +2,18 @@ import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Sound, SoundPlayer } from '../../../sdk-core/src/world/object/sound.ts'
 import type { AudioVolume } from '../../../sdk-core/src/world/object/audioVolume.ts'
 import { families } from '../session/host/families.ts'
+import type { PhysicsSession } from '../physics/session/session.ts'
+import type { Engine } from '../session/engine/types.ts'
 import type { AudioNeeds, ListenerState, WorldAudio } from './runtime.ts'
 import type { SoundClassMix } from './mix.ts'
-import type { SoundTraceHit, TracePoint } from './trace.ts'
+import { createTracer, type SoundTraceHit, type TracePoint } from './trace.ts'
 
-/** What the world's listener is made with: its camera, frames, physics and engine. */
-export type ListenerNeeds = Omit<AudioNeeds, 'context' | 'state' | 'volumes'>
+/** What the world's listener is made with: its camera and frames, and the physics and engine its
+ *  line-of-sight queries ask. */
+export type ListenerNeeds = Pick<AudioNeeds, 'camera' | 'frames'> & {
+  physics: () => PhysicsSession | null
+  engine: () => Engine | undefined
+}
 
 /** Checks `value` is a finite number of at least `least`, by `field`'s name. */
 function counted(field: string, value: number, least: number) {
@@ -43,8 +49,12 @@ export class WorldListener {
   private asked: ((audio: WorldAudio) => void)[] | null = null
   private disposed = false
   private readonly needs: ListenerNeeds
+  /** The world's line-of-sight queries (`trace.ts`): the page's and its sounds' occlusion, in one
+   *  batch a tick. */
+  private readonly tracer
   constructor(needs: ListenerNeeds) {
     this.needs = needs
+    this.tracer = createTracer(needs.physics, needs.engine)
   }
 
   /** The node whose place and turn the sounds are heard from — a character's head while the camera
@@ -129,13 +139,12 @@ export class WorldListener {
    * visibility, a pane of glass set so, lets the line through —, else on what the world draws,
    * where a blended, transmissive or cut-out surface lets it through. Every line asked in one tick
    * goes in one batch, answered a frame or so later; the sounds' occlusion asks its own the same way.
+   * It fetches nothing of the sound. A line the world was disposed before answering, or asked
+   * after, is refused (`listener.trace: the world was disposed…`).
    * @param from - The line's start. @param to - Its end.
    */
   trace(from: TracePoint, to: TracePoint): Promise<SoundTraceHit | null> {
-    return new Promise((answer) => {
-      if (this.disposed) return answer(null)
-      this.sounding((world) => void world.trace(from, to).then(answer))
-    })
+    return this.tracer.line(from, to)
   }
 
   /** A field of the listener written: the world's sound takes it now. */
@@ -156,7 +165,9 @@ export class WorldListener {
     )
   }
   private needsOf(context: BaseAudioContext): AudioNeeds {
-    return { ...this.needs, context, state: this.state, volumes: this.volumes }
+    const { camera, frames } = this.needs,
+      { state, volumes, tracer } = this
+    return { camera, frames, context, state, volumes, tracer, player: this._player }
   }
   /** The family arrived: the world's sound made, the classes mixed, the asks replayed. */
   private arrived(audio: WorldAudio) {
@@ -190,5 +201,6 @@ export class WorldListener {
     this.disposed = true
     this.audio?.dispose()
     this.audio = null
+    this.tracer.dispose()
   }
 }
