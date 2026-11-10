@@ -24,7 +24,9 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
 1. placements follow the cut's roots (`placements.ts`: a root whose mesh keeps cards, an HLOD cell's
    actors by their field's stand-ins), walked only when a root, a surface they wear, an object's
    lighting channels or how the rays are traced changed since the last walk (`rootsRevision`,
-   `surfaceJournals`, `rootOffsets.channelsRevision`, `hardwareRayTracing`);
+   `surfaceJournals`, `rootOffsets.channelsRevision`, `hardwareRayTracing`); where only roots were
+   written, the placements of the ranks they name alone (`writtenRank`,
+   `geometry/selection/writtenItems.ts`), up to half of them, in the order a walk of them all takes;
 2. the atlases are made at the settings' size;
 3. the cache updates for the camera (`updateSurfaceCache`: pages captured nearest first, at most
    `surfaceCacheCardCapturesPerFrame`; the law asks only the mesh cards whose answers may have changed,
