@@ -1,7 +1,7 @@
 //! The bones that make a part, and the vertices each part holds — Unreal's
 //! `CreateFromSkeletalMeshInternal`: a bone too small joins its parent, from the leaves up; a bone
-//! too small to join is passed over; a body of several roots is held by the bone above them all;
-//! when no bone is large enough, the merge is tried again at 1 cm.
+//! too small to join is passed over; a body of several roots is held by the bone above them all,
+//! which keeps its own vertices; when no bone is large enough, the merge is tried again at 1 cm.
 //! Before it, a bone whose name says it is no part of a ragdoll (a finger, a toe, the jaw, a
 //! clavicle, a helper) gives its vertices to its parent; after it, a part named as its parent part
 //! is (a twist bone, a second neck bone) joins that part. A bone the fit is asked to make a part
@@ -153,19 +153,22 @@ pub(super) fn select(bones: &mut [Bone], s: &RagdollSettings, forced: &[usize]) 
     let none = || (vec![false; bones.len()], vec![None; bones.len()]);
     // The retry asks whether a bone is large enough: a forced one says nothing of that.
     let found = |kept: &[bool]| (kept.iter().zip(&forced)).any(|(&k, &f)| k && !f);
-    let (mut kept, joins) = [s.min_bone_size, RETRY_BONE_SIZE]
+    let (mut kept, mut joins) = [s.min_bone_size, RETRY_BONE_SIZE]
         .into_iter()
         .map(|least| merge(bones, (&alive, &forced), &pool, (s, least)))
         .find(|(kept, _)| found(kept))
         .unwrap_or_else(none);
+    // The forced root keeps its own vertices and those that joined it, as Unreal builds each body
+    // from its bone's vertices: it joins no bone above.
+    if let Some(root) = forced_root(bones, &kept) {
+        kept[root] = true;
+        joins[root] = None;
+    }
     // Children before parents: a bone's vertices follow it into the bone it joined.
     for at in (0..bones.len()).rev() {
         if let Some(to) = joins[at] {
             give(&mut pool, at, to);
         }
-    }
-    if let Some(root) = forced_root(bones, &kept) {
-        kept[root] = true;
     }
     // Each kept bone's role in its place; one named as its kept parent is, on its side, joins it.
     let mut roles = vec![Role::Other; bones.len()];
