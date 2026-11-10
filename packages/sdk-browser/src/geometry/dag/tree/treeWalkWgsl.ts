@@ -39,9 +39,10 @@ type TreeWalk = {
   steps: string
   /** What a walk cut short by its steps, not by the tree's end, does: a statement. */
   cut: string
-  /** How far a cell's box is grown on every side, an expression: what the ray meets lies that near
-   *  it — a line within its reach. Unset, the boxes as the tree holds them. */
-  grow?: string
+  /** How far a cell's box is grown on every side, an expression of the names of its two corners
+   *  (`low`, `high`): what the ray meets lies that near it — a line within its reach. Unset, the
+   *  boxes as the tree holds them. */
+  grow?: (low: string, high: string) => string
 }
 
 /** The constants the walk reads: its depth, the words of a tree node it reads, its group kind, and
@@ -60,12 +61,17 @@ export const PLACEMENT_TREE_WALK_WGSL = wgslBlock(
   }),
 )
 
-/** The entry `e` of the cell's child the walk's scan reads at `k`, by its box. */
+/** The entry `e` of the cell's child the walk's scan reads at `k`, by its box, grown where the walk
+ *  grows its cells (`TreeWalk.grow`). */
 const childEntry = (t: TreeWalk) => {
-  const [low, high] = [`${t.table}Low(first+k)`, `${t.table}High(first+k)`].map((corner, side) =>
-    t.grow ? `${corner}${side ? '+' : '-'}vec3f(${t.grow})` : corner,
-  )
-  return `let e=rayBoxFrom(${low},${high},origin,inverse,${t.from ?? '0.0'},best.distance);`
+  const low = `${t.table}Low(first+k)`,
+    high = `${t.table}High(first+k)`,
+    from = t.from ?? '0.0'
+  if (!t.grow) return `let e=rayBoxFrom(${low},${high},origin,inverse,${from},best.distance);`
+  return `let cellLow=${low};
+     let cellHigh=${high};
+     let grown=vec3f(${t.grow('cellLow', 'cellHigh')});
+     let e=rayBoxFrom(cellLow-grown,cellHigh+grown,origin,inverse,${from},best.distance);`
 }
 
 /** The walk's levels declared, its first level, and the head of each step. */

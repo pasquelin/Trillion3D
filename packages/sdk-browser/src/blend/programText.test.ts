@@ -168,7 +168,11 @@ const VERTEX = '29d456dabaf20ef5f078d1a1550860ac5a3dda9a7a331e8d8b1af4de56aff33d
 // filter its sharpen (`pcfWgsl.ts`): flat or zero-length doors take the old path.
 // Retaken when the coat normal map came to take the second scale of the frame it is bent in
 // (`physicalValues`, `select(...,stored)`) and the record its three scales (see `VERTEX`).
-const BLEND = '1f8c4e9449cdd288dfc6de37fd62a11a4effbcf1fe4b75e2b8fc0b5a6ae69feb'
+// Retaken when the shadow projection's light record carried its source in a word lane
+// (`VsmProjectionLight.sourceWord`, the 1286 review's packed bias word, L LOW): a classic view's
+// bias word whose bits are a NaN's or a subnormal's reaches the trace whole; the soft rays read
+// the same float through `bitcast<f32>`.
+const BLEND = 'd9b09346cc8bcc0729c8da3e9a45f66cdc690192de3cb262aa2ed6518bee6095'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */

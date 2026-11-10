@@ -29,10 +29,6 @@ export const LIGHT_SHAPE_FADE_FLOATS = 24
 /** The floats of an instance's record. */
 export const LIGHT_SHAPE_INSTANCE_FLOATS = 16
 
-/** The sine and cosine of the angle the rectangle's barn doors open to, and their length in metres, where the light names none: the reference's defaults, 88 degrees and 20 centimetres. */
-export const DEFAULT_BARN_DOOR_DEGREES = 88
-export const DEFAULT_BARN_DOOR_LENGTH = 0.2
-
 /** The metres a share of the opacity is lost over where a shape comes within reach of the surface behind it. */
 const DEPTH_FADE_METRES = 1
 

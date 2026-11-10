@@ -30,8 +30,8 @@ fn classicDepthAt(h:VsmHandle,clipmap:bool,mip:u32,uv:vec2f)->vec2f{
  if(!t.valid){return vec2f(0.0,0.0);}
  return vec2f(1.0,vsmClipmapTexelDepth(t,vsmPoolDepth(t.poolTexel)));
 }
-/** The share of the 5 by 5 window around \`uv\` of map \`h\` at \`mip\` that the receiver at map depth \`receiver\` sees the light through, the ramp of \`ramp\` map-depth units, after the correction of the filter's blur. A texel no page holds lets the light through. */
-fn classicFiltered(h:VsmHandle,clipmap:bool,mip:u32,uv:vec2f,receiver:f32,transitionScale:f32)->f32{
+/** The share of the 5 by 5 window around \`uv\` of map \`h\` at \`mip\` that the receiver at map depth \`receiver\` sees the light through, the ramp of \`ramp\` map-depth units, sharpened by the light's factor \`sharpen\` then corrected for the filter's blur (\`classicShaped\`). A texel no page holds lets the light through. */
+fn classicFiltered(h:VsmHandle,clipmap:bool,mip:u32,uv:vec2f,receiver:f32,transitionScale:f32,sharpen:f32)->f32{
  let size=f32(vsmTexelsAtLevel(mip));
  let position=uv*size-0.5;
  let fraction=fract(position);
@@ -44,7 +44,7 @@ fn classicFiltered(h:VsmHandle,clipmap:bool,mip:u32,uv:vec2f,receiver:f32,transi
    values[y*6u+x]=select(1.0,classicTransitionVisibility(1.0-stored.y,1.0-receiver,transitionScale),stored.x>0.5);
   }
  }
- return classicOverBlurCorrection(classicPcf5x5(fraction,values));
+ return classicShaped(classicPcf5x5(fraction,values),sharpen);
 }
 fn classicAccumulated(exponent:f32,index:u32,count:u32)->f32{
  if(index==0u){return 0.0;}
@@ -58,7 +58,7 @@ fn classicAccumulated(exponent:f32,index:u32,count:u32)->f32{
 }
 /** The light's own factors on the constant bias (x) and the slope bias (y), and the sharpening of its filter (z), unpacked from the word the source's size gives way to in a classic view (\`classicBiasWord\`). */
 fn classicUserBias(light:VsmProjectionLight)->vec3f{
- let w=bitcast<u32>(light.sourceRadius);
+ let w=light.sourceWord;
  let biases=vec2f(f32(w&${2 ** CLASSIC_BIAS_BITS - 1}u),f32(w>>${CLASSIC_BIAS_BITS + CLASSIC_SHARPEN_BITS}u))*(${BIAS_FACTOR_MAX}.0/${2 ** CLASSIC_BIAS_BITS - 1}.0);
  return vec3f(biases,f32((w>>${CLASSIC_BIAS_BITS}u)&${2 ** CLASSIC_SHARPEN_BITS - 1}u)/${2 ** CLASSIC_SHARPEN_BITS - 1}.0);
 }`
@@ -107,7 +107,7 @@ fn classicSun(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f)->f32{
   let ramp=bias.x*(radius/bias.w)*user.x;
   let scale=vsmMapDepthScale(placed);
   let transition=classicReceiverTransitionScale(scale/max(ramp,0.00001),bias.z,nol);
-  let shadow=classicFiltered(h,true,0u,placed.mapPoint.xy,placed.mapPoint.z,transition);
+  let shadow=classicFiltered(h,true,0u,placed.mapPoint.xy,placed.mapPoint.z,transition,user.z);
   visible=min(visible,mix(1.0,shadow,classicCascadeBlend(depth,plane,high-plane)));
  }
  return classicFadedOut(visible,depth,vsmView.classic[2u*slot+1u].zw);
@@ -176,7 +176,7 @@ fn classicPoint(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:f32)->f
   let at=perspectiveDivide(there.mapPoint);
   sum+=classicTap(faceHere,mip,at.xy,ndc.z+shift*perDistance);
  }
- return classicOverBlurCorrection(sum/29.0);
+ return classicShaped(sum/29.0,user.z);
 }`
 
 /** The shadow of a spot light, and the dispatch by the light's kind. */
@@ -197,15 +197,13 @@ fn classicSpot(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:f32)->f3
  // The ramp is the reference's, over the spot's depth range (its range less the near plane); the depth bias is the casters' (atlas/drawBias.ts).
  let ramp=(light.radius-near)*2.0*user.x/max(params.z,0.0001);
  let transition=classicReceiverTransitionScale(perDistance/max(ramp,0.00001),params.w,nol);
- return classicFiltered(h,false,mip,ndc.xy,ndc.z,transition);
+ return classicFiltered(h,false,mip,ndc.xy,ndc.z,transition,user.z);
 }
-/** The classic shadow of a light at a receiver, 1 where it is lit, sharpened by the light's own factor (\`classicSharpened\`). */
+/** The classic shadow of a light at a receiver, 1 where it is lit, each kind's filter sharpened by the light's own factor before it is squared (\`classicShaped\`). */
 fn vsmClassicShadow(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:f32,directional:bool)->f32{
- var shadow:f32;
- if(directional){shadow=classicSun(light,P,n,axis);}
- else if(light.kind==LIGHT_KIND_SPOT){shadow=classicSpot(light,P,n,axis,dist);}
- else{shadow=classicPoint(light,P,n,axis,dist);}
- return classicSharpened(shadow,classicUserBias(light).z);
+ if(directional){return classicSun(light,P,n,axis);}
+ if(light.kind==LIGHT_KIND_SPOT){return classicSpot(light,P,n,axis,dist);}
+ return classicPoint(light,P,n,axis,dist);
 }
 `
 
@@ -220,7 +218,8 @@ fn vsmClassicShadow(light:VsmProjectionLight,P:vec3f,n:vec3f,axis:vec3f,dist:f32
  *
  * The biases are the reference's, in the units of the map: a depth bias and a transition (the ramp the visibility falls over) in distance — a sun's the settings' times a texel
  * of the cascade's sphere, a point light's a share of its range, a spot's centimetres —, a slope bias of the settings' times a texel times the receiver's slope, and
- * the transition widened where the surface turns from the light (`classicReceiverTransitionScale`). The filter's result is squared (`classicOverBlurCorrection`).
+ * the transition widened where the surface turns from the light (`classicReceiverTransitionScale`). The filter's result is sharpened by the light's factor, then squared
+ * (`classicShaped`), as the reference orders them, before a sun's cascades are blended and faded out.
  */
 const CLASSIC_PROGRAM = (pool: WgslDecl) =>
   wgslBlock(

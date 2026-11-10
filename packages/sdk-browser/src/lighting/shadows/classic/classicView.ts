@@ -31,7 +31,8 @@ const unorm = (x: number, most: number, bits: number) =>
 
 /** A light's two bias factors and the sharpening of its filter packed in a word, as the shader unpacks them (`classicUserBias`): the bias in the
  *  low `CLASSIC_BIAS_BITS` bits, the sharpening in the `CLASSIC_SHARPEN_BITS` above, the slope's factor in the top bits, each a share of its
- *  greatest (`BIAS_FACTOR_MAX`, 1). The slope's factor on top keeps the word a normal float wherever it is not 0. */
+ *  greatest (`BIAS_FACTOR_MAX`, 1). Read as a float, its bits may be a NaN's or a subnormal's (a slope of 4 or 2): it rides in a word lane
+ *  (`VsmProjectionLight.sourceWord`), never a float one. */
 export const classicBiasWord = (
   bias = DEFAULT_SHADOW_BIAS,
   slope = DEFAULT_SHADOW_BIAS,

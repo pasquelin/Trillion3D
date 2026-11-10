@@ -16,6 +16,7 @@ import {
 } from '../../../../math/src/wgsl/sphericalRect.ts'
 import { frameAround, outOfFrame } from '../../../../math/src/wgsl/basis.ts'
 import { PT_SKY_WGSL } from './skyWgsl.ts'
+import { RECT_BARN_DOORS_WGSL } from '../direct/rectBarnDoorsWgsl.ts'
 
 /** @internal The length of a ray that goes to infinity: the sky and the suns are met by a ray of this length alone. */
 export const PT_T_MAX = 1.0e30
@@ -35,9 +36,9 @@ export const PT_LIGHT_STRUCT_WGSL = wgslBlock(
  *
  * - `ptTraceLight(origin, direction, tMin, tMax, id)`: whether a ray meets the light before `tMax`, with the radiance it sees and the density with which
  *   sampling the light would have chosen that direction (per solid angle) — the sky and the suns are met by a ray of length `PT_T_MAX` alone (a ray that
- *   escapes), a lamp with a source radius by the sphere of the source, a rectangle by its face;
+ *   escapes), a lamp with a source radius by the sphere of the source, a rectangle by the part of its face its barn doors leave the origin;
  * - `ptSampleLight(id, e, point, normal)`: a point of the light seen from `point`, with the radiance over the density, the density, the direction and the
- *   distance — a sun's disk drawn evenly in its cone, a lamp's sphere in the cone it subtends (a lamp of no size is the point itself), a rectangle's face by area
+ *   distance — a sun's disk drawn evenly in its cone, a lamp's sphere in the cone it subtends (a lamp of no size is the point itself), a rectangle's face — the part its barn doors leave the point (`ptRectShown`) — by area
  *   (the density turned to solid angle by the distance and the cosine at the face), the sky by the table (`ptSkySample`);
  * - `ptEstimateLight(id, point, normal)`: an upper bound of the irradiance the light gives, to pick the light to sample in proportion to it.
  * A lamp's radiance is weighed by its falloff (the range's window, or the other falloff's, taken at the distance of its centre so that every sample of it
@@ -55,6 +56,7 @@ export const PT_LIGHTS_WGSL = wgslBlock(
     buildSphericalRect,
     sampleSphericalRect,
     sphericalRectInversePdf,
+    RECT_BARN_DOORS_WGSL,
     coneSolidAngle,
     sampleConeLocal,
     sampleCone,
@@ -127,6 +129,12 @@ fn ptTraceLamp(light:PtLight,origin:vec3f,direction:vec3f,tMin:f32,tMax:f32,spot
 fn ptRectBasis(light:PtLight)->mat3x3f{
  return mat3x3f(cross(light.axis.xyz,light.tangent.xyz),light.tangent.xyz,light.axis.xyz);
 }
+/** The part of a rectangle with barn doors (\`size.zw\`, \`rectShownSpan\`) a point \`toCentre\` from its centre sees: its centre's offset along the
+ *  basis's two axes and its half sides, of no length where the doors hide it all — as the reference clips the rectangle by its doors
+ *  (\`PathTracingRectLight.ush\`, \`GetRect\`). A rectangle whose doors shade nothing (\`size.z\` 0) is never asked: one compare. */
+fn ptRectShown(light:PtLight,toCentre:vec3f,basis:mat3x3f)->vec4f{
+ return rectShownSpan(toCentre,light.axis.xyz,basis[0]*(0.5*light.size.x),basis[1]*(0.5*light.size.y),light.size.zw);
+}
 fn ptTraceRect(light:PtLight,origin:vec3f,direction:vec3f,tMin:f32,tMax:f32)->PtLightHit{
  let toLight=light.position.xyz-origin;
  let cosine=dot(direction,light.axis.xyz);
@@ -134,9 +142,15 @@ fn ptTraceRect(light:PtLight,origin:vec3f,direction:vec3f,tMin:f32,tMax:f32)->Pt
  if(cosine<0.0&&t>tMin&&t<tMax){
   let p=t*direction-toLight;
   let basis=ptRectBasis(light);
-  let uv=vec2f(dot(p,basis[0]),dot(p,basis[1]));
-  if(all(abs(uv)<=0.5*light.size.xy)){
-   let rect=buildSphericalRect(toLight,basis[0],basis[1],-light.axis.xyz,0.5*light.size.xy);
+  var uv=vec2f(dot(p,basis[0]),dot(p,basis[1]));
+  var centre=toLight;var half=0.5*light.size.xy;
+  if(light.size.z>0.0){
+   let shown=ptRectShown(light,toLight,basis);
+   if(!all(shown.zw>vec2f(0.0))){return ptNoLightHit();}
+   uv-=shown.xy;centre+=basis[0]*shown.x+basis[1]*shown.y;half=shown.zw;
+  }
+  if(all(abs(uv)<=half)){
+   let rect=buildSphericalRect(centre,basis[0],basis[1],-light.axis.xyz,half);
    let radiance=light.colour.xyz*ptLightFalloff(light,dot(toLight,toLight));
    return PtLightHit(radiance,1.0/sphericalRectInversePdf(direction,t*t,rect),t);
   }
@@ -180,7 +194,13 @@ fn ptSampleRect(light:PtLight,e:vec2f,point:vec3f)->PtLightSample{
  let basis=ptRectBasis(light);
  let toCentre=light.position.xyz-point;
  if(dot(-light.axis.xyz,toCentre)<=0.0){return ptNoLightSample();}
- let rect=buildSphericalRect(toCentre,basis[0],basis[1],-light.axis.xyz,0.5*light.size.xy);
+ var centre=toCentre;var half=0.5*light.size.xy;
+ if(light.size.z>0.0){
+  let shown=ptRectShown(light,toCentre,basis);
+  if(!all(shown.zw>vec2f(0.0))){return ptNoLightSample();}
+  centre+=basis[0]*shown.x+basis[1]*shown.y;half=shown.zw;
+ }
+ let rect=buildSphericalRect(centre,basis[0],basis[1],-light.axis.xyz,half);
  let radiance=light.colour.xyz*ptLightFalloff(light,dot(toCentre,toCentre));
  let sampled=sampleSphericalRect(e,rect);
  return PtLightSample(radiance*sampled.invPdf,1.0/sampled.invPdf,sampled.direction,sampled.distance);

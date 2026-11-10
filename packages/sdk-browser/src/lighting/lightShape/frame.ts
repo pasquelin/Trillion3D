@@ -8,6 +8,10 @@ import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { LIGHT_KIND } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { LIGHT_FIELD, baseOf } from '../../../../sdk-core/src/scene/light/fields.ts'
+import {
+  BARN_DOOR_DEFAULT_LENGTH,
+  BARN_DOOR_FLAT_ANGLE,
+} from '../../../../sdk-core/src/scene/light/lightBarnDoor.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { LIGHT_SHAPE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -21,8 +25,6 @@ import { vsmMapSettings } from '../shadows/vsm/frame/vsmFarShadow.ts'
 import { lightDrawViewOf, lightDrawn } from '../lightDrawRange.ts'
 import { edgeIndices, pointMesh, rectMesh, spotMesh, type LightShapeMesh } from './meshes.ts'
 import {
-  DEFAULT_BARN_DOOR_DEGREES,
-  DEFAULT_BARN_DOOR_LENGTH,
   LIGHT_SHAPE_BINDINGS,
   LIGHT_SHAPE_ENTRIES,
   LIGHT_SHAPE_FADE_FLOATS,
@@ -155,8 +157,61 @@ const KIND_OF_LIGHT: Partial<Record<number, Kind>> = {
 /** The order of the kinds in a tie of distance: the reference sorts by distance, then kind, then position, farthest and largest first. */
 const KIND_RANK: Record<Kind, number> = { point: 0, spot: 1, rect: 2 }
 
-/** The cosine of the barn doors' angle where the light's shade nothing: the reference's flat doors, 88 degrees. */
-const BARN_COSINE = Math.cos(DEFAULT_BARN_DOOR_DEGREES * DEG2RAD)
+/** The cosine of the barn doors' angle where the light's shade nothing: the reference's flat doors, 88 degrees, a rect's default
+ *  (`BARN_DOOR_FLAT_ANGLE`). */
+const BARN_COSINE = Math.cos(BARN_DOOR_FLAT_ANGLE * DEG2RAD)
+
+/** The local lights the view `draw`s, each of a kind a shape is drawn for and a range, in the order they are drawn: the farthest from the eye
+ *  first, then the later kind, then the later slot. */
+function drawOrder(
+  packed: Float32Array,
+  kindOf: (slot: number) => number,
+  count: number,
+  eye: ArrayLike<number>,
+  drawn: (slot: number) => boolean,
+) {
+  const order: { slot: number; kind: Kind; far: number }[] = []
+  for (let slot = 0; slot < count; slot++) {
+    const kind = KIND_OF_LIGHT[kindOf(slot)]
+    if (!kind || !drawn(slot)) continue
+    const at = baseOf(slot) + LIGHT_FIELD.position
+    if (!(packed[baseOf(slot) + LIGHT_FIELD.range] > 0)) continue
+    const dx = packed[at] - eye[0],
+      dy = packed[at + 1] - eye[1],
+      dz = packed[at + 2] - eye[2]
+    order.push({ slot, kind, far: dx * dx + dy * dy + dz * dz })
+  }
+  return order.sort(
+    (a, b) => b.far - a.far || KIND_RANK[b.kind] - KIND_RANK[a.kind] || b.slot - a.slot,
+  )
+}
+
+/** A rect's own lanes of its instance at `out`, its record's lane `field` + `k` read by `light`: its height axis, across its width axis — the
+ *  stored half width times a unit vector — and its direction (the instance's lanes 4 to 6), its half sides, and its own barn doors where they
+ *  shade (`LIGHT_FIELD.barnDoorCosine` above 0), the reference's flat ones left otherwise. */
+function writeRectShape(
+  data: Float32Array,
+  out: number,
+  light: (field: number, k: number) => number,
+) {
+  const rx = light(LIGHT_FIELD.halfWidth, 0),
+    ry = light(LIGHT_FIELD.halfWidth, 1),
+    rz = light(LIGHT_FIELD.halfWidth, 2)
+  const half = length3(rx, ry, rz) || 1
+  const fx = data[out + 4],
+    fy = data[out + 5],
+    fz = data[out + 6]
+  data[out + 8] = (fy * rz - fz * ry) / half
+  data[out + 9] = (fz * rx - fx * rz) / half
+  data[out + 10] = (fx * ry - fy * rx) / half
+  data[out + 12] = half
+  data[out + 13] = light(LIGHT_FIELD.halfHeight, 0)
+  const doors = light(LIGHT_FIELD.barnDoorCosine, 0)
+  if (doors > 0) {
+    data[out + 11] = doors
+    data[out + 14] = light(LIGHT_FIELD.barnDoorLength, 0)
+  }
+}
 
 /**
  * @internal The record of every local light the view `draw`s, in the order they are drawn (the farthest from the eye first), written into
@@ -170,19 +225,7 @@ export function lightShapeInstances(
   drawn: (slot: number) => boolean,
   held: { data: Float32Array<ArrayBuffer> },
 ) {
-  const order: { slot: number; kind: Kind; far: number }[] = []
-  for (let slot = 0; slot < count; slot++) {
-    const kind = KIND_OF_LIGHT[kindOf(slot)]
-    if (!kind || !drawn(slot)) continue
-    const at = baseOf(slot) + LIGHT_FIELD.position
-    if (!(packed[baseOf(slot) + LIGHT_FIELD.range] > 0)) continue
-    const dx = packed[at] - eye[0],
-      dy = packed[at + 1] - eye[1],
-      dz = packed[at + 2] - eye[2]
-    order.push({ slot, kind, far: dx * dx + dy * dy + dz * dz })
-  }
-  // Farthest first, then the later kind, then the later slot.
-  order.sort((a, b) => b.far - a.far || KIND_RANK[b.kind] - KIND_RANK[a.kind] || b.slot - a.slot)
+  const order = drawOrder(packed, kindOf, count, eye, drawn)
   if (held.data.length < order.length * LIGHT_SHAPE_INSTANCE_FLOATS)
     held.data = new Float32Array(Math.max(order.length, 16) * 2 * LIGHT_SHAPE_INSTANCE_FLOATS)
   const { data } = held
@@ -196,32 +239,9 @@ export function lightShapeInstances(
     data[out + 7] = light(LIGHT_FIELD.cosCone, 0)
     data.fill(0, out + 8, out + 16)
     data[out + 11] = BARN_COSINE
-    data[out + 14] = DEFAULT_BARN_DOOR_LENGTH
+    data[out + 14] = BARN_DOOR_DEFAULT_LENGTH
     data[out + 15] = slot
-    if (kind === 'rect') {
-      // The width axis is the stored half width times a unit vector; the height axis across it and the direction.
-      const rx = light(LIGHT_FIELD.halfWidth, 0),
-        ry = light(LIGHT_FIELD.halfWidth, 1),
-        rz = light(LIGHT_FIELD.halfWidth, 2)
-      const half = length3(rx, ry, rz) || 1
-      const fx = data[out + 4],
-        fy = data[out + 5],
-        fz = data[out + 6]
-      const ux = (fy * rz - fz * ry) / half,
-        uy = (fz * rx - fx * rz) / half,
-        uz = (fx * ry - fy * rx) / half
-      data[out + 8] = ux
-      data[out + 9] = uy
-      data[out + 10] = uz
-      data[out + 12] = half
-      data[out + 13] = light(LIGHT_FIELD.halfHeight, 0)
-      // Its own barn doors where they shade (`LIGHT_FIELD.barnDoorCosine` above 0), else the reference's flat ones.
-      const doors = light(LIGHT_FIELD.barnDoorCosine, 0)
-      if (doors > 0) {
-        data[out + 11] = doors
-        data[out + 14] = light(LIGHT_FIELD.barnDoorLength, 0)
-      }
-    }
+    if (kind === 'rect') writeRectShape(data, out, light)
   })
   return { count: order.length, kinds: order.map(({ kind }) => kind) }
 }

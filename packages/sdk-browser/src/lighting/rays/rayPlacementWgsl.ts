@@ -56,12 +56,17 @@ const RAY_NODES_WGSL = wgslBlock(
     RQ_FIRST_PAGE: NODE_FIRST_PAGE,
     RQ_PAGE_COUNT: NODE_PAGE_COUNT,
   })}
-/** Node \`n\`'s box grown by \`reach\`, and by \`cone.w\` more a unit from \`cone.xyz\` to its farthest
- *  corner: what a ray from there meets of it within the cone a pointer's pixels open. */
+/** How far the box \`low\`, \`high\` is grown: by \`reach\`, and by \`cone.w\` more a unit from \`cone.xyz\` to its
+ *  farthest corner — what a ray from there meets of it within the cone a pointer's pixels open. A placement's nodes
+ *  (\`rqBox\`) and the placement tree's cells (\`../rayQueryWgsl.ts\`) are grown by it. */
+fn rqGrowth(low:vec3f,high:vec3f,reach:f32,cone:vec4f)->f32{
+ return reach+cone.w*length(max(abs(low-cone.xyz),abs(high-cone.xyz)));
+}
+/** Node \`n\`'s box grown by \`rqGrowth\`. */
 fn rqBox(n:u32,reach:f32,cone:vec4f)->Box{
  let low=nodesLow(n);
  let high=nodesHigh(n);
- let grow=reach+cone.w*length(max(abs(low-cone.xyz),abs(high-cone.xyz)));
+ let grow=rqGrowth(low,high,reach,cone);
  return Box(low-vec3f(grow),high+vec3f(grow));
 }
 /** Child \`slot\` of node \`n\`: a node with children of its own is entered, one without them is a

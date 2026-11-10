@@ -68,7 +68,9 @@ export function projectionRecords(lights: readonly SceneLight[]) {
       shiftedPosition: v3(W.shiftedPosition),
       radius: f[o + W.radius],
       direction: v3(W.direction),
-      sourceRadius: f[o + W.sourceRadius],
+      sourceWord: u[o + W.sourceWord],
+      // The same word read as the float the soft rays take (`bitcast<f32>`).
+      sourceRadius: f[o + W.sourceWord],
       cosCone: f[o + W.cosCone],
       mapId: u[o + W.mapId] | 0,
       kind: u[o + W.kind],

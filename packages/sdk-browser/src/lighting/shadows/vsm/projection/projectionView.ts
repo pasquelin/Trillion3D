@@ -38,12 +38,14 @@ export function sunCount(lights: ArrayLike<{ readonly type: string }>, limit = l
 }
 
 /** A light of the pass (`firstPersonMapId`: the first map of its sun's first-person clipmap, −1 for none): `radius` and `cosCone` are the lighting's range and cone
- *  (`localLightReaches`, −2 for any light but a spot), `direction` points towards the light. */
+ *  (`localLightReaches`, −2 for any light but a spot), `direction` points towards the light. `sourceWord` holds the source's size as its float's bits
+ *  (`bitcast<f32>`), or in a classic view the light's bias word (`classicBiasWord`), a whole word: a float lane could flush it to 0 or a NaN where its
+ *  bits are a subnormal's or a NaN's. */
 const LIGHT = fieldLayout('VsmProjectionLight', [
   ['shiftedPosition', 'vec3f'],
   ['radius', 'f32'],
   ['direction', 'vec3f'],
-  ['sourceRadius', 'f32'],
+  ['sourceWord', 'u32'],
   ['cosCone', 'f32'],
   ['mapId', 'i32'],
   ['kind', 'u32'],

@@ -118,6 +118,5 @@ test('a ray carries the cone a pointerâ€™s pixels open, read as written; a nodeâ
   const box = trace.rqBox(0, 0.5, [0, 0, 0, 0.1])
   const grow = 0.5 + 0.1 * Math.sqrt(10)
   assert.ok(Math.abs(box.low[0]! - (1 - grow)) < 1e-6 && Math.abs(box.high[1]! - (1 + grow)) < 1e-6)
-  // The world tree's cells too, as wide as the cone opens at the nearest hit so far.
-  assert.match(RAY_QUERY_WGSL, /vec3f\(ray\.lineReach\+ray\.lineSlope\*best\.distance\)/)
+  // The world tree's cells by the same rule: `rayQueryWalk.test.ts`.
 })

@@ -93,6 +93,9 @@ test('the fade range rides in the draw lanes with the whole strength, and a view
   store.set('l0', { maxDistanceFadeRange: 6 })
   assert.equal(store.epoch, epoch + 1, 'another fade range is a change of the light')
   assert.equal(store.draw[slot * DRAW_LANES + DRAW_FADE_RANGE], 6)
+  // The view's scale on the draw distances scales the fade's range with them (`LightRendering.cpp`, `GetLightFadeFactor`).
+  store.setRangeView({ lightMinScreenRadius: 0.03, lightMaxDrawDistanceScale: 2.5 })
+  assert.equal(store.draw[slot * DRAW_LANES + DRAW_FADE_RANGE], 15)
   assert.throws(() => store.set('l0', { maxDistanceFadeRange: -1 }), /maxDistanceFadeRange/)
   assert.throws(
     () =>

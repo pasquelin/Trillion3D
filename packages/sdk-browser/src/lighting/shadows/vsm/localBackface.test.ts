@@ -45,7 +45,9 @@ test('the marking and the trace call the one back-face test, with the vector to 
   assert.ok(MARKING.includes('let d=lightShiftedPosition-shiftedPosition;'))
   assert.ok(PROJECTION.includes('let toLight=light.shiftedPosition-shiftedPositionIn;'))
   assert.ok(
-    PROJECTION.includes('vsmFacesAwayFromLocal(toLight,info.worldNormal,light.sourceRadius)'),
+    PROJECTION.includes(
+      'vsmFacesAwayFromLocal(toLight,info.worldNormal,bitcast<f32>(light.sourceWord))',
+    ),
   )
 })
 
