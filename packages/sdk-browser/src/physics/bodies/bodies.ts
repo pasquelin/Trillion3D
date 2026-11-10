@@ -7,6 +7,7 @@ import { isSoftType } from '../../../../sdk-core/src/physics/soft/soft.ts'
 import { resolveShape } from '../../../../sdk-core/src/physics/shape.ts'
 import { TRIANGLE_BYTES, type PhysicsBudget } from '../../../../sdk-core/src/physics/options.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
+import { holdsPush, takeHeldPush } from '../../../../sdk-core/src/physics/pushes.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { reachOf, worldPoseOf } from './bodyFrame.ts'
 import { assertDirectChild, hasBody, type Bodied } from './bodied.ts'
@@ -31,7 +32,8 @@ export function flagsOf(mesh: Pick<Bodied, 'physics' | 'visible'>) {
  *  last step's when it is made again — not both zero, as Unreal's body takes a velocity set the
  *  moment its actor spawns (here the body is made at the next frame). Sent as a write would be: a
  *  static or soft body takes none. */
-const launches = (p: ObjectPhysics) => p.velocity.lengthSq() > 0 || p.angularVelocity.lengthSq() > 0
+const launches = (p: ObjectPhysics) =>
+  p.velocity.lengthSq() > 0 || p.angularVelocity.lengthSq() > 0 || holdsPush(p)
 
 type BodySlots = ReturnType<typeof createBodySlots>
 type BodyLedger = ReturnType<typeof createBodyLedger>
@@ -97,6 +99,9 @@ function createBodyClaims(
     if (!launches(p)) return
     writer.velocity(index, p.velocity.elements)
     writer.angularVelocity(index, p.angularVelocity.elements)
+    // An impulse pushed before it was made adds to them (`holdPush`).
+    const pushed = takeHeldPush(p)
+    if (pushed) writer.impulse(index, pushed)
   }
   /** A slot held by `owner`, its engine id: `bytes` of collision, `softVertices` counted too. A
    *  body no tile holds makes room for itself from the farthest tiles, once all else fits

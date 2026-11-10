@@ -50,3 +50,36 @@ test('a velocity written before the body is made launches it, linear and angular
     world.restore()
   }
 })
+
+test('an impulse pushed before the body is made moves it as it is made, summed, waking one made asleep; a zero one is none', async () => {
+  const world = await liveWorld()
+  try {
+    const pushed = free(box(1, 1, 1), -3, 0, { startAwake: false }),
+      twice = free(box(1, 1, 1), 0, 0),
+      naught = free(box(1, 1, 1), 3, 0, { startAwake: false })
+    // Pushed before the frame that makes the bodies, as a page pushes what it has just added.
+    pushed.physics!.applyImpulse(8, 0, 0)
+    twice.physics!.applyImpulse(0, 4, 0)
+    twice.physics!.applyImpulse({ x: 0, y: 4, z: 0 })
+    naught.physics!.applyImpulse(0, 0, 0)
+    world.scene.add(pushed, twice, naught)
+    // Read as the frame that makes them ends, before the worker steps.
+    let asleep: boolean[] = []
+    world.frame(undefined, () => (asleep = [pushed.physics!.asleep, naught.physics!.asleep]))
+    assert.deepEqual(
+      asleep,
+      [false, true],
+      'a push makes awake one asking to start asleep, a zero one not',
+    )
+    world.frames(29)
+    // 4 kg: 8 N·s is 2 m/s.
+    assert.deepEqual(rounded(pushed.physics!.velocity), [2, 0, 0], 'pushed as it is made')
+    assert.deepEqual(rounded(twice.physics!.velocity), [0, 2, 0], 'both pushes, summed')
+    // Made again for a new mass, it moves on as it moved: the push was given once.
+    pushed.physics!.mass = 8
+    world.frames(10)
+    assert.deepEqual(rounded(pushed.physics!.velocity), [2, 0, 0], 'the push not given again')
+  } finally {
+    world.restore()
+  }
+})
