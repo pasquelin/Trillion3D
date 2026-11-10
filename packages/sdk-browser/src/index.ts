@@ -44,6 +44,7 @@ export {
   type GuideHandle,
   type GuideLines,
   type GuidePoints,
+  type GuideShapeHandle,
 } from './guides/guideSet.ts'
 export * from './guides/transform/index.ts'
 export * from './geometry/runtime/index.ts'
