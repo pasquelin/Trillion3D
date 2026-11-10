@@ -91,6 +91,11 @@ export function createTreeRefit(
 /** The refit kernel of a device, made once for each width of leaf. */
 const refitKernel = leafKernels(TREE_REFIT_PASS, TREE_REFIT_WGSL)
 
+/** The refit kernel of leaves `parented` asked of `device` before a tree is followed: the one a cut
+ *  wakes in its room (`PackedDag.roomTree`) fits at once. */
+export const askTreeRefit = (device: GPUDevice, parented: boolean) =>
+  void refitKernel(parented)(device).ask()
+
 /** The pipeline's lists and parameters, made when the first pass runs: the tables' group once, and
  *  one group of the pass's own per level — the tree's depth is fixed. */
 function refitProgram(

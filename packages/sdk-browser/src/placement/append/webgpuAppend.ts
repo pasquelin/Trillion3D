@@ -37,6 +37,7 @@ import {
   catalogueRefusal,
   growCatalogue,
   holdCatalogueCover,
+  loadCatalogueCover,
 } from '../../frame/prepare/catalogueGrowth.ts'
 import { growWebgpuPagePool } from '../../frame/io/memory.ts'
 import { fetchHostPages } from '../../frame/io/hostPages.ts'
@@ -65,9 +66,9 @@ export function closed(rt: WebgpuPagesRuntime) {
 
 /**
  * The end of every join, once nothing refused what `into` collected: the catalogue ranks its pages
- * (`growCatalogue`), the pool is laid out for them, the cover holds what an open's would, and its
- * roots wait beside those a growth brings, `copies` with them (`joinGrownRoots`). `undefined` once
- * they wait, else the refusal by name.
+ * (`growCatalogue`), the pool is laid out for them, the cover holds what an open's would and loads
+ * it, and its roots wait beside those a growth brings, `copies` with them (`joinGrownRoots`).
+ * `undefined` once they wait, else the refusal by name.
  */
 export async function joinCatalogued(
   rt: WebgpuPagesRuntime,
@@ -88,6 +89,10 @@ export async function joinCatalogued(
   if (closed(rt)) return CLOSED
   if (read !== 0 || unread().length) return 'the host gave no bytes for the pages of its cover'
   holdCatalogueCover(rt, cover)
+  // In the pool before its roots join, as a new resource's root pages are uploaded with its add:
+  // the image they join draws it.
+  await loadCatalogueCover(rt, cover)
+  if (closed(rt)) return CLOSED
   rt.setup.blendCopies.push(...copies)
   joinGrownRoots(rt, into.roots, copies)
   return undefined

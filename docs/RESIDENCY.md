@@ -171,6 +171,21 @@ camera reaches it (`partition/`, `scene/drive/partitionFrame.ts`).
   remade over every root at twice the capacity, first main cut whole (`growth/webgpuGrowth.ts`;
   `DagCapacity.ahead`). An engine that cannot grow them leaves cells past the placements waiting,
   said by name (`onPartitionOutgrown`, `content-refused`), never opened again.
+- Content joining a running session — a mesh, a model's sources, rows grown — is drawn by the image
+  that follows its join, as a primitive a scene adds is: the first cut keeps a fixed room past its
+  roots (`dag/pack/packCapacity.ts`, `OPEN_ROOM`: 4096 pages, records and primitive nodes, queue
+  entries for twice as many, 4096 placements within the depth of the placement tree, 16 levels;
+  about a mebibyte, its slots seeding no thread of any descent while empty — `PackedDag.live`,
+  `dag/encode.ts`, `liveBlocks`, `dag/flagSections.ts`, `liveQueueZeroEntries`). Its placement tree
+  is laid out for that room and asleep — no member, no level — until the placements ask it as a
+  growth would (`dag/placement/placementTree.ts`, `treeAsked`: more members than one group in the
+  slots it would lay out, twice those held at least), then woken in place at that join
+  (`dag/pack/packWake.ts`): whether a world holds a tree follows its placements, never its room. A
+  session opened on nothing keeps such a cut beside it (`GrowthInFlight.spare`), the roots taken in
+  place join at that image's entry (`growth/grownCutStart.ts`), the join's root cover is loaded into
+  the pool before them (`frame/prepare/catalogueGrowth.ts`, `loadCatalogueCover`), and a mesh is
+  seated as soon as its resource is cut (`session/world/runtimeParts.ts`, `seatLanded`). A cut made
+  beside for fewer roots takes those that came meanwhile in its room before its swap.
 
 ## Out of memory
 

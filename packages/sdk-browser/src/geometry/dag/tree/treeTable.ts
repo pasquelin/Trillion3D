@@ -74,12 +74,14 @@ function writeWhole(table: ReturnType<typeof createRecordTexture>, tree: Placeme
 /**
  * The table of `tree` on `device` — a node's worth without one, which no program reads —, made by
  * `make` (a cut's admission, `../resources.ts`) and written whole: the nodes as the packing laid them,
- * the order, the members drawn whatever the view. Then the host's writes of what moved.
+ * the order, the members drawn whatever the view; a tree `asleep` in the room
+ * (`PackedDag.roomTree`) as it wakes (`writeWhole`). Then the host's writes of what moved.
  */
 export function createTreeTable(
   device: GPUDevice,
   tree: PlacementTree | undefined,
   make?: TextureMaker,
+  asleep = false,
 ) {
   // Sampled by the culling and the rays, written by the host and by the refit's storage binding.
   const usage =
@@ -87,11 +89,14 @@ export function createTreeTable(
   const table = createRecordTexture(device, TREE_TABLE, treeNodeCount(tree), usage, make)
   const nodeTarget = table.target('Node'),
     alwaysTarget = table.target('Always')
-  if (tree) writeWhole(table, tree)
+  if (tree && !asleep) writeWhole(table, tree)
   return {
     view: table.view,
     bytes: table.bytes,
     texture: table.texture,
+    /** Every node, the order and the members drawn whatever the view: a tree woken in place
+     *  (`../pack/packWake.ts`). */
+    writeWhole: () => tree && writeWhole(table, tree),
     /** The nodes `ids` names, increasing, as the tree holds them: a join's (`joinPlacementTree`). */
     writeNodes(ids: Int32Array) {
       if (!tree || !ids.length) return

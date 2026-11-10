@@ -7,19 +7,23 @@ import type { RangeTarget } from '../runWrites.ts'
 import { COLD_WORDS, CLUSTER_WORDS, coldBase } from '../layout.ts'
 import { DAG_NODE_FLOATS, type DagRoot } from '../types.ts'
 import { voidCuts, type DagRun } from './runtimeOps.ts'
+import { createTreeFollower } from '../tree/treeFollow.ts'
 
 /** `GpuSelection.appendRoots`: roots packed behind the others, their words sent. */
 export function appendRoots(run: DagRun, roots: readonly DagRoot[]) {
-  const { resources, state, uploadResidency, tree } = run
+  const { resources, state, uploadResidency } = run
   if (state.disposed || state.dead || state.growing) return false
   const added = appendDagRoots(resources.packed, roots)
   if (!added) return false
   // Their nodes' open counts first: the node words go up once, with them.
   uploadResidency.append()
   writeAppended(resources, added)
-  // Their groups are fitted at the next cut, over the leaves of the placements they hold.
+  // The tree the room woke is followed from now on: its first cut fits every group, as a cut made
+  // with it does (`createTreeFollower`). A tree followed fits the groups the roots joined, over the
+  // leaves of the placements they hold, at the next cut.
+  if (added.woke) run.tree = createTreeFollower(resources, run.leaves)
   const [first, end] = added.worlds
-  for (let w = first; w < end; w++) tree?.touch(w)
+  for (let w = first; w < end; w++) run.tree?.touch(w)
   run.boxes.markRange(first, end)
   voidCuts(state, true)
   return true
@@ -43,7 +47,9 @@ function writeAppended(resources: DagResources, added: DagAppended) {
   send(clusters, packed.clusters, r0 * CLUSTER_WORDS * 4, (r1 - r0) * CLUSTER_WORDS * 4)
   const coldAt = coldBase(packed.pageCount)
   send(cold, packed.coldWords, (coldAt + r0 * COLD_WORDS) * 4, (r1 - r0) * COLD_WORDS * 4)
-  // The tree nodes joined, in the run writer's ranges, and the member slots they took.
+  // The tree nodes joined, in the run writer's ranges, and the member slots they took; or the whole
+  // tree the room woke.
+  if (added.woke) treeTable.writeWhole()
   treeTable.writeNodes(added.tree.nodes)
   treeTable.writeMembers(...added.tree.members)
   for (let w = w0; w < w1; w++) writePrimitiveWords(frameData, packed, w)

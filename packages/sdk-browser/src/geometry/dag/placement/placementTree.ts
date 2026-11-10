@@ -37,6 +37,7 @@
  */
 import { WORKGROUP_THREADS } from '../../../gpu/dispatch/grid.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import { SPRITE_UNCULLED } from '../../../visibility/shader/spriteWgsl.ts'
 import { DAG_NODE_FLOATS } from '../types.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
@@ -79,6 +80,26 @@ export type PlacementTree = {
  *  one group saving the descent nothing. */
 const groupsPlacements = (members: number) => members > TREE_SPAN
 
+/**
+ * Whether `live` placements, `world` of them the world DAG's, take a tree once `held` were: when
+ * the slots a growth lays out for them — twice those held at least (`grownLength`) — are more
+ * members than one group holds; at an open, none held, when the live members are. Decided from
+ * the placements alone, as the GPU scene builds its instance hierarchy from the primitives it
+ * holds, never from a room a packing keeps: a packing's tree waits asleep in its room until this
+ * asks it (`PackedDag.roomTree`, `../pack/packAppend.ts`).
+ */
+export const treeAsked = (held: number, live: number, world: number) =>
+  groupsPlacements(grownLength(held, live) - world)
+
+/** The most members a tree holding `members` holds at its depth, two levels at least — the depth
+ *  of any tree `treeAsked` asks of a growth within it —: laid out for more, it would set a level
+ *  more above each of them. */
+export function treeLevelCapacity(members: number) {
+  let capacity = TREE_SPAN * TREE_SPAN
+  while (capacity < members) capacity *= TREE_SPAN
+  return capacity
+}
+
 /** The levels of a tree of `capacity` members, top first: groups of `TREE_SPAN` members, cells of
  *  `TREE_SPAN` nodes of the level below, `ceil(log64 capacity)` levels in all, so its top is one
  *  node whatever the world: the descent opens on it alone — node 0 of the tree. */
@@ -100,28 +121,36 @@ const membersOf = (roots: readonly unknown[], world: ReadonlySet<number>) =>
   Array.from({ length: roots.length }, (_, w) => w).filter((w) => !world.has(w))
 
 /**
- * The tree over every placement of `roots` but the world DAG's (`world`), laid out for `capacity`
- * member slots and `worlds` placements, its nodes from `cellBase` on, if they take one.
+ * The tree laid out for `capacity` member slots and `worlds` placements, its nodes from `cellBase`
+ * on, if they take one: no member seated yet (`seatMembers`).
  */
 export function placementTreeShape(
-  roots: readonly Ordered[],
-  world: ReadonlySet<number>,
   capacity: { members: number; worlds: number },
   cellBase: number,
 ): PlacementTree | undefined {
   if (!groupsPlacements(capacity.members)) return undefined
-  const members = membersOf(roots, world),
-    order = new Uint32Array(capacity.members).fill(NO_INDEX),
-    slot = new Uint32Array(capacity.worlds).fill(NO_INDEX)
-  order.set(placementOrder(roots, members))
-  for (let k = 0; k < members.length; k++) slot[order[k]] = k
   const levels = treeLevels(capacity.members),
     nodes = new Float32Array(levels.reduce((sum, level) => sum + level.count, 0) * DAG_NODE_FLOATS)
   return {
-    ...{ capacity: capacity.members, count: members.length, cellBase, levels, nodes, order, slot },
+    ...{ capacity: capacity.members, count: 0, cellBase, levels, nodes },
+    order: new Uint32Array(capacity.members).fill(NO_INDEX),
+    slot: new Uint32Array(capacity.worlds).fill(NO_INDEX),
     depth: levels.length,
     always: createMirroredKeys(),
   }
+}
+
+/** Every placement of `roots` but the world DAG's (`world`) seated in `tree`, in the order of the
+ *  full build (`placementOrder`): a packing's, or a sleeping tree's as it wakes. */
+export function seatMembers(
+  tree: PlacementTree,
+  roots: readonly Ordered[],
+  world: ReadonlySet<number>,
+) {
+  const members = membersOf(roots, world)
+  tree.order.set(placementOrder(roots, members))
+  for (let k = 0; k < members.length; k++) tree.slot[tree.order[k]] = k
+  tree.count = members.length
 }
 
 /** The levels a member's root stands below the top of `tree`, none without one: the tree's `depth`
@@ -132,6 +161,10 @@ export function placementTreeShape(
  *  member opens waits at a level never run. Members opened from queue 0 (`always`) are counted at
  *  this shift too, so the dispatch may hold levels that stay empty. */
 export const memberShift = (tree?: Pick<PlacementTree, 'depth'>) => (tree ? tree.depth + 1 : 0)
+
+/** The tree a packing's tables are laid out for: its seated one, or the one asleep in its room. */
+export const laidTree = (packed: { placementTree?: PlacementTree; roomTree?: PlacementTree }) =>
+  packed.placementTree ?? packed.roomTree
 
 /** Nodes the tree holds: the queue entries it adds to the packing's nodes. */
 export const treeNodeCount = (tree?: PlacementTree) =>

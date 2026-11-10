@@ -9,6 +9,7 @@ import { uniqueSortedInPlace } from '../../../../math/src/scalar/integers.ts'
 import { createHeldOpen, heldOpenSlots } from './heldOpen.ts'
 import { INITIAL_VISIBLE } from './visible/layout.ts'
 import { memberShift } from './placement/placementTree.ts'
+import { deepestLevel } from './hierarchy.ts'
 import { rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
 import type { PageResidency } from '../../gpu/core/selection.ts'
 
@@ -27,11 +28,7 @@ function keepOwnOpen(r: Readiness, heldOpen: ReturnType<typeof createHeldOpen>, 
  *  levels lower (`packPlan`). */
 function residentLevelsOf(packed: PackedDag) {
   const levels = new Uint32Array(Math.max(1, packed.levelSizes.length))
-  packed.residentLevels = () => {
-    let deepest = levels.length
-    while (deepest > 0 && levels[deepest - 1] === 0) deepest--
-    return Math.max(1, deepest)
-  }
+  packed.residentLevels = () => Math.max(1, deepestLevel(levels))
   return { levels, shift: memberShift(packed.placementTree) }
 }
 
@@ -86,10 +83,12 @@ export function createDagReadiness(packed: PackedDag, heldSlots = 0) {
       return !!worlds[at]?.isChildReady(page - packed.cutLinks[at].pageBase)
     },
     /** The placements a growth appended (`appendDagRoots`), up to `packed.cutLinks`' end: each
-     *  reads its primitive's state with nothing resident, its nodes' own counts. */
+     *  reads its primitive's state with nothing resident, its nodes' own counts. The pages counted
+     *  stand below the tree the room woke with them, if it did (`pack/packWake.ts`). */
     append() {
       for (let at = worlds.length; at < packed.cutLinks.length; at++)
         worlds.push(blankOf(r, packed.cutLinks[at]))
+      followTree(r)
     },
     /** The placements holding a state of their own: those a page of which is resident. */
     get heldPlacements() {
@@ -185,6 +184,17 @@ function settle(r: Readiness) {
   }
   uniqueSortedInPlace(pages)
   return { pages }
+}
+
+/** The resident pages counted `shift` levels lower once the packing's tree woke in its room: the
+ *  levels its members' pages stand at, every count moved as the tree's levels set above them. */
+function followTree(r: Readiness) {
+  const shift = memberShift(r.packed.placementTree),
+    by = shift - r.shift
+  if (by <= 0) return
+  r.levels.copyWithin(by, 0, r.levels.length - by)
+  r.levels.fill(0, 0, by)
+  r.shift = shift
 }
 
 function set(r: Readiness, page: number, value: boolean) {
