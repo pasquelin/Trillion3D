@@ -9,7 +9,9 @@
  */
 import { GRAVITY_PRESETS } from '../physics/options.ts'
 import type { TranslucencyPass } from '../world/constants/index.ts'
-import { checkModules } from './particleChecks.ts'
+import type { XYZLike, XYZWLike } from '../world/math/likes.ts'
+import { EngineError } from '../contracts/cache.ts'
+import { checkModules, checkPlace } from './particleChecks.ts'
 import type {
   ParticleBirth,
   ParticleCollision,
@@ -45,12 +47,14 @@ export interface ParticleSpawn extends ParticleBirth, ParticleOverLife, Particle
   spread?: number
   /** Whether the rate spawns. A burst spawns whatever it says. @defaultValue true */
   active?: boolean
-  /** The emitter's place in the world, metres: a move carries a local-space pool's particles, and
-   *  spreads a world-space pool's births of the next image along the way. @defaultValue [0, 0, 0] */
-  origin?: ParticleVector
-  /** The emitter's turn, a unit quaternion `x, y, z, w`: its shape, its cone, its forces' places
-   *  and a local-space pool's particles turn with it. @defaultValue [0, 0, 0, 1] */
-  orientation?: readonly [number, number, number, number]
+  /** The emitter's place in the world, metres — three numbers in any array, or a vector's `x, y, z`
+   *  (an actor's `position`) —: a move carries a local-space pool's particles, and spreads a
+   *  world-space pool's births of the next image along the way. @defaultValue [0, 0, 0] */
+  origin?: ArrayLike<number> | XYZLike
+  /** The emitter's turn, a unit quaternion `x, y, z, w` in any array or as its fields (an actor's
+   *  `quaternion`): its shape, its cone, its forces' places and a local-space pool's particles turn
+   *  with it. @defaultValue [0, 0, 0, 1] */
+  orientation?: ArrayLike<number> | XYZWLike
   /** Metres per second squared on every live particle, in the world; gravity by default. */
   acceleration?: ParticleVector
   /** How the particles blend. @defaultValue "additive" */
@@ -132,32 +136,38 @@ export class ParticleEmitter {
 
   constructor(spec: ParticleEmitterSpec) {
     this.spec = { ...spec }
-    this.pool = new ParticlePool(spec, resolved(this.spec, checked(this.spec)))
+    checkPlace(spec.origin, spec.orientation)
+    const spawn = resolved(this.spec, checked(this.spec))
+    this.pool = new ParticlePool(spec, spawn, spec.origin, spec.orientation)
     this.pool.seed = (spec.seed ?? 1) >>> 0
   }
 
   /** Changes what the emitter spawns with and moves by, from the next particle on for what a
-   *  particle is born with, at once for the rest; a field left out stays. A patch of the place and
-   *  the turn alone — an emitter following its actor at every image — writes them and nothing else. */
+   *  particle is born with, at once for the rest; a field left out stays, a refused patch changes
+   *  nothing. A patch of the place and the turn alone — an emitter following its actor at every
+   *  image — writes them and nothing else, nothing allocated. */
   update(patch: ParticleSpawn) {
+    const { origin, orientation } = patch
+    checkPlace(origin, orientation)
     let placeOnly = true
     for (const key in patch) placeOnly &&= key === 'origin' || key === 'orientation'
-    if (placeOnly) {
-      checkModules({ origin: patch.origin, orientation: patch.orientation })
-      if (patch.origin) this.spec.origin = patch.origin
-      if (patch.orientation) this.spec.orientation = patch.orientation
-      this.pool.place(patch.origin, patch.orientation)
-      return
+    if (!placeOnly) {
+      const next = { ...this.spec, ...patch }
+      this.pool.respawn(resolved(next, checked(next)))
+      this.spec = next
     }
-    const next = { ...this.spec, ...patch }
-    this.pool.respawn(resolved(next, checked(next)))
-    this.spec = next
+    this.pool.place(origin, orientation)
   }
 
   /** Spawns `count` particles at the next image, whatever the rate and `active` say — their share
    *  at the world's effects quality (`qualityShare`), its floor and one at least, as Niagara's
-   *  burst. */
+   *  burst; refused by name unless a whole number, 0 or more. */
   burst(count: number) {
+    if (!(Number.isInteger(count) && count >= 0))
+      throw new EngineError(
+        'PARTICLE_BURST',
+        'PARTICLE_BURST: a burst is a whole number of particles, 0 or more',
+      )
     const { spawn, effects } = this.pool,
       share = spawn.qualityShare?.[effects] ?? -1
     this.pool.birth(share >= 0 && count > 0 ? Math.max(Math.floor(count * share), 1) : count)
@@ -171,17 +181,17 @@ export class ParticleEmitter {
   }
 }
 
-/** `spec` with what the pool reads of it resolved: its place, its turn, its blend, its softness,
- *  its pass and the longest life, `most`. */
+/** `spec` with what the pool reads of it resolved: its blend, its softness, its pass and the
+ *  longest life, `most` — its place none: the pool's own (`ParticlePool.place`). */
 function resolved(spec: ParticleSpawn, most: number) {
   const size = rangeOf(spec.size ?? 0.1)
   const softness = spec.softness ?? Math.max(...size)
-  if (!(Math.min(...size) > 0) || !(softness > 0))
-    throw new Error('PARTICLE_SIZE: a particle has a positive size and softness')
+  if (!(Math.min(...size) > 0 && softness > 0) || ![...size, softness].every(Number.isFinite))
+    throw new Error('PARTICLE_SIZE: a particle has a finite positive size and softness')
   return Object.freeze({
     ...spec,
-    origin: spec.origin ?? ([0, 0, 0] as const),
-    orientation: spec.orientation ?? ([0, 0, 0, 1] as const),
+    origin: undefined,
+    orientation: undefined,
     acceleration: spec.acceleration ?? ([0, -GRAVITY_PRESETS.earth, 0] as const),
     blend: spec.blend ?? 'additive',
     softness,

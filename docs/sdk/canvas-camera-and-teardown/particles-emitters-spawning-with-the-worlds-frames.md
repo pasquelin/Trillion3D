@@ -42,8 +42,9 @@ fire.dispose() // its particles go with it
 
 ## The place and the frame
 
-`origin` and `orientation` (a unit quaternion) are the emitter's place and turn; its shape, its
-cone and the places of its forces turn with it. In `space: 'world'` (the default) particles stay
+`origin` and `orientation` (a unit quaternion) are the emitter's place and turn — numbers in any
+array, or an actor's `position` and `quaternion` as they are —; its shape, its cone and the places
+of its forces turn with it. In `space: 'world'` (the default) particles stay
 where they were born: a moving emitter's births of an image are spread along the way it went, so a
 trail is continuous; `inheritVelocity` gives them a share of the emitter's own velocity. In
 `space: 'local'` they live in the emitter's frame and move and turn with it. A world-space pool's
@@ -189,7 +190,7 @@ world.particles.add({
 
 An effect runs on its own clock, as a Niagara component does. `paused: true` stops it — nothing is
 born nor moves, its particles are drawn as they stand —; `timeScale` plays it slower or faster, its
-births with it. `handle.advance(seconds)` steps it ahead at the next image, paused or not, in steps
+births with it, and 0 stands it still as a pause does. `handle.advance(seconds)` steps it ahead at the next image, paused or not, in steps
 of a fifteenth of a second (at most 64 an image, the rest at the next ones); time past what anything
 lives is skipped, its births counted, so a long advance costs what the effect's last lifetime does.
 `handle.restart()` empties it and starts its clock from 0, its births numbered from 0 again: with an
@@ -244,7 +245,8 @@ A rate, spawn or module the contract refuses throws by name where the page wrote
 at `update`: `PARTICLE_RATE`, `PARTICLE_SPAWN`, `PARTICLE_DIRECTION`, `PARTICLE_SPREAD`,
 `PARTICLE_BLEND`, `PARTICLE_SIZE`, `PARTICLE_COLOR`, `PARTICLE_PLACE`, `PARTICLE_LOOK`,
 `PARTICLE_SHAPE`, `PARTICLE_FLIPBOOK`, `PARTICLE_MESH`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_CULL`, `PARTICLE_COLLISION`,
-`PARTICLE_TIME` (a time scale, a warm-up or an advance below 0 or not finite); a pool out of bounds `PARTICLE_CAPACITY`,
+`PARTICLE_TIME` (a time scale, a warm-up or an advance below 0 or not finite); a burst of anything
+but a whole number of particles, 0 or more, `PARTICLE_BURST`; a pool out of bounds `PARTICLE_CAPACITY`,
 `PARTICLE_EMISSION` or `PARTICLE_SPACE`; a pool the device cannot hold `PARTICLE_CAPACITY`; a
 pool whose quality share is wrong `PARTICLE_QUALITY`, at its next image.
 `capacity` below `rate * lifetime` makes the pool overwrite its oldest particles.
