@@ -30,8 +30,22 @@ import { createUnitParents } from './queueHold.ts'
 /** The placements, by primitive: the first placed three times, the second twice, interleaved. */
 const PLACED = [0, 1, 0, 0, 1]
 
-export function requestWorld() {
+/** The streaming page of primitive `k`'s page at `rank` of `level`: five ranks running. The
+ *  coarsest level's apart — pages no group replaces —: the first primitive's, the cover, with the
+ *  second's first, so the lifts skip that streaming page and its page is reached through the group
+ *  that output it alone; the second's others each alone, so one request names two streaming pages.
+ *  With `loops`, every seventh leaf among coarse pages, so a streaming page then depends on one that
+ *  depends on it. */
+function unitOf(k: number, level: number, rank: number, top: number, loops: boolean) {
+  if (level === top) return k === 0 || rank === 0 ? 'top' : `s${k}/top${rank}`
+  return `s${k}/${loops && level === 0 && rank % 7 === 0 ? 1 : Math.floor(rank / 5)}`
+}
+
+/** `loops`: some leaves filed among coarse pages, so the streaming pages' parents loop — where the
+ *  lifts' order decides a priority; without, every streaming page depends on earlier ones alone. */
+export function requestWorld({ loops = true } = {}) {
   const dags = [ruleDag(64), ruleDag(40)]
+  const top = dags.map((dag) => Math.max(...dag.pages.map((page) => page.level)))
   const records = dags.map((dag, k) =>
     dag.pages.map(
       (page, rank) =>
@@ -39,9 +53,7 @@ export function requestWorld() {
           ...page,
           // The second primitive's last leaf wears no surface: a record with no page.
           url: k === 1 && rank === dag.pages.length - 1 ? '' : `p${k}/${page.url}`,
-          // Every seventh leaf filed among coarse pages: a streaming page then depends on one that
-          // depends on it.
-          streamUrl: `s${k}/${page.level === 0 && rank % 7 === 0 ? 1 : Math.floor(rank / 5)}`,
+          streamUrl: unitOf(k, page.level, rank, top[k], loops),
         }) as unknown as PageRec,
     ),
   )
@@ -61,19 +73,34 @@ export function requestWorld() {
   const tracking = createWebgpuPageTracking(records.flat())
   const firstRank = new Map<PageRec, number>()
   packed.forEach((rec, id) => void (firstRank.has(rec) || firstRank.set(rec, id)))
-  const parentsOf = createPageParents(roots, placement, (rec) => firstRank.get(rec) ?? -1)
-  const top = Math.max(...records[0].map((rec) => rec.level ?? 0))
-  const covered = new Set(records[0].filter((rec) => rec.level === top).map(tracking.keyOf))
+  const rankOf = (rec: PageRec) => firstRank.get(rec) ?? -1
+  const parentsOf = createPageParents(roots, placement, rankOf)
+  // The root cover by holders, as the residency sets keep it: the first primitive's coarsest level.
+  const coverHolders = new Uint8Array(tracking.keyCount)
+  for (const rec of records[0]) if (rec.level === top[0]) coverHolders[tracking.keyOf(rec)] = 1
+  const followers: ((key: number, on: boolean) => void)[] = []
+  /** Page `rec` joins the cover (`on`) or leaves it, its followers told as the sets tell them. */
+  const holdCover = (rec: PageRec, on: boolean) => {
+    const key = tracking.keyOf(rec)
+    if (coverHolders[key] === (on ? 1 : 0)) return
+    coverHolders[key] = on ? 1 : 0
+    for (const follow of followers) follow(key, on)
+  }
   /** What a request table is made of (`createPageRequests`), each its own closure. */
   const options = () => ({
     packedPages: packed,
     keyOf: tracking.keyOf,
     units: tracking.units,
     parents: createUnitParents(parentsOf, tracking),
-    covers: (key: number) => covered.has(key),
+    covers: (key: number) => coverHolders[key] > 0,
+    coverHolders,
+    followCover: (follow: (key: number, on: boolean) => void) => void followers.push(follow),
     closure: createGroupClosure(roots, placement, packed),
+    roots,
+    placement,
+    rankOf,
   })
-  return { roots, placement, packed, tracking, covered, options }
+  return { roots, placement, packed, tracking, coverHolders, holdCover, options }
 }
 
 export type RequestWorld = ReturnType<typeof requestWorld>
@@ -82,20 +109,21 @@ type RequestOptions = ReturnType<RequestWorld['options']>
 /** One request: a page, the pages it names from there, its priority. */
 type Ask = { page: number; count: number; priority: number }
 
-/** A priority as the GPU gives one: mostly ordinary, now and then 0 or the largest word. */
+/** A priority as the GPU gives one: mostly ordinary, now and then 0 or the largest it gives. */
 function priorityOf(random: Random) {
   const roll = random()
   if (roll < 0.03) return 0
-  if (roll < 0.06) return 0xffffffff
+  if (roll < 0.06) return REQUEST_PRIORITY_MAX
   return 1 + Math.floor(random() * 4096)
 }
 
-/** A request of `world`'s: a packed page and the pages of its group behind it, three at most. */
+/** A request of `world`'s: a packed page and the pages of its group behind it — or of none, as
+ *  roots — three at most. */
 function askOf(world: RequestWorld, random: Random): Ask {
   const page = Math.floor(random() * world.placement.packedCount),
     group = world.packed[page].group
   let count = 1
-  while (count < 3 && group != null && world.packed[page + count]?.group === group) count++
+  while (count < 3 && world.packed[page + count]?.group === group) count++
   return { page, count: 1 + Math.floor(random() * count), priority: priorityOf(random) }
 }
 

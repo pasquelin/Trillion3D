@@ -4,6 +4,7 @@ import type { PageRec } from '../selection/types.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
 import type { GpuPageCache } from '../pages/pool/pages.ts'
 import { createCutDelta } from '../cut/adoption/delta.ts'
+import { createGroupClosure } from '../cut/groupClosure.ts'
 import { createReadFailures } from '../streaming/failures.ts'
 import { REQUEST_PRIORITY_MAX } from '../dag/request/request.ts'
 import { createPageRequests } from './pageRequests.ts'
@@ -42,6 +43,18 @@ test('what the image draws is held even when the cut never asked for it', () => 
   assert.deepEqual(keysOf(tracking.keep), before)
 })
 
+/** What the requests close over without a placement: each page alone, and its own counted
+ *  closure (`./requestedUnits.ts`). */
+const unplaced = (packed: PageRec[]) => {
+  const placement = { baseOfRoot: new Int32Array(0), packedCount: 0 }
+  return {
+    closure: createGroupClosure([], placement, packed),
+    roots: [],
+    placement,
+    rankOf: () => -1,
+  }
+}
+
 /** A queue over the pages `urls`, a streaming page each, started in that order: their reads settle
  *  when the test says (`settle`), the page `a/…` are one object, each other page its own. */
 function startedOver(urls: string[], rooted = (_url: string) => false) {
@@ -63,7 +76,7 @@ function startedOver(urls: string[], rooted = (_url: string) => false) {
   } as unknown as GpuPageCache
   const s = createQueueState({
     ...{ tracking: w.tracking, sets: w.sets, packedPages: w.packed, settings: {} },
-    ...{ closure: { closeOver() {} }, parentsOf: () => [], hasBytes: () => false },
+    ...{ ...unplaced(w.packed), parentsOf: () => [], hasBytes: () => false },
     read: (page: PageRec) =>
       new Promise<void>((done, fail) => settle.set(page.url, { done, fail })),
     // As the page streamer says it (`failed`): given up, or its object invalid.
@@ -109,21 +122,26 @@ test('a prefetch asks its pages ahead of the views’, the nearer its deadline t
   const w = world(['p0', 'p1', 'p2'].map((url) => rec(url, 0)))
   const requests = createPageRequests({
     ...{ packedPages: w.packed, keyOf: w.tracking.keyOf, units: w.tracking.units },
-    ...{ parents: () => [], covers: w.sets.covers, closure: { closeOver() {} } },
+    ...{ parents: () => [], covers: w.sets.covers, coverHolders: w.sets.coverHolders },
+    ...{ followCover: w.sets.followCover, ...unplaced(w.packed) },
   })
   requests.prefetch([0], 2)
   requests.prefetch([1], 99) // more updates than a prefetch asks for at most: brought back to 30
   const priority = (at: number) =>
     requests.priorityOf(w.tracking.units.of(w.tracking.keyOf(w.packed[at])))
-  requests.take([])
+  const take = () => {
+    requests.take([])
+    requests.prioritize(() => true)
+  }
+  take()
   assert.deepEqual([0, 1, 2].map(priority), [
     REQUEST_PRIORITY_MAX - 2,
     REQUEST_PRIORITY_MAX - 30,
     0,
   ])
-  requests.take([])
+  take()
   assert.deepEqual([0, 1].map(priority), [REQUEST_PRIORITY_MAX - 1, REQUEST_PRIORITY_MAX - 29])
-  requests.take([])
+  take()
   assert.deepEqual(
     [0, 1].map(priority),
     [0, REQUEST_PRIORITY_MAX - 28],

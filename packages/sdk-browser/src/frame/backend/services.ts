@@ -47,7 +47,7 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
   })
   // The roots the world's held cells add to the cover, followed for the backend's life.
   coverHeldRoots(rt, residencySets)
-  const residency = createResidencyFor(rt, { residencySets, closure, hasBytes, streamingSlots })
+  const residency = createResidencyFor(rt, { residencySets, hasBytes, streamingSlots })
   const bootstrapState = createBootstrapFor(rt, hasBytes, residencySets, residency)
   const publication = createWebgpuCutPublication(rt, residencySets, closure)
   return {

@@ -28,6 +28,8 @@ interface Sets {
   cover: ReturnType<typeof createCoverHolders>
   /** Bumped whenever what the pool took on changes, so what `accepts` answers may have changed. */
   acceptedRevision: number
+  /** Told each key that joins or leaves the root cover (`followCover`). */
+  coverFollowers: ((key: number, on: boolean) => void)[]
   /** The drawn clusters above the finest level (`applyDrawn`), a placement's each: none when the
    *  image draws the finest level everywhere. */
   drawnCoarse: number
@@ -89,14 +91,23 @@ function createSetsState(options: SetsOptions): Sets {
     }
   const cover = createCoverHolders({
     ...{ holders: bootstrapKey, keyOf, unitOf: units.of, requested, keep },
-    joined: (key) => (coverLeaving.remove(key), coverEntering.add(key)),
-    left: (key) => (coverEntering.remove(key), coverLeaving.add(key)),
+    joined: (key) => {
+      coverLeaving.remove(key)
+      coverEntering.add(key)
+      for (const follow of s.coverFollowers) follow(key, true)
+    },
+    left: (key) => {
+      coverEntering.remove(key)
+      coverLeaving.add(key)
+      for (const follow of s.coverFollowers) follow(key, false)
+    },
   })
   const s: Sets = {
     options,
     recordOf: createPageCatalogue(packedPages).recordOf,
     ...{ coverEntering, coverLeaving, streamed, desired, requested, keep, cover },
     acceptedRevision: 0,
+    coverFollowers: [],
     drawnCoarse: 0,
   }
   return s
@@ -116,6 +127,8 @@ function setsQueries(s: Sets) {
     },
     /** True for a key of the pinned root cover, which no budget weighs. */
     covers: (key: number) => bootstrapKey[key] > 0,
+    /** The cover's holders per key, `covers` read by a union of keys (`../cut/adoption/keyUnion.ts`). */
+    coverHolders: bootstrapKey,
     /** Keys this image asks the cache for, the pinned cover included. */
     get requestedCount() {
       return s.requested.size
@@ -174,6 +187,9 @@ function setsMoves(s: Sets) {
     applyCut(delta: IdDelta) {
       followDelta(s, s.requested, delta)
     },
+    /** `follow` is told each key that joins (`on`) or leaves the root cover from now on: the
+     *  streaming's requests leave the cover out (`./requestedUnits.ts`). */
+    followCover: (follow: (key: number, on: boolean) => void) => void s.coverFollowers.push(follow),
     /** `pages` gain a holder, `held`, or lose one (`coverHolders.ts`). */
     holdCover(pages: readonly PageRec[], held: boolean) {
       if (s.cover.hold(pages, held)) s.acceptedRevision++
