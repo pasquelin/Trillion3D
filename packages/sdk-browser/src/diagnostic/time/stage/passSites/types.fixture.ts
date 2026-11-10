@@ -11,6 +11,7 @@ import {
   heldValue,
   holderOf,
   isMethod,
+  joinedPart,
   MAX_DEPTH,
   nameOf,
   returnedExpressions,
@@ -127,7 +128,9 @@ function madeMemberType(tree: Tree, fn: string, name: string): string | undefine
     const body = (one as ts.FunctionLikeDeclaration).body
     const returned = !body ? [] : ts.isBlock(body) ? returnedExpressions(body) : [body]
     for (const expr of returned) {
-      const literal = ts.isParenthesizedExpression(expr) ? expr.expression : expr
+      const literal = ts.isParenthesizedExpression(expr)
+        ? expr.expression
+        : (joinedPart(expr) ?? expr)
       const given = ts.isObjectLiteralExpression(literal)
         ? literal.properties.map(heldValue).find((held) => held?.[0] === name)
         : undefined
@@ -180,7 +183,7 @@ export function ownerOf(tree: Tree, fn: ts.SignatureDeclaration): string | undef
 export function literalType(tree: Tree, node: ts.Expression): string | undefined {
   const at = node.parent
   if (ts.isAsExpression(at) || ts.isSatisfiesExpression(at)) return at.type.getText()
-  if (ts.isParenthesizedExpression(at)) return literalType(tree, at)
+  if (ts.isParenthesizedExpression(at) || joinedPart(at)) return literalType(tree, at)
   if (ts.isVariableDeclaration(at)) return at.type?.getText() ?? returnedName(at)
   if (ts.isBinaryExpression(at) && at.right === node) return declaredType(tree, at.left)
   if (ts.isPropertyAssignment(at) && ts.isObjectLiteralExpression(at.parent)) {

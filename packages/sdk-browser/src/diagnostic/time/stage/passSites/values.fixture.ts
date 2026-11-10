@@ -4,7 +4,7 @@
 // opened, a property set after it is made), a class's own property (`this.descriptor`). A name and a
 // call are followed in `bindings.fixture.ts`, which reads what they lead to here: the two recurse.
 import ts from 'typescript'
-import { heldValue, MAX_DEPTH, type Tree } from './program.fixture.ts'
+import { heldValue, joinedPart, MAX_DEPTH, type Tree } from './program.fixture.ts'
 import { resolved } from './scope.fixture.ts'
 import {
   ABSENT,
@@ -216,6 +216,8 @@ export function valueOf(tree: Tree, expr: ts.Expression, depth = 0): Value[] {
   if (depth > MAX_DEPTH) return [unknown('a value followed too deep')]
   const next = depth + 1
   if (isWrapped(expr)) return valueOf(tree, expr.expression, next)
+  const part = joinedPart(expr)
+  if (part) return valueOf(tree, part, next)
   if (ts.isConditionalExpression(expr))
     return [...valueOf(tree, expr.whenTrue, next), ...valueOf(tree, expr.whenFalse, next)]
   if (ts.isBinaryExpression(expr)) return binaryValue(tree, expr, next)

@@ -96,6 +96,17 @@ export function holderOf(fn: ts.Node): ts.Node {
   return at
 }
 
+/** The one part a call of `joined` makes its object of (`sdk-core/src/runtime/joined.ts`): the
+ *  object has that part's members, so the scan reads the call as the part, as it reads through
+ *  parentheses. */
+export const joinedPart = (node: ts.Node): ts.Expression | undefined =>
+  ts.isCallExpression(node) &&
+  ts.isIdentifier(node.expression) &&
+  node.expression.text === 'joined' &&
+  node.arguments.length === 1
+    ? node.arguments[0]
+    : undefined
+
 /** The name the function `fn` is called by: its own, its constant's, its property's, its class's. */
 export function nameOf(fn: ts.SignatureDeclaration): string | undefined {
   if (ts.isConstructorDeclaration(fn)) return fn.parent.name?.text
