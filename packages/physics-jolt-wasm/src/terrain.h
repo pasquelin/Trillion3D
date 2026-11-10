@@ -1,6 +1,7 @@
 // A terrain's static height field bodies (`terrain.cpp`): built by ADD (`SHAPE.heightField`),
 // written again by region (`HEIGHT_FIELD_WRITE`), each quad of one material — a hole one no
-// contact, ray nor the character meets. Word layouts: `packages/sdk-core/src/physics/layout.ts`.
+// contact, ray, wheel nor the character meets. Word layouts:
+// `packages/sdk-core/src/physics/layout.ts`.
 #pragma once
 
 #include <Jolt/Jolt.h>
@@ -10,6 +11,7 @@
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
+#include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 
 #include <cstdint>
 #include <vector>
@@ -59,5 +61,33 @@ struct Buried {
 std::vector<Buried> overGround(const Slot &slot, uint32_t x, uint32_t z, uint32_t width, uint32_t depth, float top);
 /// Each of `over` the written ground rose above, moved up by what it rose under it and woken.
 void liftBuried(const Slot &slot, const std::vector<Buried> &over);
+
+/// Jolt's wheel ray (a tracked vehicle's), its hits on a height field's holes passed as every
+/// ray's are (`terrainWheels.cpp`).
+class WheelRay final : public JPH::VehicleCollisionTesterRay {
+public:
+  WheelRay(JPH::ObjectLayer layer, JPH::Vec3Arg up);
+  bool Collide(JPH::PhysicsSystem &system, const JPH::VehicleConstraint &vehicle, JPH::uint wheel,
+               JPH::RVec3Arg origin, JPH::Vec3Arg direction, const JPH::BodyID &self, JPH::Body *&body,
+               JPH::SubShapeID &part, JPH::RVec3 &contact, JPH::Vec3 &normal, float &length) const override;
+
+private:
+  /// Jolt's own up and steepest ground, which its tester keeps to itself.
+  JPH::Vec3 up;
+  float cosSlope;
+};
+
+/// Jolt's wheel cylinder cast (a car's, a motorcycle's), of `convexFraction` of its half width as
+/// its rounding, its hits on a height field's holes passed (`terrainWheels.cpp`).
+class WheelCylinder final : public JPH::VehicleCollisionTesterCastCylinder {
+public:
+  WheelCylinder(JPH::ObjectLayer layer, float convexFraction);
+  bool Collide(JPH::PhysicsSystem &system, const JPH::VehicleConstraint &vehicle, JPH::uint wheel,
+               JPH::RVec3Arg origin, JPH::Vec3Arg direction, const JPH::BodyID &self, JPH::Body *&body,
+               JPH::SubShapeID &part, JPH::RVec3 &contact, JPH::Vec3 &normal, float &length) const override;
+
+private:
+  float convexFraction;
+};
 
 }  // namespace trillion
