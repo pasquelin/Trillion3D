@@ -170,6 +170,35 @@ test('the page’s edges written on a held image draw it again, its history kept
   assert.equal(holdWebgpuFrame(rt, device), true, 'the same edges again: held')
 })
 
+test('edges written again with the same colour and opacity hold the image; another value moves the scene in place, never reshapes it', (t) => {
+  const rt = settledRt()
+  Object.assign(rt.run, { meshEdges: null })
+  for (let i = 0; i < 2; i++) {
+    rt.run.frame++
+    keepWebgpuFrame(rt)
+  }
+  const device = {} as GPUDevice
+  drawFinalImage(rt, device)
+  const reshaped = t.mock.method(rt.run.gate, 'sceneChanged'),
+    moved = t.mock.method(rt.run.gate, 'movedInPlace')
+  const write = (edges: Parameters<typeof resolveMeshEdges>[0]) => {
+    setWebgpuMeshEdges(rt, resolveMeshEdges(edges))
+    const held = holdWebgpuFrame(rt, device)
+    if (!held) drawFinalImage(rt, device)
+    return held
+  }
+  assert.equal(write({ color: 0xff0000, opacity: 0.5 }), false, 'edges asked: drawn')
+  assert.equal(write({ color: 0xff0000, opacity: 0.5 }), true, 'a new object of the same values')
+  assert.equal(write({ color: 0xff0000, opacity: 0.25 }), false, 'another opacity')
+  assert.equal(write({ color: 0x00ff00, opacity: 0.25 }), false, 'another colour')
+  assert.equal(write({ opacity: 0.25 }), false, 'each surface’s own colour')
+  assert.equal(write({ color: null, opacity: 0.25 }), true)
+  assert.equal(write(false), false, 'none')
+  assert.equal(write(null), true)
+  assert.equal(reshaped.mock.callCount(), 0, 'no slider tick walks the scene again')
+  assert.equal(moved.mock.callCount(), 5)
+})
+
 test('the wireframe view keeps the x-ray’s own pass out', async () => {
   const drawn = async (diagnostic: string) => {
     const { device, passDescriptors } = fakeDevice()
