@@ -18,7 +18,6 @@ import { filterPrograms } from '../../post/filters/filterPrograms.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { PoolRing } from './poolStep.ts'
 import type { ParticleMeshDraw } from '../../../../sdk-core/src/fluids/particleModules.ts'
-import { emptyBuffer } from './poolBuffers.ts'
 
 /** What the draw keeps in a pool's step state: its words, its group and the depth it was made on
  *  (none: made again at the next draw — a new table or picture forgets it), its curves' table, the modules its look compiles
@@ -224,16 +223,17 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
  *  of a look starting them; a pool is drawn once its look's pipeline of its blend has arrived;
  *  those routed through the display layers are asked by the frame entry that draws such an image
  *  (`askRouted`), the frame held until they land. `fail` hears a pipeline not made; the pools of
- *  that look are then `refused`. */
+ *  that look are then `refused`. `empty`, the step's one word bound where a pool has nothing to
+ *  bind, given back with it. */
 export function createWebgpuParticleDraw(
   device: GPUDevice,
   stateOf: (pool: ParticlePool) => DrawState | undefined,
   fail: (error: unknown) => void,
+  empty: GPUBuffer,
   clipping?: Clipping,
 ) {
   const layout = drawLayout(device),
-    looks = new Map<string, Made>(),
-    empty = emptyBuffer(device)
+    looks = new Map<string, Made>()
   /** The pipelines of `kept`'s look, started by its first pool. */
   const madeOf = (kept: DrawState) => {
     let made = looks.get(kept.lookKey)

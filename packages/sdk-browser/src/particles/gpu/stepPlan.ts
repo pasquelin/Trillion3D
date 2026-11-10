@@ -4,7 +4,7 @@
 // its count asked where the page reads it.
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { particleGroups } from './particlesWgsl.ts'
-import { emptyWindow } from './poolBuffers.ts'
+import { emptyWindow, uncounted } from './poolBuffers.ts'
 import { writeStepWords, type PoolSight } from './stepWords.ts'
 import { STEP } from './stepLayout.ts'
 import { poolClip } from '../drawWords.ts'
@@ -68,8 +68,8 @@ export type PlanScope = {
   ready: (pool: ParticlePool, kept: PoolState) => void
 }
 
-/** `pool`'s state — `held`, or made —, its modules brought up to date, where this image steps it:
- *  it moves; one `bound` could not compile for, or the device cannot bind, is `refused`. */
+/** `pool`'s state where this image steps it — `held`, or made, its modules written —: it moves;
+ *  one `bound` could not compile for, or the device cannot bind, is `refused`. */
 function takes(
   scope: PlanScope,
   pool: ParticlePool,
@@ -78,7 +78,8 @@ function takes(
 ) {
   if (!pool.moving) return undefined
   pool.refused = !bound || !scope.holds(pool)
-  return pool.refused ? undefined : refreshModules(scope.buffers, held ?? scope.of(pool), pool)
+  if (pool.refused) return undefined
+  return held ?? refreshModules(scope.buffers, scope.of(pool), pool)
 }
 
 /** The planner of `scope`'s pools: `plan` plans a pool's steps of the image, each step taken
@@ -132,6 +133,8 @@ export function createStepPlanner(scope: PlanScope) {
     current = pool
     if (planSteps(pool, kept.ring, step, took, steps).emptied) emptyWindow(device, pool, kept)
     if (!steps.taken) return
+    // Every particle dead at the image's end, counted or not: none alive, whatever came before.
+    if (pool.liveFor <= 0) uncounted(pool, kept)
     stepped.states.push(kept)
     stepped.sets.push(set)
     stepped.firsts.push(first)

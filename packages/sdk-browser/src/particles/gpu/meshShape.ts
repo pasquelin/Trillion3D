@@ -9,10 +9,18 @@ import { length3 } from '../../../../math/src/vector/vector.ts'
 /** Floats of one triangle: three `vec4f`. */
 const TRIANGLE_FLOATS = 12
 
+/** The triangles of a mesh: three of its indices each, or of its vertices where it has none. */
+export const triangleCount = ({
+  positions,
+  indices,
+}: Pick<ParticleMeshShape, 'positions' | 'indices'>) =>
+  (indices?.length ?? positions.length / 3) / 3
+
 /** The triangles of `shape` and their alias table, `TRIANGLE_FLOATS` a triangle. A mesh of no area
  *  picks its triangles evenly. */
-export function meshTriangles({ positions, indices }: ParticleMeshShape) {
-  const count = (indices?.length ?? positions.length / 3) / 3
+export function meshTriangles(shape: ParticleMeshShape) {
+  const { positions, indices } = shape,
+    count = triangleCount(shape)
   const words = new Float32Array(count * TRIANGLE_FLOATS),
     alias = new Uint32Array(words.buffer)
   const areas = new Float64Array(count)

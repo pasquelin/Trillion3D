@@ -37,11 +37,18 @@ export function bindsState(
 const NO_WINDOW = Uint32Array.of(DISC_VERTICES, 0, 0, 0, 0, 0, 0, 0),
   NO_GROUPS = Uint32Array.of(0, 1, 1)
 
+/** `pool`'s state `kept` holds no live particle: its count is 0, and any count of it in flight
+ *  from before is no one's (`PoolState.epoch`, `poolCount.ts`). */
+export function uncounted(pool: ParticlePool, kept: PoolState) {
+  pool.alive = 0
+  kept.epoch++
+}
+
 /** Empties `pool`'s window, its state `kept`'s, by the queue, ahead of the image's steps and draw:
  *  no particle of it is stepped, drawn or counted again, its slots overwritten by the births to
  *  come. */
 export function emptyWindow(device: GPUDevice, pool: ParticlePool, kept: PoolState) {
-  pool.alive = 0
+  uncounted(pool, kept)
   // A mesh's corners a particle, a disc's four.
   NO_WINDOW[0] = kept.vertices
   device.queue.writeBuffer(kept.state, 0, NO_WINDOW)
@@ -110,6 +117,7 @@ export function makeState(device: GPUDevice, pool: ParticlePool): PoolState {
     ring,
     revision: -1,
     generation: -1,
+    epoch: 0,
     pictureOf: undefined,
     picture: undefined,
     vertices: DISC_VERTICES,

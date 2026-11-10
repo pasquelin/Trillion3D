@@ -215,8 +215,9 @@ clouds.advance(5) // five seconds on, at the next image
 at once; with a `radius` — the sphere its particles stay within, Niagara's fixed bounds — it is
 culled once that sphere has been out of the view for `outsideView` seconds of the world (1 by
 default; an effect made out of the view is culled at once). Culled, its rate spawns nothing, and it
-reacts as `reaction` says: `'asleepAndClear'` (the default) clears its particles and starts again,
-warm-up included, once it passes; `'asleep'` lets its particles live out; `'pause'` holds it as it
+reacts as `reaction` says: `'asleepAndClear'` (the default) clears its particles and gives its
+pool's memory on the device back — a burst asked meanwhile spawns nothing —, and starts again,
+warm-up included, once it passes (an effect culled from its first image takes none); `'asleep'` lets its particles live out; `'pause'` holds it as it
 stands, drawn. A culled effect steps nothing and keeps no image from being held once its particles
 are gone.
 
