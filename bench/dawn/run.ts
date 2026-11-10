@@ -21,10 +21,16 @@ import { engineSources, findPassSources } from './passes/passSource.ts'
 import { benchOptions, stamp } from './runs/options.ts'
 import { playScenario, type BenchPlay } from './runs/play.ts'
 import { reportText } from './report/reportText.ts'
+import { loadTruths } from './truth/record.ts'
+import { withTruth } from './truth/judge.ts'
 import { readJson } from '../../scripts/git/repository-files.ts'
 
 const options = benchOptions()
 const label = `${options.name} ${options.scenario.name}${options.search}`
+
+// A truth this run is judged against is read and checked before any play.
+const truths =
+  !options.childReport && options.truthFrom ? loadTruths(options.truthFrom, options) : null
 
 takeBenchLock(label)
 
@@ -99,7 +105,7 @@ try {
   for (let k = 0; k < options.repeat; k++) rmSync(`${stem}-play${k + 1}.json`, { force: true })
   throw error
 }
-const merged = mergePlays(plays)
+const merged = truths ? withTruth(mergePlays(plays), truths) : mergePlays(plays)
 // Every pass's label read back to the engine's code: its file, line, function and shaders.
 const names = [...new Set(merged.segments.flatMap((s) => s.benchPasses.map((p) => p.name)))]
 const insights = buildInsights(merged, findPassSources(engineSources(options.engine.root), names))
