@@ -211,6 +211,7 @@ function loadedScene(parts: {
   base: string
   partitions: ReturnType<typeof partitionsOf>
   framingLot: Awaited<ReturnType<typeof hostBoundsLot>>
+  ragdoll: PreparedSceneTables['ragdoll']
 }) {
   const { built, source, banks, worldRoots, replicas, metadata, base, partitions, framingLot } =
     parts
@@ -245,6 +246,9 @@ function loadedScene(parts: {
     /** The source ranks of the animated nodes the core keeps whose mesh a cell draws
      *  (`TableNode.streamed`): with the ranks `nodes` holds none for, the nodes the cells draw. */
     streams: built.streams,
+    /** The ragdoll the compile fitted to the skin, its parts on the source ranks of its bones;
+     *  `null` for none (`PreparedSceneTables.ragdoll`). */
+    ragdoll: parts.ragdoll,
   }
 }
 
@@ -286,6 +290,6 @@ export async function loadPreparedScene(
   const framingLot = await hostBoundsLot(source)
   return loadedScene({
     ...{ built, source, banks, worldRoots, replicas },
-    ...{ metadata, base, partitions, framingLot },
+    ...{ metadata, base, partitions, framingLot, ragdoll: tables.ragdoll },
   })
 }

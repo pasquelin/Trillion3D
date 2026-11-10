@@ -13,6 +13,8 @@ import type { TableDocument } from './tableDocuments.ts'
 import type { TableMaterial, TableTexture } from './tableSurfaces.ts'
 import type { TableAnimation, TableSkin } from './tableMotion.ts'
 import type { TableDrawDistance, TableRootParent } from './tableCell.ts'
+import type { RagdollAsset } from '../../physics/ragdoll/ragdollAsset.ts'
+import { readTableRagdoll } from './tableRagdoll.ts'
 import {
   assertTablePartition,
   type TablePartition,
@@ -26,11 +28,14 @@ export const SCENE_TABLES_FILE = 'scene-tables.json'
  *  (#357), 7 lays out the one published document (`document`), not a map of them (#1483), 8
  *  carries no `lights`: `lights.json` is the one reading of a lamp, 9 names the table rank of each
  *  flattened material the world's HLOD actors wear (`hlodMaterials`), 10 adds to the partition's root
- *  the box around what its cells hold (`TablePartitionRoot.content`). */
-const SCENE_TABLES_VERSION = 10
-/** The version before it, read too: nothing else changed, a model it wrote keeps the box around its
- *  cells' bounds until it is compiled again. */
-const SCENE_TABLES_PREVIOUS = 9
+ *  the box around what its cells hold (`TablePartitionRoot.content`), 11 the ragdoll fitted to the
+ *  model's skin (`ragdoll`). */
+const SCENE_TABLES_VERSION = 11
+/** The versions before it, read too: nothing else changed. A model 10 wrote has no ragdoll, one 9
+ *  wrote keeps the box around its cells' bounds, until it is compiled again. */
+const SCENE_TABLES_READ = [SCENE_TABLES_VERSION, 10, 9] as const
+/** The version whose partition root names no box of what its cells hold. */
+const SCENE_TABLES_UNBOXED = 9
 /** The version of the node table this runtime reads: every node but those a cell places, with its
  *  local pose, whether it is visible and the skin it bends its mesh by. 6 names no light, 7 says
  *  which animated node a cell draws (`streamed`) and which node plays a track of the scene's
@@ -149,6 +154,9 @@ export interface PreparedSceneTables {
   /** Per HLOD actor above HLOD 0, by the rank its world clusters name, the rank in `materials` of
    *  the flattened material it wears (`hlod/flatten`). */
   hlodMaterials: readonly number[]
+  /** The ragdoll fitted to the model's skin (`tableRagdoll.ts`); `null` for a model with no skin or
+   *  body worth one, a job that asked for none, or tables written before it. */
+  ragdoll: RagdollAsset | null
 }
 
 /** The tables as `scene-tables.json` carries them: of the partition, only its root
@@ -167,7 +175,7 @@ export function assertSceneTables(value: unknown): SceneTablesFile {
   if (!tables || typeof tables !== 'object' || Array.isArray(tables))
     throw new EngineError('INVALID_SCENE_TABLES', 'scene tables are not a JSON object', {})
   for (const [field, ...read] of [
-    ['version', SCENE_TABLES_VERSION, SCENE_TABLES_PREVIOUS],
+    ['version', ...SCENE_TABLES_READ],
     ['nodeTableVersion', NODE_TABLE_VERSION],
     ['materialTableVersion', MATERIAL_TABLE_VERSION],
     ['geometryTableVersion', GEOMETRY_TABLE_VERSION],
@@ -192,12 +200,20 @@ export function assertSceneTables(value: unknown): SceneTablesFile {
   ] as const
   const missing = tabled.filter((field) => !Array.isArray(tables[field]))
   const laidOut = !!tables.document && typeof tables.document === 'object'
-  if (missing.length || !tables.scene || !laidOut)
+  // Tables of this version always name the ragdoll, `null` for none; older ones never do.
+  const ragdolled = tables.version !== SCENE_TABLES_VERSION || 'ragdoll' in tables
+  if (missing.length || !tables.scene || !laidOut || !ragdolled)
     throw new EngineError('INVALID_SCENE_TABLES', 'scene tables miss a table', {
-      missing: [...missing, ...(tables.scene ? [] : ['scene']), ...(laidOut ? [] : ['document'])],
+      missing: [
+        ...missing,
+        ...(tables.scene ? [] : ['scene']),
+        ...(laidOut ? [] : ['document']),
+        ...(ragdolled ? [] : ['ragdoll']),
+      ],
     })
+  tables.ragdoll = readTableRagdoll(tables.version === SCENE_TABLES_VERSION ? tables.ragdoll : null)
   tables.partition = assertTablePartition(tables.partition)
-  if (tables.partition && tables.version !== SCENE_TABLES_PREVIOUS && !tables.partition.content)
+  if (tables.partition && tables.version !== SCENE_TABLES_UNBOXED && !tables.partition.content)
     throw new EngineError(
       'INVALID_SCENE_TABLES',
       'scene tables miss the box of what their cells hold',

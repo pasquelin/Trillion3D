@@ -8,6 +8,8 @@ import { Material } from '../../../../../sdk-core/src/world/material/material.ts
 import { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
 import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
 import { LoadedModel, placeModel, type ModelRecord } from './loadedModel.ts'
+import { modelRecord } from './modelLoad.ts'
+import type { ExplorerScene } from '../../prepare.ts'
 import { createWorldPoses } from '../poses/poses.ts'
 import { noModels } from './models.fixture.ts'
 import { helper } from '../../../api/helperFamily.ts'
@@ -157,6 +159,21 @@ test('a skin gives its joints by rank, their inverse bind matrices and the nodes
   assert.deepEqual([...only.inverseBindMatrices.subarray(28, 32)], [1, 0, 0, 1], 'joint 1')
   only.inverseBindMatrices[12] = 99
   assert.equal(skin.skeleton!.boneInverses[12], 0, 'a copy: writing it bends nothing')
+})
+
+test('the record of a loaded model holds the ragdoll its scene tables carry, its skeleton gives it', () => {
+  const { model } = character()
+  const head = { manifestUrl: 'm', metadataUrl: 'm', base: 'b', metadata: {} as never }
+  const scene = { ...model.record.scene, worldRoots: [] } as unknown as ExplorerScene
+  const none = modelRecord(head, { ...scene, ragdoll: null })
+  assert.ok(!('ragdoll' in none.record) && !('ragdoll' in none.record.scene), 'none: left out')
+  assert.equal(new LoadedModel(none.record).skeleton.ragdoll, null)
+  const ragdoll = Object.freeze({ parts: Object.freeze([]) })
+  const { record } = modelRecord(head, { ...scene, ragdoll })
+  assert.ok(record.ragdoll === ragdoll && !('ragdoll' in record.scene), 'on the record alone')
+  const fitted = new LoadedModel(record)
+  assert.equal(fitted.skeleton.ragdoll, ragdoll, 'read as the tables gave it')
+  assert.equal(placeModel(fitted).skeleton.ragdoll, ragdoll, 'every placement')
 })
 
 test('a bone a socket hangs from is found once and carries it with the animation', () => {

@@ -1,0 +1,185 @@
+//! The skin at rest: each joint of the published skinned meshes as a bone — its frame at rest and
+//! the vertices that count for it, in the model's space —, parents first. A vertex is skinned by
+//! the joints' rest poses, `Σ wᵢ · world(jointᵢ) · inverseBindᵢ · v` over its weights brought to a
+//! sum of one, so a bind pose that is not the rest pose still gives the skin as the model stands.
+use super::super::motion::{f32s, inverse_binds, joints};
+use super::*;
+use crate::compiler::source::node_transform::{world_matrices, Mat4};
+use crate::compiler::source::nodes::node_parents;
+use crate::support::json::as_usize;
+use trillion3d_math::matrix::{multiply_matrix4_from_zero, transform_point};
+use trillion3d_math::vector::vec3::{cross, frame_across, unit};
+use trillion3d_math::vector::vecn::{dot, scale, sub};
+
+/// The weight sets a vertex may carry, `JOINTS_k` and `WEIGHTS_k`, read until one is missing.
+const MAX_WEIGHT_SETS: usize = 8;
+
+/// One joint of the skin: its node, its name, its parent bone, its frame at rest and the
+/// vertices that count for it.
+pub(super) struct Bone {
+    pub node: usize,
+    pub name: String,
+    /// The nearest bone above it, by its rank among the bones, always before it.
+    pub parent: Option<usize>,
+    /// Its origin at rest, in the model.
+    pub origin: [f64; 3],
+    /// Its axes at rest in the model, unit and right-handed: its turn, its scale left out.
+    pub axes: [[f64; 3]; 3],
+    /// The vertices that count for it, at rest, in the model.
+    pub points: Vec<[f64; 3]>,
+}
+
+impl Bone {
+    /// The model's direction `v` in this bone's frame.
+    pub(super) fn turned(&self, v: [f64; 3]) -> [f64; 3] {
+        self.axes.map(|axis| dot(axis, v))
+    }
+
+    /// The model's point `p` in this bone's frame, in metres.
+    pub(super) fn local(&self, p: [f64; 3]) -> [f64; 3] {
+        self.turned(sub(p, self.origin))
+    }
+}
+
+/// The unit, right-handed axes of the linear part of `m`, its scale left out; a mirrored frame
+/// keeps its first two axes and the third their cross product.
+fn axes_of(m: &Mat4) -> [[f64; 3]; 3] {
+    let column = |k: usize| [m[4 * k], m[4 * k + 1], m[4 * k + 2]];
+    let x = unit(column(0)).unwrap_or([1.0, 0.0, 0.0]);
+    let y = column(1);
+    let y = unit(sub(y, scale(x, dot(x, y)))).unwrap_or_else(|| frame_across(x));
+    [x, y, cross(x, y)]
+}
+
+/// The skinning matrix of each joint of `skin`: its world at rest times its inverse bind.
+fn skinning(
+    g: &Value,
+    bin: &[u8],
+    skin: &Value,
+    world: &[Mat4],
+) -> Result<(Vec<usize>, Vec<Mat4>)> {
+    let joints = joints(skin, world.len())?;
+    let binds = inverse_binds(g, bin, skin, joints.len())?;
+    let matrices = (joints.iter().enumerate())
+        .map(|(k, &joint)| match &binds {
+            Some(binds) => {
+                let bind: Mat4 = std::array::from_fn(|e| f64::from(binds[16 * k + e]));
+                multiply_matrix4_from_zero(&world[joint], &bind)
+            }
+            None => world[joint],
+        })
+        .collect();
+    Ok((joints, matrices))
+}
+
+/// The skin's joints by node, and the matrices each joint skins by.
+struct Skin<'a> {
+    joints: &'a [usize],
+    matrices: &'a [Mat4],
+}
+
+/// Every vertex of `primitive`, skinned at rest, into the points of the bones it counts for:
+/// its dominant one, or `any` every one weighting it.
+fn gather(
+    (g, bin): (&Value, &[u8]),
+    primitive: &Value,
+    skin: &Skin<'_>,
+    any: bool,
+    into: &mut BTreeMap<usize, Vec<[f64; 3]>>,
+) -> Result<()> {
+    let attributes = &primitive["attributes"];
+    let Some(position) = attributes.get("POSITION") else {
+        return Ok(());
+    };
+    let positions = f32s(g, bin, position, "POSITION")?;
+    let mut sets = Vec::new();
+    for k in 0..MAX_WEIGHT_SETS {
+        let (Some(j), Some(w)) = (
+            attributes.get(format!("JOINTS_{k}")),
+            attributes.get(format!("WEIGHTS_{k}")),
+        ) else {
+            break;
+        };
+        sets.push((f32s(g, bin, j, "JOINTS")?, f32s(g, bin, w, "WEIGHTS")?));
+    }
+    let mut influences: Vec<(usize, f64)> = Vec::with_capacity(4 * sets.len());
+    for (v, at) in positions.as_chunks::<3>().0.iter().enumerate() {
+        influences.clear();
+        for (js, ws) in &sets {
+            for c in 4 * v..4 * v + 4 {
+                let (Some(&j), Some(&w)) = (js.get(c), ws.get(c)) else {
+                    continue;
+                };
+                // A weight naming no joint of its skin is left out, as a weight of zero.
+                if w > 0.0 && (j as usize) < skin.joints.len() {
+                    influences.push((j as usize, f64::from(w)));
+                }
+            }
+        }
+        let total: f64 = influences.iter().map(|(_, w)| w).sum();
+        if total <= 0.0 {
+            continue;
+        }
+        let rest = at.map(f64::from);
+        let mut p = [0.0; 3];
+        for &(j, w) in &influences {
+            let moved = transform_point(&skin.matrices[j], rest);
+            p = std::array::from_fn(|e| p[e] + moved[e] * w / total);
+        }
+        let dominant = influences.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+        let counted = influences
+            .iter()
+            .filter(|_| any)
+            .chain(dominant.filter(|_| !any));
+        for &(j, _) in counted {
+            into.entry(skin.joints[j]).or_default().push(p);
+        }
+    }
+    Ok(())
+}
+
+/// Every joint of the skins the published skinned meshes (`mesh_map`) bend by, as bones, parents
+/// first — by depth, then by node —, each with the vertices that count for it (`gather`).
+pub(super) fn read(
+    (g, bin): (&Value, &[u8]),
+    mesh_map: &BTreeMap<usize, usize>,
+    any: bool,
+) -> Result<Vec<Bone>> {
+    let nodes = values(g, "nodes")?;
+    let world = world_matrices(g)?;
+    let mut points = BTreeMap::<usize, Vec<[f64; 3]>>::new();
+    for declared in nodes {
+        let mesh = declared.get("mesh").and_then(as_usize);
+        let skin = declared.get("skin").and_then(as_usize);
+        let (Some(mesh), Some(skin)) = (mesh.filter(|m| mesh_map.contains_key(m)), skin) else {
+            continue;
+        };
+        let skin = item(values(g, "skins")?, skin, "skin")?;
+        let (joints, matrices) = skinning(g, bin, skin, &world)?;
+        for &joint in &joints {
+            points.entry(joint).or_default();
+        }
+        let skin = Skin {
+            joints: &joints,
+            matrices: &matrices,
+        };
+        let mesh = item(values(g, "meshes")?, mesh, "mesh")?;
+        for primitive in values(mesh, "primitives")? {
+            gather((g, bin), primitive, &skin, any, &mut points)?;
+        }
+    }
+    let parents = node_parents(nodes)?;
+    let above = |node: usize| std::iter::successors(parents[node], |&at| parents[at]);
+    let mut order: Vec<usize> = points.keys().copied().collect();
+    order.sort_by_key(|&node| (above(node).count(), node));
+    let rank: BTreeMap<usize, usize> = (order.iter().enumerate()).map(|(k, &n)| (n, k)).collect();
+    let bones = order.iter().map(|&node| Bone {
+        node,
+        name: nodes[node]["name"].as_str().unwrap_or_default().to_string(),
+        parent: above(node).find_map(|at| rank.get(&at).copied()),
+        origin: [world[node][12], world[node][13], world[node][14]],
+        axes: axes_of(&world[node]),
+        points: points.remove(&node).unwrap_or_default(),
+    });
+    Ok(bones.collect())
+}

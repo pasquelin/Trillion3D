@@ -30,7 +30,8 @@ world.invalidate()
 `getObjectByName` finds it by, its `parent` rank (-1 at the top) and its rest `position`,
 `quaternion` and `scale`, its file's, which no clip, page or body writes; `skins` gives each skin's
 `joints` by rank, a copy of its `inverseBindMatrices` and the `nodes` it bends; `ragdoll` is the
-ragdoll its compile fitted to its skin, or `null` ([Ragdolls](../PHYSICS.md#ragdolls)).
+ragdoll its compile fitted to its skin ([Ragdoll](../compiler/ragdoll.md#ragdoll)), or `null`
+([Ragdolls](../PHYSICS.md#ragdolls)).
 `model.bone(rank)` or `model.bone(name)` (the first of that name by rank) is the bone as this
 placement poses it — each placement its own pose, joint matrices and morph weights, so two
 placements of one manifest play two clips or two ragdolls —, `null` for one the skeleton lacks:

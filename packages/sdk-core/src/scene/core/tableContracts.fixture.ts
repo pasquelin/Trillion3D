@@ -8,7 +8,7 @@ export const hasCode =
 
 /** Tables at the versions this runtime reads, every table empty. */
 export const tables = () => ({
-  version: 10,
+  version: 11,
   nodeTableVersion: 7,
   materialTableVersion: 6,
   geometryTableVersion: 1,
@@ -23,6 +23,7 @@ export const tables = () => ({
   hlodMaterials: [],
   document: { buffer: 'source.bin', views: [], accessors: [], meshes: [], images: [] },
   partition: null,
+  ragdoll: null,
 })
 
 /** A slot naming the page whose digest ends in `digest`, boxed by `box`, as the compiler writes it. */

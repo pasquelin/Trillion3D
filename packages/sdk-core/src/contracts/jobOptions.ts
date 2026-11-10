@@ -1,9 +1,9 @@
 /**
  * The compile options besides the HLOD that a job names — the scene's temporal anti-aliasing, the
  * responsive objects, the settings by material name, the voxelized objects, the partition's scheme
- * and main grid or grids, the mesh build settings, the object settings, the volumetric lightmap's bake and the hair strands' ending point and groups —, each read
+ * and main grid or grids, the mesh build settings, the object settings, the volumetric lightmap's bake, the hair strands' ending point and groups and the ragdoll —, each read
  * by its own contract (`./materialOptions.ts`, `./voxelizeOptions.ts`, `./partitionOptions.ts`,
- * `./meshBuildOptions.ts`, `./objectOptions.ts`, `./lightmapBakeOptions.ts`, `./hairEndingPointOptions.ts`, `./hairGroupsOptions.ts`) and written in the compiler's form: as job fields
+ * `./meshBuildOptions.ts`, `./objectOptions.ts`, `./lightmapBakeOptions.ts`, `./hairEndingPointOptions.ts`, `./hairGroupsOptions.ts`, `./ragdollOptions.ts`) and written in the compiler's form: as job fields
  * (`jobOptionFields`) or as command-line flags (`jobOptionFlags`), each left out when the job names
  * none. What does not read is refused with a `TypeError`.
  */
@@ -16,6 +16,8 @@ import { lightmapBakeJob } from './lightmapBakeOptions.ts'
 import type { LightmapBakeOption } from './lightmapBakeAbi.ts'
 import { meshBuildJob, type MeshBuildOption } from './meshBuildOptions.ts'
 import { objectSettingsJob, type ObjectSettingsOption } from './objectOptions.ts'
+import { ragdollJob } from './ragdollOptions.ts'
+import type { RagdollOption } from './ragdollAbi.ts'
 
 /** The options of a job these contracts read, each as the host writes it. */
 export type JobOptions = MaterialJobOptions &
@@ -26,6 +28,7 @@ export type JobOptions = MaterialJobOptions &
     lightmapBake?: LightmapBakeOption | null
     hairEndingPoint?: HairEndingPointOption | null
     hairGroups?: HairGroupsOption | null
+    ragdoll?: RagdollOption | null
   }
 
 /** The job fields of `job`'s options as the compiler reads them.
@@ -39,6 +42,7 @@ export const jobOptionFields = (job: JobOptions) => ({
   ...lightmapBakeJob.fields(job),
   ...hairEndingPointJob.fields(job),
   ...hairGroupsJob.fields(job),
+  ...ragdollJob.fields(job),
 })
 
 /** The command-line flags of `options`, none for an option left out.
@@ -52,4 +56,5 @@ export const jobOptionFlags = (options: JobOptions): string[] => [
   ...lightmapBakeJob.flags(options),
   ...hairEndingPointJob.flags(options),
   ...hairGroupsJob.flags(options),
+  ...ragdollJob.flags(options),
 ]
