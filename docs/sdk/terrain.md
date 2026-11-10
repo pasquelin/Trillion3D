@@ -41,7 +41,7 @@ turn or scale it as any node.
 | `grid`                                                                | `componentsX`, `componentsZ`, `grain`, `quad`, `levels` (`log2(grain) + 1`), `samplesX`, `samplesZ`.  |
 | `material`                                                            | Read and set: every component wears it.                                                               |
 | `loadingRange`                                                        | Read and set, above 0 (`INVALID_TERRAIN` otherwise).                                                  |
-| `streamingSources`                                                    | World points besides the eye that hold the components within range (a player), read each frame.       |
+| `streamingSources`                                                    | World points besides the views' eyes that hold the components within range (a player), read each frame. |
 | `writeHeights(region, heights)`                                       | Heights over the samples of `region` (`{ x, z, width, depth }`), row by row along x.                  |
 | `readHeights(region, out?)`                                           | The heights of `region`, into `out` when given.                                                       |
 | `writeOffsets(region, offsets)`                                       | Each sample's horizontal offset, x then z, in metres (the reference's retopology).                    |
@@ -120,8 +120,11 @@ surface the level draws, an offset it drops and a hole's outline it rounds inclu
 world's `pixelError` at the component's nearest point: the cluster cut's own rule, so a level changes
 below a pixel. Level `L` keeps one sample in `2^L` of each axis, never resampled. A component's side
 next to a coarser neighbour is drawn on that neighbour's grid, positions and normals the very floats
-it draws: no crack, whatever the two levels, and during a switch too. The level is chosen from the
-main view's eye: a still view costs one comparison a frame.
+it draws: no crack, whatever the two levels, and during a switch too. The level is chosen for every
+view the world draws — the main one and each `world.addView` —, at the zoom each is drawn with (its
+overscan included): one mesh draws a component in all of them, at the finest level any of them asks,
+as the reference picks a landscape's level in each view. Every view's eye is a streaming source too.
+Still views and sources cost one comparison each a frame.
 
 ## Costs
 

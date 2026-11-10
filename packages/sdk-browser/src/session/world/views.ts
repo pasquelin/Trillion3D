@@ -70,6 +70,14 @@ type WorldOfViews = {
   camera: () => Camera
 }
 
+/** What a view draws from, as its record holds it: its camera, its canvas, and the rectangle of
+ *  the world's canvas it is drawn over (none for a canvas of its own). */
+export type ViewSight = {
+  readonly camera: Camera
+  readonly canvas: HTMLCanvasElement
+  readonly viewport: ViewRect | undefined
+}
+
 /** One view's state across the world's sessions: the page's settings, and the engine's view in the
  *  open session, made again by each session that opens (`attach`). */
 type ViewRecord = {
@@ -366,6 +374,9 @@ export function createWorldViews(world: WorldOfViews) {
     /** The rectangle of the world's canvas its main view is drawn over, as held: what each frame
      *  reads, never copied. */
     mainRect: () => state.main,
+    /** What each view draws from, in the order they were added, as held: what each frame reads,
+     *  never copied (a terrain's levels, `../../terrain/terrainCode.ts`). */
+    sights: (): readonly ViewSight[] => records,
     /** The main view's rectangle (`world.viewport`), a copy; set, the open session draws the main
      *  view there from its next frame, and every session opened after. */
     get viewport(): ViewRect | undefined {

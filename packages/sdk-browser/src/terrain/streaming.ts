@@ -2,7 +2,7 @@ import { boxGroundDistance } from '../../../math/src/geometry/boxDistance.ts'
 
 /**
  * WHICH COMPONENTS A TERRAIN HOLDS: those whose box, seen from above, lies within `loadingRange` of
- * one of its streaming sources — the view's eye, and the points a page names (a player) —, as the
+ * one of its streaming sources — every view's eye, and the points a page names (a player) —, as the
  * reference's world partition streams a landscape's proxies by a grid's loading range on the
  * ground (`../geometry/partition/source.ts`, `hashSet`). A component held is let go only past the
  * range and `UNLOAD_MARGIN` of it more, so a source on the edge does not load and drop it at every

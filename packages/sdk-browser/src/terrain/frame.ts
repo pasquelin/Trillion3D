@@ -10,7 +10,8 @@ import { makeCollider } from './collision.ts'
 import { drawEdges, edgesMoved, settle, wearLevel } from './switching.ts'
 import type { TerrainState, TerrainView } from './state.ts'
 
-const inverse = new Matrix4()
+const inverse = new Matrix4(),
+  point = new Float64Array(3)
 
 /** The world point `(x, y, z)` into `out` at `o`, in the terrain's local frame (`inverse` its
  *  world's inverse). */
@@ -21,21 +22,31 @@ function toLocal(x: number, y: number, z: number, out: Float64Array, o: number) 
   out[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]
 }
 
-/** Whether the view moved since the levels were last chosen: its local eye, its scale, its kind. */
-function viewMoved(state: TerrainState, view: TerrainView) {
-  const { last, eye } = state
-  const perspective = view.perspective ? 1 : 0
-  const moved =
-    last[0] !== perspective ||
-    last[1] !== view.scale ||
-    last[2] !== eye[0] ||
-    last[3] !== eye[1] ||
-    last[4] !== eye[2]
-  last[0] = perspective
-  last[1] = view.scale
-  last[2] = eye[0]
-  last[3] = eye[1]
-  last[4] = eye[2]
+/** Whether the views moved since the levels were last chosen — one came or went, its local eye,
+ *  its scale or its kind changed —, each written into `state.views`: O(views), nothing allocated
+ *  but a longer list when more come. */
+function viewsMoved(state: TerrainState, views: readonly TerrainView[]) {
+  const count = views.length
+  let moved = count !== state.viewCount
+  if (state.views.length < 5 * count) state.views = new Float64Array(5 * count)
+  state.viewCount = count
+  const seen = state.views
+  for (let v = 0, o = 0; v < count; v++, o += 5) {
+    const view = views[v],
+      perspective = view.perspective ? 1 : 0
+    toLocal(view.eye[0], view.eye[1], view.eye[2], point, 0)
+    if (
+      seen[o] !== perspective ||
+      seen[o + 1] !== view.scale ||
+      seen[o + 2] !== point[0] ||
+      seen[o + 3] !== point[1] ||
+      seen[o + 4] !== point[2]
+    )
+      moved = true
+    seen[o] = perspective
+    seen[o + 1] = view.scale
+    seen.set(point, o + 2)
+  }
   return moved
 }
 
@@ -62,21 +73,21 @@ export function unload(state: TerrainState, held: HeldComponent) {
   state.streaming.emit({ x: held.x, z: held.z, loaded: false })
 }
 
-const box = new Float64Array(6),
-  point = new Float64Array(3)
-
-/** Whether the streaming sources moved since the last frame — one came, went or stepped —, each
- *  written into `state.sources` after the eye's: O(sources), nothing allocated but a longer list
- *  when more come. */
+/** Whether the page's streaming sources moved since the last frame — one came, went or stepped —,
+ *  written into `state.sources` after the views' eyes: O(sources), nothing allocated but a longer
+ *  list when more come. */
 function sourcesMoved(state: TerrainState, extra: readonly Vector3[]) {
-  const count = 1 + extra.length
+  const { viewCount, views } = state,
+    count = viewCount + extra.length
   let moved = count !== state.sourceCount
   if (state.sources.length < 2 * count) state.sources = new Float64Array(2 * count)
   state.sourceCount = count
-  const { sources, eye } = state
-  sources[0] = eye[0]
-  sources[1] = eye[2]
-  for (let s = 0, o = 2; s < extra.length; s++, o += 2) {
+  const { sources } = state
+  for (let v = 0; v < viewCount; v++) {
+    sources[2 * v] = views[5 * v + 2]
+    sources[2 * v + 1] = views[5 * v + 4]
+  }
+  for (let s = 0, o = 2 * viewCount; s < extra.length; s++, o += 2) {
     toLocal(extra[s].x, extra[s].y, extra[s].z, point, 0)
     if (sources[o] !== point[0] || sources[o + 1] !== point[2]) moved = true
     sources[o] = point[0]
@@ -84,6 +95,8 @@ function sourcesMoved(state: TerrainState, extra: readonly Vector3[]) {
   }
   return moved
 }
+
+const box = new Float64Array(6)
 
 /** Loads and lets go of components by the sources (`streaming.ts`): every present one with an
  *  infinite range. */
@@ -105,10 +118,24 @@ function stream(state: TerrainState) {
     }
 }
 
-/** Each held component's level for the eye at `state.eye`: hand-overs waited for, a moved one
- *  measured again, a new level worn; `pending` set while one waits on its hand-over. */
-function chooseLevels(state: TerrainState, view: TerrainView) {
-  const { eye } = state
+/** The level `held` is drawn at for every view in `state.views`: the finest any of them asks
+ *  (`levelAt`), as the reference picks a landscape's level in each view and one mesh draws them
+ *  all; an orthographic view's error is the same at every distance. */
+function levelFor(state: TerrainState, held: HeldComponent) {
+  const { views, viewCount } = state
+  let level = Infinity
+  for (let o = 0; o < 5 * viewCount; o += 5) {
+    const distance = views[o]
+      ? boxPointDistance(held.box, 0, views[o + 2], views[o + 3], views[o + 4])
+      : 1
+    level = Math.min(level, levelAt(held.measured.errors, distance, views[o + 1], held.level))
+  }
+  return level
+}
+
+/** Each held component's level for the views: hand-overs waited for, a moved one measured again, a
+ *  new level worn; `pending` set while one waits on its hand-over. */
+function chooseLevels(state: TerrainState) {
   for (let rank = 0; rank < state.held.length; rank++) {
     const held = state.held[rank]
     if (!held) continue
@@ -117,28 +144,30 @@ function chooseLevels(state: TerrainState, view: TerrainView) {
       continue
     }
     measureWritten(state.data, held)
-    const distance = view.perspective ? boxPointDistance(held.box, 0, eye[0], eye[1], eye[2]) : 1
-    const level = levelAt(held.measured.errors, distance, view.scale, held.level)
+    const level = levelFor(state, held)
     if (level !== held.level) wearLevel(state, held, level)
   }
 }
 
 /**
- * A terrain's frame: the main view's eye and the `extra` streaming sources brought into its frame;
- * while none of them nor anything written moved since the last frame, nothing is done
- * (O(sources), nothing allocated). Else the components are streamed by the sources, their levels
- * chosen, their sides drawn again where a level moved: O(components), nothing allocated but what a
- * load makes.
+ * A terrain's frame: the eyes of the views it is drawn in (`views`, the main one first) and the
+ * page's streaming sources (`extra`) brought into its frame; while none of them nor anything
+ * written moved since the last frame, nothing is done (O(views + sources), nothing allocated).
+ * Else the components are streamed by every eye and source, their levels chosen, their sides
+ * drawn again where a level moved: O(components · views), nothing allocated but what a load makes.
  */
-export function terrainFrame(state: TerrainState, view: TerrainView, extra: readonly Vector3[]) {
+export function terrainFrame(
+  state: TerrainState,
+  views: readonly TerrainView[],
+  extra: readonly Vector3[],
+) {
   state.root.updateWorldMatrix(true, false)
   inverse.copy(state.root.matrixWorld).invert()
-  toLocal(view.eye[0], view.eye[1], view.eye[2], state.eye, 0)
-  const looked = viewMoved(state, view),
+  const looked = viewsMoved(state, views),
     sourced = sourcesMoved(state, extra)
   if (!looked && !sourced && !state.pending) return
   stream(state)
   state.pending = false
-  chooseLevels(state, view)
+  chooseLevels(state)
   drawEdges(state)
 }
