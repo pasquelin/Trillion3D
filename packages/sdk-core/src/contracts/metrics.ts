@@ -152,8 +152,8 @@ export interface FrameMetrics
    *  GPU cut. */
   residencyRequestsWalked?: number | null
   /** The streaming pages the geometry streaming's last update walked: those it kept requested,
-   *  walked again when one started or stopped holding a request, and those its priorities noted;
-   *  0 when no request moved. Null without a GPU cut. */
+   *  walked again when one started or stopped holding a request, and those its priorities noted,
+   *  on an update that can start a missing one. Null without a GPU cut. */
   residencyUnitsWalked?: number | null
   /** Page reads served from cache. */ cacheHits?: number | null
   /** Page reads that missed the cache. */ cacheMisses?: number | null

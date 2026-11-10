@@ -98,14 +98,17 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   (`cut/adoption/delta.ts`); what changed enters a counted group closure of the requests' own
   (`cut/groupClosure.ts`, `apply`); its keys are counted by holder, the root cover apart
   (`cut/adoption/keyUnion.ts`), and a streaming page holding one is requested with the pages it
-  depends on, walked up again only when a streaming page starts or stops holding one, or the cover
-  moves. The list is O(requests) a frame; the rest O(difference). Priorities are read by the starts
-  alone, for pages neither started nor resident: they are walked only on an update that can start
-  one (room under `streamingMaxPendingPages`), from the requests whose closure or lifts reach such a
-  page (marked down the groups from its records, through `structure.sources`), in a table dense by
-  streaming page and stamped by an epoch, no page hashed. A converged view walks none. Host memory:
-  16 bytes a streaming page of the catalogue, then tables sized by the requests and their closure.
-  Ties of priority break by the kept order, not the readbacks'.
+  depends on. A frame pays its list, O(requests), sorted; the closure's difference; and a walk of
+  every requested streaming page up its parents when one starts or stops holding a key, the cover
+  moves or a source files keys. Priorities are read by the starts alone, for pages neither started
+  nor resident: they are walked only on an update that can start one (room under
+  `streamingMaxPendingPages`), from the requests whose closure or lifts reach such a page — marked
+  down the groups from its records through `structure.sources`, only through groups the requests'
+  closure holds —, or from every request when most requested pages are such (at load), in a table
+  dense by streaming page and stamped by an epoch, no page hashed; each started by the record that
+  first noted it, ties in the order first noted, as when the table was rebuilt from the whole cut. A
+  converged view walks none. Host memory: 14 bytes a streaming page of the catalogue, then tables
+  sized by the requests and their closure.
 - Unique requests, as percent of the streaming slots the budget pays for (`pressureSlots`), scale the cut's screen error (GPU cut divides
   its pixel threshold by it): over `streamingQualityMaxPoolPercent` (85) two updates running, scale
   falls 3 % an update to `streamingQualityMinScale` (0.3); under `streamingQualityMinPoolPercent`
