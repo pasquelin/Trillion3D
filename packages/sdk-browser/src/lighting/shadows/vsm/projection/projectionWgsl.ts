@@ -185,7 +185,7 @@ export const STRANDS_TILE_SLICE_WGSL = tileSliceWgsl('vsmLightGrid')
 
 /** What the traces of a pass of `kinds` over the pixels of `input` take; a pass of the views of the virtual shadow maps (`visualize`,
  *  `visualizeWgsl.ts`) keeps the page its last ray read, binds the tables `specs` name and reads every tap (it shows the
- *  occluder's distance); the projection's own answer from the pool's edge bounds where they decide. */
+ *  occluder's distance); the projection's own passes answer from the pool's edge bounds where they decide. */
 export const traceDeps = (
   layout: VsmLayout,
   kinds: number,
