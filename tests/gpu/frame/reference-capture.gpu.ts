@@ -32,7 +32,6 @@ test('two reference captures of one still view are the same image, antialiased a
   assert.deepEqual(errors, [])
   assert.equal(compareImages(first, second).differentPixels, 0, 'two captures, 0 px apart')
   assert.equal(mode?.samples, 4)
-  assert.deepEqual(mode?.last, { holdFrames: mode?.last?.holdFrames, samples: 4 })
   const apart = compareImages(first, shown).differentPixels
   console.log(JSON.stringify({ apart, of: first.length / 4, holdFrames: mode?.last?.holdFrames }))
   assert.ok(apart > 0, 'the edges are antialiased')

@@ -7,6 +7,7 @@
 // and structured images: same mean, each pixel within 3e-5.
 import { srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { clamp, saturate } from '../../../packages/math/src/scalar/reals.ts'
+import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 
 type Planes = [Float32Array, Float32Array, Float32Array]
 
@@ -197,3 +198,7 @@ export function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: n
   }
   return out
 }
+
+/** The mean LDR-FLIP error of `test` against `reference` (`flipMap`), 0 identical to 1. */
+export const flipMean = (reference: Uint8Array, test: Uint8Array, w: number, h: number) =>
+  mean(flipMap(reference, test, w, h))
