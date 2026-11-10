@@ -117,6 +117,7 @@ pub(super) fn table(bones: &[Bone], parts: &[Part], body: &Body, s: &RagdollSett
     let written = (parts.iter().enumerate()).map(|(at, part)| {
         let bone = &bones[part.bone];
         let capsule = &capsules[at];
+        // The twist: toward its child's joint, else its vertices' mean, else its capsule's axis.
         let toward = toward_child(bones, parts, at)
             .or_else(|| unit(bone.local(centre(bones, part))).filter(|_| !part.points.is_empty()))
             .unwrap_or(capsule.axis);
