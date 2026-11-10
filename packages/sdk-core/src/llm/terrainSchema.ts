@@ -51,7 +51,7 @@ const terrainOptionProperties = (): Record<string, JsonSchemaProperty> => ({
     type: 'number',
     exclusiveMinimum: 0,
     description:
-      "Metres, seen from above, from a streaming source (the view's eye, the terrain's streamingSources) past which a component is let go: neither drawn nor solid. Infinite, the default, holds every component.",
+      "Metres, seen from above, from a streaming source (the eye of every view the world draws, the terrain's streamingSources) past which a component is let go: neither drawn nor solid. Infinite, the default, holds every component.",
   },
   layers: {
     type: 'array',

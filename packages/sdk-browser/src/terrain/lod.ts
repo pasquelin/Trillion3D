@@ -2,8 +2,8 @@
  * THE LEVEL A COMPONENT IS DRAWN AT: the coarsest whose error (`levelErrors.ts`) covers at most
  * the world's `pixelError` on the screen at the component's nearest point — the rule of the
  * cluster cut (`docs/engine/webgpu-page-raster/the-cut.md`), so a level changes where the change
- * is below a pixel, never a pop. The same arithmetic in every view the world draws: the main
- * view's eye decides.
+ * is below a pixel, never a pop. The same arithmetic in every view the world draws: one mesh draws
+ * a component in all of them, at the finest level any of them asks (`frame.ts`, `levelFor`).
  */
 
 /** A level coarser than the one drawn is taken only past this share more distance: a component

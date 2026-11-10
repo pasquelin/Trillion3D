@@ -15,7 +15,7 @@ export function bareTerrain(options: TerrainOptions) {
   const waiting = new Set<Mesh>()
   const terrain = new Terrain(options, (mesh) => (waiting.has(mesh) ? BEFORE : WORN))
   const frame = (eye: [number, number, number], scale = 1000, perspective = true) =>
-    terrainFrame(stateOf(terrain), { eye, scale, perspective }, terrain.streamingSources)
+    terrainFrame(stateOf(terrain), [{ eye, scale, perspective }], terrain.streamingSources)
   return { terrain, waiting, frame, state: stateOf(terrain) }
 }
 

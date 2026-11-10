@@ -19,7 +19,7 @@ async function terrainWorld() {
   )
   world.scene.add(terrain)
   const frame = async (eye: [number, number, number], scale = 30) => {
-    terrainFrame(stateOf(terrain), { eye, scale, perspective: true }, [])
+    terrainFrame(stateOf(terrain), [{ eye, scale, perspective: true }], [])
     return world.frame()
   }
   return { world, terrain, frame }

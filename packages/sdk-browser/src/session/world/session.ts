@@ -6,6 +6,7 @@ import type { QualityLevel } from '../../../../sdk-core/src/runtime/qualityLevel
 import type { World } from './world.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { BeforeFrameInfo } from './frames/frames.ts'
+import type { ViewRect, ViewSight } from './views.ts'
 import { families } from '../host/families.ts'
 
 /** What the families that read a world's engine reach it by, without the page holding it: its
@@ -16,6 +17,10 @@ type Access = {
   awaitPages: () => Promise<void>
   /** The resource a mesh is drawn from now (`drawnFrom.ts`). */
   drawnFrom?: (mesh: Mesh) => object | undefined
+  /** What its views beside the main one draw from, and the rectangle its main view is drawn over,
+   *  as held (`views.ts`). */
+  views?: () => readonly ViewSight[]
+  mainRect?: () => ViewRect | undefined
 }
 /** What the world holds for every session it opens (`switches.ts`). */
 type Held = { particles: ParticlePool[] }
@@ -86,6 +91,14 @@ export function attachParticles(world: World, pool: ParticlePool) {
 /** The resource `world` draws `mesh` from now (`drawnFrom.ts`); none for a world that draws
  *  nothing or a mesh drawn from no row. */
 export const drawnFromIn = (world: object, mesh: Mesh) => worlds.get(world)?.drawnFrom?.(mesh)
+
+const NO_SIGHTS: readonly ViewSight[] = []
+
+/** What each view of `world` beside its main one draws from, as held, never copied (`views.ts`). */
+export const viewSightsIn = (world: object) => worlds.get(world)?.views?.() ?? NO_SIGHTS
+
+/** The rectangle of `world`'s canvas its main view is drawn over, as held; none for the whole. */
+export const mainRectIn = (world: object) => worlds.get(world)?.mainRect?.()
 
 /** The metrics of the last frame `world` drew, null before its first. */
 export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
