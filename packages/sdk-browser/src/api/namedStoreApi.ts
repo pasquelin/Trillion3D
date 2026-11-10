@@ -32,6 +32,14 @@ export function createNamedStoreApi<
 >(inputs: NamedStoreApiInputs<Store>, noun: string) {
   const { check, engine } = inputs
   const required = () => requiredStore(inputs.store, noun)
+  /** `write` made on the store; the engine asked to read it again where it moved. */
+  const written = (write: (store: Store) => void) => {
+    check()
+    const store = required(),
+      revision = store.revision
+    write(store)
+    if (store.revision !== revision) engine.refreshFogVolumes()
+  }
   return {
     /** The objects, in the order they were added; each a detached copy. */
     list(): Resolved[] {
@@ -48,11 +56,12 @@ export function createNamedStoreApi<
      *  changes nothing (`createNamedStore`), and asks the engine nothing: a still scene that writes
      *  its objects each frame (`../session/world/decals.ts`) rests. */
     set(id: string, patch: Partial<Omit<Scene, 'id'>>) {
-      check()
-      const store = required(),
-        revision = store.revision
-      store.set(id, patch)
-      if (store.revision !== revision) engine.refreshFogVolumes()
+      written((store) => store.set(id, patch))
+    },
+    /** Adds an object, or replaces the one of its name whole (`createNamedStore`): one put as it
+     *  is held asks the engine nothing, as `set`. */
+    put(object: Scene) {
+      written((store) => store.put(object))
     },
     /** Removes an object. */
     remove(id: string) {
