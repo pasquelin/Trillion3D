@@ -70,7 +70,7 @@ test('cached projections update, the near plane at reversed depth 1 and distance
   within(new Vector3(7, 8, 9).applyMatrix4(inverse).toArray(), [0, 0, 0])
 })
 
-test('camera copies isolate optics, preserve projection kind and honor child recursion', () => {
+test('camera copies isolate optics, take the projection and honor child recursion', () => {
   const source = camera.orthographic({
     left: 1,
     right: 7,
@@ -98,7 +98,7 @@ test('camera copies isolate optics, preserve projection kind and honor child rec
   assert.equal(source.left, 1)
   const target = camera.perspective()
   target.copy(source, false)
-  assert.equal(target.projection, 'perspective')
+  assert.deepEqual([target.projection, target.type], ['orthographic', 'OrthographicCamera'])
   assert.equal(target.children.length, 0)
   assert.deepEqual(target._optics, source._optics)
   target.copy(new Object3D(), false)

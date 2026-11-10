@@ -90,6 +90,23 @@ type Optic = (typeof OPTICS)[number]
  *  default (`pose.fromBounds`). */
 export const DEFAULT_CAMERA_FOV = 50
 
+/** How a camera projects (`Camera.projection`). */
+export type CameraProjection = 'perspective' | 'orthographic'
+
+/** The node's kind each projection names (`Camera.type`). */
+const NODE_TYPES: Readonly<Record<CameraProjection, string>> = {
+  perspective: 'PerspectiveCamera',
+  orthographic: 'OrthographicCamera',
+}
+
+/** `projection`, refused by name unless a camera's. */
+function projectionOf(projection: CameraProjection) {
+  if (projection === 'perspective' || projection === 'orthographic') return projection
+  throw new TypeError(
+    `projection: must be 'perspective' or 'orthographic', got ${String(projection)}`,
+  )
+}
+
 /**
  * The eye a world draws from: a node of the scene, looking down its `-z`, and the optics the
  * engine composes its own projection from (`engineCamera.ts`). A write reaches the world's frame.
@@ -137,18 +154,17 @@ export class Camera extends Object3D {
    */
   readonly viewTarget = new Vector3()
 
-  /** `'perspective'` makes far things small; `'orthographic'` keeps every size. */
-  readonly projection: 'perspective' | 'orthographic'
+  private _projection: CameraProjection
   /** The kind of node, by its projection: `'PerspectiveCamera'` or `'OrthographicCamera'`.
    *  @defaultValue "PerspectiveCamera" */
   declare type: string
   /** The matrices a renderer reads, made at their first read (`projectionMatrix`). */
   declare private _projectionMatrix?: Matrix4
   declare private _matrixWorldInverse?: Matrix4
-  constructor(projection: 'perspective' | 'orthographic', p: CameraParameters = {}) {
+  constructor(projection: CameraProjection, p: CameraParameters = {}) {
     super()
-    this.projection = projection
-    this.type = projection === 'perspective' ? 'PerspectiveCamera' : 'OrthographicCamera'
+    this._projection = projectionOf(projection)
+    this.type = NODE_TYPES[projection]
     this._optics = {
       fov: p.fov ?? DEFAULT_CAMERA_FOV,
       near: p.near ?? DEFAULT_NEAR,
@@ -164,6 +180,21 @@ export class Camera extends Object3D {
     this._fitAspect = p.fitAspect ?? true
     this._constrainAspectRatio = p.constrainAspectRatio ?? false
     listen(this.viewTarget, () => this._link?.pose(this))
+  }
+  /** `'perspective'` makes far things small; `'orthographic'` keeps every size, its box the camera's
+   *  `left`, `right`, `top` and `bottom` (the reference's camera Projection Mode). A write switches
+   *  it on the camera as it stands: its `type`, its projection matrix and its rays, and from the
+   *  next image the views drawn through it — their culling, shadows, guides and picking —, each
+   *  view's temporal history broken once, as the reference cuts a view whose projection switched.
+   *  Any other value is refused by name; a write of the one it holds costs nothing. */
+  get projection(): CameraProjection {
+    return this._projection
+  }
+  set projection(next: CameraProjection) {
+    if (next === this._projection) return
+    this._projection = projectionOf(next)
+    this.type = NODE_TYPES[next]
+    this.updateProjectionMatrix()
   }
   /** An orthographic box as high as declared and as wide as the picture's shape makes it. @defaultValue true */
   get fitAspect() {
@@ -271,10 +302,12 @@ export class Camera extends Object3D {
   protected override blank(): this {
     return new Camera(this.projection) as this
   }
-  /** Takes `source`'s node values and, from a camera, its optics; its own `projection` stays. */
+  /** Takes `source`'s node values and, from a camera, its projection and optics. */
   override copy(source: Object3D, recursive = true) {
     super.copy(source, recursive)
     if (!(source instanceof Camera)) return this
+    this._projection = source._projection
+    this.type = NODE_TYPES[source._projection]
     ;(this as { _optics: Camera['_optics'] })._optics = { ...source._optics }
     this._fitAspect = source.fitAspect
     this._constrainAspectRatio = source.constrainAspectRatio

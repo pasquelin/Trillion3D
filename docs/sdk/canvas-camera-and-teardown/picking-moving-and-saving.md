@@ -35,6 +35,12 @@
   picture point.
 - Exact raycast, on physics collision shapes: [PHYSICS.md](../../PHYSICS.md#exact-raycast).
 - An orthographic camera made with `fitAspect: true` takes its width from the canvas.
+- `camera.projection` (`'perspective'` or `'orthographic'`), Unreal's Projection Mode, switches on
+  the camera as it stands, its box its `left`, `right`, `top` and `bottom`: its `type`,
+  `projectionMatrix` and `rayThrough` at once, the views drawn through it — their culling, shadows,
+  guides and picking — from the next image, each view's temporal history cut once, as Unreal cuts a
+  view whose projection changed kind. Another value throws naming it; writing the one held costs
+  nothing. A saved scene's camera is read back with its projection.
 - `camera.overscan` (`0`, held from 0 to 1) widens what the camera draws by that share on each side
   of its picture, about the same centre (a perspective's field as an orthographic box): the image,
   `projectionMatrix`, `rayThrough`, a controller's pan and a saved glTF camera all follow, as a lower

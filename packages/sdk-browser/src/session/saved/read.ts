@@ -170,10 +170,10 @@ function readPose(o: Object3D, saved: SavedPose) {
   o.up.fromArray(saved.up ?? DEFAULT_UP)
 }
 
-/** Puts a camera back where it was saved; a camera of another projection keeps its own. */
+/** Puts a camera back where and as it was saved: its pose, its projection and its optics. */
 function readCamera(saved: SavedCamera, camera: Camera) {
   readPose(camera, saved)
-  if (saved.projection !== camera.projection) return
+  camera.projection = saved.projection
   Object.assign(camera, saved.optics)
   camera.fitAspect = saved.fitAspect === true
 }

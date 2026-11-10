@@ -5,6 +5,8 @@ import { createViewHold } from './view/viewRevision.ts'
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { ViewCamera } from '../camera/world.ts'
+import { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
+import { copyWorldCamera } from '../session/world/camera.ts'
 
 const enter = (gate: ReturnType<typeof createFrameGateCore>, camera: ViewCamera) =>
   gate.enterFrame({}, camera, [640, 480], new Object3D(), [])
@@ -46,4 +48,26 @@ test('each persistent view retains its own camera discontinuity revision', () =>
   gate.useViewHold(main)
   enter(gate, a)
   assert.equal(gate.temporalRevision, revision)
+})
+
+test('a projection switched on the page’s camera reaches the view, and cuts its history once', () => {
+  const gate = createFrameGateCore(1)
+  const page = new Camera('perspective', { top: 3, bottom: -3 }),
+    drawn = new Camera('perspective') as ViewCamera
+  const frame = () => (copyWorldCamera(page, drawn, 1.5), enter(gate, drawn))
+  frame()
+  frame()
+  const first = gate.temporalRevision
+  page.projection = 'orthographic'
+  frame()
+  assert.deepEqual([gate.cam.perspective, drawn.orthographic?.top], [0, 3], 'drawn orthographic')
+  assert.equal(gate.temporalRevision, first + 1, 'its history cut')
+  page.position.x = 2
+  frame()
+  frame()
+  assert.equal(gate.temporalRevision, first + 1, 'kept from then on')
+  page.projection = 'perspective'
+  frame()
+  assert.deepEqual([gate.cam.perspective, drawn.orthographic], [1, null])
+  assert.equal(gate.temporalRevision, first + 2)
 })
