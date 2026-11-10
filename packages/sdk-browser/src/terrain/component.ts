@@ -9,6 +9,7 @@ import { samplePosition, type TerrainSamples } from './samples.ts'
 import { remeasure, unmeasured, type LevelErrors } from './levelErrors.ts'
 import { dressComponent } from './layerTextures.ts'
 import type { Texture } from '../../../sdk-core/src/world/texture/texture.ts'
+import { markInternal } from '../session/world/helperMark.ts'
 
 /** A side's edge drawn at the level's own grid: nothing collapsed. */
 const OWN = -1
@@ -189,7 +190,7 @@ export function keepLists(
   add: (keeper: Mesh) => void,
 ) {
   const geometry = levelGeometry(lists, held.box)
-  const keeper = new Mesh(geometry, held.dress.material)
+  const keeper = markInternal(new Mesh(geometry, held.dress.material))
   keeper.visible = false
   keeper.name = `terrain keeper ${held.x},${held.z} level ${level}`
   add(keeper)

@@ -2,6 +2,7 @@ import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import type { FrameBudget } from '../geometry/integration/frameBudget.ts'
+import { markInternal } from '../session/world/helperMark.ts'
 import { componentRank } from './grid.ts'
 import { dropLevel, holdComponent, measureWritten, type HeldComponent } from './component.ts'
 import { holdsAt } from './streaming.ts'
@@ -52,7 +53,7 @@ function viewsMoved(state: TerrainState, views: readonly TerrainView[]) {
 /** Component `rank` held now, nothing of it built yet: its load is built over the next frames
  *  (`builds.ts`), its collision first. */
 function load(state: TerrainState, x: number, z: number, rank: number) {
-  const mesh = new Mesh(undefined, state.material)
+  const mesh = markInternal(new Mesh(undefined, state.material))
   mesh.name = `terrain component ${x},${z}`
   const from = state.collision ? COLLISION : BOX
   state.held[rank] = holdComponent(state.data, x, z, mesh, state.material, from)

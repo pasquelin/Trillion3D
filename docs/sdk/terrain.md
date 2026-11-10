@@ -60,6 +60,11 @@ turn or scale it as any node.
 A write outside the terrain, with values of another length, or with a height or an offset that is no
 finite number, is refused (`INVALID_TERRAIN`) and writes nothing; so are such heights at `create`.
 
+`scene.toJSON` saves a terrain as its own kind — its options and what was written into it, never
+the meshes it draws with — and `scene.fromJSON` makes it again in the scene's world;
+`scene.exportGlb` writes each present component at its finest level
+([Saving a scene](canvas-camera-and-teardown/picking-moving-and-saving.md#saving-a-scene)).
+
 ## Painted layers
 
 `layers` (at most 16) are painted a weight a sample, 0 to 1 (`writeWeights`, `readWeights`), taken

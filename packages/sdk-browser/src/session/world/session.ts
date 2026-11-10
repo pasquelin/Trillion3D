@@ -25,10 +25,17 @@ type Access = {
 /** What the world holds for every session it opens (`switches.ts`). */
 type Held = { particles: ParticlePool[] }
 const worlds = new WeakMap<object, Access & Held>()
+/** Each world by its scene: what a saved scene read into it makes its terrains in. */
+const scenes = new WeakMap<object, object>()
 
 export const registerWorld = (world: object, access: Access, held: Held) => {
   worlds.set(world, { ...access, particles: held.particles })
+  const scene = (world as { scene?: object }).scene
+  if (scene) scenes.set(scene, world)
 }
+
+/** The world whose scene `scene` is, none for a scene of no world. */
+export const worldOfScene = (scene: object) => scenes.get(scene)
 
 /** `session`, the one drawing a world now; none — a world that draws nothing yet — is refused by
  *  name. The one guard of every method that reaches a world's session. */

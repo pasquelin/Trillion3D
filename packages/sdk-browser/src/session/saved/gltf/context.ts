@@ -92,6 +92,8 @@ export interface ExportContext {
   readonly skipped: GltfSkipped[]
   /** The nodes the export writes, known before the walk: a skin is kept only if its bones are. */
   readonly exported: ReadonlySet<Object3D>
+  /** The children the export writes of each node, the same at each read (`exportedChildren`). */
+  readonly children: (o: Object3D) => readonly Object3D[]
   /** The rank each object's node was written at. */
   readonly nodes: Map<Object3D, number>
   /** Each material's ranks, by the entry written for its wearers (`Wearer`): one glTF material
@@ -119,12 +121,17 @@ export interface ExportContext {
   readonly skins: [GltfNode, Skeleton][]
 }
 
-/** A fresh context over `writer` for the nodes `exported`. */
-export const exportContext = (writer: GltfWriter, exported: ReadonlySet<Object3D>) =>
+/** A fresh context over `writer` for the nodes `exported`, each one's `children`. */
+export const exportContext = (
+  writer: GltfWriter,
+  exported: ReadonlySet<Object3D>,
+  children: ExportContext['children'],
+) =>
   ({
     writer,
     skipped: [],
     exported,
+    children,
     nodes: new Map(),
     materials: new Map(),
     textures: new Map(),

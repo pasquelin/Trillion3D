@@ -19,7 +19,7 @@ import { settingsSet as contactShadowSettingsSet } from '../../../../sdk-core/sr
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Color } from '../../../../sdk-core/src/world/math/color.ts'
 import type { LoadedModel } from '../world/models/loadedModel.ts'
-import { isHelper } from '../world/helperMark.ts'
+import { isHelper, isInternal } from '../world/helperMark.ts'
 import { savedPhysics } from './physics.ts'
 import {
   notSavable,
@@ -32,6 +32,7 @@ import {
   type SavedWaterBody,
   type SavedPose,
   type SavedScene,
+  type SavedTerrainSource,
 } from './format.ts'
 
 type SceneLike = Object3D & {
@@ -171,31 +172,38 @@ const rank = <T>(table: Map<T, number>, item: T) => {
   return table.get(item)!
 }
 
-/** The children of `o` a save or an export writes: no `helper` mark, nothing a loaded model's file
- *  carried — it comes back with the model —; what the page placed under a model is written like
- *  any child. */
+/** The children of `o` a save or an export writes: no `helper` mark, nothing a node made for itself
+ *  (`markInternal`: a terrain's meshes, which the terrain makes again), nothing a loaded model's
+ *  file carried — it comes back with the model —; what the page placed under a model or a terrain
+ *  is written like any child. */
 export function writtenChildren(o: Object3D) {
   const model = o as LoadedModel
-  return o.children.filter((c) => !isHelper(c) && !(model.isLoadedModel && model._fromFile(c)))
+  return o.children.filter(
+    (c) => !isHelper(c) && !isInternal(c) && !(model.isLoadedModel && model._fromFile(c)),
+  )
 }
 
-/** One node and its subtree, `helper` marks left out. */
+/** What `o` is saved as. */
+function kindOf(o: Object3D): SavedNode['kind'] {
+  if ((o as Mesh).isMesh) return 'mesh'
+  if ((o as Light).isLight) return 'light'
+  if ((o as LoadedModel).isLoadedModel) return 'model'
+  if ((o as WaterExclusionVolume).isWaterExclusionVolume) return 'waterExclusion'
+  if ((o as SavedTerrainSource).isTerrain) return 'terrain'
+  return (o as { isGroup?: boolean }).isGroup ? 'group' : 'object'
+}
+
+/** One node and its subtree, `helper` marks and what a node made for itself left out; a terrain
+ *  as its own kind, which makes it again (`SavedTerrain`). */
 function saveNode(o: Object3D, tables: Tables): SavedNode {
   const mesh = o as Mesh,
     lamp = o as Light,
     model = o as LoadedModel,
-    volume = o as WaterExclusionVolume
+    volume = o as WaterExclusionVolume,
+    land = o as SavedTerrainSource
   tables.ranks.set(o, tables.ranks.size)
   const saved: SavedNode = {
-    kind: mesh.isMesh
-      ? 'mesh'
-      : lamp.isLight
-        ? 'light'
-        : model.isLoadedModel
-          ? 'model'
-          : volume.isWaterExclusionVolume
-            ? 'waterExclusion'
-            : 'object',
+    kind: kindOf(o),
     name: o.name,
     ...savePose(o),
     scale: o.scale.toArray(),
@@ -208,7 +216,10 @@ function saveNode(o: Object3D, tables: Tables): SavedNode {
     userData: plain(o.userData),
     children: writtenChildren(o).map((c) => saveNode(c, tables)),
   }
-  if ((o as { isGroup?: boolean }).isGroup) saved.kind = 'group'
+  if (land.isTerrain) {
+    const { material, ...made } = land._saved()
+    saved.terrain = { ...made, material: rank(tables.materials, material) }
+  }
   if (mesh.isMesh) saveMesh(saved, mesh, tables)
   if (lamp.isLight) saved.light = saveLight(lamp, tables)
   if (model.isLoadedModel)
