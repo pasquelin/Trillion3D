@@ -64,3 +64,13 @@ test('a limp ragdoll let go of and taken back lies on where it rested, its fall 
   const [moved, settles] = [taken.moved, nudged.moved]
   assert.ok(moved < settles + 1e-3, `it lies where it rested (${moved} m; woken, ${settles} m)`)
 })
+
+test('at rest, its relaxed muscles hold a ragdoll where it lies: woken, it moves as one with none', async () => {
+  // The same drive asked again wakes it; with no muscle, it settles by a hair alone.
+  const held = await woken((_, ragdoll) => void (ragdoll.strength = 1))
+  const slack = await woken((_, ragdoll) => void (ragdoll.strength = 0))
+  assert.ok(
+    held.moved < slack.moved + 1e-3,
+    `its muscles drag it nowhere (${held.moved} m; slack, ${slack.moved} m)`,
+  )
+})

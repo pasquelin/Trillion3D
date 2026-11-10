@@ -56,7 +56,8 @@ struct RagdollPartState {
   JPH::Vec3 aim = JPH::Vec3::sZero(), aimBefore = JPH::Vec3::sZero();
   JPH::Quat aimTurn = JPH::Quat::sIdentity(), aimBeforeTurn = JPH::Quat::sIdentity();
   float carry = 0;
-  /// How much a hit makes it yield, fading (`YIELD_TIME`); its turn in its parent's as it lay down.
+  /// How much a hit makes it yield, fading (`YIELD_TIME`); its turn in its parent's as it lay down,
+  /// then, resting, as it lies.
   float yield = 0;
   JPH::Quat lie = JPH::Quat::sIdentity();
 };
