@@ -67,7 +67,7 @@ function folder(...shots: string[]) {
 test('a camera is a segment’s last frame or a shot of its path, named as its canvas capture is', () => {
   assert.equal(shotName('turn left'), 'turn-left')
   assert.equal(shotName('variant:still', 7), 'variant-still-f00007')
-  assert.deepEqual(capturedShots(options), ['still', 'path-f00012', 'path-f00003'])
+  assert.deepEqual(capturedShots(options.scenario), ['still', 'path-f00012', 'path-f00003'])
 })
 
 test('a truth is read as it was written, its image beside it', () => {
