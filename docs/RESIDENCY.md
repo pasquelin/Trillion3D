@@ -65,6 +65,13 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   rest draws by resident parents (`coverage-budget`).
 - Runtime pins the world top alone; object roots are view-held pages, counted in the session's CPU
   budget. Resize copies what fits; a refusal keeps the pool.
+- A packed rank finds its root (`rootOfPacked`, `geometry/selection/placements.ts`) by one read and a
+  short scan, never a search over all the roots: the index keeps each root's first rank and, for
+  each 16 packed ranks, the root of the first one (`bucketRoot`, 4 bytes for 16 ranks: 20 KB for
+  80 000). The root of a rank is the last whose first rank is not past it, the answer a binary search
+  gives; a root of no page is never it. The table is rewritten with the bases (`postPackedBases`) or
+  opened as a packing places its roots (`openBuckets`). The virtual textures' tile of a feedback
+  rank uses the same helper (`bucketsOf`, `lastAtMostIn`, `math/src/scalar/search.ts`).
 
 ### WebGPU: streaming and eviction
 
