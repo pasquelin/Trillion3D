@@ -62,36 +62,6 @@ test('a noise reads the world position repeated every 65536, calls its function 
     wgslModule(compileGraph(g, { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' }).wgsl)
   assert.match(text(sum), /fn mgNoise\(position:vec3f/)
   assert.doesNotMatch(text(plain), /mgNoise/)
-  // The directions of the two tables: twelve edges of a cube, the middle of the map's a byte of 136.
-  const [maps, volume] = [
-    /mgNoiseMapEdges:array<vec3f,12>=array<vec3f,12>\(([^;]*)\);/,
-    /mgNoiseVolumeEdges:array<vec3f,12>=array<vec3f,12>\(([^;]*)\);/,
-  ].map(
-    (t) =>
-      text(sum)
-        .match(t)![1]
-        .match(/vec3f\(/g)!.length,
-  )
-  assert.deepEqual([maps, volume], [12, 12])
-  assert.match(text(sum), /vec3f\(0\.0666667223,1\.00000000,1\.00000000\)/)
-  assert.match(text(sum), /vec3f\(0\.00000000,1\.00000000,1\.00000000\)/)
-  // The steps of the stream's table, composed by the set bits of n, reach the n-th value of the stream.
-  const step = (name: string) =>
-    [
-      ...text(sum)
-        .match(new RegExp(`${name}:array<u32,15>=array<u32,15>\\(([^)]*)\\)`))![1]
-        .matchAll(/\d+/g),
-    ].map(Number)
-  const [mul, add] = [step('mgNoiseStepMul'), step('mgNoiseStepAdd')]
-  let stream = 12345
-  for (let n = 1; n <= 4096; n++) {
-    stream = (Math.imul(stream, 196314165) + 907633515) >>> 0
-    let [a, c] = [1, 0]
-    for (let i = 0; n >>> i !== 0; i++)
-      if ((n >>> i) & 1)
-        [a, c] = [Math.imul(mul[i], a) >>> 0, (Math.imul(mul[i], c) + add[i]) >>> 0]
-    assert.equal((Math.imul(a, 12345) + c) >>> 0, stream, `value ${n} of the stream`)
-  }
   assert.match(
     body((g) =>
       g.noise({ position: g.appendVector(g.texCoord(0), g.constant(0)), relativeToCamera: true }),
@@ -106,4 +76,38 @@ test('a noise reads the world position repeated every 65536, calls its function 
   const light = material.graph('lightFunction')
   light.output('emissive', light.noise())
   assert.throws(() => compileFor(light), /worldPosition has no value in the lightFunction domain/)
+})
+
+test('the noise’s lattice holds no table a thread fills: its draw steps the stream by literals that reach every texel’s value', () => {
+  const sum = material.graph('surface')
+  sum.output('emissive', sum.noise({ position: sum.constant(1, 2, 3) }))
+  const text = wgslModule(compileFor(sum).wgsl)
+  // A table of `var<private>` is filled by every thread, one indexed by a hash held in its memory.
+  assert.doesNotMatch(text, /var<private> mgNoise/)
+  // One multiply-add of literals a bit of the position, where it is set: the seed stepped so reaches
+  // the n-th value of the stream for every texel of the map.
+  const draws = [...text.matchAll(/s=select\(s,(\d+)u\*s\+(\d+)u,\(n&(\d+)u\)!=0u\);/g)].map((m) =>
+    m.slice(1).map(Number),
+  )
+  assert.deepEqual(
+    draws.map(([, , bit]) => bit),
+    Array.from({ length: 15 }, (_, i) => 1 << i),
+  )
+  let stream = 12345
+  for (let n = 1; n <= 128 * 128; n++) {
+    stream = (Math.imul(stream, 196314165) + 907633515) >>> 0
+    let s = 12345
+    for (const [mul, add, bit] of draws) if (n & bit) s = (Math.imul(mul, s) + add) >>> 0
+    assert.equal(s, stream, `value ${n} of the stream`)
+  }
+  // The map's directions take a byte of 136 for their 0; the volume's draw reads the low twelve bits
+  // of its position, as its stream of 3375 values was read (`noise-lattice.gpu.ts` holds both bit for bit).
+  assert.match(
+    text,
+    /mgNoiseEdge\(mgNoiseDraw\(u32\(\(t\.y<<7u\)\|t\.x\)\+1u,12345u\),0\.0666667223\)/,
+  )
+  assert.match(
+    text,
+    /mgNoiseEdge\(mgNoiseDraw\(\(u32\(s\.x\+s\.y\*15\+s\.z\*225\)\+1u\)&4095u,4660u\),0\.0\)/,
+  )
 })
