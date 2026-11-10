@@ -17,7 +17,7 @@ import {
   type TrackedRoot,
 } from './objectTable.ts'
 import type { ObjectSource } from './objectRecords.ts'
-import { createWrittenObjects } from './objectsWritten.ts'
+import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
 
 export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from './objectTable.ts'
 
@@ -205,7 +205,12 @@ export function createObjectTracker(
   let lastCount = -1
   let lastEpoch = NaN
   let lastRevision = NaN
-  const written = createWrittenObjects()
+  const written = createWrittenItems()
+  // Each placement reads its root, a stand-in that of the world root it stands for (`standsFor`).
+  const owners = (visit: (item: number, owner: number) => void) => {
+    for (let at = 0; at < objects.length; at++)
+      visit(at, objects[at].root.standsFor ?? objects[at].rank)
+  }
   return {
     objects,
     /** Brings the placements level with `roots`; `epoch` changes when the scene changed shape, and
@@ -228,7 +233,7 @@ export function createObjectTracker(
       lastRevision = NaN
       const level =
         !shaped &&
-        (written.take(objects, from, revision, writtenRank)
+        (written.take(objects.length, owners, from, revision, writtenRank)
           ? pollListed(table, written.listed.list, written.listed.count, roots, moving, maxRadius)
           : poll(table, roots, moving, maxRadius))
       if (!level) {
