@@ -2520,6 +2520,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'reason.reflections': word('reflections', 'The reflections are still converging.'),
   'reason.hlodWarming': word('HLOD warming', 'HLOD levels are still being prepared.'),
   'reason.exposure': word('exposure', 'The automatic exposure is still adapting.'),
+  'reason.finishing': word(
+    'finishing',
+    'The exposure’s or the finish’s settings, or the finish’s program, are not yet shown.',
+  ),
   'reason.fogVolume': word('fog volume', "The fog's volume is still converging."),
   'reason.translucencyVolume': word(
     'translucency volume',

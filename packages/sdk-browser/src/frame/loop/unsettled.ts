@@ -10,7 +10,7 @@ import { drawsNoLight } from '../backend/state/viewOverrides.ts'
 import { translucencyVolumeSettling } from '../../lighting/translucency/frame.ts'
 import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
 import { texturesVerifying } from '../../materials/virtual/imageWord.ts'
-import { exposureMoving } from '../../post/exposure/frame.ts'
+import { exposureAdapting, exposureChanged } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
 import { UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
@@ -34,6 +34,7 @@ const LIT_WORK =
   BIT.shadowsPending |
   BIT.casterSettling |
   BIT.exposure |
+  BIT.finishing |
   BIT.bounceProbes |
   BIT.fogVolume |
   BIT.translucencyVolume |
@@ -93,9 +94,10 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
-  // The automatic exposure still moving toward what the image asks (`exposureMoving`), or the
-  // finishing's settings or composition not yet shown (`finishMoving`).
-  if (exposureMoving(rt) || finishMoving(rt)) mask |= BIT.exposure
+  // The automatic exposure still adapting toward what the image asks (`exposureAdapting`); the
+  // exposure's or the finishing's settings or composition not yet shown (`finishMoving`).
+  if (exposureAdapting(rt)) mask |= BIT.exposure
+  if (exposureChanged(rt) || finishMoving(rt)) mask |= BIT.finishing
   return mask
 }
 /** The temporal histories still advancing: bounce probes, deformation, the fog's volume, the screen probes' and the occlusion's. */

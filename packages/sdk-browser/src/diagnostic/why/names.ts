@@ -38,6 +38,7 @@ export const UNSETTLED_REASONS = [
   'reflections',
   'hlodWarming',
   'exposure',
+  'finishing',
   'fogVolume',
   'translucencyVolume',
   'translucencyGi',
@@ -128,12 +129,13 @@ export type DrawnBecause = (typeof DRAWN_BECAUSE)[number]
  * Whether each reason the hold draws an image by (`DRAWN_BECAUSE`) is owed to a clock alone: true for
  * a term that draws a still view again only because time passes — a graph that reads the time (a
  * surface's, a translucent one's, a fog volume's, a light function's, a decal's, a post material's),
- * the grain, living particles, a light shape fading, clouds drifting or flashing — and for the draws
- * a measurement forces (`forced`: a reader that draws a still view, `drawStill`); false for the
+ * the grain, living particles, a light shape fading, clouds drifting or flashing —, for the exposure
+ * adapting on the world's seconds (`exposure`) and for the draws a measurement forces (`forced`: a
+ * reader that draws a still view, `drawStill`); false for the
  * work that ends — a history, a load, a compile, a settle, a revision — and for a diagnostic view
  * that draws every image whatever the clock. While the world's clock stands nothing of the first
  * kind changes the image: the hold of a reference capture asks only the second
- * (`STANDING_TERMS`, `../../frame/reference/referenceStand.ts`). Typed by every name: a new reason
+ * (`STANDING_ASKS`, `../../frame/reference/referenceStand.ts`). Typed by every name: a new reason
  * is classified where it is added.
  */
 export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
@@ -182,7 +184,8 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   deforming: false,
   reflections: false,
   hlodWarming: false,
-  exposure: false,
+  exposure: true,
+  finishing: false,
   fogVolume: false,
   translucencyVolume: false,
   translucencyGi: false,
@@ -201,13 +204,27 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   forced: true,
 }
 
-/** The every-image terms by their index (`EVERY_IMAGE_TERMS`) the hold asks (`drawsEveryImage`):
- *  all of them, and, while the world's clock stands, those not owed to a clock alone
- *  (`CLOCK_ONLY`). */
-export const ALL_TERMS: readonly number[] = EVERY_IMAGE_TERMS.map((_, at) => at)
-export const STANDING_TERMS: readonly number[] = ALL_TERMS.filter(
-  (at) => !CLOCK_ONLY[EVERY_IMAGE_TERMS[at]!],
-)
+/** What the hold asks (`drawsEveryImage`, `holdWebgpuFrame`): the every-image terms by their index
+ *  (`EVERY_IMAGE_TERMS`) and the unsettled reasons by their bit (`UNSETTLED_REASONS`). */
+export interface HoldAsks {
+  readonly terms: readonly number[]
+  readonly reasons: number
+}
+
+/** The hold's asks where the clock stands (`standing`): only what is not owed to a clock alone
+ *  (`CLOCK_ONLY`); else all of them. */
+const asksOf = (standing: boolean): HoldAsks => ({
+  terms: EVERY_IMAGE_TERMS.flatMap((term, at) => (standing && CLOCK_ONLY[term] ? [] : [at])),
+  reasons: UNSETTLED_REASONS.reduce(
+    (bits, reason, at) => (standing && CLOCK_ONLY[reason] ? bits : bits | (1 << at)),
+    0,
+  ),
+})
+
+/** Everything the hold asks, and what it asks while the world's clock stands (a reference
+ *  capture's, `../../frame/reference/referenceStand.ts`). */
+export const ALL_ASKS = asksOf(false)
+export const STANDING_ASKS = asksOf(true)
 
 /** What moved a revision or asked an image, one name per origin, each stamped where it arises
  *  (`stampCause`): the page's writes to the scene, the engine's own moves of the scene, the

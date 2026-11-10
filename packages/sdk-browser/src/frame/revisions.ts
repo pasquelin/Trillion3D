@@ -1,6 +1,6 @@
 import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { setBit } from '../../../math/src/scalar/bits.ts'
-import { ALL_TERMS, BECAUSE } from '../diagnostic/why/names.ts'
+import { ALL_ASKS, BECAUSE, type HoldAsks } from '../diagnostic/why/names.ts'
 import { CAUSE_WORDS } from '../diagnostic/why/record.ts'
 
 /**
@@ -87,8 +87,8 @@ export function createFrameHold(values: number, seenAt: number) {
     causes,
     /** What the view's noise clock keeps from one image to the next (`frame/render/noiseFrame.ts`). */
     noise: noiseClock(),
-    /** The terms asked (`drawsEveryImage`): all, or `STANDING_TERMS` while the clock stands. */
-    terms: ALL_TERMS,
+    /** The terms and reasons asked: all, or `STANDING_ASKS` while the world's clock stands. */
+    asks: ALL_ASKS as HoldAsks,
     /** True when the revisions have not moved since the retained frame. */
     same,
     /** The first revision that moved since the retained frame (`firstMoved`): asked only of a
