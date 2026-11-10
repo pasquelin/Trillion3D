@@ -45,7 +45,7 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
   const { bounds } = main.scale
   if (bounds.min !== 1 || bounds.max !== 1) setMainRenderScale(rt, 1)
   setWebgpuTemporalAntialiasing(rt, 'off')
-  const overrides = main.overrides,
+  const { overrides } = main,
     jitter = createLentJitter()
   main.overrides = { ...overrides, jitter }
   rt.run.gate.hold.asks = STANDING_ASKS
@@ -64,7 +64,10 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
     },
     release() {
       rt.run.gate.hold.asks = ALL_ASKS
-      main.overrides = overrides
+      // Only the jitter it lent goes back: what else the view's overrides came to hold meanwhile stays.
+      const { jitter: lent, ...rest } = main.overrides
+      if (lent === jitter)
+        main.overrides = overrides.jitter ? { ...rest, jitter: overrides.jitter } : rest
       releaseForced()
     },
   }
