@@ -19,13 +19,13 @@ All kinds carry linear `color`, `intensity` and `castsShadow`. Only a `direction
 `point`, `spot` and `rect` write theirs in `intensityUnits` (node form too; refused on a
 `directional`), default `'unitless'`:
 
-| `intensityUnits` | What the number is | The light it gives |
-| - | - | - |
-| `'candelas'` | Luminous intensity. | The number, in candelas. |
-| `'lumens'` | Luminous flux. | Spread over the solid angle it fills: point sphere (4π), spot cone (2π (1 − cos outer cone)), rect cosine lobe (π). |
-| `'nits'` | Luminance. | Times source area: point/spot sphere or capsule, 4π r (r + length / 2) of `emitterRadius` and `emitterLength` (none without a radius); rect face. |
-| `'ev'` | Exposure value at ISO 100, any finite number. | 2 to that power, in candelas. |
-| `'unitless'` | Default scale. | 16 candelas per 10 000. |
+| `intensityUnits` | What the number is                            | The light it gives                                                                                                                                |
+| ---------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'candelas'`     | Luminous intensity.                           | The number, in candelas.                                                                                                                          |
+| `'lumens'`       | Luminous flux.                                | Spread over the solid angle it fills: point sphere (4π), spot cone (2π (1 − cos outer cone)), rect cosine lobe (π).                               |
+| `'nits'`         | Luminance.                                    | Times source area: point/spot sphere or capsule, 4π r (r + length / 2) of `emitterRadius` and `emitterLength` (none without a radius); rect face. |
+| `'ev'`           | Exposure value at ISO 100, any finite number. | 2 to that power, in candelas.                                                                                                                     |
+| `'unitless'`     | Default scale.                                | 16 candelas per 10 000.                                                                                                                           |
 
 A lamp naming no `intensity` is `5000` unitless, in its unit: 8 candelas, 8 × 4π ≈ 100.5 lumens for a
 point (8 × π ≈ 25.1 for a rect), EV `3`, and 8 candelas over the source's area in nits. A `rect`
@@ -82,8 +82,8 @@ A point, spot or rect refuses it (`INVALID_SCENE_LIGHT`).
 const sun = light.directional({ intensity: 6, softAngle: 2 }) // a broader highlight on polished surfaces
 ```
 
-A point or spot takes a light profile (an IES file the compiler turned into a profile; an imported
-lamp that names one has it already):
+A point or spot takes a light profile (an IES file the compiler turned into a profile, or one a page
+read, below; an imported lamp that names one has it already):
 
 - `iesProfile`: the profile's id.
 - `useIesBrightness` (`false`): intensity becomes the profile's brightness (greatest candela,
@@ -114,14 +114,21 @@ world.addLight({
 })
 ```
 
-A `light.point` or `light.spot` node carries the same: `lamp.iesProfile = 'downlight.ies'` (`null`
-default), `lamp.useIesBrightness` (`false`), `lamp.iesBrightnessScale` (`1`) and `lamp.iesBrightness`
-(`0`, none: the light keeps its `intensity`); its profile is read toward its `target`, round its
-node's own up. An imported light's is the profile file its cache holds. A page registers no IES file
-of its own at run time: the compiler writes the profiles (no parser in the engine's core).
+A `light.point` or `light.spot` node carries the same: `lamp.iesProfile` (`null` default),
+`lamp.useIesBrightness` (`false`), `lamp.iesBrightnessScale` (`1`) and `lamp.iesBrightness` (`0`,
+none: the light keeps its `intensity`); its profile is read toward its `target`, round its node's own
+up. `lamp.iesProfile` takes the id of a profile the compiler wrote (an imported light's is the profile
+file its cache holds) or a profile a page read from an IES file, `await loader.lightProfile(url or
+bytes)`, as an Unreal light takes an IES Texture: read by the compiler's own rules in a family fetched
+by the first file (no parser in the engine's core), it carries its own brightness. Read, `iesProfile`
+is the id of the profile worn; a read profile's id written to any lamp makes that lamp wear the profile
+itself, which it then holds, as Unreal's light holds its texture. The atlas holds a profile while a
+shown lamp wears it.
 
 ```js
 const lamp = light.spot({ intensity: 800, distance: 10 })
+lamp.iesProfile = await loader.lightProfile('/lamps/downlight.ies') // a profile read in the page
+other.iesProfile = lamp.iesProfile // its id: the other lamp wears the same profile
 lamp.iesProfile = 'downlight.ies' // a profile the compiler wrote
 lamp.useIesBrightness = true // the profile's brightness, times iesBrightnessScale, in place of intensity
 ```

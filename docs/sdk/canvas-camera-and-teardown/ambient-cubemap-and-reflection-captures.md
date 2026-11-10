@@ -31,7 +31,9 @@ const world = createWorld({
 })
 world.ambientCubemap = { ambientCubemapTintBlue: 1.5 } // bluer, from the next frame
 world.ambientCubemap = { ambientCubemapIntensity: 0 } // off: no code, no texture
-world.ambientCubemap = { ambientCubemap: { size: 16, texels: new Float32Array(6 * 16 * 16 * 3).fill(0.1) } } // another cube, filtered from the next images
+world.ambientCubemap = {
+  ambientCubemap: { size: 16, texels: new Float32Array(6 * 16 * 16 * 3).fill(0.1) },
+} // another cube, filtered from the next images
 world.ambientCubemap = { ambientCubemap: null } // no cube: the light goes, the texture is freed
 ```
 
@@ -59,6 +61,20 @@ answer), over the sky light's; where the scene's reflection ray is answered, the
 A capture is drawn between two images, one at a time, and again when its place moves or a face
 setting changes; `explorer.recaptureReflectionCaptures()` redraws all.
 
+A page places one in its scene as a node, as Unreal places a Sphere or Box Reflection Capture actor in
+a level: `object.reflectionCapture(settings)` takes the fields above but `id` and `matrix`, its node
+giving its place (its world matrix: a box's half extents are its scale) and the session its name.
+Shown, it is the session's capture; moved, or its `settings` written, it is written again from the
+next image; hidden or removed, it goes.
+
+```js
+const hall = object.reflectionCapture({ shape: 'box', boxTransitionDistance: 0.5 })
+hall.position.set(0, 2, 0)
+hall.scale.set(10, 2, 20) // the box's half extents
+world.scene.add(hall)
+hall.settings.brightness = 1.5 // read from the next image
+```
+
 Settings, all run-time:
 
 - `reflectionCaptures` (`true`; off, none is made or read);
@@ -75,8 +91,18 @@ Translucent surfaces and strands take no light from captures. Agent tool:
 `trillion3d_set_reflection_capture`.
 
 ```js
-explorer.addReflectionCapture({ id: 'hall', matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 1.5, -2, 1], influenceRadius: 12 }) // a sphere
-explorer.addReflectionCapture({ id: 'room', shape: 'box', matrix: [5, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 3, 0, 1], boxTransitionDistance: 2, brightness: 1.5 }) // 10 x 6 x 8 m
+explorer.addReflectionCapture({
+  id: 'hall',
+  matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 1.5, -2, 1],
+  influenceRadius: 12,
+}) // a sphere
+explorer.addReflectionCapture({
+  id: 'room',
+  shape: 'box',
+  matrix: [5, 0, 0, 0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 3, 0, 1],
+  boxTransitionDistance: 2,
+  brightness: 1.5,
+}) // 10 x 6 x 8 m
 explorer.setReflectionCaptureObject('hall', { brightness: 0.8 }) // the records change, no new capture
 explorer.setReflectionCapture('reflectionCaptureResolution', 256) // every cube is made again
 world.reflectionCapture = { reflectionCaptureDiffuse: true } // the diffuse light of the captures, from the next images
@@ -125,4 +151,15 @@ explorer.addPlanarReflection({
 })
 explorer.setPlanarReflection('lake', { normalDistortionStrength: 2 }) // a gentler distortion
 explorer.removePlanarReflection('lake')
+```
+
+A page places one in its scene as a node, as Unreal places a Planar Reflection actor:
+`object.planarReflection(settings)` takes the fields above but `id` and `matrix` — its plane is the
+node's local XZ, facing its local +y, reaching 20 m times its scale along x and z —, and is written,
+moved and removed with the node, as a placed capture is.
+
+```js
+const mirror = object.planarReflection({ hidden: [lakeSurface], screenPercentage: 75 })
+mirror.position.y = 12.4 // the plane y = 12.4, facing up
+world.scene.add(mirror)
 ```

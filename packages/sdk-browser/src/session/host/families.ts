@@ -84,8 +84,9 @@ export const families = {
   /** The glTF 2.0 writer behind `scene.exportGlb` and `scene.exportGltf`
    *  (`../saved/gltf/export.ts`), fetched by the first export. */
   gltfExport: family('glTF export', () => import('../../session/saved/gltf/export.ts')),
-  /** The material graph's check and cost (`../../materials/graph/graphCode.ts`), behind
-   *  `material.check` and `material.cost`, fetched by the first of them. */
+  /** The material graph's check and cost, and the values its parameters take
+   *  (`../../materials/graph/graphCode.ts`), behind `material.check`, `material.cost` and
+   *  `material.parameterValue`, fetched by the first of them. */
   materialGraph: family('material graph', () => import('../../materials/graph/graphCode.ts')),
   /** A node's preview with no world (`../../materials/graph/preview/previewRun.ts`), behind
    *  `capture.graphNode`, fetched by the first preview: no page downloads it before its first
