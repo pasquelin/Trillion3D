@@ -28,6 +28,7 @@ import {
   rowsOf,
   seatIn,
   seatOn,
+  seatSettled,
   takeEmptied,
   takeRows,
   unseat,
@@ -120,6 +121,9 @@ export function createWorldBatches(
       resident: PlacementGrowth['sourceResident'],
       dt: number,
     ) => handOver(state, seated, resident, dt),
+    /** Whether `mesh` is drawn as far as it will be from its seat (`seats.ts`, `seatSettled`). */
+    settled: (mesh: Mesh, resident: PlacementGrowth['sourceResident']) =>
+      seatSettled(state, mesh, resident),
     /** The batches a hand-over emptied, their join settled, leave the table, each handed to
      *  `released` with whether it was its resource's last (`seats.ts`, `takeEmptied`). */
     takeEmptied: (released: (batch: Batch, last: boolean) => void) => takeEmptied(state, released),
