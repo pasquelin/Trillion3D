@@ -187,8 +187,7 @@ function sideOf(side: number | undefined) {
  * (`readGpuBuffer`). Its program is compiled once a node and shape (`compileGraph`), its pipeline
  * once a device and program (`cachedBuild`), let go with the program; its textures are sent with
  * their mips for the preview alone and let go once it is read, as are its buffers. The code of the
- * `graphPreview` family
- * (`../../../session/host/families.ts`), fetched by the first preview.
+ * `graphPreview` family (`../../../session/host/families.ts`), fetched by the first preview.
  */
 export async function previewGraphNode(
   graph: CallGraph,
