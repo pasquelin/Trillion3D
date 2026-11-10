@@ -77,6 +77,30 @@ test('an asset of other parts: each bone keeps its asks and its place, a new par
   assert.ok(added.position.y < 0.5, `on the ground with its arm (${added.position.y.toFixed(3)})`)
 })
 
+test('a new root hangs from the first part a body framed, as the animation holds it', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  ragdoll.fall()
+  world.run(300)
+  const arm = ragdoll.part('lowerArm', -1)
+  const [at, turn] = [arm.position.clone(), arm.quaternion.clone()]
+  const lowerArm = ragdoll.asset.parts[arm.index]
+  const hand = model.skeleton.bones.find(({ name }) => name === 'handL')!.index
+  // An asset of two parts: the hand, unframed, its root; the forearm, framed, under it.
+  ragdoll.setAsset({
+    parts: [
+      { ...lowerArm, bone: hand, parent: -1, center: [-0.08, 0, 0], halfHeight: 0 },
+      { ...lowerArm, parent: 0 },
+    ],
+  })
+  world.hold()
+  const [root, forearm] = ragdoll.parts
+  assert.ok(gap(forearm.position.elements, at.elements) < 1e-3, 'the forearm where it lay')
+  const inForearm = root.position.clone().sub(at).applyQuaternion(turn.clone().invert())
+  const off = gap(inForearm.elements, [-0.25, 0, 0])
+  assert.ok(off < 1e-3, `the hand at the forearm's end (${off.toFixed(4)} m off)`)
+})
+
 test("animated again, it is back on the animation at once, a paused world's too: the simulation stops", async () => {
   const world = await ragdollWorld()
   const { ragdoll, model } = world.place()
