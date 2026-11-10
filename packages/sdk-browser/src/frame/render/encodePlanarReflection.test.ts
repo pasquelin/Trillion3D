@@ -3,13 +3,12 @@
 // through the render matrices as the main view's; none while the main view is drawn steady.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { taaRenderMatrix } from '../../post/taa/frame.ts'
 import { createLentJitter, NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { followMainJitter } from './encodePlanarReflection.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { originCamera, pixelOf } from '../../post/taa/renderPixel.fixture.ts'
 
 /** A runtime whose main view is lent `offset` on an 8 × 4 grid (none: drawn steady), its active view the
  *  mirrored one, drawn 6 × 3; the views whose held image was broken, by cause. */
@@ -26,17 +25,9 @@ function runtime() {
   return { rt: rt as unknown as WebgpuPagesRuntime, lent, held: held as never, broken }
 }
 
-/** The pixel of the world point `p` through `matrix` on a `width × height` image, x right, y up. */
-function pixelOf(matrix: ArrayLike<number>, p: number[], width: number, height: number) {
-  const clip = [0, 1, 3].map((row) => p.reduce((s, v, k) => s + matrix[row + k * 4]! * v, 0))
-  return [((clip[0]! / clip[2]! + 1) * width) / 2, ((clip[1]! / clip[2]! + 1) * height) / 2]
-}
-
 test('the mirrored view takes the main view’s lent offset in its own pixels, its horizontal turned, and is drawn again for it', () => {
   const { rt, lent, held, broken } = runtime()
-  const projection = new Float64Array(16)
-  perspectiveProjection(projection, 60, 2, 0.1, 1)
-  const cam = { projection, viewProjection: projection } as unknown as EngineCamera
+  const cam = originCamera()
   const point = [0.3, -0.2, -0.5, 1]
   const still = pixelOf(taaRenderMatrix(rt, cam), point, 6, 3)
   lent.offset.set([0.25, -0.375])
