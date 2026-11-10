@@ -148,10 +148,13 @@ export class Texture implements TextureRecord {
   /**
    * Rows `first` to `last` of a picture of raw texels (`image.data`, row by row) written in place:
    * the samplers read it again, as `needsUpdate` says, and a holder of the picture sends those rows
-   * alone: a brush stroke over a painted map uploads the rows it crossed.
+   * alone: a brush stroke over a painted map uploads the rows it crossed. Rows that are not whole
+   * numbers from 0, `first` up to `last`, are refused (`RangeError`).
    * @example weights.writeRows(12, 14)
    */
   writeRows(first: number, last: number) {
+    if (!(Number.isInteger(first) && Number.isInteger(last) && first >= 0 && first <= last))
+      throw new RangeError(`Texture rows ${first} to ${last}: whole numbers from 0, in order`)
     const { rows } = this
     if (rows.length === ROW_WRITES_KEPT) rows.shift()
     rows.push({ version: this.version + 1, first, last })

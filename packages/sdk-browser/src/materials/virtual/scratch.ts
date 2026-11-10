@@ -140,8 +140,11 @@ function uploadRows(
   if (!rgba || rgba.width !== width || rgba.height !== height || !into) return false
   const rows = rowsSince(map, sent, moved)
   if (!rows) return false
-  const [first, last] = rows,
+  // Rows past the picture's last hold nothing to send.
+  const first = rows[0],
+    last = Math.min(rows[1], height - 1),
     pitch = 4 * width
+  if (first > last) return true
   const texels = rgba.data.subarray(first * pitch, (last + 1) * pitch)
   writeTexels(device.queue, into, [0, first, 0], texels, width, last - first + 1)
   if (flags) raw.turn = { raw: into, flags }

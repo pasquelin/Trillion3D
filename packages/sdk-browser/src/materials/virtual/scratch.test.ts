@@ -150,6 +150,15 @@ test('rows written in place go up alone; a whole write, the whole picture', () =
     for (let k = 0; k < 17; k++) map.writeRows(1, 1)
     scratch.fill()
     assert.equal(rows.at(-1)!.length, 4 * 4 * 8, 'more writes since than are kept: whole')
+    map.writeRows(7, 30)
+    scratch.fill()
+    assert.equal(rows.at(-1)!.length, 16, 'rows past the last: the last alone')
+    for (const [first, last] of [
+      [-1, 2],
+      [3, 2],
+      [0.5, 2],
+    ])
+      assert.throws(() => map.writeRows(first, last), RangeError)
   }
 })
 
