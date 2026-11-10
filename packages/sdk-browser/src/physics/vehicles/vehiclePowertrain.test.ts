@@ -80,8 +80,12 @@ test('shiftDownRPM: shifting down at a lower rpm leaves the gear at a lower spee
 })
 
 test('maxRPM: half the redline caps one gear at half the speed', async () => {
-  const top = async (maxRPM: number) =>
-    (await driveCar({ gears: [1], finalDrive: 30, maxRPM }, { throttle: 1 }, 5)).vehicle.speed
+  // One gear: its shifts, below the redline as Jolt bounds them, never happen.
+  const top = async (maxRPM: number) => {
+    const shifts = { shiftUpRPM: 0.9 * maxRPM, shiftDownRPM: 0.5 * maxRPM }
+    const options = { gears: [1], finalDrive: 30, maxRPM, ...shifts }
+    return (await driveCar(options, { throttle: 1 }, 5)).vehicle.speed
+  }
   const [own, half] = [await top(CAR.maxRPM), await top(CAR.maxRPM / 2)]
   const cap = redlineSpeed(30) / 2
   assert.ok(half > 0.5 * cap && half < 1.05 * cap, `capped at ${half} of ${cap}`)

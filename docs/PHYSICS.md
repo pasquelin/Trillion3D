@@ -205,8 +205,8 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   `switchLatency` (0.5 s), Jolt's own defaults. The car's default stays the Corvette's six
   gears (the module's five, plus 0.50); pass `gears` for five. The gearbox is automatic: Jolt's
   manual mode needs a shift input the vehicle does not have. A tracked vehicle takes the shift times too
-  (`vehicle.test.ts`, `vehicleCommands.test.ts`).
-- **Refusals** (`RangeError`): wheel not a body child, wrong wheel count, >6 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not below `shiftUpRPM`, a shift time below 0, `maxTorque`
+  (`vehicle.test.ts`, `vehicleCommands.test.ts`; each time timed on the module, `vehicleShifts.test.ts`).
+- **Refusals** (`RangeError`): wheel not a body child, wrong wheel count, >6 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not above 0 or not below `shiftUpRPM`, `shiftUpRPM` not below `maxRPM`, `idleRPM` below 0 or above `maxRPM` (Jolt's own bounds), a shift time below 0, `maxTorque`
   below 0 or beside `torquePerKg`, `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
   kind ignores (car: `trackTurn`, `maxLean`; motorcycle: `drive`, `trackTurn`, `antiRoll`; tracked:
   `clutch`, `drive`, `turnRadius`, `maxSteerAngle`, `antiRoll`, `maxLean`), `suspensionTravel` not longer than sag
