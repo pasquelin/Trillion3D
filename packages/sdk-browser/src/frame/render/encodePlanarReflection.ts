@@ -5,7 +5,12 @@ import { readCameraWorld, type ViewCamera } from '../../camera/world.ts'
 import { createEngineCamera, type EngineCamera } from '../../camera/engineCamera.ts'
 import { createViewScale } from '../view/viewScale.ts'
 import { createViewGpuTiming } from '../prepare/timing.ts'
-import { NO_OVERRIDES, type ViewOverrides } from '../backend/state/viewOverrides.ts'
+import {
+  createLentJitter,
+  NO_OVERRIDES,
+  type LentJitter,
+  type ViewOverrides,
+} from '../backend/state/viewOverrides.ts'
 import {
   breakHeldFrame,
   breakMainHeld,
@@ -48,7 +53,8 @@ import { layerView } from '../../gpu/core/textureViews.ts'
 /**
  * THE PLANAR REFLECTIONS IN THE FRAME (`context.scenePlanarReflection`). Before the main view is drawn, each reflection the viewer faces and whose box meets the view's
  * frustum draws the scene again from the camera reflected across its plane, in a view of its own beside the main one (`persistentView.ts`), clipped to the viewer's
- * side of the plane (`Camera.clipPlane`, where the project switch `cutClipPlane` is on) and without the temporal jitter, at its percentage of the main view's size,
+ * side of the plane (`Camera.clipPlane`, where the project switch `cutClipPlane` is on) and without the temporal jitter — a jitter lent to the main view, a
+ * reference capture's sample, it takes in its own pixels (`followMainJitter`) —, at its percentage of the main view's size,
  * lit by the lights and the sky light, with no reflection, shaft or effect of its own. The lit image it hands over (`ViewOverrides.readLit`) is prefiltered
  * into the reflection image (`encodePlanarPrefilter`). Once the main view has traced its reflections, each reflection's image is laid over them
  * (`encodePlanarReflections`), the one reflection the opaque surfaces read, in the order the reflections were added. The main view alone reads them.
@@ -67,6 +73,8 @@ interface Held {
   size?: readonly [number, number]
   /** The mirrored view failed to draw: it is not tried again, nor its image composited, until the reflection or the image's size changes. */
   failed: boolean
+  /** The jitter the mirrored view is drawn with (`ViewOverrides.jitter`), the main view's lent one followed (`followMainJitter`). */
+  readonly jitter: LentJitter
 }
 
 /** What a runtime holds of its planar reflections. */
@@ -80,12 +88,17 @@ interface PlanarState {
 }
 const states = new WeakMap<WebgpuPagesRuntime, PlanarState>()
 
-/** The overrides of a mirrored view: lit by the lights and the sky light, no traced reflection nor light shaft, no effect, exposure nor finishing. */
-const mirroredOverrides = (readLit: ViewOverrides['readLit']): ViewOverrides => ({
+/** The overrides of a mirrored view: lit by the lights and the sky light, no traced reflection nor light shaft, no effect, exposure nor finishing;
+ *  drawn with `jitter`. */
+const mirroredOverrides = (
+  readLit: ViewOverrides['readLit'],
+  jitter: LentJitter,
+): ViewOverrides => ({
   ...NO_OVERRIDES,
   reflections: false,
   lightShafts: false,
   post: false,
+  jitter,
   readLit,
 })
 
@@ -101,6 +114,7 @@ function createHeld(
   camera.matrixAutoUpdate = false
   const plane = planarPlane(reflection)
   setViewSet(camera, plane, reflection.hidden)
+  const jitter = createLentJitter()
   const view = createWebgpuView(1, 1, {
     role: VIEW_ROLE.planarReflection,
     scale: createViewScale(1, rt.views.main.scale),
@@ -122,7 +136,7 @@ function createHeld(
         drawn,
         allocated,
       )
-    }),
+    }, jitter),
   })
   view.timing.gpuTiming = createViewGpuTiming(rt, device, view)
   // Among the persistent views from the start, parked until it is seen.
@@ -136,7 +150,32 @@ function createHeld(
     gpu,
     active: false,
     failed: false,
+    jitter,
   }
+}
+
+/**
+ * The jitter the main view's owner lends it (`ViewOverrides.jitter`, a reference capture's sample) given to the mirrored view of `held` drawn at
+ * `size`: the same offset in the mirrored view's own pixels, its horizontal turned as its image is (`mirror.ts`, read flipped back by the
+ * composite); none where the main view is drawn steady. A move draws the mirrored view again, never its held image.
+ */
+export function followMainJitter(
+  rt: WebgpuPagesRuntime,
+  held: Pick<Held, 'jitter' | 'view'>,
+  size: readonly number[],
+) {
+  const lent = rt.views.main.overrides.jitter
+  const lends = !!lent && lent.grid[0]! > 0
+  const { offset, grid } = held.jitter
+  const x = lends ? -lent.offset[0]! : 0,
+    y = lends ? lent.offset[1]! : 0,
+    width = lends ? size[0]! : 0
+  if (offset[0] !== x || offset[1] !== y || grid[0] !== width)
+    breakHeldFrame(rt, held.view, CAUSE.mirrorJitterMoved)
+  offset[0] = x
+  offset[1] = y
+  grid[0] = width
+  grid[1] = lends ? size[1]! : 0
 }
 
 /** Gives the mirrored view of `held` up: its view leaves the persistent ones, and its GPU resources are freed once the device has answered what the view asked. */
@@ -174,6 +213,7 @@ function drawMirrored(
     held.failed = false
   }
   if (held.failed) return
+  followMainJitter(rt, held, [width, height])
   mirroredCameraMatrix(camera.matrix.elements as Float64Array, main.world, plane)
   const fov = widenedField(main.projection, main.aspect, reflection.extraFov)
   if (camera.fov !== fov) camera.fov = fov
