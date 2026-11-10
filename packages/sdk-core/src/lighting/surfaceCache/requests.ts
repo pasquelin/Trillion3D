@@ -585,6 +585,5 @@ export function planRequests(
   listWaiting(cache, first, INT32_MAX)
   stats.lockedCardsToUpdate += requests.length - finer
   cutAtBudget(requests, histogram, cache.settings, served)
-  requests.length = 0
   return served
 }
