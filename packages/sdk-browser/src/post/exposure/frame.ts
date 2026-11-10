@@ -179,6 +179,8 @@ export function encodeExposure(
   meterInput.mask = meterMaskOf(rt)
   const basic = settings.exposureMethod === 'basic'
   if (pre.held) meter.hold(encoder, meterInput, pre.held, gpu.deferred.uniform, EXPOSURE_AT)
+  // A reference's samples are shown at the exposure their first was, nothing measured (`ViewOverrides.mean`).
+  else if (rt.views.active.overrides.mean) meter.show(encoder, gpu.deferred.uniform, EXPOSURE_AT)
   else if (scene && exposureProgramsReady(device, basic))
     meter.encode(encoder, meterInput, gpu.deferred.uniform, EXPOSURE_AT)
 }

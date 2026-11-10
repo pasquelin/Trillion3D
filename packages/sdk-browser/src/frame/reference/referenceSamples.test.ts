@@ -1,8 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fromUnorm8, srgbToLinear } from '../../../../math/src/color/color.ts'
-import { maxOf } from '../../../../math/src/sequence/lists.ts'
-import { createLinearMean, sampleOffsets } from './referenceSamples.ts'
+import { sampleOffsets } from './referenceSamples.ts'
 import type { SampleOffset } from './referenceStand.ts'
 
 /** The pixel's place of an offset, the pixel being [0, 1]². */
@@ -58,19 +56,11 @@ function coverage(nx: number, ny: number, d: number) {
   return Math.abs(twice) / 2
 }
 
-/** Half the widest step of an 8-bit sRGB byte in linear light: what re-encoding a mean can move it by. */
-const ROUNDING = maxOf(
-  Array.from(
-    { length: 255 },
-    (_, b) => (srgbToLinear(fromUnorm8(b + 1)) - srgbToLinear(fromUnorm8(b))) / 2,
-  ),
-)
-
 /**
  * The worst error, over edges at `angles` degrees and positions across the pixel, between the light
  * a pixel is drawn with — each sample of `offsets` lit or dark as the pixel's place it looks at
- * falls, the mean taken by the reference's own (`createLinearMean`), read back in linear light — and
- * the share of the pixel the edge's lit side covers.
+ * falls, the light summed and divided once, as the frame's mean does (`referenceMean.ts`) — and the
+ * share of the pixel the edge's lit side covers.
  */
 function worstError(offsets: SampleOffset[], angles: number[]) {
   let worst = 0
@@ -78,13 +68,12 @@ function worstError(offsets: SampleOffset[], angles: number[]) {
     const [nx, ny] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)]
     for (let k = 0; k <= 160; k++) {
       const d = nx * 0.5 + ny * 0.5 + (k / 160 - 0.5) * 1.5
-      const mean = createLinearMean(1)
+      let sum = 0
       for (const offset of offsets) {
         const [x, y] = placed(offset)
-        const lit = nx * x + ny * y >= d ? 255 : 0
-        mean.add(new Uint8Array([lit, lit, lit, 255]))
+        sum += nx * x + ny * y >= d ? 1 : 0
       }
-      const light = srgbToLinear(fromUnorm8(mean.result()[0]!))
+      const light = sum / offsets.length
       worst = Math.max(worst, Math.abs(light - coverage(nx, ny, d)))
     }
   }
@@ -104,7 +93,7 @@ const EVERY_ANGLE = Array.from({ length: 72 }, (_, i) => i * 5 + 2.5)
 test('an edge parallel to a pixel side is drawn at its coverage within 1/N; the regular grid is not', () => {
   for (const factor of [4, 8, 16]) {
     const samples = factor * factor
-    const bound = 1 / samples + ROUNDING
+    const bound = 1 / samples
     const drawn = worstError(sampleOffsets(factor), AXES)
     assert.ok(drawn <= bound, `${factor}: ${drawn} within ${bound}`)
     // The mutant: a grid gives `factor` levels to such an edge, 1 / (2·factor) off at worst.
@@ -116,16 +105,6 @@ test('an edge parallel to a pixel side is drawn at its coverage within 1/N; the 
 test('an edge at any angle is drawn at its coverage within 1/factor', () => {
   for (const factor of [2, 4, 8]) {
     const drawn = worstError(sampleOffsets(factor), EVERY_ANGLE)
-    assert.ok(drawn <= 1 / factor + ROUNDING, `${factor}: ${drawn}`)
+    assert.ok(drawn <= 1 / factor, `${factor}: ${drawn}`)
   }
-})
-
-test('the mean is taken in linear light, the alpha as is, and is the same on every run', () => {
-  const mean = createLinearMean(2)
-  mean.add(new Uint8Array([0, 0, 0, 255, 128, 128, 128, 200]))
-  mean.add(new Uint8Array([255, 255, 255, 255, 128, 128, 128, 100]))
-  const once = mean.result()
-  // Half the light of white re-encoded is 188, not the 128 of a mean of the bytes.
-  assert.deepEqual([...once], [188, 188, 188, 255, 128, 128, 128, 150])
-  assert.deepEqual(mean.result(), once)
 })

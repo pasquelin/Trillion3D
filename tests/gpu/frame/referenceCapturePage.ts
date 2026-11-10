@@ -3,9 +3,8 @@
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
-import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
-import { flipRows } from '../../kit/device/patternImage.ts'
 import { apart, box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
 import { exposure, mirror } from './referenceLight.ts'
 import { count, direct, edge } from './referenceTruth.ts'
@@ -71,8 +70,6 @@ const samples = (open: typeof openWorld) =>
     const one = await shown(soft)
     const [before, read] = [soft.frames.length, soft.reads.length]
     const reference = await image(soft)
-    // Each sample's own image, top row first, as the capture read it.
-    const taken = soft.reads.slice(read).map((bottomUp) => flipRows(bottomUp, W))
     const lent = soft.frames.slice(before).filter((f) => f.lent)
     const drawn = lent.filter((f) => ['drawn', 'noiseFinal', 'swapped'].includes(f.verdict!))
     const still = soft.frames[before - 1]!
@@ -96,14 +93,10 @@ const samples = (open: typeof openWorld) =>
       band: band.length,
       roughness: {
         one: roughness(one, band),
-        samples: mean(taken.map((sample) => roughness(sample, band))),
         reference: roughness(reference, band),
       },
-      // How far each pixel of the band moves from sample to sample: the noise each sample draws anew.
-      spread: mean(
-        band.map((p) => maxOf(taken.map((t) => luma(t, p))) - minOf(taken.map((t) => luma(t, p)))),
-      ),
-      reads: taken.length,
+      // The images read back: the last sample's alone, its frame having summed them all.
+      reads: soft.reads.length - read,
     }
   })()
 

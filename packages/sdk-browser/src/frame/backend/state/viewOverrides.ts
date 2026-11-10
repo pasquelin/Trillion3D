@@ -35,6 +35,9 @@
  *   the pixels of `grid` (zero: none, the view steady), `matrix` the view-projection it shifts: what the render matrices read in the place of the
  *   temporal pass's own (`taaRenderMatrix`, `taaRenderProjection`, `taaRenderJitter`), the engine camera untouched. Written by the owner before
  *   each image;
+ * - `mean`: the mean of a reference capture's samples, lent to the main view while they draw (`frame/reference/referenceMean.ts`): each
+ *   image's lit light is added to it and its passes after the temporal pass — exposure, bloom, tone curve, the whole display — read the mean,
+ *   the exposure and the pre-exposure kept as the samples began (`encodeExposure`, `beginPreExposure`); none, the view's own;
  * - `readLit`: handed the encoder and the lit image (linear HDR, before exposure and any effect)
  *   of every image the view draws, ahead of the lit image's turn (`adoptLitImage`).
  */
@@ -60,7 +63,15 @@ export interface ViewOverrides {
     readonly emit: (encoder: GPUCommandEncoder, drawn: boolean) => void
   }
   readonly jitter?: LentJitter
+  readonly mean?: LentMean
   readonly readLit?: LitReader
+}
+
+/** A mean a view's owner lends its image (`ViewOverrides.mean`): `add` sums the lit image `lit` into it, the frame's
+ *  encoder `encoder`, and gives the mean of what it summed, which the image's passes after the temporal pass read in
+ *  the lit image's place. */
+export interface LentMean {
+  add(encoder: GPUCommandEncoder, lit: GPUTextureView): GPUTextureView
 }
 
 /** A jitter a view's owner lends its image (`ViewOverrides.jitter`): `offset` in the pixels of `grid`, none while `grid` is zero, and

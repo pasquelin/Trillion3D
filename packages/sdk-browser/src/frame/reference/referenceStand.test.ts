@@ -20,6 +20,17 @@ import { standReference } from './referenceStand.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { originCamera as camera, pixelOf } from '../../post/taa/renderPixel.fixture.ts'
 
+/** The samples' mean as the stand lends it (`createReferenceMean`): the lit image as it is, its
+ *  destruction counted in `destroyed`. */
+const destroyed: unknown[] = []
+const meanOf = async () => {
+  const mean = {
+    add: (_: GPUCommandEncoder, lit: GPUTextureView) => lit,
+    destroy: () => void destroyed.push(mean),
+  }
+  return mean
+}
+
 /** A runtime of the state the stand reads, its main view drawn `width × height` at `bounds`. */
 function runtime(bounds = { auto: false, min: 1, max: 1 }) {
   const asked: unknown[] = [],
@@ -48,13 +59,13 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }) {
   return { rt: rt as unknown as WebgpuPagesRuntime, main, asked, jumps, broken }
 }
 
-test('a sample’s offset moves every world point by that many pixels, right and up, through the render matrices alone', () => {
+test('a sample’s offset moves every world point by that many pixels, right and up, through the render matrices alone', async () => {
   const { rt, main } = runtime()
   const cam = camera(),
     point = [0.3, -0.2, -2, 1]
   const still = pixelOf(taaRenderMatrix(rt, cam), point, 8, 4)
-  const stand = standReference(rt)
-  stand.beginSamples()
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
   stand.sample({ x: 0.25, y: -0.375 })
   const moved = pixelOf(taaRenderMatrix(rt, cam), point, 8, 4)
   assert.ok(Math.abs(moved[0]! - still[0]! - 0.25) < 1e-12, 'x: the offset, in pixels')
@@ -71,7 +82,7 @@ test('a sample’s offset moves every world point by that many pixels, right and
 
 test('the hold asks no term nor work owed to a clock while the stand lasts', () => {
   const { rt } = runtime()
-  const stand = standReference(rt)
+  const stand = standReference(rt, meanOf)
   const asked = rt.run.gate.hold.asks.terms.map((at) => EVERY_IMAGE_TERMS[at])
   assert.equal(rt.run.gate.hold.asks, STANDING_ASKS)
   const bit = (reason: string) => 1 << UNSETTLED_REASONS.indexOf(reason as never)
@@ -89,7 +100,7 @@ test('the hold asks no term nor work owed to a clock while the stand lasts', () 
 test('a meter caught mid-adaptation at a view already held is brought to its target: the hold’s first frame draws its image, forced, and meters the jump', () => {
   const { rt, jumps } = runtime()
   assert.equal(rt.timing.forced.every, NEVER, 'a view held still draws no image of itself')
-  const stand = standReference(rt)
+  const stand = standReference(rt, meanOf)
   stand.settleExposure()
   assert.equal(rt.timing.forced.every, 1, 'the frame the view would hold is drawn')
   assert.deepEqual(jumps, [[true, undefined]], 'and its exposure jumps to its target')
@@ -97,12 +108,12 @@ test('a meter caught mid-adaptation at a view already held is brought to its tar
   assert.equal(rt.timing.forced.every, NEVER)
 })
 
-test('the exposure jumps at each frame of the hold, is kept from the samples on, the draws forced until the release and the samples’ noise counted from their start', () => {
+test('the exposure jumps at each frame of the hold, is kept from the samples on, the draws forced until the release and the samples’ noise counted from their start', async () => {
   const { rt, jumps } = runtime()
-  const stand = standReference(rt)
+  const stand = standReference(rt, meanOf)
   stand.settleExposure()
   stand.settleExposure()
-  stand.beginSamples()
+  await stand.beginSamples()
   assert.deepEqual(jumps, [
     [true, undefined],
     [true, undefined],
@@ -120,35 +131,49 @@ test('the exposure jumps at each frame of the hold, is kept from the samples on,
 
 test('the render scale is set to 1 only where the page asked another', () => {
   assert.deepEqual(runtime().asked, [])
-  standReference(runtime().rt)
+  standReference(runtime().rt, meanOf)
   for (const bounds of [
     { auto: true, min: 0.5, max: 1 },
     { auto: false, min: 0.5, max: 0.5 },
   ]) {
     const { rt, asked } = runtime(bounds)
-    standReference(rt)
+    standReference(rt, meanOf)
     assert.deepEqual(asked, [1])
   }
   const kept = runtime()
-  standReference(kept.rt)
+  standReference(kept.rt, meanOf)
   assert.deepEqual(kept.asked, [], 'a view at 1 keeps its hold')
 })
 
 test('the release takes back only the jitter it lent: an override the page wrote during the capture stays', () => {
   const { rt, main } = runtime()
-  const stand = standReference(rt)
+  const stand = standReference(rt, meanOf)
   main.overrides = { ...main.overrides, reflections: false }
   stand.release()
   assert.equal(main.overrides.reflections, false, 'the page’s override')
   assert.equal(main.overrides.jitter, undefined, 'no jitter lent')
 })
 
-test('the release draws the view again: the image shown is the last sample’s, shifted', () => {
+test('the release draws the view again, the image shown the reference', async () => {
   const { rt, broken } = runtime()
-  const stand = standReference(rt)
-  stand.beginSamples()
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
   stand.sample({ x: 0.375, y: -0.125 })
   assert.deepEqual(broken, [], 'nothing broken while the samples draw')
   stand.release()
   assert.deepEqual(broken, [CAUSE.referenceReleased])
+})
+
+test('the samples’ mean is lent to the main view from their start, taken back and destroyed at the release, an override the page wrote meanwhile kept', async () => {
+  const { rt, main } = runtime()
+  const stand = standReference(rt, meanOf)
+  assert.equal(main.overrides.mean, undefined, 'none while the view holds')
+  await stand.beginSamples()
+  const lent = main.overrides.mean
+  assert.ok(lent, 'lent from the samples on')
+  main.overrides = { ...main.overrides, reflections: false }
+  stand.release()
+  assert.equal(main.overrides.mean, undefined, 'taken back')
+  assert.equal(main.overrides.reflections, false, 'the page’s override')
+  assert.equal(destroyed.at(-1), lent, 'its targets destroyed')
 })

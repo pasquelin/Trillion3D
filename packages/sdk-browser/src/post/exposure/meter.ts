@@ -118,6 +118,7 @@ function createMeterUpdate(
       read.local = 1
       read.holds++
     },
+    show,
     logLuma: measure.logLuma,
     dispose: measure.dispose,
   }
@@ -144,7 +145,12 @@ function createMeterUpdate(
 export function createExposureMeter(device: GPUDevice) {
   const buffers = createMeterBuffers(device)
   const { read, ring } = createMeterReadback(device)
-  const { run, encode, hold, dispose, logLuma } = createMeterUpdate(device, buffers, ring, read)
+  const { run, encode, hold, show, dispose, logLuma } = createMeterUpdate(
+    device,
+    buffers,
+    ring,
+    read,
+  )
   return joined({
     /** The exposure the last readback brought, 0 until one has. */
     get last() {
@@ -172,6 +178,9 @@ export function createExposureMeter(device: GPUDevice) {
       mask: ExposureMeterMaskImage | undefined,
     ) => runChanged(run, settings, curve, mask),
     encode,
+    /** The exposure the buffer holds over its pre-exposure copied into `view` at byte `at`, nothing measured nor read
+     *  back: a reference's samples, shown at the exposure their first was (`ViewOverrides.mean`). */
+    show,
     /** The exposure the engine holds, `held`, written for the image (`createMeterUpdate`): `last`,
      *  the one asked and the local mean set at once. */
     hold,
