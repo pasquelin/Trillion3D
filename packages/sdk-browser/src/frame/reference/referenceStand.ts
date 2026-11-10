@@ -17,14 +17,15 @@ export interface SampleOffset {
  * changes the image.
  */
 export interface ReferenceStand {
-  /** Before a frame of the hold: the exposure jumps to its target at the next image drawn, as at a view cut — the
+  /** Before a frame of the hold: the exposure jumps to its target at the image the frame draws, as at a view cut — the
    *  meter's own jump, which no world's seconds are needed for (`ExposureMeter.jumpNext`); its adaptation, which the
-   *  standing clock never moves on, is asked of no image (`STANDING_ASKS`). */
+   *  standing clock never moves on, is asked of no image (`STANDING_ASKS`). The main view's draws are forced from the
+   *  stand on (`WebgpuTimingState.forced`), so a frame the view would hold still draws its image all the same: the jump
+   *  is metered whether the view already held or not, a meter caught mid-adaptation brought to its target. */
   settleExposure(): void
-  /** After the hold: the exposure it settled is kept for every sample, and the main view's draws are forced
-   *  (`WebgpuTimingState.forced`): each frame draws a new image of the still view, the noise's clock one image on,
-   *  counted from here (`noiseFrame`'s anchor) — the samples meet the noise's indices 1 to N whatever the frames the
-   *  view was held for before. */
+  /** After the hold: the exposure it settled is kept for every sample, each forced frame a new image of the still
+   *  view, the noise's clock one image on, counted from here (`noiseFrame`'s anchor) — the samples meet the noise's
+   *  indices 1 to N whatever the frames the view was held for before. */
   beginSamples(): void
   /** Before a sample's frame: the main view's image is drawn shifted by `offset` pixels, a jitter lent to its render
    *  matrices (`ViewOverrides.jitter`, `taaRenderMatrix`) as the temporal pass's own is; the engine camera, the view's
@@ -48,13 +49,12 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
     jitter = createLentJitter()
   main.overrides = { ...overrides, jitter }
   rt.run.gate.hold.asks = STANDING_ASKS
-  let releaseForced: (() => void) | undefined
+  const releaseForced = rt.timing.forced.ask(1)
   return {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
     beginSamples() {
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
       rt.run.gate.hold.noise.anchor = rt.run.frame
-      releaseForced = rt.timing.forced.ask(1)
     },
     sample({ x, y }) {
       jitter.offset[0] = x
@@ -65,7 +65,7 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
     release() {
       rt.run.gate.hold.asks = ALL_ASKS
       main.overrides = overrides
-      releaseForced?.()
+      releaseForced()
     },
   }
 }

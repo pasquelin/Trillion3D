@@ -93,12 +93,22 @@ test('the hold asks no term nor work owed to a clock while the stand lasts', () 
   assert.equal(rt.run.gate.hold.asks, ALL_ASKS)
 })
 
-test('the exposure jumps at each frame of the hold, is kept from the samples on, the samples’ draws forced until the release and their noise counted from their start', () => {
+test('a meter caught mid-adaptation at a view already held is brought to its target: the hold’s first frame draws its image, forced, and meters the jump', () => {
+  const { rt, jumps } = runtime()
+  assert.equal(rt.timing.forced.every, NEVER, 'a view held still draws no image of itself')
+  const stand = standReference(rt)
+  stand.settleExposure()
+  assert.equal(rt.timing.forced.every, 1, 'the frame the view would hold is drawn')
+  assert.deepEqual(jumps, [[true, undefined]], 'and its exposure jumps to its target')
+  stand.release()
+  assert.equal(rt.timing.forced.every, NEVER)
+})
+
+test('the exposure jumps at each frame of the hold, is kept from the samples on, the draws forced until the release and the samples’ noise counted from their start', () => {
   const { rt, jumps } = runtime()
   const stand = standReference(rt)
   stand.settleExposure()
   stand.settleExposure()
-  assert.equal(rt.timing.forced.every, NEVER, 'no draw forced while the view holds')
   stand.beginSamples()
   assert.deepEqual(jumps, [
     [true, undefined],

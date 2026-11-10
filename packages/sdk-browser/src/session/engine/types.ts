@@ -185,8 +185,8 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
    *  flush read when it is still current. */
   capture(): Promise<Uint8Array>
   /** Stands the main view for a reference capture until its release (`../../frame/reference/referenceStand.ts`): render scale
-   *  1, no temporal antialiasing, the hold asking no term owed to a clock, the exposure settled then kept, each sample's
-   *  offset a jitter lent to the render matrices and its frame a forced draw. */
+   *  1, no temporal antialiasing, the hold asking no term owed to a clock, its draws forced, the exposure settled then
+   *  kept, each sample's offset a jitter lent to the render matrices. */
   standReference(): import('../../frame/reference/referenceStand.ts').ReferenceStand
   /** The composed image of `camera` at a size of its own, drawn aside: nothing is presented. */
   captureColorView(camera: ViewCamera, size: ViewSize): Promise<Uint8Array>
