@@ -55,6 +55,14 @@ export class ParticlePool {
   /** The emitter's place now and its turn, a unit quaternion `x, y, z, w` (`place`). */
   readonly origin = new Float64Array(3)
   readonly orientation = Float64Array.of(0, 0, 0, 1)
+  /** Where the emitter stood at the world's previous frame, and the effect's seconds since (the
+   *  world's, times `timeScale`): a world-space pool's births of an image spread from there to
+   *  where it stands, and take their share of its velocity over them (`inheritVelocity`). Kept at
+   *  every frame, whether the pool steps or not (`advance`): a move between two frames — the page's
+   *  before the world's frame, or while the world idles — is a jump, spreading nothing and lending
+   *  no velocity; one in a frame's hook is the emitter's motion. */
+  readonly stood: Float64Array
+  span = 0
   /** What its particles are born with and moved by, as the emitter resolved it (`ParticleEmitter`):
    *  `revision` counts its changes of what the pool's words on the GPU hold, which the renderer
    *  writes them again at; the rest it reads at every image. */
@@ -109,6 +117,7 @@ export class ParticlePool {
     this.spawn = spawn
     this.place(origin, orientation)
     this.anchor = Float64Array.from(this.origin)
+    this.stood = Float64Array.from(this.origin)
     this.ahead = spawn.warmup ?? 0
   }
 
@@ -158,11 +167,14 @@ export class ParticlePool {
     return !!paused || timeScale === 0 || (this.culled && cull?.reaction === 'pause')
   }
 
-  /** Adds `seconds` of the world, times `timeScale` (Niagara's time dilation), to the time the next
-   *  step takes; a pool that does not move, or whose clock stands, lets them pass untaken, so a held
+  /** A frame of the world `seconds` long begins: where the emitter stands is kept (`stood`), and
+   *  the seconds times `timeScale` (Niagara's time dilation) are added to the time the next step
+   *  takes; a pool that does not move, or whose clock stands, lets them pass untaken, so a held
    *  image's time never flings the next newborn particles. */
   advance(seconds: number) {
-    if (this.moving && !this.stands) this.pending += seconds * (this.spawn.timeScale ?? 1)
+    this.stood.set(this.origin)
+    this.span = seconds * (this.spawn.timeScale ?? 1)
+    if (this.moving && !this.stands) this.pending += this.span
   }
 
   /** Empties the pool (Niagara's reset): its particles gone, its births numbered from 0 again and

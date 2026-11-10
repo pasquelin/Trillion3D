@@ -45,8 +45,11 @@ fire.dispose() // its particles go with it
 `origin` and `orientation` (a unit quaternion) are the emitter's place and turn — numbers in any
 array, or an actor's `position` and `quaternion` as they are —; its shape, its cone and the places
 of its forces turn with it. In `space: 'world'` (the default) particles stay
-where they were born: a moving emitter's births of an image are spread along the way it went, so a
-trail is continuous; `inheritVelocity` gives them a share of the emitter's own velocity. In
+where they were born: a moving emitter's births of an image are spread along the way it went since
+the world's previous frame, so a trail is continuous; `inheritVelocity` gives them a share of the
+emitter's own velocity over that frame. A move made in a frame's hook (`world.beforeFrame`) is the
+emitter's motion; one made between two frames — before the frame, or while the world idles — is a
+jump, which spreads nothing and lends no velocity. In
 `space: 'local'` they live in the emitter's frame and move and turn with it. A world-space pool's
 positions are kept from where it was made, so a pool ten kilometres out still moves by fractions of
 a millimetre.

@@ -34,7 +34,8 @@ function vector(floats: Float32Array, pool: ParticlePool, v: readonly number[], 
  * The step uniform, the WGSL `Step` (`stepLayout.ts`), of one of `pool`'s steps, written into
  * `target` from word `base`, nothing allocated: the ring's births and the time; for a world-space
  * pool, where the emitter stood and stands from the pool's anchor, its turn, the share of its
- * velocity a newborn takes, the acceleration and the wind as they are; for a local-space pool, the
+ * velocity over the frame (`ParticlePool.span`) a newborn takes, the acceleration and the wind as
+ * they are; for a local-space pool, the
  * emitter at zero, unturned, inheriting nothing, the acceleration and the wind turned into its
  * frame; and the curl noise's drift by the step's clock, in lattice cells, wrapped by the lattice's
  * period. `groups`, the births' workgroups `bound` folds; `sight`, a colliding pool's view.
@@ -58,7 +59,8 @@ export function writeStepWords(
   uints[base + at.groups] = groups
   uints[base + at.born] = step.born >>> 0
   uints[base + at.seed] = pool.seed
-  const share = world && step.dt > 0 ? (spawn.inheritVelocity ?? 0) / step.dt : 0
+  // The emitter's velocity over the frame's seconds, not over the step's, clamped after a stall.
+  const share = world && pool.span > 0 ? (spawn.inheritVelocity ?? 0) / pool.span : 0
   for (let c = 0; c < 3; c++) {
     floats[base + at.stood + c] = world ? step.from[c] - anchor[c] : 0
     floats[base + at.stands + c] = world ? origin[c] - anchor[c] : 0
