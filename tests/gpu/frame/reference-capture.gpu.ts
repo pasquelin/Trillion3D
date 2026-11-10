@@ -1,7 +1,7 @@
 // The reference capture on the device (`referenceCapture.ts`), on generated scenes drawn by
 // `createWorld` (`referenceCapturePage.ts`): two captures of one still lit view are 0 px apart; each
 // sample is a new image of the still view, its noise one index on, the camera and the view's revision
-// those of the held view; one ray a soft shadow is smoother in the reference than in one frame; a flat
+// those of the held view; one ray a soft shadow is smoother in the reference than in its samples; a flat
 // wall is the same at one sample and at sixteen; the effect chain is drawn and one exposure serves
 // the image; an edge is drawn at its coverage; the mode off, a frame's draws, dispatches and targets
 // are a world's that never had the option, and a capture leaves none behind.
@@ -39,21 +39,23 @@ async function point(name: string) {
   return got as Record<string, never>
 }
 
-test('two reference captures of one still lit view are 0 px apart', async () => {
+test('two reference captures of one still lit view, each world opened afresh, are 0 px apart', async () => {
   const { held, apart } = await point('twice')
-  assert.ok(held, 'the lit view holds')
+  assert.deepEqual(held, [true, true], 'the lit view holds')
   assert.equal(apart, 0)
 })
 
-test('each sample is a new image, its noise one index on; one ray a soft shadow is smoother in the reference than in one frame', async () => {
-  const { samples, roughness, band } = await point('samples')
+test('each sample is a new image, its noise one index on; one ray a soft shadow is smoother in the reference than in its samples', async () => {
+  const { samples, roughness, band, spread, reads } = await point('samples')
   const drawn = samples as { noise: number; verdict: string }[]
   assert.equal(drawn.length, 16, 'one new image a sample')
   assert.equal(new Set(drawn.map((s) => s.noise)).size, 16, 'a noise index of its own each')
   for (const { verdict } of drawn) assert.ok(['drawn', 'noiseFinal'].includes(verdict), verdict)
   assert.ok(band > 20, `a penumbra of ${band} pixels`)
-  const { one, reference } = roughness as { one: number; reference: number }
-  assert.ok(reference < one, `the reference ${reference} smoother than one frame ${one}`)
+  assert.equal(reads, 16, 'each sample read back')
+  console.log(`the penumbra moves ${spread} a pixel from sample to sample`)
+  const { samples: frame, reference } = roughness as { samples: number; reference: number }
+  assert.ok(reference < frame, `the reference ${reference} smoother than one frame ${frame}`)
 })
 
 test('no pass sees motion while the samples draw, and a flat wall is the same at one sample and at sixteen', async () => {
