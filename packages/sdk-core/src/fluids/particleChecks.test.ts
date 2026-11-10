@@ -26,6 +26,9 @@ test('the spawn’s own fields are refused by name', () => {
   refused({ blend: 'alpha' as 'additive' }, 'PARTICLE_BLEND')
   refused({ size: [0, 1] }, 'PARTICLE_SIZE')
   refused({ softness: 0 }, 'PARTICLE_SIZE')
+  refused({ size: Infinity }, 'PARTICLE_SIZE')
+  refused({ size: [0.1, Infinity] }, 'PARTICLE_SIZE')
+  refused({ softness: Infinity }, 'PARTICLE_SIZE')
 })
 
 test('a place, a look and a colour are refused by name', () => {
