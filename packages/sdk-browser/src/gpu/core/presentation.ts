@@ -21,15 +21,16 @@ function configureCanvas(
   })
 }
 
-/** Whether `place` is where `at` names, number by number: none, the whole canvas. */
-const samePlace = (place: PresentRect, placed: boolean, at: PresentRect | undefined) =>
+/** Whether an image held at `rect` — over the whole canvas where `inRect` is false — is where `at`
+ *  names, number by number: none, the whole canvas. */
+const sameRect = (rect: PresentRect, inRect: boolean, at: PresentRect | undefined) =>
   at
-    ? placed &&
-      place.x === at.x &&
-      place.y === at.y &&
-      place.width === at.width &&
-      place.height === at.height
-    : !placed
+    ? inRect &&
+      rect.x === at.x &&
+      rect.y === at.y &&
+      rect.width === at.width &&
+      rect.height === at.height
+    : !inRect
 
 /** What a presenter knows of its canvas: whether it is configured — at once, or at the first
  *  present for a canvas that keeps a closed session's image —, the image the canvas holds at its
@@ -46,9 +47,9 @@ function canvasHold(
     heldImage: GPUTexture | undefined,
     heldWidth = 0,
     heldHeight = 0,
-    placed = false,
+    inRect = false,
     shown: GPUTexture | undefined
-  const place: PresentRect = { x: 0, y: 0, width: 0, height: 0 }
+  const rect: PresentRect = { x: 0, y: 0, width: 0, height: 0 }
   const forget = () => void (heldImage = undefined)
   const configure = () => {
     if (configured) return
@@ -80,8 +81,8 @@ function canvasHold(
       heldImage = image
       heldWidth = width
       heldHeight = height
-      placed = !!at
-      if (at) Object.assign(place, at)
+      inRect = !!at
+      if (at) Object.assign(rect, at)
     },
     /** Whether the canvas still shows `image` as `composed` drew it: whole at `width` × `height` and
      *  at that size, or at `at` of a canvas at the size asked of it (`drawingSize`). */
@@ -95,7 +96,7 @@ function canvasHold(
         heldHeight === down &&
         canvas.width === across &&
         canvas.height === down &&
-        samePlace(place, placed, at)
+        sameRect(rect, inRect, at)
       )
     },
     /** Nothing shown any more. */

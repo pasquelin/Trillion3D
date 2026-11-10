@@ -274,21 +274,26 @@ export interface ExplorerRuleApi {
  *  forgotten or written in place draws the views again (`Engine.refreshLightPictures`): no setting is written, nothing of the lights is
  *  read again. */
 function pictureWriters({ check, context, engine }: Inputs) {
-  /** Draws the views again where `write` moved the pictures' version. */
-  const drawn = (write: (images: RectLightImages) => void) => {
-    const images = (context.rectLightImages ??= createRectLightImages()),
-      version = images.version
-    write(images)
+  /** Draws the views again where the pictures' version moved from `version`: a write that changed nothing — the same image, an
+   *  id no picture is registered under — draws nothing. */
+  const drawn = (images: RectLightImages, version: number) => {
     if (images.version !== version) engine.refreshLightPictures()
   }
   return {
     setRectLightTexture(id: string, image: HostImage | null) {
       check()
-      drawn((images) => images.set(id, image))
+      const images = (context.rectLightImages ??= createRectLightImages()),
+        version = images.version
+      images.set(id, image)
+      drawn(images, version)
     },
     refreshRectLightTexture(id: string) {
       check()
-      drawn((images) => images.refresh(id))
+      const images = context.rectLightImages
+      if (!images) return
+      const version = images.version
+      images.refresh(id)
+      drawn(images, version)
     },
   }
 }

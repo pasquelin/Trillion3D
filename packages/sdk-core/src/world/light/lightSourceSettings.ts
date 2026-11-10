@@ -60,7 +60,7 @@ function holdPicture(light: Light, texture: Texture | null | undefined) {
 }
 
 /** The picture `light` holds was written in place: its world hands the picture again, the light's record as it was
- *  (`SceneLink.picture`); a link that tells pictures apart from nothing else is told the light changed. */
+ *  (`SceneLink.picture`); a link that hears no picture apart is told the light changed. */
 function pictureWritten(light: Light) {
   const link = light._link
   if (link?.picture) link.picture(light)
