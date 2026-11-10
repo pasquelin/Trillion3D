@@ -12,8 +12,11 @@
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 
 #include <cstdint>
+#include <vector>
 
 namespace trillion {
+
+struct Slot;
 
 /// The height field an ADD's data words describe (`words` of them), scaled by `scale`; null for
 /// data of another length, or a shape Jolt refuses.
@@ -42,5 +45,18 @@ float restitutionAt(const JPH::Body &body, const JPH::SubShapeID &id);
 bool castRayPastHoles(const JPH::NarrowPhaseQuery &query, const JPH::RRayCast &ray,
                       JPH::RayCastResult &hit, const JPH::ObjectLayerFilter &blocks,
                       const JPH::BodyFilter &ignored);
+
+/// A body a height write may bury (`terrainLift.cpp`): its bounds and the highest ground under
+/// them before the write, in the field's frame.
+struct Buried {
+  JPH::BodyID id;
+  JPH::AABox bounds;
+  float ground;
+};
+/// The dynamic bodies standing on or over samples `[x, x + width) × [z, z + depth)` of the height
+/// field body of `slot`, below `top` (metres in its frame), before a write there.
+std::vector<Buried> overGround(const Slot &slot, uint32_t x, uint32_t z, uint32_t width, uint32_t depth, float top);
+/// Each of `over` the written ground rose above, moved up by what it rose under it and woken.
+void liftBuried(const Slot &slot, const std::vector<Buried> &over);
 
 }  // namespace trillion

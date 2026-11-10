@@ -17,6 +17,7 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <vector>
 
@@ -163,6 +164,33 @@ bool writeMaterials(HeightFieldShape &field, uint32_t x, uint32_t z, uint32_t wi
   return field.SetMaterials(x, z, width, depth, ranks.data(), intptr_t(width), nullptr, *world().temp);
 }
 
+/// `written` into the height field `field` of body `id` (slot `slot`): in place where the field
+/// holds the heights, else made again over them; the bodies the raised ground would bury lifted
+/// onto it (`liftBuried`). False for a field Jolt refuses.
+bool writeField(HeightFieldShape &field, BodyID id, const Slot &slot, const Written &written) {
+  const float scaleY = slot.fieldScale.y;
+  float top = -FLT_MAX;
+  for (uint32_t j = 0; j < written.depth; ++j)
+    for (uint32_t i = 0; i < written.width; ++i) {
+      const float h = written.at(i, j, scaleY);
+      if (h != HeightFieldShapeConstants::cNoCollisionValue) top = std::max(top, h);
+    }
+  const std::vector<Buried> over =
+      top > -FLT_MAX ? overGround(slot, written.x, written.z, written.width, written.depth, top) : std::vector<Buried>();
+  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+  const Vec3 centre = field.GetCenterOfMass();
+  if (writeHeights(field, written, scaleY)) {
+    bodies.NotifyShapeChanged(id, centre, false, EActivation::DontActivate);
+  } else {
+    // Past what the field holds: made again over its heights now, as an ADD of them would be.
+    RefConst<Shape> remade = remadeField(field, slot, written);
+    if (!remade) return false;
+    bodies.SetShape(id, remade, false, EActivation::DontActivate);
+  }
+  liftBuried(slot, over);
+  return true;
+}
+
 }  // namespace
 
 RefConst<Shape> heightFieldShape(const uint32_t *data, uint32_t words, Vec3 scale) {
@@ -193,18 +221,13 @@ bool heightFieldCommand(const uint32_t *w) {
   const uint32_t what = w[2], quads = what == HEIGHT_FIELD_HEIGHTS ? slot.fieldSamples : slot.fieldSamples - 1;
   if (written.x + written.width > quads || written.z + written.depth > quads) return (world().error = BAD_COMMAND, false);
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
-  const Vec3 centre = field->GetCenterOfMass();
-  if (what != HEIGHT_FIELD_HEIGHTS) {
+  if (what == HEIGHT_FIELD_HEIGHTS) {
+    if (!writeField(*field, id, slot, written)) return (world().error = BAD_COMMAND, false);
+  } else {
+    const Vec3 centre = field->GetCenterOfMass();
     if (!writeMaterials(*field, written.x, written.z, written.width, written.depth, written.values))
       return (world().error = BAD_COMMAND, false);
     bodies.NotifyShapeChanged(id, centre, false, EActivation::DontActivate);
-  } else if (writeHeights(*field, written, slot.fieldScale.y)) {
-    bodies.NotifyShapeChanged(id, centre, false, EActivation::DontActivate);
-  } else {
-    // Past what the field holds: made again over its heights now, as an ADD of them would be.
-    RefConst<Shape> remade = remadeField(*field, slot, written);
-    if (!remade) return (world().error = BAD_COMMAND, false);
-    bodies.SetShape(id, remade, false, EActivation::DontActivate);
   }
   // The contacts on the old ground are measured again, and the bodies resting on it wake.
   bodies.InvalidateContactCache(id);
