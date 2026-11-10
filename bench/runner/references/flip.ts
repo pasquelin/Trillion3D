@@ -175,7 +175,7 @@ function filteredLab([yy, cx, cz]: Planes, p: number, out: Float64Array) {
 
 /** The per-pixel LDR-FLIP error of `test` against `reference`, both sRGB RGBA8 of `w × h`, in
  *  [0, 1]; alpha is not read. */
-export function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: number) {
+function flipMap(reference: Uint8Array, test: Uint8Array, w: number, h: number) {
   const n = w * h,
     ref = opponent(reference, n),
     tst = opponent(test, n)
