@@ -52,12 +52,8 @@ export function tracedRaysFit(
 ) {
   const most = storageBufferCap(limits)
   const shadows = lightTiles > 0 ? Object.values(tracedShadowWords(lightTiles, format)) : []
-  return shadows.every((words) => words * 4 <= most) && sceneTraceFits(limits, scene)
+  return [...shadows, ...Object.values(scene)].every((words) => words * 4 <= most)
 }
-
-/** Whether every buffer of the scene trace `scene` binds whole on a device of `limits`. */
-export const sceneTraceFits = (limits: BufferLimits, scene: SceneTraceWords) =>
-  Object.values(scene).every((words) => words * 4 <= storageBufferCap(limits))
 
 /** What the lighting's resources and programs are made for. */
 export interface LightingShape {

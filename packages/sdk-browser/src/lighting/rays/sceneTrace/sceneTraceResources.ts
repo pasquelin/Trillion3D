@@ -7,6 +7,7 @@ import { ensureSet, type HeldSet } from '../../../gpu/core/heldTextures.ts'
 import type { ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import type { DagReadTables } from '../../../geometry/dag/shader/bindings.ts'
+import { storageBufferCap } from '../../../session/memory/pools.ts'
 import {
   TRACED_MATERIAL_AT,
   TRACED_MATERIAL_WORDS,
@@ -370,12 +371,43 @@ function materialsWriter(
   }
 }
 
+/** The record of each of `roots` in `file`, written into `record` (left `NO_INDEX` for one the file holds none of): a placement of
+ *  the world DAG is the world's record by its bit, its instance — the world DAG's placements in the cut's order — under it, one the
+ *  table has no room for in its cells' words left out. Returns the ranks of the world DAG's placements written. */
+function placementRecords(
+  file: RayTracing,
+  shape: TableShape,
+  roots: readonly TracedRoot[],
+  record: Uint32Array,
+) {
+  let instance = 0
+  const worldRanks: number[] = []
+  roots.forEach((root, rank) => {
+    if (isWorldRoot(root)) {
+      if (file.world !== undefined && instance < shape.instances) {
+        record[rank] = (SCENE_TRACE_WORLD_BIT | instance) >>> 0
+        worldRanks.push(rank)
+      }
+      instance++
+      return
+    }
+    const held =
+      root.mesh === undefined || root.primitive === undefined
+        ? undefined
+        : file.byPrimitive.get(root.mesh)?.get(root.primitive)
+    if (held !== undefined) record[rank] = held
+  })
+  return worldRanks
+}
+
 /** The table from a placement to its record, in `table` after what the file sizes, with room for `shape.placements`
  *  placements, then the cells' words: `sync` brings them level with the cut's roots and its world, `placements` is the count
  *  it was last written for. The material words of the placements and of the HLOD actors (`file.actorRanks`) are written with it. */
 function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, shape: TableShape) {
-  const { byPrimitive } = file,
-    { placementWord, cellsWord, cullWord, worldWord, materialWord, actorWord } = tableAt(file, shape)
+  const { placementWord, cellsWord, cullWord, worldWord, materialWord, actorWord } = tableAt(
+    file,
+    shape,
+  )
   const writeCells = cellWordsWriter(device, table, cellsWord, shape)
   let revision = ++cutoutEpoch
   const bump = () => {
@@ -424,25 +456,7 @@ function placementTable(device: GPUDevice, file: RayTracing, table: GPUBuffer, s
       synced = roots.length
       if (scratch.length < synced) scratch = new Uint32Array(synced)
       const record = scratch.subarray(0, synced).fill(NO_INDEX)
-      // A placement of the world DAG is the world's record by its bit, its instance — the world DAG's placements in the
-      // cut's order — under it; one the table has no room for in its cells' words is left out.
-      let instance = 0
-      const worldRanks: number[] = []
-      roots.forEach((root, rank) => {
-        if (isWorldRoot(root)) {
-          if (file.world !== undefined && instance < shape.instances) {
-            record[rank] = (SCENE_TRACE_WORLD_BIT | instance) >>> 0
-            worldRanks.push(rank)
-          }
-          instance++
-          return
-        }
-        const held =
-          root.mesh === undefined || root.primitive === undefined
-            ? undefined
-            : byPrimitive.get(root.mesh)?.get(root.primitive)
-        if (held !== undefined) record[rank] = held
-      })
+      const worldRanks = placementRecords(file, shape, roots, record)
       device.queue.writeBuffer(table, placementWord * 4, record)
       worlds = worldRanks.length
       if (worlds > 0) device.queue.writeBuffer(table, worldWord * 4, new Uint32Array(worldRanks))
@@ -607,7 +621,8 @@ export type SceneTrace = ReturnType<typeof makeSceneTrace> & ReturnType<typeof a
 /**
  * The scene trace of `file` for `placements` placements and the cut's `world`: `held` where it is for that file and has
  * room for as many — a cut that shrinks keeps the room it had —, else made, `held` given back — where the device's budget
- * leaves room (`ledgerAdmitted`); none where it does not, with the reason. The trace is made over `maskHold`, which its owner keeps from one trace to the next and drops itself (`MaskHold.dispose`): the trace never makes one.
+ * leaves room (`ledgerAdmitted`); none where it does not, nor where a buffer of it would not bind whole on the device
+ * (`storageBufferCap`), with the reason. The trace is made over `maskHold`, which its owner keeps from one trace to the next and drops itself (`MaskHold.dispose`): the trace never makes one.
  */
 export function ensureSceneTrace(
   held: SceneTrace | undefined,
@@ -626,6 +641,10 @@ export function ensureSceneTrace(
     return {
       why: `the scene trace's actors name ${file.actorCells} cells, the cut packs ${shape.cells}`,
     }
+  }
+  if (Object.values(words).some((count) => count * 4 > storageBufferCap(device.limits))) {
+    held?.dispose()
+    return { why: "the scene trace's buffers bind past the device's storage limit" }
   }
   const { resources, why } = ensureSet(
     held,
