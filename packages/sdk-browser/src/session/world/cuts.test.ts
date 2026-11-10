@@ -172,3 +172,41 @@ test('an unchanged mesh opened again takes its pages from the store, not from a 
     assert.equal(store.size, 2)
   })
 })
+
+// A world disposed while a read of its table awaits, at whatever turn of that read, a session holding
+// the resource or not: no page the world cut outlives it, its levels with it, and nothing is cut after
+// it (#1286). Where the read cut anew the content the world let go, or wore what it awaited: a
+// resource no world releases, its pages served for ever.
+test('a read awaiting when its world is disposed cuts nothing and wears nothing: no page outlives it', async (t) => {
+  const page = t.mock.method(served, 'page')
+  const paint = material.meshStandard()
+  for (const held of [false, true])
+    for (let turns = 0; turns < 24; turns++) {
+      const cuts = createWorldCuts()
+      const shape = geometry.sphere(1, 16, 12)
+      const first = (await cuts.of(object.mesh(shape, paint)))!
+      cuts.hold(first, held)
+      const late = cuts.of(object.mesh(shape, paint))
+      for (let turn = 0; turn < turns; turn++) await Promise.resolve()
+      cuts.dispose()
+      await late
+      await cuts.refined()
+      cuts.hold(first, false) // the session closes
+      assert.equal(cuts.counts.cuts, 1, 'nothing cut after the world')
+    }
+  for (const { result } of page.mock.calls) await assert.rejects(served.read(result!.url))
+})
+
+// The dynamic path alike: a declared dynamic mesh whose cut lands after its world is gone serves
+// no page.
+test('a dynamic cut landing after its world is disposed serves no page', async (t) => {
+  const page = t.mock.method(served, 'page')
+  const cuts = createWorldCuts()
+  const sheet = geometry.plane(1, 1, 3, 3)
+  sheet.usage = 'dynamic'
+  const late = cuts.of(object.mesh(sheet, material.meshStandard()))
+  cuts.dispose()
+  // Compared, never inspected: a resource printed whole is no failure message.
+  assert.ok((await late) === null, 'it wears nothing')
+  assert.equal(page.mock.callCount(), 0, 'no page served')
+})
