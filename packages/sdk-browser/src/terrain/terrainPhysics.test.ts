@@ -1,5 +1,6 @@
 // A terrain in the module: bodies rest on its height fields, fall through its holes, slide by the
-// material of the layer painted under them; a ray passes its holes; a write wakes what rests on it.
+// material of the layer painted under them; a ray and the character pass its holes; a write wakes
+// what rests on it.
 // Needs the module built with `terrain.cpp` (layout 25).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -8,6 +9,13 @@ import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
 import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { jointRig, type Rig } from '../physics/joints/joints.fixture.ts'
 import { createSessionHost } from '../physics/session/sessionHost.ts'
+import { standCharacter, startModule } from '../physics/module.fixture.ts'
+import { body } from '../physics/records.fixture.ts'
+import { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
+import { HEIGHT_FIELD_HOLE } from '../../../sdk-core/src/physics/layout.ts'
+import { PHYSICS_STEP } from '../../../sdk-core/src/physics/options.ts'
+import { resolveShape } from '../../../sdk-core/src/physics/shape.ts'
+import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { bareTerrain } from './terrainFrame.fixture.ts'
 import { stateOf, type Terrain } from './terrain.ts'
 
@@ -106,4 +114,43 @@ test('a hole written under a resting cube lets it fall', async () => {
   terrain.writeHoles({ x: 21, z: 21, width: 6, depth: 6 }, new Array(36).fill(1))
   rig.run(120)
   assert.ok(height(rig, cube) < 0, `fell to ${height(rig, cube)}`)
+})
+
+/** The height of the character's feet after a second standing still at `feet` on a flat field
+ *  20 m a side at y 0, its quads 12..15 along x and 8..11 along z a hole (x 2 to 6, z −2 to 2). */
+async function characterAfterASecond(feet: number[]) {
+  const jolt = await startModule()
+  const writer = new CommandWriter()
+  writer.gravity([0, -9.81, 0])
+  const quadMaterials = new Uint8Array(20 * 20)
+  for (let j = 8; j < 12; j++)
+    for (let i = 12; i < 16; i++) quadMaterials[j * 20 + i] = HEIGHT_FIELD_HOLE
+  const field = resolveShape(new Geometry(), { x: 1, y: 1, z: 1 }, 'static', {
+    type: 'heightField',
+    sampleCount: 21,
+    quad: 1,
+    heights: new Float32Array(21 * 21),
+    quadMaterials,
+  })
+  writer.add({
+    ...body(0, 0, 0, 0),
+    position: [-10, 0, -10],
+    shape: field.shape,
+    size: field.size,
+    indices: field.indices,
+  })
+  const driver = standCharacter(jolt, writer.take(), feet)
+  driver.press({ wishX: 0, wishZ: 0 }, 0)
+  for (let t = 0; t < 1; t += PHYSICS_STEP) {
+    jolt.step(driver.command(PHYSICS_STEP, jolt.active() > 0), PHYSICS_STEP)
+    driver.read(jolt.character(), PHYSICS_STEP)
+  }
+  return jolt.character()[2]
+}
+
+test('the character stands on the field, and falls through its hole', async () => {
+  const solid = await characterAfterASecond([-4, 0, 0])
+  assert.ok(Math.abs(solid) < 0.05, `stands at ${solid}`)
+  const holed = await characterAfterASecond([4, 0, 0])
+  assert.ok(holed < -2, `fell to ${holed}`)
 })
