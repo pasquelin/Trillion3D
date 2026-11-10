@@ -4,6 +4,7 @@ import {
   PART_POSE_WORDS,
   RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_PART_WORDS,
+  RAGDOLL_REFLEX_FLOATS,
   RAGDOLL_WORDS,
 } from './ragdollLayout.ts'
 
@@ -34,15 +35,17 @@ export function writeRagdoll(
   writer.put(parts)
 }
 
-/** What ragdoll `id` is asked for: its `mode` (`RAGDOLL_MODE`) and per part `muscle, hold,
- *  kinematic` (`drive`, `RAGDOLL_DRIVE_PART_WORDS` floats a part). */
+/** What ragdoll `id` is asked for: its `mode` (`RAGDOLL_MODE`), then in `drive` its reflexes'
+ *  strengths (`RAGDOLL_REFLEX_FLOATS`) and per part `muscle, hold, kinematic`
+ *  (`RAGDOLL_DRIVE_PART_WORDS` floats a part). */
 export function writeRagdollDrive(
   writer: CommandWriter,
   id: number,
   mode: number,
   drive: Float32Array,
 ) {
-  writer.put(headOf(OP.ragdollDrive, id, mode, drive.length / RAGDOLL_DRIVE_PART_WORDS), drive)
+  const parts = (drive.length - RAGDOLL_REFLEX_FLOATS) / RAGDOLL_DRIVE_PART_WORDS
+  writer.put(headOf(OP.ragdollDrive, id, mode, parts), drive)
 }
 
 /** The animated frame of each part of ragdoll `id` in the world (`poses`, `PART_POSE_WORDS` a

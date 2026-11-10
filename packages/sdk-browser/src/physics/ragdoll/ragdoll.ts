@@ -14,6 +14,7 @@ import {
   boundedControl,
   checkRagdollAsset,
   RAGDOLL_CONTROLS,
+  RAGDOLL_EVENTS,
   RAGDOLL_MODES,
   type RagdollMode,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
@@ -24,7 +25,14 @@ import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import type { Ragdoll, RagdollEvent, RagdollPartControl } from './ragdollTypes.ts'
+import { ReflexControl } from './ragdollReflexes.ts'
+import type {
+  Ragdoll,
+  RagdollEvent,
+  RagdollGetUpClips,
+  RagdollPartControl,
+  RagdollReflexes,
+} from './ragdollTypes.ts'
 
 /** Every ragdoll made and not disposed: what each physics session makes of those in its scene. */
 export const liveRagdolls = new Set<RagdollHandle>()
@@ -80,6 +88,16 @@ function capsuleDistance(part: RagdollPart, at: PartControl, scale: number, poin
   return offset.sub(axis.multiplyScalar(along)).length() - part.radius * scale
 }
 
+/** The status bits of a body at rest: asleep, or at rest after its fall (its reflexes'). */
+const RESTING = RAGDOLL_STATUS.asleep | RAGDOLL_STATUS.rested
+/** The status bits whose rise is told, and the event each tells. */
+const TOLD: readonly (readonly [number, RagdollEvent])[] = [
+  [RAGDOLL_STATUS.stumbling, 'stumbled'],
+  [RAGDOLL_STATUS.lost, 'lostBalance'],
+  [RAGDOLL_STATUS.fallen, 'fallen'],
+  [RAGDOLL_STATUS.braced, 'braced'],
+]
+
 /** Whether `model`'s skeleton has a bone of a rank. */
 function hasBoneOf(model: LoadedModel) {
   const ranks = new Set(model.skeleton.bones.map(({ index }) => index))
@@ -93,7 +111,9 @@ export class RagdollHandle implements Ragdoll {
   #mode: RagdollMode = 'animated'
   #strength: number = RAGDOLL_CONTROLS.strength.default
   #hold: number = RAGDOLL_CONTROLS.hold.default
-  readonly #events = { fallen: createListeners(), settled: createListeners() }
+  readonly #reflexes = new ReflexControl(() => this._asked())
+  readonly #events = new Map(RAGDOLL_EVENTS.map((event) => [event, createListeners()]))
+  getUpClips: RagdollGetUpClips | null = null
   /** Each part's strength and blend. */
   readonly _strengths: Float32Array
   readonly _blends: Float32Array
@@ -155,11 +175,17 @@ export class RagdollHandle implements Ragdoll {
     this.#hold = boundedControl('hold', value)
     this._asked()
   }
+  get reflexes(): ReflexControl {
+    return this.#reflexes
+  }
+  set reflexes(values: Partial<RagdollReflexes>) {
+    this.#reflexes.assign(values)
+  }
   get fallen() {
     return (this._status & RAGDOLL_STATUS.fallen) !== 0
   }
   get settled() {
-    return (this._status & RAGDOLL_STATUS.asleep) !== 0
+    return (this._status & RESTING) !== 0
   }
   get demoted() {
     return this._demoted
@@ -200,8 +226,8 @@ export class RagdollHandle implements Ragdoll {
     this._recover = time
   }
   on(event: RagdollEvent, listener: () => void) {
-    const heard = this.#events[event]
-    if (!heard) throw new RangeError(`A ragdoll tells 'fallen' and 'settled', not ${event}.`)
+    const heard = this.#events.get(event)
+    if (!heard) throw new RangeError(`A ragdoll tells ${RAGDOLL_EVENTS.join(', ')}, not ${event}.`)
     return heard.subscribe(listener)
   }
   setPart(index: number, part: Partial<RagdollPart>) {
@@ -227,11 +253,17 @@ export class RagdollHandle implements Ragdoll {
     this._remakes++
     this.model._link?.collision?.(this.model)
   }
-  /** The simulation told `status`: the events of the bits that rose are told. */
+  /** The simulation told `status`: the events of the bits that rose are told, in the order a fall
+   *  goes; settled once, asleep or at rest. */
   _told(status: number) {
-    const rose = status & ~this._status
+    const was = this._status,
+      rose = status & ~was
     this._status = status
-    if (rose & RAGDOLL_STATUS.fallen) this.#events.fallen.emit()
-    if (rose & RAGDOLL_STATUS.asleep && this.#mode !== 'animated') this.#events.settled.emit()
+    for (let i = 0; i < TOLD.length; i++) if (rose & TOLD[i][0]) this._emit(TOLD[i][1])
+    if (status & RESTING && !(was & RESTING) && this.#mode !== 'animated') this._emit('settled')
+  }
+  /** Tells `event`. */
+  _emit(event: RagdollEvent) {
+    this.#events.get(event)!.emit()
   }
 }

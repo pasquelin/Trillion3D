@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import { advanceMixers } from '../../../../sdk-core/src/world/animation/mixer.ts'
+import { ragdollWorld } from './ragdoll.fixture.ts'
+import { heard, holdClip, shove } from './ragdollReflexes.fixture.ts'
+
+/** A hand's turn each get-up clip holds, told apart by it: the hands move no part. */
+const FACE_UP = [Math.SQRT1_2, 0, 0, Math.SQRT1_2],
+  FACE_DOWN = [0, Math.SQRT1_2, 0, Math.SQRT1_2]
+
+test('settled face down, it gets up by the face-down clip where it lies, then stands active', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  const told = heard(ragdoll)
+  ragdoll.reflexes = { writhe: 0, getUp: 1 }
+  ragdoll.getUpClips = {
+    faceUp: holdClip('handL', FACE_UP, 0.5),
+    faceDown: holdClip('handL', FACE_DOWN, 0.5),
+  }
+  // A frame's clips advance before its physics, as a world's loop runs them.
+  const clips = () => advanceMixers(world.scene, PHYSICS_STEP)
+  world.run(2, clips)
+  ragdoll.mode = 'active'
+  world.run(20, clips)
+  shove(ragdoll, [0, 0, -1], 180)
+  const hand = model.bone('handL')!
+  let rising = -1
+  const lay = ragdoll.parts[0].position.clone()
+  for (let f = 0; f < 600 && rising < 0; f++) {
+    world.run(1, clips)
+    if ((ragdoll.mode as string) === 'animated') rising = f
+    else lay.copy(ragdoll.parts[0].position)
+  }
+  assert.ok(rising >= 0, `it rose (${told})`)
+  assert.deepEqual(
+    told.filter((e) => e !== 'stumbled' && e !== 'braced'),
+    ['lostBalance', 'fallen', 'settled'],
+  )
+  assert.deepEqual(
+    [...hand.quaternion.elements].map((v) => +v.toFixed(5)),
+    FACE_DOWN.map((v) => +v.toFixed(5)),
+    'by the face-down clip',
+  )
+  const off = Math.hypot(model.position.x - lay.x, model.position.z - lay.z)
+  assert.ok(off < 0.02, `its model stands where its pelvis lay (${off.toFixed(3)} m off)`)
+  assert.ok(model.position.z < -0.3, `moved there (${model.position.z.toFixed(2)} m)`)
+  world.run(70, clips)
+  assert.equal(ragdoll.mode, 'active', 'risen, it is active again')
+  assert.equal(told.at(-1), 'gotUp')
+})

@@ -216,8 +216,15 @@ body.mode = 'active' // stands as animated, reacts to hits
 const legs = ['pelvis', 'thigh', 'calf', 'foot']
 for (const part of body.parts) part.blend = legs.includes(part.role) ? 0 : 1
 body.hit(point, { x: 0, y: 0, z: -40 }) // the upper body flinches, the legs walk on
-body.fall() // a plain ragdoll
+body.fall() // limp: it braces and guards its head as it falls
 body.on('settled', () => body.recover(0.5)) // back to the clip, eased
+
+const man = await other.ragdoll()
+man.mode = 'active' // on its feet: it balances, staggers, falls bracing, gets up
+man.getUpClips = { faceUp: clips.upFromBack, faceDown: clips.upFromFront }
+man.on('lostBalance', () => sound.play('oof'))
+man.hit(chest, { x: 0, y: 0, z: -60 }) // steps to catch it; harder, it falls
+man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stagger: 0 } // plain
 ```
 
 | `ragdoll.` | Meaning | Default | Refusal |
@@ -229,8 +236,11 @@ body.on('settled', () => body.recover(0.5)) // back to the clip, eased
 | `parts[i].position`, `.quaternion` | where the part's body stands now (the clip's place when `'animated'`) | — | read only |
 | `part(i)`, `part(role, side?)`, `below(part)` | a part, the parts hanging from it | — | none: `RangeError` |
 | `hit(point, impulse)` | pushes the part nearest `point` (N·s, world); returns it; an `'animated'` part takes none | — | — |
-| `fall()` / `recover(seconds)` | `'limp'` / back to `'animated'`, the drawn pose blended into the clip's, eased, exactly the clip's at the end; where the model stands (move it to `parts[0].position` to get up where it lies) | — / 0.5 s | `seconds` outside 0–60 |
-| `fallen`, `settled`, `on('fallen' \| 'settled', fn)` | root dropped below half its standing height under its target (until back within a quarter, or `'animated'`); every part at rest | — | — |
+| `fall()` / `recover(seconds)` | `'limp'` (its fall's reflexes on unless set to 0; it stays down) / back to `'animated'`, the drawn pose blended into the clip's, eased, exactly the clip's at the end; where the model stands (move it to `parts[0].position` to get up where it lies) | — / 0.5 s | `seconds` outside 0–60 |
+| `reflexes` | `{ balance, brace, protectHead, writhe, getUp, stagger }`, live; set whole, the fields given replace theirs | 1, 1, 1, 0.5, 1, 1 | outside 0–1, a name none: `RangeError` |
+| `getUpClips` | `{ faceUp?, faceDown? }`: the clips `getUp` plays, from their first frame, lying as the body does; none: up in place | `null` | — |
+| `fallen`, `settled` | root dropped below half its standing height under its target (until back within a quarter, or `'animated'`); every part at rest (asleep, or rested after its fall) | — | — |
+| `on(event, fn)` | `'stumbled'` (a step to catch its balance, once a stagger), `'lostBalance'`, `'braced'` (a hand down in the fall), `'fallen'`, `'settled'`, `'gotUp'` | — | other: `RangeError` |
 | `demoted` | let go by the level of detail | — | — |
 | `setPart(i, partial)` | the editor's live edit: the part replaced, the ragdoll made again where it stands | — | as `model.ragdoll` |
 | `dispose()` | out of the physics, bones back to the clip | — | — |
@@ -247,10 +257,28 @@ body.on('settled', () => body.recover(0.5)) // back to the clip, eased
   motion followed, its weight carried by its share). Masses are evened along each chain for stable
   joints (Jolt's `Stabilize`). The module's per-step controller (`RagdollController`, `ragdoll.h`)
   reads the parts and writes motor targets and strengths: the reflexes are controllers of their own.
+- **Reflexes** (`ragdollReflexes.h`, each control law written there; Euphoria's behaviours, which
+  Unreal lacks). The module's controller of the rig runs them each step, before the bodies move,
+  deterministic and allocating nothing; all at 0, the pose follower runs alone, bit for bit and at
+  the cost it had. *Balance* (an `'active'` ragdoll on simulated legs): the linear inverted pendulum
+  over the planted feet — the centre of pressure at the capture point plus its error to the
+  animation's centre, held in the feet's polygon and the hips' reach —, the pose held about the
+  centre of mass, the legs on their ankles by two-bone IK; a *step* lands an ankle at the capture
+  point; past a step's reach, four steps, no foot down, a trunk tilted 60° or a pelvis dropped a
+  third of a leg, the holds let go: `'lostBalance'`, a fall. *Brace*: the chest's ballistic path is
+  cast through the scene; the hands reach the impact beside the shoulders, elbows giving as it
+  comes. *Protect head*: the head's impact first, or a hit on it: hands beside the head, chin
+  down. *Writhe*: lying, a fading swing about the pose it fell in, then relaxed; at rest it is
+  `settled`, face up or down. *Get up* (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at
+  rest is turned and moved so that `getUpClips`' clip of its side, else its animation, lies where
+  its body does, blended in as `recover` does; then `'active'` again, `'gotUp'`. *Stagger*: a hit
+  makes the struck part and those below it yield, the balance stepping to catch the push. A
+  `'limp'` ragdoll runs the fall's alone (brace, protect head, writhe).
 - **Level of detail.** `budget.physics.ragdolls` (8) are simulated at once, the nearest the eye
   within `simulationRange`; the others are `demoted`: `'active'` ones follow the clip kinematically,
-  `'limp'` ones sleep where they lie, until they are among the nearest again. An `'animated'`
-  ragdoll whose clip stands still costs nothing; one whose clip plays costs its kinematic moves.
+  `'limp'` ones sleep where they lie, until they are among the nearest again, running no reflex.
+  An `'animated'` ragdoll whose clip stands still costs nothing; one whose clip plays costs its
+  kinematic moves.
 - **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint })`: each capsule and each joint's
   swing cone on its parent, at each `update()`.
 - **Schema.** `RAGDOLL_SCHEMA` (`trillion3d/llm`): every field of a part and joint, every control,

@@ -13,7 +13,9 @@ import {
   PART_POSE_WORDS,
   RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_MODE,
+  RAGDOLL_REFLEX_FLOATS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { createGetUp, getUpFrame } from './ragdollGetUp.ts'
 import type { RagdollPose } from './ragdollPose.ts'
 import type { RagdollRig } from './ragdollRig.ts'
 import type { RagdollHandle } from './ragdoll.ts'
@@ -53,7 +55,8 @@ export function createMade(
     to: new Float32Array(parts * PART_POSE_WORDS),
     arcs: new Float64Array(parts * 3),
     list: Int32Array.from({ length: parts }, (_, k) => k),
-    drive: new Float32Array(parts * RAGDOLL_DRIVE_PART_WORDS),
+    /** RAGDOLL_DRIVE's floats: the reflexes, then each part's asks. */
+    drive: new Float32Array(RAGDOLL_REFLEX_FLOATS + parts * RAGDOLL_DRIVE_PART_WORDS),
     weights: new Float32Array(parts),
     /** What it last sent: its asks' count and the mode; whether the level of detail lets it go. */
     asked: -1,
@@ -65,14 +68,16 @@ export function createMade(
     recovery: { left: 0, total: 0 },
     drew: false,
     moved: false,
+    /** Its get-up after a fall (`ragdollGetUp.ts`). */
+    getUp: createGetUp(),
   }
 }
 
 /** The key its states are kept under (`createTwoSteps`). */
 export const keyOf = (made: Made) => made.id & BODY_INDEX
 
-/** Writes `made`'s drive in `mode` (`sentMode`) when what it asks or its mode changed: per part its
- *  muscle, hold and whether the animation moves it. */
+/** Writes `made`'s drive in `mode` (`sentMode`) when what it asks or its mode changed: its reflexes,
+ *  then per part its muscle, hold and whether the animation moves it. */
 export function writeDrive(
   made: Made,
   writer: CommandWriter,
@@ -81,8 +86,9 @@ export function writeDrive(
   const { ragdoll, drive } = made
   if (made.asked === ragdoll._asks && made.mode === mode) return
   const { strength, hold } = ragdoll
+  ragdoll.reflexes.writeInto(drive)
   for (let k = 0; k < made.list.length; k++) {
-    const o = k * RAGDOLL_DRIVE_PART_WORDS,
+    const o = RAGDOLL_REFLEX_FLOATS + k * RAGDOLL_DRIVE_PART_WORDS,
       own = ragdoll._strengths[k]
     drive[o] = strength * own
     drive[o + 1] = hold * Math.min(1, own)
@@ -190,10 +196,11 @@ export function showParts(made: Made) {
   }
 }
 
-/** `made`'s frame: its recovery begun, the animation read, its drive and the targets of the frame's
- *  `steps` sent, its bones drawn — a recovery moved on by `seconds` —, its parts shown; whether a
- *  recovery goes on. */
+/** `made`'s frame: its get-up and recovery begun, the animation read, its drive and the targets of
+ *  the frame's `steps` sent, its bones drawn — a recovery moved on by `seconds` —, its parts shown;
+ *  whether a recovery or a get-up goes on. */
 export function frameMade(made: Made, writer: CommandWriter, steps: number, seconds: number) {
+  const gettingUp = getUpFrame(made, seconds)
   beginRecovery(made)
   const moved = made.pose.read(),
     was = made.mode,
@@ -205,5 +212,5 @@ export function frameMade(made: Made, writer: CommandWriter, steps: number, seco
   const shown = moved || made.moved || mode !== was
   const recovering = drawMade(made, moved, seconds)
   if (shown) showParts(made)
-  return recovering
+  return recovering || gettingUp
 }

@@ -15,6 +15,7 @@ import {
   PART_POSE_WORDS,
   RAGDOLL_PART_AT,
   RAGDOLL_PART_WORDS,
+  RAGDOLL_ROLE,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
@@ -89,7 +90,8 @@ function jointOnParent(
 }
 
 /** Part `k`'s RAGDOLL words into `words` (`f` its float view): its body slot `engine`, its capsule
- *  and joint at `scale` from its frame at rest (`frames`, by part), and its frame `now`. */
+ *  and joint at `scale` from its frame at rest (`frames`, by part), its frame `now`, its role and
+ *  side (what the reflexes find it by). */
 function writePart(
   words: Uint32Array,
   f: Float32Array,
@@ -120,6 +122,8 @@ function writePart(
   f.set([...joint.twistAxis, ...joint.planeAxis], o + A.jointOnPart + 3)
   f.set([joint.normalHalfCone, joint.planeHalfCone, joint.twistMin, joint.twistMax], o + A.limits)
   f.set([...self.p, ...self.q], o + A.rest)
+  words[o + A.role] = RAGDOLL_ROLE[part.role]
+  f[o + A.side] = part.side
   f.set(now.subarray(k * PART_POSE_WORDS, (k + 1) * PART_POSE_WORDS), o + A.now)
 }
 

@@ -9,17 +9,55 @@ import type {
   RagdollPart,
   RagdollRole,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-import type { RagdollMode } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
+import type {
+  RAGDOLL_EVENTS,
+  RagdollMode,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
+import type { Clip } from '../../../../sdk-core/src/world/animation/clip.ts'
 import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 
-/** What a ragdoll tells (`Ragdoll.on`): its root dropped below half its standing height under
- *  where the animation holds it (`'fallen'`); every part came to rest while simulated
- *  (`'settled'`). */
-export type RagdollEvent = 'fallen' | 'settled'
+/** What a ragdoll tells (`Ragdoll.on`): a step taken to catch its balance (`'stumbled'`, once a
+ *  stagger), its balance lost (`'lostBalance'`), a hand braced on the ground in its fall
+ *  (`'braced'`), its root dropped below half its standing height under where the animation holds
+ *  it (`'fallen'`), every part at rest while simulated (`'settled'`), and up again after its
+ *  get-up (`'gotUp'`). */
+export type RagdollEvent = (typeof RAGDOLL_EVENTS)[number]
+
+/**
+ * A ragdoll's reflexes, as NaturalMotion's Euphoria gives a body: each a strength from 0 (off) to
+ * 1, several at once, run by the physics each step (`RAGDOLL_SCHEMA.reflexes` says each control
+ * law). All at 0, a ragdoll is driven as plainly as before them, at the same cost.
+ */
+export interface RagdollReflexes {
+  /** `'active'`: keeps its centre of mass over its feet — ankles, hips, then a step to where its
+   *  momentum carries it —; past what a step catches, it loses its balance and falls. Its legs
+   *  simulated (a blend above 0). @defaultValue 1 */
+  balance: number
+  /** Falling: reaches its hands for where it will strike, elbows soft. @defaultValue 1 */
+  brace: number
+  /** Falling head first, or hit on the head: arms beside the head, chin down. @defaultValue 1 */
+  protectHead: number
+  /** Lying after its fall: weak motion about where it fell for up to three seconds, then it
+   *  relaxes. @defaultValue 0.5 */
+  writhe: number
+  /** `'active'`, at rest after a fall of its own: gets up — sooner the stronger — through
+   *  `getUpClips`, else in place, and is `'active'` again. @defaultValue 1 */
+  getUp: number
+  /** A hit makes the part struck and those hanging from it yield, and the balance steps to catch
+   *  the push; a hard hit alone fells it. @defaultValue 1 */
+  stagger: number
+}
+
+/** The clips a ragdoll gets up by (`Ragdoll.getUpClips`), each played once from its first frame,
+ *  which lies as the body does: from lying on its back, and from lying on its front. */
+export interface RagdollGetUpClips {
+  faceUp?: Clip
+  faceDown?: Clip
+}
 
 /** The colours of a ragdoll's guides. */
 export interface RagdollHelperColours {
@@ -80,8 +118,16 @@ export interface Ragdoll {
   strength: number
   /** In `'active'`, how firmly its parts are held at the animation's place in the world: 1 stands
    *  as animated (Unreal's world-space physical animation); 0 leaves the muscles alone, which keep
-   *  its shape but not its balance. From 0 to 1. @defaultValue 1 */
+   *  its shape but not its balance. Its `balance` reflex on, they are held about its own centre of
+   *  mass instead, its feet carrying it. From 0 to 1. @defaultValue 1 */
   hold: number
+  /** Its reflexes, live: `ragdoll.reflexes.balance = 0.5`; set whole, the fields given replace
+   *  theirs (`ragdoll.reflexes = { getUp: 0 }`). Each from 0 to 1, a `RangeError` past it. */
+  get reflexes(): RagdollReflexes
+  set reflexes(values: Partial<RagdollReflexes>)
+  /** The clips its get-up plays, by the side it lies on; `null`, or a side without one, gets up
+   *  in place, its drawn pose blended into its animation. @defaultValue null */
+  getUpClips: RagdollGetUpClips | null
   /** Its parts, by rank. */
   readonly parts: readonly RagdollPartControl[]
   /** The part of rank `index`, or the first of `role` on `side` (any side when left out); throws
@@ -94,7 +140,9 @@ export interface Ragdoll {
    *  part. A part moved by the animation takes none: an `'animated'` ragdoll is set `'active'` or
    *  `'limp'` first. */
   hit(point: XYZLike, impulse: XYZLike): RagdollPartControl
-  /** Lets go: `'limp'`, its muscles slack, every part drawn as its blend asks. */
+  /** Lets go: `'limp'`, its muscles slack, every part drawn as its blend asks — but for its fall's
+   *  reflexes (`brace`, `protectHead`, `writhe`), which set to 0 leave a plain ragdoll. It stays
+   *  down: only an `'active'` one gets up. */
   fall(): void
   /** Back to the animation over `seconds` (`'animated'`): the pose drawn now blends into the
    *  animation's, eased, and is the animation's exactly at the end. Where the model stands: a page
@@ -104,7 +152,7 @@ export interface Ragdoll {
   /** Whether it has fallen (`'fallen'`), until it stands within a quarter of its height again or is
    *  `'animated'`. */
   readonly fallen: boolean
-  /** Whether every part rests (`'settled'`), until one moves again. */
+  /** Whether every part rests (`'settled'`), until one moves again or it gets up. */
   readonly settled: boolean
   /** Whether the physics' level of detail let it go (`world.budget.physics.ragdolls`, beyond
    *  `world.physics.simulationRange`): an `'active'` one is then moved by the animation, a

@@ -1,0 +1,60 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { ragdollWorld } from './ragdoll.fixture.ts'
+import { contactsOver, heard, NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
+import type { Ragdoll } from './ragdollTypes.ts'
+
+/** The ranks of `ragdoll`'s forearms: the humanoid's hands are their tips. */
+const forearms = (ragdoll: Ragdoll) =>
+  ragdoll.parts.filter((p) => p.role === 'lowerArm').map((p) => p.index)
+
+test('falling forward, its hands reach the ground before its chest', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  const told = heard(ragdoll)
+  world.run(2)
+  ragdoll.mode = 'active'
+  world.run(20)
+  shove(ragdoll, [0, 0, -1], 180)
+  const chest = ragdoll.part('chest').index
+  const { first, heights } = contactsOver(world, ragdoll, 150, chest)
+  const hand = Math.min(...forearms(ragdoll).map((k) => first[k]))
+  assert.ok(hand < Infinity, 'a hand reached the ground')
+  assert.ok(hand < first[chest], `the hands touched first (frame ${hand}, chest ${first[chest]})`)
+  assert.ok(
+    first[chest] === Infinity || Math.min(...forearms(ragdoll).map((k) => heights[k])) <= 0.01,
+    'when the chest touches, a hand is down',
+  )
+  assert.ok(told.includes('braced'), `it told it braced (${told})`)
+})
+
+/** The frame the head and the forearms first touch the ground, its model dropped head first with
+ *  its fall's reflexes `protectHead`. */
+async function headFirst(protectHead: number) {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  // Upside down, its head 0.6 m above the ground.
+  model.quaternion.set(0, 0, 1, 0)
+  model.position.y = 2.45
+  ragdoll.reflexes = { ...NO_REFLEXES, protectHead }
+  world.run(2)
+  ragdoll.fall()
+  const { first } = contactsOver(world, ragdoll, 90)
+  return {
+    head: first[ragdoll.part('head').index],
+    hands: Math.min(...forearms(ragdoll).map((k) => first[k])),
+  }
+}
+
+test('a head-first fall keeps the head from striking first when protectHead is on', async () => {
+  const bare = await headFirst(0)
+  assert.ok(
+    bare.head < bare.hands,
+    `unprotected, the head strikes first (${bare.head}, ${bare.hands})`,
+  )
+  const guarded = await headFirst(1)
+  assert.ok(
+    guarded.hands < guarded.head,
+    `guarded, the arms do (${guarded.hands}, ${guarded.head})`,
+  )
+})

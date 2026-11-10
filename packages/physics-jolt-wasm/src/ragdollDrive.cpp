@@ -54,18 +54,25 @@ Vec3 springStep(Vec3 error, Vec3 v, Vec3 follow, float omega, float dt) {
   return (omega * omega * error - damping * (v - follow)) * dt / (1 + damping * dt + omega * omega * dt * dt);
 }
 
-/// Holds `body` toward `part`'s target over a step of `dt`: a spring on its centre of mass and on
-/// its turn, its stiffness the part's hold, the target's own motion followed; the gravity of the
-/// step taken off in proportion.
-void holdBody(Body &body, const RagdollPartState &part, float dt, Vec3 gravity) {
-  float omega = 2 * JPH_PI * HOLD_HZ * part.driveHold;
+/// A part's target in the world over a step: where it stands at the step's end and stood at its
+/// start.
+struct Target {
+  Vec3 at, before;
+  Quat atTurn, beforeTurn;
+};
+
+/// Holds `body` toward `target` over a step of `dt`: a spring on its centre of mass and on its
+/// turn, its stiffness `hold`, the target's own motion followed; the gravity of the step taken off
+/// by `carry`, the share of its weight held.
+void holdBody(Body &body, const Target &target, float hold, float carry, float dt, Vec3 gravity) {
+  float omega = 2 * JPH_PI * HOLD_HZ * hold;
   Vec3 centre = body.GetShape()->GetCenterOfMass();
-  Vec3 target = part.at + part.atTurn * centre, before = part.before + part.beforeTurn * centre;
-  Vec3 error = target - Vec3(body.GetCenterOfMassPosition()), follow = (target - before) / dt;
-  Vec3 turn = (part.atTurn * body.GetRotation().Conjugated()).Normalized().GetAngularVelocity(1.0f);
-  Vec3 spin = (part.atTurn * part.beforeTurn.Conjugated()).Normalized().GetAngularVelocity(dt);
+  Vec3 to = target.at + target.atTurn * centre, before = target.before + target.beforeTurn * centre;
+  Vec3 error = to - Vec3(body.GetCenterOfMassPosition()), follow = (to - before) / dt;
+  Vec3 turn = (target.atTurn * body.GetRotation().Conjugated()).Normalized().GetAngularVelocity(1.0f);
+  Vec3 spin = (target.atTurn * target.beforeTurn.Conjugated()).Normalized().GetAngularVelocity(dt);
   Vec3 v = body.GetLinearVelocity(), w = body.GetAngularVelocity();
-  body.SetLinearVelocityClamped(v + springStep(error, v, follow, omega, dt) - part.driveHold * gravity * dt);
+  body.SetLinearVelocityClamped(v + springStep(error, v, follow, omega, dt) - carry * gravity * dt);
   body.SetAngularVelocityClamped(w + springStep(turn, w, spin, omega, dt));
 }
 
@@ -109,14 +116,21 @@ void applyDrive(Rig &rig, float dt) {
     int joint = rig.settings->GetConstraintIndexForBodyIndex(int(i));
     if (joint >= 0) driveJoint(*static_cast<SwingTwistConstraint *>(rig.ragdoll->GetConstraint(joint)), part, dt);
     if (part.driveKinematic) {
-      if (rig.moving) bodies.MoveKinematic(id, RVec3(part.at), part.atTurn, dt);
+      // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves.
+      if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);
+      else if (rig.moving) bodies.MoveKinematic(id, RVec3(part.at), part.atTurn, dt);
       continue;
     }
     // A target on its way wakes a driven part; one standing still lets it sleep where it holds.
     if (rig.moving && (part.driveMuscle > 0 || part.driveHold > 0)) bodies.ActivateBody(id);
     if (part.driveHold <= 0) continue;
     BodyLockWrite lock(locks, id);
-    if (lock.Succeeded() && lock.GetBody().IsActive()) holdBody(lock.GetBody(), part, dt, gravity);
+    if (!lock.Succeeded() || !lock.GetBody().IsActive()) continue;
+    // The reflexes' aim, else the animation's target, the hold carrying its share of the weight.
+    if (rig.aimed)
+      holdBody(lock.GetBody(), {part.aim, part.aimBefore, part.aimTurn, part.aimBeforeTurn}, part.driveHold, part.carry, dt, gravity);
+    else
+      holdBody(lock.GetBody(), {part.at, part.before, part.atTurn, part.beforeTurn}, part.driveHold, part.driveHold, dt, gravity);
   }
   rig.redrive = false;
   if (rig.moving) --rig.moving;

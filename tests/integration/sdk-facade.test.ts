@@ -217,13 +217,13 @@ test('generated inventory and explicit facade files are current', async () => {
   // a camera, a mesh, a spline mesh, a body, the physics world, a sound and its settings, an audio
   // volume and the listener, per kind (OBJECT_DEFAULTS_SCHEMA, ObjectDefaultsSchema, ObjectDefault,
   // ObjectDefaultsType, JsonValue).
-  // A model's ragdoll names its asset, its parts and joints, their roles and its modes, in both
-  // conditions (RagdollAsset, RagdollPart, RagdollJoint, RagdollRole, RagdollVector, RagdollMode),
-  // and the ragdoll itself, its parts' controls, its options, events and guides' colours, browser
-  // only (Ragdoll, RagdollPartControl, RagdollOptions, RagdollEvent, RagdollHelperColours): types
-  // alone, its code a family of its own. So is a mesh laid along a curve, browser only: the
-  // page's `object` adds `splineMesh` (SplineCalls), and names the node, its points, its axes, its
-  // ground and its options (SplineMesh, SplinePoint, SplineAxis, SplineGround, SplineMeshOptions).
+  // A model's ragdoll names its asset, parts, joints, roles and modes, in both conditions
+  // (RagdollAsset, RagdollPart, RagdollJoint, RagdollRole, RagdollVector, RagdollMode), and the
+  // ragdoll, its parts' controls, options, events, reflexes, get-up clips and guides' colours,
+  // browser only (Ragdoll, RagdollPartControl, RagdollOptions, RagdollEvent, RagdollReflexes,
+  // RagdollGetUpClips, RagdollHelperColours): types alone, its code a family of its own. So is a
+  // spline mesh: the page's `object` adds `splineMesh` (SplineCalls), naming its node, points,
+  // axes, ground, options (SplineMesh, SplinePoint, SplineAxis, SplineGround, SplineMeshOptions).
   // So are the sequencer and the cine camera, browser only: the page's `animation` adds `sequence`
   // and `curve` (SequenceCalls), its `camera` adds `cine` (CineCalls), and they name a sequence,
   // its settings, tracks, sections, events, sound voice, mixer, action and view (Sequence,
@@ -249,7 +249,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
   // A model's cell (ModelCell, browser only); a job's `ragdoll` option (RagdollOption, RagdollWire).
   // A guide's shape handle (GuideShapeHandle); the mesh edges' options and form (MeshEdges*).
-  assert.equal(inventory.exports.length, 1133) // + the animation graph's 14 types, browser only
+  assert.equal(inventory.exports.length, 1135) // + the animation graph's 14 types, browser only
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

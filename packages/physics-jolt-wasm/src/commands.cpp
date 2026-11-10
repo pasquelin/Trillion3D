@@ -139,6 +139,7 @@ void runOnBody(const uint32_t *w, Slot &slot, uint32_t index) {
       break;
     case IMPULSE_AT:
       bodies.AddImpulse(slot.id, vec3(w + 2), RVec3(vec3(w + 5)));
+      if (slot.part) noteRagdollHit(index, vec3(w + 2));
       break;
     case WAKE:
       bodies.ActivateBody(slot.id);

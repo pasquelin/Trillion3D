@@ -130,6 +130,7 @@ bool settle(Rig &rig, const uint32_t *w) {
     TwoBodyConstraintSettings &joint = *rig.settings->mParts[i].mToParent;
     static_cast<SwingTwistConstraintSettings &>(joint).mMaxFrictionTorque = LIMP_FRICTION * rig.parts[i].load;
   }
+  mapReflexBody(rig, w);
   return true;
 }
 
@@ -182,6 +183,7 @@ void placeAll(Rig &rig) {
     bodies.SetLinearAndAngularVelocity(id, Vec3::sZero(), Vec3::sZero());
   }
   rig.left = 0;
+  resetReflexes(rig);
 }
 
 /// Takes the RAGDOLL_DRIVE at `w`: the mode and each part's asks; false when its part count is not
@@ -197,6 +199,7 @@ bool drive(Rig &rig, const uint32_t *w) {
     part.hold = Clamp(f32(p + 1), 0.0f, 1.0f);
     part.kinematic = f32(p + 2) != 0;
   }
+  setReflexes(rig, w, was);
   rig.redrive = rig.fresh = true;
   rig.moving = std::max(rig.moving, 1u);
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
@@ -243,7 +246,7 @@ void measureStatus(Rig &rig) {
   // Fallen past half its standing height, up again within a quarter of it.
   if (drop > 0.5f * rig.stand) fallen = true;
   else if (drop < 0.25f * rig.stand) fallen = false;
-  rig.status = (asleep ? RAGDOLL_STATUS_ASLEEP : 0) | (fallen ? RAGDOLL_STATUS_FALLEN : 0);
+  rig.status = (asleep ? RAGDOLL_STATUS_ASLEEP : 0) | (fallen ? RAGDOLL_STATUS_FALLEN : 0) | rig.reflexes.bits;
 }
 
 /// Writes `rig`'s record; a part gone non-finite writes nothing and takes the ragdoll out after the

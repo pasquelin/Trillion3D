@@ -189,6 +189,9 @@ void writeVehicles();
 bool ragdollCommand(const uint32_t *w, uint32_t &words);
 /// Takes out the ragdoll whose part is in slot `index`, every part with it (`removeBody`).
 void dropRagdollOf(uint32_t index);
+/// The ragdoll whose part is in slot `index` was pushed by `impulse` (N·s, world): its stagger
+/// (`ragdollReflexes.cpp`).
+void noteRagdollHit(uint32_t index, JPH::Vec3 impulse);
 /// Drives each ragdoll's parts for a step of `dt` seconds, before the bodies move.
 void driveRagdolls(float dt);
 /// Writes the ragdolls' state once the bodies have stepped.

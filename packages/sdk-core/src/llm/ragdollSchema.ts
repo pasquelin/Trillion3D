@@ -8,9 +8,12 @@ import type { JsonSchemaProperty } from './types.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
 import {
   RAGDOLL_CONTROLS,
+  RAGDOLL_EVENTS,
   RAGDOLL_MODES,
   RAGDOLL_PART_BOUNDS,
+  RAGDOLL_REFLEXES,
   RAGDOLL_ROLES,
+  type RagdollReflexName,
 } from '../physics/ragdoll/ragdollSpec.ts'
 
 /** Three numbers meaning `description`. */
@@ -36,6 +39,13 @@ const bounded = (
 const control = (name: keyof typeof RAGDOLL_CONTROLS, description: string): JsonSchemaProperty => ({
   type: 'number',
   ...RAGDOLL_CONTROLS[name],
+  description,
+})
+
+/** A reflex of `RAGDOLL_REFLEXES` meaning `description`. */
+const reflex = (name: RagdollReflexName, description: string): JsonSchemaProperty => ({
+  type: 'number',
+  ...RAGDOLL_REFLEXES[name],
   description,
 })
 
@@ -111,7 +121,8 @@ const PART: Record<string, JsonSchemaProperty> = {
 }
 
 /** The schema of a ragdoll: its asset's part and joint, its controls, a part's controls, a
- *  recovery and the physics budget of ragdolls simulated at once. */
+ *  recovery, its reflexes and the clips it gets up by, the events it tells, and the physics budget
+ *  of ragdolls simulated at once. */
 export const RAGDOLL_SCHEMA = {
   part: PART,
   ragdoll: {
@@ -146,6 +157,52 @@ export const RAGDOLL_SCHEMA = {
       'recover',
       'Seconds the drawn pose blends back into the animation over, eased.',
     ),
+  },
+  reflexes: {
+    balance: reflex(
+      'balance',
+      "'active', its legs simulated: keeps the centre of mass over the feet as a linear inverted pendulum — the centre of pressure set at the capture point plus its error to the animation's centre, held within the planted feet's polygon, then the hips' reach (4 cm at 1), the trunk bending away —; past that, a step lands the ankle at the capture point; a step longer than 0.8 leg × balance, four in a row, no foot down, the trunk tilted past 60° or the pelvis dropped a third of a leg lose the balance: it falls.",
+    ),
+    brace: reflex(
+      'brace',
+      "Falling: the impact is predicted along the chest's ballistic path cast through the scene; the hands reach for it beside the shoulders by two-bone IK, shoulders strong, elbows softening as the impact comes so they absorb it.",
+    ),
+    protectHead: reflex(
+      'protectHead',
+      "Falling with the head's predicted impact first, or hit on the head: the hands go beside the head on its impact side, elbows out, and the chin drops toward the chest.",
+    ),
+    writhe: reflex(
+      'writhe',
+      'Lying after the fall: each joint swings weakly about the pose it came to rest in, the motion fading over three seconds × writhe; then it relaxes and tells it is at rest, face up or down.',
+    ),
+    getUp: reflex(
+      'getUp',
+      "'active', at rest after a fall of its own: after (1 − getUp) × 2 s, the model is turned and moved so that the get-up clip of its side (getUpClips), else its animation, lies where its body does, and the pose blends into it; then it is 'active' again.",
+    ),
+    stagger: reflex(
+      'stagger',
+      'A hit makes the part struck and those hanging from it yield — their muscle and hold let go by stagger × the hit over their weight at 2 m/s, fading over 0.4 s —, and the balance steps to catch the push: a small hit staggers, a hard one fells.',
+    ),
+  },
+  getUpClips: {
+    faceUp: {
+      type: 'object',
+      description:
+        'The clip a ragdoll lying on its back gets up by, played once from its first frame, which lies as the body does; none: it gets up in place.',
+    },
+    faceDown: {
+      type: 'object',
+      description:
+        'The clip a ragdoll lying on its front gets up by, played once from its first frame; none: it gets up in place.',
+    },
+  },
+  on: {
+    event: {
+      type: 'string',
+      enum: RAGDOLL_EVENTS,
+      description:
+        "What a ragdoll tells: 'stumbled' a step to catch its balance (once a stagger), 'lostBalance', 'braced' a hand on the ground in its fall, 'fallen' its root below half its standing height, 'settled' every part at rest, 'gotUp' up again after its get-up.",
+    },
   },
   budget: {
     ragdolls: {

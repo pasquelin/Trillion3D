@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 import { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
 import type { RagdollPart } from '../physics/ragdoll/ragdollAsset.ts'
 import {
+  boundedReflex,
   checkRagdollAsset,
   RAGDOLL_CONTROLS,
+  RAGDOLL_EVENTS,
   RAGDOLL_PART_BOUNDS,
+  RAGDOLL_REFLEXES,
 } from '../physics/ragdoll/ragdollSpec.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
 
@@ -86,4 +89,17 @@ test('the schema gives the bounds the runtime refuses past, and the defaults it 
   assert.equal(partControl.strength.maximum, RAGDOLL_CONTROLS.partStrength.maximum)
   assert.equal(recover.seconds.default, RAGDOLL_CONTROLS.recover.default)
   assert.equal(budget.ragdolls.default, DEFAULT_PHYSICS_BUDGET.ragdolls)
+})
+
+test('the schema gives every reflex its bounds and default, every event, the get-up clips', () => {
+  const { reflexes, getUpClips, on } = RAGDOLL_SCHEMA
+  assert.deepEqual(Object.keys(reflexes), Object.keys(RAGDOLL_REFLEXES))
+  for (const [name, bound] of Object.entries(RAGDOLL_REFLEXES)) {
+    const field = reflexes[name as keyof typeof reflexes]
+    assert.deepEqual([field.minimum, field.maximum, field.default], [0, 1, bound.default], name)
+    assert.ok(field.description.length > 60, `${name} says its control law`)
+    assert.throws(() => boundedReflex(name as keyof typeof reflexes, 1.5), RangeError, name)
+  }
+  assert.deepEqual(on.event.enum, RAGDOLL_EVENTS)
+  assert.deepEqual(Object.keys(getUpClips), ['faceUp', 'faceDown'])
 })
