@@ -6,14 +6,11 @@
 
 #include "binding.h"
 #include "layout.h"
-#include "words.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/PhysicsMaterial.h>
-#include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
-#include <Jolt/Physics/Collision/TransformedShape.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 
 #include <algorithm>
@@ -49,9 +46,14 @@ const TerrainMaterial *terrainMaterialOf(const Body &body, const SubShapeID &id)
   return static_cast<const TerrainMaterial *>(material);
 }
 
-/// Metres a sample may stand from the page's height (before the body's scale), whatever its
-/// block's span: a centimetre's tenth.
-constexpr float HEIGHT_ERROR = 0.001f;
+/// Height fields a write made again since the module started (`jolt_field_remakes`): a diagnostic
+/// the tests read, counted, never timed.
+uint32_t fieldRemakes = 0;
+
+/// Metres of room a field is made with above its highest height and below its lowest, before its
+/// scale, at least: its own range where wider. A write within it goes in place; past it the field
+/// is made again (`remadeField`), as the reference's `EditGeomData` resamples its whole field.
+constexpr float FIELD_ROOM = 64.0f;
 
 /// Words of an ADD's height field data for `count` samples a side and `materials` materials.
 uint32_t dataWords(uint32_t count, uint32_t materials) {
@@ -59,26 +61,35 @@ uint32_t dataWords(uint32_t count, uint32_t materials) {
 }
 
 /// A height field of `count` samples a side (`samples`, the page's metres before `scale`), each
-/// quad of `materials[ranks[q]]`: Jolt quantizes its heights over their own range, each block's
-/// bits enough for `HEIGHT_ERROR`; null for a field Jolt refuses.
+/// quad of `materials[ranks[q]]`. Jolt quantizes its heights over the range it is made over, here
+/// its heights' with `FIELD_ROOM` about them — a field of no ground gets one too, its samples kept
+/// where Jolt would keep none —, each block at Jolt's 8 bits a sample, its most: a write in place is
+/// as fine as a field made again. Null for a field Jolt refuses.
 RefConst<Shape> madeField(const float *samples, uint32_t count, Vec3 scale, const uint8_t *ranks,
                           const PhysicsMaterialList &materials) {
   HeightFieldShapeSettings settings(samples, Vec3::sZero(), scale, count, ranks, materials);
-  settings.mBitsPerSample = settings.CalculateBitsPerSampleForError(HEIGHT_ERROR);
+  float low = FLT_MAX, high = -FLT_MAX;
+  for (size_t k = 0; k < size_t(count) * count; ++k)
+    if (samples[k] != HeightFieldShapeConstants::cNoCollisionValue)
+      low = std::min(low, samples[k]), high = std::max(high, samples[k]);
+  if (low > high) low = high = 0;
+  const float room = std::max(high - low, FIELD_ROOM);
+  settings.mMinHeightValue = low - room;
+  settings.mMaxHeightValue = high + room;
   ShapeSettings::ShapeResult result = settings.Create();
   return result.HasError() ? nullptr : result.Get();
 }
 
-/// The height field of the module's slot `index`, held mutable: each body's shape is its own.
-HeightFieldShape *heightFieldOf(uint32_t index, BodyID &id) {
-  World &w = world();
-  if (index >= w.slots.size() || !w.slots[index].used || w.slots[index].fieldSamples < 2) return nullptr;
-  id = w.slots[index].id;
-  BodyLockRead lock(w.system->GetBodyLockInterfaceNoLock(), id);
+/// The height field of `slot`'s body and the body's frame in the world; null for a slot that holds
+/// none. Mutable: each height field body's shape is its own (`heightFieldShape`).
+HeightFieldShape *heightFieldOf(const Slot &slot, RMat44 &frame) {
+  if (!slot.used || slot.fieldSamples == 0) return nullptr;
+  BodyLockRead lock(world().system->GetBodyLockInterfaceNoLock(), slot.id);
   if (!lock.Succeeded()) return nullptr;
-  const Shape *shape = lock.GetBody().GetShape();
-  if (shape->GetSubType() != EShapeSubType::HeightField) return nullptr;
-  return const_cast<HeightFieldShape *>(static_cast<const HeightFieldShape *>(shape));
+  const Body &body = lock.GetBody();
+  if (body.GetShape()->GetSubType() != EShapeSubType::HeightField) return nullptr;
+  frame = body.GetWorldTransform();
+  return const_cast<HeightFieldShape *>(static_cast<const HeightFieldShape *>(body.GetShape()));
 }
 
 /// The blocks around `[from, from + size)` of a field of `count` samples (`block` a side), widened
@@ -88,51 +99,38 @@ void widen(uint32_t block, uint32_t count, uint32_t from, uint32_t size, uint32_
   span = std::min((from + size + block - 1) / block * block, count) - at;
 }
 
-/// A region's place in a field and the page's heights written there, `width` × `depth` row by row
-/// along x, before the body's scale (`HEIGHT_FIELD_WRITE`).
-struct Written {
-  uint32_t x, z, width, depth;
-  const uint32_t *values;
-  /// The height written at `(i, j)` of the region, taken by `scaleY` (Jolt's heights are in the
-  /// shape's frame, its scale applied); no collision stays none.
-  float at(uint32_t i, uint32_t j, float scaleY) const {
-    float h = f32(values + size_t(j) * width + i);
-    return h == HeightFieldShapeConstants::cNoCollisionValue ? h : h * scaleY;
-  }
-};
-
-/// `written` over the samples of `field`, in place: the whole blocks around it read first, so what
-/// lies outside is kept, then read back. Whether each sample holds its height within the field's
-/// error — its 16-bit range reaches it and its block's bits resolve it —: Jolt clamps a height
-/// past the range the field was made over and quantizes to the bits its first heights asked.
-bool writeHeights(HeightFieldShape &field, const Written &written, float scaleY) {
-  const uint32_t block = field.GetBlockSize(), count = field.GetSampleCount();
-  uint32_t bx, bz, bw, bd;
-  widen(block, count, written.x, written.width, bx, bw);
-  widen(block, count, written.z, written.depth, bz, bd);
-  std::vector<float> heights(size_t(bw) * bd);
-  field.GetHeights(bx, bz, bw, bd, heights.data(), intptr_t(bw));
-  auto own = [&](uint32_t i, uint32_t j) -> float & {
-    return heights[size_t(written.z + j - bz) * bw + (written.x + i - bx)];
-  };
-  for (uint32_t j = 0; j < written.depth; ++j)
-    for (uint32_t i = 0; i < written.width; ++i) own(i, j) = written.at(i, j, scaleY);
-  field.SetHeights(bx, bz, bw, bd, heights.data(), intptr_t(bw), *world().temp);
-  field.GetHeights(bx, bz, bw, bd, heights.data(), intptr_t(bw));
-  const float step = (field.GetMaxHeightValue() - field.GetMinHeightValue()) / HeightFieldShapeConstants::cMaxHeightValue16;
-  const float error = HEIGHT_ERROR * scaleY + step;
+/// Whether `field` holds every height of `written` in place: the range it was made over (with
+/// room, `madeField`) reaches each. Jolt clamps a height past it.
+bool holds(const HeightFieldShape &field, const Written &written, float scaleY) {
+  const float low = field.GetMinHeightValue(), high = field.GetMaxHeightValue();
   for (uint32_t j = 0; j < written.depth; ++j)
     for (uint32_t i = 0; i < written.width; ++i) {
-      const float want = written.at(i, j, scaleY), got = own(i, j);
-      const bool none = want == HeightFieldShapeConstants::cNoCollisionValue;
-      if (none != (got == HeightFieldShapeConstants::cNoCollisionValue) || (!none && std::abs(got - want) > error))
-        return false;
+      const float h = written.at(i, j, scaleY);
+      if (h != HeightFieldShapeConstants::cNoCollisionValue && (h < low || h > high)) return false;
     }
   return true;
 }
 
-/// `field` (of slot `slot`) made again from its samples now, `written` over them: its range and
-/// its blocks' bits those of its heights now, its frame and quads' materials kept.
+/// `written` over the samples of `field`, in place: the whole blocks around it read first (Jolt
+/// writes whole blocks), so what lies outside is kept; in the world's temporary memory.
+void writeHeights(HeightFieldShape &field, const Written &written, float scaleY) {
+  const uint32_t block = field.GetBlockSize(), count = field.GetSampleCount();
+  uint32_t bx, bz, bw, bd;
+  widen(block, count, written.x, written.width, bx, bw);
+  widen(block, count, written.z, written.depth, bz, bd);
+  TempAllocator &temp = *world().temp;
+  const uint32_t bytes = bw * bd * uint32_t(sizeof(float));
+  float *heights = static_cast<float *>(temp.Allocate(bytes));
+  field.GetHeights(bx, bz, bw, bd, heights, intptr_t(bw));
+  for (uint32_t j = 0; j < written.depth; ++j)
+    for (uint32_t i = 0; i < written.width; ++i)
+      heights[size_t(written.z + j - bz) * bw + (written.x + i - bx)] = written.at(i, j, scaleY);
+  field.SetHeights(bx, bz, bw, bd, heights, intptr_t(bw), temp);
+  temp.Free(heights, bytes);
+}
+
+/// `field` (of slot `slot`) made again from its heights, untouched, `written` over them: its range
+/// that of its heights now with room about it, its frame and quads' materials kept.
 RefConst<Shape> remadeField(const HeightFieldShape &field, const Slot &slot, const Written &written) {
   const uint32_t count = slot.fieldSamples, padded = field.GetSampleCount();
   const float scaleY = slot.fieldScale.y;
@@ -151,44 +149,38 @@ RefConst<Shape> remadeField(const HeightFieldShape &field, const Slot &slot, con
   return madeField(samples.data(), count, Vec3(slot.fieldScale), ranks.data(), field.GetMaterialList());
 }
 
-/// Quad material ranks `values` written over the quads from `(x, z)` of `field`, whose list of
-/// materials ends with the hole's: `HEIGHT_FIELD_HOLE` is that last one.
-bool writeMaterials(HeightFieldShape &field, uint32_t x, uint32_t z, uint32_t width, uint32_t depth,
-                    const uint32_t *values) {
-  const PhysicsMaterialList &materials = field.GetMaterialList();
-  if (materials.empty()) return false;
-  const uint32_t last = uint32_t(materials.size() - 1);
-  std::vector<uint8_t> ranks(size_t(width) * depth);
-  for (size_t k = 0; k < ranks.size(); ++k)
-    ranks[k] = uint8_t(values[k] == HEIGHT_FIELD_HOLE ? last : std::min(values[k], last));
-  return field.SetMaterials(x, z, width, depth, ranks.data(), intptr_t(width), nullptr, *world().temp);
-}
-
-/// `written` into the height field `field` of body `id` (slot `slot`): in place where the field
-/// holds the heights, else made again over them; the bodies the raised ground would bury lifted
-/// onto it (`liftBuried`). False for a field Jolt refuses.
+/// `written` into the height field `field` of body `id` (slot `slot`): in place where its range
+/// holds the heights, else made again over them — decided before anything is written, so a field
+/// made again reads its own heights untouched. False for a field Jolt refuses.
 bool writeField(HeightFieldShape &field, BodyID id, const Slot &slot, const Written &written) {
   const float scaleY = slot.fieldScale.y;
-  float top = -FLT_MAX;
-  for (uint32_t j = 0; j < written.depth; ++j)
-    for (uint32_t i = 0; i < written.width; ++i) {
-      const float h = written.at(i, j, scaleY);
-      if (h != HeightFieldShapeConstants::cNoCollisionValue) top = std::max(top, h);
-    }
-  const std::vector<Buried> over =
-      top > -FLT_MAX ? overGround(slot, written.x, written.z, written.width, written.depth, top) : std::vector<Buried>();
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
-  const Vec3 centre = field.GetCenterOfMass();
-  if (writeHeights(field, written, scaleY)) {
+  if (holds(field, written, scaleY)) {
+    const Vec3 centre = field.GetCenterOfMass();
+    writeHeights(field, written, scaleY);
     bodies.NotifyShapeChanged(id, centre, false, EActivation::DontActivate);
-  } else {
-    // Past what the field holds: made again over its heights now, as an ADD of them would be.
-    RefConst<Shape> remade = remadeField(field, slot, written);
-    if (!remade) return false;
-    bodies.SetShape(id, remade, false, EActivation::DontActivate);
+    return true;
   }
-  liftBuried(slot, over);
+  RefConst<Shape> remade = remadeField(field, slot, written);
+  if (!remade) return false;
+  bodies.SetShape(id, remade, false, EActivation::DontActivate);
+  ++fieldRemakes;
   return true;
+}
+
+/// Quad material ranks `written` over the quads of `field`, whose list of materials ends with the
+/// hole's: `HEIGHT_FIELD_HOLE` is that one, a rank past the others the last of them; in the
+/// world's temporary memory.
+bool writeMaterials(HeightFieldShape &field, const Written &written) {
+  const uint32_t hole = uint32_t(field.GetMaterialList().size() - 1), count = written.width * written.depth;
+  TempAllocator &temp = *world().temp;
+  uint8_t *ranks = static_cast<uint8_t *>(temp.Allocate(count));
+  for (uint32_t k = 0; k < count; ++k)
+    ranks[k] = uint8_t(written.values[k] == HEIGHT_FIELD_HOLE ? hole : std::min(written.values[k], hole - 1));
+  const bool set = field.SetMaterials(written.x, written.z, written.width, written.depth, ranks,
+                                      intptr_t(written.width), nullptr, temp);
+  temp.Free(ranks, count);
+  return set;
 }
 
 }  // namespace
@@ -196,7 +188,7 @@ bool writeField(HeightFieldShape &field, BodyID id, const Slot &slot, const Writ
 RefConst<Shape> heightFieldShape(const uint32_t *data, uint32_t words, Vec3 scale) {
   if (words < 2) return nullptr;
   const uint32_t count = data[0], materialCount = data[1];
-  if (count < 2 || materialCount > HEIGHT_FIELD_HOLE || words != dataWords(count, materialCount))
+  if (count < 2 || materialCount == 0 || materialCount > HEIGHT_FIELD_HOLE || words != dataWords(count, materialCount))
     return nullptr;
   // The terrain's materials, then the hole's, last: a quad's rank names one.
   PhysicsMaterialList materials;
@@ -206,34 +198,38 @@ RefConst<Shape> heightFieldShape(const uint32_t *data, uint32_t words, Vec3 scal
   const uint32_t *heights = data + 2 + 2 * materialCount, *quads = heights + count * count;
   std::vector<float> samples(size_t(count) * count);
   for (size_t k = 0; k < samples.size(); ++k) samples[k] = f32(heights + k);
+  // A rank past the materials is the last of them, never the hole.
   std::vector<uint8_t> ranks(size_t(count - 1) * (count - 1));
   for (size_t k = 0; k < ranks.size(); ++k)
-    ranks[k] = uint8_t(quads[k] == HEIGHT_FIELD_HOLE ? materialCount : std::min(quads[k], materialCount));
+    ranks[k] = uint8_t(quads[k] == HEIGHT_FIELD_HOLE ? materialCount : std::min(quads[k], materialCount - 1));
   return madeField(samples.data(), count, scale, ranks.data(), materials);
 }
 
 bool heightFieldCommand(const uint32_t *w) {
-  BodyID id;
-  HeightFieldShape *field = heightFieldOf(w[1], id);
+  World &world = trillion::world();
+  RMat44 frame;
+  HeightFieldShape *field = w[1] < world.slots.size() ? heightFieldOf(world.slots[w[1]], frame) : nullptr;
+  if (field == nullptr) return (world.error = BAD_COMMAND, false);
+  const Slot &slot = world.slots[w[1]];
   const Written written{w[3], w[4], w[5], w[6], w + HEIGHT_FIELD_WORDS};
-  if (field == nullptr || written.width == 0 || written.depth == 0) return (world().error = BAD_COMMAND, false);
-  const Slot &slot = world().slots[w[1]];
-  const uint32_t what = w[2], quads = what == HEIGHT_FIELD_HEIGHTS ? slot.fieldSamples : slot.fieldSamples - 1;
-  if (written.x + written.width > quads || written.z + written.depth > quads) return (world().error = BAD_COMMAND, false);
-  BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
-  if (what == HEIGHT_FIELD_HEIGHTS) {
-    if (!writeField(*field, id, slot, written)) return (world().error = BAD_COMMAND, false);
+  const bool heights = w[2] == HEIGHT_FIELD_HEIGHTS;
+  const uint32_t side = heights ? slot.fieldSamples : slot.fieldSamples - 1;
+  if (written.width == 0 || written.depth == 0 || written.width > side || written.depth > side ||
+      written.x > side - written.width || written.z > side - written.depth)
+    return (world.error = BAD_COMMAND, false);
+  // The bodies over the ground the write changes, gathered before it: lifted or woken after it.
+  const std::vector<Over> &over = overGround(*field, frame, slot, written, heights);
+  BodyInterface &bodies = world.system->GetBodyInterfaceNoLock();
+  if (heights) {
+    if (!writeField(*field, slot.id, slot, written)) return (world.error = BAD_COMMAND, false);
   } else {
     const Vec3 centre = field->GetCenterOfMass();
-    if (!writeMaterials(*field, written.x, written.z, written.width, written.depth, written.values))
-      return (world().error = BAD_COMMAND, false);
-    bodies.NotifyShapeChanged(id, centre, false, EActivation::DontActivate);
+    if (!writeMaterials(*field, written)) return (world.error = BAD_COMMAND, false);
+    bodies.NotifyShapeChanged(slot.id, centre, false, EActivation::DontActivate);
   }
-  // The contacts on the old ground are measured again, and the bodies resting on it wake.
-  bodies.InvalidateContactCache(id);
-  AABox box = bodies.GetTransformedShape(id).GetWorldSpaceBounds();
-  box.ExpandBy(Vec3::sReplicate(1.0f));
-  bodies.ActivateBodiesInAABox(box, {}, {});
+  // The contacts on the old ground are measured again.
+  bodies.InvalidateContactCache(slot.id);
+  settleOver(frame, over);
   return true;
 }
 
@@ -290,3 +286,10 @@ bool castRayPastHoles(const NarrowPhaseQuery &query, const RRayCast &ray, RayCas
 }
 
 }  // namespace trillion
+
+extern "C" {
+
+/// Height fields a write made again since the module started: the tests' diagnostic.
+uint32_t jolt_field_remakes() { return trillion::fieldRemakes; }
+
+}  // extern "C"

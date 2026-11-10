@@ -114,10 +114,11 @@ whose body is a height field of its `grain + 1` samples a side (`PhysicsHeightFi
 `HeightFieldShape`; the reference's `ULandscapeHeightfieldCollisionComponent`). Each quad is of the
 friction and restitution of the layer dominating it, else of its component's, else of the
 terrain's physical material; one left out is the terrain material's matter. A hole is a quad of
-none: bodies fall through it, rays and the character pass it (the reference's
+none: bodies fall through it, rays, vehicles' wheels and the character pass it (the reference's
 `LandscapeHolePhysicalMaterial`); shape casts and overlaps still meet it. A write sends the region
 it moved alone — heights, or the ranks of the quads a hole or a painted weight touches —, and the
-bodies resting there wake. A changed physical material makes the bodies of the components it names
+bodies over the ground it changed wake; ground it raises under a body or the character lifts it
+by what it rose there. A changed physical material makes the bodies of the components it names
 again. The samples' horizontal offsets stay out of the collision, as the reference's height field
 leaves them. A ray or a contact gives back the collider mesh; `surfaceAt` at its point names the
 layer and material.

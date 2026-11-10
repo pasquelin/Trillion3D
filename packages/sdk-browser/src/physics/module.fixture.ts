@@ -48,8 +48,11 @@ export async function startModule(
     break: count('jolt_break_visits'),
     place: count('jolt_place_visits'),
   }
+  /** The height fields a write had made again, past what they held in place
+   *  (`jolt_field_remakes`). */
+  const remakes = count('jolt_field_remakes')
   /** The module's own exports and memory, for a test that writes its buffers itself. */
-  return { ...jolt, visits, raw: opened }
+  return { ...jolt, visits, remakes, raw: opened }
 }
 
 /** One of the threaded module's threads run in a Node worker. */

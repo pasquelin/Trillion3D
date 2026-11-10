@@ -169,6 +169,12 @@ void moveCharacter(float dt) {
                             world.system->GetDefaultBroadPhaseLayerFilter(layer), Blocks(), {}, {}, *world.temp);
 }
 
+bool isCharacterBody(const BodyID &id) { return character && character->GetInnerBodyID() == id; }
+
+void liftCharacter(Vec3 by) {
+  if (character) character->SetPosition(character->GetPosition() + RVec3(by));
+}
+
 void writeCharacter() {
   state[0] = character ? 1.0f : 0.0f;
   if (!character) return;

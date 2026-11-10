@@ -54,14 +54,17 @@ centerOfMassOffset, inertiaScale, startAwake }`.
   `{ type: 'cylinder', halfHeight, radius, radiusBottom }` tapers from `radius` to `radiusBottom`,
   as `geometry.cylinder(radiusTop, radiusBottom, height)`. `{ type: 'heightField', sampleCount,
   quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static alone): `sampleCount²`
-  heights `quad` metres apart from the object's origin, row by row along x; each quad of one of
-  `materials` (`{ friction?, restitution? }`, at most 254, a value left out the body's) by its rank
-  in `quadMaterials`, 255 (`HEIGHT_FIELD_HOLE`) a hole that no contact, ray nor the character meets
-  (shape casts and overlaps still do). The page writes the arrays, then
+  heights (3 a side at least, finite, `FLOAT32_MAX` no ground) `quad` metres apart from the
+  object's origin, row by row along x; each quad of one of `materials` (`{ friction?, restitution? }`,
+  at most 254, a value left out the body's) by its rank in `quadMaterials`, 255
+  (`HEIGHT_FIELD_HOLE`) a hole that no contact, ray, wheel nor the character meets (shape casts and
+  overlaps still do). The page writes the arrays, then
   `mesh.physics.writeHeightField('heights' | 'materials', { x, z, width, depth })` sends that
-  region alone and wakes what rests on it (`heightField.test.ts`); the terrain's components are
-  such bodies ([terrain](sdk/terrain.md#collision)). Unbuildable shape, or stretched/mirrored
-  compound: `PHYSICS_FAILED` (mesh named).
+  region alone (a height not finite, a rank of no material: `RangeError`), wakes what stands on the
+  ground it changed and lifts by what it rose what raised ground would bury, the character too
+  (`heightField.test.ts`); the terrain's components are such bodies
+  ([terrain](sdk/terrain.md#collision)). Unbuildable shape, or stretched/mirrored compound:
+  `PHYSICS_FAILED` (mesh named).
 - **Place.** Dynamic body = direct scene child (`PHYSICS_NESTED`). `position.set` teleports dynamic,
   drives kinematic there, pushing what it meets.
 - **Mass, matter.** `mass` in kg, else material density × shape volume. Material `physics: 'wood' |
