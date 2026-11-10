@@ -135,6 +135,23 @@ const NOT_IN_CORE: readonly NotInCore[] = [
     ],
   },
   {
+    // A compiled model's read and the scene tables it builds from, fetched with the manifestLoad
+    // family by the first `scene.load` of one (`session/world/models/modelLoad.ts`), and with the
+    // session family by the first session.
+    name: 'the model and scene reads',
+    under: [
+      'sdk-browser/src/session/world/models/modelLoad.js',
+      'sdk-browser/src/session/world/models/modelFiles.js',
+      'sdk-browser/src/scene/manifestRead.js',
+      'sdk-browser/src/scene/tables.js',
+      'sdk-browser/src/scene/drive/loadScene.js',
+      'sdk-browser/src/lighting/importedLights.js',
+      'sdk-core/src/scene/core/tablePartition.js',
+      'sdk-core/src/scene/core/tableContracts.js',
+    ],
+    held: [],
+  },
+  {
     // The saved scene's reader, fetched with the sceneRead family by the first `scene.fromJSON`.
     name: 'the saved scene reader',
     under: [

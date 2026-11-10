@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { createPageCache } from '../../../geometry/streaming/pageCache.ts'
 import { decodingImages } from '../../../scene/host/prepared/decodedImages.fixture.ts'
-import { loadModel } from './loadedModel.ts'
+import { loadModel } from './modelLoad.ts'
 
 const repository = new URL('../../../../../../', import.meta.url)
 

@@ -1,5 +1,7 @@
 import type { LoadOptions } from './scene.ts'
-import { loadModel, placeModel, type LoadedModel } from './models/loadedModel.ts'
+import { placeModel, type LoadedModel } from './models/loadedModel.ts'
+import type { ModelReading } from './models/modelLoad.ts'
+import { families } from '../host/families.ts'
 import { answerModelInstances } from './models/modelInstances.ts'
 import { loadModelOfAnyFormat } from './models/modelFormat.ts'
 import type { PageCache } from '../../geometry/streaming/pageCache.ts'
@@ -23,6 +25,11 @@ function askOf(url: string, options: LoadOptions) {
   const at = new URL(url, globalThis.document?.baseURI ?? 'http://localhost/').href
   return { scope, key: `${scope ?? ''} ${at}` } as const
 }
+
+/** A compiled model's read (`loadModel`), of the manifest's family, which its read begins with:
+ *  fetched first, as the manifest's read fetched it. */
+const readModel = async (url: string, reading: ModelReading) =>
+  (await families.manifestLoad.load()).loadModel(url, reading)
 
 /** The loads a world's models are in flight by, each settled once the scene holds its model
  *  (`added`) or once its load failed: those the first session waits for (`waited`), and all. */
@@ -93,7 +100,7 @@ export function worldModelLoader(
       pageCache,
       onManifest: hears.foreseen,
     } as const
-    const loading = ready.then(() => loadModelOfAnyFormat(url, reading, { manifest: loadModel }))
+    const loading = ready.then(() => loadModelOfAnyFormat(url, reading, { manifest: readModel }))
     read.set(key, loading)
     // A read that failed is asked again by the next load.
     loading.catch(() => read.get(key) === loading && read.delete(key))

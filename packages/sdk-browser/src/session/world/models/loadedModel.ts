@@ -4,17 +4,8 @@ import { Box3, boxFromFlat } from '../../../../../sdk-core/src/world/math/box3.t
 import type { Light } from '../../../../../sdk-core/src/world/light/light.ts'
 import type { Clip } from '../../../../../sdk-core/src/world/animation/clip.ts'
 import { lightFromRecord } from '../../../../../sdk-core/src/world/light/lightRecord.ts'
-import { loadImportedLights } from '../../../lighting/importedLights.ts'
-import { plannedFiles } from './modelFiles.ts'
 import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geometry.ts'
-import type { AssetScope } from '../../../../../sdk-core/src/contracts/base.ts'
-import type { JobProgress } from '../../../../../sdk-core/src/runtime/jobs/jobs.ts'
-import { loadClusterManifest } from '../../../scene/manifestRead.ts'
 import { resolveCameraWorld } from '../../../camera/world.ts'
-import { byteMeter, unmetered } from '../../../geometry/cluster/byteMeter.ts'
-import { loadPreparedScene } from '../../../scene/drive/loadScene.ts'
-import type { PageCache } from '../../../geometry/streaming/pageCache.ts'
-import { createPageStreamer } from '../../../geometry/streaming/pageStreamer.ts'
 import { emptyWorldBox, hostWorldBounds } from '../../../scene/host/world/bounds.ts'
 import type { ExplorerScene } from '../../prepare.ts'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
@@ -33,7 +24,7 @@ import { createSpanAllocator } from '../../../../../math/src/sequence/spanAlloca
 import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import type { Ragdoll, RagdollOptions } from '../../../physics/ragdoll/ragdollTypes.ts'
 import { families } from '../../host/families.ts'
-import { cellOfPartition, type ModelCell } from './modelCellRead.ts'
+import type { ModelCell } from './modelCellRead.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions. */
@@ -63,7 +54,7 @@ export type ModelRecord = {
  *  their queue (`../source.ts`) —, and their keeping by its load: friends of the class
  *  (`static`), so they stay out of its public members. */
 export let modelWorldRoots: (model: LoadedModel) => readonly WorldRootsHold[]
-let keepWorldRoots: (model: LoadedModel, roots: readonly WorldRootsHold[]) => void
+export let keepWorldRoots: (model: LoadedModel, roots: readonly WorldRootsHold[]) => void
 /** The partitions `model` places its cells by: its record's for the model its manifest was read
  *  for, a placement of each for a model placed again (`placeModel`). Read only: a session follows
  *  cells in a list of its own, never in a model's (`scene/drive/partitionFrame.ts`). */
@@ -80,7 +71,7 @@ export let placementRows: (model: LoadedModel) => number
  *  (`modelInstances.ts`) —, holds a run of `rows` ranks of the record from now on, and its world
  *  roots; no light nor partition of it, which `placeModel` gives a placement of its own. */
 export let placeRun: (model: LoadedModel, placed: LoadedModel, rows: number) => void
-let keepLights: (model: LoadedModel, lights: readonly SceneLight[]) => void
+export let keepLights: (model: LoadedModel, lights: readonly SceneLight[]) => void
 /**
  * Another placement of the model `model`'s manifest was read for: a new model over the same record
  * — its manifest, graph, images and world roots, read once —, with its own world and visibility,
@@ -402,89 +393,4 @@ export class LoadedModel extends Object3D {
   override localBounds() {
     return this.bounds
   }
-}
-
-/** The meter that tells `onProgress` the bytes read against the files planned; none without it. */
-const progressMeter = (onProgress?: (event: JobProgress) => void) =>
-  onProgress
-    ? byteMeter((completed, total) =>
-        onProgress({ phase: 'bytes', completed, total, message: `${completed} of ${total} bytes` }),
-      )
-    : unmetered
-
-/** How a world reads a model (`loadModel`). */
-type ModelReading = {
-  scope?: AssetScope
-  signal?: AbortSignal
-  onProgress?: (event: JobProgress) => void
-  /** The world's page cache: the model's world roots are read through it, as every session's
-   *  pages are. */
-  pageCache: PageCache
-  /** Told the manifest once read, before the scene it names: the world's running session asks
-   *  what the model will draw with (`Engine.foreseeManifest`). */
-  onManifest?: (metadata: ClusterManifest) => void
-}
-
-/**
- * Reads a compiled model — its manifest, then its source graph (`loadPreparedScene`) — for a world,
- * keeping what its partition's root tells of its one cell (`cellOfPartition`), read only by the
- * first copies of it. The images whose levels its cache baked whole are left unread: every session
- * that draws the model reads those levels from its cache (`materials/texture/textureCaches.ts`).
- * `onProgress` hears `bytes` against the files it reads (`plannedFiles`) as each chunk lands
- * (`byteMeter`), the manifest read, the scene tables read, then each resource the scene reads
- * (`loadPreparedScene`).
- */
-export async function loadModel(manifestUrl: string, options: ModelReading): Promise<LoadedModel> {
-  const { signal, onProgress } = options
-  const meter = progressMeter(onProgress)
-  // A scope the page named is enforced; none named, the model is read at the one its pointer
-  // declares (`loadClusterManifest`).
-  const loaded = await loadClusterManifest(manifestUrl, options.scope, signal, meter)
-  const { metadata, metadataUrl, base, declared } = loaded,
-    scope = metadata.scope
-  options.onManifest?.(metadata)
-  onProgress?.({ phase: 'manifest', completed: 1, total: 1, message: `Read ${metadataUrl}` })
-  // The model reads its world roots through a queue of its own over the world's page cache, as a
-  // session reads through its own: let go once the model is read.
-  const queue = createPageStreamer([], base, { cache: options.pageCache, signal })
-  /** What its partition's root tells of its one cell, nothing read. */
-  let cell: ModelCell | undefined
-  const [scene, imported] = await Promise.all([
-    loadPreparedScene(
-      {
-        manifestUrl,
-        meter,
-        queue,
-        onTables: (tables) => {
-          meter.plan(plannedFiles(declared, base))
-          cell = cellOfPartition(tables.partition, base)
-        },
-        onPreparation: (event) => onProgress?.({ ...event }),
-      },
-      metadata,
-      base,
-      scope,
-      signal,
-      () => {},
-      () => {},
-    ).then((read) => {
-      // The framing buffer serves a session's first frame; a world frames with its own camera.
-      read.framingLot?.release()
-      return read
-    }),
-    loadImportedLights(base, signal, meter),
-  ]).finally(() => queue.dispose())
-  meter.settle()
-  const { worldRoots, ...shown } = scene
-  const model = new LoadedModel({
-    manifestUrl,
-    metadataUrl,
-    base,
-    metadata,
-    scene: { ...shown, framingLot: null },
-    ...(cell && { cell }),
-  })
-  keepWorldRoots(model, worldRoots)
-  keepLights(model, imported.lights)
-  return model
 }
