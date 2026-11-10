@@ -16,6 +16,8 @@ export interface StepModules {
   /** The speed over life, read from the curves' table. */
   speedCurve: boolean
   killVolume: boolean
+  /** The collision with the scene's depth (`collisionWgsl.ts`): its program binds the depth. */
+  collision: boolean
 }
 
 /** The draw's modules: the colour by its curve (else the `fade`), the size by its curve, and a turn
@@ -35,6 +37,7 @@ export const stepModules = (spawn: ResolvedSpawn): StepModules => ({
   vortex: !!spawn.vortex,
   speedCurve: !!spawn.speedOverLife,
   killVolume: !!spawn.killVolume,
+  collision: !!spawn.collision,
 })
 
 /** The draw's modules of `spawn`. */

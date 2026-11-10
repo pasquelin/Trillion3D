@@ -237,11 +237,11 @@ test('generated inventory and explicit facade files are current', async () => {
   // CineCameraOptions, CineLensField, FocusMethod); the LLM kit their schemas (SEQUENCE_SCHEMA,
   // CINE_CAMERA_SCHEMA).
   // A particle emitter names its pool's spec and each of its modules — the shapes, the birth, the
-  // curves over life and their keys, the forces, the kill volume, its vectors and colours —
-  // (ParticlePoolSpec, ParticleShape and its six, ParticleBirth, ParticleOverLife, ParticleKey,
-  // ParticleColorKey, ParticleForces, ParticleWind, ParticleCurlNoise, ParticleAttractor,
-  // ParticleVortex, ParticleKillVolume, ParticleCulling, ParticleVector, ParticleColor), and the LLM
-  // kit its schema (PARTICLE_EMITTER_SCHEMA).
+  // curves over life and their keys, the forces, the kill volume, the culling, the collision, its
+  // vectors and colours — (ParticlePoolSpec, ParticleShape and its six, ParticleBirth,
+  // ParticleOverLife, ParticleKey, ParticleColorKey, ParticleForces, ParticleWind, ParticleCurlNoise,
+  // ParticleAttractor, ParticleVortex, ParticleKillVolume, ParticleCulling, ParticleCollision,
+  // ParticleVector, ParticleColor), and the LLM kit its schema (PARTICLE_EMITTER_SCHEMA).
   // A world's sound names its nodes and what they carry (Sound, SoundBuffer, SoundFields,
   // SoundOptions, SoundPlayer, SoundStart, SoundVoiceState, AudioVolume), their settings
   // (SoundAttenuation, SoundConcurrency, SoundReverb, SoundAmbientZone, SoundShape, SoundCurve,
@@ -250,7 +250,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
   // A model's cell (ModelCell, browser only); a job's `ragdoll` option (RagdollOption, RagdollWire).
   // A guide's shape handle (GuideShapeHandle); the mesh edges' options and form (MeshEdges*).
-  assert.equal(inventory.exports.length, 1132) // + the animation graph's 14 types, browser only
+  assert.equal(inventory.exports.length, 1133) // + the animation graph's 14 types, browser only
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

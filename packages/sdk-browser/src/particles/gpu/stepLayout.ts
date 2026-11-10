@@ -9,7 +9,8 @@ import { wgslStruct } from '../../../../math/src/wgsl/decl.ts'
  *  number; where the emitter stood at the last step (`stood`) and stands now (`stands`), its turn and the
  *  velocity a newborn inherits, all in the particles' frame; the pool's word in the image's counts
  *  (`poolCount.ts`); the hash's seed; the wind in the particles' frame and the curl noise's drift, in
- *  lattice cells. */
+ *  lattice cells; the view's clip matrix from the particles' frame and its inverse, which a colliding
+ *  step reads the scene's depth by (`collisionWgsl.ts`). */
 const STEP_FIELDS = [
   ['acceleration', 'vec3f'],
   ['dt', 'f32'],
@@ -26,13 +27,16 @@ const STEP_FIELDS = [
   ['tally', 'u32'],
   ['wind', 'vec3f'],
   ['pan', 'vec3f'],
+  ['clip', 'mat4x4f'],
+  ['unclip', 'mat4x4f'],
 ] as const
 export const STEP = fieldLayout('Step', STEP_FIELDS)
 export const STEP_STRUCT = wgslStruct('Step', [], STEP.wgsl)
 
 /** The emitter's modules (`../../../../sdk-core/src/fluids/particleModules.ts`): the shape's sizes
  *  (`spawnWgsl.ts`) and offset, the sprite's aspect; the cone's frame and the cosine of its half
- *  angle; the ranges a newborn is drawn from; the two colours; the forces' words. */
+ *  angle; the ranges a newborn is drawn from; the two colours; the forces' words; the collision's
+ *  restitution, one less its friction, radius scale and bias, depth bounds, and whether it kills. */
 const PARAMS_FIELDS = [
   ['shape', 'vec4f'],
   ['offset', 'vec3f'],
@@ -67,6 +71,9 @@ const PARAMS_FIELDS = [
   ['killInvert', 'f32'],
   ['killExtent', 'vec3f'],
   ['killSphere', 'f32'],
+  ['collide', 'vec4f'],
+  ['collideBounds', 'f32'],
+  ['collideKill', 'f32'],
 ] as const
 export const PARAMS = fieldLayout('Params', PARAMS_FIELDS)
 export const PARAMS_STRUCT = wgslStruct('Params', [], PARAMS.wgsl)

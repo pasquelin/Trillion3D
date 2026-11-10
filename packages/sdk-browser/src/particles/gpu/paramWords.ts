@@ -109,11 +109,24 @@ function writeKill(out: Float32Array, { killVolume: kill }: ResolvedSpawn) {
   out[at.killSphere] = sphere ? 1 : 0
 }
 
+/** Writes the collision's words as Unreal's GPU particles take its response: a bounce its
+ *  restitution and one less its friction, a stop and a kill neither, a kill its death. */
+function writeCollision(out: Float32Array, { collision }: ResolvedSpawn) {
+  const bounce = (collision?.response ?? 'bounce') === 'bounce'
+  out[at.collide] = bounce ? (collision?.restitution ?? 0.5) : 0
+  out[at.collide + 1] = bounce ? 1 - (collision?.friction ?? 0) : 0
+  out[at.collide + 2] = collision?.radiusScale ?? 1
+  out[at.collide + 3] = collision?.radiusBias ?? 0
+  out[at.collideBounds] = collision?.depthBounds ?? 5
+  out[at.collideKill] = collision?.response === 'kill' ? 1 : 0
+}
+
 /** Writes `spawn`'s words into `out` (`PARAMS.words`), `triangles` its mesh shape's triangles. */
 export function writeParams(out: Float32Array<ArrayBuffer>, spawn: ResolvedSpawn, triangles = 0) {
   writeBirth(out, spawn, triangles)
   writeFields(out, spawn)
   writePulls(out, spawn)
   writeKill(out, spawn)
+  writeCollision(out, spawn)
   return out
 }

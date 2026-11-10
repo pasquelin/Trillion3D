@@ -4,19 +4,29 @@
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import { buildComputeStage } from '../../gpu/core/computeStages.ts'
-import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
+import {
+  computeBufferEntry,
+  computeTextureEntry,
+  computeUniformEntry,
+} from '../../gpu/core/computeBindings.ts'
 import { boundWgsl, stepWgsl } from './stepWgsl.ts'
 import type { StepModules } from './moduleSet.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { STEP } from './stepLayout.ts'
 
-/** The pipelines of a set's two entries (`stepWgsl`). */
-export type StepPipelines = { main: GPUComputePipeline; emit: GPUComputePipeline }
+/** The pipelines of a set's two entries (`stepWgsl`), and whether they read the scene's depth from
+ *  a second group (`collisionWgsl.ts`). */
+export type StepPipelines = {
+  main: GPUComputePipeline
+  emit: GPUComputePipeline
+  collides: boolean
+}
 
 /** The step's buffers — its words, the modules' words, the state, the partial windows, the curves'
  *  table and a mesh shape's triangles —, and the bound's — its words, the state, the partials and
- *  the window dispatch: the layouts of `main` and `emit`, and of `bound`. The step's words are a
- *  slot of the image's (`stepSlots.ts`), read at its dynamic offset. */
+ *  the window dispatch: the layouts of `main` and `emit`, and of `bound`; and the scene's depth a
+ *  colliding step reads, in a group of its own. The step's words are a slot of the image's
+ *  (`stepSlots.ts`), read at its dynamic offset. */
 export function stepLayouts(device: GPUDevice) {
   const words = computeUniformEntry(0, { hasDynamicOffset: true, minBindingSize: STEP.words * 4 })
   const layoutOf = (types: GPUBufferBindingType[]) =>
@@ -26,6 +36,9 @@ export function stepLayouts(device: GPUDevice) {
   return {
     layout: layoutOf(['uniform', 'storage', 'storage', 'read-only-storage', 'read-only-storage']),
     boundLayout: layoutOf(['storage', 'storage', 'storage']),
+    depthLayout: device.createBindGroupLayout({
+      entries: [computeTextureEntry(0, 'depth')],
+    }),
   }
 }
 
@@ -43,14 +56,14 @@ export function createStepPipelines(
     code: string,
     name: string,
     entries: string[],
-    layout: GPUBindGroupLayout,
+    groups: GPUBindGroupLayout[],
   ) => {
     const module = await createCheckedShaderModule(device, code, `PARTICLES ${name} (${tag})`)
     return Promise.all(
       entries.map((entryPoint) =>
         buildComputeStage(
           device,
-          [layout],
+          groups,
           module,
           entryPoint,
           undefined,
@@ -61,7 +74,7 @@ export function createStepPipelines(
   }
   const sets = new Map<string, StepPipelines | null | undefined>()
   let bound: GPUComputePipeline | null | undefined
-  build(boundWgsl(native), 'bound', ['bound'], layouts.boundLayout)
+  build(boundWgsl(native), 'bound', ['bound'], [layouts.boundLayout])
     .then(([made]) => (bound = made))
     .catch((error) => ((bound = null), fail(error)))
   return {
@@ -70,8 +83,10 @@ export function createStepPipelines(
     of(key: string, modules: StepModules) {
       if (!sets.has(key)) {
         sets.set(key, undefined)
-        build(stepWgsl(native, modules), `[${key}]`, ['main', 'emit'], layouts.layout)
-          .then(([main, emit]) => sets.set(key, { main, emit }))
+        const collides = modules.collision,
+          groups = collides ? [layouts.layout, layouts.depthLayout] : [layouts.layout]
+        build(stepWgsl(native, modules), `[${key}]`, ['main', 'emit'], groups)
+          .then(([main, emit]) => sets.set(key, { main, emit, collides }))
           .catch((error) => (sets.set(key, null), fail(error)))
       }
       return sets.get(key)

@@ -34,6 +34,17 @@ rounds, one dispatch over its live window adding into its word of one counts buf
 of the engine's readback ring, mapped once the image is submitted: no image waits, and a count
 taken before a restart is dropped.
 
+A pool with a `collision` collides with the image's opaque depth as Unreal's GPU particles do
+(`particles/gpu/collisionWgsl.ts`, `ParticleSimulationShader.usf`'s `CollideWithDepthBuffer`). The
+step runs once the opaque scene is drawn, before the transparents; its program binds the depth in a
+second group, and its words carry the view's clip matrix from the pool's frame and its inverse
+(`poolClip`, the draw's). The depth is read one radius ahead along the move, compared along the view
+within `depthBounds`, as are its right and lower neighbours (a silhouette's edge is no plane, the sky
+lies past every bound); the plane through the three points, facing the view, is met by the sphere
+within the step as Unreal solves it — times of the front and back of the sphere —, the velocity
+reflected at the restitution and the friction, the particle moved to the contact then on, killed
+there for `'kill'`; one crossing from behind dies. Until an image has a depth, the pool waits.
+
 The step and the draw are compiled for the modules an emitter uses (`particles/gpu/moduleSet.ts`),
 once a set of modules, every emitter of that set sharing them: a module no emitter uses is in no
 program. A pool's modules are written once a change (`particles/gpu/poolModules.ts`): their words, the

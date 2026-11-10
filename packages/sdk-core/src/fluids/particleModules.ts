@@ -194,6 +194,29 @@ export interface ParticleKillVolume {
   invert?: boolean
 }
 
+/** How a particle collides with the scene the image shows, its depth (Unreal's GPU particles' depth
+ *  buffer collision): only where the view sees the surface, a sphere of its radius against the plane
+ *  the depth draws there. */
+export interface ParticleCollision {
+  /** What a particle that meets the surface does: bounces off it, stops on it, or dies.
+   *  @defaultValue "bounce" */
+  response?: 'bounce' | 'stop' | 'kill'
+  /** The share of its speed across the surface it bounces back with (Unreal's Resilience).
+   *  @defaultValue 0.5 */
+  restitution?: number
+  /** The share of its speed along the surface a bounce takes away, 0 to 1. @defaultValue 0 */
+  friction?: number
+  /** Its collision radius over the half width it was born with (Unreal's RadiusScale).
+   *  @defaultValue 1 */
+  radiusScale?: number
+  /** Metres added to its collision radius (Unreal's RadiusBias). @defaultValue 0 */
+  radiusBias?: number
+  /** Metres before or behind the surface along the view a particle collides within, and the most
+   *  two neighbouring depths may differ by for a plane: a silhouette's edge is none (Unreal's
+   *  `CollisionDepthBounds`, 500 cm). @defaultValue 5 */
+  depthBounds?: number
+}
+
 /** When an effect is culled, as Niagara's scalability culls a system: past its `distance` from the
  *  eye, or its sphere of `radius` out of the view for `outsideView` seconds; until it passes again it
  *  reacts as `reaction` says. */

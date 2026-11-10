@@ -72,6 +72,28 @@ test('a culled pool’s rate spawns nothing; culled to pause, its clock stands; 
     assert.throws(() => poolOf({ capacity: 8, cull }), /^Error: PARTICLE_CULL/)
 })
 
+test('a collision is a response, a restitution, a friction, a radius and depth bounds; others are refused', () => {
+  const collision = {
+    response: 'stop',
+    restitution: 0,
+    friction: 1,
+    radiusScale: 0,
+    radiusBias: -0.1,
+    depthBounds: 0.5,
+  } as const
+  assert.doesNotThrow(() => poolOf({ capacity: 8, collision }))
+  for (const refused of [
+    { response: 'slide' as 'stop' },
+    { restitution: -0.1 },
+    { friction: -0.1 },
+    { friction: 1.1 },
+    { radiusScale: -1 },
+    { radiusBias: Number.NaN },
+    { depthBounds: 0 },
+  ])
+    assert.throws(() => poolOf({ capacity: 8, collision: refused }), /^Error: PARTICLE_COLLISION/)
+})
+
 test('a pool asks its warm-up ahead when made and at each restart, which empties it', () => {
   const emitter = new ParticleEmitter({ capacity: 8, warmup: 3, lifetime: 1 })
   const { pool } = emitter

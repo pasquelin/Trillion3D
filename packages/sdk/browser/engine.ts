@@ -144,6 +144,7 @@ export type {
   ParticleAttractor,
   ParticleBirth,
   ParticleBoxShape,
+  ParticleCollision,
   ParticleColor,
   ParticleColorKey,
   ParticleCulling,

@@ -12,6 +12,9 @@ const UNTURNED = [0, 0, 0, 1] as const,
 
 /** Where step words are written: the same words seen as floats and as unsigned integers. */
 export type StepTarget = { readonly floats: Float32Array; readonly uints: Uint32Array }
+/** The view's clip matrix from a pool's frame and its inverse, which a colliding step reads the
+ *  scene's depth by (`../drawWords.ts`, `poolClip`). */
+export type PoolSight = { readonly clip: Float64Array; readonly unclip: Float64Array }
 
 /** Writes the world vector `v` at word `to` of `floats`, turned into a local pool's frame; a world
  *  pool's as it is, word by word, no copy made. */
@@ -34,7 +37,7 @@ function vector(floats: Float32Array, pool: ParticlePool, v: readonly number[], 
  * velocity a newborn takes, the acceleration and the wind as they are; for a local-space pool, the
  * emitter at zero, unturned, inheriting nothing, the acceleration and the wind turned into its
  * frame; and the curl noise's drift by the step's clock, in lattice cells, wrapped by the lattice's
- * period. `groups`, the births' workgroups `bound` folds.
+ * period. `groups`, the births' workgroups `bound` folds; `sight`, a colliding pool's view.
  */
 export function writeStepWords(
   target: StepTarget,
@@ -42,6 +45,7 @@ export function writeStepWords(
   pool: ParticlePool,
   step: Readonly<ParticleStep>,
   groups: number,
+  sight?: PoolSight,
 ) {
   const { floats, uints } = target,
     { origin, anchor, spawn } = pool,
@@ -64,4 +68,7 @@ export function writeStepWords(
   }
   floats.set(world ? pool.orientation : UNTURNED, base + at.orientation)
   vector(floats, pool, spawn.wind?.velocity ?? EAST, base + at.wind)
+  if (!sight) return
+  floats.set(sight.clip, base + at.clip)
+  floats.set(sight.unclip, base + at.unclip)
 }

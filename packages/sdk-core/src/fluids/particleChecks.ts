@@ -145,6 +145,23 @@ function checkCull(cull: ParticleSpawn['cull']) {
   )
 }
 
+/** A collision: a response it names, a restitution and a radius scale of 0 or more, a friction
+ *  from 0 to 1, a finite radius bias and positive depth bounds. */
+function checkCollision(collision: ParticleSpawn['collision']) {
+  // Read field by field as `checkCull` reads its own: the gzip core compresses the two alike.
+  need(
+    atLeast(collision?.restitution, 0) &&
+      atLeast(collision?.friction, 0) &&
+      (collision?.friction ?? 0) <= 1 &&
+      atLeast(collision?.radiusScale, 0) &&
+      finite(collision?.radiusBias, 1) &&
+      atLeast(collision?.depthBounds, 0, true) &&
+      [undefined, 'bounce', 'stop', 'kill'].includes(collision?.response),
+    'PARTICLE_COLLISION',
+    'a response bounce, stop or kill, a restitution and a radius scale of 0 or more, a friction from 0 to 1, positive depth bounds',
+  )
+}
+
 /** Checks every module of `spawn`, the place and the look; throws the first refused, by name. */
 export function checkModules(spawn: ParticleSpawn) {
   const { origin, orientation: q, acceleration, color, fade } = spawn
@@ -179,4 +196,5 @@ export function checkModules(spawn: ParticleSpawn) {
     checkCurve(curve)
   checkForces(spawn)
   checkCull(spawn.cull)
+  checkCollision(spawn.collision)
 }

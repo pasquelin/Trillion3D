@@ -92,6 +92,18 @@ function writeTurnedAxes(out: Float32Array, q: Float64Array) {
   }
 }
 
+/** `pool`'s clip matrix from the image's world `viewProj` and its inverse, in double precision, from
+ *  its frame — a world-space pool's anchor, a local-space pool's place and turn now —: two
+ *  matrices rewritten at each call, the draw's and a colliding step's (`gpu/collisionWgsl.ts`). */
+export function poolClip(pool: ParticlePool, viewProj: Vec) {
+  if (pool.space === 'local') {
+    composeMatrix4(frame, pool.origin, pool.orientation, UNIT)
+    multiplyMatrix4(clip, copyMatrix4(view, viewProj), frame)
+    invertMatrix4(unclip, clip)
+  } else inverseAtRenderOrigin(unclip, clip, viewProj, pool.anchor)
+  return { clip, unclip } as const
+}
+
 /** Writes `pool`'s draw words into `out` from the image's world `viewProj` and the view's clip
  *  plane `plane` — `dot(xyz, p) + w` at least 0 drawn in the world, none for all zeros — moved to
  *  the pool's frame, in double precision: a world-space pool's particles are from its anchor, a
@@ -105,15 +117,10 @@ export function writeDrawWords(
 ) {
   const local = pool.space === 'local',
     o = local ? pool.origin : pool.anchor
-  if (local) {
-    composeMatrix4(frame, o, pool.orientation, UNIT)
-    multiplyMatrix4(clip, copyMatrix4(view, viewProj), frame)
-    invertMatrix4(unclip, clip)
-    writeTurnedAxes(out, pool.orientation)
-  } else {
-    inverseAtRenderOrigin(unclip, clip, viewProj, o)
+  poolClip(pool, viewProj)
+  if (local) writeTurnedAxes(out, pool.orientation)
+  else
     for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) out[AXIS_WORDS[a] + c] = axes[a * 3 + c]
-  }
   out.set(clip, DRAW.at.clip)
   out.set(unclip, DRAW.at.unclip)
   out[DRAW.at.softness] = pool.spawn.softness

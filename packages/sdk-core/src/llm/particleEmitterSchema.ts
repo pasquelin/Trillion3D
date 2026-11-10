@@ -137,6 +137,38 @@ const FORCES: Fields = {
     radius: number('sphere: its radius.', 1, 0),
     invert: flag('Dies outside it instead.'),
   }),
+  collision: object(
+    'How the particles collide with the scene’s depth, where the view sees it (Unreal’s depth buffer collision); none, they pass through.',
+    {
+      response: {
+        type: 'string',
+        enum: ['bounce', 'stop', 'kill'],
+        default: 'bounce',
+        description: 'What a particle meeting the surface does: bounces off, stops on it, or dies.',
+      },
+      restitution: number(
+        'The share of its speed across the surface it bounces back with.',
+        0.5,
+        0,
+      ),
+      friction: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        default: 0,
+        description: 'The share of its speed along the surface a bounce takes away.',
+      },
+      radiusScale: number('Its collision radius over the half width it was born with.', 1, 0),
+      radiusBias: number('Metres added to its collision radius.', 0),
+      depthBounds: {
+        type: 'number',
+        exclusiveMinimum: 0,
+        default: 5,
+        description:
+          'Metres before or behind the surface along the view a particle collides within, and the most two neighbouring depths differ by for a plane.',
+      },
+    },
+  ),
   cull: object(
     'When the effect is culled (Niagara’s scalability): past a distance, or out of the view.',
     {
