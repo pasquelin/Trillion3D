@@ -13,7 +13,7 @@ import {
   skyLightStateOf,
 } from '../../frame/render/skyLightState.ts'
 import { chainCompiled, chainPending, chainReady } from '../deferred/fullscreen.ts'
-import { sceneRaysOf, type SceneRays } from '../surfaceCache/lighting/surfaceLighting.ts'
+import type { SceneRays } from '../surfaceCache/lighting/surfaceLighting.ts'
 import { airHeld, airTraced } from './airDepth.ts'
 import { cloudsAtTime } from './cloudFrame.ts'
 import { pathTracingOn } from './enabled.ts'
@@ -22,6 +22,7 @@ import { admitClouds, admitResources, resourcesOf } from './frameAdmit.ts'
 import { followRun, writeRecords, type SettledImage } from './frameRun.ts'
 import { planOf, shownImage, type PathTracedImage } from './frameShown.ts'
 import { releasePathTracing, stateOn } from './frameState.ts'
+import { pathTracingRays } from './ownRays.ts'
 import { fittedToDevice, visualizedSettings, type PathTracingSettings } from './framePlan.ts'
 import {
   finishStageOf,
@@ -132,8 +133,8 @@ function settledImage(
  * THE IMAGE OF A PATH-TRACED VIEW, its work encoded on `encoder` in the order `planPathTracingFrame` gives: at a restart (`followRun`)
  * the lights' records, the light grid and the sky's table; the sample, traced bounce by bounce and accumulated, with the error chain
  * after it where adaptive sampling is on; the normals in the camera's space where the denoiser asks them (`shownImage`). Returns how to
- * draw the result once the lit image is drawn, or nothing — the normal lighting then draws — while the view is not path traced, the scene
- * trace the rays go through is not made for this image, the sky is not ready, or a pipeline is still compiling.
+ * draw the result once the lit image is drawn, or nothing — the normal lighting then draws — while the view is not path traced, the sky
+ * is not ready, the tracer's own scene trace (`pathTracingRays`) is not made for this image, or a pipeline is still compiling.
  */
 export function preparePathTracing(
   rt: WebgpuPagesRuntime,
@@ -145,8 +146,9 @@ export function preparePathTracing(
     releasePathTracing(rt)
     return undefined
   }
-  const rays = sceneRaysOf(rt.surfaceCache?.lighting, rt.run.frame)
-  if (!rt.gpu.hdrView || !rays || skyLightPending(rt)) return undefined
+  if (!rt.gpu.hdrView || skyLightPending(rt)) return undefined
+  const rays = pathTracingRays(rt, device, encoder, cam)
+  if (!rays) return undefined
   const image = settledImage(rt, device, cam, rays)
   if (!image) return undefined
   const { state, gpu, settings, size, room, air, sky, clouds, pipelines } = image

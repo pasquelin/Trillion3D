@@ -5,6 +5,7 @@ import { pathTracingOn } from './enabled.ts'
 import type { createPathTracingGroups } from './encodeGroups.ts'
 import { newDenoiseState, releaseDenoise, type DenoiseState } from './encodeDenoise.ts'
 import type { PathTracingGpu } from './gpuState.ts'
+import { releasePathTracingRays } from './ownRays.ts'
 import type { PathTracingCounters, PathTracingRun } from './restart.ts'
 
 /** What the path tracer keeps of a runtime between images. */
@@ -87,10 +88,11 @@ export function pathTracingAccumulating(rt: WebgpuPagesRuntime) {
   return !state?.run || state.accumulating
 }
 
-/** Lets the path tracer's resources go: the view is no more drawn by it. */
+/** Lets the path tracer's resources go, its own scene trace among them: the view is no more drawn by it. */
 export function releasePathTracing(rt: WebgpuPagesRuntime) {
   const held = states.get(rt)
   held?.gpu?.destroy()
   if (held) releaseDenoise(held.denoise)
   states.delete(rt)
+  releasePathTracingRays(rt)
 }
