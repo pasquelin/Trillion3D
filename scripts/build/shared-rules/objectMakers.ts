@@ -17,6 +17,9 @@ import { SplineMesh } from '../../../packages/sdk-core/src/world/spline/splineMe
 import { ObjectPhysics } from '../../../packages/sdk-core/src/physics/objectPhysics.ts'
 import { physicsState } from '../../../packages/sdk-browser/src/physics/worldPhysicsState.ts'
 import { WorldListener } from '../../../packages/sdk-browser/src/audio/listener.ts'
+import { reverbDistances } from '../../../packages/sdk-browser/src/audio/attenuation.ts'
+import { resolvedMobility } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
+import { nodeCasting } from '../../../packages/sdk-browser/src/visibility/shader/castingMark.ts'
 import * as audio from '../../../packages/sdk-browser/src/audio/defaults.ts'
 import { SUN_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/sunPart.ts'
 import { LIGHT_SHAFT_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/lightShafts.ts'
@@ -40,6 +43,9 @@ export interface Maker {
   make(kind: string | null): Fresh
   /** The value of `field` a fresh object holds: the field itself, unless the type says otherwise. */
   read?(object: object, field: string): unknown
+  /** What the engine resolves `field` to on a fresh object that leaves it unset, by the function it
+   *  resolves it with; `undefined` where the fresh object alone does not determine it. */
+  resolve?(object: object, field: string): unknown
   /** The fields a kind holds of its own beyond the plain kind's: a physical material's `ior`. */
   extras?(object: object, plain: object): string[]
   /** The rules a colour field may be declared by, which say what its three numbers are. */
@@ -71,8 +77,14 @@ function materialMembers() {
   return members
 }
 
+/** The mobility the engine gives a fresh node that names none (`resolvedMobility`): its casting mark
+ *  alone, no skin or morph deforming it. */
+const resolveMobility: Maker['resolve'] = (object, field) =>
+  field === 'mobility' ? resolvedMobility({ mark: nodeCasting(object as Object3D) }) : undefined
+
 /** A node of one kind made by `make`, given back by destroying it. */
 const node = (make: () => Object3D): Omit<Maker, 'plain'> => ({
+  resolve: resolveMobility,
   kinds: () => [],
   make() {
     const made = make()
@@ -83,8 +95,9 @@ const node = (make: () => Object3D): Omit<Maker, 'plain'> => ({
 /** A settings object no class holds, read as the engine reads one that names nothing: each field
  *  its default (`audio.read`); a default the engine works out from other fields (`NaN`, a reverb's
  *  distances from the attenuation's shape) is unset. */
-const settings = <T extends object>(defaults: Required<T>): Maker => ({
+const settings = <T extends object>(defaults: Required<T>, resolve?: Maker['resolve']): Maker => ({
   plain: null,
+  resolve,
   kinds: () => [],
   make: () => ({ object: {}, release() {} }),
   read(object, field) {
@@ -121,6 +134,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   },
   Camera: {
     plain: 'perspective',
+    resolve: resolveMobility,
     kinds: () => declaredLiterals('Camera', 'Camera', 'projection'),
     make(kind) {
       const made = camera[kind as 'perspective' | 'orthographic']()
@@ -129,6 +143,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   },
   Mesh: {
     plain: 'triangles',
+    resolve: resolveMobility,
     kinds: () => declaredLiterals('Mesh', 'Primitive'),
     make(kind) {
       const [shape, matter] = [new Geometry(), new Material('meshBasic')]
@@ -138,6 +153,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   },
   SplineMesh: {
     plain: null,
+    resolve: resolveMobility,
     kinds: () => [],
     make() {
       const [shape, matter] = [geometry.box(1, 1, 1), material.meshStandard()]
@@ -163,7 +179,10 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
     },
   },
   Sound: { plain: null, ...node(() => new Sound()) },
-  SoundAttenuation: settings(audio.ATTENUATION),
+  SoundAttenuation: settings(audio.ATTENUATION, (_, field) => {
+    const { near, far } = reverbDistances({})
+    return field === 'reverbDistanceMin' ? near : field === 'reverbDistanceMax' ? far : undefined
+  }),
   SoundConcurrency: settings(audio.CONCURRENCY),
   SoundReverb: settings(audio.REVERB),
   SoundAmbientZone: settings(audio.ZONE),

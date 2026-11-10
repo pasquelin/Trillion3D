@@ -237,14 +237,22 @@ export function focusFactor(settings: SoundAttenuation | null, azimuth: number) 
 export const focused = (inFocus: number, outOfFocus: number, factor: number) =>
   inFocus + (outOfFocus - inFocus) * factor
 
+/** The two distances the reverb's share runs between: those the settings name, else the shape's
+ *  first extent and that plus the falloff. */
+export function reverbDistances(settings: SoundAttenuation | null) {
+  const extent = firstExtent(settings)
+  return {
+    near: settings?.reverbDistanceMin ?? extent,
+    far: settings?.reverbDistanceMax ?? extent + read(settings, D, 'falloffDistance'),
+  }
+}
+
 /** The reverb's share of the sound `distance` metres from the listener, 0 when it sends none:
  *  from `reverbWetLevelMin` to `reverbWetLevelMax` between the two distances, which default to
  *  the shape's first extent and that plus the falloff. */
 export function reverbWet(settings: SoundAttenuation | null, distance: number) {
   if (!read(settings, D, 'reverbSend')) return 0
-  const extent = firstExtent(settings)
-  const near = settings?.reverbDistanceMin ?? extent
-  const far = settings?.reverbDistanceMax ?? extent + read(settings, D, 'falloffDistance')
+  const { near, far } = reverbDistances(settings)
   return mapped(
     distance,
     near,

@@ -139,6 +139,15 @@ export interface ObjectDefault {
    * alpha test, the matter preset, the geometry, the material —, as the field's description says.
    */
   readonly default: JsonValue
+  /**
+   * Only on a row whose `default` is `null`: what the engine resolves the field to on that fresh
+   * object, read off the function the engine resolves it with (a mesh's `mobility`, `'static'` while
+   * no skin or morph deforms it; a sound attenuation's `reverbDistanceMin`). Absent where the fresh
+   * object alone does not determine it — it depends on the world or on other objects: the
+   * material's matter for a body's friction, restitution and mass, the camera for the physics
+   * range, the graph and the project's switches for a material's alpha test and fades.
+   */
+  readonly resolved?: JsonValue
   /** What a three-number default is: `'color'`, a linear RGB colour a person picks, 0 to 1 a
    *  channel; `'linear-rgb'`, a linear quantity per channel, a scale or a coefficient, never a
    *  colour picked. */
