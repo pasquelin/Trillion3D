@@ -10,8 +10,11 @@
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
+
+#include "words.h"
 
 #include <cstdint>
 #include <vector>
@@ -49,18 +52,36 @@ bool castRayPastHoles(const JPH::NarrowPhaseQuery &query, const JPH::RRayCast &r
                       JPH::RayCastResult &hit, const JPH::ObjectLayerFilter &blocks,
                       const JPH::BodyFilter &ignored);
 
-/// A body a height write may bury (`terrainLift.cpp`): its bounds and the highest ground under
-/// them before the write, in the field's frame.
-struct Buried {
-  JPH::BodyID id;
-  JPH::AABox bounds;
-  float ground;
+/// A region a HEIGHT_FIELD_WRITE names and its values, `width` × `depth` row by row along x: the
+/// page's heights before the body's scale, or quads' material ranks.
+struct Written {
+  uint32_t x, z, width, depth;
+  const uint32_t *values;
+  /// Whether sample (or quad) `(i, j)` of the field lies in the region.
+  bool covers(uint32_t i, uint32_t j) const { return i - x < width && j - z < depth; }
+  /// The height written at `(i, j)` of the region, taken by `scaleY` (Jolt's heights are in the
+  /// shape's frame, its scale applied); no collision stays none.
+  float at(uint32_t i, uint32_t j, float scaleY) const {
+    const float h = f32(values + size_t(j) * width + i);
+    return h == JPH::HeightFieldShapeConstants::cNoCollisionValue ? h : h * scaleY;
+  }
 };
-/// The dynamic bodies standing on or over samples `[x, x + width) × [z, z + depth)` of the height
-/// field body of `slot`, below `top` (metres in its frame), before a write there.
-std::vector<Buried> overGround(const Slot &slot, uint32_t x, uint32_t z, uint32_t width, uint32_t depth, float top);
-/// Each of `over` the written ground rose above, moved up by what it rose under it and woken.
-void liftBuried(const Slot &slot, const std::vector<Buried> &over);
+
+/// A body over the ground a write changes (`terrainLift.cpp`): what the write raises the ground
+/// under it by, along the field's up — 0 for one under the ground, a sensor or a soft body, or
+/// ground lowered —, and whether it is the character's capsule.
+struct Over {
+  JPH::BodyID id;
+  float lift;
+  bool character;
+};
+/// The dynamic bodies and the character over the ground `written` changes on `field` (slot
+/// `slot`, its frame `frame`) — a write of `heights`, else of quads' materials —, gathered before
+/// the write, each with what it raises the ground under it by. Reused: valid until the next call.
+const std::vector<Over> &overGround(const JPH::HeightFieldShape &field, JPH::RMat44Arg frame, const Slot &slot,
+                                    const Written &written, bool heights);
+/// After the write, each of `over` lifted by what the ground rose under it, or woken.
+void settleOver(JPH::RMat44Arg frame, const std::vector<Over> &over);
 
 /// Jolt's wheel ray (a tracked vehicle's), its hits on a height field's holes passed as every
 /// ray's are (`terrainWheels.cpp`).
