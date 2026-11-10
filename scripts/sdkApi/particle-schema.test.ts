@@ -76,6 +76,7 @@ test('the schema names every field of an emitter, each default the one its decla
   holds('ParticleCollision', nested('collision'))
   holds('ParticleFlipbook', nested('flipbook'))
   holds('ParticleRibbon', nested('ribbon'))
+  holds('ParticleMeshDraw', nested('mesh'))
   for (const shape of ['Point', 'Box', 'Sphere', 'Cylinder', 'Disc', 'Mesh'])
     holds(`Particle${shape}Shape`, nested('shape'), ['kind'])
   holds('ParticleKey', fields.sizeOverLife.items!.properties!)

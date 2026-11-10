@@ -104,16 +104,17 @@ function writeTurnedAxes(out: Float32Array, q: Float64Array) {
 let viewed: Float32Array | undefined,
   uints: Uint32Array = new Uint32Array(0)
 
-/** Writes the words a slot's particle draws its picture's frame by: the ring's next birth number
- *  `born`, its capacity and the seed (`gpu/flipbookWgsl.ts`), the picture's grid, frames, rate and
- *  start frames. */
+/** Writes the words a slot's particle draws its picture's frame and its mesh's tumble by: the ring's
+ *  next birth number `born`, its capacity and the seed (`gpu/flipbookWgsl.ts`), the picture's grid,
+ *  frames, rate and start frames. */
 function writeFrameWords(out: Float32Array, pool: ParticlePool, born: number) {
   const book = pool.spawn.flipbook
-  if (!book) return
+  if (!book && !pool.spawn.mesh) return
   if (viewed !== out) uints = new Uint32Array(out.buffer, out.byteOffset, (viewed = out).length)
   uints[DRAW.at.born] = born
   uints[DRAW.at.capacity] = pool.capacity
   uints[DRAW.at.seed] = pool.seed
+  if (!book) return
   const [columns, rows] = book.grid ?? ONE_FRAME,
     start = book.startFrame ?? 0,
     at = DRAW.at.flip

@@ -77,6 +77,12 @@ ordered the same way by birth, no range taken: the slots from the ring's next on
 before those under it, so rank higher; its list's head is two vertices a particle and one instance.
 Its vertex stage reads vertex `v` as side `v & 1` of the list's particle `v / 2`, the band across the
 line from the particle before it to the one after and the view's axis, its half width the particle's
-size; a picture's U runs along it by segment from the newest or by age, its V across. A world-space pool is
+size; a picture's U runs along it by segment from the newest or by age, its V across. A mesh a
+particle (`particles/gpu/meshDrawWgsl.ts`, `meshDraw.ts`, Niagara's mesh renderer) is one instanced
+draw of the mesh's corners, three a triangle, read by the vertex index from a table uploaded once a
+mesh: its window's head — and its sorted list's — holds those corners for a disc's four, so the draw
+takes its window as instances with no dispatch of its own. Each corner is scaled by the particle's
+size, its height by its aspect, and turned: about an axis its birth number draws by its rotation and
+spin, or from x onto its velocity then about it; its triangles a list, the faces turned away culled. A world-space pool is
 drawn from its anchor, a local-space pool from its emitter's place and turn now, the view's axes and
 clip plane turned into its frame.

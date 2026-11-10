@@ -38,6 +38,8 @@ export interface DrawModules {
   sorted: boolean
   /** Drawn as one ribbon (`ParticleBirth.ribbon`), its picture along it by segment or by age. */
   ribbon: 'none' | 'segments' | 'age'
+  /** Drawn as a mesh a particle (`ParticleBirth.mesh`), tumbling or along its velocity. */
+  mesh: 'none' | 'tumble' | 'velocity'
 }
 
 /** The step's modules of `spawn`. */
@@ -55,7 +57,9 @@ export const stepModules = (spawn: ResolvedSpawn): StepModules => ({
 /** The draw's modules of `spawn`. */
 export function drawModules(spawn: ResolvedSpawn): DrawModules {
   const turns = rangeOf(spawn.spin ?? 0).some(Boolean),
-    book = spawn.flipbook
+    // A ribbon draws in a mesh's place; a mesh takes no picture.
+    mesh = spawn.ribbon ? undefined : spawn.mesh,
+    book = mesh ? undefined : spawn.flipbook
   return {
     colorCurve: !!spawn.colorOverLife,
     sizeCurve: !!spawn.sizeOverLife,
@@ -66,6 +70,7 @@ export function drawModules(spawn: ResolvedSpawn): DrawModules {
     frameBlend: !!book?.blend && !spawn.ribbon,
     sorted: (spawn.sort ?? 'none') !== 'none' || !!spawn.ribbon,
     ribbon: spawn.ribbon ? (spawn.ribbon.uv ?? 'segments') : 'none',
+    mesh: mesh ? (mesh.facing ?? 'tumble') : 'none',
   }
 }
 

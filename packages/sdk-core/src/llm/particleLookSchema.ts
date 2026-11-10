@@ -1,5 +1,6 @@
 // The fields of a particle emitter's schema that say how its sprites are drawn
-// (`particleEmitterSchema.ts`): their facing, their stretch, their picture, their order, or a ribbon.
+// (`particleEmitterSchema.ts`): their facing, their stretch, their picture, their order; or a
+// ribbon, or a mesh a particle.
 import { flag, number, object, range, vector, type Fields } from './particleSchemaKit.ts'
 
 /** A whole number of 1 or more. */
@@ -65,5 +66,29 @@ export const LOOK: Fields = {
           'segments: the picture stretched once over its particles, the newest at the start; age: each particle at its share of its life, the picture flowing with them.',
       },
     },
+  ),
+  mesh: object(
+    'Drawn as a mesh a particle instead of a sprite, scaled by its size, turned, in its colour; a ribbon draws in its place.',
+    {
+      positions: {
+        type: 'array',
+        items: { type: 'number', description: 'One coordinate.' },
+        description: 'Its vertices, three numbers each, metres at a size of 1.',
+      },
+      indices: {
+        type: 'array',
+        items: { type: 'integer', minimum: 0, description: 'A vertex number.' },
+        description:
+          'Three vertex numbers a triangle, counterclockwise seen from outside; absent, every three vertices make one.',
+      },
+      facing: {
+        type: 'string',
+        enum: ['tumble', 'velocity'],
+        default: 'tumble',
+        description:
+          'tumble: turned by its rotation and spin about an axis drawn at its birth; velocity: its x axis along its velocity, turning about it.',
+      },
+    },
+    ['positions'],
   ),
 }

@@ -86,7 +86,7 @@ test('a sorted pool is sorted after the steps and drawn from its list; a plain o
     'far to near: the sorted pool is the farther',
   )
   // The sorted pool's group binds its list.
-  const groups = gpu.bindGroups.filter((g) => [...g.entries].length === 7)
+  const groups = gpu.bindGroups.filter((g) => [...g.entries].length === 8)
   const lists = groups.map(
     (g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label,
   )
@@ -145,7 +145,7 @@ test('a pool sorted once drawn binds its list; many pools grow the slots, its gr
     listed = frame(gpu, step, [late]).draws
   const bound = () =>
     gpu.bindGroups
-      .filter((g) => [...g.entries].length === 7)
+      .filter((g) => [...g.entries].length === 8)
       .map((g) => ([...g.entries][6].resource as { buffer: GPUBuffer }).buffer.label)
   assert.ok(bound().at(-1)!.endsWith(' sorted'), 'its draw group made again on its list')
   // Twenty pools stepping: the slots' buffer grows, every group over it made again.

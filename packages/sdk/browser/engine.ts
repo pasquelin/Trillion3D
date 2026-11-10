@@ -160,6 +160,7 @@ export type {
   ParticleForces,
   ParticleKey,
   ParticleKillVolume,
+  ParticleMeshDraw,
   ParticleMeshShape,
   ParticleOverLife,
   ParticlePointShape,

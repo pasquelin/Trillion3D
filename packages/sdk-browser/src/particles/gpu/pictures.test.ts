@@ -81,7 +81,7 @@ test('pools of one picture share its texture, its levels drawn before the draw; 
   assert.equal(passes.lastIndexOf('level') < passes.indexOf('pools'), true)
   // Each pool's group binds its picture.
   const bound = gpu.bindGroups
-    .filter((g) => [...g.entries].length === 7)
+    .filter((g) => [...g.entries].length === 8)
     .slice(-3)
     .map((g) => viewTexture([...g.entries][4].resource))
   assert.deepEqual(bound, [pictures[0], pictures[0], pictures[1]])
@@ -172,7 +172,7 @@ test('a pool whose picture has no levels yet is not drawn; one given another pic
   respawn({ flipbook: { image: second } })
   assert.equal(frame(other, later, [changing]), 1)
   const textures = other.textures.filter((t) => t.format === PICTURE_FORMAT)
-  const last = [...other.bindGroups.filter((g) => [...g.entries].length === 7).at(-1)!.entries]
+  const last = [...other.bindGroups.filter((g) => [...g.entries].length === 8).at(-1)!.entries]
   assert.equal(viewTexture(last[4].resource), textures[1], 'its group binds the new picture')
   destroyRetired(other.device)
   assert.ok(other.destroyed.includes(textures[0]), 'the one it named given back')

@@ -10,6 +10,16 @@ import { BIRTH_RANDOM_WGSL } from './spawnWgsl.ts'
 export const PICTURE_BINDINGS_TEXT = `@group(0) @binding(4) var picture: texture_2d<f32>;
 @group(0) @binding(5) var pictureSampler: sampler;`
 
+/** The birth number of the particle in slot `slot`: births land on the ring slot after slot, in
+ *  step with their numbers from 0, so it is the last birth before the ring's next (`draw.born`)
+ *  that fell on its slot — a flipbook's frame and a mesh's tumble are drawn from it. */
+export const BIRTH_OF_WGSL = wgslBlock(
+  'BIRTH_OF_WGSL',
+  [],
+  `
+fn birthOf(slot: u32) -> u32 { return draw.born - 1u - (draw.born - 1u - slot) % draw.capacity; }`,
+)
+
 /** The frame of each mode at share `life` of the particle's life, its age `p.position.w`: once
  *  round the frames over the life, `rate` frames a second, or one drawn at birth; from its start
  *  frame, drawn at birth from its range. */
@@ -31,9 +41,8 @@ const FRAME_OF: Record<Exclude<DrawModules['flipbook'], 'none'>, string> = {
 export const flipbookWgsl = (mode: Exclude<DrawModules['flipbook'], 'none'>) =>
   wgslBlock(
     `flipbookWgsl(${mode})`,
-    [BIRTH_RANDOM_WGSL],
+    [BIRTH_RANDOM_WGSL, BIRTH_OF_WGSL],
     `
-fn birthOf(slot: u32) -> u32 { return draw.born - 1u - (draw.born - 1u - slot) % draw.capacity; }
 fn frameOf(slot: u32, p: Particle, life: f32) -> f32 {
   let draws = unitsOf(birthWords(birthOf(slot), draw.seed, 4u));
   let start = mix(draw.startFrame.x, draw.startFrame.y, draws.x);

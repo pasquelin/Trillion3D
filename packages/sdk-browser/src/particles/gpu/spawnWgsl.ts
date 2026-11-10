@@ -26,7 +26,7 @@ fn unitsOf(words: vec4u) -> vec4f { return vec4f(words >> vec4u(8u)) * (1.0 / 16
 )
 
 /** A unit direction from two shares of one: uniform over the sphere. */
-const sphereDirection = wgslFn(
+export const sphereDirection = wgslFn(
   'sphereDirection',
   [TWO_PI],
   `fn sphereDirection(u: vec2f) -> vec3f {
