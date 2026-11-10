@@ -9,6 +9,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleLinear, sampleMap } from '../../../../bench/oracles/browser/cpu-image/math.ts'
 import { textureRgba } from './types.ts'
+import { texture as live } from '../materials/live/index.ts'
 import { srgbToLinear } from '../../../math/src/color/color.ts'
 import { referenceTextureRgba } from '../../../../bench/oracles/browser/sampled-texture.ts'
 
@@ -176,4 +177,23 @@ test('a map is read through its UV transform, the raw coordinate when it is the 
   const repeated = host
   assert.deepEqual(sampleLinear(repeated, 0.3, 0.5), before)
   assert.deepEqual(sampleLinear(repeated, 0.8, 0.5), before, 'the second period')
+})
+
+// The CPU twins read grey and colour raw texels as the working texture holds them (`widened`):
+// once a version of the texels, again once they are written in place and the texture says so.
+test('grey and colour raw texels are read widened to RGBA, again once written anew', () => {
+  const grey = live.data(new Uint8Array([10, 20, 30, 40]), 2, 2, 'r')
+  const first = textureRgba(grey)!
+  assert.deepEqual([...first.data.subarray(0, 8)], [10, 10, 10, 255, 20, 20, 20, 255])
+  assert.equal(textureRgba(grey), first, 'widened once a version')
+  ;(grey.image as { data: Uint8Array }).data[0] = 50
+  grey.needsUpdate = true
+  assert.deepEqual([...textureRgba(grey)!.data.subarray(0, 4)], [50, 50, 50, 255])
+  const colour = live.data(
+    Uint8Array.from({ length: 6 }, (_, i) => i + 1),
+    2,
+    1,
+    'rgb',
+  )
+  assert.deepEqual([...textureRgba(colour)!.data], [1, 2, 3, 255, 4, 5, 6, 255])
 })

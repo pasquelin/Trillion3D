@@ -33,7 +33,8 @@ export const texture = {
    * @param pixels - The pixel values, row after row.
    * @param width - Pixels in a row.
    * @param height - Rows.
-   * @param format - Which channels each pixel has.
+   * @param format - Which channels each pixel has: `'r'` a grey, read (g, g, g, 1), and `'rgb'` a
+   *   colour, read opaque, as Unreal reads a G8 and an RGB8 texture; `'rgba'` a colour and its alpha.
    */
   data(
     pixels: ArrayBufferView,

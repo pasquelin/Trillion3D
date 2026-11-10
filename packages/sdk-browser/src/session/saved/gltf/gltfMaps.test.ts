@@ -11,6 +11,8 @@ import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attrib
 import { decodePng } from '../../../../../sdk-node/src/image/png.mts'
 import type { GltfDocument } from './document.ts'
 import { accessorValues, readGlb } from './glb.fixture.ts'
+import { texture } from '../../../materials/live/index.ts'
+import { textureRgba } from '../../../visibility/types.ts'
 
 /** The texel at column `x`, row `y` from the top of the pictures below: red, green, blue apart. */
 const texel = (x: number, y: number) => [10 * x + y, 100 + 10 * x + y, 200 - 10 * x - y, 255]
@@ -143,6 +145,27 @@ test('a placement is exact where it stretches first, turns with one stretch or s
     assert.equal(exact, i < 3, `placement ${i}: glTF draws the engine's matrix`)
   })
   assert.deepEqual(skipped, [{ item: maps[3], reason: 'texture-transform' }])
+})
+
+// A grey picture is written a grey PNG, a colour one an RGB PNG: what a glTF reader decodes of
+// them is what the engine samples (`textureRgba`, Unreal's G8 and RGB8 reads).
+test('grey and colour texels are written as grey and RGB PNGs, read back as the engine samples them', async () => {
+  const grey = texture.data(new Uint8Array([10, 20, 30, 40]), 2, 2, 'r')
+  const colour = texture.data(
+    Uint8Array.from({ length: 12 }, (_, i) => i * 20),
+    2,
+    2,
+    'rgb',
+  )
+  const maps = [grey, colour]
+  const { json, bin } = await exported(...maps.map((map) => material.meshBasic({ map })))
+  maps.forEach((map, i) => {
+    const rank = (json.materials![i] as any).pbrMetallicRoughness.baseColorTexture.index
+    const view = json.bufferViews![json.images![json.textures![rank].source].bufferView!]
+    // The PNG's colour type, byte 25 of the file: 0 grey, 2 RGB.
+    assert.equal(bin[view.byteOffset + 25], [0, 2][i], `map ${i}`)
+    assert.deepEqual([...pictureOf(json, bin, rank).rgba], [...textureRgba(map)!.data])
+  })
 })
 
 /** A triangle whose UV set `n` of `sets` holds `n` + its vertex rank in each coordinate. */
