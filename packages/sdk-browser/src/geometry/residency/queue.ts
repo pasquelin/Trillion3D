@@ -17,10 +17,11 @@ import { hostPages, paceFrame, pumpOn } from './queueInstalls.ts'
  * STREAMING PAGE (`./pageUnits.ts`): a compiled page of 128 KiB at most, requested, started,
  * installed, kept and given up whole, one pool slot each (`../pages/pool/placement.ts`); every
  * count below counts them.
- * 1. The requests (`./pageRequests.ts`): the streaming pages of the pages every view's readback
- *    asks for, at the GPU's priorities, the prefetches' above them (`prefetch`), and what they
- *    depend on, one higher per group; the started or resident ones move to the end of the use order
- *    (`./streamedPages.ts`), the views' requests first, in their order.
+ * 1. The requests (`./pageRequests.ts`), kept from one update to the next: the streaming pages of
+ *    the pages every view's readback asks for, the prefetches' (`prefetch`), and what they depend
+ *    on; a requested one is never a victim, and those the update stops requesting move to the end
+ *    of the use order (`./streamedPages.ts`). Their priorities — the GPU's, the prefetches' above
+ *    them, one higher per hop to what they depend on — are walked for the starts alone (4.).
  * 2. The pool's pressure on the quality (`./poolPressure.ts`): the unique requests against the
  *    streaming slots it reads them against (`pressureSlots`).
  * 3. The root cover's missing streaming pages a later holder brought are loaded, first
@@ -88,6 +89,8 @@ export function createWebgpuResidencyQueue(options: QueueOptions) {
     get arrivals() {
       return s.arrivals
     },
+    /** What the last update's requests walked (`./pageRequests.ts`): the frame's metrics read it. */
+    counters: s.requests.counters,
     /** Bytes of the update's tables, bounded by its requests. */
     get hostBytes() {
       return s.requests.byteLength + s.priority.ranks.byteLength
@@ -110,8 +113,8 @@ function update(s: QueueState, readbacks: ViewReadbacks) {
     const { requests } = s,
       { streamed } = o.sets
     requests.take(cuts)
-    const { keys, count } = requests
-    for (let at = 0; at < count; at++) if (streamed.has(keys[at])) streamed.touch(keys[at])
+    const { left, leftCount } = requests
+    for (let at = 0; at < leftCount; at++) if (streamed.has(left[at])) streamed.touch(left[at])
     const slots = o.streamingSlots()
     s.pressure.update(slots ? (requests.count / slots) * 100 : 0, s.limits)
   }

@@ -11,7 +11,7 @@ import { createWebgpuBootstrap } from '../loop/bootstrap.ts'
 import { leaveRootCover } from '../prepare/rootCover.ts'
 import { createWebgpuResidencyQueue } from '../../geometry/residency/queue.ts'
 import { createPageParents } from '../../geometry/selection/pageParents.ts'
-import type { GroupClosure } from '../../geometry/cut/groupClosure.ts'
+import { createGroupClosure } from '../../geometry/cut/groupClosure.ts'
 import { acceptPage, dropPage } from '../io/pageApi.ts'
 import { geometryFailedAhead, readGeometryAhead } from '../../geometry/rows/page/pageSlots.ts'
 import { markWebgpuLost } from '../io/lost.ts'
@@ -136,7 +136,6 @@ export function createResidencyFor(
   rt: WebgpuPagesCore,
   parts: {
     residencySets: WebgpuResidencySets
-    closure: GroupClosure
     hasBytes: (rec: PageRec) => boolean
     streamingSlots: () => number
   },
@@ -145,11 +144,9 @@ export function createResidencyFor(
     { tracking, geometryUrls } = rt.setup,
     { clusters } = rt.layout,
     { residencySets } = parts
-  const parentsOf = createPageParents(
-    rt.layout.selectionRoots,
-    rt.layout.placement,
-    (rec) => clusters.pageIndexOf(rec) ?? -1,
-  )
+  const { selectionRoots, placement, packedPages } = rt.layout
+  const rankOf = (rec: PageRec) => clusters.pageIndexOf(rec) ?? -1
+  const parentsOf = createPageParents(selectionRoots, placement, rankOf)
   const pinUpdater = createWebgpuPinUpdater({
     tracking,
     sets: residencySets,
@@ -162,8 +159,13 @@ export function createResidencyFor(
   return createWebgpuResidencyQueue({
     tracking,
     sets: residencySets,
-    closure: parts.closure,
-    packedPages: rt.layout.packedPages,
+    // The requests' own counted closure: what every view, descent and prefetch asks, closed over
+    // its groups (`../../geometry/residency/requestedUnits.ts`).
+    closure: createGroupClosure(selectionRoots, placement, packedPages),
+    roots: selectionRoots,
+    placement,
+    rankOf,
+    packedPages,
     settings: context,
     streamingSlots: parts.streamingSlots,
     getCache: () => gpu.cache,
