@@ -85,7 +85,8 @@ type RingState = { destroyed: boolean; flying: number }
 /** The takes of its ring a free buffer waits unused before it is destroyed: the render graph's buffer
  *  pool's, released once unused for more than 30 frames (`kFramesUntilRelease`, UE 5.8
  *  `RenderGraphResourcePool.cpp`). A burst's buffers go once the pace no longer takes them; a pace
- *  whose reads come home unevenly, two between two takes, keeps the ones it takes again. */
+ *  whose reads come home unevenly, two between two takes, keeps the ones it takes again.
+ *  @internal */
 export const SPARE_TAKES = 30
 
 /** The staging buffer `buffer` of a ring: once mapped, read over the range it took and given back
