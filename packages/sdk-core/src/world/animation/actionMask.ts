@@ -3,14 +3,10 @@
 // `FAnimNode_LayeredBoneBlend`) times a weight per track (`Action.trackWeights`, Unreal's blend
 // mask). Read again when another array is set to either, never per frame, and when a track of the
 // action binds a node (`actionSlots.ts`), so a node added under the root late is masked as the others.
+// A track's node is the one its binding writes into, never one found again by its name.
 import type { Action } from './mixer.ts'
 import type { Object3D } from '../object/object3d.ts'
-
-/** The node a track named `node.field…` writes into, under `root`; `null` while it is not there. */
-function trackNode(root: Object3D, name: string) {
-  const node = name.slice(0, Math.max(0, name.indexOf('.')))
-  return node ? (root.getObjectByName(node) ?? null) : root
-}
+import { boundOf } from './actionSlots.ts'
 
 /** Whether `node` or a node above it, up to `root`, bears a name of `bones`. */
 function inBranch(node: Object3D, root: Object3D, bones: ReadonlySet<string>) {
@@ -39,13 +35,15 @@ export function maskOf(action: Action): Float32Array | null {
   action._mask = read
   if (!bones && !trackWeights) return null
   const tracks = action.clip.tracks,
+    slots = boundOf.get(action)?.slots,
     root = action.mixer.root,
     named = bones && new Set(bones),
     mask = new Float32Array(tracks.length)
   for (let t = 0; t < tracks.length; t++) {
     let weight = trackWeights ? (trackWeights[t] ?? 1) : 1
     if (named) {
-      const node = trackNode(root, tracks[t].name)
+      // A track not bound yet writes nothing: its binding reads the mask again (`slotOf`).
+      const node = slots?.[t]?.node
       if (!node || !inBranch(node, root, named)) weight = 0
     }
     mask[t] = weight
