@@ -10,6 +10,9 @@ import type { LightCloudShadowParameters } from '../../../../sdk-core/src/world/
 import type { LightShadowParameters } from '../../../../sdk-core/src/world/light/lightShadowSettings.ts'
 import type { LightContactShadowParameters } from '../../../../sdk-core/src/world/light/lightContactShadowSettings.ts'
 import type { LightUnits } from '../../../../sdk-core/src/scene/light/lightUnits.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import type { TerrainLayer, TerrainPhysicalMaterial } from '../../terrain/layers.ts'
 
 /** The name a saved scene carries, and the version of its layout this runtime writes. Version 1
  *  wrote a mesh's `castShadow` as `false` by default, which the engine never read: it is refused.
@@ -20,11 +23,49 @@ import type { LightUnits } from '../../../../sdk-core/src/scene/light/lightUnits
  *  `angle` and a `penumbra` share, and a lamp that named no unit was in candelas: they are read as
  *  an outer cone, an inner cone of the angle less that share, and the unit named. Versions before
  *  6 wrote a node's `receiveShadow`, which no pass read and the engine no longer holds: it is
- *  left unread. */
+ *  left unread. Version 7 writes a terrain as its own kind (`SavedTerrain`), which a reader of 6
+ *  would read as an empty node. */
 export const SCENE_FORMAT = 'trillion3d-scene'
-export const SCENE_FORMAT_VERSION = 6
+export const SCENE_FORMAT_VERSION = 7
 /** The versions this runtime reads. */
-const READ_VERSIONS: readonly number[] = [2, 3, 4, 5, SCENE_FORMAT_VERSION]
+const READ_VERSIONS: readonly number[] = [2, 3, 4, 5, 6, SCENE_FORMAT_VERSION]
+
+/**
+ * A terrain (`terrain.create`), saved as what makes it again: its options — its material by its
+ * rank in `materials` — and what was written into it since, each list row by row along x; never
+ * its meshes, keepers and collision, which it makes for itself. Unreal saves a landscape's
+ * heightmap and weightmaps, never the render data it builds from them.
+ */
+export interface SavedTerrain {
+  components: [number, number]
+  grain: number
+  quad: number
+  /** Every sample's height, metres. */
+  heights: number[]
+  /** Every sample's horizontal offset, x then z, metres; absent, none written. */
+  offsets?: number[]
+  /** Every quad's hole flag; absent, no hole. */
+  holes?: number[]
+  /** The ranks of the components absent (`Terrain.setComponent`); absent, every one present. */
+  absent?: number[]
+  layers: TerrainLayer[]
+  /** Every sample's weights, a byte a layer; absent, no layer. */
+  weights?: number[]
+  physicalMaterial?: TerrainPhysicalMaterial
+  /** Each component's physical material, `null` for none; absent, none names one. */
+  componentMaterials?: (TerrainPhysicalMaterial | null)[]
+  /** Metres; absent, infinite. */
+  loadingRange?: number
+  /** A terrain without collision; absent, it has one. */
+  collision?: false
+  material: number
+}
+
+/** What a save reads of a terrain (`Terrain._saved`): its saved form, its material itself. */
+export type SavedTerrainSource = Object3D & {
+  readonly isTerrain?: true
+  _saved(): Omit<SavedTerrain, 'material'> & { material: Material }
+}
 
 /** A geometry: the family call that built it, or its vertices when no call can build it again. */
 export interface SavedGeometry {
@@ -75,7 +116,7 @@ export type SavedWaterBody = number | { model: number; name: string } | null
 /** A node: its pose and what it is — a group, a mesh, a light or a loaded model — and below it. */
 export interface SavedNode extends SavedPose, OffsetSwitchValues {
   /** What the node is. */
-  kind: 'object' | 'group' | 'mesh' | 'light' | 'model' | 'waterExclusion'
+  kind: 'object' | 'group' | 'mesh' | 'light' | 'model' | 'waterExclusion' | 'terrain'
   /** Its name. */
   name: string
   /** How it is stretched on each axis. */
@@ -171,6 +212,8 @@ export interface SavedNode extends SavedPose, OffsetSwitchValues {
   model?: { url: string; collision?: false }
   /** A mesh's body, as `mesh.physics` declares it. */
   physics?: PhysicsOption
+  /** A terrain, as what makes it again. */
+  terrain?: SavedTerrain
 }
 
 /** The camera a scene was saved with: its pose, projection and optics. */

@@ -35,6 +35,7 @@ import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/a
 /** A wire of a material graph. */
 type Pin = ReturnType<MaterialGraph['constant']>
 import { unload } from './frame.ts'
+import { exportMeshes, savedTerrain } from './saved.ts'
 
 /** How a terrain is made (`terrain.create`). */
 export type TerrainOptions = {
@@ -268,5 +269,14 @@ export class Terrain extends Group {
     state.detach?.()
     state.detach = null
     this.removeFromParent()
+  }
+  /** @internal What a saved scene writes of it (`../session/saved/write.ts`, `savedTerrain`). */
+  _saved() {
+    return savedTerrain(stateOf(this))
+  }
+  /** @internal What an export writes of it: each present component at its finest
+   *  (`../session/saved/gltf/export.ts`, `exportMeshes`). */
+  _exportMeshes() {
+    return exportMeshes(stateOf(this))
   }
 }
