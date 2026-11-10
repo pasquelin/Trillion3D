@@ -45,7 +45,9 @@ test('soft bodies scaled, turned, removed, hidden, remade and teleported write b
   // contact in the kept steps, every teleport under 3 m. A soft body starting just off its rest
   // shape (`SOFT_IMPERFECTION`, `soft.cpp`) moves the simulation, not the write-back: the module
   // built with no imperfection matched the reference's words within the bound, and this one's were
-  // recorded then. To record them again, run `writebackScene(await startModule())`
+  // recorded then; recorded again with Jolt past v5.6.0 (6a985659), whose cloth constraints take an
+  // approximate reciprocal square root (#2141) and move the simulation, not the write-back (two runs
+  // write the same words). To record them again, run `writebackScene(await startModule())`
   // (`../module.fixture.ts`, `softWriteback.fixture.ts`) and write `[steps.length,
   // ...steps.flatMap((s) => [s.length, ...s])]` as a `Uint32Array` to `soft-writeback-develop.bin`.
   const url = new URL(

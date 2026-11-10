@@ -40,9 +40,10 @@ test('a large pinned cloth hangs from its pins without diverging, 45 to 64 verti
     const far = await farthest(n)
     // Each vertex is held within its rest distance of the nearest pin: 1 m at most, straight
     // across the cloth, so never farther than that from the pinned edge, however it swings — but
-    // for the give of a cloth that folds as it swings, its attachments solved with its edges:
-    // 1.4 mm at most over these sizes.
-    assert.ok(far < 1.002, `${n} × ${n}: a vertex went ${far} m from the pinned edge`)
+    // for the give of a cloth that folds as it swings, its attachments solved with its edges, each
+    // clamped through Jolt's approximate reciprocal square root (#2141): 2.9 mm at most over these
+    // sizes (1.4 mm with the exact root of v5.6.0).
+    assert.ok(far < 1.004, `${n} × ${n}: a vertex went ${far} m from the pinned edge`)
   }
 })
 
