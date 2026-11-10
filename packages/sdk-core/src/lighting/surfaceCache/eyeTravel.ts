@@ -106,7 +106,8 @@ export interface Watched {
   watchAt: number
 }
 
-/** The answers `T` held until the odometer passes their reading: one heap entry each, the answer itself. */
+/** The answers `T` held until the odometer passes their reading: one heap entry each, the answer itself; and the
+ *  odometer's epoch they were given under. */
 export function createWatch<T extends Watched>() {
   const heap = createHeap<T>(
     (a, b) => a.until < b.until,
@@ -114,6 +115,20 @@ export function createWatch<T extends Watched>() {
       item.watchAt = at
     },
   )
+  let epoch = -1
+  /** The first answer the odometer passed at `reading`, let go; none while every answer holds. */
+  const passed = (reading: number) => {
+    const first = heap.items[0]
+    if (first === undefined || !(first.until < reading)) return undefined
+    heap.take()
+    first.watchAt = -1
+    return first
+  }
+  /** Lets every answer go: all are given again. */
+  const clear = () => {
+    for (const item of heap.items) item.watchAt = -1
+    heap.clear()
+  }
   return {
     /** How many answers are held. */
     get size() {
@@ -131,18 +146,19 @@ export function createWatch<T extends Watched>() {
       heap.take(item.watchAt)
       item.watchAt = -1
     },
-    /** The first answer the odometer passed at `reading`, let go; none while every answer holds. */
-    passed(reading: number) {
-      const first = heap.items[0]
-      if (first === undefined || !(first.until < reading)) return undefined
-      heap.take()
-      first.watchAt = -1
-      return first
-    },
-    /** Lets every answer go: all are given again. */
-    clear() {
-      for (const item of heap.items) item.watchAt = -1
-      heap.clear()
+    passed,
+    clear,
+    /** Lists into `due`, by `key`, the answers the odometer `travel` passed, let go; true, and every answer let go
+     *  with none listed, under another epoch than theirs: all are to be given again. */
+    due(travel: EyeTravel, due: { add(index: number): unknown }, key: (item: T) => number) {
+      if (epoch !== travel.epoch) {
+        epoch = travel.epoch
+        clear()
+        return true
+      }
+      for (let item = passed(travel.reading); item; item = passed(travel.reading))
+        due.add(key(item))
+      return false
     },
   }
 }

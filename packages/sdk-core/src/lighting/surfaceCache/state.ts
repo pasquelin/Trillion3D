@@ -168,13 +168,11 @@ export type IndexList = ReturnType<typeof createMarkedList>
 
 /** What the cull of the placements keeps between images (`cullPlacements`). */
 interface PlacementCulling {
-  /** The verdicts that hold until the eyes travel past them. */
+  /** The verdicts that hold until the eyes travel past them, and the odometer's epoch they were given under. */
   readonly watch: Watch<Placement>
   /** The placements judged again at the next image, by id: made, moved, given mesh cards or robbed of them, and
    *  those still waiting to be given them or to lose them. */
   readonly due: IndexList
-  /** The odometer's epoch the verdicts were given under (`EyeTravel.epoch`). */
-  epoch: number
   /** The image's placements that want mesh cards and have none, and those that have them and want none. */
   readonly adds: Placement[]
   readonly removes: Placement[]
@@ -182,12 +180,11 @@ interface PlacementCulling {
 
 /** What the law's asking of the mesh cards keeps between images (`planRequests`). */
 interface MeshCardsLaw {
-  /** The mesh cards whose answers hold until the eyes travel past them. */
+  /** The mesh cards whose answers hold until the eyes travel past them, and the odometer's epoch they were given
+   *  under. */
   readonly watch: Watch<MeshCardsInstance>
   /** The mesh cards asked again at the next image, by index: made, moved, a card served, or gone. */
   readonly due: IndexList
-  /** The odometer's epoch the answers were given under (`EyeTravel.epoch`). */
-  epoch: number
   /** The mesh cards whose cards asked for their coarsest mip when last asked, ascending, `waitingCount` of them;
    *  `next`, the list the next image writes. */
   waiting: Int32Array
@@ -266,7 +263,6 @@ export interface SurfaceCache {
 const createCulling = (): PlacementCulling => ({
   watch: createWatch<Placement>(),
   due: createMarkedList(),
-  epoch: -1,
   adds: [],
   removes: [],
 })
@@ -275,7 +271,6 @@ const createCulling = (): PlacementCulling => ({
 const createLaw = (): MeshCardsLaw => ({
   watch: createWatch<MeshCardsInstance>(),
   due: createMarkedList(),
-  epoch: -1,
   waiting: new Int32Array(64),
   waitingCount: 0,
   next: new Int32Array(64),
