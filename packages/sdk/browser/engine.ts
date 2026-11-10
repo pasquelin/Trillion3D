@@ -222,7 +222,7 @@ export type {
   TextureLevelStore,
 } from '../../sdk-browser/src/materials/texture/levelReader.ts'
 export type { TrackballCameraControls } from '../../sdk-browser/src/camera/controls/trackballControls.ts'
-export type { TransformColours } from '../../sdk-browser/src/guides/transform/transformHandles.ts'
+export type { TransformColours } from '../../sdk-browser/src/guides/transform/transformStyle.ts'
 export type {
   TransformControls,
   TransformControlsOptions,

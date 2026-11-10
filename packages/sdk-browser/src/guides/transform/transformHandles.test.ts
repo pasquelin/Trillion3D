@@ -8,7 +8,8 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { fixtureDrag } from '../../camera/controls/controls.fixture.ts'
-import { buildTransformHandles, type TransformStyle } from './transformHandles.ts'
+import { buildTransformHandles } from './transformHandles.ts'
+import type { TransformStyle } from './transformStyle.ts'
 import { colourOf, extent, hover, near, radius, rig, unit } from './transform.fixture.ts'
 
 /** The parts of handles built at `style`, by the mode and the handle they drag. */
