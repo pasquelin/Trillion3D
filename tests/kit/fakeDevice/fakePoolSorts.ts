@@ -11,7 +11,7 @@ type PoolSortReplay = (entries: readonly BoundBuffer[], offsets?: readonly numbe
  *  (`particles/gpu/poolSort.ts`). */
 const POOL_SORT_REPLAYS = new Map<string, PoolSortReplay>([
   [TILE_SORT_WGSL, fakeTileSort],
-  ...(['viewDepth', 'viewDistance'] as const).map((key): [string, PoolSortReplay] => {
+  ...(['viewDepth', 'viewDistance', 'birth'] as const).map((key): [string, PoolSortReplay] => {
     const code = depthSortWgsl(key)
     return [code, (entries, offsets) => fakeParticleSort(code, entries, offsets)]
   }),

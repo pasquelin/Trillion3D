@@ -31,6 +31,7 @@ import {
   texelText,
 } from './flipbookWgsl.ts'
 import { SORTED_BINDING_TEXT } from './depthSortWgsl.ts'
+import { ribbonVertexText } from './ribbonWgsl.ts'
 
 // The particle state the step writes (`stepWgsl.ts`) and the draw reads (`webgpuParticleDraw.ts`), and
 // the draw's program.
@@ -92,6 +93,21 @@ const facingText = (m: DrawModules) =>
   let axisRight = draw.right;
   let side = o.corner * p.shape.xy * grow;`
 
+/** The vertex stage's text of a sprite, `dead` what it returns for a corner drawn nowhere: a sorted
+ *  pool's instances its list's slots, the farthest first (`depthSortWgsl.ts`), each a disc across the
+ *  view — or along its velocity —, turned by its rotation. */
+const spriteText = (m: DrawModules, dead: string) => `
+  let slot = ${m.sorted ? 'sorted.slots[i]' : 'state.window.first + i'};
+  let p = state.particles[slot];
+  var o: Out;
+  o.at = vec4f(2, 2, 2, 1);
+  if (!(p.position.w < p.velocity.w)) { return ${dead}; }
+  o.corner = unitToSigned2(vec2f(f32(v & 1u), f32(v >> 1u)));
+  let life = p.position.w / p.velocity.w;${lookText(m)}${facingText(m)}${frameText(m)}
+  let turn = vec2f(cos(angle), sin(angle));
+  o.local = p.position.xyz + axisRight * (side.x * turn.x + side.y * turn.y) + axisUp * (side.y * turn.x - side.x * turn.y);
+  o.at = draw.clip * vec4f(o.local, 1);`
+
 /** The binding of the curves' table in the draw's group. */
 const DRAW_CURVES_BINDING = 3
 
@@ -141,18 +157,11 @@ ${curves ? curveBinding(DRAW_CURVES_BINDING) : ''}
 ${m.flipbook === 'none' ? '' : PICTURE_BINDINGS_TEXT}
 ${m.sorted ? SORTED_BINDING_TEXT : ''}
 struct Out { ${outOf(m).join(', ')} }${clipping === 'distance' ? `\n${clippedStructText('Out', outOf(m))}` : ''}
-@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> ${clipReturnType('Out', clipping)} {
-  // A sorted pool's instances are its list's slots, the farthest first (\`depthSortWgsl.ts\`).
-  let slot = ${m.sorted ? 'sorted.slots[i]' : 'state.window.first + i'};
-  let p = state.particles[slot];
-  var o: Out;
-  o.at = vec4f(2, 2, 2, 1);
-  if (!(p.position.w < p.velocity.w)) { return ${clipReturn('Out', clipping, 'o', '1.0')}; }
-  o.corner = unitToSigned2(vec2f(f32(v & 1u), f32(v >> 1u)));
-  let life = p.position.w / p.velocity.w;${lookText(m)}${facingText(m)}${frameText(m)}
-  let turn = vec2f(cos(angle), sin(angle));
-  o.local = p.position.xyz + axisRight * (side.x * turn.x + side.y * turn.y) + axisUp * (side.y * turn.x - side.x * turn.y);
-  o.at = draw.clip * vec4f(o.local, 1);
+@vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> ${clipReturnType('Out', clipping)} {${
+      m.ribbon === 'none'
+        ? spriteText(m, clipReturn('Out', clipping, 'o', '1.0'))
+        : ribbonVertexText(m, clipReturn('Out', clipping, 'o', '1.0'), lookText(m))
+    }
   return ${clipReturn('Out', clipping, 'o', 'planeDistance(draw.clipPlane, o.local)')};
 }
 ${fragmentText(m, clipping)}`,
