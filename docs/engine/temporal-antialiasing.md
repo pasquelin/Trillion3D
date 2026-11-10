@@ -122,10 +122,14 @@ Against the analysis on the render texels it replaces, the image differs by desi
 the shading and flicker histories are no longer stored and requantized between the reprojection and
 the analysis; the anti-aliaser tests aliasing on the texel's own 3×3 LDR lumas; the analysis pools
 2 × 2 texels, its rejection the wider for it; the passes after it read the grid bilinearly; and a
-texel restarts, or is resurrected, by its own reprojection word. On the grid proofs' scene (a tile on
-a ground, an image of 96 × 96 pixels, `analysisGridPage.ts`) the first five images are equal to the bit;
-then a still view differs by up to 15 code values of 255 on 4 to 7 % of its pixels, a pan by up to
-47 on 12 %.
+texel restarts, or is resurrected, by its own reprojection word. On the render texels (the step 1)
+only the first two apply. On the grid proofs' scene (a tile on a ground, an image of 96 × 96 pixels,
+`analysisGridPage.ts`): at the step 1 a still view is equal to the bit and a pan differs by up to 26
+code values of 255 on up to 8 % of its pixels; at the step 2 the first five images are equal, then a
+still view differs by up to 15 on 4 to 7 % of its pixels and a pan by up to 47 on 12 %. A texel that
+restarts at the step 2 drops its validity by 1, where the step 1 reads the drop back from the
+rejection's 8 bits, 254 or 255 of 255 by the device's rounding: the held validity differs by one code
+value at most.
 
 Settings read each image (`world.temporal`, `TEMPORAL_RULES`):
 
