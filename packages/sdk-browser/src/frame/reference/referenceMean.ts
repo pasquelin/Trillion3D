@@ -59,6 +59,31 @@ const tooLarge = (width: number, height: number, error: GPUError) =>
     { width, height, bytes: width * height * PIXEL_BYTES, reason: error.message },
   )
 
+/** The mean's targets of `width × height`: the three sums, the mean, and the share uniform. */
+function meanTargets(device: GPUDevice, width: number, height: number) {
+  const usage = GPUTextureUsage.STORAGE_BINDING
+  const sums = ['red', 'green', 'blue'].map((channel) =>
+    device.createTexture({
+      label: `Trillion3D reference sum ${channel}`,
+      size: [width, height],
+      format: 'r32float',
+      usage,
+    }),
+  )
+  const mean = device.createTexture({
+    label: 'Trillion3D reference mean',
+    size: [width, height],
+    format: HDR_FORMAT,
+    usage: usage | GPUTextureUsage.TEXTURE_BINDING,
+  })
+  const share = device.createBuffer({
+    label: 'Trillion3D reference share',
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  })
+  return { targets: [...sums, mean], share }
+}
+
 /**
  * THE MEAN OF A REFERENCE'S SAMPLES (`ViewOverrides.mean`), made once the view holds (`ReferenceStand.beginSamples`)
  * at the size of the main view's lit target, destroyed at the stand's release: each sample's lit image — linear light
@@ -70,31 +95,9 @@ const tooLarge = (width: number, height: number, error: GPUError) =>
 export async function createReferenceMean(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device!,
     { width, height } = rt.gpu.hdrTexture!
-  const usage = GPUTextureUsage.STORAGE_BINDING
   const { value: made, error } = await validationScope(
     device,
-    () => {
-      const sums = ['red', 'green', 'blue'].map((channel) =>
-        device.createTexture({
-          label: `Trillion3D reference sum ${channel}`,
-          size: [width, height],
-          format: 'r32float',
-          usage,
-        }),
-      )
-      const mean = device.createTexture({
-        label: 'Trillion3D reference mean',
-        size: [width, height],
-        format: HDR_FORMAT,
-        usage: usage | GPUTextureUsage.TEXTURE_BINDING,
-      })
-      const share = device.createBuffer({
-        label: 'Trillion3D reference share',
-        size: 16,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      })
-      return { targets: [...sums, mean], share }
-    },
+    () => meanTargets(device, width, height),
     'out-of-memory',
   )
   const destroy = () => destroyAll([...made.targets, made.share])
