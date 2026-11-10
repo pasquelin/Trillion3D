@@ -195,6 +195,7 @@ export class WorldListener {
     seek: (sound, offset) => !!this.audio?.seek(sound, offset),
     fade: (sound, seconds, level, stop) => !!this.audio?.fade(sound, seconds, level, stop),
     changed: (node) => this.audio?.changed(node),
+    clock: () => this.time,
   }
   /** The world's sound stopped and taken off the speakers; nothing is asked of it any more. */
   _dispose() {

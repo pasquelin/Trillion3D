@@ -1,19 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 // An audio track driving its voices as Unreal's audio system: started where the head stands in the
-// section, sought after a jump or past half a second of drift, silenced outside it, when paused and
-// backwards; its volume eased and curved, its pitch curved, each written only when it changes.
+// section, sought after a jump or past half a second of drift — the head's seconds against the
+// voice's clock's, never its pitch —, silenced outside it, when paused and backwards; its volume
+// eased and curved, its pitch curved, each written only when it changes.
 import { linear, sequenceOf } from './sequence.fixture.ts'
 import type { AudioSection, SequenceSoundVoice } from './sequenceTypes.ts'
 
-/** A voice that records what it is asked, its time the head's unless told otherwise. */
+/** A voice that records what it is asked; without a clock, never resynced. */
 function voice() {
   const calls: string[] = []
   let volumeWrites = 0
   let volume = 1
   const v = {
     calls,
-    time: undefined as number | undefined,
+    clock: undefined as number | undefined,
     pitch: 1,
     get volume() {
       return volume
@@ -68,24 +69,41 @@ test('a jump seeks the sound; a pause and backwards silence it', () => {
   assert.equal(played.length, 1)
 })
 
-test('a drift past half a second seeks again; a looping voice is never resynced', () => {
+test('the head half a second off its voice’s clock since the play or seek seeks again; a loop never', () => {
   const v = voice()
+  v.clock = 10
   const sequence = sequenceOf(4, [track({ voice: v })])
   sequence.play()
   sequence.update(1.25)
-  v.time = 0.6
+  v.clock = 10.2
   sequence.update(0.25)
-  assert.deepEqual(v.calls, ['play 0.25'], 'within half a second')
-  v.time = 0.1
   sequence.update(0.25)
-  assert.deepEqual(v.calls, ['play 0.25', 'seek 0.75'])
+  assert.deepEqual(v.calls, ['play 0.25'], 'the clock stalled 0.3 s: within half a second')
+  sequence.update(0.25)
+  assert.deepEqual(v.calls, ['play 0.25', 'seek 1'], 'stalled 0.55 s')
+  v.clock = 10.7
+  sequence.update(0.5)
+  assert.deepEqual(v.calls, ['play 0.25', 'seek 1'], 'measured from the seek')
   const looped = voice()
+  looped.clock = 0
   const loops = sequenceOf(4, [track({ voice: looped, loop: true })])
   loops.play()
   loops.update(1.5)
-  looped.time = 9
-  loops.update(0.5)
+  loops.update(1)
   assert.deepEqual(looped.calls, ['play 0.5'])
+})
+
+test('a pitch curve never reads as a drift: the sound runs ahead, the clock keeps the head’s pace', () => {
+  const v = Object.assign(voice(), { clock: 0, time: 0 })
+  const sequence = sequenceOf(4, [track({ voice: v, pitch: linear([1, 1.5], [3, 1.5]) })])
+  sequence.play()
+  sequence.update(1)
+  for (let frame = 0; frame < 7; frame++) {
+    v.clock += 0.25
+    v.time = 1.5 * v.clock
+    sequence.update(0.25)
+  }
+  assert.deepEqual(v.calls, ['play 0'], 'played on, never sought')
 })
 
 test('the volume is its curve times its ease; the pitch its curve', () => {

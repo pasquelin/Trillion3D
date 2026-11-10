@@ -1,5 +1,6 @@
 // A sound's time is kept on the audio clock: the world's pause holds it where it stands and its
-// pace scales it, the `ui` sounds aside; a seek lands on the exact offset; a fade out stops it.
+// pace scales it, the `ui` sounds aside; a seek lands on the exact offset; a fade out stops it; a
+// sound reads its world's clock, what a sequencer's track measures a drift on.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../sdk-core/src/world/object/index.ts'
@@ -129,4 +130,15 @@ test("the world's clock holds a pause and a pace set before its first sound", as
   world.listener.paused = false
   context.currentTime += 2
   close(world.listener.time - before, 1, 'at half pace')
+})
+
+test("a sound reads its world's clock at the clock's pace whatever its pitch, 0 out of every world", async () => {
+  const music = object.sound(seconds(10), { attenuation: null, pitch: 1.5 })
+  assert.equal(music.clock, 0, 'out of every world')
+  const { world, context, start } = await playing(music)
+  const at = music.clock
+  context.currentTime = start + 2
+  close(music.clock - at, 2, 'two seconds of the clock')
+  close(music.clock, world.listener.time, 'the world’s')
+  close(music.time, 3, 'three of its buffer')
 })
