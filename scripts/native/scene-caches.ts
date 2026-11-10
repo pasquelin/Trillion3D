@@ -17,7 +17,7 @@ import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 /** A scene folder, relative to the root, holding `source` and the `cache` compiled from it. */
 export interface CookedScene extends Pick<
   FullCompile,
-  'source' | 'cache' | 'simplification' | 'stdio'
+  'source' | 'cache' | 'simplification' | 'partitionGrid' | 'stdio'
 > {
   directory: string
 }
@@ -26,7 +26,8 @@ export interface CookedScene extends Pick<
 export const cacheOf = ({ cache = 'cache' }: CookedScene) => cache
 
 /** The scenes the engine's tests read, beside them under `tests/`: a terrain of one large mesh,
- *  a garden of parametric rings under a light, and a sphere under thousands of hair strands. */
+ *  a garden of parametric rings under a light, a sphere under thousands of hair strands, and a
+ *  figure skinned on Unreal's mannequin bones standing on a floor of its own. */
 export const TEST_SCENES: Record<string, CookedScene> = {
   'mountain-terrain': {
     directory: 'tests/fixtures/scenes/mountain-terrain',
@@ -41,6 +42,13 @@ export const TEST_SCENES: Record<string, CookedScene> = {
     directory: 'tests/fixtures/scenes/hair-strands',
     source: 'source/hair.usda',
   },
+  'skinned-figure': {
+    directory: 'tests/fixtures/scenes/skinned-figure',
+    source: 'source/geometry.gltf',
+    // One figure on its floor, read without a session that would place streamed cells: every
+    // node in its core, as an actor Unreal does not load spatially.
+    partitionGrid: false,
+  },
 }
 
 /** The source folder of `scene`, absolute. */
@@ -53,9 +61,10 @@ const stampPath = (scene: CookedScene, root = REPOSITORY_ROOT) =>
   resolve(root, scene.directory, cacheOf(scene), 'compiled-with.json')
 const stampOf = (scene: CookedScene, root = REPOSITORY_ROOT) => {
   // `none` as `compileFullCache` defaults it, not the compiler's default: the stamps pin it.
-  const { source, simplification = 'none' } = scene
+  const { source, simplification = 'none', partitionGrid } = scene
   const files = readdirSync(sourceOf(scene, root), { recursive: true }).map(String).sort()
-  return JSON.stringify({ source, simplification, budget: TRIANGLE_BUDGET, files })
+  // A scene that names no grid keeps the stamp it had: JSON leaves the key out.
+  return JSON.stringify({ source, simplification, budget: TRIANGLE_BUDGET, files, partitionGrid })
 }
 
 /** When the compiler was built, or null when there is none to compare with; a compiler older than
