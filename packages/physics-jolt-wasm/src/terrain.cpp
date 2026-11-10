@@ -280,7 +280,11 @@ bool castRayPastHoles(const NarrowPhaseQuery &query, const RRayCast &ray, RayCas
     bool found = false;
   } collector;
   collector.closest.mFraction = hit.mFraction;
-  query.CastRay(ray, RayCastSettings(), collector, {}, blocks, ignored);
+  // Both faces of a mesh's or a field's triangles, as Jolt's closest-hit ray meets them; a convex
+  // shape solid, met where the ray enters it.
+  RayCastSettings settings;
+  settings.mBackFaceModeTriangles = EBackFaceMode::CollideWithBackFaces;
+  query.CastRay(ray, settings, collector, {}, blocks, ignored);
   if (collector.found) hit = collector.closest;
   return collector.found;
 }
