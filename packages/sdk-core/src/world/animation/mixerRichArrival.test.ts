@@ -120,7 +120,9 @@ test('a seek of an idle world before the update arrived asks a frame, and is pos
   const ramp = animation.clip('ramp', 1, [animation.numberTrack('.renderOrder', [0, 1], [8, 40])])
   const action = new Mixer(root).clipAction(ramp)
   action.layer = 1
-  // At the time it stands at: no write of its time asks the frame, the seek alone.
+  // The layer written asks one of its own; at the time it stands at, no write of its time asks the
+  // frame: the seek alone does.
+  asked.length = 0
   action.seek(0)
   assert.deepEqual(asked, [root], 'a frame asked, though nothing plays')
   assert.equal(root.renderOrder, 0, 'nothing written without it')
