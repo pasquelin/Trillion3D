@@ -70,10 +70,8 @@ export function resolveSkyLightCubemap(
 
 /** `cube` is given again, its texels written in place since: its next reading reads them through
  *  again and is another cube, so what the engine made of the old one is made again — the
- *  reference's `SetCubemap` captures its light again. Nothing for a value that is no cube. */
-export function renewSkyLightCubemap(cube: unknown) {
-  if (isRecord(cube) && typeof cube.texels === 'object' && cube.texels) cubes.delete(cube.texels)
-}
+ *  reference's `SetCubemap` captures its light again. */
+export const renewSkyLightCubemap = (cube: SkyLightCubemap) => void cubes.delete(cube.texels)
 
 /** A blend checked: its destination a cubemap, its fraction a finite number. */
 export function resolveSkyLightCubemapBlend(value: unknown, refuse: Refuse): SkyLightCubemapBlend {

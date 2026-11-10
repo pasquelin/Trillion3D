@@ -98,6 +98,12 @@ test('a still view at a rectangle of its canvas — a camera that keeps its shap
       holdWebgpuFrame(rt, device)
       assert.deepEqual(spent(), [1, 1], 'a view placed on its canvas: presented each frame')
     }
+  // A view drawn on a canvas of its own holds there, whatever is placed on the main one.
+  const { views } = rt
+  views.main = { ...views.active, gpu: rt.gpu }
+  views.active.ownsCanvas = true
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual(spent(), [0, 0], 'its canvas holds its image')
 })
 
 test('a view whose camera keeps its own shape presents its held image in its frame, or clears its own canvas', async (t) => {

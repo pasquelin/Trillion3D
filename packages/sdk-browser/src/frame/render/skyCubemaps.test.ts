@@ -244,7 +244,7 @@ test('a picture given up before its peak is back destroys its measure at once', 
   assert.ok(gpu.destroyed.includes(measure))
   // Its texels given again before the peak is back: the old cube's measure goes as well.
   const pending = gpu.textures.findLast((texture) => texture.label === 'Trillion3D cube peak')!
-  renewSkyLightCubemap({ texels })
+  renewSkyLightCubemap({ size: 1, texels })
   given()
   assert.ok(gpu.destroyed.includes(pending), 'given again, the old cube is given up')
   releaseSkyCubemaps(device, held)
@@ -260,7 +260,7 @@ test('a part written again over its texels keeps its cube; given again, written 
   followSkyCubemaps(device, held, part())
   assert.deepEqual([cubeTextures().length, halves()], [1, 1], 'a blend’s write: the cube kept')
   texels.fill(3)
-  renewSkyLightCubemap({ texels })
+  renewSkyLightCubemap({ size: 1, texels })
   for (let image = 0; image < 10_000; image++) {
     if (followSkyCubemaps(device, held, part()).cubemap !== first.cubemap) break
     await new Promise((resolve) => setTimeout(resolve))
