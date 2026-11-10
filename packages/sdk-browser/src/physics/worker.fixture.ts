@@ -73,6 +73,25 @@ export async function fakePhysicsWorld() {
 }
 
 /**
+ * The physics worker's own code (`physicsWorker.ts`) run in this thread: its module `file` fetched
+ * as `answer` has it, its messages handed to `post`. Returns what hands it the page's messages. The
+ * globals it replaces stay replaced; its state lives in its module, once a process.
+ */
+export async function workerInThread(
+  post: (message: FromPhysics) => void,
+  file = './joltPhysics.wasm',
+  answer = (bytes: Buffer<ArrayBuffer>) => new Response(bytes),
+) {
+  const scope = globalThis as unknown as Record<string, unknown>
+  const bytes = await readFile(new URL(file, import.meta.url))
+  scope.fetch = async () => answer(bytes)
+  scope.location = { href: import.meta.url }
+  scope.postMessage = post
+  await import('./physicsWorker.ts')
+  return (data: ToPhysics) => (scope.onmessage as (event: { data: ToPhysics }) => void)({ data })
+}
+
+/**
  * The physics worker's own code run in this thread on `clock` (what it times its steps by), sent
  * its start on an 8-body budget (over `limits`) for `threads` threads, its module fetched as
  * `answer` has it; `ready` resolves when it says so. Its messages are kept in `sent`, each buffer
@@ -81,27 +100,23 @@ export async function fakePhysicsWorld() {
 export async function launchedWorker(
   clock: () => number,
   threads = 1,
-  answer = (bytes: Buffer<ArrayBuffer>) => new Response(bytes),
+  answer?: (bytes: Buffer<ArrayBuffer>) => Response,
   limits: Partial<PhysicsBudget> = {},
 ) {
   Object.defineProperty(performance, 'now', { value: clock, configurable: true })
-  const scope = globalThis as unknown as Record<string, unknown>
-  const file = threads > 1 ? './joltPhysicsThreads.wasm' : './joltPhysics.wasm'
-  const bytes = await readFile(new URL(file, import.meta.url))
-  scope.fetch = async () => answer(bytes)
-  scope.location = { href: import.meta.url }
   const sent: FromPhysics[] = []
   let onReady = () => {}
   const ready = new Promise<void>((resolve) => (onReady = resolve))
-  scope.postMessage = (message: FromPhysics) => {
-    sent.push(
-      message.type === 'results' ? { ...message, buffer: message.buffer.slice(0) } : message,
-    )
-    if (message.type === 'ready') onReady()
-  }
-  await import('./physicsWorker.ts')
-  const receive = (data: ToPhysics) =>
-    (scope.onmessage as (event: { data: ToPhysics }) => void)({ data })
+  const receive = await workerInThread(
+    (message) => {
+      sent.push(
+        message.type === 'results' ? { ...message, buffer: message.buffer.slice(0) } : message,
+      )
+      if (message.type === 'ready') onReady()
+    },
+    threads > 1 ? './joltPhysicsThreads.wasm' : './joltPhysics.wasm',
+    answer,
+  )
   const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 8, memoryBytes: 64 << 20, ...limits }
   const buffers = [0, 1].map(() => new ArrayBuffer(resultWords(budget) * 4))
   const step = PHYSICS_STEP

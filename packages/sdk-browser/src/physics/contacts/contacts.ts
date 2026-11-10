@@ -3,47 +3,49 @@ import type { ContactEventName } from '../../../../sdk-core/src/physics/objectPh
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 
-/** Hands the event to `self`'s handlers, built only when it has one. */
+/** Hands the event to `self`'s handlers, built only when it has one: the other side named by
+ *  `objectOf` from its engine id `other`. */
 const emit = (
   self: Bodied | null,
-  other: Object3D | null,
+  other: number,
+  objectOf: (id: number) => Object3D | null,
   name: ContactEventName,
   floats: Float32Array,
   at: number,
 ) => {
   if (!self?.physics.listens) return
   const point = { x: floats[at + 4], y: floats[at + 5], z: floats[at + 6] }
-  self.physics._emit(name, { other, impulse: floats[at + 3], point })
+  self.physics._emit(name, { other: objectOf(other), impulse: floats[at + 3], point })
 }
 
 /**
- * Hands a tick's `count` contact records, from word `first` of `words`, to both bodies' listeners;
- * `meshOf` names the mesh of an engine id, `null` once that body left. The character's inner
- * capsule, engine id `character.id`, is named to the other side by `character.eye`, the camera
- * it carries; it has no listeners of its own.
+ * Hands a tick's `count` contact records, from word `first` of `words`, to both bodies' listeners:
+ * `meshOf` names the mesh of an engine id, whose handlers hear it; `objectOf` what the other side
+ * is told, as a scene query names it — the model of a cooked or a ragdoll's body, as Unreal's hit
+ * names the skeletal mesh component a physics asset's body is of, the camera the character carries
+ * for its inner capsule —; either `null` once that body left.
  */
 export function emitContacts(
   words: Uint32Array,
   first: number,
   count: number,
   meshOf: (id: number) => Bodied | null,
-  character: { id: number; eye: Object3D | null },
+  objectOf: (id: number) => Object3D | null,
 ) {
-  const named = (id: number, mesh: Bodied | null) => (id === character.id ? character.eye : mesh)
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
   for (let r = 0; r < count; r++) {
     const at = first + r * EVENT_WORDS
-    const a = meshOf(words[at + 1]),
-      b = meshOf(words[at + 2])
+    const ia = words[at + 1],
+      ib = words[at + 2]
+    const a = meshOf(ia),
+      b = meshOf(ib)
     const name: ContactEventName = words[at] === EVENT.begin ? 'enter' : 'leave'
     // `contact` joins `enter` when the two touch for real: a sensor only reports presence.
     const solid = name === 'enter' && !a?.physics.sensor && !b?.physics.sensor
-    const toA = named(words[at + 2], b),
-      toB = named(words[at + 1], a)
-    emit(a, toA, name, floats, at)
-    emit(b, toB, name, floats, at)
+    emit(a, ib, objectOf, name, floats, at)
+    emit(b, ia, objectOf, name, floats, at)
     if (!solid) continue
-    emit(a, toA, 'contact', floats, at)
-    emit(b, toB, 'contact', floats, at)
+    emit(a, ib, objectOf, 'contact', floats, at)
+    emit(b, ia, objectOf, 'contact', floats, at)
   }
 }
