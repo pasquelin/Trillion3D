@@ -14,6 +14,7 @@ import {
   KEY_WEIGHT_MODES,
 } from '../world/sequence/keys.ts'
 import { MAX_DESYNC, SEQUENCE_LAYER } from '../world/sequence/trackDefaults.ts'
+import { PARTICLES_AGE_UPDATES, PARTICLES_END_BEHAVIORS } from '../world/sequence/particlesTrack.ts'
 import { CINE_CAMERA_FIELDS, FOCUS_METHODS } from '../world/camera/cine/lensFields.ts'
 
 /** A number meaning `description`, with its default where it has one. */
@@ -273,6 +274,24 @@ export const SEQUENCE_SCHEMA = {
             weight: { ...CURVE, description: 'Its weight, times its ease; 1 without.' },
           },
         },
+      },
+    },
+    particles: {
+      effect: held('The particle effect: a ParticleHandle of world.particles.add.'),
+      ...SPAN,
+      endBehavior: {
+        type: 'string',
+        enum: PARTICLES_END_BEHAVIORS,
+        default: 'inactive',
+        description:
+          'Past the end: inactive spawns no more and lets its particles live out, clear clears them, none runs on.',
+      },
+      ageUpdate: {
+        type: 'string',
+        enum: PARTICLES_AGE_UPDATES,
+        default: 'tick',
+        description:
+          'tick: the world time moves its age; desiredAge: the head sets it, the effect paused on the world time, stepped to the head, restarted when the head goes back.',
       },
     },
     cameraCut: {

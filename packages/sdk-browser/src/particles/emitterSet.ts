@@ -13,6 +13,12 @@ export interface ParticleHandle {
   update(patch: ParticleSpawn): void
   /** Spawns `count` particles now, whatever the rate and `active` say. */
   burst(count: number): void
+  /** Steps the effect `seconds` ahead at the next image, whatever `paused` says (Niagara's
+   *  `AdvanceSimulation`): a warm-up, a seek forward, in steps of a fifteenth of a second. */
+  advance(seconds: number): void
+  /** Empties it and starts its clock again from 0, its `warmup` stepped again (Niagara's reset):
+   *  with `advance`, a seek backward replays the same effect. */
+  restart(): void
   /** Stops it and gives its pool back; its live particles go with it. */
   dispose(): void
 }
@@ -22,21 +28,18 @@ export interface ParticleHandle {
 export function createParticleSet(pools: ParticlePool[], world: PoolHooks) {
   return {
     /** Makes an emitter over a pool of `spec.capacity` particles, spawning at `spec.rate` a second
-     *  and by `burst`; the pool's capacity, origin, blend, colour and size are fixed for its life. */
+     *  and by `burst`; the pool's capacity, emission and space are fixed for its life. */
     add(spec: ParticleEmitterSpec): ParticleHandle {
       const emitter = new ParticleEmitter(spec)
-      const stopSpawning = world.beforeFrame(({ delta }) => emitter.advance(delta)) // ahead of the pool's own
       const detach = attachPool(pools, world, emitter.pool)
-      let disposed = false
+      const changed = () => world.invalidate()
       return {
-        update: (patch) => (emitter.update(patch), world.invalidate()),
-        burst: (count) => (emitter.burst(count), world.invalidate()),
-        dispose() {
-          if (disposed) return
-          disposed = true
-          stopSpawning()
-          detach()
-        },
+        update: (patch) => (emitter.update(patch), changed()),
+        burst: (count) => (emitter.burst(count), changed()),
+        advance: (seconds) => (emitter.advance(seconds), changed()),
+        restart: () => (emitter.pool.restart(), changed()),
+        // Once: the remover forgets the pool.
+        dispose: detach,
       }
     },
   }

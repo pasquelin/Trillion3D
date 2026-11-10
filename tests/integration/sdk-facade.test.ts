@@ -231,7 +231,8 @@ test('generated inventory and explicit facade files are current', async () => {
   // ColorTrack, AxisCurves, TransformTrack, EventTrack, SequenceEventKey, SequenceEventRepeater,
   // SequenceEventListener, AudioTrack, AudioSection, SequenceSoundVoice, AnimationTrack,
   // AnimationSection, SequenceMixer, SequenceAction, CameraCutTrack, CameraCutSection,
-  // SequenceView), a curve's keys and steps (CurveKey, CurveSpec, Extrapolation, KeyInterpolation,
+  // SequenceView, and a particle effect's track: ParticlesTrack, SequenceParticleEffect), a curve's
+  // keys and steps (CurveKey, CurveSpec, Extrapolation, KeyInterpolation,
   // KeyTangentMode, KeyWeightMode, StepKey, StepSpec, SequenceCurve) and the lens (CineCamera,
   // CineCameraOptions, CineLensField, FocusMethod); the LLM kit their schemas (SEQUENCE_SCHEMA,
   // CINE_CAMERA_SCHEMA).
@@ -249,7 +250,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
   // A model's cell (ModelCell, browser only); a job's `ragdoll` option (RagdollOption, RagdollWire).
   // A guide's shape handle (GuideShapeHandle); the mesh edges' options and form (MeshEdges*).
-  assert.equal(inventory.exports.length, 1129) // + the animation graph's 14 types, browser only
+  assert.equal(inventory.exports.length, 1131) // + the animation graph's 14 types, browser only
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

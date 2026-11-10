@@ -1,34 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ParticleEmitter, type ParticleEmitterSpec } from './emitter.ts'
+import { MAX_STEP } from './particles.ts'
 
 const poolOf = (spec: ParticleEmitterSpec) => new ParticleEmitter(spec).pool
-
-test('births take the ring’s next slots, numbered from the first, and the pool allocates nothing after creation', () => {
-  const pool = poolOf({ capacity: 8, emitPerFrame: 4 })
-  const step = pool.flush(),
-    slots = []
-  for (const n of [4, 4, 3, 2]) {
-    pool.birth(n)
-    assert.equal(pool.flush(), step, 'the same step object every image')
-    slots.push(`${step.first}+${step.count}#${step.born}`)
-  }
-  // Slots 0..3, 4..7, then 0..2 overwrite the first image's births, then 3..4; the birth numbers
-  // run on, the hash's inputs.
-  assert.deepEqual(slots, ['0+4#0', '4+4#4', '0+3#8', '3+2#11'])
-  assert.equal(pool.emitted, 13)
-})
-
-test('a full image refuses the births past it and counts them; the step clamps its time and consumes it', () => {
-  const pool = poolOf({ capacity: 8, emitPerFrame: 2 })
-  assert.equal(pool.birth(3), 2)
-  assert.equal(pool.dropped, 1)
-  pool.advance(1)
-  const { first, count, dt } = pool.flush()
-  assert.deepEqual([first, count, dt], [0, 2, 1 / 15], 'a fifteenth of a second at most')
-  const again = pool.flush()
-  assert.deepEqual([again.first, again.count, again.dt], [2, 0, 0], 'nothing twice')
-})
 
 test('a pool out of bounds is refused by name', () => {
   assert.throws(() => poolOf({ capacity: 0 }), /^Error: PARTICLE_CAPACITY/)
@@ -40,41 +15,56 @@ test('a pool out of bounds is refused by name', () => {
   assert.throws(() => poolOf({ capacity: 4, space }), /^Error: PARTICLE_SPACE/)
 })
 
-test('an idle pool stops moving: its step takes no time once its longest life is over', () => {
-  const pool = poolOf({ capacity: 8, lifetime: [0.05, 0.1] })
-  assert.equal(pool.moving, false, 'nothing born')
-  pool.birth(1)
-  assert.equal(pool.moving, true)
-  // The longest life, 0.1 s, and one step over: the GPU's 32-bit age lags.
-  for (const dt of [0.05, 0.05, 0.05, 0.05]) {
-    pool.advance(dt)
-    assert.equal(pool.flush().dt, dt)
-  }
-  assert.equal(pool.moving, false, 'the lifetime has run out')
+test('a pool moves while it has births, live particles, a rate that spawns or time asked ahead', () => {
+  const pool = poolOf({ capacity: 8, lifetime: 0.1 })
+  assert.equal(pool.moving, false, 'nothing born, no rate')
   pool.advance(0.05)
-  assert.equal(pool.flush().dt, 0)
+  assert.equal(pool.pending, 0, 'an idle pool lets the time pass')
+  pool.birth(1)
+  assert.deepEqual([pool.moving, pool.liveFor], [true, 0.1 + MAX_STEP], 'its life, one step over')
+  pool.liveFor = pool.staged = 0
+  assert.equal(pool.moving, false, 'its longest life is over')
+  assert.equal(poolOf({ capacity: 8, rate: 1 }).moving, true, 'a rate spawns')
+  assert.equal(poolOf({ capacity: 8, rate: 1, active: false }).moving, false, 'an inactive one not')
+  pool.ahead = 1
+  assert.equal(pool.moving, true, 'time asked ahead')
 })
 
-test('the step remembers where the emitter stood: a move spreads the next births from there', () => {
-  const pool = poolOf({ capacity: 8, origin: [1, 2, 3] })
-  assert.deepEqual([...pool.anchor], [1, 2, 3], 'the anchor: where the pool was made')
-  pool.place([4, 2, 3])
-  pool.birth(2)
-  assert.deepEqual([...pool.flush().from], [1, 2, 3])
-  assert.deepEqual([...pool.flush().from], [4, 2, 3], 'from the place it was moved to on')
-  assert.deepEqual([...pool.anchor], [1, 2, 3], 'the anchor never moves')
+test('a pool’s time runs at its time scale and stands still while it is paused, time asked ahead apart', () => {
+  const emitter = new ParticleEmitter({ capacity: 8, rate: 10, timeScale: 0.5 })
+  const { pool } = emitter
+  pool.advance(0.04)
+  assert.equal(pool.pending, 0.02, 'half the world’s time')
+  emitter.update({ paused: true })
+  pool.advance(0.04)
+  assert.deepEqual([pool.pending, pool.moving], [0.02, false], 'paused: no time, no frame asked')
+  emitter.advance(0.5)
+  assert.deepEqual([pool.ahead, pool.moving], [0.5, true], 'an advance steps it all the same')
+  pool.advance(0.04)
+  assert.equal(pool.pending, 0.02, 'and the world’s time still stands')
+  assert.throws(() => emitter.advance(-1), /^Error: PARTICLE_TIME/)
+  assert.throws(() => emitter.advance(Infinity), /^Error: PARTICLE_TIME/)
+  assert.throws(() => emitter.update({ timeScale: -1 }), /^Error: PARTICLE_TIME/)
+  assert.throws(() => emitter.update({ warmup: Number.NaN }), /^Error: PARTICLE_TIME/)
 })
 
-test('an emitter asks its rate over the images, the fraction owed carried, and a burst at once', () => {
-  const emitter = new ParticleEmitter({ capacity: 64, rate: 30, lifetime: [1, 2], seed: 7 })
-  for (let i = 0; i < 10; i++) emitter.advance(1 / 60)
-  assert.equal(emitter.pool.emitted, 5, 'ten images of a sixtieth at thirty a second')
-  emitter.burst(3)
-  assert.equal(emitter.pool.emitted, 8)
-  emitter.update({ active: false })
-  emitter.advance(1)
-  assert.equal(emitter.pool.emitted, 8, 'inactive: no rate')
-  assert.equal(emitter.pool.seed, 7)
+test('a pool asks its warm-up ahead when made and at each restart, which empties it', () => {
+  const emitter = new ParticleEmitter({ capacity: 8, warmup: 3, lifetime: 1 })
+  const { pool } = emitter
+  assert.equal(pool.ahead, 3, 'its warm-up, asked at creation')
+  pool.ahead = 0
+  emitter.burst(2)
+  pool.pending = 0.01
+  pool.restart()
+  assert.deepEqual(
+    [pool.restarts, pool.staged, pool.pending, pool.liveFor, pool.ahead],
+    [1, 0, 0, 0, 3],
+    'nothing asked or alive kept, the warm-up asked again',
+  )
+  emitter.update({ warmup: 0 })
+  emitter.advance(2)
+  pool.restart()
+  assert.equal(pool.ahead, 0, 'a restart drops the time asked before it')
 })
 
 test('a move of the emitter alone writes its place and turn, nothing of its modules', () => {
@@ -97,7 +87,8 @@ test('a move of the emitter alone writes its place and turn, nothing of its modu
 })
 
 test('the blend, the size, the softness and the pass are resolved, and changed in place', () => {
-  const emitter = new ParticleEmitter({ capacity: 8, size: [0.1, 0.4] })
+  const emitter = new ParticleEmitter({ capacity: 8, size: [0.1, 0.4], seed: 7 })
+  assert.equal(emitter.pool.seed, 7)
   const { pool } = emitter
   assert.deepEqual(
     [pool.spawn.blend, pool.spawn.softness, pool.spawn.translucencyPass],

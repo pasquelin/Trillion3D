@@ -9,7 +9,7 @@ import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { stepFoldWgsl } from './stepFoldWgsl.ts'
 import { STATE_WGSL } from './particlesWgsl.ts'
 import { PARAMS_STRUCT, STEP_STRUCT } from './stepLayout.ts'
-import { MESH_BINDING, spawnWgsl } from './spawnWgsl.ts'
+import { meshBinding, spawnWgsl } from './spawnWgsl.ts'
 import {
   CURL_NOISE_WGSL,
   EMITTER_POINT_WGSL,
@@ -119,7 +119,7 @@ export const stepWgsl = (subgroups: boolean, m: StepModules) => {
     /* wgsl */ `${subgroups ? 'enable subgroups;' : ''}
 ${BINDINGS_TEXT}
 ${curves ? curveBinding(STEP_CURVES_BINDING) : ''}
-${m.shape === 'mesh' ? MESH_BINDING : ''}
+${m.shape === 'mesh' ? meshBinding(STEP_MESH_BINDING) : ''}
 ${movedText(m)}
 ${STEP_SLOT_TEXT}
 ${STEP_ENTRIES_TEXT}`,

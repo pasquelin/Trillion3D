@@ -2,6 +2,7 @@
 // GPU could not draw from is refused where the page wrote it, never on the image.
 import type { ParticleSpawn } from './emitter.ts'
 import type { ParticleColorKey, ParticleKey, ParticleShape } from './particleModules.ts'
+import { lengthQuaternion } from '../../../math/src/quaternion/quaternion.ts'
 
 const SHAPES = ['point', 'box', 'sphere', 'cylinder', 'disc', 'mesh']
 
@@ -139,7 +140,7 @@ export function checkModules(spawn: ParticleSpawn) {
     finite(origin, 3) &&
       finite(acceleration, 3) &&
       finite(q, 4) &&
-      (!q || Math.abs(Math.hypot(...q) - 1) < 1e-3),
+      (!q || Math.abs(lengthQuaternion(q) - 1) < 1e-3),
     'PARTICLE_PLACE',
     'an origin and an acceleration are three finite numbers, an orientation a unit quaternion',
   )

@@ -93,9 +93,10 @@ const SHAPE_TEXT: Record<ShapeKind, string> = {
 }`,
 }
 
-/** The text that binds a mesh shape's triangles: three `vec4f` a triangle, its corners, the first's
- *  `w` its share of the alias slot, the second's its alias (`meshShape.ts`). */
-export const MESH_BINDING = '@group(0) @binding(5) var<storage, read> mesh: array<vec4f>;'
+/** The text that binds a mesh shape's triangles at `binding`: three `vec4f` a triangle, its corners,
+ *  the first's `w` its share of the alias slot, the second's its alias (`meshShape.ts`). */
+export const meshBinding = (binding: number) =>
+  `@group(0) @binding(${binding}) var<storage, read> mesh: array<vec4f>;`
 
 /** The newborn of birth number `n` at share `t` of the step: its shape's place turned by the
  *  emitter's orientation from where the emitter stood at `t` — between where the last step left it
