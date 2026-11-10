@@ -190,3 +190,16 @@ test('a second capture asked while one draws is refused by name, and so is a cap
   assert.equal(capture.busy(), false)
   assert.equal(await refusedWhileDrawing(capture, async () => 'aside'), 'aside')
 })
+
+test('a stand the engine refuses leaves no capture running: the next one draws', async () => {
+  const { inputs } = session()
+  const stand = inputs.stand
+  inputs.stand = () => {
+    inputs.stand = stand
+    throw new Error('lost')
+  }
+  const capture = referenceCapture(modeOf(), inputs)
+  await assert.rejects(capture(), /lost/)
+  assert.equal(capture.busy(), false)
+  assert.equal((await capture()).length, 16)
+})
