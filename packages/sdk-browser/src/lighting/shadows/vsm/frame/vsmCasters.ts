@@ -54,10 +54,12 @@ export function castsIntoMaps(rt: Pick<WebgpuPagesRuntime, 'layout'>) {
   const read = castersRead.get(rt)
   const same = read?.roots === roots
   if (same && read.revision === revision && read.count === roots.length) return read.caster >= 0
-  let caster = -1
-  if (same && rootCasts(roots, read.caster)) caster = read.caster
-  else if (same && read.caster < 0) caster = casterSince(roots, read, revision)
-  else caster = firstCaster(roots, 0)
+  const caster =
+    same && rootCasts(roots, read.caster)
+      ? read.caster
+      : same && read.caster < 0
+        ? casterSince(roots, read, revision)
+        : firstCaster(roots, 0)
   // The record held is written in place: a revision moving every frame makes none.
   if (!read) castersRead.set(rt, { revision, roots, count: roots.length, caster })
   else {
