@@ -4,7 +4,8 @@ import type { AudioVolume } from '../../../sdk-core/src/world/object/audioVolume
 import { families } from '../session/host/families.ts'
 import type { PhysicsSession } from '../physics/session/session.ts'
 import type { Engine } from '../session/engine/types.ts'
-import type { AudioNeeds, ListenerState, WorldAudio } from './runtime.ts'
+import type { WorldAudio } from './runtime.ts'
+import type { AudioNeeds, ListenerState } from './worldHearing.ts'
 import type { SoundClassMix } from './mix.ts'
 import { createTracer, type SoundTraceHit, type TracePoint } from './trace.ts'
 
