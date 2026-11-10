@@ -2,7 +2,8 @@ import { createUsageScope } from './scopeRules.ts'
 import { replayBundles } from './fakeBundles.ts'
 
 /** One draw a render pass recorded: its pass (its index in `passDescriptors`), the pipeline and the
- *  groups set when it ran, its counts, and the buffer and byte offset an indirect one reads. */
+ *  groups set when it ran, its counts — an indexed one's index count as its vertex count, with its
+ *  first index and base vertex —, and the buffer and byte offset an indirect one reads. */
 export type FakeDraw = {
   pass: number
   pipeline: Pipeline
@@ -10,6 +11,8 @@ export type FakeDraw = {
   vertexCount: number
   instanceCount?: number
   firstVertex?: number
+  firstIndex?: number
+  baseVertex?: number
   firstInstance?: number
   bindOffset?: number
   instanceBuffer?: unknown
@@ -96,7 +99,11 @@ export function renderPass(
     entryPoint: pipeline.vertex?.entryPoint ?? '',
     fragment: pipeline.fragment?.entryPoint ?? '',
   })
-  const blend = () => [...(pipeline.fragment?.targets ?? [])][0]?.blend
+  /** A direct draw of `counts`, with the stage it ran in and the blend of its first target. */
+  const direct = (counts: Omit<FakeDraw, 'pass' | 'pipeline' | 'groups'>) => {
+    const made = [...(pipeline.fragment?.targets ?? [])][0]?.blend
+    draws.push({ ...counts, ...stage(), ...(made && { blend: made }) })
+  }
   const pass = {
     setPipeline(next: Pipeline) {
       pipeline = next
@@ -114,15 +121,16 @@ export function renderPass(
     popDebugGroup() {},
     insertDebugMarker() {},
     draw(vertexCount: number, instanceCount = 1, firstVertex = 0, firstInstance = 0) {
-      const made = blend()
-      draws.push({
-        vertexCount,
-        instanceCount,
-        firstVertex,
-        firstInstance,
-        ...stage(),
-        ...(made && { blend: made }),
-      })
+      direct({ vertexCount, instanceCount, firstVertex, firstInstance })
+    },
+    drawIndexed(
+      indexCount: number,
+      instanceCount = 1,
+      firstIndex = 0,
+      baseVertex = 0,
+      firstInstance = 0,
+    ) {
+      direct({ vertexCount: indexCount, instanceCount, firstIndex, baseVertex, firstInstance })
     },
     drawIndirect(buffer: { data?: Uint8Array }, offset: number) {
       scope.indirect(buffer, stage().entryPoint)
