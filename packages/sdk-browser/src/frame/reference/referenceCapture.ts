@@ -101,7 +101,10 @@ async function holdView(mode: ReferenceMode, inputs: ReferenceInputs, stand: Ref
 /**
  * Draws one sample: frames until one draws a new image (`NEW_IMAGE`) — a frame held on an answer
  * the device owes draws none, and is waited for, never counted —, within the hold's bounds, past
- * which the capture is refused by name (`REFERENCE_SAMPLE_NOT_DRAWN`). Returns that frame's metrics.
+ * which the capture is refused by name (`REFERENCE_SAMPLE_NOT_DRAWN`). An image withheld from the
+ * screen, a load blocking on slow streaming, was drawn all the same and its light summed: the view
+ * no longer holds, refused by name (`REFERENCE_NOT_HELD`), never drawn again at the same offset.
+ * Returns that frame's metrics.
  */
 async function drawSample(mode: ReferenceMode, inputs: ReferenceInputs, sample: number) {
   const started = inputs.now()
@@ -109,6 +112,7 @@ async function drawSample(mode: ReferenceMode, inputs: ReferenceInputs, sample: 
     inputs.render()
     const metrics = inputs.metrics()
     if (NEW_IMAGE.has(metrics.frameVerdict)) return metrics
+    if (metrics.frameVerdict === 'withheld') throw withheld(sample)
     if (bounded(mode, inputs, started, frames))
       throw new EngineError(
         'REFERENCE_SAMPLE_NOT_DRAWN',
@@ -118,6 +122,15 @@ async function drawSample(mode: ReferenceMode, inputs: ReferenceInputs, sample: 
     await inputs.settle()
   }
 }
+
+/** Sample `sample`'s image was withheld from the screen, a load blocking: its light is summed, the
+ *  view no longer holds. */
+const withheld = (sample: number) =>
+  new EngineError(
+    'REFERENCE_NOT_HELD',
+    `Sample ${sample} was withheld from the screen, a load blocking on slow streaming: no reference is drawn`,
+    { sample, reason: null, verdict: 'withheld' },
+  )
 
 /** The samples ran past their bound (`ReferenceMode.samplesSeconds`) before sample `sample`. */
 const samplesSlow = (sample: number, seconds: number, bound: number) =>
