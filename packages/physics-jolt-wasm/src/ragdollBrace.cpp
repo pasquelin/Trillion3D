@@ -99,6 +99,12 @@ Vec3 guardOf(const RagdollPartState &head, Vec3 centre, Vec3 toward, Vec3 right,
 /// The body's right in the world now.
 Vec3 rightNow(const Rig &rig) { return rig.parts[rig.reflexes.pelvis].nowTurn * rig.reflexes.right; }
 
+/// The tip of `arm`'s hand where it stands now: its hand's, else its forearm's (`lower` found).
+Vec3 handTip(const Rig &rig, const Arm &arm) {
+  const RagdollPartState &end = rig.parts[arm.hand >= 0 ? arm.hand : arm.lower];
+  return nowAt(end, end.tip);
+}
+
 /// Drops the chin by `weight` of `CHIN`: the head's motor target, and its aim, turned forward about
 /// the body's right in its own frame, its muscle at least `weight` of the page's.
 void dropChin(Rig &rig, float weight) {
@@ -130,6 +136,13 @@ void reachInFall(Rig &rig, float tone, float weight, float guard, Vec3 up) {
     Vec3 shoulder = nowAt(upper, upper.joint);
     Vec3 brace = r.impactTime >= 0 ? r.impact + lead + flat(shoulder - chest.nowCentre, up)
                                    : shoulder + fallWay * (arm.upperLength + arm.lowerLength);
+    // Braced, a hand reaches no more for an impact re-predicted ahead of the moving chest, out of
+    // the arm's reach, which swung it up: it is pressed onto the ground where it stands, there when
+    // the chest lands.
+    if (r.bits & RAGDOLL_STATUS_BRACED) {
+      Vec3 tip = handTip(rig, arm);
+      brace = tip - up * (tip - r.impact).Dot(up);
+    }
     float side = s ? 1.0f : -1.0f;
     Vec3 goal = brace, pole = right * side - front;
     if (guard > 0 && r.head >= 0) {
@@ -149,12 +162,8 @@ void reachInFall(Rig &rig, float tone, float weight, float guard, Vec3 up) {
 /// Whether a hand of `rig` touches the ground its fall predicted.
 bool handDown(const Rig &rig, Vec3 up) {
   const Reflexes &r = rig.reflexes;
-  for (const Arm &arm : r.arms) {
-    int end = arm.hand >= 0 ? arm.hand : arm.lower;
-    if (end < 0) continue;
-    const RagdollPartState &part = rig.parts[end];
-    if ((nowAt(part, part.tip) - r.impact).Dot(up) < TOUCH) return true;
-  }
+  for (const Arm &arm : r.arms)
+    if (arm.lower >= 0 && (handTip(rig, arm) - r.impact).Dot(up) < TOUCH) return true;
   return false;
 }
 
