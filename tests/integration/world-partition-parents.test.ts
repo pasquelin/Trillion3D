@@ -1,9 +1,11 @@
 // A page moves the parent of placed nodes. The synthetic world of `world-partition.fixture.ts`
 // hangs every placement under one scene root, `district`, and is compiled by this checkout's
 // native compiler: the cells box their nodes in the district's frame. A page loads it as a world
-// does (`loadModel`), finds the district by name (`getObjectByName`) and moves it 5 km, to where a
-// still camera stands. The session's per-frame step (`createPartitionFrame`) then reads the cells
-// there: every node within the camera's reach is drawn, on a row at its moved place.
+// does (`loadModel`) and the world places it (`WorldModels.place`); the page finds the district by
+// name (`getObjectByName`) and moves it 5 km, to where a still camera stands — the placement's own
+// pose, never its file's graph, which its cells read through that placement. The session's
+// per-frame step (`createPartitionFrame`) then reads the cells there: every node within the
+// camera's reach is drawn, on a row at its moved place.
 import { composeStandIn } from '../../packages/sdk-browser/src/geometry/partition/composeStandIn.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -15,7 +17,6 @@ import { createWorldPoses } from '../../packages/sdk-browser/src/session/world/p
 import { frameOn } from '../../packages/sdk-browser/src/scene/drive/partitionFrame.fixture.ts'
 import { compiler, SPACING, world } from './world-partition.fixture.ts'
 import { assertNoneMissing, loadingMany, primed, served } from './world-partition-follow.fixture.ts'
-import { noModels } from '../../packages/sdk-browser/src/session/world/models/models.fixture.ts'
 
 const SHIFT = 5000
 
@@ -25,7 +26,11 @@ test(
   async (t) => {
     const model = await served(t, 'world-partition-parents-', world(96, 'district'))
     // The camera stands where the middle of the district will be, 5 km from where it is.
-    const { cells, streamer, camera } = await primed(model, [48 * SPACING - SHIFT, 2, 48 * SPACING])
+    const { cells, streamer, camera, models } = await primed(model, [
+      48 * SPACING - SHIFT,
+      2,
+      48 * SPACING,
+    ])
     assert.equal(cells.stats().held, 0, 'nothing is there yet')
 
     const scene = new Object3D()
@@ -34,7 +39,7 @@ test(
     district.position.x -= SHIFT
     const poses = createWorldPoses()
     poses.moved(district)
-    poses.apply(scene, new Map(), noModels(), () => {})
+    poses.apply(scene, new Map(), models, () => {})
 
     const drawn = new Set<PlacementRows>()
     let renewed = 0
