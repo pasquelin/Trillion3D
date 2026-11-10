@@ -1,8 +1,10 @@
-// Where a time outside a channel's keys lands among them when the channel repeats: Unreal's
-// `CycleTime` and `FCycleParams::Oscillate` (`MovieSceneCurveChannelImpl.cpp`,
-// `MovieSceneChannel.h`), shared by the channels of numbers and of steps.
+// Where a time lands among a channel's keys, shared by the channels of numbers and of steps: when
+// the channel repeats, a time outside them brought back among them (Unreal's `CycleTime` and
+// `FCycleParams::Oscillate`, `MovieSceneCurveChannelImpl.cpp`, `MovieSceneChannel.h`); then the key
+// it stands at, found from the one the last read stood at.
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { registers, TIME } from './registers.ts'
+import { lastAtMost } from '../../../../math/src/scalar/search.ts'
+import { AT, registers, TIME } from './registers.ts'
 
 /**
  * Where `registers[TIME]` lands among keys at `times`, into `out`: the time among them, the lap
@@ -35,4 +37,19 @@ export function cycleTime(times: Float64Array, oscillate: boolean, out: Float64A
   out[0] = clamp(at, first, last)
   out[1] = lap
   out[2] = mirror
+}
+
+/** The key at or before `registers[AT]` among `times` — `cursor[slot]`, the next, or found again:
+ *  playing reads one segment after another, a jump searches. The key is kept in `cursor[slot]`. */
+export function keyAt(times: Float64Array, cursor: Int32Array, slot: number) {
+  const n = times.length,
+    at = registers[AT],
+    hint = cursor[slot]
+  let i: number
+  if (hint < n && times[hint] <= at && (hint + 1 >= n || at < times[hint + 1])) i = hint
+  else if (hint + 1 < n && times[hint + 1] <= at && (hint + 2 >= n || at < times[hint + 2]))
+    i = hint + 1
+  else i = lastAtMost(times, at)
+  cursor[slot] = i
+  return i
 }

@@ -3,7 +3,7 @@
 // the swept range Unreal's `CalculateEvaluationRange` — `(previous, current]` forwards,
 // `[current, previous)` backwards, the previous time included where playing starts from it.
 import type { Listeners } from '../../runtime/listeners.ts'
-import { finite, invalidSequence, timeOrder } from './keys.ts'
+import { finite, listed, timeOrder } from './keys.ts'
 import { FROM, registers, TIME, TO } from './registers.ts'
 import { span } from './trackRun.ts'
 import type { EventTrack, SequenceEventRepeater } from './sequenceTypes.ts'
@@ -73,7 +73,7 @@ export class EventRun {
 
 /** An event track compiled, its repeaters checked. */
 export function eventRun(track: EventTrack, what: string) {
-  if (!Array.isArray(track.keys)) throw invalidSequence(`${what} needs its keys`)
+  listed(track.keys, `${what} needs its keys`)
   const repeaters = (track.repeaters ?? []).map((repeater, at) => {
     span(repeater, `${what}'s repeater ${at}`)
     return { ...repeater, name: String(repeater.name) }

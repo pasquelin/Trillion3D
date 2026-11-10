@@ -4,7 +4,7 @@
 // Unreal's half second of drift (`Sequencer.Audio.MaxDesyncTolerance`), silenced when the head
 // leaves it, pauses or plays backwards; its volume curve times its ease, its pitch curve.
 import type { CurveChannel } from './curveData.ts'
-import { finite, invalidSequence } from './keys.ts'
+import { finite, invalidSequence, listed } from './keys.ts'
 import { registers, TIME } from './registers.ts'
 import { MAX_DESYNC } from './trackDefaults.ts'
 import { easing, optionalCurve, sampleInto, span, type Head, type TrackRun } from './trackRun.ts'
@@ -93,4 +93,8 @@ function voiceOf(section: AudioSection, what: string): Voice {
 
 /** An audio track compiled. */
 export const audioRun = (track: AudioTrack, what: string): TrackRun =>
-  new AudioRun(track.sections.map((section, at) => voiceOf(section, `${what}'s section ${at}`)))
+  new AudioRun(
+    listed(track.sections, `${what} needs its sections`).map((section, at) =>
+      voiceOf(section, `${what}'s section ${at}`),
+    ),
+  )
