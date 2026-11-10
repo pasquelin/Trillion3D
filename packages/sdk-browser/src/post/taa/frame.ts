@@ -375,6 +375,19 @@ function keepTaaImage(
   state.sample = (state.sample + 1) % state.phases
 }
 
+/** Whether this image runs the pass `temporal`: on, the surfaces drawn, and the vectors and the
+ *  placements' motion of the velocity stage, drawn before the lighting (`encodeVelocity`), measured
+ *  and read into its inputs — the pass reads them, and its decisions about this image. Nothing is
+ *  flattened for the motion blur until the image asks it (`fuseMotionBlur`). */
+function readMotion(rt: WebgpuPagesRuntime, temporal: Temporal | undefined): temporal is Temporal {
+  const { velocity, surfaces } = rt.gpu
+  if (temporal) temporal.inputs.flatten = undefined
+  if (!temporal?.frame.active || !surfaces || !velocity?.measured) return false
+  if (!readVelocityInputs(rt, temporal.inputs)) return false
+  temporal.inputs.vectors = velocity.vectors
+  return true
+}
+
 /**
  * Encodes this image's temporal pass and its display layers; returns the accumulated image
  * composition reads, `undefined` when none. Writes the uniform, advances the jitter, keeps the
@@ -393,17 +406,11 @@ export function encodeTaaPass(
   current: GPUTextureView,
   responsive?: Responsive,
 ): AccumulatedImage | undefined {
-  const temporal = rt.gpu.temporal,
-    velocity = rt.gpu.velocity,
-    { gpu, run } = rt
-  // Nothing is flattened for the motion blur until this image asks it (below).
-  if (temporal) temporal.inputs.flatten = undefined
-  // The vectors and the placements' motion are the velocity stage's, drawn before the lighting
-  // (`encodeVelocity`): the pass reads them, and its decisions about this image.
-  if (!temporal?.frame.active || !gpu.surfaces || !velocity?.measured) return undefined
-  const { inputs } = temporal
-  if (!readVelocityInputs(rt, inputs)) return undefined
-  inputs.vectors = velocity.vectors
+  const { gpu, run } = rt,
+    { temporal } = gpu
+  if (!readMotion(rt, temporal)) return undefined
+  const { inputs } = temporal,
+    velocity = gpu.velocity!
   const state = temporal.frame,
     { moved, still } = velocity
   inputs.filter = writtenFilter(gpu.displayFilter) // `displayFilter.ts`
