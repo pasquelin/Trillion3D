@@ -28,12 +28,16 @@ export function row(
   }
 }
 
-/** The image `world` holds, as the digest of its pixels: an image cut off before the engine held it
- *  depends on when the view's last change fell, so a world that never holds fails. */
-export async function frame(world: World) {
+/** Where a proof's camera stands and what it looks at: above and before the origin by default. */
+export type Look = { readonly eye: readonly number[]; readonly at: readonly number[] }
+const LOOK_DOWN: Look = { eye: [0, 6, 9], at: [0, 0, 0] }
+
+/** The image `world` holds, seen from `look`, as the digest of its pixels: an image cut off before
+ *  the engine held it depends on when the view's last change fell, so a world that never holds fails. */
+export async function frame(world: World, look = LOOK_DOWN) {
   await world.awaitPages()
-  world.camera.position.set(0, 6, 9)
-  world.camera.lookAt(0, 0, 0)
+  world.camera.position.set(look.eye[0]!, look.eye[1]!, look.eye[2]!)
+  world.camera.lookAt(look.at[0]!, look.at[1]!, look.at[2]!)
   world.camera.updateMatrixWorld(true)
   // The session opens on the first frames: its device is read once a frame has been drawn.
   const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
@@ -71,15 +75,15 @@ export function open(lit = true) {
   return { world, close: () => (world.dispose(), canvas.remove()) }
 }
 
-/** The image `world` holds once a change made to it has appeared — drawn until it differs from
- *  `before` and stops changing: the roots join the cut between two images, several sources one after
- *  the other. */
-export async function changed(world: World, before: string) {
-  let after = await frame(world),
+/** The image `world` holds once a change made to it has appeared, seen from `look` — drawn until it
+ *  differs from `before` and stops changing: the roots join the cut between two images, several
+ *  sources one after the other. */
+export async function changed(world: World, before: string, look = LOOK_DOWN) {
+  let after = await frame(world, look),
     stable = 0
   for (let wait = 0; wait < 150 && (after === before || stable < 6); wait++) {
     await new Promise((resolve) => setTimeout(resolve, 20))
-    const next = await frame(world)
+    const next = await frame(world, look)
     stable = next === after ? stable + 1 : 0
     after = next
   }
@@ -127,6 +131,30 @@ export async function imageOf(world: World) {
   if (body.length !== w * h * 4)
     throw new Error(`a capture of ${body.length} bytes for a canvas of ${w}×${h}`)
   return { body: Buffer.from(body), w, h }
+}
+
+/** What a proof does to a flat world, step by step (`imagesAfter`). */
+export type Steps = readonly ((world: World) => void)[]
+
+/** `steps` given in turn to a flat world over black (`flatWorld`) at `exposure`, seen from `look`:
+ *  the image it holds once each has appeared. */
+export async function imagesAfter(steps: Steps, look: Look, exposure: number) {
+  const { world, canvas, ready } = flatWorld('#000000')
+  try {
+    await ready
+    world.exposure = exposure
+    const images: Image[] = []
+    let digest = ''
+    for (const step of steps) {
+      step(world)
+      digest = await changed(world, digest, look)
+      images.push(await imageOf(world))
+    }
+    return images
+  } finally {
+    world.dispose()
+    canvas.remove()
+  }
 }
 
 /** How far image `grown` lies from `opened`, its reference: the house measures (`referenceDiff`:

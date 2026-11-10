@@ -91,6 +91,7 @@ export type {
   TextureLayout,
 } from '../../sdk-core/src/texture/previewFormat.ts'
 export { readPagedManifest } from '../../sdk-core/src/manifest/paged.ts'
+export type { TexelFormat } from '../../sdk-core/src/texture/texelFormats.ts'
 export type { Texture, TextureFilter, WrapMode } from '../../sdk-core/src/texture/contract.ts'
 export type { TextureFrameMetrics } from '../../sdk-core/src/texture/metricsContracts.ts'
 export { textureLevelFormat, textureLevelUrl } from '../../sdk-core/src/texture/levelUrl.ts'

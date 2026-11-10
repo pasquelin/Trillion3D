@@ -2,7 +2,7 @@ import { srgbToLinear } from '../../../../packages/math/src/color/color.ts'
 import type { Texture } from '../../../../packages/sdk-core/src/texture/contract.ts'
 import { mapTexel } from '../../../../packages/sdk-browser/src/visibility/mapTexel.fixture.ts'
 import { signedArea, type Projected } from './projection.ts'
-import { textureRgba } from '../../../../packages/sdk-browser/src/visibility/types.ts'
+import { textureRgba } from '../../../../packages/sdk-browser/src/materials/texture/rawTexels.ts'
 import type { VertexAttribute } from '../../../../packages/sdk-core/src/world/buffer/attribute.ts'
 
 /** A colour byte times its alpha byte, as an 8-bit `premultiplyAlpha` upload stores it: the rule

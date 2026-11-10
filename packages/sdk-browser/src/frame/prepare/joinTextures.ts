@@ -27,10 +27,13 @@ export function sharePages(streamer: WebgpuTileStreamer, pools: TexturePools) {
   openResidency(streamer.residency)
 }
 
-/** Whether every texture of a catalogue is a host picture: laid in the lossless lane, which every
- *  encoding has, so the session may sample any residency's pools. */
+/** Whether every texture of a catalogue is a host picture laid in the lossless lane, which every
+ *  encoding has, so the session may sample any residency's pools: one of half floats or floats
+ *  takes the half-float lane, which an encoding holds as blocks or texels. */
 const hostOnly = ({ color, data }: Pick<ReturnType<typeof textureCatalogues>, 'color' | 'data'>) =>
-  [...color, ...data].every((entry) => !entry.texture || entry.source.kind === 'host')
+  [...color, ...data].every(
+    (entry) => !entry.texture || (entry.source.kind === 'host' && entry.lane === 'lossless'),
+  )
 
 /** Each surface the census read its textures from, once. */
 function censusSurfaces({ setup }: WebgpuPagesRuntime) {

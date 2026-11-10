@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fromHalf, toHalf } from './half.ts'
+import { finiteHalf, fromHalf, storedHalf, toHalf } from './half.ts'
+import { f32Bits, fromF32Bits } from './bits.ts'
 
 /** IEEE 754 binary16: an exponent field of all ones is infinity or NaN, never a finite value. */
 const HALF_INFINITY = 0x7c00
@@ -91,4 +92,36 @@ test('values past the largest half store as infinity and values far below the sm
     assert.equal(toHalf(value), 0, `${value}`)
     assert.equal(toHalf(-value), toHalf(-0), `${-value}`)
   }
+})
+
+test('a float stored in a half texture is its nearest half, finite, a NaN zero', () => {
+  // Every float32 exponent, both signs, the mantissas around each tie a half's step makes.
+  const mantissas = [0, 1, 0xfff, 0x1000, 0x1001, 0x1fff, 0x2000, 0x3000, 0x7fffff, 0x400000]
+  const wrong: number[] = []
+  for (let exponent = 0; exponent < 255; exponent++)
+    for (const mantissa of mantissas)
+      for (const sign of [0, 0x80000000]) {
+        const bits = (sign | (exponent << 23) | mantissa) >>> 0,
+          value = fromF32Bits(bits)
+        const want = Math.abs(value) >= 65520 ? (sign >>> 16) | 0x7bff : toHalf(value)
+        if (storedHalf(bits) !== want) wrong.push(bits)
+      }
+  assert.deepEqual(wrong, [])
+  assert.equal(storedHalf(f32Bits(NaN)), 0)
+  assert.equal(storedHalf(f32Bits(Infinity)), 0x7bff, 'the largest finite half')
+  assert.equal(storedHalf(f32Bits(-Infinity)), 0xfbff)
+  assert.equal(storedHalf(f32Bits(65519)), 0x7bff, 'below the tie: the largest half, as toHalf')
+  assert.equal(storedHalf(f32Bits(1.5)), toHalf(1.5))
+})
+
+test('finiteHalf keeps a half as storedHalf keeps a float: finite as it is, an infinity the largest, NaN zero', () => {
+  assert.deepEqual(
+    finiteHalves.filter((bits) => finiteHalf(bits) !== bits),
+    [],
+    'every finite half as it is',
+  )
+  assert.equal(finiteHalf(0x7c00), storedHalf(f32Bits(Infinity)))
+  assert.equal(finiteHalf(0xfc00), storedHalf(f32Bits(-Infinity)))
+  assert.equal(finiteHalf(0x7e00), storedHalf(f32Bits(NaN)))
+  assert.equal(finiteHalf(0xfc01), 0, 'a signed NaN too')
 })

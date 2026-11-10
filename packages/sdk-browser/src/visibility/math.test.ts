@@ -8,7 +8,7 @@ import { Texture } from '../../../sdk-core/src/world/texture/texture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleLinear, sampleMap } from '../../../../bench/oracles/browser/cpu-image/math.ts'
-import { textureRgba } from './types.ts'
+import { textureRgba } from '../materials/texture/rawTexels.ts'
 import { texture as live } from '../materials/live/index.ts'
 import { srgbToLinear } from '../../../math/src/color/color.ts'
 import { referenceTextureRgba } from '../../../../bench/oracles/browser/sampled-texture.ts'
@@ -105,7 +105,7 @@ test('a non-finite uv that yields a NaN texel index yields NaN on both sides, ne
   }
 })
 
-// `textureRgba` (types.ts) keeps a texture's bytes as long as its source
+// `textureRgba` (`rawTexels.ts`) keeps a texture's bytes as long as its source
 // (buffer, offset, length, width, height) does not change, instead of allocating a view and an
 // object at every sampled texel. The oracle is the unconditional allocation,
 // copied as-is into `bench/oracles/browser/cpu-image/math.ts`.

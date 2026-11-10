@@ -2,6 +2,7 @@ import { linearToSrgb } from '../../../../math/src/wgsl/color.ts'
 import { byteOf } from '../../../../math/src/wgsl/integer.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { HALF_MAX } from '../../../../math/src/wgsl/constants.ts'
 
 // The mip chains' kernels: the reduction of a material level and the turn of raw texels
 // (`mipBatch.ts`).
@@ -59,3 +60,37 @@ export const MATERIAL_MIP_WGSL = wgslProgram(
  }`,
   [LEVEL_WGSL, linearToSrgb, byteOf],
 )
+
+/** The float formats a working texture of half floats or floats is stored in (`rawTexels.ts`). */
+export type FloatMipFormat = 'rgba16float' | 'rgba32float'
+
+/**
+ * The same two kernels for a chain of half floats or floats, `storage` its format: a level the
+ * plain mean of the four texels above it, read as they are — light past white, never an sRGB curve
+ * —, and level 0 stored from raw texels of either float format (`turnLevel`): the row read from the
+ * bottom under `FLIP`, the colour times the alpha under `PREMULTIPLY`, held within the half float's
+ * range where the chain is of half floats (a float past it would be stored infinite).
+ */
+export const materialFloatMipWgsl = (storage: FloatMipFormat) =>
+  wgslProgram(
+    `
+ @group(0) @binding(0) var source:texture_2d<f32>;
+ @group(0) @binding(2) var written:texture_storage_2d<${storage},write>;
+ @compute @workgroup_size(8,8) fn reduceLevel(@builtin(global_invocation_id) id:vec3u){
+  if(any(id.xy>=textureDimensions(written))){return;}
+  let p=vec2i(id.xy)*2;let hi=vec2i(level.extent.xy)-vec2i(1);
+  let s0=textureLoad(source,min(p,hi),0);let s1=textureLoad(source,min(p+vec2i(1,0),hi),0);
+  let s2=textureLoad(source,min(p+vec2i(0,1),hi),0);let s3=textureLoad(source,min(p+vec2i(1,1),hi),0);
+  textureStore(written,vec2i(id.xy),(s0+s1+s2+s3)*0.25);
+ }
+ override FLIP:bool=false;
+ override PREMULTIPLY:bool=false;
+ @compute @workgroup_size(8,8) fn turnLevel(@builtin(global_invocation_id) id:vec3u){
+  let size=textureDimensions(written);
+  if(any(id.xy>=size)){return;}
+  let t=textureLoad(source,vec2i(vec2u(id.x,select(id.y,size.y-1u-id.y,FLIP))),0);
+  let c=select(t,vec4f(t.rgb*t.a,t.a),PREMULTIPLY);
+  textureStore(written,vec2i(id.xy),${storage === 'rgba16float' ? 'clamp(c,vec4f(-HALF_MAX),vec4f(HALF_MAX))' : 'c'});
+ }`,
+    [LEVEL_WGSL, HALF_MAX],
+  )

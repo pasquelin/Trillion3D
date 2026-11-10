@@ -1,6 +1,6 @@
 // the bytes of a sampled texture.
 import { Texture } from '../../../packages/sdk-core/src/world/texture/texture.ts'
-import { textureRgba } from '../../../packages/sdk-browser/src/visibility/types.ts'
+import { textureRgba } from '../../../packages/sdk-browser/src/materials/texture/rawTexels.ts'
 import { measure } from '../../core/measure.ts'
 import { stress } from '../../core/measureStress.ts'
 import { rapport } from '../../core/report.ts'

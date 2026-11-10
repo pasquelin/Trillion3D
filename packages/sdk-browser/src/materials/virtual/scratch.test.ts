@@ -98,15 +98,22 @@ test('a picture that says flipY false is copied as it is', () => {
   assert.equal(upload(kept, [1, 1]).copies[0].source.flipY, false)
 })
 
-// #43: texels the RGBA8 working texture cannot be filled from — floats, fewer bytes than the
-// size holds in their format — are refused in `texelsReason`'s words, never written as RGBA8 to
-// draw wrong or fail the device's validation.
+// #43: texels the RGBA8 working texture cannot be filled from — floats named as bytes, fewer bytes
+// than the size holds in their format, floats bound for a data map — are refused in
+// `texelsReason`'s words, never written as RGBA8 to draw wrong or fail the device's validation.
 test('texels the RGBA8 working texture cannot be filled from are refused by name', () => {
   const refused: [string, ...Parameters<typeof texture.data>][] = [
-    ['texel storage is unsupported: 8-bit texels only', new Float32Array(16), 2, 2],
-    ['texel storage holds 8 bytes, not 2×2 RGBA', new Uint8Array(8), 2, 2],
-    ['texel storage holds 8 bytes, not 2×2 RGB', new Uint8Array(8), 2, 2, 'rgb'],
-    ['texel storage holds 3 bytes, not 2×2 R', new Uint8Array(3), 2, 2, 'r'],
+    ['texel storage is unsupported: RGBA takes bytes (a Uint8Array)', new Float32Array(16), 2, 2],
+    ['texel storage holds 8 values, not 2×2 RGBA', new Uint8Array(8), 2, 2],
+    ['texel storage holds 8 values, not 2×2 RGB', new Uint8Array(8), 2, 2, 'rgb'],
+    ['texel storage holds 3 values, not 2×2 R', new Uint8Array(3), 2, 2, 'r'],
+    [
+      "texel format RGBA32F is held by a colour map's half-float pool of texels alone",
+      new Float32Array(16),
+      2,
+      2,
+      'rgba32f',
+    ],
   ]
   for (const [message, ...texels] of refused)
     assert.throws(() => upload(texture.data(...texels), [2, 2]), { message })

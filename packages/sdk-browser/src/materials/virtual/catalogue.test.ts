@@ -56,6 +56,7 @@ test('a catalogue routes each texture to the lane of its layout and hosts what h
     [map(), map()],
     (i) => (i === 0 ? { preview: chain, read: reader } : undefined),
     bc7,
+    'data',
   )
   assert.deepEqual(fill, {
     layout: fill.layout,
@@ -67,20 +68,20 @@ test('a catalogue routes each texture to the lane of its layout and hosts what h
   assert.equal(entry.lane, 'rgba')
   if (entry.source.kind === 'baked') assert.equal(entry.source.tail, chain)
   assert.deepEqual([hosted.source.kind, hosted.lane], ['host', 'lossless'])
-  const [astcFill, astc] = tileCatalogue([map()], baked(chain), poolEncoding('astc'))
+  const [astcFill, astc] = tileCatalogue([map()], baked(chain), poolEncoding('astc'), 'data')
   assert.equal(astc.lane, 'two-channel')
   assert.equal(astcFill.lane, 'two-channel', 'the fill opens no RGBA layer of its own')
   const refused = { ...chain, layouts: { bc7: 'lossless', astc: 'rgba', etc2: 'rgba' } as const }
-  const [, lossless] = tileCatalogue([map()], baked(refused), bc7)
+  const [, lossless] = tileCatalogue([map()], baked(refused), bc7, 'data')
   assert.equal(lossless.lane, 'lossless')
-  const [hostFill, host] = tileCatalogue([map()], () => undefined, bc7)
+  const [hostFill, host] = tileCatalogue([map()], () => undefined, bc7, 'data')
   assert.deepEqual(
     [hostFill.lane, host.lane],
     ['lossless', 'lossless'],
     'a host-only scene opens no block layer for the fill alone',
   )
   const raw = poolEncoding(undefined)
-  const [rawFill, small] = tileCatalogue([map()], baked(preview(32, 32, 0)), raw)
+  const [rawFill, small] = tileCatalogue([map()], baked(preview(32, 32, 0)), raw, 'data')
   assert.deepEqual([rawFill.lane, small.source.kind, small.lane], ['lossless', 'bytes', 'lossless'])
 })
 
@@ -106,7 +107,7 @@ test('a half-float chain is filed as the colour entry of its texture and takes t
   assert.equal(previewAt(PREVIEW_ATLAS_HDR), undefined, 'filed by atlas, not by word')
   for (const block of ['bc7', undefined] as const) {
     const encoding = poolEncoding(block)
-    const [, entry] = tileCatalogue([map()], baked(hdr), encoding)
+    const [, entry] = tileCatalogue([map()], baked(hdr), encoding, 'color')
     assert.equal(entry.lane, 'hdr')
     assert.equal(entry.source.kind === 'baked' && entry.source.atlas, PREVIEW_ATLAS_HDR)
     assert.equal(encoding.formatOf('color', 'hdr'), 'rgba16float')
