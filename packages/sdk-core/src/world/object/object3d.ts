@@ -377,12 +377,14 @@ export class Object3D extends TransformNode {
    * light it, the rays traced through it and the distance fields leave them out (`castShadow`,
    * `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`,
    * `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default.
-   * Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.
+   * A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as
+   * Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so.
+   * The views still draw it, and `world.raycast` meets it.
    * @defaultValue false
    */
   get editorHelper() {
     return (
-      !this.castShadow &&
+      (isLight(this) || !this.castShadow) &&
       !this.affectIndirectLighting &&
       !this.visibleInReflections &&
       !this.visibleInRayTracing &&
@@ -391,8 +393,8 @@ export class Object3D extends TransformNode {
   }
   set editorHelper(on: boolean) {
     this.traverse((node) => {
-      // A mesh casts by default, any other node only when asked (`castShadow`).
-      node.castShadow = !on && (node as { isMesh?: boolean }).isMesh === true
+      // A mesh casts by default, any other node only when asked (`castShadow`); a light's is its own.
+      if (!isLight(node)) node.castShadow = !on && (node as { isMesh?: boolean }).isMesh === true
       node.affectIndirectLighting = !on
       node.visibleInReflections = !on
       node.visibleInRayTracing = !on
@@ -402,6 +404,9 @@ export class Object3D extends TransformNode {
 }
 
 defineOffsetSwitches(Object3D.prototype)
+
+/** Whether `node` is a light (`Light.isLight`), whose `castShadow` says whether the light casts. */
+const isLight = (node: Object3D) => (node as { isLight?: boolean }).isLight === true
 
 /** A node that only groups others. */
 export class Group extends Object3D {

@@ -14,11 +14,11 @@ fn vsmLightParticipates(k:u32,info:VsmSurfaceInfo,shiftedPositionIn:vec3f)->bool
  let light=vsmView.lights[k];
  let backfaceCull=vsm.cullBackfacing!=0u&&!info.subsurface&&!info.coated;
  if(light.kind==LIGHT_KIND_DIRECTIONAL){
-  return !(backfaceCull&&vsmFacesAwayFromSun(info.worldNormal,light.direction,light.sourceRadius));
+  return !(backfaceCull&&vsmFacesAwayFromSun(info.worldNormal,light.direction,bitcast<f32>(light.sourceWord)));
  }
  let toLight=light.shiftedPosition-shiftedPositionIn;
  if(!localLightReaches(toLight,light.radius,light.cosCone,-light.direction,light.kind==LIGHT_KIND_RECT)){return false;}
- return !(backfaceCull&&vsmFacesAwayFromLocal(toLight,info.worldNormal,light.sourceRadius));
+ return !(backfaceCull&&vsmFacesAwayFromLocal(toLight,info.worldNormal,bitcast<f32>(light.sourceWord)));
 }
 `
 

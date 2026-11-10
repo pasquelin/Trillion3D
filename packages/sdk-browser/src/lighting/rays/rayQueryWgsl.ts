@@ -14,7 +14,8 @@ import { RAY_PLACEMENT_WGSL } from './rayPlacementWgsl.ts'
  * THE RAY QUERY (`rayQuery.ts`): one thread a ray, the nearest triangle it meets of what the engine
  * draws. Level 1 is the placement tree the cut refits (`../../geometry/dag/placement/placementTree.ts`), read in
  * its record table as the culling reads it, walked by the engine's one walk of it
- * (`placementTreeCast`) on its world boxes, grown by how near a line the ray meets it, from the
+ * (`placementTreeCast`) on its world boxes, grown by how near a line the ray meets it — the cone a
+ * pointer's pixels open, as wide as at each cell's farthest corner (`rqGrowth`) —, from the
  * ray's origin rounded to single precision — a packing too small for a tree tries its placements in
  * turn. Level 2 is each placement met: its hierarchy, its pages and their triangles, in its own
  * space from the ray's exact origin (`rayPlacementWgsl.ts`). One dispatch reads every placement,
@@ -78,8 +79,9 @@ ${placementTreeCast({
   visit: '',
   steps: 'RQ_TREE_STEPS',
   cut: 'rqCut=true;',
-  // A cell's box grown by the cone a pointer's pixels open, as wide as at the nearest hit so far.
-  grow: 'ray.lineReach+ray.lineSlope*best.distance',
+  // A cell's box grown by the cone a pointer's pixels open, as wide as at its farthest corner, as a
+  // placement's nodes are (`rqGrowth`): never by the ray's reach, which a miss holds as its best.
+  grow: (low, high) => `rqGrowth(${low},${high},ray.lineReach,vec4f(origin,ray.lineSlope))`,
 })}
  rqAnswer(k,best);
 }`,
