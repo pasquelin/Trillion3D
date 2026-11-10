@@ -38,11 +38,12 @@ function runtime(settings: Parameters<typeof resolveSettings>[1], data?: ReturnT
   return { rt, gpu }
 }
 
-/** The images it takes for the chain to be whole, the kernels' compile awaited between two. */
-async function untilWhole(rt: WebgpuPagesRuntime) {
+/** The images it takes for the chain to be whole — another than the one bound at `other` where it
+ *  is given —, the kernels' compile awaited between two. */
+async function untilWhole(rt: WebgpuPagesRuntime, other?: GPUTextureView) {
   for (let image = 1; image < 10_000; image++) {
     const bound = ambientCubemapResources(rt, true)
-    if (bound) return { bound, images: image }
+    if (bound && bound.view !== other) return { bound, images: image }
     await new Promise((resolve) => setTimeout(resolve))
   }
   throw new Error('the chain never became whole')
@@ -96,6 +97,19 @@ test('the cube is a texture of its mip chain in half floats, every texel of ever
   assert.ok(ambientCubemapResources(rt, true))
   assert.equal(gpu.writes.length, written, 'nothing is filtered again')
   assert.equal(gpu.textures.filter((texture) => texture.label === LABEL).length, 1)
+})
+
+test('a cube given again over the same texels, written in place, is measured and filtered again', async () => {
+  const texels = cube(0.5).texels
+  const { rt, gpu } = runtime({}, { size: SIZE, texels })
+  const { bound } = await untilWhole(rt)
+  // Brighter now than a half float holds: only a peak measured again rescales it.
+  texels.fill(1e5)
+  rt.context.ambientCubemap = { size: SIZE, texels }
+  await untilWhole(rt, bound.view)
+  assert.equal(gpu.textureWrites.length, 12, 'its faces up again for its peak')
+  assert.equal(gpu.textures.filter((texture) => texture.label === LABEL).length, 2, 'a chain again')
+  assert.ok(rt.lights.ambientCubemap!.held!.light > 1, 'fitted to a half float by its new peak')
 })
 
 test('the colour written is the tint times the intensity', async () => {

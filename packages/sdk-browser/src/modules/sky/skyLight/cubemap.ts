@@ -126,7 +126,6 @@ export function followMeasured(
   measured: readonly SkyLightCubemap[] | undefined,
   wanted: readonly SkyLightCubemap[],
 ) {
-  for (const old of measured ?? [])
-    if (!wanted.some((cube) => cube.texels === old.texels)) abandonCubePeak(device, old, owner)
+  for (const old of measured ?? []) if (!wanted.includes(old)) abandonCubePeak(device, old, owner)
   return wanted
 }
