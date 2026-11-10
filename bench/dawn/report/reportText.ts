@@ -8,7 +8,7 @@ import type { BenchReport } from './merge.ts'
 import { insightsText, type Insights } from './insights.ts'
 import { segmentDetail } from './segmentText.ts'
 import type { Spread } from './summary.ts'
-import { truthSection } from '../truth/truthText.ts'
+import { truthRefusals, truthSection } from '../truth/truthText.ts'
 
 export const ms = (value: number | null | undefined, digits = 2) =>
   value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toFixed(digits)
@@ -91,6 +91,7 @@ export function reportText(report: BenchReport, insights?: Insights) {
     '',
     'GPU: every pass of the frame timed on the GPU by the bench, overlaps once. Engine GPU: the engine’s own timer. Main thread: busy over the frame, long tasks after the image included — in Node it also holds Dawn waiting for the GPU, so read the engine’s own CPU in the function profile. Frame: the frame’s window, each frame waited for. Hitch: a frame twice the median.',
     '',
+    ...truthRefusals(report.segments),
     ...truthSection(report.segments),
     '## GPU by segment',
     '',
