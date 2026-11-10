@@ -28,6 +28,39 @@ test('a camera sets no post-process until asked, at a weight of 1; a write redra
   assert.throws(() => (eye.postProcessBlendWeight = Number.NaN), /postProcessBlendWeight/)
 })
 
+test('a write of the settings or weight held, by value, costs nothing; a refused one changes nothing', () => {
+  const eye = camera.perspective()
+  let posed = 0
+  eye._link = { pose: () => posed++ } as unknown as typeof eye._link
+  eye.postProcessSettings = { exposureBias: 2, vignette: 0.8, exposureMethod: 'manual' }
+  const held = eye.postProcessSettings
+  eye.postProcessSettings = { exposureMethod: 'manual', vignette: 0.8, exposureBias: 2 }
+  eye.postProcessSettings = {
+    exposureBias: 2,
+    vignette: 0.8,
+    exposureMethod: 'manual',
+    sharpness: null,
+  }
+  eye.postProcessSettings = held
+  eye.postProcessBlendWeight = 1
+  assert.equal(posed, 1, 'the same settings again: nothing drawn')
+  assert.equal(eye.postProcessSettings, held, 'nor made again')
+  assert.throws(() => (eye.postProcessSettings = { exposureBias: 3, sharpness: 11 }), /sharpness/)
+  assert.throws(
+    () => (eye.postProcessSettings = { ...held, lutSize: null } as CameraPostProcessSettings),
+    /lutSize/,
+    'a field no camera holds is refused, even empty',
+  )
+  assert.throws(() => (eye.postProcessBlendWeight = Number.NaN), /postProcessBlendWeight/)
+  assert.deepEqual([eye.postProcessSettings, eye.postProcessBlendWeight, posed], [held, 1, 1])
+  eye.postProcessSettings = { exposureBias: 2, vignette: 0.8 }
+  eye.postProcessSettings = { exposureBias: 2, vignette: 0.8, exposureMethod: 'manual' }
+  eye.postProcessBlendWeight = 0.5
+  eye.postProcessSettings = null
+  eye.postProcessSettings = { filmGrainIntensity: null }
+  assert.equal(posed, 5, 'a field taken away, given back, the weight, none: each drawn once')
+})
+
 test('the settings are checked whole and held frozen, a field left out or null dropped', () => {
   const written: CameraPostProcessSettings = {
     whiteTemperature: 4000,

@@ -33,8 +33,10 @@ world.camera.postProcessBlendWeight = 0.5 // half the way from the world's
   the world's; the lighting methods, the global illumination, the path tracer, the sampled lights
   and the ambient cubemap, which feed state the views share, the effects' own passes (bloom, depth of
   field, motion blur) and the exposure's curves are not a camera's yet.
-- A write is checked whole: a field no camera takes, or a value its rule refuses, throws naming it.
-  Read, the settings are a frozen copy. A write of either redraws the views through the camera.
+- A write is checked whole: a field no camera takes, or a value its rule refuses, throws naming it,
+  and the camera keeps what it held. Read, the settings are a frozen copy. A write of other settings
+  or another weight redraws the views through the camera; a write of those it holds, compared by
+  value, costs nothing and draws nothing, so a page may write them at every edit or image.
 - A camera with no settings, or a weight of 0, costs nothing: its views read the world's settings
   as they always did. One with settings reads them through a context of its own, made again only
   when the world's settings, the camera's or its weight move; each view keeps the images it graded,

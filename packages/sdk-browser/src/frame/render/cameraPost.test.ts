@@ -150,6 +150,10 @@ test('a view drawn in another context than its last image’s breaks its held im
   assert.deepEqual(breaks.mock.calls[0]?.arguments, [CAUSE.cameraPost])
   enterCameraContext(rt, drawnFrom(page))
   assert.equal(breaks.mock.callCount(), 1, 'held again once drawn in it')
+  page.postProcessSettings = { exposureBias: 2 }
+  page.postProcessBlendWeight = 1
+  assert.equal(enterCameraContext(rt, drawnFrom(page)), own, 'the same settings written again')
+  assert.equal(breaks.mock.callCount(), 1, 'draw nothing again')
 })
 
 test('another world’s writes, every frame, never break a still view drawn in its camera’s context', (t) => {
