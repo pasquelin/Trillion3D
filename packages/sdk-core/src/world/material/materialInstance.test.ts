@@ -116,4 +116,11 @@ test('an instance has a name of its own, its parent’s with `_Inst` by default,
   assert.equal(instance.clone().name, 'gold', 'its copy holds its name')
   parent.name = 'Silver'
   assert.equal(instance.name, 'gold', 'a parent renamed renames none of its instances')
+  for (const value of [7, null, undefined, { name: 'gold' }])
+    assert.throws(
+      () => (instance.name = value as never),
+      { code: 'INVALID_MATERIAL', message: /an instance’s name is a string/ },
+      String(value),
+    )
+  assert.equal(instance.name, 'gold', 'a name refused leaves the one it had')
 })
