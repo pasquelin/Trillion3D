@@ -6,6 +6,7 @@ import { cameraCutBuffers, makeDagBuffer } from './bufferTable.ts'
 import { createDagList } from './lists/listCap.ts'
 import { DAG_ARGS_INITIAL } from './shader/armWgsl.ts'
 import { createTreeTable } from './tree/treeTable.ts'
+import { laidTree } from './placement/placementTree.ts'
 import { createCutTables } from './cut/cutTables.ts'
 import type { TextureMaker } from '../../gpu/core/recordTexture.ts'
 import type { CutListCaps } from './lists/cutListCaps.ts'
@@ -95,7 +96,7 @@ export function dagTables(
   const { worlds, worldSources } = packed
   const frames = createCameraFrames(device, frameData, worldCount, worlds, worldSources, ownTexture)
   // The placement tree's record table (`tree/treeTable.ts`): the culling, the refit and the rays read it.
-  const treeTable = createTreeTable(device, packed.placementTree, ownTexture)
+  const treeTable = createTreeTable(device, laidTree(packed), ownTexture, !packed.placementTree)
   const cutTables = createCutTables(device, packed, shape, ownTexture)
   const group = bindingGroup({ uniforms, list, work, visible, info, edges, cutTables, treeTable })
   return {

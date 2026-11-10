@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout } from 'node:timers/promises'
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
+import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 import { SUN } from '../../../../sdk-core/src/scene/light/shadow/lightShadow.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -25,7 +25,7 @@ test('a drain waits for the shadow pool the device still answers for, then draws
     scene.metadata,
     scene.indices,
   )
-  const gpu = fakeDevice({ ...BACKEND, packed: packDagSelection(roots) })
+  const gpu = fakeDevice({ ...BACKEND, packed: openPacked(roots) })
   scene.geometry.dispose()
   scene.material.dispose()
   // A real device answers an error scope after a round trip, never within the same task.

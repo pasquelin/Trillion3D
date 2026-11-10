@@ -208,6 +208,18 @@ function seatContents(
   repaintContents(parts, session)
 }
 
+/**
+ * What landed since the last seat, seated where a session draws and none opens (`landed`,
+ * `runtime.ts`): a mesh whose resource was cut is placed between two frames, as a primitive the
+ * scene adds is in the GPU scene by the frame that follows — its batch handed to the session now,
+ * the work of its join done before that frame, which draws it.
+ */
+export function seatLanded(parts: WorldRuntimeParts, reopens: WorldReopens) {
+  const { state } = parts,
+    session = state.explorer
+  if (session && state.seatWanted && !reopens.running) seatContents(parts, reopens, session)
+}
+
 /** Values or pictures alone repaint the built surface (#335, #362, #572) — a graph's values written
  *  in place too, with no seat (`contents.writeValues`); a session opened meanwhile is new. */
 function repaintContents(

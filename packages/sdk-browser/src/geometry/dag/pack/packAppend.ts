@@ -1,20 +1,24 @@
 import type { DagRoot, PackedDag } from '../types.ts'
 import { coldBase } from '../layout.ts'
 import { joinPlacementTree, joinStart } from '../placement/placementTreePack.ts'
-import { memberShift, treeNodeCount } from '../placement/placementTree.ts'
+import { laidTree, memberShift, treeAsked, treeNodeCount } from '../placement/placementTree.ts'
+import { wakeRoomTree } from './packWake.ts'
+import { deepestLevel } from '../hierarchy.ts'
 import { cullingOf, levelSizesOf, placeRoot, type Packing, type PackShared } from './packRoots.ts'
 import { countRoots } from './packCapacity.ts'
 import { takesParents } from './packParents.ts'
 
 /** The live ranges `appendDagRoots` filled: pages and placements `[from, to)`, the primitive nodes
  *  and records of the primitives it brought — none of them for placements of a primitive the
- *  packing held —, and the placement tree's nodes it rewrote and member slots it filled. */
+ *  packing held —, and the placement tree's nodes it rewrote and member slots it filled; or the
+ *  tree of its room it woke (`woke`), seated whole. */
 export type DagAppended = {
   pages: readonly [number, number]
   worlds: readonly [number, number]
   nodes: readonly [number, number]
   records: readonly [number, number]
   tree: { nodes: Int32Array; members: readonly [number, number] }
+  woke: boolean
 }
 
 /**
@@ -31,7 +35,12 @@ export function appendDagRoots(
   roots: readonly DagRoot[],
 ): DagAppended | undefined {
   const { shared, live } = packed
-  if (!shared || !live || !fitsRoom(packed, roots, shared)) return undefined
+  if (!shared || !live) return undefined
+  // The tree asleep in the room wakes when the placements, these with them, ask it (`treeAsked`).
+  const wakes =
+    !!packed.roomTree &&
+    treeAsked(live.worlds, live.worlds + roots.length, packed.world?.roots.length ?? 0)
+  if (!fitsRoom(packed, roots, shared, wakes)) return undefined
   const from = { ...live },
     blocks = shared.records!.blocks,
     recordsFrom = shared.records!.count,
@@ -64,7 +73,8 @@ export function appendDagRoots(
   const recordsTo = shared.records!.count
   shared.records!.finish(packed.clusters, packed.coldWords, coldBase(packed.pageCount), blocks)
   // Members of the tree from now on, in new groups (`joinPlacementTree`): their order words sent
-  // with the tree nodes they rewrote.
+  // with the tree nodes they rewrote. The tree the room woke seats every member at once.
+  if (wakes) wakeRoomTree(packed, shared)
   const joined = tree ? joinPlacementTree(packed, tree, batch) : undefined
   return {
     pages: [from.pages, live.pages],
@@ -72,6 +82,7 @@ export function appendDagRoots(
     nodes: [from.nodes, live.nodes],
     records: [recordsFrom, recordsTo],
     tree: { nodes: joined?.nodes ?? new Int32Array(0), members: joined?.members ?? [0, 0] },
+    woke: wakes,
   }
 }
 
@@ -86,17 +97,24 @@ function recordsOf(root: DagRoot, shared: PackShared) {
   return block ? (shared.records?.find(root.pages, nodes, block.owner, block.nodeBase) ?? -1) : -1
 }
 
-/** Whether `roots` fit the room `packed` kept: no deeper than its levels, within its pages, queue
- *  entries and placements — and, for a primitive it does not hold, within the nodes and records it
- *  kept, for the groups above instances' roots as for the primitives'. */
-function fitsRoom(packed: PackedDag, roots: readonly DagRoot[], shared: PackShared) {
+/** Whether `roots` fit the room `packed` kept: no deeper than its levels — below the tree they
+ *  wake (`wakes`), as every root it holds —, within its pages, queue entries and placements — and,
+ *  for a primitive it does not hold, within the nodes and records it kept, for the groups above
+ *  instances' roots as for the primitives'. */
+function fitsRoom(
+  packed: PackedDag,
+  roots: readonly DagRoot[],
+  shared: PackShared,
+  wakes: boolean,
+) {
   // The world DAG's links are laid out over every placement at once (`packWorldLinks`): it is
   // packed with them all, never appended.
   if (roots.some((root) => root.hlod)) return false
   // The leaves of a tree that named no group hold no ball (`takesParents`): packed again, wide.
   if (!takesParents(packed) && roots.some((root) => root.rootParent)) return false
   const live = packed.live!,
-    shift = memberShift(packed.placementTree),
+    laid = laidTree(packed),
+    shift = memberShift(wakes ? laid : packed.placementTree),
     added = countRoots(
       roots,
       shared,
@@ -105,6 +123,7 @@ function fitsRoom(packed: PackedDag, roots: readonly DagRoot[], shared: PackShar
       packed.parentNodes,
     )
   if (added.levels.length > packed.levelSizes.length) return false
+  if (wakes && deepestLevel(packed.levelSizes) + shift > packed.levelSizes.length) return false
   const pages = live.pages + added.pages,
     entries = live.entries + added.entries,
     nodes = live.nodes + added.nodes
@@ -130,7 +149,7 @@ function fitsRoom(packed: PackedDag, roots: readonly DagRoot[], shared: PackShar
   if (tree && joinStart(tree) + roots.length > tree.capacity) return false
   return (
     pages <= packed.pageCount &&
-    entries <= packed.entryCount - treeNodeCount(tree) &&
+    entries <= packed.entryCount - treeNodeCount(laid) &&
     live.worlds + roots.length <= packed.worldCount &&
     nodes <= packed.primitiveNodeCount &&
     records <= packed.recordCount &&

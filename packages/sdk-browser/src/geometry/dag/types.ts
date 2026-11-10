@@ -203,6 +203,10 @@ export type PackedDag = {
   world?: PackedWorld
   /** The cells and groups above the placements (`placement/placementTree.ts`), when they take one. */
   placementTree?: PlacementTree
+  /** The tree laid out in the room for the placements an append brings, asleep — no member, no
+   *  level, read by no descent — until they ask it (`treeAsked`), then woken in place as
+   *  `placementTree` (`pack/packWake.ts`): its tables are laid out for it from the first. */
+  roomTree?: PlacementTree
   /** The open counts the placements hold of their own (`heldOpen.ts`), set by the readiness that
    *  keeps them (`readiness.ts`): none until one does. */
   heldOpen?: HeldOpen

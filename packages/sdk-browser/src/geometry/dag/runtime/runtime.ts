@@ -4,6 +4,7 @@ import { createDagResidencyUpload } from '../residencyUpload.ts'
 import { createDagDispatch } from '../dispatch.ts'
 import { createDagRuntimeState } from './runtimeState.ts'
 import { createTreeFollower } from '../tree/treeFollow.ts'
+import { askTreeRefit } from '../tree/treeRefit.ts'
 import { createLinkFollower } from '../worlds/worldFollow.ts'
 import { voidCuts, type DagRun, type RootsOnGpu } from './runtimeOps.ts'
 import type { DagResources } from '../resources.ts'
@@ -31,6 +32,7 @@ export function createDagRuntime(
     uploadResidency: createDagResidencyUpload(resources),
     ...createDagDispatch(resources, state),
     tree: createTreeFollower(resources, roots.leaves),
+    leaves: roots.leaves,
     // The placements' world boxes, which the probes follow (`../placement/placementBoxes.ts`).
     boxes: createPlacementBoxes(
       resources.packed,
@@ -41,6 +43,8 @@ export function createDagRuntime(
     links: createLinkFollower(resources),
     moves: new Int32Array(8),
   }
+  // A tree asleep in the room wakes fitted: the refit's kernel is asked from the first.
+  if (resources.packed.roomTree) askTreeRefit(resources.device, !!resources.packed.parentNode)
   return selectionOver(run, roots)
 }
 
