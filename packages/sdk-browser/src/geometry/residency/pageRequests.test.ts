@@ -92,7 +92,8 @@ test('the dense walk gives every requested streaming page the priority the hashe
 })
 
 test('the starts rank the missing streaming pages at the priorities the rebuilt table gives them, walked from the requests that reach one alone', () => {
-  const world = requestWorld({ loops: false }),
+  // Loops among the streaming pages' parents included: the walk keeps the order of the lifts.
+  const world = requestWorld(),
     { kept, rebuilt, take } = bothTables(world)
   const random = mulberry32(3),
     resident = new Set<number>()
