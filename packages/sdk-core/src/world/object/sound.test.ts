@@ -100,3 +100,18 @@ test('an audio volume carries its priority, reverb and walls, tells its world, a
   assert.deepEqual([copy.priority, copy.enabled, copy.reverb], [2, false, null])
   assert.deepEqual(heard, ['entered AudioVolume true', ...Array(4).fill('changed AudioVolume')])
 })
+
+test('a number a sound reads that is not finite, or out of its range, is refused by its name', () => {
+  const sound = object.sound(BUFFER)
+  assert.throws(() => (sound.pitch = Number.NaN), /sound\.pitch/)
+  assert.throws(() => (sound.volume = -1), /sound\.volume/)
+  assert.throws(() => (sound.volume = Infinity), /sound\.volume/)
+  assert.throws(() => (sound.priority = 101), /sound\.priority/)
+  assert.throws(() => (sound.doppler = -0.5), /sound\.doppler/)
+  assert.throws(() => (sound.occlusionInterval = Number.NaN), /sound\.occlusionInterval/)
+  assert.throws(() => object.sound(BUFFER, { volume: Number.NaN }), /sound\.volume/)
+  assert.deepEqual([sound.pitch, sound.volume, sound.priority], [1, 1, 1], 'kept as they were')
+  sound.pitch = 8
+  sound.volume = 0
+  assert.deepEqual([sound.pitch, sound.volume], [8, 0], 'a pitch past 4 is clamped where heard')
+})

@@ -71,6 +71,27 @@ const HEARD = {
 /** The fields a sound reads as it plays, each with its type: `SoundOptions` gives them. */
 export type SoundFields = { -readonly [K in keyof typeof HEARD]: (typeof HEARD)[K] }
 
+/** The range each number of a sound takes, its ends included: a pitch past 4 or under 0.125 is
+ *  heard clamped there, a value with no meaning refused. */
+const RANGES: { readonly [K in keyof SoundFields]?: readonly [number, number] } = {
+  volume: [0, Infinity],
+  pitch: [0, Infinity],
+  priority: [0, 100],
+  doppler: [0, Infinity],
+  occlusionInterval: [0, Infinity],
+}
+
+/** Checks `value` for the field `name`: a finite number within its range, refused by name. */
+function checked(name: keyof SoundFields, value: unknown) {
+  const range = RANGES[name]
+  if (!range) return value
+  const [least, most] = range
+  if (typeof value === 'number' && Number.isFinite(value) && value >= least && value <= most)
+    return value
+  const bound = most === Infinity ? `≥ ${least}` : `from ${least} to ${most}`
+  throw new RangeError(`sound.${name} must be a finite number ${bound}, not ${String(value)}.`)
+}
+
 /** The fields a sound is made with (`object.sound`); each one left out keeps its default. */
 export type SoundOptions = Partial<SoundFields> & {
   attenuation?: SoundAttenuation | null
@@ -94,8 +115,10 @@ export class Sound extends Object3D {
   declare autoplay: boolean
   /** Whether it plays again from its start once at its end. @defaultValue false */
   declare loop: boolean
-  /** Its level's multiplier, 0 or more. @defaultValue 1 */ declare volume: number
-  /** Its speed's and pitch's multiplier, 0.125 to 4. @defaultValue 1 */ declare pitch: number
+  /** Its level's multiplier, a finite number of 0 or more. @defaultValue 1 */ declare volume: number
+  /** Its speed's and pitch's multiplier, a finite number of 0 or more, heard between 0.125 and 4.
+   *  @defaultValue 1 */
+  declare pitch: number
   /** Whether it is held where it stands in its buffer, to go on from there once set back.
    *  @defaultValue false */
   declare paused: boolean
@@ -106,13 +129,13 @@ export class Sound extends Object3D {
    *  priority are the ones held silent (`world.listener.maxVoices`), 0 to 100. @defaultValue 1 */
   declare priority: number
   /** How strongly its pitch follows its speed and the listener's along the line between them (the
-   *  Doppler effect): 0 not at all, 1 as the air does. @defaultValue 0 */
+   *  Doppler effect), 0 or more: 0 not at all, 1 as the air does. @defaultValue 0 */
   declare doppler: number
   /** The class its level and pitch are mixed by (`world.listener.mixClass`), '' none of its own.
    *  @defaultValue "" */
   declare soundClass: string
   /** Seconds between two checks of what blocks its line to the listener, while its attenuation asks
-   *  for occlusion. @defaultValue 0.1 */
+   *  for occlusion, 0 or more. @defaultValue 0.1 */
   declare occlusionInterval: number
   /** The heard fields written so far; the others read their defaults. */ _values: Partial<SoundFields> =
     {}
@@ -128,6 +151,7 @@ export class Sound extends Object3D {
     super()
     this._buffer = buffer
     const { attenuation, concurrency, ...heard } = options
+    for (const name of Object.keys(heard) as (keyof SoundFields)[]) checked(name, heard[name])
     Object.assign(this._values, heard)
     if (attenuation !== undefined) this._attenuation = attenuation
     if (concurrency !== undefined) this.concurrency = concurrency
@@ -237,7 +261,7 @@ for (const name of Object.keys(HEARD) as (keyof SoundFields)[])
     },
     set(this: Sound, value: never) {
       if (this._values[name] === value) return
-      this._values[name] = value
+      this._values[name] = checked(name, value) as never
       this._player?.changed(this)
     },
   })

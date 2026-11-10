@@ -52,7 +52,7 @@ page copying nothing. Taken off the scene it stops; destroyed, it lets everythin
 | `autoplay` | `true` | starts as soon as it enters a world, as an `AudioComponent`'s auto activation |
 | `loop` | `false` | plays again from its start once at its end |
 | `volume` | 1 | the level's multiplier |
-| `pitch` | 1 | the speed's and pitch's multiplier, 0.125 to 4 |
+| `pitch` | 1 | the speed's and pitch's multiplier, 0 or more, heard between 0.125 and 4 |
 | `paused` | `false` | holds it where it stands, to go on from there |
 | `ui` | `false` | plays through the world's pause, at the world's pace whatever its `timeScale` |
 | `priority` | 1 | how much it matters when the voices run out, 0 to 100 |
@@ -61,6 +61,10 @@ page copying nothing. Taken off the scene it stops; destroyed, it lets everythin
 | `occlusionInterval` | 0.1 | seconds between two occlusion traces |
 | `attenuation` | `{}`, every default | `SoundAttenuation`; `null` hears it in the middle of the head, at its level |
 | `concurrency` | `null` | `SoundConcurrency`: the group it plays in |
+
+A number that is not finite, or out of its field's range (`volume`, `pitch`, `doppler` and
+`occlusionInterval` 0 or more, `priority` 0 to 100), is refused by its name, at the write or in the
+options: the voice never reads it.
 
 `play(offset = 0)`, `stop()`, `seek(offset)`, `fadeIn(seconds, level = 1, offset = 0)`,
 `fadeOut(seconds, level = 0)` (then stopped), `adjustVolume(seconds, level)` (playing on);
@@ -85,7 +89,8 @@ hertz, every field optional:
   with `customCurve`), each evaluated as `AttenuationEval` does; a box is silent past its falloff
   whatever its curve.
 - **Spatialization**: `spatialize`; a Web Audio panner places the sound in the listener's frame, its
-  own distance model off (the level is worked out above).
+  own distance model off (the level is worked out above). A sound not spatialized stands in the
+  listener's zone, as the reference's: no audio volume's walls muffle it.
 - **Air absorption**: `airAbsorption`, a low-pass closing from `lpfFrequencyAtMin` to
   `lpfFrequencyAtMax` between `lpfDistanceMin` and `lpfDistanceMax` past the shape's first extent, in
   a line or on the log scale (`logFrequencyScaling`).
@@ -94,11 +99,13 @@ hertz, every field optional:
   `reverbDistanceMin` and `reverbDistanceMax`.
 - **Listener focus**: `focus`, in focus within `focusAzimuth` of the listener's forward, out of it
   past `nonFocusAzimuth`: `focusVolume`/`nonFocusVolume`, `focusDistanceScale`/`nonFocusDistanceScale`,
-  `focusPriorityScale`/`nonFocusPriorityScale`.
+  `focusPriorityScale`/`nonFocusPriorityScale`, each pair mixed by how far out of focus the sound
+  stands (`GetFocusDistanceScale`), a sound in focus included.
 
 A sound with a Doppler intensity (`doppler`) takes the reference's Doppler node: its pitch times
 `1 / (1 - v / 330)`, `v` its speed toward the listener less the listener's away, both read from where
-they stood a frame before; back at its own pitch once neither moves.
+they stood at the frame before — a field written between two frames leaves them to the next —; back
+at its own pitch once neither moves.
 
 ## The clock, the pause and a sequence
 
@@ -111,7 +118,8 @@ a sound whose buffer or placing changes is made again in place, keeping its grou
 fade, and a loop switched off goes on from where it stands to its end.
 `world.listener.paused` holds every sound of the world but the `ui` ones; `timeScale` paces them and
 their pitch (0.5: slow motion, an octave down); `time` is the world's sound clock, the audio
-hardware's seconds since the world's first sound, times `timeScale`, still while paused.
+hardware's seconds since the world's first sound, times `timeScale`, still while paused — a pause or a
+pace set before that first sound included.
 
 **A sequencer track drives a `Sound` as its voice**, made with `autoplay: false` on the node the track
 binds (or on the scene with `attenuation: null` for a 2D sound):
@@ -132,7 +140,9 @@ takes it back.
 ## Occlusion
 
 A sound whose attenuation asks `occlusion` is traced every `occlusionInterval` seconds from its place
-to the listener's, as `CheckOcclusion` does, ignoring the node it hangs on (its owner): at most
+to the listener's, as `CheckOcclusion` does, ignoring the node it hangs on (its owner) — on the
+physics, the nearest body at that node or above it, a sound on a part of a car passing through the
+car's body —: at most
 `listener.occlusionTraces` traces a frame, the sounds due taken in turn from where the last frame
 stopped, and only those audible or occluded. A trace answers a frame or so later: its first answer is
 heard at once, a change after it eased over `occlusionInterpolation`.

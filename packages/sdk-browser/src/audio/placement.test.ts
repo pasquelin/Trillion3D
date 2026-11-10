@@ -138,3 +138,14 @@ test('a sound coming at the listener sounds higher, and back at its own pitch on
   world.frame(1 / 60)
   close(sourceOf(context, sound).playbackRate.value, 1, 'still')
 })
+
+test("a sound in the listener's focus is heard at its focus distance scale", async () => {
+  const world = audioWorld()
+  const focus = { radius: 0, falloffDistance: 20, focus: true, focusDistanceScale: 0.5 }
+  const sound = object.sound(seconds(4), { loop: true, attenuation: focus })
+  sound.position.set(0, 0, -10)
+  world.add(sound)
+  await world.settled()
+  world.frame()
+  close(voiceOf(sound).level.gain.value, 1 - 5 / 20, 'ten metres ahead heard as five')
+})

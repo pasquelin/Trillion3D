@@ -15,6 +15,8 @@ function counted(field: string, value: number, least: number) {
     throw new RangeError(`listener.${field} must be a finite number ≥ ${least}, not ${value}.`)
   return value
 }
+/** The numbers of a class's mix, each a finite number of 0 or more. */
+const MIXED = ['volume', 'pitch', 'fadeTime'] as const
 
 /**
  * THE WORLD'S EARS (`world.listener`): where the world is heard from, how loud, at what pace, with
@@ -114,6 +116,10 @@ export class WorldListener {
    * @param name - The class, as the sounds name it. @param mix - Its level, pitch and fade.
    */
   mixClass(name: string, mix: SoundClassMix) {
+    for (const field of MIXED) {
+      const value = mix[field]
+      if (value !== undefined) counted(`mixClass('${name}').${field}`, value, 0)
+    }
     this.classes.set(name, { ...this.classes.get(name), ...mix })
     this.audio?.mixClass(name, mix)
   }
