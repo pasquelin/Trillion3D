@@ -58,6 +58,12 @@ export const perspectiveField = (fov: number) => (fov >= MIN_FIELD ? fov : MIN_F
 export const overscannedZoom = (zoom: number, overscan: number) =>
   zoom / (1 + clampCompare(overscan, 0, 1))
 
+/** The zoom `camera` is drawn at: its own widened by its overscan (`overscannedZoom`). Every reader
+ *  of a screen position through a camera reads it — its projection, its rays, a pixel's size —, so
+ *  what is drawn and what is read are one picture. */
+export const drawnZoom = (camera: { readonly zoom: number; readonly overscan: number }) =>
+  overscannedZoom(camera.zoom, camera.overscan)
+
 /** Half the height a perspective camera of vertical field `fov` degrees (`perspectiveField`),
  *  zoomed by `zoom`, sees one unit ahead: `tan(fov / 2) / zoom`. Its projection, its rays and a
  *  pixel's size read it. */

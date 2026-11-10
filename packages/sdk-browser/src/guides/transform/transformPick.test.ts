@@ -97,3 +97,15 @@ test('a line is taken as wide as it is drawn, before a face behind it', () => {
   assert.equal(pick(at(230, 201), 'translate', view), 'x', 'within half its width, in front')
   assert.equal(pick(at(230, 204), 'translate', view), 'y', 'past it: the wall behind')
 })
+
+test('an overscanned view reads its pixels in the picture it draws: a press beside an off-centre handle takes it', () => {
+  const { camera, root, view, at } = scene()
+  camera.overscan = 0.3
+  // A cube a fifth of a unit wide two units right: its right side drawn at about 270 px.
+  const cube = object.mesh(geometry.box(0.2, 0.2, 0.2))
+  cube.position.set(2, 0, 0)
+  root.add(cube)
+  const pick = createHandlePick([{ mesh: cube, handle: 'x', mode: 'translate' }], root, 5, 1)
+  assert.equal(pick(at(273, 200), 'translate', view), 'x', '3 px off its side: taken')
+  assert.equal(pick(at(282, 200), 'translate', view), null, '12 px off: not')
+})

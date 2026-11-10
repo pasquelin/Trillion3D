@@ -6,7 +6,7 @@
  * and its two planes. Both look down their node's `-z`, as the engine's do.
  */
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { overscannedZoom, perspectiveSlope } from '../../../../../math/src/projection/camera.ts'
+import { drawnZoom, perspectiveSlope } from '../../../../../math/src/projection/camera.ts'
 import { decomposeMatrix4 } from '../../../../../math/src/matrix/matrix4Trs.ts'
 import type { GltfNode } from './document.ts'
 import type { ExportContext } from './context.ts'
@@ -15,7 +15,7 @@ import type { ExportContext } from './context.ts'
 export function cameraOf(context: ExportContext, camera: Camera) {
   const { fov, near, far, aspect, left, right, top, bottom } = camera._optics
   // The frustum it draws: its zoom widened by its overscan.
-  const zoom = overscannedZoom(camera.zoom, camera.overscan)
+  const zoom = drawnZoom(camera)
   const entry =
     camera.projection === 'perspective'
       ? {
