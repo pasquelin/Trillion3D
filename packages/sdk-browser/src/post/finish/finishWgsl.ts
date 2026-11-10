@@ -22,22 +22,6 @@ const HASH_SKEW = 543.31
 const HASH_SCALE = 493013
 
 /**
- * Where the glow's dirt mask is read for the pixel at `uv` of the image, in the lens' space: the
- * pixel's place in the image's `[−1, 1]` square — y up —, carried to the lens' (`lens`, the offset
- * and the scale of its principal point, `lensOf`), its y turned back down, then into the mask's
- * `[0, 1]` square. A view drawn whole is at `(0, 0, 1, 1)`, where it is `uv` itself.
- */
-export const DIRT_UV_WGSL = wgslFn(
-  'dirtUv',
-  [],
-  `fn dirtUv(uv:vec2f,lens:vec4f)->vec2f{
- let screen=vec2f(uv.x*2.0-1.0,1.0-uv.y*2.0);
- let seen=(lens.xy+screen*lens.zw)*vec2f(1.0,-1.0);
- return seen*0.5+vec2f(0.5);
-}`,
-)
-
-/**
  * A pixel with the bloom's glow added: what the glow leaves of the pixel, the glow with its dirt, the
  * two summed. The pixel's colour is multiplied by `keep` — what a convolution's glow took from the
  * image — where its fourth word is set, the glow by `1 + mask × dirt`, the dirt a lens shows where
@@ -92,13 +76,12 @@ export const GLOWED_PIXEL_WGSL = wgslFn(
  *   the position and the frame's offset, `fract(sin(x + y · 543.31) · 493013)`, taken to [−1, 1]
  *   as `n` and made triangular by `s − s · √(1 − |n|)`, `s` the sign of `n`.
  * - `finished` composes a pixel: its light times the local gain, the tint and what the glow left it
- *   (`keep`), the glow added — times the dirt the mask shows (`dirt`), read in the lens' space
- *   (`dirtUv`) —, the whole times the
- *   vignette, then the grain. The exposure multiplies the result.
+ *   (`keep`), the glow added — times the dirt the mask shows (`dirt`) at the pixel's place —, the
+ *   whole times the vignette, then the grain. The exposure multiplies the result.
  */
 export const FINISH_WGSL = wgslBlock(
   'FINISH_WGSL',
-  [GLOWED_PIXEL_WGSL, DIRT_UV_WGSL, LOCAL_LOG_WGSL, HERMITE_WGSL],
+  [GLOWED_PIXEL_WGSL, LOCAL_LOG_WGSL, HERMITE_WGSL],
   `
 ${FINISH.wgsl}
 @group(1) @binding(0) var<uniform> finish:Finish;
@@ -173,7 +156,7 @@ fn finished(source:vec4f,uv:vec2f,gain:f32)->vec4f{
  if(finish.look.w!=0.0){
   let glow=textureSampleLevel(glowImage,finishSampler,uv,0.0);
   var mask=vec3f(0.0);
-  if(finish.dirt.w!=0.0){mask=textureSampleLevel(dirtImage,finishSampler,dirtUv(uv,finish.lens),0.0).rgb;}
+  if(finish.dirt.w!=0.0){mask=textureSampleLevel(dirtImage,finishSampler,uv,0.0).rgb;}
   value=glowedPixel(value,finish.keep,glow,mask,finish.dirt);
  }
  if(finish.look.x>0.0){value=vec4f(value.rgb*vignetteMask(uv),value.a);}

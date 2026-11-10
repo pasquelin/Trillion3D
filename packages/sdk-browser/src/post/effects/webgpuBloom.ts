@@ -23,8 +23,7 @@ function putLook(words: Float32Array, at: number, on: boolean, rgb: readonly num
 }
 
 /** The composite of a glow into the image the next pass reads: the glow times the dirt the mask
- *  shows — read in the lens' space `lens` (`lensOf`) — and the image times what the glow left it, as
- *  `blend` says, summed. Its groups over the image, the glow and the mask, the images the input
+ *  shows and the image times what the glow left it, as `blend` says, summed. Its groups over the image, the glow and the mask, the images the input
  *  alternates between each keeping theirs. */
 function createComposite(device: GPUDevice, programs: BloomPrograms) {
   const draw = fullscreenDraw(BLOOM_PASS)
@@ -36,7 +35,6 @@ function createComposite(device: GPUDevice, programs: BloomPrograms) {
     input: GPUTextureView,
     blend: FusedBlend,
     output: GPUTextureView,
-    lens: readonly number[],
   ) => {
     const mask = blend.mask ?? programs.filters.empty
     inputs.next[0] = input
@@ -55,7 +53,6 @@ function createComposite(device: GPUDevice, programs: BloomPrograms) {
       })
     putLook(look.words.f, BLOOM_LOOK.at.keep, blend.keeps, blend.keep)
     putLook(look.words.f, BLOOM_LOOK.at.dirt, blend.mask !== undefined, blend.factor)
-    putVec4(look.words.f, BLOOM_LOOK.at.lens, lens[0], lens[1], lens[2], lens[3])
     look.send()
     draw(encoder, output, programs.composite, groups[inputs.slot])
   }
@@ -189,7 +186,7 @@ export async function createWebgpuBloom(
         blend = made
         return drawn
       }
-      composite(encoder, input, made, output, post.lens)
+      composite(encoder, input, made, output)
       return drawn + 1
     },
     dispose: release,

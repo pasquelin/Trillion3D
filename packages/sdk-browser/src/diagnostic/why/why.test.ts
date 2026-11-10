@@ -137,7 +137,7 @@ test('only the establishment’s final image is `noiseFinal`: an image drawn at 
   assert.deepEqual([rt.run.frameVerdict, rt.run.drawnBecause], ['withheld', 'scene'])
 })
 
-test('the clouds a wind drifts record the term `clouds` on every image of a quiet view', () => {
+test('the clouds a wind drifts record the term `cloudsAnimated` on every image of a quiet view', () => {
   const { rt, device, why } = establishedRt((rt) => {
     applySkyToRuntime(rt, word({ clouds: true }), SCENE)
     skyStateOf(rt)!.sky = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY)
@@ -152,10 +152,10 @@ test('the clouds a wind drifts record the term `clouds` on every image of a quie
   const window = reader.read()!
   assert.deepEqual(
     window.images.map(({ verdict, term }) => [verdict, term]),
-    [['drawn', 'clouds']],
+    [['drawn', 'cloudsAnimated']],
   )
-  assert.deepEqual(window.counts.main?.terms, { clouds: 1 })
-  assert.equal(rt.run.drawnBecause, 'clouds')
+  assert.deepEqual(window.counts.main?.terms, { cloudsAnimated: 1 })
+  assert.equal(rt.run.drawnBecause, 'cloudsAnimated')
 })
 
 test('the frame-difference view records the term `frameDifference`: it draws every image', () => {

@@ -1,0 +1,117 @@
+// The engine's side of a reference capture (`referenceStand.ts`) on a runtime of its own state: a
+// sample's offset reaches the render matrices as the temporal pass's jitter does — a world point
+// moves by the offset, in pixels, right and up — and never the engine camera; the hold asks no term
+// owed to a clock; the exposure jumps then is kept; the samples' draws are forced; the release puts
+// the view back.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
+import { createCadence, NEVER } from '../../diagnostic/time/gpu/cadence.ts'
+import { ALL_TERMS, EVERY_IMAGE_TERMS, STANDING_TERMS } from '../../diagnostic/why/names.ts'
+import { taaRenderJitter, taaRenderMatrix, taaRenderProjection } from '../../post/taa/frame.ts'
+import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
+import { createFrameHold } from '../revisions.ts'
+import { standReference } from './referenceStand.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import type { EngineCamera } from '../../camera/engineCamera.ts'
+
+/** A runtime of the state the stand reads, its main view drawn `width × height` at `bounds`. */
+function runtime(bounds = { auto: false, min: 1, max: 1 }) {
+  const asked: unknown[] = [],
+    jumps: unknown[] = []
+  const scale = { bounds, set: (s: unknown) => void asked.push(s) }
+  const main = { scale, overrides: NO_OVERRIDES }
+  const rt = {
+    views: { main, active: main },
+    run: {
+      gate: { hold: createFrameHold(1, 0), temporalRevision: 7, resourcesChanged() {} },
+    },
+    gpu: {
+      temporalLevel: 'off',
+      targetSize: [8, 4],
+      exposure: { jumpNext: (...args: unknown[]) => void jumps.push(args) },
+    },
+    timing: { forced: createCadence() },
+  }
+  return { rt: rt as unknown as WebgpuPagesRuntime, main, asked, jumps }
+}
+
+/** A camera at the origin looking down −z, its projection's and view-projection's the same. */
+function camera() {
+  const projection = new Float64Array(16)
+  perspectiveProjection(projection, 60, 2, 0.1, 1)
+  return { projection, viewProjection: projection } as unknown as EngineCamera
+}
+
+/** The pixel of the world point `p` through `matrix` on a `width × height` image, x right, y up. */
+function pixelOf(matrix: ArrayLike<number>, p: number[], width: number, height: number) {
+  const clip = [0, 1, 3].map((row) => p.reduce((s, v, k) => s + matrix[row + k * 4]! * v, 0))
+  return [((clip[0]! / clip[2]! + 1) * width) / 2, ((clip[1]! / clip[2]! + 1) * height) / 2]
+}
+
+test('a sample’s offset moves every world point by that many pixels, right and up, through the render matrices alone', () => {
+  const { rt, main } = runtime()
+  const cam = camera(),
+    point = [0.3, -0.2, -2, 1]
+  const still = pixelOf(taaRenderMatrix(rt, cam), point, 8, 4)
+  const stand = standReference(rt)
+  stand.beginSamples()
+  stand.sample({ x: 0.25, y: -0.375 })
+  const moved = pixelOf(taaRenderMatrix(rt, cam), point, 8, 4)
+  assert.ok(Math.abs(moved[0]! - still[0]! - 0.25) < 1e-12, 'x: the offset, in pixels')
+  assert.ok(Math.abs(moved[1]! - still[1]! + 0.375) < 1e-12, 'y: the offset, up')
+  assert.deepEqual([...taaRenderJitter(rt, new Float64Array(2))], [0.25, -0.375])
+  const projection = taaRenderProjection(rt, cam, new Float64Array(16))
+  assert.deepEqual(pixelOf(projection, point, 8, 4), moved, 'the projection the same')
+  assert.equal(cam.viewProjection, cam.projection, 'the engine camera untouched')
+  assert.deepEqual([...cam.projection], [...camera().projection])
+  stand.release()
+  assert.equal(main.overrides, NO_OVERRIDES, 'the view given back')
+  assert.deepEqual(pixelOf(taaRenderMatrix(rt, cam), point, 8, 4), still)
+})
+
+test('the hold asks no term owed to a clock while the stand lasts', () => {
+  const { rt } = runtime()
+  const stand = standReference(rt)
+  const asked = rt.run.gate.hold.terms.map((at) => EVERY_IMAGE_TERMS[at])
+  assert.equal(rt.run.gate.hold.terms, STANDING_TERMS)
+  for (const term of ['graphsAnimated', 'particles', 'finishAnimated', 'cloudsAnimated'])
+    assert.ok(!asked.includes(term as never), term)
+  for (const term of ['surfaceCache', 'skyCubemaps', 'decals', 'cloudsSettling', 'hairDebug'])
+    assert.ok(asked.includes(term as never), term)
+  stand.release()
+  assert.equal(rt.run.gate.hold.terms, ALL_TERMS)
+})
+
+test('the exposure jumps at each frame of the hold, is kept from the samples on, and the samples’ draws are forced until the release', () => {
+  const { rt, jumps } = runtime()
+  const stand = standReference(rt)
+  stand.settleExposure()
+  stand.settleExposure()
+  assert.equal(rt.timing.forced.every, NEVER, 'no draw forced while the view holds')
+  stand.beginSamples()
+  assert.deepEqual(jumps, [
+    [true, undefined],
+    [true, undefined],
+    [false, 7],
+  ])
+  assert.equal(rt.timing.forced.every, 1)
+  stand.release()
+  assert.equal(rt.timing.forced.every, NEVER)
+})
+
+test('the render scale is set to 1 only where the page asked another', () => {
+  assert.deepEqual(runtime().asked, [])
+  standReference(runtime().rt)
+  for (const bounds of [
+    { auto: true, min: 0.5, max: 1 },
+    { auto: false, min: 0.5, max: 0.5 },
+  ]) {
+    const { rt, asked } = runtime(bounds)
+    standReference(rt)
+    assert.deepEqual(asked, [1])
+  }
+  const kept = runtime()
+  standReference(kept.rt)
+  assert.deepEqual(kept.asked, [], 'a view at 1 keeps its hold')
+})

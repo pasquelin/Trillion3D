@@ -42,6 +42,7 @@ import { createSubsurfaceDebugPixel } from './debugPixel.ts'
 import { debugCursor } from '../manyLightsSampled/debug/cursor.ts'
 import { MODEL_SWITCH } from '../../materials/surface/pixelModel.ts'
 import { registeredSubsurfaceProfiles } from './registry.ts'
+import { taaRenderJitter } from '../../post/taa/frame.ts'
 
 /** What the settings, the accumulation and the targets' size decide: the shape of the programs, the spec of the view and the pipelines of
  *  the shape, made again only when one of the four moves. */
@@ -327,7 +328,6 @@ function fillImage(
   mips: number,
 ) {
   const { gpu, run } = rt
-  const taa = gpu.temporal?.frame
   image.drawn = gpu.targetSize
   image.allocated = gpu.allocatedSize
   image.sub = sub
@@ -340,8 +340,7 @@ function fillImage(
   const before = cameraSeen(previousCameraOf(rt), state.seen)
   image.before = before?.viewProjection
   image.frame = lightingPhase(rt)
-  image.jitter[0] = taa?.active ? taa.jitter[0] : 0
-  image.jitter[1] = taa?.active ? taa.jitter[1] : 0
+  taaRenderJitter(rt, image.jitter)
   image.vectors = !!gpu.velocity && hasMeasuredVectors(gpu.velocity)
   if (run.gate.temporalRevision !== state.revision || (state.valid && !before)) state.valid = false
   state.revision = run.gate.temporalRevision

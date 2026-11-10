@@ -1,109 +1,192 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { ViewTile } from '../../camera/engineCamera.ts'
-import {
-  referenceCapture,
-  type ReferenceInputs,
-  type ReferenceMetrics,
-} from './referenceCapture.ts'
-import { referenceOptions, type ReferenceMode } from './referenceMode.ts'
+import { referenceCapture, refusedWhileDrawing, type ReferenceMetrics } from './referenceCapture.ts'
+import { referenceOptions, type ReferenceOptions } from './referenceMode.ts'
+import { sampleOffsets } from './referenceSamples.ts'
+import type { SampleOffset } from './referenceStand.ts'
 
-const modeOf = (factor = 2, holdFrames = 5): ReferenceMode =>
-  referenceOptions({ manifestUrl: 'm.json', reference: { factor, holdFrames } }).reference!
+const modeOf = (asked: Exclude<ReferenceOptions, boolean> = {}) =>
+  referenceOptions({ manifestUrl: 'm.json', reference: { factor: 2, holdFrames: 5, ...asked } })
+    .reference!
 
-/** A session drawing a 4 × 1 image of an edge at x = 2.3: lit to its right. A frame is held once
- *  `converge` frames were drawn; `more` changes what a frame reports. */
-function session(converge = 1, more: (frame: number) => Partial<ReferenceMetrics> = () => ({})) {
+/**
+ * A session drawing a 4 × 1 image of an edge at x = 2.3, lit to its right, as the engine stands
+ * its main view (`ReferenceStand`): what it was asked, in order. Its view holds once `converge`
+ * frames were drawn; `more` changes what a frame reports, from the frame's number and whether the
+ * samples began. Each wall-clock read is `msPerRead` later than the one before.
+ */
+function session(
+  converge = 1,
+  more: (frame: number, sampling: boolean) => Partial<ReferenceMetrics> = () => ({}),
+  msPerRead = 0,
+) {
   const log: string[] = []
   let frame = 0,
-    tile: ViewTile | null = null
-  const inputs: ReferenceInputs = {
-    render: () => void frame++,
-    metrics: () => ({
-      renderWidth: 4,
-      renderHeight: 1,
-      frameHeld: frame >= converge && tile === null,
-      frameVerdict: frame >= converge && tile === null ? 'still' : 'drawn',
-      ...more(frame),
-    }),
+    clock = 0,
+    sampling = false,
+    offset: SampleOffset | null = null
+  const offsets: SampleOffset[] = []
+  const metrics = (): ReferenceMetrics => {
+    const quiet = frame >= converge
+    const base: ReferenceMetrics = sampling
+      ? { frameVerdict: 'drawn', frameHeld: false, drawnBecause: 'forced' }
+      : quiet
+        ? { frameVerdict: 'still', frameHeld: true, drawnBecause: null }
+        : { frameVerdict: 'drawn', frameHeld: false, drawnBecause: 'texturesPending' }
+    return { renderWidth: 4, renderHeight: 1, ...base, ...more(frame, sampling) }
+  }
+  const inputs = {
+    render: () => void (frame++, log.push(sampling ? 'sample frame' : 'hold frame')),
+    metrics,
     async read() {
-      const shift = tile ? tile.offsetX * 2 : 0
+      const shift = offset ? offset.x : 0
       const rgba = new Uint8Array(16)
       for (let x = 0; x < 4; x++) rgba.fill(x + 0.5 + shift >= 2.3 ? 255 : 0, x * 4, x * 4 + 3)
       for (let x = 0; x < 4; x++) rgba[x * 4 + 3] = 255
+      log.push('read')
       return rgba
     },
     settle: async () => void log.push('settle'),
-    setTile(next) {
-      tile = next
-      log.push(next ? 'tile' : 'whole')
-    },
-    fix: () => void log.push('fix'),
+    stand: () => (
+      log.push('stand'),
+      {
+        settleExposure: () => void log.push('exposure jumps'),
+        beginSamples: () => void ((sampling = true), log.push('samples')),
+        sample(next: SampleOffset) {
+          offset = next
+          offsets.push(next)
+        },
+        release: () => void ((sampling = false), (offset = null), log.push('release')),
+      }
+    ),
+    now: () => (clock += msPerRead),
   }
-  return { inputs, log, frames: () => frame }
+  return { inputs, log, offsets, frames: () => frame }
 }
 
-test('a capture holds the view, then draws one frame a sample and accumulates them in linear light', async () => {
-  const mode = modeOf(2)
-  const { inputs, log, frames } = session(3)
-  const image = await referenceCapture(mode, inputs)()
-  assert.equal(log[0], 'fix', 'the scale and the temporal pass are the mode’s first')
-  assert.equal(log.filter((entry) => entry === 'settle').length, 2, 'it waits between held tries')
-  assert.equal(frames(), 3 + 4, 'three to hold, four samples')
-  assert.deepEqual(mode.last, { holdFrames: 3 })
-  assert.equal(log.at(-1), 'whole', 'the view is whole again')
-  // The pixel at x 2 covers the edge at 2.3: the samples at 2.25 and 2.75 of its cells, half lit.
+test('a capture holds the view, the exposure jumping at each frame, then draws one new image a sample and accumulates them in linear light', async () => {
+  const reference = modeOf()
+  const { inputs, log, offsets, frames } = session(3)
+  const image = await referenceCapture(reference, inputs)()
+  assert.deepEqual(
+    log.slice(0, 10),
+    [
+      ...['stand', 'exposure jumps', 'hold frame', 'settle', 'exposure jumps', 'hold frame'],
+      ...['settle', 'exposure jumps', 'hold frame', 'samples'],
+    ],
+    'held over three frames, the exposure settled before each, then the samples',
+  )
+  assert.equal(frames(), 3 + 4, 'three to hold, a new frame for each of the four samples')
+  assert.deepEqual(offsets, sampleOffsets(2), 'each sample at its offset, in the net’s order')
+  assert.equal(log.filter((entry) => entry === 'read').length, 4)
+  assert.equal(log.at(-1), 'release', 'the main view is given back')
+  assert.deepEqual(reference.mode.last, { holdFrames: 3, holdSeconds: 0, width: 4, height: 1 })
+  // The pixel at x 2 covers the edge at 2.3: two of its four samples lit.
   const lit = (x: number) => image[x * 4]
   assert.deepEqual([lit(0), lit(1), lit(3)], [0, 0, 255])
   assert.ok(lit(2) > 0 && lit(2) < 255)
 })
 
-test('two captures of one still scene are the same image', async () => {
-  const mode = modeOf(4)
-  const { inputs } = session()
-  const capture = referenceCapture(mode, inputs)
+test('two captures of one still view are the same image, their offsets in the same order', async () => {
+  const { inputs, offsets } = session()
+  const capture = referenceCapture(modeOf({ factor: 4 }), inputs)
   assert.deepEqual(await capture(), await capture())
+  assert.deepEqual(offsets.slice(0, 16), offsets.slice(16))
 })
 
-test('a view that does not hold within the limit refuses the capture by name', async () => {
-  const { inputs, frames } = session(99)
-  await assert.rejects(referenceCapture(modeOf(2, 5), inputs)(), {
+test('a frame drawn only for a clock that stands holds the view; a frame drawn for work that ends does not', async () => {
+  // A reader that draws a still view forces every frame (`forced`): the hold's image all the same.
+  const forced = session(99, (frame) => (frame >= 2 ? { drawnBecause: 'forced' } : {}))
+  await referenceCapture(modeOf(), forced.inputs)()
+  assert.equal(forced.frames(), 2 + 4)
+  const loading = session(99)
+  await assert.rejects(referenceCapture(modeOf(), loading.inputs)(), {
     code: 'REFERENCE_NOT_HELD',
-    details: { frames: 5, verdict: 'drawn' },
+    details: { frames: 5, seconds: 0, reason: 'texturesPending', verdict: 'drawn' },
   })
-  assert.equal(frames(), 5)
+  assert.equal(loading.frames(), 5, 'bounded in frames')
 })
 
-test('shadows drawn coarser than asked refuse the capture, read at each frame', async () => {
+test('the hold is bounded in seconds too, and the refusal names the reason the view was still drawn for', async () => {
+  const slow = session(99, () => ({}), 400)
+  await assert.rejects(
+    referenceCapture(modeOf({ holdFrames: 99, holdSeconds: 1 }), slow.inputs)(),
+    {
+      code: 'REFERENCE_NOT_HELD',
+      details: { frames: 3, seconds: 1.6, reason: 'texturesPending', verdict: 'drawn' },
+    },
+  )
+  assert.equal(slow.log.at(-1), 'release')
+})
+
+test('shadows drawn coarser than asked are waited for while the view converges, refused once it holds or the hold is over', async () => {
   for (const bias of [null, undefined, 0])
     await assert.doesNotReject(
       referenceCapture(modeOf(), session(1, () => ({ shadowResolutionBias: bias })).inputs)(),
     )
-  for (const bias of [1, 3, 0.25, 2 ** -126])
+  // Coarse while converging only: waited for.
+  const falls = session(3, (frame) => ({ shadowResolutionBias: frame < 3 ? 1 : 0 }))
+  await referenceCapture(modeOf(), falls.inputs)()
+  for (const bias of [1, 0.25, 2 ** -126])
     await assert.rejects(
       referenceCapture(modeOf(), session(1, () => ({ shadowResolutionBias: bias })).inputs)(),
       { code: 'REFERENCE_SHADOWS_REDUCED', details: { shadowResolutionBias: bias } },
     )
-  // Coarse only after the hold, while the samples draw.
-  await assert.rejects(
-    referenceCapture(
-      modeOf(),
-      session(1, (frame) => ({ shadowResolutionBias: frame > 2 ? 1 : 0 })).inputs,
-    )(),
-    { code: 'REFERENCE_SHADOWS_REDUCED' },
-  )
+  const never = session(99, () => ({ shadowResolutionBias: 2 }))
+  await assert.rejects(referenceCapture(modeOf(), never.inputs)(), {
+    code: 'REFERENCE_SHADOWS_REDUCED',
+  })
+  // Coarse while the samples draw.
+  const samples = session(1, (_, sampling) => ({ shadowResolutionBias: sampling ? 1 : 0 }))
+  await assert.rejects(referenceCapture(modeOf(), samples.inputs)(), {
+    code: 'REFERENCE_SHADOWS_REDUCED',
+  })
 })
 
-test('a canvas that changes size while the samples draw refuses the capture, the view put back whole', async () => {
-  const resized = session(1, (frame) => (frame > 2 ? { renderWidth: 8 } : {}))
+test('a sample frame that drew no image is waited for and never counted; one that never draws refuses the capture by name', async () => {
+  // Every other sample frame held on an answer the device owes.
+  const held = session(1, (frame, sampling) =>
+    sampling && frame % 2 ? { frameVerdict: 'heldOnAnswer', frameHeld: false } : {},
+  )
+  await referenceCapture(modeOf(), held.inputs)()
+  const reads = held.log.filter((entry) => entry === 'read').length
+  assert.equal(reads, 4, 'one read a drawn sample')
+  assert.ok(held.frames() > 1 + 4, 'the held frames drawn again')
+  const never = session(1, (_, sampling) =>
+    sampling ? { frameVerdict: 'targetsAwaited', frameHeld: false } : {},
+  )
+  await assert.rejects(referenceCapture(modeOf(), never.inputs)(), {
+    code: 'REFERENCE_SAMPLE_NOT_DRAWN',
+    details: { sample: 0, frames: 5, verdict: 'targetsAwaited' },
+  })
+  assert.equal(never.log.at(-1), 'release')
+})
+
+test('a canvas that changes size while the samples draw refuses the capture, the main view given back', async () => {
+  const resized = session(1, (_, sampling) => (sampling ? { renderWidth: 8 } : {}))
   await assert.rejects(referenceCapture(modeOf(), resized.inputs)(), {
     code: 'REFERENCE_CANVAS_RESIZED',
   })
-  assert.equal(resized.log.at(-1), 'whole')
+  assert.equal(resized.log.at(-1), 'release')
   const short = session()
   const read = short.inputs.read
   short.inputs.read = async () => (await read()).subarray(4)
   await assert.rejects(referenceCapture(modeOf(), short.inputs)(), {
     code: 'REFERENCE_CANVAS_RESIZED',
   })
+})
+
+test('a second capture asked while one draws is refused by name, and so is a capture drawn aside', async () => {
+  const { inputs } = session()
+  const capture = referenceCapture(modeOf(), inputs)
+  const first = capture()
+  assert.equal(capture.busy(), true)
+  await assert.rejects(capture(), { code: 'REFERENCE_CAPTURE_BUSY' })
+  await assert.rejects(
+    refusedWhileDrawing(capture, async () => 'aside'),
+    { code: 'REFERENCE_CAPTURE_BUSY' },
+  )
+  await first
+  assert.equal(capture.busy(), false)
+  assert.equal(await refusedWhileDrawing(capture, async () => 'aside'), 'aside')
 })

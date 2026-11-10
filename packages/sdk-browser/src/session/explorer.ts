@@ -1,5 +1,5 @@
 import { signalWith } from '../../../sdk-core/src/runtime/followSignal.ts'
-import { msSince } from '../diagnostic/time/stopwatch.ts'
+import { cpuNow, msSince } from '../diagnostic/time/stopwatch.ts'
 import { explorerSwitch } from '../../../sdk-core/src/runtime/explorerSwitches.ts'
 import { resolveExplorerTarget, type MeasuredWorldTarget } from './target.ts'
 import { interactiveOptions } from './interactiveOptions.ts'
@@ -19,7 +19,7 @@ import {
 import { createSessionRuntime, type SessionRuntime } from '../frame/schedule/sessionRuntime.ts'
 import { createExplorerApi } from '../api/api.ts'
 import { referenceOptions } from '../frame/reference/referenceMode.ts'
-import { referenceCapture } from '../frame/reference/referenceCapture.ts'
+import { referenceCapture, refusedWhileDrawing } from '../frame/reference/referenceCapture.ts'
 import type { EngineProfiler } from '../diagnostic/time/telemetry.ts'
 
 type Opened = Awaited<ReturnType<typeof createExplorerSession>>
@@ -33,27 +33,38 @@ function exposeProfiler(profiler: EngineProfiler) {
 }
 
 /** The capture of reference mode (`referenceCapture.ts`) over the session's runtime: its frames are
- *  the session's own, drawn without a step of the world. */
-function sessionReference(runtime: SessionRuntime, mode: NonNullable<Reference>) {
-  const { engine, camera } = runtime
-  return referenceCapture(mode, {
+ *  the session's own, drawn without a step of the world, on the main view the engine stands for it. */
+function sessionReference(runtime: SessionRuntime, reference: NonNullable<Reference>) {
+  const { engine } = runtime
+  return referenceCapture(reference, {
     render: () => runtime.render(),
     metrics: () => engine.metrics(),
     read: () => engine.capture(),
     settle: () => engine.flush({ image: false }),
-    setTile(tile) {
-      camera.viewTile = tile
-    },
-    // The mode's own scale and temporal pass, which a page may have set again since the opening.
-    fix() {
-      if (engine.renderScale() !== 1) engine.setRenderScale(1)
-      engine.setTemporalAntialiasing('off')
-    },
+    stand: () => engine.standReference(),
+    now: cpuNow,
   })
 }
 
+/** In reference mode the capture is the reference image itself: whole frames of the view, each
+ *  jittered by a sub-pixel offset and accumulated in linear light (`referenceCapture.ts`); a capture
+ *  drawn aside while it runs is refused by name, its frames being the reference's. */
+function referenceExplorer(
+  explorer: ReturnType<typeof createExplorerApi>,
+  runtime: SessionRuntime,
+  reference: NonNullable<Reference>,
+) {
+  const capture = sessionReference(runtime, reference)
+  const { captureView, captureSurfaceView } = explorer
+  explorer.capture = capture
+  explorer.captureView = (width, height) =>
+    refusedWhileDrawing(capture, () => captureView(width, height))
+  explorer.captureSurfaceView = (pose, size) =>
+    refusedWhileDrawing(capture, () => captureSurfaceView(pose, size))
+}
+
 /** The public session over its runtime: the API, its own loop when interactive, and the capture
- *  of reference mode. */
+ *  of reference mode with its mode, read only (`ReferenceMode`). */
 function sessionApi(
   runtime: SessionRuntime,
   inputs: {
@@ -68,13 +79,11 @@ function sessionApi(
   const { opened, original, reference, prepared, source } = inputs
   const explorer = createExplorerApi({
     ...runtime,
-    // In reference mode the capture is the reference image itself: whole frames of the view,
-    // shifted by a sub-pixel offset each and accumulated in linear light (`referenceCapture.ts`).
-    capture: reference ? sessionReference(runtime, reference) : runtime.capture,
     capabilities: prepared.capabilities,
     preparationMs: msSince(inputs.preparationStart),
     moveNamed: source?.moveNamed,
   })
+  if (reference) referenceExplorer(explorer, runtime, reference)
   // The canvas's size, followed by the session's own loop from its listeners, or before each
   // frame by a page that leads (`canvasFollower`). A change asks the session's own loop for a
   // frame; without one, the page draws (`render`) and a change asks nothing.
@@ -82,7 +91,7 @@ function sessionApi(
   const invalidate = explorerSwitch(runtime.options, 'interactive')
     ? startInteractiveExplorer(explorer, runtime, original, opened, followCanvas)
     : () => {}
-  return Object.assign(explorer, { invalidate, followCanvas, reference })
+  return Object.assign(explorer, { invalidate, followCanvas, reference: reference?.mode ?? null })
 }
 
 /** The manifest the session opens on: the one handed in, or the one `manifestUrl` points at. */

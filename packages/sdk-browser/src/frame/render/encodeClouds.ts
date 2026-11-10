@@ -90,9 +90,8 @@ function drawnPart(rt: WebgpuPagesRuntime): CloudPart | undefined {
 
 /** Whether the clouds of the last image of this view change over time with nothing else moving: they
  *  drift with the wind by the world's clock — a paused world drifts none: the clock must have moved
- *  since the last image drawn —, a storm flashes, and a cut leaves the rebuilding unfinished. A held
- *  frame would freeze them. */
-export function cloudsMoved(rt: WebgpuPagesRuntime) {
+ *  since the last image drawn —, or a storm flashes. A held frame would freeze them. */
+export function cloudsAnimated(rt: WebgpuPagesRuntime) {
   const view = rt.gpu.clouds
   if (!view?.last.drawn) return false
   const part = drawnPart(rt)
@@ -100,7 +99,14 @@ export function cloudsMoved(rt: WebgpuPagesRuntime) {
   const { wind, stormAmount } = part.material
   const drifts = (wind[0] !== 0 || wind[1] !== 0 || wind[2] !== 0) && wind[3] !== 0
   const clockMoved = rt.run.graphClocks.time !== view.last.time
-  return (drifts && clockMoved) || stormAmount !== 0 || view.last.images < SETTLE_IMAGES
+  return (drifts && clockMoved) || stormAmount !== 0
+}
+
+/** Whether the clouds of the last image of this view are still rebuilding after a cut: a held frame
+ *  would freeze them unfinished. */
+export function cloudsSettling(rt: WebgpuPagesRuntime) {
+  const view = rt.gpu.clouds
+  return !!view?.last.drawn && !!drawnPart(rt) && view.last.images < SETTLE_IMAGES
 }
 
 /** What the clouds of this image stand on: `air`, the atmosphere's tables built this image (`air`

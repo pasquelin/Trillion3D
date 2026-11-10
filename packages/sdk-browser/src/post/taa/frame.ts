@@ -170,38 +170,50 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
     targetSize[1],
   )
 }
-/** The jitter the active view's capture follows (`ViewOverrides.customDepthCapture.jitter`), none where it is steady. */
+/** The jitter the active view's owner lends its image (`ViewOverrides.jitter`), none where it is steady. */
 function followedJitter(rt: WebgpuPagesRuntime) {
-  const lent = rt.views.active.overrides?.customDepthCapture?.jitter
+  const lent = rt.views.active.overrides?.jitter
   return lent && lent.grid[0] > 0 ? lent : undefined
 }
 
 /**
  * What the main view's image about to be drawn takes, as `beginTaaFrame` will set it: its size in the targets into `size`, and, where its
- * temporal pass runs, its jitter in pixels into `jitter` (the same sample of the same phases); false, `jitter` untouched, where the pass
- * does not run. A history `beginTaaFrame` drops on the view's cut restarts the sample at zero, which only that call knows.
+ * temporal pass runs, its jitter in pixels into `jitter` (the same sample of the same phases), or the jitter its owner lends it
+ * (`ViewOverrides.jitter`, a reference capture's sample); false, `jitter` untouched, where it is drawn steady. A history `beginTaaFrame`
+ * drops on the view's cut restarts the sample at zero, which only that call knows.
  */
 export function aheadTaaImage(rt: WebgpuPagesRuntime, size: number[], jitter: Float64Array) {
   const temporal = rt.gpu.temporal
   const runs = !!temporal && taaRuns(rt)
   renderedSize(rt, scaleOfImage(rt, !runs).scale, size)
+  const lent = rt.views.main.overrides?.jitter
+  if (lent && lent.grid[0] > 0) {
+    for (let axis = 0; axis < 2; axis++)
+      jitter[axis] = (lent.offset[axis]! * size[axis]!) / lent.grid[axis]!
+    return true
+  }
   if (!runs) return false
   taaJitter(temporal.frame.sample, jitter, upscalePhases(size[0]!, rt.gpu.displaySize[0]))
   return true
 }
 
 /** The jitter this image's scene is drawn with, in the pixels of its target (`gpu.targetSize`), into `out`: what the render matrix
- *  (`taaRenderMatrix`) is shifted by — the followed capture's offset brought to the target's grid where the view follows one, the
- *  temporal pass's where the image accumulates, none else. */
-export function taaRenderJitter(rt: WebgpuPagesRuntime, out: Float64Array) {
+ *  (`taaRenderMatrix`) is shifted by — the lent offset brought to the target's grid where the view's owner lends one
+ *  (`ViewOverrides.jitter`), the temporal pass's where the image accumulates, none else. Every pass that places a pixel of the
+ *  jittered raster reads it here: the lighting, the reflections, the subsurface, the guides, the selection. */
+export function taaRenderJitter<Out extends { [axis: number]: number }>(
+  rt: WebgpuPagesRuntime,
+  out: Out,
+) {
   const lent = followedJitter(rt)
   const frame = rt.gpu.temporal?.frame
-  if (lent) {
-    const { targetSize } = rt.gpu
-    for (let axis = 0; axis < 2; axis++)
-      out[axis] = (lent.offset[axis]! * targetSize[axis]!) / lent.grid[axis]!
-  } else if (frame?.active) out.set(frame.jitter)
-  else out.fill(0)
+  const { targetSize } = rt.gpu
+  for (let axis = 0; axis < 2; axis++)
+    out[axis] = lent
+      ? (lent.offset[axis]! * targetSize[axis]!) / lent.grid[axis]!
+      : frame?.active
+        ? frame.jitter[axis]!
+        : 0
   return out
 }
 

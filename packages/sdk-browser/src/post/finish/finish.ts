@@ -26,8 +26,6 @@ export type PostFrame = {
   layers: GPUBindGroup
   local: boolean
   uniform: GPUBuffer
-  /** The lens' principal point of the image's camera (`lensOf`), which the dirt mask is read by. */
-  lens: readonly number[]
 }
 
 /** The byte of the finishing's uniform that holds the exposure the frame is shown at, copied on the

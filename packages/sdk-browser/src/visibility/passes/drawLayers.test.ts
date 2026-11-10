@@ -118,9 +118,11 @@ test('the image’s own clock is the wall clock, or a world’s on a fixed time 
   let world = 2.5
   const worldClock = () => world
   assert.equal(imageTimeMs({ context: { worldClock } }), 123_456)
-  assert.equal(imageTimeMs({ context: { worldClock, fixedTimeStep: 1000 / 60 } }), 2500)
+  assert.equal(imageTimeMs({ context: { worldClock, worldImageClock: true } }), 2500)
   world = 2.75
-  assert.equal(imageTimeMs({ context: { worldClock, fixedTimeStep: 1000 / 60 } }), 2750)
+  assert.equal(imageTimeMs({ context: { worldClock, worldImageClock: true } }), 2750)
+  // No world, no clock to follow: the wall clock still.
+  assert.equal(imageTimeMs({ context: { worldImageClock: true } }), 123_456)
 })
 
 test('the visibility uniform carries the view’s plane where the project switch is on, and whether the cut routes what reaches behind it', () => {

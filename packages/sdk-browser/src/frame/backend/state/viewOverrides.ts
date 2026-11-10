@@ -30,6 +30,11 @@
  * - `customDepthCapture`: the view is the custom depth's (`frame/render/encodeCustomDepth.ts`): it draws only the objects that ask for the custom
  *   depth, `hidden` the roots of the others it leaves out of its cut, and its image is the visibility of those objects alone, which `emit` writes into the
  *   custom depth targets (`encodeCustomDepthView`); none, the view is not one;
+ * - `jitter`: the sub-pixel jitter the view's image is drawn with, lent by its owner — the main view's for the custom depth's view
+ *   (`customDepthTemporalAAJitter`), a sample's offset for the main view during a reference capture (`frame/reference/referenceStand.ts`) —, in
+ *   the pixels of `grid` (zero: none, the view steady), `matrix` the view-projection it shifts: what the render matrices read in the place of the
+ *   temporal pass's own (`taaRenderMatrix`, `taaRenderProjection`, `taaRenderJitter`), the engine camera untouched. Written by the owner before
+ *   each image;
  * - `readLit`: handed the encoder and the lit image (linear HDR, before exposure and any effect)
  *   of every image the view draws, ahead of the lit image's turn (`adoptLitImage`).
  */
@@ -53,16 +58,25 @@ export interface ViewOverrides {
     readonly hidden: (viewed: readonly number[]) => readonly number[]
     /** Encodes the emission into the custom depth targets once the visibility is drawn (`drawn`), else the targets cleared. */
     readonly emit: (encoder: GPUCommandEncoder, drawn: boolean) => void
-    /** The temporal jitter the view is drawn with, the main view's for this image (`customDepthTemporalAAJitter`), in the pixels of `grid`
-     *  (zero: none, the view is steady); `matrix` holds the view-projection it shifts. Written by the view's owner before each image. */
-    readonly jitter: {
-      readonly offset: Float64Array
-      readonly grid: Float64Array
-      readonly matrix: Float64Array
-    }
   }
+  readonly jitter?: LentJitter
   readonly readLit?: LitReader
 }
+
+/** A jitter a view's owner lends its image (`ViewOverrides.jitter`): `offset` in the pixels of `grid`, none while `grid` is zero, and
+ *  `matrix` the view-projection it shifts, written at each image. */
+export interface LentJitter {
+  readonly offset: Float64Array
+  readonly grid: Float64Array
+  readonly matrix: Float64Array
+}
+
+/** A lent jitter at rest: no offset, a zero grid. */
+export const createLentJitter = (): LentJitter => ({
+  offset: new Float64Array(2),
+  grid: new Float64Array(2),
+  matrix: new Float64Array(16),
+})
 
 /** What reads the lit image of a view: its encoder, the image's view (level 0 of the HDR target),
  *  the size drawn in it, of the target allocated, and the view's depth. */

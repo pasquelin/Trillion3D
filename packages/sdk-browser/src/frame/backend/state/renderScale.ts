@@ -5,9 +5,18 @@ import {
   type RenderScaleBounds,
 } from '../../scale/renderScaleOption.ts'
 import type { WebgpuPagesRuntime } from '../runtime.ts'
+import type { RenderScale } from '../../scale/renderScaleOption.ts'
+import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { frameStart } from '../../scheduling.ts'
 import { drawsLit } from '../../../visibility/shader/shadeMode.ts'
 import { taaWanted } from './gpu.ts'
+
+/** The main view's render scale, asked from its next image (`Engine.setRenderScale`): its bounds,
+ *  and the resources the image reads moved. */
+export function setMainRenderScale(rt: WebgpuPagesRuntime, scale: RenderScale | undefined) {
+  rt.views.main.scale.set(scale)
+  rt.run.gate.resourcesChanged(CAUSE.renderScale)
+}
 
 /**
  * The drawn view's render-scale bounds where its frame may be drawn below the display: the page

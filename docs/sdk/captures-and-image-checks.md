@@ -22,3 +22,15 @@ const { data } = await capture.buffer(world, { width: 3840, height: 2160 })
 world.cut = { cutViewCaptureDelay: 2 } // two images, the last drawn without temporal antialiasing
 world.cut = { cutViewCaptureDelay: 1 } // one image, no temporal antialiasing in the capture
 ```
+
+A world created with `reference` (`createWorld(canvas, { reference: { factor: 4 } })`) is in the
+engine's reference mode: render scale 1, no temporal antialiasing, and its capture is the reference
+image, at the canvas's size (another size is refused, `CAPTURE_SIZE`). The capture holds the view on
+its converged image — lighting histories ready, nothing loading, shadows at the detail they ask, the
+exposure settled — with the world's clock standing, then draws `factor²` new images of the still view,
+each with a sub-pixel jitter of the Hammersley set and its own noise, and averages them in linear
+light; the effect chain is drawn and one exposure serves the image. `world.reference` says what it
+draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
+not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for),
+`REFERENCE_SHADOWS_REDUCED`, `REFERENCE_SAMPLE_NOT_DRAWN`, `REFERENCE_CANVAS_RESIZED`, and
+`REFERENCE_CAPTURE_BUSY` for a capture asked while one draws.

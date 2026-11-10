@@ -1,4 +1,5 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import { REFERENCE_DEFAULTS } from '../../../../sdk-core/src/contracts/referenceDefaults.ts'
 import type { MeasuredWorldOptions } from '../../session/options.ts'
 import { REFERENCE_APPROXIMATIONS } from './referenceApproximations.ts'
 
@@ -7,58 +8,103 @@ import { REFERENCE_APPROXIMATIONS } from './referenceApproximations.ts'
  * (CONTRIBUTING.md, "Image and fidelity", class 2), drawn by the engine itself with every
  * approximation it names switched off:
  * - `renderScale`: the frame drawn at the display, 1, never reconstructed from fewer pixels;
- * - `temporalReuse`: no temporal antialiasing, no jitter, no history of the image itself;
+ * - `temporalReuse`: no temporal antialiasing, no history of the image itself: the samples are
+ *   averaged by the capture, never blended by a temporal resolve;
  * - `shadowResolution`: shadows at the level they ask, from the full page pool; a pool the GPU
  *   budget shrank, or a full one whose fill raised the maps' resolution bias
  *   (`shadowResolutionBias` above 0), refuses the capture by name, never passes for the reference;
- * - `supersampling`: `factor²` samples a pixel, each a whole frame of the main view shifted to one
- *   cell of a grid over the pixel, accumulated in linear light (`referenceCapture.ts`);
+ * - `supersampling`: `factor²` samples a pixel, each a whole frame of the main view drawn with a
+ *   sub-pixel jitter of its render matrices (the Hammersley set, `referenceSamples.ts`), accumulated
+ *   in linear light (`referenceCapture.ts`);
  * - `wallClock`: the clock the image reads is the world's, which stands while the capture draws.
  * The lighting's histories (bounced light, reflections, filtered shadows) and the exposure are the
- * view's own, converged before the first sample and kept through them; the effect chain is drawn.
- * The capture is of a held view, refused while it does not hold.
+ * view's own, converged before the first sample and kept through them; each sample is a new image of
+ * the still view, its noise one image on; the effect chain is drawn. The capture is of a held view,
+ * refused while it does not hold.
  */
-
-/** Samples per pixel and axis the reference draws unless the page asks another. */
-const REFERENCE_FACTOR = 8
-
-/** The frames a capture waits for the view to hold its image, unless the page asks another. */
-const REFERENCE_HOLD_FRAMES = 600
 
 /** What a page asks of the reference mode: `true` for the defaults. */
 export type ReferenceOptions =
   | boolean
   | {
-      /** Samples per pixel and axis: the image is the mean of `factor²` frames. @defaultValue 8 */
+      /** Samples per pixel and axis, a power of two: the image is the mean of `factor²` frames.
+       *  @defaultValue 8 */
       factor?: number
       /** The most frames a capture draws waiting for the view to hold. @defaultValue 600 */
       holdFrames?: number
+      /** The most seconds a capture waits for the view to hold. @defaultValue 60 */
+      holdSeconds?: number
     }
 
-/** What the reference mode of an open session draws: the samples a pixel gets, the frames a hold
- *  may take, every approximation it names, and the hold of the last capture. */
-export interface ReferenceMode {
-  /** Samples per pixel and axis. */
-  factor: number
-  /** Samples per pixel, `factor²`. */
-  samples: number
-  /** The most frames a capture waits for the view to hold its image. */
-  holdFrames: number
-  approximations: typeof REFERENCE_APPROXIMATIONS
-  /** The frames the last capture drew to hold the view before its `samples`; null before the first
-   *  capture. */
-  last: { holdFrames: number } | null
+/** What a capture drew: the frames and seconds its hold took before the samples, and the image's
+ *  size. */
+export interface ReferenceRecord {
+  readonly holdFrames: number
+  readonly holdSeconds: number
+  readonly width: number
+  readonly height: number
 }
 
-/** A whole number from 1 up, the default where none is asked; any other is refused by name. */
-function count(asked: number | undefined, fallback: number, name: string) {
+/** What the reference mode of an open session draws: the samples a pixel gets, the bounds of a hold,
+ *  every approximation it names, and what the last capture drew. Read only: what the mode draws is
+ *  decided when the session opens. */
+export interface ReferenceMode {
+  /** Samples per pixel and axis. */
+  readonly factor: number
+  /** Samples per pixel, `factor²`. */
+  readonly samples: number
+  /** The most frames a capture waits for the view to hold its image. */
+  readonly holdFrames: number
+  /** The most seconds it waits so. */
+  readonly holdSeconds: number
+  readonly approximations: typeof REFERENCE_APPROXIMATIONS
+  /** What the last capture drew; null before the first. */
+  readonly last: ReferenceRecord | null
+}
+
+/** A mode and what its captures record into it. */
+export interface ReferenceModeKeep {
+  readonly mode: ReferenceMode
+  /** Records what a capture drew (`ReferenceMode.last`). */
+  keep(record: ReferenceRecord): void
+}
+
+/** A whole number from 1 up (a power of two when `twos`), the default where none is asked; any
+ *  other is refused by name. */
+function count(asked: number | undefined, fallback: number, name: string, twos = false) {
   if (asked === undefined) return fallback
-  if (!Number.isInteger(asked) || asked < 1)
+  if (!Number.isInteger(asked) || asked < 1 || (twos && (asked & (asked - 1)) !== 0))
     throw new EngineError(
       'INVALID_REFERENCE',
-      `The reference's ${name} is a whole number from 1 up`,
+      `The reference's ${name} is a whole number from 1 up${twos ? ', a power of two' : ''}`,
     )
   return asked
+}
+
+/** A number of seconds above 0, the default where none is asked; any other is refused by name. */
+function seconds(asked: number | undefined) {
+  if (asked === undefined) return REFERENCE_DEFAULTS.holdSeconds
+  if (!(asked > 0) || !Number.isFinite(asked))
+    throw new EngineError('INVALID_REFERENCE', "The reference's holdSeconds is a number above 0")
+  return asked
+}
+
+/** The mode `asked` describes, read only, and the keep its captures record by. */
+function createReferenceMode(asked: Exclude<ReferenceOptions, false>): ReferenceModeKeep {
+  const given = typeof asked === 'object' ? asked : {}
+  const factor = count(given.factor, REFERENCE_DEFAULTS.factor, 'factor', true)
+  let last: ReferenceRecord | null = null
+  const mode: ReferenceMode = Object.freeze({
+    factor,
+    samples: factor * factor,
+    holdFrames: count(given.holdFrames, REFERENCE_DEFAULTS.holdFrames, 'holdFrames'),
+    holdSeconds: seconds(given.holdSeconds),
+    approximations: REFERENCE_APPROXIMATIONS,
+    get last() {
+      return last
+    },
+  })
+  return { mode, keep: (record) => void (last = Object.freeze({ ...record })) }
 }
 
 /** The options a session opens on: `options` itself outside reference mode; in it, every named
@@ -66,20 +112,12 @@ function count(asked: number | undefined, fallback: number, name: string) {
  *  session may be interactive: the capture holds the loop while it draws. */
 export function referenceOptions(options: MeasuredWorldOptions): {
   options: MeasuredWorldOptions
-  reference: ReferenceMode | null
+  reference: ReferenceModeKeep | null
 } {
   const asked = options.reference
   if (!asked) return { options, reference: null }
-  const given = typeof asked === 'object' ? asked : {}
-  const factor = count(given.factor, REFERENCE_FACTOR, 'factor')
   return {
     options: { ...options, renderScale: 1, temporalAntialiasing: false },
-    reference: {
-      factor,
-      samples: factor * factor,
-      holdFrames: count(given.holdFrames, REFERENCE_HOLD_FRAMES, 'holdFrames'),
-      approximations: REFERENCE_APPROXIMATIONS,
-      last: null,
-    },
+    reference: createReferenceMode(asked),
   }
 }

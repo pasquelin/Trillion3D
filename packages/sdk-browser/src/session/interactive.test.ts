@@ -25,10 +25,13 @@ function start(
     pixelRatio = 1,
     config = { pixelRatio: 1 },
     holds = () => false,
+    reference,
   }: {
     width?: number
     height?: number
     pixelRatio?: number
+    /** The session's reference mode, as its options carry it (`referenceOptions`). */
+    reference?: MeasuredWorldOptions['reference']
     /** The host's options the loop reads; the rest of a world's options stays out of it. */
     config?: Partial<MeasuredWorldOptions>
     /** Whether the engine holds the frame that began (`Engine.holdsFrame`). */
@@ -44,7 +47,7 @@ function start(
   const canvas = { clientWidth: width, clientHeight: height, ownerDocument: { defaultView: view } }
   const runtime = {
     canvas,
-    options: { width, height, pixelRatio },
+    options: { width, height, pixelRatio, reference },
     ownedControls: [],
     state: { disposed: false },
     pendingFrame: async () => false,
@@ -271,4 +274,31 @@ test('the loop holds its frames while the engine captures aside, and draws once 
   capturing = false
   assert.ok(frames.run())
   assert.equal(drawn, before + 1, 'drawn again once the capture gave the view back')
+})
+
+test('in reference mode the loop draws no frame while the capture draws its own, and draws again once it is over', async () => {
+  const frames = frameQueue()
+  const turn = () => new Promise((wake) => setImmediate(wake))
+  let drawn = 0,
+    done = () => {}
+  const explorer = {
+    render: () => (drawn++, {}),
+    resize() {},
+    capture: () => new Promise<Uint8Array>((taken) => (done = () => taken(new Uint8Array(4)))),
+  }
+  start(explorer, queued(frames), { reference: { factor: 2 } })
+  assert.ok(frames.run())
+  await turn()
+  const before = drawn
+  const taken = explorer.capture()
+  for (let tick = 0; tick < 4; tick++) {
+    frames.run()
+    await turn()
+  }
+  assert.equal(drawn, before, 'held while the reference draws')
+  done()
+  await taken
+  await turn()
+  assert.ok(frames.run(), 'a frame asked once it is over')
+  assert.equal(drawn, before + 1, 'drawn again')
 })

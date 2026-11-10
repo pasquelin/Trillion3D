@@ -27,9 +27,10 @@ function worldOf(fails = false, reference = false) {
       Uint8Array.from({ length: width * height * 4 }, (_, i) => (i < width * 4 ? 1 : 2))
     ),
   })
+  // The reference of a 2 × 2 canvas, bottom row first, as `referenceCapture` records it.
   if (reference)
     Object.assign(session, {
-      reference: { samples: 16 },
+      reference: { samples: 16, last: { holdFrames: 1, holdSeconds: 0, width: 2, height: 2 } },
       capture: async () => (
         steps.push('reference'),
         Uint8Array.from({ length: 16 }, (_, i) => (i < 8 ? 1 : 2))
@@ -84,6 +85,12 @@ test('in reference mode the capture returns the reference image, top row first, 
   const { data } = await capture.buffer(world, { width: 2, height: 2 })
   assert.deepEqual(steps, ['opened', 'pages', 'reference'], 'no aside view is drawn')
   assert.deepEqual([data[0], data.at(-1)], [2, 1])
-  await assert.rejects(capture.buffer(world, { width: 4, height: 4 }), { code: 'CAPTURE_SIZE' })
+  // Another size, though of as many bytes: refused, never read with the wrong rows.
+  for (const asked of [
+    { width: 4, height: 4 },
+    { width: 4, height: 1 },
+    { width: 1, height: 4 },
+  ])
+    await assert.rejects(capture.buffer(world, asked), { code: 'CAPTURE_SIZE' })
   dispose()
 })

@@ -46,17 +46,19 @@ import { lightFunctionResources } from '../lightFunction/frame.ts'
 import { lightProfileResources } from '../lightProfile/frame.ts'
 import { lightProfileStandIn } from '../lightProfile/profileStandIn.ts'
 import { usedAxis } from './grids.ts'
+import { taaRenderJitter } from '../../post/taa/frame.ts'
 
-/** The device offset the temporal anti-aliasing shifts this image's view-projection by
- *  (`jitterViewProjection`), none when the image does not accumulate; the scratch tuple it fills is
- *  the one every image returns. */
+/** The device offset this image's view-projection is shifted by (`jitterViewProjection`): the
+ *  render jitter (`taaRenderJitter`) over the target's size, none when the image is drawn steady; the
+ *  scratch tuple it fills is the one every image returns. */
 const NO_JITTER = [0, 0] as const
 const jitter: [number, number] = [0, 0]
-function jitterOf({ gpu }: WebgpuPagesRuntime): readonly [number, number] {
-  const taa = gpu.temporal?.frame
-  if (!taa?.active) return NO_JITTER
-  jitter[0] = (2 * taa.jitter[0]) / taa.jitterGrid[0]
-  jitter[1] = (2 * taa.jitter[1]) / taa.jitterGrid[1]
+function jitterOf(rt: WebgpuPagesRuntime): readonly [number, number] {
+  const [x, y] = taaRenderJitter(rt, jitter)
+  if (x === 0 && y === 0) return NO_JITTER
+  const { targetSize } = rt.gpu
+  jitter[0] = (2 * x) / targetSize[0]
+  jitter[1] = (2 * y) / targetSize[1]
   return jitter
 }
 

@@ -1,0 +1,66 @@
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { createLentJitter } from '../backend/state/viewOverrides.ts'
+import { setMainRenderScale } from '../backend/state/renderScale.ts'
+import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
+import { ALL_TERMS, STANDING_TERMS } from '../../diagnostic/why/names.ts'
+
+/** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
+export interface SampleOffset {
+  x: number
+  y: number
+}
+
+/**
+ * The engine's side of a reference capture on the main view (`referenceCapture.ts`), from `standReference` to its
+ * `release`. The world's clock stands meanwhile, as the capture takes no step of the world: the hold asks only the
+ * every-image terms not owed to a clock alone (`STANDING_TERMS`), since none of the others changes the image.
+ */
+export interface ReferenceStand {
+  /** Before a frame of the hold: the exposure jumps to its target at the next image drawn, as at a view cut — the
+   *  meter's own jump, which no world's seconds are needed for (`ExposureMeter.jumpNext`). */
+  settleExposure(): void
+  /** After the hold: the exposure it settled is kept for every sample, and the main view's draws are forced
+   *  (`WebgpuTimingState.forced`): each frame draws a new image of the still view, the noise's clock one image on. */
+  beginSamples(): void
+  /** Before a sample's frame: the main view's image is drawn shifted by `offset` pixels, a jitter lent to its render
+   *  matrices (`ViewOverrides.jitter`, `taaRenderMatrix`) as the temporal pass's own is; the engine camera, the view's
+   *  fingerprint, the cut and the motion stay those of the still view. */
+  sample(offset: SampleOffset): void
+  /** The main view as it was: every term asked, no jitter lent, no draw forced. */
+  release(): void
+}
+
+/**
+ * Stands the main view for a reference capture: drawn at render scale 1 — set only where the page asked another, so a
+ * view already drawn so keeps its hold — with no temporal antialiasing, the hold asking its standing terms
+ * (`ReferenceStand`).
+ */
+export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
+  const { main } = rt.views
+  const { bounds } = main.scale
+  if (bounds.min !== 1 || bounds.max !== 1) setMainRenderScale(rt, 1)
+  setWebgpuTemporalAntialiasing(rt, 'off')
+  const overrides = main.overrides,
+    jitter = createLentJitter()
+  main.overrides = { ...overrides, jitter }
+  rt.run.gate.hold.terms = STANDING_TERMS
+  let releaseForced: (() => void) | undefined
+  return {
+    settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
+    beginSamples() {
+      rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
+      releaseForced = rt.timing.forced.ask(1)
+    },
+    sample({ x, y }) {
+      jitter.offset[0] = x
+      jitter.offset[1] = y
+      jitter.grid[0] = rt.gpu.targetSize[0]
+      jitter.grid[1] = rt.gpu.targetSize[1]
+    },
+    release() {
+      rt.run.gate.hold.terms = ALL_TERMS
+      main.overrides = overrides
+      releaseForced?.()
+    },
+  }
+}

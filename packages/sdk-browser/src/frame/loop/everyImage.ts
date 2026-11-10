@@ -4,20 +4,23 @@ import { effectsMoved } from '../render/encodeEffects.ts'
 import { blendablesAnimated } from '../render/encodeBlendables.ts'
 import { guidesMoved } from '../render/encodeGuides.ts'
 import { particlesMoved } from '../../particles/gpu/webgpuParticleFrame.ts'
-import { lightFunctionsWaiting } from '../../lighting/lightFunction/frame.ts'
-import { sunFogWaiting } from '../../lighting/fog/sunFunction/frame.ts'
+import {
+  lightFunctionsAnimated,
+  lightFunctionsWaiting,
+} from '../../lighting/lightFunction/frame.ts'
+import { sunFogAnimated, sunFogWaiting } from '../../lighting/fog/sunFunction/frame.ts'
 import { lightProfilesWaiting } from '../../lighting/lightProfile/frame.ts'
 import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFrame.ts'
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
 import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
 import { pathTracingAccumulating } from '../../lighting/pathTracing/frameState.ts'
 import { hairDebugShown } from '../../hair/debugView.ts'
-import { cloudsMoved } from '../render/encodeClouds.ts'
+import { cloudsAnimated, cloudsSettling } from '../render/encodeClouds.ts'
 import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
 import { blendGraphsAnimated } from '../../blend/graphWgsl.ts'
-import { decalsWaiting } from '../../decals/decalFrame.ts'
+import { decalsAnimated, decalsWaiting } from '../../decals/decalFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { taaConverged, taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
 import { noteProgress } from '../../diagnostic/why/image.ts'
@@ -33,12 +36,13 @@ import { EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnostic/why/nam
  * translucent — or a fog object whose graph reads the time; a sky light whose cubemap is still
  * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
  * (`skyCaptureOwed`); an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that
- * drift or have not settled (`cloudsMoved`); and a view whose film grain is drawn: its pattern
- * follows the image's number (`finishAnimated`); a post-process material whose graph reads the
- * time; a decal whose program compiles, whose textures are not read at full detail or whose graph
- * reads the time (`decalsWaiting`). The temporal pass running (`taaConverging`) and the
- * frame-difference view are terms of the list too: `drawsEveryImage` names each by its index among
- * `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
+ * have not settled (`cloudsSettling`) or that drift or flash (`cloudsAnimated`); and a view whose
+ * film grain is drawn: its pattern follows the image's number (`finishAnimated`); a post-process
+ * material whose graph reads the time; a decal whose program compiles or whose textures are not
+ * read at full detail (`decalsWaiting`), or whose graph reads the time (`decalsAnimated`); a light
+ * function, the atlas's or the fog sun's, waiting or reading the time. The temporal pass running
+ * (`taaConverging`) and the frame-difference view are terms of the list too: `drawsEveryImage`
+ * names each by its index among `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
 const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefined> = {
   taaConverging: (rt) => taaConverging(rt),
@@ -59,10 +63,14 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   blendGraphsAnimated: (rt) => blendGraphsAnimated(rt.vis.blendPipelines?.graphs),
   fogVolumeAnimated: (rt) => rt.gpu.fogVolume?.gpu?.animated,
   decals: decalsWaiting,
-  clouds: cloudsMoved,
+  cloudsSettling,
   skyCubemaps: skyCubemapsPending,
   skyCaptureOwed,
   finishAnimated,
+  lightFunctionsAnimated,
+  fogSunLightFunctionAnimated: sunFogAnimated,
+  decalsAnimated,
+  cloudsAnimated,
 }
 /** The terms in the order they are asked (`EVERY_IMAGE_TERMS`). */
 const TERMS = EVERY_IMAGE_TERMS.map((name) => TESTS[name])
@@ -105,15 +113,16 @@ function taaConverging(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * The index in `EVERY_IMAGE_TERMS` of the first term that draws a quiet view again all the same (a
- * temporal pass that runs until its history is whole, the frame-difference view, which compares
- * each image with the one before, and the rest), -1 none. The hold reads it every frame, so it
- * allocates nothing.
+ * The index in `EVERY_IMAGE_TERMS` of the first term the hold asks (`FrameHold.terms`: every one,
+ * those not owed to a clock alone while the world's clock stands) that draws a quiet view again all
+ * the same (a temporal pass that runs until its history is whole, the frame-difference view, which
+ * compares each image with the one before, and the rest), -1 none. The hold reads it every frame,
+ * so it allocates nothing.
  */
 export function drawsEveryImage(rt: WebgpuPagesRuntime) {
   const own = ownTerm(rt.views.active.overrides)
   if (own >= 0) return TERMS[own]!(rt) ? own : -1
-  for (let at = 0; at < TERMS.length; at++) if (TERMS[at]!(rt)) return at
+  for (const at of rt.run.gate.hold.terms) if (TERMS[at]!(rt)) return at
   return -1
 }
 

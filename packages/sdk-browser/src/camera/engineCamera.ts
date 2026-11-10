@@ -13,7 +13,6 @@ import {
   updateRenderOriginFrame,
   type RenderOriginFrame,
 } from './renderOrigin.ts'
-import { clipWindowMatrix4 } from '../../../math/src/projection/clip.ts'
 import { NO_VIEW_SET, type ViewSet } from '../../../sdk-core/src/world/camera/viewSet.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
 
@@ -55,10 +54,6 @@ export interface EngineCamera extends CameraFrame, RenderOriginFrame {
    *  object it was last read as, replaced at each write, so its identity is its revision
    *  (`ViewSet`). */
   viewSet: ViewSet
-  /** The tile of a wider view the camera draws, as its optics declare it; none (`null`, or absent)
-   *  draws the view whole. The lens-space effects of the display finishing place themselves by
-   *  it. */
-  viewTile?: ViewTile | null
 }
 
 /** The box an orthographic camera sees, in its own frame, before its zoom. */
@@ -85,16 +80,7 @@ export type CameraOptics = {
   zoom: number
   /** The view box of an orthographic camera. */
   orthographic?: OrthographicBox | null
-  /** A tile of a wider view this camera draws. Absent draws the view whole. */
-  viewTile?: {
-    /** Scale of the x axis: the full view's pixels over the tile's. */ scaleX: number
-    /** Scale of the y axis, equal to `scaleX`: a tile's pixels are square. */ scaleY: number
-    /** NDC shift after the scale, the tile's centre onto its target's. */ offsetX: number
-    /** NDC shift along y, as `offsetX` along x. */ offsetY: number
-  } | null
 }
-/** A sub-rectangle of a wider view drawn into a target of its own. */
-export type ViewTile = NonNullable<CameraOptics['viewTile']>
 /** Optics of a camera nobody has set: the fallback of oracles called before the first frame. */
 const DEFAULT_OPTICS: CameraOptics = { fov: 50, aspect: 1, near: 0.1, far: 2000, zoom: 1 }
 /** A new engine camera at its default pose and optics. */
@@ -134,8 +120,6 @@ export function writeEngineCamera(into: EngineCamera, optics: CameraOptics): Eng
   into.fov = fov
   into.aspect = aspect
   opticsProjection(into.projection, fov, aspect, near, far, zoom, box)
-  applyViewTile(into.projection, optics.viewTile)
-  into.viewTile = optics.viewTile ?? null
   updateCameraFrame(into, into.projection, into.world)
   // The render frame is set here, in the same pass: what leaves in single precision will read
   // the view without translation, never an absolute view accompanied by relative worlds.
@@ -145,17 +129,6 @@ export function writeEngineCamera(into: EngineCamera, optics: CameraOptics): Eng
   into.eye[2] = into.world[14]
   writeViewPoint(into, box ? 0 : 1)
   return into
-}
-
-/**
- * Scales and shifts `projection` so a tile of a wider view fills its target: the clip window
- * `x' = scaleX·x − offsetX·w`, `y' = scaleY·y − offsetY·w`. A perspective column 2 (w = −z) thus
- * takes +offset and an orthographic column 3 (w = 1) −offset; the projection's zero entries stay
- * +0 under the tile's positive finite scales.
- */
-function applyViewTile(projection: Float64Array, tile: ViewTile | null | undefined) {
-  if (!tile) return
-  clipWindowMatrix4(projection, projection, tile.scaleX, tile.scaleY, -tile.offsetX, -tile.offsetY)
 }
 
 /** `perspective` and `viewPoint` of a camera whose world and eye are set: the eye, or the
