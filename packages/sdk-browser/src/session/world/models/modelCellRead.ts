@@ -31,11 +31,11 @@ const reads = new WeakMap<ModelRecord, Promise<void>>()
 /** `record`'s one cell read, once a record: the copies' family fetched, then its index page and
  *  its cell file, after which the record holds the cell's nodes, or why it streams by cells or did
  *  not read (`ModelRecord.cell`). Never refused: what did not read is said by the copies. The read
- *  under way or done; none for a record with no cell to read. */
+ *  under way; none for a record with no cell to read — its cell read, or none —: copies made once
+ *  it is read find it there, and tell their world nothing. */
 export function readCell(record: ModelRecord): Promise<void> | undefined {
-  const held = reads.get(record),
-    { cell } = record
-  if (held || !cell || !('page' in cell)) return held
+  const { cell } = record
+  if (!cell || !('page' in cell)) return undefined
   return entryOf(reads, record, () =>
     families.modelCopies
       .load()

@@ -122,9 +122,12 @@ test('a model never copied reads no cell; its first copies read two files, once 
   assert.equal(read.length, 2, read.join())
   assert.ok(/scene-page-/.test(read[0]!) && /scene-cell-0\.json$/.test(read[1]!))
   assert.equal(told.length, 2, 'each copies’ world told')
-  object.instances(terrain, { capacity: 4 })
-  await readCell(terrain.record)
+  // Copies made since find their cell read: they ask nothing more, of the network or of their world.
+  const since = object.instances(terrain, { capacity: 4 })
+  since._link = { content: (node: object) => told.push(node) } as unknown as typeof since._link
+  await new Promise(setImmediate)
   assert.equal(cellReads(asked).length, 2, 'copies made since read nothing more')
+  assert.equal(told.length, 2, 'nor tell their world: no restyle, no resolution for nothing')
 })
 
 test('copies joined before their cell arrived take its rows once it has, grown in place', async (t) => {
