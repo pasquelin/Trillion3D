@@ -1,9 +1,8 @@
 // Image deltas between the harness's captures, for `bench.ts`. A black capture compares equal to
 // any other black capture: it is refused by name, never counted as 0 px.
-import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import type { Capture } from '../../../tests/kit/server/staticServer.ts'
-import { flipMap } from './flip.ts'
+import { flipMean } from './flip.ts'
 import type { ImageDiff, BenchReport } from '../report/types.ts'
 import { spliceAll } from '../../../packages/math/src/sequence/lists.ts'
 
@@ -74,10 +73,9 @@ export function referenceDiff(
   if (!capture || !test) return null
   const diff = imageDiff(capture, test)
   if (!diff || 'error' in diff) return diff
-  const map = flipMap(capture.body, test.body, test.w, test.h)
   return {
     ...diff,
     reference: reference.name,
-    flipMean: mean(map),
+    flipMean: flipMean(capture.body, test.body, test.w, test.h),
   }
 }
