@@ -2,7 +2,7 @@ import { Vector2 } from '../math/vector2.ts'
 import { listen, unlisten } from '../observed.ts'
 import { createListeners } from '../../runtime/listeners.ts'
 import type { ColorSpace, Filter, Wrap } from '../constants/index.ts'
-import type { Texture as TextureRecord, TextureRows } from '../../texture/contract.ts'
+import type { Texture as TextureRecord } from '../../texture/contract.ts'
 import { textureDisposals, textureJournals } from '../../texture/writes.ts'
 import { composeAffine2 } from '../../../../math/src/matrix/matrix3.ts'
 
@@ -85,7 +85,7 @@ export class Texture implements TextureRecord {
   placement = 0
   /** The last writes of rows in place (`writeRows`), oldest first, `ROW_WRITES_KEPT` at most;
    *  emptied by any other write of the picture. */
-  rows: TextureRows[] = []
+  rows: { readonly version: number; readonly first: number; readonly last: number }[] = []
   /** `repeat`, `offset` and `rotation` composed into a 3 × 3 matrix, column-major, in the order
    *  `repeatFirst` says: written again by every placement write (`composeAffine2`). */
   readonly transform = new Float64Array(9)

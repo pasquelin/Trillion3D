@@ -24,13 +24,6 @@ export type TextureFilter =
   | 'linearMipNearest'
   | 'linearMipLinear'
 
-/** Rows `first` to `last` of a picture written in place, the write that made its `version`. */
-export type TextureRows = {
-  readonly version: number
-  readonly first: number
-  readonly last: number
-}
-
 /** The rows `texture` moved since a holder sent it at version `sent`, `[first, last]` into `out`;
  *  null when one of the writes since moved more than rows, or is no longer kept: the whole picture
  *  is to be sent. O(writes kept). */
@@ -59,7 +52,13 @@ export interface Texture {
   /** The last writes of rows of raw texels in place (`writeRows`), oldest first, each at the
    *  `version` it made: a holder that sent the picture at a version they all follow, or the one
    *  before the oldest, sends their rows alone (`rowsSince`). Emptied by any other write. */
-  readonly rows?: readonly TextureRows[]
+  readonly rows?: readonly {
+    /** The version the write made. */
+    readonly version: number
+    /** Its first row and its last. */
+    readonly first: number
+    readonly last: number
+  }[]
   /** Bumped when the addressing, the filters or the anisotropy move: the sampler set again. */
   readonly sampling: number
   /** Bumped when `transform` moves: the placement written again, nothing uploaded. */

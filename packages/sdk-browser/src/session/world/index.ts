@@ -14,6 +14,7 @@ export type {
   SavedGeometry,
   SavedMaterial,
   SavedCamera,
+  SavedTerrain,
   SavedWaterBody,
 } from '../saved/format.ts'
 export type { GlbExport, GltfExport, GltfExportOptions } from '../saved/gltf/export.ts'
