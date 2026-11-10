@@ -70,7 +70,7 @@ export type PlanScope = {
   stepped: SteppedPools
   counts: ReturnType<typeof createPoolCounts>
   depth: ReturnType<typeof sceneDepth>
-  ready: (pool: ParticlePool, kept: PoolState) => void
+  ready: (pool: ParticlePool, kept: PoolState) => PoolState | undefined
 }
 
 /** `pool`'s state where this image steps it — `held`, or made, its modules written —: it moves;
@@ -126,8 +126,8 @@ export function createStepPlanner(scope: PlanScope) {
       set = kept && scope.pipelines.of(kept.stepKey, kept.stepModules)
     pool.refused ||= set === null
     if (!kept || !set) return
-    // A state made this image is culled before its first step.
-    if (!held) scope.ready(pool, kept)
+    // A state made this image is culled before its first step, given back where that clears it.
+    if (!held && !scope.ready(pool, kept)) return
     if (!pool.moving) return
     sight = undefined
     if (set.collides) {

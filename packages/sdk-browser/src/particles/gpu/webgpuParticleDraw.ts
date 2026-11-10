@@ -173,10 +173,10 @@ function pipelineOf(pool: ParticlePool, made: Made, view: ParticleView) {
 }
 
 /** Asks a look's routed pipelines, one a blend, and its alpha holdout's: made once. */
-function askRouted(made: Made) {
+function askLookRouted(made: Made) {
   for (let b = 0; b < PARTICLE_BLENDS.length; b++) made.routed.of(PARTICLE_BLENDS[b]).ask()
 }
-const askHoldout = (made: Made) => made.holdout().ask()
+const askLookHoldout = (made: Made) => made.holdout().ask()
 
 /** What the draw draws with: its device, group layout, the word bound where a pool has no table,
  *  each pool's state and its look's pipelines, the words written for each pool and the order the
@@ -275,10 +275,10 @@ export function createWebgpuParticleDraw(
     draw: (pools: readonly ParticlePool[], view: ParticleView) => drawPools(scope, pools, view),
     /** Asks the routed pipelines of the looks of `pools` off the frame: the frame entry's, before
      *  an image routes a pool through the display layers. */
-    askRouted: (pools: readonly ParticlePool[]) => ask(pools, askRouted),
+    askRouted: (pools: readonly ParticlePool[]) => ask(pools, askLookRouted),
     /** Asks the alpha holdout's accumulation of the looks of `pools` off the frame, as `askRouted`
      *  does. */
-    askHoldout: (pools: readonly ParticlePool[]) => ask(pools, askHoldout),
+    askHoldout: (pools: readonly ParticlePool[]) => ask(pools, askLookHoldout),
     /** Brings a pool's picture to its flipbook's, its levels drawn in the encoder ahead of any
      *  pass of the image's particles: the step's, before its pass (`pictures.ts`). */
     picture(pool: ParticlePool, kept: DrawState, encoder: GPUCommandEncoder) {
