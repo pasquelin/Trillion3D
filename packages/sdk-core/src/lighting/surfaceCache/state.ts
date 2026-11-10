@@ -184,9 +184,12 @@ interface MeshCardsLaw {
   waiting: Int32Array
   waitingCount: number
   next: Int32Array
-  /** The image's requests in the order they are cut, the cards it takes out of the atlas, the requests in each bin,
-   *  and the requests it serves. */
+  /** The image's requests in the order they are cut, the first `requestCount` of `requests` (written in place, never
+   *  made shorter: an image makes no list), among them the finer pages the feedback asked for (`finer`); the cards it
+   *  takes out of the atlas, the requests in each bin, and the requests it serves. */
   readonly requests: SurfaceRequest[]
+  requestCount: number
+  readonly finer: SurfaceRequest[]
   readonly hide: number[]
   readonly histogram: Int32Array
   readonly served: SurfaceRequest[]
@@ -269,6 +272,8 @@ const createLaw = (): MeshCardsLaw => ({
   waitingCount: 0,
   next: new Int32Array(64),
   requests: [],
+  requestCount: 0,
+  finer: [],
   hide: [],
   histogram: new Int32Array(DISTANCE_BINS),
   served: [],
