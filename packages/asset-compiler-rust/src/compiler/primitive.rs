@@ -31,6 +31,9 @@ pub(crate) struct PrimitiveInputs<'a> {
     pub mesh_map: &'a BTreeMap<usize, usize>,
     /// The source meshes whose far levels may be voxels (`VoxelizeOptions::meshes`).
     pub voxelized: &'a BTreeSet<usize>,
+    /// The source meshes drawn through a skin alone, whose primitives cook no collider: the
+    /// model's collision is its ragdoll (`physics_cook::skinned_meshes`).
+    pub skinned: &'a BTreeSet<usize>,
     /// The source meshes a merged layer may take (`Hlod::merged_meshes`) and what the merged
     /// layers take of them (`chain::merged_lods`), none for a job with no merged layer: the LODs
     /// of the other meshes are never cut for the merge (`flatten::merge::Lods`).
@@ -148,6 +151,7 @@ fn build_primitive(
         precision: build.precision,
         scale,
         exact: inputs.fallbacks.contains_key(&(old, primitive)),
+        collides: !inputs.skinned.contains(&old),
         traced,
     };
     let assembly = carrying.assembly(inputs.assemblies.takes_roots_of(&(old, primitive)));

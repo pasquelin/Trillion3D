@@ -9,6 +9,8 @@ pub(crate) mod parallel;
 #[cfg(test)]
 pub(crate) mod pieces;
 #[cfg(test)]
+pub(crate) mod skinned;
+#[cfg(test)]
 pub(crate) mod small;
 #[cfg(test)]
 pub(crate) mod soft;
