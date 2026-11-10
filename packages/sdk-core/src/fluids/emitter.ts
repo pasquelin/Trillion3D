@@ -103,9 +103,9 @@ export interface ParticleEmitterSpec extends ParticlePoolSpec, ParticleSpawn {
 export const rangeOf = (range: ParticleRange): readonly [number, number] =>
   typeof range === 'number' ? [range, range] : [range[0], range[1]]
 
-/** Refuses `seconds` unless finite, 0 or more. */
-function checkTime(seconds: number) {
-  if (seconds === undefined || !floored(seconds, 'warmup'))
+/** Refuses `seconds` — a time scale, a warm-up, an advance — unless finite, 0 or more. */
+function checkTime(seconds: number, path: 'timeScale' | 'warmup' = 'warmup') {
+  if (seconds === undefined || !floored(seconds, path))
     throw new Error('PARTICLE_TIME: a time scale, a warm-up and an advance are finite, 0 or more')
 }
 
@@ -124,7 +124,7 @@ function checked(spawn: ParticleSpawn) {
   if (!(floored(spread, 'spread') && spread <= PARTICLE_TOPS.spread))
     throw new Error('PARTICLE_SPREAD: a cone has a half angle from 0 to π radians')
   const { timeScale = 1, warmup = 0 } = spawn
-  checkTime(timeScale)
+  checkTime(timeScale, 'timeScale')
   checkTime(warmup)
   if (!PARTICLE_BLENDS.includes(spawn.blend ?? 'additive'))
     throw new Error(`PARTICLE_BLEND: a pool blends as ${PARTICLE_BLENDS.join(' or ')}`)
