@@ -1,5 +1,5 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
-import { blockHoldsSolid, sampleNormal, samplePosition, type TerrainSamples } from './samples.ts'
+import { blockHolds, sampleNormal, samplePosition, type TerrainSamples } from './samples.ts'
 
 /**
  * ONE LEVEL OF ONE COMPONENT, AS A MESH: the `n + 1` × `n + 1` samples of its grid of one sample in
@@ -14,7 +14,7 @@ import { blockHoldsSolid, sampleNormal, samplePosition, type TerrainSamples } fr
  *
  * Its quads are two triangles each, every quad of the terrain cut along the same diagonal, wound
  * counter-clockwise seen from above; a quad of the level is left out when every level-0 quad under
- * it is a hole (`blockHoldsSolid`): exact at level 0, and a coarser level is drawn only where that
+ * it is a hole (`blockHolds`): exact at level 0, and a coarser level is drawn only where that
  * difference covers less than the screen error (`levelErrors.ts`).
  */
 export type LevelLists = {
@@ -77,7 +77,7 @@ export function levelIndices(data: TerrainSamples, place: LevelPlace) {
   let at = 0
   for (let qj = 0; qj < n; qj++)
     for (let qi = 0; qi < n; qi++) {
-      if (!blockHoldsSolid(data, x + qi * step, z + qj * step, step)) continue
+      if (!blockHolds(data, x + qi * step, z + qj * step, step, 0)) continue
       const v00 = vertexAt(n, qi, qj),
         v10 = vertexAt(n, qi + 1, qj),
         v01 = vertexAt(n, qi, qj + 1),

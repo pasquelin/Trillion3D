@@ -127,22 +127,13 @@ export function sampleNormal(
   out[o + 2] = nz / length
 }
 
-/** Whether the `size` × `size` quads from quad `(i, j)` hold a solid one: a level's quad over them
- *  is drawn while one of them is. */
-export function blockHoldsSolid(data: TerrainSamples, i: number, j: number, size: number) {
-  if (!data.holeCount) return true
+/** Whether the `size` × `size` quads from quad `(i, j)` hold one whose hole flag is `hole`: a
+ *  solid one (0) — a level's quad over them is drawn while one of them is —, or a hole (1) — a
+ *  level's quad over them then misses the hole's exact outline. */
+export function blockHolds(data: TerrainSamples, i: number, j: number, size: number, hole: 0 | 1) {
+  if (!data.holeCount) return hole === 0
   const width = data.grid.samplesX - 1
   for (let v = j; v < j + size; v++)
-    for (let u = i; u < i + size; u++) if (!data.holes[v * width + u]) return true
-  return false
-}
-
-/** Whether the `size` × `size` quads from quad `(i, j)` hold a hole: a level's quad over them
- *  then misses the hole's exact outline. */
-export function blockHoldsHole(data: TerrainSamples, i: number, j: number, size: number) {
-  if (!data.holeCount) return false
-  const width = data.grid.samplesX - 1
-  for (let v = j; v < j + size; v++)
-    for (let u = i; u < i + size; u++) if (data.holes[v * width + u]) return true
+    for (let u = i; u < i + size; u++) if (data.holes[v * width + u] === hole) return true
   return false
 }

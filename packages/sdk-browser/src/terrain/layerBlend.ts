@@ -5,7 +5,7 @@ import { weightsParameter } from './layerTextures.ts'
 import type { TerrainLayer } from './layers.ts'
 
 /** A wire of a material graph (`g.constant`, `g.textureSample`…). */
-type Pin = ReturnType<MaterialGraph['constant']>
+export type Pin = ReturnType<MaterialGraph['constant']>
 
 /** The texture a weights parameter holds until a component's instance gives it its own: no layer. */
 const NO_WEIGHTS = new Texture({ data: new Uint8Array(4), width: 1, height: 1 })

@@ -1,5 +1,5 @@
 import { length3 } from '../../../math/src/vector/vector.ts'
-import { blockHoldsHole, blockHoldsSolid, samplePosition, type TerrainSamples } from './samples.ts'
+import { blockHolds, samplePosition, type TerrainSamples } from './samples.ts'
 
 const own = new Float32Array(3),
   coarse = new Float32Array(3),
@@ -69,7 +69,7 @@ function blockError(data: TerrainSamples, x: number, z: number, step: number) {
  *  diagonal, the most a hole's outline moves. */
 function quadError(data: TerrainSamples, x: number, z: number, step: number) {
   const error = blockError(data, x, z, step)
-  const mixed = blockHoldsHole(data, x, z, step) && blockHoldsSolid(data, x, z, step)
+  const mixed = blockHolds(data, x, z, step, 1) && blockHolds(data, x, z, step, 0)
   return mixed ? Math.max(error, step * data.grid.quad * Math.SQRT2) : error
 }
 

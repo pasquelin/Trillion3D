@@ -3,6 +3,7 @@ import {
   checkedRegion,
   componentRank,
   holdsComponent,
+  spanWithin,
   terrainRefusal,
   type TerrainRegion,
 } from './grid.ts'
@@ -14,22 +15,17 @@ import { weightsMoved } from './layerTextures.ts'
 import type { TerrainState } from './state.ts'
 import { colliderHeightsMoved, colliderQuadsMoved } from './collision.ts'
 
+const met = new Float64Array(4)
+
 /** Whether `held`'s samples — its quads for `quads`, one fewer a side —, widened by `reach` on
- *  every side, meet cells `[x0, x1] × [z0, z1]` of the same kind. */
-function meets(
+ *  every side, meet cells `[x0, x1] × [z0, z1]` of the same kind (`spanWithin`). */
+const meets = (
   state: TerrainState,
   held: HeldComponent,
   region: readonly [number, number, number, number],
   reach: number,
   quads = false,
-) {
-  const { grain } = state.data.grid,
-    [x0, z0, x1, z1] = region,
-    last = quads ? grain - 1 : grain
-  const sx = held.x * grain,
-    sz = held.z * grain
-  return x1 >= sx - reach && x0 <= sx + last + reach && z1 >= sz - reach && z0 <= sz + last + reach
-}
+) => spanWithin(state.data.grid, held.x, held.z, region, met, quads, reach)
 
 /**
  * The samples `[x0, x1] × [z0, z1]` moved: each kept level of each held component that reads one —

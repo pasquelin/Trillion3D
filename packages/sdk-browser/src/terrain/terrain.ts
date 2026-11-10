@@ -23,17 +23,15 @@ import {
   checkedPhysicalMaterial,
   dominantLayer,
   quadAt,
+  readLayerWeights,
   type TerrainLayer,
   type TerrainPhysicalMaterial,
   type TerrainSurface,
 } from './layers.ts'
-import { blendLayers } from './layerBlend.ts'
+import { blendLayers, type Pin } from './layerBlend.ts'
 import { dressHeld } from './component.ts'
 import { colliderMaterialsMoved } from './collision.ts'
 import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
-
-/** A wire of a material graph. */
-type Pin = ReturnType<MaterialGraph['constant']>
 import { unload } from './frame.ts'
 import { exportMeshes, savedTerrain } from './saved.ts'
 
@@ -143,17 +141,7 @@ export class Terrain extends Group {
   }
   /** The weights (0 to 1) of layer `layer` over the samples of `region`, row by row along x. */
   readWeights(layer: number, region: TerrainRegion) {
-    const { data } = stateOf(this),
-      count = data.layers.length,
-      out = new Float32Array(region.width * region.depth)
-    if (!(layer >= 0 && layer < count)) throw terrainRefusal(`no layer ${layer}`, { layer })
-    checkedRegion(region, this.grid.samplesX, this.grid.samplesZ, 'weights')
-    for (let j = 0; j < region.depth; j++)
-      for (let i = 0; i < region.width; i++) {
-        const at = (region.z + j) * this.grid.samplesX + region.x + i
-        out[j * region.width + i] = data.weights[at * count + layer] / 255
-      }
-    return out
+    return readLayerWeights(stateOf(this).data, layer, region)
   }
   /** Mixes `inputs`, one wire a layer, in material graph `g` by the weights this terrain paints,
    *  as the reference's layer blend does (`blendLayers`); `heights` are the height-blended layers'

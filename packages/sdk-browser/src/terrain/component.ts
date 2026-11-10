@@ -10,6 +10,7 @@ import { remeasure, unmeasured, type LevelErrors } from './levelErrors.ts'
 import { dressComponent } from './layerTextures.ts'
 import type { Texture } from '../../../sdk-core/src/world/texture/texture.ts'
 import { markInternal } from '../session/world/helperMark.ts'
+import { spanWithin } from './grid.ts'
 
 /** A side's edge drawn at the level's own grid: nothing collapsed. */
 const OWN = -1
@@ -92,18 +93,15 @@ function levelGeometry(lists: LevelLists, box: Float64Array) {
   return geometry
 }
 
-const corner = new Float32Array(3)
+const corner = new Float32Array(3),
+  own = new Float64Array(4)
 
-/** `held`'s box grown by its samples `[x0, z0, x1, z1]`, held to its own. */
+/** `held`'s box grown by its samples `[x0, z0, x1, z1]`, held to its own (`spanWithin`). */
 export function growBox(data: TerrainSamples, held: HeldComponent, region: ArrayLike<number>) {
-  const { grain } = data.grid,
-    box = held.box
-  const i0 = Math.max(region[0], held.x * grain),
-    i1 = Math.min(region[2], (held.x + 1) * grain),
-    j0 = Math.max(region[1], held.z * grain),
-    j1 = Math.min(region[3], (held.z + 1) * grain)
-  for (let j = j0; j <= j1; j++)
-    for (let i = i0; i <= i1; i++) {
+  const box = held.box
+  if (!spanWithin(data.grid, held.x, held.z, region, own)) return
+  for (let j = own[1]; j <= own[3]; j++)
+    for (let i = own[0]; i <= own[2]; i++) {
       samplePosition(data, i, j, corner, 0)
       for (let k = 0; k < 3; k++) {
         box[k] = Math.min(box[k], corner[k])
