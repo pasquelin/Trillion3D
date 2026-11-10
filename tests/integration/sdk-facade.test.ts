@@ -249,7 +249,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // TerrainGrid, TerrainRegion, TerrainStreamingEvent, TerrainLayer, TerrainPhysicalMaterial,
   // TerrainSurface): its code a family of its own. A body's height field names its shape and the
   // region a write sends again (PhysicsHeightField, HeightFieldRegion, HeightFieldWritten).
-  assert.equal(inventory.exports.length, 1156) // + a ragdoll's fit's options
+  assert.equal(inventory.exports.length, 1159) // + a ragdoll fit's options, a camera's post (3)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

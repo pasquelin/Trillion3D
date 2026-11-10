@@ -80,6 +80,7 @@ export { VertexElements } from '../../sdk-core/src/world/buffer/elements.ts'
 export type { BufferTypedArray } from '../../sdk-core/src/world/buffer/elements.ts'
 export { Camera } from '../../sdk-core/src/world/camera/camera.ts'
 export type { CameraParameters, CameraPose } from '../../sdk-core/src/world/camera/camera.ts'
+export type { CameraPostProcessSettings } from '../../sdk-core/src/world/camera/postProcess.ts'
 export type { CineCameraOptions } from '../../sdk-core/src/world/camera/cine/cineCamera.ts'
 export type { CineLensField, FocusMethod } from '../../sdk-core/src/world/camera/cine/lensFields.ts'
 export type {

@@ -4,6 +4,11 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { askToneBake } from '../../lighting/toneLut.ts'
 import { showsRaw } from '../../visibility/shader/shadeMode.ts'
 import { colorGradingSettings } from './settings.ts'
+import { readingDiffers } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import {
+  COLOR_GRADING_RULES,
+  type ColorGradingValues,
+} from '../../../../sdk-core/src/contracts/colorGradingOptions.ts'
 
 /** Whether the view's lit colour goes through the tone table: lit by declared lamps, and not shown
  *  in raw values. */
@@ -17,13 +22,24 @@ export function askToneTable(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.gpu.deferred && wantsContractLighting(rt)) askToneBake(device)
 }
 
-/** Whether the tone table, once baked, differs from what the settings and the scene's display curve
- *  ask now, so a view that rests is drawn again (`../../frame/loop/unsettled.ts`). A table never
- *  baked — a view whose passes after the lighting are off — has nothing to be drawn again for. */
+/** Whether the drawn view's last lit image was graded otherwise than its settings and the display
+ *  curve ask now (`WebgpuView.toneDrawn`), whatever table another view of another grade
+ *  (`Camera.postProcessSettings`) baked since; a view that drew none asks the table itself. */
+function gradeMoved(rt: WebgpuPagesRuntime, values: ColorGradingValues, rank: number) {
+  const drawn = rt.views.active.toneDrawn
+  if (!drawn) return rt.gpu.deferred!.toneLut.moving(values, rank)
+  return drawn.rank !== rank || readingDiffers(COLOR_GRADING_RULES, drawn.values, values)
+}
+
+/** Whether the tone table, once baked, grades the drawn view otherwise than its settings and the
+ *  scene's display curve ask now, so a view that rests is drawn again
+ *  (`../../frame/loop/unsettled.ts`): what the view's own last image was graded with
+ *  (`gradeMoved`). A table never baked — a view whose passes after the lighting are off — has
+ *  nothing to be drawn again for. */
 export function toneMoving(rt: WebgpuPagesRuntime) {
   const lut = rt.gpu.deferred?.toneLut
   if (!lut?.baked || !tableWanted(rt)) return false
-  return lut.moving(colorGradingSettings(rt), environmentCurve(rt.lights.store.environment))
+  return gradeMoved(rt, colorGradingSettings(rt), environmentCurve(rt.lights.store.environment))
 }
 
 /**
@@ -32,9 +48,20 @@ export function toneMoving(rt: WebgpuPagesRuntime) {
  * transparents drawn on display values, which copy its words (`createToneLut`). Nothing for a view
  * the lighting does not light: no pass reads a table there. A view shown in raw values bakes too —
  * the composition reads none, but its layers do and the bake is made only where a setting moved.
+ * The table as the view's image reads it is the view's own grade (`WebgpuView.toneDrawn`): the
+ * session's one table is baked again where two views grade differently.
  */
 export function encodeToneTable(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const lut = rt.gpu.deferred?.toneLut
   if (!lut || !wantsContractLighting(rt)) return
-  lut.encode(encoder, colorGradingSettings(rt), environmentCurve(rt.lights.store.environment))
+  const values = colorGradingSettings(rt),
+    rank = environmentCurve(rt.lights.store.environment)
+  const baked = lut.encode(encoder, values, rank)
+  if (lut.moving(values, rank)) return
+  const view = rt.views.active,
+    drawn = (view.toneDrawn ??= { values: {} as ColorGradingValues, rank: -1 })
+  if (baked || gradeMoved(rt, values, rank)) {
+    Object.assign(drawn.values, values)
+    drawn.rank = rank
+  }
 }

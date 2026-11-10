@@ -494,21 +494,29 @@ export function settingsDiffer<T extends SettingRules>(
   return false
 }
 
-/** The epoch each used reading last agreed with the reading now (`readingDiffers`). */
-const agreed = new WeakMap<object, number>()
+/** The epoch each used reading last agreed with a reading now, and the context that reading was of
+ *  (`readingDiffers`). */
+const agreed = new WeakMap<object, { epoch: number; options: object | undefined }>()
 
-/** `settingsDiffer` of a `used` written from the reading now, and asked of it: of `rules` and one
- *  context alone (`resolveSettingsStamped`). Two readings that agree agree until a write comes, so
- *  they are compared once. A `settings` of a context not tracked is compared each time. */
+/** `settingsDiffer` of a `used` written from a reading, and asked of the reading now
+ *  (`resolveSettingsStamped`). Two readings that agree agree until a write comes, or until the
+ *  reading is of another context — a view's own (`frame/render/cameraPost.ts`) —, so they are
+ *  compared once. A `settings` of a context not tracked is compared each time. */
 export function readingDiffers<T extends SettingRules>(
   rules: T,
   used: SettingValues<T>,
   settings: SettingValues<T>,
 ) {
-  const stamped = stamps.get(settings)?.epoch === settingsEpoch
-  if (stamped && agreed.get(used) === settingsEpoch) return false
+  const stamp = stamps.get(settings),
+    stamped = stamp?.epoch === settingsEpoch,
+    held = agreed.get(used)
+  if (stamped && held?.epoch === settingsEpoch && held.options === stamp.options) return false
   if (settingsDiffer(rules, used, settings)) return true
-  if (stamped) agreed.set(used, settingsEpoch)
+  if (!stamped) return false
+  if (held) {
+    held.epoch = settingsEpoch
+    held.options = stamp.options
+  } else agreed.set(used, { epoch: settingsEpoch, options: stamp.options })
   return false
 }
 

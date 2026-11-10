@@ -15,6 +15,7 @@ import { createViewScale, type ViewScale } from '../../view/viewScale.ts'
 import type { ScaleControl } from '../../scale/scaleControl.ts'
 import { NO_OVERRIDES, type ViewOverrides } from './viewOverrides.ts'
 import { VIEW_ROLE } from '../../../diagnostic/why/names.ts'
+import type { ColorGradingValues } from '../../../../../sdk-core/src/contracts/colorGradingOptions.ts'
 
 /**
  * What one camera owns in the runtime groups: the cut it draws and what its image made of it, its
@@ -163,6 +164,13 @@ export interface WebgpuView {
   /** A view the page drew on a canvas of its own (`world.addView({ canvas })`): placed at `rect` of
    *  it — its camera keeping its own shape —, it clears the rest, as the main view does. */
   ownsCanvas?: boolean
+  /** The context its last image read its settings in: the session's, or its camera's post-process
+   *  over it (`../../render/cameraPost.ts`); another breaks its held image. */
+  postContext?: object
+  /** The grade and the display curve's rank its last lit image was drawn with
+   *  (`../../../post/finish/toneFrame.ts`): a tone table another view baked since leaves the image
+   *  it holds as it was. */
+  toneDrawn?: { values: ColorGradingValues; rank: number }
   /** What a cache kept per view keys it by — its suns' shadow clipmaps among them
    *  (`../../../lighting/shadows/vsm/cacheManager.ts`): a persistent view's own; the main view and a capture, which
    *  draws from the main view's, share `''`. */

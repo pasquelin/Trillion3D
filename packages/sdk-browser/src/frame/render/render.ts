@@ -27,10 +27,25 @@ import { followShadowSettings } from '../../lighting/shadows/vsm/frame/vsmFarSha
 import { followSkyQuality } from './airState.ts'
 import { followOffsets } from './offsetReach.ts'
 import { beginTimingFrame } from '../prepare/timing.ts'
+import { enterCameraContext } from './cameraPost.ts'
+
+/** Renders one image in the context of the camera it is drawn from (`enterCameraContext`): the
+ *  session's own, or its camera's post-process over it, for that image alone. */
+export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect?: number) {
+  const base = rt.context,
+    context = enterCameraContext(rt, camera)
+  if (context === base) return renderImage(rt, camera, aspect)
+  rt.context = context
+  try {
+    return renderImage(rt, camera, aspect)
+  } finally {
+    rt.context = base
+  }
+}
 
 /** Renders one image: refreshes the scene inputs a row depends on, then hands the frame to the GPU
  *  cut, the engine's one cut (#1483), whichever view is drawn. */
-export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect?: number) {
+function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number | undefined) {
   const { run } = rt
   const main = isMainImage(rt)
   const gpuDevice = enterImage(rt, camera, aspect)

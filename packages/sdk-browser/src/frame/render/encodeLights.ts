@@ -2,10 +2,8 @@ import { directLightResources } from '../prepare/contractLight.ts'
 import { encodeSampledSamples } from '../../lighting/manyLightsSampled/frame.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { readHizSetting } from '../../../../sdk-core/src/contracts/hizOptions.ts'
-import {
-  environmentCurve,
-  environmentSharpness,
-} from '../../../../sdk-core/src/scene/core/environment.ts'
+import { environmentCurve } from '../../../../sdk-core/src/scene/core/environment.ts'
+import { viewSharpness } from './cameraPost.ts'
 import {
   readFilmSetting,
   tonemapperSharpness,
@@ -154,7 +152,7 @@ export function fillDirectParams(
   directParams[DIRECT_AT.alpha] = readFilmSetting(rt, 'propagateAlpha') ? 1 : 0
   directParams[DIRECT_AT.sharpness] = tonemapperSharpness(
     readFilmSetting(rt, 'tonemapperSharpen'),
-    environmentSharpness(environment),
+    viewSharpness(rt),
   )
 }
 

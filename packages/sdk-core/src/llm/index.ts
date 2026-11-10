@@ -9,6 +9,10 @@ export { CINE_CAMERA_SCHEMA, SEQUENCE_SCHEMA } from './sequenceSchema.ts'
 export { PARTICLE_EMITTER_SCHEMA } from './particleEmitterSchema.ts'
 export { WORLD_SETTINGS_SCHEMA, type WorldSettingSchema } from './worldSettingsSchema.ts'
 export {
+  CAMERA_POST_PROCESS_SCHEMA,
+  type CameraPostProcessFieldSchema,
+} from './cameraPostProcessSchema.ts'
+export {
   MATERIAL_GRAPH_SCHEMA,
   type MaterialGraphSchema,
   type MaterialNodeSchema,
