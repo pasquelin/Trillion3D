@@ -35,6 +35,8 @@ export const resources = {
     coords: number[],
     layer: number,
   ) => texture.load(coords, layer),
+  // The texels a side of a bound texture: its own (`size`).
+  textureDimensions: (texture: { size: number[] }) => texture.size,
   // The layers a bound array texture holds: its own (`layers`).
   textureNumLayers: (texture: { layers: number }) => texture.layers,
   textureStore: (

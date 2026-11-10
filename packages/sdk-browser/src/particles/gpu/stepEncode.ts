@@ -5,6 +5,7 @@
 import { dispatchRows } from '../../gpu/dispatch/grid.ts'
 import type { StepPipelines } from './particleStep.ts'
 import type { PoolState } from './poolModules.ts'
+import { DEPTH_GROUP } from './collisionWgsl.ts'
 
 /** The pools an image steps, kept from image to image: each one's state, pipelines, first step slot
  *  and steps taken, and each slot's birth workgroups and dynamic offset; `slots` the slots used. */
@@ -35,8 +36,8 @@ export function clearStepped(stepped: SteppedPools) {
 }
 
 /** Every round of `stepped`'s steps in `computing` — the pools' windows under their sets' `main`,
- *  their births under `emit`, their bounds under `bound`, each group at its step's slot. Returns the
- *  dispatches encoded. */
+ *  their births under `emit`, their bounds under `bound`, each group at its step's slot, a colliding
+ *  set's scene depth beside it (`PoolState.sceneDepth`). Returns the dispatches encoded. */
 export function encodeSteps(
   computing: GPUComputePassEncoder,
   bound: GPUComputePipeline,
@@ -54,6 +55,7 @@ export function encodeSteps(
     for (let at = 0; at < states.length; at++) {
       if (counts[at] <= round) continue
       use(sets[at].main)
+      if (sets[at].collides) computing.setBindGroup(DEPTH_GROUP, states[at].sceneDepth!)
       computing.setBindGroup(0, states[at].group!, offsets[firsts[at] + round])
       computing.dispatchWorkgroupsIndirect(states[at].args, 0)
       dispatches++
@@ -62,6 +64,7 @@ export function encodeSteps(
       const slot = firsts[at] + round
       if (counts[at] <= round || !births[slot]) continue
       use(sets[at].emit)
+      if (sets[at].collides) computing.setBindGroup(DEPTH_GROUP, states[at].sceneDepth!)
       computing.setBindGroup(0, states[at].group!, offsets[slot])
       dispatchRows(computing, births[slot])
       dispatches++

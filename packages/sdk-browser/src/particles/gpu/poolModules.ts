@@ -33,6 +33,8 @@ export type PoolState = DrawState & {
   counter?: GPUBindGroup
   counterOf?: GPUBuffer
   counterAt?: number
+  /** The scene depth's group a colliding step binds this image (`collisionWgsl.ts`). */
+  sceneDepth?: GPUBindGroup
   /** A mesh shape's triangles, and the shape they were made from. */
   mesh?: GPUBuffer
   meshOf?: ParticleMeshShape
