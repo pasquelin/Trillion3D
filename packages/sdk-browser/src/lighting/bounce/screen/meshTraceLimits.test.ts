@@ -28,13 +28,14 @@ import {
   traceMeshShader,
 } from './traceMeshWgsl.ts'
 import { TRACE_SCENE_BINDINGS, traceMeshSceneEntries, traceSceneEntries } from './traceSceneWgsl.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 const LIMITS = {
   limits: { maxStorageBuffersPerShaderStage: REFLECTION_MESH_TRACE_STORAGE_BUFFERS },
 }
 
 const widest = (layouts: GPUPipelineLayoutDescriptor[]) =>
-  Math.max(...layouts.map((layout) => storageBufferCount(layout) ?? 0))
+  maxOf(layouts.map((layout) => storageBufferCount(layout) ?? 0))
 
 /** The entries a layout the device made holds. */
 const entriesOf = (layout: GPUBindGroupLayout) =>

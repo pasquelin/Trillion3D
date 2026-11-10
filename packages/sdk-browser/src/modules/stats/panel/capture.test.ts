@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { cadence } from './capture.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** The images `pick` takes of frames at `times`, ms. */
 function taken(pick: ReturnType<typeof cadence>, times: readonly number[]) {
@@ -20,8 +21,14 @@ test('a cadence keeps its grid while on time, and never two within half a step a
   const pick = cadence({ everyMs: 100, forMs: null, most: 100 })
   // 60 images a second; a stall of 164 ms (80 ms late on the grid), another of 296 ms.
   const times = [0, 16, 33, 50, 66, 83, 100, 116, 133, 150, 166, 183, 200, 216]
-  times.push(...Array.from({ length: 15 }, (_, k) => 380 + k * 16))
-  times.push(...Array.from({ length: 9 }, (_, k) => 900 + k * 16))
+  appendAll(
+    times,
+    Array.from({ length: 15 }, (_, k) => 380 + k * 16),
+  )
+  appendAll(
+    times,
+    Array.from({ length: 9 }, (_, k) => 900 + k * 16),
+  )
   assert.deepEqual(taken(pick, times), [0, 100, 200, 380, 492, 588, 900, 1012])
   assert.equal(pick.cut, null)
 })

@@ -11,6 +11,7 @@ import {
   type TextureLevelReader,
   type TextureLevelStore,
 } from './levelReader.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** A compiled cache whose textures a session draws: the glTF rank of each texture its scene built,
  *  its manifest — the sidecar entries, the address of its levels, its cook — and the folder its
@@ -68,11 +69,11 @@ export function createTextureCaches(
     /** Every cache's sidecar entries: what the session's block family is chosen from. */
     previews: previews as readonly TexturePreview[],
     /** The textures of `caches` read their chains from them; a cache held already is skipped. */
-    add(...caches: readonly TextureCache[]) {
+    add(caches: readonly TextureCache[]) {
       for (const added of caches) {
         if (cooks.some((cook) => cook.ranks === added.ranks)) continue
         const entries = added.metadata.texturePreviews ?? []
-        previews.push(...entries)
+        appendAll(previews, entries)
         cooks.push({
           ranks: added.ranks,
           chainAt: previewsByAtlas(entries),

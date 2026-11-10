@@ -4,6 +4,7 @@
 import type { PrimitiveDagStall } from '../../../packages/sdk-core/src/contracts/dag.ts'
 import type { BenchReport } from '../report/types.ts'
 import { tableLines } from '../../core/table.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The `dag-warnings` diagnostic a side recorded, as `harness/measurePage.ts` keeps it. */
 interface DagWarnings {
@@ -29,10 +30,10 @@ export function stalls(report: BenchReport) {
       lines.push(`- ${side}: no stall recorded`, '')
       continue
     }
-    lines.push(
-      `### ${side}`,
-      '',
-      ...tableLines(
+    lines.push(`### ${side}`, '')
+    appendAll(
+      lines,
+      tableLines(
         ['mesh/primitive', 'level-0 triangles kept as roots', 'cause', 'seam', 'locked', 'islands'],
         stalled.map((w) => [
           `${w.mesh}/${w.primitive}`,
@@ -43,8 +44,8 @@ export function stalls(report: BenchReport) {
           w.uvIslands,
         ]),
       ),
-      '',
     )
+    lines.push('')
   }
   return lines
 }

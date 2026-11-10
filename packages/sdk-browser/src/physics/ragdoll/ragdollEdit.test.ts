@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('setAsset remakes the ragdoll where it lies, the part changed, every body kept', async () => {
   const world = await ragdollWorld()
@@ -16,9 +17,7 @@ test('setAsset remakes the ragdoll where it lies, the part changed, every body k
   assert.equal(ragdoll.asset.parts[head].radius, 0.14)
   world.run(2)
   assert.equal(world.bodies.count.bodies, bodies, 'made again, as many bodies')
-  const moved = Math.max(
-    ...ragdoll.parts.map(({ position }, k) => gap(position.elements, lying[k])),
-  )
+  const moved = maxOf(ragdoll.parts.map(({ position }, k) => gap(position.elements, lying[k])))
   assert.ok(moved < 0.1, `it stays where it lay (${moved.toFixed(3)} m)`)
 })
 

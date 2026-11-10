@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cellUrl, decodeHere, io, noBudget, settled, sizedWhole, world } from './cells.fixture.ts'
 import { createDecodes, takeDecoded } from './decodes.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 test('a frame says when a cell within reach is left for a later one, read or decoded', async () => {
   const { cells, bytes } = await sizedWhole(world())
@@ -72,7 +73,7 @@ test('a cell within reach whose read is on its way is asked again: its frame wai
     bytes: () => undefined,
     failed: () => false,
     loading: () => true,
-    request: (urls: readonly string[]) => void asked.push(...urls),
+    request: (urls: readonly string[]) => void appendAll(asked, urls),
   }
   const at = { io: port, budget: noBudget }
   const later = takeDecoded(

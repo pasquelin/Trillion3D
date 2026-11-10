@@ -11,6 +11,7 @@ import { camera } from '../../../packages/sdk-browser/src/lighting/reflections/b
 import { halton } from '../../../packages/math/src/sequence/halton.ts'
 import { gridPixels, type FamilyCase, type Rgb } from './runtimeFamilyCases.ts'
 import { crossings, radiance } from './runtimeFamilyRays.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /**
  * The lobe's reference samples: the mean of the GGX lobe over this many directions, on every floor — the
@@ -128,15 +129,15 @@ export function judge(decided: Decided[], samples: number[]) {
   }
   for (const { index, expected, at, hit } of decided) {
     const got = [0, 1, 2].map((m) => samples[index * 3 + m]) as Rgb
-    const off = Math.max(
-      ...[0, 1, 2].map((m) => {
+    const off = maxOf(
+      [0, 1, 2].map((m) => {
         const miss = Math.abs(got[m] - expected[m])
         return Math.max(0, miss - TOLERANCE.absolute) / Math.max(expected[m], TOLERANCE.absolute)
       }),
     )
     if (off <= TOLERANCE.relative) passed++
     else {
-      const [g, e] = [Math.max(...got), Math.max(...expected)]
+      const [g, e] = [maxOf(got), maxOf(expected)]
       if (e <= TOLERANCE.absolute) kinds.spurious++
       else if (g <= TOLERANCE.absolute) kinds.missing++
       else if (g > e) kinds.over++

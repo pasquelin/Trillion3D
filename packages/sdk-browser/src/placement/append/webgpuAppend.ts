@@ -46,6 +46,7 @@ import { blendRefusal, prepareBlendGrowth } from '../../blend/growth.ts'
 import { prepareDeformationGrowth } from '../../deformation/growth.ts'
 import { deformationAhead } from '../../deformation/prepare.ts'
 import { byRenderOrder, pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
  *  (`appendWebgpuTexture`). */
@@ -93,7 +94,7 @@ export async function joinCatalogued(
   // the image they join draws it.
   await loadCatalogueCover(rt, cover)
   if (closed(rt)) return CLOSED
-  rt.setup.blendCopies.push(...copies)
+  appendAll(rt.setup.blendCopies, copies)
   joinGrownRoots(rt, into.roots, copies)
   return undefined
 }

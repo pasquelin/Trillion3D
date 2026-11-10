@@ -64,7 +64,7 @@ test('a full group makes room by its rule, refuses a start too soon after the la
   const world = audioWorld()
   const group = { maxCount: 2, rule: 'stopOldest' as const }
   const sounds = [0, 1, 2].map(() => object.sound(seconds(4), { loop: true, concurrency: group }))
-  world.add(...sounds)
+  for (const sound of sounds) world.add(sound)
   await world.settled()
   assert.deepEqual(
     sounds.map((sound) => sound.playing),
@@ -100,7 +100,7 @@ test("past the world's voices the quietest are held silent, their time running, 
     sound.position.set(0, 0, z)
     return sound
   })
-  world.add(...sounds)
+  for (const sound of sounds) world.add(sound)
   await world.settled()
   const context = await pageContext()
   const start = context.currentTime

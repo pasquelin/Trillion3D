@@ -12,6 +12,7 @@ import { dagBindingOf } from '../../geometry/dag/shader/bindings.fixture.ts'
 import { FILTER_INCLUDE, RAY_RECORD, writeRay } from './rayRecord.ts'
 import { DEFORM_INDEX_SHADER, DEFORM_SLOT_WORDS } from './deformIndexWgsl.ts'
 import { VIS_HW, VIS_SW } from '../../geometry/dag/visible/layout.fixture.ts'
+import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 const params = { filterWord: 10, hashWord: 32, hashMask: 15 }
 const query = new Array<number>(128).fill(0)
@@ -26,7 +27,7 @@ const run = shaderRun<{
 
 test('a filter admits its listed placements, or all others, as its include bit asks', () => {
   const listed = [2, 5, 9, 11]
-  query.splice(params.filterWord + 3, listed.length, ...listed)
+  spliceAll(query, params.filterWord + 3, listed.length, listed)
   for (let w = 0; w < 14; w++) {
     const named = listed.includes(w)
     assert.equal(run.rqAdmits(w, 3, (listed.length | FILTER_INCLUDE) >>> 0), named, `${w} met`)
@@ -51,7 +52,7 @@ test('the deformation index answers each deformed page, and zeros for any other'
     let slot = run.deformSlot(page)
     while (query[params.hashWord + DEFORM_SLOT_WORDS * slot]) slot = (slot + 1) & params.hashMask
     const at = params.hashWord + DEFORM_SLOT_WORDS * slot
-    query.splice(at, 3, page + 1, ...words)
+    spliceAll(query, at, 3, [page + 1, ...words])
   }
   for (const [page, words] of deformed) assert.deepEqual([...run.deformedOf(page)], words)
   assert.deepEqual([...run.deformedOf(8)], [0, 0], 'a page nothing deformed')

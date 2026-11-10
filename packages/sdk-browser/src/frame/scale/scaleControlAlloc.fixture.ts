@@ -1,6 +1,7 @@
 import v8 from 'node:v8'
 import { gcOf } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { summaryOf } from '../../../../math/src/scalar/quantile.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * Bytes a run of the render-scale control allocates, as the optimiser compiles it — the measure
@@ -62,7 +63,7 @@ const median = (bytes: number[]) => summaryOf(bytes)!.p50
 export function settled(bytes: readonly number[]) {
   if (bytes.length < ROUNDS) return false
   const last = bytes.slice(-SETTLED)
-  return Math.max(...last) - Math.min(...last) <= SETTLE_BYTES
+  return maxOf(last) - minOf(last) <= SETTLE_BYTES
 }
 
 /** Bytes the heap grew by over `SAMPLES` runs of `run`, less an empty run's, each compiled by the

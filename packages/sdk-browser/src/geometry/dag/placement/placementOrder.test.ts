@@ -9,6 +9,7 @@ import { createPlacementRows } from '../../../placement/rows/rows.ts'
 import { setRowCell } from '../../partition/rowCells.ts'
 import type { DagRoot } from '../types.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
+import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** The mean extent, over x and z, of the translations each group of 64 members spans. */
 function meanGroup(roots: readonly DagRoot[]) {
@@ -23,7 +24,7 @@ function meanGroup(roots: readonly DagRoot[]) {
       xs.push(t[12])
       zs.push(t[14])
     }
-    sum += Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs))
+    sum += Math.max(maxOf(xs) - minOf(xs), maxOf(zs) - minOf(zs))
   }
   return sum / groups
 }

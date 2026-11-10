@@ -110,11 +110,9 @@ export function buildControls(panelWords: PanelWords): ControlsBlock {
   ])
   const worldLine = controlField(words, 'world', world)
   const measure = make('div', 't3s-group')
-  measure.append(
-    controlField(words, 'every', every),
-    ...SWITCHES.map((id) => controlField(words, id, buttons.get(id)!)),
-    worldLine,
-  )
+  measure.append(controlField(words, 'every', every))
+  for (const id of SWITCHES) measure.append(controlField(words, id, buttons.get(id)!))
+  measure.append(worldLine)
   const state = make('span', 't3s-state')
   const capture = buildCapture(words)
   const actions = make('div', 't3s-group')

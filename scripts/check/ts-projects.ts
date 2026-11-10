@@ -4,6 +4,7 @@
 import { dirname, resolve } from 'node:path'
 import ts from 'typescript'
 import { outDir } from '../build/engine-dist.ts'
+import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 
 /** Every tracked `tsconfig*.json` of `files`: the projects the gates type-check. */
 export function tsProjects(files: readonly string[]): string[] {
@@ -126,7 +127,7 @@ export function changedTypeErrors(
     for (const project of readers) programs.delete(project)
   }
   for (const project of owners) {
-    errors.push(...typeErrors(programOf(project), root))
+    appendAll(errors, typeErrors(programOf(project), root))
     programs.delete(project)
   }
   return errors

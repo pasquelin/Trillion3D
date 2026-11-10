@@ -13,6 +13,7 @@ import {
 } from './partitionFrame.fixture.ts'
 import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import type { PartitionCells } from '../../geometry/partition/cells.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 test('a step over no partition asks nothing; a partition followed is stepped, one left is closed and stepped no more', () => {
   const { cells, seen, closed } = recording()
@@ -105,7 +106,7 @@ test('a partition left lets the files no placement holds any more go of the sess
   const forgotten: string[] = []
   const port = {
     ...streamer().port,
-    forget: (urls: readonly string[]) => void forgotten.push(...urls),
+    forget: (urls: readonly string[]) => void appendAll(forgotten, urls),
   } as ReturnType<typeof streamer>['port']
   const leaving = standIn({
     close: (io: { forget(urls: string[]): void }) => io.forget(['page.bin']),

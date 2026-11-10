@@ -18,6 +18,7 @@ import { besideView, fileGpuSample } from './filing.ts'
 import { openTime } from './window.ts'
 import { VIEW_ROLE } from '../why/names.ts'
 import { HZ120 } from '../../frame/scale/scaleFit.fixture.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 test('a reader that reads after every frame gets every interval, each in one read', () => {
   const { rt, time } = timedSession()
@@ -29,7 +30,10 @@ test('a reader that reads after every frame gets every interval, each in one rea
     scale.frameIntervalMs = 25 + k
     frameOf(rt)
     const { images, frame } = reader.read()!
-    intervals.push(...images.map(({ intervalMs }) => intervalMs))
+    appendAll(
+      intervals,
+      images.map(({ intervalMs }) => intervalMs),
+    )
     rates.push(frame.rate)
   }
   reader.close()
@@ -92,7 +96,10 @@ test("a reader that reads every frame gets every sampled image's GPU time, each 
   const timer = rt.timing.gpuTiming!
   const reported: (readonly [number, number | null])[] = []
   const read = () =>
-    reported.push(...reader.read()!.images.map(({ frame, gpuMs }) => [frame, gpuMs] as const))
+    appendAll(
+      reported,
+      reader.read()!.images.map(({ frame, gpuMs }) => [frame, gpuMs] as const),
+    )
   // The samples land two frames after their image, as a page's: read every frame meanwhile.
   for (let k = 1; k <= 6; k++) {
     frameOf(rt, () => {
@@ -194,7 +201,11 @@ test("two sessions read after each frame: a session's last row waits for its nex
     b = timedSession({ time })
   const reader = openTime(time, { every: 12 })
   const intervals: (number | null)[] = []
-  const read = () => intervals.push(...reader.read()!.images.map(({ intervalMs }) => intervalMs))
+  const read = () =>
+    appendAll(
+      intervals,
+      reader.read()!.images.map(({ intervalMs }) => intervalMs),
+    )
   for (let k = 0; k < 6; k++) {
     frameOf(a.rt)
     read()
@@ -219,7 +230,10 @@ test('two sessions: a frame whose round is under way waits for it, read with its
     frameOf(a.rt, () => outside(a, 1, 2))
     await reader.flush()
     frameOf(b.rt)
-    read.push(...reader.read()!.images.map(({ outsideMs }) => outsideMs))
+    appendAll(
+      read,
+      reader.read()!.images.map(({ outsideMs }) => outsideMs),
+    )
   }
   reader.close()
   assert.deepEqual(read, [1, 0, 1, 0, 1, 0], "A's tiles, B's none: no round read under way")

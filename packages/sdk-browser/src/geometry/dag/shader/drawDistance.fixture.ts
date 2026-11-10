@@ -12,6 +12,7 @@ import { TREE_DRAW_FAR, TREE_DRAW_NEAR } from '../nodeLayout.ts'
 import { shaderRun } from '../../../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** What a kernel of the draw distance's WGSL is asked: the root's bounds, a box in the placement's
  *  space. */
@@ -112,7 +113,7 @@ export function referenceSphereRadius(m: readonly number[], low: number[], high:
   const rowLengths = [0, 1, 2].map((row) => Math.hypot(m[row], m[4 + row], m[8 + row]))
   const carried = carriedBounds(m, low, high)
   const reach = Math.hypot(...[0, 1, 2].map((a) => 0.5 * (carried.high[a] - carried.low[a])))
-  return Math.min(Math.hypot(...half) * Math.max(...rowLengths), reach)
+  return Math.min(Math.hypot(...half) * maxOf(rowLengths), reach)
 }
 
 /** A pose and a box drawn at random: stretched unevenly, turned, the box long on one axis or

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { RAY_TRACING_NODE_BYTES, RAY_TRACING_STACK } from '../contracts/rayTracingAbi.ts'
 import { rayTracingTreeOf, treeTriangles, type RayTracingTree } from './rayTracingTree.ts'
+import { appendAll, maxOf, minOf } from '../../../math/src/sequence/lists.ts'
 
 /** A grid of `n × n` quads in the plane z = height, two triangles each, one metre a side. */
 function grid(n: number, height = 0) {
@@ -138,7 +139,7 @@ test('a very small and a very large box take the exponents their sides need, the
     const tree = rayTracingTreeOf(scaled, indices)!
     const extent = (a: number) => {
       const axis = Array.from(scaled).filter((_, k) => k % 3 === a)
-      return Math.max(...axis) - Math.min(...axis)
+      return maxOf(axis) - minOf(axis)
     }
     assert.deepEqual(
       exponents(tree),
@@ -182,7 +183,11 @@ function crowded(count: number) {
   const positions: number[] = []
   for (let t = 0; t < count; t++) {
     const at = [0, 1, 2].map(() => draw() ** 4 * 1000)
-    for (let k = 0; k < 3; k++) positions.push(...at.map((c) => c + draw() * 0.01))
+    for (let k = 0; k < 3; k++)
+      appendAll(
+        positions,
+        at.map((c) => c + draw() * 0.01),
+      )
   }
   return { positions, indices: Array.from({ length: count * 3 }, (_, k) => k) }
 }

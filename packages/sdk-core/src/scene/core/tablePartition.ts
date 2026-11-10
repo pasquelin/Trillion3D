@@ -26,6 +26,7 @@ import {
   type PageKind,
   type TableSlot,
 } from './tablePages.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The version of the partition and of its pages this runtime reads: 13, the one that names per
  *  grid whether cell files stream on it (`PartitionGrid.files`), and 14, which adds several main
@@ -229,7 +230,7 @@ export function tablePartition(root: TablePartitionRoot): TablePartition {
     root.content !== undefined
       ? boxOfWords(root.content)
       : [0, 1, 2, 3, 4, 5].map((axis) =>
-          (axis < 3 ? Math.min : Math.max)(...pages.map((slot) => slot.bounds[axis])),
+          (axis < 3 ? minOf : maxOf)(pages.map((slot) => slot.bounds[axis])),
         )
   const listed = root.meshes.map(eights)
   const totals = new Map(listed.map(([mesh, total]) => [mesh, total]))

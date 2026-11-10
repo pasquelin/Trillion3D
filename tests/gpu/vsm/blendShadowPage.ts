@@ -7,6 +7,7 @@ import { untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { pixelLuminance } from './shadowScene.ts'
 import { WIDE_SUN, penumbraCamera, penumbraScene, type Receiver } from './penumbraScene.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 type Shot = { held: boolean; pixels: number[] }
 
@@ -54,7 +55,7 @@ function difference(a: Uint8Array, b: Uint8Array): Difference {
       blend: Array.from(b.subarray(4 * at, 4 * at + 4)),
     },
     blocks: means.filter((m) => m > 2).length,
-    worstBlock: Math.max(...means),
+    worstBlock: maxOf(means),
   }
 }
 

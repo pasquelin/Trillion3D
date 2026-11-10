@@ -8,6 +8,7 @@ import { Sprite } from './sprite.ts'
 import { material } from '../material/index.ts'
 import { drawnTriangles } from '../geometry/drawn.ts'
 import type { Material } from '../material/material.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 test('object.sprite is a Sprite centred on its origin, in a see-through sprite material', () => {
   const sprite = object.sprite()
@@ -30,8 +31,8 @@ test("a sprite's quad is moved by its centre about its origin, and bounded by it
   const xs = Array.from(corner.positions).filter((_, i) => i % 3 === 0)
   const ys = Array.from(corner.positions).filter((_, i) => i % 3 === 1)
   // The picture's bottom-left corner sits on the origin: the quad spans [0, 1] on both axes.
-  assert.deepEqual([Math.min(...xs), Math.max(...xs)], [0, 1])
-  assert.deepEqual([Math.min(...ys), Math.max(...ys)], [0, 1])
+  assert.deepEqual([minOf(xs), maxOf(xs)], [0, 1])
+  assert.deepEqual([minOf(ys), maxOf(ys)], [0, 1])
   assert.equal(corner.spriteRadius, Math.SQRT2)
   assert.equal(drawnTriangles(sprite.geometry, 'triangles')!.spriteRadius, undefined)
 })

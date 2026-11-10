@@ -18,6 +18,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { hairLightLayout } from '../../hair/hairLightPass.ts'
 import { hairLightPassWgsl, hairSkyPassWgsl } from '../../hair/hairLightWgsl.ts'
 import { perLightPassWgsl } from './perLightPassWgsl.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 installGpuGlobals()
 
@@ -46,8 +47,9 @@ test('the sun, local and per-light passes bind what their text reads, under ever
       const volume = !!key.volumeShadow
       const at = `${label(key)}${key.narrow ? ' narrow' : ''} class ${tileClass}`
       const check = (what: string, text: string, entries: GPUBindGroupLayoutEntry[]) =>
-        problems.push(
-          ...layoutProblems(wgslModule(text as never), [entries]).map(
+        appendAll(
+          problems,
+          layoutProblems(wgslModule(text as never), [entries]).map(
             (line) => `${what} ${at}: ${line}`,
           ),
         )
@@ -91,8 +93,9 @@ test('the indirect pass binds what its text reads, under every feature', () => {
               capsule,
               captured,
             })
-            problems.push(
-              ...layoutProblems(wgslModule(text as never), [entries]).map(
+            appendAll(
+              problems,
+              layoutProblems(wgslModule(text as never), [entries]).map(
                 (line) =>
                   `indirect ${label(key)} class ${tileClass} bounce ${bounce} sky ${skyShadowing} capsule ${capsule}: ${line}`,
               ),
@@ -109,8 +112,9 @@ test("the strands' light and sky passes bind what their text reads, under every 
     for (const sampled of [false, true]) {
       const text = wgslModule(hairLightPassWgsl(key, sampled) as never)
       const lights = hairLayoutEntries(false, !key.profileless, false, sampled, !!key.volumeShadow)
-      problems.push(
-        ...layoutProblems(text, [lights, hair.entries]).map(
+      appendAll(
+        problems,
+        layoutProblems(text, [lights, hair.entries]).map(
           (line) => `hair light ${label(key)} sampled ${sampled}: ${line}`,
         ),
       )
@@ -118,10 +122,9 @@ test("the strands' light and sky passes bind what their text reads, under every 
   for (const cubed of [false, true]) {
     const text = wgslModule(hairSkyPassWgsl(cubed) as never)
     const sky = indirectLayoutEntries({ bounce: false, skyShadowing: false, lobes: false, cubed })
-    problems.push(
-      ...layoutProblems(text, [sky, hair.entries]).map(
-        (line) => `hair sky cubed ${cubed}: ${line}`,
-      ),
+    appendAll(
+      problems,
+      layoutProblems(text, [sky, hair.entries]).map((line) => `hair sky cubed ${cubed}: ${line}`),
     )
   }
   assert.deepEqual([...new Set(problems)], [])

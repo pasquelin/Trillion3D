@@ -3,6 +3,7 @@
 import { clamp, fract, lerp, saturate } from '../../../../../math/src/scalar/reals.ts'
 import { HEIGHT, WIDTH } from '../scene.fixture.ts'
 import { pixelOf, type Scene, type Settings } from './reference.fixture.ts'
+import { minOf } from '../../../../../math/src/sequence/lists.ts'
 
 export type Texels = number[][]
 
@@ -144,7 +145,7 @@ export function upsampleOf(
       saturate(linear(input, size, [uv[0] + (sx * 0.25) / size[0], uv[1] + (sy * 0.25) / size[1]])),
     ),
   )
-  const least = Math.min(...reads)
+  const least = minOf(reads)
   if (s.horizon.spatial) return least
   return 1 - (1 - Math.abs(least * (Math.PI / 2)) ** (s.power * 0.5)) * s.intensity
 }

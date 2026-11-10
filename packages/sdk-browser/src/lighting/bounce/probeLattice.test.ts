@@ -15,6 +15,7 @@ import { CACHE_WORDS_WGSL } from './cache/cacheWordsWgsl.ts'
 import { spCacheRead } from './screen/cacheReadWgsl.ts'
 import { spCommon } from './screen/commonWgsl.ts'
 import { ATLAS_CALLS, cellProbes } from './atlas.fixture.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 type Vec = number[]
 
@@ -59,7 +60,7 @@ function referenceLevel(origin: Vec, spacing: number) {
       const coord = coordFloat(P)
       const bottom = coord.map((v) => Math.min(Math.max((v - 0.5) * inverseFade, 0), 1))
       const top = coord.map((v) => Math.min(Math.max((size - 0.5 - v) * inverseFade, 0), 1))
-      return Math.min(...bottom, ...top) > random
+      return Math.min(minOf(bottom), minOf(top)) > random
     },
   }
 }

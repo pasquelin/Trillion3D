@@ -12,12 +12,17 @@ import type { Engine } from './engine/types.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 import { binaryOf, modelOpened, served } from '../geometry/hlod/worldRoots.fixture.ts'
 import { worldPages } from '../geometry/hlod/worldRuns.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** A queue that records what it is told. */
 function queue() {
   const told = { admitted: [] as string[] }
   const port: PageQueue = {
-    admit: (pages: readonly StreamPage[]) => void told.admitted.push(...pages.map((p) => p.url)),
+    admit: (pages: readonly StreamPage[]) =>
+      void appendAll(
+        told.admitted,
+        pages.map((p) => p.url),
+      ),
     forget() {},
     pin() {},
     unpin() {},

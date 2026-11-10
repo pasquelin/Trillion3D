@@ -1,4 +1,5 @@
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -13,7 +14,7 @@ export const mipVolumeResolution = (resolution: Vec3, mip: number): [number, num
 ]
 
 /** The mip levels the min texture of `resolution` holds when its chain goes down to one voxel. */
-export const mipCountOf = (resolution: Vec3) => Math.floor(Math.log2(Math.max(...resolution))) + 1
+export const mipCountOf = (resolution: Vec3) => Math.floor(Math.log2(maxOf(resolution))) + 1
 
 /** The mip bias of the sparse voxels' generation: the setting held to 0-10 (the texture's own count is the bound the refinement stops at). */
 export const sparseVoxelMipBias = (setting: number) => clamp(Math.trunc(setting), 0, 10)

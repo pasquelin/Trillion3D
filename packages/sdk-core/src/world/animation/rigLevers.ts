@@ -7,6 +7,7 @@ import { pointAt } from '../geometry/bounds.ts'
 import { skinStreams } from '../geometry/skin.ts'
 import { trackWidth, type Clip, type Track } from './clip.ts'
 import { length3, transformAffinePoint } from '../../../../math/src/vector/vector.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * What the clips playing on a root move, in the frame of the root's parent: per track name, the
@@ -57,27 +58,27 @@ export function rigReach(root: Object3D, clips: readonly Clip[]): RigReach {
       const e = extents.get(child)!
       most = Math.max(
         most,
-        length3(e.move[0], e.move[1], e.move[2]) + Math.max(...e.grow) * spanOf(child),
+        length3(e.move[0], e.move[1], e.move[2]) + maxOf(e.grow) * spanOf(child),
       )
     }
     spans.set(node, most)
     return most
   }
-  const radius = Math.max(...extents.get(root)!.grow) * spanOf(root)
+  const radius = maxOf(extents.get(root)!.grow) * spanOf(root)
   const levers = new Map<string, number>(),
     owners = new Map<string, Object3D>()
   for (const { tr, node, field } of targets) {
     owners.set(tr.name, node)
     let above = 1
     for (let up = node.parent; up && up !== root.parent; up = up.parent)
-      above *= Math.max(...extents.get(up)!.grow)
+      above *= maxOf(extents.get(up)!.grow)
     const span = spans.get(node)!,
       kind = field.split('.')[0]
     const lever =
       kind === 'position'
         ? above
         : kind === 'quaternion' || kind === 'rotation'
-          ? above * Math.max(...extents.get(node)!.grow) * span
+          ? above * maxOf(extents.get(node)!.grow) * span
           : kind === 'scale'
             ? above * span
             : Infinity

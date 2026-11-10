@@ -33,6 +33,7 @@ import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { reporting } from '../../kit/device/reportingDevice.ts'
 import { sceneView } from './cutScene.ts'
 import { writeHostStretches } from '../../../packages/sdk-browser/src/geometry/dag/hostStretches.fixture.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** Placements of a small pyramid, ten abreast, row behind row: the first half behind the camera,
  *  the second before it, its outer columns past the frustum's sides. */
@@ -62,7 +63,7 @@ export async function cutWholeAndSplit(pixelErrors: number[]) {
   const table = cameraCutBuffers(packed, caps)
   const binding = Math.max(
     table.visibleCap * PAGE_INFO_STRIDE,
-    ...Object.values(table.rows).map((row) => row.size),
+    maxOf(Object.values(table.rows).map((row) => row.size)),
   )
   const lying = reporting(device, binding)
   const refusal = dagDeviceRefusal(lying.limits, packed)

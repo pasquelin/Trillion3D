@@ -68,6 +68,8 @@ export function audioWorld(given: WorldGiven = {}) {
     },
     /** How many frame hooks the world runs: the audio's own once it was made. */
     hooks: () => hooks.length,
-    add: (...nodes: Object3D[]) => scene.add(...nodes),
+    add(...nodes: Object3D[]) {
+      for (const node of nodes) scene.add(node)
+    },
   }
 }

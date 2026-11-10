@@ -12,6 +12,7 @@ import { admitBeside } from '../cut/cutBuffers.ts'
 import type { DagResources } from '../resources.ts'
 import { HELD_BY_WORD } from '../frameTable.ts'
 import { createDagList, heldOpenAt } from './listCap.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** The host's table of open counts written whole into `resources`' readout (`../heldOpen.ts`): at
  *  open, and into a readout made again — made again itself first when the readout holds more slots
@@ -132,7 +133,7 @@ const cutGrowth = (
 ) =>
   pendingBuffers(resources.device, made, () => {
     adopt()
-    resources.buffers.push(...made)
+    appendAll(resources.buffers, made)
     for (const buffer of replaced) resources.buffers.splice(resources.buffers.indexOf(buffer), 1)
     return replaced
   })

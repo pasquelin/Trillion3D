@@ -13,6 +13,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { lerp } from '../../../../math/src/scalar/reals.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { unitF32 } from '../../../../math/src/vector/unitF32.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Fn = (...args: unknown[]) => any
 const program = wgslModule(STANDARD_LIGHTING_WGSL, LOBES_LIGHTING_WGSL)
@@ -94,8 +95,7 @@ test('a cloth’s surface has its reflectance masked by its amount and the grazi
   const masked = clothSurface(surface)
   ;(surface.f0 as number[]).forEach((x, k) => assert.ok(Math.abs(masked.f0[k] - 0.25 * x) < 1e-6))
   assert.ok(
-    Math.abs(masked.f90 - Math.min(Math.max(50 * Math.max(...(masked.f0 as number[])), 0), 1)) <
-      1e-6,
+    Math.abs(masked.f90 - Math.min(Math.max(50 * maxOf(masked.f0 as number[]), 0), 1)) < 1e-6,
   )
   const { clothSurface: plain } = shaderRun<Record<string, Fn>>(program, ['clothSurface'], {
     ...F32_SCOPE,

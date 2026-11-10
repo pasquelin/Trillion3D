@@ -35,7 +35,7 @@ function floatingMeshes(sdk: Sdk, bodies: FluidsScene['bodies']) {
     if (!wood) woods.set(density, (wood = sdk.material.meshStandard({ color: '#b7793f', density })))
     const parts = shape.type === 'compound' ? shape.parts : [shape]
     const [first, ...rest] = parts.map((part) => sdk.object.mesh(drawn(part), wood))
-    first.add(...rest)
+    for (const part of rest) first.add(part)
     first.position.set(...position)
     first.physics = { type: 'dynamic', shape }
     return first
@@ -101,7 +101,7 @@ export async function measureFluids({ sdkUrl, settings, captureFile, scene }: Fl
     sun.position.set(40, 60, -20)
     world.scene.add(sun, sdk.light.hemisphere({ intensity: 1.2 }))
     world.physics.water = scene.water
-    world.scene.add(...floatingMeshes(sdk, scene.bodies))
+    for (const mesh of floatingMeshes(sdk, scene.bodies)) world.scene.add(mesh)
     const flicker = standIns(sdk, world, scene)
     // Every frame flickers the fires and asks for the next one: the loop never rests.
     let ahead = 0

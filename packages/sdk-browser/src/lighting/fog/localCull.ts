@@ -14,6 +14,7 @@ import {
   type LocalFogDiagnostics,
 } from './localPrograms.ts'
 import type { LocalFogTiling } from './localTiling.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const LABEL = 'Trillion3D fog local volumes cull'
 const CULL_PASS: GPUComputePassDescriptor = { label: LABEL }
@@ -47,7 +48,7 @@ function heldGroups(device: GPUDevice, layouts: ReturnType<typeof layoutsOf>) {
         { binding: BINDING.air, resource: { buffer: lights } },
         { binding: BINDING.tiles, resource: { buffer: tiles } },
       ]
-      if (hiz) entries.push(...hizDepthBindEntries(BINDING.hiz, hiz))
+      if (hiz) appendAll(entries, hizDepthBindEntries(BINDING.hiz, hiz))
       kept.group = device.createBindGroup({ label: LABEL, layout: layouts[kind], entries })
     }
     return kept.group!

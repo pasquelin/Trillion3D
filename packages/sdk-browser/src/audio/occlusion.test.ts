@@ -91,7 +91,7 @@ test('the traces of a frame stay within the budget, the sounds due taken in turn
     sound.position.set(k, 0, -5)
     return sound
   })
-  world.add(...sounds)
+  for (const sound of sounds) world.add(sound)
   await world.settled()
   const traced = [3, 6, 9, 10]
   for (const count of traced) {

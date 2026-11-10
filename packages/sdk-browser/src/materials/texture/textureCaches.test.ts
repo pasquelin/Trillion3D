@@ -34,7 +34,7 @@ function held() {
     return new Response(served.file, { status: 200 })
   }) as typeof fetch
   const caches = createTextureCaches(createPageCache())
-  caches.add({ ranks: new Map(), metadata: manifest, base: BASE })
+  caches.add([{ ranks: new Map(), metadata: manifest, base: BASE }])
   return {
     caches,
     asked,

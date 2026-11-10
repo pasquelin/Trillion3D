@@ -217,7 +217,7 @@ function rateOf(
 /** Clip time 0, every key of `clip` and its end, in order. */
 function timesOf(clip: Clip) {
   const keys = clipKeys(clip)
-  return keys[0] > 0 ? Float64Array.of(0, ...keys) : keys
+  return keys[0] > 0 ? Float64Array.from([0, ...keys]) : keys
 }
 
 /** An Euler triple of angles (`node.rotation`), whose three turns add up. */

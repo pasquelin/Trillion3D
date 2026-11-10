@@ -12,6 +12,7 @@ import type { ExplorerSession } from '../../session/session.ts'
 import { createExplorerStreaming } from '../../scene/drive/streaming.ts'
 import { createPartitionFrame } from '../../scene/drive/partitionFrame.ts'
 import { resolveWorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 type Inputs = {
   prepared: PreparedExplorer
@@ -39,7 +40,7 @@ function partitionJoins(
       placedAgain = false,
     ) {
       holdPartitions(streamer, cells, roots)
-      prepared.worldRoots.push(...roots)
+      appendAll(prepared.worldRoots, roots)
       await primeFirstView(session, { partitions: cells }, camera, streamer, {
         streaming: resolveWorldStreaming(prepared.context),
         running: placedAgain ? followCells.running : undefined,

@@ -7,6 +7,7 @@ import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.
 import type { SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft.ts'
 import { standCharacter } from '../module.fixture.ts'
 import { addSoft, settle, softWorld } from './soft.fixture.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The human character walking east from the origin for 3 s at a soft body placed at `position`
  *  and turned by `quaternion`: each step's feet, `x, z`. */
@@ -33,7 +34,7 @@ test('the character never walks through a soft body: a volume turns it aside, a 
   const reach = HUMAN_BODY.capsuleRadius
   // A 0.5 m ball resting 2 m ahead: the capsule slides around it, never into it.
   const around = await walkInto(sphere(0.5, 16, 12), { type: 'volume' }, [2, 0.5, 0])
-  const nearest = Math.min(...around.map(([x, z]) => Math.hypot(x - 2, z)))
+  const nearest = minOf(around.map(([x, z]) => Math.hypot(x - 2, z)))
   assert.ok(nearest > 0.5 + reach - 0.05, `${nearest} m from the ball's centre`)
   assert.ok(around.at(-1)![0] > 3, 'it went on past the ball')
   // A 2 m curtain hung from its top row across the path, 2 m ahead: the capsule stops before it.
@@ -45,5 +46,5 @@ test('the character never walks through a soft body: a volume turns it aside, a 
     [2, 1.05, 0],
     curtain,
   )
-  assert.ok(Math.max(...stopped.map(([x]) => x)) < 2 - reach + 0.05, 'stopped before the cloth')
+  assert.ok(maxOf(stopped.map(([x]) => x)) < 2 - reach + 0.05, 'stopped before the cloth')
 })

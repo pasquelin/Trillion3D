@@ -34,6 +34,7 @@ import { IDENTITY_WORLD } from '../../session/host/matrixElements.ts'
 import type { worldRootPages } from './worldRootPages.ts'
 import { sphereUnion } from '../../../../math/src/geometry/sphere.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
+import { appendAll, maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The `clusters`, `groups` and `culling` hierarchy of a world-roots DAG. A group's `children` and
  *  `outputs` name clusters by rank, the rank of the hierarchy's order (`merge.rs`,
@@ -168,7 +169,7 @@ function cellTopGroups(
   for (const root of roots)
     if (!produced[root] && pages[root].url) topOf(cells[root]).alone.push(root)
   for (const { groups: top, alone } of tops.values())
-    if (top.length + alone.length < 2) kept.push(...top)
+    if (top.length + alone.length < 2) appendAll(kept, top)
     else kept.push(joined(top, alone, pages))
   return kept
 }
@@ -180,8 +181,8 @@ function joined(top: readonly ClusterGroup[], alone: readonly number[], pages: W
   for (const group of top) sphereUnion(sphere, 0, group.sphere, 0)
   for (const root of alone) sphereUnion(sphere, 0, pages[root].sphere, 0)
   return {
-    level: Math.max(0, ...top.map((group) => group.level)),
-    error: Math.max(0, ...top.map((group) => group.error)),
+    level: Math.max(0, maxOf(top.map((group) => group.level))),
+    error: Math.max(0, maxOf(top.map((group) => group.error))),
     sphere: Array.from(sphere),
     children: top.flatMap((group) => group.children),
     outputs: [...top.flatMap((group) => group.outputs), ...alone],

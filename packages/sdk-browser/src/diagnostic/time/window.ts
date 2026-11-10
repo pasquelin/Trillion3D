@@ -33,6 +33,7 @@ import { nanosecondsToMs } from './gpu/types.ts'
 import { FRAME_VERDICTS, HELD_VERDICTS, VIEW_ROLES } from '../why/names.ts'
 import { viewName } from '../why/naming.ts'
 import { appendTo } from '../../../../math/src/sequence/counts.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Rows = RowRing<Float64Array>
 
@@ -129,7 +130,7 @@ function cpuOf(ring: Rows, span: RowSpan, clockMs: number) {
   const cpu: Record<string, TimeStat> = {}
   for (const [stage, list] of values)
     cpu[WEBGPU_STAGES[stage]] = timeStat(list, clockMs * STAGE_STEPS[stage])!
-  const steps = Math.max(1, ...wordOf(ring, span, FRAME_WORD.instrumentSteps, false))
+  const steps = Math.max(1, maxOf(wordOf(ring, span, FRAME_WORD.instrumentSteps, false)))
   const own = timeStat(wordOf(ring, span, FRAME_WORD.instrumentMs, false), steps * clockMs)
   if (own) cpu.diagnostic = own
   return cpu
@@ -265,7 +266,7 @@ function gpuOf(time: TimeRecord, frames: RowSpan): GpuTimeWindow {
   const views: Record<string, TimeStat> = {}
   for (const [view, values] of into.views)
     views[besideName(view)] = timeStat(values, quantumMs * into.viewSubmissions.get(view)!)!
-  const idleSpans = Math.max(0, ...wordOf(time.frames, frames, FRAME_WORD.idleSpans, true))
+  const idleSpans = Math.max(0, maxOf(wordOf(time.frames, frames, FRAME_WORD.idleSpans, true)))
   const dropped = tallyOf(time.frames, frames, FRAME_WORD.droppedSamples)
   return {
     frame: timeStat(into.frame, quantumMs * into.submissions),

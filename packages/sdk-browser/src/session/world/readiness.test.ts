@@ -14,6 +14,7 @@ import { loadedModel, meshLinks } from './models/models.fixture.ts'
 import { Scene } from './scene.ts'
 import { awaitViewPages } from './session.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
+import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 const fail = (error: unknown) => assert.fail(String(error))
 
@@ -22,7 +23,7 @@ function steppedSession() {
   const { session } = sessionStandIn()
   const steps: string[] = []
   const at: number[] = []
-  session.camera.position.set = (...xyz: number[]) => void at.splice(0, 3, ...xyz)
+  session.camera.position.set = (...xyz: number[]) => void spliceAll(at, 0, 3, xyz)
   Object.assign(session, {
     awaitPages: async () => void steps.push(`pages at ${at}`),
     growsInPlace: () => true,

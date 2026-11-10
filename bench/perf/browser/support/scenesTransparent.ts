@@ -15,6 +15,7 @@ import { buildBlendStatics } from '../../../../packages/sdk-browser/src/blend/st
 import { xorshiftRandom } from '../../../../packages/math/src/sequence/random.ts'
 import { planReference } from '../../../oracles/browser/transparent-orders.ts'
 import { frustumExcludesBox } from '../../../../packages/math/src/geometry/frustum/box.ts'
+import { appendAll } from '../../../../packages/math/src/sequence/lists.ts'
 
 /** The reduced item this bench builds: only the fields the blend order reads (no GPU buffers),
  *  picked from the engine's item so a renamed field fails the type check, not the bench run. */
@@ -150,7 +151,7 @@ export function benchSide(side: Side) {
   const blendState: WebgpuBlendState = createWebgpuBlendState()
   // Reduced fixture, matching the pattern already used by `packages/sdk-browser/src/blend/plan/plan.test.ts`: only the
   // fields the blend order reads are populated, not a full GPU `BlendGpuItem`.
-  blendState.blendGpu.push(...(batisItems(side) as unknown as BlendGpuItem[]))
+  appendAll(blendState.blendGpu, batisItems(side) as unknown as BlendGpuItem[])
   blendState.table = {
     maxVertexWords: MOTS,
     capacity: PAGINES * CLUSTERS,

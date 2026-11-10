@@ -17,6 +17,7 @@ import { MANIFEST_IDENTITY } from '../../session/engine/pagesEngine.fixture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** A prepared session of the quad wearing `maps`, what it refused, and how to run something at the first wait of the next append. */
 async function session(maps: object) {
@@ -59,7 +60,7 @@ test('a picture that took another slot is listed again to the maps of its stack'
     const textures = rt.vis.textures!
     const stack = textures.stack.bind(textures)
     const joined: { kind: string; slot: number }[] = []
-    textures.stack = (joins) => (joined.push(...joins), stack(joins))
+    textures.stack = (joins) => (appendAll(joined, joins), stack(joins))
     map.image = twoByTwo()
     await reseatWebgpuTexture(rt, map, 'color')
     const slot = rt.vis.mapLayer.get(map)

@@ -7,6 +7,7 @@ import {
   type AtlasState,
   type ReadRequest,
 } from './atlasState.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * ONE FRAME OF THE ATLAS'S STREAMING: the meshes no placement uses freed, the GPU's answer read —
@@ -115,7 +116,7 @@ function processReady(
   const asked = state.requests.splice(0)
   for (const [k, request] of asked.entries()) {
     if (bytes >= budget.uploadBytes) {
-      state.requests.push(...asked.slice(k))
+      appendAll(state.requests, asked.slice(k))
       break
     }
     const asset = state.assets[request.asset]
@@ -131,7 +132,7 @@ function processReady(
     adds.push({ asset: request.asset, reversed: request.reversed })
     records.push({ asset: request.asset, reversed: 0 })
   }
-  records.push(...adds)
+  appendAll(records, adds)
   return adds
 }
 
@@ -163,6 +164,6 @@ export function stepAtlas(
   const order = budget.reverseOrder ? adds.slice().reverse() : adds
   for (const add of order) state.allocate(add, budget.blockBricks)
   for (const { field, reversed } of fresh) state.fetch(mipOf(field, reversed))
-  state.requests.push(...fresh)
+  appendAll(state.requests, fresh)
   return { records: once(records), added: order, refined }
 }

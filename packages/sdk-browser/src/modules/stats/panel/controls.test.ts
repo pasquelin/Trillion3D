@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { opening, whyImage, whyWindow } from '../stats.fixture.ts'
 import { choose, greyed, mounted, optionElements, optionsOf } from './mounted.fixture.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 test('the controls are one form under the summary: each a row as a summary line reads, its label left, its control right; a thin line between the groups', (t) => {
   const panel = mounted(t, false)
@@ -51,7 +52,7 @@ test('every row reads one label column, as wide as the longest label: none wraps
   const width = Number(/^(\d+)ch$/.exec(String(frame.style['--label-w']))?.[1])
   const labels = panel.byClass('t3s-line').map((line) => line.children[0].textContent)
   assert.ok(labels.includes('Measure the still pose'))
-  assert.equal(width, Math.max(...labels.map((label) => label.length)))
+  assert.equal(width, maxOf(labels.map((label) => label.length)))
   panel.stop()
 })
 

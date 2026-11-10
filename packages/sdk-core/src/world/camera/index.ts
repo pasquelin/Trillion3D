@@ -51,7 +51,7 @@ export const camera = {
    */
   array(cameras: Camera[]) {
     const rig = new Camera('perspective')
-    rig.add(...cameras)
+    for (const camera of cameras) rig.add(camera)
     return rig
   },
 }

@@ -3,6 +3,7 @@ import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { interleavedGradientNoise, rand3dPcg16 } from '../../../../math/src/wgsl/sampling.ts'
 import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { packSmallFloatDown, unpackLight, unpackSmallFloat } from '../../gpu/core/smallFloatWgsl.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * The colour spaces the temporal passes measure and store in, and the noise they dither with.
@@ -37,8 +38,7 @@ const mantissaBitsOf = (format: GPUTextureFormat) => MANTISSA_BITS[format] ?? [2
 /** The rounding step of the coarsest channel of `format`, relative to its value for a float,
  *  absolute for a normalised one: what a stochastic rounding into it moves a channel by
  *  (`ditherUnorm`, `ditherFloat`). */
-export const quantizationError = (format: GPUTextureFormat) =>
-  0.5 ** Math.min(...mantissaBitsOf(format))
+export const quantizationError = (format: GPUTextureFormat) => 0.5 ** minOf(mantissaBitsOf(format))
 /** The same, channel by channel, as a WGSL `vec3f`. */
 export const quantizationErrorsOf = (format: GPUTextureFormat) =>
   `vec3f(${mantissaBitsOf(format)

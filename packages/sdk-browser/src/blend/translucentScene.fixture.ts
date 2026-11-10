@@ -22,6 +22,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { reflectionFront } from '../lighting/reflections/frontDepth.fixture.ts'
 import { VERDICT_WORDS } from './verdict/verdictLayout.ts'
 import { NO_OVERRIDES } from '../frame/backend/state/viewOverrides.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 const buffer = () => ({ size: 0 }) as unknown as GPUBuffer
 
@@ -100,7 +101,7 @@ export function prepared() {
     buffers: { verdict },
     peekVerdict: () => undefined,
   } as never
-  blendState.visibleBlend.push(...blendState.blendGpu)
+  appendAll(blendState.visibleBlend, blendState.blendGpu)
   // The indirect arguments the draws read, as the kit's indirect draws do.
   blendState.argsBuffer = device.createBuffer({
     size: 4096,

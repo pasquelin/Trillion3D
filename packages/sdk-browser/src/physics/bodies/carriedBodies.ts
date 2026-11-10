@@ -12,7 +12,10 @@ export const carriedFrom = (
   node: Object3D,
   position: ArrayLike<number>,
   quaternion: ArrayLike<number>,
-): Carried => ({ node, last: Float64Array.of(...Array.from(position), ...Array.from(quaternion)) })
+): Carried => ({
+  node,
+  last: Float64Array.from([...Array.from(position), ...Array.from(quaternion)]),
+})
 
 /**
  * The body in slot `slot`, `carried`, driven where its node is drawn now — its dynamic ancestor

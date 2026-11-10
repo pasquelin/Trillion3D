@@ -15,6 +15,7 @@ import {
 } from '../../geometry/dag/types.ts'
 import { lcgMaskedRandom } from '../../../../math/src/sequence/seeded.fixture.ts'
 import type { PageMesh } from '../../geometry/pages/pageMesh.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const mesh = (name: string) => ({ name }) as unknown as PageMesh
 // A placement is named by the world its root and its item read: here, one per mesh.
@@ -143,7 +144,7 @@ test('the compaction keeps the table order and nothing else, on every subset', (
       }
       const built = root(pages, next() < 0.75 ? leaves : undefined)
       bases.push(packed.length)
-      packed.push(...pages)
+      appendAll(packed, pages)
       roots.push(built)
       meshes.push(source)
     }

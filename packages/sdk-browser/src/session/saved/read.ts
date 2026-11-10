@@ -291,7 +291,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     built.set(saved, o)
     wear(o, saved)
     const children = await Promise.all(saved.children.map(node))
-    if (children.length) o.add(...children)
+    for (const child of children) o.add(child)
     return o
   }
   // The `helper` marks are how the scene is worked on: they stay, as `toJSON` left them out.
@@ -304,8 +304,8 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     throw error
   }
   nameBodies(json.children, built)
-  if (before.length) scene.remove(...before)
-  if (children.length) scene.add(...children)
+  for (const child of before) scene.remove(child)
+  for (const child of children) scene.add(child)
   scene.background = json.background && new Color().setRGB(...json.background)
   scene.sky = json.sky ?? legacySky(json, skyLight) ?? null
   if (camera && json.camera) readCamera(json.camera, camera)

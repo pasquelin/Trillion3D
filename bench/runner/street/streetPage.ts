@@ -73,7 +73,10 @@ export async function probeColumns(options: StreetProbeOptions): Promise<ColumnP
     )
     // No wall within the reach: the clearance is the reach, so the street stays in the box.
     const clearances = walls.map((hits, i) =>
-      Math.min(...hits.map((wall) => wall ?? options.columns[i][2])),
+      hits.reduce<number>(
+        (least, wall) => Math.min(least, wall ?? options.columns[i][2]),
+        Infinity,
+      ),
     )
     const skies = await Promise.all(
       options.columns.map(([x, z], i) => {

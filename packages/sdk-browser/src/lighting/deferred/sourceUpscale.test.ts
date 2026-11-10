@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CONTRACT_COMPOSITIONS } from './shaders.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('a source drawn below the display is upscaled by the Catmull-Rom cubic, held to the colours a pixel can show', () => {
   const [W, H] = [8, 7]
@@ -56,12 +57,12 @@ test('a source drawn below the display is upscaled by the Catmull-Rom cubic, hel
       for (let j = Math.floor(y - 0.5) - 1; j <= Math.floor(y - 0.5) + 2; j++)
         texel(i, j).forEach((v, k) => (exact[k] += catmull(x - 0.5 - i) * catmull(y - 0.5 - j) * v))
     const got = sourceBicubic([x, y])
-    cubic = Math.max(cubic, ...got.map((v, k) => Math.abs(v - Math.max(exact[k], 0))))
+    cubic = Math.max(cubic, maxOf(got.map((v, k) => Math.abs(v - Math.max(exact[k], 0)))))
     if (n < W * H) {
       const [i, j] = [1 + (n % (W - 2)), 1 + (Math.floor(n / (W - 2)) % (H - 2))]
       centre = Math.max(
         centre,
-        ...sourceBicubic([i + 0.5, j + 0.5]).map((v, k) => Math.abs(v - texel(i, j)[k])),
+        maxOf(sourceBicubic([i + 0.5, j + 0.5]).map((v, k) => Math.abs(v - texel(i, j)[k]))),
       )
     }
   }

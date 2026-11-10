@@ -23,6 +23,7 @@ import {
 import { fitDrawDistances, type DrawDistances } from '../oracle/nodeVerdict.fixture.ts'
 import { drawDistanceAt, writeDrawDistanceAt } from '../drawDistance.ts'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 test('the groups a change touched, and the nodes above them, are fitted as a fit of every group does', () => {
   const roots = placementField(100, 5),
@@ -156,7 +157,7 @@ test('a fitted group holds a ball about its placements’ parent balls and the g
   for (const g of [1, 3, 5, 70]) {
     const { error, ball } = stored(groups.base + g),
       ranks = live(g)
-    const greatest = Math.max(...ranks.map((w) => leaf(w)[4]))
+    const greatest = maxOf(ranks.map((w) => leaf(w)[4]))
     assert.ok(error >= greatest && error <= greatest * (1 + 2 ** -11), `group ${g}: the error`)
     for (const w of ranks) {
       const [x, y, z, radius] = leaf(w)

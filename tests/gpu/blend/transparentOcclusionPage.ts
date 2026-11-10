@@ -9,6 +9,7 @@ import { poseAt } from '../../../bench/runner/trajectory/poses.ts'
 import { SDK_URL } from '../world/proofWorld.ts'
 import { openEngineWorld, proofCanvas } from '../../kit/device/renderHarness.ts'
 import { checkOcclusionAudit, emptyOcclusionTotals } from './transparentOcclusionReference.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** Frames of the bench trajectory, and how many poses spread along it are audited. */
 const TRAJECTORY_FRAMES = 9 * 60
@@ -50,7 +51,7 @@ export async function auditPoses(options: AuditOptions) {
   })
   world.setClearColor(0x2a303c)
   const occlusion = emptyOcclusionTotals()
-  const occlusionViolations = [],
+  const occlusionViolations: ReturnType<typeof checkOcclusionAudit> = [],
     frames = []
   try {
     world.setPose(poses[0])
@@ -63,7 +64,7 @@ export async function auditPoses(options: AuditOptions) {
       await world.flush()
       const rejectedBefore = occlusion.rejected
       const rejects = await world.transparentOcclusionAudit()
-      if (rejects) occlusionViolations.push(...checkOcclusionAudit(rejects, occlusion))
+      if (rejects) appendAll(occlusionViolations, checkOcclusionAudit(rejects, occlusion))
       frames.push({ transparentRejected: occlusion.rejected - rejectedBefore })
     }
   } catch (error) {

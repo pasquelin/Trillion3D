@@ -13,6 +13,7 @@ import { localeNow, sectionHead } from './sectionHead.ts'
 import type { PaneContext, PaneView } from './tabs.ts'
 import type { FrameHistory } from '../../history.ts'
 import type { PanelState } from '../build.ts'
+import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
 
 /** @internal The table's columns, each sortable: the name (the pipeline's order), then a row's
  *  figures; the trend beside them is drawn, not sorted. */
@@ -104,7 +105,7 @@ function drawTrend(
 ) {
   const pen = clearedPen(canvas, width, height)
   if (!pen) return
-  const top = Math.max(...values.filter(Number.isFinite), 1e-6)
+  const top = Math.max(maxOf(values.filter(Number.isFinite)), 1e-6)
   const step = width / TREND_SECONDS
   pen.strokeStyle = colour
   pen.lineWidth = ratio
@@ -131,7 +132,9 @@ function makeLine() {
   const trend = make('canvas', 't3x-trend')
   const cell = make('span')
   cell.append(trend)
-  element.append(make('span', 't3x-name'), ...COLUMNS.slice(1).map(() => make('span')), cell)
+  element.append(make('span', 't3x-name'))
+  for (let k = 1; k < COLUMNS.length; k++) element.append(make('span'))
+  element.append(cell)
   return element
 }
 

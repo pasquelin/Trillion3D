@@ -26,7 +26,8 @@ Layout, under `packages/math/src/`:
   rank at 0.5; mean), `search.ts`, `hermite.ts`, `uint64.ts` (two little-endian 32-bit words),
   `constants.ts`.
 - `sequence/`: `halton.ts`; `random.ts` (seeded generators, twins of Rust `random.rs`);
-  `sweep.fixture.ts` (Halton sweep and edge values for rewrite proofs).
+  `lists.ts` (a list of any length into a call without the spread: `appendAll`, `spliceAll`,
+  `maxOf`, `minOf`); `sweep.fixture.ts` (Halton sweep and edge values for rewrite proofs).
 - `batch/` and `wgsl/` (below). `index.ts` is the barrel `packages/sdk-core` re-exports, minus
   `wgsl/`.
 

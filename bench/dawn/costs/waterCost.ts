@@ -9,6 +9,7 @@ import { takeBenchLock } from '../runs/lock.ts'
 import type { run, WaterCostOptions } from '../../../tests/gpu/water/waterCostPage.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { git } from '../../../scripts/git/git-paths.ts'
+import { appendAll, maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 type Reading = Awaited<ReturnType<typeof run>>
 
@@ -106,7 +107,7 @@ try {
             options,
             pageErrors,
           )
-          errors.push(...pageErrors)
+          appendAll(errors, pageErrors)
           rows.push({
             run: repeat + 1,
             engine,
@@ -118,7 +119,7 @@ try {
           })
           if ('unavailable' in reading) errors.push(String(reading.unavailable))
           else {
-            errors.push(...reading.errors)
+            appendAll(errors, reading.errors)
             if (reading.waterPassMismatches)
               errors.push('Water pass presence differs from requested control')
             if (reading.invalidSamples) errors.push('Invalid GPU timestamp samples')
@@ -146,9 +147,9 @@ try {
   const range = (numbers: number[]) =>
     numbers.length === runs
       ? {
-          min: Math.min(...numbers),
-          max: Math.max(...numbers),
-          spread: Math.max(...numbers) - Math.min(...numbers),
+          min: minOf(numbers),
+          max: maxOf(numbers),
+          spread: maxOf(numbers) - minOf(numbers),
         }
       : null
   const spread = [1 / 16, 1 / 4, 1].flatMap((fraction) =>

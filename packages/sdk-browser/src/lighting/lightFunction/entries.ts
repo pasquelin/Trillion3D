@@ -8,6 +8,7 @@ import {
   lightFunctionScaleOf,
 } from '../../../../sdk-core/src/scene/light/lightFunction.ts'
 import { ATLAS_NUMBERS_AT, ENTRY_VEC4S } from './layout.ts'
+import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 /** Floats of an entry of the table. */
 const ENTRY_FLOATS = ENTRY_VEC4S * 4
@@ -20,9 +21,9 @@ const forward = [0, 0, 0],
   right = [0, 0, 0],
   up = [0, 0, 0]
 function axesOf(light: SceneLight) {
-  forward.splice(0, 3, ...(light.direction ?? [0, -1, 0]))
+  spliceAll(forward, 0, 3, light.direction ?? [0, -1, 0])
   if (light.right) {
-    right.splice(0, 3, ...light.right)
+    spliceAll(right, 0, 3, light.right)
   } else {
     // The scene's up, unless the light shines along it: then the scene's back.
     const tilted = Math.abs(forward[1]) > 0.9999

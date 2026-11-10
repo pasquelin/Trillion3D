@@ -8,6 +8,7 @@ import {
   RAY_TRACING_TRIANGLE_BYTES,
   RAY_TRACING_WIDTH,
 } from '../contracts/rayTracingAbi.ts'
+import { spliceAll } from '../../../math/src/sequence/lists.ts'
 
 /**
  * THE TREE OF A MESH THE COMPILER DID NOT BUILD, built where the mesh is made: the structure a ray walks (`rayTracingFile.ts`),
@@ -307,7 +308,7 @@ function opened(nodes: BinaryNode[], at: number) {
         widest = k
     }
     if (widest < 0) break
-    children.splice(widest, 1, ...nodes[children[widest]].children!)
+    spliceAll(children, widest, 1, nodes[children[widest]].children!)
   }
   return children
 }

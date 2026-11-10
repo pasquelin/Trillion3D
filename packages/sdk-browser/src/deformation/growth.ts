@@ -25,6 +25,7 @@ import { assignDeformationOutputs } from './outputs.ts'
 import { deformsAny } from './session.ts'
 import { markWebgpuLost, stopped } from '../frame/io/lost.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /**
  * The session can move what `roots` bring, the float geometries of the `pages` that read them
@@ -58,7 +59,7 @@ export function joinDeformation(
   if (deformation.ranks !== firstRank) throw new Error('DEFORMATION_RANKS')
   // Each root's pages get results of their own, a row cloned from another's included, and the
   // blocks of the tracks they can play that no root of their page list made yet.
-  rt.setup.deformationBlocks.push(...assignDeformationOutputs(added, deformation.tracks.shared))
+  appendAll(rt.setup.deformationBlocks, assignDeformationOutputs(added, deformation.tracks.shared))
   deformation.append(added)
 }
 

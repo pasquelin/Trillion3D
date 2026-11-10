@@ -12,6 +12,7 @@ import {
   CULL_PAGE_COUNT,
   CULL_SPHERE,
 } from './types.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Tree = ReturnType<typeof cullingInPlace>
 
@@ -65,7 +66,7 @@ test('the ceiling is the largest replacement error, the sphere encloses every ba
   // Each child keeps the largest error of the pages under it, never more than the root's.
   for (const child of children(tree, 0)) {
     const own = pagesUnder(tree, child).map((k) => pages[k].parentError!)
-    assert.equal(replacement(tree, child).ceil, Math.max(...own))
+    assert.equal(replacement(tree, child).ceil, maxOf(own))
   }
 })
 

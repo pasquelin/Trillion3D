@@ -10,6 +10,7 @@ import { DETAILS_STYLE } from './details/style.ts'
 import { STYLE } from './style.ts'
 import { makeStrip } from './strip.ts'
 import { buildTools, type ToolsBlock } from './tools.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** The lines of the summary block, in order, each always laid out: `still` says a still view, a
  *  dash while an image is drawn. */
@@ -154,7 +155,7 @@ function labelColumn({ labelOf }: PanelWords, rows: readonly Element[]) {
     labelOf('control.role'),
     ...rows.map((row) => row.firstElementChild?.textContent ?? ''),
   ]
-  return `${Math.max(...labels.map(columnsOf))}ch`
+  return `${maxOf(labels.map(columnsOf))}ch`
 }
 
 /** The button that opens the details window: the form's last row, the whole width. */
@@ -202,8 +203,15 @@ export function buildPanel(parent: HTMLElement, words: PanelWords): PanelParts {
   area.style.setProperty('--label-w', labelColumn(words, rows))
   const fixedBlock = make('div', 't3s-fixed')
   fixedBlock.append(
-    ...[sparkCanvas, legend, strip, keys, summary],
-    ...[tools.box, controls.measure, controls.actions, open],
+    sparkCanvas,
+    legend,
+    strip,
+    keys,
+    summary,
+    tools.box,
+    controls.measure,
+    controls.actions,
+    open,
   )
   const body = make('div', 't3s-body')
   body.append(fixedBlock)

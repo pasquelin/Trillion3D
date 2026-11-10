@@ -1,4 +1,5 @@
 import { cross2 } from '../../../../math/src/vector/vector.ts'
+import { maxOf, spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 type P = readonly [number, number]
 
@@ -47,7 +48,7 @@ export function triangulate(outline: readonly P[], holes: readonly (readonly P[]
   const rings = holes.filter((h) => h.length >= 3).map((h) => [...h])
   wind(ring, rings)
   // Stryker disable next-line all: any order bridges validly, every ring's edges being checked
-  rings.sort((a, b) => Math.max(...b.map((p) => p[0])) - Math.max(...a.map((p) => p[0])))
+  rings.sort((a, b) => maxOf(b.map((p) => p[0])) - maxOf(a.map((p) => p[0])))
   for (const hole of rings) {
     // Stryker disable next-line EqualityOperator: of two rightmost vertices, either bridges
     const m = hole.reduce((best, p, i) => (p[0] > hole[best][0] ? i : best), 0)
@@ -63,7 +64,7 @@ export function triangulate(outline: readonly P[], holes: readonly (readonly P[]
     })
     if (bridge < 0) continue
     const loop = [...hole.slice(m), ...hole.slice(0, m), from]
-    ring.splice(bridge + 1, 0, ...loop, ring[bridge])
+    spliceAll(ring, bridge + 1, 0, [...loop, ring[bridge]])
   }
   const triangles: number[] = []
   const left = ring.map((_, i) => i)

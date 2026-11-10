@@ -10,6 +10,7 @@ import { add } from '../../../packages/math/src/vector/vectorTuple.fixture.ts'
 import { slabCut } from '../../../packages/math/src/geometry/slab.ts'
 import { rayRectangle, raySphere } from './rayShapes.ts'
 import type { FamilyCase, Rgb, Shape } from './runtimeFamilyCases.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** Surfaces met in a ray before it ends: a blended one is looked through, up to this many. */
 const LAYERS = 3
@@ -54,7 +55,7 @@ export function crossings(s: Shape, o: Vec3, d: Vec3): number[] {
     const p: Vec3 = [lo[0] * k[0], lo[1] * k[1], lo[2] * k[2]],
       q: Vec3 = [ld[0] * k[0], ld[1] * k[1], ld[2] * k[2]]
     const span = new Float64Array(2)
-    if (raySphere(span, p, q, [0, 0, 0], 1)) hits.push(...span)
+    if (raySphere(span, p, q, [0, 0, 0], 1)) appendAll(hits, span)
   } else if (s.kind === 'box') {
     const span = new Float64Array([-Infinity, Infinity])
     if (
@@ -68,7 +69,7 @@ export function crossings(s: Shape, o: Vec3, d: Vec3): number[] {
         ld,
       )
     )
-      hits.push(...span)
+      appendAll(hits, span)
   } else if (s.kind === 'post' || s.kind === 'skinned') {
     // A cylinder along y, capped: sides, then the two caps.
     for (const t of quadratic(

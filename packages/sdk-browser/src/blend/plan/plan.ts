@@ -21,6 +21,7 @@ import {
   transmitBase,
   variantOf,
 } from './planCull.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The cull ranks of a pass's pipelines (`CULL_RANK`): a plan entry picks them without a test, and
  *  the rank, plus its blend mode's base (`pipelineBase`) or the transmissive items'
@@ -144,7 +145,7 @@ function splitBlendClasses(blendState: WebgpuBlendState) {
   const seeds = blendState.seeds,
     shared = new Array<number>(PLAN_PIPELINE_MASK + 1).fill(0)
   for (const entry of seeds) shared[planPipeline(entry)]++
-  const most = Math.max(...shared),
+  const most = maxOf(shared),
     main = most ? shared.indexOf(most) : -1
   const own: number[] = []
   let items = 0

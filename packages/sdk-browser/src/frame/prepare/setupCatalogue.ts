@@ -12,6 +12,7 @@ import type { WebgpuDiagnostics } from './setup.ts'
 import { withWorldRoot } from './worldRoot.ts'
 import { rootCoverOf } from './rootCover.ts'
 import { rootBlends } from '../../geometry/selection/collectBlend.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The catalogue's pages, its blended copies — one per blended root —, its request index and its
  *  root cover. */
@@ -86,7 +87,7 @@ export function pagedBlendCopiesOf(
       if (!root.mixed) break
     }
     held.set(world, copies)
-    made.push(...copies)
+    appendAll(made, copies)
   }
   return made
 }

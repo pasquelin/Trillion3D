@@ -30,6 +30,7 @@ import { sha256Hex } from '../streaming/sha256Hex.ts'
 import { served } from '../streaming/served.ts'
 import { readSidecar } from './sidecarFile.ts'
 import type { ByteMeter } from './byteMeter.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * THE VOXEL LEVELS OF A CACHE, READ INTO ITS PRIMITIVES (`voxels.bin`, `../../../../sdk-core/src/contracts/voxel.ts`).
@@ -244,7 +245,7 @@ function serveJoin(
     }
   })
   addBundle(join, { url, sha256, bytes: size, count: join.pages.length, dependencies: [] })
-  primitive.pages.push(...join.pages)
+  appendAll(primitive.pages, join.pages)
   primitive.culling = grownCulling(primitive.culling!, primitive.pages, own)
 }
 

@@ -49,6 +49,7 @@ import {
   half,
   type ContactCase,
 } from './contactShadowProgram.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 const B = DEFERRED_BINDINGS
 
@@ -59,7 +60,7 @@ export async function run(cases: ContactCase[]) {
   const compilation: string[] = []
   const compile = async (code: string) => {
     const { module, compilation: errors } = await opened.compile(code)
-    compilation.push(...errors)
+    appendAll(compilation, errors)
     return module
   }
   const module = await compile(PROGRAM)

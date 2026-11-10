@@ -7,6 +7,7 @@ import { createFrameBudget } from '../geometry/integration/frameBudget.ts'
 import { assertFresh, bareTerrain } from './terrainFrame.fixture.ts'
 import { hills } from './terrain.fixture.ts'
 import type { TerrainOptions } from './terrain.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 const side = 4 * 32 + 1
 const heights = Float32Array.from({ length: side * side }, (_, k) =>
@@ -67,7 +68,7 @@ test('a camera cut builds within the budget a frame, drawing the old levels unti
   } while (state.pending && frames < 1000)
   assert.ok(
     spent.every((ms) => ms <= 2),
-    `no frame past the budget: ${Math.max(...spent)}`,
+    `no frame past the budget: ${maxOf(spent)}`,
   )
   // The finest level of the component under the eye alone is 33 rows of vertices, four a frame.
   assert.ok(frames > 33 / 4, `spread over ${frames} frames`)

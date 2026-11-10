@@ -19,6 +19,7 @@ import { FLAG_CLUSTER_PAGE } from '../types.ts'
 import { MAX_UV_SETS } from '../../../../sdk-core/src/page/format.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { lcgFloatRandom } from '../../../../math/src/sequence/seeded.fixture.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** `code` with every decimal literal the single-precision value it names: `shaderRun` computes in
  *  doubles, and a literal written with nine digits (`wgslF32`) is no `f32` until the processor
@@ -88,11 +89,8 @@ function pool() {
     const page = data as Uint8Array
     const at = words.length
     const resident = residentGeometryPage(page)
-    words.push(
-      ...new Uint32Array(resident.buffer, resident.byteOffset, resident.byteLength / 4),
-      0,
-      0,
-    )
+    appendAll(words, new Uint32Array(resident.buffer, resident.byteOffset, resident.byteLength / 4))
+    words.push(0, 0)
     return { name, at, page }
   })
   return { words: Uint32Array.from(words), placed }

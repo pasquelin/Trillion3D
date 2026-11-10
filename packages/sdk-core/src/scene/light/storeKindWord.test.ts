@@ -28,6 +28,7 @@ import {
 import { LIGHTING_CHANNEL_COUNT } from '../../contracts/lightingChannelsAbi.ts'
 import { NO_LIGHT_SHADOW_VIEW } from './shadowedBits.ts'
 import { kindWord, rankAndFlags, LIGHT } from './store.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('a light’s kind word holds its shadowed bits as the reference gives them: 3 casting, 1 casting without the dynamic shadows or wearing a function with no slot, else 0', () => {
   const { none, static: staticBits, dynamic } = LIGHT_SHADOWED
@@ -60,11 +61,7 @@ test('the kind word’s parts each sit above the one below: the rank, the flags,
     flags.map((_, k) => LIGHT_KIND_SPAN * 2 ** k),
     'one bit a flag, above the rank',
   )
-  assert.equal(
-    2 ** LIGHT_CHANNELS_SHIFT,
-    2 * Math.max(...flags),
-    'the channels sit above the flags',
-  )
+  assert.equal(2 ** LIGHT_CHANNELS_SHIFT, 2 * maxOf(flags), 'the channels sit above the flags')
   assert.equal(LIGHT_SHADOWED_SHIFT, LIGHT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT)
   assert.equal(
     LIGHT_SHADOWED_MASK,

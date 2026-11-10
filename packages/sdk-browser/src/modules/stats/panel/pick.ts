@@ -93,7 +93,8 @@ function makeField(label: string, hint: string, ...controls: HTMLElement[]) {
   const value = make('span')
   const dash = make('span', 't3s-none', '—')
   dash.hidden = true
-  value.append(...controls, dash)
+  for (const control of controls) value.append(control)
+  value.append(dash)
   line.append(make('span', '', label), value)
   return line
 }
@@ -168,7 +169,7 @@ export function showChoices(select: HTMLSelectElement, listed: readonly Listed[]
       const group = make('optgroup')
       group.label = item.label
       if (item.hint) group.title = item.hint
-      group.append(...item.choices.map(makeOption))
+      for (const choice of item.choices) group.append(makeOption(choice))
       select.append(group)
     }
   }

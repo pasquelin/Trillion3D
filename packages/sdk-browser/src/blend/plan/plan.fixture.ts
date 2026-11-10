@@ -11,6 +11,7 @@ import { precedes } from '../paintOrder.ts'
 import { BLEND_ITEM_WORDS } from '../items.ts'
 import { createWebgpuBlendState, type BlendGpuItem } from '../state.ts'
 import { uniformStride } from '../../session/memory/pools.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** A blend state holding `items`, its statics and encoding plan built as a frame would, its uniform
  *  slots at the alignment of a device of `limits` (`prepareBlendResources`). */
@@ -19,7 +20,7 @@ export function blendSceneOf(
   limits?: { minUniformBufferOffsetAlignment?: number },
 ) {
   const blendState = createWebgpuBlendState()
-  blendState.blendGpu.push(...items)
+  appendAll(blendState.blendGpu, items)
   buildBlendStatics(blendState, uniformStride(limits))
   refreshBlendPlan(blendState)
   return blendState

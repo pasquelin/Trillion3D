@@ -8,6 +8,7 @@ import { paged, type CellRecord } from './paged.fixture.ts'
 import { placedMesh, type RowLink, type StreamedMeshes } from './rows.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
 import type { StreamPage } from '../streaming/types.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const BASE = 'https://cache.test/key/'
 
@@ -157,9 +158,9 @@ export function io(bytes: (url: string) => Uint8Array) {
     decode: decodeHere,
     decodePage: async (read, url) => readCellPage(read, url),
     failed: () => false,
-    request: (urls) => void asked.push(...urls),
-    admit: (pages) => void admitted.push(...pages),
-    forget: (urls) => void forgotten.push(...urls),
+    request: (urls) => void appendAll(asked, urls),
+    admit: (pages) => void appendAll(admitted, pages),
+    forget: (urls) => void appendAll(forgotten, urls),
     update: (rows, from, to) => updates.push([rows, from, to]),
     outgrown: () => void outgrown.count++,
     compose,

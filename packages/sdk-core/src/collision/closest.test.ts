@@ -4,6 +4,7 @@ import { closestSegmentTriangle } from './closest.ts'
 import { onSegment } from './segment.fixture.ts'
 import { lcgRandom } from '../../../math/src/sequence/random.ts'
 import { dotVector3 } from '../../../math/src/vector/vector.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 // The closed forms against a dense sampling of the segment and the triangle: the true distance is
 // never above the nearest sampled pair, and never further below it than the sampling step.
@@ -54,7 +55,7 @@ function check(segment: number[], v: number[], label: string) {
   const squared = closestSegmentTriangle(out, segment, v, 0)
   const distance = Math.sqrt(squared)
   const sampled = sampledDistance(segment, v)
-  const size = Math.max(...[...segment, ...v].map(Math.abs), 1)
+  const size = Math.max(maxOf([...segment, ...v].map(Math.abs)), 1)
   assert.ok(distance <= sampled + 1e-9, `${label}: ${distance} above sampled ${sampled}`)
   assert.ok(distance >= sampled - (3 * size) / STEPS, `${label}: ${distance} below ${sampled}`)
   assert.ok(onSegment(out.subarray(0, 3), segment), `${label}: first point off the segment`)

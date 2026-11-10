@@ -7,6 +7,7 @@ import type { AmbientOcclusionSettings } from '../../../../sdk-core/src/contract
 import { AO_QUALITY_SHAPES, AO_RANDOM_BASIS, AO_SAMPLE_SETS } from './tables.ts'
 import { cm, FOV_HALF_TAN as TAN_HALF, HEIGHT, WIDTH, type createScene } from './scene.fixture.ts'
 import { depthNormal, viewPos } from './horizon/reference.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Scene = ReturnType<typeof createScene>
 type V3 = [number, number, number]
@@ -57,7 +58,7 @@ export function setupTexel(
     const py = Math.min(Math.max(Math.floor((y + 0.5) * scale + (dy * scale) / 4), 0), HEIGHT - 1)
     return { n: unitVector(surfaceNormal(scene, px, py)), depth: depthOf(scene, px, py) }
   })
-  const farthest = Math.max(...reads.map((r) => r.depth))
+  const farthest = maxOf(reads.map((r) => r.depth))
   let total = [0.0001, 0.0001, 0.0001, 0.0001]
   for (const { n, depth } of reads) {
     const weight = saturate(1 - Math.abs(depth - farthest) * threshold)

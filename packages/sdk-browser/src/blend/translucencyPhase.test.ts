@@ -13,6 +13,7 @@ import { createWebgpuBlendState } from './state.ts'
 import { TRI_RESPONSIVE_SHIFT } from './vertexReadsWgsl.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { BLEND_SHADER } from '../gpu/core/shaderTexts.fixture.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** Every pass's bit: the filter word's passes. */
 const EVERY_PASS = poolPasses(
@@ -71,7 +72,10 @@ test('with the depth of field drawn and layers in two passes, the draws are the 
 /** A blend state of items of pass codes `passes`, each expanding ten instances, the first `responsive` of them marking. */
 function itemsOf(passes: number[], responsive = 0) {
   const blendState = createWebgpuBlendState()
-  blendState.blendGpu.push(...passes.map(() => ({ sides: 1 }) as never))
+  appendAll(
+    blendState.blendGpu,
+    passes.map(() => ({ sides: 1 }) as never),
+  )
   blendState.drawsPacked = new Uint32Array(passes.length * 4)
   passes.forEach((code, i) => {
     blendState.drawsPacked[i * 4 + 1] = 10

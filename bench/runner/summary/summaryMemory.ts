@@ -2,6 +2,7 @@ import { go, mo } from './summaryTextures.ts'
 import type { FrameMetrics } from '../../../packages/sdk-core/src/contracts/metrics.ts'
 import type { BenchReport } from '../report/types.ts'
 import { tableLines } from '../../core/table.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 const num = (v: number | null | undefined) => (typeof v === 'number' ? v : null)
 /** Labels published in the summary: beyond them, the full reading is in `measure.json`. */
@@ -36,7 +37,7 @@ export function memoire(report: BenchReport) {
         `${mo(cibles)}`,
         `${go(reste)}`,
       ])
-      details.push(...plusLourdes(series, side, m))
+      appendAll(details, plusLourdes(series, side, m))
     }
   return [
     ...tableLines(

@@ -10,6 +10,7 @@ import { keyedChildren } from './keyed.ts'
 import { localeNow } from './sectionHead.ts'
 import { STAGE_GROUP_IDS, stageColour, stageGroupOf } from './stageGroups.ts'
 import type { PaneContext, PaneView } from './tabs.ts'
+import { appendAll } from '../../../../../../math/src/sequence/lists.ts'
 
 /** A stage on the diagram: its row, its section, and its stage's name (`gpu.<stage>` →
  *  `<stage>`). */
@@ -79,7 +80,13 @@ function legendKeys(stages: readonly Stage[]) {
   const keys: string[] = []
   for (const group of STAGE_GROUP_IDS) {
     const held = stages.filter(({ stage }) => stageGroupOf(stage) === group)
-    if (held.length) keys.push(`group:${group}`, ...held.map(({ row }) => `${row.key}`))
+    if (held.length) {
+      keys.push(`group:${group}`)
+      appendAll(
+        keys,
+        held.map(({ row }) => `${row.key}`),
+      )
+    }
   }
   return keys
 }

@@ -7,6 +7,7 @@
 // counted in it. Two seeds give two different blocks with the same guarantees.
 
 import { mulberry32 } from '../../../packages/math/src/sequence/random.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The three ways a wall lays its texture coordinates out, one per wall around the block, and
  *  `per-brick`, asked for every wall at once: each cell of the bay's cut owns its four corners and
@@ -95,8 +96,8 @@ export function facadeWalls(
         h * height,
         frame.origin[2] + frame.along[2] * run,
       )
-      normals.push(...frame.normal)
-      uvs.push(...(uv ?? uvAt(layout, t, h, bayU, bayV)))
+      appendAll(normals, frame.normal)
+      appendAll(uvs, uv ?? uvAt(layout, t, h, bayU, bayV))
     }
     for (let row = 0; row < height; row++)
       for (let column = 0; column < columns; column++) {

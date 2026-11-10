@@ -12,6 +12,7 @@ import { askVisibleCap, growVisible } from './visible/visibleGrowth.ts'
 import { recutMain, recutView, type DagRuntimeState } from './runtime/runtimeState.ts'
 import type { CutTablesAt } from './uniforms.ts'
 import type { DagResources } from './resources.ts'
+import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * THE CUT'S TABLES MADE AGAIN BETWEEN TWO FRAMES, behind the readbacks in flight: its flags laid
@@ -107,10 +108,11 @@ async function remakeDagFlags(resources: DagResources, shape: FlagShape, dispose
     () => {
       const grown = flags!
       const at = resources.textures.findIndex(({ texture }) => texture === old.texture)
-      resources.textures.splice(
+      spliceAll(
+        resources.textures,
         at,
         1,
-        ...made.map(({ resource, bytes }) => ({ texture: resource, bytes })),
+        made.map(({ resource, bytes }) => ({ texture: resource, bytes })),
       )
       cutTables.flags = grown
       resources.flagShape = shape

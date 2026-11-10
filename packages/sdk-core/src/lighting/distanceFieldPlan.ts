@@ -7,6 +7,7 @@ import type { DistanceFieldMip, MeshDistanceField } from './distanceFieldFile.ts
 import { BRICK_VOXELS, gridOf, type DistanceFieldBuildSettings } from './distanceFieldGrid.ts'
 import { distanceFieldDirections } from './distanceFieldSamples.ts'
 import { sceneOf, type Scene, type Vec3 } from './distanceFieldScene.ts'
+import { maxOf, minOf } from '../../../math/src/sequence/lists.ts'
 
 /**
  * WHAT A FIELD'S BUILD STARTS FROM AND WHAT IT ENDS IN (`asset-compiler-rust/src/distance_field/build.rs`, which this follows step by
@@ -22,7 +23,7 @@ const DEFAULT_SETTINGS = /* @__PURE__ */ resolveSettings(DISTANCE_FIELD_RULES, {
 const NO_BRICK = 0xffffffff
 
 /** Whether a brick holds a surface's band: not all its voxels are the farthest inside or the farthest outside. */
-const stored = (voxels: Uint8Array) => Math.min(...voxels) < 255 && Math.max(...voxels) > 0
+const stored = (voxels: Uint8Array) => minOf(voxels) < 255 && maxOf(voxels) > 0
 
 /** What a build is given besides the triangles. `doubleSided` says the material is, `settings` the build's (the reference's by default). */
 export type BuildOptions = { doubleSided?: boolean; settings?: Partial<DistanceFieldBuildSettings> }

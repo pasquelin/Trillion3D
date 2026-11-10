@@ -1,5 +1,6 @@
 import { localFileGlobs } from './scripts/git/repository-files.ts'
 import { MATHS_FORMS, MATHS_HOME, MATHS_ORACLES } from './scripts/lint/lint-maths.ts'
+import { UNBOUNDED_SPREADS } from './scripts/lint/lint-spread.ts'
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import globals from 'globals'
@@ -19,12 +20,19 @@ export default tseslint.config(
   },
   js.configs.recommended,
   {
+    // A list spread into a call of any number of arguments (`scripts/lint/lint-spread.ts`), refused
+    // in every file. A later block that sets `no-restricted-syntax` for its own files replaces these
+    // entries there, so it lists them too.
+    files: ['**/*.{ts,mts}'],
+    rules: { 'no-restricted-syntax': ['error', ...UNBOUNDED_SPREADS] },
+  },
+  {
     // The inline forms of a formula `packages/math` holds (`scripts/lint/lint-maths.ts`), refused outside
     // it and its declared oracles. A later block that sets `no-restricted-syntax` for its own files
     // replaces these entries there, so it lists them too.
     files: ['**/*.{ts,mts}'],
     ignores: [MATHS_HOME, ...MATHS_ORACLES],
-    rules: { 'no-restricted-syntax': ['error', ...MATHS_FORMS] },
+    rules: { 'no-restricted-syntax': ['error', ...MATHS_FORMS, ...UNBOUNDED_SPREADS] },
   },
   ...tseslint.configs.recommended,
   {
@@ -65,6 +73,7 @@ export default tseslint.config(
             'A data field or a function, never an accessor: it puts the object in dictionary mode.',
         },
         ...MATHS_FORMS,
+        ...UNBOUNDED_SPREADS,
       ],
     },
   },

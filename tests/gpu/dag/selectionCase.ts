@@ -36,6 +36,7 @@ import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { DEFAULT_STREAMING_MIN_REQUESTS } from '../../../packages/sdk-core/src/contracts/streamingOptions.ts'
 import { pageResidency } from '../../../packages/sdk-browser/src/geometry/dag/readiness.fixture.ts'
 import { writeHostStretches } from '../../../packages/sdk-browser/src/geometry/dag/hostStretches.fixture.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** Slots of the open counts a case's placements hold: every count of the cases fits. */
 const HELD_SLOTS = heldOpenSlots(1 << 16)
@@ -169,7 +170,8 @@ export function bindCase(device: GPUDevice, layout: GPUBindGroupLayout, selectio
   frames.write('Row', 0, at.worldCount, at.frames.buffer, at.frames.byteOffset)
   // The stretches the session's root boxes pass writes, as no session runs here.
   writeHostStretches(frames, selection.packed.worldSources)
-  made.push(worlds, tree, frames, ...Object.values(tables))
+  made.push(worlds, tree, frames)
+  appendAll(made, Object.values(tables))
   const views = {
     worlds: worlds.view,
     // The poses the previous image drew: a case moves nothing, so they are the worlds.
