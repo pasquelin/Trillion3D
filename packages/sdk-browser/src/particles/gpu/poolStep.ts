@@ -12,7 +12,8 @@ import { MAX_STEP, type ParticlePool } from '../../../../sdk-core/src/fluids/par
 const MOST_STEPS = 64
 
 /** One step: `count` births land from ring slot `first`, the first of them birth number `born`, then
- *  live ones move `dt` s; `from` is where the emitter stood at the step before, `clock` the seconds
+ *  live ones move `dt` s; `from` is where the emitter stood at the world's previous frame for the
+ *  image's first step (`ParticlePool.stood`), where it stands for the next; `clock` the seconds
  *  stepped before it since the pool's start. */
 export type ParticleStep = {
   first: number
@@ -26,8 +27,7 @@ export type ParticleStep = {
 /** What the renderer keeps of a pool's ring between steps: its next slot and birth number, the
  *  seconds stepped, the rate's fraction owed and the share of the rate it spawns (none while the
  *  view culls it, `poolCull.ts`, else its share at the world's effects quality, `qualityShare.ts`),
- *  the restarts it was emptied at, the world's time the view last saw it, and where the emitter
- *  stood at the last step. */
+ *  the restarts it was emptied at, and the world's time the view last saw it. */
 export type PoolRing = {
   cursor: number
   born: number
@@ -36,10 +36,9 @@ export type PoolRing = {
   share: number
   restarts: number
   seen: number
-  readonly last: Float64Array
 }
 
-/** A ring at its start, the emitter at `pool`'s place. */
+/** A ring at its start. */
 export const ringOf = (pool: ParticlePool): PoolRing => ({
   cursor: 0,
   born: 0,
@@ -48,7 +47,6 @@ export const ringOf = (pool: ParticlePool): PoolRing => ({
   share: 1,
   restarts: pool.restarts,
   seen: -Infinity,
-  last: Float64Array.from(pool.origin),
 })
 
 /** Whether `pool` was restarted since `ring` last stepped it: the ring is then back at its start —
@@ -57,13 +55,12 @@ export function restarted(pool: ParticlePool, ring: PoolRing) {
   if (ring.restarts === pool.restarts) return false
   ring.cursor = ring.born = ring.clock = ring.owed = 0
   ring.restarts = pool.restarts
-  ring.last.set(pool.origin)
   return true
 }
 
 /** One step of `step.dt` seconds, written into `step`: the rate's births over it (`ring.share` of
  *  them, the fraction owed carried, at most one step's births), the bursts asked, the ring's next
- *  slots and birth numbers, the place the emitter moves from. */
+ *  slots and birth numbers. */
 function takeStep(pool: ParticlePool, ring: PoolRing, step: ParticleStep) {
   const { rate = 0, active = true } = pool.spawn
   if (active && rate > 0) {
@@ -77,8 +74,6 @@ function takeStep(pool: ParticlePool, ring: PoolRing, step: ParticleStep) {
   step.count = count
   step.born = ring.born
   step.clock = ring.clock
-  step.from.set(ring.last)
-  ring.last.set(pool.origin)
   ring.born = (ring.born + count) >>> 0
   ring.cursor = (ring.cursor + count) % pool.capacity
   ring.clock += step.dt
@@ -102,7 +97,7 @@ function skipDead(pool: ParticlePool, ring: PoolRing, step: ParticleStep) {
   ring.born = (ring.born + count) >>> 0
   ring.cursor = (ring.cursor + count) % pool.capacity
   ring.clock += skip
-  ring.last.set(pool.origin)
+  step.from.set(pool.origin)
   pool.staged = 0
   pool.liveFor = 0
   step.dt -= skip
@@ -133,6 +128,7 @@ export function planSteps(
 ) {
   step.dt = Math.min(pool.pending, MAX_STEP) + pool.ahead
   pool.pending = pool.ahead = 0
+  step.from.set(pool.stood)
   // Only time asked ahead can outlast the particles: the skip's time handed in `step.dt`.
   out.emptied = step.dt > MAX_STEP && skipDead(pool, ring, step)
   let left = step.dt,
@@ -141,6 +137,8 @@ export function planSteps(
     step.dt = left <= WHOLE_STEP ? left : MAX_STEP
     left -= step.dt
     took(takeStep(pool, ring, step))
+    // The image's next steps stand where the emitter stands.
+    step.from.set(pool.origin)
     taken++
   }
   if (left > 0) pool.ahead = left
