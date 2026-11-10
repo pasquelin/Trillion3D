@@ -48,9 +48,10 @@ test('a stroke rested: its mesh draws a static resource with its levels and its 
   const last = () => world.added.at(-1)
   assert.ok(!!last() && !!cutOf(last()).dynamic, 'drawn from its dynamic resource')
   assert.ok(!leveled(last()) && !cutOf(last()).runtime.primitive.rayTracing, 'no level, no tree')
-  // A world its page draws no frame of: it is asked one once the stroke rested.
+  // A world its page draws no frame of: its rest, one to two windows after the stroke, reads its
+  // mesh again, which asks one.
   const asked = world.asked.count
-  await sleep(QUIET_MS + 50)
+  await sleep(2 * QUIET_MS + 50)
   assert.ok(world.asked.count > asked, 'a frame asked once quiet')
   const rested = await framesUntil(world, () => !!last() && !last()!.dynamic && leveled(last()))
   assert.ok(rested, 'a static resource with its levels joined once quiet')

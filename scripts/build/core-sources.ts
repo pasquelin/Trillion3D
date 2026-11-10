@@ -186,6 +186,13 @@ const NOT_IN_CORE: readonly NotInCore[] = [
     ],
     held: [],
   },
+  {
+    // The rest of a geometry its rewrites turned dynamic, fetched with the pageWork family, whose
+    // tasks cut it, by the first one turned (`session/world/dynamic/dynamic.ts`, `wants`).
+    name: 'the rest of dynamic geometry',
+    under: ['sdk-browser/src/session/world/dynamic/dynamicSettle.js'],
+    held: [],
+  },
 ]
 
 /** Whether one of `prefixes` covers `source`. */

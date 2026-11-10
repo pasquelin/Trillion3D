@@ -19,16 +19,21 @@ at each rewrite, grown by the farthest any moved from where its page was cut (`p
 
 A geometry the world turned dynamic itself (changed on two consecutive frames) goes back to the
 static path once unchanged for the world's quiet window, half a second on its clock
-(`session/world/quietWindow.ts`, the assemblies' too) from its last upload, every rewrite read and
-uploaded (`session/world/dynamic/dynamicSettle.ts`): its meshes are read again and cut static once,
-then with their coarser levels (`session/world/cuts.ts`, `refine`), each drawing its dynamic pages
-until the static ones are resident (`session/world/contents.ts`, `handOver`) — the same triangles,
-no image without them. The dynamic path had no coarser level, no tree for the rays (so no distance
-field nor traced triangles), no run-time assembly, and its rows' `FLAG_DYNAMIC` made the temporal
-antialiasing read its pixels as animated; the static path has them all again. Its next change turns
-it dynamic at once, its stroke going on. The rest is the quiet window's timer's: no frame and no
-rewrite pays for it but one clock read a frame that uploads, and a world that draws nothing
-meanwhile rests it too. A geometry declared `usage: 'dynamic'` never rests. As the reference draws
+(`session/world/quietWindow.ts`, the assemblies' too) seen at two steps of its timer, so half a
+second to a second after its last change, every rewrite read and uploaded
+(`session/world/dynamic/dynamicSettle.ts`): its holders are told it changed, its version the same,
+and its meshes are read again and cut static once, then with their coarser levels
+(`session/world/cuts.ts`, `refine`), each drawing its dynamic pages until the static ones are
+resident (`session/world/contents.ts`, `handOver`) — the same triangles, no image without them. The
+dynamic path had no coarser level, no tree for the rays (so no distance field nor traced
+triangles), no run-time assembly, and its rows' `FLAG_DYNAMIC` made the temporal antialiasing read
+its pixels as animated; the static path has them all again. Its next change turns it dynamic at
+once, said again (`geometry-dynamic`), its stroke going on. The rest is the quiet window's timer's:
+no frame and no rewrite pays for it, and a world on the wall clock that draws nothing meanwhile
+rests it too (one on a fixed time step rests it as its frames advance its clock). Its code comes
+with the page tasks' family (`geometry/work/workCode.ts`), whose tasks cut the geometry, reached by
+the first geometry turned: the CDN core holds only the turn (`dynamic.ts`, `wants`). A geometry
+declared `usage: 'dynamic'` never rests. As the reference draws
 an edited landscape its static way again once its edits stop for a lag
 (`ALandscapeProxy::UpdateNaniteRepresentation`), and caches a primitive as static again once it
 stopped invalidating (`r.Shadow.Virtual.Cache.FramesStaticThreshold`), which the shadows do for a

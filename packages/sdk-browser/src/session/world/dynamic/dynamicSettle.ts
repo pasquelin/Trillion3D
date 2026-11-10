@@ -1,153 +1,112 @@
 /**
- * A GEOMETRY ITS REWRITES TURNED DYNAMIC GOES BACK TO THE STATIC PATH ONCE QUIET. The world turns a
- * geometry dynamic itself when it is rewritten on two frames in a row (`dynamic.ts`, `wants`): it is
- * then drawn from one level of pages whose float vertices are written in place — no coarser level, no
- * tree for the rays, so neither a distance field nor traced triangles —, apart from the run-time
- * assemblies, and read by the temporal antialiasing as a surface that moves by itself
- * (`FLAG_DYNAMIC`). Once every rewrite of it was read and uploaded (`SettleHooks.ready`), the last
- * `QUIET_MS` ago (`SettleHooks.uploaded`, `../quietWindow.ts`, the world's quiet window), and no
- * resource of it is being made, it leaves that path (`SettleHooks.settle`): the meshes drawing it
- * are read again and cut static once, then with their coarser levels (`../cuts.ts`, `refine`), each
- * drawing its dynamic resource until the static one draws with every page resident
- * (`../contents.ts`, `handOver`) — the same triangles, no image without them. Its next rewrite turns
- * it dynamic again at once (`resumes`): its stroke goes on. As the reference draws an edited
- * landscape its static way again once its edits stopped for a lag
- * (`ALandscapeProxy::UpdateNaniteRepresentation`, `landscape.Nanite.LiveRebuildOnModification`) and
- * caches a primitive as static again once it stopped invalidating
- * (`r.Shadow.Virtual.Cache.FramesStaticThreshold`). A geometry declared dynamic (`usage: 'dynamic'`)
- * is never turned, and stays so.
+ * A GEOMETRY ITS REWRITES TURNED DYNAMIC GOES BACK TO THE STATIC PATH ONCE QUIET, in the `pageWork`
+ * family (`../../../geometry/work/workCode.ts`), whose tasks cut it: the world's own code holds
+ * nothing of it but the turn (`dynamic.ts`, `wants`), which reaches it once the family landed. A
+ * geometry rewritten on two frames in a row is drawn from one level of pages whose float vertices
+ * are written in place — no coarser level, no tree for the rays, so neither a distance field nor
+ * traced triangles —, apart from the run-time assemblies, and read by the temporal antialiasing as a
+ * surface that moves by itself (`FLAG_DYNAMIC`). Once unchanged for a window (`QUIET_MS`,
+ * `../quietWindow.ts`, the world's quiet window: seen at one step of its timer, the same at the next
+ * one a window later), every rewrite of it read and uploaded and every resource of it landed
+ * (`waitOf`), it leaves that path (`step`): its holders are told it changed, its version the same
+ * (`Geometry._listeners`), and the meshes drawing it are read again and cut static once, then with
+ * their coarser levels (`../cuts.ts`, `refine`), each drawing its dynamic resource until the static
+ * one draws with every page resident (`../contents.ts`, `handOver`) — the same triangles, no image
+ * without them —; one no mesh draws any more simply leaves it. Its next rewrite turns it dynamic
+ * again at once, said again: its stroke goes on. As the reference draws an edited landscape its
+ * static way again once its edits stopped for a lag (`ALandscapeProxy::UpdateNaniteRepresentation`,
+ * `landscape.Nanite.LiveRebuildOnModification`) and caches a primitive as static again once it
+ * stopped invalidating (`r.Shadow.Virtual.Cache.FramesStaticThreshold`). A geometry declared dynamic
+ * (`usage: 'dynamic'`) is never turned, and stays so.
  *
- * The rest is the quiet window's timer's alone (`step`): no frame and no rewrite pays a thing for it
- * but the clock its uploads are stamped by, read once a frame that uploads.
+ * The rest is the quiet window's timer's alone: no frame and no rewrite pays a thing for it. It reads
+ * the geometry's resources where the world keeps them (`DynamicState.ways`), and asks no frame: its
+ * rest reads the meshes again, which asks one, and a world on a fixed time step that draws none
+ * keeps its clock, and the geometry, still.
  */
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import type { Cut } from '../cuts.ts'
-import { QUIET_MS, createQuietTimer, quietNow, type QuietTimer } from '../quietWindow.ts'
+import type { DynamicState } from './dynamic.ts'
+import { QUIET_MS, later, quietNow, type QuietTimer } from '../quietWindow.ts'
 
-/** What the rest reads and does of the world's dynamic geometry (`dynamic.ts`). */
-type SettleHooks = {
-  /** Asks the world a frame. */
-  wake?: () => void
-  /** Whether `cut`, a resource of `geometry`, holds every rewrite of it read and uploaded. */
-  ready: (geometry: Geometry, cut: Cut) => boolean
-  /** When `cut`'s last rewrite went up, its making for none, on the world's quiet clock. */
-  uploaded: (cut: Cut) => number
-  /** `geometry` leaves the dynamic path, `cuts` the resources its meshes draw. */
-  settle: (geometry: Geometry, cuts: Iterable<Cut>) => void
-}
+/** A geometry the world turned dynamic: its version when a step last saw it change, at `at` on the
+ *  world's clock. */
+type Turned = { version: number; at: number }
 
-/** A geometry the world turned dynamic: its resources being made. */
-type Turned = { making: number }
+/** What the rest holds of a world: what it reads of it (`parts`, its dynamic geometry), the
+ *  geometries it turned, and the timer that steps them on the world's clock (`later`). */
+type Rest = QuietTimer & { parts: DynamicState; turned: Map<Geometry, Turned> }
 
-/** What the rest holds (`createDynamicSettle`). */
-type SettleState = {
-  clock: (() => number) | undefined
-  hooks: SettleHooks
-  turned: Map<Geometry, Turned>
-  /** The geometries that went back to the static path: their next rewrite turns them at once. */
-  settled: WeakSet<Geometry>
-  /** The resource of each dynamic geometry by the way it is read (`dynamic.ts`, `ways`), while the
-   *  world holds it — one a later resource replaced draws no mesh —, and each one's geometry and
-   *  way, for its `forget`. */
-  cutsOf: WeakMap<Geometry, Map<string, Cut>>
-  readOf: WeakMap<Cut, { geometry: Geometry; way: string }>
-  timer: QuietTimer
-}
+/** Each world's rest, made by its first geometry turned. */
+const rests = new WeakMap<DynamicState, Rest>()
 
-/** The geometries the world turned dynamic, read on `clock` (`quietNow`), resting through `hooks`. */
-export function createDynamicSettle(clock: (() => number) | undefined, hooks: SettleHooks) {
-  const now = () => quietNow(clock)
-  const s: SettleState = {
-    ...{ clock, hooks, turned: new Map(), settled: new WeakSet() },
-    ...{ cutsOf: new WeakMap(), readOf: new WeakMap() },
-    timer: createQuietTimer(now, () => step(s, now())),
+/** The resource each read of a world's resources gave (`DynamicState.ways`), once it landed, and
+ *  the reads whose landing is watched. */
+const landed = new WeakMap<Promise<Cut | null>, Cut | null>(),
+  watched = new WeakSet<Promise<Cut | null>>()
+
+/** `geometry`, turned dynamic by its rewrites, rests once quiet. */
+export function settle(world: DynamicState, geometry: Geometry) {
+  let rest = rests.get(world)
+  if (!rest) {
+    const made: Rest = {
+      ...{ parts: world, turned: new Map(), timer: undefined, timerAt: 0 },
+      wake: () => step(made, quietNow(made)),
+    }
+    rests.set(world, (rest = made))
   }
-  const { turned, settled } = s
-  return {
-    /** `geometry` turned dynamic by its rewrites, not by its declaration: it rests once quiet. */
-    turn(geometry: Geometry) {
-      settled.delete(geometry)
-      turned.set(geometry, { making: 0 })
-      s.timer.later()
-    },
-    /** Whether `geometry` went back to the static path once: its next rewrite turns it at once. */
-    resumes: (geometry: Geometry) => settled.has(geometry),
-    /** A new resource of `geometry` is being made: its rest waits on it. */
-    making(geometry: Geometry) {
-      const held = turned.get(geometry)
-      if (held) held.making++
-    },
-    /** The resource `making` began is `cut`, read `way`, in place of the one it replaces; none when
-     *  it failed. */
-    made(geometry: Geometry, way: string, cut: Cut | null) {
-      const held = turned.get(geometry)
-      if (held?.making) held.making--
-      if (cut) hold(s, geometry, way, cut)
-    },
-    /** `cut` was let go: its geometry, turned dynamic, when no resource of it is held nor made any
-     *  more — no mesh draws it, it leaves the dynamic path at once —, else none. */
-    forget(cut: Cut) {
-      const read = s.readOf.get(cut),
-        cuts = read && s.cutsOf.get(read.geometry)
-      if (!read || cuts?.get(read.way) !== cut) return undefined
-      cuts.delete(read.way)
-      const held = turned.get(read.geometry)
-      if (!held || held.making || cuts.size) return undefined
-      turned.delete(read.geometry)
-      settled.add(read.geometry)
-      return read.geometry
-    },
-    /** The world is gone: no frame is asked any more. */
-    dispose: () => s.timer.clear(),
-  }
+  rest.turned.set(geometry, { version: geometry.version, at: quietNow(rest) })
+  later(rest)
 }
-export type DynamicSettle = ReturnType<typeof createDynamicSettle>
-
-/** `cut` is `geometry`'s resource read `way`, in place of the one it held. */
-function hold(s: SettleState, geometry: Geometry, way: string, cut: Cut) {
-  let cuts = s.cutsOf.get(geometry)
-  if (!cuts) s.cutsOf.set(geometry, (cuts = new Map()))
-  cuts.set(way, cut)
-  s.readOf.set(cut, { geometry, way })
-}
-
-/** No resource: an empty list. */
-const NONE: ReadonlyMap<string, Cut> = new Map()
 
 /**
- * The quiet window's timer fired at `t`: each geometry turned dynamic whose resources are all `ready`,
- * none being made, the last of their uploads a window ago, rests (`SettleHooks.settle`); the timer
- * waits again for each other one. A frame is asked for one that waits on an upload or a resource, or
- * on time a world on a fixed time step passes only as it draws: a frame then moves its clock
- * (`quietNow`).
+ * The quiet window's timer fired at `t`: each geometry turned dynamic unchanged since a step a window
+ * ago, waiting on nothing (`waitOf`), rests: it leaves the dynamic path — said static again, its next
+ * change turning it dynamic at once — and the meshes drawing it are read again. One rewritten since
+ * starts its window again; the timer waits again for each one that does not rest.
  */
-function step(s: SettleState, t: number) {
-  let waking = false
-  for (const [geometry, held] of s.turned) {
-    const cuts = s.cutsOf.get(geometry) ?? NONE
-    const quiet = held.making ? NaN : t - lastUpload(geometry, cuts, s.hooks)
-    if (!(quiet >= 0)) {
-      s.timer.later()
-      waking = true
-    } else if (quiet < QUIET_MS) {
-      s.timer.later(QUIET_MS - quiet)
-      waking ||= !!s.clock
-    } else {
-      s.turned.delete(geometry)
-      s.settled.add(geometry)
-      s.hooks.settle(geometry, cuts.values())
+function step(rest: Rest, t: number) {
+  const { parts: world, turned } = rest
+  for (const [geometry, held] of turned) {
+    if (geometry.version !== held.version) {
+      held.version = geometry.version
+      held.at = t
+    }
+    const quiet = t - held.at,
+      wait = quiet < QUIET_MS ? QUIET_MS - quiet : waitOf(rest, geometry)
+    if (wait >= 0) later(rest, wait)
+    else {
+      turned.delete(geometry)
+      world.dynamic.delete(geometry)
+      geometry.usage = 'static'
+      // Changed on the frame before whatever the frame: its next rewrite turns it at once.
+      world.changes.set(geometry, {
+        version: geometry.version,
+        get frame() {
+          return world.frame - 1
+        },
+      })
+      // Its meshes read again as a page's write asks, the same version: cut static.
+      geometry._listeners.emit()
     }
   }
-  if (waking) s.hooks.wake?.()
 }
 
-/** When the last rewrite of `cuts` went up (`SettleHooks.uploaded`), or NaN while one is not `ready`:
- *  read or uploaded yet. */
-function lastUpload(geometry: Geometry, cuts: ReadonlyMap<string, Cut>, hooks: SettleHooks) {
-  let last = -Infinity
-  for (const cut of cuts.values()) {
-    if (!hooks.ready(geometry, cut)) return NaN
-    last = Math.max(last, hooks.uploaded(cut))
+/** How long `geometry`, a geometry `rest` turned, waits before it may rest, -1 for none: every
+ *  resource of it the world reads landed, holding each rewrite of it read and uploaded. One not
+ *  landed yet waits a window, its landing watched: it steps the geometries again at once. */
+function waitOf(rest: Rest, geometry: Geometry) {
+  const { parts: world } = rest
+  for (const read of world.ways.get(geometry)?.values() ?? []) {
+    if (!landed.has(read)) {
+      if (!watched.has(read)) {
+        watched.add(read)
+        void read.then((cut) => (landed.set(read, cut), later(rest, 0)))
+      }
+      return QUIET_MS
+    }
+    const cut = landed.get(read)
+    if (cut && (world.dirty.has(cut) || cut.dynamic!.version !== geometry.version)) return QUIET_MS
   }
-  return last
+  return -1
 }

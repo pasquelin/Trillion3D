@@ -60,8 +60,6 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     state.seatWanted ||= seat
     invalidate()
   }
-  // A geometry its rewrites turned dynamic that waits to rest asks frames: its uploads, its clock.
-  contents.cuts.wake = invalidate
   const resolution = worldResolution(parts, reopens, apply)
   const schedule = () => parts.resolves.request()
   if (inputs.named) contents.assemblies.named = inputs.named

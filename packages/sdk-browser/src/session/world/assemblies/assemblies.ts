@@ -19,14 +19,13 @@ import { Waiting } from './waiting.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites, nodesWrittenSince } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import {
-  assemblyNow,
   changed,
   goLive,
-  later,
   newAssemblyState,
   type AssemblyState,
   type Parts,
 } from './assemblyState.ts'
+import { later, quietNow } from '../quietWindow.ts'
 import { place, quietRun, stepCell } from './stepping.ts'
 import { stepSpan } from '../residentWait.ts'
 
@@ -57,7 +56,7 @@ function join(
     mesh,
     group,
     batch,
-    at: assemblyNow(state),
+    at: quietNow(state),
     moved: false,
     cell: undefined,
     before: null,
@@ -128,7 +127,7 @@ function reseat(state: AssemblyState, mesh: Mesh) {
  *  group read once it is quiet (`reread`): under a parent that turns, all of them move each frame. */
 function moved(state: AssemblyState, node: Object3D) {
   if (!state.eligible) return
-  const t = assemblyNow(state)
+  const t = quietNow(state)
   let waiting = false
   node.traverse((child) => {
     const mesh = child as Mesh
@@ -199,7 +198,8 @@ function regroup(state: AssemblyState) {
 /** The world is gone: no frame is asked again, each merged resource is let go. */
 function dispose(state: AssemblyState) {
   state.disposed = true
-  state.timer.clear()
+  clearTimeout(state.timer)
+  state.timer = undefined
   // Each merged resource is let go: a cell's, and one a session still held when its cell undid it.
   const cells = [...state.owners.values()].map(({ cut }) => cut)
   for (const cut of [...cells, ...[...state.orphans].filter((orphan) => orphan.held)]) {
@@ -219,7 +219,7 @@ function stepAll(state: AssemblyState, session: ModelSession | undefined) {
   regroup(state)
   // Until a mesh may join, what the world names changes nothing.
   if (state.eligible) reapart(state)
-  const t = assemblyNow(state),
+  const t = quietNow(state),
     dt = stepSpan(t, state.stepped)
   state.stepped = t
   for (const group of state.unplaced) {

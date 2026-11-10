@@ -1,8 +1,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
-import { assemblyNow, newAssemblyState } from './assemblyState.ts'
-import { QUIET_MS } from '../quietWindow.ts'
+import { newAssemblyState } from './assemblyState.ts'
+import { QUIET_MS, quietNow } from '../quietWindow.ts'
 import type { Group, Joined } from './cells.ts'
 import { fakeBatch, fakeMesh } from './assemblies.fixture.ts'
 import { WAIT_ALL_MS, byPlace, place } from './stepping.ts'
@@ -93,9 +93,9 @@ test("a world on a fixed time step reads the world's clock, not the wall clock",
   let seconds = 0
   const parts = { clock: () => seconds * 1000 } as Parameters<typeof newAssemblyState>[0]
   const state = newAssemblyState(parts)
-  assert.equal(assemblyNow(state), 0)
+  assert.equal(quietNow(state), 0)
   seconds = 0.5
-  assert.equal(assemblyNow(state), QUIET_MS, "the world's half second: a quiet time")
+  assert.equal(quietNow(state), QUIET_MS, "the world's half second: a quiet time")
   const wall = newAssemblyState({} as Parameters<typeof newAssemblyState>[0])
-  assert.equal(assemblyNow(wall), 123_456, 'with no world clock, the wall clock')
+  assert.equal(quietNow(wall), 123_456, 'with no world clock, the wall clock')
 })

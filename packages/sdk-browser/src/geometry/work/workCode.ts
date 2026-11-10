@@ -20,8 +20,11 @@ import type {
  * THE PAGE TASKS' CODE, the `pageWork` family (`../../session/host/families.ts`): the worker pool,
  * the tasks the main thread runs when no worker serves, and the CPU kernels they call. The core
  * keeps the light half (`host.ts`: the counters, the admission, the stats) and loads this where
- * a task is first asked, which is already asynchronous.
+ * a task is first asked, which is already asynchronous. With them, the rest of a geometry its
+ * rewrites turned dynamic (`settle`), whose pages these tasks cut, dynamic then static once quiet.
  */
+export { settle } from '../../session/world/dynamic/dynamicSettle.ts'
+
 let admissionLimit = 1
 
 /** Bounds the pool to the admission already in force; a later call does not resize an open pool. */

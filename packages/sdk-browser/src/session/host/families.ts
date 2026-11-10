@@ -66,7 +66,9 @@ export const families = {
   /** The CPU geometry-page decoder behind the public `page.decode`, and the format's gate
    *  `page.httpSource` checks each page by: the engine itself decodes no page on the CPU (the GPU
    *  reads them in place), so only a page that asks downloads it. */
-  /** The page tasks' worker pool and the CPU kernels they run (`../../geometry/work/host.ts`), loaded by the first task. */
+  /** The page tasks' worker pool and the CPU kernels they run (`../../geometry/work/host.ts`), loaded by the first task;
+   *  and the rest of a geometry its rewrites turned dynamic, which these tasks cut
+   *  (`../../session/world/dynamic/dynamicSettle.ts`). */
   pageWork: family('page tasks', () => import('../../geometry/work/workCode.ts')),
   pageCodec: family('page decoder', async () => {
     // The decoder is the SDK module's (`wasm/decode.rs`): the chunk arrives once the module has.
