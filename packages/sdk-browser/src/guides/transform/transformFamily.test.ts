@@ -13,6 +13,10 @@ import { families } from '../../session/host/families.ts'
 import { createGuideSet } from '../guideSet.ts'
 import { createTransformControls, type TransformControlsOptions } from './transform.ts'
 
+// The guides' own code — the pass and the packing the test reads what is drawn by — is another
+// family, loaded as a frame that shows a guide loads it; the control's is not.
+await families.guides.load()
+
 /** A 400 px canvas seen by a 50° camera ten units in front of the origin, an orbit on it, and a
  *  control made there before its family arrived. */
 function earlyRig(options?: TransformControlsOptions) {
