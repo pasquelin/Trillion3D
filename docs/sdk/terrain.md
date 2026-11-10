@@ -57,7 +57,8 @@ turn or scale it as any node.
 | `surfaceAt(x, z)`                                                     | The quad under a local point, the layer dominating it and what it is made of.                         |
 | `dispose()`                                                           | Lets every component go and leaves the world.                                                         |
 
-A write outside the terrain, or with values of another length, is refused (`INVALID_TERRAIN`).
+A write outside the terrain, with values of another length, or with a height or an offset that is no
+finite number, is refused (`INVALID_TERRAIN`) and writes nothing; so are such heights at `create`.
 
 ## Painted layers
 

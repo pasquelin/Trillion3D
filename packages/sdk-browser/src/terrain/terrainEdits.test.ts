@@ -80,3 +80,20 @@ test('holes written at a border recut the component holding the quads, never its
   assert.notEqual(lists(1)[0], right[0], 'its own first quad: cut again')
   assert.deepEqual(state.held[1]!.written.slice(0, 2), Float64Array.of(32, 4))
 })
+
+test('a height or an offset that is no finite number is refused by name, nothing written', () => {
+  const options = strip(1)
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    const heights = Float32Array.from(options.heights!)
+    heights[40] = bad
+    assert.throws(() => bareTerrain({ ...options, heights }), { code: 'INVALID_TERRAIN' })
+  }
+  const { terrain } = bareTerrain(options)
+  const region = { x: 3, z: 4, width: 2, depth: 1 }
+  const before = terrain.readHeights(region)
+  for (const bad of [NaN, Infinity]) {
+    assert.throws(() => terrain.writeHeights(region, [1, bad]), { code: 'INVALID_TERRAIN' })
+    assert.throws(() => terrain.writeOffsets(region, [0, 0, bad, 0]), { code: 'INVALID_TERRAIN' })
+  }
+  assert.deepEqual(terrain.readHeights(region), before, 'nothing written')
+})

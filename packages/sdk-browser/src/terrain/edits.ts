@@ -1,4 +1,5 @@
 import {
+  checkedFinite,
   checkedRegion,
   componentRank,
   holdsComponent,
@@ -71,6 +72,7 @@ export function writeHeights(
     length: heights.length,
     stride: 1,
   })
+  checkedFinite(heights, 'heights')
   for (let j = 0; j < region.depth; j++)
     for (let i = 0; i < region.width; i++)
       own[(region.z + j) * grid.samplesX + region.x + i] = heights[j * region.width + i]
@@ -93,6 +95,7 @@ export function writeOffsets(
     length: offsets.length,
     stride: 2,
   })
+  checkedFinite(offsets, 'offsets')
   const own = (data.offsets ??= new Float32Array(2 * grid.samplesX * grid.samplesZ))
   for (let j = 0; j < region.depth; j++)
     for (let i = 0; i < region.width; i++) {
