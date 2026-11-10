@@ -10,6 +10,7 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../sdk-core/src/fluids/emitter.ts'
 import { createWebgpuParticleDraw } from './webgpuParticleDraw.ts'
+import { emptyBuffer } from './poolBuffers.ts'
 import { PLAIN_LOOK } from '../../gpu/core/engineShaders.particles.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
 import { askParticles, encodeParticles } from './webgpuParticleFrame.ts'
@@ -80,7 +81,12 @@ const frame = (encoder: GPUCommandEncoder) => ({
 test('WebGPU: one pass, fire then the nearer smoke, each with its blend; none without particles', async () => {
   const gpu = fakeDevice(),
     pools = scene()
-  const draw = createWebgpuParticleDraw(gpu.device, kept, (e) => assert.fail(`${e}`))
+  const draw = createWebgpuParticleDraw(
+    gpu.device,
+    kept,
+    (e) => assert.fail(`${e}`),
+    emptyBuffer(gpu.device),
+  )
   const { encoder, log, attached } = renderRecorder()
   assert.equal(draw.draw([], frame(encoder)) + draw.draw([pools[2]], frame(encoder)), 0)
   assert.deepEqual(log(), [], 'no particle alive: no pass, no pixel')
@@ -111,7 +117,12 @@ test('WebGPU: one pass, fire then the nearer smoke, each with its blend; none wi
 test('WebGPU: a pass of the depth of field draws the pools of that pass alone', async () => {
   const gpu = fakeDevice(),
     pools = scene({ translucencyPass: 'beforeDepthOfField' })
-  const draw = createWebgpuParticleDraw(gpu.device, kept, (e) => assert.fail(`${e}`))
+  const draw = createWebgpuParticleDraw(
+    gpu.device,
+    kept,
+    (e) => assert.fail(`${e}`),
+    emptyBuffer(gpu.device),
+  )
   draw.draw(pools, frame(fakeDevice().device.createCommandEncoder()))
   await tick()
   // The fire is drawn before the depth of field, the smoke (the default pass) after it.
@@ -130,7 +141,12 @@ test('WebGPU: a pass of the depth of field draws the pools of that pass alone', 
 test('WebGPU: the routed draw is asked off the frame, and the image that routes finds it compiled', async () => {
   const gpu = gatedDevice(),
     pools = scene()
-  const draw = createWebgpuParticleDraw(gpu.device, kept, (e) => assert.fail(`${e}`))
+  const draw = createWebgpuParticleDraw(
+    gpu.device,
+    kept,
+    (e) => assert.fail(`${e}`),
+    emptyBuffer(gpu.device),
+  )
   await gpu.land()
   const routedMade = () =>
     gpu.renderPipelines.filter(({ fragment }) => fragment!.entryPoint === 'fsRouted')
@@ -151,7 +167,13 @@ test('WebGPU: the project switch picks the draw’s text once: none of the plane
   const codes = async (clipping?: 'pixel' | 'distance') => {
     const gpu = gatedDevice(),
       pools = scene()
-    const draw = createWebgpuParticleDraw(gpu.device, kept, (e) => assert.fail(`${e}`), clipping)
+    const draw = createWebgpuParticleDraw(
+      gpu.device,
+      kept,
+      (e) => assert.fail(`${e}`),
+      emptyBuffer(gpu.device),
+      clipping,
+    )
     draw.draw(pools, { ...frame(gpu.device.createCommandEncoder()), clipPlane: [0, 0, 1, 0] })
     await gpu.land()
     await gpu.land()

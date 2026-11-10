@@ -137,10 +137,11 @@ export class ParticlePool {
     if (orientation) readPlace(this.orientation, orientation)
   }
 
-  /** Asks `count` births at the next step, as many as its births have room for; returns those
-   *  taken, the rest counted in `dropped`. */
+  /** Asks `count` births at the next step, as many as its births have room for — none while it is
+   *  `refused` or `cleared` —; returns those taken, the rest counted in `dropped`. */
   birth(count: number) {
-    const taken = this.refused ? 0 : Math.min(count, this.emitPerFrame - this.staged)
+    const taken =
+      this.refused || this.cleared ? 0 : Math.min(count, this.emitPerFrame - this.staged)
     this.dropped += count - taken
     if (taken <= 0) return 0
     this.staged += taken
@@ -149,16 +150,24 @@ export class ParticlePool {
     return taken
   }
 
-  /** Whether the next image steps it: time asked ahead, or, unless `paused`, a birth asked, a
-   *  particle still alive or a rate that spawns. A pool that does not move neither dispatches nor
-   *  keeps the image from being held. */
+  /** Whether the next image steps it: unless it is `cleared`, time asked ahead, or, unless its
+   *  clock stands, a birth asked, a particle still alive or a rate that spawns. A pool that does not
+   *  move neither dispatches nor keeps the image from being held. */
   get moving() {
     const { active, rate = 0 } = this.spawn,
       spawns = active !== false && rate > 0 && !this.culled
     return (
       !this.refused &&
+      !this.cleared &&
       (this.ahead > 0 || (!this.stands && (this.staged > 0 || this.liveFor > 0 || spawns)))
     )
+  }
+
+  /** Whether the view culls it to clear (`'asleepAndClear'`, the default reaction): emptied, its
+   *  state on the device given back as Niagara frees a culled instance's data, nothing born nor
+   *  stepped until the view wakes it, its warm-up asked again then. */
+  get cleared() {
+    return this.culled && (this.spawn.cull?.reaction ?? 'asleepAndClear') === 'asleepAndClear'
   }
 
   /** Whether its clock stands: `paused`, a time scale of 0, or culled to `'pause'`. */

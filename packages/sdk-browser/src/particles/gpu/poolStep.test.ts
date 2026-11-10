@@ -171,6 +171,31 @@ test('time ahead past what anything lives is skipped: its births counted, its cl
   assert.equal(young.planned.emptied, false)
 })
 
+test('time skipped ahead numbers its births as its steps would, each step’s room capping them', () => {
+  for (const spec of [
+    { capacity: 4096, emitPerFrame: 4, rate: 600, lifetime: 1 },
+    { capacity: 4096, emitPerFrame: 4, rate: 61, lifetime: 1 },
+    { capacity: 4096, rate: 7.5, lifetime: 1 },
+  ]) {
+    const skipped = stepping(spec),
+      stepped = stepping(spec)
+    skipped.emitter.burst(3)
+    stepped.emitter.burst(3)
+    skipped.emitter.advance(30)
+    skipped.image()
+    assert.equal(skipped.planned.emptied, true, 'skipped')
+    for (let i = 0; i < 30; i++) {
+      stepped.emitter.advance(1)
+      stepped.image()
+      assert.equal(stepped.planned.emptied, false, 'stepped')
+    }
+    const counts = ({ ring, pool }: typeof skipped) => [ring.born, ring.cursor, pool.emitted]
+    if (spec.emitPerFrame) assert.deepEqual(counts(skipped), counts(stepped), JSON.stringify(spec))
+    // Below the room, the fraction carried over 450 steps rounds alike within one birth.
+    else assert.ok(Math.abs(skipped.ring.born - stepped.ring.born) <= 1, JSON.stringify(spec))
+  }
+})
+
 test('a restart numbers the births from 0 again: the same steps replay the same effect', () => {
   const { emitter, pool, image } = stepping({ capacity: 64, rate: 20, lifetime: 2, warmup: 0.5 })
   const first = image(1 / 60)

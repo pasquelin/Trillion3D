@@ -82,17 +82,47 @@ function takeStep(pool: ParticlePool, ring: PoolRing, step: ParticleStep) {
   return step
 }
 
-/** Skips the first of the `step.dt` seconds asked ahead that leave nothing alive at their end —
- *  every particle alive now dies in them, and so does every one born in them —, counting their
- *  births and clock without a step; `step.dt` is left with the seconds still to step. Whether it
- *  skipped any: the pool's window is then to be emptied on the GPU. */
+/** The births `steps` whole steps of the rate take after the bursts staged, as `takeStep` numbers
+ *  them one by one: the fraction owed carried, at most `emitPerFrame` a step — the first's beside
+ *  the bursts, the rest of its room's dropped —, `ring.owed` left as they leave it. Their count, the
+ *  bursts' among them. */
+function skippedBirths(pool: ParticlePool, ring: PoolRing, steps: number) {
+  const { rate = 0, active = true } = pool.spawn,
+    most = pool.emitPerFrame,
+    each = rate * ring.share * MAX_STEP
+  if (!active || !(each > 0)) return pool.staged
+  let owed = ring.owed + each
+  const first = Math.min(Math.floor(owed), most),
+    beside = Math.min(first, most - pool.staged)
+  owed = Math.min(owed - first, 1)
+  pool.dropped += first - beside
+  let count = pool.staged + beside
+  // A step's room or past it, the room takes each step's, the fraction owed held at one; below
+  // it, the fraction carries whole, a sum within a rounding of a whole number that number.
+  const rest = steps - 1
+  if (each >= most) {
+    count += rest * most
+    owed = Math.min(owed + rest * (each - most), 1)
+  } else {
+    const total = owed + rest * each,
+      whole = Math.floor(total + 1e-9)
+    count += whole
+    owed = Math.max(total - whole, 0)
+  }
+  ring.owed = owed
+  return count
+}
+
+/** Skips the whole steps of the first of the `step.dt` seconds asked ahead that leave nothing
+ *  alive at their end — every particle alive now dies in them, and so does every one born in them
+ *  —, their births numbered as their steps would (`skippedBirths`) and their clock run without a
+ *  step; `step.dt` is left with the seconds still to step, cut where stepping them all would cut
+ *  them. Whether it skipped any: the pool's window is then to be emptied on the GPU. */
 function skipDead(pool: ParticlePool, ring: PoolRing, step: ParticleStep) {
-  const skip = step.dt - pool.spawn.lifetimeMost - MAX_STEP
-  if (!(skip > pool.liveFor)) return false
-  const { rate = 0, active = true } = pool.spawn
-  const owed = ring.owed + (active ? rate * ring.share * skip : 0),
-    count = Math.floor(owed) + pool.staged
-  ring.owed = owed % 1
+  const steps = Math.floor((step.dt - pool.spawn.lifetimeMost - MAX_STEP) / MAX_STEP + 1e-9),
+    skip = steps * MAX_STEP
+  if (!(steps > 0 && skip > pool.liveFor)) return false
+  const count = skippedBirths(pool, ring, steps)
   pool.emitted += count - pool.staged
   ring.born = (ring.born + count) >>> 0
   ring.cursor = (ring.cursor + count) % pool.capacity

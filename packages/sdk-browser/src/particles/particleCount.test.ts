@@ -93,6 +93,58 @@ test('WebGPU: the count comes back once the image is submitted; one taken before
   assert.equal(pools[0].alive, 0, 'its window emptied: none alive')
 })
 
+/** A counted burst of ten particles living a tenth of a second on the fake device, its programs
+ *  landed and its first count asked; `frame()` steps an image, `staged(n)` writes `n` as every
+ *  staging buffer's first count, what the GPU would leave there. */
+async function burst() {
+  const gpu = fakeDevice()
+  const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
+  const emitter = new ParticleEmitter({ capacity: 64, lifetime: 0.1 }),
+    { pool } = emitter
+  pool.counted = true
+  emitter.burst(10)
+  const frame = () => {
+    pool.advance(1 / 60)
+    particles.run([pool], gpu.device.createCommandEncoder())
+  }
+  for (let i = 0; i < 4; i++, await tick()) frame()
+  const staged = (n: number) => {
+    for (const staging of gpu.buffers.filter(
+      ({ usage, label }) => usage & 1 && label?.endsWith('counts'),
+    ))
+      new Uint32Array(staging.data.buffer)[0] = n
+  }
+  return { gpu, particles, emitter, pool, frame, staged }
+}
+
+test('WebGPU: a count taken before time skipped ahead emptied the window is no one’s', async () => {
+  const { particles, emitter, pool, frame, staged } = await burst()
+  staged(42)
+  pool.counted = false
+  emitter.advance(30)
+  frame()
+  particles.submitted()
+  for (let i = 0; i < 3; i++) await tick()
+  assert.equal(pool.alive, 0, 'emptied: none alive')
+})
+
+test('WebGPU: a pool whose particles all died in images it could not count counts none', async () => {
+  const { gpu, particles, pool, frame, staged } = await burst()
+  const copies = () => gpu.commands.filter((name) => name === 'copy').length
+  // Every readback in flight, counting the particles alive, none landing yet: the images after
+  // them count nothing, their particles dying.
+  for (let i = 0; i < 3; i++) {
+    frame()
+    particles.submitted()
+  }
+  const counted = copies()
+  staged(42)
+  for (let i = 0; i < 12; i++) frame()
+  assert.deepEqual([pool.moving, copies()], [false, counted], 'every particle dead, uncounted')
+  for (let i = 0; i < 3; i++) await tick()
+  assert.equal(pool.alive, 0, 'none alive, whatever the counts of before')
+})
+
 test('WebGPU: an effect made past its culling distance is culled before its first step', async () => {
   const gpu = fakeDevice()
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))

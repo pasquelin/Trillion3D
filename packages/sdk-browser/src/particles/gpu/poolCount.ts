@@ -22,17 +22,29 @@ import type { StepSlots } from './stepSlots.ts'
 /** Count readbacks in flight at once: one an image, a few images late, never a wait. */
 const IN_FLIGHT = 3
 
-/** The counted pools of an image, kept from image to image: each one, its state, the restarts it
- *  stood at, and its last step's slot. */
-type Counted = { pools: ParticlePool[]; states: PoolState[]; restarts: number[]; slots: number[] }
+/** The counted pools of an image, kept from image to image: each one, its state, the restarts and
+ *  the state's epoch it stood at (`PoolState.epoch`), and its last step's slot. */
+type Counted = {
+  pools: ParticlePool[]
+  states: PoolState[]
+  restarts: number[]
+  epochs: number[]
+  slots: number[]
+}
 
-const counted = (): Counted => ({ pools: [], states: [], restarts: [], slots: [] })
+const counted = (): Counted => ({ pools: [], states: [], restarts: [], epochs: [], slots: [] })
+
+/** Whether the count of the `at`th pool of `read` is still its pool's: neither restarted nor known
+ *  to hold no live particle since (`PoolState.epoch`). */
+const current = (read: Counted, at: number) =>
+  read.pools[at].restarts === read.restarts[at] && read.states[at].epoch === read.epochs[at]
 
 /**
  * The pools' counts on `device`: `take` lists a counted pool stepped this image, its last step at
  * `slot`, and gives its word; `encode` runs the image's counts in `computing` after its steps;
  * `copy` clears nothing, copies the counts to a staging buffer once the pass ended, and `submitted`
- * maps it: each pool's `alive` comes back, unless it was emptied since (a restart). The pipeline
+ * maps it: each pool's `alive` comes back, unless it was restarted since, or known to hold no live
+ * particle (its window emptied, every particle dead, its state given back). The pipeline
  * compiles in the background; until it lands nothing is counted.
  */
 export function createPoolCounts(
@@ -68,7 +80,7 @@ export function createPoolCounts(
       const read = lists[tag],
         values = new Uint32Array(mapped)
       for (let at = 0; at < read.pools.length; at++)
-        if (read.pools[at].restarts === read.restarts[at]) read.pools[at].alive = values[at]
+        if (current(read, at)) read.pools[at].alive = values[at]
     },
   )
   const now = () => lists[list]
@@ -78,7 +90,7 @@ export function createPoolCounts(
     /** Starts the image's list. */
     begin() {
       const l = now()
-      l.pools.length = l.states.length = l.restarts.length = l.slots.length = 0
+      l.pools.length = l.states.length = l.restarts.length = l.epochs.length = l.slots.length = 0
     },
     /** Lists `pool`, its state `kept` and its last step's `slot`; returns its word. */
     take(pool: ParticlePool, kept: PoolState, slot: number) {
@@ -86,6 +98,7 @@ export function createPoolCounts(
       l.pools.push(pool)
       l.states.push(kept)
       l.restarts.push(pool.restarts)
+      l.epochs.push(kept.epoch)
       l.slots.push(slot)
       return l.pools.length - 1
     },

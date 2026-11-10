@@ -3,14 +3,21 @@ import { createStepPipelines, stepLayouts } from './particleStep.ts'
 import { createPoolStates } from './poolStates.ts'
 import { createWebgpuParticleDraw } from './webgpuParticleDraw.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
-import { bindsState, emptyBuffer, emptyWindow, freeState, makeState } from './poolBuffers.ts'
+import {
+  bindsState,
+  emptyBuffer,
+  emptyWindow,
+  freeState,
+  makeState,
+  uncounted,
+} from './poolBuffers.ts'
 import { createPoolCounts } from './poolCount.ts'
-import { cullPool, cullView, seeView } from './poolCull.ts'
+import { cullPool, cullUnheld, cullView, seeView } from './poolCull.ts'
 import { rateShare, sharesHold } from './qualityShare.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
-import { stepGroups, type PoolState, type PoolBuffers } from './poolModules.ts'
+import { refreshModules, stepGroups, type PoolState, type PoolBuffers } from './poolModules.ts'
 import { createStepSlots } from './stepSlots.ts'
 import { clearStepped, encodeSteps, steppedPools } from './stepEncode.ts'
 import { restarted } from './poolStep.ts'
@@ -52,8 +59,9 @@ type ImageScope = {
  * a workgroup, sit in a buffer of their own; its window dispatch in another, bound writable by
  * `bound` alone, so no dispatch reads its arguments from a buffer it writes. A pool restarted, or
  * whose time ahead skipped what leaves nothing alive, has its window emptied by the queue first. A
- * pool's state is one storage buffer made the first time it moves, as large as the device binds:
- * a pool past it is refused by name (`PARTICLE_CAPACITY`), told once. The births are drawn on the
+ * pool's state is one storage buffer made the first time it moves, as large as the device binds —
+ * a pool past it is refused by name (`PARTICLE_CAPACITY`), told once —, none while the view culls
+ * it to clear (`ParticlePool.cleared`), given back then. The births are drawn on the
  * GPU from their numbers: the processor writes the steps' words alone, and the modules' words when
  * the page changed them (`poolModules.ts`). The pipelines compile in the background; until a
  * pool's arrive it is not taken, so its births and its time ahead wait. `fail` hears a pipeline
@@ -68,13 +76,14 @@ export function createWebgpuParticles(
   const layouts = stepLayouts(device)
   const most = storageBufferCap(device.limits),
     told = new WeakSet<ParticlePool>()
-  const slots = createStepSlots(device)
-  const buffers: PoolBuffers = { device, ...layouts, empty: emptyBuffer(device), slots }
+  const slots = createStepSlots(device),
+    empty = emptyBuffer(device)
+  const buffers: PoolBuffers = { device, ...layouts, empty, slots }
   const made = createPoolStates<PoolState>(
     (pool) => makeState(device, pool),
     (kept) => (freeState(kept), drawn.forget(kept)),
   )
-  const drawn = createWebgpuParticleDraw(device, made.peek, fail, clipping)
+  const drawn = createWebgpuParticleDraw(device, made.peek, fail, empty, clipping)
   const counts = createPoolCounts(device, slots, fail),
     pipelines = createStepPipelines(device, layouts, fail),
     stepped = steppedPools(),
@@ -106,17 +115,31 @@ export function createWebgpuParticles(
       drawn.dispose()
       slots.dispose()
       counts.dispose()
+      empty.destroy()
     },
   }
 }
 
-/** `pool`'s state `kept` before its steps: culled or woken from the image's view, its rate's share
- *  at the world's effects quality taken, its window emptied at a restart — whether or not it steps:
- *  none of it is drawn again. */
-function readyPool(scope: ImageScope, pool: ParticlePool, kept: PoolState) {
+/** `pool` readied for the image before its steps, stepped or not, `kept` its state where it has
+ *  one: culled or woken from the image's view — one with none culled before one is made, so an
+ *  effect culled from its birth holds no buffer —, its rate's share at the world's effects quality
+ *  taken, its window emptied at a restart, its modules brought to the page's last change; its state
+ *  given back where the view culls it to clear (`ParticlePool.cleared`), as Niagara frees a culled
+ *  instance's data. Returns the state it still holds. */
+function readyPool(scope: ImageScope, pool: ParticlePool, kept: PoolState | undefined) {
+  if (!kept) {
+    if (scope.seeing) cullUnheld(pool, scope.view)
+    return undefined
+  }
   if (scope.seeing) cullPool(pool, kept.ring, scope.view)
   else kept.ring.share = rateShare(pool)
+  if (pool.cleared) {
+    uncounted(pool, kept)
+    scope.made.drop(pool)
+    return undefined
+  }
   if (restarted(pool, kept.ring)) emptyWindow(scope.buffers.device, pool, kept)
+  return refreshModules(scope.buffers, kept, pool)
 }
 
 /** The image's steps of `pools` in `encoder`, seen by `seen`: each pool readied, its picture brought
@@ -137,8 +160,7 @@ function stepImage(
   scope.depth.see(seen)
   const bound = scope.pipelines.bound()
   for (const pool of pools) {
-    const kept = made.peek(pool)
-    if (kept) readyPool(scope, pool, kept)
+    const kept = readyPool(scope, pool, made.peek(pool))
     // A picture's levels are drawn by passes of their own, ahead of the step's and the draw's.
     if (kept && (pool.spawn.flipbook || kept.pictureOf)) drawn.picture(pool, kept, encoder)
     // Until `bound` lands, every pool's births and time wait.

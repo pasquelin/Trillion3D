@@ -5,9 +5,9 @@ const moving = (pool: ParticlePool) => pool.moving
 export const anyMoving = (pools?: readonly ParticlePool[]) => !!pools?.some(moving)
 
 /**
- * Each pool's GPU state: `of` makes a pool's state the first time it moves, `keep` gives back,
- * once per image, the state of every pool the world let go of, and `dispose` all of them. Nothing
- * is allocated while the world's pools stay the same.
+ * Each pool's GPU state: `of` makes a pool's state the first time it moves, `drop` gives one back,
+ * `keep` gives back, once per image, the state of every pool the world let go of, and `dispose` all
+ * of them. Nothing is allocated while the world's pools stay the same.
  */
 export function createPoolStates<State>(
   make: (pool: ParticlePool) => State,
@@ -29,6 +29,13 @@ export function createPoolStates<State>(
     },
     /** A pool's state if it was made: a pool that never moved has none, and nothing to draw. */
     peek: (pool: ParticlePool) => made.get(pool),
+    /** Gives `pool`'s state back where it has one: its next move makes another. */
+    drop(pool: ParticlePool) {
+      const state = made.get(pool)
+      if (!state) return
+      free(state)
+      made.delete(pool)
+    },
     /** Frees the state of every pool not among `pools`, the world's on this image. */
     keep(pools: readonly ParticlePool[]) {
       let held = 0
