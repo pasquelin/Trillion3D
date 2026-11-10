@@ -22,7 +22,7 @@
  * The rest is the quiet window's timer's alone: no frame and no rewrite pays a thing for it. It reads
  * the geometry's resources where the world keeps them (`DynamicState.ways`), and asks no frame: its
  * rest reads the meshes again, which asks one, and a world on a fixed time step that draws none
- * keeps its clock, and the geometry, still.
+ * keeps its clock, and the geometry, still. It stops with its world (`DynamicState.stop`).
  */
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import type { Cut } from '../cuts.ts'
@@ -45,8 +45,10 @@ const rests = new WeakMap<DynamicState, Rest>()
 const landed = new WeakMap<Promise<Cut | null>, Cut | null>(),
   watched = new WeakSet<Promise<Cut | null>>()
 
-/** `geometry`, turned dynamic by its rewrites, rests once quiet. */
+/** `geometry`, turned dynamic by its rewrites, rests once quiet; nothing once its world is gone —
+ *  the family reached after it. */
 export function settle(world: DynamicState, geometry: Geometry) {
+  if (world.disposed) return
   let rest = rests.get(world)
   if (!rest) {
     const made: Rest = {
@@ -54,6 +56,8 @@ export function settle(world: DynamicState, geometry: Geometry) {
       wake: () => step(made, quietNow(made)),
     }
     rests.set(world, (rest = made))
+    // The world gone, its rest stops: nothing of it is stepped again.
+    world.stop = () => clearTimeout(made.timer)
   }
   rest.turned.set(geometry, { version: geometry.version, at: quietNow(rest) })
   later(rest)
@@ -101,7 +105,10 @@ function waitOf(rest: Rest, geometry: Geometry) {
     if (!landed.has(read)) {
       if (!watched.has(read)) {
         watched.add(read)
-        void read.then((cut) => (landed.set(read, cut), later(rest, 0)))
+        void read.then((cut) => {
+          landed.set(read, cut)
+          if (!world.disposed) later(rest, 0)
+        })
       }
       return QUIET_MS
     }
