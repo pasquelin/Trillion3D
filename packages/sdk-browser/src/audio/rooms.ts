@@ -1,6 +1,6 @@
 import type { AudioVolume } from '../../../sdk-core/src/world/object/audioVolume.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
-import { length3 } from '../../../math/src/vector/vector.ts'
+import { lengthVector3 } from '../../../math/src/vector/vector.ts'
 import { EDGE, MAX_FILTER, REVERB, ZONE, read } from './defaults.ts'
 import { ReverbUnit } from './reverb.ts'
 
@@ -69,8 +69,7 @@ export class Rooms {
   private read(volume: AudioVolume, room: Room) {
     const m = volume.worldMatrix
     invertMatrix4(room.inverse, m)
-    for (let axis = 0; axis < 3; axis++)
-      room.sizes[axis] = length3(m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2])
+    for (let axis = 0; axis < 3; axis++) room.sizes[axis] = lengthVector3(m, axis * 4)
     room.version = volume._worldVersion
     room.unit?.configure(volume.reverb, room.sizes)
   }

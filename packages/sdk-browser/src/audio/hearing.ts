@@ -4,7 +4,7 @@ import type { SoundAttenuation } from '../../../sdk-core/src/world/object/soundS
 import { ATTENUATION as D, MAX_FILTER, read } from './defaults.ts'
 import { clamp, lerp } from '../../../math/src/scalar/reals.ts'
 import { RAD2DEG } from '../../../math/src/constants.ts'
-import { length3 } from '../../../math/src/vector/vector.ts'
+import { length3, lengthVector3 } from '../../../math/src/vector/vector.ts'
 import { airCutoff, dopplerPitch, focusFactor, reverbWet, shapeGain } from './attenuation.ts'
 import type { Rooms, Walls } from './rooms.ts'
 import { GLIDE, type Voice } from './voice.ts'
@@ -44,7 +44,7 @@ export const createEars = (): Ears => ({
 
 /** The unit column `at` (0, 4, 8) of `m` into `out`. */
 function axis(out: Float64Array, m: ArrayLike<number>, at: number) {
-  const length = length3(m[at], m[at + 1], m[at + 2]) || 1
+  const length = lengthVector3(m, at) || 1
   out[0] = m[at] / length
   out[1] = m[at + 1] / length
   out[2] = m[at + 2] / length

@@ -33,11 +33,7 @@ export function dotScalar3(ax: number, ay: number, az: number, bx: number, by: n
 /** The largest of the `length3` lengths of the three axes (the columns) of the column-major
  *  matrix read at `at`: the scale a radius is carried by. */
 export function largestAxisScale(m: ArrayLike<number>, at = 0) {
-  return Math.max(
-    length3(m[at], m[at + 1], m[at + 2]),
-    length3(m[at + 4], m[at + 5], m[at + 6]),
-    length3(m[at + 8], m[at + 9], m[at + 10]),
-  )
+  return Math.max(lengthVector3(m, at), lengthVector3(m, at + 4), lengthVector3(m, at + 8))
 }
 
 /** `out[at..at + 2] = (ax, ay, az) × (bx, by, bz)`: the one home of the cross product's terms and
@@ -414,6 +410,12 @@ export function normalizeVector2(v: NumberSink, at = 0) {
   }
   v[at] *= inverse
   v[at + 1] *= inverse
+}
+
+/** The length (`length3`) of the vector read at `at`: a column-major matrix's axis read at its
+ *  column's first element, the scale it carries. */
+export function lengthVector3(v: ArrayLike<number>, at = 0) {
+  return length3(v[at], v[at + 1], v[at + 2])
 }
 
 /** The squared length of the vector read at `at`: the three squares summed in a fixed order. */
