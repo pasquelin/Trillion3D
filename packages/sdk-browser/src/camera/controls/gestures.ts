@@ -1,9 +1,13 @@
+import { fieldsOf, type Refuse } from '../../../../sdk-core/src/contracts/nameMatch.ts'
+
 /**
  * THE GESTURE TABLE OF THE PIVOT CONTROLLERS (`world.controls.gestures`): which press of a pointer button, with which modifiers, does
  * what — turn about the pivot (`rotate`), slide the view (`pan`), move toward the target by dragging (`dolly`), or fly while the button is
- * held (`fly`, the orbit's alone). A press takes the first gesture one of whose chords it matches, in the order `dolly`, `fly`, `rotate`,
- * `pan`, and keeps it until its button is let go; one that matches none does nothing. Every navigation scheme a 3D tool has — the
- * reference editor's Alt + left to orbit and Alt + right to dolly, Blender's middle button, a right button that flies — is a table.
+ * held (`fly`, the orbit's alone). A press takes the gesture of the most constrained chord it matches — the one that names the most of
+ * its button and modifiers, as the reference's chord that adds a modifier masks the other (`FInputChord::GetRelationship`) —, chords
+ * as constrained taken in the order `dolly`, `fly`, `rotate`, `pan`, and keeps it until its button is let go; one that matches none does
+ * nothing. Every navigation scheme a 3D tool has — the reference editor's Alt + left to orbit and Alt + right to dolly, Blender's middle
+ * button with Shift to pan, a right button that flies — is a table.
  */
 
 /** A press: a pointer button and the modifiers held with it. */
@@ -37,7 +41,7 @@ export interface PivotGestures {
 /** A gesture of the table. */
 export type PivotGesture = keyof PivotGestures
 
-/** The order a press is matched in: the chords that add a modifier or a button to another's first. */
+/** The order chords as constrained are taken in (`gestureOf`). */
 const ORDER: readonly PivotGesture[] = ['dolly', 'fly', 'rotate', 'pan']
 
 /** What a press carries: its button and its modifiers, as a `PointerEvent` does. */
@@ -54,11 +58,67 @@ export const chordMatches = (chord: GestureChord, press: Press) =>
   fits(chord.ctrl, press.ctrlKey) &&
   fits(chord.meta, press.metaKey)
 
-/** The gesture `press` starts under `table`: the first of `ORDER` one of whose chords it matches; none when no chord does. */
+/** How much of a press `chord` names: its button and each modifier it asks held or not. */
+const constraints = (chord: GestureChord) =>
+  Number(chord.button !== undefined) +
+  Number(chord.alt !== undefined) +
+  Number(chord.shift !== undefined) +
+  Number(chord.ctrl !== undefined) +
+  Number(chord.meta !== undefined)
+
+/** The gesture `press` starts under `table`: that of the most constrained chord it matches (`constraints`), the first of `ORDER` among
+ *  chords as constrained; none when no chord does. Nothing is allocated. */
 export function gestureOf(table: PivotGestures, press: Press): PivotGesture | null {
-  for (const gesture of ORDER)
-    if (table[gesture]?.some((chord) => chordMatches(chord, press))) return gesture
-  return null
+  let taken: PivotGesture | null = null,
+    most = -1
+  for (let rank = 0; rank < ORDER.length; rank++) {
+    const gesture = ORDER[rank]!,
+      chords = table[gesture] ?? []
+    for (let at = 0; at < chords.length; at++) {
+      const chord = chords[at]!,
+        named = constraints(chord)
+      if (named > most && chordMatches(chord, press)) {
+        taken = gesture
+        most = named
+      }
+    }
+  }
+  return taken
+}
+
+/** The gestures of a table, as `PivotGestures` names them. */
+const GESTURES = ['rotate', 'pan', 'dolly', 'fly'] as const satisfies readonly PivotGesture[]
+/** The modifiers a chord may name, each `true` held or `false` not. */
+const MODIFIERS = ['alt', 'shift', 'ctrl', 'meta'] as const
+/** The fields of a chord. */
+const CHORD_FIELDS = ['button', ...MODIFIERS] as const
+
+/** `chord`, named `what`, checked: an object of a button — a whole number of 0 or more, as `PointerEvent.button` numbers it — and the
+ *  modifiers, each `true` or `false`, every one optional. */
+function checkChord(chord: unknown, what: string, refuse: Refuse) {
+  const fields = fieldsOf(chord, CHORD_FIELDS, what, refuse)
+  const { button } = fields
+  if (button !== undefined && !(Number.isInteger(button) && (button as number) >= 0))
+    refuse(
+      `${what}.button must be a whole number of 0 or more (PointerEvent.button), got ${String(button)}`,
+    )
+  for (const key of MODIFIERS)
+    if (fields[key] !== undefined && typeof fields[key] !== 'boolean')
+      refuse(`${what}.${key} must be true or false, got ${String(fields[key])}`)
+}
+
+/** Checks `table` as a table of gestures (`PivotGestures`) where it is not `null` or left out — the controller's own: an object of
+ *  `rotate`, `pan`, `dolly`, `fly`, each a list of chords (`GestureChord`), `refuse` naming the gesture, the chord and its field. */
+export function checkGestures(table: unknown, refuse: Refuse) {
+  if (table === null || table === undefined) return
+  const gestures = fieldsOf(table, GESTURES, 'gestures', refuse)
+  for (const gesture of GESTURES) {
+    const chords = gestures[gesture]
+    if (chords === undefined) continue
+    if (!Array.isArray(chords)) refuse(`gestures.${gesture} must be a list of chords`)
+    for (let at = 0; at < chords.length; at++)
+      checkChord(chords[at], `gestures.${gesture}[${at}]`, refuse)
+  }
 }
 
 /** The orbit's and the trackball's own table: the primary button turns, Shift with it or any other button pans. */
