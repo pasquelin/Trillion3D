@@ -84,6 +84,7 @@ const COUNTS = {
   RAGDOLL_PART_WORDS: ragdoll.RAGDOLL_PART_WORDS,
   ...atTable('RAGDOLL_AT_', ragdoll.RAGDOLL_PART_AT),
   RAGDOLL_DRIVE_WORDS: ragdoll.RAGDOLL_DRIVE_WORDS,
+  ...atTable('RAGDOLL_REFLEX_', ragdoll.RAGDOLL_REFLEX),
   RAGDOLL_DRIVE_PART_WORDS: ragdoll.RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_POSE_WORDS: ragdoll.RAGDOLL_POSE_WORDS,
   PART_POSE_WORDS: ragdoll.PART_POSE_WORDS,
@@ -133,10 +134,11 @@ enum JointKind : uint32_t { ${named(layout.JOINT).join(', ')} };
 /// What a joint's motor does (layout.ts MOTOR).
 enum MotorMode : uint32_t { ${named(layout.MOTOR, 'MOTOR_').join(', ')} };
 
-/// How a ragdoll moves (ragdollLayout.ts RAGDOLL_MODE) and the bits of its state's status
-/// (RAGDOLL_STATUS).
+/// How a ragdoll moves (ragdollLayout.ts RAGDOLL_MODE), the bits of its state's status
+/// (RAGDOLL_STATUS) and what a part is in a body (RAGDOLL_ROLE).
 enum RagdollMode : uint32_t { ${named(ragdoll.RAGDOLL_MODE, 'RAGDOLL_').join(', ')} };
 enum RagdollStatus : uint32_t { ${named(ragdoll.RAGDOLL_STATUS, 'RAGDOLL_STATUS_').join(', ')} };
+enum RagdollRole : uint32_t { ${named(ragdoll.RAGDOLL_ROLE, 'ROLE_').join(', ')} };
 
 /// Event types: a pair of bodies started touching, or stopped (layout.ts EVENT).
 enum EventType : uint32_t { ${named(layout.EVENT, 'EVENT_').join(', ')} };

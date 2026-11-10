@@ -5,6 +5,7 @@
 #pragma once
 
 #include "binding.h"
+#include "ragdollReflexes.h"
 
 #include <Jolt/Physics/Ragdoll/Ragdoll.h>
 
@@ -35,6 +36,29 @@ struct RagdollPartState {
   /// The torque, N·m, its subtree's weight makes about its joint held out straight: what its
   /// muscle's strength is a multiple of (`ragdollDrive.cpp`).
   float load = 0;
+  /// What the reflexes read of it (`ragdollReflexes.cpp`), fixed at the make: its role
+  /// (`RagdollRole`) and side (-1 left, 1 right), its mass (evened) and radius; in its own frame
+  /// its centre of mass, the joint to its parent, its far end — the next part's joint along its
+  /// limb, else its capsule's end —, its joint's plane axis (what it bends about) and its capsule's
+  /// two ends; in its parent's frame, its joint.
+  uint32_t role = ROLE_OTHER;
+  float side = 0, mass = 0, radius = 0;
+  JPH::Vec3 centre = JPH::Vec3::sZero(), joint = JPH::Vec3::sZero(), tip = JPH::Vec3::sZero();
+  JPH::Vec3 bend = JPH::Vec3::sAxisX(), endA = JPH::Vec3::sZero(), endB = JPH::Vec3::sZero();
+  JPH::Vec3 onParent = JPH::Vec3::sZero();
+  /// Where its body stands at this step (`measureParts`): its frame, its centre of mass and its
+  /// velocities.
+  JPH::Vec3 now = JPH::Vec3::sZero(), nowCentre = JPH::Vec3::sZero();
+  JPH::Vec3 speed = JPH::Vec3::sZero(), spin = JPH::Vec3::sZero();
+  JPH::Quat nowTurn = JPH::Quat::sIdentity();
+  /// The reflexes' target in the world at this step and the one before, which the hold reaches in
+  /// place of the animation's while the rig is `aimed`, and the share of its weight it carries.
+  JPH::Vec3 aim = JPH::Vec3::sZero(), aimBefore = JPH::Vec3::sZero();
+  JPH::Quat aimTurn = JPH::Quat::sIdentity(), aimBeforeTurn = JPH::Quat::sIdentity();
+  float carry = 0;
+  /// How much a hit makes it yield, fading (`YIELD_TIME`); its turn in its parent's as it lay down.
+  float yield = 0;
+  JPH::Quat lie = JPH::Quat::sIdentity();
 };
 
 struct Rig;
@@ -71,6 +95,10 @@ struct Rig {
   float stand = 0;
   std::vector<RagdollPartState> parts;
   RagdollController controller = nullptr;
+  /// Its reflexes (`ragdollReflexes.h`), and whether their holds reach each part's `aim` rather
+  /// than the animation's target this step.
+  Reflexes reflexes;
+  bool aimed = false;
 };
 
 /// The rig whose id slot is `index`, or null.
