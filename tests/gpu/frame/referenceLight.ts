@@ -21,7 +21,7 @@ function ramp(rgba: Uint8Array, y: number) {
  *  directly, in the reference and in the frame the view shows, the most pixels a row ramps over. */
 export const mirror = (open: typeof openWorld) =>
   (async () => {
-    // No bounced light: nothing is lit but the card, which emits.
+    // No bounced light: the card emits, the lamp is faint.
     const lit = await open({ factor: 4 }, mirrored(0.37), { bounce: false })
     addFloorMirror(lit.world)
     flat(lit.world)
