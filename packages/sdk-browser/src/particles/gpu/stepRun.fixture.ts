@@ -14,6 +14,8 @@ import { bakeCurves, CURVE_FLOATS } from './curveTable.ts'
 import { meshTriangles } from './meshShape.ts'
 import { particleGroups } from './particlesWgsl.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { Mat } from '../../materials/texture/shaderRunMatrix.fixture.ts'
+import { poolClip } from '../drawWords.ts'
 
 /** A particle as the program holds it. */
 export type RunParticle = {
@@ -23,16 +25,25 @@ export type RunParticle = {
   color: number[]
 }
 
+/** The scene a colliding step reads (`collisionWgsl.ts`): the world's view-projection, and its depth
+ *  as `shaderRun` loads it, `size` texels a side, `load` the depth at a texel. */
+export type RunDepth = {
+  viewProj: ArrayLike<number>
+  size: [number, number]
+  load(coords: number[]): number
+}
+
 /** A struct's words as the object `shaderRun` reads: each member of `layout`'s WGSL by its type. */
 function structOf(layout: { wgsl: string; at: Record<string, number> }, words: ArrayBuffer) {
   const floats = new Float32Array(words),
     uints = new Uint32Array(words)
-  const out: Record<string, number | number[]> = {}
+  const out: Record<string, number | number[] | Mat> = {}
   for (const [, name, type] of layout.wgsl.matchAll(/(\w+):(\w+),/g)) {
     const size = Number(/^vec(\d)/.exec(type)?.[1] ?? 0),
       from = type === 'u32' || type.endsWith('u') ? uints : floats,
       at = layout.at[name]
-    out[name] = size ? Array.from(from.subarray(at, at + size)) : from[at]
+    if (type === 'mat4x4f') out[name] = new Mat(Array.from(floats.subarray(at, at + 16)))
+    else out[name] = size ? Array.from(from.subarray(at, at + size)) : from[at]
   }
   return out
 }
@@ -52,9 +63,14 @@ const dead = (): RunParticle => ({
  * `pool`'s GPU steps on the processor: `step()` takes the image's steps the renderer would — the
  * pool emptied at a restart or a skip ahead, its time ahead in steps — and runs each one's slots —
  * the window the last step left and its births — through the program of the pool's modules
- * (`modules`, read from its spawn by default); `particles` holds the slots, `alive` the live ones.
+ * (`modules`, read from its spawn by default), colliding with `depth` where it has one;
+ * `particles` holds the slots, `alive` the live ones.
  */
-export function stepRun(pool: ParticlePool, modules: StepModules = stepModules(pool.spawn)) {
+export function stepRun(
+  pool: ParticlePool,
+  modules: StepModules = stepModules(pool.spawn),
+  depth?: RunDepth,
+) {
   const particles = Array.from({ length: pool.capacity }, dead)
   const words = new ArrayBuffer(STEP.words * 4),
     target = { floats: new Float32Array(words), uints: new Uint32Array(words) },
@@ -76,11 +92,13 @@ export function stepRun(pool: ParticlePool, modules: StepModules = stepModules(p
       partials: [],
       curves: vec4s(bakeCurves(new Float32Array(new ArrayBuffer(CURVE_FLOATS * 4)), spawn)),
       mesh: mesh ? vec4s(mesh.words) : [],
+      sceneDepth: depth,
     }
   }
   /** Runs one step's slots; returns its words as the engine writes them. */
   const run = (taken: Readonly<ParticleStep>) => {
-    writeStepWords(target, 0, pool, taken, particleGroups(taken.count))
+    const sight = depth && poolClip(pool, depth.viewProj)
+    writeStepWords(target, 0, pool, taken, particleGroups(taken.count), sight)
     const s = structOf(STEP, words)
     const program = shaderRun<{ stepSlot: (i: number, s: object) => boolean }>(
       stepWgsl(false, modules),

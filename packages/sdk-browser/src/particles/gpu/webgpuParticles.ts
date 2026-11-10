@@ -15,6 +15,8 @@ import { writeStepWords } from './stepWords.ts'
 import { PARAMS, STEP } from './stepLayout.ts'
 import { createPoolCounts } from './poolCount.ts'
 import { cullPool, cullView, seeView } from './poolCull.ts'
+import { poolClip } from '../drawWords.ts'
+import type { PoolSight } from './stepWords.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
@@ -87,18 +89,19 @@ export function createWebgpuParticles(
       from: new Float64Array(3),
     },
     steps: PoolSteps = { taken: 0, emptied: false }
-  let current: ParticlePool
-  /** Writes the step just taken of `current` into the next slot. */
+  let current: ParticlePool, sight: PoolSight | undefined
+  /** Writes the step just taken of `current` into the next slot, the view where it collides. */
   const took = (taken: Readonly<ParticleStep>) => {
     const slot = stepped.slots++,
       groups = particleGroups(taken.count)
-    writeStepWords(slots.reserve(slot), slots.base(slot), current, taken, groups)
+    writeStepWords(slots.reserve(slot), slots.base(slot), current, taken, groups, sight)
     stepped.births[slot] = groups
     stepped.offsets[slot] = slots.offset(slot)
   }
   const drawn = createWebgpuParticleDraw(device, made.peek, fail, clipping)
   const counts = createPoolCounts(device, slots, fail),
-    view = cullView()
+    view = cullView(),
+    depth = sceneDepth(device, layouts.depthLayout)
   // Whether this image culls against a view, and counts.
   let seeing = false,
     counting = false
@@ -137,6 +140,12 @@ export function createWebgpuParticles(
     // A state made this image is culled before its first step.
     if (!held) ready(pool, kept)
     if (!pool.moving) return
+    sight = undefined
+    if (set.collides) {
+      // A colliding pool waits for an image with a depth to collide with.
+      if (!(kept.sceneDepth = depth.group())) return
+      sight = poolClip(pool, depth.viewProj!)
+    }
     const first = stepped.slots
     current = pool
     if (planSteps(pool, kept.ring, step, took, steps).emptied) emptyWindow(device, pool, kept)
@@ -156,6 +165,7 @@ export function createWebgpuParticles(
       counting = counts.ready()
       seeing = !!seen
       if (seen) seeView(view, seen.viewProj, seen.eye, seen.time)
+      depth.see(seen)
       const bound = pipelines.bound()
       for (const pool of pools) {
         const kept = made.peek(pool)
@@ -192,9 +202,42 @@ export function createWebgpuParticles(
 const NO_WINDOW = Uint32Array.of(DISC_VERTICES, 0, 0, 0, 0, 0, 0, 0),
   NO_GROUPS = Uint32Array.of(0, 1, 1)
 
-/** What the culling reads of the image, beside what the draw reads (`ParticleView`): the world's
- *  view-projection, the eye and the world's clock in seconds. */
-export type SeenView = { viewProj: ArrayLike<number>; eye: ArrayLike<number>; time: number }
+/** What the step reads of the image, beside what the draw reads (`ParticleView`): the world's
+ *  view-projection, the eye and the world's clock in seconds, which the culling reads, and the
+ *  scene's opaque depth, which a colliding step reads (`collisionWgsl.ts`). */
+export type SeenView = {
+  viewProj: ArrayLike<number>
+  eye: ArrayLike<number>
+  time: number
+  depth?: GPUTextureView
+}
+
+/** The scene's depth of the image as a colliding step binds it: its group, made again when the
+ *  image's depth is another view; none while the image has none. */
+function sceneDepth(device: GPUDevice, layout: GPUBindGroupLayout) {
+  let seen: SeenView | undefined, held: GPUTextureView | undefined, made: GPUBindGroup | undefined
+  return {
+    see(next: SeenView | undefined) {
+      seen = next
+    },
+    get viewProj() {
+      return seen?.viewProj
+    },
+    group() {
+      const view = seen?.depth
+      if (!view) return undefined
+      if (view !== held) {
+        held = view
+        made = device.createBindGroup({
+          label: `${PARTICLES_PASS} scene depth`,
+          layout,
+          entries: [{ binding: 0, resource: view }],
+        })
+      }
+      return made
+    },
+  }
+}
 
 /** Empties `pool`'s window, its state `kept`'s, by the queue, ahead of the image's steps and draw:
  *  no particle of it is stepped, drawn or counted again, its slots overwritten by the births to

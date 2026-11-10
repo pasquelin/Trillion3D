@@ -80,6 +80,27 @@ them, held past the ends, each multiplying what the particle was born with. With
 | `vortex`     | a whirl about an `axis` through `center` at `speed` radians a second, and a `pull` toward it |
 | `killVolume` | a `box` or a `sphere` the particles die in, or outside of with `invert`          |
 
+## Collisions
+
+`collision` makes the particles meet the scene as Unreal's GPU particles do, against the depth of
+the image: a particle heading into a surface the view sees — a sphere of its half width times
+`radiusScale`, plus `radiusBias` metres — meets the plane the depth draws there. It `'bounce'`s off
+it (the default), its speed across the plane times `restitution` (0.5), its speed along it less
+`friction` (0); it `'stop'`s on it; or it dies, `'kill'`. A surface the view does not see — behind
+another, past the image's edges, behind the eye — is not met, nor one more than `depthBounds` metres
+(5) from the particle along the view, nor a silhouette's edge, nor the sky. A particle crossing a
+surface from behind dies. An effect that collides waits for an image with a depth: one step an
+image, the main view's.
+
+```js
+world.particles.add({
+  capacity: 2000,
+  rate: 300,
+  speed: 6,
+  collision: { restitution: 0.3, friction: 0.2 },
+})
+```
+
 ## Its clock
 
 An effect runs on its own clock, as a Niagara component does. `paused: true` stops it — nothing is
@@ -129,7 +150,7 @@ label.textContent = `${smoke.alive} particles`
 A rate, spawn or module the contract refuses throws by name where the page wrote it, at `add` and
 at `update`: `PARTICLE_RATE`, `PARTICLE_SPAWN`, `PARTICLE_DIRECTION`, `PARTICLE_SPREAD`,
 `PARTICLE_BLEND`, `PARTICLE_SIZE`, `PARTICLE_COLOR`, `PARTICLE_PLACE`, `PARTICLE_LOOK`,
-`PARTICLE_SHAPE`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_CULL`, `PARTICLE_TIME` (a time scale, a warm-up or an
-advance below 0 or not finite); a pool out of bounds `PARTICLE_CAPACITY`,
+`PARTICLE_SHAPE`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_CULL`, `PARTICLE_COLLISION`,
+`PARTICLE_TIME` (a time scale, a warm-up or an advance below 0 or not finite); a pool out of bounds `PARTICLE_CAPACITY`,
 `PARTICLE_EMISSION` or `PARTICLE_SPACE`; a pool the device cannot hold `PARTICLE_CAPACITY`.
 `capacity` below `rate * lifetime` makes the pool overwrite its oldest particles.

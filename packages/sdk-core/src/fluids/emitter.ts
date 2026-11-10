@@ -12,6 +12,7 @@ import type { TranslucencyPass } from '../world/constants/index.ts'
 import { checkModules } from './particleChecks.ts'
 import type {
   ParticleBirth,
+  ParticleCollision,
   ParticleColor,
   ParticleCulling,
   ParticleForces,
@@ -67,6 +68,9 @@ export interface ParticleSpawn extends ParticleBirth, ParticleOverLife, Particle
   killVolume?: ParticleKillVolume
   /** When the effect is culled: past a distance, or out of the view (`ParticleCulling`). */
   cull?: ParticleCulling
+  /** How its particles collide with the scene's depth (`ParticleCollision`); none, they pass
+   *  through it. */
+  collision?: ParticleCollision
   /** Whether its clock stands still (Niagara's `SetPaused`): nothing is born nor moves, its
    *  particles are drawn as they stand; an `advance` still steps it. @defaultValue false */
   paused?: boolean

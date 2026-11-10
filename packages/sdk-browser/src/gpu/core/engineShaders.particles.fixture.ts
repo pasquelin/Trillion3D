@@ -1,5 +1,5 @@
 // Every particle program the engine can compile, by name: the step of each shape and of each force
-// alone, of every module at once, with and without subgroups; `bound`; `count`; the draw of each
+// alone — the collision with the scene's depth among them —, of every module at once, with and without subgroups; `bound`; `count`; the draw of each
 // look, cut at a view's plane or not. The shader checks read them all (`engineShaders.fixture.ts`).
 import { boundWgsl, countWgsl, stepWgsl } from '../../particles/gpu/stepWgsl.ts'
 import { particleDrawShader } from '../../particles/gpu/particlesWgsl.ts'
@@ -15,8 +15,17 @@ const NONE: StepModules = {
   vortex: false,
   speedCurve: false,
   killVolume: false,
+  collision: false,
 }
-const FORCES = ['drag', 'curlNoise', 'attractor', 'vortex', 'speedCurve', 'killVolume'] as const
+const FORCES = [
+  'drag',
+  'curlNoise',
+  'attractor',
+  'vortex',
+  'speedCurve',
+  'killVolume',
+  'collision',
+] as const
 const EVERY: StepModules = { ...NONE, ...Object.fromEntries(FORCES.map((f) => [f, true])) }
 const EVERY_LOOK: DrawModules = { colorCurve: true, sizeCurve: true, spin: 'curve' }
 /** The draw's modules of an emitter none of whose looks change over its life. */

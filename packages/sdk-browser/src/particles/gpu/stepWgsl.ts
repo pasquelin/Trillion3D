@@ -21,10 +21,11 @@ import {
 } from './forcesWgsl.ts'
 import { CURVE_WGSL, curveBinding } from './curveTable.ts'
 import type { StepModules } from './moduleSet.ts'
+import { COLLISION_TEXT, DEPTH_BINDING_TEXT, SCENE_POINT_WGSL } from './collisionWgsl.ts'
 
 /** The move of a live particle over `dt`: the forces its modules run on `a`, the exact move, its
- *  speed over life, the vortex's turn and the kill volume, in that order; a particle dies by
- *  taking its lifetime as its age. */
+ *  speed over life, its collision with the scene's depth, the vortex's turn and the kill volume, in
+ *  that order; a particle dies by taking its lifetime as its age. */
 const movedText = (m: StepModules) => /* wgsl */ `
 fn moved(p: Particle, dt: f32, s: Step) -> Particle {
  var x = p.position.xyz;
@@ -37,6 +38,7 @@ fn moved(p: Particle, dt: f32, s: Step) -> Particle {
  ${moveText(m.drag)}
  ${m.speedCurve ? 'dx *= curveAt(p.position.w / p.velocity.w, 1u).z;' : ''}
  x += dx;
+ ${m.collision ? COLLISION_TEXT : ''}
  ${m.vortex ? VORTEX_TURN_TEXT : ''}
  ${m.killVolume ? KILL_VOLUME_TEXT : ''}
  return Particle(vec4f(x, select(p.position.w + dt, p.velocity.w, dead)), vec4f(v, p.velocity.w), p.shape, p.color);
@@ -121,6 +123,7 @@ export const stepWgsl = (subgroups: boolean, m: StepModules) => {
 ${BINDINGS_TEXT}
 ${curves ? curveBinding(STEP_CURVES_BINDING) : ''}
 ${m.shape === 'mesh' ? meshBinding(STEP_MESH_BINDING) : ''}
+${m.collision ? DEPTH_BINDING_TEXT : ''}
 ${movedText(m)}
 ${STEP_SLOT_TEXT}
 ${STEP_ENTRIES_TEXT}`,
@@ -132,6 +135,7 @@ ${STEP_ENTRIES_TEXT}`,
       ...(m.attractor || m.vortex || m.killVolume ? [EMITTER_POINT_WGSL] : []),
       ...(m.curlNoise ? [CURL_NOISE_WGSL] : []),
       ...(curves ? [CURVE_WGSL] : []),
+      ...(m.collision ? [SCENE_POINT_WGSL] : []),
       stepFoldWgsl(subgroups),
       FLAT_INDEX_WGSL,
       WORKGROUP_THREADS_WGSL,
