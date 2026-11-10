@@ -47,7 +47,7 @@ function sessionReference(runtime: SessionRuntime, reference: NonNullable<Refere
 }
 
 /** In reference mode the capture is the reference image itself: whole frames of the view, each
- *  jittered by a sub-pixel offset and accumulated in linear light (`referenceCapture.ts`); a capture
+ *  jittered by a sub-pixel offset, their light summed before the display (`referenceCapture.ts`); a capture
  *  drawn aside while it runs is refused by name, its frames being the reference's. */
 function referenceExplorer(
   explorer: ReturnType<typeof createExplorerApi>,
