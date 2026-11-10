@@ -13,6 +13,7 @@ import { LIGHTLESS_MODEL } from '../materials/surface/translucencyLighting.ts'
 import { FLAG_LIT } from '../visibility/types.ts'
 import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { modelProgram, translucentProgram } from './programText.fixture.ts'
+import { blendGraphs } from './graphWgsl.ts'
 
 test('a blend module holds the code of a graph only where an item wears one', () => {
   const plain = blendShader({})
@@ -40,6 +41,16 @@ test('a blend module holds the code of a graph only where an item wears one', ()
   assert.match(text, /mgNeighbour\[0\]\.uvs=array<vec2f,8>\(in\.uv\.xy\+dpdx\(in\.uv\.xy\)/)
   // Its two clocks are the view's: the world's time, and the wall clock, which a pause leaves running.
   assert.match(text, /ctx\.time=uni\.time;ctx\.realTime=uni\.realTime;/)
+})
+
+test("the block of a module's graphs is named by its programs' ids, one a text: two programs of one hash are two blocks", () => {
+  const program = translucentProgram()
+  // Another program whose text hashes alike: what two texts sharing a word would be.
+  const twin = { ...program, id: program.id + 1 }
+  const [a, b] = [blendGraphs([program], true), blendGraphs([twin], true)]
+  assert.notEqual(a.decl.text, b.decl.text, 'the switch picks each by its id')
+  assert.notEqual(a.decl.name, b.decl.name)
+  assert.equal(blendGraphs([program], true).decl.name, a.decl.name, 'one set, one name')
 })
 
 test('the stages of one module list one blend surface, with the graphs or without', () => {
