@@ -34,8 +34,8 @@ formats are storable only under `texture-formats-tier1`.
 | anti-aliaser's target | `rg8uint` | `rgba8uint` |
 
 (`historyFormatsOf`, `session/gpuDevice.ts`.) The LDR luma the anti-aliaser browses is an `r8unorm`
-storage texture where the device has `texture-formats-tier1`, else a byte a texel of a buffer
-(`lumaFormOf`). The update dithers the colour to the format's precision.
+storage texture where the device has `texture-formats-tier1`, else a byte a texel of a buffer. The
+update dithers the colour to the format's precision.
 
 The frames follow a sequence (`frameSequenceOf`):
 

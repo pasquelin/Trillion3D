@@ -1,7 +1,7 @@
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { hasTextureFormatsTier1 } from '../../gpu/core/textureFormatsTier.ts'
-import { lumaFormOf, type StorageForm } from './storageForms.ts'
+import type { StorageForm } from './storageForms.ts'
 import { textureLimits } from '../../gpu/core/textureLimits.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { halfSize } from '../filters/levelSizes.ts'
@@ -41,7 +41,7 @@ export interface HistoryFormats {
    *  and a byte holds each of the others. */
   readonly measure: GPUTextureFormat
   /** The LDR luma: an `r8unorm` texture where the device stores to it, else a buffer
-   *  (`lumaFormOf`). */
+   *  (`historyFormatsOf`). */
   readonly luma: StorageForm
 }
 
@@ -92,7 +92,7 @@ export const historyFormatsOf = (
 ): HistoryFormats => {
   const refused = refusedPacked.has(features)
   const usable = !refused && hasTextureFormatsTier1(features)
-  return formatsOf(packed && usable ? 'packed' : 'core', refused ? 'buffer' : lumaFormOf(features))
+  return formatsOf(packed && usable ? 'packed' : 'core', usable ? 'texture' : 'buffer')
 }
 
 /** The device of `features` keeps the core's formats from now on: its driver refused the programs

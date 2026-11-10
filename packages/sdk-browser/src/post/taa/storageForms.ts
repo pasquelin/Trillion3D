@@ -4,25 +4,20 @@ import {
   computeStorageTextureEntry,
   computeTextureEntry,
 } from '../../gpu/core/computeBindings.ts'
-import { hasTextureFormatsTier1 } from '../../gpu/core/textureFormatsTier.ts'
 
 /**
  * THE FORM OF THE LDR LUMA THE REPROJECTION WRITES FOR THE SPATIAL ANTI-ALIASER: a one-byte storage
  * texture where the device has `texture-formats-tier1` (the format is a storage format under it
- * only), else a storage buffer. One choice for a device (`lumaFormOf`), made with the history's
- * formats (`historyFormatsOf`, `historyShape.ts`), which the pipelines and layouts follow.
+ * only), else a storage buffer. One choice for a device, made with the history's formats
+ * (`historyFormatsOf`, `historyShape.ts`), which the pipelines and layouts follow. The reprojection
+ * that writes it stores its word, its field's layers and the luma, three storage textures, within
+ * the four WebGPU guarantees a stage (`reprojectWgsl.ts`).
  */
 export type StorageForm = 'texture' | 'buffer'
 
 /** The storage textures per shader stage WebGPU guarantees a device that names no limit (the default of
  *  `maxStorageTexturesPerShaderStage`). */
 export const GUARANTEED_STORAGE_TEXTURES = 4
-
-/** The LDR luma's form on a device of `features`: a texture under `texture-formats-tier1`. The
- *  reprojection that writes it stores its word, its field's layers and the luma, three storage
- *  textures, within the four WebGPU guarantees a stage (`reprojectWgsl.ts`). */
-export const lumaFormOf = (features: { has(name: string): boolean }): StorageForm =>
-  hasTextureFormatsTier1(features) ? 'texture' : 'buffer'
 
 /** What the LDR luma is, where its texture and buffer forms differ in the programs, the layouts and
  *  the targets. */
