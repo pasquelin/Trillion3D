@@ -14,7 +14,7 @@ import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { drawsEveryImage } from './everyImage.ts'
 import { recordDrawn, recordHeld } from '../../diagnostic/why/image.ts'
-import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
+import { BECAUSE, DRAWN_FORCED, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
 import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
@@ -242,9 +242,6 @@ function drawImage(rt: WebgpuPagesRuntime, verdict: number, because: number, uns
  *  the hold where it would hold still (`holdWebgpuFrame`). */
 const drawsForced = (rt: WebgpuPagesRuntime) => isAsked(rt.timing.forced)
 
-/** The reason of an image a measurement forces (`run.drawnBecause`). */
-const FORCED = DRAWN_BECAUSE[BECAUSE.forced]
-
 /** Stores the frame that has just been fully encoded and submitted: it alone allows a hold. The
  *  witness does not see a settle frame: two identical ordinary frames remain two consecutive frames
  *  in its eyes. An image a measurement forces (`drawsForced`, this frame's `drawnBecause`) is kept
@@ -252,7 +249,7 @@ const FORCED = DRAWN_BECAUSE[BECAUSE.forced]
  *  meanwhile is kept as ever. */
 export function keepWebgpuFrame(rt: WebgpuPagesRuntime) {
   const { gate, textureConverging, drawnBecause } = rt.run
-  if (textureConverging || drawnBecause === FORCED) return
+  if (textureConverging || drawnBecause === DRAWN_FORCED) return
   sampleWebgpuFrame(rt, gate.hold.sample)
   // The causes since are the next image's (`world.diagnostic.why`).
   gate.keep()

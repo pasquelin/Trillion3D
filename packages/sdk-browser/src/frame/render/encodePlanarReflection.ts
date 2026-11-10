@@ -49,7 +49,7 @@ import {
   createPlanarPipelines,
   type PlanarPipelines,
 } from '../../lighting/planarReflection/pipelines.ts'
-import { CAUSE, VIEW_ROLE } from '../../diagnostic/why/names.ts'
+import { CAUSE, DRAWN_FORCED, VIEW_ROLE } from '../../diagnostic/why/names.ts'
 import { layerView } from '../../gpu/core/textureViews.ts'
 
 /**
@@ -190,13 +190,25 @@ export function followMainJitter(
   const x = lends ? -lent.offset[0]! : 0,
     y = lends ? lent.offset[1]! : 0,
     width = lends ? size[0]! : 0
-  if (offset[0] !== x || offset[1] !== y || grid[0] !== width)
-    breakHeldFrame(rt, held.view, CAUSE.mirrorJitterMoved)
+  const moved = offset[0] !== x || offset[1] !== y || grid[0] !== width
+  if (moved) breakHeldFrame(rt, held.view, CAUSE.mirrorJitterMoved)
   offset[0] = x
   offset[1] = y
   grid[0] = width
   grid[1] = lends ? size[1]! : 0
+  return moved
 }
+
+/**
+ * Whether the image the mirrored view just drew, its jitter having `moved` (`followMainJitter`), breaks the hold of the
+ * main view, which composites it: always while the main view's draws are not forced; while they are (a reference
+ * capture's, a measurement's), only an image the mirror drew for a reason of its own — not the forced draw itself, nor
+ * the jitter it followed from a sample's — so a capture's hold waits for its mirror to converge, and its samples count no
+ * change of the main view, their noise and histories going on.
+ * @internal
+ */
+export const mirrorBreaksMain = (rt: Pick<WebgpuPagesRuntime, 'timing' | 'run'>, moved: boolean) =>
+  !isAsked(rt.timing.forced) || (!moved && rt.run.drawnBecause !== DRAWN_FORCED)
 
 /** Gives the mirrored view of `held` up: its view leaves the persistent ones, and its GPU resources are freed once the device has answered what the view asked. */
 function release(rt: WebgpuPagesRuntime, held: Held) {
@@ -233,7 +245,7 @@ function drawMirrored(
     held.failed = false
   }
   if (held.failed) return
-  followMainJitter(rt, held, [width, height])
+  const moved = followMainJitter(rt, held, [width, height])
   mirroredCameraMatrix(camera.matrix.elements as Float64Array, main.world, plane)
   const fov = widenedField(main.projection, main.aspect, reflection.extraFov)
   if (camera.fov !== fov) camera.fov = fov
@@ -244,10 +256,8 @@ function drawMirrored(
   run.frameHeld = true
   try {
     viewRenderer().render(rt, view, camera, index)
-    // An image the mirrored view drew is not the one the main view composited: the main view is drawn again — unless its draws are
-    // forced (a reference capture's, a measurement's), which draw it anyway: breaking its hold then would count each forced image a
-    // change of its view, its noise and its histories started again every image, a still view never held.
-    if (!isAsked(rt.timing.forced)) breakMainHeld(rt, CAUSE.reflectionDrawn)
+    // An image the mirrored view drew is not the one the main view composited: the main view is drawn again (`mirrorBreaksMain`).
+    if (mirrorBreaksMain(rt, moved)) breakMainHeld(rt, CAUSE.reflectionDrawn)
   } catch (error) {
     rt.diag.diagnosticFailure('planar-reflection-failed', error)
     held.failed = true
