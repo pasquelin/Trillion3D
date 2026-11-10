@@ -36,10 +36,10 @@ test('the defaults are the reference’s highest levels’ row: the ultra and ci
   )
 })
 
-test('the rays through the scene’s triangles are the reference’s: radiosity traced, its biases, the self-intersection avoidance, and no level changes them', () => {
+test('the rays through the scene’s triangles: radiosity traced off at every level (the field’s march, a walk in compute costing many times it), its biases and the self-intersection avoidance the reference’s', () => {
   const defaults = resolveSettings(SURFACE_CACHE_RULES, {})
   const traced = {
-    surfaceCacheRadiosityHardwareRayTracing: true,
+    surfaceCacheRadiosityHardwareRayTracing: false,
     surfaceCacheRadiosityHardwareRayTracingBias: 0.1,
     surfaceCacheRadiosityHardwareRayTracingNormalBias: 0.1,
     surfaceCacheHardwareRayTracingAvoidSelfIntersections: 3,
