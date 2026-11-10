@@ -247,7 +247,7 @@ export function covered(corners: (readonly [number, number])[], px: number, py: 
 }
 
 /** A white card 1.8 m tall standing 0.1 m above a mirror floor at `y = -1` (`addPlanarReflection`,
- *  its image at the main view's size, unblurred), on black, no light: its left edge at `x`, seen
+ *  its image at the main view’s size, unblurred), on black under a faint lamp: its left edge at `x`, seen
  *  directly above the floor and reflected in it below. */
 export const mirrored = (x: number) => (world: ReturnType<typeof createWorld>) => {
   card(x, 0, 1.5, 1.8)(world)
@@ -256,7 +256,9 @@ export const mirrored = (x: number) => (world: ReturnType<typeof createWorld>) =
     material.meshStandard({ color: 0xffffff, metalness: 1, roughness: 0 }),
   )
   floor.position.set(0, -1.1, 0)
-  world.scene.add(floor)
+  // A lamp, faint: a scene with none is drawn unlit (`LightStore.unlit`), its reflections, the
+  // mirror's among them, never traced.
+  world.scene.add(floor, light.directional({ intensity: 0.02, position: [0, 5, 8] }))
 }
 
 /** The mirror of the floor `mirrored` lays, added to the session once the world draws its scene. */
