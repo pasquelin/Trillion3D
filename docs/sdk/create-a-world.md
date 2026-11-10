@@ -28,6 +28,10 @@ its scene is read (a light added), a particle effect is added or changed (`world
 frame is asked (`world.invalidate()`, `world.render()`) or its image is waited for
 (`world.awaitPages()`, `capture`): particles alone are drawn; what the scene gains later joins it. A frame
 the world asks itself (a camera move) opens nothing: a model loaded right after would join it.
+A mesh removed in the same change as others are added keeps its place until they draw, and leaves
+in the image that draws them: a mesh replaced by its rebuilt copy is never missing from an image,
+nor drawn beside it. A value written into a mesh's material is drawn at the next frame, whatever
+other materials held the same fields.
 `scene.load` takes a real `manifestUrl` (no default) and the `slice` scope unless told
 `{ scope: 'full' }`; another scope's pointer or manifest is rejected with `SCOPE_MISMATCH`.
 

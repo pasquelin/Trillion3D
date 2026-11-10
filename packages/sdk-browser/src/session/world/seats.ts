@@ -243,6 +243,20 @@ function draws(
   return !resident || resident(seat.batch.rows!, seat.row) || (seat.waited += dt) >= LIVE_MS
 }
 
+/** Whether `mesh` is drawn as far as it will be from the seat it is drawn from: its rows drawn with
+ *  every page resident — `resident`; at once on a session that cannot tell —, or its batch refused,
+ *  said by name, which never draws it. False while it waits on a seat, its rows or its pages. */
+export function seatSettled(
+  state: BatchState,
+  mesh: Mesh,
+  resident: PlacementGrowth['sourceResident'],
+) {
+  const seat = state.seats.get(mesh)
+  if (!seat) return false
+  if (state.refusals.has(seat.batch)) return true
+  return waitsOnPages(state, seat) && (!resident || resident(seat.batch.rows!, seat.row))
+}
+
 /**
  * Each mesh moving is handed over to the newest seat it moved to that draws (`draws`), `seated`
  * told: it is drawn from it from now on, the seat it leaves and those it moved to before parked in
