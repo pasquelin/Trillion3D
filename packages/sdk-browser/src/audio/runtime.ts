@@ -12,6 +12,7 @@ import { traceOcclusion } from './occlusion.ts'
 import { admitted, rankVoices } from './concurrency.ts'
 import { HOLD, spatialOf, Voice } from './voice.ts'
 import { createClock } from './clock.ts'
+import { quietAfter } from './quiet.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
 
 /** What the world's listener holds that the audio family reads (`world.listener`). */
@@ -69,7 +70,10 @@ export class WorldAudio {
   private roomsMoved = true
   /** The listener moved between two frames, read outside the pass (`glance`). */
   private listenerMoved = false
-  private rest: ReturnType<typeof setTimeout> | undefined
+  /** A field written since the voices were last ranked: they are, once (`askRank`). */
+  private rankAsked = false
+  /** Every voice back at its own pitch once no frame came for a while after a Doppler shift. */
+  private readonly rest = quietAfter(DOPPLER_REST, () => this.stillDoppler())
   private readonly stopFrames: () => void
   private readonly needs: AudioNeeds
   constructor(needs: AudioNeeds) {
@@ -109,8 +113,19 @@ export class WorldAudio {
   }
   /** The voices ranked against `maxVoices`, the ended ones dropped first. */
   private rank() {
+    this.rankAsked = false
     this.compact()
     rankVoices(this.voices, this.state.maxVoices)
+  }
+  /** The voices ranked once the task that wrote fields ends, or at the frame if it comes first: a
+   *  burst of writes ranks them once, a still world that draws no frame too. */
+  private askRank() {
+    if (this.rankAsked) return
+    this.rankAsked = true
+    queueMicrotask(this.rankAskedOnce)
+  }
+  private readonly rankAskedOnce = () => {
+    if (this.rankAsked) this.rank()
   }
   /** The node the world is heard from: the listener's, else the camera — and the camera again for
    *  good once the listener's was destroyed, as the reference falls back when its actor goes. */
@@ -250,12 +265,11 @@ export class WorldAudio {
       }
       shifted ||= voice.doppler !== 1
     }
-    if (changed) this.rank()
+    if (changed || this.rankAsked) this.rank()
     const { ears, tracer, cursor, occlusionMoved } = this
     const budget = this.state.occlusionTraces
     this.cursor = traceOcclusion(voices, cursor, ears, tracer, budget, now, occlusionMoved)
-    clearTimeout(this.rest)
-    if (shifted) this.rest = setTimeout(() => this.stillDoppler(), DOPPLER_REST * 1000)
+    if (shifted) this.rest.touch()
   }
   /** No frame came since a Doppler shift: nothing moves, every voice at its own pitch. */
   private stillDoppler() {
@@ -330,12 +344,14 @@ export class WorldAudio {
     voice.hold(HOLD.world, this.worldHolds(sound) !== 0)
     this.glance()
     this.heardNow(voice)
-    this.rank()
+    this.askRank()
   }
-  /** The listener's fields changed: the world's level, pause, pace, voices and panning taken. */
-  listenerChanged() {
+  /** The listener's field `key` changed: its level is the master's alone, a trace budget the next
+   *  frame's; else the pause, pace, voices and panning taken, every voice heard again. */
+  listenerChanged(key: keyof ListenerState) {
     const { state } = this
-    this.mix.setVolume(state.volume)
+    if (key === 'volume') return this.mix.setVolume(state.volume)
+    if (key === 'occlusionTraces') return
     this.clock.set(state.paused || state.timeScale === 0, state.timeScale)
     for (const voice of this.voices) {
       voice.hold(HOLD.world, this.worldHolds(voice.sound) !== 0)
@@ -360,7 +376,7 @@ export class WorldAudio {
   /** Every voice stopped, the world's mix taken off the speakers. */
   dispose() {
     this.stopFrames()
-    clearTimeout(this.rest)
+    this.rest.cancel()
     for (const voice of this.voices) voice.finish()
     this.rooms.dispose()
     this.mix.dispose()

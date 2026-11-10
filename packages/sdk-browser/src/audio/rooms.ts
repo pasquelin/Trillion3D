@@ -45,30 +45,30 @@ export class Rooms {
     this.reverbIn = reverbIn
   }
 
-  /** `volume`'s room, its inverse and sizes read again where its node moved. */
+  /** `volume`'s room as last read (`moved`, once a frame), read now the first time. */
   private roomOf(volume: AudioVolume) {
-    let room = this.rooms.get(volume)
-    if (!room) {
-      room = {
-        version: -1,
-        inverse: new Float64Array(16),
-        sizes: [1, 1, 1],
-        unit: null,
-        fed: false,
-      }
-      this.rooms.set(volume, room)
+    const room = this.rooms.get(volume)
+    if (room) return room
+    const made: Room = {
+      version: -1,
+      inverse: new Float64Array(16),
+      sizes: [1, 1, 1],
+      unit: null,
+      fed: false,
     }
+    this.rooms.set(volume, made)
     volume.updateWorldMatrix(true, false)
-    const version = volume._worldVersion
-    if (room.version !== version) {
-      const m = volume.worldMatrix
-      invertMatrix4(room.inverse, m)
-      for (let axis = 0; axis < 3; axis++)
-        room.sizes[axis] = length3(m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2])
-      room.version = version
-      room.unit?.configure(volume.reverb, room.sizes)
-    }
-    return room
+    this.read(volume, made)
+    return made
+  }
+  /** `room`'s inverse and sizes read again from `volume`, its reverb's lines with them. */
+  private read(volume: AudioVolume, room: Room) {
+    const m = volume.worldMatrix
+    invertMatrix4(room.inverse, m)
+    for (let axis = 0; axis < 3; axis++)
+      room.sizes[axis] = length3(m[axis * 4], m[axis * 4 + 1], m[axis * 4 + 2])
+    room.version = volume._worldVersion
+    room.unit?.configure(volume.reverb, room.sizes)
   }
   private holds(volume: AudioVolume, x: number, y: number, z: number) {
     const n = this.roomOf(volume).inverse
@@ -95,14 +95,17 @@ export class Rooms {
   }
 
   /** Whether a volume of `volumes` moved, or was resized or turned, since its room was last read:
-   *  its walls and its reverb's lines are read again. */
+   *  its walls and its reverb's lines are read again. Each volume's place is read here alone, once
+   *  a frame: the hearings between read what it left. */
   moved(volumes: readonly AudioVolume[]) {
     let moved = false
     for (let k = 0; k < volumes.length; k++) {
       const volume = volumes[k]
       volume.updateWorldMatrix(true, false)
-      if (this.rooms.get(volume)?.version === volume._worldVersion) continue
-      this.roomOf(volume)
+      const room = this.rooms.get(volume)
+      if (room?.version === volume._worldVersion) continue
+      if (room) this.read(volume, room)
+      else this.roomOf(volume)
       moved = true
     }
     return moved

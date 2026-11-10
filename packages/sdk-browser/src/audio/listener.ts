@@ -141,7 +141,7 @@ export class WorldListener {
   /** A field of the listener written: the world's sound takes it now. */
   private write<K extends keyof ListenerState>(key: K, value: ListenerState[K]) {
     this.state[key] = value
-    this.audio?.listenerChanged()
+    this.audio?.listenerChanged(key)
   }
   /** Runs `task` on the world's sound, made first: now once it is, else once the family arrived. */
   private sounding(task: (audio: WorldAudio) => void) {
