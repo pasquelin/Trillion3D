@@ -57,3 +57,4 @@ export const camera = {
 }
 
 export { Camera, type CameraParameters, type CameraPose }
+export type { CameraPostProcessSettings } from './postProcess.ts'

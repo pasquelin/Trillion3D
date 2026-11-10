@@ -257,6 +257,14 @@ export interface Engine extends EngineSceneUpdates, EngineProbes {
  *  (`../../visibility/passes/uniforms.ts`); the geometry streaming's settings
  *  (`../../../../sdk-core/src/contracts/streamingOptions.ts`), written by `setStreaming` and read
  *  by each update of the streaming (`../../geometry/residency/queue.ts`). */
+/** The vignette and sharpening a camera's post-process sets (`CameraPostProcessSettings`), each
+ *  where it sets one, and the weight they are blended by over the world's. */
+export interface CameraDisplay {
+  vignette?: number
+  sharpness?: number
+  weight: number
+}
+
 export interface EngineContext extends SettingOptions {
   source: Object3D
   metadata: ClusterManifest
@@ -346,6 +354,9 @@ export interface EngineContext extends SettingOptions {
   /** The pictures the host registered for the rectangle lights (`world.setRectLightTexture`), read by the atlas
    *  (`../../lighting/rectLightAtlas/frame.ts`); made at the first registration. */
   rectLightImages?: RectLightImages
+  /** The display's numbers a camera's post-process sets over the world's, with its weight: held
+   *  by the context of the view drawn from that camera alone (`../../frame/render/cameraPost.ts`). */
+  cameraDisplay?: CameraDisplay
   /** The reader of the primitives' acceleration structures (`rayTracing.bin`), none for a cache whose primitives built none, called
    *  by the first image whose rays want them (`../../lighting/rays/sceneTrace/runtimeRays.ts`, `askRayTracing`). */
   rayTracingFile?: RayTracingReader

@@ -36,6 +36,7 @@ Render settings and effects:
 - [Render scale, dynamic resolution and frame rate](canvas-camera-and-teardown/render-scale-and-frame-rate.md)
 - [Effect chain, bloom and film effects](canvas-camera-and-teardown/effect-chain-bloom-and-film-effects.md)
 - [Colour grading](canvas-camera-and-teardown/colour-grading.md)
+- [A camera's post-process](canvas-camera-and-teardown/camera-post-process.md)
 - [Extra views and disposal](canvas-camera-and-teardown/views-and-disposal.md)
 - [Texture filtering settings](canvas-camera-and-teardown/texture-filtering-settings.md)
 

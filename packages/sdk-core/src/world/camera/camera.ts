@@ -22,6 +22,7 @@ import {
   type ClipPlane,
 } from '../../contracts/viewOptions.ts'
 import { NO_VIEW_SET, type ViewSet } from './viewSet.ts'
+import { resolveCameraPost, type CameraPostProcessSettings } from './postProcess.ts'
 
 const view = new Float64Array(4)
 /** `setViewTarget`'s offset, and the inverse of the rotation it turns it by. */
@@ -124,6 +125,8 @@ export class Camera extends Object3D {
   declare overscan: number
   private _fitAspect: boolean
   private _constrainAspectRatio: boolean
+  private _post: Readonly<CameraPostProcessSettings> | null = null
+  private _postWeight = 1
   /** The view's plane and lists, replaced whole at each write (`ViewSet`). */
   private _set: ViewSet = NO_VIEW_SET
   /**
@@ -180,6 +183,31 @@ export class Camera extends Object3D {
   }
   set constrainAspectRatio(value: boolean) {
     this._constrainAspectRatio = value
+    this._link?.pose(this)
+  }
+  /** The post-process settings this camera's view takes over the world's (the reference's camera
+   *  Post Process Settings): fields of the world's settings, each set where named, blended by
+   *  `postProcessBlendWeight` (`CameraPostProcessSettings`); `null`, the default, sets none. Read, a
+   *  frozen copy of what was written, the fields left out or `null` dropped. A write is checked
+   *  whole, and redraws. @defaultValue null */
+  get postProcessSettings(): Readonly<CameraPostProcessSettings> | null {
+    return this._post
+  }
+  set postProcessSettings(settings: CameraPostProcessSettings | null) {
+    this._post = resolveCameraPost(settings)
+    this._link?.pose(this)
+  }
+  /** How much of its post-process settings the view takes (the reference's Post Process Blend
+   *  Weight): a number is taken that share of the way from the world's to the camera's, the rest
+   *  wholly once above 0; 0 or less takes none, 1 or more the camera's whole. A write redraws.
+   *  @defaultValue 1 */
+  get postProcessBlendWeight() {
+    return this._postWeight
+  }
+  set postProcessBlendWeight(weight: number) {
+    if (!Number.isFinite(weight))
+      throw new TypeError(`postProcessBlendWeight: must be a finite number, got ${String(weight)}`)
+    this._postWeight = weight
     this._link?.pose(this)
   }
   /** The plane that clips what this camera's view draws, `null` for none (the default): the side
@@ -246,6 +274,8 @@ export class Camera extends Object3D {
     ;(this as { _optics: Camera['_optics'] })._optics = { ...source._optics }
     this._fitAspect = source.fitAspect
     this._constrainAspectRatio = source.constrainAspectRatio
+    this._post = source._post
+    this._postWeight = source._postWeight
     this._set = source._set
     this.viewTarget.copy(source.viewTarget)
     this.updateProjectionMatrix()
