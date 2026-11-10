@@ -122,6 +122,16 @@ export interface ParticleFlipbook {
   blend?: boolean
 }
 
+/** A pool drawn as one ribbon (Niagara's ribbon renderer, facing the screen): a band through its live
+ *  particles from the oldest to the newest, its half width each one's size, its colour theirs, soft
+ *  across; a flipbook's picture spans it whole, along it and across. */
+export interface ParticleRibbon {
+  /** How the picture runs along it: stretched once over its particles, the newest at the start
+   *  (`'segments'`, Niagara's uniform scale by segment), or each particle at its share of its life
+   *  (`'age'`, its UVs offset by age): the picture flows with the particles. @defaultValue "segments" */
+  uv?: 'segments' | 'age'
+}
+
 /** What a particle is born with besides its motion's direction and speed. */
 export interface ParticleBirth {
   /** Where it is born; the emitter's place by default. */
@@ -147,6 +157,9 @@ export interface ParticleBirth {
    *  the pool (`'none'`), or the farthest first along the view (`'viewDepth'`) or from the eye
    *  (`'viewDistance'`) — smoke that covers itself as it should. @defaultValue "none" */
   sort?: 'none' | 'viewDepth' | 'viewDistance'
+  /** Drawn as one ribbon through its live particles in birth order instead of sprites
+   *  (`ParticleRibbon`): a trail, a streamer, a bolt; none, sprites. */
+  ribbon?: ParticleRibbon
   /** Its colour at birth: one, or two it is drawn between. @defaultValue [1, 0.8, 0.5, 1] */
   color?: ParticleColor | readonly [ParticleColor, ParticleColor]
   /** Metres a second along the shape's outward direction where it is born — from the centre for a

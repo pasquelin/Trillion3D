@@ -33,8 +33,11 @@ export interface DrawModules {
   flipbook: 'none' | 'life' | 'rate' | 'random'
   /** Each frame blended into the next (`ParticleFlipbook.blend`). */
   frameBlend: boolean
-  /** Drawn in the order its sort lists (`ParticleBirth.sort`, `depthSortWgsl.ts`). */
+  /** Drawn in the order its list holds (`depthSortWgsl.ts`): sorted (`ParticleBirth.sort`), or a
+   *  ribbon's, its birth order. */
   sorted: boolean
+  /** Drawn as one ribbon (`ParticleBirth.ribbon`), its picture along it by segment or by age. */
+  ribbon: 'none' | 'segments' | 'age'
 }
 
 /** The step's modules of `spawn`. */
@@ -59,8 +62,10 @@ export function drawModules(spawn: ResolvedSpawn): DrawModules {
     spin: !turns ? 'none' : spawn.spinOverLife ? 'curve' : 'rate',
     align: spawn.align === 'velocity',
     flipbook: book ? (book.mode ?? 'life') : 'none',
-    frameBlend: !!book?.blend,
-    sorted: (spawn.sort ?? 'none') !== 'none',
+    // A ribbon spans its picture whole: no frame of it blends into another.
+    frameBlend: !!book?.blend && !spawn.ribbon,
+    sorted: (spawn.sort ?? 'none') !== 'none' || !!spawn.ribbon,
+    ribbon: spawn.ribbon ? (spawn.ribbon.uv ?? 'segments') : 'none',
   }
 }
 

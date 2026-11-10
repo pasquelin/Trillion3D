@@ -233,10 +233,10 @@ test('generated inventory and explicit facade files are current', async () => {
   // KeyWeightMode, StepKey, StepSpec, SequenceCurve) and the lens (CineCamera, CineCameraOptions,
   // CineLensField, FocusMethod); the LLM kit their schemas (SEQUENCE_SCHEMA, CINE_CAMERA_SCHEMA).
   // A particle emitter names its pool's spec and its modules (ParticlePoolSpec, ParticleShape and
-  // its six, ParticleBirth, ParticleFlipbook, ParticleOverLife, ParticleKey, ParticleColorKey,
-  // ParticleForces, ParticleWind, ParticleCurlNoise, ParticleVortex, ParticleAttractor,
-  // ParticleKillVolume, ParticleCulling, ParticleVector, ParticleCollision, ParticleColor), and the
-  // LLM kit its schema (PARTICLE_EMITTER_SCHEMA).
+  // its six, ParticleBirth, ParticleFlipbook, ParticleRibbon, ParticleOverLife, ParticleKey,
+  // ParticleColorKey, ParticleForces, ParticleWind, ParticleCurlNoise, ParticleVortex,
+  // ParticleAttractor, ParticleKillVolume, ParticleCulling, ParticleVector, ParticleCollision,
+  // ParticleColor), and the LLM kit its schema (PARTICLE_EMITTER_SCHEMA).
   // A world's sound names its nodes and what they carry (Sound, SoundBuffer, SoundFields,
   // SoundOptions, SoundPlayer, SoundStart, SoundVoiceState, AudioVolume), their settings
   // (SoundAttenuation, SoundConcurrency, SoundReverb, SoundAmbientZone, SoundShape, SoundCurve,
@@ -248,7 +248,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // TerrainGrid, TerrainRegion, TerrainStreamingEvent, TerrainLayer, TerrainPhysicalMaterial,
   // TerrainSurface): its code a family of its own. A body's height field names its shape and the
   // region a write sends again (PhysicsHeightField, HeightFieldRegion, HeightFieldWritten).
-  assert.equal(inventory.exports.length, 1160) // + a ragdoll fit's options, a camera's post (3)
+  assert.equal(inventory.exports.length, 1161) // + a ragdoll fit's options, a camera's post (3)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

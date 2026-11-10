@@ -1,9 +1,11 @@
-// A sorted pool's draw order (`ParticleBirth.sort`), as Niagara sorts a GPU emitter's particles by
-// their view depth or distance before its translucent draw (`NiagaraSortKeyGen.usf`): the engine's
-// pool sort (`../../gpu/sort/sortWgsl.ts`) over the pool's live window, each live slot ranked by its
-// key between the window's nearest and farthest — the range one dispatch folds first —, the
-// farthest first, the slots of one rank in slot order, the dead never listed. Its list is the slots
-// the draw reads its particles at, its total the draw's instances.
+// A pool's draw order: a sorted pool's (`ParticleBirth.sort`), as Niagara sorts a GPU emitter's
+// particles by their view depth or distance before its translucent draw (`NiagaraSortKeyGen.usf`),
+// or a ribbon's, its particles' birth order (`ParticleBirth.ribbon`): the engine's pool sort
+// (`../../gpu/sort/sortWgsl.ts`) over the pool's live window, each live slot ranked — by its key
+// between the window's nearest and farthest, the range one dispatch folds first, the farthest first;
+// by the ring's turn it was born in, the oldest first —, the slots of one rank in slot order, the dead
+// never listed. Its list is the slots the draw reads its particles at; its total the sprites' instances,
+// or twice it a ribbon's vertices.
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslStruct } from '../../../../math/src/wgsl/decl.ts'
 import { POOL_SORT_WGSL, poolSortWordsWgsl } from '../../gpu/sort/sortWgsl.ts'
@@ -13,15 +15,18 @@ import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
 import { STATE_WGSL } from './particlesWgsl.ts'
 
-/** How a sorted pool's particles are keyed: by depth along the view, or distance from the eye. */
-export type SortKey = 'viewDepth' | 'viewDistance'
+/** How a pool's particles are ordered: by depth along the view, or distance from the eye; or a
+ *  ribbon's, by birth. */
+export type SortKey = 'viewDepth' | 'viewDistance' | 'birth'
 
 /** A sort's words, a slot of the image's step slots (`stepSlots.ts`): the eye and the view's
- *  forward axis in the pool's frame, and the pool's capacity, the most its list holds. */
+ *  forward axis in the pool's frame, the pool's capacity, the most its list holds, and its ring's
+ *  next slot, where the oldest births lie (`PoolRing.cursor`). */
 export const SORT_STEP = fieldLayout('SortStep', [
   ['eye', 'vec3f'],
   ['capacity', 'u32'],
   ['forward', 'vec3f'],
+  ['cursor', 'u32'],
 ] as const)
 
 /** Words of a sorted list before its slots: the draw's indirect arguments — a disc's vertices, the
@@ -62,12 +67,27 @@ fn sortRange(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation
   if (local == 0u) { rangeFlush(); }
 }`
 
+/** A live slot's rank by its key: its share of the range in `POOL_RANKS` steps, the farthest the
+ *  highest. */
+const KEY_RANK_TEXT = `
+  let least = bitcast<f32>(atomicLoad(&sorted[${LOW}u]));
+  let span = bitcast<f32>(atomicLoad(&sorted[${HIGH}u])) - least;
+  let share = select(0.0, (sortKey(j) - least) / span, span > 0.0);
+  return min(u32(share * f32(POOL_RANKS)), POOL_RANKS - 1u);`
+
+/** A live slot's rank by birth: the slots from the ring's next on were born a turn before those
+ *  under it, so rank higher — listed first. */
+const BIRTH_RANK_TEXT = `
+  return select(0u, 1u, state.window.first + j >= sortStep.cursor);`
+
 /**
  * The sort's program of key `key` on the kit's layout (`../../gpu/sort/sortKit.ts`): the pool's
  * state read, the sort's words, the list written, the sort's step at a dynamic offset. A key is 0 or
  * more — a particle behind the eye takes the nearest place —, its bits ordered as the numbers are;
  * a slot's rank is its key's share of the range in `POOL_RANKS` steps, the farthest the highest, so
- * listed first. The places' total sets the draw's instances and empties the range for the next sort.
+ * listed first; a ribbon's, the ring's turn it was born in. The places' total sets the draw's
+ * instances — a ribbon's two vertices a particle, one instance — and empties the range for the next
+ * sort.
  */
 export const depthSortWgsl = (key: SortKey) =>
   wgslProgram(
@@ -85,15 +105,11 @@ fn sortKey(j: u32) -> f32 {
   return max(${key === 'viewDepth' ? 'dot(d, sortStep.forward)' : 'length(d)'}, 0.0);
 }
 fn poolSlotRank(j: u32) -> u32 {
-  if (!sortAlive(j)) { return POOL_RANKS; }
-  let least = bitcast<f32>(atomicLoad(&sorted[${LOW}u]));
-  let span = bitcast<f32>(atomicLoad(&sorted[${HIGH}u])) - least;
-  let share = select(0.0, (sortKey(j) - least) / span, span > 0.0);
-  return min(u32(share * f32(POOL_RANKS)), POOL_RANKS - 1u);
+  if (!sortAlive(j)) { return POOL_RANKS; }${key === 'birth' ? BIRTH_RANK_TEXT : KEY_RANK_TEXT}
 }
 fn poolBurst() -> u32 { return sortStep.capacity; }
 fn poolPlaced(total: u32) {
-  atomicStore(&sorted[1u], total);
+  ${key === 'birth' ? 'atomicStore(&sorted[0u], 2u * total);\n  atomicStore(&sorted[1u], 1u);' : 'atomicStore(&sorted[1u], total);'}
   atomicStore(&sorted[${LOW}u], 0x7f800000u);
   atomicStore(&sorted[${HIGH}u], 0u);
 }

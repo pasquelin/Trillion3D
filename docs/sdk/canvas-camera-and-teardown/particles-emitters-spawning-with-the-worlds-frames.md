@@ -94,6 +94,32 @@ should. Each image sorts the pool on the GPU, its live particles ranked in 1,024
 nearest and its farthest, for seven dispatches; `'none'`, the default, draws them as they lie in the
 pool. Pools themselves are drawn far to near by their origin.
 
+## A ribbon
+
+```js
+const trail = world.particles.add({
+  capacity: 120,
+  rate: 60,
+  lifetime: 2,
+  speed: 0,
+  acceleration: [0, 0, 0],
+  size: 0.15, // the band's half width
+  ribbon: {}, // one band through the particles, the oldest to the newest
+  colorOverLife: [
+    { at: 0, color: [1, 0.6, 0.2, 1] },
+    { at: 1, color: [1, 0.2, 0.1, 0] },
+  ],
+})
+trail.update({ origin: sword.tip }) // its births spread along the way the tip went
+```
+
+`ribbon` draws the pool as one band through its live particles in birth order instead of sprites
+(Niagara's ribbon renderer, facing the screen): each particle's size is the band's half width there,
+its colour the band's, soft across. A flipbook's picture spans the band whole, V across it and U along
+it: stretched once over its particles, the newest at U 0 (`uv: 'segments'`, the default), or each
+particle at its share of its life (`'age'`), the picture then flowing with them. Each image orders the
+ribbon on the GPU, six dispatches; its `sort` is not read.
+
 ## Over its life
 
 `colorOverLife`, `sizeOverLife`, `spinOverLife` and `speedOverLife` are curves: keys `{ at, value }`

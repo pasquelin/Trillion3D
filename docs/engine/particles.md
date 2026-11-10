@@ -72,6 +72,11 @@ the eye, 0 behind it —, a workgroup's least and most through its memory, then 
 (`gpu/sort/sortWgsl.ts`, `particles/gpu/depthSortWgsl.ts`) ranks each live slot by its key's share
 of the range in 1,024 steps and lists them, the farthest first, a rank's slots in slot order, the
 dead never. The total is the draw's instances, the slots the particles it reads; the places empty the
-range for the next image. A world-space pool is
+range for the next image. A ribbon (`particles/gpu/ribbonWgsl.ts`, Niagara's ribbon renderer) is
+ordered the same way by birth, no range taken: the slots from the ring's next on were born a turn
+before those under it, so rank higher; its list's head is two vertices a particle and one instance.
+Its vertex stage reads vertex `v` as side `v & 1` of the list's particle `v / 2`, the band across the
+line from the particle before it to the one after and the view's axis, its half width the particle's
+size; a picture's U runs along it by segment from the newest or by age, its V across. A world-space pool is
 drawn from its anchor, a local-space pool from its emitter's place and turn now, the view's axes and
 clip plane turned into its frame.

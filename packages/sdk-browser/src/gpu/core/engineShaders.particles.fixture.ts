@@ -36,6 +36,7 @@ const EVERY_LOOK: DrawModules = {
   flipbook: 'life',
   frameBlend: true,
   sorted: true,
+  ribbon: 'none',
 }
 /** The draw's modules of an emitter none of whose looks change over its life. */
 export const PLAIN_LOOK: DrawModules = {
@@ -46,6 +47,7 @@ export const PLAIN_LOOK: DrawModules = {
   flipbook: 'none',
   frameBlend: false,
   sorted: false,
+  ribbon: 'none',
 }
 
 export const PARTICLE_SHADERS: Record<string, string> = {
@@ -65,6 +67,12 @@ export const PARTICLE_SHADERS: Record<string, string> = {
   PARTICLE_DRAW_ALIGNED: particleDrawShader({ ...PLAIN_LOOK, align: true }),
   PARTICLE_DRAW_CURVES: particleDrawShader(EVERY_LOOK),
   PARTICLE_DRAW_SORTED: particleDrawShader({ ...PLAIN_LOOK, sorted: true }),
+  PARTICLE_DRAW_RIBBON: particleDrawShader({ ...PLAIN_LOOK, sorted: true, ribbon: 'segments' }),
+  PARTICLE_DRAW_RIBBON_PICTURE: particleDrawShader(
+    { ...EVERY_LOOK, frameBlend: false, ribbon: 'age' },
+    'distance',
+  ),
+  PARTICLE_ORDER_BIRTH: depthSortWgsl('birth'),
   PARTICLE_SORT_DEPTH: depthSortWgsl('viewDepth'),
   PARTICLE_SORT_DISTANCE: depthSortWgsl('viewDistance'),
   PARTICLE_DRAW_FLIPBOOK_RATE: particleDrawShader({ ...PLAIN_LOOK, flipbook: 'rate' }),
