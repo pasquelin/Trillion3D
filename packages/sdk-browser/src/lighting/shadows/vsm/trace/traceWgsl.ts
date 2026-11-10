@@ -91,6 +91,9 @@ export interface VsmTraceHost {
   classic?: boolean
   /** The trace keeps the page its last ray read last (`vsmSeen`, `traceRayWgsl.ts`), for the views of the virtual shadow maps; left out, the text is the one without. */
   visualize?: boolean
+  /** The host binds the pool's edge bounds (`vsmEdgeBoundsLoad`, `../edgeBoundsWgsl.ts`): the filtered read answers from them
+   *  a window they decide (`traceFilteredWgsl.ts`); left out, it reads every tap. */
+  edge?: boolean
 }
 
 /** The screen segment of a receiver's rays, where it casts one: a thin-subsurface receiver does not. A light with no ray
@@ -142,10 +145,11 @@ ${
 const traceLightTracedText = (screenRay: boolean) => /* wgsl */ `
  if(traced){${screenRay ? SCREEN_RAY_TEXT : ''}
   // A light with no ray takes the filtered read of its map from the ray start (\`traceFilteredWgsl.ts\`, where the
-  // reference takes one unfiltered tap). A lane that read holds its result and does not march.
+  // reference takes one unfiltered tap), its share alone read but by a subsurface receiver (\`vsmSubsurfaceShadow\`). A
+  // lane that read holds its result and does not march.
   if(rays==0u){
-   if(directional){result=vsmSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n);}
-   else{result=vsmLocalFiltered(lightMap,startOffset,n,pixel.sceneDepth);}
+   if(directional){result=vsmSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n,pixel.info.opacity<0.0);}
+   else{result=vsmLocalFiltered(lightMap,startOffset,n,pixel.sceneDepth,pixel.info.opacity<0.0);}
    traced=false;
   }else{
    let pd=vsmProjectionOf(lightMap.handle);
@@ -254,9 +258,10 @@ export const vsmTraceWgsl = ({
   rays,
   classic = false,
   visualize = false,
+  edge = false,
 }: VsmTraceHost) =>
   wgslBlock(
-    `vsmTraceWgsl(${hiz.join(', ')}, ${lone}, ${kinds}${input === 'strands' ? ', strands' : ''}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${visualize ? ', visualize' : ''})`,
+    `vsmTraceWgsl(${hiz.join(', ')}, ${lone}, ${kinds}${input === 'strands' ? ', strands' : ''}${rays === undefined ? '' : `, ${rays} rays`}${classic ? ', classic' : ''}${visualize ? ', visualize' : ''}${edge ? ', edge' : ''})`,
     [
       VSM_CONSTANTS_WGSL,
       Frame3,
@@ -275,7 +280,7 @@ export const vsmTraceWgsl = ({
       vsmTraceMapWgsl(pool),
       vsmTraceRayWgsl(pool, visualize),
       vsmRayNoiseWgsl(noise),
-      ...(classic ? [classicTraceWgsl(pool)] : [vsmTraceFilteredWgsl(pool, visualize)]),
+      ...(classic ? [classicTraceWgsl(pool)] : [vsmTraceFilteredWgsl(pool, visualize, edge)]),
     ],
     `/** 'participating' = the lane takes part in the trace. */
 ${traceLightSetupText(lone, rays)}${classic ? CLASSIC_TRACE_TEXT : `${traceLightTracedText(input !== 'strands')}${traceLightRaysText}`}

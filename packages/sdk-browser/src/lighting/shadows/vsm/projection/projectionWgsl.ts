@@ -80,13 +80,15 @@ import { ONE_PASS_MASK_WGSL, type onePassMaskFormat, VSM_SUN_MASK_FORMAT } from 
 export const vsmProjectionGroups = (pixels: number) => ceilDiv(pixels, VSM_PROJECTION_GROUP_SIZE)
 
 /** Group 0: the VSM tables the projection reads, the overflow flags the local lights' pass sets
- *  (`VSM_OVERFLOW_ONE_PASS_MAX_LIGHTS`), then the pool (bindings 4.., slices × parts). */
+ *  (`VSM_OVERFLOW_ONE_PASS_MAX_LIGHTS`), the pool's slice 0, which every trace reads, and its edge
+ *  bounds, which the filtered read answers from where it can (`../edgeBoundsWgsl.ts`). */
 export const VSM_PROJECTION_VSM_SPECS: readonly VsmBindingSpec[] = [
   { resource: 'uniforms', binding: 0 },
   { resource: 'pageTable', binding: 1 },
   { resource: 'projectionData', binding: 2 },
   { resource: 'stats', binding: 3, access: 'atomic' },
-  { resource: 'pagePool', binding: 4 },
+  { resource: 'pagePool', binding: 4, slices: 1 },
+  { resource: 'edgeBounds', binding: 5 },
 ]
 
 /** Group 1 bindings. */
@@ -182,7 +184,8 @@ const WATER_BINDINGS_WGSL = /* wgsl */ `
 export const STRANDS_TILE_SLICE_WGSL = tileSliceWgsl('vsmLightGrid')
 
 /** What the traces of a pass of `kinds` over the pixels of `input` take; a pass of the views of the virtual shadow maps (`visualize`,
- *  `visualizeWgsl.ts`) keeps the page its last ray read and binds the tables `specs` name. */
+ *  `visualizeWgsl.ts`) keeps the page its last ray read, binds the tables `specs` name and reads every tap (it shows the
+ *  occluder's distance); the projection's own answer from the pool's edge bounds where they decide. */
 export const traceDeps = (
   layout: VsmLayout,
   kinds: number,
@@ -204,6 +207,7 @@ export const traceDeps = (
     kinds,
     input,
     classic: layout.classic,
+    edge: !visualize,
   }),
 ]
 

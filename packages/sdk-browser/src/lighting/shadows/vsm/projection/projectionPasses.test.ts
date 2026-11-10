@@ -237,8 +237,8 @@ test('a trace takes the view’s rays and steps for its kind of light, the filte
     'var stepCount=i32(select(vsmView.traceRays.w,vsmView.traceRays.z,directional));',
     'for(var i=0u;i<rays;i++){',
     'ditherWorld=vsm.traceDitherLocal*pd.ditherTexels*texel;',
-    'else{result=vsmLocalFiltered(lightMap,startOffset,n,pixel.sceneDepth);}',
-    'if(directional){result=vsmSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n);}',
+    'else{result=vsmLocalFiltered(lightMap,startOffset,n,pixel.sceneDepth,pixel.info.opacity<0.0);}',
+    'if(directional){result=vsmSunFiltered(lightMap,lightMap.pInMap+axis*startOffset,n,pixel.info.opacity<0.0);}',
     'ditherUv=vsmSunDitherUv(pd,length(viewPosition));',
   ])
     assert.ok(trace.includes(text), text)
