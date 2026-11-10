@@ -2,12 +2,10 @@
 // a planar mirror's reflection, and the automatic exposure caught on its way.
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
-import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { addFloorMirror, flat, held, mirrored, openWorld, pixelOf, wall } from './referenceWorld.ts'
-import { box, H, image, largest, luma, shown, W } from './referenceReads.ts'
+import { apart, box, H, image, luma, meanApart, shown, W } from './referenceReads.ts'
 
 /** The pixels row `y` of `rgba` ramps over: its light between 5 % and 95 % of the row's brightest. */
 function ramp(rgba: Uint8Array, y: number) {
@@ -75,17 +73,12 @@ export const exposure = (open: typeof openWorld) =>
     const adapting = caught.frames.at(-1)!.adapting
     const [shownA, shownB] = [await shown(a), await shown(b)]
     const [refA, refB, refCaught] = [await image(a), await image(b), await image(caught)]
-    const all = box(0, 0, W, H)
-    const apart = (x: Uint8Array, y: Uint8Array) => [
-      compareImages(x, y).differentPixels,
-      largest(x, y, all),
-    ]
     return {
       held: [a.held, b.held, caught.held],
       adapting,
       caught: apart(refA, refCaught),
       references: apart(refA, refB),
       views: apart(shownA, shownB),
-      meanApart: mean(all.map((p) => luma(refA, p) - luma(refCaught, p))),
+      meanApart: meanApart(refA, refCaught, box(0, 0, W, H)),
     }
   })()

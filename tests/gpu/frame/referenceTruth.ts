@@ -8,14 +8,10 @@ import { fromUnorm8, linearToSrgb8, srgbToLinear } from '../../../packages/math/
 import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
-import { box, H, image, largest, luma, shown, W } from './referenceReads.ts'
+import { box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
 import { card, emitter, flat, held, openWorld, pixelOf, wall } from './referenceWorld.ts'
 
 type World = ReturnType<typeof createWorld>
-
-/** The mean difference of two images' luma over `pixels`, `a` minus `b`. */
-const meanApart = (a: Uint8Array, b: Uint8Array, pixels: number[]) =>
-  mean(pixels.map((p) => luma(a, p) - luma(b, p)))
 
 /** (4) The emitter under the automatic exposure, the bloom and the tone curve, its light direct alone
  *  (no bounce, no traced reflection nor screen indirect light): the reference against the frame the
