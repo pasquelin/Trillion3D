@@ -86,12 +86,16 @@ const worldOf = (root: CardRoot) => root.world.elements
 
 /** What the placements of a scene keep between two syncs. */
 interface PlacementState {
+  /** The placements the last sync polled. */
+  polled: number
   byMesh: Map<MeshCards['mesh'], MeshCards>
   byCell: Map<MeshCards['mesh'], MeshCards>
   held: Set<Held>
   ids: Map<number, Held>
   free: number[]
-  shares: Map<string, number>
+  /** The share numbers by mesh (`shareOf`), and how many were given. */
+  shares: Map<MeshCards['mesh'], ShareNode>
+  shareCount: number
   surfaces: WeakMap<object, number>
   surfaceCount: number
   /** The cards made from the box of each run-time primitive, by that box (shared by all its placements), and whether the setting
@@ -139,42 +143,100 @@ const shownRoots = (roots: readonly CardRoot[]) =>
 /** A number that names which of `roots` are shown, 0 for none of them. */
 function shownOf(roots: readonly CardRoot[], hardware: boolean) {
   let shown = 0
-  roots.forEach((root, at) => {
-    if (cardRootVisible(root, hardware)) shown ^= Math.imul(at + 1, 0x9e3779b1)
-  })
+  for (let at = 0; at < roots.length; at++)
+    if (cardRootVisible(roots[at], hardware)) shown ^= Math.imul(at + 1, 0x9e3779b1)
   return shown
 }
 
 /** A sum that moves when a surface `roots` wear is written. */
 function surfacesVersion(roots: readonly CardRoot[]) {
   let version = 0
-  for (const root of roots) version += root.worn?.surface.version ?? 0
+  for (let at = 0; at < roots.length; at++) version += roots[at].worn?.surface.version ?? 0
   return version
 }
 
-/** The number the placements of one mesh whose primitives `roots` wear the same surfaces share: theirs may copy one another. */
-function shareOf(state: PlacementState, cardsOfMesh: MeshCards, roots: readonly CardRoot[]) {
-  if (cardsOfMesh.hlodCell || roots.some((root) => !root.worn)) return -1
-  const key = `${cardsOfMesh.mesh}:${roots.map((root) => surfaceId(state, root.worn!.surface)).join()}`
-  const known = state.shares.get(key)
-  if (known !== undefined) return known
-  state.shares.set(key, state.shares.size)
-  return state.shares.size - 1
+/** The share numbers of the placements of a mesh by the surfaces its shown primitives wear, in their order: a node a
+ *  surface (`surfaceId`), each holding the number of the list that ends there, -1 before one is given. */
+interface ShareNode {
+  id: number
+  readonly next: Map<number, ShareNode>
 }
 
-/** Tells the cache the placement `entry` stands as its root has it now. */
-function tell(state: PlacementState, cache: SurfaceCache, entry: Held, channels: number) {
+const shareNode = (): ShareNode => ({ id: -1, next: new Map() })
+
+/** The number the placements of one mesh whose shown primitives — those of `roots` a capture draws, `hardware` how
+ *  the rays are traced — wear the same surfaces share: theirs may copy one another. Numbers are given in the order
+ *  the lists are met; none (-1) for a cell's cards or a primitive that wears no surface. */
+function shareOf(
+  state: PlacementState,
+  cardsOfMesh: MeshCards,
+  roots: readonly CardRoot[],
+  hardware: boolean,
+) {
+  if (cardsOfMesh.hlodCell) return -1
+  for (let at = 0; at < roots.length; at++)
+    if (cardRootVisible(roots[at], hardware) && !roots[at].worn) return -1
+  let node = state.shares.get(cardsOfMesh.mesh)
+  if (!node) state.shares.set(cardsOfMesh.mesh, (node = shareNode()))
+  for (let at = 0; at < roots.length; at++) {
+    if (!cardRootVisible(roots[at], hardware)) continue
+    const surface = surfaceId(state, roots[at].worn!.surface)
+    let next = node.next.get(surface)
+    if (!next) node.next.set(surface, (next = shareNode()))
+    node = next
+  }
+  if (node.id < 0) node.id = state.shareCount++
+  return node.id
+}
+
+/** Whether a shown primitive of `roots` lights the scene by what it wears (`surfaceEmitsLight`). */
+function emitsLight(roots: readonly CardRoot[], hardware: boolean) {
+  for (let at = 0; at < roots.length; at++) {
+    const { worn } = roots[at]
+    if (cardRootVisible(roots[at], hardware) && worn && surfaceEmitsLight(worn.surface)) return true
+  }
+  return false
+}
+
+/** Whether a shown primitive of `roots` is opaque or masked: it wears no surface, or one that is not transparent. */
+function opaqueOrMasked(roots: readonly CardRoot[], hardware: boolean) {
+  for (let at = 0; at < roots.length; at++)
+    if (cardRootVisible(roots[at], hardware) && !roots[at].worn?.surface.transparent) return true
+  return false
+}
+
+/** No world: what `TOLD` holds between two tells, so that it keeps no root's. */
+const NO_WORLD: ArrayLike<number> = []
+
+/** What `tell` tells the cache, written again for each placement told: the cache keeps none of it. */
+const TOLD = {
+  world: NO_WORLD,
+  cards: undefined as unknown as MeshCards,
+  shareId: -1,
+  emissive: false,
+  opaqueOrMasked: true,
+  lightingChannels: DEFAULT_LIGHTING_CHANNELS_MASK,
+}
+
+/** Tells the cache the placement `entry` stands as its roots have it now: what its shown primitives wear, under
+ *  `hardware` tracing. */
+function tell(
+  state: PlacementState,
+  cache: SurfaceCache,
+  entry: Held,
+  channels: number,
+  hardware: boolean,
+) {
   if (!entry.live) state.version++
-  const shown = shownRoots(entry.roots)
   const world = worldOf(entry.root)
-  setPlacement(cache, entry.id, {
-    world,
-    cards: entry.cards,
-    shareId: shareOf(state, entry.cards, shown),
-    emissive: shown.some((root) => root.worn && surfaceEmitsLight(root.worn.surface)),
-    opaqueOrMasked: shown.some((root) => !root.worn?.surface.transparent),
-    lightingChannels: channels,
-  })
+  TOLD.world = world
+  TOLD.cards = entry.cards
+  TOLD.shareId = shareOf(state, entry.cards, entry.roots, hardware)
+  TOLD.emissive = emitsLight(entry.roots, hardware)
+  TOLD.opaqueOrMasked = opaqueOrMasked(entry.roots, hardware)
+  TOLD.lightingChannels = channels
+  setPlacement(cache, entry.id, TOLD)
+  TOLD.world = NO_WORLD
   entry.channels = channels
   entry.version = entry.root.worldAt ?? 0
   entry.world.set(world)
@@ -260,7 +322,7 @@ function pollEntry(
     channels !== entry.channels ||
     shown !== entry.shown
   )
-    tell(state, cache, entry, channels)
+    tell(state, cache, entry, channels, hardware)
   const surfaceVersion = surfacesVersion(entry.roots)
   if (surfaceVersion !== entry.surfaceVersion || shown !== entry.shown) {
     entry.surfaceVersion = surfaceVersion
@@ -273,6 +335,7 @@ function pollEntry(
 function poll(state: PlacementState, cache: SurfaceCache, channelsOf: (rank: number) => number) {
   const hardware = hardwareRayTracing()
   for (const entry of state.held) pollEntry(state, cache, entry, hardware, channelsOf)
+  state.polled = state.held.size
 }
 
 /**
@@ -302,6 +365,7 @@ function createPolls(
     const hardware = hardwareRayTracing(),
       { list, count } = written.listed
     for (let k = 0; k < count; k++) pollEntry(state, cache, entries[list[k]], hardware, channelsOf)
+    state.polled = count
     return true
   }
   return {
@@ -319,6 +383,7 @@ function createPolls(
       reread: boolean,
       channelsRevision: number,
     ) {
+      state.polled = 0
       const due = reading.due(reread, channelsRevision)
       if (due === POLL_NONE) return
       if (due === POLL_ALL || !pollWritten(cache, channelsOf)) poll(state, cache, channelsOf)
@@ -348,12 +413,14 @@ function createRanker() {
 /** No placement held, for the meshes whose cards are `cards`. */
 function emptyPlacementState(cards: readonly MeshCards[]): PlacementState {
   return {
+    polled: 0,
     byMesh: new Map(cards.filter((c) => !c.hlodCell).map((c) => [c.mesh, c])),
     byCell: new Map(cards.filter((c) => c.hlodCell).map((c) => [c.mesh, c])),
     held: new Set<Held>(),
     ids: new Map<number, Held>(),
     free: [],
-    shares: new Map<string, number>(),
+    shares: new Map(),
+    shareCount: 0,
     surfaces: new WeakMap<object, number>(),
     surfaceCount: 0,
     fromBounds: new WeakMap(),
@@ -451,6 +518,11 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
     /** How many placements are held. */
     get count() {
       return state.held.size
+    },
+    /** How many the last sync polled: none where nothing a poll reads moved, the placements the writes named where
+     *  the roots alone did, all of them otherwise. */
+    get polled() {
+      return state.polled
     },
     /** Moves when the placements the cache holds or the roots they stand for may have changed: a
      *  placement that only moved leaves it. */
