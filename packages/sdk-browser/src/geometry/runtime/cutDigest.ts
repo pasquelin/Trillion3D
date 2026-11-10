@@ -58,7 +58,10 @@ function foldWords(words: Uint32Array, count: number) {
     c = step(c, words[i + 2])
     d = step(d, words[i + 3])
   }
-  ;((lanes[0] = a), (lanes[1] = b), (lanes[2] = c), (lanes[3] = d))
+  lanes[0] = a
+  lanes[1] = b
+  lanes[2] = c
+  lanes[3] = d
   for (; i < count; i++) {
     const lane = (folded + i) & 3
     lanes[lane] = step(lanes[lane], words[i])
