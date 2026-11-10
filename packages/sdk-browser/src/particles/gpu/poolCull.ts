@@ -12,6 +12,7 @@ import {
   FRUSTUM_PLANE_VALUES,
 } from '../../../../math/src/geometry/frustum/frustum.ts'
 import type { PoolRing } from './poolStep.ts'
+import { rateShare } from './qualityShare.ts'
 
 /** What the culling reads of the image: the view's planes in the world, the eye, and the world's
  *  clock in seconds (a pause holds it). */
@@ -59,7 +60,8 @@ function culls(pool: ParticlePool, ring: PoolRing, view: CullView) {
 }
 
 /**
- * Culls or wakes `pool` from `view` (`culls`): culled, its rate spawns nothing (`PoolRing.share`).
+ * Culls or wakes `pool` from `view` (`culls`): culled, its rate spawns nothing, else its share at
+ * the world's effects quality (`PoolRing.share`, `rateShare`).
  * Culled to `'asleepAndClear'`, the default, it is emptied, nothing asked ahead; woken from it,
  * started again, its warm-up asked.
  */
@@ -72,5 +74,5 @@ export function cullPool(pool: ParticlePool, ring: PoolRing, view: CullView) {
       if (culled) pool.ahead = 0
     }
   }
-  ring.share = culled ? 0 : 1
+  ring.share = rateShare(pool)
 }

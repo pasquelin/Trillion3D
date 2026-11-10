@@ -113,6 +113,7 @@ test('the handle’s advance and restart ask the next image; a second dispose do
   const pools: ParticlePool[] = []
   let asked = 0
   const set = createParticleSet(pools, {
+    quality: { get: () => 'max' },
     beforeFrame: () => () => {},
     onFrame: () => () => {},
     invalidate: () => asked++,

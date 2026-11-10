@@ -2,6 +2,7 @@ import type { MeasuredWorld } from '../explorer.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import type { QualityLevel } from '../../../../sdk-core/src/runtime/qualityLevels.ts'
 import type { World } from './world.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { BeforeFrameInfo } from './frames/frames.ts'
@@ -44,6 +45,8 @@ export async function readySessionOf(world: object) {
 
 /** The hooks of a world a pool is stepped by: its frame hooks and its request for a frame. */
 export interface PoolHooks {
+  /** The world's quality, whose effects level a pool's rate spawns its share at. */
+  quality: { get(group: 'effects'): QualityLevel }
   beforeFrame(hook: (frame: BeforeFrameInfo) => void): () => void
   onFrame(hook: () => void): () => void
   invalidate(): void
@@ -57,7 +60,11 @@ export function attachPool(pools: ParticlePool[], world: PoolHooks, pool: Partic
   pools.push(pool)
   families.particles.get() // started now: the next frame, which draws the pool, waits for it
   const stops = [
-    world.beforeFrame(({ delta }) => pool.advance(delta)),
+    world.beforeFrame(({ delta }) => {
+      // Read only where the pool spawns a share of its rate by it.
+      if (pool.spawn.qualityShare) pool.effects = world.quality.get('effects')
+      pool.advance(delta)
+    }),
     world.onFrame(() => pool.moving && world.invalidate()), // after every hook's emission
   ]
   world.invalidate()

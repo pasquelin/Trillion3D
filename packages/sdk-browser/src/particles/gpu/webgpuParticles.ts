@@ -6,6 +6,7 @@ import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import { bindsState, emptyBuffer, emptyWindow, freeState, makeState } from './poolBuffers.ts'
 import { createPoolCounts } from './poolCount.ts'
 import { cullPool, cullView, seeView } from './poolCull.ts'
+import { rateShare, sharesHold } from './qualityShare.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
@@ -80,7 +81,7 @@ export function createWebgpuParticles(
     depth = sceneDepth(device, layouts.depthLayout)
   const plan = createStepPlanner({
     ...{ buffers, pipelines, stepped, counts, depth, of: made.of },
-    holds: (pool) => bindsState(pool, most, told, fail),
+    holds: (pool) => bindsState(pool, most, told, fail) && sharesHold(pool, fail),
     ready: (pool, kept) => readyPool(scope, pool, kept),
   })
   const scope: ImageScope = {
@@ -109,10 +110,12 @@ export function createWebgpuParticles(
   }
 }
 
-/** `pool`'s state `kept` before its steps: culled or woken from the image's view, its window
- *  emptied at a restart — whether or not it steps: none of it is drawn again. */
+/** `pool`'s state `kept` before its steps: culled or woken from the image's view, its rate's share
+ *  at the world's effects quality taken, its window emptied at a restart — whether or not it steps:
+ *  none of it is drawn again. */
 function readyPool(scope: ImageScope, pool: ParticlePool, kept: PoolState) {
   if (scope.seeing) cullPool(pool, kept.ring, scope.view)
+  else kept.ring.share = rateShare(pool)
   if (restarted(pool, kept.ring)) emptyWindow(scope.buffers.device, pool, kept)
 }
 

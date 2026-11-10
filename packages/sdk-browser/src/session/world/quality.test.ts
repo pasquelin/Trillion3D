@@ -9,6 +9,7 @@ import { createWorldSettings } from './settings.ts'
 import { quality, WORLD_SETTINGS } from './quality.fixture.ts'
 import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
 import type { QualityBenchmark } from './benchmarkSource.ts'
+import { qualityHardware } from './qualityHardware.ts'
 
 /** A resolution as read, its `standard` (not enumerable) written out. */
 const asRead = (r: { standard?: true }) => ({ ...r, standard: r.standard })
@@ -191,6 +192,19 @@ test('a named preset runs nothing; the default, auto, with nothing kept runs onc
   await decided()
   assert.equal(kept.runs, 0, 'a result kept for the adapter is read, not measured again')
   assert.equal(q.get('edgeSmoothing'), 'balanced', 'and drawn before the first image')
+})
+
+test('the levels a known result gives are worked out once: a frame reads them, allocating nothing', async () => {
+  const hardware = qualityHardware(benchmark(result(30), result(60)), () => {})
+  assert.equal(hardware.levels(), null, 'none before a result')
+  hardware.look()
+  await hardware.settled()
+  const levels = hardware.levels()
+  assert.equal(levels?.groups.edgeSmoothing, 'balanced')
+  assert.equal(hardware.levels(), levels)
+  // A run the page asks finds another: its own levels, worked out again.
+  await hardware.accessors(() => {}).benchmark()
+  assert.equal(hardware.levels()?.groups.textures, 'fine')
 })
 
 test('auto, named, draws the levels kept for this adapter, the resolution left to the display', async () => {

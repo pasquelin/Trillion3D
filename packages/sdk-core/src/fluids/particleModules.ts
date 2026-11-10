@@ -312,3 +312,20 @@ export interface ParticleCulling {
    *  @defaultValue "asleepAndClear" */
   reaction?: 'asleepAndClear' | 'asleep' | 'pause'
 }
+
+/** The share of an emitter's rate and bursts spawned at each level of the world's effects quality
+ *  (`world.quality`, its `effects` group), as Niagara's emitter scalability scales its spawn count
+ *  by quality level: 0.25 spawns a quarter of the rate, 0 none; a burst its floor, one at least. A
+ *  finite number of 0 or more, else the pool is refused at its next image (`PARTICLE_QUALITY`). */
+export interface ParticleQualityShare {
+  /** @defaultValue 1 */
+  smooth?: number
+  /** @defaultValue 1 */
+  balanced?: number
+  /** @defaultValue 1 */
+  fine?: number
+  /** @defaultValue 1 */
+  max?: number
+  /** @defaultValue 1 */
+  cinematic?: number
+}

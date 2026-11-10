@@ -27,10 +27,15 @@ test('attachParticles gives the pool to every session and the frames the world d
   const hooks = new Set<Hook>()
   let asked = 0
   const add = (hook: Hook) => (hooks.add(hook), () => hooks.delete(hook))
-  const world = { beforeFrame: add, onFrame: add, invalidate: () => asked++ } as unknown as World
+  const world = {
+    quality: { get: () => 'smooth' },
+    beforeFrame: add,
+    onFrame: add,
+    invalidate: () => asked++,
+  } as unknown as World
   const held = { particles: [] as ParticlePool[] }
   registerWorld(world, { session: () => null, last: () => null, awaitPages: async () => {} }, held)
-  const pool = new ParticleEmitter({ capacity: 8 }).pool
+  const pool = new ParticleEmitter({ capacity: 8, qualityShare: { smooth: 0.5 } }).pool
   const remove = attachParticles(world, pool)
   assert.deepEqual([held.particles, asked], [[pool], 1], 'held, and a frame asked')
   for (const again of [world, {} as World])
@@ -42,6 +47,7 @@ test('attachParticles gives the pool to every session and the frames the world d
   frame()
   assert.equal(asked, 2, 'a moving one asks for the next')
   assert.equal(pool.pending, 0.02, "the world's frame time is the step's, the idle one not")
+  assert.equal(pool.effects, 'smooth', "the world's effects quality, its share read by it")
   remove()
   assert.deepEqual([held.particles, hooks.size, asked], [[], 0, 3], 'and an image to release it')
 })

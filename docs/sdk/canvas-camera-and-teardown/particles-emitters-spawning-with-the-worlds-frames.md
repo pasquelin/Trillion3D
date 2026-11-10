@@ -216,6 +216,15 @@ warm-up included, once it passes; `'asleep'` lets its particles live out; `'paus
 stands, drawn. A culled effect steps nothing and keeps no image from being held once its particles
 are gone.
 
+`qualityShare` is the share of its rate and bursts spawned at each level of the world's effects
+quality (`world.quality`, its `effects` group), as Niagara's emitter scalability scales its spawn
+count by quality level: `{ smooth: 0.25, balanced: 0.5 }` spawns a quarter of the rate on the
+smoothest level, half on the next, all of it on `fine`, `max` and `cinematic`, which it leaves out.
+A burst spawns its share too, rounded down, one particle at least, as Niagara's. The level is read
+at each frame, so a quality the page or the benchmark changes takes from the next. A share that
+names no level or is not a finite number of 0 or more refuses the pool at its next image
+(`PARTICLE_QUALITY`, told to the diagnostic once).
+
 `handle.alive` is its live particles at the GPU's last count, read back a few images late, never
 waited for (Niagara's GPU instance count): 0 until the first count lands. Reading it once keeps its
 pool counted, one dispatch an image it steps; a pool nobody reads costs nothing.
@@ -236,5 +245,6 @@ at `update`: `PARTICLE_RATE`, `PARTICLE_SPAWN`, `PARTICLE_DIRECTION`, `PARTICLE_
 `PARTICLE_BLEND`, `PARTICLE_SIZE`, `PARTICLE_COLOR`, `PARTICLE_PLACE`, `PARTICLE_LOOK`,
 `PARTICLE_SHAPE`, `PARTICLE_FLIPBOOK`, `PARTICLE_MESH`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_CULL`, `PARTICLE_COLLISION`,
 `PARTICLE_TIME` (a time scale, a warm-up or an advance below 0 or not finite); a pool out of bounds `PARTICLE_CAPACITY`,
-`PARTICLE_EMISSION` or `PARTICLE_SPACE`; a pool the device cannot hold `PARTICLE_CAPACITY`.
+`PARTICLE_EMISSION` or `PARTICLE_SPACE`; a pool the device cannot hold `PARTICLE_CAPACITY`; a
+pool whose quality share is wrong `PARTICLE_QUALITY`, at its next image.
 `capacity` below `rate * lifetime` makes the pool overwrite its oldest particles.

@@ -12,6 +12,7 @@
  * drawing adds it back.
  */
 import type { TranslucencyPass } from '../world/constants/index.ts'
+import type { QualityLevel } from '../runtime/qualityLevels.ts'
 import type { ParticleSpawn } from './emitter.ts'
 
 /** Floats of one particle as the GPU keeps it: position then age, velocity then lifetime, half
@@ -82,6 +83,9 @@ export class ParticlePool {
    *  and whether the page reads them, which keeps them counted. */
   alive = 0
   counted = false
+  /** The world's effects quality level (`world.quality`), set at each of its frames: the renderer
+   *  spawns its share of the rate at it (`ParticleSpawn.qualityShare`). */
+  effects: QualityLevel = 'max'
 
   constructor(spec: ParticlePoolSpec, spawn: ResolvedSpawn) {
     const { capacity, emitPerFrame = capacity, space = 'world' } = spec
