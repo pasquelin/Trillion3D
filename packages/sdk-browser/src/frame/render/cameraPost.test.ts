@@ -5,10 +5,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import {
+  readingDiffers,
+  resolveSettingsStamped,
   settingsRevision,
   settingsWritten,
   trackSettings,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { EXPOSURE_RULES } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { cameraContext, enterCameraContext, viewSharpness, viewVignette } from './cameraPost.ts'
 import type { EngineContext } from '../../session/engine/types.ts'
 import type { ViewCamera } from '../../camera/world.ts'
@@ -69,7 +73,7 @@ test('a number is blended by the weight from the world’s, the rest set whole, 
   )
 })
 
-test('the view’s context is one object while nothing it reads moved, made again once something did', () => {
+test('the view’s context is one object while the camera’s settings and weight hold, the world’s read live', () => {
   const base = sessionContext({ exposureBias: 1 })
   const page = new Camera('perspective')
   page.postProcessSettings = { exposureBias: 3 }
@@ -78,15 +82,18 @@ test('the view’s context is one object while nothing it reads moved, made agai
   assert.equal(settingsRevision(first), settingsRevision(base), 'tracked: its readings are held')
   ;(base as unknown as Record<string, unknown>).exposureBias = 2
   settingsWritten()
-  const second = cameraContext(base, drawnFrom(page))
-  assert.notEqual(second, first, 'the world’s settings moved')
+  assert.equal(cameraContext(base, drawnFrom(page)), first, 'the world’s settings moved: kept')
+  assert.equal(read(first, 'exposureBias'), 3, 'a weight of 1: the camera’s whole')
   page.postProcessBlendWeight = 0.5
-  const third = cameraContext(base, drawnFrom(page))
-  assert.notEqual(third, second, 'the weight moved')
-  assert.equal(read(third, 'exposureBias'), 2.5)
+  const second = cameraContext(base, drawnFrom(page))
+  assert.notEqual(second, first, 'the weight moved')
+  assert.equal(read(second, 'exposureBias'), 2.5)
+  ;(base as unknown as Record<string, unknown>).exposureBias = 0
+  settingsWritten()
+  assert.equal(read(second, 'exposureBias'), 1.5, 'blended again from the world’s new value')
   page.postProcessSettings = { exposureBias: 4 }
-  assert.notEqual(cameraContext(base, drawnFrom(page)), third, 'the settings moved')
-  assert.notEqual(cameraContext(sessionContext(), drawnFrom(page)), third, 'another session')
+  assert.notEqual(cameraContext(base, drawnFrom(page)), second, 'the settings moved')
+  assert.notEqual(cameraContext(sessionContext(), drawnFrom(page)), second, 'another session')
 })
 
 test('the view’s context reads the session’s live and writes into it: a load a frame starts lands there', () => {
@@ -143,4 +150,60 @@ test('a view drawn in another context than its last image’s breaks its held im
   assert.deepEqual(breaks.mock.calls[0]?.arguments, [CAUSE.cameraPost])
   enterCameraContext(rt, drawnFrom(page))
   assert.equal(breaks.mock.callCount(), 1, 'held again once drawn in it')
+})
+
+test('another world’s writes, every frame, never break a still view drawn in its camera’s context', (t) => {
+  const mine = sessionContext({ exposureBias: 1 }),
+    other = sessionContext({ exposureBias: 1 })
+  const page = new Camera('perspective')
+  page.postProcessSettings = { exposureBias: 3 }
+  page.postProcessBlendWeight = 0.5
+  const gate = { breakView: (_cause: number) => {} }
+  const breaks = t.mock.method(gate, 'breakView')
+  const rt = {
+    context: mine,
+    views: { active: {} },
+    run: { gate },
+  } as unknown as WebgpuPagesRuntime
+  const reading = {} as Record<string, unknown>
+  const used = {} as Record<string, unknown>
+  // One still image of the view: its context entered, its exposure read and compared with the
+  // reading its last image was drawn with, as the finishing asks (`finishMoving`).
+  const image = () => {
+    const context = enterCameraContext(rt, drawnFrom(page))
+    resolveSettingsStamped(EXPOSURE_RULES, context as never, reading as never)
+    const moved = readingDiffers(EXPOSURE_RULES, used as never, reading as never)
+    if (moved) Object.assign(used, reading)
+    return moved
+  }
+  assert.equal(image(), true, 'its first image')
+  for (let frame = 0; frame < 4; frame++) {
+    ;(other as unknown as Record<string, unknown>).exposureBias = frame
+    settingsWritten()
+    assert.equal(image(), false, 'the other world’s write leaves this view’s settings')
+  }
+  assert.equal(breaks.mock.callCount(), 0, 'held through them all')
+  assert.equal(used.exposureBias, 2)
+  ;(mine as unknown as Record<string, unknown>).exposureBias = 2
+  settingsWritten()
+  assert.equal(image(), true, 'its own world’s write is read through the camera’s blend')
+  assert.equal(used.exposureBias, 2.5)
+  assert.equal(breaks.mock.callCount(), 0)
+})
+
+test('a camera that outlives its session holds nothing of that session’s context', async () => {
+  const page = new Camera('perspective')
+  page.postProcessSettings = { exposureBias: 3 }
+  // A session that drew the camera's view once, then closed: nothing of it is held here.
+  const closed = () => {
+    const session = sessionContext({ exposureBias: 1 })
+    cameraContext(session, drawnFrom(page))
+    return new WeakRef(session)
+  }
+  const gone = closed()
+  assert.ok(
+    await collectUntil(() => gone.deref() === undefined),
+    'the closed session’s context is let go',
+  )
+  assert.equal(page.postProcessSettings?.exposureBias, 3, 'the camera lives on')
 })
