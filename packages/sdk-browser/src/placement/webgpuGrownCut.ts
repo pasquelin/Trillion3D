@@ -17,6 +17,8 @@ import { updateWebgpuPlacements } from './webgpuPlacements.ts'
 import { adoptCut, layOutWorlds } from '../frame/prepare/cut.ts'
 import { coverHeldRoots, isWorldRoot } from '../frame/prepare/worldRoot.ts'
 import { takeGrownCopies } from './growth/webgpuGrowth.ts'
+import { startGrownCut } from './growth/grownCutStart.ts'
+import { shut } from './growth/growthOf.ts'
 import { growBlend, waitsForFrontDepth, waitsForRefraction } from '../blend/growth.ts'
 import { announceGrowth, replayMoves, type GrownRoots } from './growth/growthAnnounce.ts'
 import { joinDeformation, placeDeformation } from '../deformation/growth.ts'
@@ -24,7 +26,21 @@ import { followPlacementMobility } from '../frame/render/followMobility.ts'
 import { replayRewrites } from '../frame/render/movedGeometry.ts'
 
 /**
- * At frame entry, a cut made over every root replaces the running one (step 3): the waiting roots
+ * The roots that joined since the last image join the cut, between two images: a cut made beside
+ * that landed replaces the running one, and the roots the growths since brought take a cut's room
+ * and join it (`startGrownCut`). What an image's entry does first, and what a world's change list
+ * does before it hands a mesh over to a row that joined (`PlacementGrowth.joinLanded`): the image
+ * that follows draws it, as the GPU scene's update adds and removes primitives together before the
+ * frame that draws them (`FScene::UpdateAllPrimitiveSceneInfos`).
+ */
+export function joinLandedRoots(rt: WebgpuPagesRuntime) {
+  if (shut(rt)) return
+  adoptGrownCut(rt)
+  if (startGrownCut(rt)) adoptGrownCut(rt)
+}
+
+/**
+ * @internal At frame entry, a cut made over every root replaces the running one (step 3): the waiting roots
  * join every list read by rank, the new cut takes the pool's residency, and the new rows follow
  * their owner's writes. False when no growth is ready.
  */

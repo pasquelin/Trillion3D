@@ -1,5 +1,5 @@
 import type { PageRec } from '../../geometry/selection/types.ts'
-import { pageAddress } from '../../geometry/rows/page/pageSlots.ts'
+import { awaitsPageBytes, pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 
 // Two walks of the page catalogue, done once at load: the page table by address and the texture
 // diagnostic counters.
@@ -22,6 +22,21 @@ export function indexSourceBytes(
     if (bytes) sourceBytes.set(pageAddress(page), bytes)
   }
   return sourceBytes
+}
+
+/** Each of `pages` that waits for the bytes `sourceBytes` holds at its address takes them: a record
+ *  that joins once its page arrived — another source of its primitive drew it — is handed them as
+ *  that arrival handed every record of the page (`pageApi.ts`, `acceptPage`). */
+export function takeHeldBytes(
+  pages: readonly PageRec[],
+  sourceBytes: ReadonlyMap<string, Uint8Array>,
+) {
+  for (const page of pages) {
+    const bytes = awaitsPageBytes(page) ? sourceBytes.get(pageAddress(page)) : undefined
+    if (!bytes) continue
+    page.array = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
+    page.indexBytes = bytes.byteLength
+  }
 }
 
 /** Index bytes of a page, seen as bytes, or `undefined` until it has some. */

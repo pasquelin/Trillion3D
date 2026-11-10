@@ -111,6 +111,8 @@ function sourceJoins(check: () => void, engine: Engine) {
     sourceResident:
       engine.sourceResident &&
       ((rows: PlacementRows, row: number) => (check(), engine.sourceResident!(rows, row))),
+    /** The sources whose join landed join the cut now (`Engine.joinLanded`). */
+    joinLanded: () => (check(), engine.joinLanded?.()),
     /** The caches a joining model's textures come from (`Engine.addTextureCaches`). */
     addTextureCaches: (caches: Parameters<NonNullable<Engine['addTextureCaches']>>[0]) => (
       check(),

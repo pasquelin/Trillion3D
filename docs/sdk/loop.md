@@ -105,7 +105,10 @@ can draw (session opening, engine part loading) steps nothing and is drawn once 
 that draws nothing yet it opens the session, on an empty scene too. Values
 written on a node (`mesh.position.x = 100`, `mesh.visible = false`, a light's intensity, colour or
 pose) and lights added or removed show next frame, with no call; a mesh added shows in the frame
-after its triangles are cut into pages, and in every frame after. `world.setTransform(name,
+after its triangles are cut into pages, and in every frame after. A mesh given another `geometry` or
+`material` keeps its look in every frame until its new one shows — the frame after its triangles
+are cut, after the pipelines of a material of a new kind compiled —, never a frame without it, no
+`awaitPages` needed; so does a model's placement given another material (`setMaterial`). `world.setTransform(name,
 matrix)` moves a node by its `object.name`, world pose brought into its parent's space. An
 asynchronous render failure stops automatic work, emits `INTERACTIVE_RENDER_FAILED` and is
 reported via `reportError`.

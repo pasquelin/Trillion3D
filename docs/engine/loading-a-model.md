@@ -62,10 +62,10 @@ Metal's, and lasts seconds for the large programs. So:
 | 4a | Its textures taken into the atlas, one at a time | `placement/append/webgpuAppend.ts:53`, `frame/io/appendTexture.ts:48` | serial by design: each draws its lane from the pool the last one left |
 | 4b | Collected; coplanar layer slots; transparent pass growth | `placement/append/webgpuAppend.ts:127`–`136` | — |
 | 4c | Deformation code and compute | `placement/append/webgpuAppend.ts:140`, `deformation/growth.ts:41`–`43` | **Now** found built or building (step 1) |
-| 4d | Its resolve classes compiled before it enters any table | `placement/append/webgpuAppend.ts:81`, `placement/append/classGate.ts:28` | no: a class key needs the surface's atlas slots and geometry, known only once collected; one class is compiled once and shared by every later source |
+| 4d | Its resolve classes compiled before it enters any table, its graphs' over the session's rasters once those hold their cutouts and offsets | `placement/append/webgpuAppend.ts:80`, `placement/append/classGate.ts:41` | no: a class key needs the surface's atlas slots and geometry, known only once collected; one class is compiled once and shared by every later source |
 | 4e | Page pool grown, cover pages read, roots wait to join the cut | `placement/append/webgpuAppend.ts:84`–`95` | — |
 | 5 | World DAG roots | `session/world/models/modelJoin.ts:184` | — |
-| 6 | Frames draw the model as its pages arrive; a mesh moved to another row draws from its old row until the new one is resident (`sourceResident`, `handOver`, at most `LIVE_MS`) | `placement/append/webgpuAppend.ts:171`, `session/world/seats.ts:242`, `session/world/residentWait.ts:13` | the frames' own streaming |
+| 6 | Frames draw the model as its pages arrive; a mesh moved to another row draws from its old row until the new one is resident (`sourceResident`, `handOver`, at most `LIVE_MS`), its roots joined in the change list of the frame that draws it (`joinLanded`) | `placement/append/webgpuAppend.ts:180`, `session/world/seats.ts:242`, `session/world/residentWait.ts:13` | the frames' own streaming |
 
 Beside the steps, nothing else holds the model back: the material table's records are written by
 the frames from the surfaces worn (`materials/table/materialTable.ts`), no compile among them; the
