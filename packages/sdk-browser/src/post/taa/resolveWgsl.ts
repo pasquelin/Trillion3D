@@ -214,6 +214,9 @@ const updatePastText = ({ p }: UpdateText) => {
  let disoccluded=!offScreen&&isRestarted(word);
  // A disoccluded pixel restarts its history, unless the frame it is resurrected from holds it.
  let restarts=offScreen||(disoccluded&&!resurrected);
+ // On the grid of 2×2 a texel that restarts, not resurrected, takes no lift and the whole validity
+ // drop, its own alone: its quad and the grid texels around keep theirs (the step 1 wrote them so).
+ if(view.shadingStep.x!=1.0&&isRestarted(word)&&!resurrected){clampLift=${F}(0.0);validityDrop=${F}(1.0);}
  let noise=${F}(antiAliased.y)/255.0;
  let prevUv=clamp(ndcToUv(prevScreen),0.5*view.viewport.zw,vec2f(1.0)-0.5*view.viewport.zw);
  var past=TaaPast${S}(${V4}(0.0),${V4}(0.0));
