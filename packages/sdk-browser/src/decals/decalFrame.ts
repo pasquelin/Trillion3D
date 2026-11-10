@@ -213,15 +213,10 @@ export function encodeDecals(
   gpu.keep(new Set(decals.map((decal) => decal.id)), worn)
   const laid: DecalDraw[] = [],
     lit: DecalDraw[] = []
+  const pending = () => waiting.add(rt),
+    moving = () => animated.add(rt)
   for (const [at, decal] of decals.entries()) {
-    const draw = drawOf(
-      rt,
-      gpu,
-      decal,
-      programs[at],
-      () => waiting.add(rt),
-      () => animated.add(rt),
-    )
+    const draw = drawOf(rt, gpu, decal, programs[at], pending, moving)
     if (!draw) continue
     if (lays(draw.program)) laid.push(draw)
     if (emits(draw.program, decal)) lit.push(draw)
