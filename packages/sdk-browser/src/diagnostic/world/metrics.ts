@@ -28,6 +28,8 @@ function publishImageMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.frustumRejected = from.frustumRejected ?? null
   into.occluded = from.occluded ?? null
   into.postHidden = from.postHidden ?? null
+  into.residencyRequestsWalked = from.residencyRequestsWalked ?? null
+  into.residencyUnitsWalked = from.residencyUnitsWalked ?? null
   into.voxelStepsMean = from.voxelStepsMean ?? null
   into.voxelStepsMax = from.voxelStepsMax ?? null
   into.lodLevel = from.lodLevel ?? null
@@ -171,6 +173,8 @@ export const UNMEASURED: FrameMetrics = {
   cacheEvictions: null,
   occluded: null,
   postHidden: null,
+  residencyRequestsWalked: null,
+  residencyUnitsWalked: null,
   voxelStepsMean: null,
   voxelStepsMax: null,
   gpuPassMs: null,

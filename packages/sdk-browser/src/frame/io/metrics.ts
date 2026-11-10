@@ -155,9 +155,9 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.renderHeight = gpu.targetSize[1]
 }
 
-/** What the cut drew of the image and what its pages hold. */
+/** What the cut drew of the image, what its pages hold, and what the streaming's requests walked. */
 function writeDrawnMetrics(
-  { run, vis }: WebgpuPagesRuntime,
+  { run, vis, services }: WebgpuPagesRuntime,
   stats: GpuPageCacheStats | undefined,
   out: PublishedMetrics,
 ) {
@@ -173,6 +173,8 @@ function writeDrawnMetrics(
   out.frustumRejected = run.frustumRejected
   out.occluded = run.occluded
   out.postHidden = run.postHidden
+  out.residencyRequestsWalked = services.residency.counters.walkedRequests
+  out.residencyUnitsWalked = services.residency.counters.walkedUnits
   out.lodLevel = run.lodLevel
   out.submittedTriangles = pending ? null : run.submittedTriangles
   out.totalSubmittedTriangles = pending ? null : run.submittedTriangles

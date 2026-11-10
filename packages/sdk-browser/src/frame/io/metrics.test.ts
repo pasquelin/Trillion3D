@@ -15,7 +15,11 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The smallest runtime `metricsOf` reads: fresh states around `run` and `gpu`, nothing
  *  streamed yet. */
-function runtimeOver(run: ReturnType<typeof createWebgpuRunState>, gpu: object = {}) {
+function runtimeOver(
+  run: ReturnType<typeof createWebgpuRunState>,
+  gpu: object = {},
+  counters = { walkedRequests: 0, walkedUnits: 0 },
+) {
   return {
     run,
     // A view's state holds the size it draws at from its creation (`createWebgpuGpuState`).
@@ -23,7 +27,10 @@ function runtimeOver(run: ReturnType<typeof createWebgpuRunState>, gpu: object =
     vis: createWebgpuVisState(),
     timing: createWebgpuTimingState(),
     blendState: createWebgpuBlendState(),
-    services: { bootstrapState: { ready: true }, residencySets: { keepCount: 0 } },
+    services: {
+      ...{ bootstrapState: { ready: true }, residencySets: { keepCount: 0 } },
+      residency: { counters },
+    },
     setup: { geometryPool: { slots: 0 }, texturePool: {} },
     lights: createWebgpuLightState(),
     bounce: createWebgpuBounceState(false),
@@ -41,6 +48,13 @@ test('metricsOf publishes drawnTriangles as the cut selected them', () => {
   assert.equal(metrics.selectedTriangles, 4321)
   assert.equal(metrics.drawnTriangles, 4321)
   assert.equal(metrics.submittedTriangles, null, 'witness: the pending guard does hide this one')
+})
+
+test('what the streaming’s last update walked reaches the result', () => {
+  const metrics = metricsOf(
+    runtimeOver(createWebgpuRunState(), {}, { walkedRequests: 3, walkedUnits: 41 }),
+  )
+  assert.deepEqual([metrics.residencyRequestsWalked, metrics.residencyUnitsWalked], [3, 41])
 })
 
 test("texture metrics are the streamer's, and `null` until it is built", () => {
