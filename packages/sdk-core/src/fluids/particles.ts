@@ -56,7 +56,8 @@ export class ParticlePool {
   readonly origin = new Float64Array(3)
   readonly orientation = Float64Array.of(0, 0, 0, 1)
   /** What its particles are born with and moved by, as the emitter resolved it (`ParticleEmitter`):
-   *  `revision` counts its changes, which the renderer reads its words again at. */
+   *  `revision` counts its changes of what the pool's words on the GPU hold, which the renderer
+   *  writes them again at; the rest it reads at every image. */
   spawn: ResolvedSpawn
   revision = 0
   /** The seed every draw of a newborn hashes with its birth number. */
@@ -111,10 +112,11 @@ export class ParticlePool {
     this.ahead = spawn.warmup ?? 0
   }
 
-  /** Takes the emitter's spawn as resolved anew, every module; its place is its own (`place`). */
-  respawn(spawn: ResolvedSpawn) {
+  /** Takes the emitter's spawn as resolved anew, every module — its place is its own (`place`) —,
+   *  its revision counted where it `rewrites` a field the GPU's words of the pool hold. */
+  respawn(spawn: ResolvedSpawn, rewrites: boolean) {
     this.spawn = spawn
-    this.revision++
+    if (rewrites) this.revision++
   }
 
   /** Moves the emitter to `origin` and turns it to `orientation`, each where given, as the page

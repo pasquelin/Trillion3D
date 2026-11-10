@@ -17,12 +17,14 @@ import type {
   ParticleCollision,
   ParticleColor,
   ParticleCulling,
+  ParticleCurlNoise,
   ParticleForces,
   ParticleQualityShare,
   ParticleKillVolume,
   ParticleOverLife,
   ParticleRange,
   ParticleVector,
+  ParticleWind,
 } from './particleModules.ts'
 import {
   PARTICLE_BLENDS,
@@ -153,7 +155,7 @@ export class ParticleEmitter {
     for (const key in patch) placeOnly &&= key === 'origin' || key === 'orientation'
     if (!placeOnly) {
       const next = { ...this.spec, ...patch }
-      this.pool.respawn(resolved(next, checked(next)))
+      this.pool.respawn(resolved(next, checked(next)), rewrites(patch, this.spec))
       this.spec = next
     }
     this.pool.place(origin, orientation)
@@ -179,6 +181,55 @@ export class ParticleEmitter {
     checkTime(seconds)
     this.pool.ahead += seconds
   }
+}
+
+/** The spawn's fields the renderer reads at every image — the steps' words, the draw's, the
+ *  culling, the order and the clock —, none of them in a pool's words on the GPU: a change of them
+ *  alone leaves its revision (`ParticlePool.revision`), so a page changing one at every frame costs
+ *  the GPU nothing. */
+const READ_EACH_IMAGE: ReadonlySet<string> = new Set([
+  'rate',
+  'active',
+  'paused',
+  'timeScale',
+  'warmup',
+  'cull',
+  'qualityShare',
+  'acceleration',
+  'inheritVelocity',
+  'fade',
+  'softness',
+  'stretch',
+  'blend',
+  'translucencyPass',
+  'sortPriority',
+  'origin',
+  'orientation',
+])
+
+/** Whether two winds blow alike on the GPU's words — present or not, one resistance —: the air's
+ *  velocity is the steps' words alone. */
+const sameAir = (a?: ParticleWind, b?: ParticleWind) => !a === !b && a?.resistance === b?.resistance
+
+/** Whether two curl noises are alike on the GPU's words: their drift is the steps' words alone. */
+const sameNoise = (a?: ParticleCurlNoise, b?: ParticleCurlNoise) =>
+  !a === !b && a?.strength === b?.strength && a?.frequency === b?.frequency && a?.seed === b?.seed
+
+/** Whether `patch` changes from `was` a field a pool's words on the GPU hold — its modules' words,
+ *  its curves, the sets of modules its programs are compiled for. */
+function rewrites(patch: ParticleSpawn, was: ParticleSpawn) {
+  for (const key in patch) {
+    const field = key as keyof ParticleSpawn
+    if (READ_EACH_IMAGE.has(field) || patch[field] === was[field]) continue
+    if (
+      field === 'wind'
+        ? sameAir(patch.wind, was.wind)
+        : field === 'curlNoise' && sameNoise(patch.curlNoise, was.curlNoise)
+    )
+      continue
+    return true
+  }
+  return false
 }
 
 /** `spec` with what the pool reads of it resolved: its blend, its softness, its pass and the

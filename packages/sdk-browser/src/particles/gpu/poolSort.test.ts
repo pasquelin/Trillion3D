@@ -125,6 +125,7 @@ test('an image without a view sorts nothing; a sorted pool waits for its first l
   sorted.respawn(
     new ParticleEmitter({ capacity: 8, lifetime: 2, sort: 'viewDistance', paused: true }).pool
       .spawn,
+    true,
   )
   assert.deepEqual(frame(gpu, step, [sorted]), { dispatches: 7, draws: 1 })
   sorted.liveFor = 0
@@ -140,7 +141,10 @@ test('a pool sorted once drawn binds its list; many pools grow the slots, its gr
   const late = pool()
   let draws = 0
   for (let i = 0; i < 8 && !draws; i++, await tick()) draws = frame(gpu, step, [late]).draws
-  late.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, sort: 'viewDepth' }).pool.spawn)
+  late.respawn(
+    new ParticleEmitter({ capacity: 8, lifetime: 2, sort: 'viewDepth' }).pool.spawn,
+    true,
+  )
   for (let i = 0, listed = 0; i < 8 && !listed; i++, await tick())
     listed = frame(gpu, step, [late]).draws
   const bound = () =>
