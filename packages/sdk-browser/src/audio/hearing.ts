@@ -2,17 +2,10 @@ import type { AudioVolume } from '../../../sdk-core/src/world/object/audioVolume
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { SoundAttenuation } from '../../../sdk-core/src/world/object/soundSettings.ts'
 import { ATTENUATION as D, MAX_FILTER, read } from './defaults.ts'
-import { clamp } from '../../../math/src/scalar/reals.ts'
+import { clamp, lerp } from '../../../math/src/scalar/reals.ts'
 import { RAD2DEG } from '../../../math/src/constants.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
-import {
-  airCutoff,
-  dopplerPitch,
-  focusFactor,
-  focused,
-  reverbWet,
-  shapeGain,
-} from './attenuation.ts'
+import { airCutoff, dopplerPitch, focusFactor, reverbWet, shapeGain } from './attenuation.ts'
 import type { Rooms, Walls } from './rooms.ts'
 import { GLIDE, type Voice } from './voice.ts'
 
@@ -109,7 +102,7 @@ function focusOn(settings: SoundAttenuation, ears: Ears, distance: number) {
   const b = ears.back
   const cosine = (b[0] * offset[0] + b[1] * offset[1] + b[2] * offset[2]) / distance
   const factor = focusFactor(settings, Math.acos(clamp(cosine, -1, 1)) * RAD2DEG)
-  heard.weight *= focused(
+  heard.weight *= lerp(
     read(settings, D, 'focusPriorityScale'),
     read(settings, D, 'nonFocusPriorityScale'),
     factor,
@@ -122,11 +115,11 @@ function shaped(settings: SoundAttenuation, ears: Ears, m: ArrayLike<number>, di
   const factor = focusOn(settings, ears, distance)
   const near = read(settings, D, 'focusDistanceScale'),
     far = read(settings, D, 'nonFocusDistanceScale')
-  heard.gain = shapeGain(settings, m, offset, factor ? focused(near, far, factor) : 1)
+  heard.gain = shapeGain(settings, m, offset, factor ? lerp(near, far, factor) : 1)
   if (read(settings, D, 'focus')) {
     const volume = read(settings, D, 'focusVolume'),
       outer = read(settings, D, 'nonFocusVolume')
-    heard.gain *= focused(volume, outer, factor)
+    heard.gain *= lerp(volume, outer, factor)
   }
   heard.cutoff = airCutoff(settings, distance)
 }
