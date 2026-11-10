@@ -1,39 +1,83 @@
-// The reference capture on the device (`referenceCapture.ts`): a lit still view, held, is captured
-// twice as whole frames shifted over the pixel (`reference: { factor: 2 }`), and the two images are
-// the same, 0 px apart. Against the frame the view shows, the reference differs at the edges it
-// antialiases and not on the faces: the samples are a cell grid over the pixel, not a blur.
+// The reference capture on the device (`referenceCapture.ts`), on generated scenes drawn by
+// `createWorld` (`referenceCapturePage.ts`): two captures of one still lit view are 0 px apart; each
+// sample is a new image of the still view, its noise one index on, the camera and the view's revision
+// those of the held view; one ray a soft shadow is smoother in the reference than in one frame; a flat
+// wall is the same at one sample and at sixteen; the effect chain is drawn and one exposure serves
+// the image; an edge is drawn at its coverage; the mode off, a frame's draws, dispatches and targets
+// are a world's that never had the option, and a capture leaves none behind.
 //
 //   node bench/dawn/proofs.ts tests/gpu/frame/reference-capture.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SUN } from '../../../bench/runner/lighting/lamps.ts'
-import { runOnDawn } from '../../kit/device/onDawn.ts'
-import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
-import { settle } from '../world/proofWorld.ts'
-import { FACING, openFacingWorld } from './facingWorld.ts'
+import { resolve } from 'node:path'
+import { runPageProof } from '../../kit/device/enginePageProof.ts'
+import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 
-async function images() {
-  const world = await openFacingWorld('three-stack', { reference: { factor: 2 } })
-  try {
-    world.addLight(SUN)
-    if ((await settle(world, FACING)) === null) throw new Error('the lit view never settled')
-    const shown = new Uint8Array(await world.engine.capture())
-    const first = new Uint8Array(await world.capture())
-    const second = new Uint8Array(await world.capture())
-    return { shown, first, second, mode: world.reference }
-  } finally {
-    world.dispose()
-  }
+/** Half the widest step of an 8-bit sRGB byte in linear light, and the display's dither, one step:
+ *  what an edge pixel's light may be off by beside its samples. */
+const STEP = srgbToLinear(fromUnorm8(255)) - srgbToLinear(fromUnorm8(254))
+const BYTE = STEP / 2 + STEP
+
+type Readings = Record<string, Record<string, unknown> & { error?: string }>
+
+let readings: Readings
+const read = async () =>
+  (readings ??= (await runPageProof(
+    resolve(import.meta.dirname, 'referenceCapturePage.ts'),
+    'referenceCapture',
+  )) as unknown as Readings)
+
+/** The readings of `point`, printed, refused where it failed. */
+async function point(name: string) {
+  const all = await read()
+  const got = all[name]!
+  console.log(name, JSON.stringify(got))
+  assert.equal(got.error, undefined, `${name}: ${got.error} ${JSON.stringify(got.details)}`)
+  return got as Record<string, never>
 }
 
-test('two reference captures of one still view are the same image, antialiased at its edges', async () => {
-  const errors: string[] = []
-  const { shown, first, second, mode } = await runOnDawn(images, null, errors)
-  assert.deepEqual(errors, [])
-  assert.equal(compareImages(first, second).differentPixels, 0, 'two captures, 0 px apart')
-  assert.equal(mode?.samples, 4)
-  const apart = compareImages(first, shown).differentPixels
-  console.log(JSON.stringify({ apart, of: first.length / 4, holdFrames: mode?.last?.holdFrames }))
-  assert.ok(apart > 0, 'the edges are antialiased')
-  assert.ok(apart < first.length / 4 / 4, 'the faces are the frame the view shows')
+test('two reference captures of one still lit view are 0 px apart', async () => {
+  const { held, apart } = await point('twice')
+  assert.ok(held, 'the lit view holds')
+  assert.equal(apart, 0)
+})
+
+test('each sample is a new image, its noise one index on; one ray a soft shadow is smoother in the reference than in one frame', async () => {
+  const { samples, roughness, band } = await point('samples')
+  const drawn = samples as { noise: number; verdict: string }[]
+  assert.equal(drawn.length, 16, 'one new image a sample')
+  assert.equal(new Set(drawn.map((s) => s.noise)).size, 16, 'a noise index of its own each')
+  for (const { verdict } of drawn) assert.ok(['drawn', 'noiseFinal'].includes(verdict), verdict)
+  assert.ok(band > 20, `a penumbra of ${band} pixels`)
+  const { one, reference } = roughness as { one: number; reference: number }
+  assert.ok(reference < one, `the reference ${reference} smoother than one frame ${one}`)
+})
+
+test('no pass sees motion while the samples draw, and a flat wall is the same at one sample and at sixteen', async () => {
+  const { views, stillView, cameraMoved, motion } = await point('samples')
+  assert.deepEqual(views, [stillView], 'the view’s revision that of the held view')
+  assert.equal(cameraMoved, false, 'the engine camera that of the held view, bit for bit')
+  for (const word of motion as ({ moved: boolean } | null)[])
+    assert.ok(word === null || !word.moved, 'no motion measured')
+  const { largest } = await point('flatWall')
+  assert.ok(largest <= 1, `the wall within rounding: ${largest}`)
+})
+
+test('the reference holds the effect chain and one exposure for the whole image', async () => {
+  const { ring, far, ringOne, farApart } = await point('bloom')
+  assert.ok(ring > far + 8, `the emitter's halo: ${ring} around it, ${far} far from it`)
+  assert.ok(Math.abs(ring - ringOne) < 6, `the halo the frame shows: ${ringOne}`)
+  assert.ok(farApart <= 1, `the far wall at the exposure the view holds: ${farApart}`)
+})
+
+test('an edge is drawn at its coverage: within 1/N parallel to a side, within 1/factor turned', async () => {
+  const { worst0, worst20 } = await point('edges')
+  assert.ok(worst0 <= 1 / 16 + BYTE, `straight: ${worst0}`)
+  assert.ok(worst20 <= 1 / 4 + BYTE, `turned: ${worst20}`)
+})
+
+test('the mode off draws and holds what a world never given it does; a capture leaves nothing behind', async () => {
+  const { never, off, after } = await point('off')
+  assert.deepEqual(off, never)
+  assert.deepEqual(after, never)
 })
