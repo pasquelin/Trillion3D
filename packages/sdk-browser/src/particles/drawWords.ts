@@ -1,4 +1,5 @@
 import { writeDividedVector3 } from '../../../math/src/vector/vector.ts'
+import { alignUp } from '../../../math/src/scalar/integers.ts'
 import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
@@ -56,7 +57,7 @@ const PLANE_AT = DRAW.words
 /** The words of a pool's draw, the clip plane's four included. */
 export const DRAW_FLOATS = PLANE_AT + 4
 /** Bytes a pool's draw words take, a dynamic offset's 256 apart. */
-const DRAW_STRIDE = Math.ceil((DRAW_FLOATS * 4) / 256) * 256
+const DRAW_STRIDE = alignUp(DRAW_FLOATS * 4, 256)
 /** The dynamic offsets of a pool's two draws of an image, each into its own words: the image's,
  *  then the alpha holdout's (`gpu/webgpuParticleDraw.ts`). */
 export const DRAW_SLOTS = [[0], [DRAW_STRIDE]] as const

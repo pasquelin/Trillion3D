@@ -108,5 +108,5 @@ test('a mesh shape’s triangles are given back once the shape is another, its s
   assert.ok(gpu.destroyed.includes(mesh), 'given back')
   const group = gpu.bindGroups.filter(({ label }) => label === PARTICLES_PASS).at(-1)!
   const bound = [...group.entries].map(({ resource }) => (resource as GPUBufferBinding).buffer)
-  assert.ok(!bound.includes(mesh), 'its step binds the empty word in its place')
+  assert.ok(!bound.includes(mesh as never), 'its step binds the empty word in its place')
 })
