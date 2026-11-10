@@ -189,3 +189,60 @@ test('water set while a frame runs starts at the step the worker then stands at'
     restore()
   }
 })
+
+test('a step stands a running world still, then takes its steps at the next frames alone', async () => {
+  const { physics, tick, told, frame, restore } = await world()
+  try {
+    frame(PHYSICS_STEP)
+    tick(1, 4.9, false)
+    told()
+    physics.handle.step()
+    assert.equal(physics.handle.paused, true, 'stepped, it stands still')
+    assert.equal(frame(0), false, 'a frame of no time takes the one step asked, then none')
+    assert.deepEqual(told(), ['advance 2/1'])
+    tick(2, 4.8, false)
+    frame(PHYSICS_STEP)
+    assert.deepEqual(told(), [], 'paused: nothing more')
+    // More than a frame catches up: the next frames take the rest, and ask to be drawn.
+    physics.handle.step(MAX_CATCH_UP_STEPS + 2)
+    assert.equal(frame(0), true, 'steps left: the next frame is asked for')
+    const to = 2 + MAX_CATCH_UP_STEPS
+    tick(to, 4.5, false)
+    assert.equal(frame(0), false)
+    assert.deepEqual(told(), [`advance ${to}/${MAX_CATCH_UP_STEPS}`, `advance ${to + 2}/2`])
+    for (const refused of [0, -1, 1.5, Number.NaN])
+      assert.throws(() => physics.handle.step(refused), RangeError, String(refused))
+  } finally {
+    restore()
+  }
+})
+
+test('steps asked before the physics runs are taken once it does; running again drops them', async () => {
+  const sent: { type: string; to?: number; steps?: number }[] = []
+  const { workers, restore } = fakeWorkers((message) => sent.push(message as never))
+  try {
+    const scene = new Group()
+    const runtime = { invalidate() {}, explorer: null }
+    const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), false)
+    physics.handle.step(2)
+    physics.handle.enabled = true
+    await loaded()
+    workers[0].onmessage({ data: { type: 'ready' } })
+    const advances = () =>
+      sent.splice(0).flatMap((m) => (m.type === 'advance' ? [`${m.to}/${m.steps}`] : []))
+    physics.time(0)
+    physics.frame()
+    assert.deepEqual(advances(), ['2/2'], 'the two steps asked before it ran')
+    physics.handle.step(1)
+    physics.time(0)
+    physics.frame()
+    assert.deepEqual(advances(), ['3/1'], 'one more: the two before were taken once')
+    physics.handle.step(3)
+    physics.handle.paused = false
+    physics.time(PHYSICS_STEP)
+    physics.frame()
+    assert.deepEqual(advances(), ['4/1'], 'running, the frame owes its time alone')
+  } finally {
+    restore()
+  }
+})

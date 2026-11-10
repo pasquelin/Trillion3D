@@ -52,6 +52,21 @@ const simulationControls = (s: PhysicsState) => ({
     s.paused = on
     clock(s)
   },
+  /**
+   * Advances the simulation by `steps` fixed steps, then stands it still: a running one is paused
+   * first — Unreal's editor advancing a paused world one frame (`bDebugFrameStepExecution`), the
+   * Physics Asset editor's simulation stepped by hand. The next frames take them, as many as a
+   * frame catches up at most each; a world at rest takes none, nothing in it moving.
+   * @param steps - Whole fixed steps (`WorldPhysicsOptions.step` seconds each), 1 or more.
+   * @throws RangeError for a count that is not a whole number from 1.
+   */
+  step(steps = 1) {
+    if (!(Number.isInteger(steps) && steps >= 1))
+      throw new RangeError(`physics.step takes a whole number of steps from 1, not ${steps}.`)
+    s.paused = true
+    s.stepping += steps
+    clock(s)
+  },
   /** Simulated seconds per real second: 0.25 is slow motion, 0 stands still like `paused`.
    *  @defaultValue 1 */
   get timeScale() {

@@ -73,8 +73,8 @@ export function createSessionFrame(c: SessionParts) {
       // clock standing still, what was sent runs in place.
       if (s.ready && (s.owed > 0 ? s.live : clock.paused && s.sent)) link.advance(s.owed)
       s.owed = 0
-      // Paused, the time drawn stands still: no frame draws anything new.
-      return !clock.paused && (s.moving || s.live || posing)
+      // Paused, the time drawn stands still: no frame draws anything new but for steps asked.
+      return (!clock.paused && (s.moving || s.live || posing)) || clock.asked > 0
     },
   }
 }

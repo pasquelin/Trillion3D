@@ -35,6 +35,8 @@ export function createSessionControls(c: SessionParts) {
     setClock(paused: boolean, timeScale: number) {
       Object.assign(clock, { paused: paused || timeScale === 0, timeScale })
     },
+    /** Asks the paused simulation for `count` whole steps, taken by the next frames. */
+    step: (count: number) => clock.step(count),
     /** The water, or none (buoyancy in the worker): each dynamic body woken, to float or fall.
      *  Its waves start at 0 s at the page's step now. */
     setWater(water: WaterSpec | null) {

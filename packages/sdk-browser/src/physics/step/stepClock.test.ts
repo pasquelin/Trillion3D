@@ -76,3 +76,24 @@ test('a clock held at a step waits there, the time beyond dropped, never run bac
 test('the clock owes steps of the step it is given', () => {
   assert.deepEqual(owed([1 / 60, 1 / 60], 1 / 120), [2, 2], 'at 120 Hz, two steps a 60 Hz frame')
 })
+
+test('paused, a frame owes the steps asked of the clock alone, a frame’s ceiling at most', () => {
+  const clock = createStepClock(PHYSICS_STEP)
+  clock.frame(1.5 * PHYSICS_STEP)
+  clock.paused = true
+  clock.step(1)
+  assert.equal(clock.frame(0), 1, 'a frame of no time takes the step asked')
+  assert.equal(clock.advanced, PHYSICS_STEP, 'forces act over that one step')
+  assert.equal(clock.frame(1), 0, 'and no time owes anything more')
+  assert.ok(Math.abs(clock.drawn.owed - PHYSICS_STEP / 2) < 1e-15, 'the half step kept')
+  clock.step(MAX_CATCH_UP_STEPS + 1)
+  assert.deepEqual([clock.frame(0), clock.asked], [MAX_CATCH_UP_STEPS, 1])
+  assert.equal(clock.frame(0, clock.steps), 0, 'never past the limit: it waits')
+  assert.deepEqual([clock.frame(0), clock.asked], [1, 0])
+  assert.equal(clock.steps, 2 + MAX_CATCH_UP_STEPS + 1)
+  clock.step(3)
+  clock.paused = false
+  assert.equal(clock.frame(0), 0, 'running again, the steps asked are dropped')
+  clock.paused = true
+  assert.equal(clock.frame(0), 0)
+})
