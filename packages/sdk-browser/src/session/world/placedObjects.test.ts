@@ -102,3 +102,21 @@ test('a placed node its store refuses is said once and holds no object; a copy i
   assert.deepEqual(copy.settings, { extraFov: 5 })
   assert.notEqual(copy.settings, mirror.settings, 'settings of its own')
 })
+
+test('the scene is never walked for its placed nodes: not on still images, not as a node or a placed node enters later', async (t) => {
+  const world = engineWorld(t)
+  const floor = object.mesh(geometry.box(4, 0.1, 4), material.meshStandard())
+  world.scene.add(floor)
+  await running(world, () => world.draws(floor))
+  let walks = 0
+  const walk = world.scene.traverse.bind(world.scene)
+  world.scene.traverse = (visit) => (walks++, walk(visit))
+  for (let frame = 0; frame < 3; frame++) await running(world, () => true)
+  world.scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
+  const mirror = new Group()
+  mirror.add(object.planarReflection())
+  world.scene.add(mirror)
+  await until(world, ({ planar }) => planar.length === 1)
+  for (let frame = 0; frame < 3; frame++) await running(world, () => true)
+  assert.equal(walks, 0)
+})
