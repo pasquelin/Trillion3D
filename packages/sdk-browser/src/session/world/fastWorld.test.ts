@@ -85,7 +85,7 @@ test("a drawn world's runtime, link, batches and world keep fast properties", as
   })
   t.after(() => runtime.dispose())
   const paint = material.meshStandard()
-  scene.add(...[1, 2].map((size) => object.mesh(geometry.box(size, size, size), paint)))
+  for (const size of [1, 2]) scene.add(object.mesh(geometry.box(size, size, size), paint))
   assert.ok(await runtime.drawable(), 'a session draws')
   runtime.render()
   const seats = (scene.children as Mesh[]).map((mesh) => scene._link!.seat?.(mesh) as Seat)

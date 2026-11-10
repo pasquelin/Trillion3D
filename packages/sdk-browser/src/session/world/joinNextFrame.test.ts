@@ -63,7 +63,7 @@ async function joined(world: World, meshes: Mesh[]) {
   const seen = meshes.map(() => [] as boolean[]),
     held = meshes.map(() => false)
   for (let frame = 0; frame < FRAMES; frame++) {
-    if (frame === 0) world.scene.add(...meshes)
+    if (frame === 0) for (const mesh of meshes) world.scene.add(mesh)
     const drawn = shown(world.runtime.render() as FrameMetrics | null)
     meshes.forEach((mesh, k) => {
       if (drawn) held[k] = world.draws(mesh)
