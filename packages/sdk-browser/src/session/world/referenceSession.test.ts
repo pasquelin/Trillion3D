@@ -1,71 +1,21 @@
 // Reference mode through the engine's own opening on the mock device (`openMeasuredWorld`), not a
-// stand-in: a world's option reaches its session, the session's mode is what the world reads, read
-// only, and its capture is the reference's, drawn on the main view the engine stands for it.
+// stand-in: the session's mode is what the world reads, read only (a world hands its sessions the
+// option: `referenceMode.test.ts`), and its capture is the reference's, drawn on the main view the engine stands for it.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
-import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
-import { openMeasuredWorld } from '../explorer.ts'
 import type { ReferenceOptions } from '../../frame/reference/referenceMode.ts'
-import { createWorldRuntime } from './runtime.ts'
-import { sessionOptions } from './options.ts'
-import { createWorldModules } from './worldModules.ts'
-import { Scene } from './scene.ts'
-import '../../wasm/sdkWasm.fixture.ts'
+import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { engineWorld } from './engineWorld.fixture.ts'
 
-/** A canvas whose WebGPU context presents into a mock texture of `device`. */
-function canvasOf(device: GPUDevice) {
-  const context = {
-    configure() {},
-    unconfigure() {},
-    getCurrentTexture: () =>
-      device.createTexture({ size: [64, 64], format: 'bgra8unorm', usage: 16 }),
-  }
-  return {
-    ...{ nodeName: 'CANVAS', width: 64, height: 64, clientWidth: 64, clientHeight: 64 },
-    style: {},
-    addEventListener() {},
-    removeEventListener() {},
-    getContext: (kind: string) => (kind === 'webgpu' ? context : null),
-    ownerDocument: { defaultView: undefined },
-  } as unknown as HTMLCanvasElement
-}
-
-/** A world of a box whose options are a page's `asked`, handed to its session as a world hands
- *  them (`sessionOptions`), on the engine's own opening over the mock device. */
+/** The session of a world of a box that opens in the mode a page `asked`, on the engine's own
+ *  opening over the mock device. */
 async function worldAsking(t: TestContext, asked: { reference?: ReferenceOptions }) {
-  t.mock.method(console, 'warn', () => {})
-  installGpuGlobals()
-  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const gpu = fakeDevice(BACKEND)
-  const canvas = canvasOf(gpu.device)
-  const failed: string[] = []
-  const scene = new Scene(() => Promise.reject(new Error('no loader')))
-  const runtime = createWorldRuntime({
-    ...{ canvas, scene, ready: () => Promise.resolve() },
-    open: (target, options, source) =>
-      openMeasuredWorld(target, { ...options, gpuDevice: gpu.device }, source),
-    camera: () => new Camera('perspective'),
-    viewport: () => undefined,
-    options: () => sessionOptions({ ...asked, interactive: false }, {}),
-    ...{ opened() {}, frame() {}, drawn: () => false },
-    display: () => ({ exposure: 1, toneMapping: 'filmic' }),
-    modules: createWorldModules({ canvas, changed: () => {} }),
-    diagnostic: {
-      notices: createWorldNotices(),
-      failed: (error) => void failed.push(String(error)),
-      opening() {},
-    },
-  })
-  t.after(() => runtime.dispose())
+  const { scene, runtime, said } = engineWorld(t, undefined, BACKEND, { given: asked })
   scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
-  assert.ok(await runtime.drawable(), `a session draws: ${failed}`)
+  assert.ok(await runtime.drawable(), `a session draws: ${said.failed}`)
   return runtime.explorer!
 }
 
