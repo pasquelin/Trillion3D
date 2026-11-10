@@ -12,7 +12,9 @@ import { yieldToEventLoop } from '../../frame/scheduling.ts'
  * from it first (`./arrivalQueue.ts`), it pauses while the engine does its other work, the texture
  * tiles spend what is left (`../../materials/virtual/streamer/streamer.ts`). No stage opens a clock
  * of its own: their sum is the frame's main-thread share. The geometry pool's pages spend none of
- * it: a frame installs a count of them (`../residency/queue.ts`), whatever they cost.
+ * it: a frame installs a count of them (`../residency/queue.ts`), whatever they cost. A world's
+ * terrains build before the session's frame opens this clock — in the world's frame hooks — and
+ * spend a clock of the same rule and share, one a world (`../../terrain/terrainCode.ts`).
  *
  * Until the session's first image is shown, the share is the whole main-thread frame (`widen`,
  * `../../frame/loop/firstImage.ts`): nothing is on screen to keep smooth, every stage loads the
