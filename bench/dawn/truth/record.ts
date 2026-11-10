@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
 import { TRUTH_SETTINGS } from './settings.ts'
 import type { BenchOptions } from '../runs/options.ts'
+import type { Scenario } from '../runs/scenario.ts'
 
 type Display = { width: number; height: number; ratio: number }
 
@@ -66,8 +67,8 @@ export const shotName = (segment: string, frame?: number) =>
   frame === undefined ? slug(segment) : `${slug(segment)}-f${String(frame).padStart(5, '0')}`
 
 /** The cameras a run captures, each segment's: its last frame, or each shot of its path. */
-export const capturedShots = (options: BenchOptions) =>
-  options.scenario.segments
+export const capturedShots = (scenario: Scenario) =>
+  scenario.segments
     .filter((segment) => segment.capture)
     .flatMap((segment) =>
       segment.track
@@ -122,7 +123,7 @@ export function checkTruth(record: TruthRecord, subject: TruthSubject) {
 export function loadTruths(dir: string, options: BenchOptions) {
   const subject = truthSubject(options)
   return new Map(
-    capturedShots(options).map((shot) => {
+    capturedShots(options.scenario).map((shot) => {
       const record = readTruthRecord(dir, shot)
       checkTruth(record, subject)
       return [shot, record] as const

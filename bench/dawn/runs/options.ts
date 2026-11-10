@@ -5,8 +5,8 @@ import { DEFAULT_LEAST_MS } from '../report/abStats.ts'
 import { engineRoot } from '../page/engineRoot.ts'
 import { pageFile } from '../page/page.ts'
 import { PROFILES } from '../report/profiles.ts'
-import { readScenario, type Scenario } from './scenario.ts'
-import { defaultTruthDir } from '../truth/record.ts'
+import { readScenario } from './scenario.ts'
+import { capturedShots, defaultTruthDir } from '../truth/record.ts'
 import { truthTimeoutS } from '../truth/settings.ts'
 
 /** Every option of a run, by name: what `parseArgs` reads, and what `childArgs.ts` reads of which take
@@ -115,7 +115,7 @@ export function benchOptions(args = process.argv.slice(2)) {
     truthFrom: values['truth-from'],
     cpuProfile: values['cpu-profile'],
     warm: scenario.warm ?? Number(values.warm),
-    timeoutS: values.truth ? truthTimeoutS(timeoutS, capturedCount(scenario)) : timeoutS,
+    timeoutS: values.truth ? truthTimeoutS(timeoutS, capturedShots(scenario).length) : timeoutS,
     switches: values.switch,
     search: values.switch.length ? `?${values.switch.join('&')}` : '',
     recalibrate: values.recalibrate,
@@ -133,12 +133,6 @@ export function benchOptions(args = process.argv.slice(2)) {
 }
 
 export type BenchOptions = ReturnType<typeof benchOptions>
-
-/** The cameras a scenario captures: each captured segment's last frame, or each shot of its path. */
-const capturedCount = (scenario: Scenario) =>
-  scenario.segments
-    .filter((segment) => segment.capture)
-    .reduce((sum, segment) => sum + (segment.track ? new Set(segment.track.shots).size : 1), 0)
 
 /**
  * Refuses by name a run where a truth would be drawn or judged in silence: `--truth` draws the truth

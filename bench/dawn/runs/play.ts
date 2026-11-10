@@ -10,6 +10,7 @@ import { installBrowser } from '../page/dom.ts'
 import { machineFor } from '../machine/machine.ts'
 import { FED, REFRESH_MS, createClock, runFrames, settleLoading } from '../capture/frames.ts'
 import { takeTruth } from '../truth/shot.ts'
+import type { Capture } from '../truth/judge.ts'
 import { shotName } from '../truth/record.ts'
 import { truthEnvironment } from '../truth/settings.ts'
 import { warmUp } from '../capture/warmUp.ts'
@@ -184,7 +185,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     // The camera's image now — its last frame's, or image `frame`'s of a path —, its truth in a truth
     // run; none where the segment is not captured. Each capture is kept under its camera's name
     // (`shotName`), whatever variant plays it: the truth a run is judged against is the camera's.
-    const taken: { shot: string; path: string }[] = []
+    const taken: Capture[] = []
     const shoot = async (frame?: number) => {
       const current = (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null })
         .current
