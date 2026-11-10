@@ -149,3 +149,39 @@ test('a chained ring that maps only the range a read needs reads that range, the
     'the buffer that was in flight is not destroyed',
   )
 })
+
+/** A ring of four 16-byte buffers on a fake device, and `frames(takes)`: a frame taking `takes`
+ *  buffers, each copy submitted, none read before the frame ends. */
+function paced() {
+  const { device, buffers, destroyed } = fakeDevice()
+  const ring = createReadbackRing(device, { label: 'r', bytes: 16, count: 4 }, () => {})
+  const frame = (takes: number) => {
+    for (let k = 0; k < takes; k++) if (ring.take()) ring.submitted()
+  }
+  return { ring, frame, made: () => buffers.length, destroyed: () => destroyed.length }
+}
+
+test('a burst grows the ring; once its reads come home it keeps one spare, and a new burst grows it again', async () => {
+  const { ring, frame, made, destroyed } = paced()
+  frame(3)
+  assert.equal(ring.bytes, 48, 'three in flight')
+  assert.equal(destroyed(), 0, 'a buffer in flight is never destroyed')
+  await settled()
+  assert.equal(ring.bytes, 16, 'quiet: one spare kept, no frame needed to give the rest back')
+  assert.equal(destroyed(), 2)
+  frame(3)
+  assert.equal(ring.bytes, 48, 'a new burst grows it again')
+  assert.equal(made(), 5)
+})
+
+test('a steady pace makes and destroys nothing once it runs', async () => {
+  const { frame, made, destroyed } = paced()
+  frame(1)
+  await settled()
+  const [before, gone] = [made(), destroyed()]
+  for (let k = 0; k < 8; k++) {
+    frame(1)
+    await settled()
+  }
+  assert.deepEqual([made(), destroyed()], [before, gone])
+})

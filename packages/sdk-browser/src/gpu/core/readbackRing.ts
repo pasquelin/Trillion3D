@@ -80,13 +80,19 @@ type RingOptions<T> = {
 /** What a ring's mappings share: whether it is destroyed, and the mappings in flight. */
 type RingState = { destroyed: boolean; flying: number }
 
-/** The staging buffer `buffer` of a ring: once mapped, read over the range it took and freed; once
- *  its mapping failed, freed. Neither frees it past the ring's end; each tells the ring it landed. */
+/** The free buffers a ring keeps at most: what a burst took beyond them is destroyed as its reads
+ *  come home, so a still scene, which draws no frame, holds no more than its pace needs, and a
+ *  steady pace makes and destroys none. */
+const SPARES = 1
+
+/** The staging buffer `buffer` of a ring: once mapped, read over the range it took and given back
+ *  (`home`); once its mapping failed, given back. Neither past the ring's end; each tells the ring it
+ *  landed. */
 function stagingOf<T>(
   buffer: GPUBuffer,
   state: RingState,
   read: (mapped: ArrayBuffer, staging: GPUBuffer, tag: T) => void,
-  free: Staging<T>[],
+  home: (staging: Staging<T>) => void,
   landed: () => void,
 ) {
   const staging: Staging<T> = {
@@ -99,12 +105,12 @@ function stagingOf<T>(
         read(buffer.getMappedRange(0, staging.range), buffer, staging.tag)
       } finally {
         buffer.unmap()
-        free.push(staging)
+        home(staging)
         landed()
       }
     },
     failed() {
-      if (!state.destroyed) free.push(staging)
+      if (!state.destroyed) home(staging)
       landed()
     },
   }
@@ -136,20 +142,27 @@ function createStagingPool<T>(
       // Refused — the budget, the device —: this take gets none, the next asks again.
       return undefined
     }
-    const staging = stagingOf(buffer, state, read, free, landed)
+    const staging = stagingOf(buffer, state, read, home, landed)
     all.push(staging)
     sized.bytes += buffer.size
     return staging
   }
+  /** Destroys a buffer no read holds, the ring's bytes counted without it. */
+  const drop = (staging: Staging<T>) => {
+    all.splice(all.indexOf(staging), 1)
+    sized.bytes -= staging.buffer.size
+    staging.buffer.destroy()
+  }
+  /** A buffer whose read came home: free while the ring keeps fewer than `SPARES`, destroyed past them. */
+  const home = (staging: Staging<T>) =>
+    void (free.length < SPARES ? free.push(staging) : drop(staging))
   const room = () => !state.destroyed && all.length < options.count
   /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. */
   const freeOf = (bytes: number) => {
     const staging = free.pop()
     if (!staging) return room() ? make(bytes) : undefined
     if (staging.buffer.size >= bytes) return staging
-    all.splice(all.indexOf(staging), 1)
-    sized.bytes -= staging.buffer.size
-    staging.buffer.destroy()
+    drop(staging)
     return make(bytes)
   }
   if (options.eager) {
@@ -199,7 +212,9 @@ async function mapThenRead<T>(
  * samples nothing.
  *
  * At most `count` buffers under `label`, each of `bytes` bytes or what a take asks — a free one too
- * small for it is made again at its size —, made when first taken (all at once with `eager`).
+ * small for it is made again at its size —, made when first taken (all at once with `eager`), and
+ * given back as their reads come home past one spare (`SPARES`): a burst grows the ring, quiet
+ * brings it back to its pace's.
  * `read(mapped, staging, tag)` runs when a buffer maps, over the mapped range valid for that call
  * alone. With `chain`, a caller whose reads land in order is handed each read (`chain(read, tag)`)
  * to run behind its own work: the buffer is mapped only then, the read awaited there, and a mapping
