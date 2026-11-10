@@ -2,7 +2,7 @@ import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { castFlagsOf } from './castFlags.ts'
 import { readShadowSetting } from '../../../../../sdk-core/src/contracts/shadowOptions.ts'
 import { CAST_STATE_WORDS } from './castChanges.ts'
-import { ROOT_SECTION, ROOT_SECTIONS } from './rootWordsWgsl.ts'
+import { ROOT_SECTION, rootWordsLength } from './rootWordsWgsl.ts'
 import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers.ts'
 
 /**
@@ -14,6 +14,8 @@ import { pagesDisplacementReach } from '../../../visibility/tessellation/numbers
 export type RootWordsSource = {
   device: GPUDevice
   push: (first: number, count: number) => void
+  /** The placements' count the buffer holds after its sections, as last written. */
+  count: number
   /** Whether the primitives that wear an offset or a displacement are cached as still ones
    *  (`shadowCacheWpoPrimitives`), as the last upload read it. */
   cachesWpo: boolean
@@ -44,13 +46,14 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const source: RootWordsSource = {
     device,
     cachesWpo: false,
+    count: -1,
     push: (first, count) => {
       const { rootWords, mobility } = lights,
-        placements = rootWords!.size / (ROOT_SECTIONS * 4)
+        room = mobility.words.length
       for (const [section, field] of HOST_SECTIONS)
         source.device.queue.writeBuffer(
           rootWords!,
-          (section * placements + first) * 4,
+          (section * room + first) * 4,
           mobility[field],
           first,
           count,
@@ -81,28 +84,33 @@ function sourceOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return source
 }
 
-/** The buffer of `roots` placements' words (`ROOT_SECTIONS`, `rootWordsWgsl.ts`); a binding holds at least one. */
-const rootWordsBuffer = (device: GPUDevice, roots: number) =>
+/** The buffer of the words of `room` placements and their count (`rootWordsLength`, `rootWordsWgsl.ts`). */
+const rootWordsBuffer = (device: GPUDevice, room: number) =>
   device.createBuffer({
     label: 'Trillion3D shadow placement words v2',
-    size: ROOT_SECTIONS * Math.max(1, roots) * 4,
+    size: rootWordsLength(room) * 4,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
 
-/** Bytes the shadows' per-placement data takes at `roots` placements: the words, and what the diff
- *  remembers of each (`CAST_STATE_WORDS`). */
+/** The count the buffer holds, as it is written. */
+const countWord = new Uint32Array(1)
+
+/** Bytes the shadows' per-placement data takes, made for `roots` placements: the words and their
+ *  count (`rootWordsLength`), and what the diff remembers of each (`CAST_STATE_WORDS`). */
 export const shadowRootBytes = (roots: number) =>
-  Math.max(1, roots) * (ROOT_SECTIONS + CAST_STATE_WORDS) * 4
+  (rootWordsLength(Math.max(1, roots)) + Math.max(1, roots) * CAST_STATE_WORDS) * 4
 
 /** Each runtime's reader of a placement's pose by rank, made once: the roots are read live. */
 const poseReaders = new WeakMap<WebgpuPagesRuntime, (rank: number) => ArrayLike<number>>()
 
 /**
- * The words of the placements whose mobility or casting changed, on the buffer made at the roots'
- * count (`mobility.ensure`): whether it moves, whether it casts, casts far, is tested for far
- * shadows, never invalidates its shadows, deforms. Every word goes up with a buffer made anew; later
- * only the words of the placements `touch`ed since, in runs. `wrote`: a word was written, so the diff
- * of the instances' boxes has a change to name, still or not (`castDiff.ts`), which it returns.
+ * The words of the placements whose mobility or casting changed, on the buffer made at the room the
+ * mobility holds (`mobility.ensure`, grown by doubling): whether it moves, whether it casts, casts
+ * far, is tested for far shadows, never invalidates its shadows, deforms. Every word goes up with a
+ * buffer made anew; later only the words of the placements `touch`ed since, in runs — those a growth
+ * appended into the room among them —, and the count when it moved. `wrote`: a word was written, so
+ * the diff of the instances' boxes has a change to name, still or not (`castDiff.ts`), which it
+ * returns.
  */
 export function uploadRootWords(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { lights, layout } = rt,
@@ -119,12 +127,13 @@ export function uploadRootWords(rt: WebgpuPagesRuntime, device: GPUDevice) {
     source.cachesWpo = cachesWpo
     mobility.rearrive()
   }
-  const owed = Math.max(1, mobility.words.length)
+  const room = mobility.words.length,
+    size = rootWordsLength(room) * 4
   // A buffer made anew: every word goes up, and every page may cast anew.
-  const made = !lights.rootWords || lights.rootWords.size !== ROOT_SECTIONS * owed * 4
+  const made = !lights.rootWords || lights.rootWords.size !== size
   if (made) {
     lights.rootWords?.destroy()
-    lights.rootWords = rootWordsBuffer(device, owed)
+    lights.rootWords = rootWordsBuffer(device, room)
     mobility.rewrite()
   }
   let wrote = made
@@ -132,5 +141,8 @@ export function uploadRootWords(rt: WebgpuPagesRuntime, device: GPUDevice) {
     source.push(first, count)
     wrote = true
   }, source)
-  return wrote
+  if (!made && source.count === mobility.count) return wrote
+  source.count = countWord[0] = mobility.count
+  device.queue.writeBuffer(lights.rootWords!, size - 4, countWord)
+  return true
 }

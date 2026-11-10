@@ -6,7 +6,7 @@ import {
   MOBILITY_SHADOWLESS,
 } from '../mobilityBits.ts'
 import { createChangedRuns, type ChangedRuns } from '../../../geometry/residency/ranges.ts'
-import { resized } from '../../../../../math/src/sequence/resized.ts'
+import { grownLength, resized } from '../../../../../math/src/sequence/resized.ts'
 import { bitWords } from '../../../../../math/src/scalar/integers.ts'
 import { setBit } from '../../../../../math/src/scalar/bits.ts'
 import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
@@ -16,6 +16,9 @@ import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
  * of each placement — a root of the cut —, as the cache of the reference keeps it of each
  * primitive.
  *
+ * `count`: the placements it is sized for. The arrays per placement hold room past them, grown by
+ * doubling (`grownLength`), as the reference's scene arrays are: the roots a growth appends take
+ * the room in place, and the room past `count` holds what no placement wrote, zero.
  * `moving` and `lastMoved`: whether each placement moves (its pages cached as dynamic), and the
  * `settle` frame it last moved at; `frame`: `settle` calls so far (the scene frame number);
  * `movingList`: the placements moving now, the ones `settle` walks; `changed`: the placements
@@ -35,6 +38,7 @@ import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
  */
 export function createMobilityState() {
   return {
+    count: 0,
     moving: new Uint8Array(0),
     lastMoved: new Uint32Array(0),
     frame: 0,
@@ -67,7 +71,7 @@ export type MobilityState = ReturnType<typeof createMobilityState>
 /** Placement `rank`'s word must be written again: it starts or stops casting, or is parked or
  *  taken (`MOBILITY_SHADOWLESS`). */
 export function touchRank(s: MobilityState, rank: number) {
-  if (rank >= 0 && rank < s.moving.length) s.changed.mark(rank)
+  if (rank >= 0 && rank < s.count) s.changed.mark(rank)
 }
 
 /** Placement `rank` is parked or taken away: the cache state of its row goes back to static — not
@@ -76,7 +80,7 @@ export function touchRank(s: MobilityState, rank: number) {
  *  return is an arrival even if it comes before that write (`left`). It stays in `movingList` until
  *  `settleMoving` drops it. */
 export function parkRank(s: MobilityState, rank: number) {
-  if (rank < 0 || rank >= s.moving.length) return
+  if (rank < 0 || rank >= s.count) return
   if (s.moving[rank]) rootWritten(rank)
   s.moving[rank] = 0
   s.lastMoved[rank] = 0
@@ -192,48 +196,73 @@ export const holdsPose = (
   box?: ArrayLike<number>,
 ) => (box ? poseHoldsBox(s.poses, world, box, rank * 16) : sameElements(s.poses, world, rank * 16))
 
-/** The state is sized for `placements` roots: the ones that stay keep theirs, the new ones start
- *  still at the poses `worldOf` gives. */
+/** The state is made again for `placements` roots, with room for them alone where they are fewer,
+ *  else for twice the room it had at least (`grownLength`): the ones that stay keep theirs, the new
+ *  ones start still at the poses `worldOf` gives. */
 function resizePlacements(
   s: MobilityState,
   placements: number,
   worldOf: (rank: number) => ArrayLike<number>,
 ) {
-  const kept = Math.min(s.moving.length, placements)
+  const kept = Math.min(s.count, placements)
+  const room = placements < s.count ? placements : grownLength(s.moving.length, placements)
   const held = { moving: s.moving, poses: s.poses, lastMoved: s.lastMoved, left: s.left }
   // Every slot's followers are weighed again at its parent's next move (`moveLead`).
   s.leadMoving.fill(0)
-  s.moving = new Uint8Array(placements)
+  s.moving = new Uint8Array(room)
   rootWritten()
-  s.poses = new Float64Array(placements * 16)
-  s.lastMoved = new Uint32Array(placements)
-  s.left = new Uint8Array(placements)
+  s.poses = new Float64Array(room * 16)
+  s.lastMoved = new Uint32Array(room)
+  s.left = new Uint8Array(room)
   s.left.set(held.left.subarray(0, kept))
   s.moving.set(held.moving.subarray(0, kept))
   s.lastMoved.set(held.lastMoved.subarray(0, kept))
   s.movingList = []
   for (let rank = 0; rank < kept; rank++) if (s.moving[rank]) s.movingList.push(rank)
   s.poses.set(held.poses.subarray(0, kept * 16))
+  s.count = placements
   for (let rank = kept; rank < placements; rank++) s.poses.set(worldOf(rank), rank * 16)
   // The words of a table of another size are all written again.
   s.changed.clear()
-  s.words = new Uint32Array(Math.max(1, placements))
+  s.words = new Uint32Array(Math.max(1, room))
   s.worldSpace = 0
-  s.disable = new Float32Array(Math.max(1, placements))
-  s.reach = new Float32Array(Math.max(1, placements))
+  s.disable = new Float32Array(Math.max(1, room))
+  s.reach = new Float32Array(Math.max(1, room))
   s.wholeWords = true
   // Placements the last resize added and no write has weighed yet stay arrivals.
   s.arrived = Math.min(s.arrived, kept)
 }
 
+/** The roots grew to `placements` within the room the state holds: the new ones take it where
+ *  they stand, still at the poses `worldOf` gives, their words touched — they arrive at the next
+ *  write (`arriveRank`), the others' left as they are, as the reference adds a primitive without
+ *  touching the others'. Whether a placement moves reads as it did for every rank: no root is
+ *  written (`rootWritten`). */
+function appendPlacements(
+  s: MobilityState,
+  placements: number,
+  worldOf: (rank: number) => ArrayLike<number>,
+) {
+  // Every slot's followers are weighed again at its parent's next move (`moveLead`).
+  s.leadMoving.fill(0)
+  for (let rank = s.count; rank < placements; rank++) {
+    s.poses.set(worldOf(rank), rank * 16)
+    s.changed.mark(rank)
+  }
+  s.count = placements
+}
+
 /** Sizes the state for `placements` roots; a new layout starts still, at the poses `worldOf` gives,
  *  its placements arriving at the next write (`arriveRank`). The placements keep their state when the
- *  roots grow: their words are written anew. */
+ *  roots grow: within the room held, only the new ones are written (`appendPlacements`); past it,
+ *  every word is written anew. */
 export function ensureLayout(
   s: MobilityState,
   placements: number,
   worldOf: (rank: number) => ArrayLike<number>,
 ) {
-  if (s.moving.length === placements) return
-  resizePlacements(s, placements, worldOf)
+  if (s.count === placements) return
+  if (placements > s.count && placements <= s.moving.length)
+    appendPlacements(s, placements, worldOf)
+  else resizePlacements(s, placements, worldOf)
 }

@@ -121,3 +121,27 @@ test('sized: each placement the state is sized for, and none past them', () => {
     false,
   ])
 })
+
+// The room the state holds past its placements (twice the three it was made for, once a fourth
+// came) is no placement's: nothing there is sized, moved or written until the roots grow into it,
+// and a placement that grows into it starts where its root stands.
+test('the room past the placements is none of them until the roots grow into it', () => {
+  const mobility = createShadowMobility()
+  const at = (x: number) => Float64Array.from({ length: 16 }, (_, k) => (k === 12 ? x : 0))
+  mobility.ensure(3, () => at(0))
+  mobility.ensure(4, (rank) => at(rank))
+  assert.deepEqual([3, 4, 5].map(mobility.sized), [true, false, false])
+  const pushed: number[][] = []
+  const write = () =>
+    mobility.writeRoots((first, count) => pushed.push([first, count]), { castFlags: () => 1 << 8 })
+  write()
+  assert.deepEqual(pushed.splice(0), [[0, 4]], 'the four placements alone')
+  assert.equal(mobility.move(5, at(1), true), MOVE_PROMOTED, 'unsized: weighed as a move')
+  mobility.touch(4)
+  write()
+  assert.deepEqual(pushed, [], 'nothing past them written')
+  mobility.ensure(6, (rank) => at(rank))
+  assert.deepEqual([4, 5].map(mobility.moves), [false, false], 'nothing held for them')
+  assert.equal(mobility.move(5, at(5)), MOVE_NONE, 'it stands where its root stood')
+  assert.equal(mobility.move(5, at(6)), MOVE_PROMOTED)
+})

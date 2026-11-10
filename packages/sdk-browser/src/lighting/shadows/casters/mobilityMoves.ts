@@ -18,7 +18,7 @@ export function moveRank(
   world: ArrayLike<number>,
   forced: boolean,
 ) {
-  if (rank < 0 || rank >= s.moving.length) return MOVE_PROMOTED
+  if (rank < 0 || rank >= s.count) return MOVE_PROMOTED
   if (!forced && holdsPose(s, rank, world)) return MOVE_NONE
   s.poses.set(world, rank * 16)
   s.lastMoved[rank] = s.frame
@@ -35,7 +35,7 @@ export function moveRank(
  * whether it left the static slice.
  */
 export function invalidateRank(s: MobilityState, rank: number) {
-  if (rank < 0 || rank >= s.moving.length || s.words[rank] & MOBILITY_CACHE_STATIC) return false
+  if (rank < 0 || rank >= s.count || s.words[rank] & MOBILITY_CACHE_STATIC) return false
   s.lastMoved[rank] = s.frame
   if (s.moving[rank]) return false
   promoteRank(s, rank)
@@ -52,10 +52,10 @@ export function followLead(s: MobilityState, rank: number, lead: number) {
   s.leads[rank] = lead
   // Linked or let go, its world is another's: the pose it was last seen at is no longer the one it
   // holds — its next move weighs none (`moveRank`).
-  if (rank < s.moving.length) s.poses[rank * 16] = NaN
+  if (rank < s.count) s.poses[rank * 16] = NaN
   if (lead < 0) return
   if (lead >= s.leadMoved.length) growSlots(s, lead + 1)
-  if (!(rank < s.moving.length && s.moving[rank])) s.leadMoving[lead] = 0
+  if (!(rank < s.count && s.moving[rank])) s.leadMoving[lead] = 0
 }
 
 /** The per-slot arrays hold `size` slots, the ones they held kept. */
@@ -76,11 +76,11 @@ export function moveLeadSlot(s: MobilityState, lead: number, ranks: readonly num
   if (s.leadMoving[lead]) return MOVE_MOVING
   let promoted = false
   for (const rank of ranks) {
-    if (rank >= s.moving.length || s.leads[rank] !== lead || s.moving[rank]) continue
+    if (rank >= s.count || s.leads[rank] !== lead || s.moving[rank]) continue
     promoteRank(s, rank)
     promoted = true
   }
-  s.leadMoving[lead] = s.moving.length ? 1 : 0
+  s.leadMoving[lead] = s.count ? 1 : 0
   return promoted ? MOVE_PROMOTED : MOVE_MOVING
 }
 

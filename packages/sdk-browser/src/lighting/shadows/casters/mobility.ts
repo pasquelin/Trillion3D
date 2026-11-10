@@ -26,7 +26,11 @@ function mobilityReaders(s: ReturnType<typeof createMobilityState>) {
     moves: (rank: number) => s.moving[rank] === 1,
     cachedDynamic: (rank: number) =>
       s.moving[rank] === 1 || (s.words[rank] & MOBILITY_DEFORMS) !== 0,
-    sized: (rank: number) => rank >= 0 && rank < s.moving.length,
+    sized: (rank: number) => rank >= 0 && rank < s.count,
+    /** How many placements the state is sized for (`ensure`); its arrays hold room past them. */
+    get count() {
+      return s.count
+    },
     /** Whether a placement still moves in the cache's eyes, to turn static after the frames without a move (`settle`): the images drawn count
      *  that age, so a view held before it ends would keep the caster cached as dynamic for good. */
     get settling() {
@@ -116,7 +120,7 @@ function mobilityActions(s: ReturnType<typeof createMobilityState>) {
  * Its members: `moves(rank)`, whether placement `rank` has moved: the static layer does not hold
  * it; `cachedDynamic(rank)`, whether it is cached as dynamic: it has moved, or a deformation moves
  * its vertices (the sign of the boxes the CPU declares); `sized(rank)`, whether the poses are sized for it: none past the placements the state is sized for;
- * `words`, one word a placement; `arrivals`, the placements that arrived since the diff last ran over them, a bit each, with `hasArrivals`, `sendArrivals` and `clearArrivals`; `holds`, `ensure`, `move`, `invalidate`, `follow`,
+ * `count`, the placements it is sized for; `words`, one word a placement, room past them; `arrivals`, the placements that arrived since the diff last ran over them, a bit each, with `hasArrivals`, `sendArrivals` and `clearArrivals`; `holds`, `ensure`, `move`, `invalidate`, `follow`,
  * `moveLead`, `settle`, `touch`, `park`, `rearrive` and `writeRoots`, those of
  * `mobilityState.ts`, `mobilityMoves.ts` and `mobilityWrite.ts`.
  */
