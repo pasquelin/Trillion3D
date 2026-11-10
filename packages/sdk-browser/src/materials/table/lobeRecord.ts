@@ -3,11 +3,13 @@ import { PHYSICAL_MAP_FIELDS, type VisMaterial } from '../../visibility/material
 import { ROUGHNESS_FLOOR } from '../../lighting/shaderConstants.ts'
 import { physicalMapSlot, type MaterialLayers } from '../../geometry/rows/page/pageRowMaterial.ts'
 import { channelsOf, copyChanged } from './materialRecord.ts'
+import { frameCoatNormalScaleY } from '../../visibility/frameNormal.ts'
 
 /** Words and texels of a lobe extension (`PhysicalInfo`, `materialWgsl.ts`): the four factors, the
- *  coat normal's two scales, the maps' UV channels word and a pad (the graph's law, set per pixel),
- *  the cloth's fuzz colour and amount, the maps' slots in `PHYSICAL_MAP_FIELDS` order and the
- *  specular input (`NO_SPECULAR` where none is declared). */
+ *  coat normal's first scale and its second in a frame rebuilt from the triangle, the maps' UV
+ *  channels word, the coat normal's second scale on vertex tangents (`frameCoatNormalScaleY`), the
+ *  cloth's fuzz colour and amount, the maps' slots in `PHYSICAL_MAP_FIELDS` order and the specular
+ *  input (`NO_SPECULAR` where none is declared). */
 export const LOBE_RECORD_TEXELS = 5
 const LOBE_RECORD_WORDS = LOBE_RECORD_TEXELS * 4
 
@@ -47,7 +49,8 @@ export function writeLobeRecord(
   scratch[2] = own(saturate(mat.clearcoat ?? 0))
   scratch[3] = own(clamp(mat.clearcoatRoughness ?? 0, ROUGHNESS_FLOOR, 1))
   scratch[4] = mat.clearcoatNormalScale?.[0] ?? 1
-  scratch[5] = mat.clearcoatNormalScale?.[1] ?? 1
+  scratch[5] = frameCoatNormalScaleY(mat, false)
+  scratch[7] = frameCoatNormalScaleY(mat, true)
   const fuzz = mat.sheenColor ?? [0, 0, 0]
   for (let c = 0; c < 3; c++) scratch[SHEEN_FACTORS + c] = own(Math.max(fuzz[c], 0))
   scratch[SHEEN_FACTORS + 3] = own(saturate(mat.sheenRoughness ?? 0))

@@ -4,6 +4,8 @@ import { createMaterialTable, materialWord } from './materialTable.ts'
 import { F, layers, lit, sentWords } from './materialTable.fixture.ts'
 import { MATERIAL_FLAG, MATERIAL_RECORD_TEXELS, MATERIAL_RECORD_WORDS } from './materialLayout.ts'
 import { LOBE_RECORD_TEXELS } from './lobeRecord.ts'
+import { materialTableWgsl } from './materialWgsl.ts'
+import { shaderRun } from '../texture/shaderRun.fixture.ts'
 import { ROUGHNESS_FLOOR } from '../../lighting/shaderConstants.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -40,6 +42,31 @@ test('every surface takes a rank; a lobed one names its lobe extension, two to a
   const floats = new Float32Array(words.buffer)
   const coat = 2 * MATERIAL_RECORD_WORDS
   assert.deepEqual([...floats.slice(coat, coat + 6)], [0, 0, 1, Math.fround(ROUGHNESS_FLOOR), 1, 1])
+})
+
+test("a coat normal's second scale is read per frame, a rebuilt one's and the vertex tangents', and no graph law", () => {
+  const { device, textureWrites } = fakeDevice()
+  const table = createMaterialTable()
+  const coated = {
+    ...lit(),
+    ...{ clearcoat: 1, clearcoatNormalScale: [0.7, -0.5] as const },
+    clearcoatTangentNormalScaleY: 0.5,
+  }
+  const { rank } = table.surface(coated, layers())
+  table.viewFor(device)
+  const words = sentWords(textureWrites)
+  const lobes = words[rank * MATERIAL_RECORD_WORDS + F.lobes]
+  const { physicalAt } = shaderRun<{
+    physicalAt: (lobes: number) => { coatNormalScale: number[]; law: number }
+  }>(materialTableWgsl(0), ['physicalAt'], {
+    materialTableRecord: (r: number, k: number) => {
+      const at = (r * MATERIAL_RECORD_TEXELS + k) * 4
+      return [...words.slice(at, at + 4)]
+    },
+  })
+  const read = physicalAt(lobes)
+  assert.deepEqual(read.coatNormalScale, [0.7, -0.5, 0.5].map(Math.fround))
+  assert.equal(read.law, 0, 'a graph sets its law per pixel')
 })
 
 test('a record holds the factors, the cut, both normal factors, the slots and the volume', () => {

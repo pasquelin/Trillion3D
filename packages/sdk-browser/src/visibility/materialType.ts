@@ -166,6 +166,8 @@ export type VisMaterial = {
   clearcoatRoughnessMap?: Texture
   clearcoatNormalMap?: Texture
   clearcoatNormalScale?: readonly [number, number]
+  /** `clearcoatNormalScale[1]` in a frame read from vertex tangents, not rebuilt (`frameNormal.ts`). */
+  clearcoatTangentNormalScaleY?: number
   /** The cloth lobe (`../materials/surface/physicalLobes.ts`): 1 where the surface wears the cloth
    *  shading model, its fuzz colour, the cloth amount (the sheen roughness) and their maps. */
   sheen?: number

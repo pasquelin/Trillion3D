@@ -200,20 +200,26 @@ const displaced = (d: SurfaceDeclaration) => ({
       : undefined,
 })
 
-/** Its normal factors. A page that stores no tangent (`FLAG_TANGENT`) has every engine pass rebuild
- *  the frame from its triangle, which turns the second factor of a surface written for vertex
- *  tangents (`forVertexTangents`); a pass reading vertex tangents takes the factor as written. */
+/** Its normal factors, the base map's and the clear coat's alike (glTF writes both maps in one
+ *  convention). A page that stores no tangent (`FLAG_TANGENT`) has every engine pass rebuild the
+ *  frame from its triangle, which turns the second factor of a surface written for vertex tangents
+ *  (`forVertexTangents`); a pass reading vertex tangents takes the factor as written, turned only
+ *  where the surface was written for a rebuilt frame. */
 function relief(d: SurfaceDeclaration, { lit }: Reading) {
   const scale = (lit && d.normalScale) || undefined,
-    y = scale ? scale.y : 1,
     written = d.forVertexTangents,
     coat = d.clearcoatNormalScale
+  /** A second factor `y` in a rebuilt frame, then on vertex tangents. */
+  const frames = (y: number) => [written ? -y : y, written === false ? -y : y] as const
+  const [normalScaleY, tangentNormalScaleY] = frames(scale ? scale.y : 1)
+  const [coatY, clearcoatTangentNormalScaleY] = frames(coat?.y ?? 1)
   return {
     normalScale: scale ? scale.x : 1,
-    normalScaleY: written ? -y : y,
-    tangentNormalScaleY: written === false ? -y : y,
+    normalScaleY,
+    tangentNormalScaleY,
     aoIntensity: valueIf(lit, d.aoMapIntensity, 1, 1),
-    clearcoatNormalScale: [coat?.x ?? 1, (written ? -1 : 1) * (coat?.y ?? 1)] as [number, number],
+    clearcoatNormalScale: [coat?.x ?? 1, coatY] as [number, number],
+    clearcoatTangentNormalScaleY,
   }
 }
 
