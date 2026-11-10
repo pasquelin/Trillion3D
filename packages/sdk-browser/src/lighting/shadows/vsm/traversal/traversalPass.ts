@@ -392,7 +392,7 @@ export function encodeVsmDescent(
   pass.setPipeline(views.pipeline)
   dispatchRows(pass, ceilDiv(Math.max(1, extent.lights), WORKGROUP_THREADS))
   pass.setPipeline(prepare.pipeline)
-  dispatchRows(pass, ceilDiv(Math.max(1, seeds, info.blockCount), WORKGROUP_THREADS))
+  dispatchRows(pass, ceilDiv(Math.max(1, seeds, info.liveBlocks), WORKGROUP_THREADS))
   pass.setPipeline(first)
   dispatchRows(pass, ceilDiv(Math.max(1, seeds), WORKGROUP_THREADS))
   encodeLevels(pass, d, 1, info.levels, VSM_RENDER_FIRST_SLOT)

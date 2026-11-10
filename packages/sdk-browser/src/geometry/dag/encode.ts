@@ -5,7 +5,7 @@ import { DAG_SELECTION_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { OCCLUSION_GROUP } from './shader/occlusionWgsl.ts'
 import type { CutPyramid } from './occlusion.ts'
 import { workgroupCount } from '../../../../math/src/scalar/integers.ts'
-import { queueZeroEntries } from './flagSections.ts'
+import { liveQueueZeroEntries } from './flagSections.ts'
 
 /**
  * Cut kernels, encoded in order, in ONE compute pass for each pass of the cut: the main pass, and,
@@ -72,15 +72,15 @@ function encodeMain(
   main: DagMainPass,
 ) {
   const { post = false } = main
-  const { blockCount, dispatchArgs, bindGroup, preparePipeline, levelPipelines, wantedPipeline } =
-    resources
+  const { dispatchArgs, bindGroup, preparePipeline, levelPipelines, wantedPipeline } = resources
   // Flat dispatches run in rows of the device's width.
   const width = groupWidth(resources.device?.limits)
   const pass = encoder.beginComputePass(DAG_PASS)
   pass.setBindGroup(OCCLUSION_GROUP, group)
   pass.setBindGroup(0, bindGroup)
-  // Its dispatch also resets the blended clusters' masks.
-  flat(pass, preparePipeline, width, Math.max(levelEntries(resources), blockCount))
+  // Its dispatch also resets the blended clusters' masks, those of the live pages: the room past
+  // them holds no page a cut drew (`PackedDag.live`), and costs no thread.
+  flat(pass, preparePipeline, width, Math.max(levelEntries(resources), liveBlocks(resources)))
   // The whole descent in THIS pass: dispatches of the same pass run in order and see what the
   // previous ones wrote — prepare and pass 0 already depended on that.
   //
@@ -186,8 +186,14 @@ function arm(pass: GPUComputePassEncoder, { armPipeline, armGroup, bindGroup }: 
   pass.setBindGroup(0, bindGroup)
 }
 
-/** The entries of queue 0, one `dagPrepare` thread each (`queueZeroEntries`). */
-const levelEntries = ({ packed }: DagResources) => queueZeroEntries(packed)
+/** The entries of queue 0 now, one `dagPrepare` thread each (`liveQueueZeroEntries`). */
+const levelEntries = ({ packed }: DagResources) => liveQueueZeroEntries(packed)
+
+/** The blocks of the pages the packing's roots fill (`PackedDag.live`), its whole capacity's
+ *  without a count of them: a block a thread of `dagPrepare`, and of every descent's prepare beside
+ *  the cut (`cut/cutReaders.ts`). */
+export const liveBlocks = ({ packed, blockCount }: Pick<DagResources, 'packed' | 'blockCount'>) =>
+  packed.live ? workgroupCount(packed.live.pages, WORKGROUP_THREADS) : blockCount
 
 /** A kernel on `threads` threads, in rows of `width` workgroups. */
 function flat(

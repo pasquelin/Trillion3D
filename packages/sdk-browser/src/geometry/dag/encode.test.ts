@@ -111,3 +111,18 @@ test('with a placement tree, prepare and pass 0 run over its top and the world D
   assert.deepEqual(of('dagPrepare'), [1], 'its top node and the world DAG root')
   assert.deepEqual(of('dagLevel0'), [1], 'pass 0 reads those two entries')
 })
+
+test('the room past what the roots fill seeds no thread: prepare and pass 0 run over the live pages and placements', () => {
+  // 100 placements and 6,400 pages laid out for 1,000 and 262,144, as a cut packed with room keeps
+  // them (`PackedDag.live`): its blocks and queue 0's roots are the live ones alone.
+  const base = cutResources(2)
+  const live = { pages: 6_400, worlds: 100, nodes: 0, entries: 0, infos: 0 }
+  const packed = { worldCount: 1_000, pageCount: 262_144, live }
+  const cut = { ...base, blockCount: 4_096, packed } as unknown as typeof base
+  const witness = witnessEncoder()
+  encodeDagKernels(witness.encoder, cut)
+  const { dispatches } = witness.read()
+  const of = (kernel: string) => dispatches.filter((l) => l.kernel === kernel).map((l) => l.groups)
+  assert.deepEqual(of('dagPrepare'), [2], '100 blocks and 100 roots, not 4,096 blocks')
+  assert.deepEqual(of('dagLevel0'), [2], 'a root a live placement, not one a slot of the room')
+})
