@@ -2,7 +2,7 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { CLOCK_ONLY, type DrawnBecause } from '../../diagnostic/why/names.ts'
 import type { ReferenceModeKeep, ReferenceMode } from './referenceMode.ts'
-import { createLinearMean, sampleOffsets } from './referenceSamples.ts'
+import { sampleOffsets } from './referenceSamples.ts'
 import type { ReferenceStand } from './referenceStand.ts'
 
 /** What a reference capture reads of a frame. */
@@ -135,16 +135,16 @@ const resized = (details: Record<string, number>) =>
     details,
   )
 
-/** Accumulates the `mode.samples` samples of a held view of `width × height`: each a new image of
- *  the still view drawn at its offset (`ReferenceStand.sample`), read back and added in linear light. */
+/** Draws the `mode.samples` samples of a held view of `width × height`, each a new image of the
+ *  still view at its offset (`ReferenceStand.sample`), their light summed by the frame
+ *  (`ViewOverrides.mean`): the image the last one shows, read back, is the reference. */
 async function drawSamples(
   mode: ReferenceMode,
   inputs: ReferenceInputs,
   stand: ReferenceStand,
   [width, height]: number[],
 ) {
-  const mean = createLinearMean(width * height)
-  stand.beginSamples()
+  await stand.beginSamples()
   const started = inputs.now()
   for (const [sample, offset] of sampleOffsets(mode.factor).entries()) {
     const seconds = (inputs.now() - started) / 1000
@@ -155,11 +155,10 @@ async function drawSamples(
     const [sampleWidth, sampleHeight] = sizeOf(metrics)
     if (sampleWidth !== width || sampleHeight !== height)
       throw resized({ width: sampleWidth, height: sampleHeight })
-    const rgba = await inputs.read()
-    if (rgba.length !== width * height * 4) throw resized({ bytes: rgba.length })
-    mean.add(rgba)
   }
-  return mean.result()
+  const rgba = await inputs.read()
+  if (rgba.length !== width * height * 4) throw resized({ bytes: rgba.length })
+  return rgba
 }
 
 /** The size the page asked of a reference image (`capture.buffer`). */
@@ -190,9 +189,11 @@ export const refusedWhileDrawing = <T>(
 /**
  * The reference image, drawn as whole frames of the main view (`referenceMode.ts`): the view held on
  * its converged image, the world's clock standing (`holdView`), then `mode.samples` new images of the
- * still view, each drawn with a sub-pixel jitter of its render matrices (`sampleOffsets`), read back
- * and accumulated in linear light. The lighting's histories are not reset between samples, the
- * exposure the hold settled is kept, the noise turns one image a sample. Refused by name while the
+ * still view, each drawn with a sub-pixel jitter of its render matrices (`sampleOffsets`), their
+ * light summed in the frame before the display (`ViewOverrides.mean`), which the last one draws on
+ * the mean: its image, read back, is the reference. The lighting's histories are not reset between
+ * samples, the exposure the hold settled is kept, the noise turns one image a sample. Refused by
+ * name where the device cannot hold the mean (`REFERENCE_TOO_LARGE`), while the
  * view does not hold, while the shadows draw coarser than they ask, when a sample draws no image or
  * the samples run past `mode.samplesSeconds`,
  * when the canvas changes size, while another capture of the session runs (`REFERENCE_CAPTURE_BUSY`), and

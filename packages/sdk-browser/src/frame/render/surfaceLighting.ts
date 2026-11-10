@@ -136,7 +136,9 @@ function encodeImageChain(
   // The layers the depth of field has not read, onto the blurred image where it made one, and onto the lit
   // image the next image's reflections keep.
   composeOnto(rt, device, encoder, gpu.hdrView!, blurred)
-  const lit = blurred ?? gpu.hdrView!
+  // A reference's samples: their mean in the lit image's place, which every pass from here on reads (`ViewOverrides.mean`).
+  const drawn = blurred ?? gpu.hdrView!
+  const lit = rt.views.active.overrides.mean?.add(encoder, drawn) ?? drawn
   const accumulated = encodeTaaPass(rt, device, encoder, cam, lit, responsive)
   // The resolve's image is at the display's size; the lit one, and the chain's over it, at the
   // size drawn, which the composition upscales.

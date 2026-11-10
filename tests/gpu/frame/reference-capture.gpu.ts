@@ -2,7 +2,7 @@
 // `createWorld` (`referenceCapturePage.ts`): two worlds' references of one still lit view are as
 // close as the views they hold; each sample is a new image of the still view, its noise one index
 // on, the camera and the view's revision those of the held view; one ray a soft shadow is smoother
-// in the reference than in its samples; a flat wall is the same at one sample and at sixteen; with no
+// in the reference than in the held frame; a flat wall is the same at one sample and at sixteen; with no
 // random term the reference is the held frame, the bloom's halo too; a hard edge's pixel is the
 // display of the light its samples see; a noisy wall's mean does not drift with the samples' count;
 // an edge is drawn at its coverage; the mode off, a frame's draws, dispatches and targets are a
@@ -51,16 +51,15 @@ test('the references of one still lit view, each world opened afresh, are as clo
   assert.ok(step! <= shownStep!, `${pixels} px at most ${step} apart, the views ${shownStep}`)
 })
 
-test('each sample is a new image, its noise one index on; one ray a soft shadow is smoother in the reference than in its samples', async () => {
-  const { samples, roughness, band, spread, reads } = await point('samples')
+test('each sample is a new image, its noise one index on; one ray a soft shadow is smoother in the reference than in the frame the view holds', async () => {
+  const { samples, roughness, band, reads } = await point('samples')
   const drawn = samples as { noise: number; verdict: string }[]
   assert.equal(drawn.length, 16, 'one new image a sample')
   assert.equal(new Set(drawn.map((s) => s.noise)).size, 16, 'a noise index of its own each')
   for (const { verdict } of drawn) assert.ok(['drawn', 'noiseFinal'].includes(verdict), verdict)
   assert.ok(band > 20, `a penumbra of ${band} pixels`)
-  assert.equal(reads, 16, 'each sample read back')
-  console.log(`the penumbra moves ${spread} a pixel from sample to sample`)
-  const { samples: frame, reference } = roughness as { samples: number; reference: number }
+  assert.equal(reads, 1, 'the last sample’s image read alone, its frame having summed them all')
+  const { one: frame, reference } = roughness as { one: number; reference: number }
   assert.ok(reference < frame, `the reference ${reference} smoother than one frame ${frame}`)
 })
 

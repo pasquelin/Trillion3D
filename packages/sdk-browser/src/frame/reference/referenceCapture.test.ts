@@ -11,7 +11,8 @@ const modeOf = (asked: Exclude<ReferenceOptions, boolean> = {}) =>
 
 /**
  * A session drawing a 4 × 1 image of an edge at x = 2.3, lit to its right, as the engine stands
- * its main view (`ReferenceStand`): what it was asked, in order. Its view holds once `converge`
+ * its main view (`ReferenceStand`): what it was asked, in order. A sample's frame sums its light as
+ * the lent mean does (`ViewOverrides.mean`), and the image read shows their mean. Its view holds once `converge`
  * frames were drawn; `more` changes what a frame reports, from the frame's number and whether the
  * samples began. Each wall-clock read is `msPerRead` later than the one before.
  */
@@ -25,7 +26,9 @@ function session(
     clock = 0,
     sampling = false,
     offset: SampleOffset | null = null
-  const offsets: SampleOffset[] = []
+  const offsets: SampleOffset[] = [],
+    summed = [0, 0, 0, 0],
+    count = [0]
   const metrics = (): ReferenceMetrics => {
     const quiet = frame >= converge
     const base: ReferenceMetrics = sampling
@@ -36,12 +39,19 @@ function session(
     return { renderWidth: 4, renderHeight: 1, ...base, ...more(frame, sampling) }
   }
   const inputs = {
-    render: () => void (frame++, log.push(sampling ? 'sample frame' : 'hold frame')),
+    render() {
+      frame++
+      log.push(sampling ? 'sample frame' : 'hold frame')
+      if (!sampling || metrics().frameVerdict !== 'drawn') return
+      const shift = offset ? offset.x : 0
+      for (let x = 0; x < 4; x++) summed[x]! += x + 0.5 + shift >= 2.3 ? 1 : 0
+      count[0]!++
+    },
     metrics,
     async read() {
-      const shift = offset ? offset.x : 0
       const rgba = new Uint8Array(16)
-      for (let x = 0; x < 4; x++) rgba.fill(x + 0.5 + shift >= 2.3 ? 255 : 0, x * 4, x * 4 + 3)
+      for (let x = 0; x < 4; x++)
+        rgba.fill(Math.round((255 * summed[x]!) / count[0]!), x * 4, x * 4 + 3)
       for (let x = 0; x < 4; x++) rgba[x * 4 + 3] = 255
       log.push('read')
       return rgba
@@ -51,7 +61,7 @@ function session(
       log.push('stand'),
       {
         settleExposure: () => void log.push('exposure jumps'),
-        beginSamples: () => void ((sampling = true), log.push('samples')),
+        beginSamples: async () => void ((sampling = true), log.push('samples')),
         sample(next: SampleOffset) {
           offset = next
           offsets.push(next)
@@ -64,7 +74,7 @@ function session(
   return { inputs, log, offsets, frames: () => frame }
 }
 
-test('a capture holds the view, the exposure jumping at each frame, then draws one new image a sample and accumulates them in linear light', async () => {
+test('a capture holds the view, the exposure jumping at each frame, then draws one new image a sample, their light summed, and reads the last one’s image', async () => {
   const reference = modeOf()
   const { inputs, log, offsets, frames } = session(3)
   const image = await referenceCapture(reference, inputs)()
@@ -78,8 +88,11 @@ test('a capture holds the view, the exposure jumping at each frame, then draws o
   )
   assert.equal(frames(), 3 + 4, 'three to hold, a new frame for each of the four samples')
   assert.deepEqual(offsets, sampleOffsets(2), 'each sample at its offset, in the net’s order')
-  assert.equal(log.filter((entry) => entry === 'read').length, 4)
-  assert.equal(log.at(-1), 'release', 'the main view is given back')
+  assert.deepEqual(
+    log.slice(-2),
+    ['read', 'release'],
+    'one read, the last sample shown, then the view given back',
+  )
   assert.deepEqual(reference.mode.last, { holdFrames: 3, holdSeconds: 0, width: 4, height: 1 })
   // The pixel at x 2 covers the edge at 2.3: two of its four samples lit.
   const lit = (x: number) => image[x * 4]
@@ -150,7 +163,7 @@ test('a sample frame that drew no image is waited for and never counted; one tha
   )
   await referenceCapture(modeOf(), held.inputs)()
   const reads = held.log.filter((entry) => entry === 'read').length
-  assert.equal(reads, 4, 'one read a drawn sample')
+  assert.equal(reads, 1, 'one read, after the last sample')
   assert.ok(held.frames() > 1 + 4, 'the held frames drawn again')
   const never = session(1, (_, sampling) =>
     sampling ? { frameVerdict: 'targetsAwaited', frameHeld: false } : {},
@@ -222,6 +235,6 @@ test('samples that run past their bound refuse the capture by name before the ne
     code: 'REFERENCE_SAMPLE_NOT_DRAWN',
     details: { sample: 1, seconds: 0.003, bound: 0.003 },
   })
-  assert.equal(slow.log.filter((step) => step === 'read').length, 1, 'one sample read')
+  assert.ok(!slow.log.includes('read'), 'no image read')
   assert.equal(slow.log.at(-1), 'release')
 })
