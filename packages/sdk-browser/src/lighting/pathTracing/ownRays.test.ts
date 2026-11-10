@@ -11,15 +11,16 @@ import { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import { engineWorld } from '../../session/world/engineWorld.fixture.ts'
 import { running } from '../../session/world/restyle.fixture.ts'
 import { SCENE_TRACE_PARAMS } from '../rays/sceneTrace/sceneTraceWgsl.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 
 /** A world drawing a floor under a sun, wearing `worn`, on a device left at WebGPU's limits: four storage textures a stage;
  *  `heard` hears the engine's diagnostics. */
 async function litFloor(
   t: Parameters<typeof engineWorld>[0],
   worn = material.meshStandard(),
-  heard?: Parameters<typeof engineWorld>[3],
+  heard?: (diagnostic: EngineDiagnostic) => void,
 ) {
-  const world = engineWorld(t, undefined, undefined, heard)
+  const world = engineWorld(t, undefined, undefined, { heard })
   const floor = object.mesh(geometry.box(4, 0.1, 4), worn)
   world.scene.add(floor, new Light('directional', { intensity: 3 }))
   await running(world, () => world.draws(floor))
