@@ -32,7 +32,7 @@ import { createWebgpuViews, type WebgpuViews } from './state/view.ts'
 import { createScaleControl } from '../scale/scaleControl.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { createWebgpuTimingState, type WebgpuTimingState } from './state/timing.ts'
-import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
+import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
 import { WEBGPU_STAGES } from '../../diagnostic/time/stage/passDeclaration.ts'
 import type { WebgpuPagesSetup } from '../prepare/setup.ts'
 import type { FeedbackAbState } from '../../diagnostic/experiments/feedback/feedbackAb.ts'
@@ -164,7 +164,7 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
   // once more, at its canonical phase (`beginNoiseImage`): the view is held on the image a session
   // never measured holds, never on the last forced one.
   timing.forced.follow(() => {
-    if (timing.forced.every === NEVER) run.gate.hold.noise.final = false
+    if (!isAsked(timing.forced)) run.gate.hold.noise.final = false
   })
   const core: WebgpuPagesCore = {
     context,

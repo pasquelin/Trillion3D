@@ -3,7 +3,7 @@ import { gcd } from '../../../../math/src/scalar/integers.ts'
 import { gpuPassStageOf, passOwnMs, passTotals } from './stage/mapping.ts'
 import { WEBGPU_STAGES } from './stage/passDeclaration.ts'
 import { cpuNow, msSince } from './stopwatch.ts'
-import { NEVER } from './gpu/cadence.ts'
+import { isAsked } from './gpu/cadence.ts'
 import { VIEW_ROLES } from '../why/names.ts'
 import type { GpuTimingSample } from './gpu/types.ts'
 import {
@@ -36,7 +36,7 @@ export const timeRead = (time: TimeRecord | undefined): time is TimeRecord =>
 /** Whether a reader of `time`'s frame time is open (`readers`): the GPU samples are filed only
  *  then. */
 export const samplesRead = (time: TimeRecord | undefined): time is TimeRecord =>
-  !!time && time.readers.every !== NEVER
+  !!time && isAsked(time.readers)
 
 /** The rows of `time` given back once nothing files into them any more — no window open, and no
  *  session filing its bound rows for a profile, whose passive windows read them
@@ -44,7 +44,7 @@ export const samplesRead = (time: TimeRecord | undefined): time is TimeRecord =>
  *  open: made again by the next. */
 export function releaseRows(time: TimeRecord) {
   if (!time.frames.starts.length && !profiling(time)) time.frames.rows = null
-  if (time.readers.every === NEVER) time.samples.rows = time.passes.rows = null
+  if (!isAsked(time.readers)) time.samples.rows = time.passes.rows = null
 }
 
 /** Whether a session alive files its bound rows into `time` for a profile. */

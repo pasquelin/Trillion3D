@@ -24,6 +24,9 @@ export type Cadence = JoinedObject & {
   detach(): void
 }
 
+/** Whether `cadence` is asked at all: a switch's one test, on while `every !== NEVER`. */
+export const isAsked = (cadence: Pick<Cadence, 'every'>) => cadence.every !== NEVER
+
 /** The cadence of a reader that reads the samples as they come — a listened channel, debug mode,
  *  the GPU log, the stats module —: one image in twelve, and its neighbour. */
 export const READER_EVERY = 12
