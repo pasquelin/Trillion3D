@@ -15,6 +15,7 @@ import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
 import { slotsOf, type FrameSequence } from './historyFrames.ts'
 import type { HistoryFormats } from './historyShape.ts'
 import type { AnalysisStep } from './levels.ts'
+import type { ShadingGridTerms } from './view.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /** The closest occluders scattered where they stood: a word per render texel, and a second one
@@ -326,6 +327,7 @@ export function createAnalysisTargets(device: GPUDevice, onDrop: () => void) {
   const pool = createTargetPool(device)
   let made: AnalysisTargetViews | undefined
   let kept: AnalysisShape | undefined
+  const shading: { grid: number[]; step: AnalysisStep } = { grid: [0, 0], step: 2 }
   const drop = () => {
     if (made) {
       retire(device, made.occluders)
@@ -351,9 +353,13 @@ export function createAnalysisTargets(device: GPUDevice, onDrop: () => void) {
     get height() {
       return pool.size.height
     },
-    /** The size the grid's targets are made at, 0 × 0 before `allocate`. */
-    get grid(): Readonly<{ width: number; height: number }> {
-      return pool.gridSize
+    /** The grid the shading analysis runs on, the uniform's (`writeTaaView`): the size its targets
+     *  are made at, 0 × 0 before `allocate`, and the step they were made for, the 2 before. */
+    get shading(): ShadingGridTerms {
+      shading.grid[0] = pool.gridSize.width
+      shading.grid[1] = pool.gridSize.height
+      shading.step = kept?.step ?? 2
+      return shading
     },
     /** Bytes of the targets as allocated. */
     get bytes() {

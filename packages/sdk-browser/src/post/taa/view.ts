@@ -6,6 +6,7 @@ import {
 
 import { transformDirectionRow } from '../../../../math/src/vector/vector.ts'
 import { TAA_VIEW, TAA_VIEW_BYTES } from './bindingsWgsl.ts'
+import { gridSizeOf } from './analysisTargets.ts'
 import { historySampleLaws } from './historyWgsl.ts'
 import { THIN_GEOMETRY_PERIODS, flickerCountRate, flickerParallaxInverse } from './flickerRates.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -258,8 +259,7 @@ function writeShadingGrid(
   writeGrid(packed, T.shadingGrid, shading?.grid ?? analysisGrid)
   packed[T.shadingStep] = step
   packed[T.shadingStep + 1] = 1 / step
-  packed[T.shadingStep + 2] = Math.ceil(render[0] / step)
-  packed[T.shadingStep + 3] = Math.ceil(render[1] / step)
+  packed.set(gridSizeOf(render[0], render[1], step), T.shadingStep + 2)
 }
 
 /** What the level runs: the flicker measure, the anti-aliaser's iterations, the far neighbour's
