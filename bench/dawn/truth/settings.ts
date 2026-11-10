@@ -15,8 +15,9 @@ const TRUTH_FACTOR = 4
 const TRUTH_HOLD_FRAMES = 1200
 const TRUTH_HOLD_SECONDS = 1800
 
-/** The most seconds a truth's samples take once the view holds, beside its hold: what the play's
- *  timeout grants each camera (`truthTimeoutS`), sixteen frames of seconds each and their reads. */
+/** The most seconds a truth's samples take once the view holds, beside its hold: the engine refuses
+ *  the camera by name past it (`REFERENCE_SAMPLE_NOT_DRAWN`), and the play's timeout grants it to
+ *  each camera (`truthTimeoutS`), sixteen frames of seconds each and their reads. */
 const TRUTH_SAMPLES_SECONDS = 600
 
 /**
@@ -57,6 +58,7 @@ export const TRUTH_SETTINGS = {
   samples: TRUTH_FACTOR ** 2,
   holdFrames: TRUTH_HOLD_FRAMES,
   holdSeconds: TRUTH_HOLD_SECONDS,
+  samplesSeconds: TRUTH_SAMPLES_SECONDS,
   maxima: TRUTH_MAXIMA,
 } as const
 
@@ -82,6 +84,7 @@ export function truthEnvironment(env: NodeJS.ProcessEnv) {
     factor: TRUTH_FACTOR,
     holdFrames: TRUTH_HOLD_FRAMES,
     holdSeconds: TRUTH_HOLD_SECONDS,
+    samplesSeconds: TRUTH_SAMPLES_SECONDS,
   })
   env.BENCH_QUALITY = TRUTH_PRESET
   env.BENCH_WORLD = JSON.stringify(truthGroups(env.BENCH_WORLD))

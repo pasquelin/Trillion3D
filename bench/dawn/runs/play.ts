@@ -10,7 +10,7 @@ import { installBrowser } from '../page/dom.ts'
 import { machineFor } from '../machine/machine.ts'
 import { FED, REFRESH_MS, createClock, runFrames, settleLoading } from '../capture/frames.ts'
 import { takeTruth } from '../truth/shot.ts'
-import type { Capture } from '../truth/judge.ts'
+import type { Capture, TruthRefusal } from '../truth/judge.ts'
 import { shotName } from '../truth/record.ts'
 import { truthEnvironment } from '../truth/settings.ts'
 import { warmUp } from '../capture/warmUp.ts'
@@ -186,6 +186,8 @@ export async function playScenario(options: BenchOptions, stem: string) {
     // run; none where the segment is not captured. Each capture is kept under its camera's name
     // (`shotName`), whatever variant plays it: the truth a run is judged against is the camera's.
     const taken: Capture[] = []
+    // The cameras whose truth the engine refused, each with its named failure: no image, the play goes on.
+    const refused: TruthRefusal[] = []
     const shoot = async (frame?: number) => {
       const current = (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null })
         .current
@@ -194,6 +196,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       const capture = options.truth
         ? await takeTruth(world, current, clock, options, { segment: segment.name, shot })
         : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
+      if ('refused' in capture) return (refused.push({ shot, refused: capture.refused }), null)
       taken.push({ shot, path: capture.path })
       return capture
     }
@@ -214,8 +217,14 @@ export async function playScenario(options: BenchOptions, stem: string) {
     player.end(segment)
     if (census) console.error(`[bench] reflection census, ${label}: ${JSON.stringify(census)}`)
     const shots = (played?.shots ?? []).filter((shot) => shot !== null)
-    // A capture the path asked for and the canvas could not give is no silent gap in the comparison.
-    if (track && captures && segment.capture && shots.length !== track.shots.length)
+    // A capture the path asked for and the canvas could not give is no silent gap in the comparison;
+    // a truth the engine refused by name is said in the report.
+    if (
+      track &&
+      captures &&
+      segment.capture &&
+      shots.length + refused.length !== track.shots.length
+    )
       throw new Error(
         `BENCH_PARITY: ${label}: ${shots.length} of ${track.shots.length} captures taken`,
       )
@@ -237,6 +246,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       image,
       shots: shots.map((shot) => shot.path),
       captures: taken,
+      refused,
       taaFormats: { ...gpu.held.formats },
     })
     for (let i = 0; i < 3; i++) unit.push(await calibration.time())

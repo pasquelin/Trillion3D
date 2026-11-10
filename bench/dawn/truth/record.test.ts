@@ -132,6 +132,7 @@ test('a truth run draws the reference mode at the preset and the maxima, over th
     factor: 4,
     holdFrames: TRUTH_SETTINGS.holdFrames,
     holdSeconds: TRUTH_SETTINGS.holdSeconds,
+    samplesSeconds: TRUTH_SETTINGS.samplesSeconds,
   })
   assert.equal(env.BENCH_QUALITY, 'cinematic')
   const groups = JSON.parse(env.BENCH_WORLD!)

@@ -80,8 +80,10 @@ reference mode (`docs/sdk/captures-and-image-checks.md`) at the preset and the m
 frame, or each shot of a parity path) the clock stands, the view holds, and the reference is written as
 that camera's PNG with a record of the page, the scenario's digest, the display, the switches, the
 commit and the seconds it took, under `.mesure/truth/<page>-<scenario>/<commit>` (kept: it is never
-under `.mesure/out`). A view that does not hold within the bounds of `settings.ts` is refused by the
-engine's name (`REFERENCE_NOT_HELD`), and no image is written for it. `--truth-from <dir>` reads those
+under `.mesure/out`). A camera the engine refuses by name within the bounds of `settings.ts` (a view
+that does not hold, `REFERENCE_NOT_HELD`; samples past their 600 s, `REFERENCE_SAMPLE_NOT_DRAWN`) is
+listed under the report's "Truths refused", no image written for it, and the play goes on to the next
+camera. `--truth-from <dir>` reads those
 truths before any play, refuses one drawn for another page, scenario, display or switches, and reports
 per camera the mean LDR-FLIP of each play against its truth, their median and the spread between plays
 (the A/A spread a change must pass; n/a with one play), beside the truth's commit: judge a change

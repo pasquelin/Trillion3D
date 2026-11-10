@@ -80,6 +80,8 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     shots: of[0].shots ?? [],
     /** Each play's captures, under their camera's name (`shotName`): what a truth judges. */
     captures: of.map((segment) => segment.captures),
+    /** The cameras whose truth the engine refused, each named failure once a play. */
+    refused: of.flatMap((segment) => segment.refused ?? []),
     /** The formats of the engine's temporal textures as the middle play's segment left them. */
     taaFormats: mid.taaFormats ?? {},
     sameImages,

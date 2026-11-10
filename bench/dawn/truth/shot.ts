@@ -41,7 +41,9 @@ function refusal(error: unknown, shot: string) {
  * Takes the truth of the camera `shot` of `segment` of the world's camera, now: the clock stands for
  * the capture (the world takes no step but the one frame the capture starts with, of no time), and
  * the image is written under `options.truthDir`, opaque as a canvas capture is. Resolves to the
- * image's path and size, as a canvas capture does; a refusal of the engine is said as it named it.
+ * image's path and size, as a canvas capture does. A camera the engine refuses by a reference's name
+ * (`REFERENCE_*`: a view that never holds, samples past their bound, …) resolves to its refusal as it
+ * named it, no image written, and the play goes on; any other failure ends the play.
  */
 export async function takeTruth(
   world: World,
@@ -60,9 +62,14 @@ export async function takeTruth(
   // Why each image of the capture was drawn or held, said once it is over.
   const why = await world.diagnostic.why.open()
   try {
-    const { data } = await api.buffer(world, { width, height }).catch((error: unknown) => {
-      throw refusal(error, shot)
+    const taken = await api.buffer(world, { width, height }).catch((error: unknown) => {
+      const named = refusal(error, shot)
+      if (!(error as { code?: string }).code?.startsWith('REFERENCE_')) throw named
+      console.error(`[bench] truth refused: ${named.message}`)
+      return { refused: named.message }
     })
+    if ('refused' in taken) return taken
+    const { data } = taken
     const seconds = Number(process.hrtime.bigint() - started) / 1e9
     for (let at = 3; at < data.length; at += 4) data[at] = 255
     const path = `${truthStem(options.truthDir, shot)}.png`
