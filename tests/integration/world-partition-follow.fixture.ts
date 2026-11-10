@@ -14,10 +14,8 @@ import { hostFramingCamera } from '../../packages/sdk-browser/src/scene/host/sca
 import type { PlacementRows } from '../../packages/sdk-browser/src/placement/rows/rows.ts'
 import { createPageCache } from '../../packages/sdk-browser/src/geometry/streaming/pageCache.ts'
 import { createPageStreamer } from '../../packages/sdk-browser/src/geometry/streaming/pageStreamer.ts'
-import {
-  loadModel,
-  type LoadedModel,
-} from '../../packages/sdk-browser/src/session/world/models/loadedModel.ts'
+import type { LoadedModel } from '../../packages/sdk-browser/src/session/world/models/loadedModel.ts'
+import { loadModel } from '../../packages/sdk-browser/src/session/world/models/modelLoad.ts'
 import { primePartitions } from '../../packages/sdk-browser/src/scene/drive/partitionFrame.ts'
 import { frameOn } from '../../packages/sdk-browser/src/scene/drive/partitionFrame.fixture.ts'
 import { readCellPage } from '../../packages/sdk-core/src/scene/core/tablePartition.ts'

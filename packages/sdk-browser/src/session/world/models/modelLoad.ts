@@ -18,9 +18,9 @@ import type { ModelCell } from './modelCellRead.ts'
 import type { TablePartition } from '../../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { plannedFiles } from './modelFiles.ts'
 
-/** What `partition`'s root — a model's, its tables beside `base` — tells of its one cell: its one
- *  index page to read, or why it streams by cells; none for a model with no partition. Nothing is
- *  read. */
+/** @internal What `partition`'s root — a model's, its tables beside `base` — tells of its one
+ *  cell: its one index page to read, or why it streams by cells; none for a model with no
+ *  partition. Nothing is read. */
 export function cellOfPartition(
   partition: TablePartition | null,
   base: string,
