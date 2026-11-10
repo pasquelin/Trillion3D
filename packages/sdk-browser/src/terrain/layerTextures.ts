@@ -30,15 +30,15 @@ function writeTexels(
   held: HeldComponent,
   group: number,
   texels: Uint8Array,
-  [x0, z0, x1, z1]: readonly [number, number, number, number],
+  region: ArrayLike<number>,
 ) {
   const { grain, samplesX } = data.grid,
     count = data.layers.length,
     side = grain + 1,
     sx = held.x * grain,
     sz = held.z * grain
-  for (let j = Math.max(z0, sz); j <= Math.min(z1, sz + grain); j++)
-    for (let i = Math.max(x0, sx); i <= Math.min(x1, sx + grain); i++) {
+  for (let j = Math.max(region[1], sz); j <= Math.min(region[3], sz + grain); j++)
+    for (let i = Math.max(region[0], sx); i <= Math.min(region[2], sx + grain); i++) {
       const texel = 4 * ((j - sz) * side + (i - sx)),
         at = (j * samplesX + i) * count
       for (let k = 0; k < 4; k++) {
@@ -56,9 +56,15 @@ function weightsTexture(texels: Uint8Array, side: number) {
   return texture
 }
 
-/** What `held` wears: an instance of `material` holding its weights' textures, made with them; or
+/** What `held` wears: an instance of `material` holding its weights' textures, made with them —
+ *  zero but `written`, their rows written one at a time by a load (`weightsMoved`) —; or
  *  `material` itself, which reads none. */
-export function dressComponent(data: TerrainSamples, held: HeldComponent, material: Material) {
+export function dressComponent(
+  data: TerrainSamples,
+  held: HeldComponent,
+  material: Material,
+  written = true,
+) {
   if (!data.layers.length || !readsWeights(material)) return { material, textures: [] }
   const { grain } = data.grid,
     side = grain + 1,
@@ -67,7 +73,7 @@ export function dressComponent(data: TerrainSamples, held: HeldComponent, materi
   const values: Record<string, Texture> = {}
   for (let group = 0; group < ceilDiv(data.layers.length, 4); group++) {
     const texels = new Uint8Array(4 * side * side)
-    writeTexels(data, held, group, texels, all)
+    if (written) writeTexels(data, held, group, texels, all)
     values[weightsParameter(group)] = textures[group] = weightsTexture(texels, side)
   }
   return { material: materialInstance(material, values) as Material, textures }
@@ -75,11 +81,7 @@ export function dressComponent(data: TerrainSamples, held: HeldComponent, materi
 
 /** The weights of samples `region` written into `held`'s textures, told written: the surface reads
  *  them again at the next frame. */
-export function weightsMoved(
-  data: TerrainSamples,
-  held: HeldComponent,
-  region: readonly [number, number, number, number],
-) {
+export function weightsMoved(data: TerrainSamples, held: HeldComponent, region: ArrayLike<number>) {
   held.dress.textures.forEach((texture, group) => {
     writeTexels(data, held, group, (texture.image as { data: Uint8Array }).data, region)
     texture.needsUpdate = true

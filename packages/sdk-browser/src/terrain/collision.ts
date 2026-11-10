@@ -31,38 +31,41 @@ const quadRank = (data: TerrainSamples, i: number, j: number) =>
 /** The height field `collider` is made of. */
 const fieldOf = (collider: Mesh) => collider.physics!.shape as PhysicsHeightField
 
-/** The collision of component `(x, z)`: hidden, wearing `material` (whose matter its quads of no
- *  physical material take), its heights and quad ranks read from `data`. */
-export function makeCollider(data: TerrainSamples, x: number, z: number, material: Material) {
-  const { grain, quad, samplesX } = data.grid,
-    sx = x * grain,
-    sz = z * grain,
+/** The collision of component `(x, z)`, unwritten: hidden, wearing `material` (whose matter its
+ *  quads of no physical material take), its heights and quad ranks zero until each row is read
+ *  (`colliderRow`); it joins the scene once whole (`builds.ts`). */
+export function unwrittenCollider(data: TerrainSamples, x: number, z: number, material: Material) {
+  const { grain, quad } = data.grid,
     side = grain + 1
-  const heights = new Float32Array(side * side),
-    quadMaterials = new Uint8Array(grain * grain)
-  for (let j = 0; j < side; j++)
-    heights.set(
-      data.heights.subarray((sz + j) * samplesX + sx, (sz + j) * samplesX + sx + side),
-      j * side,
-    )
-  for (let j = 0; j < grain; j++)
-    for (let i = 0; i < grain; i++) quadMaterials[j * grain + i] = quadRank(data, sx + i, sz + j)
   const collider = new Mesh(undefined, material)
   collider.name = `terrain collision ${x},${z}`
   collider.visible = false
   collider.castShadow = false
-  collider.position.set(sx * quad, 0, sz * quad)
-  const materials = colliderMaterials(data, componentRank(data.grid, x, z))
+  collider.position.set(x * grain * quad, 0, z * grain * quad)
   const shape: PhysicsHeightField = {
     type: 'heightField',
     sampleCount: side,
     quad,
-    heights,
-    materials,
-    quadMaterials,
+    heights: new Float32Array(side * side),
+    materials: colliderMaterials(data, componentRank(data.grid, x, z)),
+    quadMaterials: new Uint8Array(grain * grain),
   }
   collider.physics = { type: 'static', shape }
   return collider
+}
+
+/** Row `j` of component `(x, z)`'s `collider` read from `data`: its samples' heights and, but past
+ *  its last, its quads' ranks. O(grain). */
+export function colliderRow(data: TerrainSamples, collider: Mesh, x: number, z: number, j: number) {
+  const { grain, samplesX } = data.grid,
+    field = fieldOf(collider),
+    side = grain + 1,
+    from = (z * grain + j) * samplesX + x * grain
+  ;(field.heights as Float32Array).set(data.heights.subarray(from, from + side), j * side)
+  if (j === grain) return
+  const ranks = field.quadMaterials as Uint8Array
+  for (let i = 0; i < grain; i++)
+    ranks[j * grain + i] = quadRank(data, x * grain + i, z * grain + j)
 }
 
 /** The part of terrain span `[x0, z0, x1, z1]` within component `(x, z)`'s `side` a side, in its

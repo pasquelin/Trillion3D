@@ -4,18 +4,28 @@ import { Terrain, stateOf, type TerrainOptions } from './terrain.ts'
 import { terrainFrame } from './frame.ts'
 import { positionKeys, sideVertices } from './terrain.fixture.ts'
 import type { HeldComponent } from './component.ts'
+import { createFrameBudget, type FrameBudget } from '../geometry/integration/frameBudget.ts'
 
 /** What a mesh `waiting` on its hand-over is drawn from, and every other. */
 const BEFORE = { drawn: 'the level it wore' },
   WORN = { drawn: 'the level it wears' }
 
+/** A budget no build waits on. */
+const UNBOUNDED = createFrameBudget(Infinity)
+
 /** A terrain of `options` with no world: a mesh in `waiting` is drawn from the level it wore, any
- *  other from the one it wears; `frame` chooses its levels for an eye at `eye` at `scale`. */
+ *  other from the one it wears; `frame` chooses its levels for an eye at `eye` at `scale`, its
+ *  builds spending `budget`. */
 export function bareTerrain(options: TerrainOptions) {
   const waiting = new Set<Mesh>()
   const terrain = new Terrain(options, (mesh) => (waiting.has(mesh) ? BEFORE : WORN))
-  const frame = (eye: [number, number, number], scale = 1000, perspective = true) =>
-    terrainFrame(stateOf(terrain), [{ eye, scale, perspective }], terrain.streamingSources)
+  const frame = (
+    eye: [number, number, number],
+    scale = 1000,
+    perspective = true,
+    budget: FrameBudget = UNBOUNDED,
+  ) =>
+    terrainFrame(stateOf(terrain), [{ eye, scale, perspective }], terrain.streamingSources, budget)
   return { terrain, waiting, frame, state: stateOf(terrain) }
 }
 
