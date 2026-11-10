@@ -6,6 +6,7 @@ import { FULL_PRECISION, HALF_PRECISION, type Precision } from './colorSpaceWgsl
 import { LDR_LUMA, storageDeclaration, type StorageForm } from './storageForms.ts'
 import { REJECTION_BITS } from './rejectionBits.ts'
 import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
+import { ANALYSIS_CELL_WGSL } from './analysisGridWgsl.ts'
 
 /** The least LDR luma contrast the anti-aliaser treats as an edge: below it a staircase is not
  *  visible and the browse would only move noise. */
@@ -140,11 +141,11 @@ const aaBrowse = (T: string) =>
   let incP=select(minP,maxP,brighter);let incN=select(minN,maxN,brighter);
   offset=side*saturate(lumaDelta/${SPATIAL_ANTI_ALIASER_MIN_LUMINANCE})*aaDistanceToEdge(incN,incP,lengthN,lengthP);`
 
-/** Whether the anti-aliaser browses texel `p` (`REJECTION_BITS`): aliasing is visible there, and
- *  the history is rejected below a quarter or restarts — the texel's reprojection word says it
- *  restarts and it is not resurrected. */
+/** Whether the anti-aliaser browses texel `p` (`REJECTION_BITS` of the grid texel holding it,
+ *  `analysisBitsAt`): aliasing is visible there, and the history is rejected below a quarter or
+ *  restarts — the texel's reprojection word says it restarts and it is not resurrected. */
 const aaAskedText = () => `fn aaAsked(p:vec2i)->bool{
- let bits=u32(round(textureLoad(rejection,p,0).a*255.0));
+ let bits=analysisBitsAt(p);
  let reset=isRestarted(textureLoad(reprojected,p,0).r)&&(bits&${REJECTION_BITS.resurrected}u)==0u;
  return (bits&${REJECTION_BITS.aliased}u)!=0u&&((bits&${REJECTION_BITS.rejected}u)!=0u||reset);
 }`
@@ -217,6 +218,7 @@ ${aaKernel(T, V, S)}`,
       TAA_VIEW_WGSL,
       TILE_CLAMP_WGSL,
       REPROJECTED_FLAGS_WGSL,
+      ANALYSIS_CELL_WGSL,
       lumaReadWgsl(lumaForm),
       half ? SPATIAL_BROWSE_HALF_WGSL : SPATIAL_BROWSE_WGSL,
       ...p.enable,

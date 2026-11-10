@@ -11,6 +11,7 @@ import { THIN_GEOMETRY_BINDINGS, THIN_RELAXATION_BINDINGS } from './thinGeometry
 import { REJECT_SHADING_BINDINGS } from './rejectionWgsl.ts'
 import { SPATIAL_AA_BINDINGS } from './spatialAntiAliasingWgsl.ts'
 import { FUSED_FLATTEN_SLOTS } from '../effects/motionBlur/flattenWgsl.ts'
+import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { FusedFlatten } from '../effects/motionBlur/motionBlurLayout.ts'
 
 /** What the analysis reads of the frame (`TaaInputs`), in its groups' identity order. */
@@ -149,6 +150,7 @@ function rejectShadingGroup(
       prevGuide: t.guides[previous],
       resurrectGuide: t.guides[resurrection],
       historySampler: sampler,
+      nearestSampler: postSamplers(device).point,
       vectors: inputs.vectors,
       marks: t.marks,
       thin: t.thinMask,

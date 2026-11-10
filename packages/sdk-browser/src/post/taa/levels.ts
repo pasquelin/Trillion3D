@@ -24,6 +24,14 @@ export const FULL_ANALYSIS: AnalysisWork = {
   flicker: true,
   thin: true,
 }
+/** The step of the grid the shading analysis runs on, in render texels a side
+ *  (`analysisGridWgsl.ts`): 2, a grid texel the mean of a 2×2 of render texels, or 1, the render
+ *  texels themselves. */
+export type AnalysisStep = 1 | 2
+/** The step of the analysis of `work`: 1 where the thin geometry detection runs — what it finds is
+ *  thinner than a render texel, a pooled grid would wash it out —, 2 else, the shading analysis
+ *  measuring low frequencies only (boxes, blurs, medians over a neighbourhood). */
+export const analysisStepOf = ({ thin }: Pick<AnalysisWork, 'thin'>): AnalysisStep => (thin ? 1 : 2)
 /** The analysis of a level running the flicker measure as asked: the thin geometry detection off
  *  (`work`), the reference's default — it relaxes the history only where geometry is thinner than a
  *  pixel, and costs every image the finding of where —, and on (`thinWork`). */

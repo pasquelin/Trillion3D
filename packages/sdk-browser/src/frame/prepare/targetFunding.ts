@@ -54,8 +54,10 @@ function frameMadeBytes(rt: WebgpuPagesRuntime, size: FrameSize) {
     ? wantedShapeOf(rt, temporal, gpu.temporalLevel, size.width, size.height)
     : undefined
   return (
-    (shape ? taaTargetBytes(size, shape) + (filters ? layerHistoryBytes(shape) : 0) : 0) +
-    (filters ? size.renderWidth * size.renderHeight * DISPLAY_LAYER_BYTES_PER_PIXEL : 0)
+    (shape
+      ? taaTargetBytes(size, shape, temporal!.shading.step) +
+        (filters ? layerHistoryBytes(shape) : 0)
+      : 0) + (filters ? size.renderWidth * size.renderHeight * DISPLAY_LAYER_BYTES_PER_PIXEL : 0)
   )
 }
 

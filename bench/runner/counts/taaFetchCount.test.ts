@@ -45,52 +45,64 @@ test('a tiled pass reads its span at every stage: the tile and its rings, over i
   // 16×16 texels: 26² slots of four, 20² of one, 16² of one (the translucency's share, which read
   // the colour and the translucency target on the tile, is the weight relaxation's pass now).
   assert.equal(P.thin.perTexel, (26 * 26 * 4 + 20 * 20 + 16 * 16) / 256)
-  // The shading rejection reads each texel of its 32×32 tile once and writes the inner 26×26.
-  assert.equal(P.reject.perTexel, (10 * 32 * 32) / (26 * 26))
+  // The shading rejection reads each texel of its 32×32 tile once and writes the inner 26×26: ten
+  // fetches a render texel, fourteen a 2×2 (a gather of the words, four colours, a tap of the
+  // translucency, a gather of the depths), a grid texel each.
+  assert.equal(P.reject.perTexel[1], (10 * 32 * 32) / (26 * 26))
+  assert.equal(P.reject.perTexel[2], (14 * 32 * 32) / (26 * 26))
   // The flicker measure, the first stage of its entry, takes the word, the colour and the
   // translucency from the rejection's loads and reads of each texel of the tile once more the
-  // flicker luma measured before the translucency and the marks, and its history at the point the
-  // rejection brought it from (`flickerAt`, of the histories' block).
-  const flickerFetches = fetchCalls(flickerMeasureWgsl(rejectionTypes(FULL_PRECISION)))
-  assert.equal(flickerFetches, 2)
-  assert.equal(P.reject.flicker, ((flickerFetches + 1) * 32 * 32) / (26 * 26))
+  // flicker luma measured before the translucency, the marks and its history at the point the
+  // rejection brought it from — the grid's reads and the histories' (`quadMeasuredLuma`,
+  // `quadMoving`, `flickerAt`), none of its own block.
+  assert.equal(fetchCalls(flickerMeasureWgsl(rejectionTypes(FULL_PRECISION))), 0)
+  assert.equal(P.reject.flicker, (3 * 32 * 32) / (26 * 26))
 })
 
 test('the analysis scales with the render texels a display pixel holds, the update with the history pixels', () => {
   const full = countTaaFetches(1),
     half = countTaaFetches(0.5)
   assert.equal(full.analysis, half.analysis)
-  // The finest level: a history of four pixels a display pixel, each reading its vector, rejection,
-  // reprojection word and anti-aliaser's offset, the field's three and ten history taps (the five
-  // kernel colours are words of the scene colour's buffer since it left the textures), then the
-  // resolve's sixteen colours (no share since the as-is pixels are composed after the temporal pass).
-  assert.equal(full.resolve, (4 + 3 + 10) * 4 + 16)
+  // The finest level: a history of four pixels a display pixel, each reading its vector, rejection
+  // (a bilinear tap of the grid and its bits), reprojection word and anti-aliaser's offset, the
+  // field's four and ten history taps (the five kernel colours are words of the scene colour's
+  // buffer since it left the textures), then the resolve's sixteen colours (no share since the
+  // as-is pixels are composed after the temporal pass).
+  assert.equal(full.resolve, (5 + 4 + 10) * 4 + 16)
   assert.equal(half.perDisplayPixel, half.analysis / 4 + full.resolve)
   // A level at the display's size resolves nothing, and without the field reads none of its words.
-  assert.equal(countTaaFetches(1, { level: 'medium' }).resolve, 14, 'four, ten taps')
-  assert.equal(countTaaFetches(1, { kept: false }).resolve, (4 + 3) * 4 + 16)
+  assert.equal(countTaaFetches(1, { level: 'medium' }).resolve, 15, 'five, ten taps')
+  assert.equal(countTaaFetches(1, { kept: false }).resolve, (5 + 4) * 4 + 16)
+  // On the render texels the grid's rejection is the texel's: one fetch less, one less on the field.
+  assert.equal(countTaaFetches(1, { thin: true }).resolve, (4 + 3 + 10) * 4 + 16)
   assert.equal(
     countTaaFetches(1, { level: 'low', kept: false }).resolve,
-    4,
+    5,
     'a refused pixel reads no history',
   )
 })
 
 test('the thin geometry detection is counted where it runs', () => {
   const P = TAA_PASS_FETCHES
-  const flat = countTaaFetches(1).analysis
+  const flat = countTaaFetches(1)
   // On: the coverage measured before the translucency, the detection, its weight relaxation, and
-  // the mask once a texel of the shading rejection's tile, which the flicker measure shares.
+  // the mask once a texel of the shading rejection's tile, which the flicker measure shares; the
+  // rejection on the render texels, a texel of its tile each, in place of its 2×2.
+  const rejection = P.reject.flicker + P.reject.resurrection
   assert.ok(
     Math.abs(
       countTaaFetches(1, { thin: true }).analysis -
-        (flat +
+        (flat.analysis -
+          flat.passes.rejectShading +
+          P.reject.perTexel[1] +
+          rejection +
           P.measure.coverage +
           P.thin.perTexel +
           P.relaxation.perTexel +
           1 * ((32 * 32) / (26 * 26))),
     ) < 1e-9,
   )
+  assert.ok(Math.abs(flat.passes.rejectShading - (P.reject.perTexel[2] + rejection) / 4) < 1e-9)
 })
 
 test('a level leaves out what it does not run', () => {
@@ -101,9 +113,10 @@ test('a level leaves out what it does not run', () => {
   // To the last bits: the shading rejection's rows are shares of its tile (32² read, 26² written).
   const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9)
   // Without the flicker measure, nor its luma measured before the translucency.
-  near(medium, max - P.reject.flicker - P.measure.luma - P.velocity.field)
+  // The shading rejection's rows a grid texel each, four render texels.
+  near(medium, max - P.reject.flicker / 4 - P.measure.luma - P.velocity.field)
   near(
     countTaaFetches(1, { level: 'low' }).analysis,
-    medium - P.antiAlias.perTexel - P.guide.perTexel - P.reject.resurrection,
+    medium - P.antiAlias.perTexel - P.guide.perTexel - P.reject.resurrection / 4,
   )
 })

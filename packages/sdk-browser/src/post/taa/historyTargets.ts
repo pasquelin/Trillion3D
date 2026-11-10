@@ -9,6 +9,7 @@ import {
   type HistoryShape,
 } from './historyShape.ts'
 import { analysisBytes } from './analysisTargets.ts'
+import type { AnalysisStep } from './levels.ts'
 import { outputBytes } from './historyResolve.ts'
 import { halfSize } from '../filters/levelSizes.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
@@ -21,18 +22,18 @@ export interface HistoryFrame {
 
 /** The temporal pass's target bytes for a frame of `size` with the history `shape`: the history's
  *  frames at its size, the half-size image beside the display's colour, the resolve's output where
- *  the history is larger than the display, the analysis's targets and render-resolution histories at
- *  its render size — the render targets' own, the largest a frame is drawn at, so no scale under it
- *  remakes them (`analysis.ts`) — and the guide of each
- *  frame beyond the first. */
+ *  the history is larger than the display, and the analysis's targets at its render size — the
+ *  render targets' own, the largest a frame is drawn at, so no scale under it remakes them
+ *  (`analysis.ts`) — and on its grid of `step`, the shading and flicker histories among them. */
 export const taaTargetBytes = (
   size: { width: number; height: number; renderWidth: number; renderHeight: number },
   shape: HistoryShape,
+  step: AnalysisStep,
 ) =>
   shape.width * shape.height * historyBytesPerPixel(shape) +
   halfImageBytes(shape.displayWidth, shape.displayHeight, shape.formats.color) +
   (isUpscaled(shape) ? outputBytes(size.width, size.height, shape.formats.color) : 0) +
-  analysisBytes(size.renderWidth, size.renderHeight, shape, 0)
+  analysisBytes(size.renderWidth, size.renderHeight, shape, step, 0)
 
 /** The frames of a history of `shape` and the half-size image of the display's, their textures kept
  *  in `textures`. */
