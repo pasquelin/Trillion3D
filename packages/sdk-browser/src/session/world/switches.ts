@@ -237,6 +237,10 @@ function sessionAccessors(held: Held, runtime: () => SwitchedRuntime, invalidate
     set renderScale(scale: RenderScale) {
       writeRenderScale(held, runtime, invalidate, scale)
     },
+    /** What the reference mode draws, null outside it (`WorldOptions.reference`). */
+    get reference() {
+      return runtime().explorer?.reference ?? null
+    },
     /** The world's frame cap, frames a second (`WorldOptions.maxFrameRate`). */
     get maxFrameRate() {
       return held.maxFrameRate

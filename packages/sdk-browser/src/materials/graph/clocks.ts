@@ -19,13 +19,15 @@ export interface GraphClocks {
  * `realTime`) and the distance field's update steps by —: the wall clock now, or for a world on a
  * fixed time step (`EngineContext.fixedTimeStep`) the world's clock (`worldClock`), which lives the
  * step each frame whatever the wall clock, as the reference's `-FixedTimeStep` steps its real time too.
+ * In reference mode (`EngineContext.referenceClock`) it is the world's clock as well, which stands
+ * while a reference capture draws its frames.
  */
 export const imageTimeMs = ({
   context,
 }: {
-  context: { fixedTimeStep?: number; worldClock?: () => number }
+  context: { fixedTimeStep?: number; referenceClock?: boolean; worldClock?: () => number }
 }) =>
-  context.fixedTimeStep === undefined || !context.worldClock
+  (context.fixedTimeStep === undefined && !context.referenceClock) || !context.worldClock
     ? performance.now()
     : context.worldClock() * 1000
 

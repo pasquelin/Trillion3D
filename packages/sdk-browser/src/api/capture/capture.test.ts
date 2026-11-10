@@ -14,7 +14,7 @@ import { capture } from './index.ts'
 
 /** A world wired as `createWorld` wires one (`world.ts`) on a runtime whose session stands in:
  *  what the capture did, in order, and its scene. `fails` makes every opening fail. */
-function worldOf(fails = false) {
+function worldOf(fails = false, reference = false) {
   const { session } = sessionStandIn()
   const steps: string[] = []
   Object.assign(session, {
@@ -27,6 +27,14 @@ function worldOf(fails = false) {
       Uint8Array.from({ length: width * height * 4 }, (_, i) => (i < width * 4 ? 1 : 2))
     ),
   })
+  if (reference)
+    Object.assign(session, {
+      reference: { samples: 16 },
+      capture: async () => (
+        steps.push('reference'),
+        Uint8Array.from({ length: 16 }, (_, i) => (i < 8 ? 1 : 2))
+      ),
+    })
   const open = (async () => {
     if (fails) throw new Error('refused')
     steps.push('opened')
@@ -68,5 +76,14 @@ test('a world whose session cannot open is refused by name once its opening fail
   const { world, steps, dispose } = worldOf(true)
   await assert.rejects(capture.buffer(world, { width: 1, height: 1 }), /draws nothing yet/)
   assert.deepEqual(steps, ['failed'], 'tried, said, then refused')
+  dispose()
+})
+
+test('in reference mode the capture returns the reference image, top row first, of the canvas’s size', async () => {
+  const { world, steps, dispose } = worldOf(false, true)
+  const { data } = await capture.buffer(world, { width: 2, height: 2 })
+  assert.deepEqual(steps, ['opened', 'pages', 'reference'], 'no aside view is drawn')
+  assert.deepEqual([data[0], data.at(-1)], [2, 1])
+  await assert.rejects(capture.buffer(world, { width: 4, height: 4 }), { code: 'CAPTURE_SIZE' })
   dispose()
 })

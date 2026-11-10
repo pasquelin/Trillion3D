@@ -1,4 +1,5 @@
 import { readySessionOf } from '../../session/world/session.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { families } from '../../session/host/families.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { MaterialFunction } from '../../../../sdk-core/src/world/material/graph/functions.ts'
@@ -30,7 +31,16 @@ async function pixels(world: object, size: CaptureSize) {
   // as the world draws it.
   await session.frameWaits()
   ;(world as { render?: () => void }).render?.()
-  const bottomUp = await session.captureView(width, height)
+  // In reference mode the image is the reference, at the canvas's size (`WorldOptions.reference`).
+  const bottomUp = session.reference
+    ? await session.capture()
+    : await session.captureView(width, height)
+  if (bottomUp.length !== width * height * 4)
+    throw new EngineError(
+      'CAPTURE_SIZE',
+      'In reference mode a capture is the canvas’s size: ask the size of the canvas’s drawing buffer',
+      { bytes: bottomUp.length, asked: [width, height] },
+    )
   const data = new Uint8Array(width * height * 4)
   for (let row = 0; row < height; row++)
     data.set(

@@ -147,6 +147,7 @@ function optionContext(session: ExplorerSession) {
     bounce: options.bounce,
     freezeTemporalSequences: options.freezeTemporalSequences === true,
     fixedTimeStep: options.fixedTimeStep,
+    referenceClock: !!options.reference,
   }
 }
 
