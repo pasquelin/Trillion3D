@@ -33,6 +33,15 @@ test('level L keeps the samples one in 2^L apart, at their own positions, ring f
       `ring, level ${level}`,
     )
     assert.equal(lists.indices.length, 6 * n * n)
+    // Each vertex reads its sample's texel of the component's 17, at the texel's centre.
+    for (let v = 0; v < count; v++) {
+      const i = lists.positions[3 * v] / 0.5 - 16,
+        j = lists.positions[3 * v + 2] / 0.5
+      assert.deepEqual(
+        [lists.uvs[2 * v], lists.uvs[2 * v + 1]],
+        [(i + 0.5) / 17, (j + 0.5) / 17].map(Math.fround),
+      )
+    }
   }
 })
 

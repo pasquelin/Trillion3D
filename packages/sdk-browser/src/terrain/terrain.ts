@@ -16,7 +16,21 @@ import {
 import type { TerrainGrid, TerrainRegion } from './grid.ts'
 import { terrainSamples, type TerrainSamples } from './samples.ts'
 import { terrainState, type TerrainState, type TerrainStreamingEvent } from './state.ts'
-import { setComponent, writeHeights, writeHoles, writeOffsets } from './edits.ts'
+import { setComponent, writeHeights, writeHoles, writeOffsets, writeWeights } from './edits.ts'
+import {
+  checkedLayers,
+  dominantLayer,
+  quadAt,
+  type TerrainLayer,
+  type TerrainPhysicalMaterial,
+  type TerrainSurface,
+} from './layers.ts'
+import { blendLayers } from './layerBlend.ts'
+import { dressHeld } from './component.ts'
+import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
+
+/** A wire of a material graph. */
+type Pin = ReturnType<MaterialGraph['constant']>
 import { unload } from './frame.ts'
 
 /** How a terrain is made (`terrain.create`). */
@@ -36,6 +50,11 @@ export type TerrainOptions = {
   /** Metres from a streaming source — the view's eye, `streamingSources` — past which a
    *  component is let go, seen from above; `Infinity` holds them all. Left out, `Infinity`. */
   loadingRange?: number
+  /** Its painted layers, at most 16: a weight a sample each, unpainted at first. @defaultValue [] */
+  layers?: readonly TerrainLayer[]
+  /** What its quads are made of where no layer dominates (`TerrainLayer.physicalMaterial`).
+   *  Left out, the world's default matter. */
+  physicalMaterial?: TerrainPhysicalMaterial
 }
 
 /** The state of each terrain, which its frame reads (`frameTerrain`). */
@@ -75,7 +94,12 @@ export class Terrain extends Group {
       })
     this.grid = grid
     const material = options.material ?? new Material('meshStandard')
-    const data: TerrainSamples = terrainSamples(grid, options.heights)
+    const data: TerrainSamples = terrainSamples(
+      grid,
+      options.heights,
+      checkedLayers(options.layers),
+    )
+    data.physicalMaterial = options.physicalMaterial
     states.set(this, terrainState(data, this, material, drawnFrom))
     this.loadingRange = options.loadingRange ?? Infinity
   }
@@ -96,10 +120,79 @@ export class Terrain extends Group {
   set material(material: Material) {
     const state = stateOf(this)
     state.material = material
-    for (const held of state.held) {
-      if (!held) continue
-      held.mesh.material = material
-      for (const kept of held.kept) if (kept) kept.keeper.material = material
+    for (const held of state.held) if (held) dressHeld(state.data, held, material)
+  }
+  /** Its painted layers, in order (`TerrainOptions.layers`). */
+  get layers(): readonly TerrainLayer[] {
+    return stateOf(this).data.layers
+  }
+  /** Writes the weights (0 to 1, row by row along x) of layer `layer` over the samples of
+   *  `region`, taken as painted: a page painting weight-blended layers keeps a sample's weights
+   *  summing to 1, as the reference's paint tool does. The components over them read them at the
+   *  next frame. */
+  writeWeights(layer: number, region: TerrainRegion, weights: ArrayLike<number>) {
+    writeWeights(stateOf(this), layer, region, weights)
+  }
+  /** The weights (0 to 1) of layer `layer` over the samples of `region`, row by row along x. */
+  readWeights(layer: number, region: TerrainRegion) {
+    const { data } = stateOf(this),
+      count = data.layers.length,
+      out = new Float32Array(region.width * region.depth)
+    if (!(layer >= 0 && layer < count)) throw terrainRefusal(`no layer ${layer}`, { layer })
+    checkedRegion(region, this.grid.samplesX, this.grid.samplesZ, 'weights')
+    for (let j = 0; j < region.depth; j++)
+      for (let i = 0; i < region.width; i++) {
+        const at = (region.z + j) * this.grid.samplesX + region.x + i
+        out[j * region.width + i] = data.weights[at * count + layer] / 255
+      }
+    return out
+  }
+  /** Mixes `inputs`, one wire a layer, in material graph `g` by the weights this terrain paints,
+   *  as the reference's layer blend does (`blendLayers`); `heights` are the height-blended layers'
+   *  height inputs. A material whose graph mixes them, set as the terrain's `material`, is worn by
+   *  each component with its own weights. */
+  blendLayers(g: MaterialGraph, inputs: readonly Pin[], heights?: readonly (Pin | undefined)[]) {
+    return blendLayers(g, this.layers, inputs, heights)
+  }
+  /** What its quads are made of where no layer dominates and their component names nothing. */
+  get physicalMaterial(): TerrainPhysicalMaterial | undefined {
+    return stateOf(this).data.physicalMaterial
+  }
+  set physicalMaterial(material: TerrainPhysicalMaterial | undefined) {
+    stateOf(this).data.physicalMaterial = material
+  }
+  /** What the quads of component `(x, z)` no layer dominates are made of, over the terrain's;
+   *  `undefined` the terrain's again. */
+  setComponentPhysicalMaterial(
+    x: number,
+    z: number,
+    material: TerrainPhysicalMaterial | undefined,
+  ) {
+    const { grid, componentMaterials } = stateOf(this).data
+    if (!holdsComponent(grid, x, z)) throw terrainRefusal(`no component at ${x}, ${z}`, { x, z })
+    componentMaterials[componentRank(grid, x, z)] = material
+  }
+  /** What the terrain is made of under local point `(x, z)` (metres): its quad, the layer
+   *  dominating it (`TerrainLayer.minimumWeight`), and that layer's physical material, else its
+   *  component's, else the terrain's; `null` off the terrain. */
+  surfaceAt(x: number, z: number): TerrainSurface | null {
+    const { data } = stateOf(this)
+    const quad = quadAt(data, x, z)
+    if (!quad) return null
+    const layer = dominantLayer(data, quad[0], quad[1])
+    const component = componentRank(
+      this.grid,
+      Math.floor(quad[0] / this.grid.grain),
+      Math.floor(quad[1] / this.grid.grain),
+    )
+    return {
+      quad,
+      layer,
+      name: data.layers[layer]?.name,
+      physicalMaterial:
+        data.layers[layer]?.physicalMaterial ??
+        data.componentMaterials[component] ??
+        data.physicalMaterial,
     }
   }
   /** Writes `heights` (metres, row by row along x) over the samples of `region`: the vertices

@@ -29,3 +29,4 @@ export type Terrain = TerrainNode
 export type { TerrainOptions } from '../terrain/terrain.ts'
 export type { TerrainGrid, TerrainRegion } from '../terrain/grid.ts'
 export type { TerrainStreamingEvent } from '../terrain/state.ts'
+export type { TerrainLayer, TerrainPhysicalMaterial, TerrainSurface } from '../terrain/layers.ts'

@@ -14,6 +14,8 @@ import {
 } from './levelMesh.ts'
 import { samplePosition, type TerrainSamples } from './samples.ts'
 import { levelErrors, remeasure, type LevelErrors } from './levelErrors.ts'
+import { dressComponent } from './layerTextures.ts'
+import type { Texture } from '../../../sdk-core/src/world/texture/texture.ts'
 
 /** A side's edge drawn at the level's own grid: nothing collapsed. */
 const OWN = -1
@@ -49,6 +51,9 @@ export type HeldComponent = {
   /** The samples written since its errors were read, `[x0, z0, x1, z1]`; NaN while none was. */
   readonly written: Float64Array
   readonly mesh: Mesh
+  /** What its meshes wear: the terrain's material, or an instance of it holding the component's
+   *  weights (`layerTextures.ts`). */
+  dress: { material: Material; textures: Texture[] }
   level: number
   previous: number
   readonly kept: (KeptLevel | undefined)[]
@@ -117,8 +122,15 @@ export function measureWritten(data: TerrainSamples, held: HeldComponent) {
   written.fill(NaN)
 }
 
-/** A component of `data` held, drawn by `mesh` once it wears a level (`wearLevel`). */
-export function holdComponent(data: TerrainSamples, x: number, z: number, mesh: Mesh) {
+/** A component of `data` held, drawn by `mesh` once it wears a level (`wearLevel`), dressed in
+ *  `material` (`dressComponent`). */
+export function holdComponent(
+  data: TerrainSamples,
+  x: number,
+  z: number,
+  mesh: Mesh,
+  material: Material,
+) {
   const { grain, levels } = data.grid
   const held: HeldComponent = {
     x,
@@ -127,12 +139,21 @@ export function holdComponent(data: TerrainSamples, x: number, z: number, mesh: 
     measured: levelErrors(data, x, z),
     written: new Float64Array(4).fill(NaN),
     mesh,
+    dress: { material, textures: [] },
     level: -1,
     previous: -1,
     kept: new Array<KeptLevel | undefined>(levels),
   }
   growBox(data, held, [x * grain, z * grain, (x + 1) * grain, (z + 1) * grain])
+  dressHeld(data, held, material)
   return held
+}
+
+/** `held` and its keepers dressed again in `material` (`dressComponent`). */
+export function dressHeld(data: TerrainSamples, held: HeldComponent, material: Material) {
+  held.dress = dressComponent(data, held, material)
+  held.mesh.material = held.dress.material
+  for (const kept of held.kept) if (kept) kept.keeper.material = held.dress.material
 }
 
 /** Level `level` of `held` kept: its lists read, a hidden keeper wearing it under `parent`. */

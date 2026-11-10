@@ -37,6 +37,15 @@ a normal reads up to its level's step away —, the vertices over them, then its
 world uploads what moved (`dynamicRanges.ts`, `changedRanges`), nothing cut. Holes rebuild the
 kept levels' triangles: a new list the world cuts anew, drawing the old one meanwhile.
 
+**Layers.** `layers.ts`: a byte a layer a sample, the layers of a sample side by side. Each held
+component wears an instance of the terrain's material (`layerTextures.ts`, `material.instance`)
+holding one RGBA texture of `grain + 1` texels a side per four layers, filled from the weights and
+written again over a write's texels; a material whose graph names no `terrainWeights0` is worn as
+it is. The vertices carry their texel's coordinate in their component, at the texel's centre
+(`levelMesh.ts`). `layerBlend.ts` writes the reference's layer blend into a graph: one texture read
+a four layers, then each layer weighed. The layer dominating a quad — most weight over its four
+samples, at least its `minimumWeight` — names what it is made of (`dominantLayer`).
+
 **Streaming.** `streaming.ts`: a present component is held while its box, seen from above, lies
 within `loadingRange` of the eye or a source, and let go 10 % past it (`UNLOAD_MARGIN`), as the world
 partition's `hashSet` grids load by a range on the ground. An absent component is let go at once.
