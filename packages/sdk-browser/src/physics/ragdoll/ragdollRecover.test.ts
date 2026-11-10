@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { localOf, ragdollWorld } from './ragdoll.fixture.ts'
+import { holdClip } from './ragdollReflexes.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('recover blends the fallen pose back into the animation, which it is at the end exactly', async () => {
@@ -54,4 +57,21 @@ test('under a playing clip a ragdoll at rest stays drawn, and its recovery start
   assert.ok(apart(first, fallen) < 0.02 * apart(fallen, held), `${apart(first, fallen)}`)
   world.run(35, clip)
   assert.ok(apart(bones.map(localOf), held) < 1e-6, 'at the end, the clip')
+})
+
+test('a clip binding a bone the ragdoll holds no drawing in blends over the turn the page set there', async () => {
+  const world = await ragdollWorld()
+  const { model } = world.place()
+  // Animated, the ragdoll draws nothing: the page turns the arm by hand, then plays a clip over it
+  // at half its weight, bound in that same frame, before the ragdoll reads the animation again.
+  world.run(2)
+  const arm = model.bone('upperArmL')!
+  arm.quaternion.set(0, 0, Math.SQRT1_2, Math.SQRT1_2)
+  const action = new Mixer(model).clipAction(holdClip('upperArmL', [0, 0, 0, 1], 1))
+  action.weight = 0.5
+  action.play()
+  advanceMixers(world.scene, PHYSICS_STEP)
+  // Halfway between the page's quarter turn and the clip's none: an eighth of a turn.
+  const half = 2 * Math.acos(Math.min(1, Math.abs(arm.quaternion.w)))
+  assert.ok(Math.abs(half - Math.PI / 4) < 1e-6, `blended over the page's turn (${half} rad)`)
 })

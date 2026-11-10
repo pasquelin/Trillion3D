@@ -20,6 +20,21 @@ type Held = Record<string, number> & {
   setRGB?: (r: number, g: number, b: number) => void
 }
 
+/** What the animation holds of a field of a node drawn over (`position`, `quaternion`), or `null`
+ *  where the node holds the animation's own value (`drawOver`). */
+export type HeldUnder = (field: string) => ArrayLike<number> | null
+
+/** The nodes drawn over the animation, by node: what their animation holds under the drawing. */
+const drawnOver = new WeakMap<object, HeldUnder>()
+
+/** `node` is drawn over its animation after it — a ragdoll's bone, as Unreal's physics blend runs
+ *  after the anim graph —, `held` answering what the animation holds under the drawing; `null`: no
+ *  longer. An action that binds such a node takes that value as its rest, never the drawing. */
+export function drawOver(node: object, held: HeldUnder | null) {
+  if (held) drawnOver.set(node, held)
+  else drawnOver.delete(node)
+}
+
 /**
  * One property the mixer's actions write: its rest value, this frame's weighted sum of the actions
  * that replace it, and the sum of those that add to it (`additive`). The written value depends
@@ -31,7 +46,9 @@ export class Blend {
   /** The property's field on `owner`. */ private readonly field: string
   /** @internal Whether the values are rotations, blended on the unit sphere. */
   readonly rotation: boolean
-  /** @internal The value the property held when an action first bound it. */
+  /** @internal The value the property held when an action first bound it — the animation's, a
+   *  node drawn over then (`drawOver`): the anim graph never reads back the physics, as Unreal's
+   *  tops up from the reference pose. */
   readonly rest: Float64Array
   /** @internal This frame's sum of weighted samples. */ readonly sum: Float64Array
   /** @internal This frame's sum of weights. */ weight = 0
@@ -60,8 +77,10 @@ export class Blend {
     this.pose =
       (owner as { isObject3D?: boolean }).isObject3D === true &&
       size === POSE_WIDTHS[field as keyof typeof POSE_WIDTHS]
-    const held = owner[field] as Held | number | number[]
-    if (typeof held === 'number') this.rest[0] = held
+    const held = owner[field] as Held | number | number[],
+      under = drawnOver.get(owner)?.(field)
+    if (under) for (let c = 0; c < size; c++) this.rest[c] = under[c]
+    else if (typeof held === 'number') this.rest[0] = held
     else if (Array.isArray(held)) this.rest.set(held.slice(0, size))
     else {
       const keys = held.setRGB ? ['r', 'g', 'b'] : ['x', 'y', 'z', 'w']
