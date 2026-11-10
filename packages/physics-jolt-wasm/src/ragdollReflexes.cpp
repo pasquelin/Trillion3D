@@ -44,9 +44,10 @@ bool nextAlong(uint32_t a, uint32_t b) {
   }
 }
 
-/// The first part of `role`, on `side` (0: any), hanging from `parent` (-1: anywhere); -1 for none.
-int findPart(const Rig &rig, uint32_t role, float side, int parent) {
-  for (size_t i = 0; i < rig.parts.size(); ++i) {
+/// The first part of `role`, on `side` (0: any), hanging from `parent` (-1: anywhere), of rank
+/// `from` or after; -1 for none.
+int findPart(const Rig &rig, uint32_t role, float side, int parent, size_t from = 0) {
+  for (size_t i = from; i < rig.parts.size(); ++i) {
     const RagdollPartState &p = rig.parts[i];
     if (p.role == role && (side == 0 || p.side == side) && (parent < 0 || p.parent == parent)) return int(i);
   }
@@ -79,13 +80,15 @@ void readPart(RagdollPartState &part, const uint32_t *p, const RagdollSettings::
   part.tip = end + (end - part.joint).NormalizedOr(Vec3::sAxisY()) * part.radius;
 }
 
-/// The legs and arms of `rig`, left then right, with their lengths.
+/// The legs and arms of `rig`, left then right, with their lengths. A limb hangs from the body,
+/// which its reflexes reach it from (the hip, the shoulder): the root, which hangs from none (rank
+/// 0, `settle`), is never its first part.
 void mapLimbs(Rig &rig) {
   Reflexes &r = rig.reflexes;
   for (int s = 0; s < 2; ++s) {
     float side = s ? 1.0f : -1.0f;
     Leg &leg = r.legs[s];
-    leg.thigh = findPart(rig, ROLE_THIGH, side, -1);
+    leg.thigh = findPart(rig, ROLE_THIGH, side, -1, 1);
     leg.calf = leg.thigh < 0 ? -1 : findPart(rig, ROLE_CALF, side, leg.thigh);
     leg.foot = leg.calf < 0 ? -1 : findPart(rig, ROLE_FOOT, side, leg.calf);
     if (leg.calf >= 0) {
@@ -93,7 +96,7 @@ void mapLimbs(Rig &rig) {
       leg.lower = (rig.parts[leg.calf].tip - rig.parts[leg.calf].joint).Length();
     }
     Arm &arm = r.arms[s];
-    arm.upper = findPart(rig, ROLE_UPPER_ARM, side, -1);
+    arm.upper = findPart(rig, ROLE_UPPER_ARM, side, -1, 1);
     arm.lower = arm.upper < 0 ? -1 : findPart(rig, ROLE_LOWER_ARM, side, arm.upper);
     arm.hand = arm.lower < 0 ? -1 : findPart(rig, ROLE_HAND, side, arm.lower);
     if (arm.lower >= 0) {
@@ -167,7 +170,8 @@ bool reflexesAtRest(const Rig &rig) {
   const Reflexes &r = rig.reflexes;
   if (!(rig.status & RAGDOLL_STATUS_ASLEEP) || rig.redrive || rig.moving || r.swing >= 0 || r.headHit > 0)
     return false;
-  bool steady = r.phase == Phase::Standing && !(r.bits & RAGDOLL_STATUS_STUMBLING);
+  // Fallen while it stood, its fall has yet to begin (`reflexControl`).
+  bool steady = r.phase == Phase::Standing && !(r.bits & RAGDOLL_STATUS_STUMBLING) && !(rig.status & RAGDOLL_STATUS_FALLEN);
   if (!steady && r.phase != Phase::Rested) return false;
   for (const RagdollPartState &part : rig.parts)
     if (part.yield > 0) return false;
@@ -213,10 +217,12 @@ void setReflexes(Rig &rig, const uint32_t *w, uint32_t was) {
   Reflexes &r = rig.reflexes;
   float *strengths[] = {&r.balance, &r.brace, &r.protectHead, &r.writhe, &r.stagger};
   for (uint32_t k = 0; k < 5; ++k) *strengths[k] = Clamp(f32(w + RAGDOLL_REFLEX_BALANCE + k), 0.0f, 1.0f);
+  // Asleep — let go of by the level of detail — it is paused: its controller and its reflexes'
+  // phase wait as they are for the mode it wakes in, a fall told once.
+  if (rig.mode == RAGDOLL_ASLEEP) return;
   rig.controller = reflexesRun(r, rig.mode) ? reflexControl : nullptr;
   // Taken from the animation, or given back to it, or the reflexes off: it stands where it is.
-  bool fromAnimation = was == RAGDOLL_ANIMATED || was == RAGDOLL_ASLEEP;
-  if (!rig.controller || (fromAnimation && rig.mode != was)) resetReflexes(rig);
+  if (!rig.controller || (was == RAGDOLL_ANIMATED && rig.mode != was)) resetReflexes(rig);
 }
 
 void noteRagdollHit(uint32_t index, Vec3 impulse) {
@@ -255,8 +261,10 @@ void reflexControl(Rig &rig, float dt) {
   r.headHit = std::max(0.0f, r.headHit - dt);
   r.aimedLast = rig.aimed;
   rig.aimed = false;
-  // A limp ragdoll falls.
-  if (r.phase == Phase::Standing && rig.mode == RAGDOLL_LIMP) loseBalance(rig);
+  // A limp ragdoll falls; so does one fallen while it stood — its balance off, or its legs the
+  // animation's —: its fall's reflexes run, then it lies, rests and may get up.
+  bool down = rig.mode == RAGDOLL_LIMP || (rig.status & RAGDOLL_STATUS_FALLEN);
+  if (r.phase == Phase::Standing && down) loseBalance(rig);
   if (r.phase == Phase::Standing) stand(rig, dt);
   else if (r.phase == Phase::Falling) fall(rig, dt);
   else lie(rig, dt, asleep);

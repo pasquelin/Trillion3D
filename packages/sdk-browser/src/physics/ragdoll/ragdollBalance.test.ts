@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ragdollWorld } from './ragdoll.fixture.ts'
-import { heard, shove } from './ragdollReflexes.fixture.ts'
+import { gap, ragdollWorld } from './ragdoll.fixture.ts'
+import { centreOf, heard, shove } from './ragdollReflexes.fixture.ts'
 
 /** The humanoid's front: up across its right (`+x`). */
 const FRONT = [0, 0, -1] as const
@@ -48,4 +48,61 @@ test('pushed hard, it loses its balance and falls', async () => {
     told.indexOf('lostBalance') < told.indexOf('fallen'),
     `its balance went before it fell (${told})`,
   )
+})
+
+test('thrown up off its feet, it takes no step in the air, is pushed by no ground, and its balance goes', async () => {
+  const { world, ragdoll, told } = await standing()
+  // Up and forward: its soles leave the ground for a third of a second.
+  shove(ragdoll, [0, 0.99, -0.13], 300)
+  let last = centreOf(ragdoll)
+  const across: number[] = []
+  let lost = -1
+  for (let f = 0; f < 20; f++) {
+    world.run(1)
+    const now = centreOf(ragdoll)
+    across.push(Math.hypot(now.x - last.x, now.z - last.z) * 60)
+    last = now
+    if (lost < 0 && told.includes('lostBalance')) lost = f
+  }
+  assert.ok(!told.includes('stumbled'), `no step in the air (${told})`)
+  assert.ok(lost >= 0 && lost < 15, `no sole down, its balance went (frame ${lost}, ${told})`)
+  const [early, late] = [across[1], across[8]]
+  assert.ok(late > 0.8 * early, `its momentum across is its own (${early} m/s, then ${late})`)
+})
+
+test('legs whose root is a thigh are no legs to balance on: active, they stand as animated', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  const { parts } = ragdoll.asset
+  const [thighL, calfL, thighR, calfR] = [-1, 1].flatMap((side) =>
+    (['thigh', 'calf'] as const).map((role) => parts[ragdoll.part(role, side as -1 | 1).index]),
+  )
+  // The left thigh the root, the right leg hanging from it: no part above the left hip.
+  ragdoll.setAsset({
+    parts: [
+      { ...thighL, parent: -1 },
+      { ...calfL, parent: 0 },
+      { ...thighR, parent: 0 },
+      { ...calfR, parent: 2 },
+    ],
+  })
+  world.run(2)
+  const animated = ragdoll.parts.map(({ position }) => [...position.elements])
+  ragdoll.mode = 'active'
+  world.run(120)
+  const stray = Math.max(
+    ...ragdoll.parts.map(({ position }, k) => gap(position.elements, animated[k])),
+  )
+  assert.ok(stray < 0.02, `held as animated, every part within 2 cm (${stray.toFixed(3)} m)`)
+})
+
+test('its balance off and nothing holding it, it falls as any active ragdoll: it lies, rests and gets up', async () => {
+  const { world, ragdoll, told } = await standing()
+  ragdoll.reflexes = { balance: 0 }
+  ragdoll.hold = 0
+  shove(ragdoll, FRONT, 60)
+  world.run(600)
+  assert.ok(told.includes('fallen'), `it fell (${told})`)
+  assert.ok(told.includes('lostBalance'), `its fall began (${told})`)
+  assert.ok(told.includes('gotUp'), `at rest after its fall, it got up (${told})`)
 })

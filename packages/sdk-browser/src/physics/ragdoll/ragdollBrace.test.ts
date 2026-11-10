@@ -65,6 +65,32 @@ test('a head-first fall keeps the head from striking first when protectHead is o
   assert.ok(!guarded.braced, 'guarding its head alone, it braces not')
 })
 
+test('a ragdoll whose root is a limb falls limp with its brace, every part finite and whole', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  const { parts } = ragdoll.asset
+  const [upper, lower] = [ragdoll.part('upperArm', -1), ragdoll.part('lowerArm', -1)]
+  // An arm alone: its upper arm the root, the reach of its brace hanging from no part.
+  ragdoll.setAsset({
+    parts: [
+      { ...parts[upper.index], parent: -1 },
+      { ...parts[lower.index], parent: 0 },
+    ],
+  })
+  world.run(2)
+  ragdoll.fall()
+  world.run(120)
+  for (const { position, quaternion } of ragdoll.parts)
+    assert.ok(
+      [...position.elements, ...quaternion.elements].every(Number.isFinite),
+      'a part went non-finite',
+    )
+  const [shoulder, elbow] = ragdoll.parts.map(({ position }) => position)
+  const arm = elbow.distanceTo(shoulder)
+  assert.ok(Math.abs(arm - 0.28) < 0.02, `the elbow hangs at the upper arm's end (${arm} m)`)
+  assert.ok(shoulder.y < 0.2, `the arm lies on the ground (${shoulder.y.toFixed(3)} m)`)
+})
+
 test('falling through a terrain hole, it braces for the ground below, not for the hole', async () => {
   const world = await ragdollWorld()
   // A terrain 32 m a side at 4 m, an 8 m hole in its middle over the ground at 0.

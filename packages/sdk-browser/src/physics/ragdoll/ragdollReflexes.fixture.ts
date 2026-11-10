@@ -28,6 +28,19 @@ function lowestOf(ragdoll: Ragdoll, k: number) {
   return centre.y - Math.abs(axis.y) * part.halfHeight - part.radius
 }
 
+/** `ragdoll`'s centre of mass now: its parts' capsule centres, weighed by their masses. */
+export function centreOf(ragdoll: Ragdoll) {
+  const sum = new Vector3()
+  let mass = 0
+  ragdoll.asset.parts.forEach((part, k) => {
+    const { position, quaternion } = ragdoll.parts[k]
+    const centre = new Vector3(...part.center).applyQuaternion(quaternion).add(position)
+    sum.addScaledVector(centre, part.mass)
+    mass += part.mass
+  })
+  return sum.multiplyScalar(1 / mass)
+}
+
 /** Runs `frames` frames of `world`; returns the frame each part of `ragdoll` first came within
  *  `touch` metres of the ground (Infinity: never), and its lowest height at the frame the part of
  *  rank `at` first did. */
