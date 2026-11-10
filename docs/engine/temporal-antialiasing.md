@@ -163,11 +163,13 @@ render texels at the step 2, are only read; the tile's neighbourhood wraps past 
 3. where the history resurrects, that of the resurrection frame, measured only where some written
    texel is closer to it and rejected below a half;
 4. writes this image's shading history, the rejection (an analysis view's words in its place) with its
-   bits — resurrected, aliasing visible, rejected below a quarter —, and the reprojection of the
-   resurrected pixels, each render texel of a resurrected quad.
+   bits — the resurrection frame holds the history better, rejected below a quarter —, and the
+   reprojection of the resurrected pixels: each render texel of a resurrected quad whose own
+   reprojection word restarts it, the others keeping the last image's history.
 
-It binds four storage textures. The spatial anti-aliaser browses a render texel where aliasing is
-visible and the history is rejected below a quarter or restarts (`aaAsked`).
+It binds four storage textures. The spatial anti-aliaser browses a render texel whose history is
+rejected below a quarter or restarts, where aliasing is visible in the texel's own 3×3 LDR lumas
+(`aaAskedWgsl`), on the render texels whatever the grid's step.
 
 ## Resurrection
 
