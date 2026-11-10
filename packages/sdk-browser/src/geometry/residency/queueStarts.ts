@@ -191,20 +191,22 @@ export function start(s: QueueState, cache: GpuPageCache, victim: () => Victim |
 /**
  * The places, in the requests, of the `room` new streaming pages of highest priority — neither
  * started nor resident, nor refused —, the highest first, ties in the requests' order: a heap of
- * `room` over them, never a sort of all. Notes whether the bound left one out (`more`).
+ * `room` over them, never a sort of all, the priority read of those alone. Notes whether the bound
+ * left one out (`more`).
  */
 function highest(s: QueueState, room: number) {
   const { requests } = s,
     { streamed } = s.o.sets,
-    ranks = (s.priority.ranks = resized(s.priority.ranks, requests.count)),
+    { keys, count } = requests,
+    ranks = (s.priority.ranks = resized(s.priority.ranks, count)),
     heap = s.top
-  for (let at = 0; at < requests.count; at++) ranks[at] = requests.priorityOf(requests.keys[at])
   let candidates = 0
-  for (let at = 0; at < requests.count; at++) {
-    const unit = requests.keys[at]
+  for (let at = 0; at < count; at++) {
+    const unit = keys[at]
     if (streamed.has(unit) || s.refused.has(unit)) continue
     candidates++
     if (room <= 0) continue
+    ranks[at] = requests.priorityOf(unit)
     heap.push(at)
     if (heap.size > room) heap.take()
   }
