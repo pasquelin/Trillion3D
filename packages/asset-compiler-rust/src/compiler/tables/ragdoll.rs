@@ -14,8 +14,8 @@
 //!    its frame, its merged children's sizes added — is under `minBoneSize`, or which holds fewer
 //!    than `minVertices` vertices, joins its parent; one under `minWeldSize` is passed over; no
 //!    bone large enough, the merge is tried again at 1 cm, as Unreal's retry. Several roots are
-//!    held by the bone above them all, as Unreal forces the root body. A part named as its parent
-//!    part is (a twist bone, a second neck bone) joins it.
+//!    held by the bone above them all, its own vertices kept, as Unreal forces the root body. A
+//!    part named as its parent part is (a twist bone, a second neck bone) joins it.
 //! 3. Roles and sides (`roles.rs`): by the bones' names (Mixamo, Unreal's mannequin, Blender,
 //!    Character Creator, VRM, Biped), else by the tree: the pelvis is where the longest chains
 //!    meet, the chain going up ends at the head, the paired ones are arms and legs; sided by

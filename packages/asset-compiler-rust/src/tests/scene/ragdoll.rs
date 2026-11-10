@@ -17,6 +17,7 @@ mod compiled;
 mod fit;
 mod fitted;
 mod mesh;
+mod root;
 
 const RIGS: [Rig; 3] = [Rig::Mixamo, Rig::Mannequin, Plain];
 use Rig::Plain;
