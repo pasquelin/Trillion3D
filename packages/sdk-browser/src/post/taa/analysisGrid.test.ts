@@ -164,8 +164,10 @@ test('the analysis takes its step as a pipeline constant; the passes after it re
   // Whether the pixel restarts is its texel's reprojection word's, never the grid's.
   assert.match(update, /let word=textureLoad\(reprojected,dilatedAt,0\)\.r;/)
   assert.match(update, /let disoccluded=!offScreen&&isRestarted\(word\);/)
-  // A resurrection is a render texel's own: on the grid of 2×2 the analysis resurrects only the
-  // texels its word restarts, and the update sends only those to the frame to resurrect from.
+  // A restart and a resurrection are a render texel's own: on the grid of 2×2 the analysis zeroes no
+  // quad's lift or drop for a restart and resurrects only the texels its word restarts; the update
+  // takes the lift and the drop of the texel that restarts, never of its quad or of its neighbours.
+  assert.match(analysis, /let reset=STEP==1&&restarted&&!resurrect\[r\];/)
   assert.match(
     analysis,
     /\(STEP!=1&&!isRestarted\(textureLoad\(reprojected,t,0\)\.r\)\)\)\{continue;\}/,
@@ -173,6 +175,10 @@ test('the analysis takes its step as a pipeline constant; the passes after it re
   assert.match(
     update,
     /let resurrected=\(bits&1u\)!=0u&&\(view\.shadingStep\.x==1\.0\|\|isRestarted\(word\)\);/,
+  )
+  assert.match(
+    update,
+    /if\(view\.shadingStep\.x!=1\.0&&isRestarted\(word\)&&!resurrected\)\{clampLift=f32\(0\.0\);validityDrop=f32\(1\.0\);\}/,
   )
   const antiAlias = wgslSource(spatialAntiAliasingShader())
   assert.match(antiAlias, /let bits=analysisBitsAt\(p\);/)

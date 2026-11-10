@@ -416,7 +416,9 @@ const outputsText = (
   }
   let w=word[r];
   let restarted=isRestarted(w);
-  let reset=restarted&&!resurrect[r];
+  // A restart takes the lift and the drop of its own texel: on the render texels here, on the grid
+  // of 2×2 in the history update, which reads it from the texel's word (\`resolveWgsl.ts\`).
+  let reset=STEP==1&&restarted&&!resurrect[r];
   let edge=reprojectionEdge(w);
   let total=select(saturate(1.0-blend[r]*4.0),1.0,restarted);
   let rejectedShare=max(${cast(F, 'view.rates.y')},1.0-blend[r]);
