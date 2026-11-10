@@ -31,3 +31,22 @@ export const root = (x: number, runtime: boolean): CardRoot => ({
   localBox: BOX,
   worn: { surface: { version: 0, transparent: false, emissive: [0, 0, 0] } },
 })
+
+/** The cards of mesh 7: one card, a box of two metres a side. */
+export const MESH_SEVEN = {
+  mesh: 7,
+  hlodCell: false,
+  mostlyTwoSided: false,
+  min: [-1, -1, -1],
+  max: [1, 1, 1],
+  cards: [
+    {
+      origin: [0, 0, 0],
+      extent: [1, 1, 0.1],
+      axisX: [1, 0, 0],
+      axisY: [0, 1, 0],
+      axisZ: [0, 0, 1],
+      direction: 5,
+    },
+  ],
+} satisfies MeshCards
