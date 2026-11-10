@@ -1,4 +1,5 @@
 import { FLOAT32_MIN_NORMAL } from '../../../../math/src/constants.ts'
+import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { SHADOW_RULES } from '../../contracts/shadowOptions.ts'
 
 /**
@@ -97,5 +98,5 @@ export function inDrawRange(
  */
 export function drawFade(distanceSquared: number, farthest: number, fadeRange: number) {
   if (!(farthest > 0) || !(fadeRange > 0)) return 1
-  return Math.min(Math.max((farthest - Math.sqrt(distanceSquared)) / fadeRange, 0), 1)
+  return saturate((farthest - Math.sqrt(distanceSquared)) / fadeRange)
 }
