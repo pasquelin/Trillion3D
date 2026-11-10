@@ -12,10 +12,12 @@ The level (`off`, `low`, `medium`, `high`, `max`, `taa/levels.ts`) sets the kern
 spatial anti-aliaser, history resolution, resurrection and reprojection by a field. Flicker rejection,
 resurrection and reprojection field are each a setting (`temporalShadingRejectionFlickering`,
 `temporalResurrection`, `temporalReprojectionField`: `level` (default), `on` or `off`, `taaKnobs`);
-changing the last two remakes the history. A level without flicker rejection or anti-aliaser skips its
-pass. The thin geometry detection (relaxes the history under sub-pixel geometry) runs where
-`temporalThinGeometry` (`world.temporal`, off by default) asks, at any level but `off`, and in the
-analysis views; changing it restarts the history.
+changing the last two remakes the history. A level without flicker rejection skips its measure; the
+anti-aliaser's pass runs at every level, browsing edges only where the level runs it. The thin
+geometry detection (relaxes the history under sub-pixel geometry) runs where `temporalThinGeometry`
+(`world.temporal`, off by default) asks, at any level but `off`, and in the analysis views, the
+shading analysis then on the render texels ([The analysis grid](#the-analysis-grid)); changing it
+restarts the history.
 
 ## The history
 
@@ -28,13 +30,12 @@ formats are storable only under `texture-formats-tier1`.
 | - | - | - |
 | colour (history's and resolved image's) | `rg11b10ufloat` | half floats |
 | validity | `r8unorm` | `rgba8unorm` |
-| render-resolution shading history | `rgb10a2unorm` (reprojection edge in the 2 bits) | `rgba8unorm` |
+| shading history (on the analysis grid) | `rgb10a2unorm` (reprojection edge in the 2 bits) | `rgba16float` |
 | anti-aliaser's target | `rg8uint` | `rgba8uint` |
 
-(`historyFormatsOf`, `session/gpuDevice.ts`.) The anti-aliaser's texel mask is an `r8uint` storage
-texture where the device has `texture-formats-tier1` and a fifth storage texture a stage; else a
-buffer of a 32-bit word a texel (`rejectionStorageForms`). The update dithers the colour to the
-format's precision.
+(`historyFormatsOf`, `session/gpuDevice.ts`.) The LDR luma the anti-aliaser browses is an `r8unorm`
+storage texture where the device has `texture-formats-tier1`, else a byte a texel of a buffer
+(`lumaFormOf`). The update dithers the colour to the format's precision.
 
 The frames follow a sequence (`frameSequenceOf`):
 
@@ -50,11 +51,13 @@ the scene's chain beside (`SceneChain.begin`). At display size the update writes
 The chain draws its own (`scene downsample`) only with the temporal pass off and no blur, or on a
 device binding fewer than five storage textures to a stage.
 
-Memory (`taaTargetBytes`; packed formats, core formats in brackets):
+Memory (`taaTargetBytes`; packed formats, core formats in brackets; the image drawn at the display's
+size, the analysis on its grid of 2 × 2):
 
-- 1920 × 1080 display at `max`: 564 MB history (663 MB), 763 MB in all (902 MB).
-- 5120 × 3280: 4.57 GB (5.38 GB) history, 6.2 GB (7.3 GB) in all; at 100 % history (widest texture
-  8192), 1.21 GB (1.48 GB), 2.75 GB in all (3.27 GB).
+- 1920 × 1080 display at `max`: 166 MB history (398 MB), 288 MB in all (568 MB); 332 MB (637 MB) with
+  the analysis on the render texels.
+- 5120 × 3280, its history at the display's size (`HISTORY_MOST_PIXELS`): 336 MB (806 MB) history,
+  1.26 GB in all (2.05 GB); 1.61 GB (2.60 GB) with the analysis on the render texels.
 
 A debug view's as-is pixels (`AS_IS_FLAG`) are none of the history's: the composition draws them over
 its output ([The display finishing](the-display-finishing.md#the-display-finishing)).
@@ -72,12 +75,47 @@ texture (`flickerLumaWgsl.ts`) that also holds the thin geometry's mask and cove
 Then, in order:
 
 1. the dilated velocity;
-2. the history reprojection (the resurrected frame's shading history in it);
+2. the history reprojection, a render texel a lane: the reprojection word (disocclusion, restart,
+   pixel animation, edge), the reprojection field's vector, and the image's colour packed for the
+   passes after the analysis — the scene colour the history update reads, the LDR luma the
+   anti-aliaser browses;
 3. the thin geometry detection and its weight relaxation (the translucency's trim);
-4. the shading rejection, whose entry begins with the flicker measure;
-5. the spatial anti-aliaser, a texel a lane;
+4. the shading rejection, on the analysis grid, whose entry begins with the flicker measure;
+5. the spatial anti-aliaser, a render texel a lane: it empties the texel's occluder words for the
+   next image, at every level, then browses the edges the rejection asks it on;
 6. the history update, one dispatch over the history in tiles of 8 across, 64 lanes, 8 down
    (`lanePixel`).
+
+## The analysis grid
+
+(`analysisGridWgsl.ts`, `analysisStepOf`.) The shading rejection and the flicker measure inside it
+measure low frequencies only: boxes, blurs, medians and dilations over a neighbourhood. They run on
+a grid whose texel is a quad of 2 × 2 render texels, a quarter of the work, where the thin geometry
+detection does not run (the default); where it runs — the setting asks it, or an analysis view is
+shown — the grid is the render texels themselves, since what that detection finds is thinner than a
+texel. The step is a pipeline constant of the one program (`STEP`); the programs of the step 1 are
+made at their first ask, and a change of step makes the analysis's targets again and restarts the
+history.
+
+- A grid texel reads its quad pooled: the image's colour as the mean of its four texels (four loads,
+  the image is bound unfiltered), the translucency and the flicker luma as their mean (one bilinear
+  tap at the quad's centre), the reprojection words by one gather — their flags (restart, pixel
+  animation, disocclusion, off screen) by OR, their reprojection edges by the least —, how far its
+  texels move to the flicker measure by the most (one gather of the marks), and its closest texel by
+  one gather of the depths. A quad past the image's odd edge holds its texels inside it.
+- The histories the analysis compares against live on the grid: the shading history of each frame
+  (the frame a pixel may be resurrected from among them) and the flicker history, a quarter of their
+  texels. The analysis brings them to the image itself, along the vector of its quad's closest texel
+  (`analysisHistoriesWgsl.ts`); nothing is stored between the reprojection and it.
+- What must stay exact to the texel stays on the render texels: the velocity, the parallax
+  disocclusion, the restart and resurrection bits of the reprojection word, the reprojection field,
+  the scene colour and the spatial anti-aliaser. The history update reads whether a pixel restarts
+  from its texel's reprojection word, never from the grid.
+- The passes after the analysis read it at a render texel's centre (`analysisAt`): at the step 2 the
+  grid read bilinearly there — the transition between kept and rejected history is smoother —, held
+  half a grid texel inside this image's grid; the history update at the pixel's texel and at the one
+  the reprojection field sends it to, the least of the two; the bits (`REJECTION_BITS`) of the grid
+  texel holding it, never interpolated.
 
 Settings read each image (`world.temporal`, `TEMPORAL_RULES`):
 
@@ -110,25 +148,26 @@ the motion blur; at `'high'` the scene chain draws it with the wide filter (`hal
 
 ## The flicker measure
 
-(`flickerMeasureWgsl.ts`.) First stage of the shading rejection, run where the level rejects by it (or
-an analysis view is shown); writes the flicker history, passes error and count on.
+(`flickerMeasureWgsl.ts`.) First stage of the shading rejection, on its grid, run where the level
+rejects by it (or an analysis view is shown); writes the flicker history (two textures taking turns),
+passes error and count on.
 
 ## The shading rejection
 
-(`rejectionWgsl.ts`.) One dispatch, a workgroup of 256 lanes over 32 × 32 render texels, four a lane
-down a column, writing the inner 26 × 26 (the three texels each side are only read; the tile's
-neighbourhood wraps past its edge). In order:
+(`rejectionWgsl.ts`.) One dispatch, a workgroup of 256 lanes (512 where the device grants them) over
+32 × 32 texels of the analysis grid, writing the inner 26 × 26 (the three texels each side, six
+render texels at the step 2, are only read; the tile's neighbourhood wraps past its edge). In order:
 
 1. the flicker measure, where the level rejects by it;
 2. rejection of the last image's history;
 3. where the history resurrects, that of the resurrection frame, measured only where some written
    texel is closer to it and rejected below a half;
-4. writes this image's shading history, the rejection (an analysis view's words in its place), the
-   reprojection of the resurrected pixels, the scene colour and the LDR luma the anti-aliaser reads;
-5. each written texel empties its occluder word.
+4. writes this image's shading history, the rejection (an analysis view's words in its place) with its
+   bits — resurrected, aliasing visible, rejected below a quarter —, and the reprojection of the
+   resurrected pixels, each render texel of a resurrected quad.
 
-It binds four storage textures; five or six where the anti-aliaser's mask and the luma are textures
-too, else buffers. The scene colour is a storage buffer (`sceneColorWgsl`).
+It binds four storage textures. The spatial anti-aliaser browses a render texel where aliasing is
+visible and the history is rejected below a quarter or restarts (`aaAsked`).
 
 ## Resurrection
 
@@ -140,7 +179,8 @@ rejects may take its history from a kept frame. Resurrected when:
 - the texel does not fall off that frame's screen;
 - its rejection is better by more than 0.1.
 
-Resurrected pixels take that frame's reprojection vector, jacobian and colour.
+Resurrected pixels take that frame's reprojection vector, jacobian and colour; the decision is the
+analysis grid's, each render texel of a resurrected quad taking its own vector and jacobian.
 
 ## The reprojection field
 
