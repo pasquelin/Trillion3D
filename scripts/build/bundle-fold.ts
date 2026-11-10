@@ -33,6 +33,7 @@ export const FAMILY_MODULES = {
   session: ['sdk-browser/src/session/explorer.js'],
   manifestLoad: ['sdk-browser/src/scene/manifestLoad.js'],
   pageInstall: ['sdk-browser/src/geometry/pages/install/transcodeWgsl.js'],
+  sceneRead: ['sdk-browser/src/session/saved/read.js'],
   gltfExport: ['sdk-browser/src/session/saved/gltf/export.js'],
   browserCompiler: ['sdk-browser/src/compiler/pageCompile.js'],
   materialGraph: ['sdk-browser/src/materials/graph/graphCode.js'],

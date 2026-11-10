@@ -71,6 +71,9 @@ export const families = {
   }),
   /** The manifest's read, its pages' checks and the voxel levels (`../../scene/manifestRead.ts`), fetched by the first model or session that reads one. */
   manifestLoad: family('manifest load', () => import('../../scene/manifestLoad.ts')),
+  /** The saved scene's reader behind `scene.fromJSON` (`../saved/read.ts`): every node, shape,
+   *  material and light built again, fetched by the first read. */
+  sceneRead: family('saved scene read', () => import('../saved/read.ts')),
   /** The glTF 2.0 writer behind `scene.exportGlb` and `scene.exportGltf`
    *  (`../saved/gltf/export.ts`), fetched by the first export. */
   gltfExport: family('glTF export', () => import('../../session/saved/gltf/export.ts')),

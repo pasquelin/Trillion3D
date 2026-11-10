@@ -92,7 +92,8 @@ background, the sky module's word (`sky`), camera pose. Shared shapes and materi
 loaded models by manifest address, `helper` marks omitted. Textures, picture environments, shader
 materials and numbers JSON cannot hold are refused (`SCENE_NOT_SAVABLE`).
 
-`await scene.fromJSON(json, camera)` replaces content (`helper` marks kept) and reloads models.
+`await scene.fromJSON(json, camera)` replaces content (`helper` marks kept) and reloads models; its
+reader is a family fetched by the first read (`sceneRead`).
 Versions 2, 3, 4, 5 are read; another format or version is refused (`UNSUPPORTED_SCENE_FORMAT`)
 before anything is removed. Older versions:
 

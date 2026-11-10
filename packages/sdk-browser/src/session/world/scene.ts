@@ -7,7 +7,6 @@ import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { saveScene } from '../saved/write.ts'
-import { readScene } from '../saved/read.ts'
 import type { SavedScene } from '../saved/format.ts'
 import type { GlbExport, GltfExport, GltfExportOptions } from '../saved/gltf/export.ts'
 import type { JobProgress } from '../../../../sdk-core/src/runtime/jobs/jobs.ts'
@@ -167,10 +166,11 @@ export class Scene extends Object3D {
   /** Replaces what the scene holds with a scene `toJSON` saved, its `helper` marks kept;
    *  resolves once its models are loaded. Another format or version is refused
    *  (`UNSUPPORTED_SCENE_FORMAT`). Calls made while one is reading run one after the other, in
-   *  order, each on what the one before left: two saved scenes never merge.
+   *  order, each on what the one before left: two saved scenes never merge. The reader is a family
+   *  fetched by the first call (`../saved/read.ts`).
    *  @param json - The saved scene. @param camera - A camera to put where the scene was saved from. */
   fromJSON(json: unknown, camera?: Camera) {
-    const read = () => readScene(this, json, camera)
+    const read = async () => (await families.sceneRead.load()).readScene(this, json, camera)
     const next = (this.reading ?? Promise.resolve()).then(read, read)
     this.reading = next.catch(() => undefined)
     return next
