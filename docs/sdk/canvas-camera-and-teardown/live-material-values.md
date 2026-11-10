@@ -13,8 +13,11 @@ device was lost or an option changed (`session-reopen`, `cause`).
 A lit kind's `normalScale` (one number, a `Vector2` — written in place too — or `[x, y]`) and
 `aoMapIntensity` scale its normal and occlusion maps, 1 unsaid; a normal map read through a
 texture's `repeat`, `offset` or `rotation` bends in the frame of its turned coordinate, as one
-baked into the geometry's UVs. A physical kind carries its volume's `attenuationDistance` and
-`attenuationColor`.
+baked into the geometry's UVs. A texture's coordinates are turned, then stretched by `repeat`, then
+slid (the picture stretched along its own sides, then turned); with `repeatFirst` they are
+stretched first, as glTF's `KHR_texture_transform` and Unreal's tiling before its rotator do —
+every texture a compiled scene places —, a turned picture repeated unequally then slanting. A
+physical kind carries its volume's `attenuationDistance` and `attenuationColor`.
 
 ## Physical material extras
 

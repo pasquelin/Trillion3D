@@ -8,8 +8,8 @@
  *   an image is its address, or its view, save a `data:` address, which is its record's alone;
  * - one image decoded per image rank: a second texture of the same image is a copy sharing it;
  * - a slot reading another coordinate set, or declaring a transform, is a copy of its texture —
- *   the transform composed from what the slot declares — and only a copy on the
- *   first coordinate set keeps the texture's rank;
+ *   the transform composed from what the slot declares, in glTF's order (`repeatFirst`) — and
+ *   only a copy on the first coordinate set keeps the texture's rank;
  * - colour maps are sRGB, the rest linear; rows are not flipped;
  * - each is the engine's texture record itself (`Texture`), its transform composed as it is placed.
  */
@@ -78,6 +78,9 @@ function slotTexture(
     if (transform?.offset) texture.offset.set(transform.offset[0], transform.offset[1])
     if (transform && transform.rotation !== null) texture.rotation = transform.rotation
     if (transform?.scale) texture.repeat.set(transform.scale[0], transform.scale[1])
+    // glTF stretches the coordinates, then turns them, then slides them (`Translation · Rotation ·
+    // Scale`, `KHR_texture_transform`).
+    texture.repeatFirst = true
     // A copy made for the slot's own set answers to no rank, as the loader published none for
     // it; a copy the transform alone made keeps its texture's, whatever set it then reads.
     if (rank !== undefined && slotTexCoord === 0) ranks.set(texture, rank)

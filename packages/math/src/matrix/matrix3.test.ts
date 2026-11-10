@@ -140,3 +140,20 @@ test('composeAffine2: a point is turned by -rotation, scaled, then slid; zero ro
   const plain = composeAffine2(new Float64Array(9), { x: 0, y: 0 }, { x: 1, y: 1 }, 0)
   assert.ok(Object.is(plain[1], -0), 'the -sy·sin(0) term stays -0, the bits a sampling word takes')
 })
+
+test('composeAffine2 scaling first: a point is scaled, turned by -rotation, then slid', () => {
+  const m = composeAffine2(
+    new Float64Array(9),
+    { x: 0.25, y: -0.5 },
+    { x: 2, y: 3 },
+    Math.PI / 2,
+    true,
+  )
+  const at = (u: number, v: number) => [m[0] * u + m[3] * v + m[6], m[1] * u + m[4] * v + m[7]]
+  const near = (got: number[], want: number[]) => got.every((x, k) => Math.abs(x - want[k]) < 1e-12)
+  // (1, 0) → (2, 0) → (0, −2) → (0.25, −2.5); (0, 1) → (0, 3) → (3, 0) → (3.25, −0.5).
+  assert.ok(near(at(1, 0), [0.25, -2.5]), `${at(1, 0)}`)
+  assert.ok(near(at(0, 1), [3.25, -0.5]), `${at(0, 1)}`)
+  const plain = composeAffine2(new Float64Array(9), { x: 0, y: 0 }, { x: 1, y: 1 }, 0, true)
+  assert.ok(Object.is(plain[1], -0), 'the same -0 term')
+})

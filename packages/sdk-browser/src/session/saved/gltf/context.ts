@@ -33,8 +33,8 @@ import type { GltfNode, GltfWriter } from './document.ts'
  * - `normal-scale`: a normal map bent by two strengths of different sizes (`field`: `normalScale`,
  *   `clearcoatNormalScale`), which glTF holds as one: the first is written;
  * - `texture-transform`: a texture turned and stretched unevenly (`rotation` with `repeat.x` ≠
- *   `repeat.y`): glTF turns it after stretching it (`KHR_texture_transform`), the engine before;
- *   written as the engine places it, which the engine's own importer alone reads back;
+ *   `repeat.y`) that turns first (not `repeatFirst`): glTF turns it after stretching it
+ *   (`KHR_texture_transform`); written with its numbers, which every reader stretches first;
  * - `uv-set`: a map reading a UV set (`channel`) the geometry wearing it does not hold (`field`
  *   names it): glTF names no set a primitive lacks, the slot is left empty;
  * - `texture-image`: a picture that cannot be read here — a video, a cube, compressed or floating

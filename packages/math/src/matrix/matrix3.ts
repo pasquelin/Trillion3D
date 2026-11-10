@@ -97,20 +97,23 @@ export const multiply3 = (a: readonly number[], b: readonly number[]) => [
 /**
  * A 2D scale, turn and slide composed into a 3 × 3 affine matrix, column-major — entries 0 to 2
  * the first column, 6 and 7 the slide — written into `into`: `translate · scale · rotate(−rotation)`,
- * the turn about the origin (a texture's UV transform, `Texture.transform`).
+ * or, `scaleFirst`, `translate · rotate(−rotation) · scale` (glTF's `KHR_texture_transform`
+ * `Translation · Rotation · Scale`), the turn about the origin (a texture's UV transform,
+ * `Texture.transform`).
  */
 export function composeAffine2(
   into: Float64Array,
   translate: { readonly x: number; readonly y: number },
   scale: { readonly x: number; readonly y: number },
   rotation: number,
+  scaleFirst = false,
 ) {
   const [tx, ty, sx, sy] = [translate.x, translate.y, scale.x, scale.y]
   const [c, s] = [Math.cos(rotation), Math.sin(rotation)]
   into[0] = sx * c
-  into[1] = -sy * s
+  into[1] = -(scaleFirst ? sx : sy) * s
   into[2] = 0
-  into[3] = sx * s
+  into[3] = (scaleFirst ? sy : sx) * s
   into[4] = sy * c
   into[5] = 0
   // The slide as given, a `-0` made `+0`: what the pivot's zero terms summed into it.

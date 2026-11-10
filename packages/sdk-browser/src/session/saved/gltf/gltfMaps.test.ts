@@ -80,9 +80,16 @@ test('a metalness or a roughness map alone, or two pictures, are packed: green r
 test('two maps of other sizes or read otherwise cannot share a picture: the roughness packed alone, told', async () => {
   const placed = picture(2, 2, false)
   placed.repeat.set(2, 2)
+  // The same numbers, composed in two orders: turned and stretched unevenly, two matrices.
+  const turned = (repeatFirst: boolean) => {
+    const t = Object.assign(picture(2, 2, false), { rotation: 0.25, repeatFirst })
+    t.repeat.set(2, 3)
+    return t
+  }
   const cases = [
     [picture(2, 2, false), picture(3, 2, false)],
     [picture(2, 2, false), placed],
+    [turned(true), turned(false)],
   ]
   const worn = cases.map(([roughnessMap, metalnessMap]) =>
     material.meshStandard({ roughnessMap, metalnessMap }),
@@ -114,26 +121,28 @@ function gltfPlacement(info: Record<string, any>) {
 }
 const engineColumns = (t: Texture) => [0, 1, 3, 4, 6, 7].map((i) => t.transform[i])
 
-test('a placement is exact where it turns with one stretch or stretches unturned, told where glTF composes it otherwise', async () => {
+test('a placement is exact where it stretches first, turns with one stretch or stretches unturned, told where glTF composes it otherwise', async () => {
   const placements = [
-    [0.25, 2, 2],
-    [0, 2, 3],
-    [0.25, 2, 3],
+    [0.25, 2, 2, false],
+    [0, 2, 3, false],
+    [0.25, 2, 3, true],
+    [0.25, 2, 3, false],
   ] as const
-  const maps = placements.map(([rotation, x, y]) => {
+  const maps = placements.map(([rotation, x, y, repeatFirst]) => {
     const map = picture(2, 2, false)
     map.rotation = rotation
     map.repeat.set(x, y)
     map.offset.set(0.5, 0.25)
+    map.repeatFirst = repeatFirst
     return map
   })
   const { json, skipped } = await exported(...maps.map((map) => material.meshStandard({ map })))
   maps.forEach((map, i) => {
     const info = (json.materials![i] as any).pbrMetallicRoughness.baseColorTexture
     const exact = gltfPlacement(info).every((v, k) => Math.abs(v - engineColumns(map)[k]) < 1e-12)
-    assert.equal(exact, i < 2, `placement ${i}: glTF draws the engine's matrix`)
+    assert.equal(exact, i < 3, `placement ${i}: glTF draws the engine's matrix`)
   })
-  assert.deepEqual(skipped, [{ item: maps[2], reason: 'texture-transform' }])
+  assert.deepEqual(skipped, [{ item: maps[3], reason: 'texture-transform' }])
 })
 
 /** A triangle whose UV set `n` of `sets` holds `n` + its vertex rank in each coordinate. */

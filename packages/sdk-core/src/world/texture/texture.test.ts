@@ -61,6 +61,7 @@ test('clones share the image but own placement vectors and preserve complete sam
     wrapS: 'repeat',
     wrapT: 'mirror',
     rotation: 0.3,
+    repeatFirst: true,
     minFilter: 'nearest',
     magFilter: 'nearest',
     colorSpace: 'linear',
@@ -80,6 +81,7 @@ test('clones share the image but own placement vectors and preserve complete sam
     'wrapS',
     'wrapT',
     'rotation',
+    'repeatFirst',
     'minFilter',
     'magFilter',
     'colorSpace',
@@ -90,6 +92,7 @@ test('clones share the image but own placement vectors and preserve complete sam
     assert.equal((copy as any)[key], (texture as any)[key], key)
   assert.deepEqual(copy.repeat.toArray(), [2, 3])
   assert.deepEqual(copy.offset.toArray(), [0.4, 0.5])
+  assert.deepEqual([...copy.transform], [...texture.transform], 'placed alike')
   copy.repeat.set(7, 8)
   assert.deepEqual(texture.repeat.toArray(), [2, 3])
   assert.deepEqual([new Texture(null).width, new Texture(null).height], [0, 0])
