@@ -59,6 +59,25 @@ test('a ragdoll the level of detail let go of runs no reflex', async () => {
   assert.equal(visits() - off, 0, 'with its reflexes off, none: the demoted one runs none either')
 })
 
+test('a hit on a ragdoll at rest is answered in the step that takes it', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  // Its stagger off, the hit makes no part yield: the hit alone asks its reflexes again.
+  ragdoll.reflexes = { stagger: 0 }
+  const visits = world.jolt.raw.exports.jolt_reflex_visits as () => number
+  world.run(2)
+  ragdoll.mode = 'active'
+  world.run(120)
+  const resting = visits()
+  world.run(10)
+  assert.ok(ragdoll.settled, 'at rest')
+  assert.equal(visits() - resting, 0, 'at rest, its reflexes run not')
+  ragdoll.hit(ragdoll.part('chest').position, { x: 0, y: 0, z: -1 })
+  const hit = visits()
+  world.run(1)
+  assert.equal(visits() - hit, 1, 'the step that takes the hit runs its reflexes')
+})
+
 /** The digest of a fall with every reflex on, from a hard shove to its rest. */
 async function fallDigest() {
   const world = await ragdollWorld()
