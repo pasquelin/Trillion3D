@@ -13,9 +13,11 @@ import { createFrameCap, resetFrameCap, skipsDisplayFrame } from '../../frame/ca
 const HZ60 = 1000 / 60
 
 const canvas = { width: 200, height: 100, clientWidth: 100, clientHeight: 50 } as HTMLCanvasElement
-/** The world's guides, which its views hand a control on them. */
+/** The world's guides, which its views hand a control on them, and its camera. */
 const worldGuides = createGuideSet(),
-  guides = () => worldGuides
+  guides = () => worldGuides,
+  mainCamera = new Camera('perspective'),
+  camera = () => mainCamera
 
 /** A session whose engine makes views that record what they draw. */
 function session() {
@@ -50,13 +52,19 @@ function session() {
 const settle = () => new Promise((done) => setTimeout(done, 0))
 
 test('a view draws into a canvas or over a viewport, one of them', () => {
-  const views = createWorldViews({ canvas, pixelRatio: 1, invalidate: () => {}, guides })
+  const views = createWorldViews({ canvas, pixelRatio: 1, camera, invalidate: () => {}, guides })
   assert.throws(() => views.addView({}), { code: 'INVALID_VIEW' })
 })
 
 test('the main view’s rectangle is placed in the open session and in every one opened after', () => {
   let asked = 0
-  const views = createWorldViews({ canvas, pixelRatio: 1, invalidate: () => asked++, guides })
+  const views = createWorldViews({
+    canvas,
+    pixelRatio: 1,
+    camera,
+    invalidate: () => asked++,
+    guides,
+  })
   const rect = { x: 0, y: 0, width: 50, height: 25 }
   views.viewport = rect
   rect.x = 9
@@ -71,14 +79,20 @@ test('the main view’s rectangle is placed in the open session and in every one
 })
 
 test('a view hands the world’s guides to a control on it: a host of `controls.transform`', () => {
-  const views = createWorldViews({ canvas, pixelRatio: 1, invalidate: () => {}, guides })
+  const views = createWorldViews({ canvas, pixelRatio: 1, camera, invalidate: () => {}, guides })
   const view = views.addView({ viewport: { x: 0, y: 0, width: 50, height: 50 } })
   assert.equal(view.guides, worldGuides)
 })
 
 test('views are made in the open session, drawn after the main image, their metrics carried', async () => {
   let asked = 0
-  const views = createWorldViews({ canvas, pixelRatio: 1, invalidate: () => asked++, guides })
+  const views = createWorldViews({
+    canvas,
+    pixelRatio: 1,
+    camera,
+    invalidate: () => asked++,
+    guides,
+  })
   const left = views.addView({ viewport: { x: 0, y: 0, width: 50, height: 50 } })
   const right = views.addView({
     viewport: { x: 50, y: 0, width: 50, height: 50 },
@@ -112,7 +126,7 @@ test('views are made in the open session, drawn after the main image, their metr
 })
 
 test('a view capped below the world’s rate is left out of the frames it is not due in', async () => {
-  const views = createWorldViews({ canvas, pixelRatio: 1, invalidate: () => {}, guides })
+  const views = createWorldViews({ canvas, pixelRatio: 1, camera, invalidate: () => {}, guides })
   views.addView({ viewport: { x: 0, y: 0, width: 10, height: 10 }, maxFrameRate: 1 })
   const { made, world } = session()
   views.attach(world)
@@ -126,7 +140,7 @@ test('a view capped below the world’s rate is left out of the frames it is not
 })
 
 test('a view is capped by the rule of the main view’s cap: whole refreshes, 50 a second on 60 Hz is 30', async () => {
-  const views = createWorldViews({ canvas, pixelRatio: 1, invalidate: () => {}, guides })
+  const views = createWorldViews({ canvas, pixelRatio: 1, camera, invalidate: () => {}, guides })
   views.addView({ viewport: { x: 0, y: 0, width: 10, height: 10 }, maxFrameRate: 50 })
   const { made, world } = session()
   views.attach(world)

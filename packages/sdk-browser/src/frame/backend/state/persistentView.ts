@@ -59,6 +59,7 @@ export async function addWebgpuView(rt: WebgpuPagesRuntime, options: WebgpuViewO
   const scale = createViewScale(options.renderScale, rt.views.main.scale)
   const view = createWebgpuView(width, height, { role: VIEW_ROLE.pageView, scale, own: true })
   view.rect = at
+  view.ownsCanvas = !at
   view.gpu.temporalLevel = temporalAntialiasingLevel(options.temporalAntialiasing)
   const presenter = options.canvas
     ? createGpuPresenter(device, options.canvas)
@@ -110,15 +111,21 @@ export function placeMainView(rt: WebgpuPagesRuntime, rect: PresentRect | undefi
 }
 
 /** A view on a canvas of its own takes the size of its drawing buffer, `width × height`, from its
- *  next image, once that size rests while it moves (`../../prepare/displayMoving.ts`); one placed on
- *  the main canvas, `rect`. */
+ *  next image, once that size rests while it moves (`../../prepare/displayMoving.ts`) — or `rect` of
+ *  it, the rest cleared, for a camera that keeps its own shape; one placed on the main canvas,
+ *  `rect`, inside `frame` where its camera keeps its own shape (`WebgpuView.frame`). */
 export function resizeWebgpuView(
   view: WebgpuView,
   width: number,
   height: number,
   rect?: PresentRect,
+  frame?: PresentRect,
 ) {
-  if (rect && view.rect) view.rect = wholeRect(rect)
+  if (view.ownsCanvas) view.rect = rect && wholeRect(rect)
+  else if (rect && view.rect) {
+    view.rect = wholeRect(rect)
+    view.frame = frame && wholeRect(frame)
+  }
   view.viewport[0] = Math.max(1, Math.round(rect ? view.rect!.width : width))
   view.viewport[1] = Math.max(1, Math.round(rect ? view.rect!.height : height))
 }

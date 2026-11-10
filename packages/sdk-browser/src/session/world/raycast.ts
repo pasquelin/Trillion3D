@@ -19,7 +19,7 @@ import { rowMesh } from './models/placedRows.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { helperRoots } from './helperMark.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
-import { rectAspect } from './viewRect.ts'
+import { drawnRect, rectAspect } from './viewRect.ts'
 import { drawnView, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
 import type { ViewRect } from './views.ts'
 import {
@@ -61,12 +61,16 @@ export interface RaycastOptions {
   linePixels?: number
 }
 
+const drawn: ViewRect = { x: 0, y: 0, width: 0, height: 0 }
+
 /**
  * The world ray through a canvas point, as `camera` draws it: the point is read on the canvas's CSS
  * box, the picture's shape is the drawing buffer's the frame is drawn at. Through `viewport`, a
  * rectangle of the canvas a view is drawn over (`world.addView({ viewport })`, `world.viewport`),
  * the point is read in that rectangle and the picture is that view's, as three.js's
- * `TransformControls` reads its viewport: four views on one canvas each cast their own rays.
+ * `TransformControls` reads its viewport: four views on one canvas each cast their own rays. A
+ * camera that keeps its own shape (`Camera.constrainAspectRatio`) is read in its picture, inside
+ * the black bars (`drawnRect`), as Unreal deprojects in its constrained view rectangle.
  */
 export function canvasRay(
   camera: Camera,
@@ -75,17 +79,18 @@ export function canvasRay(
   out?: Ray,
   viewport?: ViewRect,
 ) {
-  const width = viewport ? viewport.width : canvas.clientWidth,
-    height = viewport ? viewport.height : canvas.clientHeight
+  const picture = drawnRect(canvas, viewport, camera, drawn)
+  const width = picture ? picture.width : canvas.clientWidth,
+    height = picture ? picture.height : canvas.clientHeight
   if (!(width > 0 && height > 0))
     throw new EngineError('RAYCAST_NO_VIEW', 'The canvas has no size to aim through', {
       width,
       height,
     })
-  const left = viewport?.x ?? 0,
-    top = viewport?.y ?? 0
+  const left = picture?.x ?? 0,
+    top = picture?.y ?? 0
   const [x, y] = [((at.x - left) / width) * 2 - 1, 1 - ((at.y - top) / height) * 2]
-  return camera.rayThrough(x, y, viewAspect(canvas, viewport), out)
+  return camera.rayThrough(x, y, viewAspect(canvas, picture), out)
 }
 
 /** The shape a view of `canvas` is drawn at, its width over its height: over `viewport`, a
@@ -94,20 +99,22 @@ export const viewAspect = (canvas: HTMLCanvasElement, viewport: ViewRect | undef
   viewport ? rectAspect(canvas, viewport) : drawnAspect(canvas)
 
 /** The cone `pixels` CSS pixels open around a ray through `camera`, over the view of `canvas` its
- *  `viewport` names or the whole canvas: in an orthographic view, a reach in world units the same
- *  at every distance; in a perspective one, a slope — world units a unit of the ray's way. */
+ *  `viewport` names or the whole canvas, at the camera's own shape inside either where it keeps one:
+ *  in an orthographic view, a reach in world units the same at every distance; in a perspective
+ *  one, a slope — world units a unit of the ray's way. */
 function pixelCone(
   camera: Camera,
   canvas: HTMLCanvasElement,
   viewport: ViewRect | undefined,
   pixels: number,
 ) {
-  const height = viewport ? viewport.height : canvas.clientHeight
+  const picture = drawnRect(canvas, viewport, camera, drawn)
+  const height = picture ? picture.height : canvas.clientHeight
   if (!(pixels > 0 && height > 0)) return { reach: 0, slope: 0 }
   // World units a CSS pixel spans: a perspective view's a unit ahead, an orthographic one's.
   if (camera.projection === 'perspective')
     return { reach: 0, slope: (pixels * 2 * perspectiveSlope(camera.fov, camera.zoom)) / height }
-  const box = drawnView(camera, viewAspect(canvas, viewport), camera.zoom)
+  const box = drawnView(camera, viewAspect(canvas, picture), camera.zoom)
   return { reach: (pixels * 2 * box[3]!) / height, slope: 0 }
 }
 

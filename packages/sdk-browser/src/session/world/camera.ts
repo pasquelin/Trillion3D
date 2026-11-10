@@ -3,7 +3,7 @@ import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
-import { rectAspect } from './viewRect.ts'
+import { drawnRect, rectAspect } from './viewRect.ts'
 import type { ViewRect } from './views.ts'
 import { createOrbitCameraControls } from '../../camera/controls/orbitControls.ts'
 import { createFlyCameraControls } from '../../camera/controls/flyControls.ts'
@@ -59,14 +59,18 @@ export function copyWorldCamera(camera: Camera, into: ViewCamera, aspect: number
   into.updateMatrixWorld()
 }
 
+const drawn: ViewRect = { x: 0, y: 0, width: 0, height: 0 }
+
 /** Puts a session's camera on the page's `camera()`, at the shape of `canvas` — of the rectangle of
- *  it the main view is drawn over (`viewport()`, `world.viewport`), where there is one —: before
- *  the session reads anything for its first frame, then before every frame. */
+ *  it the main view is drawn over (`viewport()`, `world.viewport`), where there is one, and of the
+ *  part of either at the camera's own shape where it keeps one (`drawnRect`) —: before the session
+ *  reads anything for its first frame, then before every frame. */
 export const followPageCamera =
   (camera: () => Camera, canvas: HTMLCanvasElement, viewport: () => ViewRect | undefined) =>
   (into: ViewCamera) => {
-    const rect = viewport()
-    copyWorldCamera(camera(), into, rect ? rectAspect(canvas, rect) : drawnAspect(canvas))
+    const page = camera(),
+      rect = drawnRect(canvas, viewport(), page, drawn)
+    copyWorldCamera(page, into, rect ? rectAspect(canvas, rect) : drawnAspect(canvas))
   }
 
 /** The controller a world drives its camera with, `none` for a page that poses it itself. */

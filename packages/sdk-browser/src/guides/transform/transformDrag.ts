@@ -7,6 +7,7 @@ import { canvasRay, type CanvasPoint } from '../../session/world/raycast.ts'
 import type { ViewRect } from '../../session/world/views.ts'
 import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
 import { viewAspect } from '../../session/world/raycast.ts'
+import { drawnRect } from '../../session/world/viewRect.ts'
 import type { PickView } from './transformPick.ts'
 import type { buildTransformHandles } from './transformHandles.ts'
 import type { createHandlePick } from './transformPick.ts'
@@ -56,10 +57,12 @@ const pointOf = (host: TransformHost, event: PointerEvent): CanvasPoint => {
 }
 
 /** Where the host's view lies on its canvas (`TransformHost.viewport`), read at each pointer event
- *  into a rectangle of the control's own — a view moved or resized is read at the next one —, and
- *  whether a point lies in it: the whole canvas when the host names none. */
+ *  into a rectangle of the control's own — a view moved or resized is read at the next one —, the
+ *  picture its camera draws in it (`drawnRect`: inside the black bars of a camera that keeps its
+ *  own shape), and whether a point lies in that picture: the whole canvas when the host names none. */
 function createViewArea(host: TransformHost) {
-  const rect: ViewRect = { x: 0, y: 0, width: 0, height: 0 }
+  const rect: ViewRect = { x: 0, y: 0, width: 0, height: 0 },
+    drawn: ViewRect = { x: 0, y: 0, width: 0, height: 0 }
   let framed = false
   return {
     /** The host's rectangle now, none for the whole canvas. */
@@ -73,9 +76,14 @@ function createViewArea(host: TransformHost) {
     get last() {
       return framed ? rect : undefined
     },
-    /** Whether `point` lies in the host's rectangle, read now. */
+    /** The picture the camera draws in the rectangle last read, none for the whole canvas. */
+    picture() {
+      return drawnRect(host.canvas, framed ? rect : undefined, host.camera, drawn)
+    },
+    /** Whether `point` lies in the picture of the host's rectangle, read now. */
     holds(point: CanvasPoint) {
-      const area = this.read()
+      this.read()
+      const area = this.picture()
       return (
         !area ||
         (point.x >= area.x &&
@@ -88,12 +96,12 @@ function createViewArea(host: TransformHost) {
 }
 
 /** The view the pointer at `point` is read in, as the pick measures pixels in it (`PickView`): the
- *  host's camera, its rectangle last read or the whole canvas, the point in it. One record a
- *  control, rewritten at each pick. */
+ *  host's camera, the picture it draws in its rectangle last read or the whole canvas, the point in
+ *  it. One record a control, rewritten at each pick. */
 function pickView(host: TransformHost, area: ReturnType<typeof createViewArea>) {
   const view: PickView = { camera: host.camera, aspect: 1, width: 0, height: 0, x: 0, y: 0 }
   return (point: CanvasPoint) => {
-    const rect = area.last,
+    const rect = area.picture(),
       { canvas } = host
     view.camera = host.camera
     view.aspect = viewAspect(canvas, rect)

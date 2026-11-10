@@ -85,7 +85,11 @@ the current values within the lens' limits and sets `fov` to the cropped film's 
 lens (a `fov` written sets the focal length that gives it). Its `depthOfField` pass, when it has one,
 takes the lens as Unreal's `UpdateCameraLens` hands it: aperture, widest aperture, blades, focus,
 sensor width and squeeze; `focusMethod` `'disable'` turns the pass off, `'doNotOverride'` leaves it.
-Without a constrained aspect ratio, the picture's height is the film's.
+Its `aspect` is the film's shape, as Unreal's `RecalcDerivedData` sets it: `cropAspectRatio` where
+above 0, else the film's width, desqueezed, over its height (`croppedAspectRatio`); and the picture
+keeps that shape by default (`constrainAspectRatio`, on, as Unreal's cine camera has it), black bars
+around it. `{ constrainAspectRatio: false }` lets the picture take the canvas's shape, its height the
+film's: a wider canvas shows more at the sides.
 
 `SEQUENCE_SCHEMA` and `CINE_CAMERA_SCHEMA` (`trillion3d/llm`) list every field with its kind, default,
 bounds and meaning, read from the tables the runtime plays by.

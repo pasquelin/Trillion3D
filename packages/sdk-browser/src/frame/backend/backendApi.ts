@@ -1,5 +1,6 @@
 import type { Engine, EngineContext } from '../../session/engine/types.ts'
 import type { ViewCamera } from '../../camera/world.ts'
+import type { PresentRect } from '../../gpu/core/presentAt.ts'
 import type { WebgpuPagesRuntime } from './runtime.ts'
 import { prepareWebgpuBackend } from '../prepare/prepare.ts'
 import { setWebgpuBounce } from '../prepare/bounce.ts'
@@ -194,8 +195,8 @@ async function addHostView(rt: WebgpuPagesRuntime, options: Parameters<Engine['a
   return {
     render: (camera: Parameters<typeof renderWebgpuView>[2], index: number) =>
       renderWebgpuView(rt, view, camera, index),
-    resize: (width: number, height: number, rect?: Parameters<typeof resizeWebgpuView>[3]) =>
-      resizeWebgpuView(view, width, height, rect),
+    resize: (width: number, height: number, rect?: PresentRect, frame?: PresentRect) =>
+      resizeWebgpuView(view, width, height, rect, frame),
     setRenderScale,
     setTemporalAntialiasing,
     release: () => removeWebgpuView(rt, view),

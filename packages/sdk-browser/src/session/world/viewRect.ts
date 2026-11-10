@@ -35,3 +35,77 @@ export function rectAspect(canvas: HTMLCanvasElement, rect: ViewRect) {
   const [width, height] = rectDrawnSize(canvas, rect, size)
   return width / height
 }
+
+/** What shapes the picture a camera draws: whether it keeps a shape of its own, and that shape. */
+export type ShapedCamera = { readonly constrainAspectRatio: boolean; readonly aspect: number }
+
+/**
+ * The part of `rect`, whole pixels, a picture of `aspect` (its width over its height) is drawn at,
+ * centred, the rest black bars, written into `into`: Unreal's `FViewport::CalculateViewExtents` —
+ * `rect` itself where the two shapes differ by 0.01 or less; else its whole width, bars above and
+ * below, for a wider picture, its whole height, bars at the sides, for a narrower one, the other
+ * side rounded, one pixel at least. An `aspect` that is no number above 0 shapes nothing.
+ */
+export function constrainedRect(rect: ViewRect, aspect: number, into: ViewRect) {
+  const { x, y, width, height } = rect
+  into.x = x
+  into.y = y
+  into.width = width
+  into.height = height
+  const difference = aspect - width / height
+  if (!(aspect > 0 && Math.abs(difference) > 0.01)) return into
+  if (difference > 0) {
+    into.height = Math.max(1, Math.round(width / aspect))
+    into.y = y + Math.round((height - into.height) / 2)
+  } else {
+    into.width = Math.max(1, Math.round(height * aspect))
+    into.x = x + Math.round((width - into.width) / 2)
+  }
+  return into
+}
+
+/** `rect` of `canvas` — none, the whole canvas —, in whole canvas pixels as the present places it,
+ *  one at least each way, written into `into`. */
+export function canvasPixels(
+  canvas: HTMLCanvasElement,
+  rect: ViewRect | undefined,
+  into: ViewRect,
+) {
+  if (rect) rectOnCanvas(canvas, rect, into)
+  else {
+    const drawn = drawingSize(canvas)
+    into.x = into.y = 0
+    into.width = drawn.width
+    into.height = drawn.height
+  }
+  into.x = Math.round(into.x)
+  into.y = Math.round(into.y)
+  into.width = Math.max(1, Math.round(into.width))
+  into.height = Math.max(1, Math.round(into.height))
+  return into
+}
+
+/**
+ * The rectangle of `canvas`, CSS pixels, a view over `rect` — none, the whole canvas — draws its
+ * picture at through `camera`: `rect` itself, unless the camera keeps its own shape
+ * (`Camera.constrainAspectRatio`), then the part of it at the camera's `aspect`, centred, in whole
+ * canvas pixels (`constrainedRect`), written into `into`. What the image is drawn at, and what a
+ * pointer and a ray are read in.
+ */
+export function drawnRect(
+  canvas: HTMLCanvasElement,
+  rect: ViewRect | undefined,
+  camera: ShapedCamera,
+  into: ViewRect,
+) {
+  if (!camera.constrainAspectRatio) return rect
+  const drawn = drawingSize(canvas)
+  const sx = drawn.width / Math.max(1, canvas.clientWidth),
+    sy = drawn.height / Math.max(1, canvas.clientHeight)
+  constrainedRect(canvasPixels(canvas, rect, into), camera.aspect, into)
+  into.x /= sx
+  into.y /= sy
+  into.width /= sx
+  into.height /= sy
+  return into
+}

@@ -67,6 +67,24 @@ test('the main view at a rectangle of its canvas presents its held image there, 
   assert.equal(passes[0]?.colors[0]?.loadOp, 'clear', 'a drawn image too: the canvas cleared first')
 })
 
+test('a view whose camera keeps its own shape presents its held image in its frame, or clears its own canvas', async (t) => {
+  const { rt, device, presenter } = await presented()
+  const at = { x: 1, y: 1, width: 2, height: 1 },
+    frame = { x: 1, y: 0, width: 2, height: 4 }
+  // The view drawn is another than the main one, which draws elsewhere.
+  const { views } = rt,
+    drawn = views.active
+  views.main = { ...drawn, gpu: rt.gpu }
+  Object.assign(drawn, { rect: at, frame, ownsCanvas: false })
+  const present = t.mock.method(presenter, 'present')
+  holdWebgpuFrame(rt, device)
+  const last = () => present.mock.calls.at(-1)?.arguments.slice(4)
+  assert.deepEqual(last(), [at, false, frame], 'on the main canvas, in its frame')
+  Object.assign(drawn, { frame: undefined, ownsCanvas: true })
+  holdWebgpuFrame(rt, device)
+  assert.deepEqual(last(), [at, true, undefined], 'on its own canvas, cleared around it')
+})
+
 test('S13: a held frame after a presented one encodes nothing, and submits nothing', async () => {
   const { rt, device, spent } = await presented()
   for (let i = 0; i < 3; i++) {

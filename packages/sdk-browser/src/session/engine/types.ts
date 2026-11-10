@@ -54,8 +54,9 @@ export interface EngineView {
   /** Draws the view from `camera`, after the frame's main image; `index` names it in its
    *  metrics. */
   render(camera: ViewCamera, index: number): ViewFrameMetrics
-  /** Its drawing buffer's size, canvas pixels; or its rectangle of the main canvas. */
-  resize(width: number, height: number, rect?: PresentRect): void
+  /** Its drawing buffer's size, canvas pixels; or its rectangle of the main canvas, inside `frame`
+   *  where its camera keeps its own shape — of its own canvas, the rest cleared, without `frame`. */
+  resize(width: number, height: number, rect?: PresentRect, frame?: PresentRect): void
   setRenderScale(scale: RenderScale | undefined): void
   setTemporalAntialiasing(level: TemporalAntialiasingLevel): void
   /** Leaves, its GPU resources released once the device answered what it asked. */

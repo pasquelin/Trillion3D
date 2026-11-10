@@ -90,3 +90,19 @@ test('a sequence animates the lens like any property; a clone keeps it', () => {
   assert.equal(copy.depthOfField, pass)
   near(copy.fov, lens.fov, 'the same lens')
 })
+
+test('the picture keeps the film’s shape by default, the crop’s where it names one', () => {
+  const lens = new CineCamera()
+  assert.equal(lens.constrainAspectRatio, true, 'Unreal’s cine camera constrains its aspect ratio')
+  near(lens.aspect, 23.76 / 13.365, 'its 16:9 film')
+  lens.squeezeFactor = 2
+  near(lens.aspect, (2 * 23.76) / 13.365, 'an anamorphic lens: desqueezed')
+  lens.cropAspectRatio = 2.39
+  near(lens.aspect, 2.39, 'the crop')
+  const { elements } = lens.projectionMatrix
+  near(elements[0], elements[5] / 2.39, 'the matrix too')
+  assert.equal(new CineCamera({ constrainAspectRatio: false }).constrainAspectRatio, false)
+  const copy = lens.clone()
+  assert.equal(copy.constrainAspectRatio, true)
+  near(copy.aspect, 2.39, 'a clone keeps the shape')
+})

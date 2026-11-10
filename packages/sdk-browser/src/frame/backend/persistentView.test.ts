@@ -16,6 +16,7 @@ import {
   placeMainView,
   removeWebgpuView,
   renderWebgpuView,
+  resizeWebgpuView,
 } from './state/persistentView.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import { families } from '../../session/host/families.ts'
@@ -190,6 +191,54 @@ test('the main view placed at a rectangle presents there from its next image, a 
   placeMainView(rt, undefined)
   assert.equal(rt.views.main.rect, undefined, 'the whole canvas again')
   assert.equal(breaks.mock.callCount(), 2)
+})
+
+test('a view whose camera keeps its own shape is drawn at its picture, inside its frame or its own canvas', async () => {
+  const { rt } = await drawnQuad()
+  const { view } = await addWebgpuView(rt, { rect: RECT })
+  assert.equal(view.ownsCanvas, false, 'placed on the main canvas')
+  resizeWebgpuView(view, 0, 0, { x: 8.4, y: 4, width: 8, height: 8 }, RECT)
+  assert.deepEqual(view.rect, { x: 8, y: 4, width: 8, height: 8 })
+  assert.deepEqual(view.frame, RECT, 'its bars fill the rest of its rectangle')
+  assert.deepEqual(view.viewport, [8, 8], 'drawn at its picture alone')
+  resizeWebgpuView(view, 0, 0, RECT)
+  assert.equal(view.frame, undefined, 'its camera keeps no shape: no bars')
+  // A view on a canvas of its own takes a rectangle of it, and gives it back.
+  view.ownsCanvas = true
+  resizeWebgpuView(view, 30, 10, { x: 5, y: 0, width: 20, height: 10 })
+  assert.deepEqual([view.rect, view.viewport], [{ x: 5, y: 0, width: 20, height: 10 }, [20, 10]])
+  resizeWebgpuView(view, 30, 10)
+  assert.deepEqual([view.rect, view.viewport], [undefined, [30, 10]], 'the whole canvas again')
+  await removeWebgpuView(rt, view)
+})
+
+test('a view presents its bars on the main canvas, and clears a canvas of its own around its picture', async () => {
+  const { rt } = await drawnQuad()
+  const { view } = await addWebgpuView(rt, { rect: RECT })
+  const presented: unknown[][] = []
+  view.gpu.presenter = {
+    present: (...args: unknown[]) => (presented.push(args.slice(4)), true),
+    forget() {},
+    holds: () => false,
+  } as unknown as typeof view.gpu.presenter
+  const picture = { x: 8, y: 4, width: 8, height: 8 }
+  resizeWebgpuView(view, 0, 0, picture, RECT)
+  for (let i = 0; i < 3 && !presented.length; i++) {
+    renderWebgpuView(rt, view, camera(), 0)
+    await flushWebgpuPages(rt)
+  }
+  assert.deepEqual(presented.at(-1), [picture, false, RECT], 'its frame filled, the canvas kept')
+  resizeWebgpuView(view, 0, 0, RECT)
+  view.ownsCanvas = true
+  resizeWebgpuView(view, 30, 10, picture)
+  presented.length = 0
+  for (let i = 0; i < 3 && !presented.length; i++) {
+    renderWebgpuView(rt, view, camera(), 0)
+    await flushWebgpuPages(rt)
+  }
+  assert.deepEqual(presented.at(-1), [picture, true, undefined], 'its own canvas cleared around it')
+  view.gpu.presenter = undefined
+  await removeWebgpuView(rt, view)
 })
 
 test('each view keeps the change of the guides it last drew: one drawing them holds no other on it', async () => {

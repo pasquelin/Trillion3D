@@ -212,3 +212,16 @@ test('the view target undoes the camera’s whole pose: its position, its turn a
   eye.setViewTarget([1, 2, 1])
   near(eye.viewTarget.toArray(), [1, 0, 0], 'a stretched camera measures in its own units')
 })
+
+test('a camera keeps no shape of its own until asked; a write redraws, a clone keeps it', () => {
+  const eye = camera.perspective({ aspect: 2.39 })
+  assert.equal(eye.constrainAspectRatio, false)
+  assert.equal(camera.perspective({ constrainAspectRatio: true }).constrainAspectRatio, true)
+  let posed = 0
+  eye._link = { pose: () => posed++ } as unknown as typeof eye._link
+  eye.constrainAspectRatio = true
+  assert.equal(posed, 1, 'its view drawn again')
+  const copy = eye.clone()
+  assert.equal(copy.constrainAspectRatio, true)
+  assert.equal(copy.aspect, 2.39)
+})

@@ -119,9 +119,11 @@ export function createGpuPresenter(device: GPUDevice, canvas: HTMLCanvasElement)
 
 /** What presents an image on `hold`'s canvas with `program`: over the whole canvas, sized to it;
  *  at `at`, a persistent view's rectangle of the canvas, which keeps its size and what else it
- *  shows this frame — or the canvas's own view's (`owns`, the main view at `world.viewport`),
- *  which takes the canvas this frame at the size it is asked, clears it and places its image, the
- *  views placed after it drawn over the rest. Whether it presented. */
+ *  shows this frame, inside `frame` filled black where its camera keeps its own shape — or the
+ *  canvas's own view's (`owns`, the main view at `world.viewport` or a view's on a canvas of its
+ *  own whose camera keeps its own shape), which takes the canvas this frame at the size it is
+ *  asked, clears it and places its image, the views placed after it drawn over the rest. Whether
+ *  it presented. */
 const presentOn =
   (
     canvas: HTMLCanvasElement,
@@ -136,6 +138,7 @@ const presentOn =
     height: number,
     at?: PresentRect,
     owns = false,
+    frame?: PresentRect,
   ) => {
     if (at && owns) {
       const asked = drawingSize(canvas)
@@ -149,7 +152,8 @@ const presentOn =
       hold.forget()
       if (!hold.configured) return false
       const current = context.getCurrentTexture()
-      if (current === hold.shown) program.at(encoder, current.createView(), image, at, canvas)
+      if (current === hold.shown)
+        program.at(encoder, current.createView(), image, at, canvas, false, frame)
       return true
     }
     // The canvas holds the image once drawn only: a program not compiled leaves it to the next frame.

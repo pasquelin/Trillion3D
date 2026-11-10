@@ -9,7 +9,6 @@ import {
   type TemporalAntialiasingOption,
 } from '../../../../sdk-core/src/contracts/materialOptions.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
-import { devicePixels, pixelRatioOf } from '../engine/common.ts'
 import { capSkips } from '../../frame/cadence.ts'
 import { frameStart } from '../../frame/scheduling.ts'
 import { SECOND_MS } from '../../frame/scale/scaleTargets.ts'
@@ -20,7 +19,8 @@ import { resolveWorldTarget, type WorldTarget } from './target.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { drawingSize } from '../../gpu/core/drawingSize.ts'
 import type { Guides } from '../../guides/guideSet.ts'
-import { rectDrawnSize, rectOnCanvas } from './viewRect.ts'
+import { drawnRect } from './viewRect.ts'
+import { measureView, sameRect, shapeOf } from './viewShape.ts'
 
 /** A rectangle of the world's canvas, CSS pixels from its top left. */
 export interface ViewRect {
@@ -59,13 +59,15 @@ export interface ViewFrameInfo {
   metrics: ViewFrameMetrics
 }
 
-/** What the world's views read of it: its canvas, its pixel ratio option, a frame asked, and its
- *  guides (`world.guides`), which a control on a view draws its handles with. */
+/** What the world's views read of it: its canvas, its pixel ratio option, a frame asked, its
+ *  guides (`world.guides`), which a control on a view draws its handles with, and its camera, whose
+ *  shape places its main view (`Camera.constrainAspectRatio`). */
 type WorldOfViews = {
   canvas: HTMLCanvasElement
   pixelRatio: number | undefined
   invalidate: () => void
   guides: () => Guides
+  camera: () => Camera
 }
 
 /** One view's state across the world's sessions: the page's settings, and the engine's view in the
@@ -86,6 +88,10 @@ type ViewRecord = {
   measuredOver: [number, number]
   /** The display frame it was last drawn at, ms; `-Infinity` before. */
   drawnAt: number
+  /** The shape its camera kept at its last measure (`shapeOf`), and whether its own canvas's size
+   *  is asked (`viewShape.ts`). */
+  shapedAt: number
+  asksSize: boolean
   hooks: Set<(info: ViewFrameInfo) => void>
   info: ViewFrameInfo | undefined
   observer: ResizeObserver | undefined
@@ -109,27 +115,24 @@ type ViewsState = {
   /** The rectangle of the world's canvas its main view is drawn over (`world.viewport`), CSS
    *  pixels; none for the whole canvas. */
   main: ViewRect | undefined
+  /** Where the main view's picture was last placed in the open session (`placeMain`), and the
+   *  rectangle its camera's shape is worked out in (`drawnRect`). */
+  placed: ViewRect | undefined
+  drawnMain: ViewRect
 }
 
-/** The view's drawing buffer, canvas pixels — its own canvas's CSS box at the ratio, or its
- *  rectangle of the world's canvas at that canvas's own scale —, handed to its engine view;
- *  returns the rectangle, for a view over a viewport. */
-function measure({ world }: ViewsState, record: ViewRecord) {
-  if (!record.viewport) {
-    const r = pixelRatioOf(world, world.canvas.ownerDocument?.defaultView)
-    record.size[0] = Math.max(1, devicePixels(record.canvas.clientWidth, r))
-    record.size[1] = Math.max(1, devicePixels(record.canvas.clientHeight, r))
-    record.handle?.resize(...record.size)
-    return undefined
-  }
-  const { canvas } = world,
-    drawn = drawingSize(canvas)
-  record.measuredOver[0] = drawn.width
-  record.measuredOver[1] = drawn.height
-  const rect = rectOnCanvas(canvas, record.viewport, { x: 0, y: 0, width: 0, height: 0 })
-  rectDrawnSize(canvas, record.viewport, record.size)
-  record.handle?.resize(record.size[0], record.size[1], rect)
-  return rect
+/** The view's picture measured and handed to its engine view (`measureView`). */
+const measure = ({ world }: ViewsState, record: ViewRecord) => measureView(world, record)
+
+/** The main view placed in the open session where its picture is drawn now: `world.viewport`, at
+ *  the world camera's own shape inside it, or inside the canvas, where the camera keeps one
+ *  (`drawnRect`); nothing asked while that place stands. */
+function placeMain(state: ViewsState) {
+  const { world } = state
+  const rect = drawnRect(world.canvas, state.main, world.camera(), state.drawnMain)
+  if (sameRect(rect, state.placed)) return
+  state.placed = rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+  state.explorer?.placeMain(state.placed)
 }
 
 /** The engine's view of `record` in `session`, once made: drawn from the next frame. */
@@ -179,6 +182,8 @@ function newViewRecord({ world, adopt }: ViewsState, options: ViewOptions): View
     host: undefined,
     size: [1, 1],
     measuredOver: [0, 0],
+    shapedAt: Number.NaN,
+    asksSize: false,
     drawnAt: -Infinity,
     hooks: new Set(),
     info: undefined,
@@ -311,8 +316,13 @@ function drawDue(state: ViewsState, refreshMs: number | null) {
     const record = records[index]
     if (!record.handle || !record.host || !due(record, now, refreshMs)) continue
     // A view over a rectangle of the world's canvas follows that canvas's size, which no observer
-    // of its own watches: measured again before it is drawn once that size moved.
-    if (record.viewport && resized((over ??= drawingSize(state.world.canvas)), record.measuredOver))
+    // of its own watches: measured again before it is drawn once that size moved; so is a view
+    // whose camera keeps another shape (`shapeOf`).
+    if (
+      (record.viewport &&
+        resized((over ??= drawingSize(state.world.canvas)), record.measuredOver)) ||
+      !Object.is(shapeOf(record.camera), record.shapedAt)
+    )
       measure(state, record)
     copyWorldCamera(record.camera, record.host, record.size[0] / record.size[1])
     const metrics = record.handle.render(record.host, index)
@@ -343,6 +353,8 @@ export function createWorldViews(world: WorldOfViews) {
     drawn: [],
     drawnRecords: [],
     main: undefined,
+    placed: undefined,
+    drawnMain: { x: 0, y: 0, width: 0, height: 0 },
   }
   const { records, drawn, drawnRecords } = state
   return {
@@ -361,14 +373,18 @@ export function createWorldViews(world: WorldOfViews) {
     },
     set viewport(rect: ViewRect | undefined) {
       state.main = rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-      state.explorer?.placeMain(state.main)
+      placeMain(state)
       world.invalidate()
     },
+    /** Before each frame: the main view placed where its picture is drawn now, its camera's shape
+     *  followed (`placeMain`). */
+    follow: () => placeMain(state),
     /** `session` opened: the main view is placed in it, every view is made in it, drawn once
      *  made; a session that closed takes its views with it. */
     attach(session: MeasuredWorld | null) {
       state.explorer = session
-      if (session && state.main) session.placeMain(state.main)
+      state.placed = undefined
+      placeMain(state)
       for (const record of records) {
         record.handle = undefined
         if (session) void opening(state, record, session)
