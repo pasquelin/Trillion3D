@@ -46,7 +46,7 @@ const SLOPES: [number, number][] = [
   [-0.19, 0.07],
 ]
 /** Receivers a map a frame. */
-const RECEIVERS = 400
+const RECEIVERS = 500
 const MAPS = [SUN, SUN + 1, LOCAL]
 
 type Tally = { windows: number; lit: number; umbra: number; wrong: number; apart: number }
@@ -126,9 +126,9 @@ test('whenever the edge test answers a window, its answer is the sixteen taps’
     )
     assert.equal(t.apart, 0, `map ${map}: ${t.apart} windows left to the taps read otherwise`)
   }
-  // The test answers, lit and in umbra, on the sun's levels: it is not proved by never answering.
-  for (const map of [SUN, SUN + 1]) {
-    assert.ok(tallies[map]!.lit > 200, `map ${map}: ${JSON.stringify(tallies[map])}`)
-    assert.ok(tallies[map]!.umbra > 200, `map ${map}: ${JSON.stringify(tallies[map])}`)
+  // The test answers, lit and in umbra, on the sun's levels and the local map: it is not proved by never answering.
+  for (const map of MAPS) {
+    assert.ok(tallies[map]!.lit > 150, `map ${map}: ${JSON.stringify(tallies[map])}`)
+    assert.ok(tallies[map]!.umbra > 150, `map ${map}: ${JSON.stringify(tallies[map])}`)
   }
 })

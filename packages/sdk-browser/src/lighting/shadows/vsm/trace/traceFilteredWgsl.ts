@@ -123,10 +123,10 @@ const TAPS_TEXT = /* wgsl */ `
  }
  return r;`
 
-/** The taps behind the edge test (`vsmPcfEdge`), on a suns' map (`ray.clipmap`); `flip` swaps its answers. */
+/** The taps behind the edge test (`vsmPcfEdge`), a sun's level or a local map's mip through its own pages; `flip` swaps
+ *  its answers. */
 const edgeTapsText = (flip: boolean) => /* wgsl */ `
- var edge=VSM_PCF_TAPS;
- if((*ray).clipmap){edge=vsmPcfEdge(ray,h,point,slope,position,size,halfClimb,umbra);}${
+ var edge=vsmPcfEdge(ray,h,point,slope,position,size,halfClimb,umbra);${
    flip ? '\n edge=select(edge,VSM_PCF_LIT+VSM_PCF_UMBRA-edge,edge!=VSM_PCF_TAPS);' : ''
  }
  // Every texel compares lit: nothing is blocked, and a texel's weight says that the window held one.
@@ -154,33 +154,19 @@ const edgeTapsText = (flip: boolean) => /* wgsl */ `
  }
  return r;`
 
-/** The sun's and a local light's filtered reads, sampling the pages of `pool`; `visualize` as the ray's (`vsmTraceRayWgsl`);
- *  with `edge`, the host binds the pool's edge bounds and the window takes the edge test (`vsmPcfEdge`). */
-export const vsmTraceFilteredWgsl = (pool: WgslDecl, visualize = false, edge = false) => {
-  const mode = edge ? VSM_EDGE_PROOF.mode : 'taps'
-  const tested = mode !== 'taps'
-  return wgslBlock(
-    `vsmTraceFilteredWgsl(${visualize ? 'visualize, ' : ''}${mode})`,
-    [
-      VSM_TRACE_RESULT_WGSL,
-      vsmTraceMapWgsl(pool),
-      vsmLocalMipAt,
-      vsmLocalReceiverWgsl(pool),
-      vsmTraceRayWgsl(pool, visualize),
-      VSM_ORTHO_OCCLUDER_WGSL,
-      perspectiveDivide,
-      NO_INDEX,
-      ...(tested ? [VSM_EDGE_BOUNDS_WGSL] : []),
-    ],
-    /* wgsl */ `${tested ? EDGE_TEST_TEXT : ''}
+/** The window (`vsmPcfWindow`) of the sixteen taps, behind the edge test unless `mode` is `'taps'`; `visualize` as the ray's. */
+const windowText = (visualize: boolean, mode: (typeof VSM_EDGE_PROOF)['mode']) => /* wgsl */ `
 /** The 4 by 4 window around \`point\` (UV and depth) of map \`h\` read through \`ray\` (its kind, mip and kept page set): the
  *  blocked weight (x), that weight times the stored depths (y), and the weight of the texels of it that are mapped (z), 9 where all are: a texel of no page is no light, and a window that holds less than one texel's weight says little of the shadow.
  *  \`umbra\`: the caller reads the share alone, never the occluder's distance (y), which a window the edge test finds
  *  blocked everywhere leaves at 0. */
 fn vsmPcfWindow(ray:ptr<function,VsmRay>,h:VsmHandle,point:vec3f,slope:vec2f,umbra:bool)->vec3f{${visualize ? '\n vsmSeen.map=NO_INDEX;' : ''}
-${WINDOW_PRELUDE}${tested ? edgeTapsText(mode === 'flip') : TAPS_TEXT}
+${WINDOW_PRELUDE}${mode === 'taps' ? TAPS_TEXT : edgeTapsText(mode === 'flip')}
 }
-/** A sun's filtered read: the level that maps its receiver (\`m.handle\`) around \`startInMap\`, the receiver moved along the
+`
+
+/** The sun's and a local light's filtered reads through the window. */
+const READS_TEXT = /* wgsl */ `/** A sun's filtered read: the level that maps its receiver (\`m.handle\`) around \`startInMap\`, the receiver moved along the
  *  light by its screen segment, under the plane of \`normal\`. The page its level was read at (\`m.page\`) is kept for the window.
  *  \`shareAlone\`: the caller reads the share alone (\`vsmPcfWindow\`'s \`umbra\`). */
 fn vsmSunFiltered(m:VsmLightMap,startInMap:vec3f,normal:vec3f,shareAlone:bool)->VsmTraceResult{
@@ -228,6 +214,26 @@ fn vsmLocalFiltered(m:VsmLightMap,rayStart:f32,normal:vec3f,sceneDepth:f32,share
  if(w.x>0.0){result.occluderDistance=vsmLocalOccluderDistance(pd.lightViewToClip,w.y/w.x,uvz.z,length(m.pInMap));}
  return result;
 }
-`,
+`
+
+/** The sun's and a local light's filtered reads, sampling the pages of `pool`; `visualize` as the ray's (`vsmTraceRayWgsl`);
+ *  with `edge`, the host binds the pool's edge bounds and the window takes the edge test (`vsmPcfEdge`). */
+export const vsmTraceFilteredWgsl = (pool: WgslDecl, visualize = false, edge = false) => {
+  const mode = edge ? VSM_EDGE_PROOF.mode : 'taps'
+  const tested = mode !== 'taps'
+  return wgslBlock(
+    `vsmTraceFilteredWgsl(${visualize ? 'visualize, ' : ''}${mode})`,
+    [
+      VSM_TRACE_RESULT_WGSL,
+      vsmTraceMapWgsl(pool),
+      vsmLocalMipAt,
+      vsmLocalReceiverWgsl(pool),
+      vsmTraceRayWgsl(pool, visualize),
+      VSM_ORTHO_OCCLUDER_WGSL,
+      perspectiveDivide,
+      NO_INDEX,
+      ...(tested ? [VSM_EDGE_BOUNDS_WGSL] : []),
+    ],
+    `${tested ? EDGE_TEST_TEXT : ''}${windowText(visualize, mode)}${READS_TEXT}`,
   )
 }

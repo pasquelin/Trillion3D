@@ -13,7 +13,7 @@ import { vsmPhysicalPageKernels } from '../physicalPagesWgsl.ts'
 
 export const LAYOUT = vsmLayout({ coverMode: 'suns', fullMapCapacity: 127, sunMapCapacity: 35 })
 const KERNELS = vsmPhysicalPageKernels(LAYOUT)
-export const K = wgslConstants(KERNELS.edgeBuild.code)
+const K = wgslConstants(KERNELS.edgeBuild.code)
 const PAGE = K.VSM_PAGE_TEXELS
 const VSM = {
   poolPages: LAYOUT.poolPages,
@@ -74,10 +74,21 @@ for (const [key, coarser] of FALLBACKS)
     ),
   )
 
-/** What a tile of 4×4 texels holds: the receivers' surface, an occluder over it, nothing drawn, an edge
- *  between the two, the surface within a few lifts, and a dynamic occluder over the surface (slice 0 alone). */
-const TILES = ['surface', 'occluder', 'hole', 'edge', 'near', 'dynamic'] as const
+/** What a tile of 4×4 texels holds in the static layer: the receivers' surface, an occluder over it, nothing drawn, an
+ *  edge between the two, the surface within a few lifts, a flat caster at the surface's depth at the tile's middle; and
+ *  in the dynamic one, which slice 0 alone holds: nothing, an occluder over the surface, or one over some texels. */
+const STILL = ['surface', 'occluder', 'hole', 'edge', 'near', 'flat', 'flat'] as const
+const MOVING = ['none', 'none', 'none', 'none', 'caster', 'part'] as const
 const OCCLUDER = 0.01
+
+/** A kind of `kinds` a 16×16 texels, a tile in five of another: tiles alike, as a scene's are, and edges between them. */
+function tileKinds<T>(kinds: readonly T[], random: Random) {
+  const kind = () => kinds[Math.floor(random() * kinds.length)]!
+  const blocks = Array.from({ length: (PAGE / 16) ** 2 }, kind)
+  return Array.from({ length: (PAGE / 4) ** 2 }, (_, t) =>
+    random() < 0.2 ? kind() : blocks[((t >> 7) << 3) + ((t & 31) >> 2)]!,
+  )
+}
 
 /** A world of the receivers' plane of `slope` (depth over UV) through 0.5 at the origin, its content drawn by `random`. */
 export function edgeWorld(seed: number, slope: readonly [number, number]) {
@@ -87,37 +98,38 @@ export function edgeWorld(seed: number, slope: readonly [number, number]) {
   const lift = (size: number) => (0.5 * (Math.abs(slope[0]) + Math.abs(slope[1]))) / size
   const pages = MAPPED.map(([, mip, kx, ky]) => {
     const size = K.VSM_LEVEL0_TEXELS >> mip
-    // A kind a 16×16 texels, a tile in five of another: tiles alike, as a scene's are, and edges between them.
-    const kind = () => TILES[Math.floor(random() * TILES.length)]!
-    const blocks = Array.from({ length: (PAGE / 16) ** 2 }, kind)
-    const kinds = Array.from({ length: (PAGE / 4) ** 2 }, (_, t) =>
-      random() < 0.2 ? kind() : blocks[((t >> 7) << 3) + ((t & 31) >> 2)]!,
-    )
-    const at = (x: number, y: number) => ({
-      kind: kinds[(y >> 2) * (PAGE / 4) + (x >> 2)]!,
-      plane: surface((kx * PAGE + x + 0.5) / size, (ky * PAGE + y + 0.5) / size),
+    const plane = (x: number, y: number) =>
+      surface((kx * PAGE + x + 0.5) / size, (ky * PAGE + y + 0.5) / size)
+    return {
+      still: tileKinds(STILL, random),
+      moving: tileKinds(MOVING, random),
+      plane,
       h: lift(size),
-    })
-    return { at, slices: [new Float32Array(PAGE * PAGE), new Float32Array(PAGE * PAGE)] }
+      slices: [new Float32Array(PAGE * PAGE), new Float32Array(PAGE * PAGE)],
+    }
   })
-  /** Each page's slices drawn again, the dynamic casters of the pages `redrawn` (all at first) moved. */
+  /** The slices of the pages `redrawn`: the static layer as it is, the dynamic one over it. */
   const draw = (redrawn: (index: number) => boolean) =>
     pages.forEach((page, index) => {
       if (!redrawn(index)) return
       for (let y = 0; y < PAGE; y++)
         for (let x = 0; x < PAGE; x++) {
-          const { kind, plane, h } = page.at(x, y)
-          const near = plane + (random() - 0.5) * 6 * h
-          const values: Record<(typeof TILES)[number], [number, number]> = {
-            surface: [plane, plane],
-            occluder: [plane + OCCLUDER, plane + OCCLUDER],
-            hole: [0, 0],
-            edge: random() < 0.5 ? [plane, plane] : [plane + OCCLUDER, plane + OCCLUDER],
-            near: [near, near],
-            dynamic: [random() < 0.5 ? plane + OCCLUDER : plane, plane],
-          }
-          const [dynamic, still] = values[kind]
-          page.slices[0]![y * PAGE + x] = Math.max(dynamic, still)
+          const tile = (y >> 2) * (PAGE / 4) + (x >> 2)
+          const plane = page.plane(x, y)
+          const still = {
+            surface: plane,
+            occluder: plane + OCCLUDER,
+            hole: 0,
+            edge: (x * 7 + y * 3) % 5 < 2 ? plane + OCCLUDER : plane,
+            near: plane + (((x * 13 + y * 7) % 11) / 10 - 0.5) * 6 * page.h,
+            flat: page.plane((x & ~3) + 1.5, (y & ~3) + 1.5),
+          }[page.still[tile]!]
+          const moving = {
+            none: 0,
+            caster: plane + OCCLUDER,
+            part: random() < 0.5 ? plane + OCCLUDER : 0,
+          }[page.moving[tile]!]
+          page.slices[0]![y * PAGE + x] = Math.max(still, moving)
           page.slices[1]![y * PAGE + x] = still
         }
     })
@@ -166,10 +178,12 @@ export function edgeWorld(seed: number, slope: readonly [number, number]) {
   /** A frame that moves the dynamic casters of a third of the pages: their slice 0 drawn again, their bounds rebuilt. */
   const moveCasters = () => {
     const moved = pages.map(() => random() < 1 / 3)
+    pages.forEach((page, index) => {
+      if (moved[index]) page.moving = tileKinds(MOVING, random)
+    })
     draw((index) => moved[index]!)
     build((index) => (moved[index] ? W | D : W))
   }
-  const plane = { slope: [...slope] }
   const scope = {
     ...K,
     vsm: VSM,
@@ -180,7 +194,7 @@ export function edgeWorld(seed: number, slope: readonly [number, number]) {
     vsmTableWord: (cell: { tableXY: Key }) => TABLE.get(name(cell.tableXY)) ?? 0,
     vsmPoolLoad: word,
     vsmEdgeBoundsLoad: (i: number) => bounds.get(i) ?? 0,
-    vsmDepthGradientUv: () => plane.slope,
+    vsmDepthGradientUv: () => slope,
   }
   return { scope, moveCasters, surface, lift }
 }
@@ -203,6 +217,6 @@ export function receiverOn(world: ReturnType<typeof edgeWorld>, map: number, ran
   }
   const [u, v] = [axis(2), axis(3)]
   const h = world.lift(size)
-  const lift = random() < 0.7 ? (random() - 0.5) * 6 * h : (random() - 0.5) * 2 * OCCLUDER
+  const lift = random() < 0.5 ? (random() - 0.5) * 4 * h : (random() - 0.5) * 2 * OCCLUDER
   return { u, v, z: world.surface(u, v) + lift, mip }
 }
