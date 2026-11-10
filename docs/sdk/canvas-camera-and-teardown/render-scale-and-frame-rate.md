@@ -57,3 +57,11 @@ the scene moves. The loop draws every whole number of refreshes, the fastest rat
 cap (12: every 5th refresh at 60 Hz, every 10th at 120 Hz), so each image shows equally long;
 refreshes between draw and count nothing, and `'auto'` render scale fits each image to the time the
 cap gives. A write applies from next frame; a multi-world page caps out-of-focus worlds.
+
+The frames' cost spaces them too, past the cap (`framePace.ts`, the reference's Swappy automatic
+swap interval): when more than a tenth of two seconds of frames come late, the loop draws on every
+n-th refresh, n the fewest the frames' mean cost — the larger of the image's GPU time and the
+engine's CPU time, plus 1 ms — fits, one more than before at least; two seconds none late, the cost
+a refresh and 1 ms under the interval, it goes back. A scene the GPU draws in 22 ms at 120 Hz is
+drawn on every third refresh, never one, then three apart. `'auto'` render scale, while it can lower
+its cost, fits the cap's interval itself and is never paced; without GPU timestamps nothing is.

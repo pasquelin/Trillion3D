@@ -87,6 +87,17 @@ test('the automatic render scale times its own images alone: nothing filed, no o
   assert.equal(f.passDescriptors.at(-1)!.timestampWrites, undefined, 'the outside pass untimed')
 })
 
+test('a fixed render scale samples for the frame pace while it wants the frames’ cost, else none', () => {
+  const { rt } = timedSession()
+  const stats = () => rt.timing.gpuTiming!.stats().sampleEveryFrames
+  const scale = rt.views.main.scale as { pacing?: boolean }
+  assert.equal(stats(), NEVER, 'a loop on time times nothing')
+  scale.pacing = true
+  assert.equal(stats(), READER_EVERY, 'late frames, or a pace: one image in twelve')
+  scale.pacing = false
+  assert.equal(stats(), NEVER)
+})
+
 test('the timers sample at the smallest cadence asked: the readers, the stage profile, debug mode', () => {
   const { rt, time } = timedSession()
   const cadence = rt.timing.cadence!

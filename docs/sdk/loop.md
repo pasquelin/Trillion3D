@@ -1,7 +1,11 @@
 # Loop
 
-The world draws a frame on every display tick while the page shows. Only a hidden page and
-`maxFrameRate` space the frames. `onFrame` is the per-frame hook.
+The world draws a frame on every display tick while the page shows. A hidden page, `maxFrameRate`
+and the frames' own cost space them: a scene the device cannot draw on every tick is drawn on every
+second, third… one, each image shown as long — two seconds of frames more than a tenth late slow it
+to the ticks the frames' cost fits, two seconds none late with a refresh to spare bring it back
+(the reference's frame pacer, Swappy's automatic swap interval). An `'auto'` render scale that can
+still lower its cost fits it to the tick first. `onFrame` is the per-frame hook.
 
 ```js
 // 1. The world leads; you give it work per frame.
@@ -21,9 +25,10 @@ tick()
 ```
 
 `metrics.gpuFrameMs` is the GPU time of the last image the device timed: the device times an image
-only for a reader (the automatic render scale, `world.diagnostic.time`, the stage profile, a
-listened channel, a trace, debug mode; [Diagnostics and timing](../engine/diagnostics-and-timing.md)),
-so at a fixed render scale with none it stays `null`, as every `gpu*` field. `metrics.gpuTimer`
+only for a reader (the automatic render scale, the frame pace while frames come late or it spaces
+them, `world.diagnostic.time`, the stage profile, a listened channel, a trace, debug mode;
+[Diagnostics and timing](../engine/diagnostics-and-timing.md)), so at a fixed render scale on time
+with none it stays `null`, as every `gpu*` field. `metrics.gpuTimer`
 (`null` before the timer is prepared):
 
 - `supported`; `sampleEveryFrames` (`Infinity` while nothing asks); `sampledFrames`,

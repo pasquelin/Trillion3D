@@ -1,4 +1,5 @@
-import { frameTimeBudget, resetFrameCap, type FrameCap } from '../cadence.ts'
+import { frameTimeBudget, resetFrameCap, spans, type FrameCap } from '../cadence.ts'
+import { paceCost, paceFrame, resetPace } from '../framePace.ts'
 import { samePeriod, type createRefreshClock } from '../refreshClock.ts'
 import { displayMoved, HISTORY } from './scaleTargets.ts'
 import type { createScaleMemory } from './scaleMemory.ts'
@@ -21,7 +22,8 @@ export interface ScaleParts {
  * and forgets the dynamic resolution's history. A timer silent for `HISTORY` images is none: the
  * dynamic resolution has nothing to record, its history forgotten and its fraction back to 1 —
  * the frame drawn at the bounds' maximum, since without a cost to fit there is no reason to draw
- * below it.
+ * below it —, and the pace back at every refresh. A frame drawn on a known refresh is one of the
+ * pace's (`paceDrawn`).
  */
 export function tickScale(p: ScaleParts, now: number, timed: boolean) {
   const { w, refresh, cap } = p,
@@ -38,18 +40,32 @@ export function tickScale(p: ScaleParts, now: number, timed: boolean) {
     forgetHistory(w)
   }
   const gpu = timed && w.images - w.timedAt < HISTORY
-  if (w.timed && !gpu) forgetHistory(w)
+  if (w.timed && !gpu) {
+    forgetHistory(w)
+    resetPace(cap.pace)
+  }
   w.timed = gpu
   // A display frame began: another call in the same frame (gap 0) moves nothing.
   if (!(refresh.gap > 0)) return
   w.holding = false
+  if (refresh.settled) paceDrawn(p, now, period)
   cap.drawnAt = now
+}
+
+/** A frame drawn at `now` on a refresh of `period` ms, one of the pace's where the pace is the
+ *  loop's to set: a scale the dynamic resolution can still lower is fitted to the cap's interval by
+ *  it, the pace at every refresh meanwhile; a fixed scale, or one at its least, is not. */
+function paceDrawn(p: ScaleParts, now: number, period: number) {
+  const { w, cap, refresh } = p
+  if (w.bounds.auto && Math.min(w.s, w.max) > w.bounds.min) resetPace(cap.pace)
+  else paceFrame(cap.pace, now, refresh.gap, period, spans(cap))
 }
 
 /**
  * The GPU busy time of an image drawn at `scale`, `gpuMs`, null where the timer read none, and the
  * time of its visibility passes, `edgeMs`, and of its shadow raster's, `vsmMs` (`NO_TIMING` where
- * none): one frame of the history, then the fractions refreshed (`dynamicResolution.ts`). An image not drawn at the controller's scale
+ * none): a cost of the pace's, whatever the scale (`paceCost`), and one frame of the history, then
+ * the fractions refreshed (`dynamicResolution.ts`). An image not drawn at the controller's scale
  * (`steered`), or of a scale that is fixed or a timer silent, is recorded by none. The budget is the
  * page's (`dynamicResolutionFrameTimeBudgetMs`), the frame cap's interval where it names none, less
  * what a frame must take to be over it.
@@ -65,6 +81,7 @@ export function observeFrame(
   const { w, refresh, cap } = p
   if (gpuMs === null) return
   w.timedAt = w.images
+  paceCost(cap.pace, cap.drawnAt, gpuMs, w.cpuMs)
   if (!steered || !w.bounds.auto || !w.timed || !(scale > 0)) return
   recordFrame(w.dynamic, w, gpuMs, scale, edgeMs, vsmMs)
   const {

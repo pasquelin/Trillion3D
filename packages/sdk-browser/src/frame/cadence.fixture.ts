@@ -1,5 +1,5 @@
-// A fixed-scale page on a generated display, for the frame cap's tests (`cadenceCap.test.ts`):
-// when each image is shown.
+// A page on a generated display, for the frame cap's and the pace's tests (`cadenceCap.test.ts`,
+// `framePace.test.ts`): when each image is begun and shown.
 import type { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
 
@@ -10,42 +10,60 @@ const QUEUED = 2
 export const LAG = 2
 
 type Control = ReturnType<typeof createScaleControl>
-/** Where a run ends: the next refresh, and when the GPU is free. */
-type At = { refresh: number; free: number }
+/** Where a run ends: the next refresh, when the GPU is free, and when the main thread is. */
+type At = { refresh: number; free: number; busy?: number }
+/** How the page runs: the display's refresh, ms; whether the image is drawn at the controller's
+ *  scale (`steer`) or at 1, a fixed one; the main thread's ms a frame at refresh `k` holds. */
+type Page = { period?: number; steer?: boolean; cpu?: (k: number) => number }
 
 /**
- * A fixed-scale page for `seconds` on a display refreshing every `period` ms, from `at`: at each
- * refresh `k` the loop draws unless its display frame is left out (`skips`) or the display still
- * queues `QUEUED` images; the image costs `gpu(k)` ms of GPU time,
- * the GPU runs the images one after the other, and each is shown at the first refresh after its
- * end. Returns when each image was shown.
+ * A page for `seconds` on a display refreshing every `period` ms, from `at`: at each refresh `k` the
+ * loop holds the frame while the control measures the display, else draws unless the main thread
+ * still runs the last frame — its `cpu(k)` ms, the display's frame then gone —, its display frame
+ * is left out (`skips`) or the display still queues `QUEUED` images; the image costs `gpu(k, s)` ms
+ * of GPU time drawn at scale `s` — the controller's where `steer`, else 1 —, the GPU runs the images
+ * one after the other, and each is shown at the first refresh after its end. Returns when each
+ * image was begun — the world's time it draws — and shown.
  */
 export function run(
   control: Control,
   seconds: number,
-  gpu: (k: number) => number,
+  gpu: (k: number, s: number) => number,
   at: At = { refresh: 0, free: 0 },
-  period = HZ120,
+  { period = HZ120, steer = false, cpu }: Page = {},
 ) {
   const shown: number[] = [],
-    late: number[] = [],
+    begun: number[] = [],
+    late: [number, number][] = [],
     end = at.refresh + Math.round((seconds * 1000) / period)
   for (let k = at.refresh; k < end; k++) {
     const t = k * period
+    if (control.measuring) {
+      control.tick(t, true)
+      control.hold()
+      continue
+    }
     const queued = shown.filter((when) => when > t + 1e-9).length
-    if (control.skips(t) || queued >= QUEUED) continue
+    if (t < (at.busy ?? 0) - 1e-9 || control.skips(t) || queued >= QUEUED) continue
     control.tick(t, true)
-    const cost = gpu(k)
-    at.free = Math.max(at.free, t) + cost
+    const s = steer ? control.wanted() : 1,
+      cost = gpu(k, s)
+    if (cpu) {
+      const ms = cpu(k)
+      at.busy = t + ms
+      control.noteCpu(ms)
+    }
+    at.free = Math.max(at.free, at.busy ?? t) + cost
     shown.push(Math.ceil(at.free / period - 1e-9) * period)
-    control.drew(1, false)
-    late.push(cost)
-    if (late.length > LAG) control.observe(late.shift()!, 1, false)
+    begun.push(t)
+    control.drew(s, steer)
+    late.push([cost, s])
+    if (late.length > LAG) control.observe(...late.shift()!, steer)
   }
   at.refresh = end
-  return { shown, at }
+  return { shown, begun, at }
 }
 
-/** The intervals between the images shown, in refreshes of `period`. */
-export const intervals = (shown: number[], period = HZ120) =>
-  shown.slice(1).map((when, i) => Math.round((when - shown[i]) / period))
+/** The intervals between the images shown, or begun, in refreshes of `period`. */
+export const intervals = (times: number[], period = HZ120) =>
+  times.slice(1).map((when, i) => Math.round((when - times[i]) / period))

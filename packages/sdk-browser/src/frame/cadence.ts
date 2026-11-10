@@ -1,3 +1,4 @@
+import { createFramePace, resetPace } from './framePace.ts'
 import { GRID_TOLERANCE } from './refreshClock.ts'
 import { SECOND_MS } from './scale/scaleTargets.ts'
 
@@ -6,12 +7,14 @@ import { SECOND_MS } from './scale/scaleTargets.ts'
  * starts the next. Under the display's vsync a frame starts on a refresh, so the wait is the
  * fewest whole refreshes not under `1 / maxFrameRate`
  * (`floor`): the loop draws on every `floor`-th refresh, each image shown for the same time. No cap,
- * every refresh. Nothing else paces the loop: the GPU's cost is the dynamic resolution's alone
- * (`scale/dynamicResolution.ts`).
+ * every refresh. The frames' own cost paces the loop too, where the device cannot draw on every
+ * refresh the cap leaves it (`pace`, `framePace.ts`): the loop draws on every `spans`-th refresh,
+ * the larger of the two.
  *
- * The frame time budget the dynamic resolution fits to is the frame interval this target gives
- * (`frameTimeBudget`): an image that fits the interval is shown on time, one that does not is
- * shown a refresh late, so the interval is the whole budget a frame has.
+ * The frame time budget the dynamic resolution fits to is the frame interval the page's cap gives
+ * (`frameTimeBudget`), never the pace's: an image that fits the interval is shown on time, one that
+ * does not is shown a refresh late, so the interval is the whole budget a frame has, and the pace
+ * slows only what the resolution could not bring under it.
  *
  * State in an object's fields, stored in place: a frame boxes no number.
  */
@@ -21,6 +24,8 @@ export function createFrameCap(maxFrameRate = Infinity) {
     maxFrameRate,
     /** The fewest display frames a drawn frame spans under the cap (`capFloor`). */
     floor: 1,
+    /** The fewest display frames a drawn frame spans by the frames' cost (`framePace.ts`). */
+    pace: createFramePace(),
     /** When the last display frame the loop drew began, ms (its rAF timestamp). */
     drawnAt: Number.NaN,
   }
@@ -36,10 +41,14 @@ const capFloor = (maxFrameRate: number, period: number) =>
     ? Math.max(1, Math.ceil(SECOND_MS / maxFrameRate / period - GRID_TOLERANCE))
     : 1
 
-/** The cap read again on a refresh of `period` ms. */
+/** The cap read again on a refresh of `period` ms, the pace measured anew. */
 export function resetFrameCap(c: FrameCap, period: number) {
   c.floor = capFloor(c.maxFrameRate, period)
+  resetPace(c.pace)
 }
+
+/** The fewest refreshes a drawn frame spans: the cap's, or the pace's where it is slower. */
+export const spans = (c: FrameCap) => Math.max(c.floor, c.pace.interval)
 
 /** The frame time budget on a refresh of `period` ms: the interval the cap draws at — the refresh,
  *  or the refreshes the cap spans. */
@@ -59,8 +68,8 @@ export const capSkips = (maxFrameRate: number, period: number | null, since: num
 /** What the cap reads of the refresh clock (`refreshClock.ts`), its fields loaded in place. */
 type Refresh = { readonly display: number; readonly settled: boolean }
 
-/** Whether the display frame that begins at `now` is left out under the cap: too soon
+/** Whether the display frame that begins at `now` is left out under the cap and the pace: too soon
  *  (`tooSoon`) after the last drawn, the display's refresh (`refresh`) known. */
 export function skipsDisplayFrame(c: FrameCap, refresh: Refresh, now: number) {
-  return refresh.settled && tooSoon(c.floor, refresh.display, now - c.drawnAt)
+  return refresh.settled && tooSoon(spans(c), refresh.display, now - c.drawnAt)
 }

@@ -47,12 +47,13 @@ function sessionCadence(rt: WebgpuPagesRuntime) {
  * after the session opened). Every main image it measures — its `steered`, which `drawFrameAt` wrote
  * before that submission —, `UNMEASURED_EVERY` one it does not (a texture convergence's); every
  * image of a view drawn beside the main one (`beside`), its time read by the next measured one
- * (`besideMs`); none at a fixed render scale (`NEVER`). It alone consumes these samples
- * (`feedScale`); the readers' cadence (`readersEvery`) only adds samples of their own.
+ * (`besideMs`). At a fixed render scale, one in `READER_EVERY` and its neighbour while the frame
+ * pace wants its frames' cost (`ScaleControl.pacing`), else none (`NEVER`). It alone consumes these
+ * samples (`feedScale`); the readers' cadence (`readersEvery`) only adds samples of their own.
  */
 const controllerEvery = (rt: WebgpuPagesRuntime, beside: boolean) => () => {
   const { scale } = rt.views.main
-  if (!scale.bounds.auto) return NEVER
+  if (!scale.bounds.auto) return scale.pacing ? READER_EVERY : NEVER
   return beside || scale.steered ? 1 : UNMEASURED_EVERY
 }
 
