@@ -60,6 +60,14 @@ export const LOOK: Fields = {
     'Overrides the pools’ order by distance: a pool of a lower priority is drawn behind one of a higher, wherever each stands.',
     0,
   ),
+  sortOrderHint: number(
+    'Its place among the pools of one effect (one place, one priority): the lower drawn first, behind — smoke of 0 behind fire of 1.',
+    0,
+  ),
+  emitterOrder: number(
+    'Its emitter’s rank in its effect, among the pools of one effect and one hint: the lower drawn first, whatever order the pools were made in.',
+    0,
+  ),
   ribbon: object(
     'Drawn as one ribbon through its live particles from the oldest to the newest instead of sprites: a trail, a streamer, a bolt.',
     {

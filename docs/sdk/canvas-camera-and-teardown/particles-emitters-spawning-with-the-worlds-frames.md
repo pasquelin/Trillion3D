@@ -99,7 +99,11 @@ nearest and its farthest, for seven dispatches; `'none'`, the default, draws the
 pool. Pools themselves are drawn far to near by their origin, unless their `sortPriority` says
 otherwise (Unreal's translucency sort priority, as a local fog volume's): a pool of a lower priority
 is drawn behind one of a higher wherever each stands — smoke of 0 under the fire of 1 it rises from
-—, those of one priority far to near; 0 by default, any finite number.
+—, those of one priority far to near; 0 by default, any finite number. The pools of one effect — of
+one place and one priority, which the distance cannot order — are drawn as Niagara draws a system's
+renderers: by their `sortOrderHint`, the lower behind, then by their `emitterOrder`, their emitter's
+rank in the effect, then in the order they were made; each 0 by default, any finite number, changed
+live. A pool made again, or added while the effect plays, takes its place by them.
 
 ## A ribbon
 

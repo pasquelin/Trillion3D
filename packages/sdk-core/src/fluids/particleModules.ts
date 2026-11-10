@@ -176,6 +176,15 @@ export interface ParticleBirth {
    *  priority): a pool of a lower priority is drawn behind one of a higher, whatever their places —
    *  smoke of 0 under fire of 1, wherever each stands. @defaultValue 0 */
   sortPriority?: number
+  /** Its place among the pools of one effect — those of one place and one sort priority, which the
+   *  distance cannot order —, the lower drawn first, behind (Niagara's renderer Sort Order Hint):
+   *  smoke of 0 behind the fire of 1 it rises from. @defaultValue 0 */
+  sortOrderHint?: number
+  /** Its emitter's rank in its effect, among the pools of one effect and one hint, the lower drawn
+   *  first (Niagara draws a system's emitters in the order the system lists them): a pool made
+   *  again, or added while the effect plays, takes its place by it, whatever order the pools were
+   *  made in — those of one rank in that order. @defaultValue 0 */
+  emitterOrder?: number
   /** Drawn as one ribbon through its live particles in birth order instead of sprites
    *  (`ParticleRibbon`): a trail, a streamer, a bolt; none, sprites. */
   ribbon?: ParticleRibbon
