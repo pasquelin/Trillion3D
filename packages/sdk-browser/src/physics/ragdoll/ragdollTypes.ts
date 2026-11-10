@@ -122,7 +122,9 @@ export interface RagdollPartControl {
   readonly index: number
   /** The rank of the bone it moves (`ModelBone.index`, `Skeleton.ranks`). */
   readonly bone: number
+  /** What it is in the body: its part's role, as the asset's check took it. */
   readonly role: RagdollRole
+  /** Its part's side: -1 on the body's left, 1 on its right, 0 on its middle. */
   readonly side: -1 | 0 | 1
   /** Its muscle in `'active'`: its joint's motor toward the animated pose — 1 holds its limb out
    *  against three times its weight —, and its share of the ragdoll's `hold`; 0 lets it hang.

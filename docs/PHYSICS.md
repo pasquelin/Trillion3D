@@ -232,8 +232,9 @@ their joints, ranked as their skeleton says (`animation.skeleton(bones, inverseB
 ranks)`, the file's node ranks — a glTF skin's `joints` —, else their rank in `bones`), at their
 bind pose in the root's frame. `await model.ragdoll(asset?, { collision? })` is the same call on a
 model, the compile's `model.skeleton.ragdoll` when `asset` is left out. `asset` is a
-`RagdollAsset` (`packages/sdk-core/src/physics/ragdoll/ragdollAsset.ts`), bound to the skeleton as
-Unreal binds a physics asset: a part naming its bone (`boneName`, which the compile writes) moves
+`RagdollAsset` (`packages/sdk-core/src/physics/ragdoll/ragdollAsset.ts`) — its types JSON's (a role a
+string, a side a number, a vector a list), so one read from a file is an asset as it stands, the
+check, not the type, refusing a wrong value —, bound to the skeleton as Unreal binds a physics asset: a part naming its bone (`boneName`, which the compile writes) moves
 the one bone of that name, whatever its rank there — a file saved again ranks its nodes anew —, of
 several the one of its rank, a part naming none the bone of its rank (`bone`); `ragdoll.asset` is the asset bound, each `bone`
 its bone's rank in the skeleton. Its code is a family of its own, fetched by the first call: a page

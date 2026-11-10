@@ -9,6 +9,9 @@ import { RAGDOLL_ROLE } from './ragdollLayout.ts'
 
 /** Every role a part may have, `'other'` last, in the order the module numbers them. */
 export const RAGDOLL_ROLES = Object.keys(RAGDOLL_ROLE) as readonly RagdollRole[]
+/** Whether `role` is one of `RAGDOLL_ROLES`: what a part's role, a string as a file holds it, must be. */
+export const isRagdollRole = (role: string): role is RagdollRole =>
+  (RAGDOLL_ROLES as readonly string[]).includes(role)
 
 /** How a ragdoll moves (`Ragdoll.mode`): its parts follow the animation, kinematic, pushing what
  *  they meet; they are driven toward it, simulated, and react to hits; or they are a plain ragdoll.

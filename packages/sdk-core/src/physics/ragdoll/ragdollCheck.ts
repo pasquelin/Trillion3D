@@ -9,7 +9,7 @@
 import { hypot4 } from '../../../../math/src/float/hypot.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import type { RagdollAsset, RagdollJoint, RagdollPart } from './ragdollAsset.ts'
-import { RAGDOLL_PART_BOUNDS, RAGDOLL_ROLES } from './ragdollSpec.ts'
+import { isRagdollRole, RAGDOLL_PART_BOUNDS, RAGDOLL_ROLES } from './ragdollSpec.ts'
 
 /** A problem `checkRagdollAsset` finds in an asset. */
 export interface RagdollProblem {
@@ -65,7 +65,7 @@ function placeProblems(
   if (index === 0 && parent !== -1) found('parent', 'the first part is the root: its parent is -1')
   if (index > 0 && !(Number.isInteger(parent) && parent >= 0 && parent < index))
     found('parent', `parent ${parent} is not the rank of a part before it`)
-  if (!RAGDOLL_ROLES.includes(role))
+  if (!isRagdollRole(role))
     found('role', `role ${String(role)} is none of ${RAGDOLL_ROLES.join(', ')}`)
   if (side !== -1 && side !== 0 && side !== 1) found('side', `side ${side} is not -1, 0 or 1`)
 }
