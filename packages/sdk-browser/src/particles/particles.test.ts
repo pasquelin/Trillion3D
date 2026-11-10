@@ -121,6 +121,7 @@ test('WebGPU: a page changing what the image reads every frame writes the stepâ€
     { wind: { velocity: [3, 0, 0] }, curlNoise: { pan: [1, 0, 0] } },
     { fade: [1, 1, 1, 0], softness: 0.3, stretch: 0.1 },
     { blend: 'premultiplied', translucencyPass: 'afterMotionBlur', sortPriority: 2 },
+    { sortOrderHint: 1, emitterOrder: 3 },
     { origin: [1, 0, 0], orientation: [0, 0, 0, 1] },
   ] as const
   for (const patch of patches) assert.deepEqual(frame(patch), ['steps'], JSON.stringify(patch))

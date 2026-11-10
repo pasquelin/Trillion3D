@@ -1,9 +1,10 @@
-// The pools an image draws, by their sort priority then far to near (`drawOrder.ts`), and a world
+// The pools an image draws, by their sort priority then far to near, one effect's by its hint and its
+// emitters' order (`drawOrder.ts`), and a world
 // pool's clip matrix and its inverse from its anchor (`drawWords.ts`, `poolClip`): the image's
 // inverse taken once, each pool's moved to its anchor.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ParticleEmitter } from '../../../sdk-core/src/fluids/emitter.ts'
+import { ParticleEmitter, type ParticleSpawn } from '../../../sdk-core/src/fluids/emitter.ts'
 import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { mulberry32 } from '../../../math/src/sequence/random.ts'
 import { multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
@@ -12,28 +13,38 @@ import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.
 import { drawOrder } from './drawOrder.ts'
 import { poolClip } from './drawWords.ts'
 
-/** A pool at `x` along the x axis of sort priority `sortPriority`, drawn unless `gone`. */
-function pool(x: number, gone = false, sortPriority?: number) {
-  const made = new ParticleEmitter({ capacity: 1, origin: [x, 0, 0], sortPriority }).pool
+/** A pool at `x` along the x axis of sort priority `sortPriority`, drawn unless `gone`, its hint and
+ *  its emitter's order in `order`. */
+function pool(x: number, gone = false, sortPriority?: number, order: ParticleSpawn = {}) {
+  const made = new ParticleEmitter({ capacity: 1, origin: [x, 0, 0], sortPriority, ...order }).pool
   made.liveFor = gone ? 0 : 1
   return made
 }
 
 test('pools draw by priority, then far to near whatever order they come in, those alike in the order they came', () => {
   const random = mulberry32(3)
-  for (const priorities of [[0], [-2, 0, 1, 0.5]])
+  const pick = (values: readonly number[]) =>
+    values[Math.floor(random() * values.length)] || undefined
+  for (const [priorities, ranks] of [
+    [[0], [0]],
+    [[-2, 0, 1, 0.5], [0]],
+    [
+      [0, 1],
+      [-1, 0, 2, 0.5],
+    ],
+  ])
     for (const count of [0, 1, 2, 3, 7, 16, 37, 100]) {
       const pools = Array.from({ length: count }, (_, i) =>
-        pool(
-          Math.floor(random() * 9) - 4,
-          i % 5 === 4,
-          priorities[Math.floor(random() * priorities.length)] || undefined,
-        ),
+        pool(Math.floor(random() * 9) - 4, i % 5 === 4, pick(priorities), {
+          sortOrderHint: pick(ranks),
+          emitterOrder: pick(ranks),
+        }),
       )
+      const rank = ({ spawn }: ParticlePool) => [spawn.sortOrderHint ?? 0, spawn.emitterOrder ?? 0]
       const expected = pools
         .filter((p) => p.liveFor > 0)
-        .map((p, i) => [p, p.spawn.sortPriority ?? 0, p.origin[0] ** 2, i] as const)
-        .sort((a, b) => a[1] - b[1] || b[2] - a[2] || a[3] - b[3])
+        .map((p, i) => [p, p.spawn.sortPriority ?? 0, p.origin[0] ** 2, ...rank(p), i] as const)
+        .sort((a, b) => a[1] - b[1] || b[2] - a[2] || a[3] - b[3] || a[4] - b[4] || a[5] - b[5])
         .map(([p]) => p)
       const into: ParticlePool[] = [pool(99)]
       assert.deepEqual(drawOrder(pools, [0, 0, 0], into), expected, `${count} pools`)
@@ -48,6 +59,51 @@ test('pools draw by priority, then far to near whatever order they come in, thos
       () => new ParticleEmitter({ capacity: 1, sortPriority } as never),
       /^Error: PARTICLE_LOOK/,
     )
+})
+
+test('one effect’s pools draw by their hint then their emitter’s order, whatever order they were made in', () => {
+  const at = (x: number, spawn: ParticleSpawn) => {
+    const made = new ParticleEmitter({ capacity: 1, origin: [x, 0, 0], ...spawn })
+    made.pool.liveFor = 1
+    return made
+  }
+  const fire = at(1, { sortOrderHint: 1 }),
+    smoke = at(1, { emitterOrder: 2 }),
+    sparks = at(1, { sortOrderHint: 1, emitterOrder: -1 }),
+    far = at(5, { sortOrderHint: 9 })
+  const order = (made: ParticleEmitter[]) =>
+    drawOrder(
+      made.map(({ pool }) => pool),
+      [0, 0, 0],
+      [],
+    )
+  assert.deepEqual(
+    order([fire, sparks, smoke, far]),
+    [far, smoke, sparks, fire].map(({ pool }) => pool),
+  )
+  // The smoke made again, after the others: it keeps its place, behind the fire.
+  const again = at(1, { emitterOrder: 2 })
+  assert.deepEqual(
+    order([fire, sparks, far, again]),
+    [far, again, sparks, fire].map(({ pool }) => pool),
+  )
+  // A dust of no rank, made last, comes before the smoke of rank 2; written live, it takes its place.
+  const dust = at(1, {})
+  assert.deepEqual(
+    order([again, dust]),
+    [dust, again].map(({ pool }) => pool),
+  )
+  dust.update({ emitterOrder: 3 })
+  assert.deepEqual(
+    order([again, dust]),
+    [again, dust].map(({ pool }) => pool),
+  )
+  // A priority still wins over every place and rank.
+  smoke.update({ sortPriority: 1 })
+  assert.equal(order([smoke, fire, far]).at(-1), smoke.pool)
+  for (const field of ['sortOrderHint', 'emitterOrder'])
+    for (const value of [Number.NaN, Infinity, '1'])
+      assert.throws(() => smoke.update({ [field]: value }), /^Error: PARTICLE_LOOK/, field)
 })
 
 test("a world pool's clip is the view's from its anchor, and its inverse the view's moved to it", () => {

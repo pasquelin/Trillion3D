@@ -239,9 +239,11 @@ export function checkModules(spawn: ParticleSpawn) {
       [undefined, 'camera', 'velocity'].includes(spawn.align) &&
       [undefined, 'none', 'viewDepth', 'viewDistance'].includes(spawn.sort) &&
       finite(spawn.sortPriority, 1) &&
+      finite(spawn.sortOrderHint, 1) &&
+      finite(spawn.emitterOrder, 1) &&
       [undefined, 'segments', 'age'].includes(spawn.ribbon && spawn.ribbon.uv),
     'PARTICLE_LOOK',
-    'a rotation, a spin and a normal speed are finite, an aspect positive, a stretch 0 or more, an alignment camera or velocity, a sort none, viewDepth or viewDistance, a finite sort priority, a ribbon uv segments or age',
+    'a rotation, a spin and a normal speed are finite, an aspect positive, a stretch 0 or more, an alignment camera or velocity, a sort none, viewDepth or viewDistance, a sort priority, a sort order hint and an emitter order finite, a ribbon uv segments or age',
   )
   if (spawn.shape) checkShape(spawn.shape)
   if (spawn.mesh) {
