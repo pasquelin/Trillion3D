@@ -12,6 +12,7 @@ import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
+import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
@@ -41,12 +42,20 @@ export type FrameProbe = {
   allocated: Record<string, number> | null
 }
 
-/** The page raster, its runtime kept, each frame's probe filed in `frames`. */
+/** The page raster, its runtime kept, each frame's probe filed in `frames` and each image read
+ *  back (`Engine.capture`, a reference's sample each) in `reads`, bottom row first. */
 function probedEngine() {
   const { factory, runtime } = runtimeKeepingEngine()
   const frames: FrameProbe[] = []
+  const reads: Uint8Array[] = []
   const probed: EngineFactory = (context) => {
     const engine = factory(context)
+    const capture = engine.capture.bind(engine)
+    engine.capture = async () => {
+      const pixels = await capture()
+      reads.push(pixels.slice())
+      return pixels
+    }
     const render = engine.render.bind(engine)
     engine.render = (camera) => {
       render(camera)
@@ -69,7 +78,7 @@ function probedEngine() {
     }
     return engine
   }
-  return { factory: probed, frames }
+  return { factory: probed, frames, reads }
 }
 
 export type ProofWorld = Awaited<ReturnType<typeof openWorld>>
@@ -121,7 +130,7 @@ export async function openWorld(
   world.camera.position.set(0, 0, DISTANCE)
   world.camera.lookAt(0, 0, 0)
   world.camera.updateMatrixWorld(true)
-  return { world, frames: probe.frames, held: await held(world), close }
+  return { world, frames: probe.frames, reads: probe.reads, held: await held(world), close }
 }
 
 /** A grey wall filling the view at `z = 0`, and a box before it casting on it, under a sun from the
@@ -178,4 +187,45 @@ export function flat(world: ReturnType<typeof createWorld>) {
   world.vignette = 0
   world.exposureSettings = { localExposureHighlightContrast: 1, localExposureShadowContrast: 1 }
   world.bloom = { bloomQuality: 'off' }
+}
+
+/** Where the plane's point `(x, y)` at depth `z` lands, in pixels from the image's top-left corner. */
+export function pixelOf(x: number, y: number, z: number) {
+  const half = (DISTANCE - z) * perspectiveSlope(FOV)
+  return [
+    ((x / (half * (SIZE.width / SIZE.height)) + 1) / 2) * SIZE.width,
+    (1 - (y / half + 1) / 2) * SIZE.height,
+  ] as const
+}
+
+/** The area of the pixel `(px, py)` inside the convex polygon `corners` (pixels). */
+export function covered(corners: (readonly [number, number])[], px: number, py: number) {
+  let poly: number[][] = [
+    [px, py],
+    [px + 1, py],
+    [px + 1, py + 1],
+    [px, py + 1],
+  ]
+  for (let i = 0; i < corners.length; i++) {
+    const [a, b] = [corners[i]!, corners[(i + 1) % corners.length]!]
+    const side = (p: number[]) => (b[0] - a[0]) * (p[1]! - a[1]) - (b[1] - a[1]) * (p[0]! - a[0])
+    const sign = Math.sign(side(corners[(i + 2) % corners.length]! as unknown as number[]))
+    const next: number[][] = []
+    for (let k = 0; k < poly.length; k++) {
+      const [p, q] = [poly[k]!, poly[(k + 1) % poly.length]!]
+      const [sp, sq] = [side(p) * sign, side(q) * sign]
+      if (sp >= 0) next.push(p)
+      if (sp >= 0 !== sq >= 0) next.push(p.map((v, c) => v + (sp / (sp - sq)) * (q[c]! - v)))
+    }
+    poly = next
+  }
+  return (
+    Math.abs(
+      poly.reduce(
+        (s, p, k) =>
+          s + p[0]! * poly[(k + 1) % poly.length]![1]! - poly[(k + 1) % poly.length]![0]! * p[1]!,
+        0,
+      ),
+    ) / 2
+  )
 }
