@@ -2,6 +2,7 @@ import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { distanceSqVector3 } from '../../../../math/src/vector/vector.ts'
 import {
+  BIN_BASE_DISTANCE,
   DISTANCE_BINS,
   cardResLevel,
   distanceBin,
@@ -164,9 +165,6 @@ export function lawSlack(
   return 0
 }
 
-/** The distance the bins start at, as `distanceBin` reads it. */
-const BIN_BASE = 1000
-
 /** Whether a request whose card is at `distance`, pushed back by `push`, falls in `bin` with the distance less
  *  `slack` and plus it, and so all between, as the bin never falls with the distance; the near end held at a metre
  *  (`viewerDistance`), as the law reads it. */
@@ -181,8 +179,8 @@ const sits = (slack: number, distance: number, push: number, bin: number) =>
 export function binSlack(distance: number, push: number, bin: number, bound: number) {
   if (bound < Infinity && sits(bound, distance, push, bin)) return bound
   const pushed = distance + push
-  const low = bin === 0 ? -Infinity : BIN_BASE + 2 ** bin
-  const high = bin === DISTANCE_BINS - 1 ? Infinity : BIN_BASE + 2 ** (bin + 1)
+  const low = bin === 0 ? -Infinity : BIN_BASE_DISTANCE + 2 ** bin
+  const high = bin === DISTANCE_BINS - 1 ? Infinity : BIN_BASE_DISTANCE + 2 ** (bin + 1)
   // The distance never goes below a metre: an edge under the nearest it can be is never met.
   const below = viewerDistance(0) + push >= low ? Infinity : pushed - low
   const edge = Math.min(below, high - pushed) * (1 - 1e-9)
