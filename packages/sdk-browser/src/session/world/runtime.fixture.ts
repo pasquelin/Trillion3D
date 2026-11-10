@@ -97,8 +97,9 @@ export function sessionStandIn() {
     /** No sky to draw. */
     applySky() {},
     render: () => ({}),
-    /** No optional family on its way: every frame draws (`../familyUse.ts`). */
-    familiesPending: (): Promise<void> | undefined => undefined,
+    /** No optional family on its way, no wait for pages drawing: every frame draws
+     *  (`../familyUse.ts`). */
+    frameWaits: (): Promise<void> | undefined => undefined,
     dispose() {},
   }
   return { session, written }

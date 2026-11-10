@@ -224,11 +224,11 @@ function runtimeHandle(
     drawable: () => drawableOf(parts, reopens, () => beforeFrame()),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
     render: askedFrame({
-      // The session opening — the first one, asked by this frame if need be —, or the families the
-      // frame draws with on their way (`familyUse.ts`).
+      // The session opening — the first one, asked by this frame if need be —, the families the
+      // frame draws with on their way, or a wait for pages drawing its images (`familyUse.ts`).
       waits: () =>
         state.explorer
-          ? state.explorer.familiesPending()
+          ? state.explorer.frameWaits()
           : (parts.resolves.running ?? reopens.running ?? firstOpening(parts, reopens)),
       draw,
       closed: () => state.disposed,
