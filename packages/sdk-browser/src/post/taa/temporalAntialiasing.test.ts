@@ -100,14 +100,13 @@ test('each history is a colour and its validity, stored together and counted', a
   // words of targets, the scene colour (two words of half floats without the packed formats) and the
   // LDR luma's byte, the anti-aliaser's four bytes, the field's two layers, the two flicker
   // histories and the thin geometry history, a shading history of four half floats for
-  // each of the four frames, the field's boundary, a perspective's occluder word and the word of the
-  // rejection's mask the anti-aliaser reads.
+  // each of the four frames, the field's boundary and a perspective's occluder word.
   assert.equal(
     temporal.historyBytes,
     4 * 16 * 8 * (8 + 4) +
       4 * 2 * 8 +
       8 * 4 * 8 +
-      8 * 4 * (4 * 4 + 4 * 4 + 8 + 1 + 4 + 2 * 4 + 2 * 4 + 4 + 4 * 8 + 4 + 4 + 4),
+      8 * 4 * (4 * 4 + 4 * 4 + 8 + 1 + 4 + 2 * 4 + 2 * 4 + 4 + 4 * 8 + 4 + 4),
   )
   temporal.dispose()
 })

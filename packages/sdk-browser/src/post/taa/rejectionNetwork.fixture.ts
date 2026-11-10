@@ -7,7 +7,7 @@ import { REJECT_SHADING_TILE } from './rejectionNetworkWgsl.ts'
 
 /** The shading rejection's program, whose network (`minMax3x3`…) runs over a tile in workgroup
  *  memory, a column of texels to each lane. */
-export const PROGRAM = wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float'))
+export const PROGRAM = wgslSource(rejectShadingShader('rgba8unorm'))
 export const TILE = REJECT_SHADING_TILE
 /** The texels of a lane's column: what the program declares (`Px`). */
 const ROWS = Number(/alias Px=array<vec4f,(\d+)>;/.exec(PROGRAM)![1])

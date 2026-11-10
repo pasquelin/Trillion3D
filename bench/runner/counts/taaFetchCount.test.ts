@@ -29,9 +29,9 @@ test('each pass holds the fetch calls its table counts', () => {
   const P = TAA_PASS_FETCHES
   for (const [name, program, sites] of [
     ['velocity', velocityShader(), P.velocity.sites],
-    ['reproject', reprojectShader(), P.reproject.sites],
+    ['reproject', reprojectShader('rgba16float'), P.reproject.sites],
     ['thin', thinGeometryShader(), P.thin.sites],
-    ['reject', rejectShadingShader('rgba8unorm', 'rgba16float'), P.reject.sites],
+    ['reject', rejectShadingShader('rgba8unorm'), P.reject.sites],
     ['antiAlias', spatialAntiAliasingShader(), P.antiAlias.sites],
     // One update: the as-is pixels are composed after the temporal pass, no update reads a flag.
     ['update', taaResolveShader(), P.update.sites],
@@ -60,18 +60,18 @@ test('the analysis scales with the render texels a display pixel holds, the upda
   const full = countTaaFetches(1),
     half = countTaaFetches(0.5)
   assert.equal(full.analysis, half.analysis)
-  // The finest level: a history of four pixels a display pixel, each reading its vector, rejection
-  // and anti-aliaser's offset, the field's three and ten history taps (the five kernel colours are
-  // words of the scene colour's buffer since it left the textures), then the resolve's sixteen
-  // colours (no share since the as-is pixels are composed after the temporal pass).
-  assert.equal(full.resolve, (3 + 3 + 10) * 4 + 16)
+  // The finest level: a history of four pixels a display pixel, each reading its vector, rejection,
+  // reprojection word and anti-aliaser's offset, the field's three and ten history taps (the five
+  // kernel colours are words of the scene colour's buffer since it left the textures), then the
+  // resolve's sixteen colours (no share since the as-is pixels are composed after the temporal pass).
+  assert.equal(full.resolve, (4 + 3 + 10) * 4 + 16)
   assert.equal(half.perDisplayPixel, half.analysis / 4 + full.resolve)
   // A level at the display's size resolves nothing, and without the field reads none of its words.
-  assert.equal(countTaaFetches(1, { level: 'medium' }).resolve, 13, 'three, ten taps')
-  assert.equal(countTaaFetches(1, { kept: false }).resolve, (3 + 3) * 4 + 16)
+  assert.equal(countTaaFetches(1, { level: 'medium' }).resolve, 14, 'four, ten taps')
+  assert.equal(countTaaFetches(1, { kept: false }).resolve, (4 + 3) * 4 + 16)
   assert.equal(
     countTaaFetches(1, { level: 'low', kept: false }).resolve,
-    3,
+    4,
     'a refused pixel reads no history',
   )
 })

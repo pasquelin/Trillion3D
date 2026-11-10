@@ -1,12 +1,7 @@
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { hasTextureFormatsTier1 } from '../../gpu/core/textureFormatsTier.ts'
-import {
-  BUFFER_FORMS,
-  rejectionStorageForms,
-  type StorageForm,
-  type StorageForms,
-} from './storageForms.ts'
+import { lumaFormOf, type StorageForm } from './storageForms.ts'
 import { textureLimits } from '../../gpu/core/textureLimits.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { halfSize } from '../filters/levelSizes.ts'
@@ -45,11 +40,8 @@ export interface HistoryFormats {
    *  a layer (`MEASURE_LAYERS`, `flickerLumaWgsl.ts`): the flicker luma is measured in eight bits
    *  and a byte holds each of the others. */
   readonly measure: GPUTextureFormat
-  /** The anti-aliasing mask: an `r8uint` texture where the packed formats are kept and the device
-   *  grants the storage textures it takes, else a buffer (`rejectionStorageForms`). */
-  readonly mask: StorageForm
-  /** The LDR luma: an `r8unorm` texture where the device grants the storage texture it takes beside
-   *  the others, else a buffer (`rejectionStorageForms`). */
+  /** The LDR luma: an `r8unorm` texture where the device stores to it, else a buffer
+   *  (`lumaFormOf`). */
   readonly luma: StorageForm
 }
 
@@ -59,22 +51,22 @@ const PACKED_FORMATS = {
   guide: 'rgb10a2unorm',
   antiAlias: 'rg8uint',
   measure: 'r8unorm',
-} as const satisfies Omit<HistoryFormats, 'mask' | 'luma'>
+} as const satisfies Omit<HistoryFormats, 'luma'>
 const CORE_FORMATS = {
   color: HDR_FORMAT,
   validity: 'rgba8unorm',
   guide: 'rgba16float',
   antiAlias: 'rgba8uint',
   measure: 'rgba8unorm',
-} as const satisfies Omit<HistoryFormats, 'mask' | 'luma'>
-/** The formats held, one object for each choice (packed or core, then the mask's and the luma's
- *  forms): `sameShape` compares them by identity. */
+} as const satisfies Omit<HistoryFormats, 'luma'>
+/** The formats held, one object for each choice (packed or core, then the luma's form):
+ *  `sameShape` compares them by identity. */
 const FORMATS = new Map<string, HistoryFormats>()
-const formatsOf = (base: 'packed' | 'core', forms: StorageForms): HistoryFormats => {
-  const key = `${base} ${forms.mask} ${forms.luma}`
+const formatsOf = (base: 'packed' | 'core', luma: StorageForm): HistoryFormats => {
+  const key = `${base} ${luma}`
   let held = FORMATS.get(key)
   if (!held)
-    FORMATS.set(key, (held = { ...(base === 'packed' ? PACKED_FORMATS : CORE_FORMATS), ...forms }))
+    FORMATS.set(key, (held = { ...(base === 'packed' ? PACKED_FORMATS : CORE_FORMATS), luma }))
   return held
 }
 
@@ -91,18 +83,16 @@ export const halfImageBytes = (width: number, height: number, format: GPUTexture
  *  reader of a device's formats names: they keep the core's formats. */
 const refusedPacked = new WeakSet<object>()
 
-/** The formats of the pass on `features` and `limits`, packed where `packed` asks and the device
- *  stores to them (`HistoryFormats`, `temporalHistoryPacked`). The mask is a texture wherever the
- *  device grants it and its driver has not refused the tier 1 programs, whatever the setting. */
+/** The formats of the pass on `features`, packed where `packed` asks and the device stores to them
+ *  (`HistoryFormats`, `temporalHistoryPacked`). The LDR luma is a texture wherever the device stores
+ *  to it and its driver has not refused the tier 1 programs, whatever the setting. */
 export const historyFormatsOf = (
   features: { has(name: string): boolean },
   packed: boolean,
-  limits?: { maxStorageTexturesPerShaderStage?: number },
 ): HistoryFormats => {
   const refused = refusedPacked.has(features)
-  const forms = refused ? BUFFER_FORMS : rejectionStorageForms(features, limits)
   const usable = !refused && hasTextureFormatsTier1(features)
-  return formatsOf(packed && usable ? 'packed' : 'core', forms)
+  return formatsOf(packed && usable ? 'packed' : 'core', refused ? 'buffer' : lumaFormOf(features))
 }
 
 /** The device of `features` keeps the core's formats from now on: its driver refused the programs
@@ -166,18 +156,12 @@ function historyShapeOf(
   settings: HistorySettings,
   display: number,
   displayHeight: number,
-  limits:
-    | {
-        maxTextureDimension2D?: number
-        maxTextureArrayLayers?: number
-        maxStorageTexturesPerShaderStage?: number
-      }
-    | undefined,
+  limits: { maxTextureDimension2D?: number; maxTextureArrayLayers?: number } | undefined,
   features: { has(name: string): boolean },
 ): HistoryShape {
   const { side, layers } = textureLimits(limits)
   const sequence = frameSequenceOf(knobs.resurrection, settings.frames, settings.interval, layers)
-  const formats = historyFormatsOf(features, settings.packed, limits)
+  const formats = historyFormatsOf(features, settings.packed)
   const factor = historyFactor(knobs.historyPercent, display, displayHeight, side)
   return {
     width: Math.ceil(display * factor),

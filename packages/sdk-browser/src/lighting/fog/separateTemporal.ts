@@ -83,8 +83,7 @@ export function createFogTemporalGpu(device: GPUDevice, failed: (error: unknown)
     stage.pipeline.prepare().catch(failed)
     return stage
   }
-  const formatOf = (packed: boolean) =>
-    historyFormatsOf(device.features, packed, device.limits).color
+  const formatOf = (packed: boolean) => historyFormatsOf(device.features, packed).color
   const stageOf = (format: GPUTextureFormat) => {
     let made = stages.get(format)
     if (!made) stages.set(format, (made = stageFor(format)))

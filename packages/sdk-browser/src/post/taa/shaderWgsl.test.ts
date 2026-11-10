@@ -161,12 +161,9 @@ test("the velocity stage writes each texel's own vector alone; the analysis dila
 test('the bilinear read of smaller translucency is compiled only by the reduced programs', async () => {
   const { rejectShadingShader } = await import('./rejectionWgsl.ts')
   const { thinRelaxationShader } = await import('./thinGeometryWgsl.ts')
-  const plain = [
-    rejectShadingShader('rgba8unorm', 'rgba16float'),
-    thinRelaxationShader('rgba8unorm'),
-  ]
+  const plain = [rejectShadingShader('rgba8unorm'), thinRelaxationShader('rgba8unorm')]
   const reduced = [
-    rejectShadingShader('rgba8unorm', 'rgba16float', false, 'buffer', 'buffer', undefined, true),
+    rejectShadingShader('rgba8unorm', false, undefined, true),
     thinRelaxationShader('rgba8unorm', true),
   ]
   for (const text of plain) {

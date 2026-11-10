@@ -8,12 +8,7 @@ import { CLOSEST_FORMAT, MARKS_FORMAT } from './velocityWgsl.ts'
 import { REPROJECTED_FORMAT, FLICKER_FORMAT } from './reprojectWgsl.ts'
 import { THIN_GEOMETRY_FORMAT } from './thinGeometryWgsl.ts'
 import { REJECTION_FORMAT } from './rejectionWgsl.ts'
-import {
-  ANTI_ALIAS_MASK,
-  LDR_LUMA,
-  type StorageForm,
-  type StorageResource,
-} from './storageForms.ts'
+import { LDR_LUMA, type StorageForm, type StorageResource } from './storageForms.ts'
 import { SCENE_COLOR_WORDS } from './colorSpaceWgsl.ts'
 import { MEASURE_LAYER_COUNT, MEASURE_LAYERS } from './flickerLumaWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
@@ -39,7 +34,7 @@ const TRANSIENT_FORMATS = {
 const fieldLayersOf = (field: boolean) => (field ? 2 : 1)
 /** The flicker histories: two taking turns, one read while the other is written (`flickerSlots`). */
 const FLICKER_SLOTS = 2
-/** The scene colour the shading rejection writes as a buffer in the history's colour format
+/** The scene colour the reprojection writes as a buffer in the history's colour format
  *  (`SCENE_COLOR_WORDS`), which the history update reads. */
 const SCENE_COLOR_BYTES = 4 * SCENE_COLOR_WORDS
 /** What the reprojection field adds beside its layers: its boundary. */
@@ -49,8 +44,8 @@ const bytesOf = (formats: Record<string, GPUTextureFormat>) =>
   Object.values(formats).reduce((bytes, format) => bytes + texelBytesOf(format), 0)
 
 /** Bytes per render pixel of the analysis of a history that keeps the frames of `sequence`,
- *  reprojects by the field when `field`, masks the anti-aliaser when `antiAliased` (the mask and the
- *  LDR luma it browses are made then alone), and whose anti-aliaser's target and shading histories
+ *  reprojects by the field when `field`, runs the anti-aliaser when `antiAliased` (the LDR luma it
+ *  browses is made then alone), and whose anti-aliaser's target and shading histories
  *  are of `formats` (`HistoryFormats`): its scene colour buffer, its
  *  targets, the anti-aliaser's, the layers of the field, the two flicker histories and the thin
  *  geometry history, a shading history for each frame, the field's boundary where it reprojects by
@@ -59,13 +54,13 @@ export const analysisBytesPerPixel = (
   sequence: FrameSequence,
   field: boolean,
   antiAliased: boolean,
-  { antiAlias, guide, measure, mask, luma }: AnalysisFormats,
+  { antiAlias, guide, measure, luma }: AnalysisFormats,
 ) =>
   bytesOf(TRANSIENT_FORMATS) +
   MEASURE_LAYER_COUNT * texelBytesOf(measure) +
   SCENE_COLOR_BYTES +
   texelBytesOf(antiAlias) +
-  (antiAliased ? ANTI_ALIAS_MASK.texelBytes[mask] + LDR_LUMA.texelBytes[luma] : 0) +
+  (antiAliased ? LDR_LUMA.texelBytes[luma] : 0) +
   fieldLayersOf(field) * texelBytesOf(FIELD_FORMAT) +
   FLICKER_SLOTS * texelBytesOf(FLICKER_FORMAT) +
   texelBytesOf(THIN_GEOMETRY_FORMAT) +
@@ -90,7 +85,7 @@ export const analysisBytes = (
  *  scene colour, in the history's colour format. */
 export type AnalysisFormats = Pick<
   HistoryFormats,
-  'antiAlias' | 'guide' | 'color' | 'measure' | 'mask' | 'luma'
+  'antiAlias' | 'guide' | 'color' | 'measure' | 'luma'
 >
 
 /** What an analysis is made for: the frames its history keeps, whether it reprojects by the field
@@ -98,7 +93,7 @@ export type AnalysisFormats = Pick<
 export interface AnalysisShape {
   readonly sequence: FrameSequence
   readonly field: boolean
-  /** Whether the level runs the spatial anti-aliaser, which the rejection's mask is made for. */
+  /** Whether the level runs the spatial anti-aliaser, which the LDR luma is made for. */
   readonly antiAlias: boolean
   readonly formats: AnalysisFormats
 }
@@ -118,8 +113,9 @@ export type AnalysisTargetViews = Record<keyof typeof TRANSIENT_FORMATS, GPUText
   flickers: GPUTextureView[]
   /** The scene colour (`sceneColorWgsl`) of each render texel. */
   sceneColor: GPUBuffer
-  /** The LDR luma as the groups bind it: an `r8unorm` texture, or a buffer of packed bytes
-   *  (`StorageForm`), where the level runs the anti-aliaser; a texel or a word standing in else. */
+  /** The LDR luma the reprojection writes as the groups bind it: an `r8unorm` texture, or a buffer
+   *  of packed bytes (`StorageForm`), where the level runs the anti-aliaser; a texel or a word
+   *  standing in else. */
   luma: GPUTextureView | GPUBufferBinding
   /** The thin geometry detection's output, which its weight relaxation reads (`thinGeometryWgsl.ts`). */
   thin: GPUTextureView
@@ -133,10 +129,6 @@ export type AnalysisTargetViews = Record<keyof typeof TRANSIENT_FORMATS, GPUText
   /** The shading history of each frame of the history, by slot (`slotsOf`). */
   guides: GPUTextureView[]
   antiAliasing: GPUTextureView
-  /** The texels the shading rejection asks the anti-aliaser on, 1 or 0 (`StorageForm`), as
-   *  the groups bind it: an `r8uint` texture, or a buffer of a word a texel, where the level runs
-   *  the anti-aliaser; a texel or a word standing in else. */
-  antiAliasMask: GPUTextureView | GPUBufferBinding
   occluders: GPUBuffer
   /** The occluder words a render texel has: one, two once an orthographic image was drawn. */
   occluderSlices: number
@@ -274,7 +266,6 @@ function makeViews(
     thinHistory: measure.layer(MEASURE_LAYERS.history),
     guides,
     antiAliasing: pool.target('Trillion3D TAA spatial anti-aliasing', shape.formats.antiAlias),
-    antiAliasMask: storageTarget(pool, ANTI_ALIAS_MASK, shape.formats.mask, shape.antiAlias),
     occluders: pool.occluders(1),
     occluderSlices: 1,
   }

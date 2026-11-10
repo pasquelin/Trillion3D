@@ -57,10 +57,11 @@ export const TAA_PASS_FETCHES = {
   velocity: { perTexel: 9 + 1 + 1 + 1, field: 9, sites: 7 },
   // The marks, the closest word, its dilated vector (`dilatedVector`: its offset's code in the marks
   // and the vector it names; the closest surface's depth only where that vector is the camera's
-  // alone), the thin geometry coverage; the 3×3 dilated vectors of the reprojection edge only where
-  // the texel's velocity is offset (none on a flat surface). Its text also holds the closest
-  // surface's depth the resurrection reads (`guide`).
-  reproject: { perTexel: 1 + 1 + 2 + 1, sites: 7 },
+  // alone), the thin geometry coverage, the image's colour it packs for the history update; the 3×3
+  // dilated vectors of the reprojection edge only where the texel's velocity is offset (none on a
+  // flat surface). Its text also holds the closest surface's depth the resurrection reads
+  // (`guide`).
+  reproject: { perTexel: 1 + 1 + 2 + 1 + 1, sites: 8 },
   // Where the level resurrects, in the reprojection: the marks and the depth the closest offset
   // names, whether the point lies off the frame's screen.
   guide: { perTexel: 2 },
@@ -103,16 +104,16 @@ export const TAA_PASS_FETCHES = {
     resurrection: perRejectTexel(3),
     sites: 18,
   },
-  // The rejection's bits; where they ask for it — a rejected or disoccluded edge, none in a still,
-  // kept image — its 3×3 lumas and the samples a level browses, words of the LDR luma's buffer
-  // (`lumaAt`): no fetch. Its one read a texel is the rejection's mask word, a storage buffer's: no
-  // texture call in the program's text.
-  antiAlias: { perTexel: 1, sites: 0 },
-  // Per history pixel: the vector, the rejection, the anti-aliaser's offset (the kernel's five
-  // colours are words of the scene colour's buffer, `sceneColorAt`: no fetch); a kept pixel's
-  // history, five Catmull-Rom taps of the colour and of the validity; on the field's levels the
-  // boundary, the dilated texel's rejection and its jacobian.
-  update: { perPixel: 3, history: 5 * 2, field: 3, sites: 9 },
+  // Where the level runs it, the rejection's bits and the reprojection's word; where they ask for it —
+  // a rejected or disoccluded edge, none in a still, kept image — its 3×3 lumas and the samples a
+  // level browses, words of the LDR luma's buffer (`lumaAt`): no fetch. At every level it empties the
+  // occluder words, a storage buffer's: no fetch.
+  antiAlias: { perTexel: 2, sites: 2 },
+  // Per history pixel: the vector, the rejection, the reprojection's word, the anti-aliaser's offset
+  // (the kernel's five colours are words of the scene colour's buffer, `sceneColorAt`: no fetch); a
+  // kept pixel's history, five Catmull-Rom taps of the colour and of the validity; on the field's
+  // levels the boundary, the dilated texel's rejection and its jacobian.
+  update: { perPixel: 4, history: 5 * 2, field: 3, sites: 10 },
   // Per display pixel, where the history is larger than the display's: the sixteen history pixels
   // around it, their colour.
   resolveHistory: { perPixel: 16, sites: 1 },
@@ -155,7 +156,7 @@ export function countTaaFetches(
       (work.flicker ? P.reject.flicker : 0) +
       (knobs.resurrection ? P.reject.resurrection : 0) +
       (work.thin ? P.reject.thin : 0),
-    spatialAntiAliasing: work.antiAlias ? P.antiAlias.perTexel : 0,
+    spatialAntiAliasing: knobs.antiAliasIterations > 0 ? P.antiAlias.perTexel : 0,
     updateHistory:
       (P.update.perPixel +
         (knobs.reprojectionField ? P.update.field : 0) +

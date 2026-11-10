@@ -5,10 +5,10 @@ import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { REJECT_SHADING_BINDINGS, rejectShadingShader } from './rejectionWgsl.ts'
 
-const REJECT = wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float'))
-const REJECT_HALF = wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float', true))
+const REJECT = wgslSource(rejectShadingShader('rgba8unorm'))
+const REJECT_HALF = wgslSource(rejectShadingShader('rgba8unorm', true))
 const REJECT_WAVE = wgslSource(
-  rejectShadingShader('rgba8unorm', 'rgba16float', false, 'buffer', 'buffer', {
+  rejectShadingShader('rgba8unorm', false, {
     lanes: 32,
     pinned: false,
   }),
