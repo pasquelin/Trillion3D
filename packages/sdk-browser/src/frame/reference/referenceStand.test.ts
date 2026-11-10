@@ -72,7 +72,7 @@ test('a sample’s offset moves every world point by that many pixels, right and
   assert.equal(cam.viewProjection, cam.projection, 'the engine camera untouched')
   assert.deepEqual([...cam.projection], [...camera().projection])
   stand.release()
-  assert.equal(main.overrides, NO_OVERRIDES, 'the view given back')
+  assert.deepEqual(main.overrides, NO_OVERRIDES, 'the view given back')
   assert.deepEqual(pixelOf(taaRenderMatrix(rt, cam), point, 8, 4), still)
 })
 
@@ -139,4 +139,13 @@ test('the render scale is set to 1 only where the page asked another', () => {
   const kept = runtime()
   standReference(kept.rt)
   assert.deepEqual(kept.asked, [], 'a view at 1 keeps its hold')
+})
+
+test('the release takes back only the jitter it lent: an override the page wrote during the capture stays', () => {
+  const { rt, main } = runtime()
+  const stand = standReference(rt)
+  main.overrides = { ...main.overrides, reflections: false }
+  stand.release()
+  assert.equal(main.overrides.reflections, false, 'the page’s override')
+  assert.equal(main.overrides.jitter, undefined, 'no jitter lent')
 })
