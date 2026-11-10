@@ -209,6 +209,14 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
       // The last tick drawn, as the next frame draws it.
       this.frame(0)
     },
+    /** A frame of a paused world: its commands reach the bodies in place, no step taken, as the
+     *  worker runs an advance of no step (`physicsWorker.ts`). */
+    hold() {
+      this.frame(0)
+      jolt.step(writer.length ? writer.take() : null, 0)
+      ragdolls.receive({ words: jolt.ragdolls().slice(), befores: null }, 0)
+      this.frame(0)
+    },
     clear: () => ragdolls.clear(),
   }
 }

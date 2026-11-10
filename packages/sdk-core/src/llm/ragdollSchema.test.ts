@@ -4,12 +4,12 @@ import { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
 import type { RagdollPart } from '../physics/ragdoll/ragdollAsset.ts'
 import {
   boundedReflex,
-  checkRagdollAsset,
   RAGDOLL_CONTROLS,
   RAGDOLL_EVENTS,
   RAGDOLL_PART_BOUNDS,
   RAGDOLL_REFLEXES,
 } from '../physics/ragdoll/ragdollSpec.ts'
+import { checkRagdollAsset } from '../physics/ragdoll/ragdollCheck.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
 
 /** A skeleton of one bone, the root. */
@@ -60,7 +60,7 @@ test('the schema gives the bounds the runtime refuses past, and the defaults it 
       { ...bound },
       Object.fromEntries(Object.entries(field).filter(([k]) => k in bound)),
     )
-    // Past each bound, the asset is refused.
+    // Past each bound, the check names the field.
     const past =
       'maximum' in bound
         ? bound.maximum + 1
@@ -69,18 +69,22 @@ test('the schema gives the bounds the runtime refuses past, and the defaults it 
           : bound.minimum - 1
     const joint = name in PART.joint ? { ...PART.joint, [name]: past } : PART.joint
     const part = { ...PART, ...(name in PART.joint ? {} : { [name]: past }), joint }
-    assert.throws(() => checkRagdollAsset({ parts: [part] }, ROOT), RangeError, name)
+    const [first] = checkRagdollAsset({ parts: [part] }, ROOT)
+    assert.equal(first?.field, name in PART.joint ? `joint.${name}` : name, name)
   }
-  assert.doesNotThrow(() => checkRagdollAsset({ parts: [PART] }, ROOT))
+  assert.deepEqual(checkRagdollAsset({ parts: [PART] }, ROOT), [])
   // At the bounds: no mass, no radius refused; a capsule of no cylinder is a sphere.
   for (const [field, refused] of [
     ['mass', true],
     ['radius', true],
     ['halfHeight', false],
   ] as const) {
-    const check = () => checkRagdollAsset({ parts: [{ ...PART, [field]: 0 }] }, ROOT)
-    if (refused) assert.throws(check, RangeError, field)
-    else assert.doesNotThrow(check, field)
+    const found = checkRagdollAsset({ parts: [{ ...PART, [field]: 0 }] }, ROOT)
+    assert.deepEqual(
+      found.map((problem) => problem.field),
+      refused ? [field] : [],
+      field,
+    )
   }
   const { ragdoll, partControl, recover, budget } = RAGDOLL_SCHEMA
   assert.equal(ragdoll.strength.default, RAGDOLL_CONTROLS.strength.default)

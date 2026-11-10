@@ -6,7 +6,6 @@
 import type { CollisionOptions } from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import type {
   RagdollAsset,
-  RagdollPart,
   RagdollRole,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import type {
@@ -107,11 +106,14 @@ export interface RagdollPartControl {
  */
 export interface Ragdoll {
   readonly model: LoadedModel
-  /** The parts it is made of (`setPart` replaces one). */
+  /** The parts it is made of (`setAsset` swaps them). */
   readonly asset: RagdollAsset
   /** `'animated'`: kinematic, its parts follow the animation and push what they meet; `'active'`:
    *  driven toward the animation by its muscles and its `hold`, it reacts to hits and still looks
-   *  animated; `'limp'`: a plain ragdoll. @defaultValue "animated" */
+   *  animated; `'limp'`: a plain ragdoll. Set `'animated'` from another, it is back on the
+   *  animation at once — its bodies put on the animated pose, still, its bones the animation's,
+   *  neither fallen nor settled, a paused world's included —, as the Physics Asset editor's
+   *  simulation stops (`recover` eases it back instead). @defaultValue "animated" */
   mode: RagdollMode
   /** Every part's muscle at once, a multiple of each one's `strength` (Unreal's physical
    *  animation strength multiplier). From 0 to 4. @defaultValue 1 */
@@ -128,7 +130,7 @@ export interface Ragdoll {
   /** The clips its get-up plays, by the side it lies on; `null`, or a side without one, gets up
    *  in place, its drawn pose blended into its animation. @defaultValue null */
   getUpClips: RagdollGetUpClips | null
-  /** Its parts, by rank. */
+  /** Its parts, by rank: made again by `setAsset`. */
   readonly parts: readonly RagdollPartControl[]
   /** The part of rank `index`, or the first of `role` on `side` (any side when left out); throws
    *  `RangeError` for none. */
@@ -160,9 +162,12 @@ export interface Ragdoll {
   readonly demoted: boolean
   /** Hears `event`; returns what stops it. */
   on(event: RagdollEvent, listener: () => void): () => void
-  /** Replaces the fields `part` gives of part `index` and makes the ragdoll again where it stands
-   *  — the Physics Asset editor's live edit. Throws `RangeError` as `model.ragdoll` does. */
-  setPart(index: number, part: Partial<RagdollPart>): void
+  /** Swaps its whole asset and makes it again where it stands — the Physics Asset editor's live
+   *  edit, one call an undoable edit: its bodies and joints made again, each part on a bone a part
+   *  moved before keeping that part's frame, strength and blend, a part on another bone hanging
+   *  from the part above it as the animation holds it, and its mode, strength and hold kept.
+   *  Throws `RangeError` as `model.ragdoll` does, the ragdoll left as it was. */
+  setAsset(asset: RagdollAsset): void
   /** Leaves the physics, its bones given back to the animation; it is never made again. */
   dispose(): void
 }

@@ -9,6 +9,12 @@ import { resolveCollision } from '../../../../sdk-core/src/physics/collisionChan
 import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { writeRagdoll } from '../../../../sdk-core/src/physics/ragdoll/ragdollCommands.ts'
+import {
+  conjugateQuaternion,
+  multiplyQuaternion,
+  normalizeQuaternion,
+  rotateByQuaternion,
+} from '../../../../math/src/quaternion/quaternion.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import type { SessionParts } from '../session/sessionParts.ts'
 import type { createSimulatedIds } from '../simulatedIds.ts'
@@ -54,14 +60,42 @@ function claimParts({ bodies, failed }: RagdollParts, r: RagdollHandle) {
   }
 }
 
+/** Scratch of `carried`: the turn from a part's animated frame to its body's, and a vector. */
+const turn = new Float64Array(4),
+  back = new Float64Array(4),
+  offset = new Float64Array(3)
+
+/** Part `k`'s frame in `now` carried as part `ref`'s is: the animated frame (`targets`) turned and
+ *  moved as `ref`'s body stands from its own — where `k` hangs from it as the animation holds it. */
+function carried(now: Float32Array, targets: Float32Array, k: number, ref: number) {
+  const [o, r] = [k * PART_POSE_WORDS, ref * PART_POSE_WORDS]
+  conjugateQuaternion(back, targets.subarray(r + 3, r + 7))
+  multiplyQuaternion(turn, now.subarray(r + 3, r + 7), back)
+  const [x, y, z] = [0, 1, 2].map((i) => targets[o + i] - targets[r + i])
+  rotateByQuaternion(offset, turn, x, y, z)
+  for (let i = 0; i < 3; i++) now[o + i] = now[r + i] + offset[i]
+  multiplyQuaternion(back, turn, targets.subarray(o + 3, o + 7))
+  normalizeQuaternion(back)
+  now.set(back, o + 3)
+}
+
 /** Where `r`'s bodies are made: where its parts stand when they were simulated (made again),
- *  else on the animation (`targets`), `PART_POSE_WORDS` a part. */
+ *  else on the animation (`targets`), `PART_POSE_WORDS` a part. A part no body framed — a bone an
+ *  asset swapped in gave a part (`setAsset`) — hangs from its nearest framed part above it, or,
+ *  for the root, from the first framed part, as the animation holds it. */
 function framesNow(r: RagdollHandle, targets: Float32Array) {
-  if (!r._shown) return targets
+  const framed = r.parts.findIndex((part) => part._framed)
+  if (!r._shown || framed < 0) return targets
   const now = new Float32Array(targets.length)
-  r.parts.forEach(({ position, quaternion }, k) => {
-    now.set(position.elements, k * PART_POSE_WORDS)
-    now.set(quaternion.elements, k * PART_POSE_WORDS + 3)
+  r.parts.forEach(({ position, quaternion, _framed }, k) => {
+    if (_framed) {
+      now.set(position.elements, k * PART_POSE_WORDS)
+      now.set(quaternion.elements, k * PART_POSE_WORDS + 3)
+      return
+    }
+    // Parents first: the part above it holds a frame by now.
+    const parent = r.asset.parts[k].parent
+    carried(now, targets, k, parent >= 0 ? parent : framed)
   })
   return now
 }
