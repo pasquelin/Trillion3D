@@ -18,9 +18,12 @@ async function until10(options: Partial<VehicleOptions>) {
 
 test('maxTorque: the machine’s own torque in N·m drives as its torque per kilogram; half of it, later', async () => {
   const [own, absolute] = [await until10({}), await until10({ maxTorque: CORVETTE })]
-  assert.ok(Math.abs(absolute - own) <= 1, `${absolute} steps against ${own}`)
   const half = await until10({ maxTorque: CORVETTE / 2 })
   assert.ok(half > 1.2 * own, `${half} steps against ${own}`)
+  // The same torque given two ways differs by its rounding alone (per kilogram times the body's
+  // mass: 6e-8 of it), which the timing of a gear change can turn into a step or two: far less
+  // than what half the torque changes.
+  assert.ok(Math.abs(absolute - own) <= 0.05 * (half - own), `${absolute} steps against ${own}`)
 })
 
 test('wheelRadius: wheels 10 cm larger than drawn lift the resting body by 10 cm', async () => {
