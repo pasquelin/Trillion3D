@@ -6,7 +6,13 @@ import {
   triangleDistance2,
 } from '../../../../math/src/geometry/planarDistance.ts'
 import { drawnView, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
-import { transformAffinePoint, transformDirectionRow } from '../../../../math/src/vector/vector.ts'
+import {
+  length2,
+  length3,
+  transformAffinePoint,
+  transformDirectionRow,
+} from '../../../../math/src/vector/vector.ts'
+import { saturate } from '../../../../math/src/scalar/reals.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
@@ -74,7 +80,7 @@ function shapeOf(part: TransformPart): Shape {
     triangles,
     segments,
     centre,
-    radius: Math.hypot(...[0, 1, 2].map((c) => (high[c]! - low[c]!) / 2)),
+    radius: length3((high[0]! - low[0]!) / 2, (high[1]! - low[1]!) / 2, (high[2]! - low[2]!) / 2),
   }
 }
 
@@ -107,7 +113,7 @@ function landed(view: PickView, slope: number, at: number) {
 }
 
 /** The length of the column of `toView` from `at`: the scale it applies along one axis. */
-const columnLength = (at: number) => Math.hypot(toView[at]!, toView[at + 1]!, toView[at + 2]!)
+const columnLength = (at: number) => length3(toView[at]!, toView[at + 1]!, toView[at + 2]!)
 
 /** How far the pointer stands from the sphere holding `shape`, in pixels, its pose in the view
  *  (`toView`) as it stands: 0 when it covers the pointer or lies behind the eye. */
@@ -119,7 +125,7 @@ function sphereGap(shape: Shape, view: PickView, slope: number) {
   const scale = Math.max(columnLength(0), columnLength(4), columnLength(8))
   const across = slope > 0 ? ahead * slope : box[3]!
   const radius = ((shape.radius * scale) / across) * (view.height / 2)
-  return Math.max(0, Math.hypot(flat[0]! - view.x, flat[1]! - view.y) - radius)
+  return Math.max(0, length2(flat[0]! - view.x, flat[1]! - view.y) - radius)
 }
 
 /** How far the pointer stands from `shape`'s drawn parts, in pixels: from its triangles, or from
@@ -168,7 +174,7 @@ function segmentAhead(shape: Shape, ray: Ray) {
     wu = wx * ux + wy * uy + wz * uz,
     wd = wx * d.x + wy * d.y + wz * d.z
   const across = uu - ud * ud
-  const s0 = across > 0 ? Math.min(1, Math.max(0, (ud * wd - wu) / across)) : 0
+  const s0 = across > 0 ? saturate((ud * wd - wu) / across) : 0
   return wd + s0 * ud
 }
 
