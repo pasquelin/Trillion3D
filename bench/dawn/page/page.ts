@@ -54,10 +54,10 @@ export function pageAddress(file: string, search: string) {
 
 /** The page's `../runtime/engine.js`: the checkout's engine, whose `createWorld` also hands the
  *  bench each world the page makes, set with the settings `BENCH_WORLD` names (e.g.
- *  `{"reflections":{"reflectionStatistics":true}}`), and `animation.createMixer` each mixer (`benchMixers`). */
+ *  `{"reflections":{"reflectionStatistics":true}}`) and in the reference mode `BENCH_REFERENCE` asks,
+ *  `animation.createMixer` each mixer (`benchMixers`), and its object API's capture (`benchCapture`). */
 const engineModule = (engine: string) => `export * from '${engine}';
 import { createWorld as engineWorld, animation as engineAnimation, capture as engineCapture } from '${engine}';
-// The object API's capture of this engine, which a truth run takes the world's reference image by.
 globalThis.benchCapture = engineCapture;
 export function createWorld(...args) {
   // Settings a session reads once when it opens (BENCH_WORLD, a JSON of groups): the options the world is
@@ -94,6 +94,15 @@ export type BenchMixer = {
 
 /** The mixers the page made (`engineModule`). */
 export const benchMixers = () => (globalThis as { benchMixers?: BenchMixer[] }).benchMixers ?? []
+
+/** The object API's capture of the page's engine, the module its worlds were made by
+ *  (`engineModule`): a truth run takes a world's reference image by it. */
+export type BenchCapture = {
+  buffer(world: object, size: { width: number; height: number }): Promise<{ data: Uint8Array }>
+}
+
+/** The capture of the page's engine (`engineModule`), none before a page ran. */
+export const benchCapture = () => (globalThis as { benchCapture?: BenchCapture }).benchCapture
 
 /** The scale laws' page, the one that builds their world at run time. */
 const LAWS_PAGE = join('bench', 'dawn', 'laws', 'world.html')
