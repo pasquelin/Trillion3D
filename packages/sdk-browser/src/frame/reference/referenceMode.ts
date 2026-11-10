@@ -38,7 +38,7 @@ export type ReferenceOptions =
 
 /** What a capture drew: the frames and seconds its hold took before the samples, and the image's
  *  size. */
-export interface ReferenceRecord {
+interface ReferenceRecord {
   readonly holdFrames: number
   readonly holdSeconds: number
   readonly width: number
