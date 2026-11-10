@@ -64,10 +64,10 @@ lists are left out of the document, as glTF requires.
   `dispersion` and `bumpMap` are their `KHR_materials_*` and `EXT_materials_bump`, each written
   only where a parameter switches it on.
 - **Textures** (`textures.ts`): `repeat`, `offset`, `rotation` as `KHR_texture_transform`'s
-  `scale`, `offset`, `rotation`: glTF places by `T · R · S`, the engine by `T · S · R(−rotation)`
-  (`composeAffine2`), the same matrix where nothing turns or the stretch is one number on both
-  axes; `channel` as `texCoord`, the set's number in the primitive; wrap and filters as the
-  sampler's GL numbers.
+  `scale`, `offset`, `rotation`: glTF places by `T · R · S`, as a texture with `repeatFirst` does
+  (every texture the importer places), any other by `T · S · R(−rotation)` (`composeAffine2`),
+  the same matrix where nothing turns or the stretch is one number on both axes; `channel` as
+  `texCoord`, the set's number in the primitive; wrap and filters as the sampler's GL numbers.
 - **Lights** (`lights.ts`): point, spot and directional as `KHR_lights_punctual`, `distance` as
   `range`, a spot's cones as it is lit (`spotAnglesOf`).
 - **Cameras** (`cameras.ts`): perspective with `yfov` narrowed by `zoom` and no `zfar` (the engine

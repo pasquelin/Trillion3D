@@ -8,6 +8,7 @@
  */
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
+import { AFFINE } from '../../../../../sdk-core/src/texture/contract.ts'
 import { alphaModeOf } from '../../../../../sdk-core/src/contracts/material.ts'
 import { DEFAULT_SHININESS } from '../../../../../sdk-core/src/world/material/defaults.ts'
 import {
@@ -37,16 +38,14 @@ const DRAWN_AS_IS = new Set<SurfaceFamily>(['standard', 'physical', 'basic', 'la
 /** The shading models a metal-rough glTF material is: the default and the unlit. */
 const PLAIN_MODELS = new Set([undefined, 'defaultLit', 'unlit'])
 
-/** The words a texture info and its sampler hold besides the picture: its UV set, its placement,
- *  its addressing and filters. */
-const READ_WORDS = ['channel', 'rotation', 'wrapS', 'wrapT', 'minFilter', 'magFilter'] as const
-/** Whether `a` and `b` are read alike: one texture info and sampler can say both. */
+/** The words a texture info and its sampler hold besides the picture and its placement: its UV
+ *  set, its addressing and filters. */
+const READ_WORDS = ['channel', 'wrapS', 'wrapT', 'minFilter', 'magFilter'] as const
+/** Whether `a` and `b` are read alike: one texture info and sampler can say both, their placements
+ *  the same matrix (`transform`), whatever numbers and order composed it. */
 const readAlike = (a: Texture, b: Texture) =>
   READ_WORDS.every((word) => a[word] === b[word]) &&
-  a.offset.x === b.offset.x &&
-  a.offset.y === b.offset.y &&
-  a.repeat.x === b.repeat.x &&
-  a.repeat.y === b.repeat.y
+  AFFINE.every((entry) => a.transform[entry] === b.transform[entry])
 
 /** The texture `m` holds in `field`, or none. */
 const mapOf = (m: Material, field: string) =>

@@ -30,12 +30,16 @@ fn a_texture_transform_moves_the_sampled_coordinates() {
     assert_eq!(surface.sets[0], 1);
     let [a, b, c, d, e, f] = surface.transforms[0];
     let at = |u: f64, v: f64| [a * u + b * v + c, d * u + e * v + f];
-    // A quarter turn, then the scale, then the offset: (1, 0) → (0, −1) → (0, −4) → (0.5, −3.75).
-    let moved = at(1.0, 0.0);
-    assert!(
-        (moved[0] - 0.5).abs() < 1e-12 && (moved[1] + 3.75).abs() < 1e-12,
-        "{moved:?}"
-    );
+    // The scale, then a quarter turn, then the offset (glTF's `Translation · Rotation · Scale`):
+    // (1, 0) → (2, 0) → (0, −2) → (0.5, −1.75); (0, 1) → (0, 4) → (4, 0) → (4.5, 0.25).
+    let moved = [at(1.0, 0.0), at(0.0, 1.0)];
+    let expected = [[0.5, -1.75], [4.5, 0.25]];
+    for (got, want) in moved.iter().zip(expected) {
+        assert!(
+            (got[0] - want[0]).abs() < 1e-12 && (got[1] - want[1]).abs() < 1e-12,
+            "{moved:?}"
+        );
+    }
     assert_eq!(
         Surface::of(&g, None, &[]).transforms[0],
         [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
