@@ -186,17 +186,19 @@ export class Terrain extends Group {
   }
   /** What the terrain is made of under local point `(x, z)` (metres): its quad, the layer
    *  dominating it (`TerrainLayer.minimumWeight`), and that layer's physical material, else its
-   *  component's, else the terrain's; `null` off the terrain. */
+   *  component's, else the terrain's; `null` off the terrain and where it has nothing — a hole, an
+   *  absent component —, which a ray or a body passes. */
   surfaceAt(x: number, z: number): TerrainSurface | null {
     const { data } = stateOf(this)
     const quad = quadAt(data, x, z)
-    if (!quad) return null
-    const layer = dominantLayer(data, quad[0], quad[1])
+    if (!quad || data.holes[quad[1] * (this.grid.samplesX - 1) + quad[0]]) return null
     const component = componentRank(
       this.grid,
       Math.floor(quad[0] / this.grid.grain),
       Math.floor(quad[1] / this.grid.grain),
     )
+    if (!data.present[component]) return null
+    const layer = dominantLayer(data, quad[0], quad[1])
     return {
       quad,
       layer,
