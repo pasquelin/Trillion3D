@@ -202,7 +202,9 @@ export function requestFrames(world: RequestWorld, frames: number, seed = 7): Re
 
 /** The request table rebuilt from the whole cut each update, a hash map of priorities: the rule of
  *  `./pageRequests.ts`, written anew — the reference the kept tables are proven against. */
-export function referenceRequests(o: RequestOptions) {
+export function referenceRequests(
+  o: Pick<RequestOptions, 'packedPages' | 'keyOf' | 'units' | 'parents' | 'covers' | 'closure'>,
+) {
   const priority = new Map<number, number>(),
     lifting = new Set<number>(),
     keys: number[] = [],
