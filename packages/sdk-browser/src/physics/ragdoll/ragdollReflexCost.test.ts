@@ -38,9 +38,21 @@ test('a ragdoll the level of detail let go of runs no reflex', async () => {
   const visits = world.jolt.raw.exports.jolt_reflex_visits as () => number
   world.run(30)
   assert.deepEqual([near.demoted, far.demoted], [false, true])
+  // Standing still, the near one sleeps and its reflexes rest with it; touched at each step, they
+  // answer at each.
+  const touch = () => near.hit(near.part('chest').position, { x: 0, y: 0, z: -0.01 })
   const before = visits()
-  world.run(60)
+  for (let f = 0; f < 60; f++) {
+    touch()
+    world.run(1)
+  }
   assert.equal(visits() - before, 60, 'one controller a step: the near one alone')
+  // Left alone, it comes to rest, and its reflexes cost nothing then.
+  world.run(120)
+  const resting = visits()
+  world.run(30)
+  assert.ok(near.settled, 'at rest')
+  assert.equal(visits() - resting, 0, 'asleep and asked nothing, its reflexes run not at all')
   near.reflexes = NO_REFLEXES
   const off = visits()
   world.run(30)

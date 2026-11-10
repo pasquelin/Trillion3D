@@ -124,6 +124,10 @@ struct Reflexes {
 /// Whether a ragdoll in `mode` (`RagdollMode`) runs its reflexes: an active one any, a limp one its
 /// fall's (brace, protect the head, writhe).
 bool reflexesRun(const Reflexes &r, uint32_t mode);
+/// Whether `rig`'s reflexes have nothing to drive this step: every part asleep at the last step,
+/// standing steady or rested, no step, stagger nor head guard on its way, nothing asked anew.
+/// Its controller then runs not at all, as the pose follower skips an idle rig.
+bool reflexesAtRest(const Rig &rig);
 /// The reflexes' controller (`RagdollController`).
 void reflexControl(Rig &rig, float dt);
 /// Reads the body the reflexes drive from the RAGDOLL at `w` (`settle`'s rig, its masses evened).
