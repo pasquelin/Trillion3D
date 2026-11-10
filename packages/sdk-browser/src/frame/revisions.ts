@@ -1,6 +1,6 @@
 import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { setBit } from '../../../math/src/scalar/bits.ts'
-import { BECAUSE } from '../diagnostic/why/names.ts'
+import { ALL_TERMS, BECAUSE } from '../diagnostic/why/names.ts'
 import { CAUSE_WORDS } from '../diagnostic/why/record.ts'
 
 /**
@@ -81,15 +81,14 @@ export function createFrameHold(values: number, seenAt: number) {
   // Why the hold does not stand since its last keep (`unarmed`); whether `causes` holds a bit.
   let unarmed: number = BECAUSE.firstImage,
     caused = false
-  const same = (revisions: FrameRevisions) =>
-    kept.scene === revisions.scene &&
-    kept.view === revisions.view &&
-    kept.resources === revisions.resources
+  const same = (revisions: FrameRevisions) => firstMoved(kept, revisions) < 0
   const hold = joined({
     sample,
     causes,
     /** What the view's noise clock keeps from one image to the next (`frame/render/noiseFrame.ts`). */
     noise: noiseClock(),
+    /** The terms asked (`drawsEveryImage`): all, or `STANDING_TERMS` while the clock stands. */
+    terms: ALL_TERMS,
     /** True when the revisions have not moved since the retained frame. */
     same,
     /** The first revision that moved since the retained frame (`firstMoved`): asked only of a

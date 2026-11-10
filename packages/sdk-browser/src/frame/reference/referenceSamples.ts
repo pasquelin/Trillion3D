@@ -1,39 +1,21 @@
 import { fromUnorm8, linearToSrgb8, srgbToLinear } from '../../../../math/src/color/color.ts'
-import type { ViewTile } from '../../camera/engineCamera.ts'
-
-/** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
-interface SampleOffset {
-  x: number
-  y: number
-}
+import { halton } from '../../../../math/src/sequence/halton.ts'
+import type { SampleOffset } from './referenceStand.ts'
 
 /**
- * The offsets of the `factor²` samples of a pixel: a `factor × factor` grid over the pixel, each
- * sample at its cell's centre, row by row from the bottom left. Every cell holds one sample, so an
- * edge crossing the pixel is met by the share of cells it covers, within `1 / factor²`.
+ * The offsets of the `factor²` samples of a pixel, `factor` a power of two: the Hammersley set, a
+ * (0, m, 2)-net in base 2 — sample `i` of `N` at `x = (i + ½) / N` and `y` the radical inverse of `i`
+ * in base 2 plus `½ / N`, both centred on the pixel. Every interval of the net of area `1 / N` holds
+ * exactly one sample: each of the `N` columns and rows of width `1 / N`, and each cell, sub-row and
+ * sub-column of the `factor × factor` grid. So an edge parallel to a pixel side crossing the pixel is
+ * met by the share of samples it covers within `1 / N` (`½ / N` at most).
  */
 export function sampleOffsets(factor: number): SampleOffset[] {
-  const offsets: SampleOffset[] = []
-  for (let j = 0; j < factor; j++)
-    for (let i = 0; i < factor; i++)
-      offsets.push({ x: (i + 0.5) / factor - 0.5, y: (j + 0.5) / factor - 0.5 })
-  return offsets
-}
-
-/**
- * The projection window that draws a `width × height` image shifted by `offset`: scale 1 and an NDC
- * shift of the offset, so every pixel shows what lies `offset` pixels from its centre
- * (`../../camera/engineCamera.ts`, the clip window `x' = x − offsetX·w`). Null for the centre, the
- * view drawn whole.
- */
-export function sampleTile(offset: SampleOffset, width: number, height: number): ViewTile | null {
-  if (offset.x === 0 && offset.y === 0) return null
-  return {
-    scaleX: 1,
-    scaleY: 1,
-    offsetX: (2 * offset.x) / width,
-    offsetY: (2 * offset.y) / height,
-  }
+  const samples = factor * factor
+  return Array.from({ length: samples }, (_, i) => ({
+    x: (i + 0.5) / samples - 0.5,
+    y: halton(i, 2) + 0.5 / samples - 0.5,
+  }))
 }
 
 /** sRGB byte to linear light, once for the 256 values. */

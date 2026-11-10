@@ -16,7 +16,7 @@ import { CONTRACT_COMPOSITIONS } from '../../lighting/deferred/shaders.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { grainOn } from './filmParams.ts'
 import { FINISH } from './finishLayout.ts'
-import { lensOf, writeFinishParams, type FinishInput } from './finishParams.ts'
+import { writeFinishParams, type FinishInput } from './finishParams.ts'
 
 /** The words of the finishing's uniform for exposure settings `options` over the defaults and the
  *  inputs `input` over a 1920 × 1080 image with the default film: each field of `FINISH` its four
@@ -34,7 +34,6 @@ export function finishScope(
     settings,
     film,
     vignette: 0.4,
-    lens: lensOf(null),
     local: true,
     glow: false,
     size: [1920, 1080],

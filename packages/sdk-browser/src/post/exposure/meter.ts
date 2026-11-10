@@ -67,7 +67,7 @@ function createMeterUpdate(
   device: GPUDevice,
   buffers: MeterBuffers,
   ring: ReadbackRing,
-  read: { holds: number },
+  read: ReturnType<typeof createMeterReadback>['read'],
 ) {
   const measure = createMeasure(device, buffers)
   const run = startingRun()
@@ -101,9 +101,9 @@ function createMeterUpdate(
       encodeMeterPass(encoder, meterPrograms(device), buffers, measure.of(encoder, input, rows))
       leave(encoder, view, at)
     },
-    /** Writes the exposure `held` into the buffer, as the update would have left it, where it
-     *  differs from what the buffer holds, and copies the scale shown into the view: no program
-     *  runs, no copy to the readback. */
+    /** Writes the exposure `held` into the buffer where it differs from what the buffer holds and
+     *  copies the scale shown into the view, no program run: the CPU knows it, so the reads are set
+     *  at once, and the copies still on their way are of exposures no longer held. */
     hold(
       encoder: GPUCommandEncoder,
       input: MeterInput,
@@ -114,6 +114,9 @@ function createMeterUpdate(
       noteImage(run, input)
       writeHeld(device, buffers.exposure, held, input.preExposure, run)
       show(encoder, view, at)
+      read.last = read.asked = held.exposure
+      read.local = 1
+      read.holds++
     },
     logLuma: measure.logLuma,
     dispose: measure.dispose,
@@ -151,6 +154,11 @@ export function createExposureMeter(device: GPUDevice) {
     get moving() {
       return readbackMoving(read, run.images)
     },
+    /** Whether the next image jumps to its target as at a view cut (`MeterRun.seen`), `cut` the one
+     *  kept else: a reference capture's hold settles so (`../../frame/reference/referenceStand.ts`). */
+    jumpNext(jumps: boolean, cut: number | undefined) {
+      run.seen = jumps ? Number.NaN : cut
+    },
     /** The mean of the local exposure's gain the last readback brought, 1 until one has or where
      *  the local exposure does not run. */
     get local() {
@@ -164,22 +172,9 @@ export function createExposureMeter(device: GPUDevice) {
       mask: ExposureMeterMaskImage | undefined,
     ) => runChanged(run, settings, curve, mask),
     encode,
-    /** The exposure the engine holds, `held`, written for the image (`createMeterUpdate`): the
-     *  CPU knows it — what the readback would bring is it — so `last`, the one asked and the
-     *  local mean are set at once, and the copies still on their way are of exposures no longer
-     *  held. */
-    hold(
-      encoder: GPUCommandEncoder,
-      input: MeterInput,
-      held: HeldExposure,
-      view: GPUBuffer,
-      at: number,
-    ) {
-      hold(encoder, input, held, view, at)
-      read.last = read.asked = held.exposure
-      read.local = 1
-      read.holds++
-    },
+    /** The exposure the engine holds, `held`, written for the image (`createMeterUpdate`): `last`,
+     *  the one asked and the local mean set at once. */
+    hold,
     /** Copies the log2 of the middle grey the local exposure pulls toward — the update's or the
      *  held exposure's — `at` bytes into `into`: the finishing's uniform. */
     copyGrey(encoder: GPUCommandEncoder, into: GPUBuffer, at: number) {

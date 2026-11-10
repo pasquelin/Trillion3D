@@ -1,6 +1,5 @@
 import type { ExposureValues } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import type { ViewTile } from '../../camera/engineCamera.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { luminanceReading, reachOf, writeLuminanceReading } from '../exposure/meterParams.ts'
 import { halfOf } from '../filters/levelSizes.ts'
@@ -22,34 +21,8 @@ export type FinishInput = FilmInput & {
   keep?: readonly number[]
   /** What the glow's dirt mask multiplies it by, per channel; none where no mask is drawn. */
   dirt?: readonly number[]
-  /** The lens' principal point (`lensOf`). */
-  lens: readonly number[]
   /** The pre-exposure the image's light is held multiplied by (`preExposureOf`); 1 by default. */
   preExposure?: number
-}
-
-/** The lens of a view drawn whole: its centre at the image's, its scale the image's. */
-const WHOLE_LENS: readonly number[] = Object.freeze([0, 0, 1, 1])
-
-/**
- * The lens' principal point of a camera that draws `tile` of a wider view: the offset of the tile's
- * centre in the wider view's `[−1, 1]` square and the scale from the one square to the other, on
- * each axis — a point at `p` of the tile's square lies at `offset + p · scale` of the lens' —;
- * `(0, 0, 1, 1)` where the view is drawn whole. The inverse of the clip window the tile's
- * projection applies (`camera/engineCamera.ts`). Written into `into` when given, which a frame that
- * draws a tile does, so an image allocates none; else a new array, or the shared whole lens.
- */
-export function lensOf(tile: ViewTile | null | undefined, into?: number[]): readonly number[] {
-  if (!tile && !into) return WHOLE_LENS
-  const [x, y, scaleX, scaleY] = tile
-    ? [tile.offsetX / tile.scaleX, tile.offsetY / tile.scaleY, 1 / tile.scaleX, 1 / tile.scaleY]
-    : WHOLE_LENS
-  const out = into ?? []
-  out[0] = x
-  out[1] = y
-  out[2] = scaleX
-  out[3] = scaleY
-  return out
 }
 
 /** The share of the grid's width the half-size image fills along one axis, `pixels` wide: the
@@ -87,6 +60,5 @@ export function writeFinishParams(words: Float32Array, input: FinishInput) {
   words[AT.reach + 1] = reachOf(settings.localExposureShadowThresholdStrength)
   const pre = input.preExposure ?? 1
   putVec4(words, AT.pre, pre, 1 / pre, 1, 1)
-  putVec4(words, AT.lens, input.lens[0], input.lens[1], input.lens[2], input.lens[3])
   writeFilmParams(words, input)
 }

@@ -7,58 +7,12 @@ import { length3 } from '../../../math/src/vector/vector.ts'
 import { normalizeQuaternion } from '../../../math/src/quaternion/quaternion.ts'
 import { composeMatrix4 } from '../../../math/src/matrix/matrix4Compose.ts'
 import {
-  drawnView,
-  orthographicProjection,
-  perspectiveProjection,
-} from '../../../math/src/projection/camera.ts'
-import {
   HALTON_SWEEP,
   assertSameFloat32,
   haltonSpan,
 } from '../../../math/src/sequence/sweep.fixture.ts'
-import { createEngineCamera, writeEngineCamera, type CameraOptics } from './engineCamera.ts'
+import { createEngineCamera, writeEngineCamera } from './engineCamera.ts'
 import { framingFromBounds } from './framing.ts'
-
-/** `applyViewTile` as it was: the scales on the diagonal, the shifts on the column w reads. */
-function oldTile(p: Float64Array, tile: NonNullable<CameraOptics['viewTile']>, ortho: boolean) {
-  p[0] *= tile.scaleX
-  p[5] *= tile.scaleY
-  if (ortho) {
-    p[12] = p[12] * tile.scaleX - tile.offsetX
-    p[13] = p[13] * tile.scaleY - tile.offsetY
-  } else {
-    p[8] = p[8] * tile.scaleX + tile.offsetX
-    p[9] = p[9] * tile.scaleY + tile.offsetY
-  }
-}
-
-test('writeEngineCamera: a view tile is the clip window, every entry bit for bit', () => {
-  const cam = createEngineCamera(),
-    expected = new Float64Array(16)
-  cam.world.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-  for (let i = 1; i <= HALTON_SWEEP; i++) {
-    const s = haltonSpan(i, 2, 1, 64),
-      viewTile = {
-        scaleX: s,
-        scaleY: s,
-        offsetX: haltonSpan(i, 3, -s, s),
-        offsetY: haltonSpan(i, 5, -s, s),
-      }
-    const fov = haltonSpan(i, 7, 10, 120),
-      aspect = haltonSpan(i, 11, 0.25, 4),
-      ortho = i % 2 === 0
-    const box = { left: -aspect, right: aspect * 1.5, top: 1, bottom: -0.5 }
-    const optics = { fov, aspect, near: 0.1, far: 500, zoom: 1, viewTile }
-    writeEngineCamera(cam, ortho ? { ...optics, orthographic: box } : optics)
-    if (ortho) {
-      const [x, y, hw, hh] = drawnView(box, aspect, 1)
-      orthographicProjection(expected, x - hw, x + hw, y - hh, y + hh, 0.1, 500)
-    } else perspectiveProjection(expected, fov, aspect, 0.1, 1)
-    oldTile(expected, viewTile, ortho)
-    for (let k = 0; k < 16; k++)
-      assert.ok(Object.is(cam.projection[k], expected[k]), `tile ${i} entry ${k}`)
-  }
-})
 
 test('writeEngineCamera: the orthographic view point keeps its float32', () => {
   const cam = createEngineCamera(),

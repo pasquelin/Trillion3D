@@ -198,7 +198,7 @@ test('where an offset moves vertices, the velocity places a pixel on them now an
   assert.doesNotMatch(SURFACE_VELOCITY_WGSL, /materialGraphWord|@binding\(13\)/)
 })
 
-test('the render jitter is the one the render matrix carries, in the pixels of the target: none, the temporal pass’s, a followed capture’s', () => {
+test('the render jitter is the one the render matrix carries, in the pixels of the target: none, the temporal pass’s, a lent one', () => {
   const { rt, cam, frame } = runtime()
   const jitter = () => [...taaRenderJitter(rt, new Float64Array(2))]
   /** The camera's matrix shifted by the render jitter over the target. */
@@ -218,15 +218,11 @@ test('the render jitter is the one the render matrix carries, in the pixels of t
   frame(false)
   assert.notDeepEqual(jitter(), [0, 0], 'the pass jitters the image')
   assert.ok(same(carried(), taaRenderMatrix(rt, cam)), 'the temporal pass’s')
-  // The view follows a capture's jitter given in a grid twice the target's: brought to the target's pixels.
+  // The view's owner lends a jitter given in a grid twice the target's: brought to the target's pixels.
   const offset = Float64Array.of(0.3, -0.2)
   Object.assign(rt.views.active, {
-    overrides: {
-      customDepthCapture: {
-        jitter: { offset, grid: Float64Array.of(128, 64), matrix: new Float64Array(16) },
-      },
-    },
+    overrides: { jitter: { offset, grid: Float64Array.of(128, 64), matrix: new Float64Array(16) } },
   })
   assert.ok(same(jitter(), [0.15, -0.1]), `${jitter()}`)
-  assert.ok(same(carried(), taaRenderMatrix(rt, cam)), 'the capture’s')
+  assert.ok(same(carried(), taaRenderMatrix(rt, cam)), 'the lent one')
 })

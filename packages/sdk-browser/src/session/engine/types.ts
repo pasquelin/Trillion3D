@@ -184,6 +184,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes, JoinedObject {
   /** Current GPU image, bottom-left origin, read back without stalling a frame: the one the last
    *  flush read when it is still current. */
   capture(): Promise<Uint8Array>
+  /** Stands the main view for a reference capture until its release (`../../frame/reference/referenceStand.ts`): render scale
+   *  1, no temporal antialiasing, the hold asking no term owed to a clock, the exposure settled then kept, each sample's
+   *  offset a jitter lent to the render matrices and its frame a forced draw. */
+  standReference(): import('../../frame/reference/referenceStand.ts').ReferenceStand
   /** The composed image of `camera` at a size of its own, drawn aside: nothing is presented. */
   captureColorView(camera: ViewCamera, size: ViewSize): Promise<Uint8Array>
   /** The lit linear HDR image of each camera of the job, drawn aside with its overrides and taken
@@ -387,12 +391,10 @@ export interface EngineContext extends SettingOptions {
   bounce?: boolean
   /** The noise's image index and the temporal antialiasing's sample held where they are (`noiseFrame`, `beginTaaFrame`); off by default, set by tests. */
   freezeTemporalSequences?: boolean
-  /** The milliseconds each frame of a world on a fixed time step lives (`MeasuredWorldOptions.fixedTimeStep`), set by tests:
-   *  the updates the engine steps by its own image clock count the world's clock (`worldClock`) instead; unset, the wall clock. */
-  fixedTimeStep?: number
-  /** Whether the session is in reference mode (`MeasuredWorldOptions.reference`): the image clock is the world's clock, which stands
-   *  while a reference capture draws (`imageTimeMs`). */
-  referenceClock?: boolean
+  /** Whether the image's own clock is the world's (`worldClock`, `imageTimeMs`), decided once when the session opens: for a world on a
+   *  fixed time step (`MeasuredWorldOptions.fixedTimeStep`, set by tests), which lives the step each frame whatever the wall clock, and in
+   *  reference mode (`MeasuredWorldOptions.reference`), where it stands while a capture draws; else the wall clock. */
+  worldImageClock?: boolean
   stageProfile?: boolean // Off by default; the bench and harness time the frame steps.
   feedbackTargetAB?: boolean
   /** A still view's temporal pass drawn every frame once its history is whole, never held on the

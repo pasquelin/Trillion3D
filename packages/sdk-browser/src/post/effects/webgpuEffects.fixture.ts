@@ -9,7 +9,6 @@ import { createWebgpuEffects } from './webgpuEffects.ts'
 import { createWebgpuMotionBlur } from './webgpuMotionBlur.ts'
 import { MOTION_BLUR_PARAMS, MOTION_BLUR_PARAMS_BYTES } from './motionBlur/motionBlurLayout.ts'
 import { createFinish, type PostFrame } from '../finish/finish.ts'
-import { lensOf } from '../finish/finishParams.ts'
 import { resolveBloom } from '../../../../sdk-core/src/contracts/bloomOptions.ts'
 import type { MotionBlurSettings } from '../../../../sdk-core/src/contracts/motionBlurOptions.ts'
 import type { DepthOfFieldSettings } from '../../../../sdk-core/src/contracts/depthOfFieldRules.ts'
@@ -73,7 +72,6 @@ export async function loaded(options?: Parameters<typeof fakeDevice>[0]) {
       layers: finish.groupFor(local),
       local,
       uniform: finish.uniform,
-      lens: lensOf(null),
     }
   }
   // The stages around the temporal pass, which the tests of the passes on them name.

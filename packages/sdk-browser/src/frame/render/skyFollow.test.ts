@@ -14,7 +14,7 @@ import { skyLightColor, skyLightSource } from '../../../../sdk-core/src/modules/
 import { capturedClouds } from '../../modules/sky/skyLight/captureClouds.ts'
 import type { SkyLightInputs } from '../../modules/sky/skyLight/captureInputs.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { cloudsMoved } from './encodeClouds.ts'
+import { cloudsAnimated, cloudsSettling } from './encodeClouds.ts'
 import { applySkyToRuntime, followSkyModule, skyStateOf } from './encodeCloudsSky.ts'
 import { captureCloudsOf } from './captureCloudsState.ts'
 import { encodeSkyCapture, writeSkyLightParams } from './encodeSkyLight.ts'
@@ -261,13 +261,14 @@ test('the clouds drift by the world’s clock: a paused world with wind reaches 
   Object.assign(rt.gpu, { clouds: { last: { drawn: true, images: 99, time: 5 } } })
   const clock = rt.run.graphClocks as { time: number }
   clock.time = 5
-  assert.equal(cloudsMoved(rt), false, 'the world is paused: the wind drifts nothing')
+  assert.equal(cloudsAnimated(rt), false, 'the world is paused: the wind drifts nothing')
+  assert.equal(cloudsSettling(rt), false, 'long since settled')
   clock.time = 5.5
-  assert.equal(cloudsMoved(rt), true, 'the clock moved: the clouds drifted')
+  assert.equal(cloudsAnimated(rt), true, 'the clock moved: the clouds drifted')
   // A cut leaves the rebuilding unfinished whatever the clock.
   clock.time = 5
   rt.gpu.clouds!.last.images = 3
-  assert.equal(cloudsMoved(rt), true)
+  assert.deepEqual([cloudsAnimated(rt), cloudsSettling(rt)], [false, true])
 })
 
 test('the capture’s clouds read the maps of the image where the capture asks, and hold none of their own', () => {

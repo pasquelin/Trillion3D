@@ -8,7 +8,7 @@ import { aheadTaaImage } from '../../post/taa/frame.ts'
 import { countMainImage } from '../backend/state/renderScale.ts'
 import { createViewScale } from '../view/viewScale.ts'
 import { createViewGpuTiming } from '../prepare/timing.ts'
-import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
+import { createLentJitter, NO_OVERRIDES, type LentJitter } from '../backend/state/viewOverrides.ts'
 import { breakHeldFrame, createWebgpuView, type WebgpuView } from '../backend/state/view.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createCustomDepthTargets } from '../../visibility/customDepth/customDepthTargets.ts'
@@ -45,8 +45,8 @@ interface Held {
   readonly seen: number[]
   /** The view failed to draw: it is not tried again until the set of objects that ask changes. */
   failedAt?: number
-  /** The jitter the view is drawn with (`ViewOverrides.customDepthCapture.jitter`), rewritten by each image. */
-  readonly jitter: { offset: Float64Array; grid: Float64Array; matrix: Float64Array }
+  /** The jitter the view is drawn with (`ViewOverrides.jitter`), rewritten by each image. */
+  readonly jitter: LentJitter
   /** The cut's hidden roots last made, with what they were made from (`hiddenRoots`). */
   hidden?: { viewed: readonly number[]; revision: number; roots: number; list: readonly number[] }
 }
@@ -71,11 +71,7 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
   const camera = new Camera(main.projection, { far: main.far })
   camera.matrixAutoUpdate = false
   const targets = createCustomDepthTargets()
-  const jitter = {
-    offset: new Float64Array(2),
-    grid: new Float64Array(2),
-    matrix: new Float64Array(16),
-  }
+  const jitter = createLentJitter()
   const view = createWebgpuView(1, 1, {
     role: VIEW_ROLE.customDepth,
     scale: createViewScale(1, rt.views.main.scale),
@@ -89,8 +85,8 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
       lightShafts: false,
       lightFunctions: false,
       post: false,
+      jitter,
       customDepthCapture: {
-        jitter,
         hidden: (viewed) => hiddenRoots(rt, held, viewed),
         emit: (encoder, drawn) => {
           const { vis, gpu } = rt
@@ -191,7 +187,6 @@ export function renderCustomDepth(
   camera.projection = main.projection
   for (const optic of OPTICS) if (camera[optic] !== main[optic]) camera[optic] = main[optic]
   ;(camera as ViewCamera).orthographic = main.orthographic
-  ;(camera as ViewCamera).viewTile = main.viewTile
   camera._viewSet = main._viewSet
   followMainImage(rt, held, rt.setup.viewport)
   const [width, height] = held.ahead as [number, number]

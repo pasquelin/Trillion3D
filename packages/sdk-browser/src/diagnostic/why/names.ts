@@ -69,10 +69,14 @@ export const EVERY_IMAGE_TERMS = [
   'blendGraphsAnimated',
   'fogVolumeAnimated',
   'decals',
-  'clouds',
+  'cloudsSettling',
   'skyCubemaps',
   'skyCaptureOwed',
   'finishAnimated',
+  'lightFunctionsAnimated',
+  'fogSunLightFunctionAnimated',
+  'decalsAnimated',
+  'cloudsAnimated',
 ] as const
 /** One term of `EVERY_IMAGE_TERMS`. */
 export type EveryImageTerm = (typeof EVERY_IMAGE_TERMS)[number]
@@ -117,6 +121,93 @@ export const DRAWN_BECAUSE = [
 /** Each name's index in `DRAWN_BECAUSE`; a table's first name starts its run (`BECAUSE.lost`, the
  *  first unsettled reason, `BECAUSE.scene`, the first revision). */
 export const BECAUSE = ranksOf(DRAWN_BECAUSE)
+/** One name of `DRAWN_BECAUSE`. */
+export type DrawnBecause = (typeof DRAWN_BECAUSE)[number]
+
+/**
+ * Whether each reason the hold draws an image by (`DRAWN_BECAUSE`) is owed to a clock alone: true for
+ * a term that draws a still view again only because time passes — a graph that reads the time (a
+ * surface's, a translucent one's, a fog volume's, a light function's, a decal's, a post material's),
+ * the grain, living particles, a light shape fading, clouds drifting or flashing — and for the draws
+ * a measurement forces (`forced`: a reader that draws a still view, `drawStill`); false for the
+ * work that ends — a history, a load, a compile, a settle, a revision — and for a diagnostic view
+ * that draws every image whatever the clock. While the world's clock stands nothing of the first
+ * kind changes the image: the hold of a reference capture asks only the second
+ * (`STANDING_TERMS`, `../../frame/reference/referenceStand.ts`). Typed by every name: a new reason
+ * is classified where it is added.
+ */
+export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
+  taaConverging: false,
+  frameDifference: false,
+  surfaceCache: false,
+  pathTracing: false,
+  guides: false,
+  hairDebug: false,
+  effects: false,
+  postProcessMaterialsAnimated: true,
+  particles: true,
+  lightFunctions: false,
+  fogSunLightFunction: false,
+  lightProfiles: false,
+  ambientCubemap: false,
+  lightShapes: true,
+  graphsAnimated: true,
+  blendGraphsAnimated: true,
+  fogVolumeAnimated: true,
+  decals: false,
+  cloudsSettling: false,
+  skyCubemaps: false,
+  skyCaptureOwed: false,
+  finishAnimated: true,
+  lightFunctionsAnimated: true,
+  fogSunLightFunctionAnimated: true,
+  decalsAnimated: true,
+  cloudsAnimated: true,
+  lost: false,
+  capturing: false,
+  capturePending: false,
+  frameEncoder: false,
+  metricsPending: false,
+  cutMoving: false,
+  overBudget: false,
+  noOccluderHistory: false,
+  deferredDrops: false,
+  bootstrap: false,
+  residencyBusy: false,
+  clustersOwed: false,
+  texturesPending: false,
+  shadowsPending: false,
+  cutPending: false,
+  bounceProbes: false,
+  deforming: false,
+  reflections: false,
+  hlodWarming: false,
+  exposure: false,
+  fogVolume: false,
+  translucencyVolume: false,
+  translucencyGi: false,
+  screenProbes: false,
+  occlusion: false,
+  casterSettling: false,
+  noisePhase: false,
+  firstImage: false,
+  scene: false,
+  view: false,
+  resources: false,
+  confirming: false,
+  unstable: false,
+  noiseClock: false,
+  swapped: false,
+  forced: true,
+}
+
+/** The every-image terms by their index (`EVERY_IMAGE_TERMS`) the hold asks (`drawsEveryImage`):
+ *  all of them, and, while the world's clock stands, those not owed to a clock alone
+ *  (`CLOCK_ONLY`). */
+export const ALL_TERMS: readonly number[] = EVERY_IMAGE_TERMS.map((_, at) => at)
+export const STANDING_TERMS: readonly number[] = ALL_TERMS.filter(
+  (at) => !CLOCK_ONLY[EVERY_IMAGE_TERMS[at]!],
+)
 
 /** What moved a revision or asked an image, one name per origin, each stamped where it arises
  *  (`stampCause`): the page's writes to the scene, the engine's own moves of the scene, the

@@ -19,7 +19,6 @@ import {
   type CameraOptics,
   type EngineCamera,
   type OrthographicBox,
-  type ViewTile,
 } from './engineCamera.ts'
 import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
@@ -79,8 +78,6 @@ export type ViewCamera = Camera & {
   /** The box an orthographic view is drawn in; absent or null for a perspective one. A session's
    *  camera is perspective and takes the box of the page's camera it copies (`copyWorldCamera`). */
   orthographic?: OrthographicBox | null
-  /** The tile of the image the view draws, when it draws one. */
-  viewTile?: ViewTile | null
   /** The page's camera this one copies (`copyWorldCamera`), none for a posed one: the body it has is
    *  the one the view origin's cast passes through (`lighting/shadows/vsm/viewOrigin.ts`). */
   drawnFrom?: Object3D
@@ -201,7 +198,6 @@ export function readCameraWorld(
   optics.far = camera.far
   optics.zoom = camera.zoom
   optics.orthographic = camera.orthographic
-  optics.viewTile = camera.viewTile ?? null
   into.viewSet = camera._viewSet ?? NO_VIEW_SET
   into.viewTarget.fill(0)
   if (context && camera.orthographic) orthoPlanes(into, camera, aspect, context, viewport)
