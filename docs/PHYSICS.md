@@ -221,7 +221,7 @@ part, a part kept off its parent and off the parts it overlaps at rest. `asset` 
 (`packages/sdk-core/src/physics/ragdoll/ragdollAsset.ts`), the compile's `model.skeleton.ragdoll`
 when left out. Its code is a family of its own, fetched by the first call: a page with no ragdoll
 downloads none of it, and its frames run nothing for it. It is simulated while the model is in a
-world whose physics runs; parts are bodies of `budget.physics.bodies`, of the `Ragdoll` collision
+world whose physics runs, whatever the model's `collision`; parts are bodies of `budget.physics.bodies`, of the `Ragdoll` collision
 profile unless `collision` says otherwise, and contacts and scene queries name the model.
 
 ```js
@@ -406,7 +406,10 @@ the server refuses: `RESOURCE_HTTP_ERROR` on `world.physics.error`
 
 **Decoration.** `scene.load(url, { collision: false })`, or `model.collision = false` at any time:
 the model is drawn alone, its cook not read, its ground, declared bodies and cloth let go of until
-`collision` is `true` again (`modelCollision.test.ts`). `scene.toJSON()` keeps it.
+`collision` is `true` again (`modelCollision.test.ts`). `scene.toJSON()` keeps it. Its ragdoll is
+not its cook: it runs by its own `mode` while the world's physics does, whatever `collision` says,
+as Unreal's physics asset simulates apart from a component's collision preset
+(`ragdollCollision.test.ts`).
 
 Tiles use source's `KHR_physics_rigid_bodies` collider, else `DEFAULT_MATTER`. Every drawn node is
 static ground except one declaring a `motion`: its body as cooked, counted in `budget.physics`, with
