@@ -101,13 +101,14 @@ export const TAA_PASS_FETCHES = {
   // translucency (a bilinear tap on the 2×2), the flicker history at the point and the marks (a
   // gather on the 2×2) — it takes the word, the colour and the translucency from the rejection's own
   // loads, and passes its error and count in registers. Its text also holds both steps' reads, the
-  // resurrected pixels' field (the marks and the depth) and the analysis views' reads.
+  // resurrected pixels' field (on the 2×2 the word of each texel of the quad, then the marks and the
+  // depth of those it restarts) and the analysis views' reads.
   reject: {
     perTexel: { 1: perRejectTexel(1 + 1 + 1 + 2 + 5), 2: perRejectTexel(1 + 4 + 1 + 1 + 2 + 5) },
     flicker: perRejectTexel(3),
     thin: perRejectTexel(1),
     resurrection: perRejectTexel(3),
-    sites: 27,
+    sites: 28,
   },
   // Where the level runs it, the rejection's bits and the reprojection's word; where they ask for it —
   // a rejected or disoccluded edge, none in a still, kept image — its 3×3 lumas and the samples a
