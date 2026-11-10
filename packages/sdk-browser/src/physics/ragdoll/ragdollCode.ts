@@ -6,6 +6,7 @@
  */
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { checkRagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
+import { installRich } from '../../../../sdk-core/src/world/animation/mixerRich.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { ragdollSessions } from '../session/ragdollHook.ts'
 import { hasBoneOf, RagdollHandle } from './ragdoll.ts'
@@ -16,6 +17,9 @@ export { fillRagdollHelper } from './ragdollHelper.ts'
 export { fitRagdollPart, refitRagdoll } from './ragdollFit.ts'
 
 ragdollSessions.make = createSessionRagdolls
+// The get-up plays its clip as a montage (`ragdollGetUp.ts`), posed the frame it rises: the
+// mixer's update of layers and fades comes with this family, as with the graph's.
+installRich()
 
 /** `ragdoll.check`: every problem of `asset`, its bones checked against `model`'s skeleton when
  *  given. */
