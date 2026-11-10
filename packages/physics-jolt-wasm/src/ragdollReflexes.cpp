@@ -175,7 +175,8 @@ bool reflexesAtRest(const Rig &rig) {
   if (!(rig.status & RAGDOLL_STATUS_ASLEEP) || rig.redrive || rig.moving || r.swing >= 0 || r.headHit > 0)
     return false;
   // Fallen while it stood, its fall has yet to begin (`reflexControl`).
-  bool steady = r.phase == Phase::Standing && !(r.bits & RAGDOLL_STATUS_STUMBLING) && !(rig.status & RAGDOLL_STATUS_FALLEN);
+  bool fallen = rig.status & RAGDOLL_STATUS_FALLEN;
+  bool steady = r.phase == Phase::Standing && !(r.bits & RAGDOLL_STATUS_STUMBLING) && !fallen;
   if (!steady && r.phase != Phase::Rested) return false;
   for (const RagdollPartState &part : rig.parts)
     if (part.yield > 0) return false;

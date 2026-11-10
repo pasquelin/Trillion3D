@@ -109,7 +109,8 @@ void Listener::OnContactAdded(const Body &a, const Body &b, const ContactManifol
   passThrough(a, b, settings);
   uint32_t ia = uint32_t(a.GetUserData()), ib = uint32_t(b.GetUserData());
   bool events = wantsEvents(ia) || wantsEvents(ib);
-  bool solid = !settings.mIsSensor, strikesA = solid && struckPart(ia, ib, b), strikesB = solid && struckPart(ib, ia, a);
+  bool solid = !settings.mIsSensor;
+  bool strikesA = solid && struckPart(ia, ib, b), strikesB = solid && struckPart(ib, ia, a);
   if (!events && !strikesA && !strikesB) return;
   // Only a pair's first contact sends its impulse (`replayContacts`).
   // Estimated before the solver runs, at the pair's friction and restitution, bounced back past
