@@ -32,6 +32,7 @@ import {
 } from './flipbookWgsl.ts'
 import { SORTED_BINDING_TEXT } from './depthSortWgsl.ts'
 import { ribbonVertexText } from './ribbonWgsl.ts'
+import { MESH_CORNERS_BINDING_TEXT, meshDecls, meshVertexText } from './meshDrawWgsl.ts'
 
 // The particle state the step writes (`stepWgsl.ts`) and the draw reads (`webgpuParticleDraw.ts`), and
 // the draw's program.
@@ -156,11 +157,14 @@ const particleDrawWgsl = (m: DrawModules, clipping?: Clipping) => {
 ${curves ? curveBinding(DRAW_CURVES_BINDING) : ''}
 ${m.flipbook === 'none' ? '' : PICTURE_BINDINGS_TEXT}
 ${m.sorted ? SORTED_BINDING_TEXT : ''}
+${m.mesh === 'none' ? '' : MESH_CORNERS_BINDING_TEXT}
 struct Out { ${outOf(m).join(', ')} }${clipping === 'distance' ? `\n${clippedStructText('Out', outOf(m))}` : ''}
 @vertex fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> ${clipReturnType('Out', clipping)} {${
-      m.ribbon === 'none'
-        ? spriteText(m, clipReturn('Out', clipping, 'o', '1.0'))
-        : ribbonVertexText(m, clipReturn('Out', clipping, 'o', '1.0'), lookText(m))
+      m.ribbon !== 'none'
+        ? ribbonVertexText(m, clipReturn('Out', clipping, 'o', '1.0'), lookText(m))
+        : m.mesh !== 'none'
+          ? meshVertexText(m, clipReturn('Out', clipping, 'o', '1.0'), lookText(m))
+          : spriteText(m, clipReturn('Out', clipping, 'o', '1.0'))
     }
   return ${clipReturn('Out', clipping, 'o', 'planeDistance(draw.clipPlane, o.local)')};
 }
@@ -180,6 +184,7 @@ ${fragmentText(m, clipping)}`,
       ...(clipping ? [planeDistance] : []),
       ...(curves ? [CURVE_WGSL] : []),
       ...(m.flipbook === 'none' ? [] : [flipbookWgsl(m.flipbook)]),
+      ...meshDecls(m),
     ],
   )
 }

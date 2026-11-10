@@ -120,6 +120,28 @@ it: stretched once over its particles, the newest at U 0 (`uv: 'segments'`, the 
 particle at its share of its life (`'age'`), the picture then flowing with them. Each image orders the
 ribbon on the GPU, six dispatches; its `sort` is not read.
 
+## A mesh a particle
+
+```js
+world.particles.add({
+  capacity: 200,
+  speed: [3, 6],
+  spread: 0.6,
+  size: [0.05, 0.12], // metres a mesh unit
+  rotation: [0, 6.28],
+  spin: [-8, 8], // radians a second about an axis each one draws at its birth
+  mesh: { positions: shard.positions, indices: shard.indices },
+  collision: {},
+}).burst(200)
+```
+
+`mesh` draws a mesh at each particle instead of a sprite (Niagara's mesh renderer): its triangles,
+counterclockwise seen from outside, scaled by the particle's size — its height by its `aspect` —, in
+the particle's colour, the faces turned away from the view not drawn. `facing: 'tumble'` (the
+default) turns it by its rotation and spin about an axis its birth draws; `'velocity'` heads its x
+axis along its velocity, turning it about that by them. A mesh takes no picture, and a `ribbon` draws
+in its place. Refused by name: `PARTICLE_MESH`.
+
 ## Over its life
 
 `colorOverLife`, `sizeOverLife`, `spinOverLife` and `speedOverLife` are curves: keys `{ at, value }`
@@ -209,7 +231,7 @@ label.textContent = `${smoke.alive} particles`
 A rate, spawn or module the contract refuses throws by name where the page wrote it, at `add` and
 at `update`: `PARTICLE_RATE`, `PARTICLE_SPAWN`, `PARTICLE_DIRECTION`, `PARTICLE_SPREAD`,
 `PARTICLE_BLEND`, `PARTICLE_SIZE`, `PARTICLE_COLOR`, `PARTICLE_PLACE`, `PARTICLE_LOOK`,
-`PARTICLE_SHAPE`, `PARTICLE_FLIPBOOK`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_CULL`, `PARTICLE_COLLISION`,
+`PARTICLE_SHAPE`, `PARTICLE_FLIPBOOK`, `PARTICLE_MESH`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_CULL`, `PARTICLE_COLLISION`,
 `PARTICLE_TIME` (a time scale, a warm-up or an advance below 0 or not finite); a pool out of bounds `PARTICLE_CAPACITY`,
 `PARTICLE_EMISSION` or `PARTICLE_SPACE`; a pool the device cannot hold `PARTICLE_CAPACITY`.
 `capacity` below `rate * lifetime` makes the pool overwrite its oldest particles.

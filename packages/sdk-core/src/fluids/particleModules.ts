@@ -132,6 +132,21 @@ export interface ParticleRibbon {
   uv?: 'segments' | 'age'
 }
 
+/** A pool drawn as a mesh a particle (Niagara's mesh renderer): its triangles scaled by the
+ *  particle's size — its height by its aspect —, turned, in the particle's colour; the faces turned
+ *  away from the view not drawn, nor a picture. */
+export interface ParticleMeshDraw {
+  /** Its vertices, three numbers each, metres at a size of 1. */
+  positions: ArrayLike<number>
+  /** Three vertex numbers a triangle, counterclockwise seen from outside; absent, every three
+   *  vertices make one. */
+  indices?: ArrayLike<number>
+  /** How it turns: by its rotation and spin about an axis drawn at its birth (`'tumble'`), or its
+   *  x axis along its velocity, turning about it by them (`'velocity'`, Niagara's velocity facing).
+   *  @defaultValue "tumble" */
+  facing?: 'tumble' | 'velocity'
+}
+
 /** What a particle is born with besides its motion's direction and speed. */
 export interface ParticleBirth {
   /** Where it is born; the emitter's place by default. */
@@ -160,6 +175,9 @@ export interface ParticleBirth {
   /** Drawn as one ribbon through its live particles in birth order instead of sprites
    *  (`ParticleRibbon`): a trail, a streamer, a bolt; none, sprites. */
   ribbon?: ParticleRibbon
+  /** Drawn as a mesh a particle instead of a sprite (`ParticleMeshDraw`): debris, shards, leaves;
+   *  a ribbon draws in its place. */
+  mesh?: ParticleMeshDraw
   /** Its colour at birth: one, or two it is drawn between. @defaultValue [1, 0.8, 0.5, 1] */
   color?: ParticleColor | readonly [ParticleColor, ParticleColor]
   /** Metres a second along the shape's outward direction where it is born — from the centre for a
