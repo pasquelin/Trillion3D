@@ -145,12 +145,7 @@ function createMeterUpdate(
 export function createExposureMeter(device: GPUDevice) {
   const buffers = createMeterBuffers(device)
   const { read, ring } = createMeterReadback(device)
-  const { run, encode, hold, show, dispose, logLuma } = createMeterUpdate(
-    device,
-    buffers,
-    ring,
-    read,
-  )
+  const { run, ...update } = createMeterUpdate(device, buffers, ring, read)
   return joined({
     /** The exposure the last readback brought, 0 until one has. */
     get last() {
@@ -177,13 +172,13 @@ export function createExposureMeter(device: GPUDevice) {
       curve: Float32Array,
       mask: ExposureMeterMaskImage | undefined,
     ) => runChanged(run, settings, curve, mask),
-    encode,
+    encode: update.encode,
     /** The exposure the buffer holds over its pre-exposure copied into `view` at byte `at`, nothing measured nor read
      *  back: a reference's samples, shown at the exposure their first was (`ViewOverrides.mean`). */
-    show,
+    show: update.show,
     /** The exposure the engine holds, `held`, written for the image (`createMeterUpdate`): `last`,
      *  the one asked and the local mean set at once. */
-    hold,
+    hold: update.hold,
     /** Copies the log2 of the middle grey the local exposure pulls toward — the update's or the
      *  held exposure's — `at` bytes into `into`: the finishing's uniform. */
     copyGrey(encoder: GPUCommandEncoder, into: GPUBuffer, at: number) {
@@ -195,12 +190,12 @@ export function createExposureMeter(device: GPUDevice) {
       encoder.copyBufferToBuffer(buffers.exposure, SCALES_AT, into, at, 8)
     },
     /** The basic method's setup for the scene's chain (`SceneChain.begin`). */
-    logLuma,
+    logLuma: update.logLuma,
     /** After the image's submit: its copy maps. */
     submitted: () => ring.submitted(),
     dispose() {
       ring.destroy()
-      dispose()
+      update.dispose()
       buffers.dispose()
     },
   })
