@@ -69,7 +69,10 @@ node its file hides is drawn in the placement whose page shows it. Each placemen
 state, as an Unreal component owns its own over a read-only asset: a pose a clip, a page, a body or
 a ragdoll writes, `castShadow` and every switch (`maxDrawDistance`, `visibleInRayTracing`…) set on
 `model.getObjectByName('Cape')` reach that placement's rows and joint matrices alone; the file's
-graph is never written, its rest every placement's. A placement's own switches (`model.mobility`,
+graph is never written, its rest every placement's. A pose written before the model joins a world,
+or while it is out of one — a saved pose applied as the model loads —, is drawn once it joins, its
+cells read where it stands, as an Unreal component keeps its relative transform until it
+registers. A placement's own switches (`model.mobility`,
 `visibleInReflections`…) reach every row it draws where the node leaves them at their default.
 The HLOD stand-ins draw the placement as it was cooked, as Unreal's HLOD proxies do. Thousands of
 copies of a model are one
