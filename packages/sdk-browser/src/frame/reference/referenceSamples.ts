@@ -2,7 +2,7 @@ import { fromUnorm8, linearToSrgb8, srgbToLinear } from '../../../../math/src/co
 import type { ViewTile } from '../../camera/engineCamera.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
-export interface SampleOffset {
+interface SampleOffset {
   x: number
   y: number
 }

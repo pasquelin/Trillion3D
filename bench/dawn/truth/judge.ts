@@ -1,9 +1,8 @@
 // A run's captures held to the truth (#1553): per capturing segment, the mean LDR-FLIP of each
 // play's capture against the segment's truth image, their median, and the spread between plays.
 import { readFileSync } from 'node:fs'
-import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { decodePng } from '../../../packages/sdk-node/src/image/png.mts'
-import { flipMap } from '../../runner/references/flip.ts'
+import { flipMean } from '../../runner/references/flip.ts'
 import type { BenchReport } from '../report/merge.ts'
 import { spread } from '../report/summary.ts'
 import type { TruthRecord } from './record.ts'
@@ -30,7 +29,7 @@ function flipAgainst(truth: ReturnType<typeof read>, test: ReturnType<typeof rea
     throw new Error(
       `BENCH_TRUTH_SIZE: a capture of ${test.width}×${test.height} against a truth of ${truth.width}×${truth.height}`,
     )
-  return mean(flipMap(truth.rgba, test.rgba, truth.width, truth.height))
+  return flipMean(truth.rgba, test.rgba, truth.width, truth.height)
 }
 
 /** `report` with each captured segment's `truth`: its plays' FLIP against `truths`' images. A

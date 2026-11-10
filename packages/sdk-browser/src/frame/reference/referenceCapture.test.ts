@@ -50,7 +50,7 @@ test('a capture holds the view, then draws one frame a sample and accumulates th
   assert.equal(log[0], 'fix', 'the scale and the temporal pass are the mode’s first')
   assert.equal(log.filter((entry) => entry === 'settle').length, 2, 'it waits between held tries')
   assert.equal(frames(), 3 + 4, 'three to hold, four samples')
-  assert.deepEqual(mode.last, { holdFrames: 3, samples: 4 })
+  assert.deepEqual(mode.last, { holdFrames: 3 })
   assert.equal(log.at(-1), 'whole', 'the view is whole again')
   // The pixel at x 2 covers the edge at 2.3: the samples at 2.25 and 2.75 of its cells, half lit.
   const lit = (x: number) => image[x * 4]

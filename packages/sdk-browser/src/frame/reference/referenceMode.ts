@@ -36,7 +36,7 @@ export type ReferenceOptions =
     }
 
 /** What the reference mode of an open session draws: the samples a pixel gets, the frames a hold
- *  may take, every approximation it names, and what the last capture drew. */
+ *  may take, every approximation it names, and the hold of the last capture. */
 export interface ReferenceMode {
   /** Samples per pixel and axis. */
   factor: number
@@ -45,9 +45,9 @@ export interface ReferenceMode {
   /** The most frames a capture waits for the view to hold its image. */
   holdFrames: number
   approximations: typeof REFERENCE_APPROXIMATIONS
-  /** The frames the last capture drew to hold the view and the samples it accumulated; null before
-   *  the first capture. */
-  last: { holdFrames: number; samples: number } | null
+  /** The frames the last capture drew to hold the view before its `samples`; null before the first
+   *  capture. */
+  last: { holdFrames: number } | null
 }
 
 /** A whole number from 1 up, the default where none is asked; any other is refused by name. */

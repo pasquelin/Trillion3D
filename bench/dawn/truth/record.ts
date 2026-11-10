@@ -31,7 +31,7 @@ export interface TruthRecord {
 }
 
 /** What a run says of itself, to be judged against a truth. */
-export type TruthSubject = Pick<TruthRecord, 'page' | 'scenario' | 'segments' | 'display'>
+type TruthSubject = Pick<TruthRecord, 'page' | 'scenario' | 'segments' | 'display'>
 
 /** What a truth is judged against: the page, scenario, segments and display of the run. */
 export const truthSubject = (options: BenchOptions): TruthSubject => ({

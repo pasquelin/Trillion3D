@@ -98,7 +98,7 @@ export function referenceCapture(mode: ReferenceMode, inputs: ReferenceInputs) {
     } finally {
       inputs.setTile(null)
     }
-    mode.last = { holdFrames, samples: mode.samples }
+    mode.last = { holdFrames }
     return mean.result()
   }
 }
