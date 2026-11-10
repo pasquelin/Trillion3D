@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fromUnorm8, srgbToLinear } from '../../../../math/src/color/color.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 import { createLinearMean, sampleOffsets } from './referenceSamples.ts'
 import type { SampleOffset } from './referenceStand.ts'
 
@@ -58,8 +59,8 @@ function coverage(nx: number, ny: number, d: number) {
 }
 
 /** Half the widest step of an 8-bit sRGB byte in linear light: what re-encoding a mean can move it by. */
-const ROUNDING = Math.max(
-  ...Array.from(
+const ROUNDING = maxOf(
+  Array.from(
     { length: 255 },
     (_, b) => (srgbToLinear(fromUnorm8(b + 1)) - srgbToLinear(fromUnorm8(b))) / 2,
   ),
