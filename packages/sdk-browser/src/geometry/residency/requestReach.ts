@@ -21,9 +21,11 @@ export type ReachOptions = {
   rankOf: (rec: PageRec) => number
   recordOf: (packed: number) => PageRec | undefined
   keyOf: (rec: PageRec) => number
-  units: Pick<PageUnits, 'of' | 'keys' | 'records'>
+  units: Pick<PageUnits, 'of' | 'keys' | 'records' | 'count'>
   parents: (unit: number) => readonly number[]
   covers: (key: number) => boolean
+  /** Whether the requests' own closure holds `key`, the cover apart (`./requestedUnits.ts`). */
+  holds: (key: number) => boolean
 }
 
 /** A key's marks: its record is reached (`RECORD`), its record heads a group walked down
@@ -33,8 +35,11 @@ const RECORD = 1,
 
 type Reach = {
   o: ReachOptions
-  /** The streaming pages whose priority the update ranks by: missing, or lifting one that is. */
-  ranked: ReturnType<typeof createSparseInts>
+  /** The streaming pages whose priority the update ranks by — missing, or lifting one that is —:
+   *  stamped by the select (`epoch`), 2 bytes a streaming page, cleared as it wraps; and how many. */
+  ranked: Uint16Array
+  epoch: number
+  rankedCount: number
   marks: ReturnType<typeof createSparseInts>
   /** The requests that reach a ranked streaming page, a list per readback. */
   lists: { pages: number[]; counts: number[]; priorities: number[] }[]
@@ -45,38 +50,79 @@ type Reach = {
 export const liftsTo = (o: Pick<ReachOptions, 'units' | 'covers'>, parent: number) =>
   !o.covers(o.units.keys(parent)[0]) && o.units.records(parent).some(hasPage)
 
+/** What `markRanked` found: no requested page missing, some ranked, or most of them — more than
+ *  half of the requested pages, where marking would cost more than walking every request. */
+const NONE = 0,
+  SOME = 1,
+  MOST = 2
+
 /** The requested streaming pages `units` whose priority the starts read: each `missing` one, and
- *  each that a lift reaches one of from (`./pageRequests.ts`): its priority lifts theirs. */
+ *  each that a lift reaches one of from (`./pageRequests.ts`): its priority lifts theirs. Stops
+ *  once most of them are (`MOST`). */
 function markRanked(
   r: Reach,
   units: ArrayLike<number>,
   count: number,
   missing: (unit: number) => boolean,
 ) {
-  const { o, ranked } = r
-  ranked.clear()
-  for (let at = 0; at < count; at++) if (missing(units[at])) ranked.set(units[at], 1)
-  if (!ranked.size) return false
-  // Up to a fixed point: a streaming page joins once a parent it lifts is ranked.
+  const { o } = r
+  if (r.ranked.length < o.units.count) r.ranked = new Uint16Array(o.units.count)
+  if (++r.epoch > 0xffff) {
+    r.ranked.fill(0)
+    r.epoch = 1
+  }
+  const { ranked, epoch } = r
+  r.rankedCount = 0
+  for (let at = 0; at < count; at++) {
+    if (!missing(units[at])) continue
+    ranked[units[at]] = epoch
+    r.rankedCount++
+  }
+  if (!r.rankedCount) return NONE
+  // Up to a fixed point: a streaming page joins once a parent it lifts is ranked. The requested
+  // pages list each page before what it depends on (`./requestedUnits.ts`): read from the end, one
+  // pass decides each after its parents, and the next finds nothing more but in a loop.
   for (let moved = true; moved;) {
     moved = false
-    for (let at = 0; at < count; at++) {
+    for (let at = count - 1; at >= 0; at--) {
       const unit = units[at]
-      if (ranked.get(unit)) continue
+      if (ranked[unit] === epoch) continue
       for (const parent of o.parents(unit))
-        if (ranked.get(parent) && liftsTo(o, parent)) {
-          ranked.set(unit, 1)
+        if (ranked[parent] === epoch && liftsTo(o, parent)) {
+          ranked[unit] = epoch
+          r.rankedCount++
           moved = true
           break
         }
+      if (r.rankedCount * 2 > count) return MOST
     }
+  }
+  return r.rankedCount * 2 > count ? MOST : SOME
+}
+
+/** Whether the requests' closure holds group `g`: its first member with a page held, or the cover's.
+ *  A group of no page is held, the walk going on through it. */
+function heldGroup(
+  r: Reach,
+  structure: ClusterStructureIndex,
+  pages: readonly PageRec[],
+  g: number,
+) {
+  const { children, childOffsets } = structure
+  for (let i = childOffsets[g]; i < childOffsets[g + 1]; i++) {
+    const rec = pages[children[i]]
+    if (!hasPage(rec)) continue
+    const key = r.o.keyOf(rec)
+    return r.o.covers(key) || r.o.holds(key)
   }
   return true
 }
 
 /** Group `g` of `structure`, whose pages `pages` hold, walked down: its members' records reached,
  *  and each group that output one of them, in turn — every group whose closure holds `g`
- *  (`../cut/groupClosure.ts`, `reach`). */
+ *  (`../cut/groupClosure.ts`, `reach`). Only the groups the requests' closure holds: one it does
+ *  not hold is no request's, and neither is any below it, so the walk follows the requests, never
+ *  the primitive's whole DAG. */
 function markDown(
   r: Reach,
   structure: ClusterStructureIndex,
@@ -87,6 +133,7 @@ function markDown(
     first = r.o.keyOf(pages[children[childOffsets[g]]])
   if (r.marks.get(first) & GROUP) return
   r.marks.set(first, r.marks.get(first) | GROUP)
+  if (!heldGroup(r, structure, pages, g)) return
   for (let i = childOffsets[g]; i < childOffsets[g + 1]; i++) {
     const key = r.o.keyOf(pages[children[i]])
     r.marks.set(key, r.marks.get(key) | RECORD)
@@ -141,28 +188,38 @@ function reaches(r: Reach, list: RequestList, at: number) {
 export function createRequestReach(o: ReachOptions) {
   const r: Reach = {
     o,
-    ranked: createSparseInts(),
+    ranked: new Uint16Array(0),
+    epoch: 0,
+    rankedCount: 0,
     marks: createSparseInts(),
     lists: [],
     requests: 0,
   }
+  /** Each record of ranked streaming page `unit` reached, the cover's apart. */
+  const markUnit = (unit: number) => {
+    for (const rec of o.units.records(unit))
+      if (hasPage(rec) && !o.covers(o.keyOf(rec))) markRecord(r, rec)
+  }
   return {
     /** The requests of `lists` that reach a streaming page of `units` that is `missing` or lifts
-     *  one that is, a list per readback; none when no requested page is missing. */
+     *  one that is, a list per readback; none when no requested page is missing, every one when
+     *  most are — at the load —, as the table rebuilt from the whole cut walked them. */
     select(
       lists: readonly RequestList[],
       units: ArrayLike<number>,
       count: number,
       missing: (unit: number) => boolean,
-    ) {
+    ): readonly RequestList[] {
       r.requests = 0
       r.marks.clear()
-      const any = markRanked(r, units, count, missing)
+      const ranked = markRanked(r, units, count, missing)
+      if (ranked === MOST) {
+        for (const list of lists) r.requests += list.pages.length
+        return lists
+      }
+      const any = ranked === SOME
       if (any)
-        r.ranked.forEach((unit) => {
-          for (const rec of o.units.records(unit))
-            if (hasPage(rec) && !o.covers(o.keyOf(rec))) markRecord(r, rec)
-        })
+        for (let at = 0; at < count; at++) if (r.ranked[units[at]] === r.epoch) markUnit(units[at])
       for (let l = 0; l < lists.length; l++) {
         const list = lists[l],
           out = (r.lists[l] ??= { pages: [], counts: [], priorities: [] })

@@ -7,6 +7,7 @@ import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { createWebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { createGroupClosure } from '../cut/groupClosure.ts'
 import { createPageRequests } from './pageRequests.ts'
+import { createUnitParents } from './queueHold.ts'
 import {
   referenceRequests,
   requestFrames,
@@ -113,6 +114,17 @@ test('the starts rank the missing streaming pages at the priorities the rebuilt 
       if (missing(unit))
         assert.equal(kept.priorityOf(unit), rebuilt.priorityOf(unit), `frame ${f}: unit ${unit}`)
     }
+    // Each missing page started by the record that first noted it, in the order first noted: the
+    // rebuilt table's, so the pages taken on and the ties are its own.
+    const ranked = Array.from({ length: kept.rankedCount }, (_, at) => at).filter((at) =>
+      missing(kept.rankedKeys[at]),
+    )
+    const first = rebuilt.keys.flatMap((unit, at) => (missing(unit) ? [at] : []))
+    assert.deepEqual(
+      ranked.map((at) => [kept.rankedKeys[at], kept.recordAt(at)]),
+      first.map((at) => [rebuilt.keys[at], rebuilt.recordAt(at)]),
+      `frame ${f}: records`,
+    )
     if (!requestedOf(kept).some(missing)) {
       assert.equal(walkedRequests, 0, `frame ${f}: none missing, none walked`)
       still++
@@ -176,6 +188,7 @@ test('a streaming page a source numbers after the table holds its arrays is requ
   const requests = createPageRequests({
     ...{ packedPages: packed, keyOf: tracking.keyOf, units: tracking.units },
     ...{ parents: () => [], covers: () => false, coverHolders: new Uint8Array(8) },
+    keyCount: () => tracking.keyCount,
     ...{ followCover() {}, roots: [], placement, rankOf: () => -1 },
     closure: createGroupClosure([], placement, packed),
   })
@@ -196,4 +209,35 @@ test('a streaming page a source numbers after the table holds its arrays is requ
     'the later one at its priority, the one left out of the update at none',
   )
   assert.deepEqual(requestedOf(requests), [unit(packed[1]), unit(packed[3])])
+})
+
+test('a page a source files into a requested streaming page brings what it depends on into the requests, though no request moved', () => {
+  const rec = (url: string, streamUrl: string) =>
+    ({ url, streamUrl, level: 0 }) as unknown as PageRec
+  const a = rec('a', 'u'),
+    c = rec('c', 'w'),
+    b = rec('b', 'u')
+  const tracking = createWebgpuPageTracking([a, c])
+  const placement = { baseOfRoot: new Int32Array(0), packedCount: 0 }
+  const packed = [a, c, b]
+  const requests = createPageRequests({
+    ...{ packedPages: packed, keyOf: tracking.keyOf, units: tracking.units },
+    parents: createUnitParents((page) => (page === b ? [c] : []), tracking),
+    ...{ covers: () => false, coverHolders: new Uint8Array(8), keyCount: () => tracking.keyCount },
+    ...{ followCover() {}, roots: [], placement, rankOf: () => -1 },
+    closure: createGroupClosure([], placement, packed),
+  })
+  const cut = {
+    result: { requests: { pages: [0], counts: [1], priorities: [5] } },
+  } as unknown as GpuCut
+  const unit = (page: PageRec) => tracking.units.of(tracking.keyOf(page))
+  requests.take([cut])
+  assert.deepEqual(requestedOf(requests), [unit(a)])
+  tracking.append([b])
+  requests.take([cut])
+  assert.deepEqual(
+    requestedOf(requests),
+    [unit(a), unit(c)].sort((x, y) => x - y),
+    'b’s parent too',
+  )
 })
