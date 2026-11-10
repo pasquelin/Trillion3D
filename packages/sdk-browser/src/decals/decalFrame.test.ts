@@ -129,12 +129,13 @@ test('a decal whose uniform changes size lets go of the old uniform and of its g
     gpu.lay(device.createCommandEncoder(), base, normal, scene, [{ program, given }])
   gpu.ready(program, ['fade', 'lay'])
   await landed()
-  let old: UniformBlock | undefined = gpu.given('d', program.bytes)
-  assert.equal(lay(old), 2, 'drawn: its group made')
-  const gone = new WeakRef(old)
+  // The test's one hold of the old uniform, let go before the collection is awaited.
+  const held: { old?: UniformBlock } = { old: gpu.given('d', program.bytes) }
+  assert.equal(lay(held.old!), 2, 'drawn: its group made')
+  const gone = new WeakRef(held.old!)
   const grown = gpu.given('d', program.bytes + 16)
-  assert.notEqual(grown, old)
-  old = undefined
+  assert.notEqual(grown, held.old)
+  delete held.old
   assert.equal(lay(grown), 2)
   // Was: the old uniform's group and its key stayed held, one set at each such edit.
   assert.ok(await collectUntil(() => gone.deref() === undefined), 'the old uniform let go')
