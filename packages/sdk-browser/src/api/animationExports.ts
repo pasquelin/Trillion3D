@@ -1,19 +1,35 @@
-// The animation family's exports: clips and mixers, and the sequencer and the cine camera of the
-// cinematics family — their code fetched on first use, so the CDN core holds none of it
-// (`../cinematics/cinematicsCode.ts`); their types alone here.
+// The animation family's exports: clips and mixers, the animation graph of its own family, and the
+// sequencer and the cine camera of the cinematics family — their code fetched on first use, so the
+// CDN core holds none of it (`../animation/graphCode.ts`, `../cinematics/cinematicsCode.ts`); their
+// types alone here.
 export type {
   Clip,
+  ClipMoment,
   Track,
   TrackBinding,
   TrackKind,
 } from '../../../sdk-core/src/world/animation/clip.ts'
-export { Action, Mixer, advanceMixers } from '../../../sdk-core/src/world/animation/mixer.ts'
 export {
-  animation,
-  type CineCalls,
-  type CineCamera,
-  type SequenceCalls,
-} from './cinematicsFamily.ts'
+  Action,
+  Mixer,
+  type RootMotion,
+  advanceMixers,
+  type MontageOptions,
+} from '../../../sdk-core/src/world/animation/mixer.ts'
+export type { ClipMoments } from '../../../sdk-core/src/world/animation/family.ts'
+export { animation, type AnimationGraphCalls } from './animationFamily.ts'
+export type {
+  AnimationGraph,
+  GraphBlendSample,
+  GraphBlendSpace,
+  GraphBody,
+  GraphCondition,
+  GraphDefinition,
+  GraphParameter,
+  GraphState,
+  GraphTransition,
+} from '../../../sdk-core/src/world/animation/graph/graphTypes.ts'
+export type { CineCalls, CineCamera, SequenceCalls } from './cinematicsFamily.ts'
 export type * from '../../../sdk-core/src/world/sequence/sequenceTypes.ts'
 export type {
   CurveKey,

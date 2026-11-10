@@ -28,6 +28,8 @@ export const families = {
   physics: family('physics', () => import('../../physics/session/session.ts')),
   /** The ragdolls (`model.ragdoll`, `helper.ragdoll`): made, driven, drawn, and their guides. */
   ragdoll: family('ragdoll', () => import('../../physics/ragdoll/ragdollCode.ts')),
+  /** The animation graph (`animation.graph`): its state machine, blend spaces and marker sync. */
+  animationGraph: family('animation graph', () => import('../../animation/graphCode.ts')),
   /** The particle steps and draws. */
   particles: family('particles', () => import('../../particles/particleCode.ts')),
   /** WebGPU transmission: the stages every transmissive surface draws through, and its distortion. */

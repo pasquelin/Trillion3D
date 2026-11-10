@@ -122,7 +122,7 @@ const WAITS = 30
  * playing action then advanced by `seconds`, as `advance` would, and nothing else done. Else
  * `WRITE`, or `UNRECORDED`.
  */
-export function holdFrame(mixer: Mixer, actions: ReadonlyMap<Clip, Action>, seconds: number) {
+export function holdFrame(mixer: Mixer, actions: ReadonlySet<Action>, seconds: number) {
   const hold = holds.get(mixer)
   if (hold && hold.wait > 0) {
     hold.wait--
@@ -158,7 +158,7 @@ export function holdFrame(mixer: Mixer, actions: ReadonlyMap<Clip, Action>, seco
 }
 
 /** Records `mixer`'s state after an update that wrote its pose. */
-export function holdWritten(mixer: Mixer, actions: ReadonlyMap<Clip, Action>) {
+export function holdWritten(mixer: Mixer, actions: ReadonlySet<Action>) {
   let hold = holds.get(mixer)
   if (!hold) holds.set(mixer, (hold = empty()))
   // A steady frame's actions are the ones recorded, each advanced to where `next` read it.
@@ -225,7 +225,7 @@ function empty(): Hold {
 }
 
 /** Whether `actions` play as at the last update, and the rig stands where it did. */
-function unchanged(hold: Hold, actions: ReadonlyMap<Clip, Action>, root: Object3D) {
+function unchanged(hold: Hold, actions: ReadonlySet<Action>, root: Object3D) {
   let n = 0
   for (const a of actions.values()) {
     if (!a.playingNow) continue
