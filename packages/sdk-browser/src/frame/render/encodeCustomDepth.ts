@@ -37,8 +37,6 @@ interface Held {
   readonly camera: Camera
   readonly view: WebgpuView
   readonly targets: ReturnType<typeof createCustomDepthTargets>
-  /** The projection of the camera, which cannot change: another projection of the main camera makes another view. */
-  readonly projection: 'perspective' | 'orthographic'
   /** The size the view was last resized to. */
   size?: readonly [number, number]
   /** No object asks: the view is kept but not drawn, its targets given back where the mode makes them on demand. */
@@ -115,21 +113,12 @@ function createHeld(rt: WebgpuPagesRuntime, device: GPUDevice, main: ViewCamera)
     view,
     targets,
     jitter,
-    projection: main.projection,
     ahead: [0, 0],
     seen: [NaN, NaN, NaN],
   }
   view.timing.gpuTiming = createViewGpuTiming(rt, device, view)
   rt.views.persistent.push(view)
   return held
-}
-
-/** Gives the view of `held` up and its targets with it. */
-function release(rt: WebgpuPagesRuntime, held: Held, views: PersistentViews) {
-  views
-    .remove(rt, held.view)
-    .catch((error) => rt.diag.diagnosticFailure('custom-depth-failed', error))
-  if (rt.gpu.device) held.targets.release(rt.gpu.device)
 }
 
 /** Sets the size and the jitter the view is drawn with, those of the main view's image about to be drawn: the jitter is the main view's
@@ -177,12 +166,6 @@ export function renderCustomDepth(
   const offsets = rt.vis.rootOffsets
   let held = states.get(rt)
   const wanted = !!device && mode !== 0 && offsets.askingCustomDepth().size > 0
-  // The projection of the main camera is the view's for good: another makes another view.
-  if (held && held.projection !== main.projection) {
-    release(rt, held, views)
-    states.delete(rt)
-    held = undefined
-  }
   if (!wanted) {
     // No object asks: the view stays, parked. The modes that make the targets on demand give them back; the others keep them.
     if (held) {
@@ -204,6 +187,8 @@ export function renderCustomDepth(
   const { camera, view, targets } = held
   resolveCameraWorld(main)
   camera.matrix.elements.set(main.matrixWorld.elements)
+  // The main camera's projection, switched with it: the view cuts its history once (`trackViewCamera`).
+  camera.projection = main.projection
   for (const optic of OPTICS) if (camera[optic] !== main[optic]) camera[optic] = main[optic]
   ;(camera as ViewCamera).orthographic = main.orthographic
   ;(camera as ViewCamera).viewTile = main.viewTile

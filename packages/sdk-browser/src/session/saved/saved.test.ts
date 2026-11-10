@@ -86,6 +86,18 @@ test('an orthographic camera fitted to the picture keeps its fit across a save',
   assert.equal(view.top, 6)
 })
 
+test('a camera read back takes the projection it was saved with, and its optics', async () => {
+  const lens = new Camera('orthographic', { top: 6, bottom: -6, fitAspect: true })
+  const saved = JSON.parse(JSON.stringify(sceneWithLoads([]).toJSON(lens)))
+  const view = new Camera('perspective', { fov: 30 })
+  await sceneWithLoads([]).fromJSON(saved, view)
+  assert.deepEqual(
+    [view.projection, view.type, view.top],
+    ['orthographic', 'OrthographicCamera', 6],
+  )
+  assert.deepEqual(view.projectionMatrix.elements, lens.projectionMatrix.elements)
+})
+
 test('another format version is refused, and the scene is left as it was', async () => {
   const scene = sceneWithLoads([])
   scene.add(object.group())
