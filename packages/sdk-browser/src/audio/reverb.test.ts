@@ -8,6 +8,7 @@ import type { SoundReverb } from '../../../sdk-core/src/world/object/soundSettin
 import { audioWorld } from './audioWorld.fixture.ts'
 import { FakeContext, asContext, seconds } from './fakeAudio.fixture.ts'
 import { ReverbUnit } from './reverb.ts'
+import { tailOf as drawnTail } from './reverbTail.ts'
 
 const RATE = 48000
 
@@ -154,4 +155,26 @@ test('the tail falls by its decay, its trebles faster under a low ratio, at unit
   assert.ok((await roughness(0.2)) < (await roughness(1.5)), 'a low ratio, a darker tail')
   const lines = network({}, [0.1, 0.1, 0.1]).lines.map((line) => line.delay.delayTime.value)
   assert.deepEqual(lines, Array(4).fill(128 / 48000 + 1e-4), 'never under a quantum')
+})
+
+test('a tail is drawn off the frame, once for equal settings, again for settings edited in place', async () => {
+  const settings: SoundReverb = { decayTime: 2.5 }
+  const [first, second] = [network(settings, [10, 10, 10]), network({ decayTime: 2.5 }, [5, 5, 5])]
+  // Identities compared, never the buffers: a failed equality would diff their samples whole.
+  const drawnAt = (first as unknown as Drawn).convolver.buffer
+  assert.ok(drawnAt === null, 'none drawn in the asking frame')
+  const tail = await tailOf(first)
+  assert.ok((await tailOf(second)) === tail, 'one tail for the two')
+  settings.decayTime = 3.5
+  ;(first as unknown as ReverbUnit).configure(settings, [10, 10, 10])
+  for (let turn = 0; turn < 10000 && (first as unknown as Drawn).convolver.buffer === tail; turn++)
+    await new Promise((settle) => setTimeout(settle, 0))
+  assert.equal((await tailOf(first)).length, 3.5 * 48000, 'drawn again for its edited decay')
+})
+
+test('settings changed again before their tail was drawn: the last asked plays', async () => {
+  const unit = network({ decayTime: 6.5 }, [10, 10, 10]) as unknown as ReverbUnit
+  unit.configure({ decayTime: 0.15 }, [10, 10, 10])
+  await drawnTail(asContext(new FakeContext()), { decayTime: 6.5 }).ready
+  assert.equal((unit as unknown as Drawn).convolver.buffer?.length, 0.15 * 48000)
 })

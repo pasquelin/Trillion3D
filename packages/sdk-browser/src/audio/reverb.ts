@@ -1,6 +1,7 @@
 import type { SoundReverb } from '../../../sdk-core/src/world/object/soundSettings.ts'
 import { FLAT_Q, MAX_FILTER, REVERB as R, read } from './defaults.ts'
 import { SPEED_OF_SOUND } from './attenuation.ts'
+import { tailOf, type Tail } from './reverbTail.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
 
 /**
@@ -8,70 +9,14 @@ import { clamp } from '../../../math/src/scalar/reals.ts'
  * the late tail. The early reflections are a feedback delay network of four lines (as
  * `FEarlyReflectionsFast`) whose lengths the engine takes from the volume's own box — its three
  * sizes and their mean, over the speed of sound —, mixed by a Householder matrix, each line
- * through a low-pass of `gainHF`; the tail a convolution with an impulse response drawn from
- * `decayTime`, `decayHFRatio`, `density`, `diffusion` and `airAbsorptionGainHF`. Both are fed
- * `reflectionsDelay` (and `lateDelay` more for the tail) after the direct sound.
+ * through a low-pass of `gainHF`; the tail a convolution with an impulse response drawn off the
+ * frame from `decayTime`, `decayHFRatio`, `density`, `diffusion` and `airAbsorptionGainHF`
+ * (`reverbTail.ts`). Both are fed `reflectionsDelay` (and `lateDelay` more for the tail) after the
+ * direct sound.
  */
 
-/** The longest tail drawn, in seconds: a longer decay is cut where it is 60 dB down already. */
-const MAX_TAIL = 8
 /** The share of the tail's decay the early reflections last. */
 const EARLY_SHARE = 0.3
-/** The cutoff in hertz splitting the tail's bass from its trebles, each decaying at its own rate. */
-const SPLIT = 2000
-
-/** A seeded noise in [-1, 1): one settings draw one tail. */
-function noise(seed: number) {
-  let state = seed >>> 0 || 1
-  return () => {
-    state ^= state << 13
-    state ^= state >>> 17
-    state ^= state << 5
-    return (state >>> 0) / 2147483648 - 1
-  }
-}
-
-/**
- * The late tail's impulse response, two channels of decorrelated noise: grains the `density`
- * thins and the `diffusion` smooths into noise, its bass falling 60 dB over `decayTime` and its
- * trebles over `decayTime × decayHFRatio`, the air taking `airAbsorptionGainHF` of them a metre
- * travelled; each channel scaled to unit energy, so the gains alone set the level.
- */
-function tailResponse(context: BaseAudioContext, reverb: SoundReverb | null) {
-  const rate = context.sampleRate
-  const decay = clamp(read(reverb, R, 'decayTime'), 0.1, 20)
-  const ratio = clamp(read(reverb, R, 'decayHFRatio'), 0.1, 2)
-  const density = clamp(read(reverb, R, 'density'), 0, 1),
-    diffusion = clamp(read(reverb, R, 'diffusion'), 0, 1)
-  const air = clamp(read(reverb, R, 'airAbsorptionGainHF'), 1e-3, 1)
-  const frames = Math.max(1, Math.ceil(Math.min(decay, MAX_TAIL) * rate))
-  const buffer = context.createBuffer(2, frames, rate)
-  const lowStep = 10 ** (-3 / (decay * rate)),
-    highStep = 10 ** (-3 / (decay * ratio * rate)) * air ** (SPEED_OF_SOUND / rate)
-  const pole = 1 - Math.exp((-2 * Math.PI * SPLIT) / rate)
-  for (let channel = 0; channel < 2; channel++) {
-    const data = buffer.getChannelData(channel),
-      next = noise(0x9e3779b9 + channel)
-    let low = 0,
-      lowGain = 1,
-      highGain = 1,
-      energy = 0
-    for (let k = 0; k < frames; k++) {
-      const white = next()
-      const grain = (next() + 1) / 2 < 0.05 + 0.95 * density ? white : 0
-      const sample = diffusion * white + (1 - diffusion) * grain
-      low += pole * (sample - low)
-      const value = low * lowGain + (sample - low) * highGain
-      data[k] = value
-      energy += value * value
-      lowGain *= lowStep
-      highGain *= highStep
-    }
-    const scale = energy > 0 ? 1 / Math.sqrt(energy) : 0
-    for (let k = 0; k < frames; k++) data[k] *= scale
-  }
-  return buffer
-}
 
 /** The four lines' seconds for a box of `sizes` metres: its three sizes and their mean over the
  *  speed of sound, none shorter than one render quantum (a Web Audio cycle needs that delay). */
@@ -98,7 +43,8 @@ export class ReverbUnit {
   private readonly mix: GainNode
   private readonly scale: GainNode
   private readonly lines: Line[]
-  /** The settings the tail was drawn for. */ private drawn: SoundReverb | null | undefined
+  /** The tail its convolution plays, or waits for (`reverbTail.ts`). */
+  private tail: Tail | null = null
   private readonly context: BaseAudioContext
   constructor(context: BaseAudioContext, out: AudioNode) {
     this.context = context
@@ -142,7 +88,7 @@ export class ReverbUnit {
     return { delay, absorb, back }
   }
   /** Its settings, and the box's sizes its early lines take their lengths from; the tail drawn
-   *  again only when the settings are another object. */
+   *  again only when the settings' values changed, set once drawn. */
   configure(reverb: SoundReverb | null, sizes: readonly number[]) {
     const decay = clamp(read(reverb, R, 'decayTime'), 0.1, 20)
     const delays = lineDelays(sizes, this.context.sampleRate)
@@ -158,8 +104,11 @@ export class ReverbUnit {
     const level = clamp(read(reverb, R, 'gain'), 0, 1)
     this.early.gain.value = level * clamp(read(reverb, R, 'reflectionsGain'), 0, 3.16)
     this.late.gain.value = level * clamp(read(reverb, R, 'lateGain'), 0, 10)
-    if (this.drawn !== reverb) this.convolver.buffer = tailResponse(this.context, reverb)
-    this.drawn = reverb
+    const tail = tailOf(this.context, reverb)
+    if (tail === this.tail) return
+    this.tail = tail
+    if (tail.buffer) this.convolver.buffer = tail.buffer
+    else void tail.ready.then((buffer) => this.tail === tail && (this.convolver.buffer = buffer))
   }
   /** Let go: nothing feeds it or hears it any more. */
   dispose() {

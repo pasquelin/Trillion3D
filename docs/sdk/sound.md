@@ -185,7 +185,9 @@ by its scale. Where volumes overlap, the enabled one of highest `priority` holds
   Householder matrix, each through a low-pass of `gainHF`, `reflectionsDelay` after the direct sound,
   at `reflectionsGain` — then the late tail, a convolution with an impulse response drawn from
   `decayTime`, `decayHFRatio`, `density`, `diffusion` and `airAbsorptionGainHF`, `lateDelay` later, at
-  `lateGain`; all at `gain`, mixed at `volume`. A resized volume's early lines follow its size.
+  `lateGain`; all at `gain`, mixed at `volume`. A resized volume's early lines follow its size. The
+  tail is drawn off the frame, a millisecond of a task at a time — the early reflections play
+  meanwhile —, and shared by every volume of equal settings; a field edited in place draws another.
 
 ## Costs
 
