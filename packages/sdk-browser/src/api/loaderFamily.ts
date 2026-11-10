@@ -68,7 +68,12 @@ export const loader = {
    * @example spot.iesProfile = await loader.lightProfile('/lamps/downlight.ies');
    */
   async lightProfile(source: string | ArrayBuffer | ArrayBufferView): Promise<LightProfile> {
-    return (await families.lightProfile.load()).lightProfileOf(source)
+    // The file is asked for as its reader is fetched, not after it.
+    const [file, reader] = await Promise.all([
+      typeof source === 'string' ? checked(source) : source,
+      families.lightProfile.load(),
+    ])
+    return reader.lightProfileOf(file)
   },
   /**
    * An image file read as linear RGBA numbers: a data texture. Its picture is the bitmap the

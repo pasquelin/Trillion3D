@@ -16,3 +16,17 @@ export interface LightProfile {
    *  greatest candela each direction gives. */
   readonly texels: Uint16Array<ArrayBuffer>
 }
+
+/** The profiles read so far (`loader.lightProfile`), by id, each held weakly: a lamp that wears one holds it, by the profile or by its
+ *  id (`Light.iesProfile`), as Unreal's light holds its IES texture; one nothing holds is let go. */
+const read = new Map<string, WeakRef<LightProfile>>()
+const gone = new FinalizationRegistry<string>((id) => read.delete(id))
+
+/** Lists `profile` among the profiles read. */
+export function holdReadProfile(profile: LightProfile) {
+  read.set(profile.id, new WeakRef(profile))
+  gone.register(profile, profile.id)
+}
+
+/** The profile read whose id is `id`, while anything holds it; none for the id of a cache's profile. */
+export const readProfile = (id: string) => read.get(id)?.deref()
