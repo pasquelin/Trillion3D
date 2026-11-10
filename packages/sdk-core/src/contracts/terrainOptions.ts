@@ -12,3 +12,6 @@ export const DEFAULT_TERRAIN_GRAIN = 64
 
 /** Metres between two neighbouring samples when none is named. */
 export const DEFAULT_TERRAIN_QUAD = 1
+
+/** The most layers a terrain paints: four textures of four weights each a sample. */
+export const MAX_TERRAIN_LAYERS = 16

@@ -8,6 +8,8 @@ import {
 import { rewriteRegion } from './levelMesh.ts'
 import { edgesAgain, holesKept, noteWritten, touchKept, type HeldComponent } from './component.ts'
 import { unload } from './frame.ts'
+import { writeLayerWeights } from './layers.ts'
+import { weightsMoved } from './layerTextures.ts'
 import type { TerrainState } from './state.ts'
 
 /** Whether `held`'s samples, widened by `reach` on every side, meet samples `[x0, x1] × [z0, z1]`. */
@@ -118,6 +120,20 @@ export function writeHoles(state: TerrainState, region: TerrainRegion, holes: Ar
     for (const kept of held.kept) if (kept) holesKept(data, kept)
   }
   state.pending = true
+}
+
+/** `weights` (0 to 1) of layer `layer` written over the samples of `region`
+ *  (`Terrain.writeWeights`): the textures of each held component over them written again. */
+export function writeWeights(
+  state: TerrainState,
+  layer: number,
+  region: TerrainRegion,
+  weights: ArrayLike<number>,
+) {
+  writeLayerWeights(state.data, layer, region, weights)
+  const span = spanOf(region)
+  for (const held of state.held)
+    if (held && meets(state, held, span, 0)) weightsMoved(state.data, held, span)
 }
 
 /** Component `(x, z)` present or absent (`Terrain.setComponent`): an absent one is let go at

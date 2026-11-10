@@ -19,37 +19,79 @@ land.streamingSources.push(player.position) // and those near the player held
 
 ## Options
 
-| Field          | Default             | What it is                                                                                                                   |
-| -------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `components`   | required            | Components along x and along z, whole numbers above 0.                                                                       |
-| `grain`        | `64`                | Quads along a component's side: 16, 32, 64, 128 or 256. Any other is refused (`TERRAIN_GRAIN`): the terrain never resamples. |
-| `quad`         | `1`                 | Metres between two neighbouring samples.                                                                                     |
-| `heights`      | flat at 0           | `components[0] · grain + 1` by `components[1] · grain + 1` heights in metres, row by row along x, copied.                    |
-| `material`     | grey `meshStandard` | What every component wears.                                                                                                  |
-| `loadingRange` | `Infinity`          | Metres from a streaming source past which a component is let go.                                                             |
+| Field              | Default             | What it is                                                                                                                   |
+| ------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `components`       | required            | Components along x and along z, whole numbers above 0.                                                                       |
+| `grain`            | `64`                | Quads along a component's side: 16, 32, 64, 128 or 256. Any other is refused (`TERRAIN_GRAIN`): the terrain never resamples. |
+| `quad`             | `1`                 | Metres between two neighbouring samples.                                                                                     |
+| `heights`          | flat at 0           | `components[0] · grain + 1` by `components[1] · grain + 1` heights in metres, row by row along x, copied.                    |
+| `material`         | grey `meshStandard` | What every component wears.                                                                                                  |
+| `loadingRange`     | `Infinity`          | Metres from a streaming source past which a component is let go.                                                             |
+| `layers`           | `[]`                | Painted layers, at most 16 ([Painted layers](#painted-layers)).                                                              |
+| `physicalMaterial` | the world's         | What a quad no layer dominates is made of.                                                                                   |
 
 A bad shape is refused by name (`INVALID_TERRAIN`). The terrain is added to the world's scene; move,
 turn or scale it as any node.
 
 ## The terrain
 
-| Member                          | What it does                                                                                          |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `grid`                          | `componentsX`, `componentsZ`, `grain`, `quad`, `levels` (`log2(grain) + 1`), `samplesX`, `samplesZ`.  |
-| `material`                      | Read and set: every component wears it.                                                               |
-| `loadingRange`                  | Read and set, above 0 (`INVALID_TERRAIN` otherwise).                                                  |
-| `streamingSources`              | World points besides the eye that hold the components within range (a player), read each frame.       |
-| `writeHeights(region, heights)` | Heights over the samples of `region` (`{ x, z, width, depth }`), row by row along x.                  |
-| `readHeights(region, out?)`     | The heights of `region`, into `out` when given.                                                       |
-| `writeOffsets(region, offsets)` | Each sample's horizontal offset, x then z, in metres (the reference's retopology).                    |
-| `writeHoles(region, holes)`     | One flag a quad over the quads of `region`: non-zero a hole, neither drawn nor hit; zero solid again. |
-| `setComponent(x, z, present)`   | A component absent (nothing drawn, nothing solid, nothing held) or present again.                     |
-| `hasComponent(x, z)`            | Whether it is present.                                                                                |
-| `levelOf(x, z)`                 | The level it wears now, 0 its finest; -1 while not loaded.                                            |
-| `onStreaming(listener)`         | Hears `{ x, z, loaded }` for each component loaded or let go; returns its remover.                    |
-| `dispose()`                     | Lets every component go and leaves the world.                                                         |
+| Member                                                                | What it does                                                                                          |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `grid`                                                                | `componentsX`, `componentsZ`, `grain`, `quad`, `levels` (`log2(grain) + 1`), `samplesX`, `samplesZ`.  |
+| `material`                                                            | Read and set: every component wears it.                                                               |
+| `loadingRange`                                                        | Read and set, above 0 (`INVALID_TERRAIN` otherwise).                                                  |
+| `streamingSources`                                                    | World points besides the eye that hold the components within range (a player), read each frame.       |
+| `writeHeights(region, heights)`                                       | Heights over the samples of `region` (`{ x, z, width, depth }`), row by row along x.                  |
+| `readHeights(region, out?)`                                           | The heights of `region`, into `out` when given.                                                       |
+| `writeOffsets(region, offsets)`                                       | Each sample's horizontal offset, x then z, in metres (the reference's retopology).                    |
+| `writeHoles(region, holes)`                                           | One flag a quad over the quads of `region`: non-zero a hole, neither drawn nor hit; zero solid again. |
+| `setComponent(x, z, present)`                                         | A component absent (nothing drawn, nothing solid, nothing held) or present again.                     |
+| `hasComponent(x, z)`                                                  | Whether it is present.                                                                                |
+| `levelOf(x, z)`                                                       | The level it wears now, 0 its finest; -1 while not loaded.                                            |
+| `onStreaming(listener)`                                               | Hears `{ x, z, loaded }` for each component loaded or let go; returns its remover.                    |
+| `layers`                                                              | Its painted layers, in order.                                                                         |
+| `writeWeights(layer, region, weights)` / `readWeights(layer, region)` | A layer's weights, 0 to 1, over the samples of `region`.                                              |
+| `blendLayers(g, inputs, heights?)`                                    | Mixes one wire a layer in a material graph by the painted weights.                                    |
+| `physicalMaterial`, `setComponentPhysicalMaterial(x, z, material)`    | What quads no layer dominates are made of, terrain-wide and by component.                             |
+| `surfaceAt(x, z)`                                                     | The quad under a local point, the layer dominating it and what it is made of.                         |
+| `dispose()`                                                           | Lets every component go and leaves the world.                                                         |
 
 A write outside the terrain, or with values of another length, is refused (`INVALID_TERRAIN`).
+
+## Painted layers
+
+`layers` (at most 16) are painted a weight a sample, 0 to 1 (`writeWeights`, `readWeights`), taken
+as painted: a page painting weight-blended layers keeps a sample's weights summing to 1, as the
+reference's paint tool does. Each layer names how the surface mixes it (`blend`: `'weight'`,
+`'height'`, `'alpha'`, the reference's `LB_WeightBlend`, `LB_HeightBlend`, `LB_AlphaBlend`), what
+its quads are made of where it dominates (`physicalMaterial`: `name`, `friction`, `restitution`)
+and the least weight that lets it dominate (`minimumWeight`).
+
+```ts
+const land = await terrain.create(world, {
+  components: [4, 4],
+  layers: [{ name: 'grass' }, { name: 'rock', blend: 'height' }],
+})
+const g = material.graph('surface')
+g.output('baseColor', land.blendLayers(g, [grassColour, rockColour], [undefined, rockHeight]))
+land.material = material.meshStandard({ graph: g }) // each component wears it with its own weights
+land.writeWeights(1, { x: 40, z: 40, width: 3, depth: 3 }, new Array(9).fill(1))
+land.surfaceAt(41, 41) // { quad, layer: 1, name: 'rock', physicalMaterial }
+```
+
+`blendLayers(g, inputs, heights?)` mixes one wire a layer: a weight layer adds its input times its
+weight, a height layer's weight is `clamp(lerp(-1, 1, w) + height, 0.0001, 1)` and every weighted
+layer is then renormalised by their sum, an alpha layer is laid over the others by its weight. The
+weights are read under the texture parameters `terrainWeights0`… : each component wears an
+instance of the terrain's material holding its own RGBA texture a four layers (`grain + 1` texels a
+side), one program for all. Cost: per pixel one texture read a four layers, and each layer's own
+inputs; per component `4 · (grain + 1)²` bytes a four layers (264 KB at 256 quads); a write paints
+the texels of the components it covers again.
+
+`surfaceAt(x, z)` (local metres) gives the quad under the point, the layer dominating it (most
+weight over its four samples, at least its `minimumWeight`; -1 none) and what it is made of: that
+layer's physical material, else its component's (`setComponentPhysicalMaterial`), else the
+terrain's (`physicalMaterial`); `null` off the terrain.
 
 ## Levels of detail
 

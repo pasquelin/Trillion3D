@@ -4,7 +4,8 @@ import { blockHoldsSolid, sampleNormal, samplePosition, type TerrainSamples } fr
 /**
  * ONE LEVEL OF ONE COMPONENT, AS A MESH: the `n + 1` × `n + 1` samples of its grid of one sample in
  * `2^level` (`n = grain >> level`), each at its own position, with the normal of that grid and the
- * terrain's coordinate (0 to 1 across the whole terrain, what a layer's weights are read at).
+ * coordinate of its texel in the component's `grain + 1` texels a side, at the texel's centre:
+ * what the component's layer weights are read at (`layerTextures.ts`).
  *
  * The vertices lie RING FIRST: the `4n` of its border, counter-clockwise from its corner nearest
  * the terrain's origin — side 0 along z's low edge, 1 along x's high edge, 2 along z's high edge,
@@ -49,12 +50,13 @@ function sidePoint(side: number, n: number, t: number): [number, number] {
   return [0, t]
 }
 
-/** Writes vertex `v` as sample `(i, j)` of the terrain, its normal on the grid of one sample in
- *  `step` — but at a component's corner, which up to four components of any levels draw: there
- *  the level-0 normal, the same floats in all of them. */
+/** Writes vertex `v` of the component at `place` as sample `(i, j)` of the terrain, its normal on
+ *  the grid of one sample in `step` — but at a component's corner, which up to four components of
+ *  any levels draw: there the level-0 normal, the same floats in all of them. */
 function writeVertex(
   data: TerrainSamples,
   lists: LevelLists,
+  place: LevelPlace,
   v: number,
   i: number,
   j: number,
@@ -64,8 +66,8 @@ function writeVertex(
     corner = i % grain === 0 && j % grain === 0
   samplePosition(data, i, j, lists.positions, 3 * v)
   sampleNormal(data, i, j, corner ? 1 : step, lists.normals, 3 * v)
-  lists.uvs[2 * v] = i / (data.grid.samplesX - 1)
-  lists.uvs[2 * v + 1] = j / (data.grid.samplesZ - 1)
+  lists.uvs[2 * v] = (i - place.x + 0.5) / (grain + 1)
+  lists.uvs[2 * v + 1] = (j - place.z + 0.5) / (grain + 1)
 }
 
 /** The triangles of `place`, its quads every level-0 quad of which is a hole left out. */
@@ -103,7 +105,7 @@ export function levelLists(data: TerrainSamples, cx: number, cz: number, level: 
   }
   for (let j = 0; j <= n; j++)
     for (let i = 0; i <= n; i++)
-      writeVertex(data, lists, vertexAt(n, i, j), x + i * step, z + j * step, step)
+      writeVertex(data, lists, place, vertexAt(n, i, j), x + i * step, z + j * step, step)
   return lists
 }
 
@@ -127,7 +129,7 @@ export function collapseSide(
     const along = Math.floor((t * step) / coarse) * coarse
     const [i, j] = sidePoint(side, n, t)
     const [si, sj] = sidePoint(side, n * step, along)
-    writeVertex(data, lists, vertexAt(n, i, j), x + si, z + sj, coarse)
+    writeVertex(data, lists, place, vertexAt(n, i, j), x + si, z + sj, coarse)
   }
 }
 
@@ -151,6 +153,6 @@ export function rewriteRegion(
     j1 = Math.min(n, Math.floor((z1 + step - z) / step))
   for (let j = j0; j <= j1; j++)
     for (let i = i0; i <= i1; i++)
-      writeVertex(data, lists, vertexAt(n, i, j), x + i * step, z + j * step, step)
+      writeVertex(data, lists, place, vertexAt(n, i, j), x + i * step, z + j * step, step)
   return i0 <= i1 && j0 <= j1
 }
