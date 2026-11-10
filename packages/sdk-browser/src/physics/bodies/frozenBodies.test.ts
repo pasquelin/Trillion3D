@@ -66,7 +66,11 @@ test('a body frozen beyond the range is not measured again before the eye could 
   const centres = Array.from({ length: 8 }, (_, i) => [100.5 + 3 * i, 0, 0])
   const look = (w: CommandWriter, x: number) => w.view([x, 0, 0], [1, 0, 0], 0, 50)
   const { jolt, writer, first } = await boxes(centres, (w) => look(w, 0))
-  assert.equal(first.size, 0, 'every body is frozen beyond the range at once')
+  // Frozen beyond the range at once, each sends its pose once: where it was made, still.
+  assert.deepEqual(
+    centres.map((_, id) => first.get(id)),
+    centres.map(([x]) => [x, 0, 0, 0, 0, 0]),
+  )
   const thawed = new Map<number, number>()
   for (let x = 1; x <= 90; x++) {
     const { found, placed } = step(jolt, writer, () => look(writer, x))
@@ -97,17 +101,19 @@ test('frozen bodies thaw on the step the eye comes in range, on a random walk, r
   const look = (w: CommandWriter) => w.view(eye, [0, 0, -1], 0, range)
   const { jolt, writer, first } = await boxes(centres, look)
   const frozen = new Set(centres.keys())
+  // A body moves on once thawed; as it freezes, its pose comes still, its velocity kept aside.
+  const moving = (found: Map<number, number[]>, id: number) => (found.get(id)?.[3] ?? 0) !== 0
   const settle = (found: Map<number, number[]>, label: string) => {
     for (const id of frozen) {
       const gap = boxDistance(centres[id], eye) - range
       // Within float rounding of the range's edge, either answer holds.
       if (Math.abs(gap) < 1e-3) {
-        if (found.has(id)) frozen.delete(id)
+        if (moving(found, id)) frozen.delete(id)
         continue
       }
       // A non-finite gap places the body nowhere, so seen (`report.cpp` place).
       const inRange = !(gap > 0 && gap < Infinity) || range === 0
-      assert.equal(found.has(id), inRange, `${label}: body ${id}, gap ${gap}`)
+      assert.equal(moving(found, id), inRange, `${label}: body ${id}, gap ${gap}`)
       if (inRange) frozen.delete(id)
     }
   }
@@ -144,7 +150,7 @@ test('frozen bodies thaw on the step the eye comes in range, on a random walk, r
 test('a decorative body out of view is frozen and measured every step, then thaws and sends its pose once seen', async () => {
   const look = (w: CommandWriter, facing: number[]) => w.view([0, 0, 0], facing, 0.5, 0)
   const { jolt, writer, first } = await boxes([[0, 0, 20]], (w) => look(w, [0, 0, -1]), true)
-  assert.equal(first.size, 0, 'behind the eye: frozen, no pose')
+  assert.deepEqual(first.get(0), [0, 0, 20, 0, 0, 0], 'behind the eye: frozen, its pose sent still')
   for (let s = 0; s < 5; s++) {
     const { found, placed } = step(jolt, writer, () => {})
     assert.equal(found.size, 0)

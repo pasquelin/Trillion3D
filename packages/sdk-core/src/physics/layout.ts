@@ -225,8 +225,9 @@ export const JOINT_WORDS = 34
 export const UNJOINT_WORDS = 2
 export const MOTOR_WORDS = 6
 
-/** Per-body flag bits: sensor, continuous collision, events wanted, hidden (no pose), asleep (ADD),
- *  decorative (debris: simulated only in range and in view). */
+/** Per-body flag bits: sensor, continuous collision, events wanted, hidden (out of view; a soft
+ *  body's vertices not sent), asleep (ADD), decorative (debris: simulated only in range and in
+ *  view). */
 export const FLAG = { sensor: 1, ccd: 2, events: 4, hidden: 8, asleep: 16, decorative: 32 } as const
 
 /**

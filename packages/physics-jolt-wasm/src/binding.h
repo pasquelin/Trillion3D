@@ -32,9 +32,10 @@ struct Slot {
   uint32_t sent = 0;  ///< The step whose pose buffer holds its record: one per body and step.
   /** In use; its shape refused (commands naming it skipped until the page removes it). */
   bool used = false, refused = false;
-  /** Listed in `World::waiting`; a pose withheld (out of view), sent once it is seen again. */
-  bool waiting = false, withheld = false;
-  /** Deactivated beyond the range; its velocities are kept here and given back on return. */
+  /** Listed in `World::waiting`, as it froze. */
+  bool waiting = false;
+  /** Deactivated beyond the range, or decorative out of view; its velocities are kept here and
+   *  given back on return. */
   bool frozen = false;
   /** A soft body (`soft.cpp`): a teleport carries its vertices; it takes no kinematic move,
    *  velocity, impulse, joint or vehicle. */
@@ -107,7 +108,7 @@ struct World {
   std::vector<uint32_t> engineOf;
   /** Engine ids of the bodies Jolt put to sleep during the step. */
   std::vector<uint32_t> deactivated;
-  /** Bodies whose pose is withheld while asleep, or frozen: examined again every step. */
+  /** Frozen bodies: examined again every step, each as its margin allows (`report.cpp`). */
   std::vector<uint32_t> waiting;
   View view;
   /** Distance the eye has travelled, summed over the VIEW commands; `viewEpoch` counts range changes
