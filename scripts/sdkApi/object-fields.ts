@@ -48,6 +48,28 @@ function drawn(checker: ts.TypeChecker, type: ts.Type, writable: boolean) {
   )
 }
 
+/** The `Object3D` fields that are the scene graph's bookkeeping, never a parameter of an object. */
+const OBJECT3D_BOOKKEEPING: ReadonlySet<string> = new Set([
+  'matrixWorldNeedsUpdate',
+  'matrixAutoUpdate',
+])
+
+/** Whether `symbol` is a trigger with nothing behind it: an accessor whose getter only returns a
+ *  literal (`set needsUpdate`, of which only a write of `true` is heard), no state a form could show. */
+function holdsNothing(symbol: ts.Symbol) {
+  return (symbol.declarations ?? []).some((declaration) => {
+    if (!ts.isGetAccessor(declaration) || declaration.body?.statements.length !== 1) return false
+    const [only] = declaration.body.statements
+    const value = ts.isReturnStatement(only!) ? only.expression : undefined
+    return (
+      value !== undefined &&
+      (ts.isLiteralExpression(value) ||
+        value.kind === ts.SyntaxKind.FalseKeyword ||
+        value.kind === ts.SyntaxKind.TrueKeyword)
+    )
+  })
+}
+
 /** The class, interface or type alias `name` declared in `source`. */
 function declared(source: ts.SourceFile, name: string) {
   let found: ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration | undefined
@@ -74,6 +96,7 @@ function drawnFields(program: ts.Program, file: string, name: string): DrawnFiel
   for (const symbol of type.getProperties()) {
     const declaration = symbol.valueDeclaration ?? symbol.declarations?.[0]
     if (!declaration || /^[_#]|^is[A-Z]/.test(symbol.name)) continue
+    if (OBJECT3D_BOOKKEEPING.has(symbol.name) || holdsNothing(symbol)) continue
     const modifiers = ts.canHaveModifiers(declaration) ? (ts.getModifiers(declaration) ?? []) : []
     const closed = [
       ts.SyntaxKind.ReadonlyKeyword,

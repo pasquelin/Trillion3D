@@ -12,7 +12,7 @@ import type { ObjectDefault } from '../../packages/sdk-core/src/llm/types.ts'
 import { MATERIAL_BOOKKEEPING } from '../../packages/sdk-core/src/world/material/material.ts'
 import { resolvedMobility } from '../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
 import { reverbDistances } from '../../packages/sdk-browser/src/audio/attenuation.ts'
-import { objectDefaults } from '../build/shared-rules/objectDefaults.ts'
+import { objectDefaults, sameRow } from '../build/shared-rules/objectDefaults.ts'
 import { isTestModule, repositoryFiles, REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { objectFields, type ObjectType } from './object-fields.ts'
 
@@ -86,6 +86,25 @@ test('every field a form draws says its plain kind’s default as JSON, the tabl
     }
   }
   assert.deepEqual(wrong, [])
+})
+
+test('a kind keeps a row of its own where anything but its kind differs from the plain row', () => {
+  const plain = { type: 'Light', field: 'angle', default: 1, resolved: 2 } as const
+  assert.equal(sameRow({ ...plain, kind: 'spot' }, plain), true)
+  assert.equal(sameRow({ ...plain, kind: 'spot', resolved: 3 }, plain), false)
+  assert.equal(sameRow({ ...plain, kind: 'spot', format: 'color' }, plain), false)
+  assert.equal(sameRow({ ...plain, kind: 'spot', default: 0 }, plain), false)
+})
+
+test('no row is a trigger that holds nothing or a bookkeeping flag of the objects', () => {
+  const bookkeeping = ['needsUpdate', 'matrixWorldNeedsUpdate', 'matrixAutoUpdate']
+  const rows = OBJECT_DEFAULTS_SCHEMA.defaults.filter((row) => bookkeeping.includes(row.field))
+  assert.deepEqual(rows.map(placeOf), [])
+  const drawn = Object.values(objectFields()).flatMap((list) => list.map(({ name }) => name))
+  assert.deepEqual(
+    drawn.filter((name) => bookkeeping.includes(name)),
+    [],
+  )
 })
 
 /** Every `@defaultValue` of the module `file` that is no JSON literal, by line. */
