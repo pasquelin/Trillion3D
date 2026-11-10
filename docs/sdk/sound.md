@@ -195,10 +195,11 @@ by its scale. Where volumes overlap, the enabled one of highest `priority` holds
 The audio pass runs after each drawn frame and allocates nothing but its occlusion traces: one world
 version read per playing sound; a sound heard again only where its node, the listener or a volume
 moved; the voices ranked only where one was heard. A world that draws no frame runs nothing; a still
-frame writes no parameter. Measured in Node on a fake context (`bench/perf/browser/audio-frame.perf.ts`,
-64 sounds, the median over the same frame of a twin world with none, two runs): a still frame 5 to
-7 µs, every sound moved 45 µs, the listener moved 46 µs, the listener moved with every sound
-occluded and 8 traces a frame 45 to 49 µs — under 0.8 µs a sound heard again. A browser's audio
+frame writes no parameter. Measured in Node on a fake context whose clock runs with the frames
+(`bench/perf/browser/audio-frame.perf.ts`, 64 sounds, the median over the same frame of a twin world
+with none, four runs): a still frame 7 µs (6.7 to 7.8), every sound moved 47 µs (46 to 50), the
+listener moved 46 µs (45 to 46), the listener moved with every sound occluded and 8 traces a frame
+47 µs (46 to 54) — under 0.8 µs a sound heard again. A browser's audio
 parameters cost more to write than the fake's: the writes are made only where a value changed.
 The Web Audio graph is a source and its gain, three gains, a filter and a panner a playing sound,
 made at its start; a sound held (paused, or virtual past `maxVoices` or out of earshot) runs no source. A reverb

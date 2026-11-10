@@ -60,7 +60,7 @@ const cases = async (move: (input: Scene) => void, occlusion = false) => {
 }
 
 const files = [
-  'packages/sdk-browser/src/audio/runtime.ts',
+  'packages/sdk-browser/src/audio/worldHearing.ts',
   'packages/sdk-browser/src/audio/hearing.ts',
   'packages/sdk-browser/src/audio/attenuation.ts',
 ]
