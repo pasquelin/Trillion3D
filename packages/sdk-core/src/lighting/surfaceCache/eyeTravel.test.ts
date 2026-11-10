@@ -112,6 +112,22 @@ test('an eye that is not a point moves the epoch, on its image and on the next: 
   assert.ok(Number.isFinite(travel.reading))
 })
 
+test('a reading that would pass the steps a double counts exactly moves the epoch and starts again from 0', () => {
+  const travel = createEyeTravel()
+  followEyes(travel, [[0, 0, 0]], limits, false)
+  const first = travel.epoch
+  followEyes(travel, [[1e30, 0, 0]], limits, false)
+  assert.deepEqual([travel.epoch, travel.reading], [first + 1, 0], 'an eye too far to count on')
+  followEyes(travel, [[0, 0, 0]], limits, false)
+  assert.deepEqual([travel.epoch, travel.reading], [first + 2, 0], 'and back')
+  travel.reading = 2 ** 52 - 10
+  followEyes(travel, [[1, 0, 0]], limits, false)
+  assert.deepEqual([travel.epoch, travel.reading], [first + 3, 0], 'a long travel')
+  followEyes(travel, [[2, 0, 0]], limits, false)
+  assert.equal(travel.epoch, first + 3, 'counted again from 0')
+  assert.ok(travel.reading >= 1e5, 'a centimetre')
+})
+
 /** An odometer at `reading`, under the epoch `epoch`. */
 const at = (reading: number, epoch = 1) => ({ reading, epoch }) as EyeTravel
 

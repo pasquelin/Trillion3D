@@ -14,15 +14,20 @@ import type { Vec3 } from './cardTypes.ts'
  * index (`createWatch`), and the least of them: an image whose reading has not passed that least reads none, one that
  * has reads them all once, a plain scan of numbers, and takes out the answers the odometer passed. The odometer counts
  * in tenths of a micrometre (`STEPS_PER_CM`), each image's step rounded up, so its sum is exact and never short of the
- * path.
+ * path, up to `MAX_READING`.
  *
  * Every answer is given again — the readings kept are no longer read — when the eyes are not the same ones (one more,
- * one less, or one that is not a point: a coordinate not finite), when the law's limits change, or when the
- * translucent placements start or stop wanting cards: `epoch` moves.
+ * one less, or one that is not a point: a coordinate not finite), when the odometer would pass `MAX_READING` (an eye
+ * gone so far that a step would no longer count), when the law's limits change, or when the translucent placements
+ * start or stop wanting cards: `epoch` moves, and the odometer reads 0 again.
  */
 
 /** The odometer's steps in a centimetre: its readings are whole numbers of them. */
 const STEPS_PER_CM = 1e5
+
+/** The most the odometer reads, some 450 000 km of travel: below it a reading, and a reading with a room of as many
+ *  steps added (`heldUntil`), are whole numbers a double holds exactly, so no step is lost to rounding. */
+const MAX_READING = 2 ** 52
 
 /** What is left of a slack of `slack` centimetres once what the arithmetic of a distance may round is taken off, the
  *  coordinates it read up to `far`: a thousand times what a distance computed in doubles can be off at that size, and
@@ -70,8 +75,8 @@ function sameLimits(travel: EyeTravel, limits: CardLimits, addTranslucent: boole
 /**
  * Reads the image's eyes `origins` (centimetres) under the law's `limits`: the odometer moves on by the farthest any
  * eye moved since the last reading, rounded up to a whole step; other eyes — one more or one less —, an eye now or
- * last read that is not a point (its step not finite), other limits or another `addTranslucent` move `epoch` instead,
- * every answer to be given again.
+ * last read that is not a point (its step not finite) or a step past `MAX_READING`, other limits or another
+ * `addTranslucent` move `epoch` instead, every answer to be given again, from a reading of 0.
  */
 export function followEyes(
   travel: EyeTravel,
@@ -89,11 +94,12 @@ export function followEyes(
     if (same) farthest = Math.max(farthest, distanceSqVector3(origin, eyes, 0, eye * 3))
     for (let k = 0; k < 3; k++) eyes[eye * 3 + k] = origin[k]
   }
-  if (!same || !Number.isFinite(farthest)) {
+  const step = Math.ceil(Math.sqrt(farthest) * STEPS_PER_CM * (1 + 1e-9))
+  if (!same || !(travel.reading + step <= MAX_READING)) {
     travel.count = count
+    travel.reading = 0
     travel.epoch++
-  } else if (farthest > 0)
-    travel.reading += Math.ceil(Math.sqrt(farthest) * STEPS_PER_CM * (1 + 1e-9))
+  } else travel.reading += step
 }
 
 /** The reading an answer true at the reading `travel` has now holds until, the eyes free to travel `room` centimetres
