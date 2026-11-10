@@ -1,6 +1,5 @@
 // The page of the reference capture's proof (`reference-capture.gpu.ts`): each point drawn on
 // generated scenes (`referenceWorld.ts`) and read back, the readings the proof bounds.
-import { capture } from '../../../packages/sdk-browser/src/api/capture/index.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
@@ -9,39 +8,10 @@ import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { flipRows } from '../../kit/device/patternImage.ts'
-import {
-  card,
-  covered,
-  emitter,
-  flat,
-  addFloorMirror,
-  held,
-  mirrored,
-  openWorld,
-  pixelOf,
-  SIZE,
-  wall,
-} from './referenceWorld.ts'
+import { box, H, image, largest, luma, shown, W } from './referenceReads.ts'
+import { exposure, mirror } from './referenceLight.ts'
+import { card, covered, emitter, flat, held, openWorld, pixelOf, wall } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
-import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
-
-const { width: W, height: H } = SIZE
-/** The image of a world, top row first, as the object API's capture gives it. */
-const image = async ({ world }: ProofWorld) => (await capture.buffer(world, SIZE)).data
-/** The image the world shows, top row first: the engine's own read of it — in reference mode the
- *  session's capture is the reference's. */
-const shown = async ({ world }: ProofWorld) => flipRows(await sessionOf(world).engine.capture(), W)
-const luma = (rgba: Uint8Array, at: number) =>
-  (rgba[at * 4]! + rgba[at * 4 + 1]! + rgba[at * 4 + 2]!) / 3
-/** The pixels of a rectangle of the image, top-left `x0, y0` to `x1, y1` excluded. */
-const box = (x0: number, y0: number, x1: number, y1: number) => {
-  const at: number[] = []
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) at.push(y * W + x)
-  return at
-}
-/** The largest channel difference of two images over `pixels`. */
-const largest = (a: Uint8Array, b: Uint8Array, pixels: number[]) =>
-  maxOf(pixels.flatMap((p) => [0, 1, 2].map((c) => Math.abs(a[p * 4 + c]! - b[p * 4 + c]!))))
 
 /** Runs `point` on worlds it opens and closes, its readings or its error. */
 async function reading<T>(point: (open: typeof openWorld) => Promise<T>) {
@@ -280,87 +250,6 @@ const off = (open: typeof openWorld) =>
       out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(engine) }
     }
     return out
-  })()
-
-/** The pixels row `y` of `rgba` ramps over: its light between 5 % and 95 % of the row's brightest. */
-function ramp(rgba: Uint8Array, y: number) {
-  const light = (p: number) => srgbToLinear(fromUnorm8(rgba[p * 4]!))
-  const row = box(0, y, W, y + 1)
-  const full = maxOf(row.map(light))
-  return row.filter((p) => light(p) > 0.05 * full && light(p) < 0.95 * full).length
-}
-
-/** (7) A white card on a mirror floor: its edge reflected in the floor against the same edge seen
- *  directly, in the reference and in the frame the view shows, the most pixels a row ramps over. */
-const mirror = (open: typeof openWorld) =>
-  (async () => {
-    // No bounced light: nothing is lit but the card, which emits.
-    const lit = await open({ factor: 4 }, mirrored(0.37), { bounce: false })
-    addFloorMirror(lit.world)
-    flat(lit.world)
-    lit.held = await held(lit.world)
-    const one = await shown(lit)
-    const reference = await image(lit)
-    // Rows of the card seen directly (y from −0.8 to 0.5 m) and of its reflection (−1.2 to −1.6 m).
-    const rows = (heights: number[]) => heights.map((y) => Math.floor(pixelOf(0.37, y, 0)[1]))
-    const [direct, reflected] = [rows([-0.8, -0.5, 0, 0.5]), rows([-1.2, -1.4, -1.6])]
-    const widest = (rgba: Uint8Array, at: number[]) => maxOf(at.map((y) => ramp(rgba, y)))
-    return {
-      held: lit.held,
-      rows: { direct, reflected },
-      reference: { direct: widest(reference, direct), reflected: widest(reference, reflected) },
-      shown: { direct: widest(one, direct), reflected: widest(one, reflected) },
-      // The reflection is drawn: its rows hold the card's light.
-      reflectedLight: maxOf(
-        box(0, reflected[0]!, W, reflected[0]! + 1).map((p) => luma(reference, p)),
-      ),
-    }
-  })()
-
-/** (8) One still lit view: its reference with the meter settled, and with the meter caught
- *  mid-adaptation (its bias moved two stops, its speed slowed), against two settled worlds'
- *  references and held views (the A/A bound). */
-const exposure = (open: typeof openWorld) =>
-  (async () => {
-    const lit = (world: ReturnType<typeof createWorld>, more: object) => (
-      wall()(world),
-      (world.exposureSettings = { exposureBias: 0, ...more })
-    )
-    const settled = async () => {
-      // The meter quick: settled within the hold.
-      const made = await open({ factor: 4 }, (world) => lit(world, {}))
-      made.world.exposureSettings = { exposureBias: 2, exposureSpeedUp: 64, exposureSpeedDown: 64 }
-      made.held = await held(made.world)
-      return made
-    }
-    const [a, b] = [await settled(), await settled()]
-    const caught = await open({ factor: 4 }, (world) => lit(world, {}))
-    caught.world.exposureSettings = {
-      exposureBias: 2,
-      exposureSpeedUp: 0.01,
-      exposureSpeedDown: 0.01,
-    }
-    // A few frames show the new settings; the meter, slowed, is still on its way to them.
-    for (let frame = 0; frame < 4; frame++) {
-      caught.world.render()
-      await sessionOf(caught.world).engine.flush({ image: false })
-    }
-    const adapting = caught.frames.at(-1)!.adapting
-    const [shownA, shownB] = [await shown(a), await shown(b)]
-    const [refA, refB, refCaught] = [await image(a), await image(b), await image(caught)]
-    const all = box(0, 0, W, H)
-    const apart = (x: Uint8Array, y: Uint8Array) => [
-      compareImages(x, y).differentPixels,
-      largest(x, y, all),
-    ]
-    return {
-      held: [a.held, b.held, caught.held],
-      adapting,
-      caught: apart(refA, refCaught),
-      references: apart(refA, refB),
-      views: apart(shownA, shownB),
-      meanApart: mean(all.map((p) => luma(refA, p) - luma(refCaught, p))),
-    }
   })()
 
 /** Every point's readings. */
