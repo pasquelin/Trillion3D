@@ -67,7 +67,8 @@ const fusedVelocityGroup = (
     ],
   })
 
-/** The group of the reprojection: the velocity stage's vectors and depth, and the targets. */
+/** The group of the reprojection: the velocity stage's vectors and depth, the image, and the
+ *  targets. */
 const reprojectGroup = (
   { device, layouts, uniform }: Context,
   inputs: TaaInputs,
@@ -85,6 +86,9 @@ const reprojectGroup = (
       field: t.field,
       prevThin: t.thinHistory,
       depth: inputs.depth,
+      current: inputs.current,
+      sceneColor: { buffer: t.sceneColor },
+      luma: t.luma,
     }),
   })
 
@@ -152,11 +156,7 @@ function rejectShadingGroup(
       depth: inputs.depth,
       guideOut: t.guides[current],
       rejection: t.rejection,
-      antiAliasMask: t.antiAliasMask,
       field: t.field,
-      occluders: { buffer: t.occluders },
-      sceneColor: { buffer: t.sceneColor },
-      luma: t.luma,
       prevFlicker: t.flickers[flicker],
       measuredLuma: t.measureLuma,
       flickerOut: t.flickers[1 - flicker],
@@ -182,16 +182,18 @@ interface HeldGroups {
   >
 }
 
-/** The group of the spatial anti-aliaser: the LDR luma and the mask the shading rejection
- *  wrote, and the target it stores to. */
+/** The group of the spatial anti-aliaser: the LDR luma the reprojection wrote, the rejection and
+ *  the reprojection word it reads, the target it stores to and the occluder words it empties. */
 const antiAliasGroup = ({ device, layouts, uniform }: Context, t: AnalysisTargetViews) =>
   device.createBindGroup({
     layout: layouts.antiAlias,
     entries: namedEntries(SPATIAL_AA_BINDINGS, {
       luma: t.luma,
       view: { buffer: uniform },
-      mask: t.antiAliasMask,
+      rejection: t.rejection,
+      word: t.reprojected,
       out: t.antiAliasing,
+      occluders: { buffer: t.occluders },
     }),
   })
 

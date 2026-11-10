@@ -49,7 +49,6 @@ function* stagesOf(
   for (const [at, dispatch] of DISPATCHES.entries()) {
     const { name } = dispatch
     if ((name === 'thin' || name === 'relaxation') && !work.thin) continue
-    if (name === 'antiAlias' && !work.antiAlias) continue
     // The steps that read the translucency read the smaller layers through their own programs (`reducedStagesOf`).
     const stage =
       reduced && (name === 'reject' || name === 'relaxation')
@@ -388,7 +387,7 @@ export async function createTaaAnalysis(
   uniform: GPUBuffer,
   packed = true,
 ) {
-  const formats = historyFormatsOf(device.features, packed, device.limits)
+  const formats = historyFormatsOf(device.features, packed)
   const layouts = createAnalysisLayouts(device, formats)
   const programs = await createAnalysisPipelines(device, layouts, formats)
   const groups = createAnalysisGroups(device, layouts, uniform, sampler)

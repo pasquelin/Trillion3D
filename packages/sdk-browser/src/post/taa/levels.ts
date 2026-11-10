@@ -13,26 +13,23 @@ export const isTaaLevelOn = (level: TemporalAntialiasingLevel): level is TaaRunn
   level !== 'off'
 
 /** The analysis a level runs (`analysis.ts`): the flicker measure where the rejection widens by
- *  it, the spatial anti-aliaser where it browses any sample, the thin geometry detection where the
- *  history is relaxed by it (`temporalThinGeometry`, `temporalOptions.ts`). */
+ *  it, the thin geometry detection where the history is relaxed by it (`temporalThinGeometry`,
+ *  `temporalOptions.ts`). */
 export interface AnalysisWork {
   readonly flicker: boolean
-  readonly antiAlias: boolean
   readonly thin: boolean
 }
 /** Every pass of the analysis, an analysis view's whatever the level (`taaViewCode`). */
 export const FULL_ANALYSIS: AnalysisWork = {
   flicker: true,
-  antiAlias: true,
   thin: true,
 }
-/** The analysis of a level running the flicker measure and the spatial anti-aliaser as asked: the
- *  thin geometry detection off (`work`), the reference's default — it relaxes the history only
- *  where geometry is thinner than a pixel, and costs every image the finding of where —, and on
- *  (`thinWork`). */
-const analysisOf = (flicker: boolean, antiAlias: boolean) => ({
-  work: { flicker, antiAlias, thin: false },
-  thinWork: { flicker, antiAlias, thin: true },
+/** The analysis of a level running the flicker measure as asked: the thin geometry detection off
+ *  (`work`), the reference's default — it relaxes the history only where geometry is thinner than a
+ *  pixel, and costs every image the finding of where —, and on (`thinWork`). */
+const analysisOf = (flicker: boolean) => ({
+  work: { flicker, thin: false },
+  thinWork: { flicker, thin: true },
 })
 
 /** What a temporal anti-aliasing level sets in the pass (`TaaView.quality`, `bindingsWgsl.ts`):
@@ -78,7 +75,7 @@ export const TAA_LEVEL_KNOBS: Readonly<Record<TaaRunningLevel, TaaLevelKnobs>> =
     historyPercent: 100,
     resurrection: false,
     reprojectionField: false,
-    ...analysisOf(false, false),
+    ...analysisOf(false),
   },
   medium: {
     flicker: false,
@@ -87,7 +84,7 @@ export const TAA_LEVEL_KNOBS: Readonly<Record<TaaRunningLevel, TaaLevelKnobs>> =
     historyPercent: 100,
     resurrection: true,
     reprojectionField: false,
-    ...analysisOf(false, true),
+    ...analysisOf(false),
   },
   high: {
     flicker: true,
@@ -96,7 +93,7 @@ export const TAA_LEVEL_KNOBS: Readonly<Record<TaaRunningLevel, TaaLevelKnobs>> =
     historyPercent: 100,
     resurrection: true,
     reprojectionField: true,
-    ...analysisOf(true, true),
+    ...analysisOf(true),
   },
   max: {
     flicker: true,
@@ -105,7 +102,7 @@ export const TAA_LEVEL_KNOBS: Readonly<Record<TaaRunningLevel, TaaLevelKnobs>> =
     historyPercent: 200,
     resurrection: true,
     reprojectionField: true,
-    ...analysisOf(true, true),
+    ...analysisOf(true),
   },
 }
 

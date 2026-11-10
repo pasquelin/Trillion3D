@@ -4,7 +4,18 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { PI, TWO_PI } from '../../../../math/src/wgsl/constants.ts'
 import { ndcToPixel } from '../../../../math/src/wgsl/projection.ts'
 import { clampToExtent } from '../../../../math/src/wgsl/sampling.ts'
-import { TAA_VIEW_WGSL } from './bindingsWgsl.ts'
+import { TAA_VIEW_WGSL, packedStorageWgsl } from './bindingsWgsl.ts'
+import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
+import { MAX_10_BIT_FLOAT } from '../../../../math/src/constants.ts'
+import {
+  DITHER_WGSL,
+  LARGEST_SCENE_COLOR,
+  quantizationErrorsOf,
+  sceneColorWgsl,
+  SCENE_COLOR_WORDS,
+} from './colorSpaceWgsl.ts'
+import { LDR_LUMA, storageDeclaration, type StorageForm } from './storageForms.ts'
+import { LUMA_601_WGSL } from './spatialAntiAliasingWgsl.ts'
 import { DEPTH_WGSL } from './depthWgsl.ts'
 import { HOLE_FILL_WGSL, OCCLUDER_WORD_WGSL, RESTART_MARK, TEXEL_TILE } from './velocityWgsl.ts'
 import { FIELD_FORMAT, FIELD_LAYERS, REPROJECTION_FIELD_WGSL } from './reprojectionFieldWgsl.ts'
@@ -22,6 +33,9 @@ export const REPROJECT_BINDINGS = {
   field: 6,
   prevThin: 7,
   depth: 8,
+  current: 9,
+  sceneColor: 10,
+  luma: 11,
 } as const
 
 /** The flicker history; the shading history (the colour in the perceptual space and the
@@ -76,8 +90,8 @@ export const REPROJECTED_WORD_WGSL = wgslBlock(
 fn reprojectedWord(c:vec2i)->u32{return textureLoad(reprojected,c,0).r;}`,
 )
 
-/** The reprojection's bindings and its specialisation switch. */
-const reprojectDeclarations = () =>
+/** The reprojection's bindings, the LDR luma's in `lumaForm`, and its specialisation switch. */
+const reprojectDeclarations = (lumaForm: StorageForm) =>
   `@group(0) @binding(${REPROJECT_BINDINGS.view}) var<uniform> view:TaaView;
 @group(0) @binding(${REPROJECT_BINDINGS.marks}) var marks:texture_2d<u32>;
 @group(0) @binding(${REPROJECT_BINDINGS.closest}) var closest:texture_2d<u32>;
@@ -87,7 +101,37 @@ const reprojectDeclarations = () =>
 @group(0) @binding(${REPROJECT_BINDINGS.field}) var fieldOut:texture_storage_2d_array<${FIELD_FORMAT},write>;
 @group(0) @binding(${REPROJECT_BINDINGS.prevThin}) var prevThin:texture_2d<f32>;
 @group(0) @binding(${REPROJECT_BINDINGS.depth}) var depth:texture_depth_2d;
+@group(0) @binding(${REPROJECT_BINDINGS.current}) var current:texture_2d<f32>;
+@group(0) @binding(${REPROJECT_BINDINGS.sceneColor}) var<storage,read_write> sceneColorOut:array<u32>;
+${storageDeclaration(LDR_LUMA, lumaForm, 'write', REPROJECT_BINDINGS.luma)}
 override RESURRECTION:bool=false;`
+
+/** The store of the LDR luma `luma` of texel `p` (place `at`), in the luma's form. */
+const lumaStoreText = (form: StorageForm) =>
+  form === 'texture'
+    ? '  textureStore(lumaOut,p,vec4f(luma/(0.5+luma),0.0,0.0,0.0));'
+    : `  let shift=(at&3u)*8u;
+  atomicAnd(&lumaOut[at>>2u],~(0xffu<<shift));
+  atomicOr(&lumaOut[at>>2u],(pack4x8unorm(vec4f(luma/(0.5+luma),0.0,0.0,0.0))&0xffu)<<shift);`
+
+/** The scene colour the history update reads, held below the largest scene colour and the largest
+ *  small float, rounded stochastically to the history's colour format `colorFormat`; and, where the
+ *  level runs the spatial anti-aliaser (view.quality.y), its LDR luma, which the anti-aliaser
+ *  browses: a texel of an 8-bit texture, or a byte of a word others share — an atomic clears it,
+ *  another sets it. */
+const scenePackText = (
+  colorFormat: GPUTextureFormat,
+  lumaForm: StorageForm,
+) => ` let image=textureLoad(current,p,0);
+ let scene=min(min(image.rgb,vec3f(${wgslF32(LARGEST_SCENE_COLOR)})),vec3f(${wgslF32(MAX_10_BIT_FLOAT)}));
+ let at=u32(p.y)*u32(view.analysisGrid.x)+u32(p.x);
+ let dithered=ditherFloat(scene,frameRandom(p,u32(view.jitter.w)).x,${quantizationErrorsOf(colorFormat)});
+ let packed=packSceneColor(vec4f(dithered,image.a));
+ for(var k=0u;k<${SCENE_COLOR_WORDS}u;k++){sceneColorOut[at*${SCENE_COLOR_WORDS}u+k]=packed[k];}
+ if(view.quality.y>0.0){
+  let luma=luma601(scene);
+${lumaStoreText(lumaForm)}
+ }`
 
 /** The kernel up to the parallax test: the vector, the edge and the last position. */
 const reprojectKernelHead = () =>
@@ -111,8 +155,9 @@ fn reprojectHistories(@builtin(global_invocation_id) gid:vec3u){
  let parallax=parallaxTest(screen,v,prevZ,zError,offScreen);
  let filled=parallax.canFill&&parallax.disoccluded;`
 
-/** The kernel past the parallax test: the resurrection's bit, the words and the field written. */
-const reprojectKernelTail = () =>
+/** The kernel past the parallax test: the resurrection's bit, the words and the field written,
+ *  then the scene colour and the LDR luma (`scenePackText`). */
+const reprojectKernelTail = (colorFormat: GPUTextureFormat, lumaForm: StorageForm) =>
   ` // Whether the point the texel's closest surface falls at in the frame a pixel may be resurrected
  // from lies off that frame's screen.
  var resurrectionOff=false;
@@ -132,6 +177,7 @@ const reprojectKernelTail = () =>
  textureStore(fieldOut,p,${FIELD_LAYERS.vector},vec4u(encodeVector(vector),0u,0u,0u));
  // A hole-filled texel has no jacobian: the occluder's velocity is all it knows.
  if(filled&&view.fraction.w!=0.0){textureStore(fieldOut,p,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(vec2f(0.0),vec2f(0.0)),0u,0u,0u));}
+${scenePackText(colorFormat, lumaForm)}
 }`
 
 /**
@@ -155,19 +201,30 @@ const reprojectKernelTail = () =>
  * - where the history resurrects (`RESURRECTION`) and this image may (`view.resurrection.x`),
  *   whether the point the texel's closest surface falls at in the frame a pixel may be resurrected
  *   from (`resurrectionPoint`) lies off that frame's screen, a bit of the word.
+ * - the image's colour, written for the passes after the shading analysis (`scenePackText`): the scene
+ *   colour into a buffer of its words in the history's colour format `colorFormat`
+ *   (`sceneColorWgsl`), which the history update reads, and, where the level runs the spatial
+ *   anti-aliaser, its LDR luma, which the anti-aliaser browses: a texel of an `r8unorm` texture
+ *   (`lumaForm`), else a byte a texel of a buffer (`LDR_LUMA.words`) — four texels of a row share a
+ *   word, and the texels of one word may be two workgroups': each texel clears its byte and sets it,
+ *   two atomics on bytes no other texel touches.
  * The shading analysis brings its own histories to this image (`analysisHistoriesWgsl.ts`).
  * A vector load, a marks load and a depth load where the texel took a neighbour's velocity, and 9
- * of each for its edge, a coverage history load (where the detection runs) and 4 occluder words per
- * render texel; where it resurrects, a marks load and a depth load more.
+ * of each for its edge, a coverage history load (where the detection runs), 4 occluder words and the
+ * image's colour per render texel; where it resurrects, a marks load and a depth load more.
  */
-export const reprojectShader = () =>
+export const reprojectShader = (colorFormat: GPUTextureFormat, lumaForm: StorageForm = 'buffer') =>
   wgslProgram(
-    `${reprojectDeclarations()}
+    `${reprojectDeclarations(lumaForm)}
 ${REPROJECT_HELPERS_TEXT}
 ${reprojectKernelHead()}
-${reprojectKernelTail()}`,
+${reprojectKernelTail(colorFormat, lumaForm)}`,
     [
       MEASURE_BYTE_WGSL,
+      ...packedStorageWgsl(...(lumaForm === 'texture' ? [LDR_LUMA.format] : [])),
+      DITHER_WGSL,
+      sceneColorWgsl(colorFormat),
+      LUMA_601_WGSL,
       TAA_VIEW_WGSL,
       DEPTH_WGSL,
       DILATED_VECTOR_WGSL,

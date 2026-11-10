@@ -185,7 +185,7 @@ type TwinModules = Record<'velocity' | 'reproject', Promise<GPUShaderModule>> & 
 async function compileDispatches(
   device: GPUDevice,
   layouts: AnalysisLayouts,
-  { antiAlias: antiAliasFormat, measure, mask, luma }: AnalysisFormats,
+  { antiAlias: antiAliasFormat, measure, luma }: AnalysisFormats,
   modules: TwinModules,
   halfFloats: boolean,
 ) {
@@ -223,7 +223,7 @@ async function compileDispatches(
         layouts.antiAlias,
         createCheckedShaderModule(
           device,
-          spatialAntiAliasingShader(antiAliasFormat, false, mask, luma),
+          spatialAntiAliasingShader(antiAliasFormat, false, luma),
           'TAA_SPATIAL_AA',
         ),
         'spatialAntiAliasing',
@@ -234,7 +234,7 @@ async function compileDispatches(
         halfFloats
           ? createCheckedShaderModule(
               device,
-              spatialAntiAliasingShader(antiAliasFormat, true, mask, luma),
+              spatialAntiAliasingShader(antiAliasFormat, true, luma),
               'TAA_SPATIAL_AA_F16',
             )
           : undefined,
@@ -304,7 +304,7 @@ async function twinStages(device: GPUDevice, layouts: AnalysisLayouts, modules: 
 function lazyStagesOf(
   device: GPUDevice,
   layouts: AnalysisLayouts,
-  { guide, color, mask, luma, measure }: AnalysisFormats,
+  { guide, measure }: AnalysisFormats,
   half: boolean,
   wave: Wave | undefined,
 ) {
@@ -350,7 +350,7 @@ function lazyStagesOf(
         `reduced reject ${variant} ${resurrects} ${rows}`,
         layouts.rejectShading,
         'TAA_REJECT_SHADING reduced',
-        () => rejectShadingShader(guide, color, precise, mask, luma, runAs, true, rows),
+        () => rejectShadingShader(guide, precise, runAs, true, rows),
         'rejectShading',
         resurrects ? { RESURRECTION: 1 } : undefined,
       )
@@ -364,7 +364,7 @@ async function computePipelines(
   layouts: AnalysisLayouts,
   formats: AnalysisFormats,
 ) {
-  const { guide, color, mask, luma } = formats
+  const { guide, color, luma } = formats
   const half = device.features.has('shader-f16')
   // The wave the shading rejection runs as is the subgroup of the tile's width, the history update's
   // choice of it (`taaExecutionOf`, `waveOps.ts`): the one a device that runs it has.
@@ -374,12 +374,11 @@ async function computePipelines(
   const rows = laneRowsOf(device.limits)
   const modules: TwinModules = {
     velocity: createCheckedShaderModule(device, velocityShader(), 'TAA_VELOCITY'),
-    reproject: createCheckedShaderModule(device, reprojectShader(), 'TAA_REPROJECT'),
+    reproject: createCheckedShaderModule(device, reprojectShader(color, luma), 'TAA_REPROJECT'),
     reject: shaderFamily(
       device,
       'TAA_REJECT_SHADING',
-      (precise, runAs) =>
-        rejectShadingShader(guide, color, precise, mask, luma, runAs, false, rows),
+      (precise, runAs) => rejectShadingShader(guide, precise, runAs, false, rows),
       half,
       wave,
     ),
@@ -465,8 +464,8 @@ function dispatchStages({
  * The analysis's programs: its dispatches' compute pipelines (`stages`), in the order of their
  * `DISPATCHES`, each with the reprojection's and the shading rejection's of a history that
  * resurrects (asked only by one) and the 16-bit twins of the shading rejection (its resurrecting
- * one too), of the flicker measure and the anti-aliaser where the device grants 16-bit shader floats; the reprojection and the shading rejection store the shading
- * histories in `formats.guide`, the shading rejection the scene colour in `formats.color`; the
+ * one too), of the flicker measure and the anti-aliaser where the device grants 16-bit shader floats; the shading rejection stores the shading
+ * histories in `formats.guide`, the reprojection the scene colour in `formats.color`; the
  * spatial anti-aliaser's, last, stores to a target of `formats.antiAlias`.
  */
 export async function createAnalysisPipelines(

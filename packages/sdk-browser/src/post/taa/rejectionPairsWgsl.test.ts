@@ -39,7 +39,7 @@ const names = (n: Channels) => {
     sum3x3: `sum3x3${w}`,
   }
 }
-const HALF_PROGRAM = wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float', true))
+const HALF_PROGRAM = wgslSource(rejectShadingShader('rgba8unorm', true))
 
 /** The channels of the first `n` of a column's texels. */
 const narrow = (column: Column, n: Channels): Column => column.map((texel) => texel.slice(0, n))
@@ -164,11 +164,11 @@ test('an operator of a narrower width gives the first channels of the four-chann
 test('the memory of the network holds two values of an exchange only where it fits the guaranteed workgroup bytes', () => {
   const bytesOf = (program: string, size: number) => size * (program.includes('vec4h') ? 8 : 16)
   for (const [program, pairs] of [
-    [wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float', true)), true],
-    [wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float')), false],
+    [wgslSource(rejectShadingShader('rgba8unorm', true)), true],
+    [wgslSource(rejectShadingShader('rgba8unorm')), false],
     [
       wgslSource(
-        rejectShadingShader('rgba8unorm', 'rgba16float', true, 'buffer', 'buffer', {
+        rejectShadingShader('rgba8unorm', true, {
           lanes: TILE,
           pinned: false,
         }),
@@ -177,7 +177,7 @@ test('the memory of the network holds two values of an exchange only where it fi
     ],
     [
       wgslSource(
-        rejectShadingShader('rgba8unorm', 'rgba16float', false, 'buffer', 'buffer', {
+        rejectShadingShader('rgba8unorm', false, {
           lanes: TILE,
           pinned: false,
         }),
@@ -194,9 +194,7 @@ test('the memory of the network holds two values of an exchange only where it fi
 test('every operator of the network a program names is declared, in all four programs: 16 and 32 bits, in workgroup memory or as subgroups', () => {
   for (const half of [false, true])
     for (const wave of [undefined, { lanes: TILE, pinned: false } as const]) {
-      const program = wgslSource(
-        rejectShadingShader('rgba8unorm', 'rgba16float', half, 'buffer', 'buffer', wave),
-      )
+      const program = wgslSource(rejectShadingShader('rgba8unorm', half, wave))
       const declared = new Set(
         [...program.matchAll(/\b(?:fn|struct) (\w+)[({]/g)].map((found) => found[1]),
       )
