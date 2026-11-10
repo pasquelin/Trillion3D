@@ -423,9 +423,9 @@ export async function createTaaAnalysis(
     get height() {
       return targets.height
     },
-    /** The size the targets of the grid are made at (`gridSizeOf`). */
-    get grid() {
-      return targets.grid
+    /** The grid the shading analysis runs on, its targets' size and step (`gridSizeOf`). */
+    get shading() {
+      return targets.shading
     },
     /** The views of the targets the history update reads (`TAA_BINDINGS`). */
     get views() {
