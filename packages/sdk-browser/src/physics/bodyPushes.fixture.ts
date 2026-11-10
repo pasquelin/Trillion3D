@@ -17,6 +17,10 @@ import { createSessionHost } from './session/sessionHost.ts'
 import { createPendingPushes } from './session/sessionPushes.ts'
 import { createStepClock } from './step/stepClock.ts'
 
+/** Three numbers, each to `digits` decimals (no negative zero). */
+export const rounded = (v: { x: number; y: number; z: number }, digits = 3) =>
+  [v.x, v.y, v.z].map((n) => Math.round(n * 10 ** digits) / 10 ** digits + 0)
+
 /** A unit cube's mass, kg, and its inertia about any axis through its centre, kg·m². */
 export const CUBE_MASS = 1000
 export const CUBE_INERTIA = (CUBE_MASS * 2) / 12
