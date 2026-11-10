@@ -63,7 +63,10 @@ test('a cube that is not one, or a setting out of range, is refused and nothing 
   const first = cube(0.4)
   const switches = worldSwitches({ ambientCubemap: first }, () => runtime, unseen)
   const odd = { size: 12, texels: new Float32Array(6 * 12 * 12 * 3) }
-  assert.throws(() => (switches.ambientCubemap = { ambientCubemap: odd }), /ambientCubemap/)
+  assert.throws(
+    () => (switches.ambientCubemap = { ambientCubemap: odd, ambientCubemapIntensity: 3 }),
+    /ambientCubemap/,
+  )
   assert.throws(
     () => (switches.ambientCubemap = { ambientCubemap: cube(1), ambientCubemapIntensity: -1 }),
     /ambientCubemapIntensity/,

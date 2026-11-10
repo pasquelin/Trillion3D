@@ -32,6 +32,11 @@ test('edges are each surface’s colour by default, or one colour at an opacity;
     'linear, as a colour holds it',
   )
   assert.deepEqual(resolveMeshEdges({ opacity: 0 }), { color: null, opacity: 0 })
+  assert.deepEqual(
+    resolveMeshEdges({ color: null, opacity: 0.5 }),
+    { color: null, opacity: 0.5 },
+    'a null colour: each surface’s own',
+  )
   for (const opacity of [-0.1, 1.5, Number.NaN, '1' as never])
     assert.throws(() => resolveMeshEdges({ opacity }), /meshEdges\.opacity/)
 })

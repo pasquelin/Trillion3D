@@ -18,8 +18,8 @@ The mip chain is filtered on the GPU once per cube, over the images a texel budg
 drawn meanwhile light nothing from the cube. `world.ambientCubemap = { ambientCubemap: cube }`
 replaces it in the running world — a studio view swapping the light a scene is judged under, as the
 reference's post-process volume swaps its own — and every session opened later takes it;
-`{ ambientCubemap: null }` removes the light; `world.ambientCubemap.ambientCubemap` reads the cube
-held. A cube that is not one is refused (`TypeError`), nothing changed. Translucent surfaces take no light
+`{ ambientCubemap: null }` removes the light, and a write that names no cube keeps the one held;
+`world.ambientCubemap.ambientCubemap` reads the cube held. A cube that is not one is refused (`TypeError`), nothing changed. Translucent surfaces take no light
 from it. Agent tool: `trillion3d_set_ambient_cubemap`.
 
 ```js

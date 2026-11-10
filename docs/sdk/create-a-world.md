@@ -330,8 +330,8 @@ triangle the image shows, each in its surface's base colour, over the view's bac
 shaded; the edges a nearer surface hides are left out, as the reference's wireframe of its cluster
 meshes. `world.diagnostic.meshEdges` lays the same edges over whatever view is drawn, as the
 reference's `MeshEdges` over its lit view: `true` in each surface's colour, `{ color, opacity }` one
-colour at an opacity from 0 to 1 (out of range: `TypeError`, nothing changed), `false` or `null`
-none; read back as held (`{ color: [r, g, b] | null, opacity }`, the colour linear, as a colour's
+colour (each surface's own where `color` is left out or `null`) at an opacity from 0 to 1 (out of
+range: `TypeError`, nothing changed), `false` or `null` none; read back as held (`{ color: [r, g, b] | null, opacity }`, the colour linear, as a colour's
 array form), kept for every session the world opens. Both draw in one pass over the clusters the cut
 already submitted, the software raster's among them — never a second scene —, after the temporal
 pass and the composition at the display's resolution, unjittered, before the guides: steady in
