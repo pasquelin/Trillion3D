@@ -64,6 +64,7 @@ export function createWorldDynamic(
     dirty: new Set(),
     reaching: new Set(),
     clock,
+    disposed: false,
   }
   return {
     wants: (mesh: Mesh) => wants(state, mesh),
@@ -87,6 +88,10 @@ export function createWorldDynamic(
      *  pass `budget` bytes as `uploads` weighs them; one the session does not draw yet waits.
      *  Returns the bytes sent. Nothing is allocated. */
     upload: (budget: number, uploads: VertexUploads) => upload(state, budget, uploads),
+    /** The world is gone: no resource is made for it any more (`make`). */
+    dispose() {
+      state.disposed = true
+    },
   }
 }
 
@@ -112,6 +117,8 @@ export type DynamicState = {
   reaching: Set<Cut>
   /** The world's clock its rest reads (`../quietWindow.ts`), none for the wall clock. */
   clock: (() => number) | undefined
+  /** The world is gone (`createWorldDynamic.dispose`). */
+  disposed: boolean
 }
 
 const dynamicOf = (cut: Cut) => cut.dynamic!
@@ -158,7 +165,8 @@ function wants(state: DynamicState, mesh: Mesh) {
   return true
 }
 
-/** A new resource for `drawn`: cut, or `before`'s cut served in a larger box. */
+/** A new resource for `drawn`: cut, or `before`'s cut served in a larger box; none once the world
+ *  is gone, no page served for it — no world would let them go. */
 async function make(
   state: DynamicState,
   drawn: DrawnTriangles,
@@ -179,6 +187,7 @@ async function make(
   const cut = again
     ? held.cut
     : await cutPagesOffThread('cut', packDrawn(drawn, blended, false), true)
+  if (state.disposed) return null
   // Each page bounded by its own corners where they are now: a rewrite measures them again.
   const motion = createPageMotion(cut, new Float32Array(drawn.positions))
   const runtime = servePrimitive(cut, drawn, motion.boxes)
@@ -219,7 +228,7 @@ async function dynamicRead(state: DynamicState, mesh: Mesh, way: string, read: R
   const leave = () => byWay.get(way) === next && byWay.delete(way)
   // A failed cut leaves no trace, as a static one: the mesh draws nothing, the next read retries.
   const next: Promise<Cut | null> = make(state, drawn, geometry, blended, before ?? undefined).then(
-    (cut) => (state.leaves.set(cut, leave), made(cut), cut),
+    (cut) => (cut ? (state.leaves.set(cut, leave), made(cut), cut) : (leave(), null)),
     () => (leave(), null),
   )
   byWay.set(way, next)
