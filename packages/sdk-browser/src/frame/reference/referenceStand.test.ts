@@ -5,7 +5,6 @@
 // the view back.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { createCadence, NEVER } from '../../diagnostic/time/gpu/cadence.ts'
 import {
   ALL_ASKS,
@@ -18,7 +17,7 @@ import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { createFrameHold } from '../revisions.ts'
 import { standReference } from './referenceStand.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import type { EngineCamera } from '../../camera/engineCamera.ts'
+import { originCamera as camera, pixelOf } from '../../post/taa/renderPixel.fixture.ts'
 
 /** A runtime of the state the stand reads, its main view drawn `width × height` at `bounds`. */
 function runtime(bounds = { auto: false, min: 1, max: 1 }) {
@@ -40,19 +39,6 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }) {
     timing: { forced: createCadence() },
   }
   return { rt: rt as unknown as WebgpuPagesRuntime, main, asked, jumps }
-}
-
-/** A camera at the origin looking down −z, its projection's and view-projection's the same. */
-function camera() {
-  const projection = new Float64Array(16)
-  perspectiveProjection(projection, 60, 2, 0.1, 1)
-  return { projection, viewProjection: projection } as unknown as EngineCamera
-}
-
-/** The pixel of the world point `p` through `matrix` on a `width × height` image, x right, y up. */
-function pixelOf(matrix: ArrayLike<number>, p: number[], width: number, height: number) {
-  const clip = [0, 1, 3].map((row) => p.reduce((s, v, k) => s + matrix[row + k * 4]! * v, 0))
-  return [((clip[0]! / clip[2]! + 1) * width) / 2, ((clip[1]! / clip[2]! + 1) * height) / 2]
 }
 
 test('a sample’s offset moves every world point by that many pixels, right and up, through the render matrices alone', () => {
