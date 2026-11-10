@@ -7,6 +7,7 @@ import { ANGULAR_DAMPING, LINEAR_DAMPING } from './layout.ts'
 import type { PhysicsBodyOptions, PhysicsOption, PhysicsShape, PhysicsType } from './options.ts'
 import { SOFT_DAMPING, softOf, type SoftBodyType, type SoftSettings } from './soft/soft.ts'
 import { bodyInstanceOf } from './bodyInstance.ts'
+import { assertFinite, assertFiniteXyz, holdPush } from './pushes.ts'
 import {
   checkHeightFieldRegion,
   type HeightFieldRegion,
@@ -28,14 +29,6 @@ export interface ContactEvent {
 }
 /** The events a body reports: first touch with an impulse (`contact`), and touch begun or ended. */
 export type ContactEventName = 'contact' | 'enter' | 'leave'
-
-/** Refuses three numbers not all finite, naming the body's `field`, before anything reaches the
- *  simulation: a NaN or an infinity there is a body diverged, which the module drops. */
-function assertFinite(field: string, x: number, y: number, z: number) {
-  if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)))
-    throw new RangeError(`A body's ${field} is three finite numbers: ${x}, ${y}, ${z}.`)
-}
-const assertFiniteXyz = (field: string, { x, y, z }: XYZLike) => assertFinite(field, x, y, z)
 
 /** The world's side of a body: what a write on `obj.physics` asks of the simulation. */
 export interface PhysicsHost {
@@ -231,11 +224,13 @@ export class ObjectPhysics {
     this._restitution = value
     this._host?.tune(this)
   }
-  /** Pushes the body at once, an impulse in N·s through its centre of mass; wakes it. */
+  /** Pushes the body at once, an impulse in N·s through its centre of mass; wakes it. One pushed
+   *  before its world makes the body is given to it as it does (`holdPush`). */
   applyImpulse(x: number | { x: number; y: number; z: number }, y = 0, z = 0): void {
     if (typeof x !== 'number') return this.applyImpulse(x.x, x.y, x.z)
     assertFinite('impulse', x, y, z)
-    this._host?.impulse(this, x, y, z)
+    if (this._host) this._host.impulse(this, x, y, z)
+    else holdPush(this, x, y, z)
   }
   /**
    * Pushes the body with a force in N, world frame, through world `point` — which turns it too — or
