@@ -82,3 +82,32 @@ test('setMaterial refuses by name what it cannot apply to this material alone', 
   assert.throws(() => api.setMaterial('1', { tiling: [2, 2] }), refusal('INVALID_MATERIAL'))
   assert.throws(() => api.setMaterial('2', { tiling: [2, 2] }), refusal('MATERIAL_TEXTURE_SHARED'))
 })
+
+test('a source the session draws after a read joins the table; one let go leaves it', async () => {
+  const { api, draws, bark, barkSurface } = await scene()
+  const ids = () => api.materials().map(({ id }) => id)
+  assert.deepEqual(ids(), ['0', '1', '2', '3', '4'], 'the table read before the model joined')
+  api.setMaterial('0', { roughness: 0.25 })
+  // A model joins the running session (`Engine.addPlacements`): its source is drawn now.
+  draws.push(bark)
+  assert.deepEqual(ids(), ['0', '1', '2', '3', '4', '5'])
+  assert.equal(api.material('5').name, 'bark')
+  api.setMaterial('5', { roughness: 0.5 })
+  assert.equal(barkSurface.roughness, 0.5, 'a write reaches the joined surface')
+  assert.deepEqual(
+    api.importedMaterials().map(({ id, roughness }) => [id, roughness]),
+    [
+      ['0', 1],
+      ['1', 1],
+      ['2', 1],
+      ['3', 1],
+      ['4', 1],
+      ['5', 0.75],
+    ],
+    "the file's values, whatever was written before or after the join",
+  )
+  // Let go (`Engine.releasePlacements`): drawn no more, listed no more.
+  draws.splice(draws.indexOf(bark), 1)
+  assert.deepEqual(ids(), ['0', '1', '2', '3', '4'])
+  assert.throws(() => api.setMaterial('5', { roughness: 0 }), refusal('UNKNOWN_MATERIAL'))
+})

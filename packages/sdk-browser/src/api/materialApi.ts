@@ -23,8 +23,9 @@ import { countBy } from '../../../math/src/sequence/counts.ts'
 
 type Inputs = {
   check: () => void
-  /** What the session draws: the prepared surfaces of its sources are the scene's materials, and
-   *  a drawable is named by the manifest primitive its source draws. */
+  /** What the session draws, read live — a source joined in place adds its materials, one let go
+   *  takes them away (`EngineContext.draws`): the prepared surfaces of its sources are the scene's
+   *  materials, and a drawable is named by the manifest primitive its source draws. */
   draws: readonly DrawSource[]
   engine: Engine
   onDispose?: (release: () => void) => void
@@ -41,9 +42,14 @@ function refuseClass(engine: Engine, id: string, alpha: AlphaChange) {
     )
 }
 
+/** Whether `held` lists the sources `now` does, in its order. */
+const sameSources = (held: readonly DrawSource[], now: readonly DrawSource[]) =>
+  held.length === now.length && held.every((draw, at) => draw === now[at])
+
 /** The scene's materials by table rank: the surfaces built from each, the ranks each texture
- *  serves, the drawables by the primitive name a page gives, and the values the file carried. */
-function materialIndex(draws: readonly DrawSource[]) {
+ *  serves, the drawables by the primitive name a page gives, and the values the file carried —
+ *  each rank's read once into `imported`, the first time a source wears it. */
+function materialIndex(draws: readonly DrawSource[], imported: Map<number, SceneMaterial>) {
   const worn = new Map<number, Set<PageSurface>>()
   const wearers = new Map<Texture, Set<number>>()
   const drawables = new Map<string, Set<DrawSource>>()
@@ -62,10 +68,26 @@ function materialIndex(draws: readonly DrawSource[]) {
   const surfaces = new Map([...worn].map(([rank, set]) => [rank, [...set]]))
   const ranks = [...surfaces.keys()].sort((a, b) => a - b)
   // What the scene file carried: a page resets a material from it.
-  const imported = ranks.map((rank) => read(rank, surfaces.get(rank)![0]))
-  return { surfaces, wearers, ranks, imported, drawables }
+  for (const rank of ranks)
+    if (!imported.has(rank)) imported.set(rank, read(rank, surfaces.get(rank)![0]))
+  return { surfaces, wearers, ranks, imported: ranks.map((rank) => imported.get(rank)!), drawables }
 }
 type MaterialIndex = ReturnType<typeof materialIndex>
+
+/** The scene's index over `draws`, read live: built at the first call — most pages never ask —,
+ *  again once the session draws other sources, a model joined in place or a source let go
+ *  (`EngineContext.draws`). Each rank's file values are read the first time it is listed — before
+ *  any write, so the file's — and kept whatever the session draws since. */
+function liveIndex(draws: readonly DrawSource[]) {
+  let held: MaterialIndex | undefined
+  let indexed: readonly DrawSource[] = []
+  const imported = new Map<number, SceneMaterial>()
+  return () => {
+    if (held && sameSources(indexed, draws)) return held
+    indexed = [...draws]
+    return (held = materialIndex(draws, imported))
+  }
+}
 
 /** Refused by name: tiling a map another material samples would tile both. */
 function refuseSharedTiling(
@@ -174,10 +196,7 @@ export function createExplorerMaterialApi(inputs: Inputs) {
   const runtime = runtimeMaterials(check, engine),
     { created } = runtime
   inputs.onDispose?.(runtime.dispose)
-  /** Built at the first call, not at open: most pages never ask. Before any write, so the values
-   *  it keeps as imported are the file's. */
-  let held: MaterialIndex | undefined
-  const scene = () => (held ??= materialIndex(draws))
+  const scene = liveIndex(draws)
   /** The created material each assigned mesh wears: a change to one worn reaches the engine. */
   const writes: Writes = { engine, scene, created, wearing: new Map(), wearers: new Map() }
   const required = (id: string) => {
