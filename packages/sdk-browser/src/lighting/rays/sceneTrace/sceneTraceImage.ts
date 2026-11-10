@@ -20,6 +20,12 @@ export interface SceneTraceEye {
   readonly treeRoot: number
 }
 
+/** What says, on `rt`'s diagnostics, a pass whose kernels failed to compile for the graph masks a hold settled on (`MaskHold.settle`). */
+export const maskHoldReport = (rt: WebgpuPagesRuntime) => (pass: string) =>
+  rt.diag.engineDiagnostic('scene-mask-hold', 'A pass failed to compile for the graph masks', {
+    pass,
+  })
+
 /**
  * THE SCENE TRACE `held` BROUGHT UP TO AN IMAGE: made once for its size and file (`ensureSceneTrace`; `why` says what the device's
  * budget refused), its any-hit test reading the atlas, the surfaces' records and the graph frame the rasters read and cutting by the
