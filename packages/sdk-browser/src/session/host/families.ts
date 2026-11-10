@@ -107,7 +107,8 @@ export const families = {
     () => import('../../session/world/models/modelCopiesCode.ts'),
   ),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
-   *  `prepareInBrowser` and `listNodesInBrowser`, fetched by the first compilation. */
+   *  `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`,
+   *  `ragdoll.fitPart`), fetched by the first compilation. */
   browserCompiler: family('compiler', () => import('../../compiler/pageCompile.ts')),
   /** The spline meshes (`../../api/splineMeshCode.ts`): the curve, its bake and its node, behind
    *  `object.splineMesh`, fetched by the first of them. */

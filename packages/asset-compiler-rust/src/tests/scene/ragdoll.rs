@@ -13,6 +13,7 @@ use build::{humanoid, Humanoid};
 mod body;
 mod build;
 mod compiled;
+mod fit;
 mod fitted;
 mod mesh;
 

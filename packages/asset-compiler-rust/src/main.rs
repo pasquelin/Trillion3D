@@ -16,9 +16,9 @@ use std::{
     time::Instant,
 };
 use trillion3d_compiler::{
-    compile, implementation_hash, list_nodes, parse_compiler_args, plugins, scope_pointer,
-    shared_math::elapsed_ms, CompilerError, Options, COMPILER_VERSION, FORMAT_VERSION,
-    LIST_NODES_OPTION,
+    compile, fit_ragdoll, implementation_hash, list_nodes, parse_compiler_args, plugins,
+    scope_pointer, shared_math::elapsed_ms, CompilerError, Options, COMPILER_VERSION,
+    FIT_RAGDOLL_OPTION, FORMAT_VERSION, LIST_NODES_OPTION,
 };
 /// Per-thread heaps for the Rayon workers (`Cargo.toml`, `mimalloc`).
 #[cfg(not(target_family = "wasm"))]
@@ -112,12 +112,42 @@ fn list_job(id: &str, options: &Options) -> Result<Value, CompilerError> {
     list_nodes(options, progress_of(id)).inspect_err(|error| failed(error, id, started))
 }
 
-/// The one job of the command line `args`, run by `run` (`run_job`, or `list_job` for
-/// `LIST_NODES_OPTION`), its answer printed; 0 once answered, 2 when refused.
+/// The ragdoll the job `options` names is fitted with (`fit_ragdoll`), the bones of the nodes
+/// `forced` made parts too, its conversion's events and its failure told as a compile's.
+fn fit_job(id: &str, options: &Options, forced: &[usize]) -> Result<Value, CompilerError> {
+    let started = Instant::now();
+    fit_ragdoll(options, forced, progress_of(id)).inspect_err(|error| failed(error, id, started))
+}
+
+/// The nodes a fit's flag `flag` asks made parts: none for `FIT_RAGDOLL_OPTION` alone, the JSON
+/// list of node ranks after its `=`; `None` for another flag, `Err` for a list that does not read.
+fn fit_flag(flag: &str) -> Option<Result<Vec<usize>, String>> {
+    if flag == FIT_RAGDOLL_OPTION {
+        return Some(Ok(Vec::new()));
+    }
+    let listed = flag.strip_prefix(FIT_RAGDOLL_OPTION)?.strip_prefix('=')?;
+    Some(serde_json::from_str::<Vec<usize>>(listed).map_err(|error| {
+        format!("{FIT_RAGDOLL_OPTION}= takes a JSON list of node ranks, not {listed}: {error}")
+    }))
+}
+
+/// The command line refused, `usage` saying why: told as an `INVALID_ARGS` event; 2.
+fn refused_args(usage: String) -> i32 {
+    emit(
+        json!({"event":"error","status":"error","code":"INVALID_ARGS","message":usage}),
+        "job",
+    );
+    eprintln!("{usage}");
+    2
+}
+
+/// The one job of the command line `args`, run by `run` (`run_job`, `list_job` for
+/// `LIST_NODES_OPTION`, `fit_job` for `FIT_RAGDOLL_OPTION`), its answer printed; 0 once answered,
+/// 2 when refused.
 fn single(
     args: &[String],
     cancellation: &Arc<Cancellation>,
-    run: fn(&str, &Options) -> Result<Value, CompilerError>,
+    run: &dyn Fn(&str, &Options) -> Result<Value, CompilerError>,
 ) -> i32 {
     match parse_compiler_args(args, cancellation.flag("job")) {
         Ok(options) => {
@@ -133,14 +163,7 @@ fn single(
                 }
             }
         }
-        Err(usage) => {
-            emit(
-                json!({"event":"error","status":"error","code":"INVALID_ARGS","message":usage}),
-                "job",
-            );
-            eprintln!("{usage}");
-            2
-        }
+        Err(usage) => refused_args(usage),
     }
 }
 
@@ -192,8 +215,16 @@ fn main() -> std::process::ExitCode {
                 2
             }
         },
-        Some(flag) if flag == LIST_NODES_OPTION => single(&args[1..], &cancellation, list_job),
-        _ => single(&args, &cancellation, run_job),
+        Some(flag) if flag == LIST_NODES_OPTION => single(&args[1..], &cancellation, &list_job),
+        Some(flag) if fit_flag(flag).is_some() => match fit_flag(flag) {
+            Some(Ok(forced)) => {
+                let fit = |id: &str, options: &Options| fit_job(id, options, &forced);
+                single(&args[1..], &cancellation, &fit)
+            }
+            Some(Err(usage)) => refused_args(usage),
+            None => unreachable!("a fit's flag"),
+        },
+        _ => single(&args, &cancellation, &run_job),
     };
     std::process::ExitCode::from(code as u8)
 }

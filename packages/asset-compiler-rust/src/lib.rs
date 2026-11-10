@@ -124,7 +124,7 @@ pub use compiler::args::{
     MeshBuildOptions, ObjectSettings, PartitionGrid, RagdollOptions, VoxelizeOptions, ID_FIELD,
 };
 use compiler::build::progress::with_ratio;
-pub use compiler::build::{compile, list_nodes};
+pub use compiler::build::{compile, fit_ragdoll, list_nodes};
 use compiler::cache::digest::*;
 use compiler::cache::lock::CacheLock;
 use compiler::cache::prune::*;

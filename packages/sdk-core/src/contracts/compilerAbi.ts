@@ -28,6 +28,11 @@ export * from './rayTracingAbi.ts'
  *  its mesh's and materials' names, its `extras` and the settings the job gives it (`listNodes`,
  *  `CompiledNode`), the ranks a rule's `match.index` names. */
 export const LIST_NODES_OPTION = '--list-nodes'
+/** The flag before a job's command line that fits its source's ragdoll rather than compiling it:
+ *  the compile's own fit with the job's `ragdoll` settings (`ragdoll.refit`); written
+ *  `--fit-ragdoll=[12,40]`, the bones of those node ranks made parts too, whatever their size or
+ *  their name (`ragdoll.fitPart`, Unreal's editor adding a body to a bone). */
+export const FIT_RAGDOLL_OPTION = '--fit-ragdoll'
 /** The triangle budget a compilation keeps when none is named. */
 export const DEFAULT_TRIANGLE_BUDGET = 150000
 /** The most threads one job may use. */

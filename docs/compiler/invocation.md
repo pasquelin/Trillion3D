@@ -6,6 +6,7 @@ trillion3d-compiler source cache slice|full triangleBudget threads ramBudgetMb r
 trillion3d-compiler source cache slice|full triangleBudget threads ramBudgetMb resourceBaseUrl simplification
 trillion3d-compiler --jobs FILE|-
 trillion3d-compiler --list-nodes source cache slice|full triangleBudget resourceBaseUrl …
+trillion3d-compiler --fit-ragdoll[=[ranks]] source cache slice|full triangleBudget resourceBaseUrl …
 trillion3d-compiler --version
 trillion3d-compiler --build-inputs
 ```
@@ -24,7 +25,11 @@ names, `materials` its primitives' material names in order, `extras` as written,
 job's `objectSettings` resolved for it as the compile reads them, with `hlod` the layer its object
 enters (`null` for none); a node whose own settings do not read has `settings: null` and the
 refusal's `code` and `message` in `refusal` (`compiler/build/listing.rs`; Node's `listNodes`, the
-page's `listNodesInBrowser`). `--version` prints versions, drivers and platform as
+page's `listNodesInBrowser`). `--fit-ragdoll` before them fits the source's ragdoll rather than
+compiling it, the compile's own fit with the job's `--ragdoll=` ([Ragdoll](ragdoll.md#ragdoll)):
+`{ "status": "ready", "ragdoll": … | null }`; `--fit-ragdoll=[12,40]` makes the bones of those node
+ranks parts too (`compiler/build/fitting.rs`; the page's `ragdoll.refit` and `ragdoll.fitPart`).
+`--version` prints versions, drivers and platform as
 JSON. `--build-inputs` prints the files hashed into the implementation hash (`build_inputs.rs`).
 
 | Argument | Meaning | Default |

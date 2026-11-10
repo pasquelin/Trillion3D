@@ -5,7 +5,7 @@ use crate::tests::scene::scene_tables::{published, tables_of};
 
 /// A full-scope compile of the humanoid `rig` names, its job's `ragdoll` `job`: the tables it
 /// publishes.
-fn compiled(rig: Rig, job: Option<Value>) -> Value {
+pub(super) fn compiled(rig: Rig, job: Option<Value>) -> Value {
     let (root, mut options) = fixture();
     options.scope = "full".into();
     options.ragdoll = crate::RagdollOptions::read(job.as_ref());
@@ -19,7 +19,7 @@ fn compiled(rig: Rig, job: Option<Value>) -> Value {
 
 /// Whether `a` and `b` are one ragdoll, each number read back from its decimal within a
 /// millionth.
-fn same(a: &Value, b: &Value) -> bool {
+pub(super) fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Number(x), Value::Number(y)) => {
             let (x, y) = (x.as_f64().expect("x"), y.as_f64().expect("y"));

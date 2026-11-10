@@ -20,6 +20,9 @@ pub const FORMAT_VERSION: u32 = 11;
 pub const CLUSTERED_BLEND_FORMAT_VERSION: u32 = 12;
 /// The flag before a job's command line that lists its source's nodes rather than compiling it.
 pub const LIST_NODES_OPTION: &str = "--list-nodes";
+/// The flag before a job's command line that fits its source's ragdoll rather than compiling it,
+/// `=` and a JSON list of node ranks after it making their bones parts too.
+pub const FIT_RAGDOLL_OPTION: &str = "--fit-ragdoll";
 /// The triangle budget of a compilation that names none.
 pub const DEFAULT_TRIANGLE_BUDGET: usize = 150000;
 /// The memory, in MB, of a compilation that names none.

@@ -13,6 +13,7 @@ import { createSessionRagdolls } from './ragdollSession.ts'
 import type { Ragdoll, RagdollOptions } from './ragdollTypes.ts'
 
 export { fillRagdollHelper } from './ragdollHelper.ts'
+export { fitRagdollPart, refitRagdoll } from './ragdollFit.ts'
 
 ragdollSessions.make = createSessionRagdolls
 

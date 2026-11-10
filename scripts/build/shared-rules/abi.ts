@@ -46,6 +46,9 @@ pub const FORMAT_VERSION: u32 = ${FORMAT_VERSION};
 pub const CLUSTERED_BLEND_FORMAT_VERSION: u32 = ${CLUSTERED_BLEND_FORMAT_VERSION};
 /// The flag before a job's command line that lists its source's nodes rather than compiling it.
 pub const LIST_NODES_OPTION: &str = ${JSON.stringify(compiler.LIST_NODES_OPTION)};
+/// The flag before a job's command line that fits its source's ragdoll rather than compiling it,
+/// \`=\` and a JSON list of node ranks after it making their bones parts too.
+pub const FIT_RAGDOLL_OPTION: &str = ${JSON.stringify(compiler.FIT_RAGDOLL_OPTION)};
 /// The triangle budget of a compilation that names none.
 pub const DEFAULT_TRIANGLE_BUDGET: usize = ${compiler.DEFAULT_TRIANGLE_BUDGET};
 /// The memory, in MB, of a compilation that names none.

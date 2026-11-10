@@ -49,15 +49,27 @@ const MIN_PARTS: usize = 2;
 /// publishes (`mesh_map`), with `settings`; `null` when the job asks for none or the scene holds
 /// no body worth one. `Err` only when the skin's data does not read.
 pub(crate) fn ragdoll_table(
+    source: (&Value, &[u8]),
+    mesh_map: &BTreeMap<usize, usize>,
+    settings: Option<&RagdollSettings>,
+) -> Result<Value> {
+    fitted_table(source, mesh_map, settings, &[])
+}
+
+/// `ragdoll_table`'s ragdoll, the bones of the nodes `forced` made parts whatever their name or
+/// their size, each holding a vertex — Unreal's editor adding a body to a bone (`MakeNewBody`) —:
+/// the one fit a compile and a host's fit (`--fit-ragdoll`, `build/fitting.rs`) run.
+pub(crate) fn fitted_table(
     (g, bin): (&Value, &[u8]),
     mesh_map: &BTreeMap<usize, usize>,
     settings: Option<&RagdollSettings>,
+    forced: &[usize],
 ) -> Result<Value> {
     let Some(settings) = settings else {
         return Ok(Value::Null);
     };
     let mut bones = skinned::read((g, bin), mesh_map, settings.any_weight)?;
-    let parts = select::select(&mut bones, settings);
+    let parts = select::select(&mut bones, settings, forced);
     if parts.len() < MIN_PARTS {
         return Ok(Value::Null);
     }
