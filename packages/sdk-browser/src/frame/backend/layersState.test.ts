@@ -7,20 +7,17 @@ import { createWebgpuPagesLayout } from '../prepare/layout.ts'
 import type { WebgpuPagesSetup } from '../prepare/setup.ts'
 import type { WebgpuPagesCore } from './runtime.ts'
 import { visSlotPipeline } from '../prepare/pipelineFor.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
 // The coplanar-layer lot was reapplied in eleven WebGPU modules; each test below exercises the
 // layer in a module that `../../geometry/clusters/infoWrite.test.ts` (the cluster record's bias) does not cover.
 // The suite continues in `../../visibility/passes/drawLayers.test.ts` for the per-image draw modules.
 
 const fakeSetup = (overrides: Partial<WebgpuPagesSetup> = {}) =>
-  ({
-    roots: [],
-    bootstrap: [],
-    slots: 4,
-    cap: 4,
-    census: { unitPages: 1 },
-    ...overrides,
-  }) as unknown as WebgpuPagesSetup
+  joined(
+    { roots: [], bootstrap: [], slots: 4, cap: 4, census: { unitPages: 1 } },
+    overrides,
+  ) as unknown as WebgpuPagesSetup
 
 // state/vis.ts
 test('createWebgpuVisState starts with drawLayerSlots at one', () => {

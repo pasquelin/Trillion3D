@@ -11,6 +11,7 @@ import type { Engine } from '../engine/types.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { worldChain } from './runtimeParts.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
 /** A session that records the modes put on it and refuses the ones in `refused`. */
 function session(refused: string[] = []) {
@@ -143,11 +144,10 @@ test('a reader of the frame’s time that draws a still view asks the forced dra
 test('an inspection or a freeze asked before the session opens waits for it; a disposal answers null', async () => {
   const frozen: boolean[] = []
   const answer = { frame: 7 } as unknown as FrameInspection
-  const opened = {
-    ...session().opened,
+  const opened = joined(session().opened, {
     freezeCut: (on: boolean) => frozen.push(on),
     inspectFrame: () => Promise.resolve(answer),
-  } as unknown as MeasuredWorld
+  }) as unknown as MeasuredWorld
   let asked = 0
   const early = worldDiagnostic(
     () => null,
@@ -169,10 +169,9 @@ test('an inspection or a freeze asked before the session opens waits for it; a d
 
 test('an HLOD cell shown is put on the session and every one the world opens; a malformed one is refused', async () => {
   const shown: unknown[] = []
-  const opened = {
-    ...session().opened,
+  const opened = joined(session().opened, {
     showHlodCell: (view: unknown) => shown.push(view),
-  } as unknown as MeasuredWorld
+  }) as unknown as MeasuredWorld
   let asked = 0
   const early = worldDiagnostic(
     () => null,

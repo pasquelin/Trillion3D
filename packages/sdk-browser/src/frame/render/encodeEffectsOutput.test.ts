@@ -14,6 +14,7 @@ import { FINISH } from '../../post/finish/finishLayout.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 import type { PostFrame } from '../../post/finish/finish.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
 test('a view left as it is and an empty chain make nothing and hand the input on', () => {
   const { device, textures } = fakeDevice()
@@ -46,10 +47,9 @@ test('a composition that adds the last bloom gets its glow, and reads the image 
   let composes = false
   const asked: unknown[] = []
   Object.assign(rt.gpu, {
-    deferred: {
-      ...rt.gpu.deferred,
+    deferred: joined(rt.gpu.deferred!, {
       composesFinish: (sink: unknown) => (asked.push(sink), composes),
-    },
+    }),
   })
   encodeEffects(rt, device, encoder, input, framed(rt, device), rt.gpu.displaySize)
   await rt.gpu.effects!.settled()
@@ -153,7 +153,7 @@ test('an outline draws over the display only with objects, in the beauty view, o
   const world = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
   const view = device.createTexture({ size: [8, 4], format: 'r32uint', usage: 0x14 }).createView()
   Object.assign(rt.gpu, { displayView: view })
-  Object.assign(rt, { setup: { ...rt.setup, pixelRatio: () => 1 } })
+  Object.assign(rt, { setup: joined(rt.setup, { pixelRatio: () => 1 }) })
   // The selection's mask the image draws (`selectionMask.ts`, its own tests): a view stands for it.
   Object.assign(rt.gpu.images.overlay, {
     selection: { draw: () => view, bytes: 0, trim: () => {}, release: () => {} },

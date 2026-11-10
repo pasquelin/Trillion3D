@@ -1,4 +1,4 @@
-import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 import {
   STREAMING_RULES,
   type StreamingOptions,
@@ -24,7 +24,7 @@ import { clamp } from '../../../../../math/src/scalar/reals.ts'
  */
 
 /** The least and the most ranks the settings allow the readout. */
-export type RequestBounds = { readonly min: number; readonly max: number }
+export type RequestBounds = JoinedObject & { readonly min: number; readonly max: number }
 
 /** The bounds `options` name, read afresh each time they are asked — a session writes its
  *  settings in place, and the next readback follows —, each by its one resolver, its default when

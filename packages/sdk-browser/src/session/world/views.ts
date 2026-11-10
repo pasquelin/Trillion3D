@@ -16,7 +16,7 @@ import type { MeasuredWorld } from '../explorer.ts'
 import { copyWorldCamera } from './camera.ts'
 import { cameraAdopter } from './link.ts'
 import { resolveWorldTarget, type WorldTarget } from './target.ts'
-import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import { drawingSize } from '../../gpu/core/drawingSize.ts'
 import type { Guides } from '../../guides/guideSet.ts'
 import { drawnRect } from './viewRect.ts'
@@ -422,7 +422,7 @@ export function createWorldViews(world: WorldOfViews) {
 
 /** A view of the world (`world.addView`): its own camera, canvas or rectangle, render scale,
  *  temporal antialiasing and frame cap, over the world's one scene. */
-export interface WorldView {
+export interface WorldView extends JoinedObject {
   readonly canvas: HTMLCanvasElement
   /** The world's guides (`world.guides`): a guide given this view's `camera` (`GuideLayer.camera`)
    *  is drawn in it alone — what makes a view a host of `controls.transform`, its handles sized for

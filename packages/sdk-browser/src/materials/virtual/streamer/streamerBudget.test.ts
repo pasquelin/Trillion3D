@@ -11,7 +11,7 @@ import { tileLayout } from '../../texture/tiles.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createPageCache } from '../../../geometry/streaming/pageCache.ts'
 import { tileLevelBytes, type TextureLevelRequest } from '../../texture/levelReader.ts'
-import { dictionaries } from '../../../../../../tests/kit/assert/fastProperties.ts'
+import { dictionaries } from '../../../../../math/src/fastProperties.fixture.ts'
 
 /** The filtering the streamer is opened with: one object, as the session's getter keeps it. */
 const FILTERING = { ceiling: MAX_ANISOTROPY, taps: true }

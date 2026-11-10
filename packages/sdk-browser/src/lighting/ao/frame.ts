@@ -1,4 +1,4 @@
-import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import {
   AMBIENT_OCCLUSION_RULES,
   ambientOcclusionMode,
@@ -63,7 +63,7 @@ interface Refusal {
  *  horizon method keeps through a change of settings —, the textures it draws, what the lighting reads this image (`output`: none
  *  where the image drew none, `why` then names the budget's refusal where that was the cause) and the objects an image
  *  refills instead of making. Held on the view's GPU state (`WebgpuGpuState.ambientOcclusion`), counted in its bytes. */
-export interface AmbientOcclusion {
+export interface AmbientOcclusion extends JoinedObject {
   readonly watch: ReturnType<typeof settingsWatch<typeof AMBIENT_OCCLUSION_RULES>>
   settings: AmbientOcclusionSettings
   method: AoMethod

@@ -9,7 +9,7 @@ import { createRecordTexture } from './recordTexture.ts'
 import type { RecordLayout } from './recordLayout.ts'
 import { recordWordAt } from './recordTexture.fixture.ts'
 import { destroyRetired } from './frameRetire.ts'
-import { dictionaries } from '../../../../../tests/kit/assert/fastProperties.ts'
+import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
 
 /** Four records a row, four rows a layer: a growth past sixteen takes layers. */
 const LAYOUT: RecordLayout = {
