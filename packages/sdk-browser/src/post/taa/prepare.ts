@@ -1,3 +1,4 @@
+import { analysisStepAsked } from './imageWork.ts'
 import { velocityWpo } from './velocityWpo.ts'
 import type { TemporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/compilerAbi.ts'
 import { temporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/materialOptions.ts'
@@ -137,7 +138,8 @@ function joinTargets(rt: WebgpuPagesRuntime, gpu: WebgpuView['gpu']) {
   if (!temporal || !gpu.hdrTexture) return
   const shape = wantedShapeOf(rt, temporal, gpu.temporalLevel, ...gpu.displaySize)
   const before = temporal.historyBytes
-  if (!temporal.resize(shape, ...gpu.allocatedSize, temporal.shading.step)) return
+  const step = analysisStepAsked(rt, gpu.temporalLevel)
+  if (!temporal.resize(shape, ...gpu.allocatedSize, step)) return
   dropTaaHistory(temporal.frame)
   gpu.targetBytes += temporal.historyBytes - before
 }
@@ -242,7 +244,7 @@ export function ensureTaaTargets(rt: WebgpuPagesRuntime, size: FrameSize, aside 
   if (!temporal || !taaWanted(rt.gpu)) return 0
   const { width, height, renderWidth, renderHeight } = size
   const shape = wantedShapeOf(rt, temporal, rt.gpu.temporalLevel, width, height)
-  const { step } = temporal.shading
+  const step = analysisStepAsked(rt, rt.gpu.temporalLevel)
   if (!aside && temporal.resize(shape, renderWidth, renderHeight, step))
     dropTaaHistory(rt.gpu.temporal?.frame)
   return taaTargetBytes(size, shape, step)
