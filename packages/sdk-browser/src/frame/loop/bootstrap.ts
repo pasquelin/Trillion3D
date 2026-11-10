@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { cpuNow, msSince } from '../../diagnostic/time/stopwatch.ts'
 import { pageRequestUrl } from '../../geometry/selection/requests.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
@@ -53,12 +54,12 @@ export function createWebgpuBootstrap(options: BootstrapOptions) {
       })
     return loading
   }
-  return {
+  return joined({
     ensure,
     get ready() {
       return ready
     },
-  }
+  })
 }
 
 /** The cover read, uploaded and pinned, `onReady` told before the diagnostics say so. */

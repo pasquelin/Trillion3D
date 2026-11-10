@@ -19,6 +19,20 @@ export interface VsmComputePipe {
   prepared: PreparedPipeline<GPUComputePipeline>
 }
 
+/** A pipe made by `vsmKit`. A class: its read of the pipeline on its prototype — an object
+ *  literal holding a getter is a dictionary, every read of it a lookup by name. */
+class VsmPipe implements VsmComputePipe {
+  readonly groups: GPUBindGroupLayout[]
+  readonly prepared: PreparedPipeline<GPUComputePipeline>
+  constructor(groups: GPUBindGroupLayout[], prepared: PreparedPipeline<GPUComputePipeline>) {
+    this.groups = groups
+    this.prepared = prepared
+  }
+  get pipeline() {
+    return this.prepared.get()
+  }
+}
+
 /** What a pipe is made of: its WGSL source, the entry point it runs, its groups' layout entries,
  *  its label and its overrides. */
 interface VsmPipeSource {
@@ -50,13 +64,7 @@ const vsmKit = oncePerDevice((device: GPUDevice) => {
         source.constants,
         label,
       )
-      return {
-        groups: layouts,
-        prepared,
-        get pipeline() {
-          return prepared.get()
-        },
-      }
+      return new VsmPipe(layouts, prepared)
     },
     ({ code, entryPoint, constants }) =>
       `${entryPoint}\n${constants ? JSON.stringify(constants) : ''}\n${code}`,

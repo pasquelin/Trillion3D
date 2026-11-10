@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { DEFAULT_LIGHTING_CHANNELS_MASK } from '../../../../sdk-core/src/contracts/lightingChannelsAbi.ts'
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import { meshCardsFromBounds } from '../../../../sdk-core/src/lighting/surfaceCache/boundsCards.ts'
@@ -66,10 +67,10 @@ interface Held {
   root: CardRoot
   roots: readonly CardRoot[]
   readonly cards: MeshCards
-  /** The world it was last told at, and what it is held under there (`keyAt`), spelled when asked:
-   *  only a whole read of the roots asks, and a placement that moves is told each frame. */
+  /** The world it was last told at: what it is held under there (`keyAt`) is spelled when asked
+   *  — only a whole read of the roots asks, and a placement that moves is told each frame —, by
+   *  `resync`, never by an accessor, which would make every entry a dictionary. */
   readonly world: Float64Array
-  readonly key: string
   /** The rank of its root in the list last read (`createRanker`). */
   rank: number
   version: number
@@ -199,7 +200,7 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
     else wanted.set(key, { root, cards: own, roots: [root] })
   }
   for (const entry of [...state.held]) {
-    const { key } = entry
+    const key = keyAt(entry.cards, entry.root, entry.world)
     const same = wanted.get(key)
     if (!same || same.cards !== entry.cards) release(state, cache, entry)
     else {
@@ -218,9 +219,6 @@ function resync(state: PlacementState, cache: SurfaceCache, roots: readonly Card
       roots: sharing,
       cards: own,
       world: Float64Array.from(worldOf(root)),
-      get key() {
-        return keyAt(this.cards, this.root, this.world)
-      },
       rank: -1,
       version: NaN,
       live: false,
@@ -373,7 +371,7 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
   const rankOfRoot = createRanker()
   const rootsOf = (id: number): readonly CardRoot[] => state.ids.get(id)?.roots ?? []
 
-  return {
+  return joined({
     /** How many placements are held. */
     get count() {
       return state.held.size
@@ -424,7 +422,7 @@ export function createCardPlacements(cards: readonly MeshCards[]) {
     },
     /** Stops hearing the surfaces' writes: these placements are gone. */
     dispose: reading.dispose,
-  }
+  })
 }
 
 /** The surface cache's placements of a scene (`createCardPlacements`). */

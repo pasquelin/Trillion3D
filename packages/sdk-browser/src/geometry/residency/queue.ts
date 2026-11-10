@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuPageCache } from '../pages/pool/pages.ts'
 import type { PageRec } from '../selection/types.ts'
 import {
@@ -42,7 +43,7 @@ import { hostPages, paceFrame, pumpOn } from './queueInstalls.ts'
  */
 export function createWebgpuResidencyQueue(options: QueueOptions) {
   const s = createQueueState(options)
-  return {
+  return joined({
     /** One update over the views' readbacks: what the frame streams. */
     queueCuts: (readbacks: ViewReadbacks) => update(s, readbacks),
     /** The scale of the cut's screen error under the pool's pressure, in [`minScale`, 1]: the pixel
@@ -91,7 +92,7 @@ export function createWebgpuResidencyQueue(options: QueueOptions) {
     get hostBytes() {
       return s.requests.byteLength + s.priority.ranks.byteLength
     },
-  }
+  })
 }
 
 function update(s: QueueState, readbacks: ViewReadbacks) {

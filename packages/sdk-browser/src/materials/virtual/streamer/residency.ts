@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { createTileCounters } from '../counters.ts'
 import { createTileGrowth } from '../growth.ts'
 import { createResidencyBias } from '../residencyBias.ts'
@@ -261,7 +262,7 @@ export function createTileResidency(options: TileStreamerOptions) {
   const { color, data, atlases, sources, follow, colorChanged } = parts
   /** The texture records disposed since the last image of any seat. */
   const disposals = textureDisposals.open()
-  const residency = {
+  const residency = joined({
     ...{ device: options.device, encoding: options.encoding, color, data, atlases, sources },
     ...{ tally: parts.tally, stamp: parts.stamp, flushAll: follow.flushAll, colorChanged },
     bias: createResidencyBias(atlases),
@@ -321,7 +322,7 @@ export function createTileResidency(options: TileStreamerOptions) {
       color.destroy()
       data.destroy()
     },
-  }
+  })
   const slots = slotHolders(parts, seats, residency)
   /** `seat`, which must sit on the pages to take a slot: one that left — its session closed while
    *  an append awaited — would hold it for good, or append to pages already ended. */

@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { DeformationOutput, PageRec } from './types.ts'
 import { rootOfPacked, type PlacementIndex } from './placements.ts'
 
@@ -26,7 +27,7 @@ export function createPackedPages(
   }[],
   placement: PlacementIndex,
 ): PackedPages {
-  return {
+  return joined({
     get length() {
       return placement.packedCount
     },
@@ -41,7 +42,7 @@ export function createPackedPages(
         ? undefined
         : roots[root]?.deformationOutputs?.[packed - placement.baseOfRoot[root]]
     },
-  }
+  })
 }
 
 /**

@@ -5,6 +5,7 @@
  * follow the camera through the session's streamer, the page worker pool and the engine
  * (`createPartitionFrame`), by the grids' loading ranges around its eye (`../../geometry/partition/plan.ts`).
  */
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Engine } from '../../session/engine/types.ts'
@@ -204,7 +205,7 @@ function createFollowed() {
     joining = new Set<PartitionCells>(),
     leaving = new Set<PartitionCells>()
   const state = { walking: false, left: false }
-  return {
+  return joined({
     cells: cells as ReadonlySet<PartitionCells>,
     /** Whether `one` is followed from now on — not followed already —: during a walk, once it
      *  joins. */
@@ -257,7 +258,7 @@ function createFollowed() {
     get unsettled() {
       return leaving.size > 0
     },
-  }
+  })
 }
 const NONE: readonly PartitionCells[] = []
 

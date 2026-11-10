@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { bufferEntries, computeBufferEntries } from '../../gpu/core/computeBindings.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
@@ -48,7 +49,7 @@ export function createBinStages(device: GPUDevice, layerSlots: number) {
     scatter: stage('binScatter', pass),
     finalize: stage('binFinalize', pass),
   }))
-  return {
+  return joined({
     layout,
     stages,
     layerSlots,
@@ -69,7 +70,7 @@ export function createBinStages(device: GPUDevice, layerSlots: number) {
       Promise.all(
         stages.flatMap((s) => [s.count, s.reserve, s.scatter, s.finalize].map((p) => p.prepare())),
       ),
-  }
+  })
 }
 export type BinStages = ReturnType<typeof createBinStages>
 

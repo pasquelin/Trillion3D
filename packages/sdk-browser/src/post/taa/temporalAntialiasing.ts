@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { TAA_VIEW_BYTES } from './bindingsWgsl.ts'
 import { createTaaResolves } from './resolve.ts'
 import { loadOnlyUsage } from '../../gpu/core/loadOnlyTarget.ts'
@@ -107,7 +108,7 @@ async function createTargets(
     resolve.drop()
     analysis.release()
   }
-  const targets = {
+  const targets = joined({
     history,
     filterHistory,
     resolve,
@@ -128,7 +129,7 @@ async function createTargets(
      *  history was reallocated (`resizeTargets`). */
     resize: (shape: HistoryShape, rw: number, rh: number): boolean =>
       resizeTargets(targets, frame, shape, rw, rh),
-  }
+  })
   return targets
 }
 
@@ -257,7 +258,7 @@ export async function createTemporalAntialiasing(
   const { uniform, sampler } = createViewResources(device)
   const targets = await createTargets(device, sampler, uniform, velocity.frame, execution, packed)
   const standIns = createStandIns(device)
-  return {
+  return joined({
     ...passMembers(device, velocity, execution, packed, targets, uniform, standIns),
     get analysisSize() {
       return targets.analysisSize
@@ -277,7 +278,7 @@ export async function createTemporalAntialiasing(
       standIns.destroy()
       this.inputs = {} as TaaInputs
     },
-  }
+  })
 }
 
 export type TemporalAntialiasing = Awaited<ReturnType<typeof createTemporalAntialiasing>>

@@ -17,6 +17,9 @@ import { pipelinesCompiling, pipelinesSettled, takeRefusals } from './compileLed
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { gatedDevice } from './gatedDevice.fixture.ts'
 import { computeDescriptor, fakeClock, refusingDevice, triangle } from './fullscreen.fixture.ts'
+import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { createKernel } from '../surfaceCache/kernel.ts'
+import { dictionaries } from '../../../../../tests/kit/assert/fastProperties.ts'
 
 test('an asked pipeline compiles off the thread once, the frames waiting until it landed', async () => {
   const { device, compiled, land, renderPipelines } = gatedDevice()
@@ -210,4 +213,20 @@ test('no new module makes a pipeline synchronously', () => {
     making.filter((file) => !STILL_SYNCHRONOUS.includes(file)),
     [],
   )
+})
+
+test('a prepared pipeline, compute stages and a surface cache kernel keep fast properties, compiled', async () => {
+  const { device } = fakeDevice()
+  for (let made = 0; made < 2; made++) {
+    const render = preparedPipeline(device, triangle(`fast ${made}`)),
+      compute = preparedComputePipeline(device, { ...computeDescriptor, label: `fast ${made}` })
+    const module = device.createShaderModule({ code: '' })
+    const layout = device.createPipelineLayout({ bindGroupLayouts: [] })
+    const stages = startedComputeStages(device, `fast ${made}`, layout, module, ['a', 'b'])
+    const kernel = createKernel(device, `fast ${made}`, '', ['main'], [])
+    await Promise.all([render.prepare(), compute.prepare()])
+    await pipelinesSettled(device)
+    assert.ok(render.ready && compute.ready && stages.ready && kernel.ready, 'compiled')
+    assert.deepEqual(dictionaries({ render, compute, stages, kernel }), [], `made ${made}`)
+  }
 })

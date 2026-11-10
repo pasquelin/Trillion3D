@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import {
   feedbackAllocated,
@@ -122,7 +123,7 @@ function createKernels(device: GPUDevice) {
     groupWidthConstants(groupWidth(device.limits)),
   )
   const table = started(tableLayout, FEEDBACK_COMPACTION_ENTRIES)
-  return {
+  return joined({
     argsLayout,
     tableLayout,
     args,
@@ -130,7 +131,7 @@ function createKernels(device: GPUDevice) {
     get ready() {
       return args.ready && table.ready
     },
-  }
+  })
 }
 
 /** The groups of the compaction over `buffer` and `table`. */
@@ -194,7 +195,7 @@ function createCompaction(device: GPUDevice) {
   let table: Table | undefined
   let groups: { readonly args: GPUBindGroup; readonly table: GPUBindGroup } | undefined
   let bound: GPUBuffer | undefined
-  return {
+  return joined({
     get ready() {
       return kernels.ready
     },
@@ -222,7 +223,7 @@ function createCompaction(device: GPUDevice) {
       for (const buffer of [...(table?.buffers ?? []), table?.args]) buffer?.destroy()
       table = groups = bound = undefined
     },
-  }
+  })
 }
 
 /** The buffer the rays write (`feedbackLayout.ts`) on `device`, and the header it is written for each image. */
@@ -230,7 +231,7 @@ function createFeedbackBuffer(device: GPUDevice) {
   const header = new Uint32Array(FEEDBACK_HEADER_WORDS)
   const headerFloats = new Float32Array(header.buffer)
   let held: Held | undefined
-  return {
+  return joined({
     get held() {
       return held
     },
@@ -264,7 +265,7 @@ function createFeedbackBuffer(device: GPUDevice) {
       held?.buffer.destroy()
       held = undefined
     },
-  }
+  })
 }
 
 /** The ring the compacted list is read back through, handing each list that came back to `received`. */
@@ -286,7 +287,7 @@ export function createSurfaceFeedback(device: GPUDevice) {
   let latest: Feedback | undefined
   let active = false
   const ring = createFeedbackRing(device, (feedback) => (latest = feedback))
-  return {
+  return joined({
     /** The buffer of the image `begin` made ready, none where the image writes no feedback. */
     get buffer() {
       return active ? rays.held?.buffer : undefined
@@ -332,7 +333,7 @@ export function createSurfaceFeedback(device: GPUDevice) {
       ring.destroy()
       this.reset()
     },
-  }
+  })
 }
 
 /** The surface cache's feedback (`createSurfaceFeedback`). */

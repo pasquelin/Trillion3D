@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec, ClusterRoot } from '../selection/types.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 
@@ -169,7 +170,7 @@ export function createGroupClosure(
   packedPages: PageList = [],
 ) {
   const w = createWalk(roots, placement, packedPages)
-  return {
+  return joined({
     delta: w.delta as IdDelta,
     /** Bytes of the tables above, sized by what the cut closes over: the CPU budget holds them on
      *  WebGPU (`../../session/memory/memoryBudget.ts`). */
@@ -205,5 +206,5 @@ export function createGroupClosure(
       enterAll(w, cut.exited, cut.exitedCount, -1)
       settleDelta(w)
     },
-  }
+  })
 }

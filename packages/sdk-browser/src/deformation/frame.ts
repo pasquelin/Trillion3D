@@ -1,3 +1,4 @@
+import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { PALETTE_FLOATS } from '../../../sdk-core/src/world/animation/skeleton.ts'
 import type { Skeleton } from '../../../sdk-core/src/world/animation/skeleton.ts'
 import type { BankTrack } from '../../../sdk-core/src/scene/core/animationBanks.ts'
@@ -233,7 +234,7 @@ function forgetKnown(r: Records) {
 export function createDeformationFrame(placed: readonly (Deformed | null)[] = []) {
   const r = deformationRecords()
   appendRecords(r, placed)
-  return {
+  return joined({
     /** Placements `entries` join the records, behind the others': their floats follow the
      *  others', the block grown by `resized` when it is full. Returns the first one's rank. */
     append: (entries: readonly (Deformed | null)[]) => appendRecords(r, entries),
@@ -281,7 +282,7 @@ export function createDeformationFrame(placed: readonly (Deformed | null)[] = []
     pending: (frame?: number) => pendingRecords(r, frame),
     forget: () => forgetKnown(r),
     update: (frame?: number) => updateRecords(r, frame),
-  }
+  })
 }
 
 /** A session's records (`createDeformationFrame`). */

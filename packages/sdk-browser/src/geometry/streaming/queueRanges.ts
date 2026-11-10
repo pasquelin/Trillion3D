@@ -10,6 +10,7 @@
  * Cost, for q queued jobs and m ranges merged: O(log q) a job queued or taken out, O(m log q) a
  * transfer that merges m, two map lookups per neighbour; nothing per frame.
  */
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createJobHeap, takeAdmissible } from './queueOrder.ts'
 import type { Job } from './types.ts'
 import { entryOf } from '../../../../math/src/sequence/counts.ts'
@@ -69,7 +70,7 @@ export function createTransferQueue() {
     unput(ends, job.range.file, endOf(job), job)
   }
   const remove = (job: Job) => heap.remove(job) && (unindex(job), true)
-  return {
+  return joined({
     get size() {
       return heap.size
     },
@@ -99,7 +100,7 @@ export function createTransferQueue() {
       starts.clear()
       ends.clear()
     },
-  }
+  })
 }
 
 export type TransferQueue = ReturnType<typeof createTransferQueue>

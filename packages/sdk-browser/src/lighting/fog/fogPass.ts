@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { namedEntries } from '../../gpu/core/computeBindings.ts'
@@ -183,7 +184,7 @@ export function createHeightFogPass(
   let behind: ReturnType<typeof behindWaterPass> | undefined
   const { attachment, descriptor } = colourPass()
   const groupOf = (r: FogPassResources) => fogGroup(group, bindings, view, r)
-  return {
+  return joined({
     /** The layout of the pass's group 0, `localFog` the project switch it was made for, and its group over `r`: a pass that lays the
      *  fog over a layer of its own binds them (`fogOverModules`). */
     layout,
@@ -235,7 +236,7 @@ export function createHeightFogPass(
       group.release()
       behind?.group.release()
     },
-  }
+  })
 }
 
 /** The fog pass of a device. */

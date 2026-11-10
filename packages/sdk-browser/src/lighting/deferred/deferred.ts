@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { drawFullscreenTriangle } from '../../gpu/shader/fullscreenTriangle.ts'
 import type { SurfaceBuffer } from '../../materials/surface/surfaceBuffer.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from './shaders.ts'
@@ -311,7 +312,7 @@ function lightingOf({ view, placeholders, tone, variants, statics, litReady }: L
    *  picked (it awaited it), else the unlit view's. */
   const composerOf = (): Composer =>
     (state.active && statics.litComposed()) || statics.unlitComposer
-  return {
+  return joined({
     uniform: view.buffer,
     /** What an absent contract resource is worth: the blend pass binds the same. */
     placeholders,
@@ -354,7 +355,7 @@ function lightingOf({ view, placeholders, tone, variants, statics, litReady }: L
       statics.release()
       variants.release()
     },
-  }
+  })
 }
 
 /** The lighting's `update`: writes the view uniform of this image (`view.ts`), and keeps the size

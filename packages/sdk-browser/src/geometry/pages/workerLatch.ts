@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 /**
  * A WORKER THAT MAY FAIL, AND THE MAIN THREAD BEHIND IT: the one lifecycle of the page tasks' pool
  * (`../work/host.ts`) and of the integration lane (`../integration/host.ts`), over the engine's worker
@@ -20,7 +21,7 @@ export function createWorkerLatch<T extends { readonly alive: boolean; retire():
     started = ok
     if (!ok) held = undefined
   }
-  return {
+  return joined({
     /** The worker if it serves now, `undefined` otherwise. */
     open() {
       if (started === false) return undefined
@@ -48,5 +49,5 @@ export function createWorkerLatch<T extends { readonly alive: boolean; retire():
       held = undefined
       started = undefined
     },
-  }
+  })
 }

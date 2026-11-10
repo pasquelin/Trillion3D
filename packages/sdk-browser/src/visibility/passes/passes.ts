@@ -30,7 +30,7 @@ function encodePyramid(
   rt: WebgpuPagesRuntime,
   steps: ComputeRun,
   full: boolean,
-  source: VisibilityRasterStages['depthSource'],
+  source: ReturnType<VisibilityRasterStages['depthSource']>,
 ) {
   const hiz = prepared(rt.vis, 'gpuHiz')
   if (full) hiz.planes(readHizSetting(rt, 'hizTrace') === 'planes')
@@ -67,7 +67,7 @@ export function encodeWebgpuVisibilityPasses(
   const steps = visibilitySteps.begin(encoder)
   raster.occluders(encoder, steps)
   rt.run.hizPyramidFresh = false
-  encodePyramid(rt, steps, full && single, raster.depthSource)
+  encodePyramid(rt, steps, full && single, raster.depthSource())
   steps.end()
   // The drawn view's cut, the main one or its own aside (`../../geometry/dag/aside.ts`).
   const post = !!cutOf(rt)?.encodePost(encoder, cutPyramid(rt))
@@ -77,10 +77,10 @@ export function encodeWebgpuVisibilityPasses(
   if (withRest) {
     visibilitySteps.begin(encoder)
     raster.rest(encoder, visibilitySteps)
-    encodePyramid(rt, visibilitySteps, full, raster.depthSource)
+    encodePyramid(rt, visibilitySteps, full, raster.depthSource())
     visibilitySteps.end()
   } else if (full && !single) {
-    encodePyramid(rt, visibilitySteps.begin(encoder), true, raster.depthSource)
+    encodePyramid(rt, visibilitySteps.begin(encoder), true, raster.depthSource())
     visibilitySteps.end()
   }
   // The pyramid holds the image's whole depth — but where the post pass's clusters were left out —:

@@ -90,18 +90,24 @@ export function createChangedRuns(strideWords = 0) {
     runCount = 0,
     joined = true
   const rule: RangeRule = { gap: 1, cap: 0, steps: new Int32Array(0) }
+  // Its count and bytes data fields kept by the calls that move them, never an accessor: one would
+  // make the runs a dictionary, each mark a lookup by name.
+  const counted = () => {
+    runs.count = changed.count
+    runs.byteLength =
+      changed.byteLength + taken.byteLength + pairs.byteLength + rule.steps.byteLength
+  }
   const runs = {
     /** How many indices changed. */
-    get count() {
-      return changed.count
-    },
+    count: 0,
     /** Bytes of the marks, the lists and the runs. */
-    get byteLength() {
-      return changed.byteLength + taken.byteLength + pairs.byteLength + rule.steps.byteLength
-    },
+    byteLength: changed.byteLength,
     /** `index` changed since the last `clear`. */
     mark(index: number) {
-      if (changed.add(index)) joined = false
+      if (changed.add(index)) {
+        joined = false
+        counted()
+      }
     },
     /** The runs of the changed indices, in increasing order, as `[first, last]` pairs. */
     runs() {
@@ -116,6 +122,7 @@ export function createChangedRuns(strideWords = 0) {
         if (!isIncreasing(list)) list.sort()
         runCount = coalesceRanges(list, count, pairs, rule)
         joined = true
+        counted()
       }
       return { count: runCount, pairs }
     },
@@ -127,6 +134,7 @@ export function createChangedRuns(strideWords = 0) {
       sorted.set(changed.list.subarray(0, count))
       sorted.sort()
       runs.clear()
+      counted()
       return sorted
     },
     /** Every change sent: nothing is marked. */
@@ -134,6 +142,7 @@ export function createChangedRuns(strideWords = 0) {
       changed.clear()
       runCount = 0
       joined = true
+      counted()
     },
   }
   return runs

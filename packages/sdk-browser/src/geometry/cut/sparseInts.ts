@@ -26,51 +26,45 @@ export const SPARSE_IDS = 2 ** 31
 type SparseJournal = { onSlot(at: number): void; onRebuild(): void }
 
 export function createSparseInts(journal?: SparseJournal) {
-  const t: Table = { keys: new Int32Array(0), values: new Int32Array(0), size: 0, journal }
+  // The map is its table: its size, tables and bytes data fields the writes keep, never an
+  // accessor, which would make it a dictionary, each call on it a lookup by name.
   const map = {
-    get size() {
-      return t.size
-    },
+    size: 0,
     /** The two tables as they stand, open-addressed on `mixWord` with linear probing, `-1` an
      *  empty key: what a journal's reader copies, never written but by the map. */
-    get keys() {
-      return t.keys
-    },
-    get values() {
-      return t.values
-    },
+    keys: new Int32Array(0) as Int32Array<ArrayBuffer>,
+    values: new Int32Array(0) as Int32Array<ArrayBuffer>,
     /** Bytes of the two tables: what the map holds now, never what the catalogue could. */
-    get byteLength() {
-      return t.keys.byteLength + t.values.byteLength
-    },
-    get(key: number) {
-      if (!t.size) return 0
-      const at = find(t, key)
-      return t.keys[at] === key ? t.values[at] : 0
+    byteLength: 0,
+    journal,
+    get(key: number): number {
+      if (!map.size) return 0
+      const at = find(map, key)
+      return map.keys[at] === key ? map.values[at] : 0
     },
     has: (key: number) => map.get(key) !== 0,
     /** Sets `key` to `value`, removing it at 0; returns the previous value. One probe. */
-    set(key: number, value: number) {
-      return setKey(t, key, value)
+    set(key: number, value: number): number {
+      return setKey(map, key, value)
     },
     /** Adds `delta` to `key`'s value; returns the new value. One probe. */
-    add(key: number, delta: number) {
-      return delta === 0 ? map.get(key) : addKey(t, key, delta)
+    add(key: number, delta: number): number {
+      return delta === 0 ? map.get(key) : addKey(map, key, delta)
     },
     /** Visits every entry, in no particular order; `visit` must not write the map. */
     forEach(visit: (key: number, value: number) => void) {
-      const { keys, values } = t
+      const { keys, values } = map
       for (let i = 0; i < keys.length; i++) if (keys[i] !== EMPTY) visit(keys[i], values[i])
     },
     /** Empties the map: a small table is kept for the next fill, a large mostly empty one
      *  released, so a scratch map cleared every frame costs its entries, not its peak. */
     clear() {
-      if (!t.size) return
-      if (t.keys.length > MIN_SLOTS * 4 && t.size * 8 < t.keys.length) return release(t)
-      t.keys.fill(EMPTY)
-      t.values.fill(0)
-      t.size = 0
-      t.journal?.onRebuild()
+      if (!map.size) return
+      if (map.keys.length > MIN_SLOTS * 4 && map.size * 8 < map.keys.length) return release(map)
+      map.keys.fill(EMPTY)
+      map.values.fill(0)
+      map.size = 0
+      map.journal?.onRebuild()
     },
   }
   return map
@@ -81,6 +75,8 @@ type Table = {
   keys: Int32Array<ArrayBuffer>
   values: Int32Array<ArrayBuffer>
   size: number
+  /** Bytes of the two tables, counted again as they are replaced. */
+  byteLength: number
   journal?: SparseJournal
 }
 
@@ -106,6 +102,7 @@ function allocate(t: Table, slots: number) {
     oldValues = t.values
   const keys = (t.keys = new Int32Array(slots).fill(EMPTY))
   const values = (t.values = new Int32Array(slots))
+  t.byteLength = keys.byteLength + values.byteLength
   for (let i = 0; i < oldKeys.length; i++)
     if (oldKeys[i] !== EMPTY) {
       const at = find(t, oldKeys[i])
@@ -135,7 +132,7 @@ function removeAt(t: Table, at: number) {
 function release(t: Table) {
   t.keys = new Int32Array(0)
   t.values = new Int32Array(0)
-  t.size = 0
+  t.size = t.byteLength = 0
   t.journal?.onRebuild()
 }
 

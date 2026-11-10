@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import { growthAsked, holdListCaps } from '../queueGrowth.ts'
 import { recutMain } from './runtimeState.ts'
@@ -51,7 +52,7 @@ type TablesFace = Pick<
 export function selectionTables(run: DagRun): TablesFace {
   const { resources, uploadResidency, links } = run
   const { packed, pageCount, frames } = resources
-  return {
+  return joined({
     get gpuBytes() {
       return cutBytes(resources)
     },
@@ -84,7 +85,7 @@ export function selectionTables(run: DagRun): TablesFace {
     get previous() {
       return frames.previous.table.view
     },
-  }
+  })
 }
 
 /** The members of the cut's face `selectionPoses` builds. */
@@ -106,7 +107,7 @@ type PosesFace = Pick<
  *  asleep in the room wakes (`../tree/treeFollow.ts`, `runtimeAppend.ts`). */
 export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
   const { frames, packed } = run.resources
-  return {
+  return joined({
     keepPoses: () => live() && frames.previous.keep(),
     posesDrawn: () => frames.previous.drawn(),
     poses: frames.previous,
@@ -125,7 +126,7 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
     },
     groupOf: (w) => run.tree?.groupOf(w) ?? -1,
     groupsMoved: (groups) => run.tree?.groupsMoved(groups),
-  }
+  })
 }
 
 /** The members of the cut's face `selectionWorlds` builds. */
@@ -145,7 +146,7 @@ type WorldsFace = Pick<
 export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
   const { resources, state, links } = run
   const { packed, frames } = resources
-  return {
+  return joined({
     world: links,
     cellStates: packed.world && {
       view: resources.group.cold,
@@ -184,7 +185,7 @@ export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
         frames.previous.moved(w)
       }
     },
-  }
+  })
 }
 
 /** The members of the cut's face `selectionPlacements` builds. */
@@ -205,7 +206,7 @@ type PlacementsFace = Pick<
 /** The growth of the cut's lists, and the roots and placements a host moves. */
 export function selectionPlacements(run: DagRun, live: () => boolean): PlacementsFace {
   const { resources, state } = run
-  return {
+  return joined({
     get growing() {
       return state.growing
     },
@@ -232,7 +233,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
       return !!resources.packed.drawDistance
     },
     holdFilter: (bits) => (live() ? holdViewFilter(resources, bits) : undefined),
-  }
+  })
 }
 
 /** The members of the cut's face `selectionBoxes` builds. */
@@ -243,7 +244,7 @@ type BoxesFace = Pick<
 
 /** What the passes beside the cut read of it: its tables (`../cut/cutReaders.ts`), and the world boxes of its placements. */
 export function selectionBoxes(run: DagRun, live: () => boolean): BoxesFace {
-  return {
+  return joined({
     // What the passes beside the cut read: its tables (`../cut/cutReaders.ts`).
     ...cutReaders(run, live),
     get placementBoxesBytes() {
@@ -251,7 +252,7 @@ export function selectionBoxes(run: DagRun, live: () => boolean): BoxesFace {
     },
     placementBoxes: () => (live() ? run.boxes.boxes() : NO_PLACEMENT_BOXES),
     placementExtent: () => (live() ? run.boxes.extent() : NO_PLACEMENT_EXTENT),
-  }
+  })
 }
 
 /** The members of the cut's face `selectionCut` builds. */

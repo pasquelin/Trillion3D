@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createHeap } from '../../../../math/src/sequence/heap.ts'
 
 /** What the queue reads of a job: its priority, its arrival number, the bytes its transfer holds,
@@ -29,7 +30,7 @@ export function createJobHeap<T extends Queued>() {
     if (left < jobs.length) open.push(left)
     if (left + 1 < jobs.length) open.push(left + 1)
   }
-  return {
+  return joined({
     get size() {
       return jobs.length
     },
@@ -71,7 +72,7 @@ export function createJobHeap<T extends Queued>() {
       heap.clear()
       least = Infinity
     },
-  }
+  })
 }
 
 export type JobHeap<T extends Queued> = ReturnType<typeof createJobHeap<T>>

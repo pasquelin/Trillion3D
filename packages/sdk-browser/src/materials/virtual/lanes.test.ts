@@ -8,6 +8,7 @@ import { poolEncoding } from '../texture/blockFormats.ts'
 import { textureDevice } from './textureDevice.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired } from '../../gpu/core/frameRetire.ts'
+import { dictionaries } from '../../../../../tests/kit/assert/fastProperties.ts'
 
 installGpuGlobals()
 
@@ -37,6 +38,7 @@ test('each texture lives in the pool of its lane, and an empty lane has a stand-
   })
   assert.equal(atlas.pools.length, 2)
   assert.equal(atlas.views.length, 3)
+  assert.deepEqual(dictionaries({ atlas }), [], 'its pools, views and table data fields')
   assert.equal(atlas.views[1], atlas.poolOf(0).view)
   assert.equal(atlas.views[0], atlas.poolOf(1).view)
   assert.notEqual(atlas.views[2], atlas.views[0], 'the two-channel lane: a stand-in')

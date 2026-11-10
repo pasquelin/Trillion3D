@@ -46,6 +46,22 @@ type AtlasState = {
   pools: ReturnType<ReturnType<typeof createTileLanes>['pools']>
   evictions: number
   refused: number
+  /** The atlas its page reads: the fields above it shows, written again by `shown` as they move. */
+  atlas?: Pick<Writable<WebgpuTileAtlas>, 'pools' | 'views' | 'pages' | 'evictions' | 'refused'>
+}
+
+type Writable<T> = { -readonly [K in keyof T]: T[K] }
+
+/** The fields of `a` its atlas shows, written again after a change: data fields, never an
+ *  accessor, which would make the atlas a dictionary, each read a lookup by name. */
+function shown(a: AtlasState) {
+  const { atlas } = a
+  if (!atlas) return
+  atlas.pools = a.pools
+  atlas.views = a.views
+  atlas.pages = a.pages
+  atlas.evictions = a.evictions
+  atlas.refused = a.refused
 }
 
 const layoutOf = (texture: TileTexture) => texture.layout
@@ -65,10 +81,12 @@ function relayout(a: AtlasState, offset: number, replaced = -1) {
     replaced,
   )
   a.views = a.lanes.views()
+  shown(a)
 }
 
 const refuse = (a: AtlasState, slot: number) => {
   a.refused++
+  shown(a)
   a.pressed.add(a.textures[slot].lane)
 }
 
@@ -89,6 +107,7 @@ function evict(a: AtlasState, lane: Lane, forced = false) {
   if (index === undefined) return undefined
   evictTile(lane.pool, index, { pages: a.pages, resident: lane.resident })
   a.evictions++
+  shown(a)
   return index
 }
 
@@ -193,6 +212,7 @@ function upkeepMethods(a: AtlasState, tails: ReturnType<typeof createTailPins>) 
         a.slotUse.layout(lanePoolsOf(a))
       }
       a.evictions += result.evicted
+      shown(a)
       return result
     },
     destroy() {
@@ -240,25 +260,15 @@ export function createWebgpuTileAtlas(device: GPUDevice, options: AtlasOptions):
     fillWaits: () => fillWaits(a),
     makeRoom: (lane) => evict(a, lane, true) !== undefined,
   })
-  return {
+  const atlas: WebgpuTileAtlas = {
     kind,
-    get pools() {
-      return a.pools
-    },
-    get views() {
-      return a.views
-    },
-    get pages() {
-      return a.pages
-    },
+    pools: a.pools,
+    views: a.views,
+    pages: a.pages,
     slotUse,
     textures,
-    get evictions() {
-      return a.evictions
-    },
-    get refused() {
-      return a.refused
-    },
+    evictions: a.evictions,
+    refused: a.refused,
     poolOf: (slot) => lanes.of(slot).pool,
     residentIn: (lane) => lanes.lanes.get(lane)?.pool.resident ?? 0,
     pinTail: tails.pinTail,
@@ -269,4 +279,6 @@ export function createWebgpuTileAtlas(device: GPUDevice, options: AtlasOptions):
     ...tileMethods(a),
     ...upkeepMethods(a, tails),
   }
+  a.atlas = atlas
+  return atlas
 }

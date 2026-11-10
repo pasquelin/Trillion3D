@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import {
   drawnTriangles,
   type DrawnTriangles,
@@ -139,7 +140,7 @@ export function createWorldCuts(notices?: WorldNotices, clock?: () => number) {
     disposed: false,
   }
   const made = (cut: Cut) => void state.byKey.set(cut.key, Promise.resolve(cut))
-  return {
+  return joined({
     counts,
     dynamic: state.dynamic,
     /** Hears each mesh whose resource took its roots, cut with no level (`refine`). */
@@ -173,7 +174,7 @@ export function createWorldCuts(notices?: WorldNotices, clock?: () => number) {
           if (cut) hold(state, cut, false)
         })
     },
-  }
+  })
 }
 
 /** What a world's geometry table holds (`createWorldCuts`). */

@@ -19,6 +19,7 @@
  * the compile's flattened HLOD actors draw far away, keeps the file's material there, and the
  * world says so by name (`noticeOverrideNotDrawn`).
  */
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { PageSurface } from '../../../geometry/pages/surface.ts'
 import type { ModelSession } from './modelJoin.ts'
@@ -207,7 +208,7 @@ export function createPlacedMaterials(inputs: PlacedMaterialsInputs) {
     ...{ refusedBy: new WeakSet(), joining: new Set(), worn: new Map() },
     ...{ restyled: new Set(), waiting: new Map(), said: new Set(), openings: 0 },
   }
-  return {
+  return joined({
     /** A material `model` wears was written, or the world listed it: its dress is read again at
      *  the next seat. */
     restyle: (model: LoadedModel) => void state.restyled.add(model),
@@ -225,7 +226,7 @@ export function createPlacedMaterials(inputs: PlacedMaterialsInputs) {
     get flying() {
       return settledAll(state.joining)
     },
-  }
+  })
 }
 
 /** `createPlacedMaterials`'s `seat`: each member restyled or listed since that asks a new dress

@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import * as sampling from '../../../../math/src/wgsl/sampling.ts'
 import {
@@ -171,7 +172,7 @@ export function createHeldOpen(capacity: number) {
     entries: 0,
     dropped: 0,
   }
-  return {
+  return joined({
     get slots() {
       return t.slots
     },
@@ -203,7 +204,7 @@ export function createHeldOpen(capacity: number) {
      * placements whose count moved are listed, as by `set`.
      */
     resize: (capacity: number) => resizeTable(t, capacity),
-  }
+  })
 }
 
 export type HeldOpen = ReturnType<typeof createHeldOpen>

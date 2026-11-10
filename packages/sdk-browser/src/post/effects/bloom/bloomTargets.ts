@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { BLOOM_LEVEL_COUNT } from '../../../../../sdk-core/src/contracts/bloomOptions.ts'
 import { BLOOM_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
@@ -32,7 +33,7 @@ export function createBloomTargets(device: GPUDevice) {
     GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
   )
   const dirt = createDirtMask(device)
-  return {
+  return joined({
     /** The chain under the setup's image: the levels 1 to 5. */
     chain,
     /** The two targets of each level's blur, finest first. */
@@ -67,5 +68,5 @@ export function createBloomTargets(device: GPUDevice) {
       convolution.dispose()
       dirt.release()
     },
-  }
+  })
 }

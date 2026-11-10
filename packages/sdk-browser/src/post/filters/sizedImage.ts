@@ -49,25 +49,23 @@ export function createLayer(
 ) {
   const identity = createWebgpuBindIdentity()
   let texture: GPUTexture | undefined,
-    view: GPUTextureView | undefined,
     group: GPUBindGroup | undefined,
     size = [0, 0]
-  return {
+  // The image and its bytes in data fields, written by the two calls that move them, never an
+  // accessor: one would make the layer a dictionary, each read a lookup by name.
+  const layer = {
     /** The image, none before the first `fit`. */
-    get view() {
-      return view
-    },
+    view: undefined as GPUTextureView | undefined,
     /** Bytes of the image. */
-    get bytes() {
-      return texture ? madeTextureBytes(texture) : 0
-    },
+    bytes: 0,
     /** Makes the image `width × height` texels, made again when the size moves. */
     fit(width: number, height: number) {
       if (size[0] === width && size[1] === height) return
       if (texture) retire(device, texture)
       size = [width, height]
       texture = device.createTexture(describe(width, height))
-      view = texture.createView(dimension && { dimension })
+      layer.view = texture.createView(dimension && { dimension })
+      layer.bytes = madeTextureBytes(texture)
     },
     /** The group of the pass over `source`, the image it reads — taken as the one the group names
      *  from now on — and the layer's own: `make` makes it, from them, when either moved. */
@@ -76,18 +74,20 @@ export function createLayer(
       make: (source: GPUTextureView, own: GPUTextureView) => GPUBindGroup,
     ) {
       identity.next[0] = source
-      identity.next[1] = view
-      if (identity.moved()) group = make(source, view!)
+      identity.next[1] = layer.view
+      if (identity.moved()) group = make(source, layer.view!)
       return group!
     },
     /** Gives the image back, retired with the frame that may still name it. */
     release() {
       if (texture) retire(device, texture)
-      texture = view = group = undefined
+      texture = layer.view = group = undefined
+      layer.bytes = 0
       size = [0, 0]
       identity.clear()
     },
   }
+  return layer
 }
 
 /**
@@ -109,14 +109,18 @@ export function sizedImage(
     format,
     usage: usage | GPUTextureUsage.TEXTURE_BINDING,
   }))
-  return {
+  // Its bytes a data field written as the image moves, never an accessor (`createLayer`).
+  const image = {
     view(width: number, height: number) {
       layer.fit(width, height)
+      image.bytes = layer.bytes
       return layer.view!
     },
-    get bytes() {
-      return layer.bytes
+    bytes: 0,
+    release() {
+      layer.release()
+      image.bytes = 0
     },
-    release: layer.release,
   }
+  return image
 }

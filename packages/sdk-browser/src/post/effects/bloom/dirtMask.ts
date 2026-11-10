@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type {
   BloomDirtImage,
   ResolvedBloomDirtMask,
@@ -42,7 +43,7 @@ export function createDirtMask(device: GPUDevice) {
   const held = heldImageTexture<BloomDirtImage>(device, BLOOM_PASS, DIRT_FORMAT)
   let views: (GPUTextureView | undefined)[] = []
   let leveled = false
-  return {
+  return joined({
     /** The view of the mask's level `level`: `image` copied into a texture, with its mip levels
      *  drawn in `encoder`, when it is not the picture the last call held; none while the program
      *  that draws them is not compiled, the call made again with the next image. */
@@ -63,5 +64,5 @@ export function createDirtMask(device: GPUDevice) {
     },
     /** The texture given back: the page set no mask. */
     release: held.release,
-  }
+  })
 }

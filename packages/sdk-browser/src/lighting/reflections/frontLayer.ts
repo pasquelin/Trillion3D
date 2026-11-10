@@ -38,6 +38,7 @@
  * a texel and the history's 16 a pixel, a word a tile, `gridBytes`) once a transparent reflects, the
  * lobes target's once one carries a lobe.
  */
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { SURFACE_FORMATS, holds } from '../../materials/surface/surfaceBuffer.ts'
 import {
@@ -356,7 +357,7 @@ export function createFrontLayer(
   const held = createFrontHeld(device, width, height, blends),
     { views } = held
   const targets = frontPassTargets(views)
-  return {
+  return joined({
     /** Whether it holds the view's pixels: the scene had a blend when it was made. */
     wanted: blends,
     depth: held.depth,
@@ -408,6 +409,6 @@ export function createFrontLayer(
     dispose() {
       destroyHeld(held)
     },
-  }
+  })
 }
 export type FrontLayer = ReturnType<typeof createFrontLayer>

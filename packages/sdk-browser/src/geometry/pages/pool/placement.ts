@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { ResidentPage } from './types.ts'
 import type { PageHomes, PageUnit, PageUnitsOf } from './homes.ts'
 
@@ -257,14 +258,14 @@ export function createPlacement(o: {
     free,
     freeRoots,
   }
-  return {
+  return joined({
     ...placementQueries(p, homes),
     ...placementMoves(p),
     /** The root grains no streaming page holds: none while the pool holds the catalogue. */
     get rootFree() {
       return p.freeRoots.size
     },
-  }
+  })
 }
 
 export type Placement = ReturnType<typeof createPlacement>

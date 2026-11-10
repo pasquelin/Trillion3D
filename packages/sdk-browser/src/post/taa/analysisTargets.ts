@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
@@ -326,7 +327,7 @@ export function createAnalysisTargets(device: GPUDevice, onDrop: () => void) {
     made = undefined
     onDrop()
   }
-  return {
+  return joined({
     /** The targets, made. */
     get views() {
       if (!made) throw new Error('TAA_ANALYSIS_TARGETS_MISSING')
@@ -360,5 +361,5 @@ export function createAnalysisTargets(device: GPUDevice, onDrop: () => void) {
     },
     ...regrowthOf(device, pool, onDrop),
     release: drop,
-  }
+  })
 }

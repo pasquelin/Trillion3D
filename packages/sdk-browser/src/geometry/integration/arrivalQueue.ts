@@ -27,6 +27,7 @@
  * spends from it, the drain spends the rest, and the texture tiles after it
  * (`materials/virtual/streamer/streamer.ts`) whatever is left.
  */
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { planArrival, planArrivalHere, type ArrivalPlan } from './host.ts'
 import type { FrameBudget } from './frameBudget.ts'
 
@@ -144,7 +145,7 @@ export function createArrivalQueue(
   budget: FrameBudget,
 ) {
   const q: ArrivalState = { items: [], waiting: new Map<ArrivalTarget, Set<string>>(), head: 0 }
-  return {
+  return joined({
     /** Arrivals still waiting to drain. */
     get pending() {
       return q.items.length - q.head
@@ -152,5 +153,5 @@ export function createArrivalQueue(
     queue: (target: ArrivalTarget, url: string, array: Uint32Array) =>
       enqueue(q, target, url, array),
     drain: () => drainArrivals(q, countBudget, budget),
-  }
+  })
 }

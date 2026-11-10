@@ -10,9 +10,25 @@ type Joined<P extends readonly object[]> = P extends readonly [infer F, ...infer
   ? F & Joined<R>
   : unknown
 
-/** `a` given the members of every later part, each accessor kept as an accessor: a spread would
- *  read it once and keep the value. */
-export function joined<A extends object, P extends object[]>(a: A, ...parts: P) {
-  for (const part of parts) Object.defineProperties(a, Object.getOwnPropertyDescriptors(part))
-  return a as A & Joined<P>
+/** The prototypes `joined` made: a part that is one of its objects brings the members it holds there. */
+const JOINED = new WeakSet<object>()
+
+/** The members of `a` and of every later part, each accessor kept as an accessor — a spread would
+ *  read it once and keep the value —, a later part's over an earlier's: the instance of a class
+ *  made for them, every member on its prototype. Members added to an object one by one make it a
+ *  dictionary, every read of it a lookup by name; a class's instance and its prototype stay fast. */
+export function joined<A extends object>(a: A): A
+export function joined<A extends object, P extends object[]>(a: A, ...parts: P): A & Joined<P>
+export function joined(a: object, ...parts: object[]) {
+  class Joined {}
+  JOINED.add(Joined.prototype)
+  for (const part of [a, ...parts]) {
+    const inherited = Object.getPrototypeOf(part)
+    if (JOINED.has(inherited)) {
+      const { constructor: _, ...members } = Object.getOwnPropertyDescriptors(inherited)
+      Object.defineProperties(Joined.prototype, members)
+    }
+    Object.defineProperties(Joined.prototype, Object.getOwnPropertyDescriptors(part))
+  }
+  return new Joined()
 }

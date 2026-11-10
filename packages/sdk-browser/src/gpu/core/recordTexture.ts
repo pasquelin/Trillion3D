@@ -204,21 +204,15 @@ export function createRecordTexture(
   const made = recordTableMaker(layout, usage, bytes, make)
   const holder = { table: made(records) }
   const { write, writeTexels } = recordWriter(device, layout, bytes, holder)
-  return {
-    get texture() {
-      return holder.table.texture
-    },
-    get view() {
-      return holder.table.view
-    },
+  // The table's texture, view, bytes and capacity in data fields, written again as it grows
+  // (`hold`), never an accessor: one would make the object a dictionary.
+  const table = {
+    texture: holder.table.texture,
+    view: holder.table.view,
     /** Bytes the texture holds. */
-    get bytes() {
-      return holder.table.held
-    },
+    bytes: holder.table.held,
     /** The records it holds: at least as many as asked, its last row's whole. */
-    get capacity() {
-      return holder.table.capacity
-    },
+    capacity: holder.table.capacity,
     write,
     writeTexels,
     /** Field `field` as a byte target: `size` bytes of `data` from `dataOffset`, at byte `offset` of
@@ -227,9 +221,20 @@ export function createRecordTexture(
       return (offset: number, data: ArrayBuffer, dataOffset: number, size: number) =>
         writeTexels(field, offset / bytes, size / bytes, data, dataOffset)
     },
-    hold: (wanted: number) => holdRecords(device, layout, holder, made, wanted),
+    hold(wanted: number) {
+      try {
+        return holdRecords(device, layout, holder, made, wanted)
+      } finally {
+        const grown = holder.table
+        table.texture = grown.texture
+        table.view = grown.view
+        table.bytes = grown.held
+        table.capacity = grown.capacity
+      }
+    },
     copyTexels: recordCopier(layout, holder),
     destroy: () => holder.table.texture.destroy(),
   }
+  return table
 }
 export type RecordTexture = ReturnType<typeof createRecordTexture>

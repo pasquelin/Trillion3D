@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createHeap } from '../../../../math/src/sequence/heap.ts'
 
 /** One entry of a cache: its key, its value — absent while it is only held, before it lands —, its
@@ -166,7 +167,7 @@ export function createCacheEntries<V, K = string>(left: (value: V, key: K) => vo
     heldBytes: 0,
     size: 0,
   }
-  return {
+  return joined({
     /** Entries holding a value. */
     get size() {
       return s.size
@@ -210,5 +211,5 @@ export function createCacheEntries<V, K = string>(left: (value: V, key: K) => vo
       evictEntries(s, over, evicted),
     /** Every entry leaves, each value told to `left`. */
     clear: () => clearEntries(s),
-  }
+  })
 }

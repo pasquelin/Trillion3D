@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../selection/types.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
 import type { GroupClosure } from '../cut/groupClosure.ts'
@@ -102,7 +103,7 @@ function createRequestTable(s: Streaming) {
     records: [],
   }
   const note = (rec: PageRec, asked: number) => noteRecord(t, s, rec, asked)
-  return {
+  return joined({
     /** A new update: nothing requested. */
     clear() {
       t.priority.clear()
@@ -130,7 +131,7 @@ function createRequestTable(s: Streaming) {
     get byteLength() {
       return t.priority.byteLength + t.keys.byteLength + t.records.length * 8
     },
-  }
+  })
 }
 
 type RequestTable = ReturnType<typeof createRequestTable>
@@ -227,7 +228,7 @@ export function createPageRequests(
   const table = createRequestTable(options)
   /** The prefetches still asking, in the order asked. */
   const prefetches: Prefetch[] = []
-  return {
+  return joined({
     /** The requests of `cuts`, the readbacks of the update, the drawn capture's first, then the
      *  prefetches' — each one update nearer its deadline, let go once there —, then what they
      *  depend on. */
@@ -265,5 +266,5 @@ export function createPageRequests(
       for (const ask of prefetches) asking += ask.pages.length * 8 + ask.ranks.byteLength
       return table.byteLength + asking
     },
-  }
+  })
 }

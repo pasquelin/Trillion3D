@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createChangedRuns } from '../residency/ranges.ts'
 import type { DeformationOutput } from '../selection/types.ts'
 import type { RootOffsetRow } from '../rows/page/offsetRow.ts'
@@ -196,7 +197,7 @@ export function createPlacementInfo() {
     outputsDirty: true,
     grown: true,
   }
-  return {
+  return joined({
     /** What the records are made from: bound before the first record is made. */
     bind(next: PlacementInfoSource) {
       s.source = next
@@ -228,5 +229,5 @@ export function createPlacementInfo() {
     get hostBytes() {
       return s.words.byteLength + s.outputs.byteLength + s.outputsBase.byteLength
     },
-  }
+  })
 }

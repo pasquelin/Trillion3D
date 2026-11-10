@@ -9,6 +9,7 @@ import { createRecordTexture } from './recordTexture.ts'
 import type { RecordLayout } from './recordLayout.ts'
 import { recordWordAt } from './recordTexture.fixture.ts'
 import { destroyRetired } from './frameRetire.ts'
+import { dictionaries } from '../../../../../tests/kit/assert/fastProperties.ts'
 
 /** Four records a row, four rows a layer: a growth past sixteen takes layers. */
 const LAYOUT: RecordLayout = {
@@ -33,6 +34,7 @@ test('a table grown holds its records where they were, copied once, the old one 
   assert.equal(table.texture, first)
   assert.ok(table.hold(40))
   assert.notEqual(table.view, view, 'a new view: the groups that bind it follow')
+  assert.deepEqual(dictionaries({ table }), [], 'its fields kept, read without a lookup by name')
   assert.ok(table.capacity >= 40)
   assert.equal(gpu.textureCopies.length, 1, 'one copy, at the growth')
   const grown = table.texture as unknown as FakeTexture

@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { GeometryPool } from '../../session/memory/pools.ts'
 
@@ -46,7 +47,7 @@ export function createPoolPressure() {
   let scale = 1,
     over = 0,
     under = 0
-  return {
+  return joined({
     /** The scale of the screen error, in [`minScale`, 1]. */
     get scale() {
       return scale
@@ -59,5 +60,5 @@ export function createPoolPressure() {
       else if (under >= UNDER_UPDATES) scale *= RISE
       scale = clamp(scale, marks.minScale, 1)
     },
-  }
+  })
 }

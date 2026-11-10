@@ -75,7 +75,7 @@ export function createHeldResidency<T extends PageRecord>(
     image = 1,
     unroutedReads = 0
   const weigh = (held: Held) => {
-    const now = held.readiness.hostBytes + held.moved.byteLength
+    const now = held.readiness.hostBytes() + held.moved.byteLength
     bytes += now - held.bytes
     held.bytes = now
   }

@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { Box3, boxToFlat } from '../../../../sdk-core/src/world/math/box3.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
@@ -65,7 +66,7 @@ export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = (
     surrounding: false,
   }
   const reachOf = (at: Vector3) => reach(state, at)
-  return {
+  return joined({
     /** The session changed: its store starts empty. */
     reset() {
       state.stored.clear()
@@ -96,7 +97,7 @@ export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = (
     /** True when moving `node` moves a light. */
     holds: (node: Object3D) => (state.indexed ? state.holders.has(node) : lightsUnder(node)),
     sync: (api: LightApi) => sync(state, api, reachOf),
-  }
+  })
 }
 
 /** What a world's lights hold between syncs (`createWorldLights`). */

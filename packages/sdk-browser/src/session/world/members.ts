@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
@@ -153,7 +154,7 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
   const { known, meshes, models, volumes, decals, retyped } = members
   const changed = new Set<Object3D>()
   const rooted = (node: Object3D) => rootedUnder(node, scene)
-  return {
+  return joined({
     meshes,
     volumes,
     decals,
@@ -186,5 +187,5 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
      * enters: a node moved from one parent to another is both, and stays a member.
      */
     take: () => takeMembers(members, changed, rooted),
-  }
+  })
 }

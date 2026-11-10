@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { WORLD_SPACE_ROOT } from '../../visibility/shader/castingMark.ts'
 import { castsWhileHidden } from '../../placement/hidden.ts'
 
@@ -56,7 +57,7 @@ export function createViewHidden() {
       .filter(([, held]) => (held & bit) !== 0)
       .map(([rank]) => rank)
       .sort((a, b) => a - b)
-  return {
+  return joined({
     /** Root `rank` is hidden and casts while hidden, and it stands for a first-person object, or not. */
     note(rank: number, root: ViewRoot) {
       toggle(rank, CASTER, !!root.hidden && castsWhileHidden(root))
@@ -88,7 +89,7 @@ export function createViewHidden() {
     get standInRanks() {
       return (standInRanks ??= ranksWith(STAND_IN))
     },
-  }
+  })
 }
 
 export type ViewHidden = ReturnType<typeof createViewHidden>

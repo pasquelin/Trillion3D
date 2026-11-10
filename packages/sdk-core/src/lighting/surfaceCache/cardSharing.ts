@@ -27,27 +27,28 @@ function createSharerList() {
   const items: (Sharer | undefined)[] = []
   const freed: number[] = []
   let count = 0
-  return {
+  // A data field kept up to date, never an accessor: one would make the list a dictionary.
+  const sharing = {
     add(sharer: Sharer) {
       const at = freed.pop() ?? items.length
       items[at] = sharer
-      count++
+      sharing.empty = ++count === 0
       return at
     },
     remove(at: number) {
       items[at] = undefined
       freed.push(at)
-      count--
+      sharing.empty = --count === 0
     },
-    get empty() {
-      return count === 0
-    },
+    /** Whether it holds none. */
+    empty: true,
     /** The first in the list whose coarsest level is at least `resLevel`, if any. */
     find(resLevel: number) {
       for (const item of items) if (item !== undefined && resLevel <= item.minResLevel) return item
       return undefined
     },
   }
+  return sharing
 }
 
 /** A card that left its list, or joined it, until the pass ends. */

@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import {
   AMBIENT_OCCLUSION_RULES,
   ambientOcclusionMode,
@@ -97,7 +98,7 @@ function createAmbientOcclusion(): AmbientOcclusion {
   const watch = settingsWatch(AMBIENT_OCCLUSION_RULES)
   const settings = resolveAmbientOcclusion(watch.read({}))
   const history = createHorizonHistory()
-  const state: AmbientOcclusion = {
+  const state: AmbientOcclusion = joined({
     watch,
     settings,
     method: methodOf(settings, history),
@@ -137,7 +138,7 @@ function createAmbientOcclusion(): AmbientOcclusion {
       history.images = 0
       history.seen = NEVER_SEEN
     },
-  }
+  })
   return state
 }
 

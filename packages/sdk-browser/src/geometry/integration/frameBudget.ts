@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { yieldToEventLoop } from '../../frame/scheduling.ts'
 
@@ -110,7 +111,7 @@ export function createFrameGate() {
     count++
     for (const end of waiting.splice(0)) end()
   }
-  return {
+  return joined({
     /** Frames so far. */
     get count() {
       return count
@@ -132,5 +133,5 @@ export function createFrameGate() {
         else void yieldToEventLoop().then(late)
       })
     },
-  }
+  })
 }

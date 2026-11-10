@@ -47,7 +47,7 @@ test('the blend layout and its entries are one table over every blend binding', 
   assert.deepEqual(sorted(entries.map(({ binding }) => binding)), sorted([...numbers, ...CLOUDS]))
   for (const laid of layout) {
     const bound = entries.find(({ binding }) => binding === laid.binding)!
-    const asBuffer = Object.getOwnPropertyNames(bound.resource ?? {}).includes('buffer')
+    const asBuffer = 'buffer' in (bound.resource ?? {})
     assert.equal(asBuffer, laid.buffer !== undefined, `binding ${laid.binding}`)
   }
   const uniform = layout.find(({ binding }) => binding === BLEND_BINDINGS.uniform)!

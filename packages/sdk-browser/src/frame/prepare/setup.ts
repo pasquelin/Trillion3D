@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { DeformationOutput } from '../../geometry/selection/types.ts'
 import { indexSourceBytes } from '../io/catalogue.ts'
 import { describePageSlots } from '../../geometry/rows/page/pageSlots.ts'
@@ -80,7 +81,7 @@ export function createWebgpuPagesSetup(context: EngineContext, diag: WebgpuDiagn
   const { requests, requestUrls, blendCopies } = pages
   const slots = setupSlots(context, diag, pages)
   const { geometry } = slots
-  return {
+  return joined({
     source: context.source,
     draws: context.draws,
     // Index of the engine's world matrices: what the image walks, and what a moved node recomputes.
@@ -121,7 +122,7 @@ export function createWebgpuPagesSetup(context: EngineContext, diag: WebgpuDiagn
     get slots(): number {
       return this.geometryPool.slots
     },
-  }
+  })
 }
 
 /** The background colour received, said out loud. */

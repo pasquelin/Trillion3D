@@ -16,6 +16,8 @@ type PumpParts = {
   sources: ReturnType<typeof createTileSources>
   requests: ReturnType<typeof createTileRequests>
   counters: TileCounters
+  /** The counts every seat shares (`TileResidency.tally`): the tiles served go there. */
+  tally: TileCounters
   /** The textures' residency bias, followed once a bounded pass: a barrier reads the bias it found. */
   residency: Pick<ReturnType<typeof createResidencyBias>, 'follow'>
   flushAll: () => void
@@ -132,7 +134,7 @@ export const createTilePump =
     sources.endPass(undefined, at, p.seat)
     p.flushAll()
     requests.defer(index)
-    counters.served += served
+    p.tally.served += served
     counters.quiet = served || counters.pending ? 0 : counters.quiet + 1
     counters.deferred = requests.deferred
     counters.bytesLastFrame = bytes

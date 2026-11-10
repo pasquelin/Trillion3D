@@ -1,3 +1,4 @@
+import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { postSamplers } from '../gpu/core/postSamplers.ts'
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import {
@@ -149,7 +150,7 @@ type Table = ReturnType<typeof makeTable>
 function tableKeeper(device: GPUDevice, own: () => TableParts) {
   const format = toneTableFormat(device.features)
   let table: Table | undefined, why: string | undefined
-  return {
+  return joined({
     format,
     get table() {
       return table
@@ -177,14 +178,14 @@ function tableKeeper(device: GPUDevice, own: () => TableParts) {
           : undefined)
       return (table = admitted.value ?? makeTable(device, own(), LEAST_SIZE, format))
     },
-  }
+  })
 }
 
 /** What the table was last baked from: the settings and the rank of the scene's display curve. */
 function bakedFrom() {
   const used = {} as ColorGradingValues
   let usedRank = -1
-  return {
+  return joined({
     get any() {
       return usedRank >= 0
     },
@@ -196,7 +197,7 @@ function bakedFrom() {
       Object.assign(used, values)
       usedRank = rank
     },
-  }
+  })
 }
 
 /**
@@ -216,7 +217,7 @@ export function createToneLut(device: GPUDevice) {
   const baked = bakedFrom()
   const own = () => (parts ??= tableParts(device))
   const keeper = tableKeeper(device, own)
-  return {
+  return joined({
     /** The table's texture view, made at the size last baked or the default. */
     view: () => keeper.of(keeper.table?.size ?? DEFAULT_SIZE).view,
     /** The bytes the table's texture holds: 0 before it is made. A view's reserve counts them. */
@@ -266,7 +267,7 @@ export function createToneLut(device: GPUDevice) {
       for (const held of [keeper.table?.texture, parts?.params.buffer, parts?.reading.buffer])
         held?.destroy()
     },
-  }
+  })
 }
 
 /** What the frame's metrics publish of the tone table: its side, its bytes and, where the budget kept it from the size the

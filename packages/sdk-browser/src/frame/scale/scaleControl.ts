@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
@@ -69,7 +70,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     cap = createFrameCap(maxFrameRate),
     follow = createScaleFollow(w, targets, cap, refresh, option),
     parts = { w, refresh, display, memory, cap }
-  const control = {
+  const control = joined({
     get bounds() {
       return w.bounds
     },
@@ -117,7 +118,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     tick: (now: number, timed = false) => tickScale(parts, now, timed),
     skips: (now: number) => skipsDisplayFrame(cap, refresh, now),
     observe: observerOf(parts),
-  }
+  })
   return control
 }
 

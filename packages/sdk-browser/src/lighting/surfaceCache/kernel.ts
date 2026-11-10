@@ -1,6 +1,6 @@
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { computeUniformEntry } from '../../gpu/core/computeBindings.ts'
-import { startedComputeStages } from '../../gpu/core/computeStages.ts'
+import { startedComputeStages, type ComputeStages } from '../../gpu/core/computeStages.ts'
 import { LIGHTING_PARAMS } from './lighting/layout.ts'
 
 /** One program of the surface cache on the device. */
@@ -57,31 +57,52 @@ export function createKernel<E extends string>(
     entryPoints,
     constants,
   )
-  const bound = bindGroupLayouts.map(() => createWebgpuBindIdentity())
-  const held: (GPUBindGroup | undefined)[] = []
-  return {
-    pipeline: (entry) => {
-      if (!stages.ready)
-        throw new Error(`Trillion3D surface cache ${label}: ${entry} read before ready`)
-      return stages.pipelineOf(entry)
-    },
-    get ready() {
-      return stages.ready
-    },
-    get pending() {
-      return stages.pending
-    },
-    group(identity, entries, at = 0) {
-      const identities = bound[at]
-      identities.next.length = identity.length
-      identity.forEach((resource, k) => (identities.next[k] = resource))
-      if (identities.moved() || !held[at])
-        held[at] = device.createBindGroup({
-          label: `Trillion3D surface cache ${label} group ${at}`,
-          layout: bindGroupLayouts[at],
-          entries: entries(),
-        })
-      return held[at]
-    },
+  return new SurfaceKernel(device, label, stages, bindGroupLayouts)
+}
+
+/** A kernel made by `createKernel`. A class: its reads on its prototype — an object literal holding
+ *  a getter is a dictionary, every read of it a lookup by name. */
+class SurfaceKernel<E extends string> implements Kernel<E> {
+  readonly #device: GPUDevice
+  readonly #label: string
+  readonly #stages: ComputeStages<E>
+  readonly #layouts: readonly GPUBindGroupLayout[]
+  readonly #bound: ReturnType<typeof createWebgpuBindIdentity>[]
+  readonly #held: (GPUBindGroup | undefined)[] = []
+  constructor(
+    device: GPUDevice,
+    label: string,
+    stages: ComputeStages<E>,
+    layouts: readonly GPUBindGroupLayout[],
+  ) {
+    this.#device = device
+    this.#label = label
+    this.#stages = stages
+    this.#layouts = layouts
+    this.#bound = layouts.map(() => createWebgpuBindIdentity())
+  }
+  pipeline = (entry: E) => {
+    if (!this.#stages.ready)
+      throw new Error(`Trillion3D surface cache ${this.#label}: ${entry} read before ready`)
+    return this.#stages.pipelineOf(entry)
+  }
+  get ready() {
+    return this.#stages.ready
+  }
+  get pending() {
+    return this.#stages.pending
+  }
+  group = (identity: readonly unknown[], entries: () => GPUBindGroupEntry[], at = 0) => {
+    const identities = this.#bound[at],
+      held = this.#held
+    identities.next.length = identity.length
+    identity.forEach((resource, k) => (identities.next[k] = resource))
+    if (identities.moved() || !held[at])
+      held[at] = this.#device.createBindGroup({
+        label: `Trillion3D surface cache ${this.#label} group ${at}`,
+        layout: this.#layouts[at],
+        entries: entries(),
+      })
+    return held[at]
   }
 }

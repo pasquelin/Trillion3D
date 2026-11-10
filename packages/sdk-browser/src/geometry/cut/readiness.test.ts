@@ -137,13 +137,13 @@ test('without group links, each cluster stands for itself', () => {
 test('the state follows the resident pages: none held, none kept', () => {
   const r = createCutReadiness(s, dag.culling.links)
   r.settle()
-  assert.equal(r.hostBytes, 0, 'nothing resident, nothing held')
+  assert.equal(r.hostBytes(), 0, 'nothing resident, nothing held')
   for (let p = 0; p < pages; p++) r.set(p, true)
   r.settle()
-  assert.ok(r.hostBytes > 0)
+  assert.ok(r.hostBytes() > 0)
   for (let p = 0; p < pages; p++) r.set(p, false)
   r.settle()
-  assert.equal(r.hostBytes, 0, 'every page gone, every table released')
+  assert.equal(r.hostBytes(), 0, 'every page gone, every table released')
   assert.deepEqual(dense(r).open, reference(new Uint8Array(pages)).open)
 })
 

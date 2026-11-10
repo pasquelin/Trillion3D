@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { mipSize } from '../../../../math/src/scalar/integers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
@@ -26,7 +27,7 @@ export function heldImageTexture<Image extends { width: number; height: number }
     if (held) retire(device, held.texture)
     held = undefined
   }
-  return {
+  return joined({
     /** Whether the last `of` made the texture. */
     get fresh() {
       return fresh
@@ -47,7 +48,7 @@ export function heldImageTexture<Image extends { width: number; height: number }
       return held ? madeTextureBytes(held.texture) : 0
     },
     release,
-  }
+  })
 }
 
 /**

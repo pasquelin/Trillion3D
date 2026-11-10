@@ -23,17 +23,12 @@ export function createDenseKeySet(mirror?: unknown[]) {
   const rank = createSparseInts()
   let list = new Int32Array(8),
     count = 0
-  return {
-    get list() {
-      return list
-    },
-    get count() {
-      return count
-    },
+  // Data fields kept up to date, never an accessor: one would make the set a dictionary.
+  const keys = {
+    list,
+    count: 0,
     /** Bytes of the rank map and the list. */
-    get byteLength() {
-      return rank.byteLength + list.byteLength
-    },
+    byteLength: rank.byteLength + list.byteLength,
     has: (key: number) => rank.get(key) !== 0,
     /** Where `key` stands in `list`, -1 when it is no member: the place a `remove` fills with the
      *  last member. */
@@ -41,12 +36,13 @@ export function createDenseKeySet(mirror?: unknown[]) {
     /** True when the key was not a member yet; `value` fills the mirror entry beside it. */
     add(key: number, value?: unknown) {
       if (rank.get(key) !== 0) return false
-      if (count === list.length) list = resized(list, count + 1)
+      if (count === list.length) keys.list = list = resized(list, count + 1)
       rank.set(key, count + 1)
       list[count] = key
       if (mirror) mirror[count] = value
-      count++
+      keys.count = ++count
       if (mirror) mirror.length = count
+      keys.byteLength = rank.byteLength + list.byteLength
       return true
     },
     /** True when the key was a member; the last member takes its place in `list` and the mirror. */
@@ -54,6 +50,7 @@ export function createDenseKeySet(mirror?: unknown[]) {
       const index = rank.set(key, 0) - 1
       if (index < 0) return false
       const last = list[--count]
+      keys.count = count
       if (index !== count) {
         list[index] = last
         rank.set(last, index + 1)
@@ -62,14 +59,17 @@ export function createDenseKeySet(mirror?: unknown[]) {
         mirror[index] = mirror[count]
         mirror.length = count
       }
+      keys.byteLength = rank.byteLength + list.byteLength
       return true
     },
     clear() {
       rank.clear()
-      count = 0
+      keys.count = count = 0
+      keys.byteLength = rank.byteLength + list.byteLength
       if (mirror) mirror.length = 0
     },
   }
+  return keys
 }
 
 /** Keys listed densely for a GPU list read a thread a key, with the places of the list written

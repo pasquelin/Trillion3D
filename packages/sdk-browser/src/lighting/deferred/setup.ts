@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFloatAtlas } from '../../gpu/core/floatAtlas.ts'
 import { LIGHT_SHAFT_NO_MASK } from '../../modules/sky/lightShafts/layout.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
@@ -289,7 +290,7 @@ export function createDeferredPlaceholders(device: GPUDevice) {
   // The global distance field's reads where the scene has none: a view block of no clipmap.
   const distanceField = createNoFieldRead(device)
   const images = createImageStandIns(device)
-  return {
+  return joined({
     ...vsm.views,
     ...skyOcclusion.views,
     tiles: contract.tiles,
@@ -314,7 +315,7 @@ export function createDeferredPlaceholders(device: GPUDevice) {
       distanceField.destroy()
       contract.destroy()
     },
-  }
+  })
 }
 
 /** The buffers that stand in for the virtual shadow maps'. */

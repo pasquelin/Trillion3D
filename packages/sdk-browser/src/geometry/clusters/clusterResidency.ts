@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../selection/types.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { awaitsPageBytes } from '../rows/page/pageSlots.ts'
@@ -266,7 +267,7 @@ export function createClusterResidency(options: {
     epochHeld: 0,
     stage: undefined,
   }
-  return {
+  return joined({
     sync: () => syncRecords(r),
     /** Whether the pass is owed: the cache moved a page, or the surfaces' epoch did. None is while
      *  there is no cut to write to — a scene without a cluster DAG, its background, its sky and its
@@ -278,5 +279,5 @@ export function createClusterResidency(options: {
     get bytes() {
       return recordBytes(r)
     },
-  }
+  })
 }

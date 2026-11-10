@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { sharedGpuDevice } from './sessionHandle.ts'
 import { createPresent, type PresentRect } from './presentAt.ts'
 import { canvasImageKept, canvasImageReplaced, closeCanvasImage } from './canvasHandover.ts'
@@ -57,7 +58,7 @@ function canvasHold(
     configured = true
   }
   if (!canvasImageKept(canvas)) configure()
-  return {
+  return joined({
     get configured() {
       return configured
     },
@@ -104,7 +105,7 @@ function canvasHold(
       shown = undefined
       forget()
     },
-  }
+  })
 }
 
 /** Unconfigures `context`, once no session follows on a kept canvas (`closeCanvasImage`). */

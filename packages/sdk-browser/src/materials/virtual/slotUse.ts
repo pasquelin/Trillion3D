@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { PREVIEW_LAYOUT_NAMES } from '../../../../sdk-core/src/texture/previewFormat.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
@@ -84,7 +85,7 @@ function writePlaces(
 export function createTileSlotUse(device: GPUDevice, kind: 'color' | 'data') {
   const st: SlotUseState = { buffer: undefined, pools: [], scratch: new Uint32Array(0) }
   const bases = new Uint32Array(TILE_USE_HEADER)
-  return {
+  return joined({
     /** The words the reduction stamps and the sort ranks. */
     get buffer() {
       return st.buffer!
@@ -125,7 +126,7 @@ export function createTileSlotUse(device: GPUDevice, kind: 'color' | 'data') {
     destroy() {
       st.buffer?.destroy()
     },
-  }
+  })
 }
 
 export type TileSlotUse = ReturnType<typeof createTileSlotUse>

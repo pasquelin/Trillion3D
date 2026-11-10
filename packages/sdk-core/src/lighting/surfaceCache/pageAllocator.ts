@@ -245,11 +245,10 @@ export function createPageAllocator(pagesX: number, pagesY: number) {
     bins: [],
     binOf: new Int16Array(64).fill(-1),
   }
+  // Reads are functions, never accessors: one would make the allocator a dictionary.
   return {
     /** The pages free. */
-    get freePages() {
-      return atlas.freePages
-    },
+    freePages: () => atlas.freePages,
     /** The pages along each side. */
     pagesX,
     pagesY,

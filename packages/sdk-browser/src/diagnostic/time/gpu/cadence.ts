@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 /** The cadence no reader asks: the timer samples nothing, and counts nothing it did not sample.
  *  Here, where the readers ask, so a reader's ask draws in none of the timer it asks
  *  (`./timingState.ts`). */
@@ -42,7 +43,7 @@ export function createCadence(followed: readonly Cadence[] = []): Cadence {
   }
   const stops = followed.map((other) => other.follow(settle))
   settle()
-  return {
+  return joined({
     get every() {
       return every
     },
@@ -66,5 +67,5 @@ export function createCadence(followed: readonly Cadence[] = []): Cadence {
     detach() {
       for (const stop of stops) stop()
     },
-  }
+  })
 }

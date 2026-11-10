@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createReadbackRing } from './readbackRing.ts'
 
 /**
@@ -30,7 +31,7 @@ export function createGpuPeriodicReadback(
     ready = true
   })
 
-  return {
+  return joined({
     /** True once a sample has returned, until dispose. */
     get ready() {
       return ready
@@ -70,5 +71,5 @@ export function createGpuPeriodicReadback(
       ready = false
       ring.destroy()
     },
-  }
+  })
 }

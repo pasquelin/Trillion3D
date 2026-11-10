@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { Bloom } from '../../../../../sdk-core/src/world/effect/bloom.ts'
 import type { PostFrame } from '../../finish/finish.ts'
 import type { ValuesOf } from '../kindRules.ts'
@@ -15,7 +16,7 @@ type BloomPrograms = Awaited<ReturnType<typeof createBloomPrograms>>
 /** A bloom's convolution, made at the first image that asks for it and given back by `drop`. */
 function createConvolutionSlot(device: GPUDevice, targets: BloomTargets) {
   let held: ReturnType<typeof createConvolution> | undefined
-  return {
+  return joined({
     encode(...args: Parameters<ReturnType<typeof createConvolution>['encode']>) {
       held ??= createConvolution(device, targets.convolution)
       return held.encode(...args)
@@ -27,7 +28,7 @@ function createConvolutionSlot(device: GPUDevice, targets: BloomTargets) {
     get bytes() {
       return held?.bytes ?? 0
     },
-  }
+  })
 }
 
 /**
@@ -40,7 +41,7 @@ function createConvolutionSlot(device: GPUDevice, targets: BloomTargets) {
 export function createBloomSet(device: GPUDevice, programs: BloomPrograms, targets: BloomTargets) {
   const gaussian = createGaussianGlow(device, programs, targets)
   const convolution = createConvolutionSlot(device, targets)
-  const set = {
+  const set = joined({
     /** The glow the last `encode` drew, none when nothing drew. */
     view: undefined as GPUTextureView | undefined,
     /** What the image keeps of its light under the last convolution, none for a Gaussian glow. */
@@ -88,6 +89,6 @@ export function createBloomSet(device: GPUDevice, programs: BloomPrograms, targe
       convolution.drop()
       set.view = set.tint = undefined
     },
-  }
+  })
   return set
 }

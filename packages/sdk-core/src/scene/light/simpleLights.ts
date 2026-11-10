@@ -1,3 +1,4 @@
+import { joined } from '../../runtime/joined.ts'
 import { EngineError } from '../../contracts/cache.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
@@ -217,7 +218,7 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
     Object.assign(folded.contactView, lanes.contactView)
     Object.assign(folded.shadowView, lanes.shadowView)
   }
-  return {
+  return joined({
     /** Replaces the image's simple lights; entries that light nothing are left out. A list that holds what the last one did changes nothing; returns whether it did. */
     set(entries: readonly SimpleLightEntry[]) {
       entries.forEach(check)
@@ -310,7 +311,7 @@ export function createSimpleLights(lanes: Pick<LightLanes, 'contactView' | 'shad
     get epoch() {
       return epoch
     },
-  }
+  })
 }
 
 /** The lights a store hands to the GPU after its own. */

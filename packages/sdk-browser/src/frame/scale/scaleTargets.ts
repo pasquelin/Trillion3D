@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 /** A second, ms: the span the refresh clock judges over (`../refreshClock.ts`). */
 export const SECOND_MS = 1000
 /** 60 Hz, the slowest display the engine draws for: the refresh assumed before the display's is
@@ -47,7 +48,7 @@ export function currentDisplay() {
  */
 export function createTargetCap(max: number) {
   const at = { made: max, cap: Infinity, view: '' }
-  const targets = {
+  const targets = joined({
     /** The scale the targets of a `view` size are made at, the bounds' `max` at most. */
     allocated(max: number, view: string) {
       at.made = Math.min(max, view === at.view ? at.cap : Infinity)
@@ -75,6 +76,6 @@ export function createTargetCap(max: number) {
     get capped() {
       return at.cap !== Infinity
     },
-  }
+  })
   return targets
 }

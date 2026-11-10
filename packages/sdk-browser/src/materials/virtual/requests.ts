@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import type { FeedbackHits, WebgpuTileFeedback } from './feedback.ts'
 import type { TileKey } from './page/pageTable.ts'
@@ -96,7 +97,7 @@ function createAskedTiles(color: WebgpuTileAtlas) {
   const asked: TileRequest[] = [],
     seen = new Set<number>()
   let askedCount = 0
-  return {
+  return joined({
     /** Tile `key` of `atlas` asked for the next pass, beside the feedback; false once the pass
      *  takes no more. */
     ask(atlas: WebgpuTileAtlas, key: TileKey) {
@@ -120,7 +121,7 @@ function createAskedTiles(color: WebgpuTileAtlas) {
       askedCount = 0
       seen.clear()
     },
-  }
+  })
 }
 
 /** The reader of the last image feedback: the tiles it names that do not reside, each with its
@@ -216,7 +217,7 @@ export function createTileRequests(options: {
   ])
   const fromFeedback = createFeedbackReader(color, data, counters, book, coverage)
   const beside = createAskedTiles(color)
-  return {
+  return joined({
     reset: () => {
       wanted.from = wanted.to = 0
     },
@@ -251,5 +252,5 @@ export function createTileRequests(options: {
     get deferred() {
       return wanted.to - wanted.from
     },
-  }
+  })
 }
