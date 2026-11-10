@@ -32,7 +32,7 @@ export const identityRoots = (): Identity => {
   const roots = [{ world: new Matrix4() as MatrixElements }] as unknown as Identity
   Object.assign(roots, {
     packed: zeros(),
-    placement: { baseOfRoot: Int32Array.of(0), packedCount: Infinity },
+    placement: { baseOfRoot: Int32Array.of(0), packedCount: 1 },
   })
   ;(roots as { roots: Placements }).roots = roots
   return roots

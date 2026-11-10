@@ -2,7 +2,7 @@
 // row and its winding are those of its root. One record serves every placement of its primitive, so
 // an instance — a (placement, page) pair — is named by its packed rank, never by the record alone.
 import type { MatrixElements } from '../../session/host/matrixElements.ts'
-import { lastAtMost } from '../../../../math/src/scalar/search.ts'
+import { bucketsOf, lastAtMostIn } from '../../../../math/src/scalar/search.ts'
 
 /** What a reader takes of the roots, by rank: their worlds. */
 export type Placements = readonly { readonly world: MatrixElements; readonly reach?: number }[]
@@ -14,37 +14,51 @@ export function rootOf<R>(roots: readonly R[], rank: number): R {
   return root
 }
 
+/** The ranks one bucket of `PlacementIndex.bucketRoot` covers, as a power of two: one table word
+ *  each, a sixteenth of a word a rank, and the scan behind a bucket's word crosses only the roots
+ *  that begin inside it. */
+export const PLACEMENT_BUCKET_SHIFT = 4
+
 /** A root the layout ranked: its pages and the packed rank of its first page. */
 type Ranked = { packedBase?: number; pages: readonly unknown[] }
 
 /** The packed rank of each root's first page, by root rank, increasing, and the ranks packed in
- *  all: nothing per packed rank, so the index grows with the roots, never with their pages. One per
- *  layout: the packed order is the instances, group by group. An engine holds ONE such object and
- *  rewrites it in place at each layout, growth or mount, so a reader built once reads the current
- *  index, never that of its creation. */
+ *  all: one word a root and one a bucket of ranks, nothing per packed rank. One per layout: the
+ *  packed order is the instances, group by group. An engine holds ONE such object and rewrites it
+ *  in place at each layout, growth or mount, so a reader built once reads the current index, never
+ *  that of its creation. */
 export type PlacementIndex = {
   baseOfRoot: Int32Array
   packedCount: number
-  /** The root the last lookup found: a walk over consecutive ranks finds its next one there, or
-   *  just behind, without a search (`rootOfPacked`). */
-  last?: number
+  /** For each bucket of ranks, the root of its first rank (`bucketsOf`): where the search for a rank
+   *  of the bucket starts. Written with the bases; built at the first lookup when a test left it out. */
+  bucketRoot?: Int32Array
 }
 
 /** The root whose pages hold packed rank `packed`, or -1 past the packed ranks: the last root whose
- *  first rank is not past it — one of no page shares its base with the next and is never it. The
- *  root found last, or the one after it, is tried first: a walk over the ranks in order pays no
- *  search. */
+ *  first rank is not past it — one of no page shares its base with the next and is never it. One
+ *  read of the rank's bucket, then the few roots that begin inside it. */
 export function rootOfPacked(index: PlacementIndex, packed: number) {
   const { baseOfRoot } = index
   if (!(packed >= 0 && packed < index.packedCount) || !baseOfRoot.length) return -1
-  for (let rank = index.last ?? 0, k = 0; k < 2 && rank < baseOfRoot.length; k++, rank++)
-    if (holds(baseOfRoot, rank, packed)) return (index.last = rank)
-  return (index.last = lastAtMost(baseOfRoot, packed))
+  index.bucketRoot ??= bucketsOf(baseOfRoot, index.packedCount, PLACEMENT_BUCKET_SHIFT)
+  return lastAtMostIn(baseOfRoot, index.bucketRoot, PLACEMENT_BUCKET_SHIFT, packed)
 }
 
-/** Whether root `rank` is the last whose first rank is not past `packed`. */
-const holds = (baseOfRoot: Int32Array, rank: number, packed: number) =>
-  baseOfRoot[rank] <= packed && (rank + 1 === baseOfRoot.length || baseOfRoot[rank + 1] > packed)
+/** Root `root` was based at `index.baseOfRoot[root]`, `from` ranks in, and `index.packedCount` now
+ *  reaches past them: the buckets those ranks open begin in it. A packing that places its roots one
+ *  by one keeps the buckets this way, with no rebuild. */
+export function openBuckets(index: PlacementIndex, root: number, from: number) {
+  const first = Math.ceil(from / 2 ** PLACEMENT_BUCKET_SHIFT),
+    end = Math.ceil(index.packedCount / 2 ** PLACEMENT_BUCKET_SHIFT)
+  let buckets = index.bucketRoot ?? new Int32Array(0)
+  if (buckets.length < end) {
+    const grown = new Int32Array(Math.max(end, 2 * buckets.length))
+    grown.set(buckets)
+    buckets = index.bucketRoot = grown
+  }
+  buckets.fill(root, first, end)
+}
 
 /**
  * Where the pages of a list are placed, in the order of that list: the roots, the packed rank of
@@ -75,5 +89,6 @@ export function postPackedBases(roots: readonly Ranked[], into?: PlacementIndex)
   }
   const baseOfRoot = new Int32Array(roots.length)
   for (let rank = 0; rank < roots.length; rank++) baseOfRoot[rank] = roots[rank].packedBase ?? 0
-  return Object.assign(into ?? {}, { baseOfRoot, packedCount: packed })
+  const bucketRoot = bucketsOf(baseOfRoot, packed, PLACEMENT_BUCKET_SHIFT)
+  return Object.assign(into ?? {}, { baseOfRoot, packedCount: packed, bucketRoot })
 }

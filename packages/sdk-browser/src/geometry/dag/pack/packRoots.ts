@@ -1,6 +1,6 @@
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { parentErrorOf } from '../../selection/helpers.ts'
-import type { PlacementIndex } from '../../selection/placements.ts'
+import { openBuckets, type PlacementIndex } from '../../selection/placements.ts'
 import {
   DAG_NODE_FLOATS,
   type DagCutLinks,
@@ -180,6 +180,7 @@ export function placeRoot(
   p.rootClusters += first.rootClusters
   p.live.pages += count
   p.pageIndex.packedCount = p.live.pages
+  openBuckets(p.pageIndex, w, pageBase)
   p.live.entries += nodeCount
   p.live.worlds = w + 1
 }
@@ -200,7 +201,11 @@ export function allocatePacking(capacity: DagCapacity, shared: PackShared): Pack
     nodes,
     nodeInts: new Uint32Array(nodes.buffer),
     // Each placement's first page; the room past the live ones names no page (`rootOfPacked`).
-    pageIndex: { baseOfRoot: new Int32Array(worldSlots).fill(ROOM_BASE), packedCount: 0 },
+    pageIndex: {
+      baseOfRoot: new Int32Array(worldSlots).fill(ROOM_BASE),
+      packedCount: 0,
+      bucketRoot: new Int32Array(0),
+    },
     worlds: new Float32Array(worldSlots * 16),
     recordShift: new Uint32Array(worldSlots),
     infoShift: new Uint32Array(worldSlots),
