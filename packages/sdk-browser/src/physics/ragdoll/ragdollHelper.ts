@@ -2,146 +2,140 @@
  * A ragdoll drawn as guides (`helper.ragdoll`), as Unreal's Physics Asset editor shows one: each
  * part's capsule, and the cone its joint's swing keeps its twist axis in, on its parent, from the
  * same frames the physics is made from (`ragdollRig.ts`). It follows the ragdoll's bodies, or the
- * model's bones, at each `update()`.
+ * model's bones, at each `update()` — made again first when the ragdoll's asset changed
+ * (`setAsset`) —, is picked by a ray (`ragdollPick.ts`), and shows one capsule or cone selected
+ * and one hovered, in their own colours. Nothing of it runs but what the page calls.
  */
-import { TAU } from '../../../../math/src/constants.ts'
-import { length2 } from '../../../../math/src/vector/vector.ts'
 import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   PART_POSE_WORDS,
   RAGDOLL_PART_AT,
   RAGDOLL_PART_WORDS,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
-import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { circle, lines } from '../../api/helperLines.ts'
+import { Color, type ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { lines } from '../../api/helperLines.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { rigOf } from './ragdollMake.ts'
-import type { Ragdoll, RagdollHelperColours } from './ragdollTypes.ts'
+import { pickGuides, type PickedPart } from './ragdollPick.ts'
+import { capsuleLines, coneLines, coneRim, coneTriangles } from './ragdollShapes.ts'
+import type { Ragdoll, RagdollGuides, RagdollHelperColours, RagdollPick } from './ragdollTypes.ts'
 
-/** Sides of a drawn circle, and a cone's length in multiples of its part's radius. */
-const SIDES = 24,
-  CONE_RADII = 2
+/** A cone's length, in multiples of its part's radius. */
+const CONE_RADII = 2
+/** The guides' colours by default (`RagdollHelperColours`). */
+const COLOURS = { capsule: 0xff8800, joint: 0x00ccff, selected: 0x18a0fb, hovered: 0xffff00 }
+/** A colour read before it is written. */
+const scratch = new Color()
 
-/** A capsule's outline about its own y: its two rims, four sides and its caps' arcs. */
-function capsuleLines(radius: number, half: number) {
-  const out: number[] = []
-  for (const y of [-half, half]) {
-    const rim = circle(radius, SIDES, 'xz')
-    for (let i = 1; i < rim.length; i += 3) rim[i] = y
-    out.push(...rim)
-  }
-  for (const [x, z] of [
-    [radius, 0],
-    [-radius, 0],
-    [0, radius],
-    [0, -radius],
-  ])
-    out.push(x, -half, z, x, half, z)
-  // Each cap's two half circles, across x and across z.
-  const arc = (side: number, k: number) => {
-    const a = (k / SIDES) * TAU
-    return [Math.cos(a) * radius, side * (half + Math.sin(a) * radius)]
-  }
-  for (const side of [1, -1])
-    for (let i = 0; i < SIDES / 2; i++) {
-      const [[u0, y0], [u1, y1]] = [arc(side, i), arc(side, i + 1)]
-      out.push(u0, y0, 0, u1, y1, 0, 0, y0, u0, 0, y1, u1)
-    }
-  return out
+/** A capsule or a cone, as `select` and `hover` name one. */
+type Lit = Pick<RagdollPick, 'part' | 'kind'> | null
+/** The capsule or cone shown selected, and the one hovered. */
+export type RagdollLit = { selected: Lit; hovered: Lit }
+
+/** One part's guides: its mark (placed at its frame), and the meshes a pick reads and a light
+ *  paints. */
+type Built = { marks: Group[]; parts: PickedPart[] }
+
+/** The guides of `asset` on `model` into `group`: a mark a part holding its capsule, each joint's
+ *  cone on its parent's mark, in `colours`. */
+function build(group: Group, model: LoadedModel, asset: RagdollAsset, colours: typeof COLOURS) {
+  const { scale, rig } = rigOf({ model, asset })
+  const count = asset.parts.length
+  const words = rig.words(
+    new Array<number>(count).fill(0),
+    new Float32Array(count * PART_POSE_WORDS),
+  )
+  const f = new Float32Array(words.buffer)
+  const marks = asset.parts.map(() => new Group())
+  const parts = asset.parts.map((part, k): PickedPart => {
+    const [radius, half] = [part.radius * scale, part.halfHeight * scale]
+    const capsule = lines(capsuleLines(radius, half), colours.capsule)
+    capsule.position.set(...(part.center.map((v) => v * scale) as [number, number, number]))
+    capsule.quaternion.set(...part.rotation)
+    marks[k].add(capsule)
+    if (part.parent < 0) return { capsule, half, radius, cone: null, triangles: new Float64Array() }
+    const o = k * RAGDOLL_PART_WORDS + RAGDOLL_PART_AT.jointOnParent
+    const shape = coneRim(f, o, CONE_RADII * radius)
+    const cone = lines(coneLines(shape), colours.joint)
+    marks[part.parent].add(cone)
+    return { capsule, half, radius, cone, triangles: coneTriangles(shape) }
+  })
+  group.add(...marks)
+  return { marks, parts }
 }
 
-/** The cone a joint keeps its twist axis in: apex at `at`, along `twist`, `normal` and `plane`
- *  the swing's half angles about the plane's normal and the plane axis, `length` long. */
-function coneLines(f: Float32Array, o: number, length: number) {
-  const at = f.subarray(o, o + 3),
-    twist = new Vector3(f[o + 3], f[o + 4], f[o + 5]),
-    plane = new Vector3(f[o + 6], f[o + 7], f[o + 8]),
-    normal = new Vector3().crossVectors(twist, plane)
-  const [normalHalf, planeHalf] = [f[o + 18], f[o + 19]]
-  const rim = Array.from({ length: SIDES + 1 }, (_, i) => {
-    const phi = (i / SIDES) * TAU,
-      c = Math.cos(phi),
-      s = Math.sin(phi)
-    // The swing's ellipse: toward the plane axis by the normal half cone, toward the normal by the
-    // plane half cone.
-    const tilt = 1 / length2(c / Math.max(normalHalf, 1e-3), s / Math.max(planeHalf, 1e-3))
-    return twist
-      .clone()
-      .multiplyScalar(Math.cos(tilt))
-      .addScaledVector(plane, Math.sin(tilt) * c)
-      .addScaledVector(normal, Math.sin(tilt) * s)
-      .multiplyScalar(length)
-      .add(new Vector3(at[0], at[1], at[2]))
-  })
-  const out: number[] = []
-  rim.forEach((point, i) => {
-    if (i < SIDES) out.push(...point.toArray(), ...rim[i + 1].toArray())
-    if (i % (SIDES / 4) === 0) out.push(at[0], at[1], at[2], ...point.toArray())
-  })
-  return out
+/** Where part `k` of `target` stands now into `mark`: its body's frame, or its bone's without its
+ *  scale (`worldPoseOf`). */
+function place(mark: Group, target: LoadedModel | Ragdoll, asset: RagdollAsset, k: number) {
+  if ('parts' in target) {
+    mark.position.copy(target.parts[k].position)
+    mark.quaternion.copy(target.parts[k].quaternion)
+    return
+  }
+  const node = target.bone(asset.parts[k].bone)
+  if (!node) return
+  const { position: p, quaternion: q } = worldPoseOf(node)
+  mark.position.set(p[0], p[1], p[2])
+  mark.quaternion.set(q[0], q[1], q[2], q[3])
 }
 
-/** Each part's frame now, in the world: its body's, or its bone's without its scale. */
-function framesOf(target: LoadedModel | Ragdoll, asset: RagdollAsset) {
-  if ('parts' in target)
-    return target.parts.map(({ position, quaternion }) => ({ position, quaternion }))
-  // Each bone's world, resolved through the pose contract (`worldPoseOf`), copied out of its
-  // scratch.
-  return asset.parts.map(({ bone }) => {
-    const node = target.bone(bone),
-      pose = node && worldPoseOf(node)
-    return {
-      position: new Vector3().fromArray(pose?.position ?? [0, 0, 0]),
-      quaternion: new Quaternion().fromArray(pose?.quaternion ?? [0, 0, 0, 1]),
+/** Paints each capsule and cone its colour — selected, else hovered, else its own —, a colour that
+ *  stays left as it is. */
+function paint(built: Built, colours: typeof COLOURS, lit: RagdollLit) {
+  const same = (a: Lit, part: number, kind: string) => !!a && a.part === part && a.kind === kind
+  built.parts.forEach(({ capsule, cone }, k) => {
+    for (const [mesh, kind, own] of [
+      [capsule, 'capsule', colours.capsule],
+      [cone, 'cone', colours.joint],
+    ] as const) {
+      if (!mesh) continue
+      const colour: ColorInput = same(lit.selected, k, kind)
+        ? colours.selected
+        : same(lit.hovered, k, kind)
+          ? colours.hovered
+          : own
+      const { color } = (mesh as Mesh).material as Material
+      if (color.getHex() !== scratch.set(colour).getHex()) color.copy(scratch)
     }
   })
 }
 
 /**
  * Fills `group` with the guides of `target` — a ragdoll, or a model's own (`skeleton.ragdoll`) —
- * and makes its `update()` place them where each part stands now.
+ * and gives it its calls (`RagdollGuides`): `update()` places them where each part stands now,
+ * building them again when a ragdoll's asset changed; `pick` meets them; `select` and `hover` light
+ * one. `lit`: the selection and hover the page set before they were built, shown once they are.
  */
 export function fillRagdollHelper(
-  group: Group & { update(): void },
+  group: RagdollGuides,
   target: LoadedModel | Ragdoll,
-  colours: RagdollHelperColours = {},
+  given: RagdollHelperColours = {},
+  lit: RagdollLit = { selected: null, hovered: null },
 ) {
   const model = 'parts' in target ? target.model : target
-  const asset = 'parts' in target ? target.asset : model.skeleton.ragdoll
+  let asset = 'parts' in target ? target.asset : model.skeleton.ragdoll
   if (!asset) return
-  const { scale, rig } = rigOf({ model, asset })
-  const parts = asset.parts.length
-  const words = rig.words(
-    new Array<number>(parts).fill(0),
-    new Float32Array(parts * PART_POSE_WORDS),
-  )
-  const f = new Float32Array(words.buffer)
-  const marks: Object3D[] = asset.parts.map((part) => {
-    const mark = new Group()
-    const capsule = lines(
-      capsuleLines(part.radius * scale, part.halfHeight * scale),
-      colours.capsule ?? 0xff8800,
-    )
-    capsule.position.set(...(part.center.map((v) => v * scale) as [number, number, number]))
-    capsule.quaternion.set(...part.rotation)
-    mark.add(capsule)
-    return mark
-  })
-  asset.parts.forEach((part, k) => {
-    if (part.parent < 0) return
-    const o = k * RAGDOLL_PART_WORDS + RAGDOLL_PART_AT.jointOnParent
-    const cone = lines(coneLines(f, o, CONE_RADII * part.radius * scale), colours.joint ?? 0x00ccff)
-    marks[part.parent].add(cone)
-  })
-  group.add(...marks)
-  group.update = () => {
-    framesOf(target, asset).forEach(({ position, quaternion }, k) => {
-      marks[k].position.copy(position)
-      marks[k].quaternion.copy(quaternion)
-    })
+  const colours = { ...COLOURS, ...given } as typeof COLOURS
+  let built = build(group, model, asset, colours)
+  const light = (which: keyof RagdollLit, pick: Lit) => {
+    lit[which] = pick && { part: pick.part, kind: pick.kind }
+    paint(built, colours, lit)
   }
+  group.update = () => {
+    if ('parts' in target && target.asset !== asset) {
+      group.clear()
+      built = build(group, model, (asset = target.asset), colours)
+      paint(built, colours, lit)
+    }
+    for (let k = 0; k < built.marks.length; k++) place(built.marks[k], target, asset!, k)
+  }
+  group.pick = (ray) => pickGuides(group, built.parts, ray)
+  group.select = (pick) => light('selected', pick)
+  group.hover = (pick) => light('hovered', pick)
+  paint(built, colours, lit)
   group.update()
 }
