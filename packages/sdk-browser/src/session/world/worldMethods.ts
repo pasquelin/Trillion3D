@@ -20,7 +20,8 @@ function worldListener({ scene, frames, state, physics, runtime }: WorldParts) {
   const engine = () => runtime.explorer?.engine
   const camera = () => state.camera
   const listener = new WorldListener({ camera, frames, physics: physics.session, engine })
-  if (scene._link) playSoundsThrough(scene._link, listener._player)
+  // The runtime linked the scene before the world's methods are made (`worldParts`).
+  playSoundsThrough(scene._link!, listener._player)
   return listener
 }
 
