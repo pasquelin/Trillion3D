@@ -60,3 +60,19 @@ test("the listener's fields are checked, and a world disposed asks nothing more"
   world.listener._dispose()
   assert.equal(await world.listener.trace({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }), null)
 })
+
+test('a listener node destroyed hands the ears back to the camera, as the reference does when its actor goes', async () => {
+  const world = audioWorld()
+  const head = object.group()
+  head.position.set(10, 0, 0)
+  const sound = object.sound(seconds(4), { loop: true })
+  world.add(head, sound)
+  world.listener.node = head
+  await world.settled()
+  world.frame()
+  head.destroy()
+  world.frame()
+  assert.equal(world.listener.node, null)
+  const panner = (sound._voice as unknown as { panner: { positionX: { value: number } } }).panner
+  assert.ok(Math.abs(panner.positionX.value) < 1e-9, 'heard from the camera again')
+})
