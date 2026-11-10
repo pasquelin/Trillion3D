@@ -5,9 +5,12 @@ import { foldPoses, NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
 
 /** The FNV-1a seed. */
 const SEED = 2166136261
-/** What the scene below drew, frame by frame, on develop's module before the reflexes
- *  (d9ad1546c9): two active ragdolls, one held at half, both hit, the second let go limp. */
-const PLAIN_ACTIVE = 'e16e71b3'
+/** What the scene below drew, frame by frame — two active ragdolls, one held at half, both hit,
+ *  the second let go limp —, every reflex at 0: their controller never runs (`jolt_reflex_visits`),
+ *  the drive is the plain active ragdoll's. Equal on Jolt v5.6.0 to develop's module before the
+ *  reflexes (d9ad1546c9, e16e71b3); recorded again on Jolt 6a985659, whose contacts' friction
+ *  moved every step. */
+const PLAIN_ACTIVE = 'ea1c6066'
 
 test('every reflex at 0 drives a ragdoll bit for bit as the plain active ragdoll did', async () => {
   const world = await ragdollWorld()
@@ -15,6 +18,8 @@ test('every reflex at 0 drives a ragdoll bit for bit as the plain active ragdoll
     b = world.place(2, 0).ragdoll
   a.reflexes = NO_REFLEXES
   b.reflexes = NO_REFLEXES
+  const visits = world.jolt.raw.exports.jolt_reflex_visits as () => number,
+    before = visits()
   world.run(2)
   a.mode = b.mode = 'active'
   b.hold = 0.5
@@ -27,6 +32,7 @@ test('every reflex at 0 drives a ragdoll bit for bit as the plain active ragdoll
     if (f === 100) b.fall()
     hash = foldPoses([a, b], hash)
   }
+  assert.equal(visits(), before, 'no reflex ran: the plain drive alone')
   assert.equal(hash.toString(16), PLAIN_ACTIVE)
 })
 
