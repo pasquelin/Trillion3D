@@ -56,8 +56,7 @@ struct RagdollPartState {
   JPH::Vec3 aim = JPH::Vec3::sZero(), aimBefore = JPH::Vec3::sZero();
   JPH::Quat aimTurn = JPH::Quat::sIdentity(), aimBeforeTurn = JPH::Quat::sIdentity();
   float carry = 0;
-  /// How much a hit makes it yield, fading (`YIELD_TIME`); its turn in its parent's as it lay down,
-  /// then, resting, as it lies.
+  /// How much a hit makes it yield, fading (`YIELD_TIME`); its turn in its parent's as it lay down.
   float yield = 0;
   JPH::Quat lie = JPH::Quat::sIdentity();
 };
@@ -81,6 +80,9 @@ struct Rig {
   /// The page's id of the ragdoll (slot and generation), its mode (`RagdollMode`) and its status
   /// after the last step (`RagdollStatus`).
   uint32_t id = 0, mode = RAGDOLL_ANIMATED, status = 0;
+  /// Its model's collision group (RAGDOLL's owner): its parts' and the static bodies' its parts
+  /// never meet (ADD's owner).
+  uint32_t owner = MISS;
   /// Steps left to reach the page's last targets, and whether the parts' motion types and motors
   /// are to be set again (a new drive).
   uint32_t left = 0;
