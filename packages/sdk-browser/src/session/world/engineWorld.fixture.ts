@@ -11,6 +11,7 @@ import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world
 import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { openMeasuredWorld } from '../explorer.ts'
 import type { ExplorerSource } from '../prepare.ts'
+import type { MeasuredWorldOptions } from '../options.ts'
 import type { Seat } from './batches.ts'
 import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
@@ -40,16 +41,24 @@ export function canvasOf(device: GPUDevice) {
  * engine's own session over a mock device `gpu` made with `device`'s options (`BACKEND`: pipelines
  * built at the call): `opening` hears the source of each opening before the session opens on it;
  * `heard`, where given, the engine's diagnostics (`onDiagnostic`); `clock`, the world's clock of a
- * world on a fixed time step (`WorldRuntimeInputs.clock`), else the wall clock. `said` keeps every
- * content the session left out (`content-refused`) and every failure; `seatOf` is the row a mesh is
- * drawn from, and `draws` whether it draws now: its row live, with every page of it resident
- * (`sourceResident`).
+ * world on a fixed time step (`WorldRuntimeInputs.clock`), else the wall clock; `given`, options the
+ * session opens with beside the page's own. `said` keeps every content the session left out
+ * (`content-refused`) and every failure; `seatOf` is the row a mesh is drawn from, and `draws`
+ * whether it draws now: its row live, with every page of it resident (`sourceResident`).
  */
 export function engineWorld(
   t: TestContext,
   opening?: (source: ExplorerSource) => void,
   device: FakeDeviceOptions = BACKEND,
-  { heard, clock }: { heard?: (diagnostic: EngineDiagnostic) => void; clock?: () => number } = {},
+  {
+    heard,
+    clock,
+    given = {},
+  }: {
+    heard?: (diagnostic: EngineDiagnostic) => void
+    clock?: () => number
+    given?: Partial<MeasuredWorldOptions>
+  } = {},
 ) {
   t.mock.method(console, 'error', () => {})
   t.mock.method(console, 'warn', () => {})
@@ -77,7 +86,7 @@ export function engineWorld(
     camera: () => new Camera('perspective'),
     clock,
     viewport: () => undefined,
-    options: () => ({ manifestUrl: '', interactive: false }),
+    options: () => ({ manifestUrl: '', interactive: false, ...given }),
     ...{ opened() {}, frame() {}, drawn: () => false },
     display: () => ({ exposure: 1, toneMapping: 'filmic' }),
     modules: createWorldModules({ canvas, changed: () => {} }),
