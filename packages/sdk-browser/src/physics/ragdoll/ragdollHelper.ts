@@ -37,8 +37,8 @@ type Lit = Pick<RagdollPick, 'part' | 'kind'> | null
 /** The capsule or cone shown selected, and the one hovered. */
 export type RagdollLit = { selected: Lit; hovered: Lit }
 
-/** One part's guides: its mark (placed at its frame), and the meshes a pick reads and a light
- *  paints. */
+/** The guides built: each part's mark, placed at its frame, and what a pick reads and a light
+ *  paints of each part. */
 type Built = { marks: Group[]; parts: PickedPart[] }
 
 /** The guides of `asset` on `model` into `group`: a mark a part holding its capsule, each joint's
@@ -120,7 +120,12 @@ export function fillRagdollHelper(
   const model = 'parts' in target ? target.model : target
   let asset = 'parts' in target ? target.asset : model.skeleton.ragdoll
   if (!asset) return
-  const colours = { ...COLOURS, ...given } as typeof COLOURS
+  const colours = {
+    capsule: given.capsule ?? COLOURS.capsule,
+    joint: given.joint ?? COLOURS.joint,
+    selected: given.selected ?? COLOURS.selected,
+    hovered: given.hovered ?? COLOURS.hovered,
+  }
   let built = build(group, model, asset, colours)
   const light = (which: keyof RagdollLit, pick: Lit) => {
     lit[which] = pick && { part: pick.part, kind: pick.kind }
