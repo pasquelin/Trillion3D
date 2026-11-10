@@ -10,6 +10,8 @@ import ts from 'typescript'
 import { OBJECT_DEFAULTS_SCHEMA } from '../../packages/sdk-core/src/llm/objectDefaultsSchema.ts'
 import type { ObjectDefault } from '../../packages/sdk-core/src/llm/types.ts'
 import { MATERIAL_BOOKKEEPING } from '../../packages/sdk-core/src/world/material/material.ts'
+import { resolvedMobility } from '../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
+import { reverbDistances } from '../../packages/sdk-browser/src/audio/attenuation.ts'
 import { objectDefaults } from '../build/shared-rules/objectDefaults.ts'
 import { isTestModule, repositoryFiles, REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { objectFields, type ObjectType } from './object-fields.ts'
@@ -34,6 +36,25 @@ test('the published defaults are what a fresh object of each kind holds', () => 
     'run `pnpm run generate:shared-rules`',
   )
   assert.deepEqual(OBJECT_DEFAULTS_SCHEMA.defaults, fresh.defaults, 'in the same order')
+})
+
+test('a `resolved` value is what the engine’s resolver gives a fresh object, on an unset row alone', () => {
+  const resolvers: Record<string, unknown> = {
+    mobility: resolvedMobility(),
+    reverbDistanceMin: reverbDistances({}).near,
+    reverbDistanceMax: reverbDistances({}).far,
+  }
+  const resolved = OBJECT_DEFAULTS_SCHEMA.defaults.filter((row) => 'resolved' in row)
+  assert.deepEqual(
+    resolved.map((row) => `${placeOf(row)} ${JSON.stringify(row.resolved)}`),
+    resolved.map((row) => `${placeOf(row)} ${JSON.stringify(resolvers[row.field])}`),
+  )
+  assert.deepEqual(
+    resolved.filter((row) => row.default !== null).map(placeOf),
+    [],
+    'a default that is set resolves to itself',
+  )
+  assert.equal(resolved.length, 7, 'the mobilities and the reverb distances are resolved')
 })
 
 test('every field a form draws says its plain kind’s default as JSON, the table’s', () => {

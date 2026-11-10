@@ -25,7 +25,8 @@ import type { ObjectDefaultsSchema } from './types.ts'
  * a kind is the plain kind's (`types`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's `ior`) are rows of that kind alone. A colour is
  * its linear `[r, g, b]` (`format`); `null` is a field the fresh object leaves unset, whose
- * value the engine derives as its description says.
+ * value the engine derives as its description says, and `resolved` is that value where the fresh
+ * object alone determines it, read off the function the engine resolves it with.
  */
 export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
   types: {
@@ -319,7 +320,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Camera', field: 'worldPositionOffsetDisableDistance', default: 0 },
     { type: 'Camera', field: 'worldPositionOffsetWritesVelocity', default: true },
     { type: 'Camera', field: 'shadowCacheInvalidation', default: 'auto' },
-    { type: 'Camera', field: 'mobility', default: null },
+    { type: 'Camera', field: 'mobility', default: null, resolved: 'static' },
     { type: 'Camera', field: 'firstPerson', default: false },
     { type: 'Camera', field: 'firstPersonWorldSpaceRepresentation', default: false },
     { type: 'Camera', field: 'castHiddenShadow', default: false },
@@ -353,7 +354,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Mesh', field: 'worldPositionOffsetDisableDistance', default: 0 },
     { type: 'Mesh', field: 'worldPositionOffsetWritesVelocity', default: true },
     { type: 'Mesh', field: 'shadowCacheInvalidation', default: 'auto' },
-    { type: 'Mesh', field: 'mobility', default: null },
+    { type: 'Mesh', field: 'mobility', default: null, resolved: 'static' },
     { type: 'Mesh', field: 'firstPerson', default: false },
     { type: 'Mesh', field: 'firstPersonWorldSpaceRepresentation', default: false },
     { type: 'Mesh', field: 'castHiddenShadow', default: false },
@@ -396,7 +397,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'SplineMesh', field: 'worldPositionOffsetDisableDistance', default: 0 },
     { type: 'SplineMesh', field: 'worldPositionOffsetWritesVelocity', default: true },
     { type: 'SplineMesh', field: 'shadowCacheInvalidation', default: 'auto' },
-    { type: 'SplineMesh', field: 'mobility', default: null },
+    { type: 'SplineMesh', field: 'mobility', default: null, resolved: 'static' },
     { type: 'SplineMesh', field: 'firstPerson', default: false },
     { type: 'SplineMesh', field: 'firstPersonWorldSpaceRepresentation', default: false },
     { type: 'SplineMesh', field: 'castHiddenShadow', default: false },
@@ -454,7 +455,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Sound', field: 'worldPositionOffsetDisableDistance', default: 0 },
     { type: 'Sound', field: 'worldPositionOffsetWritesVelocity', default: true },
     { type: 'Sound', field: 'shadowCacheInvalidation', default: 'auto' },
-    { type: 'Sound', field: 'mobility', default: null },
+    { type: 'Sound', field: 'mobility', default: null, resolved: 'static' },
     { type: 'Sound', field: 'firstPerson', default: false },
     { type: 'Sound', field: 'firstPersonWorldSpaceRepresentation', default: false },
     { type: 'Sound', field: 'castHiddenShadow', default: false },
@@ -504,8 +505,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'SoundAttenuation', field: 'reverbSend', default: true },
     { type: 'SoundAttenuation', field: 'reverbWetLevelMin', default: 0.3 },
     { type: 'SoundAttenuation', field: 'reverbWetLevelMax', default: 0.95 },
-    { type: 'SoundAttenuation', field: 'reverbDistanceMin', default: null },
-    { type: 'SoundAttenuation', field: 'reverbDistanceMax', default: null },
+    { type: 'SoundAttenuation', field: 'reverbDistanceMin', default: null, resolved: 4 },
+    { type: 'SoundAttenuation', field: 'reverbDistanceMax', default: null, resolved: 40 },
     { type: 'SoundAttenuation', field: 'focus', default: false },
     { type: 'SoundAttenuation', field: 'focusAzimuth', default: 30 },
     { type: 'SoundAttenuation', field: 'nonFocusAzimuth', default: 60 },
@@ -553,7 +554,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'AudioVolume', field: 'worldPositionOffsetDisableDistance', default: 0 },
     { type: 'AudioVolume', field: 'worldPositionOffsetWritesVelocity', default: true },
     { type: 'AudioVolume', field: 'shadowCacheInvalidation', default: 'auto' },
-    { type: 'AudioVolume', field: 'mobility', default: null },
+    { type: 'AudioVolume', field: 'mobility', default: null, resolved: 'static' },
     { type: 'AudioVolume', field: 'firstPerson', default: false },
     { type: 'AudioVolume', field: 'firstPersonWorldSpaceRepresentation', default: false },
     { type: 'AudioVolume', field: 'castHiddenShadow', default: false },
