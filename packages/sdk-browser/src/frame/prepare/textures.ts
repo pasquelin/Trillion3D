@@ -37,25 +37,59 @@ export function takeMaterialTextures(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * Builds the virtual textures of the census over the geometry prepare concatenated
- * (`prepareWebgpuGeometry`, `takeMaterialTextures`): for each atlas one tile pool per lane its
- * textures take — the block family the session chose for the chains the gate kept in it, RGBA8 for
- * the others and for a host image —, their page tables, each texture's queue pinned from the
- * start, and the sampler the passes read. The pools are made at their floors, the tails and one
- * tile to stream into: the host budget they are sized by is the room they grow into where a lane
- * runs out of places (`../io/memory.ts`, `followTexturePressure`), never bytes taken up front.
+ * The virtual textures of the census over the geometry prepare concatenated
+ * (`prepareWebgpuGeometry`, `takeMaterialTextures`): the pages another world on the device holds,
+ * or opens meanwhile, are this one's too — it sits on them (`joinedTextures`) —; none there, it
+ * opens its own (`openTextures`), a world preparing beside it waiting for them until they are open
+ * or failed.
  */
 export async function prepareWebgpuTextures(
   rt: WebgpuPagesRuntime,
   gpuDevice: GPUDevice,
   census = takeMaterialTextures(rt),
 ) {
-  const { vis, diag } = rt
   reportTextureNeeds(rt, census)
   const textureStarted = cpuNow()
   const catalogues = textureCatalogues(rt, gpuDevice, census)
-  // The pages another world on the device holds are this one's too: it sits on them.
-  if (await joinedTextures(rt, gpuDevice, census, catalogues, textureStarted)) return
+  const opening = await joinedTextures(rt, gpuDevice, census, catalogues, textureStarted)
+  if (!opening) return
+  try {
+    await openTextures(rt, gpuDevice, catalogues, textureStarted)
+  } finally {
+    opening.opened()
+  }
+}
+
+/** What the lane pools of `catalogues` are drawn by: each pool's share of the budget on what its
+ *  lane holds, never below the tails it keeps resident whole, one tile each (`texturePoolFor`); and
+ *  at their floors, no layer held by any lane. */
+function lanePools(
+  gpuDevice: GPUDevice,
+  { encoding, color, data }: ReturnType<typeof textureCatalogues>,
+) {
+  const demand = { color: laneDemand(color), data: laneDemand(data) }
+  const tails = { color: laneTails(color), data: laneTails(data) }
+  const poolFor = (budgetBytes: number, held?: AtlasLanes) =>
+    texturePoolFor(budgetBytes, gpuDevice, demand, encoding.texelBytes, tails, held)
+  const floors: AtlasLanes = { color: laneCounts(), data: laneCounts() }
+  return { demand, tails, poolFor, atFloors: (budgetBytes: number) => poolFor(budgetBytes, floors) }
+}
+
+/**
+ * Builds the virtual textures of a world that opens its own pages: for each atlas one tile pool per
+ * lane its textures take — the block family the session chose for the chains the gate kept in it,
+ * RGBA8 for the others and for a host image —, their page tables, each texture's queue pinned from
+ * the start, and the sampler the passes read. The pools are made at their floors, the tails and one
+ * tile to stream into: the host budget they are sized by is the room they grow into where a lane
+ * runs out of places (`../io/memory.ts`, `followTexturePressure`), never bytes taken up front.
+ */
+async function openTextures(
+  rt: WebgpuPagesRuntime,
+  gpuDevice: GPUDevice,
+  catalogues: ReturnType<typeof textureCatalogues>,
+  textureStarted: number,
+) {
+  const { vis, diag } = rt
   const { choice, encoding, color, data } = catalogues
   // The previews' RGBA8 tails lying in their own file load beside the reductions below, and are
   // awaited before the grant, whose streamer pins the tails.
@@ -67,20 +101,13 @@ export async function prepareWebgpuTextures(
   // are reduced (`../../materials/texture/mips.ts`); a scene of cooked chains alone reduces nothing on
   // the device, and compiles none.
   const reductions = prepareHostReductions(gpuDevice, encoding, hostKinds({ color, data }))
-  // The lanes settle here, where the textures are known: each pool's share of the budget is drawn
-  // on what its lane holds, never below the tails it keeps resident whole, one tile each.
-  const demand = { color: laneDemand(color), data: laneDemand(data) }
-  const tails = { color: laneTails(color), data: laneTails(data) }
-  const poolFor = (budgetBytes: number, held?: AtlasLanes) =>
-    texturePoolFor(budgetBytes, gpuDevice, demand, encoding.texelBytes, tails, held)
-  // No layer held by any lane: the pool is drawn at its floors (`texturePoolFor`).
-  const floors: AtlasLanes = { color: laneCounts(), data: laneCounts() }
+  // The lanes settle here, where the textures are known.
+  const { demand, tails, poolFor, atFloors } = lanePools(gpuDevice, catalogues)
   const streamer = tileStreamerFor(rt, gpuDevice, catalogues)
   // Out of memory absorbed: the lane pools are those the device grants, allocated once, under the
   // out-of-memory scope (`poolGrants.ts`). One refused even at its floor is refused by name, never
   // allocated at the full request outside any scope: the material pipeline then drops. A budget
   // `setMemoryBudgets` records while the device answers is the later word (`grantedLatest`).
-  const atFloors = (budgetBytes: number) => poolFor(budgetBytes, floors)
   await tailLevels
   const granted = await grantedLatest({
     budget: () => rt.setup.texturePoolBudget,

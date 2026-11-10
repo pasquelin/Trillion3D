@@ -1,6 +1,7 @@
 // The registry of a page's texture pages (`devicePages.ts`): a session sits on the pages open on its
-// device in its encoding, or on any when its textures are all host pictures; a texture held by
-// pages of two devices or of two encodings is said held twice, once a residency, with why.
+// device in its encoding, or on any when its textures are all host pictures, once open when another
+// session opens them; a texture held by pages of two devices, of two encodings, or opened apart is
+// said held twice, once a residency, with why.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { poolEncoding } from '../../texture/blockFormats.ts'
@@ -10,6 +11,8 @@ import {
   heldApart,
   holdsTexture,
   letGoTexture,
+  openingOn,
+  openingResidency,
   openResidency,
   residencyOn,
 } from './devicePages.ts'
@@ -64,4 +67,49 @@ test('a texture held on two devices, or in two encodings, is said once a residen
   holdsTexture(texture, engine)
   letGoTexture(texture, engine)
   assert.equal(heldApart(texture, residency({})), undefined, 'a slot of each given back: held once')
+})
+
+test('a session opening pages is waited for by one beside it that would sit on them, until open or failed', async () => {
+  const device = {} as GPUDevice,
+    rgba = residency(device),
+    bc7 = poolEncoding('bc7')
+  assert.equal(openingOn(device, rgba.encoding, true), undefined, 'none under way')
+  const opened = openingResidency(device, rgba.encoding)
+  const waited = openingOn(device, rgba.encoding, false)
+  assert.ok(waited, 'a session of its encoding waits for it')
+  assert.ok(
+    openingOn(device, bc7, true) === waited,
+    'one of host pictures alone, whatever its encoding',
+  )
+  assert.equal(openingOn(device, bc7, false), undefined, 'another encoding opens its own')
+  assert.equal(openingOn({} as GPUDevice, rgba.encoding, true), undefined, 'none on another device')
+  openResidency(rgba)
+  opened()
+  await waited
+  assert.equal(openingOn(device, rgba.encoding, true), undefined, 'ended')
+  assert.equal(residencyOn(device, rgba.encoding, false), rgba, 'open: the waiter sits on it')
+  closeResidency(rgba)
+  // A failed opening ends alike: its waiters look again, and find none open.
+  const failed = openingResidency(device, rgba.encoding)
+  const again = openingOn(device, rgba.encoding, false)
+  failed()
+  await again
+  assert.equal(openingOn(device, rgba.encoding, false), undefined)
+  assert.equal(
+    residencyOn(device, rgba.encoding, false),
+    undefined,
+    'none open: the waiter opens its own',
+  )
+})
+
+// Where both read as one encoding twice: "two encodings (rgba8…, rgba8…)".
+test('a texture held on two residencies of one device and one encoding is said opened apart', () => {
+  const texture = new Texture(null)
+  const one = residency({}),
+    twin = residency(one.device)
+  holdsTexture(texture, one)
+  holdsTexture(texture, twin)
+  const why = heldApart(texture, twin) ?? ''
+  assert.match(why, /opened their pages apart/)
+  assert.doesNotMatch(why, /two encodings/)
 })
