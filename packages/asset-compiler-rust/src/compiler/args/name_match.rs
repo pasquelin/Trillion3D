@@ -7,8 +7,14 @@ use crate::compiler::validate::{Fields, OPTIONS};
 use crate::support::json::as_usize;
 use regex_lite::Regex;
 
+mod node_names;
+mod rules;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use node_names::name_of;
+pub use node_names::NodeNames;
+pub(crate) use rules::Rules;
 
 /// A pattern: the exact text, or a regular expression (`{"regex": source, "flags": …}` on the
 /// wire, `HlodWirePattern`).
@@ -138,121 +144,8 @@ pub(crate) fn present(value: Option<&Value>) -> Option<&Value> {
     value.filter(|v| !v.is_null())
 }
 
-/// What a job's option names for each object, the scene's setting and the rules by object: `value`
-/// an object of `settings` and of the rules' list `objects`, each rule `{ match, …settings }`,
-/// `field` naming it in a refusal; `read` reads the settings one object of it holds, `what`
-/// prefixing their keys. The scene's settings, then each rule's match with its settings, in order.
-fn read_rules<N>(
-    value: &Value,
-    (field, settings, objects): (&str, &[&str], &str),
-    read: impl Fn(&Map<String, Value>, &str) -> Result<N>,
-) -> Result<(N, Vec<(NameMatch, N)>)> {
-    let fields = [settings, &[objects][..]].concat();
-    let map = OPTIONS.known(value, &fields, field)?;
-    let scene = read(map, &format!("{field}."))?;
-    let mut rules = Vec::new();
-    if let Some(listed) = present(map.get(objects)) {
-        let what = format!("{field}.{objects}");
-        for (at, rule) in OPTIONS.array(listed, &what)?.iter().enumerate() {
-            let what = format!("{what}[{at}]");
-            let fields = [settings, &["match"][..]].concat();
-            let named = OPTIONS.known(rule, &fields, &what)?;
-            let matched = present(named.get("match"))
-                .ok_or_else(|| OPTIONS.bad(format!("{what}.match is required")))?;
-            let matcher = NameMatch::option(matched, &format!("{what}.match"))?;
-            rules.push((matcher, read(named, &format!("{what}."))?));
-        }
-    }
-    Ok((scene, rules))
-}
-
-/// A job option read into its rules: the scene's settings, the rules by object in order, and the
-/// value that named them, the option's cache identity; none for an option the job leaves out.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct Rules<N> {
-    pub(crate) scene: N,
-    pub(crate) objects: Vec<(NameMatch, N)>,
-    identity: Option<Value>,
-}
-
-impl<N> Rules<N> {
-    /// The match of each rule, in order.
-    pub(crate) fn matchers(&self) -> impl Iterator<Item = &NameMatch> {
-        self.objects.iter().map(|(matcher, _)| matcher)
-    }
-}
-
-impl<N: Default> Rules<N> {
-    /// The rules the job's field `value` names (`read_rules`), none for none.
-    pub(crate) fn read(
-        value: Option<&Value>,
-        names: (&str, &[&str], &str),
-        read: impl Fn(&Map<String, Value>, &str) -> Result<N>,
-    ) -> Result<Self> {
-        let Some(value) = present(value) else {
-            return Ok(Self::default());
-        };
-        let (scene, objects) = read_rules(value, names, read)?;
-        Ok(Self {
-            scene,
-            objects,
-            identity: Some(value.clone()),
-        })
-    }
-
-    /// What named the settings, for the cache key: `None` when the job names none.
-    pub(crate) fn identity(&self) -> Option<&Value> {
-        self.identity.as_ref()
-    }
-}
-
 /// The fields a match may hold.
 const MATCH_FIELDS: [&str; 5] = ["index", "node", "mesh", "material", "extras"];
-
-/// What published node `node` of `g` is named by: its rank, its name, its mesh's, its primitives'
-/// materials — one a primitive, in order, each its rank and its name if it has one, none for a
-/// primitive that wears none —, and its `extras`.
-pub struct NodeNames<'a> {
-    pub index: usize,
-    pub node: Option<&'a str>,
-    pub mesh: Option<&'a str>,
-    pub materials: Vec<Option<(usize, Option<&'a str>)>>,
-    pub extras: Option<&'a Value>,
-}
-
-/// The name an entry of the glTF carries, if any.
-pub(crate) fn name_of(v: Option<&Value>) -> Option<&str> {
-    v.and_then(|v| v.get("name")).and_then(Value::as_str)
-}
-
-impl<'a> NodeNames<'a> {
-    /// The names of published node `node` of `g`.
-    pub fn of(g: &'a Value, node: usize) -> Self {
-        let at = |list: &str, rank: usize| g.get(list).and_then(|items| items.get(rank));
-        let entry = at("nodes", node);
-        // A rank read as the machine's width, never cut to it: 2³² names no mesh nor material in
-        // the browser's 32-bit module either.
-        let mesh = entry
-            .and_then(|n| n.get("mesh"))
-            .and_then(as_usize)
-            .and_then(|m| at("meshes", m));
-        let materials = mesh
-            .and_then(|m| m.get("primitives"))
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .map(|p| p.get("material").and_then(as_usize))
-            .map(|m| m.map(|m| (m, name_of(at("materials", m)))))
-            .collect();
-        Self {
-            index: node,
-            node: name_of(entry),
-            mesh: name_of(mesh),
-            materials,
-            extras: entry.and_then(|n| n.get("extras")),
-        }
-    }
-}
 
 impl NameMatch {
     /// The match of the nodes `pattern` names.
