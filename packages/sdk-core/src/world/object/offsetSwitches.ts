@@ -1,5 +1,11 @@
 import { noteNodeWrite } from '../../scene/core/nodeEdits.ts'
-import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
+import {
+  nonNegativeSetting,
+  rulesOf,
+  settingFits,
+  settingTakes,
+  type SettingRule,
+} from '../../contracts/settingRules.ts'
 import {
   NO_SHADOW_CAPSULES,
   OBJECT_CAPSULE_SHADOW_RULES,
@@ -8,7 +14,7 @@ import {
   type ShadowCapsuleBody,
 } from '../../contracts/capsuleShadowOptions.ts'
 import {
-  isCustomDepthStencilValue,
+  CUSTOM_DEPTH_STENCIL_VALUE_RULE,
   isCustomDepthStencilWriteMask,
   type CustomDepthStencilWriteMask,
 } from '../../contracts/customDepthAbi.ts'
@@ -229,10 +235,27 @@ function switchRule<K extends SwitchKey>(
   }
 }
 
+/** The rules of a node's numbers whose bounds are fixed, by its property, as Unreal declares a
+ *  component's `ClampMin` beside its property: a world position offset's disable distance and a
+ *  draw distance of at least 0 metres, a custom stencil value a whole number from 0 to 255. Read by
+ *  the switches' checks (`ruledSwitch`) and published with the node's fields (`FIELD_RANGES`); the
+ *  capsule shadow's own are its options' (`OBJECT_CAPSULE_SHADOW_RULES`). */
+export const OBJECT_SWITCH_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    nonNegativeSetting('worldPositionOffsetDisableDistance', 0),
+    CUSTOM_DEPTH_STENCIL_VALUE_RULE,
+    nonNegativeSetting('maxDrawDistance', 0),
+  ]))()
+
+/** The switch `key` held to `rule`: a value the rule refuses is refused, in its words. */
+const ruledSwitch = <K extends SwitchKey>(key: K, rule: SettingRule) =>
+  switchRule(
+    key,
+    (value): value is OffsetSwitches[K] => settingFits(rule, value),
+    settingTakes(rule),
+  )
+
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
-const isUnit = (value: unknown): value is number =>
-  isFiniteNumber(value) && value >= 0 && value <= 1
-const isDistance = (value: unknown): value is number => isFiniteNumber(value) && value >= 0
 const isShadowCache = (value: unknown): value is ShadowCacheInvalidation =>
   SHADOW_CACHE_INVALIDATIONS.some((one) => one === value)
 const isMobility = (value: unknown): value is ObjectMobility | undefined =>
@@ -241,10 +264,9 @@ const isMobility = (value: unknown): value is ObjectMobility | undefined =>
 /** The node property each switch is read and written by, and its rule. */
 const SWITCHES = {
   evaluateWorldPositionOffset: switchRule('evaluate', isBoolean, 'true or false'),
-  worldPositionOffsetDisableDistance: switchRule(
+  worldPositionOffsetDisableDistance: ruledSwitch(
     'disableDistance',
-    isDistance,
-    'a distance in metres, 0 or more',
+    OBJECT_SWITCH_RULES.worldPositionOffsetDisableDistance,
   ),
   worldPositionOffsetWritesVelocity: switchRule('writesVelocity', isBoolean, 'true or false'),
   shadowCacheInvalidation: switchRule(
@@ -278,10 +300,9 @@ const SWITCHES = {
     'true or false',
   ),
   castCapsuleIndirectShadow: switchRule('castCapsuleIndirectShadow', isBoolean, 'true or false'),
-  capsuleIndirectShadowMinVisibility: switchRule(
+  capsuleIndirectShadowMinVisibility: ruledSwitch(
     'capsuleIndirectShadowMinVisibility',
-    isUnit,
-    'a number from 0 to 1',
+    OBJECT_CAPSULE_SHADOW_RULES.capsuleIndirectShadowMinVisibility,
   ),
   shadowCapsules: switchRule(
     'shadowCapsules',
@@ -299,10 +320,9 @@ const SWITCHES = {
   ownerNoSee: switchRule('ownerNoSee', isBoolean, 'true or false'),
   onlyOwnerSee: switchRule('onlyOwnerSee', isBoolean, 'true or false'),
   renderCustomDepth: switchRule('renderCustomDepth', isBoolean, 'true or false'),
-  customDepthStencilValue: switchRule(
+  customDepthStencilValue: ruledSwitch(
     'customDepthStencilValue',
-    isCustomDepthStencilValue,
-    'a whole number from 0 to 255',
+    OBJECT_SWITCH_RULES.customDepthStencilValue,
   ),
   customDepthStencilWriteMask: switchRule(
     'customDepthStencilWriteMask',
@@ -312,7 +332,7 @@ const SWITCHES = {
   visibleInReflections: switchRule('visibleInReflections', isBoolean, 'true or false'),
   visibleInRayTracing: switchRule('visibleInRayTracing', isBoolean, 'true or false'),
   affectIndirectLighting: switchRule('affectIndirectLighting', isBoolean, 'true or false'),
-  maxDrawDistance: switchRule('maxDrawDistance', isDistance, 'a distance in metres, 0 or more'),
+  maxDrawDistance: ruledSwitch('maxDrawDistance', OBJECT_SWITCH_RULES.maxDrawDistance),
 }
 
 /** The name of a switch as a node's property. */

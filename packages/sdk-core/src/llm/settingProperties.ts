@@ -7,7 +7,7 @@
  * reads the schema drops them.
  */
 import type { JsonSchemaProperty } from './types.ts'
-import { ruleSchema } from './schemaParts.ts'
+import { ruleBounds, ruleSchema } from './schemaParts.ts'
 import { contrastCurveProperty, exposureCurveProperty } from './exposureCurveSchema.ts'
 import {
   WORLD_STREAMING_RULES,
@@ -739,16 +739,10 @@ export function ruleProperties<F extends string>(
       properties[field] = { ...ruleSchema(rule, description), default: rule.default }
       continue
     }
-    // What the runtime accepts (`settingFits`): a range's start included, excluded for an `above`
-    // rule, and none for `ANY_NUMBER`, which bounds nothing.
-    const [low, maximum] = rule.range
-    const lower =
-      low <= -Number.MAX_VALUE ? {} : rule.above ? { exclusiveMinimum: low } : { minimum: low }
     properties[field] = {
       type: rule.kind === 'int' ? 'integer' : 'number',
       default: rule.default,
-      ...lower,
-      ...(maximum < Number.MAX_SAFE_INTEGER ? { maximum } : {}),
+      ...ruleBounds(rule), // what the runtime accepts
       description,
     }
   }

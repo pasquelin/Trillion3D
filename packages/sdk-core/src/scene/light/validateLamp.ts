@@ -1,6 +1,8 @@
 import { EngineError } from '../../contracts/cache.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import type { SceneLight } from './contracts.ts'
+import { LIGHT_NUMBER_RULES } from './lightNumberRules.ts'
+import { validateRuledNumber } from './ruledFields.ts'
 import { direction, unused } from './validateBasics.ts'
 
 /** The fields of the source of a point or a spot: a rectangle's is its `size`. */
@@ -57,16 +59,13 @@ function validateSource(light: SceneLight, validated: SceneLight, range: number)
 /** How a point or spot falls off: whether it is the inverse square, a boolean, and the exponent it
  *  falls off by where it is not, a number above 0. */
 function validateFalloff(light: SceneLight, validated: SceneLight) {
-  const { id, inverseSquared, radialExponent } = light
+  const { id, inverseSquared } = light
   if (inverseSquared !== undefined) {
     if (typeof inverseSquared !== 'boolean')
       throw refused(id, 'inverseSquared expects a boolean', 'inverseSquared', inverseSquared)
     validated.inverseSquared = inverseSquared
   }
-  if (radialExponent === undefined) return
-  if (!isFiniteNumber(radialExponent) || radialExponent <= 0)
-    throw refused(id, 'radialExponent must be > 0', 'radialExponent', radialExponent)
-  validated.radialExponent = radialExponent
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.radialExponent)
 }
 
 /** The fields of a point or a spot's source and fall-off into `validated`, its source radius
@@ -78,21 +77,6 @@ export function validateLampFields(light: SceneLight, validated: SceneLight, ran
   validateFalloff(light, validated)
 }
 
-/** A number of a light, `field`, into `validated` where named: finite, from 0 to `most`; `expects` says the range. */
-function validateNumber(
-  light: SceneLight,
-  validated: SceneLight,
-  field: 'diffuseShare' | 'specularShare' | LocalNumber,
-  most: number,
-  expects: string,
-) {
-  const value = light[field]
-  if (value === undefined) return
-  if (!isFiniteNumber(value) || value < 0 || value > most)
-    throw refused(light.id, `${field} expected ${expects}`, field, value)
-  validated[field] = value
-}
-
 /** The numbers only a point, a spot or a rect has, each 0 by default: the blend of the light's strength with the inverse
  *  of the exposure (`SceneLight.inverseExposureBlend`), the distance past which the light is left out
  *  (`SceneLight.maxDrawDistance`) and the distance before it over which it fades out (`SceneLight.maxDistanceFadeRange`). The one list
@@ -102,27 +86,20 @@ export const LOCAL_NUMBERS = [
   'maxDrawDistance',
   'maxDistanceFadeRange',
 ] as const
-type LocalNumber = (typeof LOCAL_NUMBERS)[number]
 
-/** The most each of the `LOCAL_NUMBERS` takes, and what it expects. */
-const LOCAL_LIMITS: Record<LocalNumber, readonly [most: number, expects: string]> = {
-  inverseExposureBlend: [1, 'in [0, 1]'],
-  maxDrawDistance: [Infinity, '>= 0'],
-  maxDistanceFadeRange: [Infinity, '>= 0'],
-}
-
-/** The numbers of a point, a spot or a rect (`LOCAL_NUMBERS`) into `validated` where named; a directional light has none. */
+/** The numbers of a point, a spot or a rect (`LOCAL_NUMBERS`) into `validated` where named, each as
+ *  its rule takes it (`LIGHT_NUMBER_RULES`); a directional light has none. */
 export function validateLocalNumbers(light: SceneLight, validated: SceneLight) {
   for (const field of LOCAL_NUMBERS) {
     if (light.kind === 'directional')
       unused(light, field, 'exists only for a point, a spot or a rect')
-    validateNumber(light, validated, field, ...LOCAL_LIMITS[field])
+    validateRuledNumber(light, validated, LIGHT_NUMBER_RULES[field])
   }
 }
 
 /** The shares of its diffuse and its specular light a light gives, each a number from 0 to 1, into
  *  `validated` where named: any kind of light has them. */
 export function validateShares(light: SceneLight, validated: SceneLight) {
-  validateNumber(light, validated, 'diffuseShare', 1, 'in [0, 1]')
-  validateNumber(light, validated, 'specularShare', 1, 'in [0, 1]')
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.diffuseShare)
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.specularShare)
 }

@@ -1,6 +1,7 @@
 import { EngineError } from './cache.ts'
 import type { LinearRgb } from './material.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
+import { nonNegativeSetting, rulesOf, settingFits } from './settingRules.ts'
 
 /**
  * THE VOLUME MATERIAL DOMAIN: a material whose object is not drawn as a surface but voxelised into
@@ -31,6 +32,12 @@ export const VOLUME_OUTPUT_LIMIT = 65000
 /** The share of the fog's distance past which a voxelised object fades out: it is full up to 0.6 of
  *  it, and gone at the distance itself, by the cube of a linear ramp. */
 export const VOLUME_FADE_START = 0.6
+
+/** The rule of a volume material's extinction (`Material.extinction`): a finite number of at least
+ *  0, held to 65 000 where it is read — the one rule its member, a write by name and its resolution
+ *  (`resolveVolumeMaterial`) hold it to. */
+export const VOLUME_MATERIAL_RULES = /* @__PURE__ */ (() =>
+  rulesOf([nonNegativeSetting('extinction', 0)] as const))()
 
 /** The outputs of a volume material, as a host writes them; every field is optional. */
 export interface VolumeMaterialOptions {
@@ -91,7 +98,7 @@ const held = (value: number) => clamp(value, 0, VOLUME_OUTPUT_LIMIT)
 export function resolveVolumeMaterial(option: VolumeMaterialOptions = {}): VolumeMaterial {
   const d = VOLUME_MATERIAL_DEFAULTS
   const { extinction = d.extinction, emissiveOnly = d.emissiveOnly } = option
-  if (typeof extinction !== 'number' || !Number.isFinite(extinction) || extinction < 0)
+  if (!settingFits(VOLUME_MATERIAL_RULES.extinction, extinction))
     refuse('extinction expects a finite number ≥ 0')
   if (typeof emissiveOnly !== 'boolean') refuse('emissiveOnly expects a boolean')
   const albedo = colour(option.albedo ?? d.albedo, 'albedo')

@@ -1,8 +1,8 @@
 import type { SceneLight } from './contracts.ts'
 
 /** The defaults of a light's profile: its intensity kept, and the profile's brightness, when it is
- *  used, times 1. */
-const LIGHT_PROFILE_DEFAULTS = { useBrightness: false, brightnessScale: 1 } as const
+ *  used, times 1: the scale's also its rule's (`LIGHT_PROFILE_RULES`). */
+export const LIGHT_PROFILE_DEFAULTS = { useBrightness: false, brightnessScale: 1 } as const
 
 /** Whether a light's intensity is its profile's brightness: off when it names nothing. */
 export const useIesBrightnessOf = (light: Pick<SceneLight, 'useIesBrightness'>) =>

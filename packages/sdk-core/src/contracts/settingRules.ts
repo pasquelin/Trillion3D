@@ -156,6 +156,15 @@ export const nonZeroSetting = <F extends string>(field: F, value: number, takes:
   ...bounded('float', field, value, ANY_NUMBER, takes),
   excluding: 0,
 })
+/** A finite number from 0 up to `end`, `end` itself refused — and 0 too where `above` —, of field
+ *  `field` and default `value`, `takes` its words: an angle short of a right one. */
+export const belowSetting = <F extends string>(
+  field: F,
+  value: number,
+  end: number,
+  takes: string,
+  above = false,
+) => ({ ...bounded('float', field, value, [0, end], takes, above), excluding: end })
 /** A finite number above zero of field `field` and default `value`, `takes` its words. */
 export const positiveSetting = <F extends string>(
   field: F,
