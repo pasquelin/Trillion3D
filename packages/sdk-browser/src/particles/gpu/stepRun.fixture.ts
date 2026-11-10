@@ -4,6 +4,7 @@
 // its mesh's triangles —, each slot through the program's own `stepSlot`, so a test of a module runs
 // the text the device compiles.
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
+import { builtins } from '../../materials/texture/shaderRunBuiltins.fixture.ts'
 import { stepWgsl } from './stepWgsl.ts'
 import { PARAMS, STEP } from './stepLayout.ts'
 import { stepModules, type StepModules } from './moduleSet.ts'
@@ -26,11 +27,29 @@ export type RunParticle = {
 }
 
 /** The scene a colliding step reads (`collisionWgsl.ts`): the world's view-projection, and its depth
- *  as `shaderRun` loads it, `size` texels a side, `load` the depth at a texel. */
+ *  as `shaderRun` loads it, `size` texels a side, the image drawn in `drawn` of them at its top
+ *  left (all of them by default), `load` the depth at a texel. */
 export type RunDepth = {
   viewProj: ArrayLike<number>
   size: [number, number]
+  drawn?: [number, number]
   load(coords: number[]): number
+}
+
+/** `value` as the GPU's 32-bit floats hold it, a number or each of a vector's: rounded to the
+ *  nearest one (`Math.fround`), a whole number — a counter, a hash's word — as it is. */
+const rounded = (value: unknown): unknown =>
+  typeof value === 'number' && !Number.isInteger(value)
+    ? Math.fround(value)
+    : Array.isArray(value)
+      ? value.map(rounded)
+      : value
+
+/** What makes the program's arithmetic the GPU's: each operator's result and each exponential
+ *  rounded to 32 bits (`rounded`), where `shaderRun` computes in doubles. */
+const F32 = {
+  $b: (op: string, a: never, b: never) => rounded(builtins.$b(op, a, b)),
+  exp: (x: never) => rounded(builtins.exp(x)),
 }
 
 /** A struct's words as the object `shaderRun` reads: each member of `layout`'s WGSL by its type. */
@@ -63,13 +82,14 @@ const dead = (): RunParticle => ({
  * `pool`'s GPU steps on the processor: `step()` takes the image's steps the renderer would — the
  * pool emptied at a restart or a skip ahead, its time ahead in steps — and runs each one's slots —
  * the window the last step left and its births — through the program of the pool's modules
- * (`modules`, read from its spawn by default), colliding with `depth` where it has one;
- * `particles` holds the slots, `alive` the live ones.
+ * (`modules`, read from its spawn by default), colliding with `depth` where it has one, its
+ * arithmetic in 32 bits with `f32` (`F32`); `particles` holds the slots, `alive` the live ones.
  */
 export function stepRun(
   pool: ParticlePool,
   modules: StepModules = stepModules(pool.spawn),
   depth?: RunDepth,
+  f32 = false,
 ) {
   const particles = Array.from({ length: pool.capacity }, dead)
   const words = new ArrayBuffer(STEP.words * 4),
@@ -98,12 +118,13 @@ export function stepRun(
   /** Runs one step's slots; returns its words as the engine writes them. */
   const run = (taken: Readonly<ParticleStep>) => {
     const sight = depth && poolClip(pool, depth.viewProj)
-    writeStepWords(target, 0, pool, taken, particleGroups(taken.count), sight)
+    const groups = particleGroups(taken.count)
+    writeStepWords(target, 0, pool, taken, groups, sight, depth && (depth.drawn ?? depth.size))
     const s = structOf(STEP, words)
     const program = shaderRun<{ stepSlot: (i: number, s: object) => boolean }>(
       stepWgsl(false, modules),
       ['stepSlot'],
-      { step: s, ...scope() },
+      { step: s, ...scope(), ...(f32 ? F32 : {}) },
     )
     const slots = [
       ...Array.from({ length: window[1] }, (_, n) => window[0] + n),

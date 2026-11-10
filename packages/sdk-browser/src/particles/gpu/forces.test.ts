@@ -14,8 +14,9 @@ import { stepModules } from './moduleSet.ts'
 const DT = 1 / 64
 
 /** One particle of `spec` born still at the origin then stepped `steps` times of `DT`, where the
- *  first step's birth takes no time: its place and velocity after each step. */
-function path(spec: Partial<ParticleEmitterSpec>, steps: number) {
+ *  first step's birth takes no time, its arithmetic in 32 bits with `f32` as the GPU's: its place
+ *  and velocity after each step. */
+function path(spec: Partial<ParticleEmitterSpec>, steps: number, f32 = false) {
   const emitter = new ParticleEmitter({
     capacity: 1,
     lifetime: 100,
@@ -23,7 +24,7 @@ function path(spec: Partial<ParticleEmitterSpec>, steps: number) {
     speed: 0,
     ...spec,
   })
-  const run = stepRun(emitter.pool)
+  const run = stepRun(emitter.pool, undefined, undefined, f32)
   emitter.burst(1)
   run.step()
   const out: { x: number[]; v: number[]; alive: boolean }[] = []
@@ -61,6 +62,20 @@ test('a drag sheds the velocity as e^(−k·t), a wind pulls it to the air’s, 
   const blown = path({ wind: { velocity: [0, 0, 4], resistance: 2 } }, 64)
   const { v } = blown[blown.length - 1]
   assert.ok(near(v[2], 4 * (1 - Math.exp(-2 * 64 * DT)), 1e-5) && v[0] === 0, `${v}`)
+})
+
+test('a small drag under gravity moves as exactly in 32 bits as the GPU steps it', () => {
+  const g = 9.8
+  for (const k of [0.03, 0.003, 0.001]) {
+    const steps = path({ drag: k, acceleration: [0, -g, 0] }, 64, true)
+    const t = 64 * DT,
+      fall = 1 - Math.exp(-k * t)
+    // At rest under g, a drag k: v = −(g/k)(1 − e^(−k·t)), y = −(g/k)·t + (g/k²)(1 − e^(−k·t)).
+    const [v, y] = [-(g / k) * fall, -(g / k) * t + (g / (k * k)) * fall]
+    const { x, v: speed } = steps[63]
+    assert.ok(Math.abs(speed[1] / v - 1) < 0.01, `drag ${k}: velocity ${speed[1]} vs ${v}`)
+    assert.ok(Math.abs(x[1] / y - 1) < 0.01, `drag ${k}: place ${x[1]} vs ${y}`)
+  }
 })
 
 test('the curl noise swirls without gathering: its field has no divergence, and the seed makes another', () => {
@@ -139,6 +154,20 @@ test('a vortex turns a particle about its axis at its speed, its distance to the
       near(x, 2 * Math.cos(angle), 1e-5) && near(z, -2 * Math.sin(angle), 1e-5) && y === 0,
       `${x} ${z}`,
     )
+  })
+  // Its velocity turns with it: +z toward +x, as its place goes from +x toward −z.
+  const carried = path(
+    {
+      shape: { kind: 'point', offset: [2, 0, 0] },
+      direction: [0, 0, 1],
+      speed: 1,
+      vortex: { axis: [0, 1, 0], speed: 1 },
+    },
+    16,
+  )
+  carried.forEach(({ v: [x, , z] }, n) => {
+    const angle = (n + 1) * DT
+    assert.ok(near(x, Math.sin(angle), 1e-5) && near(z, Math.cos(angle), 1e-5), `${x} ${z}`)
   })
   const pulled = path(
     { shape: { kind: 'point', offset: [2, 0, 0] }, vortex: { speed: 0, pull: 3 } },

@@ -38,7 +38,8 @@ function vector(floats: Float32Array, pool: ParticlePool, v: readonly number[], 
  * they are; for a local-space pool, the
  * emitter at zero, unturned, inheriting nothing, the acceleration and the wind turned into its
  * frame; and the curl noise's drift by the step's clock, in lattice cells, wrapped by the lattice's
- * period. `groups`, the births' workgroups `bound` folds; `sight`, a colliding pool's view.
+ * period. `groups`, the births' workgroups `bound` folds; `sight`, a colliding pool's view, and
+ * `drawn`, the size its image is drawn in at the top left of the scene's depth.
  */
 export function writeStepWords(
   target: StepTarget,
@@ -47,6 +48,7 @@ export function writeStepWords(
   step: Readonly<ParticleStep>,
   groups: number,
   sight?: PoolSight,
+  drawn?: ArrayLike<number>,
 ) {
   const { floats, uints } = target,
     { origin, anchor, spawn } = pool,
@@ -70,7 +72,9 @@ export function writeStepWords(
   }
   floats.set(world ? pool.orientation : UNTURNED, base + at.orientation)
   vector(floats, pool, spawn.wind?.velocity ?? EAST, base + at.wind)
-  if (!sight) return
+  if (!sight || !drawn) return
   floats.set(sight.clip, base + at.clip)
   floats.set(sight.unclip, base + at.unclip)
+  floats[base + at.drawnWidth] = drawn[0]
+  floats[base + at.drawnHeight] = drawn[1]
 }
