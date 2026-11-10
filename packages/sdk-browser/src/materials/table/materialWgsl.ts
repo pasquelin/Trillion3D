@@ -42,7 +42,9 @@ const TEXELS = Array.from(
  * set's bit) — each of its eleven texels a `textureLoad`, those a pass never reads left to the
  * compiler —, its lobe word and its maps' UV channels word alone (`materialLobesOf`,
  * `materialChannelsOf`), and the lobe extension that word names
- * (`physicalAt`): the very words the table holds.
+ * (`physicalAt`): the very words the table holds, the coat normal's scales gathered
+ * (`coatNormalScale`: the first, the second in a rebuilt frame, the second on vertex tangents,
+ * `lobeRecord.ts`) and the graph's law zero, which a graph sets per pixel.
  */
 export const materialTableWgsl = (binding: number, group = 0) =>
   wgslBlock(
@@ -56,7 +58,7 @@ export const materialTableWgsl = (binding: number, group = 0) =>
       }),
     ],
     `${MATERIAL_RECORD.wgsl}
-struct PhysicalInfo{lobes:vec4f,coatNormalScale:vec2f,channels:u32,law:u32,sheen:vec4f,maps:array<u32,${PHYSICAL_MAP_FIELDS.length}>,specular:f32,}
+struct PhysicalInfo{lobes:vec4f,coatNormalScale:vec3f,channels:u32,law:u32,sheen:vec4f,maps:array<u32,${PHYSICAL_MAP_FIELDS.length}>,specular:f32,}
 fn materialAt(word:u32)->Material{
  let r=word&${MATERIAL_RANK_MASK}u;
  ${TEXELS}
@@ -75,6 +77,6 @@ fn physicalAt(lobes:u32)->PhysicalInfo{
  let t=lobes-1u;
  let r=t/${MATERIAL_RECORD_TEXELS}u;let k=t%${MATERIAL_RECORD_TEXELS}u;
  let a=materialTableRecord(r,k);let b=materialTableRecord(r,k+1u);let m=materialTableRecord(r,k+3u);let e=materialTableRecord(r,k+4u);
- return PhysicalInfo(bitcast<vec4f>(a),bitcast<vec2f>(b.xy),b.z,b.w,bitcast<vec4f>(materialTableRecord(r,k+2u)),array<u32,${PHYSICAL_MAP_FIELDS.length}>(m.x,m.y,m.z,m.w,e.x,e.y,e.z),bitcast<f32>(e.w));
+ return PhysicalInfo(bitcast<vec4f>(a),bitcast<vec3f>(b.xyw),b.z,0u,bitcast<vec4f>(materialTableRecord(r,k+2u)),array<u32,${PHYSICAL_MAP_FIELDS.length}>(m.x,m.y,m.z,m.w,e.x,e.y,e.z),bitcast<f32>(e.w));
 }`,
   )

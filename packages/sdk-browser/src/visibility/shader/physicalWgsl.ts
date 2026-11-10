@@ -142,7 +142,7 @@ const PHYSICAL_VALUES_LOBES_TEXT = (sampled: string) => `if(cloth>0.0){strength=
  var coatN=select(N,coatBase,uni.clearCoatNormal!=0u);
  if(coat>0.0&&r.maps[3]!=0u&&uni.clearCoatNormal!=0u){
   let n=unitToSigned3(physicalSample(3u).xyz);
-  let bent=vec3f(n.x*r.coatNormalScale.x,n.y*r.coatNormalScale.y,n.z);
+  let bent=vec3f(n.x*r.coatNormalScale.x,n.y*select(r.coatNormalScale.y,r.coatNormalScale.z,stored),n.z);
   // The map's frame through its UV transform (\`dataMapFrame\`): the stored one, or the frame
   // of its coordinates about the normal before the base map — the anisotropy's where it is the
   // same: the first UV set, no transform, that normal. A rebuilt one turned to the screen's side.
@@ -173,7 +173,8 @@ fn physicalLobeless(v:PhysicalLobes)->bool{return !(v.strength>0.0)&&!(v.coat>0.
  * tiles asked by the pixel (`physicalRequest`) — at its own UV set. Anisotropy RG is a direction,
  * B its strength; coat R and coat-roughness G are linear data; the coat normal map is bent in the
  * frame of its own coordinates, or the stored tangents', through its own transform
- * (`dataMapFrame`), about the normal before the base normal map, its two scales applied. The
+ * (`dataMapFrame`), about the normal before the base normal map, its scales applied — the second
+ * the frame's, as the base map's (`frameCoatNormalScaleY`). The
  * direction is rotated from the tangent the first UV set gives the final normal, kept orthogonal
  * to it. A cloth's fuzz colour is its factor times its colour map
  * (read in sRGB through the colour atlas), its cloth amount the sheen roughness times the alpha of
