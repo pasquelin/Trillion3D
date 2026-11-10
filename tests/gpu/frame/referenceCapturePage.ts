@@ -15,12 +15,14 @@ import {
   emitter,
   flat,
   held,
+  mirrored,
   openWorld,
   pixelOf,
   SIZE,
   wall,
 } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
+import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 
 const { width: W, height: H } = SIZE
 /** The image of a world, top row first, as the object API's capture gives it. */
@@ -260,17 +262,92 @@ const off = (open: typeof openWorld) =>
       const { allocated, ...counts } = lastDrawn(made)
       // The bench's canvases are the harness's, one a world, never released: not the engine's. A
       // stand-in a world binds while a map it reads is not made yet (`standIns.ts`, a few bytes) is
-      // there or not by when its first frames came, whatever the mode; so are the GPU timer's
-      // query buffers (`diagnostic/time/gpu/`), there or not by the images it timed.
+      // there or not by when its first frames came, whatever the mode. Every world is drawn with
+      // each frame's reads landed before the next (`held`), so its readback rings are alike.
       const engine = Object.entries(allocated ?? {}).filter(
-        ([label]) =>
-          label !== 'bench canvas' &&
-          !label.startsWith('Trillion3D empty ') &&
-          !label.startsWith('Trillion3D timestamp '),
+        ([label]) => label !== 'bench canvas' && !label.startsWith('Trillion3D empty '),
       )
       out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(engine) }
     }
     return out
+  })()
+
+/** The pixels row `y` of `rgba` ramps over: its light between 5 % and 95 % of the row's brightest. */
+function ramp(rgba: Uint8Array, y: number) {
+  const light = (p: number) => srgbToLinear(fromUnorm8(rgba[p * 4]!))
+  const row = box(0, y, W, y + 1)
+  const full = maxOf(row.map(light))
+  return row.filter((p) => light(p) > 0.05 * full && light(p) < 0.95 * full).length
+}
+
+/** (7) A white card on a mirror floor: its edge reflected in the floor against the same edge seen
+ *  directly, in the reference and in the frame the view shows, the most pixels a row ramps over. */
+const mirror = (open: typeof openWorld) =>
+  (async () => {
+    const lit = await open({ factor: 4 }, mirrored(0.37))
+    flat(lit.world)
+    lit.held = await held(lit.world)
+    const one = await shown(lit)
+    const reference = await image(lit)
+    // Rows of the card seen directly (y from −0.8 to 0.5 m) and of its reflection (−1.2 to −1.6 m).
+    const rows = (heights: number[]) => heights.map((y) => Math.floor(pixelOf(0.37, y, 0)[1]))
+    const [direct, reflected] = [rows([-0.8, -0.5, 0, 0.5]), rows([-1.2, -1.4, -1.6])]
+    const widest = (rgba: Uint8Array, at: number[]) => maxOf(at.map((y) => ramp(rgba, y)))
+    return {
+      held: lit.held,
+      rows: { direct, reflected },
+      reference: { direct: widest(reference, direct), reflected: widest(reference, reflected) },
+      shown: { direct: widest(one, direct), reflected: widest(one, reflected) },
+      // The reflection is drawn: its rows hold the card's light.
+      reflectedLight: maxOf(
+        box(0, reflected[0]!, W, reflected[0]! + 1).map((p) => luma(reference, p)),
+      ),
+    }
+  })()
+
+/** (8) One still lit view: its reference with the meter settled, and with the meter caught
+ *  mid-adaptation (its bias moved two stops, its speed slowed), against two settled worlds'
+ *  references and held views (the A/A bound). */
+const exposure = (open: typeof openWorld) =>
+  (async () => {
+    const lit = (world: ReturnType<typeof createWorld>, more: object) => (
+      wall()(world),
+      (world.exposureSettings = { exposureBias: 0, ...more })
+    )
+    const settled = async () => {
+      const made = await open({ factor: 4 }, (world) => lit(world, {}))
+      made.world.exposureSettings = { exposureBias: 2 }
+      made.held = await held(made.world)
+      return made
+    }
+    const [a, b] = [await settled(), await settled()]
+    const caught = await open({ factor: 4 }, (world) => lit(world, {}))
+    caught.world.exposureSettings = {
+      exposureBias: 2,
+      exposureSpeedUp: 0.01,
+      exposureSpeedDown: 0.01,
+    }
+    // A few frames show the new settings; the meter, slowed, is still on its way to them.
+    for (let frame = 0; frame < 4; frame++) {
+      caught.world.render()
+      await sessionOf(caught.world).engine.flush({ image: false })
+    }
+    const adapting = caught.frames.at(-1)!.adapting
+    const [shownA, shownB] = [await shown(a), await shown(b)]
+    const [refA, refB, refCaught] = [await image(a), await image(b), await image(caught)]
+    const all = box(0, 0, W, H)
+    const apart = (x: Uint8Array, y: Uint8Array) => [
+      compareImages(x, y).differentPixels,
+      largest(x, y, all),
+    ]
+    return {
+      held: [a.held, b.held, caught.held],
+      adapting,
+      caught: apart(refA, refCaught),
+      references: apart(refA, refB),
+      views: apart(shownA, shownB),
+      meanApart: mean(all.map((p) => luma(refA, p) - luma(refCaught, p))),
+    }
   })()
 
 /** Every point's readings. */
@@ -282,5 +359,7 @@ export async function run() {
     bloom: await reading(bloom),
     edges: await reading(edges),
     off: await reading(off),
+    mirror: await reading(mirror),
+    exposure: await reading(exposure),
   }
 }
