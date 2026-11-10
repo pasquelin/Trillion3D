@@ -1,12 +1,15 @@
 // Generated scenes under the shadows' filtered read (no ray, the default), side by side in one world, drawn in three fresh
-// worlds, a device each: with the edge test (`VSM_EDGE_PROOF` `'test'`, the engine's), with the sixteen taps alone
+// worlds, a device each: with the edge test (`'test'`, the engine's), with the sixteen taps alone
 // (`'taps'`) and with the test's answers swapped (`'flip'`). Each world frames the scenes in turn, settles, and its
 // suns' and local lights' masks are read back word for word. The test's masks against the taps': every word the same.
 // Against the swapped answers': the pixels whose window the test answered, without a tap.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { keepWorldRuntime } from '../../kit/device/pagesRuntime.ts'
-import { VSM_EDGE_PROOF } from '../../../packages/sdk-browser/src/lighting/shadows/vsm/trace/traceFilteredWgsl.ts'
+import {
+  edgeProofText,
+  type EdgeProof,
+} from '../../../packages/sdk-browser/src/lighting/shadows/vsm/trace/edgeProof.fixture.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
@@ -20,7 +23,6 @@ import { openedDevice } from './perLightShadowPage.ts'
 // The runtime of each world, read for its masks.
 const runtime = keepWorldRuntime()
 
-type Mode = (typeof VSM_EDGE_PROOF)['mode']
 const WIDTH = 400,
   HEIGHT = 225
 
@@ -123,8 +125,13 @@ const CHANNELS = { r32uint: 1, rg32uint: 2, rgba32uint: 4 } as const
 type Masks = { suns: number[]; locals: number[]; channels: number }
 
 /** The masks of every scene, framed in turn and settled, drawn in a fresh world under the switch `mode`. */
-async function masksOf(mode: Mode) {
-  VSM_EDGE_PROOF.mode = mode
+async function masksOf(mode: EdgeProof) {
+  // The shaders the world's device makes take the proof's edge test (`edgeProof.fixture.ts`).
+  const device = GPUDevice.prototype
+  const made = device.createShaderModule
+  device.createShaderModule = function (descriptor) {
+    return made.call(this, { ...descriptor, code: edgeProofText(descriptor.code, mode) })
+  }
   const canvas = document.createElement('canvas')
   canvas.style.cssText = `width:${WIDTH}px;height:${HEIGHT}px;display:block`
   document.body.append(canvas)
@@ -148,8 +155,8 @@ async function masksOf(mode: Mode) {
       light.hemisphere({ color: '#8aa4ff', groundColor: '#3b2c22', intensity: 0.5 }),
     )
     for (const { casters } of Object.values(SCENES)) world.scene.add(...casters())
-    const device = await openedDevice(world)
-    if (!device) throw new Error(`${mode}: no device`)
+    const opened = await openedDevice(world)
+    if (!opened) throw new Error(`${mode}: no device`)
     const masks = {} as Record<SceneName, Masks>
     for (const [scene, { camera }] of Object.entries(SCENES) as [
       SceneName,
@@ -158,7 +165,7 @@ async function masksOf(mode: Mode) {
       world.camera.position.set(...(camera[0] as [number, number, number]))
       world.camera.lookAt(...(camera[1] as [number, number, number]))
       world.camera.updateMatrixWorld(true)
-      const held = await settleBy(device, () => {
+      const held = await settleBy(opened, () => {
         world.render()
         return lastFrameOf(world)
       })
@@ -168,8 +175,8 @@ async function masksOf(mode: Mode) {
       if (!mask) throw new Error(`${scene} (${mode}): no shadow mask`)
       const channels = mask.locals ? CHANNELS[mask.localFormat] : 0
       masks[scene] = {
-        suns: await maskWords(device, mask.suns, 'f32', 1),
-        locals: mask.locals ? await maskWords(device, mask.locals, 'u32', channels) : [],
+        suns: await maskWords(opened, mask.suns, 'f32', 1),
+        locals: mask.locals ? await maskWords(opened, mask.locals, 'u32', channels) : [],
         channels,
       }
     }
@@ -177,7 +184,7 @@ async function masksOf(mode: Mode) {
   } finally {
     world.dispose()
     canvas.remove()
-    VSM_EDGE_PROOF.mode = 'test'
+    device.createShaderModule = made
   }
 }
 

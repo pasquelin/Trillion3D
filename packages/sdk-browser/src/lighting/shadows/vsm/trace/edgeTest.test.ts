@@ -3,40 +3,38 @@
 // taps' own, to the bit, on flat and steep receivers, across page borders and a map's last edge, beside a page a
 // coarser level stands in for or none maps, on a sun's two levels and a local light's map, and after casters moved and
 // the bounds of the pages they redrew were built again. The taps are the program compiled without the test
-// (`VSM_EDGE_PROOF` `'taps'`); the windows the test answered are those the program that swaps its answers (`'flip'`)
+// (`edgeProof.fixture.ts` `'taps'`); the windows the test answered are those the program that swaps its answers (`'flip'`)
 // answers otherwise. Every window the test leaves to the taps is the taps' too: the loop behind the test is theirs.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
 import { mulberry32 } from '../../../../../../math/src/sequence/random.ts'
 import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from '../projection/projectionWgsl.ts'
-import { VSM_EDGE_PROOF } from './traceFilteredWgsl.ts'
+import { edgeProofText, type EdgeProof } from './edgeProof.fixture.ts'
+import { wgslSource } from '../../../../../../math/src/wgsl/source.fixture.ts'
 import { edgeWorld, LAYOUT, LOCAL, receiverOn, SUN } from './edgeWorld.fixture.ts'
 
-type Mode = (typeof VSM_EDGE_PROOF)['mode']
 type Result = { shadowFactor: number; rayCount: number; occluderDistance: number }
 type Reads = {
   vsmSunFiltered(...args: unknown[]): Result
   vsmLocalFiltered(...args: unknown[]): Result
 }
 
-/** The suns' and the local lights' programs compiled under the switch `mode`. */
-function programs(mode: Mode) {
-  VSM_EDGE_PROOF.mode = mode
-  try {
-    return {
-      suns: vsmSunsProjectionWgsl(LAYOUT),
-      locals: vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint'),
-    }
-  } finally {
-    VSM_EDGE_PROOF.mode = 'test'
-  }
+const PROGRAMS = {
+  suns: wgslSource(vsmSunsProjectionWgsl(LAYOUT)),
+  locals: wgslSource(vsmLocalsProjectionWgsl(LAYOUT, 'rg32uint')),
 }
 const MODES = ['test', 'taps', 'flip'] as const
-const CODE = Object.fromEntries(MODES.map((mode) => [mode, programs(mode)])) as Record<
-  Mode,
-  ReturnType<typeof programs>
->
+/** The suns' and the local lights' programs under each switch `mode`. */
+const CODE = Object.fromEntries(
+  MODES.map((mode) => [
+    mode,
+    {
+      suns: edgeProofText(PROGRAMS.suns, mode),
+      locals: edgeProofText(PROGRAMS.locals, mode),
+    },
+  ]),
+) as Record<EdgeProof, typeof PROGRAMS>
 
 /** Receivers' planes: flat, gentle, at the steepest a sun's read carries (`VSM_PCF_STEEPEST`, tan 87° · 0.01). */
 const SLOPES: [number, number][] = [
@@ -63,12 +61,12 @@ function tally(world: ReturnType<typeof edgeWorld>, seed: number, into: Record<n
           .vsmLocalFiltered,
       },
     ]),
-  ) as Record<Mode, { sun: Reads['vsmSunFiltered']; local: Reads['vsmLocalFiltered'] }>
+  ) as Record<EdgeProof, { sun: Reads['vsmSunFiltered']; local: Reads['vsmLocalFiltered'] }>
   for (const map of MAPS)
     for (let k = 0; k < RECEIVERS; k++) {
       const { u, v, z, mip } = receiverOn(world, map, random)
       const shareAlone = random() < 0.7
-      const read = (mode: Mode) =>
+      const read = (mode: EdgeProof) =>
         map === LOCAL
           ? reads[mode].local(
               {
