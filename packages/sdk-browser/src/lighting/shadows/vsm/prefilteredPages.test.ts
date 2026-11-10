@@ -121,11 +121,11 @@ test('the receiver cover’s quarter of the page goes down a mip a hop, and a ch
 })
 
 /** The selection over `pages`, a pool of six: the filtered pages and arguments it lists, the pages to
- *  merge. */
+ *  merge, after the pool's pages those whose edge bounds are built. */
 function selected(pages: { flags: number; mapId: number }[]) {
   const args = new Array<number>(12).fill(0),
     lists = new Array<number>(2 * pages.length).fill(-1),
-    clearArgs = [16, 0, 1, 0],
+    clearArgs = [16, 0, 1, 0, 16, 0, 1, 0],
     toClear: number[] = []
   const select = shaderRun<{ vsmSelectMerges(id: number[]): void }>(SELECT, ['vsmSelectMerges'], {
     ...K,
@@ -167,6 +167,7 @@ test('the selection lists a page held, seen, secondary and of a prefiltered map,
   const at = (list: number) => lists.slice(list * 6, list * 6 + 2)
   assert.deepEqual(at(K.VSM_FILTER_LIST_SEPARABLE), [0, 4])
   assert.deepEqual(at(K.VSM_FILTER_LIST_FILTERABLE), [0, 4])
-  // The pages to merge are the ones they always were: the fifth alone has a static layer drawn.
-  assert.deepEqual([clearArgs[1], toClear], [1, [4]])
+  // The pages to merge are the ones they always were: the fifth alone has a static layer drawn; its edge bounds are built.
+  assert.deepEqual(clearArgs, [16, 1, 1, 0, 16, 1, 1, 0])
+  assert.deepEqual([toClear[0], toClear[6]], [4, 4])
 })
