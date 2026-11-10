@@ -105,9 +105,13 @@ export function unlinkHeld(
   return unlinked
 }
 
-/** `ranks` follow `slot`, each at its link's local matrix; true when one joined it or changed its
- *  local, which alone the next worlds pass composes again (`ComposeState.composed`). A link that
- *  stands as held is skipped: nothing sent, nothing marked, no move told. */
+/** The roots the last `linkRanks` linked anew or at a new local, one list for every call. */
+const linkedAnew: number[] = []
+
+/** `ranks` follow `slot`, each at its link's local matrix. Returns those that joined it or changed
+ *  their local — which alone the next worlds pass composes again (`ComposeState.composed`), each
+ *  one's world version moved —, a list the next call writes over. A link that stands as held is
+ *  skipped: nothing sent, nothing marked, no move told. */
 export function linkRanks(
   rt: WebgpuPagesRuntime,
   state: ComposeState,
@@ -117,16 +121,16 @@ export function linkRanks(
     links,
     whole,
   }: { slot: number; ranks: number[]; links: readonly PlacementLink[]; whole: boolean },
-) {
+): readonly number[] {
   const held = state.ranksOf[slot]
-  let changed = false
+  linkedAnew.length = 0
   for (let k = 0; k < ranks.length; k++) {
     const rank = ranks[k],
       was = state.parentOf[rank],
       local = links[k].local
     if (whole || was !== slot) held.push(rank)
     if (was === slot && sameElements(state.localMats, local, rank * MATRIX_VALUES)) continue
-    changed = true
+    linkedAnew.push(rank)
     // One joining leaves the lists of the slot it left.
     if (was !== slot) {
       slotMoved(state, slot)
@@ -142,5 +146,5 @@ export function linkRanks(
     noteMovedRank(state.composed, rank)
     installComposedWorld(rt, rank)
   }
-  return changed
+  return linkedAnew
 }
