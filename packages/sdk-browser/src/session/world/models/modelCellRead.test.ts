@@ -15,7 +15,7 @@ import { joinWorld } from './modelJoin.fixture.ts'
 import { cellOfPartition, loadModel } from './modelLoad.ts'
 import { answerModelInstances, type ModelInstances } from './modelInstances.ts'
 import { copiedCell } from './modelInstanceCell.ts'
-import { readCell } from './modelCellRead.ts'
+import { copiesRefused, readCell } from './modelCellRead.ts'
 import { readModelCell } from './modelCell.ts'
 
 // As a world's loader says it (`../loader.ts`).
@@ -128,6 +128,31 @@ test('a model never copied reads no cell; its first copies read two files, once 
   await new Promise(setImmediate)
   assert.equal(cellReads(asked).length, 2, 'copies made since read nothing more')
   assert.equal(told.length, 2, 'nor tell their world: no restyle, no resolution for nothing')
+})
+
+// A cell that did not read is asked again by the next copies, as the reference queues a load that
+// failed again at its next request (`FStreamableManager::StreamInternal`): a network error refuses
+// by name the copies that waited on it, never every later copy of the model until a reload (#1286).
+test('a cell that did not read is read again by the next copies', async (t) => {
+  const asked = servedFromDisk(t)
+  const terrain = await loadModel(compiledManifest('mountain-terrain'), {
+    pageCache: createPageCache(),
+  })
+  const disk = globalThis.fetch
+  let down = true
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    if (down && /scene-page-/.test(String(input))) throw new TypeError('Failed to fetch')
+    return disk(input)
+  })
+  object.instances(terrain, { capacity: 2 })
+  await readCell(terrain.record)
+  const why = copiesRefused(terrain.record) ?? ''
+  assert.ok(why.startsWith("source's one cell did not read"), why)
+  down = false
+  object.instances(terrain, { capacity: 2 })
+  await readCell(terrain.record)
+  assert.equal(copiesRefused(terrain.record), undefined, 'read again: its copies drawn')
+  assert.equal(cellReads(asked).length, 2, 'its page and its cell, once each')
 })
 
 test('copies joined before their cell arrived take its rows once it has, grown in place', async (t) => {

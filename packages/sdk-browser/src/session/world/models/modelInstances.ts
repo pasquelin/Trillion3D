@@ -8,19 +8,20 @@ import {
 } from '../../../../../sdk-core/src/world/object/instancePlacements.ts'
 import { modelInstancing } from '../../../../../sdk-core/src/world/object/instances.ts'
 import { LoadedModel, placeRun, type ModelRecord } from './loadedModel.ts'
-import { copiesRefused, readCell } from './modelCellRead.ts'
+import { copiesRefused, readCell, retryCell } from './modelCellRead.ts'
 
 /** Who a refusal names (`invalidInstances`). */
 const OWNER = "A model's instances'"
 
 /** `source`'s record, for instances of `capacity` copies of it: refused by name when the capacity
- *  is no whole number, or when its partition streams it by cells or its one cell did not read
- *  (`copiesRefused`), before anything is made. A model whose one cell is still to read is copied:
- *  its cell's rows join once it has (`readCell`). */
+ *  is no whole number, or when its partition streams it by cells (`copiesRefused`), before anything
+ *  is made. A model whose one cell is still to read, or did not read before, is copied: its cell is
+ *  read, and its rows join once it has (`readCell`, `retryCell`). */
 function sourceRecord(source: LoadedModel, capacity: number): ModelRecord {
   if (!Number.isInteger(capacity) || capacity < 0)
     throw invalidInstances(OWNER, 'capacity is a whole number of copies', { capacity })
   const { record } = source
+  retryCell(record)
   const why = record.scene.partitions.length ? copiesRefused(record) : undefined
   if (why) throw invalidInstances(OWNER, why, { model: record.manifestUrl })
   return record
