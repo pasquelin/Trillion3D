@@ -90,6 +90,12 @@ export type {
   ExposureCurveTangentMode,
   ExposureCurveWeightMode,
 } from '../../sdk-core/src/contracts/exposureCurve.ts'
+export type {
+  FieldInput,
+  FieldName,
+  FieldOwner,
+  FieldValue,
+} from '../../sdk-core/src/world/fields/fieldTypes.ts'
 export {
   geometryPageAddress,
   packedPageAddress,
@@ -104,6 +110,7 @@ export type { HairGroupOption } from '../../sdk-core/src/contracts/hairGroupsOpt
 export type { HardwareBenchmarkResult } from '../../sdk-core/src/runtime/hardwareBenchmark.ts'
 export type { HostImage } from '../../sdk-core/src/contracts/hostImage.ts'
 export type { JoinedObject } from '../../sdk-core/src/runtime/joined.ts'
+export type { KnownName } from '../../sdk-core/src/runtime/byName.ts'
 export type { LightCloudShadowParameters } from '../../sdk-core/src/world/light/lightCloudShadowSettings.ts'
 export type { LightContactShadowParameters } from '../../sdk-core/src/world/light/lightContactShadowSettings.ts'
 export type { LightingChannels } from '../../sdk-core/src/contracts/lightingChannelsAbi.ts'

@@ -18,24 +18,27 @@ import type { CharacterBody } from '../../../../sdk-core/src/collision/character
  */
 export interface CharacterArmSettings {
   /** Character only: metres the camera stands behind the eye, on an arm along the view; 0 (the
-   *  default) is the eye itself, first person. */
+   *  default) is the eye itself, first person. @defaultValue 0 */
   armLength: number
   /** Character only: the camera moved off the arm's end in the arm's frame, `[right, up, back]`
-   *  metres (Unreal's `SocketOffset`): `[0.5, 0, 0]` looks over the right shoulder; none by default. */
+   *  metres (Unreal's `SocketOffset`): `[0.5, 0, 0]` looks over the right shoulder; none by default.
+   *  @defaultValue [0, 0, 0] */
   armOffset: readonly [number, number, number]
   /** Character only: the arm's pitch, radians, negative looking down; `null` (the default) is the
-   *  head's, a number holds it: `-Math.PI / 3` is a top view the head turns about the vertical. */
+   *  head's, a number holds it: `-Math.PI / 3` is a top view the head turns about the vertical.
+   *  @defaultValue null */
   armPitch: number | null
   /** Character only, with physics: whether the arm shortens so that the camera stops short of what
-   *  blocks the camera channel; true by default. */
+   *  blocks the camera channel; true by default. @defaultValue true */
   armCollision: boolean
   /** Character only: radius of the sphere swept along the arm, metres: how far off a wall the
-   *  camera stops; 0.12 by default (Unreal's `ProbeSize`). */
+   *  camera stops; 0.12 by default (Unreal's `ProbeSize`). @defaultValue 0.12 */
   armProbeRadius: number
   /** Character only: how fast the arm's pivot catches up with the eye, per second; 0 (the default)
-   *  follows at once, 10 is Unreal's camera lag. */
+   *  follows at once, 10 is Unreal's camera lag. @defaultValue 0 */
   armLagSpeed: number
-  /** Character only: farthest the pivot lags behind the eye, metres; 0 (the default) holds none. */
+  /** Character only: farthest the pivot lags behind the eye, metres; 0 (the default) holds none.
+   *  @defaultValue 0 */
   armLagMaxDistance: number
 }
 

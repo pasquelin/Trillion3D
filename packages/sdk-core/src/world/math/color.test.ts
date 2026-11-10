@@ -139,3 +139,17 @@ test('CSS spelling aliases survive repeated use and unknown names do not change 
   assert.throws(() => value.setStyle('not-a-css-color'), { message: /not-a-css-color/ })
   assert.deepEqual(value.toArray(), previous)
 })
+
+test('a number that is no whole 0xRRGGBB, or channels that are not finite, are no colour: refused, the colour kept', () => {
+  const kept = new Color(0x336699)
+  const before = kept.toArray()
+  let heard = 0
+  listen(kept, () => void heard++)
+  const refused: unknown[] = [0.5, 1.5, -1, 0x1000000, Number.NaN, Infinity]
+  refused.push([Number.NaN, 0, 0], [0, Infinity, 0], [1, 1], { r: 1, g: Number.NaN, b: 0 })
+  for (const value of refused)
+    assert.throws(() => kept.set(value as never), /is no colour$/, String(value))
+  assert.deepEqual([kept.toArray(), heard], [before, 0])
+  assert.deepEqual(new Color(0).toArray(), [0, 0, 0], 'black, 0, a whole number')
+  assert.deepEqual(new Color([2, 0, 0.5]).toArray(), [2, 0, 0.5], 'linear channels past 1 taken')
+})

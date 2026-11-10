@@ -20,7 +20,7 @@ export function rasterAccessors(families: Families) {
     },
     /** The page's software raster; `undefined` or `null` gives the setting back to the preset. */
     set softwareRaster(option: boolean | null | undefined) {
-      families.raster.set({ softwareRaster: option })
+      families.raster.setOne('softwareRaster', option)
     },
     /** The hardware raster edge in pixels, resolved over the page and the preset. */
     get hardwareRasterEdgePixels(): number {
@@ -29,7 +29,7 @@ export function rasterAccessors(families: Families) {
     /** The page's hardware raster edge; `undefined` or `null` gives the setting back to the
      *  preset. */
     set hardwareRasterEdgePixels(option: number | null | undefined) {
-      families.raster.set({ hardwareRasterEdgePixels: option })
+      families.raster.setOne('hardwareRasterEdgePixels', option)
     },
     /** Whether the software raster's cutout clusters are ordered by depth bucket, resolved over the
      *  page and the preset. */
@@ -38,7 +38,7 @@ export function rasterAccessors(families: Families) {
     },
     /** The page's depth bucketing; `undefined` or `null` gives the setting back to the preset. */
     set depthBucketing(option: boolean | null | undefined) {
-      families.raster.set({ depthBucketing: option })
+      families.raster.setOne('depthBucketing', option)
     },
     /** The depth in metres the buckets start at, resolved over the page and the preset. */
     get depthBucketsMinZ(): number {
@@ -46,7 +46,7 @@ export function rasterAccessors(families: Families) {
     },
     /** The page's first bucket depth; `undefined` or `null` gives the setting back to the preset. */
     set depthBucketsMinZ(option: number | null | undefined) {
-      families.raster.set({ depthBucketsMinZ: option })
+      families.raster.setOne('depthBucketsMinZ', option)
     },
     /** The depth in metres the buckets end at, resolved over the page and the preset. */
     get depthBucketsMaxZ(): number {
@@ -54,7 +54,7 @@ export function rasterAccessors(families: Families) {
     },
     /** The page's last bucket depth; `undefined` or `null` gives the setting back to the preset. */
     set depthBucketsMaxZ(option: number | null | undefined) {
-      families.raster.set({ depthBucketsMaxZ: option })
+      families.raster.setOne('depthBucketsMaxZ', option)
     },
     // Each family by rule: read, its settings resolved over the page and the preset, by field —
     // what a session opens with —; written, the page's settings the options name (`ruledSwitches`).

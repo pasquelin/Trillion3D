@@ -10,6 +10,7 @@ import type { ViewRect, ViewSight } from './views.ts'
 import { families } from '../host/families.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { namedPageFailure } from './pageFailure.ts'
+import type { WorldParts } from './worldParts.ts'
 
 /** What the families that read a world's engine reach it by, without the page holding it: its
  *  session, its last frame, and its wait for what it will draw (`world.awaitPages`). */
@@ -23,6 +24,9 @@ type Access = {
    *  as held (`views.ts`). */
   views?: () => readonly ViewSight[]
   mainRect?: () => ViewRect | undefined
+  /** Its parts (`worldParts.ts`): what the fields family reads and writes a world's settings and
+   *  running physics by name through (`worldPartsOf`). */
+  parts?: WorldParts
 }
 /** What the world holds for every session it opens (`switches.ts`). */
 type Held = { particles: ParticlePool[] }
@@ -108,6 +112,9 @@ export const viewSightsIn = (world: object) => worlds.get(world)?.views?.() ?? N
 
 /** The rectangle of `world`'s canvas its main view is drawn over, as held; none for the whole. */
 export const mainRectIn = (world: object) => worlds.get(world)?.mainRect?.()
+
+/** The parts of `world`, none for anything but a world `createWorld` made. */
+export const worldPartsOf = (world: unknown) => worlds.get(world as object)?.parts
 
 /** The metrics of the last frame `world` drew, null before its first. */
 export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null

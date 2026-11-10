@@ -10,6 +10,7 @@ export type {
   ObjectDefault,
   ObjectDefaultsSchema,
   ObjectDefaultsType,
+  ObjectFieldSchema,
   OpenAiToolDefinition,
   Trillion3dTool,
 } from '../sdk-core/src/llm/types.ts'
@@ -46,5 +47,7 @@ export { RAGDOLL_SCHEMA } from '../sdk-core/src/llm/ragdollSchema.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'
 export { STRUCTURED_FIELDS_SCHEMA } from '../sdk-core/src/llm/structuredFieldsSchema.ts'
 export { TRILLION3D_RUNTIME_TOOLS } from '../sdk-core/src/llm/runtimeToolsSchema.ts'
+export { WORLD_OPTION_PLACES } from '../sdk-core/src/llm/worldOptionPlaces.ts'
+export type { WorldOptionPlace } from '../sdk-core/src/llm/worldOptionPlaces.ts'
 export { WORLD_SETTINGS_SCHEMA } from '../sdk-core/src/llm/worldSettingsSchema.ts'
 export type { WorldSettingSchema } from '../sdk-core/src/llm/worldSettingsSchema.ts'

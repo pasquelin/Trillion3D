@@ -33,6 +33,12 @@ Physics off: nothing fetched. First enable loads module and worker; earlier bodi
 | `water` | `{ level, waves, density, linearDrag, angularDrag, current }` or `null` | `null` | wave out of range: `RangeError` |
 | `stats`, `error` | read only | — | — |
 
+**By name.** `enabled`, `paused`, `timeScale` and `simulationRange` are read and written by name
+too, as a form names them, once the fields are loaded (`const byName = await fields()`):
+`byName.physics.get(world, field)`, `byName.physics.set(world, field, value)`, at the call, through
+the member itself (its `RangeError`, its frame asked); another name or a value of another kind is a
+`TypeError`, a disposed world an `Error`. The last write wins, typed or by name.
+
 **Water.** Bodies under `water` are pushed by the weight of water displaced. Setting or removing
 water wakes every dynamic body. `world.physics.waterSurface`: `height(x, z)`, `point(x, z, out)`,
 `normal(x, z, out)`, `wavesNow()`. **Drawn water**: `sea.waves = world.physics.waterSurface`; `mesh.waves = null`
@@ -80,7 +86,8 @@ centerOfMassOffset, inertiaScale, startAwake }`.
   `wake()`d, at its first making only, and unless launched: made again for a new scale, mass or
   parent, it is awake).
   Out of range: `RangeError` (`bodyInstance.test.ts`). Forms read these structured
-  fields, `damping` and an object's `lightingChannels`, `customDepthStencilWriteMask`,
+  fields, `damping`, a body's `collision` (its profiles, channels, responses and `enabled` names)
+  and `shape` (its kinds), and an object's `lightingChannels`, `customDepthStencilWriteMask`,
   `shadowCapsules` from `STRUCTURED_FIELDS_SCHEMA` (`trillion3d/llm`).
 - **Motion.** `mesh.physics.velocity` (read: last step's; write: launch), `angularVelocity`
   (rad/s, world axes; read: last step's; write: spin, zero stops it). A body is made with the
