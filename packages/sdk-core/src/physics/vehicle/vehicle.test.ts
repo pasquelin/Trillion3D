@@ -46,6 +46,33 @@ test('each kind refuses what it cannot be made of', () => {
   )
 })
 
+test("a gearbox the module cannot run is refused by name, and the module's own is accepted", () => {
+  const { body, wheels } = rig(FOUR)
+  const make =
+    (kind: VehicleKind, list: readonly Object3D[] = wheels, spec: Partial<VehicleSpec> = {}) =>
+    () =>
+      vehicle[kind](body, { wheels: list, ...spec })
+  const refused = (spec: Partial<VehicleSpec>, name: RegExp) =>
+    assert.throws(make('car', wheels, spec), name)
+  refused({ gears: [2, 0] }, /gears above 0/)
+  refused({ gears: [2, Infinity] }, /gears above 0/)
+  refused({ reverse: -2.9 }, /reverse above 0/)
+  refused({ finalDrive: 0 }, /finalDrive above 0/)
+  refused({ clutch: 0 }, /clutch above 0/)
+  refused({ shiftUpRPM: 2000, shiftDownRPM: 2000 }, /shiftDownRPM .* below shiftUpRPM/)
+  refused({ shiftDownRPM: -1 }, /shiftDownRPM/)
+  refused({ switchTime: -0.1 }, /switchTime of 0/)
+  refused({ clutchReleaseTime: NaN }, /clutchReleaseTime of 0/)
+  refused({ switchLatency: -1 }, /switchLatency of 0/)
+  // Jolt's own gearbox: five gears, 0.5 / 0.3 / 0.5 s, 4000 and 2000 rpm; and none at all in a shift.
+  const jolt = { gears: [2.66, 1.78, 1.3, 1, 0.74], shiftUpRPM: 4000, shiftDownRPM: 2000 }
+  assert.doesNotThrow(make('car', wheels, jolt))
+  assert.doesNotThrow(
+    make('car', wheels, { switchTime: 0, clutchReleaseTime: 0, switchLatency: 0 }),
+  )
+  assert.doesNotThrow(make('tracked', undefined, { switchTime: 0.2 }))
+})
+
 test('a tracked vehicle with fewer than two wheels on a side is refused', () => {
   for (const points of [
     [

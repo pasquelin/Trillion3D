@@ -16,6 +16,16 @@ test('every machine is whole: each number set and finite, each list ordered', ()
   assert.ok(Object.isFrozen(VEHICLE_SPECS))
 })
 
+test("every gearbox switches in the physics module's own times, the car keeps its six gears", () => {
+  for (const [kind, spec] of specs)
+    assert.deepEqual(
+      [spec.switchTime, spec.clutchReleaseTime, spec.switchLatency],
+      [0.5, 0.3, 0.5],
+      kind,
+    )
+  assert.deepEqual(VEHICLE_SPECS.car.gears, [2.66, 1.78, 1.3, 1, 0.74, 0.5])
+})
+
 test('the gearboxes shift down below where an upshift lands, and up below the redline', () => {
   for (const [kind, spec] of specs) {
     const steps = spec.gears.slice(1).map((ratio, i) => ratio / spec.gears[i])

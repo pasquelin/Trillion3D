@@ -7,6 +7,9 @@ import { CommandWriter } from '../commands.ts'
 import { vehicle, type VehicleOptions } from './vehicle.ts'
 import { writeVehicle } from './vehicleCommands.ts'
 import { VEHICLE_WORDS, WHEEL_WORDS } from './vehicleLayout.ts'
+
+/** The absolute peak torque's word: the last but the three shift times. */
+const MAX_TORQUE_WORD = VEHICLE_WORDS - 4
 import { FOUR, rig } from './vehicle.fixture.ts'
 
 /** The VEHICLE words of a car on the fixture's four wheels made with `options`, as floats. */
@@ -27,8 +30,8 @@ const sizes = (words: Float32Array) =>
   })
 
 test('maxTorque is the spec’s last word, before the wheels; left out, 0 and the module weighs it', () => {
-  assert.equal(carWords({ maxTorque: 475 })[VEHICLE_WORDS - 1], 475)
-  assert.equal(carWords()[VEHICLE_WORDS - 1], 0)
+  assert.equal(carWords({ maxTorque: 475 })[MAX_TORQUE_WORD], 475)
+  assert.equal(carWords()[MAX_TORQUE_WORD], 0)
 })
 
 test('wheelRadius and wheelWidth size every wheel in place of its bounds', () => {
@@ -71,7 +74,7 @@ test('a size not above 0, and an absolute torque beside a torque per kilogram, a
 test('maxTorque 0 is no drive: the very words of torquePerKg 0', () => {
   const none = carWords({ maxTorque: 0 })
   assert.deepEqual(none, carWords({ torquePerKg: 0 }))
-  assert.equal(none[VEHICLE_WORDS - 1], 0)
+  assert.equal(none[MAX_TORQUE_WORD], 0)
   assert.notDeepEqual(none, carWords(), 'the car drives otherwise')
   assert.throws(
     () => carWords({ maxTorque: 0, torquePerKg: 0.3 }),

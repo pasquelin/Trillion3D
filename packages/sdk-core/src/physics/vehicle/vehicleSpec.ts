@@ -27,6 +27,11 @@ import { DEG2RAD } from '../../../../math/src/constants.ts'
  *   of the redline when the power peaks there (the turbine), since the governor stops the engine
  *   at it; and down below the speed the largest ratio step lands at, less a tenth, so a shift
  *   never hunts back. The module shifts up only while no driven wheel spins.
+ * - SHIFT TIMES, the physics module's own (Jolt's `VehicleTransmissionSettings`): a shift takes
+ *   0.5 s, the clutch then takes 0.3 s to grip and 0.5 s pass before the next shift. The module's
+ *   own default gearbox is five gears, 2.66 to 0.74; the Corvette's sixth, 0.50, is kept on purpose
+ *   (a game wanting five gives `gears`). The module has no final-drive ratio on its gearbox: it
+ *   is the differentials' (`finalDrive`).
  * - CLUTCH, the physics module's default values: 10 for the car, 2 for the motorcycle. A tracked hull has
  *   none: the tracked controller couples its engine to the tracks without reading one.
  * - AN OPTION A KIND NEVER READS is refused on it (`vehicle.ts` IGNORED), never silently dropped:
@@ -82,6 +87,15 @@ export interface VehicleSpec {
   /** The final drive's ratio (a tracked vehicle's sprocket reduction). */ finalDrive: number
   /** The gearbox shifts up past this, rpm. */ shiftUpRPM: number
   /** And down below this, rpm. */ shiftDownRPM: number
+  /** Seconds a shift takes, the engine driving nothing meanwhile (Jolt's `mSwitchTime`).
+   *  @defaultValue 0.5 */
+  switchTime: number
+  /** Seconds the clutch takes to go from open to full grip after a shift (Jolt's
+   *  `mClutchReleaseTime`). @defaultValue 0.3 */
+  clutchReleaseTime: number
+  /** Seconds to wait after the clutch is released before another shift (Jolt's
+   *  `mSwitchLatency`). @defaultValue 0.5 */
+  switchLatency: number
   /** Clutch torque per rad/s of slip, N·m·s; cars and motorcycles only, refused on a tracked
    *  vehicle: its engine drives its tracks without a clutch (the tracked controller). */
   clutch: number
@@ -131,6 +145,9 @@ function shifts(peakPowerRPM: number, maxRPM: number, gears: readonly number[]) 
 }
 
 const COMMON = {
+  switchTime: 0.5,
+  clutchReleaseTime: 0.3,
+  switchLatency: 0.5,
   suspensionDamping: 0.5,
   antiRoll: 1,
   turnRadius: 5.5,

@@ -28,6 +28,7 @@ export function writeVehicle(writer: CommandWriter, id: number, body: number, ve
       ...[...padded(s.gears, MAX_GEARS, 0), s.reverse, s.finalDrive],
       ...[s.suspensionFrequency, s.suspensionDamping, s.suspensionTravel, s.antiRoll],
       ...[maxSteer, s.steerTime, s.brakeGrip, s.trackTurn, s.maxLean, s.maxTorque ?? 0],
+      ...[s.switchTime, s.clutchReleaseTime, s.switchLatency],
       ...wheels,
     ],
   )
