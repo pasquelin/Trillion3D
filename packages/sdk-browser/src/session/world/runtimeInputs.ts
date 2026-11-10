@@ -19,8 +19,11 @@ export type WorldRuntimeInputs = {
   scene: Scene
   camera: () => Camera
   /** The rectangle of the canvas the main view is drawn over (`world.viewport`), none for the
-   *  whole: the shape its camera is drawn at. */
+   *  whole: the shape its camera is drawn at, or the frame of the camera's own (`drawnRect`). */
   viewport: () => ViewRect | undefined
+  /** Before each frame, once the canvas is followed: the main view placed where its picture is
+   *  drawn now (`views.ts`, `follow`). */
+  placeMain?: () => void
   /** The session options of the moment: pools, loop and hooks. */
   options: () => MeasuredWorldOptions
   /** Runs on every new session, before its first frame: diagnostic mode, pools, the switches

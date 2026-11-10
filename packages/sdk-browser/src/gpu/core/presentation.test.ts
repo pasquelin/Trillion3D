@@ -169,3 +169,39 @@ test('the canvas’s own view at a rectangle takes the canvas, clears it and pla
   assert.equal(viewportOf(passes[2]), undefined, 'and draws nothing')
   presenter.dispose()
 })
+
+test('a view placed on the canvas whose camera keeps its own shape fills its frame black, then its picture', async () => {
+  const current = { createView: () => ({}) }
+  const canvas = {
+    width: 64,
+    height: 48,
+    getContext: () => ({ configure() {}, getCurrentTexture: () => current, unconfigure() {} }),
+  } as unknown as HTMLCanvasElement
+  const { device, passes } = fakeDevice()
+  const encoder = device.createCommandEncoder()
+  const presenter = createGpuPresenter(device, canvas)
+  await pipelinesSettled(device)
+  const image = { createView: () => ({}) } as GPUTexture
+  presenter.present(encoder, image, 64, 48)
+  const at = { x: 32, y: 10, width: 32, height: 8 },
+    frame = { x: 32, y: 0, width: 32, height: 28 }
+  await presenter.preparePlaced()
+  assert.equal(presenter.present(encoder, image, 32, 8, at, false, frame), true)
+  const steps = passes[1].commands.flatMap(([name, args]): unknown[] =>
+    name === 'setPipeline'
+      ? [(args[0] as GPURenderPipelineDescriptor).fragment!.entryPoint]
+      : name === 'setScissorRect' || name === 'draw'
+        ? [[name, ...args]]
+        : [],
+  )
+  assert.deepEqual(steps, [
+    'presentBars',
+    ['setScissorRect', 32, 0, 32, 28],
+    ['draw', 3, 1, 0, 0],
+    'presentAt',
+    ['setScissorRect', 32, 10, 32, 8],
+    ['draw', 3, 1, 0, 32 + 10 * 65536],
+  ])
+  assert.equal(passes[1].colors[0]?.loadOp, 'load', 'the rest of the canvas kept')
+  presenter.dispose()
+})

@@ -71,3 +71,32 @@ test('the handles are drawn for the host’s camera alone, and follow another ca
   assert.ok(guides.pack(true, second).corners > 0, 'the host looks through another: drawn there')
   assert.equal(guides.pack(true, first).corners, 0, 'and no more through the first')
 })
+
+test('a camera that keeps its own shape is picked in its picture, and a pointer on its bars is left alone', () => {
+  // A 2 : 1 picture inside the 400 px square: 400 × 200 pixels from y = 100, 21.45 pixels a unit.
+  const wide = viewRig()
+  wide.first.aspect = 2
+  wide.first.constrainAspectRatio = true
+  const lifted = object.mesh(geometry.box(1, 1, 1))
+  lifted.position.set(0, 1.5, 0)
+  wide.gizmo.attach(lifted)
+  hover(wide.surface, 232, 168)
+  assert.equal(colourOf(wide.xArrow()), 0xffff00, 'its shaft at (1.5, 1.5), read in the picture')
+  hover(wide.surface, 20, 120)
+  assert.equal(colourOf(wide.xArrow()), 0xff0000)
+  // Four pixels above the shaft, two off its side in a picture half the canvas high: taken within
+  // the five pixels the pick reads around the pointer, measured in the picture.
+  hover(wide.surface, 232, 164)
+  assert.equal(colourOf(wide.xArrow()), 0xffff00, 'a few pixels off: taken')
+  // A 1 : 2 picture: 200 × 400 pixels from x = 100, the x shaft at x = 2.6 under the right bar.
+  const narrow = viewRig()
+  narrow.first.aspect = 0.5
+  narrow.first.constrainAspectRatio = true
+  const box = object.mesh(geometry.box(1, 1, 1))
+  box.position.set(1, 0, 0)
+  narrow.gizmo.attach(box)
+  hover(narrow.surface, 286, 200)
+  assert.equal(colourOf(narrow.xArrow()), 0xffff00, 'in the picture: lit')
+  hover(narrow.surface, 312, 200)
+  assert.equal(colourOf(narrow.xArrow()), 0xff0000, 'on the bar: nothing lit')
+})

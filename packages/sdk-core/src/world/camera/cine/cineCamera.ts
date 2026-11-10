@@ -15,9 +15,10 @@ import {
   type FocusMethod,
 } from './lensFields.ts'
 
-/** What `camera.cine` accepts: the lens fields, the focus method, the pass, the near and far planes. */
+/** What `camera.cine` accepts: the lens fields, the focus method, the pass, the near and far planes,
+ *  and whether the picture keeps the film's shape (on by default, `Camera.constrainAspectRatio`). */
 export type CineCameraOptions = Partial<Record<CineLensField, number>> &
-  Pick<CameraParameters, 'near' | 'far'> & {
+  Pick<CameraParameters, 'near' | 'far' | 'constrainAspectRatio'> & {
     /** What the camera hands its pass; `'manual'` by default. */
     focusMethod?: FocusMethod
     /** The depth of field pass the lens drives; `null`, the default, drives none. */
@@ -43,8 +44,11 @@ function checked(field: CineLensField, value: unknown) {
  * A perspective camera with a lens and a film (Unreal's Cine Camera). A write of any field clamps
  * the current focal length and aperture to the lens' limits and the focus to its nearest, as
  * Unreal's `RecalcDerivedData`, then sets the field of view and hands the pass its lens. A write of
- * `fov` sets the focal length that gives it. Without a constrained aspect ratio, the picture's
- * height is the film's: a wider canvas shows more at the sides.
+ * `fov` sets the focal length that gives it. Its `aspect` is the film's shape, as Unreal's
+ * `RecalcDerivedData` sets it: the crop's where it names one, else the film's width, desqueezed,
+ * over its height; and the picture keeps that shape by default (`constrainAspectRatio`, on, as
+ * Unreal's cine camera has it), black bars around it. Off, the picture's height is the film's: a
+ * wider canvas shows more at the sides.
  */
 export class CineCamera extends Camera {
   /** Always `true`: tells a cine camera apart from any other camera. */
@@ -80,7 +84,11 @@ export class CineCamera extends Camera {
   #focusMethod: FocusMethod = 'manual'
   #depthOfField: DepthOfField | null = null
   constructor(options: CineCameraOptions = {}) {
-    super('perspective', { near: options.near, far: options.far })
+    super('perspective', {
+      near: options.near,
+      far: options.far,
+      constrainAspectRatio: options.constrainAspectRatio ?? true,
+    })
     for (const field of FIELDS)
       this.#lens[field] = checked(field, options[field] ?? CINE_CAMERA_FIELDS[field].default)
     this.#focusMethod = focusMethodOf(options.focusMethod ?? 'manual')
@@ -120,7 +128,13 @@ export class CineCamera extends Camera {
     this.#lens[field] = checked(field, value)
     this.#apply()
   }
-  /** The limits held, the field of view set, the pass handed the lens. */
+  /** The film's shape seen through the lens: the crop's where it names one, else the film's width,
+   *  desqueezed, over its height (Unreal's `AspectRatio`). */
+  get croppedAspectRatio() {
+    const { sensorWidth, sensorHeight, squeezeFactor, cropAspectRatio } = this.#lens
+    return cropAspectRatio > 0 ? cropAspectRatio : (sensorWidth * squeezeFactor) / sensorHeight
+  }
+  /** The limits held, the field of view and the shape set, the pass handed the lens. */
   #apply() {
     const lens = this.#lens
     lens.maxFocalLength = Math.max(lens.minFocalLength, lens.maxFocalLength)
@@ -128,9 +142,11 @@ export class CineCamera extends Camera {
     lens.focalLength = clamp(lens.focalLength, lens.minFocalLength, lens.maxFocalLength)
     lens.aperture = clamp(lens.aperture, lens.minFStop, lens.maxFStop)
     lens.focusDistance = Math.max(lens.focusDistance, lens.minimumFocusDistance / 1000)
-    const fov = 2 * Math.atan(this.croppedSensorHeight / (2 * lens.focalLength)) * RAD2DEG
-    if (this._optics.fov !== fov) {
+    const fov = 2 * Math.atan(this.croppedSensorHeight / (2 * lens.focalLength)) * RAD2DEG,
+      aspect = this.croppedAspectRatio
+    if (this._optics.fov !== fov || this._optics.aspect !== aspect) {
       this._optics.fov = fov
+      this._optics.aspect = aspect
       this.updateProjectionMatrix()
     }
     this.#handPass()
