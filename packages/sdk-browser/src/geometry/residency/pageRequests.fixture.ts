@@ -34,16 +34,14 @@ const PLACED = [0, 1, 0, 0, 1]
  *  coarsest level's apart — pages no group replaces —: the first primitive's, the cover, with the
  *  second's first, so the lifts skip that streaming page and its page is reached through the group
  *  that output it alone; the second's others each alone, so one request names two streaming pages.
- *  With `loops`, every seventh leaf among coarse pages, so a streaming page then depends on one that
- *  depends on it. */
-function unitOf(k: number, level: number, rank: number, top: number, loops: boolean) {
+ *  Every seventh leaf among coarse pages, so a streaming page depends on one that depends on it: the
+ *  lifts' loop, where their order decides a priority. */
+function unitOf(k: number, level: number, rank: number, top: number) {
   if (level === top) return k === 0 || rank === 0 ? 'top' : `s${k}/top${rank}`
-  return `s${k}/${loops && level === 0 && rank % 7 === 0 ? 1 : Math.floor(rank / 5)}`
+  return `s${k}/${level === 0 && rank % 7 === 0 ? 1 : Math.floor(rank / 5)}`
 }
 
-/** `loops`: some leaves filed among coarse pages, so the streaming pages' parents loop — where the
- *  lifts' order decides a priority; without, every streaming page depends on earlier ones alone. */
-export function requestWorld({ loops = true } = {}) {
+export function requestWorld() {
   const dags = [ruleDag(64), ruleDag(40)]
   const top = dags.map((dag) => Math.max(...dag.pages.map((page) => page.level)))
   const records = dags.map((dag, k) =>
@@ -53,7 +51,7 @@ export function requestWorld({ loops = true } = {}) {
           ...page,
           // The second primitive's last leaf wears no surface: a record with no page.
           url: k === 1 && rank === dag.pages.length - 1 ? '' : `p${k}/${page.url}`,
-          streamUrl: unitOf(k, page.level, rank, top[k], loops),
+          streamUrl: unitOf(k, page.level, rank, top[k]),
         }) as unknown as PageRec,
     ),
   )
