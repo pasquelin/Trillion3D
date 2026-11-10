@@ -16,7 +16,7 @@ import { materialRecordsSent } from '../../materials/table/materialRecordsSent.f
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { graphCompiles } from '../../materials/graph/compileOnce.ts'
 import { heldMaterialCopy } from '../../../../sdk-core/src/world/material/materialInstance.ts'
-import { SIDE, failures, pages, picture, sent, world } from './sharedPages.fixture.ts'
+import { SIDE, failures, openWorld, pages, picture, sent, world } from './sharedPages.fixture.ts'
 import { camera } from '../backend/testScenes.fixture.ts'
 
 test('one texture worn in two worlds is sent once, its pages one set both read', async () => {
@@ -188,4 +188,30 @@ test('worlds on two devices hold the texture twice, said by name', async () => {
   assert.ok(sent(page) >= SIDE * SIDE * 4, 'each device holds its own copy')
   await a.close()
   await b.close()
+})
+
+// Two worlds preparing at once on one device, before either holds pages there: the second waits for
+// the pages the first opens and sits on them (#1286). Where the pages were shared only once granted,
+// both opened their own: two atlases, the picture sent twice.
+test('two worlds opening at once share one set of pages, the picture sent once', async () => {
+  installGpuGlobals()
+  const alone = fakeDevice(BACKEND)
+  const one = await world(alone, G.basicSurface({ color: 0xffffff, map: picture() }))
+  await one.draw()
+  const sentByOne = sent(alone)
+  await one.close()
+  const gpu = fakeDevice(BACKEND)
+  const map = picture()
+  const [a, b] = [0, 1].map(() => openWorld(gpu, G.basicSurface({ color: 0xffffff, map })))
+  await Promise.all([a.backend.prepare(), b.backend.prepare()])
+  await a.draw()
+  await b.draw()
+  // Compared, never inspected: an atlas printed whole is no failure message.
+  assert.ok(b.rt.vis.textures!.color === a.rt.vis.textures!.color, 'one atlas')
+  assert.equal(b.slot(map), a.slot(map), 'one slot')
+  assert.equal(sent(gpu), sentByOne, 'the picture sent once')
+  assert.equal(failures(a) + failures(b), 0)
+  await a.close()
+  await b.close()
+  assert.equal(pages(gpu).length, 0, 'the last world gone, every page given back')
 })
