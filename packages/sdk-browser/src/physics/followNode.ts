@@ -11,7 +11,7 @@ import { followMove } from './nodePose.ts'
  * The page moved or hid `node`: THE ONE WALK every body under it follows by. A page's body follows
  * by the one rescale rule (`followBody`): placed where the page put it — a kinematic one driven
  * there over a step, any other teleported, a soft one with its vertices and its simulation kept
- * —, hidden, no pose; off the scale it was made at, made again at the new one (`bodies.remake`,
+ * —, hidden, its flags sent again (`flagsOf`); off the scale it was made at, made again at the new one (`bodies.remake`,
  * a refusal handed to `failed`). A compiled model met on the way carries its tiles and declared
  * bodies (`tiles.moved`, `followModel`), and each compiled node a body moves is put where it now
  * stands (`followMove`).

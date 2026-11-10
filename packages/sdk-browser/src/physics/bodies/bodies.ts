@@ -14,7 +14,8 @@ import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
 import { createBodySlots, type SlotOwner } from './bodySlots.ts'
 
-/** A body's flag bits as its settings ask; a hidden mesh sends no pose. */
+/** A body's flag bits as its settings ask; a hidden mesh's decorative body is out of view, its
+ *  soft body sends no vertices (its rigid body moves for game code as any other). */
 export function flagsOf(mesh: Pick<Bodied, 'physics' | 'visible'>) {
   const p = mesh.physics
   return (

@@ -29,8 +29,9 @@ async function dropBox(jolt: Module, seen: boolean) {
   for (let step = 0; step < 600; step++) {
     const count = jolt.step(null, 1 / 60)
     const words = jolt.poses(count)
-    assert.ok(seen || count === 0 || words[0] & ASLEEP_BIT, 'a body out of view sends no pose')
-    if (count && words[0] & ASLEEP_BIT) {
+    // Seen or not, as Unreal writes every awake body's transform to its component (`report.cpp`).
+    assert.equal(count, 1, `step ${step}: the falling box sends its pose`)
+    if (words[0] & ASLEEP_BIT) {
       const y = new Float32Array(words.buffer, words.byteOffset, POSE_WORDS)[2]
       assert.ok(Math.abs(y - 0.5) < 0.05, `rests on the floor, y = ${y}`)
       assert.equal(jolt.step(null, 1 / 60), 0)
@@ -46,11 +47,11 @@ test('the committed module drops a box on a floor, then sends no pose once it sl
   assert.ok((await dropBox(jolt, true)) > 0, 'the box falls asleep')
 })
 
-test('the threaded module steps on its pool, and a body asleep out of view says so', async () => {
+test('the threaded module steps on its pool, and a body out of view sends its pose, asleep at last', async () => {
   const { jolt, threads, close } = await startThreaded(3)
   try {
     assert.equal(threads.length, 2, 'two pool threads beside the stepping one')
-    assert.ok((await dropBox(jolt, false)) > 0, 'the asleep record comes, out of view')
+    assert.ok((await dropBox(jolt, false)) > 0, 'out of view, its poses come, then it sleeps')
   } finally {
     await close()
   }

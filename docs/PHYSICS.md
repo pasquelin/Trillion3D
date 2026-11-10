@@ -375,7 +375,9 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
 
 ## Stillness, distance and view
 
-Beyond `world.physics.simulationRange` a body freezes until it returns. Out of view: keeps falling.
+Beyond `world.physics.simulationRange` a body freezes until it returns, its pose sent once where it
+stopped. Out of view or hidden it keeps falling, its pose and velocity read every frame as in view,
+as Unreal moves every simulated body's component (`unseenBodies.test.ts`).
 `decorative` bodies meet static world only, simulate only in range and view, leave once asleep (set
 `physics` again to resume), joints broken (`j.broken`, `'break'`).
 
