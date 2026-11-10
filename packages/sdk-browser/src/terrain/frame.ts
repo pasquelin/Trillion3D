@@ -65,9 +65,29 @@ export function unload(state: TerrainState, held: HeldComponent) {
 const box = new Float64Array(6),
   point = new Float64Array(3)
 
+/** Whether the streaming sources moved since the last frame — one came, went or stepped —, each
+ *  written into `state.sources` after the eye's: O(sources), nothing allocated but a longer list
+ *  when more come. */
+function sourcesMoved(state: TerrainState, extra: readonly Vector3[]) {
+  const count = 1 + extra.length
+  let moved = count !== state.sourceCount
+  if (state.sources.length < 2 * count) state.sources = new Float64Array(2 * count)
+  state.sourceCount = count
+  const { sources, eye } = state
+  sources[0] = eye[0]
+  sources[1] = eye[2]
+  for (let s = 0, o = 2; s < extra.length; s++, o += 2) {
+    toLocal(extra[s].x, extra[s].y, extra[s].z, point, 0)
+    if (sources[o] !== point[0] || sources[o + 1] !== point[2]) moved = true
+    sources[o] = point[0]
+    sources[o + 1] = point[2]
+  }
+  return moved
+}
+
 /** Loads and lets go of components by the sources (`streaming.ts`): every present one with an
  *  infinite range. */
-function stream(state: TerrainState, sources: number) {
+function stream(state: TerrainState) {
   const { grid, present } = state.data
   const { quad, grain } = grid
   for (let z = 0, rank = 0; z < grid.componentsZ; z++)
@@ -79,7 +99,7 @@ function stream(state: TerrainState, sources: number) {
       box[5] = box[2] + grain * quad
       const wanted =
         present[rank] === 1 &&
-        holdsAt(held?.box ?? box, 0, state.sources, sources, state.loadingRange, !!held)
+        holdsAt(held?.box ?? box, 0, state.sources, state.sourceCount, state.loadingRange, !!held)
       if (wanted && !held) load(state, x, z, rank)
       else if (!wanted && held) unload(state, held)
     }
@@ -104,26 +124,20 @@ function chooseLevels(state: TerrainState, view: TerrainView) {
 }
 
 /**
- * A terrain's frame: the main view's eye brought into its frame; while neither it nor anything
- * written moved since the last frame, nothing is done (O(1), nothing allocated). Else the
- * components are streamed by `extra` sources and the eye, their levels chosen, their sides drawn
- * again where a level moved: O(components), nothing allocated but what a load makes.
+ * A terrain's frame: the main view's eye and the `extra` streaming sources brought into its frame;
+ * while none of them nor anything written moved since the last frame, nothing is done
+ * (O(sources), nothing allocated). Else the components are streamed by the sources, their levels
+ * chosen, their sides drawn again where a level moved: O(components), nothing allocated but what a
+ * load makes.
  */
 export function terrainFrame(state: TerrainState, view: TerrainView, extra: readonly Vector3[]) {
   state.root.updateWorldMatrix(true, false)
   inverse.copy(state.root.matrixWorld).invert()
   toLocal(view.eye[0], view.eye[1], view.eye[2], state.eye, 0)
-  if (!viewMoved(state, view) && !state.pending) return
-  const count = 1 + extra.length
-  if (state.sources.length < 2 * count) state.sources = new Float64Array(2 * count)
-  state.sources[0] = state.eye[0]
-  state.sources[1] = state.eye[2]
-  for (let s = 0; s < extra.length; s++) {
-    toLocal(extra[s].x, extra[s].y, extra[s].z, point, 0)
-    state.sources[2 * s + 2] = point[0]
-    state.sources[2 * s + 3] = point[2]
-  }
-  stream(state, count)
+  const looked = viewMoved(state, view),
+    sourced = sourcesMoved(state, extra)
+  if (!looked && !sourced && !state.pending) return
+  stream(state)
   state.pending = false
   chooseLevels(state, view)
   drawEdges(state)
