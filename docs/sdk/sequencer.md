@@ -63,10 +63,13 @@ engine cannot play is refused when the sequence is made (`INVALID_SEQUENCE`, nam
 The world under whose scene `root` hangs moves a playing sequence by its own frame's seconds, on its
 fixed step where it has one, before its clips advance, so an animation track's pose is drawn in the
 same frame; a page leading its own loop calls `sequence.update(seconds)`. `play()`, `playReverse()`,
-`pause()` and `stop()` (the head back at its start, every track completed) drive it; `seek(time)`
-writes a frame and tells no event, `playTo(time)` tells each event it passes. `playRate`,
-`loopCount` (−1 forever) and `pauseAtEnd` are Unreal's playback settings; `onEvent`, `onLoop` and
-`onFinished` hear it. A paused sequence evaluates nothing.
+`pause()` and `stop()` (the head back at its start, every track completed, the last first) drive
+it; `seek(time)` writes a frame and tells no event, `playTo(time)` tells each event it passes. Each
+of them but a pause asks its world a frame, which draws on demand. An event on the head where
+playing starts is told when the head is new there — the first play, after a seek, a stop or a
+rewind from an end, as Unreal's position reset by a jump —, not on from a pause or a `playTo`,
+which told it already. `playRate`, `loopCount` (−1 forever) and `pauseAtEnd` are Unreal's playback
+settings; `onEvent`, `onLoop` and `onFinished` hear it. A paused sequence evaluates nothing.
 
 A frame reads each channel from the key it last stood at and allocates nothing of its own (what a
 write reaches — a node's transform tree, an `Euler`'s angles — costs what it costs any page write):

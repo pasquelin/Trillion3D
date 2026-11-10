@@ -25,7 +25,8 @@ type Parts = {
 
 /**
  * What a world's scene tells its runtime: a pose moved (the row is written before the next
- * frame, the lights again when one it holds moved), a parent's children changed, a mesh's
+ * frame, the lights again when one it holds moved), a frame asked with nothing moved yet (a
+ * sequence's play or jump, no row written), a parent's children changed, a mesh's
  * geometry or material was written (both resolved again, off the frame), or only the values of
  * its material's graph (written in place, the next frame drawing them). A background change is
  * no change of structure: a frame is asked, which writes it (`background.ts`); a sky word is
@@ -42,6 +43,7 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
       if (lights.held && lights.holds(node)) parts.relight()
       else parts.invalidate()
     },
+    frame: () => parts.invalidate(),
     posed(nodes: readonly Object3D[]) {
       let relight = false
       for (const node of nodes) {

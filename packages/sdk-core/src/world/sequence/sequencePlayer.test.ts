@@ -142,3 +142,33 @@ test('a world moves only the playing sequences under its scene, and pauses one w
   there.dispose()
   assert.ok(!playingSequences.has(here) && !playingSequences.has(there), 'stopped, both left')
 })
+
+test('a sequence asks its world a frame as it plays, plays to, jumps or stops; its frames ask none', () => {
+  const root = new Object3D()
+  let asked = 0
+  root._link = { frame: () => asked++ } as unknown as typeof root._link
+  const sequence = createSequence(root, { end: 2, tracks: [ramp(counted())] })
+  sequence.play()
+  assert.equal(asked, 1, 'a play: an idle world draws on demand')
+  sequence.update(0.5)
+  assert.equal(asked, 1, 'a frame of its own asks none: its return asks the next')
+  sequence.pause()
+  sequence.playReverse()
+  assert.equal(asked, 2, 'a play backwards')
+  sequence.pause()
+  sequence.playTo(1.5)
+  assert.equal(asked, 3, 'a play to')
+  sequence.seek(0.25)
+  assert.equal(asked, 4, 'a scrub')
+  sequence.stop()
+  assert.equal(asked, 5, 'a stop, whose completion gives back what it found')
+})
+
+test('two tracks on one property give back what the first found, released last', () => {
+  const target = counted(-7)
+  const sequence = sequenceOf(2, [ramp(target), { ...ramp(target), channel: linear([0, 1]) }])
+  sequence.seek(1)
+  assert.equal(target.x, 1, 'the later track writes over the earlier')
+  sequence.stop()
+  assert.equal(target.x, -7, 'the earlier track, released last, gives back what was found')
+})

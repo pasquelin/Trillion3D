@@ -3,6 +3,9 @@ import type { Object3D } from './object3d.ts'
 /** What a node reports to the world it hangs in: a pose moved, the tree changed, a content changed. */
 export interface SceneLink {
   /** A node moved. */ pose(node: Object3D): void
+  /** A frame is asked and nothing moved yet: what a sequence asks as its head starts or jumps, the
+   *  writes of its tracks telling what they move. A link without it draws none for it. */
+  frame?(): void
   /** Many nodes moved at once, written straight into their tree (the physics' bodies): told once. */
   posed(nodes: readonly Object3D[]): void
   /** A node gained or lost children. */ structure(node: Object3D): void
