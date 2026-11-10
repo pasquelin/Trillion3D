@@ -40,11 +40,15 @@ function row(
   const rule = maker.rules?.find((rules) => rules[field])?.[field]
   const format =
     value instanceof Color ? (rule?.kind === 'vector' && rule.format) || 'color' : undefined
+  const where = `${type}${kind ? ` of kind ${kind}` : ''}.${field}`
+  const fallback = json(value, where)
+  const resolved = fallback === null ? maker.resolve?.(object, field) : undefined
   return {
     type,
     ...(kind === undefined ? {} : { kind }),
     field,
-    default: json(value, `${type}${kind ? ` of kind ${kind}` : ''}.${field}`),
+    default: fallback,
+    ...(resolved === undefined ? {} : { resolved: json(resolved, `${where} resolved`) }),
     ...(format ? { format } : {}),
   }
 }
@@ -105,7 +109,8 @@ import type { ObjectDefaultsSchema } from './types.ts'
  * a kind is the plain kind's (\`types\`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's \`ior\`) are rows of that kind alone. A colour is
  * its linear \`[r, g, b]\` (\`format\`); \`null\` is a field the fresh object leaves unset, whose
- * value the engine derives as its description says.
+ * value the engine derives as its description says, and \`resolved\` is that value where the fresh
+ * object alone determines it, read off the function the engine resolves it with.
  */
 export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = ${table}
 `

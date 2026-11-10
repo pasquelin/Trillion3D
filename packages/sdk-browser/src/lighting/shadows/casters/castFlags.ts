@@ -57,6 +57,20 @@ const markFlagsOf = (root: CastRoot | undefined, resting: boolean) => {
   )
 }
 
+/** Whether a root is often moving: its object says so (`mobility` `'movable'`), a deformation moves it
+ *  unless its object says it is not, or `wpoMoves`. */
+const oftenMoving = (root: CastRoot | undefined, wpoMoves: boolean) => {
+  const mark = root?.mark ?? 0
+  const deforms = !!root?.deformation && (mark & IMMOVABLE_ROOT) === 0
+  return (mark & MOVABLE_ROOT) !== 0 || deforms || wpoMoves
+}
+
+/** The mobility an object that names none (`mobility` `undefined`) has, as the shadows' words decide
+ *  it (`castFlagsOf`): `'movable'` when a deformation moves its root or a surface of it wears an offset
+ *  that moves it (`wpoMoves`), else `'static'`. */
+export const resolvedMobility = (root?: CastRoot, wpoMoves = false) =>
+  oftenMoving(root, wpoMoves) ? 'movable' : 'static'
+
 /** A root's casting bits as the mobility word holds them: casts no shadow (a root the cut no longer
  *  holds, a parked one, or one whose mark says so), whether its
  *  transform never invalidates its cached shadows, whether a deformation moves its vertices, whether
@@ -75,8 +89,6 @@ export const castFlagsOf = (
   resting = false,
   wpoMoves = false,
 ) => {
-  const mark = root?.mark ?? 0
-  const deforms = !!root?.deformation && (mark & IMMOVABLE_ROOT) === 0
-  const often = (mark & MOVABLE_ROOT) !== 0 || deforms || wpoMoves
+  const often = oftenMoving(root, wpoMoves)
   return offsetFlagsOf(offsets) | (often ? MOBILITY_OFTEN_MOVING : 0) | markFlagsOf(root, resting)
 }

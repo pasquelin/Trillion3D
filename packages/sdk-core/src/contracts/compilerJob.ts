@@ -233,8 +233,8 @@ export interface CompilerEvent {
    *  one under which it is passed over (0.000001), the fewest vertices of a part (8), whether a
    *  vertex counts for its `'dominant'` bone or `'any'` weighting it, whether every bone makes a
    *  part (`false`), the share of a part's vertices its radius reaches (0.9) and the kilograms of
-   *  a body 1.8 m tall (75) (`resolveRagdoll`). @defaultValue none: every default, the cache key
-   *  unchanged */
+   *  a body 1.8 m tall (75) (`resolveRagdoll`); left out, the
+   *  model has none and the cache key is unchanged. */
   ragdoll?: RagdollOption
   /** Stops the job when aborted. */ signal?: AbortSignal
   /** Called on each event. */
