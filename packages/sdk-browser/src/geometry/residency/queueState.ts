@@ -164,6 +164,7 @@ function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitPar
       covers: sets.covers,
       coverHolders: sets.coverHolders,
       followCover: sets.followCover,
+      keyCount: () => tracking.keyCount,
       closure: o.closure,
       roots: o.roots,
       placement: o.placement,

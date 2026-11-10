@@ -171,7 +171,7 @@ export function start(s: QueueState, cache: GpuPageCache, victim: () => Victim |
   const chosen = highest(s, s.limits.maxPendingPages - s.pending.length)
   const room = roomLeft(s, cache)
   for (const at of chosen) {
-    const unit = requests.keys[at],
+    const unit = requests.rankedKeys[at],
       page: PageRec = requests.recordAt(at)
     const seat = seatOf(s, cache, unit, room, victim)
     if (seat === 'short') continue
@@ -202,10 +202,13 @@ function highest(s: QueueState, room: number) {
   let candidates = 0
   for (let at = 0; at < count; at++) if (missing(keys[at])) candidates++
   if (room > 0 && candidates > 0) {
+    // Every missing requested page is among those the walk noted, in the order first noted.
     requests.prioritize(missing)
-    const ranks = (s.priority.ranks = resized(s.priority.ranks, count))
-    for (let at = 0; at < count; at++) {
-      const unit = keys[at]
+    const ranked = requests.rankedKeys,
+      noted = requests.rankedCount,
+      ranks = (s.priority.ranks = resized(s.priority.ranks, noted))
+    for (let at = 0; at < noted; at++) {
+      const unit = ranked[at]
       if (!missing(unit)) continue
       ranks[at] = requests.priorityOf(unit)
       heap.push(at)
