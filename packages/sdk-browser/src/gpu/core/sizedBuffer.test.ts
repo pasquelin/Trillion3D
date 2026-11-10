@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { destroyRetired } from './frameRetire.ts'
-import { sizedBuffer } from './sizedBuffer.ts'
+import { grownBufferSize, sizedBuffer } from './sizedBuffer.ts'
 
 const USAGE = 0x80
 
@@ -20,6 +20,17 @@ test('a buffer outgrown is retired, freed once the frame is submitted', () => {
   assert.ok(!destroyed.includes(held), 'not destroyed at the growth: the image may name it')
   destroyRetired(device)
   assert.ok(destroyed.includes(held), 'destroyed after the frame’s submit')
+})
+
+test('a growth is held to the device’s largest buffer, never under what it must hold', () => {
+  const { device } = fakeDevice({ limits: { maxBufferSize: 100 } })
+  const held = sizedBuffer(device, undefined, 64, USAGE, 'Trillion3D sized')
+  assert.equal(sizedBuffer(device, held, 65, USAGE, 'Trillion3D sized').size, 100, 'not 128')
+  assert.equal(
+    grownBufferSize(device, 100, 120),
+    120,
+    'past it, the bytes asked: refused by the device',
+  )
 })
 
 test('a maker is asked first: its refusal keeps the held buffer, its buffer replaces it', () => {

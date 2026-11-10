@@ -1,3 +1,6 @@
+import { saturate } from '../scalar/reals.ts'
+import { length2 } from '../vector/vector.ts'
+
 /** The distance from the point `(px, py)` to the segment from `(ax, ay)` to `(bx, by)`, in the
  *  plane: to its nearest point, an end where the point lies past it. */
 export function segmentDistance2(
@@ -11,8 +14,8 @@ export function segmentDistance2(
   const dx = bx - ax,
     dy = by - ay
   const length = dx * dx + dy * dy
-  const t = length > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / length)) : 0
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy)
+  const t = length > 0 ? saturate(((px - ax) * dx + (py - ay) * dy) / length) : 0
+  return length2(px - ax - t * dx, py - ay - t * dy)
 }
 
 /** The distance from the point `(px, py)` to the triangle of corners `v[at…at + 5]` (three pairs),
