@@ -83,12 +83,12 @@ pub(crate) fn fallback_meshes(published: &Value) -> impl Iterator<Item = u64> + 
 /// (its binary `bin`), whose objects' settings `objects` name the nodes they stream; its nodes
 /// (`table`) and `roots`, which `split` places in the core and its cells when it makes any, with
 /// the skins and animations renumbered to the core's; the slots of the mesh pages (`by_mesh`) the
-/// core's nodes draw, its `textures` and its surfaces (`surface_tables`).
+/// core's nodes draw, its `textures`, its surfaces (`surface_tables`) and its `ragdoll`.
 pub(super) fn write_tables(
     (g, bin, published, objects): (&Value, &[u8], &Value, &crate::ObjectSettings),
     (by_mesh, directory): (&partition::pages::MeshSlots, &Path),
     (split, table, roots): (Option<partition::Partitioned>, Vec<Value>, Vec<usize>),
-    (textures, surfaces): (Vec<Value>, (Materials, Value, Vec<usize>)),
+    (textures, surfaces, ragdoll): (Vec<Value>, (Materials, Value, Vec<usize>), Value),
     (events, started): (&impl Fn(Value), Instant),
 ) -> Result<Product> {
     let (surfaces, document, hlod_materials) = surfaces;
@@ -121,6 +121,7 @@ pub(super) fn write_tables(
         "textures": textures,
         "document": document,
         "hlodMaterials": hlod_materials,
+        "ragdoll": ragdoll,
     });
     let written = product(directory, SCENE_TABLES_FILE, &serde_json::to_vec(&tables)?)?;
     let mut told = json!({"phase":"tables","completed":1,"total":1,"ms":shared_math::elapsed_ms(started),"counts":counts});

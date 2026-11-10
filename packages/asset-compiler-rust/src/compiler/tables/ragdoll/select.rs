@@ -1,0 +1,207 @@
+//! The bones that make a part, and the vertices each part holds — Unreal's
+//! `CreateFromSkeletalMeshInternal`: a bone too small joins its parent, from the leaves up; a bone
+//! too small to join is passed over; a body of several roots is held by the bone above them all;
+//! when no bone is large enough, the merge is tried again at 1 cm.
+//! Before it, a bone whose name says it is no part of a ragdoll (a finger, a toe, the jaw, a
+//! clavicle, a helper) gives its vertices to its parent; after it, a part named as its parent part
+//! is (a twist bone, a second neck bone) joins that part.
+use super::names::{read, role_in, Kind, Named, Role};
+use super::skinned::Bone;
+use crate::compiler::args::RagdollSettings;
+use trillion3d_math::vector::vecn::length;
+
+/// One part of the ragdoll: its bone, its parent part — by its rank among the parts, always before
+/// it —, the vertices it holds, in the model, and what its name says of it.
+pub(super) struct Part {
+    pub bone: usize,
+    pub parent: Option<usize>,
+    pub points: Vec<[f64; 3]>,
+    /// Its role by its name, in its place under its parent part.
+    pub role: Role,
+    /// Its side by its name, 0 for none named.
+    pub side: i8,
+}
+
+/// The size Unreal gives a bone's vertices (`CalcBoneInfoLength`): the half diagonal of the box
+/// around them in the bone's frame; 0 for none.
+fn size(bone: &Bone, points: &[[f64; 3]]) -> f64 {
+    let mut low = [f64::INFINITY; 3];
+    let mut high = [f64::NEG_INFINITY; 3];
+    for &p in points {
+        let q = bone.local(p);
+        for e in 0..3 {
+            low[e] = low[e].min(q[e]);
+            high[e] = high[e].max(q[e]);
+        }
+    }
+    match points.is_empty() {
+        true => 0.0,
+        false => length::<f64, 3>(std::array::from_fn(|e| (high[e] - low[e]) / 2.0)),
+    }
+}
+
+/// The nearest bone above bone `at` that `alive` holds.
+fn up(bones: &[Bone], alive: &[bool], at: usize) -> Option<usize> {
+    std::iter::successors(bones[at].parent, |&p| bones[p].parent).find(|&p| alive[p])
+}
+
+/// Bone `from`'s vertices given to bone `to`.
+fn give(pool: &mut [Vec<[f64; 3]>], from: usize, to: usize) {
+    let moved = std::mem::take(&mut pool[from]);
+    pool[to].extend(moved);
+}
+
+/// The bones named as no part give their vertices to their nearest bone above that is one.
+fn fold(bones: &[Bone], named: &[Named], pool: &mut [Vec<[f64; 3]>]) -> Vec<bool> {
+    let alive: Vec<bool> = named.iter().map(|n| n.kind != Kind::Fold).collect();
+    for at in (0..bones.len()).filter(|&at| !alive[at]) {
+        match up(bones, &alive, at) {
+            Some(to) => give(pool, at, to),
+            None => pool[at].clear(),
+        }
+    }
+    alive
+}
+
+/// The bone size, in metres, the merge is tried again at when no bone is large enough to keep a
+/// part: Unreal's retry at 1 cm (`CreateFromSkeletalMesh`).
+const RETRY_BONE_SIZE: f64 = 0.01;
+
+/// Unreal's merge, from the leaves up, at bone size `least`: the bones that keep a part, and the
+/// bone each bone too small joins — its size, its joined children's added, under `least`, or
+/// fewer than `minVertices` vertices, its own and theirs —, its nearest live bone above. Every
+/// live bone with a vertex is kept under `bodyForAll`, none joined.
+fn merge(
+    bones: &[Bone],
+    alive: &[bool],
+    pool: &[Vec<[f64; 3]>],
+    (s, least): (&RagdollSettings, f64),
+) -> (Vec<bool>, Vec<Option<usize>>) {
+    let n = bones.len();
+    let (mut live, mut joins) = (alive.to_vec(), vec![None; n]);
+    let mut counts: Vec<usize> = pool.iter().map(Vec::len).collect();
+    let mut sizes: Vec<f64> = (0..n).map(|at| size(&bones[at], &pool[at])).collect();
+    for at in (0..n).rev().filter(|_| !s.body_for_all) {
+        let few = counts[at] > 0 && counts[at] < s.min_vertices;
+        let small = sizes[at] < least && sizes[at] >= s.min_weld_size;
+        if let (true, true, Some(to)) = (live[at], small || few, up(bones, &live, at)) {
+            sizes[to] += sizes[at];
+            counts[to] += counts[at];
+            joins[at] = Some(to);
+            live[at] = false;
+        }
+    }
+    let keeps = |at: usize| s.body_for_all || sizes[at] > least;
+    let kept = (0..n).map(|at| live[at] && counts[at] > 0 && keeps(at));
+    (kept.collect(), joins)
+}
+
+/// One body: when several kept bones have none kept above them, the lowest bone above them all
+/// is kept too, as Unreal forces the root body; with none, the root holding the most vertices
+/// keeps its body and the others are let go.
+fn one_root(bones: &[Bone], kept: &mut [bool], pool: &[Vec<[f64; 3]>]) {
+    let roots: Vec<usize> = (0..bones.len())
+        .filter(|&at| kept[at] && up(bones, kept, at).is_none())
+        .collect();
+    if roots.len() < 2 {
+        return;
+    }
+    let chain = |at: usize| std::iter::successors(Some(at), |&p| bones[p].parent);
+    let common = chain(roots[0]).find(|&a| roots.iter().all(|&r| chain(r).any(|c| c == a)));
+    if let Some(common) = common {
+        kept[common] = true;
+        return;
+    }
+    let held = |root: usize| -> usize {
+        (0..bones.len())
+            .filter(|&at| kept[at] && chain(at).any(|c| c == root))
+            .map(|at| pool[at].len())
+            .sum()
+    };
+    let largest = roots
+        .iter()
+        .copied()
+        .max_by_key(|&r| (held(r), std::cmp::Reverse(r)));
+    for (at, keeps) in kept.iter_mut().enumerate() {
+        let root = chain(at).filter(|c| roots.contains(c)).last();
+        if *keeps && root.is_some() && root != largest {
+            *keeps = false;
+        }
+    }
+}
+
+/// The parts of the ragdoll the bones `bones` make with `settings`, parents first, the root first
+/// of all: each with the vertices it holds — its own, those of the bones that joined it, taken
+/// from the bones — and what its name says of it.
+pub(super) fn select(bones: &mut [Bone], s: &RagdollSettings) -> Vec<Part> {
+    let named: Vec<Named> = bones.iter().map(|bone| read(&bone.name)).collect();
+    // The vertices move from the bones into the parts, never copied.
+    let mut pool: Vec<Vec<[f64; 3]>> = (bones.iter_mut())
+        .map(|bone| std::mem::take(&mut bone.points))
+        .collect();
+    let bones = &*bones;
+    let alive = fold(bones, &named, &mut pool);
+    let none = || (vec![false; bones.len()], vec![None; bones.len()]);
+    let (mut kept, joins) = [s.min_bone_size, RETRY_BONE_SIZE]
+        .into_iter()
+        .map(|least| merge(bones, &alive, &pool, (s, least)))
+        .find(|(kept, _)| kept.contains(&true))
+        .unwrap_or_else(none);
+    // Children before parents: a bone's vertices follow it into the bone it joined.
+    for at in (0..bones.len()).rev() {
+        if let Some(to) = joins[at] {
+            give(&mut pool, at, to);
+        }
+    }
+    one_root(bones, &mut kept, &pool);
+    // Each kept bone's role in its place; one named as its kept parent is, on its side, joins it.
+    let mut roles = vec![Role::Other; bones.len()];
+    for at in 0..bones.len() {
+        if !kept[at] {
+            continue;
+        }
+        let parent = up(bones, &kept, at);
+        roles[at] = role_in(named[at], parent.map(|p| roles[p]));
+        let Some(parent) = parent.filter(|_| !s.body_for_all) else {
+            continue;
+        };
+        if roles[at].single() && roles[at] == roles[parent] && named[at].side == named[parent].side
+        {
+            give(&mut pool, at, parent);
+            kept[at] = false;
+        }
+    }
+    parts(bones, &kept, &mut pool, (&roles, &named))
+}
+
+/// The kept bones as parts, in depth-first order from the root, children by rank.
+fn parts(
+    bones: &[Bone],
+    kept: &[bool],
+    pool: &mut [Vec<[f64; 3]>],
+    (roles, named): (&[Role], &[Named]),
+) -> Vec<Part> {
+    let n = bones.len();
+    let mut children = vec![Vec::new(); n];
+    let mut roots = Vec::new();
+    for at in (0..n).filter(|&at| kept[at]) {
+        match up(bones, kept, at) {
+            Some(parent) => children[parent].push(at),
+            None => roots.push(at),
+        }
+    }
+    let mut parts = Vec::new();
+    let mut stack: Vec<(usize, Option<usize>)> = roots.iter().rev().map(|&r| (r, None)).collect();
+    while let Some((at, parent)) = stack.pop() {
+        parts.push(Part {
+            bone: at,
+            parent,
+            points: std::mem::take(&mut pool[at]),
+            role: roles[at],
+            side: named[at].side,
+        });
+        let rank = parts.len() - 1;
+        stack.extend(children[at].iter().rev().map(|&c| (c, Some(rank))));
+    }
+    parts
+}

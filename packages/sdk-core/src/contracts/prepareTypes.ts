@@ -57,4 +57,5 @@ export type {
   PartitionHlodLayerGrid,
 } from './partitionGridOptions.ts'
 export type { PartitionSchemeOption } from './partitionOptions.ts'
+export type { RagdollOption, RagdollWire } from './ragdollAbi.ts'
 export type { VoxelizeOption } from './voxelizeOptions.ts'

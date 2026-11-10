@@ -19,8 +19,18 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
 - A material's `sky` ([A sky material](../compiler/a-sky-material.md#a-sky-material)): only a sky
   material has it, `true` (from the job's `materials` and the material's `extras`); an unaware reader
   reads a plain material.
-- Versions: `SCENE_TABLES_VERSION` 10, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,
+- `ragdoll` ([Ragdoll](../compiler/ragdoll.md#ragdoll)): the ragdoll fitted to the model's skin,
+  `null` for none; `{ "parts": [...] }`, parents first, the root first of all, each part as
+  `RagdollPart` (`core/physics/ragdoll/ragdollAsset.ts`): `bone` (node rank of the published scene),
+  `parent` (part rank, -1 for the root), `role`, `side` (-1 left, 1 right, 0 middle), `center`,
+  `rotation` (`x, y, z, w`, the capsule's axis the turned `+Y`), `radius`, `halfHeight`, `mass`, and
+  `joint` `{ "position", "twistAxis", "planeAxis", "normalHalfCone", "planeHalfCone", "twistMin",
+  "twistMax" }`, each in its bone's frame at rest, its scale left out, in metres and radians, every
+  number an `f32`'s shortest decimal. Writes `rust/compiler/tables/ragdoll.rs:ragdoll_table`; reads
+  `core/scene/core/tableRagdoll.ts:readTableRagdoll`.
+- Versions: `SCENE_TABLES_VERSION` 11, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,
   `GEOMETRY_TABLE_VERSION` (`rust/compiler/tables.rs`, `core/scene/core/tableContracts.ts`).
+  - Tables 11 always name `ragdoll`; tables 10 and 9 are read too, their ragdoll `null`.
   - Tables 10: the partition's root adds `content`, the box around what its cells hold (six `f64` bit
     patterns, sixteen hexadecimal digits each): a cell streams by a box its content may pass. Tables 9
     are read too: their root names none and reads the box around its slots'.

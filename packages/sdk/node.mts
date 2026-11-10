@@ -123,6 +123,7 @@ export type {
 } from '../sdk-core/src/contracts/partitionGridOptions.ts'
 export { resolvePartitionScheme } from '../sdk-core/src/contracts/partitionOptions.ts'
 export type { PartitionSchemeOption } from '../sdk-core/src/contracts/partitionOptions.ts'
+export type { RagdollOption, RagdollWire } from '../sdk-core/src/contracts/ragdollAbi.ts'
 export { resolveCompilerExecutable } from '../sdk-node/src/compiler/executable.mts'
 export { resolveVoxelize } from '../sdk-core/src/contracts/voxelizeOptions.ts'
 export type { VoxelizeOption } from '../sdk-core/src/contracts/voxelizeOptions.ts'

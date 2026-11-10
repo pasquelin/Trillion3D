@@ -1,0 +1,47 @@
+import { RAGDOLL_RULES as rules, type RagdollWire } from '../contracts/ragdollAbi.ts'
+import { ruleSchema } from './schemaParts.ts'
+import type { JsonSchemaProperty } from './types.ts'
+
+/** The settings of the ragdoll (`ragdollOptions.ts`). Each one's kind and bounds are its rule's
+ *  (`RAGDOLL_RULES`); Unreal's lengths are in centimetres, ours in metres. */
+const settings: Record<keyof RagdollWire, JsonSchemaProperty> = /* @__PURE__ */ (() => ({
+  minBoneSize: ruleSchema(
+    rules.minBoneSize,
+    `The size, in metres, under which a bone's vertices join its parent's instead of making a part: the half diagonal of the box around its vertices in its frame, its small children's added (Unreal's MinBoneSize; default ${rules.minBoneSize.default}, which keeps an adult's neck, hands and feet).`,
+  ),
+  minWeldSize: ruleSchema(
+    rules.minWeldSize,
+    `The size, in metres, under which a bone is passed over, neither a part nor joined to its parent: a helper bone with no vertex (Unreal's MinWeldSize; default ${rules.minWeldSize.default}).`,
+  ),
+  minVertices: ruleSchema(
+    rules.minVertices,
+    `The fewest vertices a part holds; a bone weighted to fewer joins its parent (default ${rules.minVertices.default}).`,
+  ),
+  vertexWeight: ruleSchema(
+    rules.vertexWeight,
+    `Which bones a vertex counts for: 'dominant', the bone of its largest weight, or 'any', every bone weighting it (Unreal's VertWeight; default '${rules.vertexWeight.default}').`,
+  ),
+  bodyForAll: ruleSchema(
+    rules.bodyForAll,
+    `Whether every bone with a vertex makes a part, none joined to its parent — fingers, toes, eyes and helper bones still give theirs away (Unreal's bBodyForAll; default ${rules.bodyForAll.default}).`,
+  ),
+  radiusPercentile: ruleSchema(
+    rules.radiusPercentile,
+    `The share of a part's vertices its capsule's radius reaches around its axis, so a few stray vertices never swell it (default ${rules.radiusPercentile.default}).`,
+  ),
+  mass: ruleSchema(
+    rules.mass,
+    `The mass, in kilograms, of a body 1.8 m tall; a body of height h weighs mass × (h / 1.8)³, its parts sharing it in proportion to their volumes (default ${rules.mass.default}).`,
+  ),
+}))()
+
+/** The job's `ragdoll` option (`ragdollOptions.ts`, `resolveRagdoll`): the ragdoll a compile fits,
+ *  where `RAGDOLL_SCHEMA` (`ragdollSchema.ts`) describes the runtime's. */
+export const ragdollOption: JsonSchemaProperty = /* @__PURE__ */ (() => ({
+  description:
+    "The ragdoll fitted to a skinned model, as Unreal's Create Physics Asset makes one: a capsule for each bone that counts, its joint to its parent part with limits by its role (pelvis, spine, chest, neck, head, arms, legs), and its mass, which the runtime reads as model.skeleton.ragdoll. true or none fits it with every default, false fits none, an object names the settings it changes.",
+  anyOf: [
+    { type: 'boolean', description: 'true fits it with every default, false fits none.' },
+    { type: 'object', description: 'The settings.', properties: settings },
+  ],
+}))()

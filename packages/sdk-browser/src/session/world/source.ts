@@ -63,7 +63,7 @@ export function buildWorldSource(plan: WorldPlan) {
         draws: [...batches, ...placed],
         // Each record's textures from its own cache: its chains, read from its folder.
         textureCaches: models.flatMap((model) => model.record.scene.textureCaches),
-        ...{ framingLot: null, nodes: null, streams: new Set<number>() },
+        ...{ framingLot: null, nodes: null, streams: new Set<number>(), ragdoll: null },
         // A world plays its models' clips through their own mixers, never through its session; and
         // their banks' tracks by their own clocks, which the models own (`loadedModel.ts`).
         clips: [],

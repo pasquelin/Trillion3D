@@ -45,6 +45,7 @@ process, each with its own cache:
 | `jobs[].meshBuild` | As `--mesh-build=`, a JSON object | none |
 | `jobs[].objectSettings` | As `--object-settings=`, a JSON object | none |
 | `jobs[].lightmapBake` | As `--lightmap-bake=`, `true`, `false` or a JSON object | none |
+| `jobs[].ragdoll` | As `--ragdoll=`, `true`, `false` or a JSON object | every default |
 
 Jobs go in file order to the first free worker. Two jobs writing one cache, under any spelling, or
 a job asking for more than the whole budget, refuse the batch before it starts (`INVALID_BATCH`).

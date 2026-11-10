@@ -23,6 +23,7 @@ pub(crate) mod materials;
 mod motion;
 pub(crate) mod partition;
 mod physical;
+pub(crate) mod ragdoll;
 mod sparse;
 mod staging;
 mod textures;
@@ -49,8 +50,9 @@ use textures::texture_table;
 /// compile on a type `lights.json` counts as rejected; `lights.json` is now their only product.
 /// Version 9 names the table rank of each flattened material the world's HLOD actors wear
 /// (`hlodMaterials`, `../hlod/flatten`). Version 10 adds to the partition's root the box around what
-/// its cells hold (`content`, `partition/write.rs`).
-const SCENE_TABLES_VERSION: u32 = 10;
+/// its cells hold (`content`, `partition/write.rs`). Version 11 carries the ragdoll fitted to the
+/// model's skin (`ragdoll`, `ragdoll.rs`), `null` for none.
+const SCENE_TABLES_VERSION: u32 = 11;
 /// The node table's version: 4 says whether each node declares itself visible
 /// (`KHR_node_visibility`), 5 names the skin a node bends its mesh by, 6 names no light, 7 says
 /// which animated nodes stream — their mesh drawn only by their cell's row, their own host mesh
@@ -170,13 +172,17 @@ type StagedTables = (
 /// published nodes each cell places, with its HLOD 0 cell (`partition::CellMembers`); and the
 /// published scene the tables describe. The cells stream on the job's main `grid`, their files
 /// written in `directory` by the job's `pool`. `assignments` is each node's HLOD layer, read once
-/// for the job (`Hlod::assignments`).
+/// for the job (`Hlod::assignments`). The ragdoll is fitted to the published skinned meshes with
+/// the job's `ragdoll` settings, none when it asks for none (`ragdoll.rs`).
 pub(crate) fn stage_scene_tables(
-    (g, bin, (hlod, assignments, grid, objects), materials): (
+    (g, bin, (hlod, assignments, grid, objects), (materials, ragdoll)): (
         &Value,
         &[u8],
         PartitionInputs<'_>,
-        &crate::MaterialOptions,
+        (
+            &crate::MaterialOptions,
+            Option<&crate::compiler::args::RagdollSettings>,
+        ),
     ),
     (published, world, mesh_map, parents): (
         &Value,
@@ -212,11 +218,12 @@ pub(crate) fn stage_scene_tables(
         None => (published, &[][..]),
     };
     let surfaces = surface_tables((g, bin, mesh_map), materials, (described, hlod))?;
+    let ragdoll = ragdoll::ragdoll_table((g, bin), mesh_map, ragdoll)?;
     let written = write_tables(
         (g, bin, published, objects),
         (&mesh_pages.by_mesh, directory),
         (split, table, roots),
-        (texture_table(described), surfaces),
+        (texture_table(described), surfaces, ragdoll),
         (&progress, started),
     )?;
     Ok((

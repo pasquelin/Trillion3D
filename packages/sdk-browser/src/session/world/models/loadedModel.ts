@@ -27,8 +27,9 @@ import { families } from '../../host/families.ts'
 import type { ModelCell } from './modelCellRead.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
- *  opened, which the model keeps to itself for its world's sessions. */
-export type ModelScene = Omit<ExplorerScene, 'worldRoots'>
+ *  opened, which the model keeps to itself for its world's sessions, nor the ragdoll its tables
+ *  carry, which its record holds (`ModelRecord.ragdoll`). */
+export type ModelScene = Omit<ExplorerScene, 'worldRoots' | 'ragdoll'>
 
 /** A compiled model as the world holds it: its manifest, and the graph its loader built. */
 export type ModelRecord = {

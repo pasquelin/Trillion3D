@@ -56,6 +56,9 @@ Each section lives in its own file under [`compiler/`](compiler); read only the 
 ## Volumetric lightmap
 [compiler/volumetric-lightmap.md](compiler/volumetric-lightmap.md)
 
+## Ragdoll
+[compiler/ragdoll.md](compiler/ragdoll.md)
+
 ## Cancellation
 [compiler/cancellation.md](compiler/cancellation.md)
 
