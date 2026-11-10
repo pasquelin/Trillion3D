@@ -2,6 +2,7 @@ import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { BufferAttribute } from '../../../sdk-core/src/world/buffer/attribute.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import type { Material } from '../../../sdk-core/src/world/material/material.ts'
+import { jsonCopy } from '../../../sdk-core/src/runtime/jsonCopy.ts'
 import type { SavedTerrain } from '../session/saved/format.ts'
 import { terrainRefusal } from './grid.ts'
 import { checkedPhysicalMaterial } from './layers.ts'
@@ -33,7 +34,7 @@ export function savedTerrain(state: TerrainState): Omit<SavedTerrain, 'material'
     ...(data.offsets ? { offsets: Array.from(data.offsets) } : {}),
     ...(data.holeCount ? { holes: Array.from(data.holes) } : {}),
     ...(absent.length ? { absent } : {}),
-    layers: structuredClone([...data.layers]),
+    layers: jsonCopy([...data.layers]),
     ...(data.layers.length ? { weights: Array.from(data.weights) } : {}),
     ...(data.physicalMaterial ? { physicalMaterial: { ...data.physicalMaterial } } : {}),
     ...(own.some(Boolean) ? { componentMaterials: own.map((m) => (m ? { ...m } : null)) } : {}),

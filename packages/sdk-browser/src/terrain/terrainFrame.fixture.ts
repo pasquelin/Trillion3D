@@ -4,6 +4,7 @@ import { Terrain, stateOf, type TerrainOptions } from './terrain.ts'
 import { terrainFrame } from './frame.ts'
 import { positionKeys, sideVertices } from './terrain.fixture.ts'
 import type { HeldComponent } from './component.ts'
+import { collapseSide, levelLists } from './levelMesh.ts'
 import { createFrameBudget, type FrameBudget } from '../geometry/integration/frameBudget.ts'
 
 /** What a mesh `waiting` on its hand-over is drawn from, and every other. */
@@ -52,6 +53,22 @@ function sideKeys(held: HeldComponent, side: number, quad: number, grain: number
     )
   }
   return sets
+}
+
+/** Asserts every kept level of `state` holds the lists a build anew makes, its sides collapsed as
+ *  they are: positions and normals, bit for bit. */
+export function assertFresh(state: ReturnType<typeof bareTerrain>['state']) {
+  for (const held of state.held)
+    for (const kept of held?.kept ?? []) {
+      if (!kept) continue
+      const fresh = levelLists(state.data, held!.x, held!.z, kept.level)
+      kept.edges.forEach(
+        (edge, side) => edge >= 0 && collapseSide(state.data, fresh, kept.place, side, edge),
+      )
+      const where = `${held!.x},${held!.z} level ${kept.level}`
+      assert.deepEqual(kept.lists.positions, fresh.positions, where)
+      assert.deepEqual(kept.lists.normals, fresh.normals, where)
+    }
 }
 
 /** Asserts no crack nor shading seam: on every side two held components share, each level either
