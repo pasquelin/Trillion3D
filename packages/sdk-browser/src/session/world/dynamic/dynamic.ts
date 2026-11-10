@@ -152,9 +152,9 @@ function wants(state: DynamicState, mesh: Mesh) {
   if (!seen || changed)
     changes.set(geometry, { version: geometry.version, frame: seen ? frame : -Infinity })
   if (!declared && !detected) return false
+  // Turned in this world alone: `usage` says what the page declared, and another world drawing the
+  // geometry reads it by its own frames.
   dynamic.add(geometry)
-  // Said dynamic while it is, as a declared one: the page reading `usage` sees it.
-  geometry.usage = 'dynamic'
   // Handed to its rest once the page tasks' code landed; a family refused is told the page
   // (`familyRefusals`), and leaves the geometry dynamic.
   if (!declared)

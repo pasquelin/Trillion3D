@@ -4,10 +4,11 @@ A shape rewritten every frame (sea, cloth, procedural mesh, editor handle) decla
 `geometry.usage = 'dynamic'`: cut into pages once, index only; a written list
 (`attributes.position.needsUpdate = true`) uploads in place the vertices from first to last changed,
 next frame, no session reopened, drawn and shadowed like any paged mesh. Geometry changed on two
-consecutive frames turns dynamic itself (`geometry-dynamic`), and `usage` reads `'dynamic'`; once
-unchanged for half a second to a second (an editor's stroke ended) it is cut static again, with its
-coarser levels, its old pages drawn until the new ones are resident, and `usage` reads `'static'`;
-its next change turns it dynamic at once. A declared `usage = 'dynamic'` stays dynamic. A soft
+consecutive frames turns dynamic itself in the world that drew the changes (`geometry-dynamic`);
+once unchanged for half a second to a second (an editor's stroke ended) it is cut static again, with
+its coarser levels, its old pages drawn until the new ones are resident; its next change turns it
+dynamic at once. `usage` reads only what the page declared: the engine never writes it, and a
+declared `usage = 'dynamic'`, even mid-stroke, stays dynamic. A soft
 body's geometry is dynamic; two soft bodies in one geometry are refused with `PHYSICS_FAILED`: give
 each its own (`geometry.clone()`).
 
