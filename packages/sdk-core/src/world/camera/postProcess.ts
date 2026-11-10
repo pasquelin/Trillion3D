@@ -10,8 +10,10 @@ import {
   nonNegativeSetting,
   numberSetting,
   resolveSetting,
+  sameValue,
   type SettingOptions,
   type SettingRule,
+  type SettingValue,
 } from '../../contracts/settingRules.ts'
 import { refusal } from '../../contracts/nameMatch.ts'
 import type { UnionToIntersection } from '../../runtime/joined.ts'
@@ -191,6 +193,30 @@ export const cameraPostBlendsWhole = (field: string, rule: SettingRule) =>
   rule.kind !== 'float' || WHOLE_NUMBERS.has(field)
 
 const refuse = refusal('postProcessSettings')
+
+/** Whether `settings` holds what `held` holds (`resolveCameraPost`'s): the same fields — each one a
+ *  camera's post-process holds, one left out or `null` holding none — of the same values, a vector
+ *  by its parts. A write of them changes nothing, so it is neither checked again nor drawn; one
+ *  naming a field no camera holds is never the same, and goes on to be refused. Nothing allocated. */
+export function sameCameraPost(held: Readonly<Record<string, unknown>> | null, settings: unknown) {
+  if (held === settings) return true
+  if (settings === null || typeof settings !== 'object') return false
+  const own = cameraPostRules(),
+    named = settings as Record<string, unknown>
+  let count = 0
+  for (const field in named) {
+    if (!Object.hasOwn(named, field)) continue
+    if (!Object.hasOwn(own, field)) return false
+    const value = named[field]
+    if (value === undefined || value === null) continue
+    if (!held || !Object.hasOwn(held, field)) return false
+    if (!sameValue(held[field] as SettingValue, value as SettingValue)) return false
+    count++
+  }
+  // As many fields as it holds, each named above: the same settings.
+  for (const _held in held) count--
+  return count === 0
+}
 
 /** `settings` checked and frozen: each field one a camera's post-process holds, each value one its
  *  rule takes (`resolveSetting`, refused by name), the fields left out or `null` dropped; `null`
