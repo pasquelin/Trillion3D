@@ -24,6 +24,7 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }) {
   const rt = {
     views: { main, active: main },
     run: {
+      frame: 41,
       gate: { hold: createFrameHold(1, 0), temporalRevision: 7, resourcesChanged() {} },
     },
     gpu: {
@@ -83,7 +84,7 @@ test('the hold asks no term owed to a clock while the stand lasts', () => {
   assert.equal(rt.run.gate.hold.terms, ALL_TERMS)
 })
 
-test('the exposure jumps at each frame of the hold, is kept from the samples on, and the samples’ draws are forced until the release', () => {
+test('the exposure jumps at each frame of the hold, is kept from the samples on, the samples’ draws forced until the release and their noise counted from their start', () => {
   const { rt, jumps } = runtime()
   const stand = standReference(rt)
   stand.settleExposure()
@@ -96,6 +97,11 @@ test('the exposure jumps at each frame of the hold, is kept from the samples on,
     [false, 7],
   ])
   assert.equal(rt.timing.forced.every, 1)
+  assert.equal(
+    rt.run.gate.hold.noise.anchor,
+    41,
+    'the first sample at index 1, whatever the view held',
+  )
   stand.release()
   assert.equal(rt.timing.forced.every, NEVER)
 })

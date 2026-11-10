@@ -20,7 +20,9 @@ export interface ReferenceStand {
    *  meter's own jump, which no world's seconds are needed for (`ExposureMeter.jumpNext`). */
   settleExposure(): void
   /** After the hold: the exposure it settled is kept for every sample, and the main view's draws are forced
-   *  (`WebgpuTimingState.forced`): each frame draws a new image of the still view, the noise's clock one image on. */
+   *  (`WebgpuTimingState.forced`): each frame draws a new image of the still view, the noise's clock one image on,
+   *  counted from here (`noiseFrame`'s anchor) — the samples meet the noise's indices 1 to N whatever the frames the
+   *  view was held for before. */
   beginSamples(): void
   /** Before a sample's frame: the main view's image is drawn shifted by `offset` pixels, a jitter lent to its render
    *  matrices (`ViewOverrides.jitter`, `taaRenderMatrix`) as the temporal pass's own is; the engine camera, the view's
@@ -49,6 +51,7 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
     beginSamples() {
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
+      rt.run.gate.hold.noise.anchor = rt.run.frame
       releaseForced = rt.timing.forced.ask(1)
     },
     sample({ x, y }) {
