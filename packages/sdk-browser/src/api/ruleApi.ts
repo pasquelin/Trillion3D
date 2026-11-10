@@ -179,6 +179,10 @@ export interface ExplorerRuleApi {
   setLightingDataFormat: FamilyWriter<'lightingDataFormat'>
   /** Writes the ray tracing switch's setting `field` (`rayTracingOptions.ts`): whether the features that trace the scene's triangles do, or all march the distance fields — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
   setRayTracing: FamilyWriter<'rayTracing'>
+  /** Writes the path tracer's setting `field` (`pathTracingOptions.ts`), as Unreal's Path Tracing view mode: whether the view is drawn
+   *  by it, its samples and bounces, its tiles, adaptive sampling, lights, air, clouds and denoiser, and the views of its payload —
+   *  one `null` gives it back to its default, one left out stays —; one a setting does not take is refused; read by the next image. */
+  setPathTracing: FamilyWriter<'pathTracing'>
   /** Writes the closures' setting `field` (`closureOptions.ts`): the most closures a material keeps a pixel and whether a view counts them from its materials — one `null` gives it back to its default, one left out stays —; one a setting does not take is refused. */
   setClosures: FamilyWriter<'closures'>
   /** Writes the meshes' fields trace's setting `field` (`meshDistanceFieldTraceOptions.ts`): whether the rays march the meshes' own distance fields, which of them do, how far and the view grid the

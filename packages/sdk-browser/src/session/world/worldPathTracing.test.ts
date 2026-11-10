@@ -1,11 +1,12 @@
-// The path tracer is a live setting of the world, as Unreal's Path Tracing view mode: a member of its image settings, typed and
-// documented as every family the world carries is, switched in the open session in place, no session made again.
+// The path tracer is a live setting of the world, as Unreal's Path Tracing view mode: a member of its image settings and a writer of
+// the session, typed and documented as every family's are, switched in the open session in place, no session made again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import {
   memberOf,
+  setterOf,
   SETTING_FAMILIES,
   type FamilyTable,
 } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
@@ -48,6 +49,14 @@ test('every family the world carries is a documented member of its interface, th
     .map(([name, { world }]) => `${world} ${memberOf(name)}`)
   assert.deepEqual(missing, [])
   assert.match(typed.image.get('pathTracing')!, /Path Tracing view mode/)
+})
+
+test("every family a session writes has a documented writer, the path tracer's among them", () => {
+  const writers = membersOf('../../api/ruleApi.ts', 'ExplorerRuleApi')
+  const missing = Object.entries(SETTING_FAMILIES as FamilyTable)
+    .filter(([name, { named }]) => !named && !writers.get(setterOf(name)))
+    .map(([name]) => setterOf(name))
+  assert.deepEqual(missing, [])
 })
 
 test('the path tracer switched on and off is written into the open session in place, never reopening it', () => {
