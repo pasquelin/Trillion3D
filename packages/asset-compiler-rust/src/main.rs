@@ -216,15 +216,14 @@ fn main() -> std::process::ExitCode {
             }
         },
         Some(flag) if flag == LIST_NODES_OPTION => single(&args[1..], &cancellation, &list_job),
-        Some(flag) if fit_flag(flag).is_some() => match fit_flag(flag) {
+        _ => match args.first().map(String::as_str).and_then(fit_flag) {
             Some(Ok(forced)) => {
                 let fit = |id: &str, options: &Options| fit_job(id, options, &forced);
                 single(&args[1..], &cancellation, &fit)
             }
             Some(Err(usage)) => refused_args(usage),
-            None => unreachable!("a fit's flag"),
+            None => single(&args, &cancellation, &run_job),
         },
-        _ => single(&args, &cancellation, &run_job),
     };
     std::process::ExitCode::from(code as u8)
 }
