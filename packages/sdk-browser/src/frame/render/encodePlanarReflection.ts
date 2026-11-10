@@ -20,6 +20,7 @@ import {
 } from '../backend/state/view.ts'
 import { viewRenderer } from '../backend/state/viewRenderer.ts'
 import { taaRenderProjection } from '../../post/taa/frame.ts'
+import { NEVER } from '../../diagnostic/time/gpu/cadence.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { screenSpaceFrameInputs } from '../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
@@ -243,8 +244,10 @@ function drawMirrored(
   run.frameHeld = true
   try {
     viewRenderer().render(rt, view, camera, index)
-    // An image the mirrored view drew is not the one the main view composited: the main view is drawn again.
-    breakMainHeld(rt, CAUSE.reflectionDrawn)
+    // An image the mirrored view drew is not the one the main view composited: the main view is drawn again — unless its draws are
+    // forced (a reference capture's, a measurement's), which draw it anyway: breaking its hold then would count each forced image a
+    // change of its view, its noise and its histories started again every image, a still view never held.
+    if (rt.timing.forced.every === NEVER) breakMainHeld(rt, CAUSE.reflectionDrawn)
   } catch (error) {
     rt.diag.diagnosticFailure('planar-reflection-failed', error)
     held.failed = true
