@@ -136,6 +136,7 @@ export function createWorldCuts(notices?: WorldNotices, clock?: () => number) {
     pending: Promise.resolve(),
     counts,
     dynamic: createWorldDynamic(notices, counts, clock),
+    disposed: false,
   }
   const made = (cut: Cut) => void state.byKey.set(cut.key, Promise.resolve(cut))
   return {
@@ -160,7 +161,11 @@ export function createWorldCuts(notices?: WorldNotices, clock?: () => number) {
     hold: (cut: Cut, held: boolean) => hold(state, cut, held),
     /** `cut` is let go once no mesh draws it and no session reads it. */
     release: (cut: Cut) => release(state, cut),
+    /** The world is gone: what it holds is let go, and a read still awaiting cuts and wears
+     *  nothing (`cutOf`). */
     dispose() {
+      state.disposed = true
+      state.dynamic.dispose()
       for (const mesh of [...state.drawnBy.keys()]) leave(state, mesh)
       for (const cut of [...state.superseded]) hold(state, cut, false)
       for (const pending of state.byKey.values())
@@ -193,6 +198,8 @@ type CutsState = {
   pending: Promise<unknown>
   counts: { duplicates: number; cuts: number }
   dynamic: ReturnType<typeof createWorldDynamic>
+  /** The world is gone (`dispose`): nothing is cut nor worn any more. */
+  disposed: boolean
 }
 
 /** `cut` let go once no mesh draws it and no session reads it — once: its key may name a newer
@@ -338,13 +345,14 @@ function wear(state: CutsState, mesh: Mesh, cut: Cut | null) {
  * The resource `mesh` draws (`createWorldCuts.of`), worn; `made` hears each dynamic one made. Never
  * one let go while this read awaited it — its last mesh moved on meanwhile, another read of the
  * burst wearing the content it left —, whose pages no session can read: that content is read
- * again, and cut anew where no live resource holds it, its pages streamed as new ones.
+ * again, and cut anew where no live resource holds it, its pages streamed as new ones. None once
+ * the world is gone: what it awaited was let go with it, and nothing is cut for it any more.
  */
 async function cutOf(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
   let cut: Cut | null
   do cut = await resourceFor(state, mesh, made)
   while (cut?.released)
-  return wear(state, mesh, cut)
+  return state.disposed ? null : wear(state, mesh, cut)
 }
 
 /** The resource `mesh`'s geometry, read as it reads it, is cut into now (`cutOf`). */
@@ -365,7 +373,8 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
     read.catch(() => ways.get(way)?.read === read && ways.delete(way))
   }
   const content = await reading!.read
-  const resource = content ? await resourceOf(state, content, fresh) : null
+  // The world gone while its content was read: nothing is cut for it (`cutOf`).
+  const resource = content && !state.disposed ? await resourceOf(state, content, fresh) : null
   // A resource its refinement replaced while this read awaited it: the refined one is worn.
   const refined =
     resource && state.superseded.has(resource) && (await state.byKey.get(resource.key))
