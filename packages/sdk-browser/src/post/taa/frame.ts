@@ -22,6 +22,7 @@ import { dropTaaHistory } from './landing.ts'
 import { noiseFrame } from '../../frame/render/noiseFrame.ts'
 import type { MeasuredScene } from './analysis.ts'
 import { temporalActive, type TaaFrameState } from './frameState.ts'
+import type { LentJitter } from '../../frame/backend/state/viewOverrides.ts'
 import type { TaaInputs } from './inputs.ts'
 import { followVelocity, keepImage, readVelocityInputs } from './velocityFrame.ts'
 import { taaViewCode } from '../../visibility/shader/shadeMode.ts'
@@ -171,10 +172,14 @@ export function beginTaaFrame(rt: WebgpuPagesRuntime, cam: EngineCamera) {
   )
 }
 /** The jitter the active view's owner lends its image (`ViewOverrides.jitter`), none where it is steady. */
-function followedJitter(rt: WebgpuPagesRuntime) {
-  const lent = rt.views.active.overrides?.jitter
+function followedJitter(rt: WebgpuPagesRuntime, { overrides } = rt.views.active) {
+  const lent = overrides?.jitter
   return lent && lent.grid[0] > 0 ? lent : undefined
 }
+
+/** The lent offset on an axis, brought from its grid to the pixels of `size`. */
+const lentPixels = (lent: LentJitter, size: ArrayLike<number>, axis: number) =>
+  (lent.offset[axis]! * size[axis]!) / lent.grid[axis]!
 
 /**
  * What the main view's image about to be drawn takes, as `beginTaaFrame` will set it: its size in the targets into `size`, and, where its
@@ -186,10 +191,9 @@ export function aheadTaaImage(rt: WebgpuPagesRuntime, size: number[], jitter: Fl
   const temporal = rt.gpu.temporal
   const runs = !!temporal && taaRuns(rt)
   renderedSize(rt, scaleOfImage(rt, !runs).scale, size)
-  const lent = rt.views.main.overrides?.jitter
-  if (lent && lent.grid[0] > 0) {
-    for (let axis = 0; axis < 2; axis++)
-      jitter[axis] = (lent.offset[axis]! * size[axis]!) / lent.grid[axis]!
+  const lent = followedJitter(rt, rt.views.main)
+  if (lent) {
+    for (let axis = 0; axis < 2; axis++) jitter[axis] = lentPixels(lent, size, axis)
     return true
   }
   if (!runs) return false
@@ -209,11 +213,7 @@ export function taaRenderJitter<Out extends { [axis: number]: number }>(
   const frame = rt.gpu.temporal?.frame
   const { targetSize } = rt.gpu
   for (let axis = 0; axis < 2; axis++)
-    out[axis] = lent
-      ? (lent.offset[axis]! * targetSize[axis]!) / lent.grid[axis]!
-      : frame?.active
-        ? frame.jitter[axis]!
-        : 0
+    out[axis] = lent ? lentPixels(lent, targetSize, axis) : frame?.active ? frame.jitter[axis]! : 0
   return out
 }
 
