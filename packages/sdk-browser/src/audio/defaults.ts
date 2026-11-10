@@ -19,8 +19,11 @@ export const FLAT_Q = 20 * Math.log10(Math.SQRT1_2)
 export const EDGE = 0.003
 export const EDGE_END = 0.012
 
-/** The attenuation a sound with every field left out has: the reference editor's, in metres. */
-export const ATTENUATION: Required<SoundAttenuation> = {
+/** The attenuation a sound with every field left out has: the reference editor's, in metres. The
+ *  reverb's two distances are read from the shape where absent (`reverbDistances`). */
+export const ATTENUATION: Required<
+  Omit<SoundAttenuation, 'reverbDistanceMin' | 'reverbDistanceMax'>
+> = {
   attenuate: true,
   spatialize: true,
   shape: 'sphere',
@@ -50,9 +53,6 @@ export const ATTENUATION: Required<SoundAttenuation> = {
   reverbSend: true,
   reverbWetLevelMin: 0.3,
   reverbWetLevelMax: 0.95,
-  // Read from the shape when absent (`reverbWet`).
-  reverbDistanceMin: NaN,
-  reverbDistanceMax: NaN,
   focus: false,
   focusAzimuth: 30,
   nonFocusAzimuth: 60,
@@ -108,6 +108,6 @@ export const MIX: Required<SoundClassMix> = { volume: 1, pitch: 1, fadeTime: 0 }
 /** `settings[key]`, or its default where it is absent. */
 export const read = <T extends object, K extends keyof T>(
   settings: T | null | undefined,
-  defaults: Required<T>,
+  defaults: { readonly [P in K]-?: Exclude<T[P], undefined> },
   key: K,
-): Required<T>[K] => (settings?.[key] ?? defaults[key]) as Required<T>[K]
+): Exclude<T[K], undefined> => (settings?.[key] ?? defaults[key]) as Exclude<T[K], undefined>

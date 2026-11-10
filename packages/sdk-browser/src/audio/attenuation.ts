@@ -1,8 +1,8 @@
 import type { SoundAttenuation } from '../../../sdk-core/src/world/object/soundSettings.ts'
 import { ATTENUATION as D, MAX_FILTER, MIN_FILTER, read } from './defaults.ts'
-import { clamp } from '../../../math/src/scalar/reals.ts'
+import { clamp, saturate } from '../../../math/src/scalar/reals.ts'
 import { RAD2DEG } from '../../../math/src/constants.ts'
-import { length3 } from '../../../math/src/vector/vector.ts'
+import { length3, lengthVector3 } from '../../../math/src/vector/vector.ts'
 
 /**
  * HOW LOUD AND HOW MUFFLED A SOUND REACHES THE LISTENER, from where the two stand: the reference
@@ -17,7 +17,6 @@ const MIN_FALLOFF = 0.01,
 /** What keeps a distance off zero under a logarithm or a division. */
 const SMALL = 1e-6
 
-const clamp01 = (value: number) => (value < 0 ? 0 : value > 1 ? 1 : value)
 const decibels = (db: number) => 10 ** (db / 20)
 
 /** The `custom` curve's level at `share` of the falloff: its points joined by straight lines. */
@@ -40,7 +39,7 @@ function naturalAt(settings: SoundAttenuation | null, share: number) {
   const db = Math.min(read(settings, D, 'dbAtMax'), 0)
   const mode = read(settings, D, 'falloffMode')
   if (mode === 'continues') return decibels(share * db)
-  const along = clamp01(share)
+  const along = saturate(share)
   return mode === 'silent' && along >= 1 ? 0 : decibels(along * db)
 }
 
@@ -62,22 +61,19 @@ function curveGain(
   const d = distance * scale
   switch (read(settings, D, 'curve')) {
     case 'logarithmic':
-      return clamp01(0.5 * -Math.log(Math.max(d, SMALL) / span))
+      return saturate(0.5 * -Math.log(Math.max(d, SMALL) / span))
     case 'inverse':
-      return clamp01(0.02 / (Math.max(d, SMALL) / span))
+      return saturate(0.02 / (Math.max(d, SMALL) / span))
     case 'logReverse':
-      return d > span ? 0 : clamp01(1 + 0.5 * Math.log(Math.max(1 - d / span, SMALL)))
+      return d > span ? 0 : saturate(1 + 0.5 * Math.log(Math.max(1 - d / span, SMALL)))
     case 'naturalSound':
-      return clamp01(naturalAt(settings, d / span))
+      return saturate(naturalAt(settings, d / span))
     case 'custom':
-      return clamp01(customAt(read(settings, D, 'customCurve'), d / span))
+      return saturate(customAt(read(settings, D, 'customCurve'), d / span))
     default:
-      return clamp01(1 - d / span)
+      return saturate(1 - d / span)
   }
 }
-
-/** The length of the axis column `at` (0 x, 4 y, 8 z) of the world matrix `m`. */
-const axisLength = (m: ArrayLike<number>, at: number) => length3(m[at], m[at + 1], m[at + 2])
 
 /** Metres from the listener, `(dx, dy, dz)` from the sound, to its box: the offset read along the
  *  node's unscaled axes against the half sizes. */
@@ -86,7 +82,7 @@ function boxDistance(settings: SoundAttenuation | null, m: ArrayLike<number>, d:
   let squared = 0
   for (let axis = 0; axis < 3; axis++) {
     const at = axis * 4
-    const along = (d[0] * m[at] + d[1] * m[at + 1] + d[2] * m[at + 2]) / (axisLength(m, at) || 1)
+    const along = (d[0] * m[at] + d[1] * m[at + 1] + d[2] * m[at + 2]) / (lengthVector3(m, at) || 1)
     const out = Math.max(Math.abs(along) - extent[axis], 0)
     squared += out * out
   }
@@ -99,7 +95,7 @@ function capsuleDistance(settings: SoundAttenuation | null, m: ArrayLike<number>
   const radius = read(settings, D, 'radius'),
     half = read(settings, D, 'halfHeight')
   if (half <= radius) return Math.max(length3(d[0], d[1], d[2]) - radius, 0)
-  const length = axisLength(m, 4) || 1
+  const length = lengthVector3(m, 4) || 1
   const ux = m[4] / length,
     uy = m[5] / length,
     uz = m[6] / length
@@ -117,7 +113,7 @@ function coneGain(
   d: number[],
   scale: number,
 ) {
-  const length = axisLength(m, 8) || 1
+  const length = lengthVector3(m, 8) || 1
   const fx = -m[8] / length,
     fy = -m[9] / length,
     fz = -m[10] / length
@@ -195,7 +191,7 @@ function firstExtent(settings: SoundAttenuation | null) {
 /** `value` within `[from0, from1]` mapped onto `[to0, to1]`, clamped to its ends. */
 function mapped(value: number, from0: number, from1: number, to0: number, to1: number) {
   if (from1 === from0) return value > from0 ? to1 : to0
-  return to0 + (to1 - to0) * clamp01((value - from0) / (from1 - from0))
+  return to0 + (to1 - to0) * saturate((value - from0) / (from1 - from0))
 }
 
 /**
@@ -229,7 +225,7 @@ export function airCutoff(settings: SoundAttenuation | null, distance: number) {
 export function focusFactor(settings: SoundAttenuation | null, azimuth: number) {
   const inner = clamp(read(settings, D, 'focusAzimuth'), 0, 180)
   const outer = clamp(read(settings, D, 'nonFocusAzimuth'), 0, 180)
-  if (inner !== outer) return clamp01((azimuth - inner) / (outer - inner))
+  if (inner !== outer) return saturate((azimuth - inner) / (outer - inner))
   return azimuth >= inner ? 1 : 0
 }
 

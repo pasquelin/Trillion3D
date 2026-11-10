@@ -93,17 +93,14 @@ const node = (make: () => Object3D): Omit<Maker, 'plain'> => ({
 })
 
 /** A settings object no class holds, read as the engine reads one that names nothing: each field
- *  its default (`audio.read`); a default the engine works out from other fields (`NaN`, a reverb's
- *  distances from the attenuation's shape) is unset. */
+ *  its default (`audio.read`); a default the engine works out from other fields (absent from
+ *  `defaults`: a reverb's distances, from the attenuation's shape) is unset. */
 const settings = <T extends object>(defaults: Required<T>, resolve?: Maker['resolve']): Maker => ({
   plain: null,
   resolve,
   kinds: () => [],
   make: () => ({ object: {}, release() {} }),
-  read(object, field) {
-    const value = audio.read(object as T, defaults, field as keyof T)
-    return Number.isNaN(value) ? undefined : value
-  },
+  read: (object, field) => audio.read(object as T, defaults, field as keyof T),
 })
 
 /** The physics world's options, read off its state: the state names them its own way. */
