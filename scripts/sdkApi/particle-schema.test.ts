@@ -73,6 +73,7 @@ test('the schema names every field of an emitter, each default the one its decla
   holds('ParticleVortex', nested('vortex'))
   holds('ParticleKillVolume', nested('killVolume'))
   holds('ParticleCulling', nested('cull'))
+  holds('ParticleQualityShare', nested('qualityShare'))
   holds('ParticleCollision', nested('collision'))
   holds('ParticleFlipbook', nested('flipbook'))
   holds('ParticleRibbon', nested('ribbon'))

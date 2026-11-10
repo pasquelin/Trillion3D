@@ -16,6 +16,7 @@ import type {
   ParticleColor,
   ParticleCulling,
   ParticleForces,
+  ParticleQualityShare,
   ParticleKillVolume,
   ParticleOverLife,
   ParticleRange,
@@ -68,6 +69,9 @@ export interface ParticleSpawn extends ParticleBirth, ParticleOverLife, Particle
   killVolume?: ParticleKillVolume
   /** When the effect is culled: past a distance, or out of the view (`ParticleCulling`). */
   cull?: ParticleCulling
+  /** The share of its rate and bursts spawned at each level of the world's effects quality
+   *  (`ParticleQualityShare`); all of it at every level by default. */
+  qualityShare?: ParticleQualityShare
   /** How its particles collide with the scene's depth (`ParticleCollision`); none, they pass
    *  through it. */
   collision?: ParticleCollision
@@ -150,9 +154,13 @@ export class ParticleEmitter {
     this.spec = next
   }
 
-  /** Spawns `count` particles at the next image, whatever the rate and `active` say. */
+  /** Spawns `count` particles at the next image, whatever the rate and `active` say — their share
+   *  at the world's effects quality (`qualityShare`), its floor and one at least, as Niagara's
+   *  burst. */
   burst(count: number) {
-    this.pool.birth(count)
+    const { spawn, effects } = this.pool,
+      share = spawn.qualityShare?.[effects] ?? -1
+    this.pool.birth(share >= 0 && count > 0 ? Math.max(Math.floor(count * share), 1) : count)
   }
 
   /** Steps the effect `seconds` ahead at the next image, whatever `paused` says (Niagara's

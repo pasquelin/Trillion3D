@@ -140,6 +140,7 @@ test('a pool nobody counts costs no dispatch, no clear and no copy', async () =>
 test('reading a handle’s live particles counts its pool from then on', () => {
   const pools: ParticlePool[] = []
   const set = createParticleSet(pools, {
+    quality: { get: () => 'max' },
     beforeFrame: () => () => {},
     onFrame: () => () => {},
     invalidate: () => {},

@@ -147,6 +147,15 @@ const FORCES: Fields = {
       },
     },
   ),
+  qualityShare: object(
+    'The share of its rate and bursts spawned at each level of the world’s effects quality (Niagara’s spawn count scale by quality level); a burst spawns its floor, one at least.',
+    Object.fromEntries(
+      ['smooth', 'balanced', 'fine', 'max', 'cinematic'].map((level) => [
+        level,
+        number(`The share of its rate spawned at the ${level} level: 0 none, 1 all.`, 1, 0),
+      ]),
+    ),
+  ),
 }
 
 /** Every field of `ParticleEmitterSpec`: the pool's, the spawn's, and each module's. */

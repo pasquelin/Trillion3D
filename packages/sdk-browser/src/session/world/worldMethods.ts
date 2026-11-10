@@ -24,6 +24,16 @@ function worldListener({ scene, frames, state, physics, runtime }: WorldParts) {
   return listener
 }
 
+/** The world's particle emitters (`createParticleSet`), stepping with its frames, spawning at its
+ *  effects quality. */
+const worldParticles = ({ switches, frames, runtime }: WorldParts) =>
+  createParticleSet(switches.held.particles, {
+    quality: switches.quality,
+    beforeFrame: frames.before,
+    onFrame: frames.add,
+    invalidate: runtime.ask,
+  })
+
 /** The world's parts and methods: physics, budget, diagnostic, guides, materials, nodes, frames,
  *  pages, and its disposal. */
 export function worldMethods(parts: WorldParts) {
@@ -44,11 +54,7 @@ export function worldMethods(parts: WorldParts) {
     /** Particle emitters spawning and stepping with the world's frames (`ParticleHandle`). What
      *  the page does to an effect asks a frame as `world.invalidate` does: a world that holds
      *  nothing else opens its session for it, and draws the particles alone. */
-    particles: createParticleSet(switches.held.particles, {
-      beforeFrame: frames.before,
-      onFrame: frames.add,
-      invalidate: runtime.ask,
-    }),
+    particles: worldParticles(parts),
     /** Lines, points and helpers drawn over the image (`Guides`). */ guides: switches.guides,
     /** The world's ears and its sounds' clock and mix (`WorldListener`). */ listener,
     ...worldMaterialMethods(live, invalidate),
