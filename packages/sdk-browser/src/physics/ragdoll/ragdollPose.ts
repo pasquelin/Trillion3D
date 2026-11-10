@@ -70,15 +70,19 @@ function tell(st: PoseState) {
 }
 
 /** Reads bone `c`'s node into the animation; whether it moved. A part's bone still holding what
- *  the ragdoll left there is not the animation's: the animation's last stands. */
+ *  the ragdoll left there is not the animation's: the animation's last stands. One the ragdoll
+ *  drew that holds the animation's last again — a clip wrote it over the drawing before the
+ *  ragdoll's frame — moved too: the drawing is put back, as Unreal's physics blend runs after the
+ *  animation every frame. */
 function readBone({ rig, anim, wrote, written }: PoseState, c: number) {
   const node = rig.nodes[c],
     p = node.position.elements,
     q = node.quaternion.elements,
     k = rig.partOf[c]
-  const kept = takeScale(anim.at[c], node.scale.elements)
-  if ((k >= 0 && wrote[k] && samePose(written.at[k], p, q)) || samePose(anim.at[c], p, q))
-    return !kept
+  const kept = takeScale(anim.at[c], node.scale.elements),
+    drawn = k >= 0 && wrote[k] === 1
+  if (drawn && samePose(written.at[k], p, q)) return !kept
+  if (samePose(anim.at[c], p, q)) return !kept || drawn
   copyPose(anim.at[c], p, q)
   return true
 }
@@ -177,8 +181,8 @@ function restorePose(st: PoseState) {
 /** The pose of `rig` on `model` (`RagdollRig`): read, targeted and drawn each frame. */
 export function createRagdollPose(rig: RagdollRig, model: LoadedModel) {
   const st = createPoseState(rig, model)
-  const { partAt, nodes } = rig,
-    { animWorld, simAt, snapshot } = st
+  const { partAt } = rig,
+    { animWorld, simAt, snapshot, written } = st
   return {
     /** The parts' frames in the world the simulation gives at the frame's time. */
     sim: st.sim,
@@ -188,12 +192,11 @@ export function createRagdollPose(rig: RagdollRig, model: LoadedModel) {
     target: () => targetPose(st),
     draw: (weights: Float32Array, fromSnapshot: boolean) => drawPose(st, weights, fromSnapshot),
     restore: () => restorePose(st),
-    /** Keeps each part's bone as drawn now: what a recovery blends back from. */
+    /** Keeps each part's bone as the ragdoll last drew it, whatever a clip wrote over it since:
+     *  what a recovery blends back from, the pose shown (Unreal's `SnapshotPose`). */
     snap() {
-      for (let k = 0; k < partAt.length; k++) {
-        const { position, quaternion } = nodes[partAt[k]]
-        copyPose(snapshot.at[k], position.elements, quaternion.elements)
-      }
+      for (let k = 0; k < partAt.length; k++)
+        copyPose(snapshot.at[k], written.at[k].p, written.at[k].q)
     },
     /** Part `k`'s frame in the world: its body's at the frame's time when `simulated`, else the
      *  animation's. */
