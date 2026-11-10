@@ -221,7 +221,8 @@ part, a part kept off its parent and off the parts it overlaps at rest. `asset` 
 (`packages/sdk-core/src/physics/ragdoll/ragdollAsset.ts`), the compile's `model.skeleton.ragdoll`
 when left out. Its code is a family of its own, fetched by the first call: a page with no ragdoll
 downloads none of it, and its frames run nothing for it. It is simulated while the model is in a
-world whose physics runs, whatever the model's `collision`; parts are bodies of `budget.physics.bodies`, of the `Ragdoll` collision
+world whose physics runs, whatever the model's `collision`; it is the skinned model's collision,
+never its skin at rest ([Compiled models](#compiled-models)); parts are bodies of `budget.physics.bodies`, of the `Ragdoll` collision
 profile unless `collision` says otherwise, and contacts and scene queries name the model.
 
 ```js
@@ -411,9 +412,17 @@ not its cook: it runs by its own `mode` while the world's physics does, whatever
 as Unreal's physics asset simulates apart from a component's collision preset
 (`ragdollCollision.test.ts`).
 
+**A skinned model collides by its ragdoll.** As an Unreal skeletal mesh, whose collision is its
+physics asset alone: a node drawing its mesh through a skin is no static ground, and a mesh only such
+nodes draw cooks no collider (`physics_cook/skinned.rs`); a floor or a prop of the same file, drawn
+as it stands, is ground as any. A cache cooked before held its skin at rest as ground: a ragdoll
+never meets the static colliders its own model's skinned nodes placed, its parts and those tiles one
+collision group (ADD's `owner`, RAGDOLL's `owner`), as Unreal ignores the owning component's own
+collision; no fall's brace aims at them either (`ragdollCollision.test.ts`, `tileOwner.test.ts`).
+
 Tiles use source's `KHR_physics_rigid_bodies` collider, else `DEFAULT_MATTER`. Every drawn node is
-static ground except one declaring a `motion`: its body as cooked, counted in `budget.physics`, with
-motion's mass, centre of mass, inertia, else cooked ones.
+static ground except one drawing through a skin, and one declaring a `motion`: its body as cooked,
+counted in `budget.physics`, with motion's mass, centre of mass, inertia, else cooked ones.
 Kinematic: follows its model, pushing what it meets. Dynamic: simulates; its subtree drawn where
 simulation puts it. Partitioned model: body made when the cell drawing its node is placed, released
 when cell leaves. Shape the module cannot make at body scale: `PHYSICS_FAILED` naming its node,

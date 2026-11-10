@@ -42,14 +42,15 @@ private:
   ObjectLayer layer;
 };
 
-/// Every body but the ragdoll's own: its parts share its collision group's table.
-class NotTheRig final : public BodyFilter {
+/// Every body but its model's own: its parts, and the static bodies of its collision group, which
+/// its parts never meet (`ragdoll.cpp`) — no fall strikes them either.
+class NotItsOwn final : public BodyFilter {
 public:
-  explicit NotTheRig(const GroupFilter *own) : own(own) {}
-  bool ShouldCollideLocked(const Body &body) const override { return body.GetCollisionGroup().GetGroupFilter() != own; }
+  explicit NotItsOwn(CollisionGroup::GroupID own) : own(own) {}
+  bool ShouldCollideLocked(const Body &body) const override { return body.GetCollisionGroup().GetGroupID() != own; }
 
 private:
-  const GroupFilter *own;
+  CollisionGroup::GroupID own;
 };
 
 /// When the ballistic path from `from` at `speed` meets what the ragdoll collides with, seconds
@@ -57,7 +58,7 @@ private:
 float impactOf(const Rig &rig, Vec3 from, Vec3 speed, Vec3 &point) {
   const RagdollSettings::Part &settings = rig.settings->mParts[0];
   MetByParts layers(settings.mObjectLayer);
-  NotTheRig others(settings.mCollisionGroup.GetGroupFilter());
+  NotItsOwn others(CollisionGroup::GroupID(rig.owner));
   const NarrowPhaseQuery &query = world().system->GetNarrowPhaseQueryNoLock();
   Vec3 gravity = world().system->GetGravity(), start = from;
   float t0 = 0;

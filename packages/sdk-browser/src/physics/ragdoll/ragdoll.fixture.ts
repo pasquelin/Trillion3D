@@ -93,6 +93,7 @@ function humanoid() {
   root.add(body)
   const record = {
     manifestUrl: 'humanoid',
+    base: 'https://cache.test/humanoid/',
     scene: { source: root, nodes: [...bones, body], partitions: [] },
   } as unknown as ModelRecord
   const model = new LoadedModel(record)
@@ -173,6 +174,8 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
     scene,
     jolt,
     bodies,
+    writer,
+    budget: full,
     view,
     /** A humanoid placed at `x, z` — another placement of `of`'s model, when given —, and its
      *  ragdoll (`asset`, its own by default). */

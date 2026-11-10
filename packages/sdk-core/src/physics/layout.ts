@@ -6,7 +6,7 @@
  */
 import { TAU } from '../../../math/src/constants.ts'
 
-export const PHYSICS_LAYOUT_VERSION = 25
+export const PHYSICS_LAYOUT_VERSION = 26
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
@@ -246,7 +246,11 @@ export const engineId = (index: number, generation: number) =>
  * Words of the fixed part of ADD: `op, engine id, motion, filter, shape, flags, px, py, pz, qx, qy,
  * qz, qw, a, b, c, mass, density, friction, restitution, gravityScale, linearDamping,
  * angularDamping, vertexCount, indexCount, maxAngularVelocity, centre of mass offset x, y, z,
- * inertia scale x, y, z`, then `vertexCount × 3` floats and `indexCount` words.
+ * inertia scale x, y, z, owner`, then `vertexCount × 3` floats and `indexCount` words.
+ * `owner` is the collision group of the model the body is of, a word (`NO_INDEX`: none): the parts
+ * of a ragdoll of that group (RAGDOLL's `owner`) never meet it — the static tiles a model's skinned
+ * nodes placed, its skin at rest that an older cook held as ground —, as Unreal never lets a
+ * skeletal mesh's bodies meet its own component's collision.
  * `a, b, c` are a box's half extents; a sphere's radius; a capsule's or cylinder's half height,
  * radius and a tapered cylinder's bottom radius (0: none). A mass of 0 takes `density × volume`.
  * A primitive's 3 or 12 data words, a cooked shape's past its handle, are its mass frame: the
@@ -255,10 +259,16 @@ export const engineId = (index: number, generation: number) =>
  * scaled per body axis, as Unreal's `BodyInstance` does (`commands.cpp` massOf); an offset of 0
  * and scales of 1 leave the mass properties the module computes.
  */
-export const ADD_WORDS = 32
+export const ADD_WORDS = 33
 /** The word each field ADD carries past its counts is at (`commands.cpp` reads `w + n`): the
- *  fastest spin, then the first of the centre of mass offset's and the inertia scale's three. */
-export const ADD_AT = { maxAngularVelocity: 25, centerOfMassOffset: 26, inertiaScale: 29 } as const
+ *  fastest spin, then the first of the centre of mass offset's and the inertia scale's three, then
+ *  the owner. */
+export const ADD_AT = {
+  maxAngularVelocity: 25,
+  centerOfMassOffset: 26,
+  inertiaScale: 29,
+  owner: 32,
+} as const
 /** Fastest a body spins, rad/s, when it sets none: ten turns a second, Unreal's 3,600°/s. */
 export const MAX_ANGULAR_VELOCITY = 10 * TAU
 export const LINEAR_DAMPING = 0.01

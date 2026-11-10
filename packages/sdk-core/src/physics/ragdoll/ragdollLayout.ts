@@ -32,10 +32,12 @@ export const RAGDOLL_ROLE = {
 } as const
 
 /**
- * Words of RAGDOLL before its parts: `op, id, part count, filter` — the ragdoll's id (a slot and
- * its generation, as a vehicle's), and the filter its parts are made with (`FILTER_WORDS`).
+ * Words of RAGDOLL before its parts: `op, id, part count, filter, owner` — the ragdoll's id (a slot
+ * and its generation, as a vehicle's), the filter its parts are made with (`FILTER_WORDS`), and
+ * the collision group of its model, never `NO_INDEX`: no part meets a static body of that group
+ * (ADD's `owner`), the skin at rest an older cook held as its model's ground.
  */
-export const RAGDOLL_WORDS = 4
+export const RAGDOLL_WORDS = 5
 /**
  * Words of one part of RAGDOLL: `engine id, parent part (NO_INDEX for the root), mass, radius, half
  * height, centre x, y, z, rotation x, y, z, w` — its body slot and its capsule in its bone's frame
