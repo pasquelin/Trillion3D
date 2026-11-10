@@ -1,10 +1,11 @@
 // The reference capture on the device (`referenceCapture.ts`), on generated scenes drawn by
-// `createWorld` (`referenceCapturePage.ts`): two captures of one still lit view are 0 px apart; each
-// sample is a new image of the still view, its noise one index on, the camera and the view's revision
-// those of the held view; one ray a soft shadow is smoother in the reference than in its samples; a flat
-// wall is the same at one sample and at sixteen; the effect chain is drawn and one exposure serves
-// the image; an edge is drawn at its coverage; the mode off, a frame's draws, dispatches and targets
-// are a world's that never had the option, and a capture leaves none behind.
+// `createWorld` (`referenceCapturePage.ts`): two worlds' references of one still lit view are as
+// close as the views they hold; each sample is a new image of the still view, its noise one index
+// on, the camera and the view's revision those of the held view; one ray a soft shadow is smoother
+// in the reference than in its samples; a flat wall is the same at one sample and at sixteen; the
+// effect chain is drawn and one exposure serves the image; an edge is drawn at its coverage; the
+// mode off, a frame's draws, dispatches and targets are a world's that never had the option, and a
+// capture leaves none behind.
 //
 //   node bench/dawn/proofs.ts tests/gpu/frame/reference-capture.gpu.ts
 import test from 'node:test'
@@ -39,10 +40,14 @@ async function point(name: string) {
   return got as Record<string, never>
 }
 
-test('two reference captures of one still lit view, each world opened afresh, are 0 px apart', async () => {
-  const { held, apart } = await point('twice')
+test('the references of one still lit view, each world opened afresh, are as close as the views the worlds hold', async () => {
+  const { held, apart, shownApart } = await point('twice')
   assert.deepEqual(held, [true, true], 'the lit view holds')
-  assert.equal(apart, 0)
+  // Two worlds' held views already differ by a display step on some pixels (the frames each drew
+  // to hold, its histories'): the reference adds no difference of its own.
+  const [pixels, step] = apart as number[]
+  const [, shownStep] = shownApart as number[]
+  assert.ok(step! <= shownStep!, `${pixels} px at most ${step} apart, the views ${shownStep}`)
 })
 
 test('each sample is a new image, its noise one index on; one ray a soft shadow is smoother in the reference than in its samples', async () => {

@@ -61,18 +61,30 @@ async function reading<T>(point: (open: typeof openWorld) => Promise<T>) {
   }
 }
 
-/** (1) Two captures of one still lit view: the pixels apart, and the hold. */
+/** (1) The references of one still lit view in two worlds, and the views they hold: the pixels
+ *  apart and by how much, and the hold. */
 const twice = (open: typeof openWorld) =>
   (async () => {
     // Two worlds of one scene, each opened afresh as a truth's play opens its page; then the first's
     // second capture, its histories having taken the first's samples in.
     const [lit, again] = [await open({ factor: 4 }, wall()), await open({ factor: 4 }, wall())]
+    // The view each world holds, before any capture, and the frames it drew to hold it.
+    const [shownLit, shownAgain] = [await shown(lit), await shown(again)]
+    const drawnBefore = [lit.frames.length, again.frames.length]
     const [first, other] = [await image(lit), await image(again)]
     const second = await image(lit)
+    const all = box(0, 0, W, H)
+    /** The pixels apart, and by how much at most. */
+    const apart = (a: Uint8Array, b: Uint8Array) => [
+      compareImages(a, b).differentPixels,
+      largest(a, b, all),
+    ]
     return {
       held: [lit.held, again.held],
-      apart: compareImages(first, other).differentPixels,
-      sameWorldApart: compareImages(first, second).differentPixels,
+      drawnBefore,
+      apart: apart(first, other),
+      shownApart: apart(shownLit, shownAgain),
+      sameWorldApart: apart(first, second),
       last: lit.world.reference?.last,
     }
   })()
@@ -254,8 +266,12 @@ const off = (open: typeof openWorld) =>
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
       const { allocated, ...counts } = lastDrawn(made)
-      // The bench's canvases are the harness's, one a world, never released: not the engine's.
-      const engine = Object.entries(allocated ?? {}).filter(([label]) => label !== 'bench canvas')
+      // The bench's canvases are the harness's, one a world, never released: not the engine's. A
+      // stand-in a world binds while a map it reads is not made yet (`standIns.ts`, a few bytes) is
+      // there or not by when its first frames came, whatever the mode.
+      const engine = Object.entries(allocated ?? {}).filter(
+        ([label]) => label !== 'bench canvas' && !label.startsWith('Trillion3D empty '),
+      )
       out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(engine) }
     }
     return out
