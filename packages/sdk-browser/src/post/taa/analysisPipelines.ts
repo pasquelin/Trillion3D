@@ -28,7 +28,7 @@ import {
   rejectionWaveOf,
 } from './rejectionNetworkWgsl.ts'
 import { SPATIAL_AA_TILE, spatialAntiAliasingShader } from './spatialAntiAliasingWgsl.ts'
-import type { AnalysisFormats } from './analysisTargets.ts'
+import type { AnalysisFormats, AnalysisShape } from './analysisTargets.ts'
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { taaExecutionOf, type TaaExecution, type Wave } from './waveOps.ts'
 import type { AnalysisStep } from './levels.ts'
@@ -325,6 +325,25 @@ async function twinStages(device: GPUDevice, layouts: AnalysisLayouts, modules: 
   return { resurrected, fine: fineStagesOf(device, layouts.rejectShading, reject) }
 }
 
+/** Asks, compiled off the thread, the programs an analysis of `shape` runs beyond those made with
+ *  the pass (`twinStages`): of a history that resurrects, where it has frames to; the shading
+ *  rejection on the render texels, where its step is 1, of the histories it runs. */
+const shapeAsksOf =
+  (
+    resurrected: Awaited<ReturnType<typeof twinStages>>['resurrected'],
+    fine: ReturnType<typeof fineStagesOf>,
+  ) =>
+  ({ sequence, step }: Pick<AnalysisShape, 'sequence' | 'step'>) => {
+    const resurrects = sequence.storage > 1
+    if (resurrects) {
+      resurrected.reproject.ask()
+      for (const stage of Object.values(resurrected.reject)) stage?.ask()
+    }
+    if (step !== 1) return
+    fine.ask(false)
+    if (resurrects) fine.ask(true)
+  }
+
 /** The dispatches that read the translucency, made again for layers drawn smaller (`lazyStagesOf`). */
 type ReducedDispatch = 'reject' | 'relaxation'
 
@@ -441,11 +460,7 @@ async function computePipelines(
     /** The programs made at the first ask: the nearest velocity's that also flatten the motion of a blur of a variant (`fused`) and
      *  those of the steps that read translucency drawn smaller than the image (`reduced`). */
     ...lazyStagesOf(device, layouts, formats, half, wave),
-    /** Asks the programs of a history that resurrects, compiled off the thread. */
-    askResurrection: () => {
-      resurrected.reproject.ask()
-      for (const stage of Object.values(resurrected.reject)) stage?.ask()
-    },
+    askFor: shapeAsksOf(resurrected, fine),
   }
 }
 
@@ -505,7 +520,7 @@ export async function createAnalysisPipelines(
   formats: AnalysisFormats,
 ) {
   const compiled = await computePipelines(device, layouts, formats)
-  const { measures, fused, reduced, fine, askResurrection } = compiled
+  const { measures, fused, reduced, fine, askFor } = compiled
   return {
     stages: dispatchStages(compiled),
     /** The shading rejection on the render texels, at the first ask (`fineStagesOf`). */
@@ -515,6 +530,6 @@ export async function createAnalysisPipelines(
     fused,
     /** The programs of the steps that read translucency drawn smaller than the image (`reducedStagesOf`). */
     reduced,
-    askResurrection,
+    askFor,
   }
 }

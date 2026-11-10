@@ -435,15 +435,10 @@ export async function createTaaAnalysis(
       return targets.views
     },
     /** Makes the targets at `w × h` for the history `shape`, the former ones dropped (the histories
-     *  start empty), and asks the programs of a history that resurrects where it has frames to, and
-     *  those of the shading rejection on the render texels where the shape's step is 1. */
+     *  start empty), and asks the programs it runs beyond the pass's own (`askFor`). */
     allocate(w: number, h: number, shape: AnalysisShape) {
       targets.allocate(w, h, shape)
-      const resurrects = shape.sequence.storage > 1
-      if (resurrects) programs.askResurrection()
-      if (shape.step !== 1) return
-      programs.fine.ask(false)
-      if (resurrects) programs.fine.ask(true)
+      programs.askFor(shape)
     },
     /** Asks the nearest velocity that also flattens the motion of a blur of `variant`, where the
      *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
