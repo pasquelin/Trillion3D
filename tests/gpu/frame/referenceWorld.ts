@@ -21,11 +21,11 @@ import { settleBy } from '../world/proofWorld.ts'
 /** The canvas: small, every surface still many pixels wide. */
 export const SIZE = { width: 96, height: 64 }
 /** The camera's field, degrees, and its distance to the plane `z = 0` it faces. */
-export const FOV = 40
-export const DISTANCE = 6
+const FOV = 40
+const DISTANCE = 6
 
 /** What one frame left in the runtime. */
-export type FrameProbe = {
+type FrameProbe = {
   verdict: string | null
   because: string | null
   /** The noise's index after the frame (`noiseFrame`). */
