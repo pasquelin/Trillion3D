@@ -5,11 +5,11 @@ A shape rewritten every frame (sea, cloth, procedural mesh, editor handle) decla
 (`attributes.position.needsUpdate = true`) uploads in place the vertices from first to last changed,
 next frame, no session reopened, drawn and shadowed like any paged mesh. Geometry changed on two
 consecutive frames turns dynamic itself (`geometry-dynamic`), and `usage` reads `'dynamic'`; once
-unchanged for half a second (an editor's stroke ended) it is cut static again, with its coarser
-levels, its old pages drawn until the new ones are resident, and `usage` reads `'static'`; its next
-change turns it dynamic at once. A declared `usage = 'dynamic'` stays dynamic. A soft body's
-geometry is dynamic; two soft bodies in one geometry are refused with `PHYSICS_FAILED`: give each
-its own (`geometry.clone()`).
+unchanged for half a second to a second (an editor's stroke ended) it is cut static again, with its
+coarser levels, its old pages drawn until the new ones are resident, and `usage` reads `'static'`;
+its next change turns it dynamic at once. A declared `usage = 'dynamic'` stays dynamic. A soft
+body's geometry is dynamic; two soft bodies in one geometry are refused with `PHYSICS_FAILED`: give
+each its own (`geometry.clone()`).
 
 `geometry.maxBounds`, if declared, is the box the vertices may move in and still be written in
 place; past it, the same pages are served again in a larger box, nothing cut. Without it, that box is

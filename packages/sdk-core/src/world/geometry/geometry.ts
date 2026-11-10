@@ -54,8 +54,8 @@ export class Geometry extends Releasable {
   /** Bumped by every change of shape: what the world compares to cut the pages again. */
   version = 0
   /** `'dynamic'`: uploaded in place, never cut again. One changed on consecutive frames is said
-   *  `'dynamic'` while it is, and `'static'` again once unchanged for half a second: cut static once,
-   *  with its coarser levels; its next change turns it dynamic at once. */
+   *  `'dynamic'` while it is, and `'static'` again once unchanged for half a second to a second: cut
+   *  static once, with its coarser levels; its next change turns it dynamic at once. */
   usage: 'static' | 'dynamic' = 'static'
   /** The box a dynamic geometry's vertices move in, when declared: a rewrite within it is written in
    *  place, one past it serves the same pages in a larger box. Culling reads each page's own

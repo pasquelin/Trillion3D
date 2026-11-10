@@ -1,7 +1,7 @@
 /**
  * THE STATE OF A WORLD'S ASSEMBLIES and the steps every part of them shares: a cell changed, undone
  * or given up, the parent rows of a merged cell written, and the one timer that asks for a frame
- * once a quiet window passed.
+ * once a quiet window passed (`../quietWindow.ts`, `later`).
  */
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -11,7 +11,7 @@ import type { Cell, Group, Joined } from './cells.ts'
 import { writeParents, type Merged } from './merged.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
-import { QUIET_MS, createQuietTimer, quietNow, type QuietTimer } from '../quietWindow.ts'
+import { later, quietNow, type QuietTimer } from '../quietWindow.ts'
 
 /** What the assemblies read of the world: its batches, whether a mesh is shown, the rows they
  *  touch, the row of a merged cell's mesh written, and a resource held by the session or let go. */
@@ -27,8 +27,9 @@ export type Parts = {
   clock?: () => number
 }
 
-/** What the assemblies hold: the groups and their placements, the merged meshes, and what waits. */
-export type AssemblyState = {
+/** What the assemblies hold: the groups and their placements, the merged meshes, and what waits;
+ *  the timer that asks a frame (`QuietTimer`) on the world's clock (`Parts.clock`). */
+export type AssemblyState = QuietTimer & {
   parts: Parts
   groups: Map<string, Group>
   joined: Map<Mesh, Joined>
@@ -57,25 +58,13 @@ export type AssemblyState = {
   bySlot: Map<number, Mesh>
   /** The world is gone: a build that lands is let go. */
   disposed: boolean
-  /** The frame asked once a quiet window passed (`createQuietTimer`), which `wake`s the world. */
-  timer: QuietTimer
   /** A frame asked; `seat`, its seat pass too (a merged mesh landed). */
   wake: (seat: boolean) => void
 }
 
-/** The time the assemblies read, in milliseconds: the wall clock, or, for a world on a fixed time step,
- *  the world's clock its frames advance — the reference's `-FixedTimeStep`: two runs of one sequence
- *  of frames then begin merging the same cells at the same frames (a merge lands when its worker
- *  answers). */
-export const assemblyNow = (state: AssemblyState) => quietNow(state.parts.clock)
-
-/** A frame asked once `delay` passed (`QUIET_MS` by default), the earliest asked standing
- *  (`QuietTimer.later`). */
-export const later = (state: AssemblyState, delay = QUIET_MS) => state.timer.later(delay)
-
 /** `cell` changed: undone at once when merged, merged again once quiet. */
 export function changed(state: AssemblyState, cell: Cell) {
-  cell.changed = assemblyNow(state)
+  cell.changed = quietNow(state)
   cell.version++
   undo(state, cell)
   state.pending.add(cell)
@@ -115,31 +104,25 @@ export function goLive(state: AssemblyState, merged: Merged, on: boolean) {
 }
 
 /** The state of a world's assemblies before any mesh joined. */
-export function newAssemblyState(parts: Parts): AssemblyState {
-  const state: AssemblyState = {
-    parts,
-    groups: new Map(),
-    joined: new Map(),
-    owners: new Map(),
-    orphans: new Set(),
-    apart: new Set(),
-    named: () => [],
-    unplaced: new Set(),
-    pending: new Set(),
-    eligible: false,
-    building: 0,
-    merges: 0,
-    stepped: undefined,
-    switchEdits: offsetSwitchEdits(),
-    writesRead: nodeWrites(),
-    bySlot: new Map(),
-    disposed: false,
-    // Its frame wakes the world through `wake`, which the runtime sets after.
-    timer: createQuietTimer(
-      () => assemblyNow(state),
-      () => state.wake(false),
-    ),
-    wake: () => {},
-  }
-  return state
-}
+export const newAssemblyState = (parts: Parts): AssemblyState => ({
+  parts,
+  groups: new Map(),
+  joined: new Map(),
+  owners: new Map(),
+  orphans: new Set(),
+  apart: new Set(),
+  named: () => [],
+  unplaced: new Set(),
+  pending: new Set(),
+  eligible: false,
+  building: 0,
+  merges: 0,
+  stepped: undefined,
+  switchEdits: offsetSwitchEdits(),
+  writesRead: nodeWrites(),
+  bySlot: new Map(),
+  disposed: false,
+  timer: undefined,
+  timerAt: 0,
+  wake: () => {},
+})
