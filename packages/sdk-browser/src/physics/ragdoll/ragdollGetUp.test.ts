@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
-import { advanceMixers } from '../../../../sdk-core/src/world/animation/mixer.ts'
+import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { heard, holdClip, shove } from './ragdollReflexes.fixture.ts'
 
@@ -54,4 +54,42 @@ test('settled face down, it gets up by the face-down clip where it lies, then st
   const after = told.slice(told.indexOf('settled') + 1)
   assert.equal(after[0], 'gotUp', `up, it tells it (${told})`)
   assert.equal(after.filter((e) => e === 'gotUp').length, 1)
+})
+
+/** The angle between two turns, radians. */
+const turnBetween = (a: ArrayLike<number>, b: ArrayLike<number>) =>
+  2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3])))
+
+test("its get-up plays over the model's own animation, and blends out into it at its end", async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  const told = heard(ragdoll)
+  ragdoll.reflexes = { writhe: 0, getUp: 1 }
+  ragdoll.getUpClips = {
+    faceUp: holdClip('handL', FACE_UP, 0.5),
+    faceDown: holdClip('handL', FACE_DOWN, 0.5),
+  }
+  // The page's animation: a clip holding the hand unturned, on the model's mixer.
+  const STILL = [0, 0, 0, 1]
+  new Mixer(model).clipAction(holdClip('handL', STILL, 1)).play()
+  const clips = () => advanceMixers(world.scene, PHYSICS_STEP)
+  world.run(2, clips)
+  ragdoll.mode = 'active'
+  world.run(20, clips)
+  shove(ragdoll, [0, 0, -1], 180)
+  const hand = model.bone('handL')!
+  for (let f = 0; f < 600 && ragdoll.mode === 'active'; f++) world.run(1, clips)
+  assert.equal(ragdoll.mode, 'animated', `it rose (${told})`)
+  const turns = [[...hand.quaternion.elements]]
+  for (let f = 0; f < 90 && !told.includes('gotUp'); f++) {
+    world.run(1, clips)
+    turns.push([...hand.quaternion.elements])
+  }
+  assert.ok(told.includes('gotUp'), `it got up (${told})`)
+  const whole = turnBetween(FACE_DOWN, STILL)
+  assert.ok(turnBetween(turns[0], FACE_DOWN) < 1e-4, 'it rose by its clip')
+  assert.ok(turnBetween(turns.at(-1)!, STILL) < 1e-4, 'up, the hand is the animation’s again')
+  const steps = turns.slice(1).map((turn, k) => turnBetween(turn, turns[k]))
+  const jump = Math.max(...steps)
+  assert.ok(jump < whole / 4, `blended out, no frame turns it by ${jump.toFixed(3)} of ${whole}`)
 })

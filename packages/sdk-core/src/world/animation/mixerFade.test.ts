@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // Fades and cross-fades of the mixer's actions, and Unreal's montage: blend in, blend out at the end.
 import { animation } from './family.ts'
-import { Mixer, richUpdate, type Action } from './mixer.ts'
+import { Mixer, playingOn, richUpdate, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
 
@@ -120,6 +120,21 @@ test('a montage in the base layer, in at once, still blends out over its last se
   mixer.update(0.5)
   mixer.update(0.2)
   close(counts(montage), 0.5, 'half blended out')
+})
+
+test('a montage of no blend in counts whole at once: a seek poses it over the base, and only it plays on the root', () => {
+  const { root, arm, mixer, ten, twenty } = rig()
+  assert.equal(playingOn(root), null, 'nothing plays on the root')
+  mixer.play(ten)
+  mixer.update(0.1)
+  const other = new Mixer(root)
+  assert.equal(playingOn(root), mixer)
+  assert.equal(playingOn(root, mixer), null, 'but it, none')
+  const montage = mixer.playMontage(twenty, { blendIn: 0 }).seek(0)
+  assert.equal(counts(montage), 1)
+  close(arm.position.x, 20, 'posed by the seek, before any update')
+  assert.equal(playingOn(arm), null, 'a mixer plays on its own root alone')
+  assert.notEqual(playingOn(root), other, 'a mixer playing nothing is none')
 })
 
 test('a montage fading out already is not blended out again over its last seconds', () => {
