@@ -1,8 +1,9 @@
 import { EngineError } from '../../contracts/cache.ts'
+import type { EngineErrorCode } from '../../contracts/errorCodes.ts'
 import type { SceneState } from './nodeContracts.ts'
 
 export function sceneNodeFail(
-  code: string,
+  code: EngineErrorCode,
   message: string,
   context: Record<string, unknown>,
 ): never {

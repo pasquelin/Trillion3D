@@ -3,7 +3,7 @@ import { EngineError } from './cache.ts'
 /**
  * Every code an `EngineError` may carry, by family: the words a page may test.
  */
-const ENGINE_ERROR_CODES: readonly (readonly string[])[] = [
+const ENGINE_ERROR_CODES = [
   [
     'CANVAS_NOT_FOUND',
     'CANVAS_DOCUMENT_UNAVAILABLE',
@@ -16,7 +16,7 @@ const ENGINE_ERROR_CODES: readonly (readonly string[])[] = [
   ['INVALID_POINTER', 'CACHE_NOT_READY', 'SCOPE_MISMATCH'],
   ['INVALID_CACHE', 'UNSUPPORTED_FORMAT', 'STALE_CACHE', 'UNSUPPORTED_MODEL_FORMAT'],
   ['INVALID_SCENE_TABLES', 'UNSUPPORTED_SCENE_TABLES', 'PREPARED_SCENE_MISMATCH'],
-  ['PAGE_BUDGET'],
+  ['PAGE_BUDGET', 'PAGE_TASK_FAILED'],
   [
     'INVALID_SCENE_LIGHT',
     'DUPLICATE_SCENE_LIGHT',
@@ -35,6 +35,16 @@ const ENGINE_ERROR_CODES: readonly (readonly string[])[] = [
     'INVALID_SCENE_LOCAL_FOG_VOLUME',
     'DUPLICATE_SCENE_LOCAL_FOG_VOLUME',
     'UNKNOWN_SCENE_LOCAL_FOG_VOLUME',
+  ],
+  [
+    'INVALID_SCENE_PLANAR_REFLECTION',
+    'DUPLICATE_SCENE_PLANAR_REFLECTION',
+    'UNKNOWN_SCENE_PLANAR_REFLECTION',
+  ],
+  [
+    'INVALID_SCENE_REFLECTION_CAPTURE',
+    'DUPLICATE_SCENE_REFLECTION_CAPTURE',
+    'UNKNOWN_SCENE_REFLECTION_CAPTURE',
   ],
   ['INVALID_MATERIAL', 'UNKNOWN_MATERIAL', 'MATERIAL_CLASS_CHANGE', 'MATERIAL_TEXTURE_SHARED'],
   ['MATERIAL_CEILING'],
@@ -79,11 +89,19 @@ const ENGINE_ERROR_CODES: readonly (readonly string[])[] = [
     'COMPILER_PLATFORM_UNSUPPORTED',
     'COMPILER_EXIT',
     'COMPILER_NO_POINTER',
+    'COMPILER_LINE_LIMIT',
+    'COMPILER_NOT_READY',
     'INVALID_OPTIONS',
   ],
-]
+] as const
 
-const documented: ReadonlySet<string> = new Set(ENGINE_ERROR_CODES.flat())
+/** Every code an `EngineError` may carry: tsc refuses a code the table does not list. */
+export type EngineErrorCode = (typeof ENGINE_ERROR_CODES)[number][number]
+
+const documented: ReadonlySet<string> = new Set<string>(ENGINE_ERROR_CODES.flat())
+
+/** Whether `code` is a code of the table. */
+const isCode = (code: unknown): code is EngineErrorCode => documented.has(code as string)
 
 /** An object as text, never `[object Object]`: its JSON, or its kind when JSON refuses it. */
 function textOf(cause: unknown) {
@@ -102,9 +120,13 @@ function textOf(cause: unknown) {
  * `new Error('WEBGPU_LOST')` of the renderers; an engine error's message is prose), else under
  * `fallback`; the error thrown is kept in `details.cause`.
  */
-export function engineErrorOf(cause: unknown, fallback: string, message: string): EngineError {
+export function engineErrorOf(
+  cause: unknown,
+  fallback: EngineErrorCode,
+  message: string,
+): EngineError {
   const { name, code, details, message: said } = Object(cause) as Partial<EngineError>
-  const known = typeof code === 'string' && documented.has(code) ? code : undefined
+  const known = isCode(code) ? code : undefined
   const engine =
     cause instanceof EngineError || (name === 'EngineError' && typeof code === 'string')
   if (engine && known)
@@ -116,6 +138,6 @@ export function engineErrorOf(cause: unknown, fallback: string, message: string)
       ? cause.message
       : (known ??
         (typeof said === 'string' ? said : typeof code === 'string' ? code : textOf(cause)))
-  const named = known ?? (!engine && documented.has(words) ? words : fallback)
+  const named = known ?? (!engine && isCode(words) ? words : fallback)
   return new EngineError(named, `${message}: ${words}`, { cause })
 }
