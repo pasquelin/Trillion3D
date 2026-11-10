@@ -2,6 +2,7 @@
 import { basename } from 'node:path'
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import { DEFAULT_LEAST_MS } from '../report/abStats.ts'
+import { measureOutput } from '../../core/paths.ts'
 import { engineRoot } from '../page/engineRoot.ts'
 import { pageFile } from '../page/page.ts'
 import { PROFILES } from '../report/profiles.ts'
@@ -32,6 +33,9 @@ export const OPTIONS = {
   least: { type: 'string', default: String(DEFAULT_LEAST_MS) },
   'dissect-segment': { type: 'string' },
   'child-report': { type: 'string' },
+  truth: { type: 'boolean', default: false },
+  'truth-dir': { type: 'string' },
+  'truth-from': { type: 'string' },
 } satisfies ParseArgsOptionsConfig
 
 /** `--ab A B` is two values: the second goes to `--ab-b`, so it is no page. */
@@ -62,6 +66,15 @@ export function benchOptions(args = process.argv.slice(2)) {
     throw new Error('usage: --ab-images goes with --ab <checkout A> <checkout B>')
   if (values['ab-images'] && values['no-capture'])
     throw new Error('BENCH_AB: --ab-images takes images: --no-capture asks for none')
+  if (
+    values.truth &&
+    (values['truth-from'] || values.ab || values.dissect || values['cpu-profile'])
+  )
+    throw new Error(
+      'usage: --truth draws the truth alone, with no --truth-from, --ab, --dissect or --cpu-profile',
+    )
+  if (values['truth-dir'] && !values.truth)
+    throw new Error('usage: --truth-dir is where --truth writes; --truth-from reads')
   if (values.ab && values.dissect)
     throw new Error('usage: --dissect and --ab are two runs, one at a time')
   if (values.ab && (!Number.isInteger(rounds) || rounds < 2))
@@ -87,14 +100,19 @@ export function benchOptions(args = process.argv.slice(2)) {
     file,
     name: basename(file, '.html'),
     scenario,
-    repeat: Math.max(1, Number(values.repeat)),
+    // A truth is drawn by one play, at the display's scale.
+    repeat: values.truth ? 1 : Math.max(1, Number(values.repeat)),
     profileName: values.profile,
     profile,
     display: values.display
       ? { width, height, ratio: Number(ratio) }
       : (scenario.display ?? profile.display),
     featuresOff: values['features-off'].split(',').filter(Boolean),
-    scale: values.scale,
+    scale: values.truth ? '1' : values.scale,
+    truth: values.truth,
+    truthDir:
+      values['truth-dir'] ?? measureOutput('truth', `${basename(file, '.html')}-${scenario.name}`),
+    truthFrom: values['truth-from'],
     cpuProfile: values['cpu-profile'],
     warm: scenario.warm ?? Number(values.warm),
     timeoutS: Number(values.timeout),

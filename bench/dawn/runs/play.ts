@@ -1,5 +1,6 @@
 // One play of a scenario on its page, in this process: the page opened as the browser opens it,
 // warmed until its images are timed, then each segment played and measured on its own.
+import { mkdirSync } from 'node:fs'
 import { createCalibration, CALIBRATION_BYTES } from '../machine/calibration.ts'
 import { captureCanvas } from '../capture/capture.ts'
 import { functionTimes, startCpuProfile } from '../machine/cpuProfile.ts'
@@ -8,6 +9,8 @@ import { dissectModules, dissectSpec } from '../passes/dissectHooks.ts'
 import { installBrowser } from '../page/dom.ts'
 import { machineFor } from '../machine/machine.ts'
 import { FED, REFRESH_MS, createClock, runFrames, settleLoading } from '../capture/frames.ts'
+import { takeTruth } from '../truth/shot.ts'
+import { truthEnvironment } from '../truth/settings.ts'
 import { warmUp } from '../capture/warmUp.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
 import { sessionFailure } from '../capture/sessionFailure.ts'
@@ -58,6 +61,11 @@ export async function playScenario(options: BenchOptions, stem: string) {
     scenario.segments.some((segment) => segment.capture)
   for (const canvas of browser.canvases) canvas.readable = captures
   const errors: string[] = []
+  // A truth is drawn by a world in reference mode at the truth's preset and maxima (`truth/settings.ts`).
+  if (options.truth) {
+    mkdirSync(options.truthDir, { recursive: true })
+    truthEnvironment(process.env)
+  }
   const opened = performance.now()
   const [world] = await runPage(options.file, options.engine.root, page.scripts)
   if (!world) throw new Error(`BENCH_PAGE: ${options.name} made no world`)
@@ -177,9 +185,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
     const shoot = async (name: string) => {
       const current = (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null })
         .current
-      return captures && segment.capture && current
-        ? await captureCanvas(gpu, device, current, `${stem}-${name}.png`)
-        : null
+      if (!captures || !segment.capture || !current) return null
+      return options.truth
+        ? await takeTruth(world, current, clock, options, label)
+        : await captureCanvas(gpu, device, current, `${stem}-${name}.png`)
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames.
     clock.step = track ? 1000 / track.fps : REFRESH_MS
