@@ -3,7 +3,7 @@ import { BARN_DOOR_DEFAULT_LENGTH, BARN_DOOR_FLAT_ANGLE } from '../../scene/ligh
 import { DEFAULT_SHADOW_BIAS } from '../../scene/light/fields.ts'
 import { EngineError } from '../../contracts/cache.ts'
 import type { Texture } from '../texture/texture.ts'
-import type { LightProfile } from './lightProfile.ts'
+import { readProfile, type LightProfile } from './lightProfile.ts'
 import { Vector3 } from '../math/vector3.ts'
 import type { Light } from './light.ts'
 import { lightFlag } from './lightFlags.ts'
@@ -32,7 +32,7 @@ export interface LightSourceParameters {
   sourceTexture?: Texture | null
 }
 
-/** `id` as a profile: a profile read, a profile's id, or none. */
+/** `id` as a profile: a profile read — the one a read profile's id names, which the light then holds —, a profile's id, or none. */
 function profileOf(light: Light, id: unknown): string | LightProfile | undefined {
   if (id === null || id === undefined) return undefined
   if ((id as LightProfile).isLightProfile === true) return id as LightProfile
@@ -42,7 +42,7 @@ function profileOf(light: Light, id: unknown): string | LightProfile | undefined
       `${light.name || 'light'}: iesProfile expects a light profile or a profile id`,
       { iesProfile: id },
     )
-  return id
+  return readProfile(id) ?? id
 }
 
 function holdProfile(light: Light, id: string | LightProfile | undefined) {
@@ -106,11 +106,12 @@ const idOf = (profile: unknown) => (profile as LightProfile | undefined)?.id ?? 
 /** The id of the profile `light` wears (`Light.iesProfile`); `null` for none. */
 export const wornProfileId = (light: Light) => (idOf(PROFILES.get(light)) ?? null) as string | null
 
-/** `light` wears `profile`, a profile read or a profile's id, none for `null`, and the world hears it at once; the id of the profile
- *  it wears changes nothing, so that a profile read, its id written back, is kept. */
+/** `light` wears `profile`, a profile read or a profile's id, none for `null`, and the world hears it at once; the profile it wears
+ *  written again — a read profile's id among them, which names it — changes nothing. */
 export function wearProfile(light: Light, profile: unknown) {
-  if (idOf(profile) === wornProfileId(light)) return
-  holdProfile(light, profileOf(light, profile))
+  const worn = profileOf(light, profile)
+  if (worn === PROFILES.get(light)) return
+  holdProfile(light, worn)
   lightChanged(light)
 }
 

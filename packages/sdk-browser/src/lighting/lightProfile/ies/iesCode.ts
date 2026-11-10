@@ -1,8 +1,9 @@
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
-import type { LightProfile } from '../../../../../sdk-core/src/world/light/lightProfile.ts'
-import { checked } from '../../../geometry/cluster/checked.ts'
+import {
+  holdReadProfile,
+  type LightProfile,
+} from '../../../../../sdk-core/src/world/light/lightProfile.ts'
 import { bytesOf, heldTexel } from '../profileCodec.ts'
-import { holdReadProfile } from '../readProfiles.ts'
 import { profileTexels } from './iesGrid.ts'
 import { parseIes } from './iesRead.ts'
 
@@ -38,9 +39,7 @@ export function readLightProfile(bytes: ArrayBuffer | ArrayBufferView): LightPro
   return profile
 }
 
-/** The light profile of the IES file at `source`, an address fetched, or its bytes (`readLightProfile`). */
-export async function lightProfileOf(source: string | ArrayBuffer | ArrayBufferView) {
-  return readLightProfile(
-    typeof source === 'string' ? await (await checked(source)).arrayBuffer() : source,
-  )
+/** The light profile of the IES file `file`, its answer to a fetch or its bytes (`readLightProfile`). */
+export async function lightProfileOf(file: Response | ArrayBuffer | ArrayBufferView) {
+  return readLightProfile(file instanceof Response ? await file.arrayBuffer() : file)
 }

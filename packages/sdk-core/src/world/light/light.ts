@@ -200,8 +200,9 @@ export class Light extends Object3D {
   declare maxDistanceFadeRange: number
   /** Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a
    *  profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds
-   *  (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears — a profile
-   *  read's own (`LightProfile.id`), which written back keeps that profile —; `null` for none. @defaultValue null */
+   *  (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile
+   *  read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as
+   *  Unreal's light holds its texture; `null` for none. @defaultValue null */
   get iesProfile(): string | null {
     return wornProfileId(this)
   }

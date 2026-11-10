@@ -1,6 +1,6 @@
 import type { LightProfileData } from './profileCodec.ts'
 import type { LightProfileAtlas } from './profileAtlas.ts'
-import { readProfile } from './readProfiles.ts'
+import { readProfile } from '../../../../sdk-core/src/world/light/lightProfile.ts'
 
 /** The profiles the engine has read, by id: from a cache's files, or registered by a host; and those a page read
  *  (`readProfile`), found by their id and never held here. */
