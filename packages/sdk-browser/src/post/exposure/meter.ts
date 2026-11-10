@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createReadbackRing, type ReadbackRing } from '../../gpu/core/readbackRing.ts'
 import type { HeldExposure } from '../../../../sdk-core/src/contracts/exposureManual.ts'
 import type { ExposureMeterMaskImage } from '../../../../sdk-core/src/contracts/exposureMeterMask.ts'
@@ -141,7 +142,7 @@ export function createExposureMeter(device: GPUDevice) {
   const buffers = createMeterBuffers(device)
   const { read, ring } = createMeterReadback(device)
   const { run, encode, hold, dispose, logLuma } = createMeterUpdate(device, buffers, ring, read)
-  return {
+  return joined({
     /** The exposure the last readback brought, 0 until one has. */
     get last() {
       return read.last
@@ -198,5 +199,5 @@ export function createExposureMeter(device: GPUDevice) {
       dispose()
       buffers.dispose()
     },
-  }
+  })
 }

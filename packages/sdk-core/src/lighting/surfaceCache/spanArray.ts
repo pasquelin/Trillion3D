@@ -29,12 +29,13 @@ export interface SpanArray<T> {
 export function createSpanArray<T>(): SpanArray<T> {
   const runs = createSpanAllocator()
   const items: (T | undefined)[] = []
-  return {
-    get length() {
-      return runs.extent
-    },
+  // Its length a data field written by the two calls that move it, never an accessor: one would
+  // make the array a dictionary, each call on it a lookup by name.
+  const array: SpanArray<T> & { length: number } = {
+    length: 0,
     addSpan(count, make) {
       const first = runs.allocate(count)
+      array.length = runs.extent
       for (let offset = 0; offset < count; offset++) items[first + offset] = make(offset)
       return first
     },
@@ -46,8 +47,10 @@ export function createSpanArray<T>(): SpanArray<T> {
     has: (index) => items[index] !== undefined,
     consolidate() {
       runs.consolidate()
+      array.length = runs.extent
       // The storage is kept until the range is under half of it.
       if (items.length > runs.extent * 2) items.length = runs.extent
     },
   }
+  return array
 }

@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { unorm8 } from '../../../../math/src/color/color.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { TAU } from '../../../../math/src/constants.ts'
@@ -178,7 +179,7 @@ export function lazyGrain(device: GPUDevice) {
     })
     return (made = { texture, view: texture.createView(), sampler })
   }
-  return {
+  return joined({
     view: () => make().view,
     sampler: () => make().sampler,
     /** Bytes held: none until the first ask. */
@@ -186,5 +187,5 @@ export function lazyGrain(device: GPUDevice) {
       return made ? GRAIN_BYTES : 0
     },
     dispose: () => made?.texture.destroy(),
-  }
+  })
 }

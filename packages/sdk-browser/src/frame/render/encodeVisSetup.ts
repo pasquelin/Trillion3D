@@ -158,8 +158,9 @@ function rasterStages(
       run.gpuComputeDispatches += raster.exportDepth(steps, input)
     },
     /** What the image's own build of the pyramid reads of the buffer (`GpuHiz.encodeFromWork`), read
-     *  as the pass encodes. */
-    get depthSource() {
+     *  as the pass encodes: a function, never an accessor, which would make the stages a
+     *  dictionary. */
+    depthSource() {
       depthSource.work = raster.work
       depthSource.uniform = input.uniform
       depthSource.hardwareDepth = raster.wide ? undefined : input.depthView

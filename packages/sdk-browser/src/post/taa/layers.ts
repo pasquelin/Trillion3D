@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { FILTER_FORMAT } from '../../blend/display/displayFilter.ts'
 import { madeBytesOf, texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { keptTexture } from './keptTexture.ts'
@@ -102,7 +103,7 @@ export function createTaaFilterHistory(device: GPUDevice, usage: GPUTextureUsage
   const textures: GPUTexture[] = [],
     views: DisplayLayers[] = []
   let counted = 0
-  const history = {
+  const history = joined({
     /** The target read next holds the last image's layers: what `params.y` tells the resolve. */
     written: false,
     get bytes() {
@@ -138,6 +139,6 @@ export function createTaaFilterHistory(device: GPUDevice, usage: GPUTextureUsage
       textures.length = views.length = counted = 0
       history.written = false
     },
-  }
+  })
   return history
 }

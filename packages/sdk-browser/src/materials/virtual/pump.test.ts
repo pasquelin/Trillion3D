@@ -65,6 +65,7 @@ function pumpOf(
     sources,
     requests,
     counters,
+    tally: createTileCounters(),
     residency: { follow() {} },
     flushAll() {},
     onFailure: (phase: string, error: unknown) => {

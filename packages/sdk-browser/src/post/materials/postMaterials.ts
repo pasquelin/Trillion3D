@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { ChainedBlendable } from '../../../../sdk-core/src/world/effect/blendables.ts'
 import {
@@ -287,7 +288,7 @@ export function createPostMaterials(device: GPUDevice) {
     images.clear()
   }
 
-  return {
+  return joined({
     /**
      * Draws the materials of `call.chain` over `call.input`, each over what the one before wrote,
      * and returns the image after them, `call.input` itself where none drew; `entries` are all the
@@ -390,5 +391,5 @@ export function createPostMaterials(device: GPUDevice) {
       for (const list of states.values()) for (const state of list) retireState(state)
       states.clear()
     },
-  }
+  })
 }

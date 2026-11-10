@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Bloom } from '../../../../sdk-core/src/world/effect/bloom.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
@@ -150,7 +151,7 @@ export async function createWebgpuBloom(
     blend = undefined
     targets.dispose()
   }
-  return {
+  return joined({
     /** The compile of a convolution's transform the frame asked for while it drew: the image drawn
      *  meanwhile lacks the glow, and is drawn again once it landed. */
     get arriving() {
@@ -192,5 +193,5 @@ export async function createWebgpuBloom(
       return drawn + 1
     },
     dispose: release,
-  }
+  })
 }

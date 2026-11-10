@@ -1,3 +1,4 @@
+import { joined } from '../../runtime/joined.ts'
 import {
   type SceneEnvironment,
   SCENE_ENVIRONMENT_FLOATS,
@@ -25,7 +26,7 @@ export type EnvironmentChange = 'same' | 'untransported' | 'transported'
 export function createEnvironmentBlock() {
   const packed = new Float32Array(SCENE_ENVIRONMENT_FLOATS)
   let held: SceneEnvironment | undefined
-  return {
+  return joined({
     packed,
     /** The environment held, none until one is set. */
     get current() {
@@ -39,5 +40,5 @@ export function createEnvironmentBlock() {
       packEnvironment(held, packed)
       return untransported ? 'untransported' : 'transported'
     },
-  }
+  })
 }

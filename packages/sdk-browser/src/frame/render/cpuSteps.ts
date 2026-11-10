@@ -21,7 +21,7 @@ function recordStages(rt: WebgpuPagesRuntime) {
       tilesRequested: tiles.requested,
       tilesAtLevel: tiles.atLevel,
       missingLevels: Math.round(tiles.missingAverage * 100),
-      tilesServed: tiles.served,
+      tilesServed: rt.vis.textures!.residency.tally.served,
       tilesPending: tiles.pending,
       tilesDeferred: tiles.deferred,
     })

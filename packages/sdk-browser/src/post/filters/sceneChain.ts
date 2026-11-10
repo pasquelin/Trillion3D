@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { DOWNSAMPLE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -34,7 +35,7 @@ function createHalfImage(device: GPUDevice) {
   const inputs = createWebgpuBindIdentity(4),
     groups: GPUBindGroup[] = []
   let half: DownsampleLevel | undefined
-  return {
+  return joined({
     /** The half-size image, none before its first draw. */
     get view() {
       return half?.view
@@ -66,7 +67,7 @@ function createHalfImage(device: GPUDevice) {
       inputs.clear()
       groups.length = 0
     },
-  }
+  })
 }
 
 /** What `createSceneChain` keeps between calls: the size of the last image, the levels asked for
@@ -159,7 +160,7 @@ export function createSceneChain(device: GPUDevice) {
     logged: false,
   }
   const release = () => releaseChain(state, half, chain)
-  return {
+  return joined({
     /** The image of level `at`: 0 the half-size image, then each half of the one before. */
     view: (at: number) => (at ? chain.view(at) : (state.half ?? half.view)),
     /** The size of level `at`. */
@@ -206,5 +207,5 @@ export function createSceneChain(device: GPUDevice) {
      *  `count` levels in all, 1 the half-size image alone. */
     need: (count: number) => drawLevels(state, half, chain, count),
     dispose: release,
-  }
+  })
 }

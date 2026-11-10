@@ -92,18 +92,27 @@ function allocateRun(runs: Runs, length: number) {
 /** The free runs of an empty range; `growOnly`, a range whose `extent` never falls. */
 export function createSpanAllocator(growOnly = false) {
   const runs: Runs = { extent: 0, peak: 0, free: [], given: [], first: 0 }
-  return {
+  // A data field kept up to date by the two calls that move it, never an accessor: one would make
+  // the object a dictionary.
+  const reach = () => (spans.extent = growOnly ? runs.peak : runs.extent)
+  const spans = {
     /** The first index of a run of `length` indices. */
-    allocate: (length: number) => allocateRun(runs, length),
+    allocate(length: number) {
+      const start = allocateRun(runs, length)
+      reach()
+      return start
+    },
     /** Gives back the run of `length` indices at `start`. */
     release(start: number, length: number) {
       runs.given.push({ start, length })
     },
     /** Joins the runs given back to the free ones, and gives back the room past the last one in use. */
-    consolidate: () => consolidate(runs),
-    /** One past the last index that may be in use: the largest it has been where it only grows. */
-    get extent() {
-      return growOnly ? runs.peak : runs.extent
+    consolidate() {
+      consolidate(runs)
+      reach()
     },
+    /** One past the last index that may be in use: the largest it has been where it only grows. */
+    extent: 0,
   }
+  return spans
 }

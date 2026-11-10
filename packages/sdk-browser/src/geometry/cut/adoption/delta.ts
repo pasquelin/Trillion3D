@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../../selection/types.ts'
 import { createSparseInts } from '../sparseInts.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
@@ -88,7 +89,7 @@ export function createCutDelta(
    *  grown that way stays holed for life, and the engine's hottest loop pays for it. Measured:
    *  1.611 ms against 1.737 ms for an equivalent typed buffer. */
   const recordIds: number[] = []
-  const delta: HeldDelta = {
+  const delta: HeldDelta = joined({
     recordOf: packedPages && createPageCatalogue(packedPages).recordOf,
     mark: createSparseInts(),
     pages,
@@ -120,7 +121,7 @@ export function createCutDelta(
       }
       applyDelta(delta, recordIds, recordIds.length)
     },
-  }
+  })
   return delta
 }
 

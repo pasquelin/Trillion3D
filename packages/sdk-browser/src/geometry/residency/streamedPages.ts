@@ -1,6 +1,6 @@
 import type { PageRec } from '../selection/types.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
-import { joinMembers } from '../members.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
 
 /** What the streamed pages keep: the order of the keys, their records and the started ones. */
@@ -157,5 +157,5 @@ export function createStreamedPages() {
     starts: 0,
     revision: 0,
   }
-  return joinMembers(streamedQueries(s), streamedMoves(s))
+  return joined(streamedQueries(s), streamedMoves(s))
 }

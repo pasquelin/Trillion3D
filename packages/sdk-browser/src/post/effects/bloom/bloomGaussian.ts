@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { Bloom } from '../../../../../sdk-core/src/world/effect/bloom.ts'
 import { BLOOM_LEVEL_COUNT } from '../../../../../sdk-core/src/contracts/bloomOptions.ts'
 import {
@@ -59,7 +60,7 @@ export function createGaussianGlow(
   const blur: BlurLook = { first: 0, cross: [0, 0], blur: NO_BLUR }
   let glow: GPUTextureView | undefined,
     setupUsed = false
-  return {
+  return joined({
     /** The glow the last `encode` drew: the finest level's blur, none when nothing drew. */
     get view() {
       return glow
@@ -99,5 +100,5 @@ export function createGaussianGlow(
       glow = undefined
       levels.dispose()
     },
-  }
+  })
 }

@@ -17,6 +17,7 @@ import {
   settleMoving,
 } from './mobilityMoves.ts'
 import { writeRootWords } from './mobilityWrite.ts'
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { MOBILITY_DEFORMS } from '../mobilityBits.ts'
 
 /** What the shadow mobility answers of its state: the placements that move and the counts and words written. */
@@ -122,10 +123,7 @@ function mobilityActions(s: ReturnType<typeof createMobilityState>) {
 export function createShadowMobility() {
   const s = createMobilityState()
   // The readers' getters stay live: their descriptors are carried over, not their values.
-  return Object.defineProperties(
-    mobilityActions(s),
-    Object.getOwnPropertyDescriptors(mobilityReaders(s)),
-  ) as ReturnType<typeof mobilityActions> & ReturnType<typeof mobilityReaders>
+  return joined(mobilityActions(s), mobilityReaders(s))
 }
 
 export type ShadowMobility = ReturnType<typeof createShadowMobility>

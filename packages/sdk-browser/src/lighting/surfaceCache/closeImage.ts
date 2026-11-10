@@ -19,7 +19,7 @@ export function metricsOf(
     placements: state.placements.count,
     meshCards: cache.meshCards.length,
     cards: cache.cards.length,
-    pagesUsed: pagesTotal - cache.allocator.freePages,
+    pagesUsed: pagesTotal - cache.allocator.freePages(),
     pagesTotal,
     ...account,
     // The pages asked again, and the refusals of an object held back for its textures (`texturesPending`).

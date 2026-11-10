@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { PlacedTargets, RootTarget } from '../../../api/query/types.ts'
 import { placementIndex, placementRows, type LoadedModel } from './loadedModel.ts'
@@ -47,9 +48,10 @@ export function placedTargets(
 export const worldPlacedTargets = (members: {
   readonly models: Iterable<LoadedModel>
   readonly shape: number
-}): PlacedTargets => ({
-  of: (nodes) => placedTargets(members.models, nodes),
-  get revision() {
-    return members.shape
-  },
-})
+}): PlacedTargets =>
+  joined({
+    of: (nodes) => placedTargets(members.models, nodes),
+    get revision() {
+      return members.shape
+    },
+  })

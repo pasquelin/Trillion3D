@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type {
   CutTotals,
   GpuCut,
@@ -187,12 +188,12 @@ export function createWebgpuCutAdopter(options: AdopterOptions) {
     drawnSeq: 0,
     shownSeq: -1,
   }
-  return {
+  return joined({
     adopt: () => adoptCut(a),
     metrics: a.metrics,
     /** The readback last applied, whose requests admission ranks; none before the first. */
     get adopted() {
       return a.lastCut
     },
-  }
+  })
 }

@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { PageSource } from '../../../../../sdk-core/src/contracts/cache.ts'
 import type { EngineDiagnostic } from '../../../diagnostic/events/types.ts'
 import { createGpuPageReader } from './reader.ts'
@@ -54,7 +55,7 @@ export function createGpuPageCache(
   const pinning = createGpuPagePins(context)
   const load = createGpuPageLoader(context, pinning.pin)
   const { resident, state } = context
-  return {
+  return joined({
     /** The pool buffer: a new identity after `resize`. */
     get buffer() {
       return context.buffer
@@ -100,7 +101,7 @@ export function createGpuPageCache(
     unload: (key: string) => unloadPage(context, key),
     stats: () => pageCacheStats(context),
     dispose: () => disposePageCache(context),
-  }
+  })
 }
 
 /** The cache is still open, else the refusal said and thrown; `signal` not aborted. */

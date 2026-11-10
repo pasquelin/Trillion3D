@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import {
@@ -104,7 +105,7 @@ export function createShadeCensus(
     stale = false,
     rewear = false,
     revision = 0
-  return {
+  return joined({
     /** How many times the census was taken again: what a reader of its surfaces keeps its answer for. */
     get revision() {
       return revision
@@ -147,6 +148,6 @@ export function createShadeCensus(
       revision++
       return true
     },
-  }
+  })
 }
 export type ShadeCensus = ReturnType<typeof createShadeCensus>

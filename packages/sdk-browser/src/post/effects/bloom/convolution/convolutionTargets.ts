@@ -1,3 +1,4 @@
+import { joined } from '../../../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../../../gpu/core/frameRetire.ts'
 import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import { HDR_FORMAT } from '../../../../scene/targetFormats.ts'
@@ -21,7 +22,7 @@ export function createConvolutionTargets(device: GPUDevice) {
   )
   const glow = sizedImage(device, BLOOM_PASS, HDR_FORMAT, GPUTextureUsage.STORAGE_BINDING)
   let planes: GPUBuffer | undefined
-  return {
+  return joined({
     /** The image the transform reads, `width × height`: drawn to, read as a texture. */
     inputImage: input.view,
     /** The input given back: the level the transform reads needs none. */
@@ -52,5 +53,5 @@ export function createConvolutionTargets(device: GPUDevice) {
       if (planes) retire(device, planes)
       planes = undefined
     },
-  }
+  })
 }

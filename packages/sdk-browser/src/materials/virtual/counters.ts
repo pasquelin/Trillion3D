@@ -62,12 +62,15 @@ export function createTileCounters() {
       this.lastMs = unbounded ? null : ms
       if (!unbounded && ms > (this.peakMs ?? -1)) this.peakMs = ms
     },
+    /** The metrics of these counts, those every seat shares read from `shared` where a seat's are
+     *  its residency's tally. */
     metrics(
       atlases: readonly WebgpuTileAtlas[],
       reads: { levels?: Pick<HeldLevels, 'inFlight' | 'fetched' | 'bytes'>; liveBytes: number },
       family: string,
+      shared?: { readonly served: number; readonly scratches: number },
     ) {
-      return tileMetrics(this, atlases, reads, family)
+      return tileMetrics(this, shared ?? this, atlases, reads, family)
     },
   }
 }
@@ -122,6 +125,7 @@ function tileTotals(atlases: readonly WebgpuTileAtlas[]) {
 
 function tileMetrics(
   counters: FedCounters,
+  shared: { readonly served: number; readonly scratches: number },
   atlases: readonly WebgpuTileAtlas[],
   {
     levels,
@@ -141,7 +145,7 @@ function tileMetrics(
     textureMissingLevels: counters.missingAverage,
     textureTilesPending: counters.pending,
     textureTilesDeferred: counters.deferred,
-    textureTilesServed: counters.served,
+    textureTilesServed: shared.served,
     textureTilesEvicted: totals.evicted,
     textureTilesRefused: totals.refused,
     textureBytesLastFrame: counters.bytesLastFrame,
@@ -150,7 +154,7 @@ function tileMetrics(
     textureLevelReads: levels ? levels.inFlight : null,
     textureLevelsDecoded: levels ? levels.fetched : null,
     textureLevelCacheBytes: levels ? levels.bytes : null,
-    textureScratchBuilds: counters.scratches,
+    textureScratchBuilds: shared.scratches,
     textureLiveBytes: liveBytes,
   } satisfies TextureFrameMetrics
 }

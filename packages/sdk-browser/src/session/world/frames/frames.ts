@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { advanceMixers } from '../../../../../sdk-core/src/world/animation/mixer.ts'
@@ -73,7 +74,7 @@ export function createWorldFrames(why?: WhyRecord, start = frameStart(), fixedSt
     lived: 0,
   }
   const { hooks, early } = state
-  return {
+  return joined({
     get last() {
       return state.last
     },
@@ -107,7 +108,7 @@ export function createWorldFrames(why?: WhyRecord, start = frameStart(), fixedSt
       hooks.clear()
       early.clear()
     },
-  }
+  })
 }
 
 /** What a world's frames hold between two (`createWorldFrames`). */

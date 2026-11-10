@@ -11,6 +11,7 @@ import { tileLayout } from '../../texture/tiles.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createPageCache } from '../../../geometry/streaming/pageCache.ts'
 import { tileLevelBytes, type TextureLevelRequest } from '../../texture/levelReader.ts'
+import { dictionaries } from '../../../../../../tests/kit/assert/fastProperties.ts'
 
 /** The filtering the streamer is opened with: one object, as the session's getter keeps it. */
 const FILTERING = { ceiling: MAX_ANISOTROPY, taps: true }
@@ -136,6 +137,12 @@ test('a pass copies until its millisecond budget is spent, then defers the rest 
   assert.deepEqual(textures.pump(4), { served: 1, pending: 0 })
   assert.equal(textures.metrics().textureTilesDeferred, 0)
   assert.equal(copies(), 5)
+  // The served tiles every seat reads in the residency's tally; the seat, its counters and the
+  // tally plain data, never accessors, which made each a dictionary the pump wrote each pass.
+  assert.equal(textures.metrics().textureTilesServed, 5)
+  assert.equal(textures.residency.tally.served, 5)
+  const { counters, residency } = textures
+  assert.deepEqual(dictionaries({ textures, counters, tally: residency.tally }), [])
   // Nothing named, nothing deferred: the pass does no work and costs nothing measurable.
   assert.deepEqual(textures.pump(5), { served: 0, pending: 0 })
   assert.equal(textures.counters.worked, false)

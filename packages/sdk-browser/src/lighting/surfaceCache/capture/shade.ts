@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { SHADE_UNIFORM } from '../../../visibility/shader/uniformLayout.ts'
 import { SHADE_UNIFORM_BYTES } from '../../../visibility/shader/request.ts'
 import { createShadeBins, type ShadeBins } from '../../../materials/classes/shadeBins.ts'
@@ -151,7 +152,7 @@ export function createCardShading(rt: WebgpuPagesRuntime, device: GPUDevice, sid
     (made) => void (bins = made),
     (error: unknown) => void (failure = error),
   )
-  return {
+  return joined({
     /** The bytes the surfaces hold: what the budget is asked for beside the atlases. */
     bytes: surfaces.allocationBytes,
     /** The surfaces the classes write, which the resolve reads. */
@@ -193,7 +194,7 @@ export function createCardShading(rt: WebgpuPagesRuntime, device: GPUDevice, sid
       retire(device, { destroy: () => uniform.destroy() })
       bins?.dispose()
     },
-  }
+  })
 }
 
 /** The capture's shading (`createCardShading`). */

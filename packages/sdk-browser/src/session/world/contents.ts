@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { createWorldCuts, type Cut } from './cuts.ts'
@@ -47,7 +48,7 @@ export function createWorldContents(
 ) {
   const state = newContentsState(scene, notices, clock, hooks)
   const { materials, members, stale } = state
-  return {
+  return joined({
     ...contentsTables(state),
     ...contentsMaterials(state),
     moved: (node: Object3D) => moved(state, node),
@@ -88,7 +89,7 @@ export function createWorldContents(
     get shape() {
       return members.shape
     },
-  }
+  })
 }
 
 /** The tables a world's contents hold, which its runtime, its link and its session read. */

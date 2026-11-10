@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { ViewHold } from '../view/viewRevision.ts'
 import { createEngineCamera } from '../../camera/engineCamera.ts'
 import type { HostWorldPlacements } from '../../scene/host/world/placements.ts'
@@ -63,7 +64,7 @@ function sceneSteps(core: GateState) {
 export function createFrameGateCore(holdValues: number, why?: WhyRecord) {
   const core = gateState(holdValues, why)
   const { revisions } = core
-  const gate = {
+  const gate = joined({
     revisions,
     /** The world's record of why each image was drawn or held, which the hold writes
      *  (`../../diagnostic/why/image.ts`); absent, nothing is recorded. */
@@ -112,6 +113,6 @@ export function createFrameGateCore(holdValues: number, why?: WhyRecord) {
       drawn: FrameGateSources,
       aspect?: number,
     ) => enterFrame(core, gate.cam, context, camera, viewport, source, drawn, aspect),
-  }
+  })
   return gate
 }

@@ -35,66 +35,74 @@ import {
  * longer — is handed to the next surface, so the table is as tall as the surfaces alive.
  */
 export function createMaterialTable() {
-  const p = createMaterialRecords((entry) => release(p, entry))
-  const table = {
-    /** The view the passes bind, none before the first upload: a new one when the table grew. */
-    get view() {
-      return p.records?.view
-    },
-    /** The atlases' slots' epoch: it moves when a record's slots are to be written again (`SurfaceSeen.epoch`). */
-    get epoch() {
-      return p.epoch
-    },
-    /** What the table holds of `mat` (`SurfaceSeen`): its record's rank, and what it brings to each
-     *  of its rows (`row`), which a row write reads instead of its maps — written first, with its
-     *  record, where its version or the atlases' slots moved since. */
-    surface(mat: MaterialSurface, layers: MaterialLayers) {
-      recordOf(p, mat, layers)
-      // Written by `refresh` at the latest above.
-      return p.seen.get(mat)!
-    },
-    /** The displaced surfaces' records by rank, which the tessellation binds beside the table
-     *  (`displacementRecord.ts`); empty while no surface is displaced. */
-    get displaced() {
-      return p.displaced
-    },
-    /** The records of the surfaces written since the last call, and of every surface after an
-     *  atlas census (`forget`), written again; true when one changed what its rows or items read
-     *  beside its record — their flags, their resolve class, a fact the frame derives from them —,
-     *  which are then to be written again. */
-    follow: (layers: MaterialLayers) => follow(p, layers),
-    /** Whether a surface that dithers its cutout was written (`MaterialRecords.dithers`). */
-    get dithers() {
-      return p.dithers
-    },
-    /** Whether a two-sided surface was written (`MaterialRecords.twoSided`). */
-    get twoSided() {
-      return p.twoSided
-    },
-    /** How many times a surface's offset facts changed (`MaterialRecords.offsetEpoch`). */
-    get offsetEpoch() {
-      return p.offsetEpoch
-    },
-    /** The atlases' slots moved — a census, a texture appended or released: every record is
-     *  written again at the next `follow`, or at its surface's next read. */
-    forget() {
-      p.epoch++
-      p.forgotten = true
-    },
-    /** The view the passes bind, its texture made or grown to hold every record, and the records
-     *  written since the last call sent up — nothing sent when none was: the one call every pass
-     *  makes before a group names the texture (`uploadMaterials`). */
-    viewFor: (device: GPUDevice) => uploadMaterials(p, device),
-    /** The device's resources gone: the texture dropped, and the writes no longer followed — the
-     *  records of the surfaces read after are written as their versions say. */
-    dispose() {
-      p.records?.destroy()
-      p.records = undefined
-      if (p.journal) surfaceJournals.close(p.journal)
-      p.journal = undefined
-    },
+  const p: MaterialRecords = createMaterialRecords((entry) => release(p, entry))
+  return new Table(p)
+}
+
+/** The table `createMaterialTable` makes. A class: its reads on its prototype — an object literal
+ *  holding a getter is a dictionary, every read of it a lookup by name —, its calls bound to it. */
+class Table {
+  readonly #p: MaterialRecords
+  constructor(p: MaterialRecords) {
+    this.#p = p
   }
-  return table
+  /** The view the passes bind, none before the first upload: a new one when the table grew. */
+  get view() {
+    return this.#p.records?.view
+  }
+  /** The atlases' slots' epoch: it moves when a record's slots are to be written again (`SurfaceSeen.epoch`). */
+  get epoch() {
+    return this.#p.epoch
+  }
+  /** What the table holds of `mat` (`SurfaceSeen`): its record's rank, and what it brings to each
+   *  of its rows (`row`), which a row write reads instead of its maps — written first, with its
+   *  record, where its version or the atlases' slots moved since. */
+  surface = (mat: MaterialSurface, layers: MaterialLayers) => {
+    recordOf(this.#p, mat, layers)
+    // Written by `refresh` at the latest above.
+    return this.#p.seen.get(mat)!
+  }
+  /** The displaced surfaces' records by rank, which the tessellation binds beside the table
+   *  (`displacementRecord.ts`); empty while no surface is displaced. */
+  get displaced() {
+    return this.#p.displaced
+  }
+  /** The records of the surfaces written since the last call, and of every surface after an
+   *  atlas census (`forget`), written again; true when one changed what its rows or items read
+   *  beside its record — their flags, their resolve class, a fact the frame derives from them —,
+   *  which are then to be written again. */
+  follow = (layers: MaterialLayers) => follow(this.#p, layers)
+  /** Whether a surface that dithers its cutout was written (`MaterialRecords.dithers`). */
+  get dithers() {
+    return this.#p.dithers
+  }
+  /** Whether a two-sided surface was written (`MaterialRecords.twoSided`). */
+  get twoSided() {
+    return this.#p.twoSided
+  }
+  /** How many times a surface's offset facts changed (`MaterialRecords.offsetEpoch`). */
+  get offsetEpoch() {
+    return this.#p.offsetEpoch
+  }
+  /** The atlases' slots moved — a census, a texture appended or released: every record is
+   *  written again at the next `follow`, or at its surface's next read. */
+  forget = () => {
+    this.#p.epoch++
+    this.#p.forgotten = true
+  }
+  /** The view the passes bind, its texture made or grown to hold every record, and the records
+   *  written since the last call sent up — nothing sent when none was: the one call every pass
+   *  makes before a group names the texture (`uploadMaterials`). */
+  viewFor = (device: GPUDevice) => uploadMaterials(this.#p, device)
+  /** The device's resources gone: the texture dropped, and the writes no longer followed — the
+   *  records of the surfaces read after are written as their versions say. */
+  dispose = () => {
+    const p = this.#p
+    p.records?.destroy()
+    p.records = undefined
+    if (p.journal) surfaceJournals.close(p.journal)
+    p.journal = undefined
+  }
 }
 
 export type MaterialTable = ReturnType<typeof createMaterialTable>

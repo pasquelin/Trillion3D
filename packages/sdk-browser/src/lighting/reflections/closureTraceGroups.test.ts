@@ -1,5 +1,6 @@
 // The traced reflections of the closures past the first: the trace's groups bind the sides of each closure, and the front surface resolves into pixels of its own.
 import test from 'node:test'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -44,7 +45,7 @@ test('the groups of a closure past the first bind its flags, its normals and rou
   const layouts = traceLayouts(descriptors, false, 'r32uint')
   const inputs = traceInputs({ closureNormals: [view('normals 1'), view('normals 2')] })
   const groups = traceGroups(
-    { ...reflection, device: descriptors, closureSides: reflection.closureSides },
+    joined(reflection, { device: descriptors, closureSides: reflection.closureSides }),
     {},
     layouts,
     inputs,
@@ -79,7 +80,7 @@ test('the groups of a closure past the first bind its flags, its normals and rou
   // A closure whose normals the frame does not bind is not traced.
   inputs.closureNormals = [inputs.closureNormals![0]!]
   const again = traceGroups(
-    { ...reflection, device: descriptors, closureSides: reflection.closureSides },
+    joined(reflection, { device: descriptors, closureSides: reflection.closureSides }),
     {},
     layouts,
     inputs,
@@ -92,7 +93,7 @@ test('the front surface resolves into pixels of its own once it reflects, so the
   const reflection = createScreenReflection(device, 16, 8, false)
   const layouts = traceLayouts(descriptors, false, 'r32uint')
   const inputs = traceInputs()
-  const resources = () => ({ ...reflection, device: descriptors })
+  const resources = () => joined(reflection, { device: descriptors })
   // Before it reflects: the opaque surface's pixels are bound for it (it traces nothing).
   assert.equal(reflection.front.views.resolved, undefined)
   const before = traceGroups(resources(), {}, layouts, inputs)

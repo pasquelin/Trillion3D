@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createRequestLoop } from './requestLoop.ts'
 import { drawnFrom } from './drawnFrom.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -187,7 +188,7 @@ function runtimeHandle(
 ) {
   const { inputs, state, contents, track } = parts
   const { canvas } = inputs
-  return {
+  return joined({
     beforeFrame,
     afterDraw,
     invalidate: parts.invalidate,
@@ -238,7 +239,7 @@ function runtimeHandle(
       },
     }),
     dispose: () => disposeRuntime(parts),
-  }
+  })
 }
 
 /** The world let go: its modules, its session and what tracks it, its contents, and its scene's links. */

@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { GaussianBlurValues } from '../../../../sdk-core/src/contracts/gaussianBlurRules.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
@@ -125,7 +126,7 @@ function createGridPass(device: GPUDevice, uniform: GPUBuffer, programs: LocalPr
       layout: programs.gridLayout,
       entries: sequentialEntries([first, { buffer: uniform, size: FINISH_BYTES }, grid]),
     })
-  return {
+  return joined({
     get view() {
       return layer.view
     },
@@ -146,7 +147,7 @@ function createGridPass(device: GPUDevice, uniform: GPUBuffer, programs: LocalPr
       pass.end()
     },
     release: layer.release,
-  }
+  })
 }
 
 /** The blurred log luminance of a level of the chain: a kept layer the level's log2 luminance is
@@ -158,7 +159,7 @@ function createBlurredLight(device: GPUDevice, programs: LocalPrograms, bare: GP
   const draw = fullscreenDraw(LOCAL_EXPOSURE_PASS)
   const group = (source: GPUTextureView) =>
     device.createBindGroup({ layout: programs.lightLayout, entries: sequentialEntries([source]) })
-  return {
+  return joined({
     /** The blur, at the level's size. */
     get view() {
       return blur.view
@@ -186,7 +187,7 @@ function createBlurredLight(device: GPUDevice, programs: LocalPrograms, bare: GP
       blur.dispose()
       targets.dispose()
     },
-  }
+  })
 }
 
 /**
@@ -208,7 +209,7 @@ export function createLocalExposure(device: GPUDevice, uniform: GPUBuffer, bare:
     light.release()
     blurring = false
   }
-  return {
+  return joined({
     /** The grid, to sample, once drawn; the blurred log luminance, once drawn with a blur. */
     get grid() {
       return grid.view
@@ -240,5 +241,5 @@ export function createLocalExposure(device: GPUDevice, uniform: GPUBuffer, bare:
         light.encode(encoder, scene.view(BLURRED_LEVEL)!, scene.size(BLURRED_LEVEL), percent, look)
     },
     dispose: release,
-  }
+  })
 }

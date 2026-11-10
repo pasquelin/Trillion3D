@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { NEVER_SEEN } from '../../frame/backend/state/previousCamera.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { createProgramGroups } from '../../gpu/bind/programGroups.ts'
@@ -181,7 +182,7 @@ export function createScreenReflection(
   // What the accumulation reads for the surfaces' vectors where the velocity stage drew none: no
   // surface moves by itself.
   const noVectors = standInTexture(device, 'Trillion3D reflection no vectors', VECTOR_FORMAT)
-  return {
+  return joined({
     device,
     noVectors: noVectors.createView(),
     /** The target the last pass writes: two layers a closure (`layersOf`), the first closure's the first two. */
@@ -243,7 +244,7 @@ export function createScreenReflection(
       census.dispose()
       noVectors.destroy()
     },
-  }
+  })
 }
 export type ScreenReflection = ReturnType<typeof createScreenReflection>
 

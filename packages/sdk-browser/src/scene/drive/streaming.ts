@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createArrivalQueue } from '../../geometry/integration/arrivalQueue.ts'
 import type { FrameClock } from '../../geometry/integration/frameBudget.ts'
 import { ARRIVAL_QUEUE_BATCH } from '../../session/engine/common.ts'
@@ -100,7 +101,7 @@ export function createExplorerStreaming(session: ExplorerSession, inputs: Inputs
       if (!state.disposed && !signal?.aborted) streamingError = String(error)
     },
   }
-  return {
+  return joined({
     arrivals,
     queueCached,
     /** The frame's asks: `urls`, the head of what the engine lacks that no read holds or failed
@@ -116,5 +117,5 @@ export function createExplorerStreaming(session: ExplorerSession, inputs: Inputs
     get error() {
       return streamingError
     },
-  }
+  })
 }

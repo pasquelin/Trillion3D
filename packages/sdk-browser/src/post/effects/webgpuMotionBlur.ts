@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import {
   effectiveMax,
   effectiveTargetFps,
@@ -84,7 +85,7 @@ function createVariantGate(
   const made = new Map([[keyOf(BASE_VARIANT), programs.base]])
   const refused = new Set<string>()
   let arriving: Promise<void> | undefined
-  return {
+  return joined({
     get arriving() {
       return arriving
     },
@@ -99,7 +100,7 @@ function createVariantGate(
         )
       return programs.base
     },
-  }
+  })
 }
 
 /** The groups of `mine` over `images` and the frame's motion, made again where what they name
@@ -400,7 +401,7 @@ export async function createWebgpuMotionBlur(
     dropHolds(held, drop)
     shared.targets.release()
   }
-  return {
+  return joined({
     get bytes() {
       return blurBytes(shared, held)
     },
@@ -423,5 +424,5 @@ export async function createWebgpuMotionBlur(
     fuse: (...args) => fuseBlur(device, shared, held, ...args),
     resolve: (...args) => resolveBlur(device, shared, held, state, ...args),
     dispose: release,
-  }
+  })
 }

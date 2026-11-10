@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { EffectKind, EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { EFFECT_KINDS } from './kindRules.ts'
 import { countKinds } from './targets.ts'
@@ -50,7 +51,7 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
     for (const kind of EFFECT_KINDS) if (made[kind]?.arriving) return true
     return false
   }
-  return {
+  return joined({
     made,
     /** True while programs compile, a kind's own after it was made included. */
     get loading() {
@@ -84,7 +85,7 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
       disposed = true
       for (const kind of EFFECT_KINDS) made[kind]?.dispose()
     },
-  }
+  })
 }
 
 /** The kinds' implementations (`createKinds`). */

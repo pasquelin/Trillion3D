@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { bufferEntries, computeBufferEntries } from '../../gpu/core/computeBindings.ts'
 import { groupWidth, groupWidthConstants } from '../../gpu/dispatch/grid.ts'
@@ -133,7 +134,7 @@ export function createGpuDecode(device: GPUDevice) {
   const planLayout = device.createBindGroupLayout({ entries: computeBufferEntries(PLAN_KINDS) })
   const stages = createDecodeStages(device, layout, planLayout)
   const { group, planGroup } = createDecodeGroups(device, layout, planLayout)
-  return {
+  return joined({
     /** Whether every stage is compiled. */
     get ready() {
       return stages.every((s) => s.plan.ready && s.decode.ready && s.deformPlan.ready)
@@ -163,6 +164,6 @@ export function createGpuDecode(device: GPUDevice) {
       compute.setPipeline(deformPlan)
       compute.dispatchWorkgroups(1)
     },
-  }
+  })
 }
 export type GpuDecode = ReturnType<typeof createGpuDecode>

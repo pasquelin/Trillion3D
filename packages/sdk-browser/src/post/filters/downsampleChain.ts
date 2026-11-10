@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
@@ -107,7 +108,7 @@ export function createDownsampleChain(device: GPUDevice, label: string) {
     bytes = 0
     standing.length = 0
   }
-  return {
+  return joined({
     /** Bytes of the levels made. */
     get bytes() {
       return bytes
@@ -156,5 +157,5 @@ export function createDownsampleChain(device: GPUDevice, label: string) {
       }
     },
     dispose: release,
-  }
+  })
 }

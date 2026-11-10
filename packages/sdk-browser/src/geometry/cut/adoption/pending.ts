@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../../selection/types.ts'
 import type { IdDelta } from './delta.ts'
 import { createDenseKeySet } from './denseKeys.ts'
@@ -43,7 +44,7 @@ export function createCutPending(
     named: createSparseInts(),
     ...{ settle: false, rescan: false, stale: true, revision: 0, ranked: true },
   }
-  return {
+  return joined({
     /** Records the pool accepted that still await their bytes or those of their closure, in the
      *  queue's order, and their count: the held image only reads that count. */
     get records() {
@@ -71,7 +72,7 @@ export function createCutPending(
     apply: () => applyDelta(s),
     /** A page's bytes have just arrived or left. */
     touch: (id: number) => touchPage(s, id),
-  }
+  })
 }
 
 /** Whether the image waits for `rec`: a page whose bytes, or its closure's, are still on their way.

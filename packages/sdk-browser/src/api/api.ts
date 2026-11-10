@@ -1,3 +1,4 @@
+import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { DIAGNOSTICS } from '../../../sdk-core/src/diagnostic/views.ts'
 import { releaseAll } from '../../../sdk-core/src/runtime/releasable.ts'
 import type { ExplorerProbe } from '../session/capabilityProbe.ts'
@@ -80,7 +81,7 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
 export function createExplorerApi(inputs: Inputs) {
   const { options, camera, center, canvas, state } = inputs
   const materialReleases: (() => void)[] = []
-  return {
+  return joined({
     ...{ capabilities: inputs.capabilities, preparationMs: inputs.preparationMs },
     ...{ camera, center, bounds: inputs.bounds, metadata: inputs.metadata, canvas },
     /** The session's one engine, the WebGPU page raster. */
@@ -104,5 +105,5 @@ export function createExplorerApi(inputs: Inputs) {
       return state.diagnostic
     },
     diagnostics: DIAGNOSTICS,
-  }
+  })
 }

@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
 import { madeBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { loadOnlyUsage } from '../../../gpu/core/loadOnlyTarget.ts'
@@ -96,7 +97,7 @@ const texturesOf = ({ flat, tilesA, tilesB, depth, secondsA, secondsB }: Made) =
  *  first ask for the images' `extent` and retired together (`gpu/dispatch/list.ts`). */
 function createClassLists(device: GPUDevice) {
   const made: (readonly GPUBuffer[] | undefined)[] = []
-  return {
+  return joined({
     of(nth: number, extent: readonly number[], directions: number) {
       return (made[nth] ??= tileClasses(directions).map((kind) =>
         createList(
@@ -116,7 +117,7 @@ function createClassLists(device: GPUDevice) {
       for (const held of made) for (const list of held ?? []) retire(device, list)
       made.length = 0
     },
-  }
+  })
 }
 
 /** What `createMotionBlurTargets` keeps: the sizes the images were made for, the variant, what the
@@ -200,7 +201,7 @@ function ensureStore(
  */
 export function createMotionBlurTargets(device: GPUDevice) {
   const store = newStore(device)
-  return {
+  return joined({
     /** Counts the times what the passes name was made again. */
     get generation() {
       return store.generation
@@ -247,7 +248,7 @@ export function createMotionBlurTargets(device: GPUDevice) {
       store.size = store.allocated = [0, 0]
       store.generation++
     },
-  }
+  })
 }
 
 /** The targets of the blur (`createMotionBlurTargets`). */

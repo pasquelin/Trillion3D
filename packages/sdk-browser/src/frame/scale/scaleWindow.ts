@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { DEFAULT_CUT_EDGE_SCALE_MIN_PERCENT } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import { DYNAMIC_RESOLUTION_RULES } from '../../../../sdk-core/src/contracts/dynamicResolutionOptions.ts'
 import { resolveSettings } from '../../../../sdk-core/src/contracts/settingRules.ts'
@@ -47,7 +48,7 @@ export type ScaleWindow = ReturnType<typeof createScaleWindow>
  */
 const budgetOf = (w: ScaleWindow, name: 'edge' | 'vsm', noted?: (percent: number) => void) => {
   const budget = `${name}BudgetMs` as const
-  return {
+  return joined({
     get now() {
       return w[name]
     },
@@ -59,7 +60,7 @@ const budgetOf = (w: ScaleWindow, name: 'edge' | 'vsm', noted?: (percent: number
       if (percent !== undefined) noted?.(percent)
       return budgetMs > 0 ? w[name] : 1
     },
-  }
+  })
 }
 
 /** The cut's edge scale as the frame reads it (`ScaleControl.edge`); `ask(budgetMs, percent)` also gives

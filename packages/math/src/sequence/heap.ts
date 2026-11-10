@@ -50,14 +50,14 @@ export function createHeap<T>(
     if (at > 0 && before(items[at], items[(at - 1) >> 1])) up(heap, at)
     else down(heap, at)
   }
-  return {
+  // A data field kept up to date, never an accessor: one would make the object a dictionary.
+  const api = {
     /** The items in heap order: the first at 0, each parent before its children. */
     items: items as readonly T[],
-    get size() {
-      return items.length
-    },
+    /** How many items it holds. */
+    size: 0,
     push(item: T) {
-      items.push(item)
+      api.size = items.push(item)
       up(heap, items.length - 1)
     },
     /** Takes out the item at `at`, the first by default: it, or `undefined` past the heap. */
@@ -65,6 +65,7 @@ export function createHeap<T>(
       if (at >= items.length) return undefined
       const item = items[at],
         last = items.pop()!
+      api.size = items.length
       if (at < items.length) {
         heap.put(last, at)
         settle(at)
@@ -73,7 +74,8 @@ export function createHeap<T>(
     },
     settle,
     clear() {
-      items.length = 0
+      items.length = api.size = 0
     },
   }
+  return api
 }
