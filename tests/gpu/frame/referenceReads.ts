@@ -2,7 +2,9 @@
 // view it shows, and the pixels of either.
 import { capture } from '../../../packages/sdk-browser/src/api/capture/index.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
+import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { flipRows } from '../../kit/device/patternImage.ts'
 import { SIZE, type ProofWorld } from './referenceWorld.ts'
 
@@ -24,3 +26,11 @@ export const box = (x0: number, y0: number, x1: number, y1: number) => {
 /** The largest channel difference of two images over `pixels`. */
 export const largest = (a: Uint8Array, b: Uint8Array, pixels: number[]) =>
   maxOf(pixels.flatMap((p) => [0, 1, 2].map((c) => Math.abs(a[p * 4 + c]! - b[p * 4 + c]!))))
+/** The mean difference of two images' luma over `pixels`, `a` minus `b`. */
+export const meanApart = (a: Uint8Array, b: Uint8Array, pixels: number[]) =>
+  mean(pixels.map((p) => luma(a, p) - luma(b, p)))
+/** The pixels two whole images differ by, and by how much at most. */
+export const apart = (a: Uint8Array, b: Uint8Array) => [
+  compareImages(a, b).differentPixels,
+  largest(a, b, box(0, 0, W, H)),
+]

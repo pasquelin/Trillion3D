@@ -1,13 +1,12 @@
 // The page of the reference capture's proof (`reference-capture.gpu.ts`): each point drawn on
 // generated scenes (`referenceWorld.ts`) and read back, the readings the proof bounds.
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { flipRows } from '../../kit/device/patternImage.ts'
-import { box, H, image, largest, luma, shown, W } from './referenceReads.ts'
+import { apart, box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
 import { exposure, mirror } from './referenceLight.ts'
 import { count, direct, edge } from './referenceTruth.ts'
 import { card, covered, flat, held, openWorld, pixelOf, wall } from './referenceWorld.ts'
@@ -42,12 +41,6 @@ const twice = (open: typeof openWorld) =>
     const drawnBefore = [lit.frames.length, again.frames.length]
     const [first, other] = [await image(lit), await image(again)]
     const second = await image(lit)
-    const all = box(0, 0, W, H)
-    /** The pixels apart, and by how much at most. */
-    const apart = (a: Uint8Array, b: Uint8Array) => [
-      compareImages(a, b).differentPixels,
-      largest(a, b, all),
-    ]
     return {
       held: [lit.held, again.held],
       drawnBefore,
@@ -126,7 +119,7 @@ const flatWall = (open: typeof openWorld) =>
     return {
       held: [one.held, sixteen.held],
       largest: largest(a, b, inside),
-      meanApart: mean(inside.map((p) => luma(a, p) - luma(b, p))),
+      meanApart: meanApart(a, b, inside),
     }
   })()
 
