@@ -6,7 +6,7 @@ import { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 import { length3 } from '../../../math/src/vector/vector.ts'
-import { hitFloat, ignoredWord, writeCast, writeCastChannel } from '../physics/raycast.ts'
+import { hitFloat, writeCast, writeCastChannel } from '../physics/raycast.ts'
 import type { PhysicsSession } from '../physics/session/session.ts'
 import type { Engine } from '../session/engine/types.ts'
 
@@ -47,6 +47,16 @@ function letsThrough(node: Object3D) {
   )
 }
 
+/** The body a line passes through: the nearest of `node` and the nodes above it that has one — the
+ *  actor a sound hangs on, whose own body the reference's trace ignores —, none for no node. */
+function ownBody(session: PhysicsSession, node: Object3D | null) {
+  for (let at = node; at; at = at.parent) {
+    const id = session.engineIdOf(at)
+    if (id >= 0) return id
+  }
+  return NO_INDEX
+}
+
 /** Every line on the physics: one scene query of `CAST_WORDS` each in one message, on the
  *  visibility channel, every channel blocked (`writeCastChannel`): a body that overlaps or ignores
  *  visibility lets it through. */
@@ -56,13 +66,7 @@ async function physicsLines(session: PhysicsSession, lines: Line[]) {
     const query = words.subarray(k * CAST_WORDS, (k + 1) * CAST_WORDS)
     const reach = length3(to.x - from.x, to.y - from.y, to.z - from.z) || 1
     const direction = [(to.x - from.x) / reach, (to.y - from.y) / reach, (to.z - from.z) / reach]
-    writeCast(
-      query,
-      [from.x, from.y, from.z],
-      direction,
-      reach,
-      ignoredWord(session, ignore ?? undefined),
-    )
+    writeCast(query, [from.x, from.y, from.z], direction, reach, ownBody(session, ignore))
     writeCastChannel(query)
     return reach
   })
@@ -104,8 +108,9 @@ async function drawnLine(engine: Engine | undefined, { from, to, ignore }: Line)
  * one scene query of the physics, when it is on — its bodies answer by their visibility response,
  * so a body that overlaps or ignores it (a pane of glass, a hedge set so) lets the line through —,
  * else one dispatch of the engine's ray query on what the world draws, where a blended, transmissive
- * or cut-out surface lets it through. `ignore` names a node passed through, with its subtree: the
- * one a sound hangs on, as the reference ignores a sound's owner.
+ * or cut-out surface lets it through. `ignore` names the node a sound hangs on, as the reference
+ * ignores a sound's owner: on what is drawn it is passed through with its subtree, on the physics
+ * the nearest body at it or above it is.
  */
 export function createTracer(
   physics: () => PhysicsSession | null,

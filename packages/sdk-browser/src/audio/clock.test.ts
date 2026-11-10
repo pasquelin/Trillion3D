@@ -115,3 +115,18 @@ test('a loop turned off while it plays goes on from where it stands to its end',
   assert.deepEqual(resumed.started, [start + 6.5, 0.5])
   assert.equal(resumed.loop, false)
 })
+
+test("the world's clock holds a pause and a pace set before its first sound", async () => {
+  const world = audioWorld()
+  world.listener.paused = true
+  world.listener.timeScale = 0.5
+  world.add(object.sound(seconds(10), { attenuation: null, ui: true }))
+  await world.settled()
+  const context = await pageContext()
+  const before = world.listener.time
+  context.currentTime += 3
+  assert.equal(world.listener.time, before, 'paused from the first')
+  world.listener.paused = false
+  context.currentTime += 2
+  close(world.listener.time - before, 1, 'at half pace')
+})

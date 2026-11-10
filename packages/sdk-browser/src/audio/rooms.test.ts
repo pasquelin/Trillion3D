@@ -154,3 +154,17 @@ test('a class mixes its sounds: their level on its bus, their pitch with theirs'
   world.listener.mixClass('music', { pitch: 0.5 })
   assert.equal(source.playbackRate.value, 0.5)
 })
+
+test('a sound not placed round the listener stands in its zone: no wall muffles it', async () => {
+  const world = audioWorld()
+  const room = object.audioVolume(null, { exteriorVolume: 0.5, exteriorLPF: 800 })
+  room.scale.set(10, 10, 10)
+  const unplaced = { spatialize: false, attenuate: false }
+  const flat = object.sound(seconds(4), { loop: true, attenuation: unplaced })
+  flat.position.set(0, 0, -50)
+  world.add(room, flat)
+  await world.settled()
+  world.frame()
+  assert.equal(nodesOf(flat).level.gain.value, 1)
+  assert.equal(nodesOf(flat).filter.frequency.value, 20000)
+})
