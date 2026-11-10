@@ -203,13 +203,13 @@ export const vectorSetting = <F extends string>(field: F, value: readonly number
   ({ kind: 'vector', field, default: Object.freeze([...value]) }) as const
 
 /** A linear RGB colour a person picks, of field `field` and default `value`, each channel a
- *  displayable 0 to 1: a vector of three finite numbers marked a colour (`format: 'color'`), so a
+ *  displayable 0 to 1 and none below 0, which the runtime refuses: a vector of three finite numbers marked a colour (`format: 'color'`), so a
  *  schema says it is one and a form draws a picker. A coefficient or a scale per channel, which a
  *  picker of 8-bit sRGB channels would destroy, is `linearRgbSetting`'s. */
 export const colourSetting = <F extends string>(
   field: F,
   value: readonly [number, number, number],
-) => ({ ...vectorSetting(field, value), format: 'color' }) as const
+) => ({ ...vectorSetting(field, value), format: 'color', range: FROM_ZERO }) as const
 
 /** Three linear per-channel quantities of field `field` and default `value`, each in `range`: a
  *  scattering or absorption coefficient, a luminance scale — numbers no colour picker holds

@@ -1,6 +1,6 @@
 // The cine camera's lens fields and focus methods, apart from the camera itself: the tables the
 // camera checks its writes by (`cineCamera.ts`) and the schema the editor reads publishes
-// (`../../../llm/cineCameraSchema.ts`), with nothing else to import.
+// (`../../../llm/sequenceSchema.ts`), with nothing else to import.
 
 /**
  * The lens' fields, each with Unreal's default and the range the camera takes: the current focal

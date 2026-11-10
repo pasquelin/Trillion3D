@@ -1,6 +1,6 @@
 // The sky module's schema names every field of every part with a meaning and the part's own
 // default; what a rule of the atmosphere or the fog takes, the part takes (its colours apart:
-// `skyColours.test.ts`).
+// `colourFormats.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SKY_SCHEMA } from './skySchema.ts'
