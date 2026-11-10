@@ -374,7 +374,7 @@ async function computePipelines(
   const rows = laneRowsOf(device.limits)
   const modules: TwinModules = {
     velocity: createCheckedShaderModule(device, velocityShader(), 'TAA_VELOCITY'),
-    reproject: createCheckedShaderModule(device, reprojectShader(guide), 'TAA_REPROJECT'),
+    reproject: createCheckedShaderModule(device, reprojectShader(), 'TAA_REPROJECT'),
     reject: shaderFamily(
       device,
       'TAA_REJECT_SHADING',

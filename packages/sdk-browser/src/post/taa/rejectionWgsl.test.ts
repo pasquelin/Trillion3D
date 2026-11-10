@@ -49,7 +49,7 @@ test('a texel whose material asks a restart is restarted as a disoccluded one is
   // (which decides the frame a pixel keeps since the merge was folded into it) never resurrects a
   // texel that asks it.
   assert.match(
-    wgslSource(reprojectShader('rgba8unorm')),
+    wgslSource(reprojectShader()),
     /select\(0u,16u,\(mark\.a&16u\)!=0u&&view\.resurrection\.x!=0\.0\)/,
   )
   assert.match(

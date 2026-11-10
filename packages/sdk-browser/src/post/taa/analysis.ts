@@ -268,7 +268,8 @@ function fusedDispatch(
  * running it again drops the history (`encodeTaaPass`); the thin geometry detection is left out
  * where the level runs none, the passes that read its mask then reading none (`view.quality.w`).
  * The frames of `slices` are those the image reads, resurrects from and writes; the reprojection
- * and the shading rejection resurrect where they say the history `resurrects`. Without the
+ * and the shading rejection resurrect where they say the history `resurrects`. The two flicker
+ * histories take turns, each image reading the one the last image wrote. Without the
  * anti-aliaser, its target is left as it is: the history update, which takes the neutral offset
  * where the level runs none, reads none (`view.quality.y`). The programs are those `run` executes
  * (`variantOf`): in 16 bits where it asks and the device grants them, the shading rejection and
@@ -280,6 +281,8 @@ function createAnalysisEncoding(
   groups: AnalysisGroups,
   targets: AnalysisTargets,
 ) {
+  /** The flicker history the last image wrote, which this one reads. */
+  let flicker = 0
   return (
     steps: ComputeRun,
     inputs: TaaInputs,
@@ -292,7 +295,8 @@ function createAnalysisEncoding(
     const t = targets.views
     if ((orthographic ? 2 : 1) > t.occluderSlices) targets.addOccluderSlice(t)
     // The groups first: the nearest velocity's that flattens the blur's motion follows their inputs.
-    const set = groups.of(inputs, t, slices)
+    const set = groups.of(inputs, t, slices, flicker)
+    flicker = 1 - flicker
     const fused = fusedDispatch(device, programs, groups, inputs, t)
     const { resurrects } = slices
     dispatchAnalysis(
@@ -362,15 +366,15 @@ function createMeasureEncoding(
  * 1. the nearest velocity (`nearestVelocityWgsl.ts`), which finds each texel's closest surface,
  *    scatters the occluder words and, where the level reprojects by the field, writes each
  *    texel's jacobian and boundary;
- * 2. the history reprojection (`reprojectWgsl.ts`), which dilates the velocity stage's vectors by it,
- *    and reads the render-resolution histories the last image wrote into this image's targets — the
- *    shading history of the last image's frame and, where the history resurrects, of the frame a
- *    pixel may be resurrected from — and the occluder words;
+ * 2. the history reprojection (`reprojectWgsl.ts`), which dilates the velocity stage's vectors by it
+ *    and reads the occluder words: each texel's reprojection word and vector;
  * 3. the thin geometry detection (`thinGeometryWgsl.ts`), which writes the thin geometry history
  *    and this image's mask, where the level runs it (`AnalysisWork`);
- * 4. the shading rejection (`rejectionWgsl.ts`), which measures the flicker first
- *    (`flickerMeasureWgsl.ts`), where the level rejects by it, writing the flicker history of this
- *    image's frame, rejects each frame's history widened by the flicker's error, decides the
+ * 4. the shading rejection (`rejectionWgsl.ts`), which brings its histories to this image — the
+ *    shading history of the last image's frame and, where the history resurrects, of the frame a
+ *    pixel may be resurrected from, and the flicker history (`analysisHistoriesWgsl.ts`) —, measures
+ *    the flicker first (`flickerMeasureWgsl.ts`), where the level rejects by it, writing the flicker
+ *    history of this image, rejects each frame's history widened by the flicker's error, decides the
  *    frame each pixel keeps, writes the rejection the history update reads, the shading history
  *    of this image's frame, the LDR luma, the reprojection of the pixels resurrected, and empties
  *    the occluder words for the next image;
