@@ -176,8 +176,8 @@ the image: a particle heading into a surface the view sees — a sphere of its h
 it (the default), its speed across the plane times `restitution` (0.5), its speed along it less
 `friction` (0); it `'stop'`s on it; or it dies, `'kill'`. A surface the view does not see — behind
 another, past the image's edges, behind the eye — is not met, nor one more than `depthBounds` metres
-(5) from the particle along the view, nor a silhouette's edge, nor the sky. A particle crossing a
-surface from behind dies. An effect that collides waits for an image with a depth: one step an
+(5) from the particle along the view, nor a silhouette's edge, nor the sky. A particle behind a surface
+before its step and after it dies, as in Unreal's improved depth collision. An effect that collides waits for an image with a depth: one step an
 image, the main view's.
 
 ```js

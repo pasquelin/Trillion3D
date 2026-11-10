@@ -9,8 +9,9 @@ import { wgslStruct } from '../../../../math/src/wgsl/decl.ts'
  *  number; where the emitter stood at the last step (`stood`) and stands now (`stands`), its turn and the
  *  velocity a newborn inherits, all in the particles' frame; the pool's word in the image's counts
  *  (`poolCount.ts`); the hash's seed; the wind in the particles' frame and the curl noise's drift, in
- *  lattice cells; the view's clip matrix from the particles' frame and its inverse, which a colliding
- *  step reads the scene's depth by (`collisionWgsl.ts`). */
+ *  lattice cells; the view's clip matrix from the particles' frame and its inverse, and the size the
+ *  image is drawn in at the top left of the scene's depth (`drawnWidth`, `drawnHeight`, in the
+ *  room the vectors leave), which a colliding step reads the depth by (`collisionWgsl.ts`). */
 const STEP_FIELDS = [
   ['acceleration', 'vec3f'],
   ['dt', 'f32'],
@@ -26,7 +27,9 @@ const STEP_FIELDS = [
   ['inherit', 'vec3f'],
   ['tally', 'u32'],
   ['wind', 'vec3f'],
+  ['drawnWidth', 'f32'],
   ['pan', 'vec3f'],
+  ['drawnHeight', 'f32'],
   ['clip', 'mat4x4f'],
   ['unclip', 'mat4x4f'],
 ] as const

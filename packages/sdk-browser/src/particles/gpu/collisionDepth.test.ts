@@ -56,7 +56,12 @@ test('WebGPU: a colliding pool waits for an image with a depth, its time kept', 
   assert.equal(frame({ viewProj, eye: [0, 0, 0], time: 0 }).dispatches, 3, 'an image without depth')
   assert.ok(near(pools[0].pending, 6 / 60), 'its time waits')
   const depth = {} as GPUTextureView
-  const { dispatches, groups } = frame({ viewProj, eye: [0, 0, 0], time: 0, depth })
+  assert.equal(
+    frame({ viewProj, eye: [0, 0, 0], time: 0, depth }).dispatches,
+    3,
+    'a depth without the size the image is drawn in',
+  )
+  const { dispatches, groups } = frame({ viewProj, eye: [0, 0, 0], time: 0, depth, drawn: [8, 4] })
   assert.equal(pools[0].pending, 0, 'taken at the first image with a depth, as a stalled frame’s')
   assert.equal(dispatches, 6, 'both pools step: window, births and bound each')
   assert.equal(groups.length, 2, 'the colliding pool alone binds a second group: window and births')
@@ -66,7 +71,7 @@ test('WebGPU: a colliding pool waits for an image with a depth, its time kept', 
 test('WebGPU: the depth’s group is made once a view; its steps carry the clip from the pool’s frame', async () => {
   const { gpu, pools, frame } = await colliding()
   const depth = {} as GPUTextureView,
-    seen = { viewProj, eye: [0, 0, 0], time: 0, depth }
+    seen = { viewProj, eye: [0, 0, 0], time: 0, depth, drawn: [8, 4] }
   const made = () => gpu.bindGroups.filter(({ entries }) => [...entries][0]?.resource === depth)
   const [first] = frame(seen).groups
   const [again] = frame(seen).groups
@@ -81,4 +86,9 @@ test('WebGPU: the depth’s group is made once a view; its steps carry the clip 
   const { clip, unclip } = poolClip(pools[0], viewProj)
   assert.deepEqual(words.subarray(STEP.at.clip, STEP.at.clip + 16), Float32Array.from(clip))
   assert.deepEqual(words.subarray(STEP.at.unclip, STEP.at.unclip + 16), Float32Array.from(unclip))
+  assert.deepEqual(
+    [words[STEP.at.drawnWidth], words[STEP.at.drawnHeight]],
+    [8, 4],
+    'its drawn size',
+  )
 })
