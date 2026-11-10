@@ -37,8 +37,10 @@ type FrameProbe = {
   lent: number[] | null
   /** The velocity stage's word on the image's motion, where one runs. */
   motion: { moved: boolean; still: boolean } | null
-  /** Whether the automatic exposure is still adapting after the frame (`ExposureMeter.moving`). */
+  /** Whether the automatic exposure is still adapting after the frame (`ExposureMeter.moving`), and
+   *  the exposure it last read back (`ExposureMeter.last`). */
   adapting: boolean | null
+  exposure: number | null
   drawCalls: number
   dispatches: number
   allocated: Record<string, number> | null
@@ -74,6 +76,7 @@ function probedEngine() {
         lent: lent && lent.grid[0]! > 0 ? [...lent.offset] : null,
         motion: velocity?.measured ? { moved: velocity.moved, still: velocity.still } : null,
         adapting: rt.gpu.exposure?.moving ?? null,
+        exposure: rt.gpu.exposure?.last ?? null,
         drawCalls: rt.run.gpuDrawCalls,
         dispatches: rt.run.gpuComputeDispatches,
         allocated: metrics.gpuAllocatedByLabel ? { ...metrics.gpuAllocatedByLabel } : null,
