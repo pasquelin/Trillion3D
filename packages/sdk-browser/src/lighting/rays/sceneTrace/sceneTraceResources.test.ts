@@ -1,11 +1,10 @@
 // The scene trace's resources (`sceneTraceResources.ts`): the words of its buffers from the file and the placement count,
 // made once for a file and given back when the file or the room for placements changes, the table level with the roots; the world DAG's cells are in
-// `sceneTraceWorld.test.ts`.
+// `sceneTraceWorld.test.ts`, its fit to the device in `sceneTraceFit.test.ts`.
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { NO_INDEX } from '../../../../../math/src/constants.ts'
-import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { words } from '../../../../../../tests/kit/fakeDevice/fakeBuffers.ts'
 import { destroyRetired } from '../../../gpu/core/frameRetire.ts'
@@ -279,30 +278,5 @@ test('a trace is made over the hold of its owner, which a trace made again and a
     hold.use('pass', '', () => ({ ready: true }), isReady)?.kernel.ready,
     true,
     'the trace given back does not drop the hold: its owner does',
-  )
-})
-
-test('a trace one of whose buffers would not bind whole on the device is not made, said why, the trace held given back', () => {
-  const { device, destroyed } = fakeDevice()
-  const file = fileOf()
-  const hold = createMaskHold()
-  const most = maxOf(Object.values(sceneTraceWords(file, 3))) * 4
-  const limits = device.limits as { maxStorageBufferBindingSize: number; maxBufferSize: number }
-  limits.maxStorageBufferBindingSize = most
-  const held = ensureSceneTrace(undefined, device, file, 3, undefined, hold).sceneTrace
-  assert.ok(held, 'a trace whose largest buffer binds whole')
-  const gone = destroyed.length
-  limits.maxStorageBufferBindingSize = most - 4
-  const refused = ensureSceneTrace(held, device, file, 3, undefined, hold)
-  assert.equal(refused.sceneTrace, undefined)
-  assert.match(refused.why!, /bind past the device's storage limit/)
-  destroyRetired(device)
-  assert.ok(destroyed.length > gone, 'the trace held given back')
-  limits.maxStorageBufferBindingSize = most
-  limits.maxBufferSize = most - 4
-  assert.equal(
-    ensureSceneTrace(undefined, device, file, 3, undefined, hold).sceneTrace,
-    undefined,
-    'nor past its largest buffer',
   )
 })

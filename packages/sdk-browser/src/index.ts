@@ -65,15 +65,7 @@ export type {
   WaterExclusionMode,
   WaterExclusionVolume,
 } from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
-export {
-  LocalFogVolume,
-  PlacedObject,
-  PlanarReflection,
-  ReflectionCapture,
-  type LocalFogVolumeSettings,
-  type PlanarReflectionSettings,
-  type ReflectionCaptureSettings,
-} from '../../sdk-core/src/world/object/placedObjects.ts'
+export * from '../../sdk-core/src/world/object/placedObjects.ts'
 export type { PhysicsStats } from './physics/protocol.ts'
 export type * from './physics/ragdoll/ragdollTypes.ts'
 // The page's `ragdoll`: an asset's check, and its fit (`api/ragdollFamily.ts`).
