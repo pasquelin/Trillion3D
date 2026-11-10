@@ -5,10 +5,11 @@
 //! here once; what does not read is the job's refusal (`INVALID_OPTIONS`,
 //! `validate_compile_options`).
 use super::name_match::present;
+use super::reader::number;
 use crate::compiler::tables::ragdoll::abi::*;
 use crate::compiler::validate::OPTIONS;
 use crate::Result;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 /// The settings the ragdoll is fitted with (`ragdollAbi.ts` says what each means).
 #[derive(Clone, Debug, PartialEq)]
@@ -52,15 +53,6 @@ impl Default for RagdollOptions {
             identity: None,
         }
     }
-}
-
-/// A number setting within its range.
-fn number(map: &Map<String, Value>, key: &str, range: (f64, f64), into: &mut f64) -> Result<()> {
-    if let Some(value) = present(map.get(key)) {
-        let takes = format!("a number from {} to {}", range.0, range.1);
-        *into = OPTIONS.bounded(value, key, range, &takes)?;
-    }
-    Ok(())
 }
 
 fn settings_of(value: &Value) -> Result<RagdollSettings> {
