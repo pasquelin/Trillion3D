@@ -48,6 +48,31 @@ test('a pool’s time runs at its time scale and stands still while it is paused
   assert.throws(() => emitter.update({ warmup: Number.NaN }), /^Error: PARTICLE_TIME/)
 })
 
+test('a time scale of 0 stands its clock as a pause does: no frame asked, a burst waits, an advance steps it', () => {
+  const emitter = new ParticleEmitter({ capacity: 8, rate: 10, timeScale: 0 })
+  const { pool } = emitter
+  assert.deepEqual(
+    [pool.stands, pool.moving],
+    [true, false],
+    'its rate spawns nothing at a standstill',
+  )
+  emitter.burst(2)
+  pool.advance(0.1)
+  assert.deepEqual([pool.moving, pool.pending], [false, 0], 'a burst waits for its clock')
+  emitter.advance(0.5)
+  assert.equal(pool.moving, true, 'time asked ahead steps it all the same')
+})
+
+test('a burst is a whole number of particles, 0 or more; any other count is refused by name', () => {
+  const emitter = new ParticleEmitter({ capacity: 8 })
+  for (const count of [Number.NaN, 1.5, -1, Infinity, '2' as unknown as number])
+    assert.throws(() => emitter.burst(count), /^EngineError: PARTICLE_BURST:/, String(count))
+  assert.deepEqual([emitter.pool.staged, emitter.pool.dropped], [0, 0], 'nothing asked')
+  emitter.burst(0)
+  emitter.burst(3)
+  assert.deepEqual([emitter.pool.staged, emitter.pool.dropped], [3, 0])
+})
+
 test('a culled pool’s rate spawns nothing; culled to pause, its clock stands; a culling out of bounds is refused', () => {
   const pool = poolOf({ capacity: 8, rate: 10, cull: { distance: 5 } })
   pool.culled = true
@@ -127,7 +152,7 @@ test('a move of the emitter alone writes its place and turn, nothing of its modu
   )
   assert.deepEqual([pool.spawn, pool.revision], [spawn, 0], 'the same modules, nothing to write')
   emitter.update({ drag: 2 })
-  assert.deepEqual([pool.spawn.drag, pool.spawn.origin, pool.revision], [2, [5, 0, 0], 1])
+  assert.deepEqual([pool.spawn.drag, [...pool.origin], pool.revision], [2, [5, 0, 0], 1])
   assert.throws(() => emitter.update({ origin: [Number.NaN, 0, 0] }), /^Error: PARTICLE_PLACE/)
   assert.throws(() => emitter.update({ orientation: [0, 0, 2, 0] }), /^Error: PARTICLE_PLACE/)
 })

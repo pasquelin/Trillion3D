@@ -12,11 +12,52 @@ function need(ok: boolean, code: string, message: string) {
   if (!ok) throw new Error(`${code}: ${message}`)
 }
 
-/** Whether `values`, when given, are `length` finite numbers (a range: one, or two). */
+/** Whether `values`, when given, are `length` finite numbers in any array — an array, a typed
+ *  array — (a range: one, or two). */
 const finite = (values: unknown, length: number) =>
   values === undefined ||
   (length === 1 && Number.isFinite(values)) ||
-  (Array.isArray(values) && values.length === length && values.every(Number.isFinite))
+  (typeof values === 'object' &&
+    values !== null &&
+    (values as ArrayLike<unknown>).length === length &&
+    Array.prototype.every.call(values, Number.isFinite))
+
+const AXES = ['x', 'y', 'z', 'w'] as const
+
+/** `v` read into `out`, as many numbers as `out` holds: those of any array of that length, or a
+ *  vector's `x, y, z` (and `w`: a `Vector3`, a `Quaternion`); NaN for what it lacks, which the place's
+ *  check refuses. Nothing allocated: an emitter following its actor reads it at every image. */
+export function readPlace(out: Float64Array, v: unknown) {
+  const list = v as ArrayLike<unknown> | null | undefined,
+    listed = typeof list?.length === 'number'
+  for (let c = 0; c < out.length; c++) {
+    const x = listed
+      ? list!.length === out.length
+        ? list![c]
+        : undefined
+      : (v as Record<string, unknown> | null | undefined)?.[AXES[c]]
+    out[c] = typeof x === 'number' ? x : Number.NaN
+  }
+  return out
+}
+
+const placed = new Float64Array(3),
+  turn = new Float64Array(4)
+const PLACE =
+  'an origin and an acceleration are three finite numbers, an orientation a unit quaternion'
+
+/** The emitter's place, three finite numbers, and its turn, a unit quaternion, each where given —
+ *  as `readPlace` reads them —; refused by name. */
+export function checkPlace(origin: unknown, orientation: unknown) {
+  need(
+    (origin === undefined || readPlace(placed, origin).every(Number.isFinite)) &&
+      (orientation === undefined ||
+        (readPlace(turn, orientation).every(Number.isFinite) &&
+          Math.abs(lengthQuaternion(turn) - 1) < 1e-3)),
+    'PARTICLE_PLACE',
+    PLACE,
+  )
+}
 
 /** Whether `value`, when given, is a finite number of at least `least` (above it with `above`). */
 const atLeast = (value: number | undefined, least: number, above = false) =>
@@ -180,17 +221,11 @@ function checkFlipbook(book: ParticleSpawn['flipbook']) {
   )
 }
 
-/** Checks every module of `spawn`, the place and the look; throws the first refused, by name. */
+/** Checks every module of `spawn` and the look, its place apart (`checkPlace`); throws the first
+ *  refused, by name. */
 export function checkModules(spawn: ParticleSpawn) {
-  const { origin, orientation: q, acceleration, color, fade } = spawn
-  need(
-    finite(origin, 3) &&
-      finite(acceleration, 3) &&
-      finite(q, 4) &&
-      (!q || Math.abs(lengthQuaternion(q) - 1) < 1e-3),
-    'PARTICLE_PLACE',
-    'an origin and an acceleration are three finite numbers, an orientation a unit quaternion',
-  )
+  const { acceleration, color, fade } = spawn
+  need(finite(acceleration, 3), 'PARTICLE_PLACE', PLACE)
   const colors = (Array.isArray(color?.[0]) ? color : [color]) as readonly unknown[]
   need(
     colors.every((c) => finite(c, 4)) && finite(fade, 4),

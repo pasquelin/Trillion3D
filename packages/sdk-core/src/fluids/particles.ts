@@ -14,6 +14,7 @@
 import type { TranslucencyPass } from '../world/constants/index.ts'
 import type { QualityLevel } from '../runtime/qualityLevels.ts'
 import type { ParticleSpawn } from './emitter.ts'
+import { readPlace } from './particleChecks.ts'
 
 /** Floats of one particle as the GPU keeps it: position then age, velocity then lifetime, half
  *  width, half height, rotation and spin at birth, colour and opacity at birth. */
@@ -51,8 +52,8 @@ export class ParticlePool {
   /** The emitter's place when the pool was made, in double precision: a world-space pool's
    *  positions are from it. */
   readonly anchor: Float64Array
-  /** The emitter's place now and its turn, a unit quaternion `x, y, z, w` (`setPlace`). */
-  readonly origin: Float64Array
+  /** The emitter's place now and its turn, a unit quaternion `x, y, z, w` (`place`). */
+  readonly origin = new Float64Array(3)
   readonly orientation = Float64Array.of(0, 0, 0, 1)
   /** What its particles are born with and moved by, as the emitter resolved it (`ParticleEmitter`):
    *  `revision` counts its changes, which the renderer reads its words again at. */
@@ -87,7 +88,13 @@ export class ParticlePool {
    *  spawns its share of the rate at it (`ParticleSpawn.qualityShare`). */
   effects: QualityLevel = 'max'
 
-  constructor(spec: ParticlePoolSpec, spawn: ResolvedSpawn) {
+  /** `origin` and `orientation`, the emitter's place and turn as the page gave them (`place`). */
+  constructor(
+    spec: ParticlePoolSpec,
+    spawn: ResolvedSpawn,
+    origin?: ParticleSpawn['origin'],
+    orientation?: ParticleSpawn['orientation'],
+  ) {
     const { capacity, emitPerFrame = capacity, space = 'world' } = spec
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY)
       throw new Error(`PARTICLE_CAPACITY: a pool holds 1 to ${MAX_CAPACITY} particles`)
@@ -99,25 +106,24 @@ export class ParticlePool {
     this.emitPerFrame = emitPerFrame
     this.space = space
     this.spawn = spawn
-    this.origin = Float64Array.from(spawn.origin)
-    this.anchor = Float64Array.from(spawn.origin)
-    this.orientation.set(spawn.orientation)
+    this.place(origin, orientation)
+    this.anchor = Float64Array.from(this.origin)
     this.ahead = spawn.warmup ?? 0
   }
 
-  /** Takes the emitter's spawn as resolved anew: its place and turn, and every module. */
+  /** Takes the emitter's spawn as resolved anew, every module; its place is its own (`place`). */
   respawn(spawn: ResolvedSpawn) {
     this.spawn = spawn
-    this.origin.set(spawn.origin)
-    this.orientation.set(spawn.orientation)
     this.revision++
   }
 
-  /** Moves the emitter to `origin` and turns it to `orientation`, each where given: a world-space
-   *  pool's next births spread from where it stood, a local-space pool's particles go with it. */
-  place(origin?: ArrayLike<number>, orientation?: ArrayLike<number>) {
-    if (origin) this.origin.set(origin)
-    if (orientation) this.orientation.set(orientation)
+  /** Moves the emitter to `origin` and turns it to `orientation`, each where given, as the page
+   *  holds them — any array of numbers, or a vector's fields (`readPlace`), checked already: a
+   *  world-space pool's next births spread from where it stood, a local-space pool's particles go
+   *  with it. */
+  place(origin?: ParticleSpawn['origin'], orientation?: ParticleSpawn['orientation']) {
+    if (origin) readPlace(this.origin, origin)
+    if (orientation) readPlace(this.orientation, orientation)
   }
 
   /** Asks `count` births at the next step, as many as its births have room for; returns those
@@ -144,9 +150,10 @@ export class ParticlePool {
     )
   }
 
-  /** Whether its clock stands: `paused`, or culled to `'pause'`. */
+  /** Whether its clock stands: `paused`, a time scale of 0, or culled to `'pause'`. */
   get stands() {
-    return !!this.spawn.paused || (this.culled && this.spawn.cull?.reaction === 'pause')
+    const { paused, timeScale, cull } = this.spawn
+    return !!paused || timeScale === 0 || (this.culled && cull?.reaction === 'pause')
   }
 
   /** Adds `seconds` of the world, times `timeScale` (Niagara's time dilation), to the time the next
@@ -166,11 +173,11 @@ export class ParticlePool {
 }
 
 /** The emitter's spawn (`ParticleSpawn`) with what the pool and the renderer read at every image
- *  resolved: its place, its turn, its acceleration, its blend, its softness, its pass, and the
- *  longest a particle lives. */
-export interface ResolvedSpawn extends Readonly<ParticleSpawn> {
-  readonly origin: readonly [number, number, number]
-  readonly orientation: readonly [number, number, number, number]
+ *  resolved: its acceleration, its blend, its softness, its pass, and the longest a particle lives.
+ *  Its place and turn are the pool's (`ParticlePool.origin`), none here. */
+export interface ResolvedSpawn extends Readonly<Omit<ParticleSpawn, 'origin' | 'orientation'>> {
+  readonly origin?: undefined
+  readonly orientation?: undefined
   readonly acceleration: readonly [number, number, number]
   readonly blend: ParticleBlend
   readonly softness: number

@@ -14,6 +14,7 @@ import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
 import { anyDrawn } from './drawOrder.ts'
 import { anyMoving } from './gpu/poolStates.ts'
 import { createParticleSet } from './emitterSet.ts'
+import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 
 /** A stepper on the fake device, its pipelines landed; `frame` steps `pools`, returning the
  *  dispatches, the buffers the queue wrote by label, and the pass's log. */
@@ -107,6 +108,36 @@ test('a paused pool is drawn as it stands and lets the image be held', () => {
   assert.deepEqual([anyDrawn([emitter.pool]), anyMoving([emitter.pool])], [true, false])
   emitter.advance(0.5)
   assert.equal(anyMoving([emitter.pool]), true, 'an advance moves it')
+})
+
+test('the doc’s follow-an-actor line places the emitter at its actor: a vector, or any array of numbers', () => {
+  const pools: ParticlePool[] = []
+  const set = createParticleSet(pools, {
+    quality: { get: () => 'max' },
+    beforeFrame: () => () => {},
+    onFrame: () => () => {},
+    invalidate: () => {},
+  })
+  const fire = set.add({ capacity: 8, rate: 120 })
+  const [pool] = pools
+  const actor = new Object3D()
+  actor.position.set(3, 4, 5)
+  actor.quaternion.set(0, 0, Math.SQRT1_2, Math.SQRT1_2)
+  fire.update({ origin: actor.position }) // follows its actor, every image, no new pool
+  assert.deepEqual([...pool.origin], [3, 4, 5])
+  fire.update({ origin: Float32Array.of(1, 2, 3), orientation: actor.quaternion })
+  assert.deepEqual(
+    [[...pool.origin], [...pool.orientation]],
+    [
+      [1, 2, 3],
+      [0, 0, Math.SQRT1_2, Math.SQRT1_2],
+    ],
+  )
+  fire.update({ rate: 20 })
+  assert.deepEqual([...pool.origin], [1, 2, 3], 'another field leaves the place as it is')
+  for (const origin of [{ x: 1, y: Number.NaN, z: 0 }, Float64Array.of(1, 2), { x: 1, y: 2 }])
+    assert.throws(() => fire.update({ origin: origin as never }), /^Error: PARTICLE_PLACE/)
+  assert.deepEqual([...pool.origin], [1, 2, 3], 'a refused place changes nothing')
 })
 
 test('the handle’s advance and restart ask the next image; a second dispose does nothing more', () => {
