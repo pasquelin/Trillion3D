@@ -80,6 +80,37 @@ type RingOptions<T> = {
 /** What a ring's mappings share: whether it is destroyed, and the mappings in flight. */
 type RingState = { destroyed: boolean; flying: number }
 
+/** The staging buffer `buffer` of a ring: once mapped, read over the range it took and freed; once
+ *  its mapping failed, freed. Neither frees it past the ring's end; each tells the ring it landed. */
+function stagingOf<T>(
+  buffer: GPUBuffer,
+  state: RingState,
+  read: (mapped: ArrayBuffer, staging: GPUBuffer, tag: T) => void,
+  free: Staging<T>[],
+  landed: () => void,
+) {
+  const staging: Staging<T> = {
+    buffer,
+    tag: undefined as T,
+    mapped() {
+      if (state.destroyed) return landed()
+      try {
+        // A mapping of a range is read over that range: asking the whole buffer of it is an `OperationError`.
+        read(buffer.getMappedRange(0, staging.range), buffer, staging.tag)
+      } finally {
+        buffer.unmap()
+        free.push(staging)
+        landed()
+      }
+    },
+    failed() {
+      if (!state.destroyed) free.push(staging)
+      landed()
+    },
+  }
+  return staging
+}
+
 /** The buffers of a ring: the free ones, all made, how a mapping lands, and how a free buffer of a
  *  size is found or made. */
 function createStagingPool<T>(
@@ -105,25 +136,7 @@ function createStagingPool<T>(
       // Refused — the budget, the device —: this take gets none, the next asks again.
       return undefined
     }
-    const staging: Staging<T> = {
-      buffer,
-      tag: undefined as T,
-      mapped() {
-        if (state.destroyed) return landed()
-        try {
-          // A mapping of a range is read over that range: asking the whole buffer of it is an `OperationError`.
-          read(buffer.getMappedRange(0, staging.range), buffer, staging.tag)
-        } finally {
-          buffer.unmap()
-          free.push(staging)
-          landed()
-        }
-      },
-      failed() {
-        if (!state.destroyed) free.push(staging)
-        landed()
-      },
-    }
+    const staging = stagingOf(buffer, state, read, free, landed)
     all.push(staging)
     sized.bytes += buffer.size
     return staging
