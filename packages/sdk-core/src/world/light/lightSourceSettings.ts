@@ -106,19 +106,24 @@ export function readProfileOf(light: Light) {
   return isLightProfile(worn) ? worn : undefined
 }
 
-/** Defines `iesProfile`, `useIesBrightness` and `sourceTexture` as accessors of `proto`: a write is noted on the light and reaches the
- *  world at once. */
+/** The id of the profile `light` wears, a profile read's own (`Light.iesProfile`); `null` for none. */
+export function wornProfileId(light: Light) {
+  const worn = PROFILES.get(light)
+  return isLightProfile(worn) ? worn.id : (worn ?? null)
+}
+
+/** `light` wears `profile`, a profile read or a profile's id, none for `null`, and the world hears it at once; the id of the profile
+ *  it wears changes nothing, so that a profile read, its id written back, is kept. */
+export function wearProfile(light: Light, profile: unknown) {
+  if ((isLightProfile(profile) ? profile.id : profile) === wornProfileId(light)) return
+  holdProfile(light, profileId(light, profile))
+  lightChanged(light)
+}
+
+/** Defines `useIesBrightness` and `sourceTexture` as accessors of `proto`: a write is noted on the light and reaches the world at
+ *  once. */
 export function defineSourceSettings(proto: Light) {
   useIesBrightness.define(proto)
-  Object.defineProperty(proto, 'iesProfile', {
-    get(this: Light) {
-      return PROFILES.get(this) ?? null
-    },
-    set(this: Light, id: string | LightProfile | null) {
-      holdProfile(this, profileId(this, id))
-      lightChanged(this)
-    },
-  })
   Object.defineProperty(proto, 'sourceTexture', {
     get(this: Light) {
       return PICTURES.get(this) ?? null

@@ -47,13 +47,16 @@ test('a lamp wearing a profile read names it in its record with the profile’s 
   const lights = createWorldLights(scene)
   const api = recording()
   lights.sync(api)
-  assert.equal(spot.iesProfile, profile, 'the light holds the profile itself')
+  assert.equal(spot.iesProfile, profile.id, 'read, the id of the profile it wears')
   const [record] = [...api.records.values()].filter((each) => each.kind === 'spot')
   assert.deepEqual(
     [record.iesProfile, record.iesBrightness, record.useIesBrightness],
     [profile.id, 200, true],
   )
   assert.deepEqual([...lights.profiles.values()], [profile], 'a profile id, a sun: none listed')
+  spot.iesProfile = profile.id
+  lights.sync(api)
+  assert.deepEqual([...lights.profiles.values()], [profile], 'its id written back keeps it')
   spot.visible = false
   lights.sync(api)
   assert.equal(lights.profiles.size, 0, 'a hidden lamp wears nothing shown')
