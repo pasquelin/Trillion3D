@@ -27,12 +27,12 @@ function worldOf(fails = false, reference = false) {
       Uint8Array.from({ length: width * height * 4 }, (_, i) => (i < width * 4 ? 1 : 2))
     ),
   })
-  // The reference of a 2 × 2 canvas, bottom row first, as `referenceCapture` records it.
+  // The reference of a 2 × 2 canvas, bottom row first, the size asked handed to it (`referenceCapture`).
   if (reference)
     Object.assign(session, {
-      reference: { samples: 16, last: { holdFrames: 1, holdSeconds: 0, width: 2, height: 2 } },
-      capture: async () => (
-        steps.push('reference'),
+      reference: { samples: 16 },
+      capture: async (size?: { width: number; height: number }) => (
+        steps.push(`reference ${size?.width}×${size?.height}`),
         Uint8Array.from({ length: 16 }, (_, i) => (i < 8 ? 1 : 2))
       ),
     })
@@ -80,17 +80,10 @@ test('a world whose session cannot open is refused by name once its opening fail
   dispose()
 })
 
-test('in reference mode the capture returns the reference image, top row first, of the canvas’s size', async () => {
+test('in reference mode the capture returns the reference image, top row first, drawn at the size asked', async () => {
   const { world, steps, dispose } = worldOf(false, true)
   const { data } = await capture.buffer(world, { width: 2, height: 2 })
-  assert.deepEqual(steps, ['opened', 'pages', 'reference'], 'no aside view is drawn')
+  assert.deepEqual(steps, ['opened', 'pages', 'reference 2×2'], 'the size asked, no aside view')
   assert.deepEqual([data[0], data.at(-1)], [2, 1])
-  // Another size, though of as many bytes: refused, never read with the wrong rows.
-  for (const asked of [
-    { width: 4, height: 4 },
-    { width: 4, height: 1 },
-    { width: 1, height: 4 },
-  ])
-    await assert.rejects(capture.buffer(world, asked), { code: 'CAPTURE_SIZE' })
   dispose()
 })

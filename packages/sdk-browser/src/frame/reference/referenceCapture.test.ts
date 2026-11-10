@@ -203,3 +203,15 @@ test('a stand the engine refuses leaves no capture running: the next one draws',
   assert.equal(capture.busy(), false)
   assert.equal((await capture()).length, 16)
 })
+
+test('a size asked other than the one the view holds is refused once the view holds, before any sample', async () => {
+  const wrong = session()
+  await assert.rejects(referenceCapture(modeOf(), wrong.inputs)({ width: 8, height: 1 }), {
+    code: 'CAPTURE_SIZE',
+    details: { drawn: [4, 1], asked: [8, 1] },
+  })
+  assert.ok(!wrong.log.includes('sample frame'), 'no sample drawn')
+  assert.equal(wrong.log.at(-1), 'release')
+  const right = session()
+  assert.equal((await referenceCapture(modeOf(), right.inputs)({ width: 4, height: 1 })).length, 16)
+})

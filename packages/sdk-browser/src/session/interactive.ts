@@ -85,7 +85,7 @@ function wrapCaptures(
   // The reference capture draws the main view itself: the loop draws none meanwhile.
   if (reference) {
     const { capture } = explorer
-    explorer.capture = () => aside(() => capture())
+    explorer.capture = (size) => aside(() => capture(size))
   }
 }
 

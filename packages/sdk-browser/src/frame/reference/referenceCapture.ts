@@ -151,6 +151,17 @@ async function drawSamples(
   return mean.result()
 }
 
+/** The size the page asked of a reference image (`capture.buffer`). */
+export type ReferenceSize = { width: number; height: number }
+
+/** A reference is drawn at the canvas's size: another size asked is refused before any sample. */
+const sizeRefused = ([width, height]: number[], asked: ReferenceSize) =>
+  new EngineError(
+    'CAPTURE_SIZE',
+    'In reference mode a capture is the canvas’s size: ask the size of the canvas’s drawing buffer',
+    { drawn: [width, height], asked: [asked.width, asked.height] },
+  )
+
 /** One capture of the session at a time: another one asked while the reference draws. */
 const captureBusy = () =>
   new EngineError(
@@ -172,12 +183,13 @@ export const refusedWhileDrawing = <T>(
  * and accumulated in linear light. The lighting's histories are not reset between samples, the
  * exposure the hold settled is kept, the noise turns one image a sample. Refused by name while the
  * view does not hold, while the shadows draw coarser than they ask, when a sample draws no image,
- * when the canvas changes size, and while another capture of the session runs
- * (`REFERENCE_CAPTURE_BUSY`). Records what it drew (`ReferenceMode.last`).
+ * when the canvas changes size, while another capture of the session runs (`REFERENCE_CAPTURE_BUSY`), and
+ * where `asked` is not the size the view holds, before any sample (`CAPTURE_SIZE`). Records what it
+ * drew (`ReferenceMode.last`).
  */
 export function referenceCapture({ mode, keep }: ReferenceModeKeep, inputs: ReferenceInputs) {
   let running = false
-  const capture = async () => {
+  const capture = async (asked?: ReferenceSize) => {
     if (running) throw captureBusy()
     // Busy once the view stands: a stand refused leaves no capture running.
     const stand = inputs.stand()
@@ -185,6 +197,8 @@ export function referenceCapture({ mode, keep }: ReferenceModeKeep, inputs: Refe
     try {
       const hold = await holdView(mode, inputs, stand)
       const [width, height] = sizeOf(inputs.metrics())
+      if (asked && (asked.width !== width || asked.height !== height))
+        throw sizeRefused([width, height], asked)
       const image = await drawSamples(mode, inputs, stand, [width, height])
       keep({ holdFrames: hold.frames, holdSeconds: hold.seconds, width, height })
       return image
