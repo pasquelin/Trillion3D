@@ -71,7 +71,8 @@ export interface CameraParameters {
   constrainAspectRatio?: boolean
 }
 
-/** The optics a camera declares; a write redraws the frame, nothing more to call. */
+/** The optics a camera declares; a write of another value redraws the frame, nothing more to call,
+ *  and a write of the value held costs nothing. */
 const OPTICS = [
   'fov',
   'near',
@@ -116,7 +117,7 @@ export class Camera extends Object3D {
   readonly isCamera = true as const
   /** The optics' values, behind the properties of the same names. */
   readonly _optics: Record<Optic, number>
-  /** Field of view top to bottom, in degrees; a write redraws. @defaultValue 50 */
+  /** Field of view top to bottom, in degrees; a write of another redraws. @defaultValue 50 */
   declare fov: number
   /** Nearest distance drawn. @defaultValue 0.1 */
   declare near: number
@@ -138,7 +139,7 @@ export class Camera extends Object3D {
   declare bottom: number
   /** How much wider than its field and its box the camera draws, from 0 to 1 (the reference's camera overscan): each half side of the
    *  picture grows by that share, a perspective's field as an orthographic box, so the view shows more around the same centre at the
-   *  same size; its rays and its projection follow. A write redraws. @defaultValue 0 */
+   *  same size; its rays and its projection follow. A write of another redraws. @defaultValue 0 */
   declare overscan: number
   private _fitAspect: boolean
   private _constrainAspectRatio: boolean
@@ -201,18 +202,20 @@ export class Camera extends Object3D {
     return this._fitAspect
   }
   set fitAspect(value: boolean) {
+    if (value === this._fitAspect) return
     this._fitAspect = value
     this.updateProjectionMatrix()
   }
   /** Whether the picture keeps the camera's own shape, its `aspect`: drawn at that shape inside the
    *  canvas, or the view's rectangle, centred, the rest black bars (the reference's Constrain Aspect
    *  Ratio); a ray through a canvas point (`canvasRay`, `world.raycast`) and the transform control
-   *  read the picture there. Off, the picture takes the shape it is drawn over. A write redraws.
-   *  @defaultValue false */
+   *  read the picture there. Off, the picture takes the shape it is drawn over. A write of the other
+   *  value redraws. @defaultValue false */
   get constrainAspectRatio() {
     return this._constrainAspectRatio
   }
   set constrainAspectRatio(value: boolean) {
+    if (value === this._constrainAspectRatio) return
     this._constrainAspectRatio = value
     this._link?.pose(this)
   }
@@ -391,6 +394,7 @@ for (const optic of OPTICS)
       return this._optics[optic]
     },
     set(this: Camera, value: number) {
+      if (value === this._optics[optic]) return
       this._optics[optic] = value
       this.updateProjectionMatrix()
     },
