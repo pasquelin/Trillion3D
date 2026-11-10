@@ -42,7 +42,7 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
       setCapturingSurface: inputs.setCapturingSurface,
     }),
     ...createExplorerSelectionApi({ check, context }),
-    ...createExplorerRuleApi({ check, context }),
+    ...createExplorerRuleApi({ check, context, engine }),
     ...createExplorerDiagnosticApi({
       ...{ check, engine, setMode: inputs.setDiagnostic },
       setHlodCell: inputs.setHlodCell,

@@ -79,6 +79,10 @@ export interface Engine extends EngineSceneUpdates, EngineProbes {
   /** The simple lights of the store have changed (`SceneLightStore.setSimpleLights`): the next frame is drawn again with them, and nothing of the
    *  scene's lights is invalidated. */
   refreshSimpleLights(): void
+  /** A picture the rect lights hold was registered, replaced, forgotten or written in place
+   *  (`world.setRectLightTexture`): the next frame draws it into the atlas, and nothing of the
+   *  lights is read again. */
+  refreshLightPictures(): void
   /** The store of the objects voxelised into the fog's volume, or the one of the local fog volumes, has changed: the
    *  next frame will read it. */
   refreshFogVolumes(): void

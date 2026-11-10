@@ -21,7 +21,7 @@ test('the opening writes every placement; one written after reaches its row by t
   const lights = { boundsMoved() {}, held: null, holds: () => false }
   const asked = { frames: 0 }
   const link = createWorldLink({
-    ...{ contents, lights: lights as never, relight() {}, schedule() {}, sky() {} },
+    ...{ contents, lights: lights as never, relight() {}, repicture() {}, schedule() {}, sky() {} },
     invalidate: () => void asked.frames++,
   })
   contents.changed(scene)

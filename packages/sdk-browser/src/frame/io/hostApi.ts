@@ -45,6 +45,17 @@ export function refreshSimpleLights(rt: WebgpuPagesRuntime) {
 }
 
 /**
+ * A picture the rect lights hold was registered, replaced, forgotten or written in place — a video's
+ * frame, each image —: the next image draws it into the atlas (`encodeRectLightAtlas`), so the image
+ * held is drawn again and the cached capture dropped, as a light written moves them
+ * (`refreshSceneLights`); the light store is not read again, no record has changed.
+ */
+export function refreshLightPictures(rt: WebgpuPagesRuntime) {
+  rt.capture.capturedRevision = -1
+  rt.run.gate.movedInPlace(CAUSE.lightPictures)
+}
+
+/**
  * The store of the objects voxelised into the fog's volume, or the one of the local fog volumes, has
  * changed. As for the lights, nothing is recomputed here: the next image reads the store, and the
  * cached capture is invalidated.

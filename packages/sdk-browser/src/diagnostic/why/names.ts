@@ -125,7 +125,7 @@ export const BECAUSE = ranksOf(DRAWN_BECAUSE)
 export const WHY_CAUSES = [
   // The scene revision: the page wrote a pose, a visibility or a light (`readScene`), or added,
   // removed or reparented a node; the diagnostic view; a material, the shading models, the
-  // lights or the fog volumes the page set; the engine's own moves of poses, vertices and
+  // lights, a rect light's picture or the fog volumes the page set; the engine's own moves of poses, vertices and
   // placements.
   'sceneWritten',
   'sceneReshaped',
@@ -133,6 +133,7 @@ export const WHY_CAUSES = [
   'materialChanged',
   'shadingModels',
   'sceneLights',
+  'lightPictures',
   'fogVolumes',
   'posesMoved',
   'verticesRewritten',

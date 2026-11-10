@@ -17,6 +17,9 @@ type Parts = {
   invalidate: () => void
   /** The lights are written again before the next frame, which it asks for. */
   relight: () => void
+  /** Only the pictures the lights hold are handed again before the next frame, which it asks
+   *  for: the lights as they were. */
+  repicture: () => void
   /** Folds a scene change into the next resolution. */
   schedule: () => void
   /** The scene's word on the sky module: applied at once, the lights written again. */
@@ -27,8 +30,9 @@ type Parts = {
  * What a world's scene tells its runtime: a pose moved (the row is written before the next
  * frame, the lights again when one it holds moved), a frame asked with nothing moved yet (a
  * sequence's play or jump, no row written), a parent's children changed, a mesh's
- * geometry or material was written (both resolved again, off the frame), or only the values of
- * its material's graph (written in place, the next frame drawing them). A background change is
+ * geometry or material was written (both resolved again, off the frame), only the values of
+ * its material's graph (written in place, the next frame drawing them), or only the picture a
+ * light holds (handed again, the lights as they were). A background change is
  * no change of structure: a frame is asked, which writes it (`background.ts`); a sky word is
  * applied by the world's modules (`worldModules.ts`), which write the lights again.
  */
@@ -73,6 +77,7 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
       rowsWritten()
     },
     content: (node: Object3D) => writtenContent(parts, node),
+    picture: () => parts.repicture(),
     values: (node: Object3D) => writtenValues(parts, node),
     seat: (node) => handSeat(contents, node),
     seatEpoch: () => contents.seatEpoch,

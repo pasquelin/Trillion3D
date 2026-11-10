@@ -9,6 +9,11 @@ import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { Light } from '../../../../sdk-core/src/world/light/light.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.ts'
+import { object } from '../../../../sdk-core/src/world/object/index.ts'
+import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { Scene } from './scene.ts'
+import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
 
 /** A session that writes down what it is handed. */
 const writes = () => {
@@ -66,4 +71,41 @@ test('the world’s lights name the pictures their shown rectangles hold', () =>
   panel.visible = false
   lights.sync(api)
   assert.equal(lights.pictures.size, 0)
+})
+
+test('a picture written in place is handed again with no light written again', async () => {
+  const { session } = sessionStandIn()
+  const asked = { environment: 0, sky: 0, pictures: 0 }
+  Object.assign(session, {
+    growsInPlace: () => true,
+    addPlacements: async () => undefined,
+    setEnvironment: () => void asked.environment++,
+    applySky: () => void asked.sky++,
+    syncRectLightPictures: () => void asked.pictures++,
+  })
+  const open = (async () => session) as unknown as Open
+  const scene = new Scene(() => Promise.reject(new Error('no loader')))
+  const runtime = runtimeOf(scene, Promise.resolve(), (error) => assert.fail(String(error)), open)
+  const picture = new Texture({ width: 2, height: 2 })
+  scene.add(
+    object.mesh(geometry.box(), material.meshStandard()),
+    new Light('rectArea', { sourceTexture: picture, distance: 5 }),
+  )
+  await runtime.settled()
+  runtime.beforeFrame()
+  await runtime.settled()
+  runtime.beforeFrame()
+  const lit = { ...asked }
+  assert.ok(lit.environment > 0 && lit.pictures > 0, 'the lights and their pictures handed')
+  for (let frame = 0; frame < 3; frame++) {
+    picture.needsUpdate = true
+    runtime.beforeFrame()
+  }
+  assert.deepEqual(
+    asked,
+    { ...lit, pictures: lit.pictures + 3 },
+    'each write hands the pictures again, never the lights or the sky',
+  )
+  runtime.beforeFrame()
+  assert.equal(asked.pictures, lit.pictures + 3, 'nothing written, nothing handed')
 })

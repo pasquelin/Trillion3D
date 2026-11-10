@@ -59,15 +59,23 @@ function holdPicture(light: Light, texture: Texture | null | undefined) {
   hearPicture(light, !!light._link)
 }
 
+/** The picture `light` holds was written in place: its world hands the picture again, the light's record as it was
+ *  (`SceneLink.picture`); a link that tells pictures apart from nothing else is told the light changed. */
+function pictureWritten(light: Light) {
+  const link = light._link
+  if (link?.picture) link.picture(light)
+  else lightChanged(light)
+}
+
 /** Hears the writes of the picture `light` holds while it is in a world (`on`): a texture written (`needsUpdate`) is a write of the
- *  light, whose world draws the picture again. Out of one, the texture holds no reference to the light. */
+ *  picture alone, which its world draws again (`pictureWritten`). Out of one, the texture holds no reference to the light. */
 export function hearPicture(light: Light, on: boolean) {
   HEARD.get(light)?.()
   const picture = on ? PICTURES.get(light) : undefined
   if (picture)
     HEARD.set(
       light,
-      picture._listeners.subscribe(() => lightChanged(light)),
+      picture._listeners.subscribe(() => pictureWritten(light)),
     )
   else HEARD.delete(light)
 }

@@ -1,7 +1,12 @@
 import { WEBGPU_ENGINE_ID, type EngineFactory } from '../../session/engine/factory.ts'
 import { createWebgpuPagesRuntime } from './runtime.ts'
 import { renderWebgpuPages } from '../render/render.ts'
-import { refreshFogVolumes, refreshSceneLights, refreshSimpleLights } from '../io/hostApi.ts'
+import {
+  refreshFogVolumes,
+  refreshLightPictures,
+  refreshSceneLights,
+  refreshSimpleLights,
+} from '../io/hostApi.ts'
 import { webgpuAudits } from '../io/audits.ts'
 import { dropTaaHistory } from '../../post/taa/landing.ts'
 import { followFrameDifference } from '../../diagnostic/see/frameDifference.ts'
@@ -75,6 +80,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     refreshSimpleLights() {
       refreshSimpleLights(rt)
     },
+    refreshLightPictures: () => refreshLightPictures(rt),
     refreshFogVolumes() {
       refreshFogVolumes(rt)
     },
