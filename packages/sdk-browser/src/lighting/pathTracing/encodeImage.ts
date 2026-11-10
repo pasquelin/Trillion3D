@@ -124,49 +124,52 @@ function blockImage(context: PathTracingImageContext): PathTracingBlockImage {
   }
 }
 
-/** The group of the accumulation programs: the paths, the images before (read) and this image's (written). */
+/** The group of the accumulation programs, one for each layout: the paths and the images before (read), with the images of this
+ *  image the resolve writes (`resolve`) or the variance it writes (`variance`, which the start of adaptive sampling reads by too). */
 function accumulateGroup(context: PathTracingImageContext, read: number, write: number) {
   const { device, gpu, pipelines } = context
   const B = PT_ACCUMULATE_BINDINGS
   const before = gpu.images[read]!
   const after = gpu.images[write]!
-  return device.createBindGroup({
-    layout: pipelines.accumulateLayout,
-    entries: [
-      { binding: B.view, resource: { buffer: gpu.blocks, size: PT_VIEW.words * 4 } },
-      { binding: B.states, resource: { buffer: gpu.states } },
-      { binding: B.queue, resource: { buffer: gpu.queue } },
-      { binding: B.radianceIn, resource: before.radiance.createView() },
-      { binding: B.albedoIn, resource: before.albedo.createView() },
-      { binding: B.normalIn, resource: before.normal.createView() },
-      { binding: B.radianceOut, resource: after.radiance.createView() },
-      { binding: B.albedoOut, resource: after.albedo.createView() },
-      { binding: B.normalOut, resource: after.normal.createView() },
-      { binding: B.varianceIn, resource: before.variance.createView() },
-      {
-        binding: B.varianceOut,
-        resource: levelView(after.variance, 0),
-      },
-      { binding: B.varianceDims, resource: { buffer: gpu.varianceDims } },
-      { binding: B.depthIn, resource: before.depth.createView() },
-      { binding: B.depthOut, resource: after.depth.createView() },
-    ],
-  })
+  const shared: GPUBindGroupEntry[] = [
+    { binding: B.view, resource: { buffer: gpu.blocks, size: PT_VIEW.words * 4 } },
+    { binding: B.states, resource: { buffer: gpu.states } },
+    { binding: B.queue, resource: { buffer: gpu.queue } },
+    { binding: B.radianceIn, resource: before.radiance.createView() },
+    { binding: B.albedoIn, resource: before.albedo.createView() },
+    { binding: B.normalIn, resource: before.normal.createView() },
+    { binding: B.varianceIn, resource: before.variance.createView() },
+    { binding: B.varianceDims, resource: { buffer: gpu.varianceDims } },
+    { binding: B.depthIn, resource: before.depth.createView() },
+  ]
+  return {
+    resolve: device.createBindGroup({
+      layout: pipelines.accumulateLayouts.resolve,
+      entries: [
+        ...shared,
+        { binding: B.radianceOut, resource: after.radiance.createView() },
+        { binding: B.albedoOut, resource: after.albedo.createView() },
+        { binding: B.normalOut, resource: after.normal.createView() },
+        { binding: B.depthOut, resource: after.depth.createView() },
+      ],
+    }),
+    variance: device.createBindGroup({
+      layout: pipelines.accumulateLayouts.variance,
+      entries: [...shared, { binding: B.varianceOut, resource: levelView(after.variance, 0) }],
+    }),
+  }
 }
 
-/** The paths of a tile traced, bounce by bounce: the trace of the bounce's rays, the shade of what they hit (a dispatch for each class of surfaces), and the rest of the bounce, each over the list of the paths the one
- *  before kept (`ptArgs` sets the arguments of its indirect dispatch); then the accumulation of the pixels the sample traced. */
-function encodeTile(
+/** The steps of the tile `tile` encoded on `pass`: the offset of a round's parameters, its arguments, its dispatch over the paths, its
+ *  trace, and the shade of its hits with the rest of it (`encodeTile`). */
+function tileSteps(
   context: PathTracingImageContext,
   tile: number,
   groups: PathTracingGroups,
-  accumulate: GPUBindGroup,
+  pass: GPUComputePassEncoder,
 ) {
-  const { encoder, pipelines, gpu, settings, frame, counters, depth } = context
-  const rect = context.tiles[tile]!
+  const { pipelines, gpu, settings, depth } = context
   const offset = (bounce: number, round = 0) => blockOf(tile, depth, bounce, round) * PT_VIEW_STRIDE
-  encoder.clearBuffer(gpu.queue, 0, queueListBase(gpu.bounceLevels) * 4)
-  const pass = encoder.beginComputePass({ label: 'Trillion3D path tracer sample' })
   const indirect = settings.pathTracingIndirectDispatch
   // Sets the arguments of a round's dispatches and empties the list the round sends paths back to; it runs whether or not the dispatches are indirect.
   const arguments_ = (bounce: number, round = 0) => {
@@ -203,6 +206,27 @@ function encodeTile(
     pass.setBindGroup(1, groups.finish1)
     dispatchPaths(bounce, round)
   }
+  return { offset, arguments_, dispatchPaths, trace, shadeAndFinish }
+}
+
+/** The paths of a tile traced, bounce by bounce: the trace of the bounce's rays, the shade of what they hit (a dispatch for each class of surfaces), and the rest of the bounce, each over the list of the paths the one
+ *  before kept (`ptArgs` sets the arguments of its indirect dispatch); then the accumulation of the pixels the sample traced. */
+function encodeTile(
+  context: PathTracingImageContext,
+  tile: number,
+  groups: PathTracingGroups,
+  accumulate: ReturnType<typeof accumulateGroup>,
+) {
+  const { encoder, pipelines, gpu, settings, frame, counters, depth } = context
+  const rect = context.tiles[tile]!
+  encoder.clearBuffer(gpu.queue, 0, queueListBase(gpu.bounceLevels) * 4)
+  const pass = encoder.beginComputePass({ label: 'Trillion3D path tracer sample' })
+  const { offset, arguments_, dispatchPaths, trace, shadeAndFinish } = tileSteps(
+    context,
+    tile,
+    groups,
+    pass,
+  )
   const adaptive = frame.adaptive && counters.iteration > 0
   // A view of the payload is the first bounce alone (every other view, and the lit image, takes them all).
   const last = isPayloadView(settings.pathTracingVisualize) ? 0 : depth
@@ -215,7 +239,7 @@ function encodeTile(
     } else {
       if (bounce === 0) {
         pass.setPipeline(pipelines.accumulate.adaptiveStart.get()!)
-        pass.setBindGroup(0, accumulate, [offset(0)])
+        pass.setBindGroup(0, accumulate.variance, [offset(0)])
         pass.dispatchWorkgroups(ceilDiv(rect[2], 8), ceilDiv(rect[3], 8))
       }
       arguments_(bounce)
@@ -233,11 +257,11 @@ function encodeTile(
   }
   if (frame.adaptive) {
     pass.setPipeline(pipelines.accumulate.variance.get()!)
-    pass.setBindGroup(0, accumulate, [offset(0)])
+    pass.setBindGroup(0, accumulate.variance, [offset(0)])
     pass.dispatchWorkgroups(ceilDiv(rect[2], 8), ceilDiv(rect[3], 8))
   }
   pass.setPipeline(pipelines.accumulate.resolve.get()!)
-  pass.setBindGroup(0, accumulate, [offset(0)])
+  pass.setBindGroup(0, accumulate.resolve, [offset(0)])
   pass.dispatchWorkgroups(ceilDiv(rect[2], 8), ceilDiv(rect[3], 8))
   pass.end()
 }

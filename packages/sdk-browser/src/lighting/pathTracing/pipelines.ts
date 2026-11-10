@@ -76,7 +76,11 @@ export interface PathTracingPipelines {
   readonly argsLayouts: readonly [GPUBindGroupLayout, GPUBindGroupLayout]
   readonly args: PreparedPipeline<GPUComputePipeline>
   readonly trace: Stages<keyof typeof PT_TRACE_ENTRIES>
-  readonly accumulateLayout: GPUBindGroupLayout
+  /** The accumulation's groups' layouts: the resolve's, and the variance's the start of adaptive sampling reads by too. */
+  readonly accumulateLayouts: {
+    readonly resolve: GPUBindGroupLayout
+    readonly variance: GPUBindGroupLayout
+  }
   readonly accumulate: Stages<keyof typeof PT_ACCUMULATE_ENTRIES>
   readonly gridLayout: GPUBindGroupLayout
   readonly grid: PreparedPipeline<GPUComputePipeline>
@@ -226,37 +230,55 @@ function argsStage(device: GPUDevice) {
   }
 }
 
+/**
+ * The accumulation's stages, each pass binding the images it reads and those alone it writes, as Unreal's passes bind their own
+ * UAVs: the resolve its four (the radiance, the albedo, the normal and the depth), the variance and the start of adaptive sampling
+ * the variance alone — so that each fits the four storage textures a stage of any WebGPU device binds.
+ */
 function accumulateStages(device: GPUDevice) {
   const B = PT_ACCUMULATE_BINDINGS
-  const layout = device.createBindGroupLayout({
-    label: 'Trillion3D path tracer accumulation',
-    entries: [
-      computeUniformEntry(B.view, { hasDynamicOffset: true, minBindingSize: PT_VIEW.words * 4 }),
-      computeBufferEntry(B.states, 'storage'),
-      computeBufferEntry(B.queue, 'storage'),
-      computeTextureEntry(B.radianceIn, 'unfilterable-float'),
-      computeTextureEntry(B.albedoIn, 'unfilterable-float'),
-      computeTextureEntry(B.normalIn, 'unfilterable-float'),
-      computeStorageTextureEntry(B.radianceOut, PT_RADIANCE_FORMAT),
-      computeStorageTextureEntry(B.albedoOut, PT_AOV_FORMAT),
-      computeStorageTextureEntry(B.normalOut, PT_AOV_FORMAT),
-      computeTextureEntry(B.varianceIn, 'unfilterable-float'),
-      computeStorageTextureEntry(B.varianceOut, PT_VARIANCE_FORMAT),
-      computeUniformEntry(B.varianceDims),
-      computeTextureEntry(B.depthIn, 'unfilterable-float'),
-      computeStorageTextureEntry(B.depthOut, PT_DEPTH_FORMAT),
-    ],
-  })
+  const read = [
+    computeUniformEntry(B.view, { hasDynamicOffset: true, minBindingSize: PT_VIEW.words * 4 }),
+    computeBufferEntry(B.states, 'storage'),
+    computeBufferEntry(B.queue, 'storage'),
+    computeTextureEntry(B.radianceIn, 'unfilterable-float'),
+    computeTextureEntry(B.albedoIn, 'unfilterable-float'),
+    computeTextureEntry(B.normalIn, 'unfilterable-float'),
+    computeTextureEntry(B.varianceIn, 'unfilterable-float'),
+    computeUniformEntry(B.varianceDims),
+    computeTextureEntry(B.depthIn, 'unfilterable-float'),
+  ]
+  const layouts = {
+    resolve: device.createBindGroupLayout({
+      label: 'Trillion3D path tracer accumulation',
+      entries: [
+        ...read,
+        computeStorageTextureEntry(B.radianceOut, PT_RADIANCE_FORMAT),
+        computeStorageTextureEntry(B.albedoOut, PT_AOV_FORMAT),
+        computeStorageTextureEntry(B.normalOut, PT_AOV_FORMAT),
+        computeStorageTextureEntry(B.depthOut, PT_DEPTH_FORMAT),
+      ],
+    }),
+    variance: device.createBindGroupLayout({
+      label: 'Trillion3D path tracer variance',
+      entries: [...read, computeStorageTextureEntry(B.varianceOut, PT_VARIANCE_FORMAT)],
+    }),
+  }
   const module = device.createShaderModule({
     label: 'Trillion3D path tracer accumulation',
     code: PT_ACCUMULATE_WGSL,
   })
   return {
-    layout,
+    layouts,
     stages: {
-      resolve: compute(device, module, [layout], PT_ACCUMULATE_ENTRIES.resolve),
-      variance: compute(device, module, [layout], PT_ACCUMULATE_ENTRIES.variance),
-      adaptiveStart: compute(device, module, [layout], PT_ACCUMULATE_ENTRIES.adaptiveStart),
+      resolve: compute(device, module, [layouts.resolve], PT_ACCUMULATE_ENTRIES.resolve),
+      variance: compute(device, module, [layouts.variance], PT_ACCUMULATE_ENTRIES.variance),
+      adaptiveStart: compute(
+        device,
+        module,
+        [layouts.variance],
+        PT_ACCUMULATE_ENTRIES.adaptiveStart,
+      ),
     },
   }
 }
@@ -399,7 +421,7 @@ function pipelinesOf(
     trace: trace.stages,
     argsLayouts: args.layouts,
     args: args.stage,
-    accumulateLayout: accumulate.layout,
+    accumulateLayouts: accumulate.layouts,
     accumulate: accumulate.stages,
     gridLayout: grid.layout,
     grid: grid.stage,
