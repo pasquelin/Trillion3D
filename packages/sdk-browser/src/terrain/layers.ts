@@ -63,6 +63,29 @@ export function checkedLayers(layers: readonly TerrainLayer[] | undefined) {
   return list.map((layer) => ({ ...layer }))
 }
 
+/** `layer` of `data`, or a refusal. */
+function checkedLayer(data: TerrainSamples, layer: number) {
+  if (!(layer >= 0 && layer < data.layers.length))
+    throw terrainRefusal(`no layer ${layer}`, { layer })
+  return layer
+}
+
+/** The weights (0 to 1) of layer `layer` over the samples of `region`, row by row along x: the
+ *  layer and the region checked before the list is made. */
+export function readLayerWeights(data: TerrainSamples, layer: number, region: TerrainRegion) {
+  const { samplesX, samplesZ } = data.grid,
+    count = data.layers.length
+  checkedRegion(region, samplesX, samplesZ, 'weights')
+  checkedLayer(data, layer)
+  const out = new Float32Array(region.width * region.depth)
+  for (let j = 0; j < region.depth; j++)
+    for (let i = 0; i < region.width; i++) {
+      const at = (region.z + j) * samplesX + region.x + i
+      out[j * region.width + i] = data.weights[at * count + layer] / 255
+    }
+  return out
+}
+
 /** `weights` (0 to 1, row by row along x) written over the samples of `region` of layer `layer`. */
 export function writeLayerWeights(
   data: TerrainSamples,
@@ -72,7 +95,7 @@ export function writeLayerWeights(
 ) {
   const { samplesX, samplesZ } = data.grid,
     count = data.layers.length
-  if (!(layer >= 0 && layer < count)) throw terrainRefusal(`no layer ${layer}`, { layer })
+  checkedLayer(data, layer)
   checkedRegion(region, samplesX, samplesZ, 'weights', { length: weights.length, stride: 1 })
   for (let j = 0; j < region.depth; j++)
     for (let i = 0; i < region.width; i++) {
