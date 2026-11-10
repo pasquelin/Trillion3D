@@ -1,8 +1,8 @@
 // What the shading analysis grid's proofs share (`analysis-grid-reads.gpu.ts`,
 // `analysis-grid-restart.gpu.ts`): a texture filled from bytes, a storage buffer read back, a
-// program compiled on an explicit layout and dispatched once, the pass uniform's words.
+// program compiled on an explicit layout and dispatched once, the pass uniform's words. A texture
+// is read back by the kit's `readTexture` (`computeReadback.ts`).
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
-import { alignUp } from '../../../packages/math/src/scalar/integers.ts'
 import {
   TAA_VIEW,
   TAA_VIEW_BYTES,
@@ -27,44 +27,20 @@ export function filledTexture(
   return texture
 }
 
-/** The bytes of a texture of `width × height` texels of `texel` bytes, read back row by row. */
-export async function textureBytes(
-  device: GPUDevice,
-  texture: GPUTexture,
-  width: number,
-  height: number,
-  texel: number,
-) {
-  const row = alignUp(width * texel, 256)
-  const buffer = device.createBuffer({
-    size: row * height,
-    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-  })
-  const encoder = device.createCommandEncoder()
-  encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: row }, { width, height })
-  device.queue.submit([encoder.finish()])
-  await buffer.mapAsync(GPUMapMode.READ)
-  const mapped = new Uint8Array(buffer.getMappedRange())
-  const out = new Uint8Array(width * height * texel)
-  for (let y = 0; y < height; y++)
-    out.set(mapped.subarray(y * row, y * row + width * texel), y * width * texel)
-  buffer.destroy()
-  return out
-}
-
 /** The words of a storage buffer of `bytes`, as floats or unsigned words. */
 export async function bufferWords(device: GPUDevice, buffer: GPUBuffer, bytes: number) {
   const read = (await readGpuBuffer(device, buffer, bytes))!
   return { f32: new Float32Array(read.buffer), u32: new Uint32Array(read.buffer) }
 }
 
-/** `code`'s `main` on the layout of `entries`, its overrides `constants`, bound to `resources` in
- *  their order and dispatched over `groups` workgroups; the compilation's errors, none expected. */
+/** `code`'s `entryPoint` on the one group `layout`, its overrides `constants`, the group's
+ *  `entries` bound and dispatched over `groups` workgroups, run to its end; the compilation's
+ *  errors, none expected. */
 export async function dispatchOnce(
   device: GPUDevice,
   code: string,
-  entries: GPUBindGroupLayoutEntry[],
-  resources: GPUBindingResource[],
+  layout: GPUBindGroupLayout,
+  entries: GPUBindGroupEntry[],
   groups: readonly [number, number],
   constants?: Record<string, number>,
   entryPoint = 'main',
@@ -74,20 +50,15 @@ export async function dispatchOnce(
     .filter(({ type }) => type === 'error')
     .map(({ message, lineNum }) => `${lineNum}: ${message}`)
   if (errors.length) return errors
-  const layout = device.createBindGroupLayout({ entries })
   const pipeline = await device.createComputePipelineAsync({
     layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
     compute: { module, entryPoint, constants },
   })
-  const group = device.createBindGroup({
-    layout,
-    entries: resources.map((resource, binding) => ({ binding, resource })),
-  })
   const encoder = device.createCommandEncoder()
   const pass = encoder.beginComputePass()
   pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group)
-  pass.dispatchWorkgroups(...groups)
+  pass.setBindGroup(0, device.createBindGroup({ layout, entries }))
+  pass.dispatchWorkgroups(groups[0], groups[1])
   pass.end()
   device.queue.submit([encoder.finish()])
   await device.queue.onSubmittedWorkDone()
