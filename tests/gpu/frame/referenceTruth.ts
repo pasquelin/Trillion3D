@@ -6,37 +6,58 @@ import type { createWorld } from '../../../packages/sdk-browser/src/session/worl
 import { sampleOffsets } from '../../../packages/sdk-browser/src/frame/reference/referenceSamples.ts'
 import { fromUnorm8, linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { length2 } from '../../../packages/math/src/vector/vector.ts'
-import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
-import { card, emitter, flat, held, openWorld, pixelOf, wall } from './referenceWorld.ts'
+import { card, emitter, flat, held, openWorld, pixelOf, SUN, wall } from './referenceWorld.ts'
 
 type World = ReturnType<typeof createWorld>
 
-/** (4) The emitter under the automatic exposure, the bloom and the tone curve, its light direct alone
- *  (no bounce, no traced reflection nor screen indirect light): the reference against the frame the
- *  view holds, on the wall far from the emitter and in its halo, and the exposure before and after. */
+/** The lamp's shadow on the wall (`emitter`: a 0.4 m square from 0.45 to 0.55 m before it, the sun
+ *  from `SUN`), cast along the sun to `z = 0`, in pixels: its box, `margin` pixels wider each way. */
+function shadowBox(margin: number) {
+  const corners = [-0.2, 0.2].flatMap((x) =>
+    [-0.2, 0.2].flatMap((y) =>
+      [0.45, 0.55].map((z) => pixelOf(x - (SUN[0] * z) / SUN[2], y - (SUN[1] * z) / SUN[2], 0)),
+    ),
+  )
+  const axis = (k: 0 | 1) => [
+    minOf(corners.map((c) => c[k])) - margin,
+    maxOf(corners.map((c) => c[k])) + margin,
+  ]
+  const [[x0, x1], [y0, y1]] = [axis(0), axis(1)]
+  return (p: number) => {
+    const [x, y] = [(p % W) + 0.5, Math.floor(p / W) + 0.5]
+    return x > x0! && x < x1! && y > y0! && y < y1!
+  }
+}
+
+/** (4) The emitter under a fixed exposure, the bloom and the tone curve, its light direct alone (no
+ *  bounce, no traced reflection nor screen indirect light, no ambient occlusion): the reference
+ *  against the frame the view holds, on the wall far from the emitter and in its halo, away from the
+ *  edge of the lamp's shadow. */
 export const direct = (open: typeof openWorld) =>
   (async () => {
     const lit = await open(
       { factor: 4 },
       (world) => {
         emitter(world)
+        world.exposure = 1.8
         world.screenSpaceTracing = { reflectionMethod: 'off', globalIlluminationMethod: 'off' }
+        world.ambientOcclusion = { ambientOcclusion: false }
       },
       { bounce: false },
     )
     const one = await shown(lit)
-    const before = lit.frames.at(-1)!.exposure
     const reference = await image(lit)
     const away = (p: number) => length2((p % W) + 0.5 - W / 2, Math.floor(p / W) + 0.5 - H / 2)
+    const shadowed = shadowBox(2)
     const [halo, far] = [
-      box(0, 0, W, H).filter((p) => away(p) > 5 && away(p) < 12),
+      box(0, 0, W, H).filter((p) => away(p) > 5 && away(p) < 12 && !shadowed(p)),
       box(0, 0, W, H).filter((p) => away(p) > 24),
     ]
     return {
       held: lit.held,
-      exposure: [before, lit.frames.at(-1)!.exposure],
       halo: { light: mean(halo.map((p) => luma(one, p))), largest: largest(reference, one, halo) },
       haloMean: meanApart(reference, one, halo),
       far: { light: mean(far.map((p) => luma(one, p))), largest: largest(reference, one, far) },

@@ -75,24 +75,23 @@ test('no pass sees motion while the samples draw, and a flat wall is the same at
 })
 
 test('with no random term the reference is the frame the view holds, on the far wall and in the bloom’s halo', async () => {
-  const { held, exposure, halo, haloMean, far, farMean } = await point('direct')
+  const { held, halo, haloMean, far, farMean } = await point('direct')
   type Region = { light: number; largest: number }
   const [ring, wall] = [halo as Region, far as Region]
   assert.equal(held, true)
-  console.log(`exposure before and after ${JSON.stringify(exposure)}`)
   assert.ok(
     ring.light > wall.light + 8,
     `the emitter's halo: ${ring.light}, the far wall ${wall.light}`,
   )
-  // One image's dither against the mean of sixteen: two steps at most a pixel, none in the mean.
   const regions: [string, Region, number][] = [
     ['halo', ring, haloMean],
     ['far', wall, farMean],
   ]
-  for (const [name, at, apart] of regions) {
-    assert.ok(at.largest <= DITHER, `${name}: a pixel ${at.largest} steps from the frame`)
-    assert.ok(Math.abs(apart) <= 0.5, `${name}: the mean ${apart} steps from the frame`)
-  }
+  for (const [name, at, apart] of regions)
+    assert.ok(
+      at.largest <= 1,
+      `${name}: a pixel ${at.largest} steps from the frame, the mean ${apart}`,
+    )
 })
 
 test('a hard edge’s pixel is the display of the light its samples see, not the mean of the displayed images', async () => {

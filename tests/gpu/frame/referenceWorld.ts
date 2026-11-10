@@ -149,6 +149,9 @@ export async function openWorld(
   return { world, frames: probe.frames, reads: probe.reads, held: await held(world), close }
 }
 
+/** Where the walls' sun stands: upper left, before them. */
+export const SUN = [-4, 5, 8] as const
+
 /** A grey wall filling the view at `z = 0`, and a box before it casting on it, under a sun from the
  *  upper left whose disk is `softAngle` degrees across (0: hard shadows). */
 export const wall =
@@ -157,7 +160,7 @@ export const wall =
     const paint = material.meshStandard({ color: 0x8a8a8a, roughness: 0.9 })
     const back = object.mesh(geometry.box(20, 14, 0.2), paint)
     back.position.set(0, 0, -0.1)
-    world.scene.add(back, light.directional({ intensity: 3, position: [-4, 5, 8], softAngle }))
+    world.scene.add(back, light.directional({ intensity: 3, position: [...SUN], softAngle }))
     if (!box) return
     const block = object.mesh(geometry.box(1, 1, 1), paint)
     block.position.set(0.3, 0.2, 1)
