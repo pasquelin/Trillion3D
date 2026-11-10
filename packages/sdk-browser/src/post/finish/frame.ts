@@ -30,7 +30,7 @@ import type { FusedBlend } from '../effects/webgpuKinds.ts'
 import type { SceneChain } from '../filters/sceneChain.ts'
 import { createFinish, GREY_BYTE, SCALES_BYTE, type PostFrame } from './finish.ts'
 import { grainOn } from './filmParams.ts'
-import { lensOf, type FinishInput } from './finishParams.ts'
+import type { FinishInput } from './finishParams.ts'
 import { askLocalPrograms, localProgramsReady } from './local.ts'
 import { filmSettings } from './settings.ts'
 import { askToneTable, toneMoving } from './toneFrame.ts'
@@ -40,7 +40,6 @@ const written: FinishInput = {
   settings: {} as ExposureValues,
   film: {} as FilmValues,
   vignette: 0,
-  lens: lensOf(null),
   local: false,
   glow: false,
   size: [0, 0],
@@ -49,8 +48,6 @@ const written: FinishInput = {
 }
 /** What the frame's passes share, refilled at each image: an image allocates none. */
 const shared = {} as PostFrame
-/** The lens of the image's camera where it draws a tile, rewritten in place (`lensOf`). */
-const tileLens: number[] = [0, 0, 1, 1]
 /** The Gaussian blur settings of the view, read again by each call into one object. */
 const resolvedBlur = {} as GaussianBlurValues
 
@@ -184,7 +181,6 @@ export function encodeFinish(
   shared.bare = finish.bare
   shared.layers = finish.groupFor(local)
   shared.local = local
-  shared.lens = lensOf(rt.run.gate.cam.viewTile, tileLens)
   return shared
 }
 
@@ -220,7 +216,6 @@ export function finishedGroup(
   written.keep = blend?.keeps ? blend.keep : undefined
   written.dirt = blend?.mask ? blend.factor : undefined
   written.size = post.scene.imageSize
-  written.lens = post.lens
   written.grain = grain
   written.frame = noiseFrame(rt)
   finish.write(written)

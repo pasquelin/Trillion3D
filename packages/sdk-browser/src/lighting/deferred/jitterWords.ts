@@ -7,8 +7,9 @@ export function viewJitterWords<T extends { [word: number]: number } = number[]>
   at = 0,
   phase = 0,
 ): T {
+  // `0 −`: a steady image's zero is +0, as none is.
   into[at] = jitter ? jitter[0] : 0
-  into[at + 1] = jitter ? -jitter[1] : 0
+  into[at + 1] = jitter ? 0 - jitter[1] : 0
   into[at + 2] = 0 // the moving flag, set by the temporal pass alone
   into[at + 3] = phase
   return into

@@ -27,7 +27,7 @@ export interface WhyImage {
    *  `noisePhase` (the establishment's images at the noise's phases), …; empty for an image held
    *  on an answer or on targets, which asks none. */
   reasons: string[]
-  /** The term that draws a quiet view every image and drew this one (`clouds`, `taaConverging`,
+  /** The term that draws a quiet view every image and drew this one (`cloudsAnimated`, `taaConverging`,
    *  `frameDifference`, …), its `because` then; `null` when none did or the view was not quiet
    *  enough to ask. */
   term: string | null

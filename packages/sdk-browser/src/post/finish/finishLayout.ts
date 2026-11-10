@@ -46,9 +46,6 @@ export const GRID_EMPTY = 0.001 / 64
  *   bloom's convolution moves light, it does not add it), its fourth word 1 where it applies;
  * - `dirt`: what the glow's dirt mask multiplies it by, `1 + mask × dirt`, per channel — the mask's
  *   tint times its intensity over the bloom's —, its fourth word 1 where a mask is drawn;
- * - `lens`: the lens' principal point, the offset of its centre and the scale of its space from
- *   the image's, on each axis (0, 0, 1, 1 for a view drawn whole): the dirt mask is read in the
- *   lens' space (`dirtUv`).
  * - `pre`: the pre-exposure the image's light is multiplied by and its reciprocal: the grid and the base layer read the scene's
  *   luminance as it is, the colour times the reciprocal, and add the exposure as it is, the `look` exposure times the pre-exposure;
  *   then the scales the local exposure's contrast curves give at the frame's mean, highlights and shadows — copied on the GPU from
@@ -76,7 +73,6 @@ export const FINISH = fieldLayout('Finish', [
   ['dither', 'vec4f'],
   ['keep', 'vec4f'],
   ['dirt', 'vec4f'],
-  ['lens', 'vec4f'],
   ['pre', 'vec4f'],
 ] as const)
 /** Bytes of the finishing's uniform. */

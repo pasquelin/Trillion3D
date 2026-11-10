@@ -46,7 +46,10 @@ interface Atlas {
   givenSlots: number
   stride: number
   changes: number
+  /** A slot of the last image not ready, or not read at the detail it shows: the image is drawn again. */
   waiting: boolean
+  /** A slot of the last image reads the time: the image is drawn again while a clock runs. */
+  animated: boolean
 }
 
 /** The parameters buffer, one aligned slot a material of the plan, `bytes` the most any takes. */
@@ -65,7 +68,7 @@ function fitGiven(atlas: Atlas, count: number, bytes: number) {
 
 /** The slots to draw: new ones, those whose material was written, those whose textures are not yet
  *  read at the detail the slot shows, and those that read the time. Sets `waiting` for a slot not
- *  ready or animated: such an image is drawn again. */
+ *  ready and `animated` for one that reads the time: such an image is drawn again. */
 function dueSlots(
   atlas: Atlas,
   plan: LightFunctionPlan,
@@ -74,7 +77,7 @@ function dueSlots(
   maps: LightFunctionMaps,
   fresh: boolean,
 ) {
-  atlas.waiting = false
+  atlas.waiting = atlas.animated = false
   const due: Due[] = []
   plan.slots.forEach(({ material }, index) => {
     const places = lightFunctionTextures(material).map((texture) => maps.slotOf(texture))
@@ -90,7 +93,8 @@ function dueSlots(
       kept.places === key &&
       (kept.warm || !warm) &&
       !animated
-    atlas.waiting ||= missing || !warm || animated
+    atlas.waiting ||= missing || !warm
+    atlas.animated ||= animated
     if (!missing && (fresh || !same)) due.push({ index, key, places: places as number[], warm })
   })
   return due
@@ -210,6 +214,7 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
     stride: Math.max(GIVEN_BYTES, align),
     changes: 0,
     waiting: false,
+    animated: false,
   }
   return {
     /** Starts the compile of the program of `material`; the frames wait for it. */
@@ -235,9 +240,14 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
       return atlas.texture.view
     },
     /** Whether a texture of a material a light wears was not read at the detail its slot shows at the
-     *  last image, or a slot moves with the time: such an image is drawn again, never held. */
+     *  last image, or a slot was not ready: such an image is drawn again, never held. */
     get waiting() {
       return atlas.waiting
+    },
+    /** Whether a slot of the last image moves with the time: such an image is drawn again while a
+     *  clock runs. */
+    get animated() {
+      return atlas.animated
     },
     /** How many times the atlas changed — its table written, a slot drawn —: what caches the light it gave
      *  (the bounce's probes) is traced again when it moved. */

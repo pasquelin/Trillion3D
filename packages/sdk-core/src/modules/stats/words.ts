@@ -2558,9 +2558,17 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'A post-process material animates.',
   ),
   'term.particles': word('particles', 'Particles are alive.'),
-  'term.lightFunctions': word('light functions', 'A light function animates.'),
+  'term.lightFunctions': word(
+    'light functions',
+    'A light function compiles or streams its textures.',
+  ),
+  'term.lightFunctionsAnimated': word('animated light functions', 'A light function animates.'),
   'term.fogSunLightFunction': word(
     "fog's sun light function",
+    "The sun's light function in the fog compiles or streams its textures.",
+  ),
+  'term.fogSunLightFunctionAnimated': word(
+    "animated fog's sun light function",
     "The sun's light function in the fog animates.",
   ),
   'term.lightProfiles': word('light profiles', 'A light profile changes.'),
@@ -2572,8 +2580,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "A transparent material's graph animates.",
   ),
   'term.fogVolumeAnimated': word('animated fog', 'A fog volume animates.'),
-  'term.decals': word('decals', 'A decal compiles, streams its textures or animates.'),
-  'term.clouds': word('clouds', 'The clouds move.'),
+  'term.decals': word('decals', 'A decal compiles or streams its textures.'),
+  'term.decalsAnimated': word('animated decals', 'A decal animates.'),
+  'term.cloudsSettling': word('clouds settling', 'The clouds rebuild after a cut.'),
+  'term.cloudsAnimated': word('clouds', 'The clouds drift or flash.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
   'term.skyCaptureOwed': word(
     'sky capture owed',

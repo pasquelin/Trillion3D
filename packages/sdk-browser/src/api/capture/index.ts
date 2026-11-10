@@ -17,11 +17,29 @@ export type CaptureSize = {
   height: number
 }
 
+type Session = Awaited<ReturnType<typeof readySessionOf>>
+
+/** The reference image (`WorldOptions.reference`, `referenceCapture.ts`), bottom row first: drawn at
+ *  the canvas's size, refused by name where another size is asked. */
+async function referenceImage(session: Session, { width, height }: CaptureSize) {
+  const image = await session.capture()
+  const drawn = session.reference!.last!
+  if (drawn.width !== width || drawn.height !== height)
+    throw new EngineError(
+      'CAPTURE_SIZE',
+      'In reference mode a capture is the canvas’s size: ask the size of the canvas’s drawing buffer',
+      { drawn: [drawn.width, drawn.height], asked: [width, height] },
+    )
+  return image
+}
+
 /**
- * The view's pixels at `width × height`, top row first, drawn offscreen at that size
- * (`captureView`): the page's canvas keeps its size and what it shows. A capture waits for what the
- * world will draw (`readySessionOf`, `world.awaitPages`): asked as the world opens, as a model
- * loads or as its scene changes, it draws them, never the image before them nor an empty one.
+ * The view's pixels at `width × height`, top row first: drawn offscreen at that size
+ * (`captureView`), the page's canvas keeping its size and what it shows; in reference mode, the
+ * reference image itself (`WorldOptions.reference`), whole frames of the view accumulated at the
+ * canvas's size, which is the size to ask. A capture waits for what the world will draw
+ * (`readySessionOf`, `world.awaitPages`): asked as the world opens, as a model loads or as its scene
+ * changes, it draws them, never the image before them nor an empty one.
  */
 async function pixels(world: object, size: CaptureSize) {
   const session = await readySessionOf(world)
@@ -31,16 +49,9 @@ async function pixels(world: object, size: CaptureSize) {
   // as the world draws it.
   await session.frameWaits()
   ;(world as { render?: () => void }).render?.()
-  // In reference mode the image is the reference, at the canvas's size (`WorldOptions.reference`).
   const bottomUp = session.reference
-    ? await session.capture()
+    ? await referenceImage(session, size)
     : await session.captureView(width, height)
-  if (bottomUp.length !== width * height * 4)
-    throw new EngineError(
-      'CAPTURE_SIZE',
-      'In reference mode a capture is the canvas’s size: ask the size of the canvas’s drawing buffer',
-      { bytes: bottomUp.length, asked: [width, height] },
-    )
   const data = new Uint8Array(width * height * 4)
   for (let row = 0; row < height; row++)
     data.set(

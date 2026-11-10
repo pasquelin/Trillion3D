@@ -54,6 +54,8 @@ import type { GpuDeviceClaim } from '../../gpu/core/deviceOwners.ts'
 import type { WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
 import { holdsWebgpuFrame, pendingWebgpuFrame, skipsWebgpuFrame } from '../loop/interactiveFrame.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { setMainRenderScale } from './state/renderScale.ts'
+import { standReference } from '../reference/referenceStand.ts'
 
 const views = () => families.diagnostics.load()
 
@@ -114,8 +116,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     setTransforms: (nodes, matrices) => setWebgpuTransforms(rt, nodes, matrices),
     setBounce: (on) => setWebgpuBounce(rt, on),
     setTemporalAntialiasing: (level) => setWebgpuTemporalAntialiasing(rt, level),
-    setRenderScale: (scale) =>
-      void (rt.views.main.scale.set(scale), rt.run.gate.resourcesChanged(CAUSE.renderScale)),
+    setRenderScale: (scale) => setMainRenderScale(rt, scale),
     renderScale: () => rt.views.main.scale.drawn,
     setMaxFrameRate: (rate) => void (rt.views.main.scale.maxFrameRate = rate),
     ...webgpuPlacementApi(rt),
@@ -236,6 +237,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     capture() {
       return captureImage(rt, draw)
     },
+    standReference: () => standReference(rt),
     castRay: (ray, filter, bounds) => castWebgpuRay(rt, ray, filter, bounds),
     selectedPageIds: () => run.shown.map((rec) => rec.url),
     selectedClusterIds: () => run.shown.map((rec) => rec.clusterId),

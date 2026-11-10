@@ -16,20 +16,17 @@ export interface GraphClocks {
 
 /**
  * The image's own clock, in milliseconds — what an image takes for the wall clock (`takeGraphClocks`'s
- * `realTime`) and the distance field's update steps by —: the wall clock now, or for a world on a
- * fixed time step (`EngineContext.fixedTimeStep`) the world's clock (`worldClock`), which lives the
- * step each frame whatever the wall clock, as the reference's `-FixedTimeStep` steps its real time too.
- * In reference mode (`EngineContext.referenceClock`) it is the world's clock as well, which stands
- * while a reference capture draws its frames.
+ * `realTime`) and the distance field's update steps by —: the wall clock now, or where the session
+ * opened on it (`EngineContext.worldImageClock`) the world's clock (`worldClock`): a world on a fixed
+ * time step lives the step each frame whatever the wall clock, as the reference's `-FixedTimeStep`
+ * steps its real time too, and one in reference mode stands while a reference capture draws.
  */
 export const imageTimeMs = ({
   context,
 }: {
-  context: { fixedTimeStep?: number; referenceClock?: boolean; worldClock?: () => number }
+  context: { worldImageClock?: boolean; worldClock?: () => number }
 }) =>
-  (context.fixedTimeStep === undefined && !context.referenceClock) || !context.worldClock
-    ? performance.now()
-    : context.worldClock() * 1000
+  context.worldImageClock && context.worldClock ? context.worldClock() * 1000 : performance.now()
 
 /** The clocks before any image took them. */
 export const newGraphClocks = (): GraphClocks => ({ time: 0, realTime: 0 })

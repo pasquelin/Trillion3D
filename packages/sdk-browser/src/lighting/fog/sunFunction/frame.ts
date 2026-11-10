@@ -89,9 +89,11 @@ interface SunFog {
   /** The bind group of the last draw and the resources it was made of. */
   group?: GPUBindGroup
   groupOf: unknown[]
-  /** The image the texture was last drawn for (`WebgpuRunState.frame`), −1 for none: an image the pass did not run reads the stand-in, never a texture of an earlier one. And whether the last image left the sun plain or animated: such an image is drawn again. */
+  /** The image the texture was last drawn for (`WebgpuRunState.frame`), −1 for none: an image the pass did not run reads the stand-in, never a texture of an earlier one. Whether the last image left the sun plain, its maps
+   *  not read at full detail (`waiting`), or wore a graph that reads the time (`animated`): such an image is drawn again. */
   drawn: number
   waiting: boolean
+  animated: boolean
 }
 
 /** What each view keeps, made at the first image of a view whose sun wears a light function; let go of with the view. */
@@ -132,6 +134,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       groupOf: [],
       drawn: -1,
       waiting: false,
+      animated: false,
     }
     states.set(rt.gpu, state)
   }
@@ -284,9 +287,9 @@ export function encodeSunFogFunction(
   // A view whose sun wears none has no state: the volume reads the shared stand-in and its block of zeros (`sunFogResources`).
   const state = sun ? stateOf(rt, device) : states.get(rt.gpu)
   if (!state) return
-  const wasWaiting = state.waiting
+  const wasWaiting = state.waiting || state.animated
   state.drawn = -1
-  state.waiting = false
+  state.waiting = state.animated = false
   if (!sun) return release(state)
   const { material, light } = sun
   const camera = cameraOf(cam)
@@ -305,12 +308,8 @@ export function encodeSunFogFunction(
     state.waiting = true
     return
   }
-  const { program } = ready
-  const { layout, pipeline: prepared } = programOf(state, program)
-  const pipeline = prepared.get()!
-  const bytes = standaloneMaskBytes(program)
-  const given = fitGiven(state, bytes)
-  const { next, held } = state
+  const { next } = state
+  const bytes = standaloneMaskBytes(ready.program)
   if (next.data.length !== bytes) next.data = new Uint8Array(bytes)
   next.data.fill(0)
   writeStandaloneLight(next.data.buffer, 0, light, 0)
@@ -326,34 +325,48 @@ export function encodeSunFogFunction(
     fade,
   )
   const textureMade = !state.texture || state.side !== side
-  const view = fitTexture(state, side)
-  // The texture is drawn again only when the sun, its material, the view or the program is not what the last draw was made of.
+  drawSunFog(state, encoder, ready, fitTexture(state, side), textureMade || wasWaiting)
+  state.drawn = rt.run.frame
+  state.waiting = !ready.warm
+  state.animated = !!ready.program.graph?.animated
+}
+
+/** Draws the texture of the function `ready` into `view` from the block and the view `state.next` holds, where the last draw was made of
+ *  another sun, material, view or program, or `again` asks it (a texture made anew, an image left waiting or animated). */
+function drawSunFog(
+  state: SunFog,
+  encoder: GPUCommandEncoder,
+  ready: NonNullable<ReturnType<typeof readyMaterial>>,
+  view: GPUTextureView,
+  again: boolean,
+) {
+  const { layout, pipeline: prepared } = programOf(state, ready.program)
+  const pipeline = prepared.get()!
+  const bytes = standaloneMaskBytes(ready.program)
+  const given = fitGiven(state, bytes)
+  const { next, held } = state
   const unchanged =
-    !textureMade &&
-    !wasWaiting &&
+    !again &&
     held?.pipeline === pipeline &&
     held.data.length === next.data.length &&
     held.data.every((byte, at) => byte === next.data[at]) &&
     held.view.every((value, at) => value === next.view[at])
-  if (!unchanged) {
-    device.queue.writeBuffer(given, 0, next.data)
-    device.queue.writeBuffer(state.viewBuffer, 0, next.view)
-    const pass = encoder.beginRenderPass({
-      label: FOG_SUN_LIGHT_FUNCTION_PASS,
-      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [1, 1, 1, 1] }],
-    })
-    pass.setPipeline(pipeline)
-    pass.setBindGroup(0, groupFor(state, layout, given, bytes, ready.entries))
-    pass.draw(3)
-    pass.end()
-    state.held = { data: next.data, view: next.view, pipeline }
-    state.next = {
-      data: held?.data ?? new Uint8Array(0),
-      view: held?.view ?? new Float32Array(SUN_FOG_VIEW_FLOATS),
-    }
+  if (unchanged) return
+  state.device.queue.writeBuffer(given, 0, next.data)
+  state.device.queue.writeBuffer(state.viewBuffer, 0, next.view)
+  const pass = encoder.beginRenderPass({
+    label: FOG_SUN_LIGHT_FUNCTION_PASS,
+    colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [1, 1, 1, 1] }],
+  })
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(0, groupFor(state, layout, given, bytes, ready.entries))
+  pass.draw(3)
+  pass.end()
+  state.held = { data: next.data, view: next.view, pipeline }
+  state.next = {
+    data: held?.data ?? new Uint8Array(0),
+    view: held?.view ?? new Float32Array(SUN_FOG_VIEW_FLOATS),
   }
-  state.drawn = rt.run.frame
-  state.waiting = !ready.warm || !!program.graph?.animated
 }
 
 /** The texture the volume reads the sun's light function from and its view block: the stand-in and a block that says nothing is drawn, where this image drew none. */
@@ -364,7 +377,8 @@ export function sunFogResources(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return { view: none.view, block: none.block }
 }
 
-/** Whether the last image left the sun's light function for the volume plain, its maps not yet read at the detail it shows, or moving with the time: such an image is drawn again, never held. */
-export const sunFogWaiting = (rt: WebgpuPagesRuntime) => {
-  return !!states.get(rt.gpu)?.waiting
-}
+/** Whether the last image left the sun's light function for the volume plain or its maps not yet read at the detail it shows: such an image is drawn again, never held. */
+export const sunFogWaiting = (rt: WebgpuPagesRuntime) => !!states.get(rt.gpu)?.waiting
+
+/** Whether the last image's sun light function for the volume reads the time: a quiet view is drawn again for it while a clock runs (`drawsEveryImage`). */
+export const sunFogAnimated = (rt: WebgpuPagesRuntime) => !!states.get(rt.gpu)?.animated
