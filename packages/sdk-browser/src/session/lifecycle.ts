@@ -11,6 +11,7 @@ import type { PageStreaming } from '../geometry/streaming/pageStreamer.ts'
 import { retainHeldUrls } from '../geometry/streaming/hostRanks.ts'
 import type { EngineProfiler } from '../diagnostic/time/telemetry.ts'
 import type { JobProgress } from '../../../sdk-core/src/runtime/jobs/jobs.ts'
+import type { PageBarrier } from './pageBarrier.ts'
 
 /** How `awaitPages` waits: with or without a picture, and who hears the pages land. */
 type PageWait = { image?: boolean; onProgress?: (event: JobProgress) => void }
@@ -26,6 +27,8 @@ type Inputs = {
   engine: Engine
   source: EngineContext['source']
   camera: ViewCamera
+  /** What the world's frames wait out while a wait draws its images (`pageBarrier.ts`). */
+  barrier: PageBarrier
 }
 
 /** Frees what a session owns: the scene source unless the caller holds it, the device unless
@@ -117,14 +120,22 @@ export function releaseHeld(
   return released
 }
 
-/** The pages the view reads, made resident; `image: false` takes no picture of them.
- *  `onProgress` hears `pages`: `total` the pages the view reads — those the streamer held already
+/** The pages the view reads, made resident; `image: false` takes no picture of them. Each image
+ *  it draws, and its flush, is drawn behind the barrier (`pageBarrier.ts`): the world's frames
+ *  neither step nor draw meanwhile, and its reads hold none of them. `onProgress` hears `pages`:
+ *  `total` the pages the view reads — those the streamer held already
  *  and every page it reads for the view while the wait runs, a prefetch aside, whoever asks it
  *  (`readWatch.ts`): the host for the cut, or the engine itself, as the WebGPU residency does
  *  inside its flush —, `completed` those resident, rising as each lands; the last event says
  *  `completed === total`. */
 function pageAwaiter(inputs: Inputs) {
-  const { check, state, streamer, streaming, engine, camera } = inputs
+  const { check, state, streamer, streaming, engine, camera, barrier } = inputs
+  // The engine as the wait draws it: each flush behind the barrier, the render before it at once.
+  const drawn = {
+    render: (view: ViewCamera) => engine.render(view),
+    pendingUrls: () => engine.pendingUrls(),
+    flush: (wait?: { image?: boolean }) => barrier.hold(() => engine.flush(wait)),
+  }
   return async (options: PageWait = {}) => {
     const { onProgress, ...wait } = options
     let said = { completed: -1, total: -1 }
@@ -153,7 +164,7 @@ function pageAwaiter(inputs: Inputs) {
           if (array) engine.acceptPage(url, array)
         }
       }
-      await awaitEnginePages(engine, camera, load, wait)
+      await awaitEnginePages(drawn, camera, load, wait)
       streamer.retainRanks(engine.retainedRanks())
       report(true)
     } finally {

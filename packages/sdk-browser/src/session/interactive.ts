@@ -28,10 +28,10 @@ function reportFailure(view: Window, events: ExplorerEmitters, error: unknown) {
 
 /** The loop's frame scheduler on `view`: a frame draws the explorer unless a capture or a family
  *  is on its way, or the engine holds it to measure the display. */
-/** Whether the loop holds its frame: a capture in flight, or a family the frame draws with on its
- *  way (`familyUse.ts`): not drawn, nor stepped. */
+/** Whether the loop holds its frame: a capture in flight, a family the frame draws with on its
+ *  way, or a wait for pages drawing its images (`familyUse.ts`): not drawn, nor stepped. */
 const held = (runtime: SessionRuntime, captures: Captures) =>
-  captures.count > 0 || !!runtime.familiesPending()
+  captures.count > 0 || !!runtime.frameWaits()
 
 /** One frame of the loop: the host's prologue, the draw, the host's epilogue. Drawn whether or not
  *  the host listens: `onFrame?.(render())` would skip the render itself. */

@@ -95,9 +95,11 @@ model load asked so far in it, the page's camera as it stands, the pages the vie
 `{ phase: 'session' }` while the session opens, then `{ phase: 'pages', completed, total }`, last
 event `completed === total`. A thumbnail or a first image waits on it, or captures directly. A
 session closed during the wait (lost device, option it cannot take in place) never rejects it: the
-wait goes on with the reopened one. It also answers while a clip
-plays: it waits for the shadow maps to be drawn, not for a moving caster to stop redrawing them
-(a capture waits for that).
+wait goes on with the reopened one. It answers while the world moves, as at rest: while it draws its
+images of the pose no frame steps nor draws the world — no clip, ragdoll or particle moves, the last
+image stays on screen —, as Unreal's flushes tick nothing, and the world moves on right after; it
+waits for the shadow maps to be drawn, not for a moving caster to stop redrawing them (a capture
+waits for that).
 
 **Vertices.** `scene.load` reads no vertex buffer (`source.bin`); it is read once, on first need.
 Until `geometry.loadVertices()` resolves, `array`, `getX` and every synchronous vertex read of a

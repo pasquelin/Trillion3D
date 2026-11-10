@@ -22,7 +22,7 @@ test('a host-led frame waits for a family on its way: nothing steps nor draws, t
     stepped = 0
   Object.assign(session, {
     render: () => (drawn++, {}),
-    familiesPending: () => frameWaits({ effects }),
+    frameWaits: () => frameWaits({ effects }),
   })
   const failures: unknown[] = []
   const runtime = runtimeOf(

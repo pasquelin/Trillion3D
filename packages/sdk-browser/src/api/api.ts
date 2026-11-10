@@ -87,8 +87,9 @@ export function createExplorerApi(inputs: Inputs) {
     /** The session's one engine, the WebGPU page raster. */
     engine: inputs.engine,
     render: inputs.render,
-    /** The families the next frame draws with still on their way (`../session/familyUse.ts`). */
-    familiesPending: inputs.familiesPending,
+    /** What the next frame waits for: the families it draws with still on their way, a wait for
+     *  pages drawing its images (`../session/familyUse.ts`). */
+    frameWaits: inputs.frameWaits,
     capture: inputs.capture,
     /** The composed image at a size of its own, drawn offscreen, bottom row first. */
     captureView: inputs.captureView,

@@ -56,7 +56,7 @@ function startOn(
     ownedControls,
     state: { disposed: false },
     pendingFrame: async () => false,
-    familiesPending: () => undefined,
+    frameWaits: () => undefined,
     engine: {
       holdsFrame: () => false,
       skipsFrame: () => false,

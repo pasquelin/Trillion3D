@@ -2,14 +2,17 @@ import { debugMode } from './host/debugMode.ts'
 import { familiesArriving } from './host/families.ts'
 import { frameFamilies, type Held } from './frameFamilies.ts'
 import type { MeasuredWorldOptions } from './options.ts'
+import type { PageBarrier } from './pageBarrier.ts'
 
 /**
  * What the next frame waits for, as for any resource of its scene: the families it draws with
- * still on their way, started now. `undefined` when none is: the frame draws. A frame that waits
- * is not drawn — neither in the session's own loop nor in a host-led one (`world.render`) —, and
- * nothing steps ahead of it: the first frame drawn is the one the loop draws first.
+ * still on their way, started now, and a wait for pages drawing its images (`barrier`,
+ * `pageBarrier.ts`). `undefined` when none is: the frame draws. A frame that waits is not drawn —
+ * neither in the session's own loop nor in a host-led one (`world.render`) —, and nothing steps
+ * ahead of it: the first frame drawn is the one the loop draws first.
  */
-export const frameWaits = (held: Held) => familiesArriving(frameFamilies(held))
+export const frameWaits = (held: Held, barrier?: Pick<PageBarrier, 'running'>) =>
+  familiesArriving(frameFamilies(held)) ?? barrier?.running
 
 /**
  * The families a session opening on `options` loads with its scene (`prepare.ts`): those its

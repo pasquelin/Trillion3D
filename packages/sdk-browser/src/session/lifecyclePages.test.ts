@@ -6,6 +6,7 @@ import { createPageStreamer } from '../geometry/streaming/pageStreamer.ts'
 import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { createExplorerLifecycle } from './lifecycle.ts'
+import { createPageBarrier } from './pageBarrier.ts'
 
 type Session = Parameters<typeof createExplorerLifecycle>[0]
 type Inputs = Parameters<typeof createExplorerLifecycle>[1]
@@ -52,6 +53,7 @@ async function lackingPages(missing: string[], pinned: string[] = [], resident =
     streaming: { pending: () => undefined },
     engine: backend,
     camera: G.perspectiveCamera(),
+    barrier: createPageBarrier(),
   } as unknown as Inputs
   const session = { scope: 'slice' } as unknown as Session
   return { lifecycle: createExplorerLifecycle(session, inputs), accepted, streamer, backend }
