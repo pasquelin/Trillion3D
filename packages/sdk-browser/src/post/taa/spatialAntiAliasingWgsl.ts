@@ -141,14 +141,31 @@ const aaBrowse = (T: string) =>
   let incP=select(minP,maxP,brighter);let incN=select(minN,maxN,brighter);
   offset=side*saturate(lumaDelta/${SPATIAL_ANTI_ALIASER_MIN_LUMINANCE})*aaDistanceToEdge(incN,incP,lengthN,lengthP);`
 
-/** Whether the anti-aliaser browses texel `p` (`REJECTION_BITS` of the grid texel holding it,
- *  `analysisBitsAt`): aliasing is visible there, and the history is rejected below a quarter or
- *  restarts — the texel's reprojection word says it restarts and it is not resurrected. */
-const aaAskedText = () => `fn aaAsked(p:vec2i)->bool{
+/**
+ * Whether the anti-aliaser browses render texel `p` (`aaAsked`): its history is rejected below a
+ * quarter (`REJECTION_BITS` of the grid texel holding it, `analysisBitsAt`) or restarts — the
+ * texel's own reprojection word says it restarts and it is not resurrected —, and aliasing is
+ * visible there (`aaVisible`): the texel's own 3×3 LDR lumas, the luma of form `lumaForm`
+ * (`lumaReadWgsl`), span more than the least contrast the anti-aliaser treats as an edge — read on
+ * the render texels whatever the analysis grid's step, where the first two ask it. The program binds
+ * the `luma`, the `rejection` and the reprojection word `reprojected`.
+ */
+export const aaAskedWgsl = (lumaForm: StorageForm) =>
+  wgslBlock(
+    `aaAskedWgsl(${lumaForm})`,
+    [lumaReadWgsl(lumaForm), TILE_CLAMP_WGSL, REPROJECTED_FLAGS_WGSL, ANALYSIS_CELL_WGSL],
+    `
+fn aaVisible(p:vec2i)->bool{
+ var lo=1.0;var hi=0.0;
+ for(var k=0;k<9;k++){let l=lumaOf(clampTexel(p+vec2i(k%3-1,k/3-1)));lo=min(lo,l);hi=max(hi,l);}
+ return hi-lo>${SPATIAL_ANTI_ALIASER_MIN_LUMINANCE};
+}
+fn aaAsked(p:vec2i)->bool{
  let bits=analysisBitsAt(p);
  let reset=isRestarted(textureLoad(reprojected,p,0).r)&&(bits&${REJECTION_BITS.resurrected}u)==0u;
- return (bits&${REJECTION_BITS.aliased}u)!=0u&&((bits&${REJECTION_BITS.rejected}u)!=0u||reset);
-}`
+ return ((bits&${REJECTION_BITS.rejected}u)!=0u||reset)&&aaVisible(p);
+}`,
+  )
 
 /** The kernel: the occluder words emptied, then where the level runs the anti-aliaser and the texel
  *  asks it, the 3×3, the browsing direction, and the offset where the edge's contrast is worth it,
@@ -184,7 +201,7 @@ ${aaBrowse(T)}
  * The spatial anti-aliaser, per render pixel, after the shading rejection. Each texel first empties
  * its closest occluder words for the next image's scatter, at every level; then, where the level
  * runs the anti-aliaser (`view.quality.y`), it browses the texels the rejection's bits and the
- * reprojection's word ask it on (`aaAsked`: aliasing visible and the history rejected or restarting),
+ * reprojection's word ask it on, where its own 3×3 lumas show aliasing (`aaAskedWgsl`),
  * elsewhere no offset and no noise filtering; an edge search in the manner of morphological
  * anti-aliasing (Reshetov 2009): the 3×3 LDR lumas give the direction to browse, the side the edge
  * lies on, its luma and the noise filtering; where the edge's contrast is worth it
@@ -200,8 +217,9 @@ ${aaBrowse(T)}
  * device grants it, else a buffer of packed bytes, a byte a texel (`lumaAt`); made at the render
  * targets' size, the image drawn in its top-left `view.render.xy`: every texel read is held to it,
  * as a filter's clamp to the edge holds it. The rejection's word and the reprojection's word per
- * render pixel where the level runs it; where asked, 9 reads, and where the contrast is worth it up
- * to twice the level's bilinear samples, each side's ending at its stop.
+ * render pixel where the level runs it; where the history is rejected or restarts, the 9 lumas of
+ * the visibility test; where asked, the 9 of the browse, and where the contrast is worth it up to
+ * twice the level's bilinear samples, each side's ending at its stop.
  */
 export const spatialAntiAliasingShader = (
   format: GPUTextureFormat = 'rg8uint',
@@ -212,13 +230,11 @@ export const spatialAntiAliasingShader = (
   const { F: T, V2: V, S } = p
   return wgslProgram(
     `${aaDeclarations(T, format, lumaForm)}
-${aaAskedText()}
 ${aaKernel(T, V, S)}`,
     [
       TAA_VIEW_WGSL,
       TILE_CLAMP_WGSL,
-      REPROJECTED_FLAGS_WGSL,
-      ANALYSIS_CELL_WGSL,
+      aaAskedWgsl(lumaForm),
       lumaReadWgsl(lumaForm),
       half ? SPATIAL_BROWSE_HALF_WGSL : SPATIAL_BROWSE_WGSL,
       ...p.enable,

@@ -39,7 +39,6 @@ import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
 import { FLICKER_FORMAT, REPROJECT_BITS, REPROJECTED_WORD_WGSL } from './reprojectWgsl.ts'
 import { ANALYSIS_HISTORIES_WGSL } from './analysisHistoriesWgsl.ts'
 import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
-import { LUMA_601_WGSL, SPATIAL_ANTI_ALIASER_MIN_LUMINANCE } from './spatialAntiAliasingWgsl.ts'
 import { THIN_COVERAGE_BITS, THIN_MASK_BITS, THIN_RUNS } from './thinGeometryWgsl.ts'
 import { TRANSLUCENCY_WGSL, layersAt, layersRead } from './translucencyWgsl.ts'
 import type { Wave } from './waveOps.ts'
@@ -353,15 +352,10 @@ const historiesText = (
 /** The rejection of the last image's history. */
 const holdText = (
   rows: LaneRows,
-  { cast }: RejectionTypes,
 ) => ` // The input held to the history held in its box, the history held to the input.
  let boxes=minMaxPairW3(exposedInput,exposedHistory);
  let inputBox=boxes.first;
- var visible:array<bool,${rows}>;
- for(var r=0;r<${rows};r++){
-  visible[r]=luma601(${cast('vec3f', 'inputBox.hi[r]-inputBox.lo[r]')})>${SPATIAL_ANTI_ALIASER_MIN_LUMINANCE};
- }
- // @cut box1 keep: if(f32(inputBox.hi[0].x)+f32(inputBox.lo[1].y)+f32(inputBox.hi[${Math.min(2, rows - 1)}].z)+f32(inputBox.lo[${Math.min(3, rows - 1)}].x)+select(0.0,1.0,visible[0])+select(0.0,1.0,visible[${Math.min(3, rows - 1)}])<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(4.0));}
+ // @cut box1 keep: if(f32(inputBox.hi[0].x)+f32(inputBox.lo[1].y)+f32(inputBox.hi[${Math.min(2, rows - 1)}].z)+f32(inputBox.lo[${Math.min(3, rows - 1)}].x)<-1e30){textureStore(rejectionOut,vec2i(0),vec4f(4.0));}
  let heldHistory=heldInW3(exposedHistory,inputBox);
  let heldBoxes=minMaxPairW3(heldHistory,heldInW3(exposedInput,boxes.second));
  let heldInput=heldInW3(exposedInput,heldBoxes.first);
@@ -433,7 +427,7 @@ const outputsText = (
   textureStore(guideOut,g,vec4f(${cast(V4, `ditherUnorm${S}(updated,dither,${wgslF32(quantizationError(guideFormat))}),${cast(F, 'edge')}`)}));
   let lift=select(min(clampBlend[r],min(${cast(F, 'edge')},historyEdge[r])),0.0,reset);
   let raise=select(clampBlend[r],0.0,reset);
-  let bits=select(0u,${REJECTION_BITS.resurrected}u,resurrect[r])|select(0u,${REJECTION_BITS.aliased}u,visible[r])|select(0u,${REJECTION_BITS.rejected}u,blend[r]<0.25);
+  let bits=select(0u,${REJECTION_BITS.resurrected}u,resurrect[r])|select(0u,${REJECTION_BITS.rejected}u,blend[r]<0.25);
   var words=vec3f(${cast(V3, `blend[r]-${wgslF32(HALF_STEP)},lift-${wgslF32(HALF_STEP)},${wgslF32(1 - HALF_STEP)}-raise`)});
   if(analysisShown()){
    words=analysisView(u32(view.params.w),g,w,${cast('f32', 'cellError[r]')},${cast('f32', 'flick.count[r]')},${['measured.plain[r]', 'measured.raw[r]', 'blend[r]'].map((e) => cast('f32', e)).join(',')});
@@ -455,7 +449,7 @@ const entryText = (
     relaxationText(rows, t),
     flickerReadText(rows),
     historiesText(rows, t),
-    holdText(rows, t),
+    holdText(rows),
     resurrectText(rows, t),
     outputsText(rows, t, guideFormat),
   ].join('\n')
@@ -479,8 +473,7 @@ const entryText = (
  *   history brought to this image (`guideAt`, `analysisHistoriesWgsl.ts`), squared back to the
  *   measurement space.
  * - The input held to the history and the history to the input (each within the other's 3×3 box
- *   held within its own); whether aliasing is visible, the input's box above the anti-aliaser's
- *   luma contrast; the rejection of the last image's history (`measureRejection`), widened by the
+ *   held within its own); the rejection of the last image's history (`measureRejection`), widened by the
  *   flicker error where the level rejects by it, relaxed by the thin geometry where it runs.
  * - Resurrection, where the history resurrects (`RESURRECTION`) and may this image
  *   (`view.resurrection.x`): the resurrected frame is closer to the image where, over the 3×3, the
@@ -497,7 +490,7 @@ const entryText = (
  *   bits of `guideFormat` (`HistoryFormats.guide`), beside the reprojection edge. The clamp's lift: none where disoccluded and not
  *   resurrected, else the least of the clamp's lift, the reprojection edge and the kept history's
  *   edges over the 3×3; the validity's drop as far as the clamp holds; the bits the passes after it
- *   read (`REJECTION_BITS`): whether the texel is resurrected, whether aliasing is visible, whether
+ *   read (`REJECTION_BITS`): whether the frame to resurrect from holds the history better, whether
  *   the history is rejected below a quarter. An analysis view's words in place of the rejection's
  *   own.
  * The image's colour, the translucency, the reprojection word and the shading histories are loaded
@@ -534,7 +527,6 @@ export const rejectShadingShader = (
       ditherWgsl(p),
       MEASURE_BYTE_WGSL,
       FLICKER_GATES_WGSL,
-      LUMA_601_WGSL,
       REPROJECTED_WORD_WGSL,
       RESURRECTION_WGSL,
       ANALYSIS_HISTORIES_WGSL,
