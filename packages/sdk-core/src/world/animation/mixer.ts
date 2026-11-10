@@ -294,6 +294,12 @@ export class Action {
       bound.alone = bound.writes = undefined
     }
   }
+  /** @internal The node `tr`'s binding writes into, while it is bound: what its mask weighs
+   *  (`actionSlots.ts`). */
+  _nodeOf(tr: Track) {
+    for (const target of this.targets) if (target.track === tr) return target.node
+    return undefined
+  }
   /** What `tr`, the clip's track `at`, writes, resolved until its node goes; null while its target is not under the root. */
   bindingOf(tr: Track, at?: number) {
     let bound = this.bindings.get(tr)
@@ -509,8 +515,9 @@ export class Mixer {
    * Poses every playing action at `time` on the mixer's own timeline — its clip read at
    * `(time − startTime) · timeScale`, by its loop — and writes the pose now, with no clock: no
    * fade moves, no event is told, nothing advances. An action of `timeScale` 0 keeps the time it
-   * holds: a pose held, or a graph's, whose clocks the graph moves. What a sequence's track reads
-   * at its head.
+   * holds: a pose held, a graph's, whose clocks the graph moves, or a sequence's section, whose
+   * track writes its time itself (`animationTrack.ts`) and never calls this. A page's or an
+   * editor's scrub of the mixer's own timeline.
    */
   evaluate(time: number) {
     for (const action of this.#actions)
