@@ -64,6 +64,15 @@ export const componentRank = (grid: TerrainGrid, x: number, z: number) => z * gr
 export const holdsComponent = (grid: TerrainGrid, x: number, z: number) =>
   x >= 0 && z >= 0 && x < grid.componentsX && z < grid.componentsZ
 
+/** `values`, or a refusal naming `what` when one of them is no finite number: a height or an
+ *  offset a position is made of. O(values). */
+export function checkedFinite(values: ArrayLike<number>, what: string) {
+  for (let k = 0; k < values.length; k++)
+    if (!Number.isFinite(values[k]))
+      throw terrainRefusal(`${what}: each value is a finite number`, { at: k, value: values[k] })
+  return values
+}
+
 /** A region of samples or quads, `[x, z)` to `[x + width, z + depth)`. */
 export type TerrainRegion = { x: number; z: number; width: number; depth: number }
 
