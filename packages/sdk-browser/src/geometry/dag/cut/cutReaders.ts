@@ -3,8 +3,8 @@ import { NO_INDEX } from '../../../../../math/src/constants.ts'
 import type { DagCutLinks } from '../types.ts'
 import type { DagReadTables } from '../shader/bindings.ts'
 import type { DagResources } from '../resources.ts'
-import { levelsDispatched } from '../encode.ts'
-import { instanceEntries, queueZeroEntries } from '../flagSections.ts'
+import { levelsDispatched, liveBlocks } from '../encode.ts'
+import { instanceEntries, liveQueueZeroEntries } from '../flagSections.ts'
 
 /**
  * What a pass beside the cut reads of its tables where they lie (`../../../lighting/rays/rayQuery.ts`):
@@ -37,15 +37,18 @@ export type CutTables = {
   /** What a descent over other views reads of the cut (`../shader/descentShape.ts`,
    *  `../../../lighting/shadows/vsm/traversal/`): the main view's uniform block as its last cut wrote
    *  it (`../viewLayout.ts`), the levels its descent dispatches (`../encode.ts`), the entries of
-   *  queue 0 a view opens and those no node budget bounds (`../flagSections.ts`,
-   *  `queueZeroEntries`, `instanceEntries`), the blocks of its pages' masks
-   *  (`../shader/blendMaskWgsl.ts`), the ranks its readout holds and the caps its lists hold (`cutMaxNodes`, ...). */
+   *  queue 0 a view opens now and those no node budget bounds (`../flagSections.ts`,
+   *  `liveQueueZeroEntries`, `instanceEntries`), the blocks of its pages' masks
+   *  (`../shader/blendMaskWgsl.ts`) and those of its live pages, a prepare's threads
+   *  (`../encode.ts`, `liveBlocks`), the ranks its readout holds and the caps its lists hold
+   *  (`cutMaxNodes`, ...). */
   descent: {
     block: Uint32Array
     levels: number
     rootSlots: number
     entries: number
     blockCount: number
+    liveBlocks: number
     listCap: number
     caps: CutListCaps
   }
@@ -75,9 +78,10 @@ const cutTablesOf = (resources: DagResources): CutTables => {
     descent: {
       block: new Uint32Array(resources.uniformData.buffer),
       levels: levelsDispatched(resources),
-      rootSlots: queueZeroEntries(packed),
+      rootSlots: liveQueueZeroEntries(packed),
       entries: instanceEntries(packed),
       blockCount: resources.blockCount,
+      liveBlocks: liveBlocks(resources),
       listCap: resources.listCap,
       caps: resources.listCaps,
     },

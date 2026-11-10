@@ -499,7 +499,7 @@ function encodeCull(
   pass.setBindGroup(0, g.cut)
   pass.setBindGroup(1, g.card)
   pass.setPipeline(stages.prepare.pipeline!)
-  dispatchRows(pass, ceilDiv(Math.max(n, tables.descent.blockCount), WORKGROUP_THREADS))
+  dispatchRows(pass, ceilDiv(Math.max(n, tables.descent.liveBlocks), WORKGROUP_THREADS))
   pass.setPipeline(stages.levels[0]!.pipeline!)
   dispatchRows(pass, ceilDiv(n, WORKGROUP_THREADS))
   for (let level = 1; level < tables.descent.levels; level++) {

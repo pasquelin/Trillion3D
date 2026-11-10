@@ -23,7 +23,7 @@ import { twoPassOf } from './shader/occlusionWgsl.ts'
 import { CULL_NO_DRAW_DISTANCES } from './shader/viewsWgsl.ts'
 import { viewWord } from './viewLayout.ts'
 import { packDoubles } from '../../../../math/src/float/splitDouble.ts'
-import { dagFlagShape, type FlagShape } from './flagSections.ts'
+import { dagFlagShape, livePlacements, type FlagShape } from './flagSections.ts'
 import type { ListPeaks } from './lists/listFeedback.ts'
 import { INITIAL_VISIBLE } from './visible/layout.ts'
 
@@ -92,7 +92,8 @@ export function writeDagUniforms(
   const ints = wordsOf(target)
   ints[W('clusterCount')] = packed.pageCount
   ints[W('nodeCount')] = packed.nodeCount
-  ints[W('worldCount')] = packed.worldCount
+  // The placements its roots fill: queue 0 seeds no room past them (`livePlacements`).
+  ints[W('worldCount')] = livePlacements(packed)
   if (uniforms.cameraWorld) writeEye(target, ints, uniforms.cameraWorld)
   writeOcclusion(target, ints, uniforms)
   // The view's clip plane in the render frame (`shader/clipPlaneWgsl.ts`), all zero for none, and
