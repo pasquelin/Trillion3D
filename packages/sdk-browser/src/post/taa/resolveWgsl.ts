@@ -208,7 +208,9 @@ const updatePastText = ({ p }: UpdateText) => {
  // The speed the weight clamp reads: the vector's span over the history's size, twice the history pixels slid.
  let speed=${F}(length(vector*view.viewport.xy));
  let offScreen=view.params.x!=0.0||max(abs(prevScreen.x),abs(prevScreen.y))>=1.0;
- let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u;
+ // The frame to resurrect from, where the analysis found it holds the history better: on the grid
+ // of 2×2 only for a texel whose own word restarts it, a kept texel keeping the last image's.
+ let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u&&(view.shadingStep.x==1.0||isRestarted(word));
  let disoccluded=!offScreen&&isRestarted(word);
  // A disoccluded pixel restarts its history, unless the frame it is resurrected from holds it.
  let restarts=offScreen||(disoccluded&&!resurrected);

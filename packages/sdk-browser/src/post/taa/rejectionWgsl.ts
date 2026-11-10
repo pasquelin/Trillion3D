@@ -403,11 +403,12 @@ const outputsText = (
  for(var r=0;r<${rows};r++){
   if(!writes[r]){continue;}
   let g=place[r];
-  // A resurrected quad's render texels each take that frame's reprojection.
+  // A resurrected quad's render texels whose own word restarts them take that frame's reprojection;
+  // the others keep the last image's (\`resolveWgsl.ts\`). At the step 1 the quad is the texel.
   if(resurrect[r]){
    for(var k=0;k<STEP*STEP;k++){
     let t=quadCorner(g)+vec2i(k%STEP,k/STEP);
-    if(any(t>=vec2i(view.render.xy))){continue;}
+    if(any(t>=vec2i(view.render.xy))||(STEP!=1&&!isRestarted(textureLoad(reprojected,t,0).r))){continue;}
     let field=resurrectionField(screenOfTexel(t),closestDepthOf(t));
     textureStore(fieldOut,t,${FIELD_LAYERS.vector},vec4u(encodeVector(field.vector),0u,0u,0u));
     if(view.fraction.w!=0.0){textureStore(fieldOut,t,${FIELD_LAYERS.jacobian},vec4u(encodeReprojectionJacobian(field.jacobian.j0,field.jacobian.j1),0u,0u,0u));}
