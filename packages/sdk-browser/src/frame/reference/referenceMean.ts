@@ -8,6 +8,7 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { destroyAll, validationScope } from '../../gpu/core/errorScope.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 
 /** The pass's pipeline, once a device (`oncePerDevice`), built off the frame. */
 const pipelineOf = oncePerDevice((device: GPUDevice) => {
@@ -89,11 +90,7 @@ export async function createReferenceMean(rt: WebgpuPagesRuntime) {
       device.queue.writeBuffer(made.share, 0, words)
       // Bound again only where the lit image is another target: a depth of field's, a resize's.
       if (lit !== bound) {
-        const entries: GPUBindGroupEntry[] = [lit, ...views].map((resource, binding) => ({
-          binding,
-          resource,
-        }))
-        entries.push({ binding: 5, resource: { buffer: made.share } })
+        const entries = sequentialEntries([lit, ...views, { buffer: made.share }])
         group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries })
         bound = lit
       }
