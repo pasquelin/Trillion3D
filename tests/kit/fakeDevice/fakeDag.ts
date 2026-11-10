@@ -123,5 +123,18 @@ export function packedFromBindings(byBinding: Bound, worlds: View, frames: View)
     parentNodes: new Map(),
     // The bindings hold the worlds, not the host's placements.
     worldSources: [],
+    // The pages its placements fill: the room past them, which a growth appends into, holds none
+    // (`pack/pack.ts`), and the double walks it no more than the kernels do.
+    live: {
+      ...{ pages: livePages(firsts, counts), worlds: worldCount, nodes: nodeCount },
+      ...{ entries: views[viewWord('nodeBudget')], infos: pageCount },
+    },
   }
+}
+
+/** One past the last page a placement of `firsts` and `counts` holds. */
+function livePages(firsts: Uint32Array, counts: Uint32Array) {
+  let end = 0
+  for (let w = 0; w < firsts.length; w++) end = Math.max(end, firsts[w] + counts[w])
+  return end
 }

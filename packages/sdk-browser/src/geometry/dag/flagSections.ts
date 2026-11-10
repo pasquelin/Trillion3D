@@ -15,10 +15,25 @@ import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 /** The entries queue 0 holds as a cut starts, one `dagPrepare` thread each: without a placement
  *  tree, every placement's root; with one, the tree's top nodes, then each member drawn whatever
  *  the view and each placement of the world DAG (`shader/placementTreeWgsl.ts`). */
-export function queueZeroEntries(packed: Partial<Pick<PackedDag, 'worldCount' | 'placementTree'>>) {
+function queueZeroEntries(packed: Partial<Pick<PackedDag, 'worldCount' | 'placementTree'>>) {
   const tree = packed.placementTree
   if (!tree) return Math.max(1, packed.worldCount ?? 0)
   return tree.levels[0].count + tree.always.set.count
+}
+
+/** The placements a cut opens now: those its roots fill (`PackedDag.live`), the room past them
+ *  none — what its kernels read as `cutView.worldCount` (`uniforms.ts`). */
+export const livePlacements = (packed: Pick<PackedDag, 'worldCount' | 'live'>) =>
+  packed.live?.worlds ?? packed.worldCount
+
+/** The entries queue 0 holds as a cut starts now (`queueZeroEntries`), one root a placement its
+ *  roots fill without a tree (`livePlacements`): the room past them seeds no thread, while its
+ *  tables stay laid out for it. */
+export function liveQueueZeroEntries(
+  packed: Partial<Pick<PackedDag, 'worldCount' | 'live' | 'placementTree'>>,
+) {
+  const { live, placementTree } = packed
+  return live && !placementTree ? Math.max(1, live.worlds) : queueZeroEntries(packed)
 }
 
 /** The entries a pass's descent array holds that no node budget bounds: queue 0's
