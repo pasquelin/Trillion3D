@@ -93,7 +93,8 @@ const samples = (open: typeof openWorld) =>
     const one = await shown(soft)
     const before = soft.frames.length
     const reference = await image(soft)
-    const drawn = soft.frames.slice(before).filter((f) => f.lent)
+    const lent = soft.frames.slice(before).filter((f) => f.lent)
+    const drawn = lent.filter((f) => ['drawn', 'noiseFinal', 'swapped'].includes(f.verdict!))
     const still = soft.frames[before - 1]!
     // The penumbra: pixels of the reference neither lit nor shadowed, away from the image's border.
     const band = box(1, 1, W - 1, H - 1).filter(
@@ -101,6 +102,7 @@ const samples = (open: typeof openWorld) =>
     )
     return {
       held: soft.held,
+      waited: lent.length - drawn.length,
       samples: drawn.map(({ noise, verdict, because, lent }) => ({
         noise,
         verdict,
@@ -124,7 +126,12 @@ const flatWall = (open: typeof openWorld) =>
       await open({ factor: 4 }, wall(0, false)),
     ]
     const [a, b] = [await image(one), await image(sixteen)]
-    return { held: [one.held, sixteen.held], largest: largest(a, b, box(8, 8, W - 8, H - 8)) }
+    const inside = box(8, 8, W - 8, H - 8)
+    return {
+      held: [one.held, sixteen.held],
+      largest: largest(a, b, inside),
+      meanApart: mean(inside.map((p) => luma(a, p) - luma(b, p))),
+    }
   })()
 
 /** (4) A bright emitter under the automatic exposure and the bloom: the reference against the frame
@@ -145,6 +152,7 @@ const bloom = (open: typeof openWorld) =>
       ring: mean(ring.map((p) => luma(reference, p))),
       far: mean(far.map((p) => luma(reference, p))),
       farApart: largest(reference, one, far),
+      farMeanApart: mean(far.map((p) => luma(reference, p) - luma(one, p))),
       ringOne: mean(ring.map((p) => luma(one, p))),
     }
   })()
@@ -216,13 +224,18 @@ const edges = (open: typeof openWorld) =>
           z,
         ),
       )
-      let worst = 0
-      for (let p = 0; p < W * H; p++) {
-        const share = covered(corners, p % W, Math.floor(p / W))
-        if (share > 0.002 && share < 0.998)
-          worst = Math.max(worst, Math.abs(srgbToLinear(fromUnorm8(reference[p * 4]!)) - share))
-      }
-      out[`worst${turn}`] = worst
+      // The light of a pixel the card covers whole, and each pixel an edge crosses: a pixel that holds a
+      // corner is two edges, which no edge's bound reads.
+      const light = (p: number) => srgbToLinear(fromUnorm8(reference[p * 4]!))
+      const share = (p: number) => covered(corners, p % W, Math.floor(p / W))
+      const inside = box(0, 0, W, H).filter((p) => share(p) === 1)
+      const full = mean(inside.map(light))
+      const cornered = (p: number) =>
+        corners.some(([cx, cy]) => Math.floor(cx) === p % W && Math.floor(cy) === Math.floor(p / W))
+      const crossed = box(0, 0, W, H).filter((p) => share(p) > 0 && share(p) < 1 && !cornered(p))
+      out[`worst${turn}`] = Math.max(...crossed.map((p) => Math.abs(light(p) / full - share(p))))
+      out[`full${turn}`] = full
+      out[`crossed${turn}`] = crossed.length
       out[`held${turn}`] = lit.held
     }
     return out
@@ -240,16 +253,24 @@ const lastDrawn = ({ frames }: ProofWorld) => {
 const off = (open: typeof openWorld) =>
   (async () => {
     const out: Record<string, unknown> = {}
+    // A first world makes what the device keeps for every world after it (the shared stand-ins).
+    await open(undefined, wall())
     for (const [name, asked] of [
       ['never', undefined],
       ['off', false],
       ['after', { factor: 2 }],
     ] as const) {
       const made = await open(asked, wall())
+      // A new image, then its capture, which reads it back: the engine's own, or the reference.
+      made.world.invalidate()
+      made.held = (await held(made.world)) && made.held
       await (asked ? image(made) : sessionOf(made.world).capture())
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
-      out[name] = { held: made.held, ...lastDrawn(made) }
+      const { allocated, ...counts } = lastDrawn(made)
+      // The bench's canvases are the harness's, one a world, never released: not the engine's.
+      const engine = Object.entries(allocated ?? {}).filter(([label]) => label !== 'bench canvas')
+      out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(engine) }
     }
     return out
   })()

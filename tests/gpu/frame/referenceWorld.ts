@@ -14,6 +14,7 @@ import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
+import { FakeCanvas } from '../../../bench/dawn/page/canvas.ts'
 import { settleBy } from '../world/proofWorld.ts'
 
 /** The canvas: small, every surface still many pixels wide. */
@@ -91,8 +92,8 @@ export async function openWorld(
   build: (world: ReturnType<typeof createWorld>) => void,
   more: Record<string, unknown> = {},
 ) {
-  const canvas = document.createElement('canvas')
-  canvas.style.cssText = `width:${SIZE.width}px;height:${SIZE.height}px;display:block`
+  // A canvas of `SIZE` itself, one image pixel a CSS pixel: the page's own are the display's.
+  const canvas = new FakeCanvas(document, SIZE, 1) as unknown as HTMLCanvasElement
   document.body.append(canvas)
   const probe = probedEngine()
   const world = createWorld(canvas, {

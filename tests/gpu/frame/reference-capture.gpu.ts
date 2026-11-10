@@ -17,6 +17,9 @@ import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color
  *  what an edge pixel's light may be off by beside its samples. */
 const STEP = srgbToLinear(fromUnorm8(255)) - srgbToLinear(fromUnorm8(254))
 const BYTE = STEP / 2 + STEP
+/** The display's dither, a step at most either way in each image (`ditherOf`): one image against the
+ *  mean of sixteen is two steps apart at most, their means none. */
+const DITHER = 2
 
 type Readings = Record<string, Record<string, unknown> & { error?: string }>
 
@@ -59,15 +62,17 @@ test('no pass sees motion while the samples draw, and a flat wall is the same at
   assert.equal(cameraMoved, false, 'the engine camera that of the held view, bit for bit')
   for (const word of motion as ({ moved: boolean } | null)[])
     assert.ok(word === null || !word.moved, 'no motion measured')
-  const { largest } = await point('flatWall')
-  assert.ok(largest <= 1, `the wall within rounding: ${largest}`)
+  const { largest, meanApart } = await point('flatWall')
+  assert.ok(largest <= DITHER, `the wall within the dither: ${largest}`)
+  assert.ok(Math.abs(meanApart) <= 0.5, `and the same light: ${meanApart}`)
 })
 
 test('the reference holds the effect chain and one exposure for the whole image', async () => {
-  const { ring, far, ringOne, farApart } = await point('bloom')
+  const { ring, far, ringOne, farApart, farMeanApart } = await point('bloom')
   assert.ok(ring > far + 8, `the emitter's halo: ${ring} around it, ${far} far from it`)
   assert.ok(Math.abs(ring - ringOne) < 6, `the halo the frame shows: ${ringOne}`)
-  assert.ok(farApart <= 1, `the far wall at the exposure the view holds: ${farApart}`)
+  assert.ok(farApart <= DITHER, `the far wall within the dither of the frame: ${farApart}`)
+  assert.ok(Math.abs(farMeanApart) <= 0.5, `at the exposure the view holds: ${farMeanApart}`)
 })
 
 test('an edge is drawn at its coverage: within 1/N parallel to a side, within 1/factor turned', async () => {
