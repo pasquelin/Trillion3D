@@ -30,8 +30,17 @@ export interface BoundedNode {
    *  `count` of them drawn. */
   readonly instanceMatrix?: { readonly array: Float32Array; readonly count: number }
   readonly count?: number
-  /** A node bent by bones: where each stands in the world reaches the box too. */
-  readonly skeleton?: { readonly bones: readonly { readonly matrixWorld: Matrix4 }[] }
+  /** Whether the node is a mesh: only a mesh is bent by its `skeleton`'s bones. */
+  readonly isMesh?: boolean
+  /** A mesh's bones (`Mesh.skeleton`): where each stands in the world reaches the box too. Another
+   *  node may name something else `skeleton` (a compiled model's nodes at rest,
+   *  `LoadedModel.skeleton`, which stand nowhere in the world), never read here. */
+  readonly skeleton?: unknown
+}
+
+/** The bones a mesh is bent by, each where it stands in the world. */
+interface BentBy {
+  readonly bones: readonly { readonly matrixWorld: Matrix4 }[]
 }
 
 /** How many placements of a node drawn at several are drawn: its `count`, within the matrices it holds. */
@@ -141,7 +150,8 @@ export class Box3 {
           boxTransform(other, 0, boxToFlat(local, other), 0, child.matrixWorld.elements)
           this.unionFlat(other)
         }
-        for (const bone of child.skeleton?.bones ?? []) {
+        const bentBy = child.isMesh ? (child.skeleton as BentBy | undefined) : undefined
+        for (const bone of bentBy?.bones ?? []) {
           const e = bone.matrixWorld.elements
           point[0] = point[3] = e[12]
           point[1] = point[4] = e[13]
