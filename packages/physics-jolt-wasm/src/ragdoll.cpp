@@ -135,11 +135,14 @@ bool settle(Rig &rig, const uint32_t *w) {
 }
 
 /// Makes the ragdoll of the RAGDOLL at `w`, its parts in the page's body slots; false on a bad
-/// command (`world().error` set).
+/// command (`world().error` set). Its parts are of its model's collision group (`w[4]`): a static
+/// body of that group (ADD's owner, `commands.cpp`), its skin at rest an older cook held as
+/// ground, meets none of them — Jolt's group filter keeps apart two bodies of one group whose
+/// filters differ —, as Unreal never lets a skeletal mesh's bodies meet its own component's.
 bool make(const uint32_t *w) {
   World &world = trillion::world();
-  uint32_t index = w[1] & INDEX_MASK, count = w[2];
-  if (count == 0 || !filterOf(w[3]).defined) return (world.error = BAD_COMMAND, false);
+  uint32_t index = w[1] & INDEX_MASK, count = w[2], owner = w[4];
+  if (count == 0 || !filterOf(w[3]).defined || owner == MISS) return (world.error = BAD_COMMAND, false);
   for (uint32_t i = 0; i < count; ++i) {
     uint32_t slot = w[RAGDOLL_WORDS + i * RAGDOLL_PART_WORDS] & INDEX_MASK;
     if (slot >= world.slots.size() || world.slots[slot].used || world.slots[slot].refused) return (world.error = BAD_COMMAND, false);
@@ -149,9 +152,10 @@ bool make(const uint32_t *w) {
   // The page takes a ragdoll out (its parts' REMOVE) before its id is given again.
   if (rig.ragdoll) return (world.error = BAD_COMMAND, false);
   if (!settle(rig, w)) return (rig = Rig{}, world.error = BAD_COMMAND, false);
-  rig.ragdoll = rig.settings->CreateRagdoll(CollisionGroup::GroupID(index), 0, world.system);
+  rig.ragdoll = rig.settings->CreateRagdoll(CollisionGroup::GroupID(owner), 0, world.system);
   if (!rig.ragdoll) return (rig = Rig{}, world.error = BODY_LIMIT, false);
   rig.id = w[1];
+  rig.owner = owner;
   BodyInterface &bodies = world.system->GetBodyInterfaceNoLock();
   for (uint32_t i = 0; i < count; ++i) {
     uint32_t engine = w[RAGDOLL_WORDS + i * RAGDOLL_PART_WORDS];
