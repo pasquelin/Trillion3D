@@ -179,8 +179,6 @@ export function createRequestReach(o: ReachOptions) {
       r.lists.length = lists.length
       return r.lists
     },
-    /** Whether streaming page `unit` is ranked this update: missing, or lifting one that is. */
-    ranked: (unit: number) => r.ranked.get(unit) !== 0,
     /** The requests the last `select` kept. */
     get requests() {
       return r.requests
