@@ -36,9 +36,11 @@ world.listener.node = hero.getObjectByName('head'); // heard from the head, not 
 | `time` | 0 | the world's sound clock, seconds (read only) |
 
 `mixClass(name, { volume, pitch, fadeTime })` mixes every sound whose `soundClass` is `name`: its
-level eased over `fadeTime` seconds, its pitch at once. `trace(from, to)` is the line-of-sight query
-([Occlusion](#occlusion)). Two worlds of a page mix apart: each has its own master, buses and reverbs,
-and its own listener; they meet at the speakers.
+level eased over `fadeTime` seconds, its pitch at once; a number that is not finite, or below 0, is
+refused by name. `trace(from, to)` is the line-of-sight query ([Occlusion](#occlusion)). Two worlds
+of a page mix apart: each has its own master, buses and reverbs, and its own listener; they meet at
+the speakers. A sound plays in the world it stands in: one moved to another before its start was
+played plays there alone.
 
 ## Sounds
 
@@ -148,7 +150,9 @@ stopped, and only those audible or occluded. A trace answers a frame or so later
 heard at once, a change after it eased over `occlusionInterpolation`.
 
 `world.listener.trace(from, to)` is the query the sounds ask, open to the page: what first blocks the
-line, `{ object, distance }`, or `null` when clear. Every line asked in one tick goes in one batch:
+line, `{ object, distance }`, or `null` when clear. It fetches nothing of the sound — no audio family,
+no context —, and a line its world was disposed before answering, or asked after, is refused by name
+(`listener.trace: the world was disposed…`). Every line asked in one tick goes in one batch:
 
 - **the physics running**: one scene query of the physics' worker for all of them, on the visibility
   channel, every channel blocked — a body that overlaps or ignores visibility (a pane of glass, a

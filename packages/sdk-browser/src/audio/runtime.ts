@@ -1,12 +1,10 @@
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import type { Sound } from '../../../sdk-core/src/world/object/sound.ts'
+import type { Sound, SoundPlayer } from '../../../sdk-core/src/world/object/sound.ts'
 import type { AudioVolume } from '../../../sdk-core/src/world/object/audioVolume.ts'
 import type { FrameInfo } from '../session/world/frames/frames.ts'
-import type { PhysicsSession } from '../physics/session/session.ts'
-import type { Engine } from '../session/engine/types.ts'
 import { createMix, type SoundClassMix } from './mix.ts'
 import { Rooms } from './rooms.ts'
-import { createTracer, type TracePoint } from './trace.ts'
+import type { Tracer } from './trace.ts'
 import { createEars, hear, paceEars, paced, readEars } from './hearing.ts'
 import { traceOcclusion } from './occlusion.ts'
 import { admitted, rankVoices } from './concurrency.ts'
@@ -27,15 +25,16 @@ export type ListenerState = {
 }
 
 /** What a world's audio is made with: the page's context, the listener's state, the world's audio
- *  volumes, its camera, frames, physics and engine. */
+ *  volumes, its camera and frames, its line-of-sight queries and its player — a sound filed with
+ *  another world's since it asked plays there, never here. */
 export type AudioNeeds = {
   context: BaseAudioContext
   state: ListenerState
   volumes: readonly AudioVolume[]
   camera: () => Object3D
   frames: { add(hook: (frame: FrameInfo) => void): () => void }
-  physics: () => PhysicsSession | null
-  engine: () => Engine | undefined
+  tracer: Tracer
+  player: SoundPlayer
 }
 
 /** Seconds after a frame with a Doppler shift that a still world takes every voice back to its
@@ -59,7 +58,7 @@ export class WorldAudio {
   private readonly volumes: readonly AudioVolume[]
   private readonly mix
   private readonly rooms: Rooms
-  private readonly tracer
+  private readonly tracer: Tracer
   private readonly clock
   private readonly ears = createEars()
   /** The voices playing, held or virtual, and each sound's. */
@@ -84,7 +83,7 @@ export class WorldAudio {
     this.mix = createMix(this.context)
     this.mix.setVolume(this.state.volume)
     this.rooms = new Rooms(this.context, this.mix.master, this.mix.reverb)
-    this.tracer = createTracer(needs.physics, needs.engine)
+    this.tracer = needs.tracer
     this.clock = createClock(this.context)
     // A pause or a pace the page set before the world's first sound holds from its start.
     this.clock.set(this.state.paused || this.state.timeScale === 0, this.state.timeScale)
@@ -175,11 +174,13 @@ export class WorldAudio {
   /** Plays the start `sound` holds (`_start`): a voice made, heard, let in by its concurrency, its
    *  fade begun, started at its offset. */
   play(sound: Sound) {
+    // Filed with another world since it asked (or with none): its start is that world's to play.
+    if (sound._player !== this.needs.player) return
     const start = sound._start,
       buffer = sound.buffer as AudioBuffer | null
     sound._start = null
     this.bySound.get(sound)?.finish()
-    if (!start || !buffer || !sound._player) return
+    if (!start || !buffer) return
     const voice = this.voiceFor(sound, buffer, this.order++)
     if (!admitted(this.voices, voice, this.context.currentTime)) return voice.finish()
     voice.fader.begin(this.context.currentTime, start.fade, start.level)
@@ -368,10 +369,6 @@ export class WorldAudio {
     this.mix.mixClass(name, given)
     for (const voice of this.voices)
       if (voice.sound.soundClass === name) voice.setRate(this.rateOf(voice))
-  }
-  /** What first blocks the line from `from` to `to` (`trace.ts`). */
-  trace(from: TracePoint, to: TracePoint) {
-    return this.tracer.line(from, to)
   }
   /** Every voice stopped, the world's mix taken off the speakers. */
   dispose() {
