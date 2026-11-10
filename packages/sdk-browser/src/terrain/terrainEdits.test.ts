@@ -62,3 +62,21 @@ test('writes anywhere along the strip leave every level as built anew, sides sti
     }
   assertStitched(terrain)
 })
+
+test('holes written at a border recut the component holding the quads, never its neighbour', () => {
+  const { terrain, state } = wornAt([0, 0])
+  const lists = (rank: number) => state.held[rank]!.kept.map((kept) => kept?.lists.indices)
+  const [left, right] = [lists(0), lists(1)]
+  // Quads 31 and 32 lie each side of the border sample 32: the first is component 0's last.
+  terrain.writeHoles({ x: 31, z: 4, width: 1, depth: 2 }, [1, 1])
+  // A new list of triangles is cut anew by the world, however alike.
+  const same = (now: unknown[], before: unknown[]) => now.every((list, k) => list === before[k])
+  assert.ok(same(lists(1), right), "the neighbour's triangles untouched: nothing cut again")
+  assert.ok(Number.isNaN(state.held[1]!.written[0]), 'nor measured again')
+  assert.notDeepEqual(lists(0), left)
+  const holed = lists(0)
+  terrain.writeHoles({ x: 32, z: 4, width: 1, depth: 1 }, [1])
+  assert.ok(same(lists(0), holed), "component 1's first quad: component 0 untouched")
+  assert.notEqual(lists(1)[0], right[0], 'its own first quad: cut again')
+  assert.deepEqual(state.held[1]!.written.slice(0, 2), Float64Array.of(32, 4))
+})
