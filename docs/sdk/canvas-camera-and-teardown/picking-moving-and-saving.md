@@ -40,7 +40,8 @@
   `projectionMatrix` and `rayThrough` at once, the views drawn through it — their culling, shadows,
   guides and picking — from the next image, each view's temporal history cut once, as Unreal cuts a
   view whose projection changed kind. Another value throws naming it; writing the one held costs
-  nothing. A saved scene's camera is read back with its projection.
+  nothing, as for every optic, `fitAspect` and `constrainAspectRatio`: a page may write a whole lens
+  at each edit. A saved scene's camera is read back with its projection.
 - `camera.overscan` (`0`, held from 0 to 1) widens what the camera draws by that share on each side
   of its picture, about the same centre (a perspective's field as an orthographic box): the image,
   `projectionMatrix`, `rayThrough`, a controller's pan and a saved glTF camera all follow, as a lower

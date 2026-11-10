@@ -56,3 +56,33 @@ test('a clone keeps the projection; a copy takes its source’s with its optics'
   assert.deepEqual([other.projection, other.type], ['orthographic', 'OrthographicCamera'])
   assert.deepEqual(other.projectionMatrix.elements, eye.projectionMatrix.elements)
 })
+
+const OPTICS = [
+  'fov',
+  'near',
+  'far',
+  'aspect',
+  'zoom',
+  'left',
+  'right',
+  'top',
+  'bottom',
+  'overscan',
+] as const
+
+test('an optic, the fit and the kept shape written with the value held cost nothing', () => {
+  const eye = camera.orthographic(BOX)
+  const seen = posing(eye)
+  const matrix = eye.projectionMatrix
+  // Each written back as it reads, as an editor writes a whole lens at each edit.
+  for (const optic of OPTICS) eye[optic] = Number(eye[optic])
+  eye.fitAspect = true
+  eye.constrainAspectRatio = false
+  assert.equal(seen.posed, 0, 'nothing drawn again')
+  eye.top = 4
+  eye.fitAspect = false
+  eye.constrainAspectRatio = true
+  assert.equal(seen.posed, 3, 'each other value drawn once')
+  const other = camera.orthographic({ ...BOX, top: 4, fitAspect: false })
+  assert.deepEqual([...matrix.elements], [...other.projectionMatrix.elements])
+})
