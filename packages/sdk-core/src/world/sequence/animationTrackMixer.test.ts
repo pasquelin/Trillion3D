@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // on the track's layer over the model's own animation, held still (`timeScale` 0), its time and
 // its weight written each frame; a paused sequence asks no frame, and its seek asks one.
 import { animation } from '../animation/family.ts'
-import { Mixer, advanceMixers } from '../animation/mixer.ts'
+import { Mixer, advanceMixers, richUpdate } from '../animation/mixer.ts'
 import { installRich } from '../animation/mixerRich.ts'
 import { advanceSequences } from '../animation/sequenceSteps.ts'
 import { Object3D } from '../object/object3d.ts'
@@ -83,4 +83,34 @@ test('a paused sequence asks no frame; its seek asks one and writes the pose', (
   assert.ok(asked.length > 0, 'the seek asks a frame')
   advanceMixers(scene, 0.5)
   close(arm.position.x, 30, 'and the pose at the head')
+})
+
+test('a sequence made again and again on one model, each disposed, leaves its mixer as it was', () => {
+  const { scene, mixer, wave } = model(),
+    walked = new Set<number>()
+  let section: AnimationSection = { clip: wave, start: 0, end: 4 }
+  for (let i = 0; i < 100; i++) {
+    section = { ...section }
+    const sequence = createSequence(scene, {
+      end: 4,
+      tracks: [{ kind: 'animation', mixer, sections: [section] }],
+    })
+    sequence.seek(1)
+    const write = richUpdate.write!
+    richUpdate.write = (on, actions, ...rest) => (
+      walked.add(actions.size),
+      write(on, actions, ...rest)
+    )
+    mixer.update(0)
+    richUpdate.write = write
+    sequence.dispose()
+  }
+  assert.deepEqual([...walked], [2], 'its own action and the one section, never more')
+  const made = createSequence(scene, {
+    end: 4,
+    tracks: [{ kind: 'animation', mixer, sections: [section] }],
+  })
+  const action = mixer.clipAction(wave, { instance: section })
+  made.dispose()
+  assert.notEqual(mixer.clipAction(wave, { instance: section }), action, 'nor handed out again')
 })

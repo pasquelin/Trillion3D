@@ -119,7 +119,9 @@ graph.onEvent = (name, state) => (name === 'foot' ? playStep() : undefined)
 - **The graph**: `layer` and `bones` set its actions' (an upper-body graph over a base one);
   `graph.weight` takes its states' weights; `graph.state`, `graph.stateWeight(name)`,
   `graph.setState(name, seconds)` (a forced state, the ways leading on from it), `graph.onEnter`,
-  `graph.onEvent`, `graph.dispose()`. A name it cannot read is refused by name (`RangeError`).
+  `graph.onEvent`, `graph.dispose()` (its clips' actions leave the mixer, as three's
+  `uncacheAction`: an editor making the graph again at each edit leaves the mixer as it found it).
+  A name it cannot read is refused by name (`RangeError`).
 
 An update of the graph, ahead of the mixer's, reads its parameters, takes its ways, moves its fades,
 weighs its states and moves their clocks; it makes no object, array or closure. Measured in Node, a

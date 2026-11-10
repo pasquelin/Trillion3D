@@ -22,6 +22,9 @@ export interface TrackRun {
   write(head: Head): void
   /** The sequence stopped or ended: its sounds silenced, what it restores given back. */
   release(): void
+  /** The sequence is disposed: what the track made in its target let go (an animation track's
+   *  actions); a track that made nothing has none. */
+  dispose?(): void
 }
 
 /** Whether a completion gives values back (`'restore'`, the default); another name is refused. */
