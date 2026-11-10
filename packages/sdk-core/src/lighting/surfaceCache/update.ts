@@ -1,6 +1,7 @@
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
 import { cardLimits } from './cardResolution.ts'
 import { forceEvictEntireCache, processRequests, type CaptureWork } from './captures.ts'
+import { followEyes } from './eyeTravel.ts'
 import type { Feedback } from './feedback.ts'
 import { applySceneOps, type SceneOps } from './gpuDriven.ts'
 import { removeAllMeshCards, updateAtlasSize } from './placements.ts'
@@ -14,10 +15,10 @@ import type { SurfaceCache } from './state.ts'
  * In the order of the steps: the settings are taken; the atlas is made again if its size or its kind
  * (compressed or not) or the pre-exposure of the cards' light changed, and emptied if the sharing or the downsampling was switched, a reset is asked, or at every image while
  * `surfaceCacheRecaptureEveryFrame` is on (the optional pages leave first when asked); the
- * tables are consolidated; the placements are given mesh cards or lose them (`cullPlacements`); the
- * law is asked about every card, the feedback read, the requests cut at the budget (`planRequests`);
- * and the requests are served (`processRequests`). What comes out is what the GPU does: the pages to
- * capture or copy.
+ * tables are consolidated; the eyes' odometer reads the image's eyes (`followEyes`); the placements are given mesh
+ * cards or lose them (`cullPlacements`); the law is asked about the cards whose answers the eyes or a change may have
+ * moved, the feedback read, the requests cut at the budget (`planRequests`); and the requests are served
+ * (`processRequests`). What comes out is what the GPU does: the pages to capture or copy.
  */
 
 /** The view an image is served for. */
@@ -79,6 +80,8 @@ export function updateSurfaceCache(
   cache.stats.meshCardsToAdd = 0
   cache.stats.lockedCardsToUpdate = 0
   cache.stats.hiResPagesToAdd = 0
+  cache.stats.placementsCulled = 0
+  cache.stats.cardsAsked = 0
   // The GPU's lists come a few images apart: their counts stay until the next list is applied.
   if (!settings.surfaceCacheGpuDrivenUpdate) {
     cache.stats.addOps.fill(0)
@@ -90,6 +93,7 @@ export function updateSurfaceCache(
   let work: CaptureWork = { pages: [], texels: 0, hasCardCopy: false, reset: false }
   if (budget > 0) {
     const limits = cardLimits(settings, view.orthographic, view.reach)
+    followEyes(cache.travel, view.origins, limits, view.addTranslucent ?? false)
     if (settings.surfaceCacheGpuDrivenUpdate) {
       if (view.sceneOps) applySceneOps(cache, view.sceneOps, view, limits)
     } else cullPlacements(cache, view, limits)

@@ -3,6 +3,7 @@ import { DISTANCE_FIELD_UNITS_PER_METRE as CM } from '../../contracts/distanceFi
 import { DEFAULT_LIGHTING_CHANNELS_MASK } from '../../contracts/lightingChannelsAbi.ts'
 import { buildMeshCards, isTracked, moveMeshCards } from './cardScene.ts'
 import { mipOf, cardIsAllocated, type Card, type MeshCards } from './cardTypes.ts'
+import { askAgain, lookAgain } from './planMemo.ts'
 import { atlasPages, createPageAllocator } from './pageAllocator.ts'
 import { isMapped, type Placement, type SurfaceCache } from './state.ts'
 import { removeCardFromAtlas } from './virtualSurface.ts'
@@ -49,11 +50,19 @@ function updateBounds(placement: Placement) {
     0.5 * Math.max(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2])
 }
 
+/** The cull judges `placement` again at the next image (`cullPlacements`): it was made, moved, or given or robbed of
+ *  its mesh cards, which its verdict, held until the eyes travel past it, does not know. */
+function cullAgain(cache: SurfaceCache, placement: Placement) {
+  cache.culling.watch.disarm(placement)
+  cache.culling.due.add(placement.id)
+}
+
 /** Adds the cards of `placement` to the scene: its mesh cards instance, and its cards. They come
  *  with no page; the law asks for them in the image that follows. A placement whose cards are refused
  *  is marked as one that cannot have any. */
 export function addMeshCards(cache: SurfaceCache, placement: Placement) {
   if (placement.meshCards >= 0) return
+  cullAgain(cache, placement)
   const built = buildMeshCards(
     placement.id,
     placement.world,
@@ -69,10 +78,12 @@ export function addMeshCards(cache: SurfaceCache, placement: Placement) {
   const { instance, cards } = built
   instance.firstCard = cache.cards.addSpan(cards.length, (offset) => cards[offset])
   const index = cache.meshCards.addSpan(1, () => instance)
+  instance.index = index
   cards.forEach((card, offset) => {
     card.meshCards = index
     cache.changes.cards.add(instance.firstCard + offset)
   })
+  askAgain(cache, instance)
   cache.changes.meshCards.add(index)
   cache.changes.placements.add(placement.id)
   cache.changes.groups.add(placement.id)
@@ -84,9 +95,11 @@ export function addMeshCards(cache: SurfaceCache, placement: Placement) {
  *  cards leave their tables. The placement is no longer visible unless it is itself being removed. */
 export function removeMeshCards(cache: SurfaceCache, placement: Placement, hide = true) {
   if (placement.meshCards < 0) return
+  cullAgain(cache, placement)
   const instance = cache.meshCards.at(placement.meshCards)
   for (let at = instance.firstCard; at < instance.firstCard + instance.numCards; at++)
     removeCardFromAtlas(cache, at)
+  askAgain(cache, instance)
   cache.cards.removeSpan(instance.firstCard, instance.numCards)
   cache.meshCards.removeSpan(placement.meshCards, 1)
   cache.changes.meshCards.add(placement.meshCards)
@@ -130,14 +143,21 @@ export function updateAtlasSize(
   return true
 }
 
-/** Moves the cards of `placement` to its matrix, and tells the tables. */
+/** The cards a move places, reused: every placement of a turning group moves each image. */
+const MOVED_CARDS: Card[] = []
+
+/** Moves the cards of `placement` to its matrix, and tells the tables; the law looks again at what it said of them,
+ *  the eyes taken in their new space (`planMemo.ts`). */
 function moveCards(cache: SurfaceCache, placement: Placement) {
   if (placement.meshCards < 0) return
   const instance = cache.meshCards.at(placement.meshCards)
-  const cards: Card[] = []
+  MOVED_CARDS.length = 0
   for (let at = instance.firstCard; at < instance.firstCard + instance.numCards; at++)
-    cards.push(cache.cards.at(at))
-  if (!moveMeshCards(instance, cards, placement.world)) return
+    MOVED_CARDS.push(cache.cards.at(at))
+  const moved = moveMeshCards(instance, MOVED_CARDS, placement.world)
+  MOVED_CARDS.length = 0
+  if (!moved) return
+  lookAgain(cache, instance)
   cache.changes.meshCards.add(placement.meshCards)
   for (let at = instance.firstCard; at < instance.firstCard + instance.numCards; at++)
     cache.changes.cards.add(at)
@@ -175,6 +195,7 @@ export function setPlacement(cache: SurfaceCache, id: number, source: PlacementS
   ) {
     known.world.set(source.world)
     updateBounds(known)
+    cullAgain(cache, known)
     cache.changes.groups.add(id)
     moveCards(cache, known)
     setChannels(cache, known, lightingChannels)
@@ -184,6 +205,10 @@ export function setPlacement(cache: SurfaceCache, id: number, source: PlacementS
   if (!isTracked(source.world, source.cards, cache.settings, emissive)) return
   const placement: Placement = {
     id,
+    order: cache.placementsMade++,
+    distance: Infinity,
+    until: 0,
+    watchAt: -1,
     world: Float64Array.from(source.world),
     mesh: source.cards,
     shareId,
@@ -198,14 +223,16 @@ export function setPlacement(cache: SurfaceCache, id: number, source: PlacementS
   }
   updateBounds(placement)
   cache.placements.set(id, placement)
+  cullAgain(cache, placement)
   cache.changes.groups.add(id)
 }
 
-/** Forgets the placement `id`: its cards leave the scene. */
+/** Forgets the placement `id`: its cards leave the scene, and its verdict the cull's watch. */
 export function removePlacement(cache: SurfaceCache, id: number) {
   const placement = cache.placements.get(id)
   if (!placement) return
   removeMeshCards(cache, placement, false)
+  cache.culling.watch.disarm(placement)
   cache.placements.delete(id)
   cache.changes.groups.add(id)
 }

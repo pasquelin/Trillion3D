@@ -313,6 +313,7 @@ export function buildMeshCards(
   if (kept.length === 0) return undefined
   const instance: MeshCardsInstance = {
     placement,
+    index: -1,
     firstCard: 0,
     numCards: kept.length,
     localToWorld: new Float64Array(16),
@@ -325,7 +326,10 @@ export function buildMeshCards(
     lookup: new Uint32Array(AXIS_DIRECTIONS),
     lawEyes: new Float64Array(0),
     lawSlack: 0,
-    lawStamp: 0,
+    lawRequests: [],
+    lawRequestCount: 0,
+    until: 0,
+    watchAt: -1,
   }
   placeInstance(instance, m)
   const cards = kept.map((at, local) => makeCard(mesh.cards[at], at, local))
@@ -354,7 +358,7 @@ export function moveMeshCards(
     z = scale[2]
   placeInstance(instance, m)
   // A new scale gives its cards other boxes: the law is asked about them again. A move or a turn reaches the law
-  // through the eyes, which it takes in the space of the mesh cards (`planMemo.ts`).
+  // through the eyes, which it takes in the space of the mesh cards (`planMemo.ts`) when the move is told.
   if (scale[0] !== x || scale[1] !== y || scale[2] !== z) instance.lawSlack = 0
   for (const card of cards) {
     placeCard(card, instance)

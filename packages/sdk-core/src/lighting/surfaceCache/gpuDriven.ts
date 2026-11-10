@@ -95,12 +95,13 @@ export function applySceneOps(
       removed++
     }
   }
-  const adds: { placement: Placement; distance: number }[] = []
+  const adds: Placement[] = []
   const count = Math.min(ops.add[0]!, (ops.add.length >> 1) - 1)
   for (let k = 1; k <= count; k++) {
     const placement = cache.placements.get(ops.add[2 * k]!)
     if (!placement || !placement.validMeshCards || placement.visible || !wants(placement)) continue
-    adds.push({ placement, distance: nearestDistance(placement.bounds, view.origins) })
+    placement.distance = nearestDistance(placement.bounds, view.origins)
+    adds.push(placement)
     noteOp(addOps, placement.id)
   }
   addNearest(cache, adds)
