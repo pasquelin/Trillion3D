@@ -7,7 +7,8 @@
 // as a pooled analysis would, moves them: the proof sees it. On the grid of 2×2, a quad the
 // analysis resurrects sends to the frame it is resurrected from the one texel whose word restarts
 // it, its three kept texels keeping the last image's history; the mutant that resurrects the whole
-// quad moves them.
+// quad moves them. A pixel the field sends to a kept neighbour while its own texel restarts is
+// clamped fully, as on the render texels; the mutant reading the dilated texel's word alone is not.
 //
 //   node bench/dawn/proofs.ts tests/gpu/taa/analysis-grid-restart.gpu.ts
 import test from 'node:test'
@@ -42,13 +43,17 @@ const RENDER = 4,
 /** A zero reprojection vector (`encodeVector`), the word a kept texel's; and a disoccluded one's. */
 const ZERO_VECTOR = 0x7fff7fff,
   DISOCCLUDED_WORD = 2
+/** The field's words: a zero jacobian, a texel left in place, one sent to the texel left of it. */
+const ZERO_JACOBIAN = 0x7f7f7f7f,
+  NO_BOUNDARY = 5 | (1024 << 4) | (2047 << 15),
+  TO_THE_LEFT = 6 | (1024 << 4) | (1024 << 15)
 
 const bytes = (data: ArrayBufferView) => new Uint8Array(data.buffer as ArrayBuffer)
 const filled = (count: number, value: number) => new Uint32Array(count).fill(value)
 
-/** The pass uniform of a still view with a history, at the lowest level (no anti-aliaser, no
- *  field), the analysis on a grid of `step`. */
-function uniformOf(device: GPUDevice, step: AnalysisStep) {
+/** The pass uniform of a still view with a history, at the lowest level (no anti-aliaser), the
+ *  reprojection field where `field` asks it, the analysis on a grid of `step`. */
+function uniformOf(device: GPUDevice, step: AnalysisStep, field: boolean) {
   const uniform = device.createBuffer({
     size: TAA_VIEW_BYTES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -70,7 +75,7 @@ function uniformOf(device: GPUDevice, step: AnalysisStep) {
     width: HISTORY,
     height: HISTORY,
     scale: 1,
-    field: false,
+    field,
     fieldSpeed: 0,
     resurrects: false,
     settings: TEMPORAL_DEFAULTS,
@@ -103,13 +108,15 @@ function uniformOf(device: GPUDevice, step: AnalysisStep) {
 /** The update's colour and validity bytes, each pixel's twelve, over a history of a colour, a frame
  *  to resurrect from of another and a scene colour, each the same everywhere, the reprojection words
  *  `words`, on a grid of `step` whose texel `resurrect` (its index) has the frame to resurrect from
- *  holding the history better, the update's text `code`. */
+ *  holding the history better, the update's text `code`; where `field`, the field sends the pixels
+ *  of `DISOCCLUDED` to the texel left of it. */
 async function update(
   device: GPUDevice,
   code: string,
   step: AnalysisStep,
   words: Uint32Array,
   resurrect = -1,
+  field = false,
 ) {
   const grid = Math.ceil(RENDER / step)
   const halves = (r: number, g: number, b: number, a: number) =>
@@ -166,6 +173,8 @@ async function update(
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC,
     })
   const [colorOut, validityOut] = [out('rgba16float'), out('rgba8unorm')]
+  const boundaries = filled(RENDER * RENDER, NO_BOUNDARY)
+  if (field) boundaries[DISOCCLUDED[0] + RENDER * DISOCCLUDED[1]] = TO_THE_LEFT
   const layout = createTaaLayout(device, {
     filtered: false,
     half: false,
@@ -180,12 +189,12 @@ async function update(
     reprojected: filledTexture(device, 'r32uint', RENDER, RENDER, bytes(words), 4).createView(),
     vectors: render(ZERO_VECTOR),
     antiAliasing: render(0, 'rgba8uint'),
-    view: { buffer: uniformOf(device, step) },
+    view: { buffer: uniformOf(device, step, field) },
     validityHistory: validity.createView(),
     historyResurrected: past.createView(),
     validityResurrected: validity.createView(),
-    jacobian: render(0),
-    boundary: render(0),
+    jacobian: render(ZERO_JACOBIAN),
+    boundary: filledTexture(device, 'r32uint', RENDER, RENDER, bytes(boundaries), 4).createView(),
     historyOut: colorOut.createView(),
     validityOut: validityOut.createView(),
   })
@@ -207,14 +216,15 @@ async function update(
 }
 
 /** The history pixels whose colour or validity differs between the update with every word kept and
- *  the one with `DISOCCLUDED` disoccluded, on a grid of `step`, the update's text `code`. */
-async function restarted(device: GPUDevice, code: string, step: AnalysisStep) {
+ *  the one with `DISOCCLUDED` disoccluded, on a grid of `step`, the update's text `code`, the field
+ *  sending its pixels to the texel left of it where `field`. */
+async function restarted(device: GPUDevice, code: string, step: AnalysisStep, field = false) {
   const kept = filled(RENDER * RENDER, 0)
   const disoccluded = kept.slice()
   disoccluded[DISOCCLUDED[0] + RENDER * DISOCCLUDED[1]] = DISOCCLUDED_WORD
   return differing(
-    await update(device, code, step, kept),
-    await update(device, code, step, disoccluded),
+    await update(device, code, step, kept, -1, field),
+    await update(device, code, step, disoccluded, -1, field),
   )
 }
 
@@ -254,6 +264,9 @@ test('a disoccluded render texel restarts its own pixels and no other, on either
     perTexel,
     `let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u;`,
   )
+  const ownReset = /if\(any\(dilatedAt!=at\)\)\{reset=[^\n]*\}/
+  assert.match(shipped, ownReset, "the update no longer resets by the pixel's own texel")
+  const dilatedOnly = shipped.replace(ownReset, '')
   const result = (await runOnDawn(
     () =>
       runOnDevice(async (device, _events, out: Record<string, unknown>) => {
@@ -262,17 +275,11 @@ test('a disoccluded render texel restarts its own pixels and no other, on either
         out.mutant = await restarted(device, mutant, 2)
         out.resurrected = await resurrected(device, shipped)
         out.quadWide = await resurrected(device, quadWide)
+        out.field = await restarted(device, shipped, 2, true)
+        out.dilatedOnly = await restarted(device, dilatedOnly, 2, true)
       }),
     undefined,
-  )) as {
-    grid: string[]
-    fine: string[]
-    mutant: string[]
-    resurrected: string[]
-    quadWide: string[]
-    error?: string
-    errors?: string[]
-  }
+  )) as Record<string, string[]> & { error?: string }
   assert.equal(result.error ?? null, null, String(result.error))
   assert.deepEqual(result.errors, [])
   // The texel (1, 2) covers the history pixels (2, 4) to (3, 5).
@@ -286,4 +293,8 @@ test('a disoccluded render texel restarts its own pixels and no other, on either
   assert.deepEqual(result.resurrected, own, 'a resurrected quad: its restarted texel alone')
   assert.notDeepEqual(result.quadWide, own, 'the mutant that resurrects the whole quad passes')
   console.log('resurrection: the pixels the quad-wide mutant moves', result.quadWide)
+  // The field sends the restarted texel's pixels to the kept texel left of it: they are clamped fully.
+  assert.deepEqual(result.field, own, 'the field: the restarted texel clamped, alone')
+  assert.notDeepEqual(result.dilatedOnly, own, 'the dilated-word mutant passes')
+  console.log('field restart: the pixels the dilated-word mutant clamps', result.dilatedOnly)
 })
