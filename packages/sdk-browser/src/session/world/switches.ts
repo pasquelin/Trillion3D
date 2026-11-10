@@ -208,13 +208,12 @@ function ambientCubemapAccessors(
     get ambientCubemap() {
       return { ...families.ambientCubemap.values(), ambientCubemap: held.ambientCubemap ?? null }
     },
-    set ambientCubemap(options: AmbientCubemapOptions) {
-      const { ambientCubemap: cube, ...settings } = options
-      const given = 'ambientCubemap' in options
-      // Refused before anything is written: the cube, then the settings.
-      if (given) resolveAmbientCubemap({ ambientCubemap: cube })
+    set ambientCubemap({ ambientCubemap: cube, ...settings }: AmbientCubemapOptions) {
+      // Refused before anything is written: the cube, then the settings; a cube left out stays.
+      resolveAmbientCubemap({ ambientCubemap: cube })
       families.ambientCubemap.set(settings)
-      if (!given || (cube ?? undefined) === held.ambientCubemap) return
+      if (cube === undefined || (cube ?? undefined) === held.ambientCubemap) return
+      // Held first: the optional call evaluates no argument without an open session.
       held.ambientCubemap = cube ?? undefined
       runtime().explorer?.setAmbientCubemapCube(held.ambientCubemap)
       invalidate()
