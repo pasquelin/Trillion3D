@@ -1,5 +1,6 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createFrameCap, skipsDisplayFrame } from '../cadence.ts'
+import { wantsCosts } from '../framePace.ts'
 import { createRefreshClock } from '../refreshClock.ts'
 import { renderScaleBounds, type RenderScale } from './renderScaleOption.ts'
 import { createTargetCap, currentDisplay, FALLBACK_REFRESH_MS, PERIOD } from './scaleTargets.ts'
@@ -16,6 +17,15 @@ const observerOf =
   (gpuMs: number | null, scale: number, steered = true, edgeMs = NO_TIMING, vsmMs = NO_TIMING) =>
     observeFrame(parts, gpuMs, scale, steered, edgeMs, vsmMs)
 
+/** The render targets' memory cap as the controller hands it (`scaleMemory.ts`). */
+const memoryOf = (memory: ReturnType<typeof createScaleMemory>) => ({
+  allocated: memory.allocated,
+  capMemory: memory.cap,
+  uncapMemory: memory.uncap,
+  memoryRefused: memory.refused,
+  liftMemoryCap: memory.lift,
+})
+
 /**
  * THE FRAME LOOP'S RENDER SCALE: the dynamic resolution (`dynamicResolution.ts`), one controller
  * per session.
@@ -26,7 +36,7 @@ const observerOf =
  *   (`measuring`, `hold`).
  * - The frame cap on vsync (`../cadence.ts`, `skips(now)`: whether the loop leaves out the display
  *   frame that began at `now` — it draws nothing and counts no frame), whose frame interval is the
- *   frame time budget.
+ *   frame time budget, and the frame pace by the frames' cost beside it (`../framePace.ts`).
  * - Each drawn image's GPU busy time, as the timer gives it, with the scale it was drawn at: one
  *   frame of the history, then the fraction refreshed (`observe`).
  *   Without GPU times the dynamic resolution records nothing and the image is drawn at the bounds'
@@ -59,7 +69,8 @@ const observerOf =
  * passes and the time of its shadow raster's (`NO_TIMING` where there is none to fit); `edge`, the cut's
  * edge scale (`edgeOf`); `vsm`, the shadow raster's (`vsmOf`);
  * `rules`, the heuristic's settings, written in place by the frame; `noteCpu(ms)`, the CPU time
- * of the engine's image just drawn.
+ * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
+ * images (`../framePace.ts`), which a fixed scale then samples.
  */
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
@@ -102,11 +113,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     vsm: vsmOf(w),
     rules: w.rules,
     noteCpu: (ms: number) => void (w.cpuMs = ms),
-    allocated: memory.allocated,
-    capMemory: memory.cap,
-    uncapMemory: memory.uncap,
-    memoryRefused: memory.refused,
-    liftMemoryCap: memory.lift,
+    ...memoryOf(memory),
     get memoryCapped() {
       return targets.capped
     },
@@ -117,6 +124,9 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     },
     tick: (now: number, timed = false) => tickScale(parts, now, timed),
     skips: (now: number) => skipsDisplayFrame(cap, refresh, now),
+    get pacing() {
+      return wantsCosts(cap.pace)
+    },
     observe: observerOf(parts),
   })
   return control
