@@ -166,7 +166,8 @@ export function ambientCubemapResources(rt: Rt, lit: boolean) {
     frame.ready = previous
     return undefined
   }
-  if (frame.held?.data.texels !== cube.texels || frame.held.data.size !== cube.size) {
+  // Another cube, or the one held given again over texels written in place (`renewSkyLightCubemap`).
+  if (frame.held?.data !== cube) {
     measure(frame, device, cube)
     const fit = cubemapPairFit(device, frame, () => true, cube)
     // The cube held meanwhile (the data before it) is kept as it was bound.

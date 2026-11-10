@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { sessionOptions } from './options.ts'
 import { worldSwitches } from './switches.ts'
 import { countingRuntime, recording } from './switches.fixture.ts'
+import { resolveAmbientCubemap } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 
 const unseen = { last: null }
 /** A grey cube of side 16, `level` in every channel. */
@@ -34,12 +35,36 @@ test('a cube written to the running world reaches the open session in place, and
     studio,
     'a session opened later takes the cube held, not the one of creation',
   )
-  switches.ambientCubemap = { ambientCubemap: studio }
   switches.ambientCubemap = { ambientCubemapTintRed: 0.5 }
-  assert.equal(rec.written.length, 1, 'the same cube, or none named, writes nothing')
+  assert.equal(rec.written.length, 1, 'none named writes nothing')
   switches.ambientCubemap = { ambientCubemap: null }
   assert.deepEqual(rec.written[1], [undefined], 'null takes the light away')
   assert.equal(switches.ambientCubemap.ambientCubemap, null)
+  switches.ambientCubemap = { ambientCubemap: null }
+  assert.equal(rec.written.length, 2, 'none again: nothing written')
+})
+
+test('a cube given again after its texels were written in place is read through again and made again, as Unreal’s SetCubemap recaptures', () => {
+  const rec = recording('setAmbientCubemapCube')
+  const { runtime, counts } = countingRuntime()
+  runtime.explorer = rec.explorer
+  const studio = cube(0.4)
+  const switches = worldSwitches({}, () => runtime, unseen)
+  switches.ambientCubemap = { ambientCubemap: studio }
+  const made = () => resolveAmbientCubemap({ ambientCubemap: studio }).ambientCubemap
+  const first = made()
+  assert.equal(made(), first, 'one cube while it is not given again')
+  studio.texels.fill(0.9)
+  switches.ambientCubemap = { ambientCubemap: studio }
+  assert.deepEqual(rec.written, [[studio], [studio]], 'handed to the session again')
+  assert.equal(counts.invalidated, 2, 'and a frame asked')
+  assert.notEqual(made(), first, 'another cube: what the engine made of the old one is made again')
+  studio.texels[7] = Number.NaN
+  assert.throws(
+    () => (switches.ambientCubemap = { ambientCubemap: studio }),
+    /ambientCubemap\.texels expects finite numbers/,
+  )
+  assert.equal(rec.written.length, 2, 'refused: nothing handed')
 })
 
 test('a session that opens after the page swapped the cube is given it once open', () => {

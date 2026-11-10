@@ -19,7 +19,8 @@ drawn meanwhile light nothing from the cube. `world.ambientCubemap = { ambientCu
 replaces it in the running world — a studio view swapping the light a scene is judged under, as the
 reference's post-process volume swaps its own — and every session opened later takes it;
 `{ ambientCubemap: null }` removes the light, and a write that names no cube keeps the one held;
-`world.ambientCubemap.ambientCubemap` reads the cube held. A cube that is not one is refused (`TypeError`), nothing changed. Translucent surfaces take no light
+the cube held given again, its texels written in place, is checked and filtered again, as the
+reference's `SetCubemap` recaptures; `world.ambientCubemap.ambientCubemap` reads the cube held. A cube that is not one is refused (`TypeError`), nothing changed. Translucent surfaces take no light
 from it. Agent tool: `trillion3d_set_ambient_cubemap`.
 
 ```js

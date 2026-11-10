@@ -23,7 +23,7 @@ import { keepsFloats, liveOwners, newOwners, setOwner, type Owners } from './cub
 import { CUBE_FACES } from './layout.ts'
 
 /**
- * THE BRIGHTEST CHANNEL OF A CUBEMAP HELD AS DATA, found on the GPU once for its texels, as the light's source is fitted to a half float
+ * THE BRIGHTEST CHANNEL OF A CUBEMAP HELD AS DATA, found on the GPU once for the cube, as the light's source is fitted to a half float
  * by it (`cubemapPairFit`): the cube goes up as full floats over the images (`uploadCubeFloats`), every mip is the largest of the
  * texels it covers in the mip above (`downsampleCubeMax`), the last, one-texel mip's six faces are reduced to the largest of their
  * channels (`maxCubeLuminance`) and that one float is read back a few images later. Until it is, the peak is not known and the cube is not
@@ -31,7 +31,8 @@ import { CUBE_FACES } from './layout.ts'
  * keep it (`keep`): the ambient cubemap's chain is made from the same float cube (`takeFloatCube`) and the sky light's half cube from it
  * (`floatCubeOf`), so the cube goes up once for all. Whether to keep it is decided from the union of the owners once the peak is back, not
  * as the reduction is submitted, so the order the owners first asked in does not matter.
- * A measure is of one cube's texels on one device, shared by its owners, whoever asked first; it is destroyed when the last one lets go.
+ * A measure is of one cube on one device — a cube is one while its texels are not given again (`renewSkyLightCubemap`) —, shared by its
+ * owners, whoever asked first; it is destroyed when the last one lets go.
  * An owner is held weakly: a runtime dropped without letting go does not keep the measure alive.
  */
 
@@ -97,7 +98,7 @@ const kernels = oncePerDevice((device: GPUDevice) => {
   }
 })
 
-/** The measure of one cube's texels on one device. */
+/** The measure of one cube on one device. */
 interface Measure extends FloatUpload {
   /** The owners that ask for the peak; they outlive a restart of the measure. */
   readonly owners: Owners
@@ -111,7 +112,8 @@ interface Measure extends FloatUpload {
   peak: number | undefined
 }
 
-const measures = new WeakMap<object, Map<GPUDevice, Measure>>()
+/** The measures of each cube, by device. */
+const measures = new WeakMap<SkyLightCubemap, Map<GPUDevice, Measure>>()
 
 function open(device: GPUDevice, { size }: SkyLightCubemap, owners: Owners): Measure {
   kernels(device)
@@ -217,13 +219,12 @@ function reduce(device: GPUDevice, measure: Measure, size: number) {
   measure.ring = ring
 }
 
-/** The measure of `cube`'s texels on `device`, none before it is asked. */
-const measureOf = (device: GPUDevice, { texels }: SkyLightCubemap) =>
-  measures.get(texels)?.get(device)
+/** The measure of `cube` on `device`, none before it is asked. */
+const measureOf = (device: GPUDevice, cube: SkyLightCubemap) => measures.get(cube)?.get(device)
 
 /**
  * The brightest channel of `cube`, none until the GPU has reduced and returned it: each call takes the measure one step further (the next
- * faces up, then the reduction once its kernels are compiled) and is asked again the next image. Found once for the cube's texels on a
+ * faces up, then the reduction once its kernels are compiled) and is asked again the next image. Found once for the cube on a
  * device. A readback the device refused is not waited for: the measure starts again from the faces, with the same owners.
  */
 export function cubePeak(device: GPUDevice, cube: SkyLightCubemap, owner: object, keep = false) {
@@ -231,12 +232,12 @@ export function cubePeak(device: GPUDevice, cube: SkyLightCubemap, owner: object
   if (measure?.ring && measure.peak === undefined && measure.ring.held() === 0) {
     release(measure)
     measure = open(device, cube, measure.owners)
-    measures.get(cube.texels)!.set(device, measure)
+    measures.get(cube)!.set(device, measure)
   } else if (!measure) {
     measure = open(device, cube, newOwners())
-    const onDevices = measures.get(cube.texels) ?? new Map()
+    const onDevices = measures.get(cube) ?? new Map()
     onDevices.set(device, measure)
-    measures.set(cube.texels, onDevices)
+    measures.set(cube, onDevices)
   }
   setOwner(measure.owners, owner, keep)
   if (measure.peak !== undefined) {
@@ -252,7 +253,7 @@ export function cubePeak(device: GPUDevice, cube: SkyLightCubemap, owner: object
 }
 
 /**
- * The float cube of `cube`'s texels on `device` with the mips the reduction wrote in it, while the peak is back and an owner asked to keep
+ * The float cube of `cube` on `device` with the mips the reduction wrote in it, while the peak is back and an owner asked to keep
  * it (`cubePeak`); none otherwise. Still the measure's: it is destroyed when no owner keeps it.
  */
 export const floatCubeOf = (device: GPUDevice, cube: SkyLightCubemap) => {
@@ -267,7 +268,7 @@ export function takeFloatCube(device: GPUDevice, cube: SkyLightCubemap) {
   return texture
 }
 
-/** `owner`'s hold on the measure of `cube`'s texels on `device` given up (the picture changed, the light ended): the textures are destroyed now, not left to the collector, once no owner is left. */
+/** `owner`'s hold on the measure of `cube` on `device` given up (the picture changed, the light ended): the textures are destroyed now, not left to the collector, once no owner is left. */
 export function abandonCubePeak(device: GPUDevice, cube: SkyLightCubemap, owner: object) {
   const measure = measureOf(device, cube)
   if (!measure) return
@@ -275,5 +276,5 @@ export function abandonCubePeak(device: GPUDevice, cube: SkyLightCubemap, owner:
   if (measure.peak !== undefined) return trim(measure)
   if (liveOwners(measure.owners).length > 0) return
   release(measure)
-  measures.get(cube.texels)!.delete(device)
+  measures.get(cube)!.delete(device)
 }
