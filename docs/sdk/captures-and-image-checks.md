@@ -33,4 +33,7 @@ light; the effect chain is drawn and one exposure serves the image. `world.refer
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
 not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for),
 `REFERENCE_SHADOWS_REDUCED`, `REFERENCE_SAMPLE_NOT_DRAWN`, `REFERENCE_CANVAS_RESIZED`, and
-`REFERENCE_CAPTURE_BUSY` for a capture asked while one draws.
+`REFERENCE_CAPTURE_BUSY` for a capture asked while one draws. A reference repeats as well as the held
+view it starts from, no better: two worlds that took different frames to hold one view may differ by
+a display step on some pixels, and so may their references; the bench's `--truth-from` prints the
+spread between its plays, the A/A spread a difference must pass.
