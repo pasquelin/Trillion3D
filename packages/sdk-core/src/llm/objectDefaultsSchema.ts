@@ -6,6 +6,7 @@
 //   packages/sdk-core/src/world/spline/splineMesh.ts
 //   packages/sdk-core/src/physics/options.ts
 //   packages/sdk-browser/src/physics/worldPhysicsOptions.ts
+//   packages/sdk-browser/src/physics/physicsByName.ts
 //   packages/sdk-core/src/world/object/sound.ts
 //   packages/sdk-core/src/world/object/soundSettings.ts
 //   packages/sdk-core/src/world/object/audioVolume.ts
@@ -26,8 +27,9 @@ import type { ObjectDefaultsSchema } from './types.ts'
 // jscpd:ignore-start
 /**
  * The default and the schema of every field a form draws of the engine's objects — a material, a
- * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, a sound and
- * its settings, an audio volume, the listener, a sound class's mix, a character's body, head and
+ * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, the running
+ * physics' fields by name (`PhysicsFields`, `Fields.physics`: the options read once are not),
+ * a sound and its settings, an audio volume, the listener, a sound class's mix, a character's body, head and
  * spring arm (`world.controls` of kind `character`) —, per kind: what a fresh object of each kind
  * holds, as Unreal's class default objects hold it, read off the objects the engine's own
  * factories make (`material[kind]()`, `light[kind]()`, a mesh of each primitive). A row without
@@ -78,6 +80,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     SplineMesh: { plain: null, kinds: [] },
     PhysicsBodyOptions: { plain: null, kinds: [] },
     WorldPhysicsOptions: { plain: null, kinds: [] },
+    PhysicsFields: { plain: null, kinds: [] },
     Sound: { plain: null, kinds: [] },
     SoundAttenuation: { plain: null, kinds: [] },
     SoundConcurrency: { plain: null, kinds: [] },
@@ -436,6 +439,10 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'WorldPhysicsOptions', field: 'simulationRange', default: null },
     { type: 'WorldPhysicsOptions', field: 'step', default: 0.016666666666666666 },
     { type: 'WorldPhysicsOptions', field: 'restitutionThreshold', default: 10 },
+    { type: 'PhysicsFields', field: 'enabled', default: false },
+    { type: 'PhysicsFields', field: 'paused', default: false },
+    { type: 'PhysicsFields', field: 'timeScale', default: 1 },
+    { type: 'PhysicsFields', field: 'simulationRange', default: null },
     { type: 'Sound', field: 'type', default: 'Sound' },
     { type: 'Sound', field: 'autoplay', default: true },
     { type: 'Sound', field: 'loop', default: false },
@@ -648,16 +655,16 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
-        format: 'color',
         description: 'The base colour, white by default; change it in place with `set`.',
+        format: 'color',
       },
       emissive: {
         type: 'array',
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
-        format: 'color',
         description: 'The colour the surface gives off by itself, black by default.',
+        format: 'color',
       },
       emissiveIntensity: { type: 'number', description: 'How strongly the surface glows.' },
       subsurfaceColor: {
@@ -665,9 +672,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
-        format: 'color',
         description:
           'Diffuse transmission tint of thin double-sided matter; black, the default, disables it.',
+        format: 'color',
       },
       metalness: { type: 'number', description: 'How much the surface is metal, 0 to 1.' },
       roughness: {
@@ -702,9 +709,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       opacityMaskClipValue: {
         type: 'number',
-        nullable: true,
         description:
           "The value the `opacityMask` output of the material's graph must reach for a pixel to be drawn: unset, the `alphaTest` where above 0, else 0.3333.",
+        nullable: true,
       },
       ditherOpacityMask: {
         type: 'boolean',
@@ -718,45 +725,45 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       translucentShadowDensityScale: {
         type: 'number',
-        minimum: 0,
-        nullable: true,
         description:
           'The scale on the opacity of the shadow the surface casts when its object casts a volumetric translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity says, below 1 lighter; 0.5 by default; none (`undefined`) is drawn at the default.',
+        minimum: 0,
+        nullable: true,
       },
       translucentShadowStartOffset: {
         type: 'number',
-        minimum: 0,
-        nullable: true,
         description:
           'Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres; 100 by default; none (`undefined`) is drawn at the default.',
+        minimum: 0,
+        nullable: true,
       },
       translucentSelfShadowDensityScale: {
         type: 'number',
-        minimum: 0,
-        nullable: true,
         description:
           "The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucency volume; 2 by default; none (`undefined`) is drawn at the default.",
+        minimum: 0,
+        nullable: true,
       },
       translucentSelfShadowSecondDensityScale: {
         type: 'number',
-        minimum: 0,
-        nullable: true,
         description:
           'The scale of the second gradient laid in the shadowed part of its self shadow; 10 by default; none (`undefined`) is drawn at the default.',
+        minimum: 0,
+        nullable: true,
       },
       translucentSelfShadowSecondOpacity: {
         type: 'number',
-        minimum: 0,
-        nullable: true,
         description:
           'The weight of that second gradient, 0 to 1; 0 by default; none (`undefined`) is drawn at the default.',
+        minimum: 0,
+        nullable: true,
       },
       translucentBackscatteringExponent: {
         type: 'number',
-        minimum: 0,
-        nullable: true,
         description:
           'The exponent of the lobe a subsurface surface scatters the sun back by, tighter and brighter as it grows; 30 by default; none (`undefined`) is drawn at the default.',
+        minimum: 0,
+        nullable: true,
       },
       translucentMultipleScatteringExtinction: {
         type: 'array',
@@ -798,14 +805,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       displacementFadeStart: {
         type: 'number',
-        nullable: true,
         description:
           'Where the displacement of the surface fades out with distance, as the on-screen size in pixels of its largest displacement: whole above `displacementFadeStart`, gone below `displacementFadeEnd` (which is the smaller). Both unset, it never fades.',
+        nullable: true,
       },
       displacementFadeEnd: {
         type: 'number',
-        nullable: true,
         description: 'See `displacementFadeStart`; unset, the displacement never fades.',
+        nullable: true,
       },
       sky: {
         type: 'boolean',
@@ -851,59 +858,60 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       translucentDirectionalLightShadowQuality: {
         type: 'number',
-        nullable: true,
         description:
           "How a see-through surface reads the sun's shadow, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the sun's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Left unset, a transmissive surface takes the trace, a blended one the sample.",
+        nullable: true,
       },
       physics: {
         type: 'string',
         enum: ['wood', 'metal', 'rubber', 'ice', 'stone', 'glass'],
-        nullable: true,
         description:
           'Physics matter preset of the bodies wearing it; unset, the default matter: 1000 kg/m³, friction 0.7, restitution 0.3.',
+        nullable: true,
       },
       density: {
         type: 'number',
-        nullable: true,
         description: "kg/m³, for a body's mass; unset, the preset's, else 1000.",
+        nullable: true,
       },
       friction: {
         type: 'number',
-        nullable: true,
         description: "Physics friction; unset, the preset's, else 0.7.",
+        nullable: true,
       },
       restitution: {
         type: 'number',
-        nullable: true,
         description: "Physics restitution; unset, the preset's, else 0.3.",
+        nullable: true,
       },
       domain: {
         type: 'string',
         enum: ['surface', 'volume', 'lightFunction', 'postProcess', 'deferredDecal'],
-        readOnly: true,
         description:
           "The domain the material is authored in: a volume material (`material.volume`) is voxelised into the fog's volume where its mesh stands and draws no surface, a decal material (`material.deferredDecal`) is projected from its mesh's box onto the surfaces it holds. A volume, light function, post-process or decal material is of its own; every other kind of `'surface'`.",
+        readOnly: true,
       },
       albedo: {
         type: 'array',
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
-        format: 'color',
-        nullable: true,
         description:
           "A volume material's albedo: the share of the light each channel scatters (`material.volume`).",
+        format: 'color',
+        nullable: true,
       },
       extinction: {
         type: 'number',
-        nullable: true,
         description:
           "A volume material's extinction: the fraction of light a metre of it takes away.",
+        minimum: 0,
+        nullable: true,
       },
       emissiveOnly: {
         type: 'boolean',
-        nullable: true,
         description: 'A volume material that gives only its emissive light, no scattering.',
+        nullable: true,
       },
       blendableLocation: {
         type: 'string',
@@ -916,39 +924,39 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'replacingTonemapper',
           'sceneColorAfterTonemapping',
         ],
-        nullable: true,
         description:
           "A post-process material's place in the image (`material.postProcess`): ahead of or after the depth of field, on the translucency after it, on the reflections' input, before the bloom, in the place of the tone mapper, or after it.",
+        nullable: true,
       },
       blendablePriority: {
         type: 'number',
-        nullable: true,
         description:
           'The order of the post-process materials that share a location: the lower runs first, equal ones in the order they were added.',
+        nullable: true,
       },
       blendableOutputAlpha: {
         type: 'boolean',
-        nullable: true,
         description:
           "Whether a post-process material writes its `opacity` output as the pixel's alpha (and blends by it), the pixel's alpha kept otherwise.",
+        nullable: true,
       },
       isBlendable: {
         type: 'boolean',
-        nullable: true,
         description:
           'Whether the parameters of a post-process material are blended by the weights when it is added twice; off, each add is a node of its own, drawn as it is.',
+        nullable: true,
       },
       disablePreExposureScale: {
         type: 'boolean',
-        nullable: true,
         description:
           'Whether a post-process material reads its image inputs and writes its colour as they are, without the exposure the image is held at.',
+        nullable: true,
       },
       enableStencilTest: {
         type: 'boolean',
-        nullable: true,
         description:
           'Whether a post-process material draws only the pixels whose custom stencil passes `stencilCompare` against `stencilRefValue` (it needs `customDepth` 3).',
+        nullable: true,
       },
       stencilCompare: {
         type: 'string',
@@ -962,19 +970,19 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'never',
           'always',
         ],
-        nullable: true,
         description:
           'The comparison of the stencil test: the pixel stays where `stencilRefValue` compared so to its custom stencil holds.',
+        nullable: true,
       },
       stencilRefValue: {
         type: 'number',
-        nullable: true,
         description: 'The value the custom stencil is compared to, 0 to 255.',
+        nullable: true,
       },
       shininess: {
         type: 'number',
-        nullable: true,
         description: 'How small and bright the shiny spot is.',
+        nullable: true,
       },
       shadingModel: {
         type: 'string',
@@ -994,146 +1002,146 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'toon',
           'fromMaterialExpression',
         ],
-        nullable: true,
         description:
           "The shading model of the surface: `defaultLit` (the default), `unlit`, `subsurface`, `preintegratedSkin`, `clearCoat`, `subsurfaceProfile`, `twoSidedFoliage`, `hair`, `cloth`, `eye`, `singleLayerWater`, `thinTranslucent`, `toon` (`material.meshToon`'s, no graph), or `fromMaterialExpression`, where the `shadingModel` output of the material's graph decides each pixel's. Without a graph, `preintegratedSkin` (lit by `subsurfaceColor` and `subsurfaceOpacity`), `subsurfaceProfile` (`subsurfaceProfile`, `subsurfaceOpacity`) and `eye` (`irisMask`) light their pixels as the model; `clearCoat` and `cloth` are the `clearcoat` and `sheen` parameters, `subsurface` and `twoSidedFoliage` the `subsurfaceColor` of a double-sided surface. A graph that wires the `shadingModel` output decides for its material as `fromMaterialExpression` does.",
+        nullable: true,
       },
       subsurfaceOpacity: {
         type: 'number',
-        nullable: true,
         description:
           "How opaque the subsurface of a `preintegratedSkin` or `subsurfaceProfile` surface is, 0 to 1 (the profile's scattering needs it above 0.1).",
+        nullable: true,
       },
       irisMask: {
         type: 'number',
-        nullable: true,
         description: 'The share of an `eye` surface that is iris, 0 (sclera) to 1.',
+        nullable: true,
       },
       irisDistance: {
         type: 'number',
-        nullable: true,
         description:
           "How far the iris is from the sclera of an `eye` surface, 0 to 1: the caustic's concavity (the reference's iris distance pin).",
+        nullable: true,
       },
       transmission: {
         type: 'number',
-        nullable: true,
         description: 'How much light passes through, like glass: 0 to 1.',
+        nullable: true,
       },
       ior: {
         type: 'number',
-        nullable: true,
         description: 'How much light bends going in: 1.5 for glass, 1.33 for water.',
+        nullable: true,
       },
       thickness: {
         type: 'number',
-        nullable: true,
         description:
           "How thick a see-through surface is, in the mesh's own units: a scaled placement scales it.",
+        nullable: true,
       },
       anisotropy: {
         type: 'number',
-        nullable: true,
         description:
           "How far a physical surface's highlight stretches along its tangent (an anisotropic GGX lobe), 0 to 1, times the blue channel of `anisotropyMap`.",
+        nullable: true,
       },
       anisotropyRotation: {
         type: 'number',
-        nullable: true,
         description:
           'The direction of the anisotropy, in radians from the tangent toward the bitangent; the red and green of `anisotropyMap` turn it further.',
+        nullable: true,
       },
-      clearcoat: { type: 'number', nullable: true, description: 'A clear varnish on top: 0 to 1.' },
+      clearcoat: { type: 'number', description: 'A clear varnish on top: 0 to 1.', nullable: true },
       clearcoatRoughness: {
         type: 'number',
-        nullable: true,
         description: 'How rough the varnish is.',
+        nullable: true,
       },
       sheen: {
         type: 'number',
-        nullable: true,
         description:
           'Switches the cloth shading model on above 0, like velvet or woven fabric: the specular lobe turns toward a soft fuzz (`sheenColor`) by the cloth amount (`sheenRoughness`), and the fuzz joins the diffuse colour of the indirect light. A clear coat or a transmission takes the surface first and leaves no cloth; the cloth model has no anisotropy.',
+        nullable: true,
       },
       sheenColor: {
         type: 'array',
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
+        description: "The colour of the cloth's fuzz, black by default.",
         format: 'color',
         nullable: true,
-        description: "The colour of the cloth's fuzz, black by default.",
       },
       sheenRoughness: {
         type: 'number',
-        nullable: true,
         description:
           'The cloth amount, 0 (the standard specular lobe) to 1 (the fuzz lobe alone): the cloth model needs it above 0 to show.',
+        nullable: true,
       },
       specularIntensity: {
         type: 'number',
-        nullable: true,
         description:
           "The specular input of the surface's dielectric, 0 to 1: its reflectance at normal incidence is 0.08 of it, so 0.5 (the value of a surface that declares none) gives the usual 4%, 1 gives 8% and 0 no highlight. A glTF material's `KHR_materials_specular` factor is written as it is declared. Metal ignores it.",
+        nullable: true,
       },
       iridescence: {
         type: 'number',
-        nullable: true,
         description:
           'Declared rainbow colours that change with the angle, like a soap bubble, kept for a glTF export; not drawn, the engine has no thin-film model. A world that draws a surface holding it above 0 says so once, by name (`material-not-drawn`), as for `specularColor`, `dispersion`, `bumpMap`, `alphaMap`, and the iridescence, specular colour, transmission and thickness maps.',
+        nullable: true,
       },
       aoMapIntensity: {
         type: 'number',
-        nullable: true,
         description:
           'How strongly the occlusion map (`aoMap`, its red channel) darkens the indirect light, 0 to 1. Read by the lit kinds.',
+        nullable: true,
       },
       wireframe: {
         type: 'boolean',
-        nullable: true,
         description: 'Draws only the edges of the triangles.',
+        nullable: true,
       },
       flatShading: {
         type: 'boolean',
-        nullable: true,
         description: 'Gives each triangle one flat shade, showing its facets.',
+        nullable: true,
       },
       size: {
         type: 'number',
-        nullable: true,
         description: 'Size of a dot, for the points material.',
+        nullable: true,
       },
       sizeAttenuation: {
         type: 'boolean',
-        nullable: true,
         description: 'Whether dots and sprites get smaller with distance.',
+        nullable: true,
       },
       rotation: {
         type: 'number',
-        nullable: true,
         description:
           "How far a sprite's picture is turned in the image, in radians, counter-clockwise.",
+        nullable: true,
       },
       linewidth: {
         type: 'number',
-        nullable: true,
         description: 'Width of a line in CSS pixels, the same at every distance.',
+        nullable: true,
       },
       dashSize: {
         type: 'number',
-        nullable: true,
         description: 'Length of a dash, in world units along the line.',
+        nullable: true,
       },
       gapSize: {
         type: 'number',
-        nullable: true,
         description: 'Length of the gap between two dashes, in world units along the line.',
+        nullable: true,
       },
       scale: {
         type: 'number',
-        nullable: true,
         description:
           'How much the distance along a dashed line is stretched: 2 draws dashes and gaps half as long.',
+        nullable: true,
       },
     },
     Light: {
@@ -1146,17 +1154,17 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
-        format: 'color',
         description:
           "The light's colour, white by default; change it in place with `set`, or announce channels written straight with `needsUpdate = true`.",
+        format: 'color',
       },
       groundColor: {
         type: 'array',
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
-        format: 'color',
         description: "A hemisphere light's colour from below, black by default.",
+        format: 'color',
       },
       intensity: {
         type: 'number',
@@ -1182,14 +1190,17 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Half the opening of a spot light's outer cone, in radians, where the light fades to nothing; 44° by default.",
+        exclusiveMinimum: 0,
       },
       width: {
         type: 'number',
         description: 'Width of a rectangle light, in metres; 0.64 by default.',
+        exclusiveMinimum: 0,
       },
       height: {
         type: 'number',
         description: 'Height of a rectangle light, in metres; 0.64 by default.',
+        exclusiveMinimum: 0,
       },
       radius: {
         type: 'number',
@@ -1210,24 +1221,32 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The exponent of a point or spot light's fall-off where `inverseSquared` is off; 8.",
+        exclusiveMinimum: 0,
       },
       diffuseShare: {
         type: 'number',
         description: 'The share of its diffuse light the light gives, from 0 to 1; 1.',
+        minimum: 0,
+        maximum: 1,
       },
       specularShare: {
         type: 'number',
         description: 'The share of its specular light the light gives, from 0 to 1; 1.',
+        minimum: 0,
+        maximum: 1,
       },
       inverseExposureBlend: {
         type: 'number',
         description:
           "Point, spot and rect only: how much the light's strength is divided by the image's exposure, from 0 to 1; 0, the light keeps its strength whatever the exposure (`SceneLight.inverseExposureBlend`).",
+        minimum: 0,
+        maximum: 1,
       },
       maxDrawDistance: {
         type: 'number',
         description:
           'Point, spot and rect only: the distance from a perspective view, in metres, past which the light is left out of the image, its lighting and its shadow (`SceneLight.maxDrawDistance`); 0, the default, no limit.',
+        minimum: 0,
       },
       inverseSquared: {
         type: 'boolean',
@@ -1238,26 +1257,34 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Angular radius of a directional light's disk, in radians: its soft shadow's size; 0 gives hard shadows. A sun defaults to the solar disk, 0.5357° across (`LIGHT_SETTINGS.sunAngularRadius`), every other kind to 0.",
+        minimum: 0,
+        exclusiveMaximum: 1.5707963267948966,
       },
       softAngle: {
         type: 'number',
         description:
           "Directional only: the soft angle of the source's disk, in degrees from 0 up to 180 (`SceneLight.softAngle`); 0 by default.",
+        minimum: 0,
+        exclusiveMaximum: 180,
       },
       hairDeepShadowLayerDistribution: {
         type: 'number',
         description:
           "How the four layers of the light's hair deep shadow are spread, from 0 (evenly) to 1 (near the front) (`SceneLight.hairDeepShadowLayerDistribution`); 0.5 by default.",
+        minimum: 0,
+        maximum: 1,
       },
       fogScattering: {
         type: 'number',
         description:
           'How much of the light the volumetric fog and the clouds scatter: 0 leaves it out of both; 1.',
+        minimum: 0,
       },
       shadowResolutionScale: {
         type: 'number',
         description:
           "The factor on the resolution a point, spot or rectangle light's shadow is given (`SceneLight.shadowResolutionScale`); 1 by default, 0 takes the shadow away.",
+        minimum: 0,
       },
       temperatureKelvin: {
         type: 'number',
@@ -1265,9 +1292,10 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "The temperature, in kelvin, of the black body the light's colour follows when `useTemperature` is on (`SceneLight.temperatureKelvin`); 6500, white, by default.",
       },
       forwardShadingPriority: {
-        type: 'number',
+        type: 'integer',
         description:
           "Directional only: the light's priority for the one directional light the forward readers take — the translucent surfaces' cloud shade, the volumetric fog (`SceneLight.forwardShadingPriority`): a whole number of at least 0, the highest chosen, equals going to the brightest; 0 by default. A write reaches the world at once; any other value is refused (`INVALID_SCENE_LIGHT`).",
+        minimum: 0,
       },
       useTemperature: {
         type: 'boolean',
@@ -1298,37 +1326,47 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable` off), from 0 to 4 (`SceneLight.shadowBias`): more pushes the shadow off its casters, against a surface shadowing itself; the virtual shadow maps place their own. A write reaches the world at once.",
+        minimum: 0,
+        maximum: 4,
       },
       shadowSlopeBias: {
         type: 'number',
         description:
           "The factor on the slope depth bias of the light's classic shadow, from 0 to 4 (`SceneLight.shadowSlopeBias`): the bias a surface grazing the light takes.",
+        minimum: 0,
+        maximum: 4,
       },
       shadowSharpen: {
         type: 'number',
         description:
           "How much the filter of the light's classic shadow is sharpened, from 0 to 1 (`SceneLight.shadowSharpen`): its penumbra is narrowed around its middle, eight times at 1; 0 leaves it as filtered.",
+        minimum: 0,
+        maximum: 1,
       },
       barnDoorAngle: {
         type: 'number',
         description:
           "Rect only: the angle, in degrees from 0 to 90, its four barn doors open away from the face's normal (`SceneLight.barnDoorAngle`): the doors shade the face from the points they stand between it and, 0 narrowing the beam the most; from 88 up they lie flat and shade nothing.",
+        minimum: 0,
+        maximum: 90,
       },
       barnDoorLength: {
         type: 'number',
         description:
           'Rect only: the length of each barn door, in metres, at least 0 (`SceneLight.barnDoorLength`); 0 shades nothing.',
+        minimum: 0,
       },
       maxDistanceFadeRange: {
         type: 'number',
         description:
           'Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before it over which the light and its shadow fade out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance.',
+        minimum: 0,
       },
       iesProfile: {
         type: 'string',
-        nullable: true,
         description:
           "Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as Unreal's light holds its texture; `null` for none.",
+        nullable: true,
       },
       useIesBrightness: {
         type: 'boolean',
@@ -1339,6 +1377,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Beside an `iesProfile` and `useIesBrightness`: the factor on the profile's brightness, at least 0.",
+        minimum: 0,
       },
       iesBrightness: {
         type: 'number',
@@ -1362,18 +1401,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "Whether translucent objects that cast a volumetric translucent shadow (`Object3D.castVolumetricTranslucentShadow`) cast it into this light's classic shadow maps (`shadowVirtualEnable` off, `translucentObjectShadows` on); `true` by default. A write reaches the world at once.",
       },
       atmosphereSunIndex: {
-        type: 'number',
+        type: 'integer',
         description:
           "Which of the atmosphere's two lights this directional light may be, 0 or 1 (a sun and a moon, or two suns): of the lights that may be one, the brightest is held for each index; 0 by default. Any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once.",
+        minimum: 0,
+        maximum: 1,
       },
       sunDiskTint: {
         type: 'array',
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
-        format: 'color',
         description:
           "Directional only: the colour the sun's disk in the sky is multiplied by, linear; white by default. Change it in place with `set`.",
+        format: 'color',
       },
       shadowsFog: {
         type: 'boolean',
@@ -1384,15 +1425,18 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'The distance in metres from the eye past which the light function has faded over a fifth of it to `lightFunctionDisabledBrightness`; 1000.',
+        exclusiveMinimum: 0,
       },
       lightFunctionDisabledBrightness: {
         type: 'number',
         description: 'The brightness of the light where its light function is faded out; 0.5.',
+        minimum: 0,
       },
       lightFunctionConeAngle: {
         type: 'number',
         description:
           "A rectangle's light function cone, its half-angle in degrees, at most 89; 0, the default, lays it flat on the face's plane.",
+        minimum: 0,
       },
       shaftOcclusion: {
         type: 'boolean',
@@ -1429,9 +1473,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
-        format: 'color',
         description:
           "The factor on the bloom's colour, linear; white. Change it in place with `set`.",
+        format: 'color',
       },
       shadowsClouds: {
         type: 'boolean',
@@ -1445,14 +1489,17 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       cloudShadowStrength: {
         type: 'number',
         description: "The weight of the map's extinction and optical depth, from 0; 1.",
+        minimum: 0,
       },
       cloudShadowOnAtmosphereStrength: {
         type: 'number',
         description: "How much of the clouds' shade the air takes, from 0; 1.",
+        minimum: 0,
       },
       cloudShadowOnSurfaceStrength: {
         type: 'number',
         description: "How much of the clouds' shade the surfaces take, from 0; 1.",
+        minimum: 0,
       },
       cloudShadowDepthBiasKm: {
         type: 'number',
@@ -1461,43 +1508,51 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       cloudShadowExtentKm: {
         type: 'number',
         description: 'The radius round the camera the map covers, in kilometres, from 1; 150.',
+        minimum: 1,
       },
       cloudShadowResolutionScale: {
         type: 'number',
         description: "The factor on the map's 512 texels a side, from 0.25; 1.",
+        minimum: 0.25,
       },
       cloudShadowRaySamplesScale: {
         type: 'number',
         description: 'The factor on the 16 samples a ray of the map takes, from 0.25; 1.',
+        minimum: 0.25,
       },
       cloudScatteredLuminanceScale: {
         type: 'array',
         items: { type: 'number', minimum: 0, description: 'A linear channel.' },
         minItems: 3,
         maxItems: 3,
-        format: 'linear-rgb',
         description:
           "The factor on the light inside the clouds, linear per channel and from 0: a scale, not a colour picked (`format: 'linear-rgb'`); 1 on each channel by default. Change it in place with `set`.",
+        format: 'linear-rgb',
       },
       shadowDistance: {
         type: 'number',
         description:
           "Directional only: how far from the eye, in metres, its shadow maps are asked to reach, scaled by the view's `shadowDistanceScale`: a classic shadow (`shadowVirtualEnable` off) draws its cascades that far. The edge of its near levels lies a little farther (427.0 at the defaults), where the distance-field cascade begins. A write reaches the world at once, and makes the light's shadows again.",
+        minimum: 0,
       },
       shadowCascades: {
-        type: 'number',
+        type: 'integer',
         description:
           "Directional only: the near levels its shadows are cut into, at most the view's `shadowNearLevels`, a classic shadow's cascades at most `shadowCsmMaxCascades`.",
+        minimum: 0,
       },
       shadowCascadeExponent: {
         type: 'number',
         description:
           'Directional only: how many times the span of the one before each near level takes, from 1.',
+        minimum: 1,
       },
       shadowCascadeTransition: {
         type: 'number',
         description:
           "Directional only: the share of its span a near level overlaps into the next, a classic cascade's fade into the next, 0 to 1.",
+        minimum: 0,
+        maximum: 1,
       },
       distanceFieldShadows: {
         type: 'boolean',
@@ -1508,26 +1563,32 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Directional only: where that cascade ends, in metres, scaled by the view's `distanceFieldDistanceScale`.",
+        minimum: 0,
       },
       distanceFieldShadowTraceDistance: {
         type: 'number',
         description:
           'Directional only: how far, in metres, a ray of that cascade goes toward the light.',
+        exclusiveMinimum: 0,
       },
       distanceFieldShadowRayStartOffsetDepthScale: {
         type: 'number',
         description:
           "Directional only: the share of a pixel's depth a ray of that cascade starts off the surface by, over a fixed 2 cm.",
+        minimum: 0,
       },
       shadowDistanceFadeoutFraction: {
         type: 'number',
         description:
           "Directional only: the share, 0 to 1, of the distance its classic shadow (`shadowVirtualEnable` off) reaches — its cascades', or its distance-field cascade's where it draws one — over the end of which that shadow fades out to the light unshadowed; 0 cuts it at its end.",
+        minimum: 0,
+        maximum: 1,
       },
       contactShadowLength: {
         type: 'number',
         description:
           'See `LIGHT_CONTACT_SHADOW_RULES`: a write is checked by its rule and reaches the world at once; 0, the default, casts none.',
+        minimum: 0,
       },
       contactShadowLengthInWorldSpace: {
         type: 'boolean',
@@ -1536,14 +1597,19 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       contactShadowCastingIntensity: {
         type: 'number',
         description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+        minimum: 0,
+        maximum: 1,
       },
       contactShadowNonCastingIntensity: {
         type: 'number',
         description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+        minimum: 0,
+        maximum: 1,
       },
       indirectLightingIntensity: {
         type: 'number',
         description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+        minimum: 0,
       },
       castRayTracedShadow: {
         type: 'string',
@@ -1551,8 +1617,10 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
       },
       rayTracedShadowSamplesPerPixel: {
-        type: 'number',
+        type: 'integer',
         description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+        minimum: 1,
+        maximum: 2147483647,
       },
       renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
       visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
@@ -1575,6 +1643,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+        minimum: 0,
       },
       worldPositionOffsetWritesVelocity: {
         type: 'boolean',
@@ -1636,6 +1705,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+        minimum: 0,
+        maximum: 1,
       },
       ownerNoSee: {
         type: 'boolean',
@@ -1653,9 +1724,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
       },
       customDepthStencilValue: {
-        type: 'number',
+        type: 'integer',
         description:
           "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+        minimum: 0,
+        maximum: 255,
       },
       visibleInReflections: {
         type: 'boolean',
@@ -1772,9 +1845,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       mobility: {
         type: 'string',
         enum: ['static', 'stationary', 'movable'],
-        nullable: true,
         description:
           "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+        nullable: true,
       },
       firstPerson: {
         type: 'boolean',
@@ -1900,6 +1973,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+        minimum: 0,
       },
       worldPositionOffsetWritesVelocity: {
         type: 'boolean',
@@ -1915,9 +1989,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       mobility: {
         type: 'string',
         enum: ['static', 'stationary', 'movable'],
-        nullable: true,
         description:
           "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+        nullable: true,
       },
       firstPerson: {
         type: 'boolean',
@@ -1968,6 +2042,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+        minimum: 0,
+        maximum: 1,
       },
       ownerNoSee: {
         type: 'boolean',
@@ -1985,9 +2061,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
       },
       customDepthStencilValue: {
-        type: 'number',
+        type: 'integer',
         description:
           "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+        minimum: 0,
+        maximum: 255,
       },
       visibleInReflections: {
         type: 'boolean',
@@ -2008,6 +2086,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+        minimum: 0,
       },
       editorHelper: {
         type: 'boolean',
@@ -2085,9 +2164,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       mobility: {
         type: 'string',
         enum: ['static', 'stationary', 'movable'],
-        nullable: true,
         description:
           "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+        nullable: true,
       },
       firstPerson: {
         type: 'boolean',
@@ -2190,97 +2269,124 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       type: {
         type: 'string',
         enum: ['static', 'dynamic', 'kinematic'],
-        nullable: true,
         description: 'How the body moves.',
+        nullable: true,
       },
       mass: {
         type: 'number',
-        nullable: true,
         description: "Mass in kilograms; unset, the material's density times the shape's volume.",
+        nullable: true,
       },
       gravityScale: {
         type: 'number',
-        nullable: true,
         description: "Multiplies the world's gravity for this body; 0 floats.",
+        nullable: true,
       },
       sensor: {
         type: 'boolean',
-        nullable: true,
         description: 'Reports contacts without colliding: a trigger volume.',
+        nullable: true,
       },
       ccd: {
         type: 'boolean',
-        nullable: true,
         description:
           'Continuous collision, for fast small bodies that would pass through thin walls.',
+        nullable: true,
       },
       decorative: {
         type: 'boolean',
-        nullable: true,
         description:
           'Debris: meets the static world only, and is simulated only in range and in view. Capped by `budget.physics.decorative`.',
+        nullable: true,
       },
       friction: {
         type: 'number',
-        nullable: true,
         description:
           "Overrides the material's friction, 0 and up; unset, the material's, else 0.7.",
+        nullable: true,
       },
       restitution: {
         type: 'number',
-        nullable: true,
         description:
           "Overrides the material's restitution (bounciness), 0 to 1; unset, the material's, else 0.3.",
+        nullable: true,
       },
       maxAngularVelocity: {
         type: 'number',
-        nullable: true,
         description:
           "Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the body is made. 20π by default, ten turns a second (Unreal's 3,600°/s).",
+        nullable: true,
       },
       centerOfMassOffset: {
         type: 'array',
         items: { type: 'number', description: 'One of its numbers.' },
         minItems: 3,
         maxItems: 3,
-        nullable: true,
         description:
           "A dynamic body's centre of mass moved off its shape's by this offset, `[x, y, z]` metres in the object's own frame before its scale (as the shape's sizes): a boat's ballast, a car's low engine. The body turns about it, its inertia taken there by the parallel-axis theorem (Unreal's `COMNudge`). Set when the body is made.",
+        nullable: true,
       },
       inertiaScale: {
         type: 'array',
         items: { type: 'number', description: 'One of its numbers.' },
         minItems: 3,
         maxItems: 3,
-        nullable: true,
         description:
           "A dynamic body's inertia as if its shape were stretched by `[x, y, z]` along the object's axes at the same mass (Unreal's `InertiaTensorScale`): above 1 the body is harder to turn about the other two axes, below 1 easier; each above 0. Set when the body is made.",
+        nullable: true,
       },
       startAwake: {
         type: 'boolean',
-        nullable: true,
         description:
           'Whether a dynamic body is simulated from the start; `false` makes it asleep, still in the air until a body touches it, a push or a spin reaches it or `wake()` is called. Set when the body is first made: made again for a new scale, mass or parent, it is awake.',
+        nullable: true,
       },
     },
     WorldPhysicsOptions: {
       simulationRange: {
         type: 'number',
-        nullable: true,
         description:
           'Metres around the camera within which bodies are simulated (`world.physics.simulationRange`); `null` follows `camera.far`.',
+        exclusiveMinimum: 0,
+        nullable: true,
       },
       step: {
         type: 'number',
-        nullable: true,
         description:
           "Seconds of one fixed step: the simulation's clock, whatever the display's rate. Read once, when the physics starts. 1/60 by default (`PHYSICS_STEP`).",
+        exclusiveMinimum: 0,
+        nullable: true,
       },
       restitutionThreshold: {
         type: 'number',
-        nullable: true,
         description:
           'The acceleration below which a contact does not bounce, m/s²: a landing slower than it times the step rebounds not at all. Read once, when the physics starts. 10 by default (`DEFAULT_RESTITUTION_THRESHOLD`).',
+        minimum: 0,
+        nullable: true,
+      },
+    },
+    PhysicsFields: {
+      enabled: {
+        type: 'boolean',
+        description:
+          'Whether bodies are simulated: off unless `createWorld(…, { physics })` turned it on. Turning it on fetches the physics the first time.',
+      },
+      paused: {
+        type: 'boolean',
+        description: 'Whether time stands still; writes still reach the bodies.',
+      },
+      timeScale: {
+        type: 'number',
+        description:
+          'Simulated seconds per real second: 0.25 is slow motion, 0 stands still like `paused`.',
+        minimum: 0,
+      },
+      simulationRange: {
+        type: 'number',
+        description:
+          'Metres around the camera within which bodies are simulated (frozen past it, as they were, and no collision tile fetched); `null` follows `camera.far`.',
+        exclusiveMinimum: 0,
+        nullable: true,
       },
     },
     Sound: {
@@ -2335,21 +2441,21 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       playing: {
         type: 'boolean',
-        readOnly: true,
         description:
           'Whether it plays now, or will once its world can: a start asked counts. Read only; `false` until it enters a world (`autoplay`) or is played.',
+        readOnly: true,
       },
       time: {
         type: 'number',
-        readOnly: true,
         description:
           "Seconds into its buffer now, a loop's wrapped; where it would start while none plays it. Read only.",
+        readOnly: true,
       },
       clock: {
         type: 'number',
-        readOnly: true,
         description:
           "The sound clock of the world it stands in now, in seconds (`world.listener.time`): what a sequencer's track measures its drift on, at the clock's pace whatever its pitch; 0 out of every world. Read only.",
+        readOnly: true,
       },
       renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
       visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
@@ -2392,9 +2498,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       mobility: {
         type: 'string',
         enum: ['static', 'stationary', 'movable'],
-        nullable: true,
         description:
           "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+        nullable: true,
       },
       firstPerson: {
         type: 'boolean',
@@ -2496,223 +2602,223 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     SoundAttenuation: {
       attenuate: {
         type: 'boolean',
-        nullable: true,
         description: 'Whether the level falls with the distance, along `curve`.',
+        nullable: true,
       },
       spatialize: {
         type: 'boolean',
-        nullable: true,
         description:
           'Whether the sound is heard from its side of the listener (a panner places it); `false` hears it in the middle, wherever it stands.',
+        nullable: true,
       },
       shape: {
         type: 'string',
         enum: ['sphere', 'capsule', 'box', 'cone'],
-        nullable: true,
         description: 'The volume heard at full level.',
+        nullable: true,
       },
       radius: {
         type: 'number',
-        nullable: true,
         description: "Metres at full level: the sphere's radius, the capsule's, the cone's length.",
+        nullable: true,
       },
       halfHeight: {
         type: 'number',
-        nullable: true,
         description:
           "A capsule's metres from its centre to each end, along the node's up (`+y`); a capsule no taller than its radius is a sphere.",
+        nullable: true,
       },
       extent: {
         type: 'array',
         items: { type: 'number', description: 'One of its numbers.' },
         minItems: 3,
         maxItems: 3,
-        nullable: true,
         description: "A box's half sizes in metres along the node's axes, at full level.",
+        nullable: true,
       },
       coneAngle: {
         type: 'number',
-        nullable: true,
         description:
           "A cone's degrees off the node's forward (`-z`, as a light aims) heard at full level.",
+        nullable: true,
       },
       coneFalloffAngle: {
         type: 'number',
-        nullable: true,
         description: "A cone's degrees past `coneAngle` over which it fades out.",
+        nullable: true,
       },
       coneOffset: {
         type: 'number',
-        nullable: true,
         description: 'Metres behind the node, along its forward, the cone starts from.',
+        nullable: true,
       },
       coneSphereRadius: {
         type: 'number',
-        nullable: true,
         description:
           "A cone's sphere of its own round its apex, heard whatever the angle: its radius in metres, 0 for none.",
+        nullable: true,
       },
       coneSphereFalloff: {
         type: 'number',
-        nullable: true,
         description: "Metres over which the cone's sphere fades out.",
+        nullable: true,
       },
       falloffDistance: {
         type: 'number',
-        nullable: true,
         description: 'Metres past the shape over which the level falls to silence (`curve`).',
+        nullable: true,
       },
       curve: {
         type: 'string',
         enum: ['linear', 'logarithmic', 'inverse', 'logReverse', 'naturalSound', 'custom'],
-        nullable: true,
         description: 'How the level falls over `falloffDistance`.',
+        nullable: true,
       },
       dbAtMax: {
         type: 'number',
-        nullable: true,
         description: "The `naturalSound` curve's decibels at the end of the falloff, -60 to 0.",
+        nullable: true,
       },
       falloffMode: {
         type: 'string',
         enum: ['continues', 'silent', 'hold'],
-        nullable: true,
         description:
           'What the `naturalSound` curve does past the falloff; a box is silent there whatever this says.',
+        nullable: true,
       },
       airAbsorption: {
         type: 'boolean',
-        nullable: true,
         description:
           "Whether a low-pass filter closes with the distance (the air's absorption): inaudible until `lpfFrequencyAtMin` or `lpfFrequencyAtMax` is lowered.",
+        nullable: true,
       },
       lpfDistanceMin: {
         type: 'number',
-        nullable: true,
         description: "Metres past the shape's first extent where the air's filter starts closing.",
+        nullable: true,
       },
       lpfDistanceMax: {
         type: 'number',
-        nullable: true,
         description: "Metres past the shape's first extent where it reaches `lpfFrequencyAtMax`.",
+        nullable: true,
       },
       lpfFrequencyAtMin: {
         type: 'number',
-        nullable: true,
         description: "The air's cutoff in hertz at `lpfDistanceMin`, 20 to 20000.",
+        nullable: true,
       },
       lpfFrequencyAtMax: {
         type: 'number',
-        nullable: true,
         description: "The air's cutoff in hertz at `lpfDistanceMax`, 20 to 20000.",
+        nullable: true,
       },
       logFrequencyScaling: {
         type: 'boolean',
-        nullable: true,
         description:
           "Whether the cutoff moves along the frequencies' log scale between the two distances, as the ear hears it, rather than in a straight line.",
+        nullable: true,
       },
       occlusion: {
         type: 'boolean',
-        nullable: true,
         description:
           'Whether the sound is muffled and lowered while something blocks the line to the listener (`world.listener.trace`, asked every `sound.occlusionInterval` seconds): inaudible until `occlusionVolume` or `occlusionLowPass` is lowered.',
+        nullable: true,
       },
       occlusionLowPass: {
         type: 'number',
-        nullable: true,
         description: 'The cutoff in hertz while occluded, 20 to 20000.',
+        nullable: true,
       },
       occlusionVolume: {
         type: 'number',
-        nullable: true,
         description: "The level's multiplier while occluded, 0 to 1.",
+        nullable: true,
       },
       occlusionInterpolation: {
         type: 'number',
-        nullable: true,
         description: 'Seconds the sound takes to go into or out of its occlusion.',
+        nullable: true,
       },
       reverbSend: {
         type: 'boolean',
-        nullable: true,
         description:
           'Whether the sound is heard through the reverb of the audio volume the listener stands in.',
+        nullable: true,
       },
       reverbWetLevelMin: {
         type: 'number',
-        nullable: true,
         description: "The reverb's share of the sound at `reverbDistanceMin` and nearer, 0 to 1.",
+        nullable: true,
       },
       reverbWetLevelMax: {
         type: 'number',
-        nullable: true,
         description: "The reverb's share at `reverbDistanceMax` and farther, 0 to 1.",
+        nullable: true,
       },
       reverbDistanceMin: {
         type: 'number',
-        nullable: true,
         description:
           "Metres from the listener where the reverb's share starts growing; left out, `radius`.",
+        nullable: true,
       },
       reverbDistanceMax: {
         type: 'number',
-        nullable: true,
         description:
           'Metres from the listener where it reaches `reverbWetLevelMax`; left out, `radius` plus `falloffDistance`.',
+        nullable: true,
       },
       focus: {
         type: 'boolean',
-        nullable: true,
         description:
           "Whether the sound is louder, nearer and of higher priority while the listener faces it: in focus within `focusAzimuth` degrees of the listener's forward, out of it past `nonFocusAzimuth`, between the two in part.",
+        nullable: true,
       },
       focusAzimuth: {
         type: 'number',
-        nullable: true,
         description: "Degrees off the listener's forward within which the sound is in focus.",
+        nullable: true,
       },
       nonFocusAzimuth: {
         type: 'number',
-        nullable: true,
         description: "Degrees off the listener's forward past which it is out of focus.",
+        nullable: true,
       },
       focusDistanceScale: {
         type: 'number',
-        nullable: true,
         description: "The distance's multiplier in focus: under 1 heard as nearer.",
+        nullable: true,
       },
       nonFocusDistanceScale: {
         type: 'number',
-        nullable: true,
         description: "The distance's multiplier out of focus.",
+        nullable: true,
       },
       focusVolume: {
         type: 'number',
-        nullable: true,
         description: "The level's multiplier in focus.",
+        nullable: true,
       },
       nonFocusVolume: {
         type: 'number',
-        nullable: true,
         description: "The level's multiplier out of focus.",
+        nullable: true,
       },
       focusPriorityScale: {
         type: 'number',
-        nullable: true,
         description: "The priority's multiplier in focus (`sound.priority`).",
+        nullable: true,
       },
       nonFocusPriorityScale: {
         type: 'number',
-        nullable: true,
         description: "The priority's multiplier out of focus.",
+        nullable: true,
       },
     },
     SoundConcurrency: {
       maxCount: {
         type: 'number',
-        nullable: true,
         description: "How many of the group's sounds play at once.",
+        nullable: true,
       },
       rule: {
         type: 'string',
@@ -2725,108 +2831,108 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'stopQuietest',
           'stopLowestPriorityThenPreventNew',
         ],
-        nullable: true,
         description: 'Which sound gives way when a new one would pass `maxCount`.',
+        nullable: true,
       },
       limitToOwner: {
         type: 'boolean',
-        nullable: true,
         description:
           'Whether the count is kept per node the sounds hang on, rather than for the whole group.',
+        nullable: true,
       },
       retriggerTime: {
         type: 'number',
-        nullable: true,
         description:
           'Seconds after a start of the group during which another start of it is refused, 0 never.',
+        nullable: true,
       },
     },
     SoundReverb: {
       apply: {
         type: 'boolean',
-        nullable: true,
         description: 'Whether the volume puts a reverb on the listener standing in it.',
+        nullable: true,
       },
-      volume: { type: 'number', nullable: true, description: "The reverb's level, 0 to 1." },
+      volume: { type: 'number', description: "The reverb's level, 0 to 1.", nullable: true },
       fadeTime: {
         type: 'number',
-        nullable: true,
         description:
           "Seconds the reverb takes to come in or go out as the listener crosses the volume's edge.",
+        nullable: true,
       },
       reflectionsDelay: {
         type: 'number',
-        nullable: true,
         description: 'Seconds between the direct sound and the first reflection, 0 to 0.3.',
+        nullable: true,
       },
       reflectionsGain: {
         type: 'number',
-        nullable: true,
         description: "The early reflections' level, 0 to 3.16.",
+        nullable: true,
       },
       gainHF: {
         type: 'number',
-        nullable: true,
         description: 'How much the reflections keep of the trebles, 0 to 1.',
+        nullable: true,
       },
       lateDelay: {
         type: 'number',
-        nullable: true,
         description: 'Seconds between the first reflections and the late tail, 0 to 0.1.',
+        nullable: true,
       },
       decayTime: {
         type: 'number',
-        nullable: true,
         description: 'Seconds the tail takes to fall by 60 decibels, 0.1 to 20.',
+        nullable: true,
       },
       decayHFRatio: {
         type: 'number',
-        nullable: true,
         description: 'How long the trebles last against the bass, 0.1 to 2: under 1, a soft room.',
+        nullable: true,
       },
       density: {
         type: 'number',
-        nullable: true,
         description: 'How thick the tail is, 0 to 1: lower is grainier.',
+        nullable: true,
       },
       diffusion: {
         type: 'number',
-        nullable: true,
         description: 'How smooth the tail is, 0 to 1: lower is grainier.',
+        nullable: true,
       },
-      lateGain: { type: 'number', nullable: true, description: "The tail's level, 0 to 10." },
-      gain: { type: 'number', nullable: true, description: "The reverb's overall level, 0 to 1." },
+      lateGain: { type: 'number', description: "The tail's level, 0 to 10.", nullable: true },
+      gain: { type: 'number', description: "The reverb's overall level, 0 to 1.", nullable: true },
       airAbsorptionGainHF: {
         type: 'number',
-        nullable: true,
         description: 'How much of the trebles the air keeps through the tail, 0 to 1.',
+        nullable: true,
       },
     },
     SoundAmbientZone: {
       exteriorVolume: {
         type: 'number',
-        nullable: true,
         description: 'Inside: the level of the sounds outside, 0 to 1.',
+        nullable: true,
       },
-      exteriorTime: { type: 'number', nullable: true, description: 'Seconds to reach it.' },
+      exteriorTime: { type: 'number', description: 'Seconds to reach it.', nullable: true },
       exteriorLPF: {
         type: 'number',
-        nullable: true,
         description: 'Inside: the cutoff in hertz on the sounds outside.',
+        nullable: true,
       },
-      exteriorLPFTime: { type: 'number', nullable: true, description: 'Seconds to reach it.' },
+      exteriorLPFTime: { type: 'number', description: 'Seconds to reach it.', nullable: true },
       interiorVolume: {
         type: 'number',
-        nullable: true,
         description: 'Outside: the level of the sounds inside, 0 to 1.',
+        nullable: true,
       },
-      interiorTime: { type: 'number', nullable: true, description: 'Seconds to reach it.' },
+      interiorTime: { type: 'number', description: 'Seconds to reach it.', nullable: true },
       interiorLPF: {
         type: 'number',
-        nullable: true,
         description: 'Outside: the cutoff in hertz on the sounds inside.',
+        nullable: true,
       },
-      interiorLPFTime: { type: 'number', nullable: true, description: 'Seconds to reach it.' },
+      interiorLPFTime: { type: 'number', description: 'Seconds to reach it.', nullable: true },
     },
     AudioVolume: {
       type: { type: 'string', description: "The kind of node, `'AudioVolume'`." },
@@ -2879,9 +2985,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       mobility: {
         type: 'string',
         enum: ['static', 'stationary', 'movable'],
-        nullable: true,
         description:
           "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+        nullable: true,
       },
       firstPerson: {
         type: 'boolean',
@@ -3014,18 +3120,18 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     SoundClassMix: {
       volume: {
         type: 'number',
-        nullable: true,
         description: "The level's multiplier of every sound of the class, 0 or more.",
+        nullable: true,
       },
       pitch: {
         type: 'number',
-        nullable: true,
         description: "The pitch's and speed's multiplier of every sound of the class, 0.125 to 4.",
+        nullable: true,
       },
       fadeTime: {
         type: 'number',
-        nullable: true,
         description: 'Seconds the level eases over to its new value.',
+        nullable: true,
       },
     },
     CharacterSettings: {
@@ -3234,9 +3340,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     HeadSettings: {
       lookSpeed: {
         type: 'number',
-        nullable: true,
         description:
           'Radians turned per pixel of pointer motion; `null` (the default) is half a turn per surface height (`trackLook`).',
+        nullable: true,
       },
       minPitch: {
         type: 'number',
@@ -3265,9 +3371,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
       armPitch: {
         type: 'number',
-        nullable: true,
         description:
           "Character only: the arm's pitch, radians, negative looking down; `null` (the default) is the head's, a number holds it: `-Math.PI / 3` is a top view the head turns about the vertical.",
+        nullable: true,
       },
       armCollision: {
         type: 'boolean',

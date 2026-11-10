@@ -8,6 +8,7 @@ import {
   defaultIntensityOf,
 } from '../../scene/light/fields.ts'
 import { LOCAL_NUMBERS } from '../../scene/light/validateLamp.ts'
+import { LIGHT_NUMBER_RULES } from '../../scene/light/lightNumberRules.ts'
 import { BARN_DOOR_DEFAULT_LENGTH, BARN_DOOR_FLAT_ANGLE } from '../../scene/light/lightBarnDoor.ts'
 import { resolveSetting, resolveSettings, type SettingRules } from '../../contracts/settingRules.ts'
 import { listen, type Observed } from '../observed.ts'
@@ -63,8 +64,8 @@ const STORE_KINDS: Record<string, SceneLight['kind']> = {
 /** The store's kind of a light of core `kind`, none for a kind the store does not hold. */
 export const storeKindOf = (kind: string): SceneLight['kind'] | undefined => STORE_KINDS[kind]
 
-/** A rectangle light's side, in metres, when it names none: 64 cm. */
-const RECT_SIDE = 0.64
+/** A rectangle light's side, in metres, when it names none: 64 cm (`LIGHT_NUMBER_RULES`). */
+const RECT_SIDE = LIGHT_NUMBER_RULES.width.default
 
 /** The intensity a light of `kind` starts with where `p` names none: the store's default for its
  *  kind, unit and shape (`defaultIntensityOf`), 1 for a kind the store does not hold. */

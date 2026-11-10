@@ -2,10 +2,28 @@ import { EngineError } from '../../contracts/cache.ts'
 import {
   ruleFields,
   sameValue,
+  settingFits,
+  settingTakes,
+  type SettingRule,
   type SettingRules,
   type SettingValue,
 } from '../../contracts/settingRules.ts'
 import type { SceneLight } from './contracts.ts'
+
+/** `value` as `rule`'s field of the light `id` (`LIGHT_NUMBER_RULES`), refused naming the field
+ *  and what the rule takes where it does not take it. */
+export function ruledValue(rule: SettingRule, value: unknown, id: string) {
+  if (settingFits(rule, value)) return value
+  const words = `${id}: ${rule.field} must be ${settingTakes(rule)}`
+  throw new EngineError('INVALID_SCENE_LIGHT', words, { [rule.field]: value })
+}
+
+/** `light`'s number of `rule`'s field into `validated` where named, as `ruledValue` takes it. */
+export function validateRuledNumber(light: SceneLight, validated: SceneLight, rule: SettingRule) {
+  const value = (light as unknown as Record<string, unknown>)[rule.field]
+  const into = validated as unknown as Record<string, unknown>
+  if (value !== undefined) into[rule.field] = ruledValue(rule, value, light.id)
+}
 
 const shared = /* @__PURE__ */ new WeakMap<object, object>()
 /** What a group's `resolve` gives for `given`; for none of its fields, the defaults, made once and frozen with the

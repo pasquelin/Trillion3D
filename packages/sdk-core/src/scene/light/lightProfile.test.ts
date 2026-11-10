@@ -86,7 +86,7 @@ test('a profile needs the axis its angle runs round, not parallel to the directi
     assert.throws(() => validateLightProfile(spot(bad), spot(axis)), /profile id/)
   assert.throws(
     () => validateLightProfile(spot({ ...named, iesBrightnessScale: -1 }), spot(axis)),
-    />= 0/,
+    /iesBrightnessScale must be a finite number of at least 0/,
   )
   assert.throws(
     () =>

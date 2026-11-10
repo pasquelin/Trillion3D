@@ -4,7 +4,18 @@ import { addScaledVector3, dotVector3 } from '../../../../math/src/vector/vector
 import type { SceneLight } from './contracts.ts'
 import { bad } from './lightFunction.ts'
 import { unused } from './validateBasics.ts'
-import { useIesBrightnessOf, iesBrightnessScaleOf } from './iesBrightness.ts'
+import {
+  LIGHT_PROFILE_DEFAULTS,
+  useIesBrightnessOf,
+  iesBrightnessScaleOf,
+} from './iesBrightness.ts'
+import { nonNegativeSetting, rulesOf } from '../../contracts/settingRules.ts'
+import { validateRuledNumber } from './ruledFields.ts'
+
+/** The rules of a profile's numbers with fixed bounds (`lightNumberRules.ts`): its scale, of at
+ *  least 0. */
+export const LIGHT_PROFILE_RULES = /* @__PURE__ */ (() =>
+  rulesOf([nonNegativeSetting('iesBrightnessScale', LIGHT_PROFILE_DEFAULTS.brightnessScale)]))()
 
 /** The fields a light has only beside an `iesProfile`. */
 const BESIDE_PROFILE = ['useIesBrightness', 'iesBrightnessScale', 'iesBrightness'] as const
@@ -60,15 +71,12 @@ export function validateLightProfile(light: SceneLight, validated: SceneLight) {
   if (typeof iesProfile !== 'string' || !iesProfile)
     throw bad(id, 'iesProfile expects a profile id', iesProfile)
   validated.iesProfile = iesProfile
-  const { useIesBrightness: use, iesBrightnessScale: scale, iesBrightness: brightness } = light
+  const { useIesBrightness: use, iesBrightness: brightness } = light
   if (use !== undefined) {
     if (typeof use !== 'boolean') throw bad(id, 'useIesBrightness expects a boolean', use)
     validated.useIesBrightness = use
   }
-  if (scale !== undefined) {
-    if (!isFiniteNumber(scale) || scale < 0) throw bad(id, 'iesBrightnessScale must be >= 0', scale)
-    validated.iesBrightnessScale = scale
-  }
+  validateRuledNumber(light, validated, LIGHT_PROFILE_RULES.iesBrightnessScale)
   if (brightness !== undefined) {
     if (!isFiniteNumber(brightness) || brightness <= 0)
       throw bad(id, 'iesBrightness must be a finite number above 0', brightness)

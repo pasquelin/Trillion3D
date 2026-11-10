@@ -14,6 +14,7 @@ import { createViewOriginCast, type ViewOriginCast } from './viewOriginCast.ts'
 import { emptyPhysicsStats, type PhysicsStats } from './protocol.ts'
 import {
   simulationRangeOf,
+  timeScaleOf,
   type GravityInput,
   type WorldPhysicsOptions,
 } from './worldPhysicsOptions.ts'
@@ -73,9 +74,7 @@ const simulationControls = (s: PhysicsState) => ({
     return s.timeScale
   },
   set timeScale(scale: number) {
-    if (!(scale >= 0 && scale < Infinity))
-      throw new RangeError(`physics.timeScale must be a finite number ≥ 0, not ${scale}.`)
-    s.timeScale = scale
+    s.timeScale = timeScaleOf(scale)
     clock(s)
   },
 })

@@ -33,7 +33,7 @@ test('the switch takes a boolean and the spread a number from 0 to 1', () => {
   for (const bad of [-0.1, 1.1, NaN, 'x' as never])
     assert.throws(
       () => validateSceneLight(sun({ hairDeepShadowLayerDistribution: bad })),
-      /hairDeepShadowLayerDistribution expected in \[0, 1\]/,
+      /hairDeepShadowLayerDistribution must be a number from 0 to 1/,
     )
 })
 

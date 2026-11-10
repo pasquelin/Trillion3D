@@ -1,4 +1,16 @@
-import type { GravityPreset, PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
+import {
+  DEFAULT_RESTITUTION_THRESHOLD,
+  PHYSICS_STEP,
+  type GravityPreset,
+  type PhysicsBudget,
+} from '../../../sdk-core/src/physics/options.ts'
+import {
+  nonNegativeSetting,
+  positiveSetting,
+  rulesOf,
+  settingFits,
+  settingTakes,
+} from '../../../sdk-core/src/contracts/settingRules.ts'
 
 /** A gravity: a preset's name, or a vector in m/s². */
 export type GravityInput = GravityPreset | { x: number; y: number; z: number }
@@ -20,27 +32,38 @@ export interface WorldPhysicsOptions {
   restitutionThreshold?: number
 }
 
-/** `value` as the `name` option: a finite number above `min` (0 included when `inclusive`). */
-function finiteFrom(name: string, value: number, min: number, inclusive: boolean) {
-  if (!((inclusive ? value >= min : value > min) && value < Infinity))
-    throw new RangeError(
-      `physics.${name} must be a finite number ${inclusive ? '>=' : '>'} ${min}, not ${value}.`,
-    )
+/** The rules of the physics world's numbers whose bounds are fixed, as Unreal declares a
+ *  setting's `ClampMin` beside it: a step above 0 seconds, a restitution threshold of at least 0
+ *  m/s², a time scale of at least 0, a simulated range above 0 metres — its default, `null`, follows
+ *  the camera's far plane, the rule's number (the camera's own far) never read. Read by their checks
+ *  below and published with the options and the running physics' fields
+ *  (`OBJECT_DEFAULTS_SCHEMA.fields.WorldPhysicsOptions`, `PhysicsFields`). */
+export const WORLD_PHYSICS_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    positiveSetting('step', PHYSICS_STEP),
+    nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
+    nonNegativeSetting('timeScale', 1),
+    positiveSetting('simulationRange', 2000),
+  ]))()
+
+/** `value` as the `name` option, refused where its rule (`WORLD_PHYSICS_RULES`) does not take it. */
+function ruled(name: keyof typeof WORLD_PHYSICS_RULES, value: number) {
+  const rule = WORLD_PHYSICS_RULES[name]
+  if (!settingFits(rule, value))
+    throw new RangeError(`physics.${name} must be ${settingTakes(rule)}, not ${value}.`)
   return value
 }
 
 /** `seconds` as a fixed step: a finite number above 0. */
-export const physicsStepOf = (seconds: number) => finiteFrom('step', seconds, 0, false)
+export const physicsStepOf = (seconds: number) => ruled('step', seconds)
 
 /** `acceleration` as a restitution threshold: a finite number, 0 and up. */
 export const restitutionThresholdOf = (acceleration: number) =>
-  finiteFrom('restitutionThreshold', acceleration, 0, true)
+  ruled('restitutionThreshold', acceleration)
+
+/** `scale` as a time scale: a finite number, 0 and up. */
+export const timeScaleOf = (scale: number) => ruled('timeScale', scale)
 
 /** `metres` as a simulation range: a finite distance above 0, or `null` for the camera's. */
-export function simulationRangeOf(metres: number | null) {
-  if (metres !== null && !(metres > 0 && metres < Infinity))
-    throw new RangeError(
-      `physics.simulationRange must be null or a finite number > 0, not ${metres}.`,
-    )
-  return metres
-}
+export const simulationRangeOf = (metres: number | null) =>
+  metres === null ? null : ruled('simulationRange', metres)

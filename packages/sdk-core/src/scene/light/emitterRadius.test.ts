@@ -199,7 +199,7 @@ test('a lamp’s fall-off and shares and a spot’s cones pass validation and re
   for (const bad of [{ inverseSquared: 1 }, { radialExponent: 0 }, { radialExponent: Number.NaN }])
     assert.throws(() => spot(bad as Partial<SceneLight>), /inverseSquared|radialExponent/)
   for (const bad of [{ diffuseShare: -1 }, { specularShare: 2 }, { diffuseShare: Number.NaN }])
-    assert.throws(() => spot(bad), /Share expected in \[0, 1\]/)
+    assert.throws(() => spot(bad), /Share must be a number from 0 to 1/)
   const refused = () => shares({ ...kinds[1], inverseSquared: false })
   assert.throws(refused, /exists only for a point or a spot/)
 })

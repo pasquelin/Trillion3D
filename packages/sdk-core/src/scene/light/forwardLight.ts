@@ -1,6 +1,8 @@
 import { EngineError } from '../../contracts/cache.ts'
 import { LIGHT_HEADER_FORWARD, type SceneLight } from './contracts.ts'
 import { brightnessOf, forwardShadingPriorityOf, lightColour } from './fields.ts'
+import { LIGHT_NUMBER_RULES } from './lightNumberRules.ts'
+import { validateRuledNumber } from './ruledFields.ts'
 
 /**
  * THE DIRECTIONAL LIGHT THE FORWARD READERS TAKE: of the directional lights of a scene one is
@@ -31,13 +33,7 @@ export function validateForwardShadingPriority(light: SceneLight, validated: Sce
       `${id}: forwardShadingPriority exists only for a directional light`,
       { forwardShadingPriority: priority },
     )
-  if (!Number.isInteger(priority) || priority < 0)
-    throw new EngineError(
-      'INVALID_SCENE_LIGHT',
-      `${id}: forwardShadingPriority expects a whole number of at least 0`,
-      { forwardShadingPriority: priority },
-    )
-  validated.forwardShadingPriority = priority
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.forwardShadingPriority)
 }
 
 /** The id of the light the forward readers take among the directional lights of `ids` (their

@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  CUSTOM_DEPTH_STENCIL_VALUE_RULE,
   customDepthWord,
-  isCustomDepthStencilValue,
   isCustomDepthStencilWriteMask,
 } from './customDepthAbi.ts'
 import { CUSTOM_DEPTH_RULES } from './customDepthOptions.ts'
-import { resolveSettings } from './settingRules.ts'
+import { resolveSettings, settingFits } from './settingRules.ts'
 import { object } from '../world/object/index.ts'
 import { geometry } from '../world/geometry/index.ts'
 import { offsetSwitchesSet } from '../world/object/offsetSwitches.ts'
@@ -31,8 +31,9 @@ test('an object that does not ask has no word; one that asks carries value, mask
 })
 
 test('the stencil value and the mask are checked', () => {
-  for (const value of [0, 1, 255]) assert.ok(isCustomDepthStencilValue(value))
-  for (const value of [-1, 256, 1.5, '1']) assert.ok(!isCustomDepthStencilValue(value))
+  const fits = (value: unknown) => settingFits(CUSTOM_DEPTH_STENCIL_VALUE_RULE, value)
+  for (const value of [0, 1, 255]) assert.ok(fits(value))
+  for (const value of [-1, 256, 1.5, '1']) assert.ok(!fits(value))
   for (const mask of ['default', 255, 1, 128]) assert.ok(isCustomDepthStencilWriteMask(mask))
   for (const mask of [0, 3, 256, 'all']) assert.ok(!isCustomDepthStencilWriteMask(mask))
 })

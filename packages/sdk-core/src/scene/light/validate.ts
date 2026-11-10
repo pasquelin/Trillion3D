@@ -1,10 +1,5 @@
 import { EngineError } from '../../contracts/cache.ts'
-import {
-  ATMOSPHERE_SUN_INDICES,
-  LIGHT_KIND,
-  type AtmosphereSunIndex,
-  type SceneLight,
-} from './contracts.ts'
+import { LIGHT_KIND, type AtmosphereSunIndex, type SceneLight } from './contracts.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import {
   internLightingChannels,
@@ -12,6 +7,9 @@ import {
 } from '../../contracts/lightingChannelsAbi.ts'
 import { normalized, requiredDirection, unused, vector, direction } from './validateBasics.ts'
 import { LAMP_ONLY, validateLampFields } from './validateLamp.ts'
+import { LIGHT_NUMBER_RULES } from './lightNumberRules.ts'
+import { settingFits, settingTakes } from '../../contracts/settingRules.ts'
+import { ruledValue, validateRuledNumber } from './ruledFields.ts'
 import { validateFogFields, validateMobility } from './validateFog.ts'
 import { validateLightFunction } from './lightFunction.ts'
 import { validateLightSettings } from './validateSettings.ts'
@@ -21,7 +19,6 @@ import { refuseSourceTexture, validateSourceTexture } from './lightSourceTexture
 import { refuseBarnDoor, validateBarnDoor } from './lightBarnDoor.ts'
 import { LIGHT_UNITS } from './lightUnits.ts'
 import { readsUnits, sourceAreaOf } from './fields.ts'
-import { HALF_PI } from '../../../../math/src/constants.ts'
 import { addScaledVector3, dotVector3 } from '../../../../math/src/vector/vector.ts'
 
 /** The fields only a spot has. */
@@ -30,26 +27,6 @@ const SPOT_ONLY = ['innerConeAngle', 'outerConeAngle'] as const
 function range(value: unknown, id: string): number {
   if (!isFiniteNumber(value) || value <= 0)
     throw new EngineError('INVALID_SCENE_LIGHT', `${id}: range must be > 0`, { range: value })
-  return value
-}
-/** Outer half-angle of a spot cone, in radians, strictly in `(0, π/2)`. */
-function outerConeAngle(value: unknown, id: string): number {
-  if (!isFiniteNumber(value) || value <= 0 || value >= HALF_PI)
-    throw new EngineError(
-      'INVALID_SCENE_LIGHT',
-      `${id}: outer cone half-angle expected in (0, π/2)`,
-      { outerConeAngle: value },
-    )
-  return value
-}
-/** Inner half-angle of a spot cone, in radians, in `[0, π/2)`. */
-function innerConeAngle(value: unknown, id: string): number {
-  if (!isFiniteNumber(value) || value < 0 || value >= HALF_PI)
-    throw new EngineError(
-      'INVALID_SCENE_LIGHT',
-      `${id}: inner cone half-angle expected in [0, π/2)`,
-      { innerConeAngle: value },
-    )
   return value
 }
 /** A light's intensity and its unit into `validated` where named: a unit of `LIGHT_UNITS` on a
@@ -81,14 +58,9 @@ function validateIntensity(light: SceneLight, validated: SceneLight) {
   validated.intensity = intensity
 }
 /** The index of the air's light a directional light is a candidate for: 0 or 1, no other — the air
- *  holds two. */
-export function validateAtmosphereSunIndex(value: unknown, who: string): AtmosphereSunIndex {
-  if (!ATMOSPHERE_SUN_INDICES.includes(value as AtmosphereSunIndex))
-    throw new EngineError('INVALID_SCENE_LIGHT', `${who}: atmosphereSunIndex expects 0 or 1`, {
-      atmosphereSunIndex: value,
-    })
-  return value as AtmosphereSunIndex
-}
+ *  holds two (`LIGHT_NUMBER_RULES`). */
+export const validateAtmosphereSunIndex = (value: unknown, who: string) =>
+  ruledValue(LIGHT_NUMBER_RULES.atmosphereSunIndex, value, who) as AtmosphereSunIndex
 /** A switch of a light: a boolean when given. */
 function validateSwitch(
   light: SceneLight,
@@ -109,42 +81,13 @@ function validateSwitch(
     })
   validated[field] = value
 }
-/** `hairDeepShadowLayerDistribution`, copied onto `validated` when given: a number from 0 to 1. */
-function validateHairDeepShadowLayerDistribution(light: SceneLight, validated: SceneLight) {
-  const value = light.hairDeepShadowLayerDistribution
-  if (value === undefined) return
-  if (!isFiniteNumber(value) || value < 0 || value > 1)
-    throw new EngineError(
-      'INVALID_SCENE_LIGHT',
-      `${light.id}: hairDeepShadowLayerDistribution expected in [0, 1]`,
-      { hairDeepShadowLayerDistribution: value },
-    )
-  validated.hairDeepShadowLayerDistribution = value
-}
 /** The classic shadow's two biases of a light, copied onto `validated` when given: each a factor
- *  from 0 to 4; and the sharpening of its filter, from 0 to 1. The cascades' own are the light's near levels (`lightShadow.ts`). */
+ *  from 0 to 4; and the sharpening of its filter, from 0 to 1 (`LIGHT_NUMBER_RULES`). The cascades'
+ *  own are the light's near levels (`lightShadow.ts`). */
 function validateCascadeFields(light: SceneLight, validated: SceneLight) {
-  const fields = [
-    ['shadowBias', 0, 4, false],
-    ['shadowSlopeBias', 0, 4, false],
-    ['shadowSharpen', 0, 1, false],
-  ] as const
-  for (const [field, low, high, whole] of fields) {
-    const value = light[field]
-    if (value === undefined) continue
-    if (
-      !isFiniteNumber(value) ||
-      value < low ||
-      value > high ||
-      (whole && !Number.isInteger(value))
-    )
-      throw new EngineError(
-        'INVALID_SCENE_LIGHT',
-        `${light.id}: ${field} expected ${whole ? 'an integer ' : ''}in [${low}, ${high}]`,
-        { [field]: value },
-      )
-    validated[field] = value
-  }
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.shadowBias)
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.shadowSlopeBias)
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.shadowSharpen)
 }
 /** `lightingChannels`, copied onto `validated` when given: a set of the three channels. */
 function validateLightingChannels(light: SceneLight, validated: SceneLight) {
@@ -194,27 +137,10 @@ function validateDirectional(light: SceneLight, validated: SceneLight): SceneLig
       })
     validated.atmosphereSun = light.atmosphereSun
   }
-  if (light.atmosphereSunIndex !== undefined)
-    validated.atmosphereSunIndex = validateAtmosphereSunIndex(light.atmosphereSunIndex, id)
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.atmosphereSunIndex)
   validateAirSettings(light, validated)
-  if (light.angularRadius !== undefined) {
-    if (
-      !isFiniteNumber(light.angularRadius) ||
-      light.angularRadius < 0 ||
-      light.angularRadius >= HALF_PI
-    )
-      throw new EngineError('INVALID_SCENE_LIGHT', `${id}: invalid angularRadius`, {
-        angularRadius: light.angularRadius,
-      })
-    validated.angularRadius = light.angularRadius
-  }
-  if (light.softAngle !== undefined) {
-    if (!isFiniteNumber(light.softAngle) || light.softAngle < 0 || light.softAngle >= 180)
-      throw new EngineError('INVALID_SCENE_LIGHT', `${id}: softAngle expected in [0, 180)`, {
-        softAngle: light.softAngle,
-      })
-    validated.softAngle = light.softAngle
-  }
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.angularRadius)
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.softAngle)
   unused(light, 'position', 'does not exist for a directional light')
   unused(light, 'range', 'does not exist for a directional light: it carries everywhere')
   for (const field of SPOT_ONLY) unused(light, field, 'exists only for a spot')
@@ -261,7 +187,7 @@ export function validateSceneLight(light: SceneLight): SceneLight {
   validateSwitch(light, validated, 'transmission')
   validateSwitch(light, validated, 'castHairDeepShadow')
   validateSwitch(light, validated, 'castTranslucentShadows')
-  validateHairDeepShadowLayerDistribution(light, validated)
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.hairDeepShadowLayerDistribution)
   validateCascadeFields(light, validated)
   validateLightingChannels(light, validated)
   validateFogFields(light, validated)
@@ -283,10 +209,13 @@ export function validateSceneLight(light: SceneLight): SceneLight {
   refuseBarnDoor(light)
   if (light.kind === 'spot') {
     validated.direction = requiredDirection(light.direction, id, 'a spot requires a direction')
-    validated.outerConeAngle = outerConeAngle(light.outerConeAngle, id)
+    validated.outerConeAngle = ruledValue(
+      LIGHT_NUMBER_RULES.outerConeAngle,
+      light.outerConeAngle,
+      id,
+    ) as number
     refuseSourceTexture(light)
-    if (light.innerConeAngle !== undefined)
-      validated.innerConeAngle = innerConeAngle(light.innerConeAngle, id)
+    validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.innerConeAngle)
     validateLightProfile(light, validated)
     return validated
   }
@@ -313,12 +242,18 @@ function validateRect(light: SceneLight, validated: SceneLight): SceneLight {
   validated.direction = normal
   validated.right = normalized(right, id)
   const size = light.size
+  const { width, height } = LIGHT_NUMBER_RULES
   if (
     !Array.isArray(size) ||
     size.length !== 2 ||
-    !size.every((side) => isFiniteNumber(side) && side > 0)
+    !settingFits(width, size[0]) ||
+    !settingFits(height, size[1])
   )
-    throw new EngineError('INVALID_SCENE_LIGHT', `${id}: size expects two sides > 0`, { size })
+    throw new EngineError(
+      'INVALID_SCENE_LIGHT',
+      `${id}: size expects two sides, each ${settingTakes(width)}`,
+      { size },
+    )
   validated.size = [size[0], size[1]]
   validateSourceTexture(light, validated)
   validateBarnDoor(light, validated)

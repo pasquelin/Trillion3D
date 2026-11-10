@@ -1,11 +1,12 @@
 import { EngineError } from '../../contracts/cache.ts'
-import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import type { SceneLight } from './contracts.ts'
 import { validateForwardShadingPriority } from './forwardLight.ts'
 import { validateLightCloudShadow } from './lightCloudShadow.ts'
 import { validateLightContactShadow } from './lightContactShadow.ts'
 import { validateLightShafts } from './lightShafts.ts'
 import { validateLocalNumbers, validateShares } from './validateLamp.ts'
+import { LIGHT_NUMBER_RULES } from './lightNumberRules.ts'
+import { validateRuledNumber } from './ruledFields.ts'
 
 /** The factor on the resolution a local light's shadow is given, into `validated` where named: a
  *  number of at least 0, refused on a directional light, whose clipmaps have none. */
@@ -18,11 +19,7 @@ function validateShadowResolutionScale(light: SceneLight, validated: SceneLight)
       `${id}: shadowResolutionScale exists only for a point, a spot or a rect`,
       { shadowResolutionScale: scale },
     )
-  if (!isFiniteNumber(scale) || scale < 0)
-    throw new EngineError('INVALID_SCENE_LIGHT', `${id}: shadowResolutionScale must be >= 0`, {
-      shadowResolutionScale: scale,
-    })
-  validated.shadowResolutionScale = scale
+  validateRuledNumber(light, validated, LIGHT_NUMBER_RULES.shadowResolutionScale)
 }
 
 /** The settings a light holds beside its own numbers, validated into `validated`: its shadow's

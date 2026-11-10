@@ -29,6 +29,8 @@ export interface JsonSchemaProperty {
   exclusiveMinimum?: number
   /** Largest value. */
   maximum?: number
+  /** The value must be below this one. */
+  exclusiveMaximum?: number
   /** The shape of each item. */
   items?: JsonSchemaProperty
   /** Fewest and most items of an array. */
@@ -114,6 +116,7 @@ export type ObjectDefaultsType =
   | 'SplineMesh'
   | 'PhysicsBodyOptions'
   | 'WorldPhysicsOptions'
+  | 'PhysicsFields'
   | 'Sound'
   | 'SoundAttenuation'
   | 'SoundConcurrency'

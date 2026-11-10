@@ -22,6 +22,7 @@ export const OBJECT_DECLARATIONS = {
   SplineMesh: 'packages/sdk-core/src/world/spline/splineMesh.ts',
   PhysicsBodyOptions: 'packages/sdk-core/src/physics/options.ts',
   WorldPhysicsOptions: 'packages/sdk-browser/src/physics/worldPhysicsOptions.ts',
+  PhysicsFields: 'packages/sdk-browser/src/physics/physicsByName.ts',
   Sound: 'packages/sdk-core/src/world/object/sound.ts',
   SoundAttenuation: 'packages/sdk-core/src/world/object/soundSettings.ts',
   SoundConcurrency: 'packages/sdk-core/src/world/object/soundSettings.ts',

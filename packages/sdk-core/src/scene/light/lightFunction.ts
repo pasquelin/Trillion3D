@@ -1,7 +1,9 @@
 import { EngineError } from '../../contracts/cache.ts'
+import { nonNegativeSetting, positiveSetting, rulesOf } from '../../contracts/settingRules.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import type { SceneLight } from './contracts.ts'
+import { validateRuledNumber } from './ruledFields.ts'
 
 /**
  * The defaults of a light's light function, the reference's, in the engine's metres: the scale
@@ -14,6 +16,18 @@ export const LIGHT_FUNCTION_DEFAULTS = {
   disabledBrightness: 0.5,
   coneAngle: 0,
 } as const
+
+/** The rules of a light function's numbers (`lightNumberRules.ts`): a fade distance above 0, a
+ *  disabled brightness and a rectangle's cone angle of at least 0. */
+export const LIGHT_FUNCTION_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    positiveSetting('lightFunctionFadeDistance', LIGHT_FUNCTION_DEFAULTS.fadeDistance),
+    nonNegativeSetting(
+      'lightFunctionDisabledBrightness',
+      LIGHT_FUNCTION_DEFAULTS.disabledBrightness,
+    ),
+    nonNegativeSetting('lightFunctionConeAngle', LIGHT_FUNCTION_DEFAULTS.coneAngle),
+  ]))()
 
 /** The widest cone, in degrees, a rectangle's light function opens: the reference clamps to it. */
 const LIGHT_FUNCTION_CONE_LIMIT = 89
@@ -48,7 +62,7 @@ export const bad = (id: string, what: string, value: unknown) =>
  *  where the light sets them. */
 function validateLightFunctionNumbers(light: SceneLight, validated: SceneLight) {
   const { id } = light
-  const { lightFunctionScale: scale, lightFunctionFadeDistance: fade } = light
+  const { lightFunctionScale: scale } = light
   if (scale !== undefined) {
     if (
       !Array.isArray(scale) ||
@@ -58,17 +72,8 @@ function validateLightFunctionNumbers(light: SceneLight, validated: SceneLight) 
       throw bad(id, 'lightFunctionScale expects three numbers above 0', scale)
     validated.lightFunctionScale = [scale[0], scale[1], scale[2]]
   }
-  if (fade !== undefined) {
-    if (!isFiniteNumber(fade) || fade <= 0)
-      throw bad(id, 'lightFunctionFadeDistance must be > 0', fade)
-    validated.lightFunctionFadeDistance = fade
-  }
-  const dark = light.lightFunctionDisabledBrightness
-  if (dark !== undefined) {
-    if (!isFiniteNumber(dark) || dark < 0)
-      throw bad(id, 'lightFunctionDisabledBrightness must be >= 0', dark)
-    validated.lightFunctionDisabledBrightness = dark
-  }
+  validateRuledNumber(light, validated, LIGHT_FUNCTION_RULES.lightFunctionFadeDistance)
+  validateRuledNumber(light, validated, LIGHT_FUNCTION_RULES.lightFunctionDisabledBrightness)
 }
 
 /** The light function fields of a light, validated into `validated`: a material's id, and, only
@@ -90,6 +95,5 @@ export function validateLightFunction(light: SceneLight, validated: SceneLight) 
   const cone = light.lightFunctionConeAngle
   if (cone === undefined) return
   if (light.kind !== 'rect') throw bad(id, 'lightFunctionConeAngle exists only for a rect', cone)
-  if (!isFiniteNumber(cone) || cone < 0) throw bad(id, 'lightFunctionConeAngle must be >= 0', cone)
-  validated.lightFunctionConeAngle = cone
+  validateRuledNumber(light, validated, LIGHT_FUNCTION_RULES.lightFunctionConeAngle)
 }

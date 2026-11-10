@@ -4,6 +4,7 @@ import { alphaModeOf, type Material as EngineMaterial } from '../../contracts/ma
 import {
   resolveVolumeMaterial,
   VOLUME_MATERIAL_KIND,
+  VOLUME_MATERIAL_RULES,
   type MaterialDomain,
   type VolumeMaterial,
 } from '../../contracts/volumeMaterial.ts'
@@ -32,7 +33,16 @@ import { MaterialGraph } from './graph/api.ts'
 import type { GraphData } from './graph/graph.ts'
 import { graphError } from './graph/valueType.ts'
 import { EngineError } from '../../contracts/cache.ts'
+import { resolveSetting, type SettingRule } from '../../contracts/settingRules.ts'
 import { DECLARED_MAPS, KIND_FAMILIES, unreadMapRefusal } from './surfaceFamily.ts'
+
+/** The rules a material's numbers are held to, by field: its translucent shadow's and a volume's
+ *  extinction — the ones its member, a write by name and the LLM kit's schema read
+ *  (`FIELD_RANGES.Material`). */
+export const MATERIAL_RULES: Readonly<Record<string, SettingRule>> = {
+  ...MATERIAL_TRANSLUCENT_SHADOW_RULES,
+  ...VOLUME_MATERIAL_RULES,
+}
 
 /** The family a kind is drawn as, for the maps it reads: a kind outside `KIND_FAMILIES` is a standard
  *  or physical surface, both read every map. */
@@ -222,6 +232,10 @@ export class Material {
         : undefined
     if (unread)
       throw new EngineError('INVALID_MATERIAL', unread, { kind: this.kind, parameter: key })
+    // A number held to a rule is refused past it, naming the field, the material unchanged; none
+    // unsets one (`resolveSetting`).
+    const rule = MATERIAL_RULES[key]
+    if (rule) resolveSetting(rule, value as never)
     const current = this[key]
     if (
       MATERIAL_COLOURS.has(key) &&

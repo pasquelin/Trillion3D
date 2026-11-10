@@ -2,7 +2,8 @@
 // held as Unreal's class default objects hold them: each kind made fresh by the engine's own code
 // (`objectMakers.ts`) — every member of `material` that makes a material, every member of `light`,
 // a camera of each projection, a mesh of each primitive, a spline mesh of a box, a sound, an audio
-// volume, a listener, a body of `{}`, the physics world's state of `{}`, the sound settings as the
+// volume, a listener, a body of `{}`, the physics world's state of `{}` and a fresh world's running
+// physics (its fields by name, `PhysicsFields`), the sound settings as the
 // audio reads `{}`, a character's body, head and arm as its controller is made —, and each field
 // the declarations draw (`../../sdkApi/object-fields.ts`) read off it, printed into the LLM kit's
 // table (`packages/sdk-core/src/llm/objectDefaultsSchema.ts`) with each field's schema read from its
@@ -26,6 +27,8 @@ import {
   type ObjectType,
 } from '../../sdkApi/object-fields.ts'
 import { materialDrawn } from './fieldTables.ts'
+import { mergedRules } from '../../../packages/sdk-core/src/world/fields/fieldRanges.ts'
+import type { SettingRule } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import { fieldSchema } from './objectFieldSchemas.ts'
 import { MAKERS, type Maker } from './objectMakers.ts'
 import { header } from './statements.ts'
@@ -71,9 +74,17 @@ function row(
   }
 }
 
-/** The rule of `field` among `rules`, where one declares it. */
-const ruleOf = (rules: Maker['rules'], field: string) =>
-  rules?.find((table) => table[field])?.[field]
+/** Each maker's list of rule tables merged (`mergedRules`), once. */
+const MERGED = new WeakMap<object, Readonly<Record<string, SettingRule>>>()
+
+/** The rule of `field` among `tables`, where one declares it: the first table's that holds it, as a
+ *  write by name reads it (`mergedRules`). */
+function ruleOf(tables: Maker['rules'], field: string) {
+  if (!tables) return undefined
+  let merged = MERGED.get(tables)
+  if (!merged) MERGED.set(tables, (merged = mergedRules(tables)))
+  return merged[field]
+}
 
 /** The schema of each field of `drawn`, by name. */
 const schemasOf = (maker: Maker, drawn: readonly DrawnField[]) =>
@@ -152,8 +163,9 @@ import type { ObjectDefaultsSchema } from './types.ts'
 // jscpd:ignore-start
 /**
  * The default and the schema of every field a form draws of the engine's objects — a material, a
- * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, a sound and
- * its settings, an audio volume, the listener, a sound class's mix, a character's body, head and
+ * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, the running
+ * physics' fields by name (\`PhysicsFields\`, \`Fields.physics\`: the options read once are not),
+ * a sound and its settings, an audio volume, the listener, a sound class's mix, a character's body, head and
  * spring arm (\`world.controls\` of kind \`character\`) —, per kind: what a fresh object of each kind
  * holds, as Unreal's class default objects hold it, read off the objects the engine's own
  * factories make (\`material[kind]()\`, \`light[kind]()\`, a mesh of each primitive). A row without
