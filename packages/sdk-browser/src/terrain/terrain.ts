@@ -7,6 +7,7 @@ import {
 } from '../../../sdk-core/src/contracts/terrainOptions.ts'
 import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import {
+  checkedFinite,
   checkedRegion,
   componentRank,
   holdsComponent,
@@ -96,6 +97,7 @@ export class Terrain extends Group {
       throw terrainRefusal(`${grid.samplesX * grid.samplesZ} heights expected`, {
         length: options.heights.length,
       })
+    if (options.heights) checkedFinite(options.heights, 'heights')
     this.grid = grid
     const material = options.material ?? new Material('meshStandard')
     const data: TerrainSamples = terrainSamples(
