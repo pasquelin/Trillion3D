@@ -95,7 +95,10 @@ const node = (make: () => Object3D): Omit<Maker, 'plain'> => ({
 /** A settings object no class holds, read as the engine reads one that names nothing: each field
  *  its default (`audio.read`); a default the engine works out from other fields (absent from
  *  `defaults`: a reverb's distances, from the attenuation's shape) is unset. */
-const settings = <T extends object>(defaults: Required<T>, resolve?: Maker['resolve']): Maker => ({
+const settings = <T extends object>(
+  defaults: { readonly [P in keyof T]-?: Exclude<T[P], undefined> },
+  resolve?: Maker['resolve'],
+): Maker => ({
   plain: null,
   resolve,
   kinds: () => [],

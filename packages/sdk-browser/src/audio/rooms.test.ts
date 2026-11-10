@@ -156,12 +156,12 @@ test('a volume taken off the world fades its reverb out before letting it go', a
   const { world, hall, wet, fed } = await inHall(0.06)
   world.scene.remove(hall)
   assert.ok(wet.outputs.size > 0, 'heard while it fades')
-  assert.deepEqual(wet.gain.calls.at(-1), {
-    kind: 'target',
-    value: 0,
-    at: wet.gain.calls.at(-1)!.at,
-    seconds: 0.02,
-  })
+  const { kind, value, seconds } = wet.gain.calls.at(-1)!
+  assert.deepEqual(
+    { kind, value, seconds },
+    { kind: 'target', value: 0, seconds: 0.02 },
+    'its fade',
+  )
   t.mock.timers.tick(100)
   assert.ok(!fed(), 'cut off the sends')
   assert.equal(wet.outputs.size, 0, 'let go')
