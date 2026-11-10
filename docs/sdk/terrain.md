@@ -93,7 +93,8 @@ the texels of the components it covers again.
 `surfaceAt(x, z)` (local metres) gives the quad under the point, the layer dominating it (most
 weight over its four samples, at least its `minimumWeight`; -1 none) and what it is made of: that
 layer's physical material, else its component's (`setComponentPhysicalMaterial`), else the
-terrain's (`physicalMaterial`); `null` off the terrain.
+terrain's (`physicalMaterial`); `null` off the terrain, over a hole and over an absent component,
+where a ray or a body meets nothing.
 
 ## Collision
 
