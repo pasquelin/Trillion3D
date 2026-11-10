@@ -134,10 +134,11 @@ export interface MeasuredWorldOptions extends SettingOptions {
   renderScale?: import('../frame/scale/renderScaleOption.ts').RenderScale
   /** The loop's frame cap, frames a second (`../frame/cadence.ts`); none by default. */
   maxFrameRate?: number
-  /** Reference mode (`../frame/reference/referenceMode.ts`): every approximation it names off, the frame
-   *  supersampled and `capture` resolved to the display; what a rendering technique is held to.
-   *  Off by default. */
-  reference?: boolean
+  /** Reference mode (`../frame/reference/referenceMode.ts`): every approximation it names off and
+   *  `capture` the mean of `factor²` whole frames of the view, each shifted to a cell of a grid over
+   *  the pixel; what a rendering technique is held to. `true` takes the defaults, an object asks
+   *  another `factor` or hold limit. Off by default. */
+  reference?: import('../frame/reference/referenceMode.ts').ReferenceOptions
   /** The world's effect chain, drawn after temporal antialiasing (`world.effects`). */
   effects?: import('../../../sdk-core/src/world/effect/chain.ts').EffectChain
   /** Lines and points drawn over the image, held by the world (`world.guides`). */

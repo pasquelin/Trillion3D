@@ -110,6 +110,11 @@ export function worldSettings(parts: WorldParts) {
     set renderScale(scale: RenderScale) {
       switches.renderScale = scale
     },
+    /** The reference mode the world draws in (`WorldOptions.reference`): the samples a pixel gets,
+     *  the approximations switched off and what the last capture drew; null outside it. */
+    get reference() {
+      return switches.reference
+    },
     /** The most frames a second the world draws, even while its scene moves
      *  (`WorldOptions.maxFrameRate`), from the next frame; Infinity, the display's rate. */
     get maxFrameRate(): number {

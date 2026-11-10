@@ -7,11 +7,11 @@ import type { WorldQualityOptions } from './quality.ts'
 import { EXPLORER_ONLY_OPTIONS } from '../../../../sdk-core/src/runtime/explorerSwitches.ts'
 
 /** The explorer's options a world hands every session it opens as the page gave them
- *  (`sessionOptions`): the texture copy's budget, the preloading, the stage profile and the
- *  diagnostics' detail, each as `MeasuredWorldOptions` documents it. */
+ *  (`sessionOptions`): the texture copy's budget, the preloading, the stage profile, the
+ *  diagnostics' detail and the reference mode, each as `MeasuredWorldOptions` documents it. */
 type SessionOptionsGiven = Pick<
   MeasuredWorldOptions,
-  'maxTextureUploadMsPerFrame' | 'preload' | 'stageProfile' | 'diagnosticDetail'
+  'maxTextureUploadMsPerFrame' | 'preload' | 'stageProfile' | 'diagnosticDetail' | 'reference'
 >
 
 /** What a page may set when it creates a world; saying nothing is the normal case. Beside the
