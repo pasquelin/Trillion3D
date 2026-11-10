@@ -101,3 +101,17 @@ test('a fade in starts silent, a fade out stops the sound once it ran out', asyn
   assert.equal(sound.playing, false)
   assert.equal(live(context, sound).length, 0)
 })
+
+test('a loop turned off while it plays goes on from where it stands to its end', async () => {
+  const sound = object.sound(seconds(2), { loop: true, attenuation: null })
+  const { context, start } = await playing(sound)
+  context.currentTime = start + 6.5
+  sound.loop = false
+  close(sound.time, 0.5, 'half a second into its fourth lap')
+  sound.paused = true
+  sound.paused = false
+  assert.equal(sound.playing, true, 'still playing')
+  const [resumed] = live(context, sound)
+  assert.deepEqual(resumed.started, [start + 6.5, 0.5])
+  assert.equal(resumed.loop, false)
+})

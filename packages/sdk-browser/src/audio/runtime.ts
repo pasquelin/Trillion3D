@@ -10,7 +10,7 @@ import { createTracer, type TracePoint } from './trace.ts'
 import { createEars, hear, readEars } from './hearing.ts'
 import { traceOcclusion } from './occlusion.ts'
 import { admitted, rankVoices } from './concurrency.ts'
-import { HOLD, Voice } from './voice.ts'
+import { HOLD, spatialOf, Voice } from './voice.ts'
 import { createClock } from './clock.ts'
 import { clamp } from '../../../math/src/scalar/reals.ts'
 
@@ -44,7 +44,6 @@ const DOPPLER_REST = 0.1
 const isSound = (node: Object3D): node is Sound => (node as Sound).isSound === true
 const isVolume = (node: Object3D): node is AudioVolume =>
   (node as AudioVolume).isAudioVolume === true
-const spatialOf = (sound: Sound) => !!sound.attenuation && sound.attenuation.spatialize !== false
 
 /**
  * ONE WORLD'S SOUND, made by its first sound: its mix, rooms and line-of-sight queries on the page's
@@ -150,31 +149,52 @@ export class WorldAudio {
     voice.sound._voice = null
   }
   /** Plays the start `sound` holds (`_start`): a voice made, heard, let in by its concurrency, its
-   *  fade begun, started at its offset with the holds its pause and the world's give it. */
+   *  fade begun, started at its offset. */
   play(sound: Sound) {
     const start = sound._start,
       buffer = sound.buffer as AudioBuffer | null
     sound._start = null
     this.bySound.get(sound)?.finish()
     if (!start || !buffer || !sound._player) return
+    const voice = this.voiceFor(sound, buffer, this.order++)
+    if (!admitted(this.voices, voice, this.context.currentTime)) return voice.finish()
+    voice.fader.begin(this.context.currentTime, start.fade, start.level)
+    this.launch(voice, start.offset)
+  }
+  /** `old` made again in place — a new buffer from its start, a sound placed or no longer where it
+   *  stood —: its slot kept, so no concurrency asked again, its fade carried on, the two crossing. */
+  private restart(old: Voice) {
+    const sound = old.sound,
+      buffer = sound.buffer as AudioBuffer | null
+    const offset = old.buffer === buffer ? old.time() : 0
+    old.finish()
+    if (!buffer) return
+    const voice = this.voiceFor(sound, buffer, old.order)
+    voice.fader.follow(old.fader, this.context.currentTime)
+    this.launch(voice, offset)
+  }
+  /** A voice made for `sound` and heard, the ended ones dropped before its concurrency reads them. */
+  private voiceFor(sound: Sound, buffer: AudioBuffer, order: number) {
     const outputs = {
       bus: this.mix.busOf(sound.soundClass),
       reverb: this.mix.reverb,
       hrtf: this.state.hrtf,
     }
-    const voice = new Voice(this.context, sound, buffer, this.order++, outputs, this.ended)
+    const voice = new Voice(this.context, sound, buffer, order, outputs, this.ended)
     this.glance()
     this.heardNow(voice)
     this.compact()
-    if (!admitted(this.voices, voice, this.context.currentTime)) return voice.finish()
+    return voice
+  }
+  /** `voice` filed as its sound's and started at `offset` with the holds its pause and the world's
+   *  give it; the voices ranked. */
+  private launch(voice: Voice, offset: number) {
+    const sound = voice.sound
     this.voices.push(voice)
     this.bySound.set(sound, voice)
     sound._voice = voice
-    voice.faderLevel = start.fade > 0 ? 0 : start.level
-    voice.fader.gain.value = voice.faderLevel
-    if (start.fade > 0) voice.fade(start.fade, start.level, false)
     const holds = (sound.paused ? HOLD.paused : 0) | this.worldHolds(sound)
-    voice.start(start.offset, this.rateOf(voice), holds)
+    voice.start(offset, this.rateOf(voice), holds)
     this.rank()
   }
   /** Every voice heard again now: the listener or the rooms changed outside a frame. */
@@ -203,8 +223,8 @@ export class WorldAudio {
       const voice = voices[k],
         sound = voice.sound
       const late =
-        voice.holds === HOLD.virtual && !sound.loop && voice.time() >= voice.buffer.duration
-      if (voice.stopAt <= now || late) {
+        voice.holds === HOLD.virtual && !voice.loop && voice.time() >= voice.buffer.duration
+      if (voice.fader.stopAt <= now || late) {
         voice.finish()
         changed = true
         continue
@@ -268,14 +288,17 @@ export class WorldAudio {
     if (!voice) return false
     voice.fade(seconds, level, stop)
     // A still world draws no frame to stop it: the page's clock does, once the audio clock is there.
-    if (stop) setTimeout(() => this.fadedOut(voice), seconds * 1000)
+    if (stop) setTimeout(() => this.fadedOut(sound), seconds * 1000)
     return true
   }
-  private fadedOut(voice: Voice) {
-    const left = voice.stopAt - this.context.currentTime
-    if (voice.ended || voice.stopAt === Infinity) return
+  /** The voice playing `sound` now — made again in place since, it may be another — stopped once
+   *  its fade out ran out. */
+  private fadedOut(sound: Sound) {
+    const voice = this.bySound.get(sound)
+    if (!voice || voice.fader.stopAt === Infinity) return
+    const left = voice.fader.stopAt - this.context.currentTime
     if (left <= 0) voice.finish()
-    else setTimeout(() => this.fadedOut(voice), left * 1000)
+    else setTimeout(() => this.fadedOut(sound), left * 1000)
   }
   /** A field a voice reads changed: its sound heard again; a new buffer, or a sound placed or no
    *  longer, started again where it stood. */
@@ -288,12 +311,9 @@ export class WorldAudio {
     const voice = isSound(node) ? this.bySound.get(node) : undefined
     if (!voice) return
     const sound = voice.sound
-    if (voice.buffer !== sound.buffer || spatialOf(sound) !== !!voice.panner) {
-      const offset = voice.buffer === sound.buffer ? voice.time() : 0
-      sound._start = { offset, fade: 0, level: voice.faderLevel }
-      return this.play(sound)
-    }
-    voice.relooped()
+    if (voice.buffer !== sound.buffer || spatialOf(sound) !== !!voice.panner)
+      return this.restart(voice)
+    voice.relooped(sound.loop)
     voice.route(this.mix.busOf(sound.soundClass))
     voice.hold(HOLD.paused, sound.paused)
     voice.hold(HOLD.world, this.worldHolds(sound) !== 0)

@@ -104,6 +104,11 @@ they stood a frame before; back at its own pitch once neither moves.
 
 A sound's time is kept on the audio clock — its offset into the buffer, moving at its rate while it
 plays —, never on the frames: a pause, a seek, a voice given back resume it on the sample it left.
+No stop, pause, steal or seek steps the wave: a source let go is eased out over a few milliseconds
+before it stops (the reference's stop fade of 512 frames), one started inside its buffer eased in, a
+seek crossing from the one to the other. A fade asked during another starts where that one stands;
+a sound whose buffer or placing changes is made again in place, keeping its group's slot and its
+fade, and a loop switched off goes on from where it stands to its end.
 `world.listener.paused` holds every sound of the world but the `ui` ones; `timeScale` paces them and
 their pitch (0.5: slow motion, an octave down); `time` is the world's sound clock, the audio
 hardware's seconds since the world's first sound, times `timeScale`, still while paused.
@@ -178,8 +183,8 @@ frame writes no parameter. Measured in Node on a fake context (`bench/perf/brows
 7 µs, every sound moved 45 µs, the listener moved 46 µs, the listener moved with every sound
 occluded and 8 traces a frame 45 to 49 µs — under 0.8 µs a sound heard again. A browser's audio
 parameters cost more to write than the fake's: the writes are made only where a value changed.
-The Web Audio graph is a source, three gains, a filter and a panner a playing sound, made at its
-start; a sound held (paused, or virtual past `maxVoices` or out of earshot) runs no source. A reverb
+The Web Audio graph is a source and its gain, three gains, a filter and a panner a playing sound,
+made at its start; a sound held (paused, or virtual past `maxVoices` or out of earshot) runs no source. A reverb
 is made the first time the listener stands in its volume, and cut off the sends once it faded out:
 the audio thread runs the reverb of the volume the listener stands in, and the one fading out.
 

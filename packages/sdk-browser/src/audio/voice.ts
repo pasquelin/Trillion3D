@@ -1,5 +1,6 @@
 import type { Sound } from '../../../sdk-core/src/world/object/sound.ts'
 import { FLAT_Q, MAX_FILTER } from './defaults.ts'
+import { Fader } from './fader.ts'
 
 /** Why a voice runs no source, one bit each: the sound's own pause, the world's, and the voices
  *  the world holds silent (out of `maxVoices`, or out of earshot). The first two stop its time,
@@ -9,6 +10,11 @@ const FROZEN = HOLD.paused | HOLD.world
 
 /** Seconds a value written each frame is eased over, so a frame's step is never heard. */
 export const GLIDE = 0.03
+/** The time constant a source's edges are eased over, and the seconds after which a source let go
+ *  is stopped: the reference's stop fade of 512 frames (`FMixerSource::Stop`), so no stop, steal,
+ *  hold or seek steps the wave. */
+export const EDGE = 0.003
+export const EDGE_END = 0.012
 
 /** A write smaller than this share of its value is not made: a still sound books nothing. */
 const UNCHANGED = 1e-4
@@ -22,6 +28,10 @@ function ease(param: AudioParam, was: number, value: number, now: number, second
   else param.setTargetAtTime(value, now, seconds)
 }
 
+/** Whether `sound` is placed round the listener: its attenuation asks it, the default. */
+export const spatialOf = (sound: Sound) =>
+  !!sound.attenuation && sound.attenuation.spatialize !== false
+
 /** Where a voice goes: the bus of its class and the world's reverb input, and whether it is placed
  *  by the head's response (`HRTF`) rather than by equal power. */
 export type VoiceOutputs = { bus: AudioNode; reverb: AudioNode; hrtf: boolean }
@@ -32,25 +42,26 @@ export type VoiceOutputs = { bus: AudioNode; reverb: AudioNode; hrtf: boolean }
  * round the listener where it is spatialized, into its class's bus; a send to the reverb. Its time
  * is kept on the audio clock — the offset into the buffer at `since`, moving at `rate` while a
  * source runs or it is held virtual — so a pause, a seek or a source given back resumes it on the
- * sample it left, and its source is made again for each run (a Web Audio source plays once).
+ * sample it left, and its source is made again for each run (a Web Audio source plays once),
+ * through a gain of its own that eases it in from inside the buffer and out when let go.
  */
 export class Voice {
-  readonly fader: GainNode
+  readonly fader: Fader
   readonly level: GainNode
   readonly filter: BiquadFilterNode
   readonly panner: PannerNode | null
   readonly send: GainNode
+  /** The source running and its edge's gain, while one runs. */
   private source: AudioBufferSourceNode | null = null
+  private edge: GainNode | null = null
   /** Seconds into the buffer at `since`, and the buffer seconds a second from then. */
   private offset = 0
   private since = 0
   private rate = 1
+  /** Whether it loops: its sound's, taken where its time stands (`relooped`). */ loop: boolean
   /** Why no source runs (`HOLD`), 0 while one does. */ holds = 0
   ended = false
   /** Its rank among the world's starts: the oldest is the lowest. */ readonly order: number
-  /** The fader's level it goes to, and the audio time a fade out stops it at. */
-  faderLevel = 1
-  stopAt = Infinity
   /** What the last hearing wrote: the level, cutoff, reverb share and place, and the metres to the
    *  listener and the loudness the concurrency and the voices' ranks read. */
   gain = NaN
@@ -91,7 +102,8 @@ export class Voice {
     this.buffer = buffer
     this.onEnded = onEnded
     this.order = order
-    this.fader = context.createGain()
+    this.loop = sound.loop
+    this.fader = new Fader(context)
     this.level = context.createGain()
     this.filter = context.createBiquadFilter()
     this.filter.type = 'lowpass'
@@ -99,9 +111,8 @@ export class Voice {
     this.filter.Q.value = FLAT_Q
     this.send = context.createGain()
     this.send.gain.value = 0
-    const spatial = !!sound.attenuation && sound.attenuation.spatialize !== false
-    this.panner = spatial ? context.createPanner() : null
-    this.fader.connect(this.level).connect(this.filter)
+    this.panner = spatialOf(sound) ? context.createPanner() : null
+    this.fader.node.connect(this.level).connect(this.filter)
     this.bus = out.bus
     if (this.panner) {
       // The panner only places the sound: its level is worked out here (`attenuation.ts`).
@@ -136,7 +147,7 @@ export class Voice {
   }
   private wrap(seconds: number) {
     const duration = this.buffer.duration
-    if (this.sound.loop && duration > 0) return seconds % duration
+    if (this.loop && duration > 0) return seconds % duration
     return Math.min(seconds, duration)
   }
   /** Its time now taken as its offset, from now on. */
@@ -152,27 +163,49 @@ export class Voice {
     this.holds = holds
     if (!holds) this.run()
   }
+  /** A source run from its offset, eased in from inside the buffer: no step out of silence. */
   private run() {
-    if (!this.sound.loop && this.offset >= this.buffer.duration) return this.finish()
-    const source = this.context.createBufferSource()
+    if (!this.loop && this.offset >= this.buffer.duration) return this.finish()
+    const now = this.now,
+      source = this.context.createBufferSource(),
+      edge = this.context.createGain()
     source.buffer = this.buffer
-    source.loop = this.sound.loop
+    source.loop = this.loop
     source.playbackRate.value = this.rate
-    source.connect(this.fader)
-    source.onended = () => {
-      if (source === this.source && !this.sound.loop) this.finish()
+    source.connect(edge).connect(this.fader.node)
+    if (this.offset > 0) {
+      edge.gain.value = 0
+      edge.gain.setTargetAtTime(1, now, EDGE)
     }
+    source.onended = () => this.ran(source, edge)
     this.source = source
-    this.since = this.now
-    source.start(this.now, this.offset)
+    this.edge = edge
+    this.since = now
+    source.start(now, this.offset)
   }
-  private halt() {
-    const source = this.source
-    this.source = null
-    if (!source) return
-    source.onended = null
-    source.stop()
+  /** `source` played to its buffer's end: the voice ends with it. */
+  private ran(source: AudioBufferSourceNode, edge: GainNode) {
+    if (source !== this.source) return
+    this.source = this.edge = null
     source.disconnect()
+    edge.disconnect()
+    this.finish()
+  }
+  /** Its source let go: eased out and stopped once silent, its nodes let go and `then` told once it
+   *  ended; `then` told now while none runs. */
+  private halt(then?: () => void) {
+    const source = this.source,
+      edge = this.edge
+    this.source = this.edge = null
+    if (!source || !edge) return then?.()
+    const now = this.now
+    edge.gain.setTargetAtTime(0, now, EDGE)
+    source.onended = () => {
+      source.disconnect()
+      edge.disconnect()
+      then?.()
+    }
+    source.stop(now + EDGE_END)
   }
   /** Holds it for `bit` (`HOLD`), or lets it go: a source stops or starts where its time stands. */
   hold(bit: number, on: boolean) {
@@ -191,11 +224,14 @@ export class Voice {
     this.rate = rate
     this.source?.playbackRate.setValueAtTime(rate, this.now)
   }
-  /** The loop switched: a running source follows from where it stands. */
-  relooped() {
-    if (this.source) this.source.loop = this.sound.loop
+  /** Its sound's loop switched: its time taken under the old one, a running source following. */
+  relooped(loop: boolean) {
+    if (loop === this.loop || this.ended) return
+    this.rebase()
+    this.loop = loop
+    if (this.source) this.source.loop = loop
   }
-  /** Jumps to `offset` seconds into the buffer: a running source starts again there. */
+  /** Jumps to `offset` seconds into the buffer: a running source crosses to a new one there. */
   seek(offset: number) {
     if (this.ended) return
     this.offset = this.wrap(offset)
@@ -205,26 +241,21 @@ export class Voice {
       this.run()
     }
   }
-  /** The fader brought to `level` over `seconds`, from where it stands; then stopped when asked. */
+  /** Its fader brought to `level` over `seconds` from where it stands; then stopped when asked. */
   fade(seconds: number, level: number, stop: boolean) {
-    const param = this.fader.gain,
-      now = this.now
-    param.cancelScheduledValues(now)
-    param.setValueAtTime(this.faderLevel, now)
-    if (seconds > 0) param.linearRampToValueAtTime(level, now + seconds)
-    else param.setValueAtTime(level, now)
-    this.faderLevel = level
-    this.stopAt = stop ? now + seconds : Infinity
+    this.fader.fade(this.now, seconds, level, stop)
   }
-  /** Stops it for good: its source and nodes let go, its end told. */
+  /** Stops it for good: its source eased out, its nodes let go once it ended, its end told now. */
   finish() {
     if (this.ended) return
     this.offset = this.time()
     this.ended = true
-    this.halt()
-    for (const node of [this.fader, this.level, this.filter, this.panner, this.send])
-      node?.disconnect()
+    this.halt(this.release)
     this.onEnded(this)
+  }
+  private readonly release = () => {
+    for (const node of [this.fader.node, this.level, this.filter, this.panner, this.send])
+      node?.disconnect()
   }
   /** Writes what it is heard as now — level, cutoff, reverb share, place round the listener —,
    *  each eased over its own seconds, each only where it changed. */
