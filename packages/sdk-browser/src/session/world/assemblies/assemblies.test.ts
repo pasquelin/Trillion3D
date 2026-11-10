@@ -10,8 +10,9 @@ import { assignOffsetSwitches } from '../../../../../sdk-core/src/world/object/o
 
 const [batch, mesh] = [fakeBatch, fakeMesh]
 
-/** A world of fake parts, a mocked clock and mocked timers: nothing waits for real. */
-const world = (t: TestContext) => {
+/** A world of fake parts, a mocked clock and mocked timers: nothing waits for real. The objects it
+ *  names one by one are `named`'s. */
+const world = (t: TestContext, named?: () => readonly Object3D[]) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   let clock = 0
   t.mock.method(performance, 'now', () => clock)
@@ -28,8 +29,9 @@ const world = (t: TestContext) => {
     writeOwner: () => void calls.writeOwner++,
     hold: () => {},
     release: () => {},
+    wake: () => void calls.wake++,
+    named,
   })
-  assemblies.wake = () => void calls.wake++
   return {
     assemblies,
     calls,
@@ -218,14 +220,14 @@ test('a disposed world asks no frame again', (t) => {
 })
 
 test('an object an outline names draws itself: its placements leave their group, and come back', (t) => {
-  const { assemblies, calls, seats } = world(t)
+  let named: Mesh[] = []
+  const { assemblies, calls, seats } = world(t, () => named)
   const placed = mesh(0, { traverse: (visit: (node: unknown) => void) => visit(placed) })
   const stone = batch()
   seats.set(placed, { batch: stone, row: 0 })
   assemblies.seated(placed, stone)
   assert.equal(calls.shown, 1)
-  let named: Mesh[] = [placed]
-  assemblies.named = () => named
+  named = [placed]
   assemblies.step(sourceResident)
   assert.equal(calls.shown, 1, 'outlined: it joins none')
   named = []

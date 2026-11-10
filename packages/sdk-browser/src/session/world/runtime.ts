@@ -2,6 +2,7 @@ import { createRequestLoop } from './requestLoop.ts'
 import { drawnFrom } from './drawnFrom.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { createWorldContents } from './contents.ts'
+import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import { createWorldLights } from './lights.ts'
 import { createWorldVolumes } from './volumes.ts'
 import { createWorldDecals } from './decals.ts'
@@ -31,7 +32,17 @@ import {
  *  background —; and opened again for a lost device or an option alone (`reopen.ts`). */
 export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   const { canvas, scene, camera } = inputs
-  const { contents, lights, volumes, decals, background } = worldServices(inputs)
+  const state = startingRuntimeState()
+  const invalidate = () => state.explorer?.invalidate()
+  // A cell quiet steps at the next frame; a merged one is seated by it.
+  const wake = (seat: boolean) => {
+    state.seatWanted ||= seat
+    invalidate()
+  }
+  const { contents, lights, volumes, decals, background } = worldServices(inputs, {
+    wake,
+    named: inputs.named,
+  })
   const placeCamera = followPageCamera(camera, canvas, inputs.viewport)
   const track = worldReopens(
     canvas,
@@ -39,8 +50,6 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     () => reopens.request(),
     () => inputs.options().pageCache?.pageCount ?? 0,
   )
-  const state = startingRuntimeState()
-  const invalidate = () => state.explorer?.invalidate()
   // A move by name through the session (#972), and the one the world offers its page.
   const moveNamed = namedMove(scene, contents, invalidate)
   const relight = () => ((state.lightsChanged = true), invalidate())
@@ -55,14 +64,8 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   }
   const reopens = createRequestLoop(worldOpening(parts))
   const apply = worldApply(parts, reopens)
-  // A cell quiet steps at the next frame; a merged one is seated by it.
-  contents.assemblies.wake = (seat) => {
-    state.seatWanted ||= seat
-    invalidate()
-  }
   const resolution = worldResolution(parts, reopens, apply)
   const schedule = () => parts.resolves.request()
-  if (inputs.named) contents.assemblies.named = inputs.named
   // A model destroyed is forgotten by the next reconcile, asked now.
   contents.watch.asked = schedule
   // A mesh whose resource was refined is read again, and seated on the refined pages.
@@ -87,10 +90,11 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   return Object.assign(runtimeHandle(parts, reopens, frame, relight), { drawnFrom: drawn })
 }
 
-/** The scene's contents, lights, volumes, decals and background, each fed by the one scene. */
-function worldServices(inputs: WorldRuntimeInputs) {
+/** The scene's contents, lights, volumes, decals and background, each fed by the one scene; its
+ *  assemblies ask the runtime by `hooks`. */
+function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
   const { scene } = inputs
-  const contents = createWorldContents(scene, inputs.diagnostic.notices, inputs.clock),
+  const contents = createWorldContents(scene, inputs.diagnostic.notices, inputs.clock, hooks),
     lights = createWorldLights(scene, () => inputs.modules.sky),
     volumes = createWorldVolumes(contents.volumes, (_mesh, error) =>
       noticeRefused(

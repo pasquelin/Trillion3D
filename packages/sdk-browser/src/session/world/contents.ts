@@ -13,6 +13,7 @@ import { watchPlacement, type LoadedModel } from './models/loadedModel.ts'
 import { createWorldMembers } from './members.ts'
 import { worldPlacedTargets } from './models/placedTargets.ts'
 import { createWorldAssemblies } from './assemblies/assemblies.ts'
+import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import { stepSpan } from './residentWait.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import {
@@ -36,23 +37,20 @@ type Resolved = { cut: Cut; entry: MaterialEntry } | null
  * take is said by name (`noticeRefused`): the scene never asks for an opening. A mesh given another
  * batch draws from the row it holds until its new one draws (`handOver`). Its cells merge once
  * quiet on `clock`, a world's on a fixed time step (`assemblies/assemblyState.ts`), else the wall
- * clock, which a hand-over waits on too.
+ * clock, which a hand-over waits on too; they ask the runtime's frames by `hooks`.
  */
-export function createWorldContents(scene: Object3D, notices: WorldNotices, clock?: () => number) {
-  const state = newContentsState(scene, notices, clock)
-  const { cuts, materials, poses, batches, members, stale } = state
+export function createWorldContents(
+  scene: Object3D,
+  notices: WorldNotices,
+  clock?: () => number,
+  hooks: AssemblyHooks = {},
+) {
+  const state = newContentsState(scene, notices, clock, hooks)
+  const { materials, members, stale } = state
   return {
-    cuts,
-    /** The static placements merged cell by cell (`assemblies/assemblies.ts`). */
-    assemblies: state.assemblies,
-    /** The models it lists, watched for their destroy (`createModelWatch`). */
-    watch: state.watch,
+    ...contentsTables(state),
+    ...contentsMaterials(state),
     moved: (node: Object3D) => moved(state, node),
-    /** Placements of an instanced mesh written or counted: rows written before the next frame. */
-    instances: poses.instances,
-    /** The row each seated mesh holds. */
-    seats: batches.seats,
-    poses,
     get seatEpoch() {
       return state.seatEpoch
     },
@@ -65,33 +63,13 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
       members.retype(mesh)
       stale.add(mesh)
     },
-    /** Only the values of the graph `mesh`'s material wears moved (`SceneLink.values`): written in
-     *  place into the entry it resolved to (`MaterialsTable.writeValues`), the mesh neither read
-     *  again nor seated. False where it must be read again (`stale`): a mesh of several materials,
-     *  a volume's or a decal's — no surface of theirs draws it —, or a material its entry cannot
-     *  take in place. */
-    writeValues: (mesh: Mesh) =>
-      !Array.isArray(mesh.material) &&
-      !members.volumes.has(mesh) &&
-      !members.decals.has(mesh) &&
-      materials.writeValues(mesh.material),
     /** Whether an entry was repainted since the last take (`repainted`). */
     get repaintPending() {
       return materials.repaintPending
     },
-    /** A material a placement of a model wears was set or written: read at the next seat. */
-    restyle: (model: LoadedModel) => state.dressing.restyle(model),
-    /** The meshes wearing a volume material: no surface of theirs is drawn. */
-    volumes: members.volumes,
-    /** The meshes wearing a decal material: no surface of theirs is drawn. */
-    decals: members.decals,
     get staleCount() {
       return stale.size
     },
-    /** The material entries repainted in place since the last call (`materials/materials.ts`). */
-    repainted: materials.takeRepainted,
-    /** Writes them into their surfaces, read again by the open session (`MaterialsTable.repaint`). */
-    repaint: materials.repaint,
     /** The world is gone: the surfaces and textures it built are given back. */
     dispose: () => (materials.dispose(), state.watch.dispose(), state.joins.dispose()),
     /** `parent`'s children changed: read at the next resolve. */
@@ -103,17 +81,62 @@ export function createWorldContents(scene: Object3D, notices: WorldNotices, cloc
       return joining(state)
     },
     plan: () => plan(state),
-    /** The models' graphs and their rows (`models/models.ts`). */
-    models: state.models,
-    /** The loaded models the scene holds now, nested ones included (`members.ts`). */
-    loaded: members.models,
     /** The revision of the scene's shape: it moves whenever a node, a loaded model among them,
      *  entered or left (`members.ts`, `shape`). */
     get shape() {
       return members.shape
     },
+  }
+}
+
+/** The tables a world's contents hold, which its runtime, its link and its session read. */
+function contentsTables(state: ContentsState) {
+  const { batches, members, poses } = state
+  return {
+    cuts: state.cuts,
+    /** The static placements merged cell by cell (`assemblies/assemblies.ts`). */
+    assemblies: state.assemblies,
+    /** The models it lists, watched for their destroy (`createModelWatch`). */
+    watch: state.watch,
+    /** Placements of an instanced mesh written or counted: rows written before the next frame. */
+    instances: poses.instances,
+    /** The row each seated mesh holds. */
+    seats: batches.seats,
+    poses,
+    /** The meshes wearing a volume material: no surface of theirs is drawn. */
+    volumes: members.volumes,
+    /** The meshes wearing a decal material: no surface of theirs is drawn. */
+    decals: members.decals,
+    /** The models' graphs and their rows (`models/models.ts`). */
+    models: state.models,
+    /** The loaded models the scene holds now, nested ones included (`members.ts`). */
+    loaded: members.models,
     /** What the world lends the engine of them (`PlacedTargets`). */
     placed: worldPlacedTargets(members),
+  }
+}
+
+/** How a world's contents take a material written in place: its values, a placement's dress, the
+ *  entries repainted. */
+function contentsMaterials(state: ContentsState) {
+  const { materials, members } = state
+  return {
+    /** Only the values of the graph `mesh`'s material wears moved (`SceneLink.values`): written in
+     *  place into the entry it resolved to (`MaterialsTable.writeValues`), the mesh neither read
+     *  again nor seated. False where it must be read again (`stale`): a mesh of several materials,
+     *  a volume's or a decal's — no surface of theirs draws it —, or a material its entry cannot
+     *  take in place. */
+    writeValues: (mesh: Mesh) =>
+      !Array.isArray(mesh.material) &&
+      !members.volumes.has(mesh) &&
+      !members.decals.has(mesh) &&
+      materials.writeValues(mesh.material),
+    /** A material a placement of a model wears was set or written: read at the next seat. */
+    restyle: (model: LoadedModel) => state.dressing.restyle(model),
+    /** The material entries repainted in place since the last call (`materials/materials.ts`). */
+    repainted: materials.takeRepainted,
+    /** Writes them into their surfaces, read again by the open session (`MaterialsTable.repaint`). */
+    repaint: materials.repaint,
   }
 }
 
@@ -173,11 +196,12 @@ function createModelWatch() {
 }
 
 /** The state of a world's contents: the cuts, materials, poses and ranks, and the batches, members
- *  and joins built over them. */
+ *  and joins built over them; its assemblies ask the runtime by `hooks`. */
 function newContentsState(
   scene: Object3D,
   notices: WorldNotices,
   clock: (() => number) | undefined,
+  hooks: AssemblyHooks,
 ): ContentsState {
   const cuts = createWorldCuts(notices, clock),
     materials = materialsTelling(notices),
@@ -208,6 +232,7 @@ function newContentsState(
       hold: (cut, held) => cuts.hold(cut, held),
       release: (cut) => cuts.release(cut),
       clock,
+      ...hooks,
     }),
     ...{ scene, notices, cuts, materials, poses, ranks },
     models: worldModels,
