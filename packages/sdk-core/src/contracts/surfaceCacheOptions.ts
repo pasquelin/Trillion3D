@@ -13,7 +13,11 @@ import {
   type SettingOptions,
   type SettingValues,
 } from './settingRules.ts'
-import { MAX_LIGHTS_PER_TILE } from '../lighting/surfaceCache/lightingMath.ts'
+
+/** The most lights a tile keeps: a tile's lights are counted in arrays of this size, and the setting is held to it
+ *  (`surfaceCacheDirectLightingMaxLightsPerTile`). Here beside the rule, so that the settings a world resolves read no
+ *  more of the lighting than this number (`../lighting/surfaceCache/lightingMath.ts`). */
+export const MAX_LIGHTS_PER_TILE = 32
 
 /** The cards the atlas keeps and the resolutions they are kept at. */
 const ATLAS_RULES = /* @__PURE__ */ (() =>

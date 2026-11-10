@@ -2,10 +2,8 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  lightsPerTile,
-  MAX_LIGHTS_PER_TILE,
-} from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
+import { lightsPerTile } from '../../../../../sdk-core/src/lighting/surfaceCache/lightingMath.ts'
+import { MAX_LIGHTS_PER_TILE } from '../../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { CONTEXT_ARGS, CONTEXT_AT, CONTEXT_HEADER_WORDS, contextLayout } from './layout.ts'
 import { shapeOf, sizesOf } from './params.ts'
 import { lightingSettings as settings } from './params.fixture.ts'

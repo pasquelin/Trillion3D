@@ -1,6 +1,9 @@
 import { ceilDiv, nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
+import {
+  MAX_LIGHTS_PER_TILE,
+  type SurfaceCacheSettings,
+} from '../../contracts/surfaceCacheOptions.ts'
 import { CARD_TILE_SIZE, PAGE_SIZE } from './cardResolution.ts'
 
 /**
@@ -62,9 +65,6 @@ export const updateTilesOf = (settings: SurfaceCacheSettings, side: number) => (
 /** The tiles an update that is made for `tiles` lights in an image: none while the cache is frozen. */
 export const litTiles = (settings: SurfaceCacheSettings, tiles: number) =>
   surfaceCacheFrozen(settings) ? 0 : tiles
-
-/** The most lights a tile keeps: a tile's lights are counted in arrays of this size, and the setting is held to it. */
-export const MAX_LIGHTS_PER_TILE = 32
 
 /** The lights a tile keeps: at most `n` raised to a power of two, held from 1 to `MAX_LIGHTS_PER_TILE`. */
 export const lightsPerTile = (n: number) => nextPow2(clamp(Math.round(n), 1, MAX_LIGHTS_PER_TILE))
