@@ -5,7 +5,10 @@ names below `root` (a loaded model: its tracks and morph weights); `mixer.clipAc
 `play()`, `stop()`, `seek(seconds)` (the pose now, playing or not, kept by a stopped action until a
 playing one writes over it), `weight`, `timeScale` and `blendMode`;
 `animation.weightsTrack(path, times, values)` holds all morph weights at each key;
-`animation.skeleton(bones, inverseBindMatrices?)` without matrices uses the current bind pose.
+`animation.skeleton(bones, inverseBindMatrices?, ranks?)` without matrices uses the current bind
+pose; `ranks` gives each bone's rank in its file (a glTF skin's `joints`), what a ragdoll's asset
+names it by when it names no bone ([Ragdolls](../PHYSICS.md#ragdolls)), each bone's rank in `bones`
+when left out.
 
 FBX clips are evaluated by ufbx, keys and span kept, curves subdivided to a chord error of 2.5e-7
 and Euler steps of 15 degrees at most, so whole turns survive. `IMPORT_UNSUPPORTED_ANIMATION`

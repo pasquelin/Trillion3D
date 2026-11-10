@@ -27,8 +27,17 @@ export class Skeleton {
   readonly boneInverses: Float64Array
   /** Each bone's sixteen numbers of `boneInverses`, in joint order, as views made once. */
   readonly inverses: readonly Float64Array[]
-  constructor(bones: Object3D[], boneInverses?: ArrayLike<number> | null) {
+  /** Each bone's rank in the file it was read from — a glTF skin's `joints`, a compiled model's
+   *  (`ModelBone.index`) —, in joint order: what a ragdoll's part names it by when it names no
+   *  bone (`RagdollPart.bone`). `null`: its rank in `bones`. */
+  readonly ranks: readonly number[] | null
+  constructor(
+    bones: Object3D[],
+    boneInverses?: ArrayLike<number> | null,
+    ranks?: ArrayLike<number> | null,
+  ) {
     this.bones = bones
+    this.ranks = ranks ? Array.from(ranks) : null
     this.boneInverses = new Float64Array(bones.length * 16)
     if (boneInverses) this.boneInverses.set(Array.from(boneInverses).slice(0, bones.length * 16))
     else

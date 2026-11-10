@@ -16,7 +16,7 @@ import {
 import { Color, type ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
-import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { lines } from '../../api/helperLines.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
@@ -41,9 +41,9 @@ export type RagdollLit = { selected: Lit; hovered: Lit }
  *  paints of each part. */
 type Built = { marks: Group[]; parts: PickedPart[] }
 
-/** The guides of `asset` on `model` into `group`: a mark a part holding its capsule, each joint's
- *  cone on its parent's mark, in `colours`. */
-function build(group: Group, model: LoadedModel, asset: RagdollAsset, colours: typeof COLOURS) {
+/** The guides of `asset` on `model` (its root) into `group`: a mark a part holding its capsule,
+ *  each joint's cone on its parent's mark, in `colours`. */
+function build(group: Group, model: Object3D, asset: RagdollAsset, colours: typeof COLOURS) {
   const { scale, rig } = rigOf({ model, asset })
   const count = asset.parts.length
   const words = rig.words(
@@ -127,7 +127,7 @@ export function fillRagdollHelper(
   lit: RagdollLit = { selected: null, hovered: null },
 ) {
   const model = 'parts' in target ? target.model : target
-  let asset = 'parts' in target ? target.asset : model.skeleton.ragdoll
+  let asset = 'parts' in target ? target.asset : target.skeleton.ragdoll
   if (!asset) return
   const colours = {
     capsule: given.capsule ?? COLOURS.capsule,

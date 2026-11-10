@@ -22,6 +22,7 @@ import type { RagdollHandle } from './ragdoll.ts'
 import { createMade, showParts, writeDrive, type Made } from './ragdollMade.ts'
 import { createRagdollPose } from './ragdollPose.ts'
 import { createRagdollRig } from './ragdollRig.ts'
+import { skeletonOf } from './ragdollSkeleton.ts'
 
 /** What a session hands its ragdolls. */
 export type RagdollParts = Pick<
@@ -30,18 +31,19 @@ export type RagdollParts = Pick<
 >
 type Ids = ReturnType<typeof createSimulatedIds<Made>>
 
-/** The model's world scale, the mean of its three. */
-function scaleOf(model: RagdollHandle['model']) {
-  const { x, y, z } = worldPoseOf(model).scale
+/** The root's world scale, the mean of its three. */
+function scaleOf(root: RagdollHandle['model']) {
+  const { x, y, z } = worldPoseOf(root).scale
   return (Math.abs(x) + Math.abs(y) + Math.abs(z)) / 3
 }
 
-/** The rig and pose of `r` on its model, at its scale now, its rest turned as its bones' top
- *  parent stands. */
+/** The rig and pose of `r` on its root's skeleton, at its scale now, its rest turned as its bones'
+ *  top parent stands. */
 export function rigOf(r: Pick<RagdollHandle, 'model' | 'asset'>) {
-  const scale = scaleOf(r.model)
-  const top = r.model.bone(r.asset.parts[0].bone)?.parent ?? r.model
-  const rig = createRagdollRig(r.model, r.asset, scale, worldPoseOf(top).quaternion)
+  const skeleton = skeletonOf(r.model),
+    scale = scaleOf(r.model)
+  const top = skeleton.node(r.asset.parts[0].bone)?.parent ?? r.model
+  const rig = createRagdollRig(skeleton, r.asset, scale, worldPoseOf(top).quaternion)
   return { scale, rig, pose: createRagdollPose(rig, r.model) }
 }
 
@@ -132,7 +134,7 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
 export function dropMade({ bodies }: RagdollParts, ids: Ids, made: Made) {
   for (const engine of made.engines) bodies.release(engine & BODY_INDEX)
   ids.release(made.id)
-  // A model destroyed has no bone to give back.
+  // A root destroyed has no bone to give back.
   if (made.ragdoll.model._alive) {
     made.pose.read()
     made.pose.restore()

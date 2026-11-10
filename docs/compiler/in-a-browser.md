@@ -67,9 +67,10 @@ it, which a `prepareInBrowser` of the same model handed it as `cache` does not c
 
 ## Fitting a ragdoll
 
-`ragdoll.refit(model, { source, ragdoll })` and `ragdoll.fitPart(model, bone, { source, asset })`
-fit a model's ragdoll in the page by the compile's own fit (`--fit-ragdoll`,
-[Ragdoll](ragdoll.md#fit-at-run-time)), with `listNodesInBrowser`'s options and run.
+`ragdoll.refit(root, { source, ragdoll })` and `ragdoll.fitPart(root, bone, { source, asset })`
+fit the ragdoll of a model, or of skinned meshes built from its file under `root`, in the page by
+the compile's own fit (`--fit-ragdoll`, [Ragdoll](ragdoll.md#fit-at-run-time)), with
+`listNodesInBrowser`'s options and run.
 
 ## Building the module
 

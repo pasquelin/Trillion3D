@@ -164,8 +164,8 @@ export class LoadedModel extends Object3D {
    * Its ragdoll — its compile's (`skeleton.ragdoll`), or `asset` —, simulated by the world's
    * physics while it is in a world whose physics runs: its mode, strengths and blends, hits,
    * falls and recoveries, its parts' frames (`Ragdoll`). Its code is fetched on the first call, a
-   * family of its own: hence the promise. Refused (`RangeError`) for a model that carries none and
-   * for an asset no ragdoll can be made of.
+   * family of its own: hence the promise. `ragdoll.make` on this model. Refused (`RangeError`) for
+   * a model that carries none and for an asset no ragdoll can be made of.
    * @example const body = await model.ragdoll(); body.mode = 'active'; body.hit(point, impulse)
    */
   ragdoll(asset?: RagdollAsset, options?: RagdollOptions): Promise<Ragdoll> {

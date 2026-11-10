@@ -4,12 +4,14 @@ import type { Bodied } from './bodied.ts'
 import type { CookedMadeBody, NodeMove } from '../cooked/cookedBodies.ts'
 import type { CookedMade } from '../soft/cookedSoft.ts'
 import { createSimulatedIds } from '../simulatedIds.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Model, Placed } from '../tiles/tilePlace.ts'
 
 /** Who holds a body slot: a page's mesh with the `physics` it was made with and the world `scale`
  *  it was made at, a dynamic one with the reach its tiles are loaded around (`reachOf`); a cooked
- *  tile of a model; a cooked soft body of one; a body one declares; or a part of its ragdoll
- *  (`../ragdoll/ragdollSession.ts`), which its contacts and the scene queries name the model by. */
+ *  tile of a model; a cooked soft body of one; a body one declares; or a part of a ragdoll
+ *  (`../ragdoll/ragdollSession.ts`), which its contacts and the scene queries name its root by — a
+ *  model, or any node holding skinned meshes. */
 export type SlotOwner =
   | {
       mesh: Bodied
@@ -20,7 +22,7 @@ export type SlotOwner =
   | { model: Model; tile: Placed }
   | { model: Model; soft: CookedMade }
   | { model: Model; body: CookedMadeBody }
-  | { model: Model; ragdoll: object }
+  | { model: Object3D; ragdoll: object }
 
 /**
  * The one owner of each body slot, read by engine id (`createSimulatedIds`), so the id of a slot's
@@ -62,7 +64,8 @@ export function createBodySlots(size: number) {
       const owner = of(id)
       return owner && 'mesh' in owner ? owner.mesh : null
     },
-    /** The model whose cooked tile or body an engine id names, or `null`. */
+    /** The model whose cooked tile or body an engine id names — a ragdoll's root for one of its
+     *  parts —, or `null`. */
     modelOf(id: number) {
       const owner = of(id)
       return owner && 'model' in owner ? owner.model : null

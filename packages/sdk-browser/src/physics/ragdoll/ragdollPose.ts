@@ -3,16 +3,15 @@
  * animation read from its bones' nodes — what a clip or the page wrote there, never what the
  * ragdoll drew itself —, its parts' targets in the world, and the drawn pose: each part's bone
  * between the animation and its body by the part's weight, in its parent's frame, its children
- * following as the animation poses them (Unreal's physics blend). The bones are its placement's
- * own nodes (`LoadedModel.bone`), written quietly and told to the world in one batch
- * (`SceneLink.posed`), which poses that placement with them as it does a clip's
- * (`writeModelNode`): the GPU skinning reads its bones as it reads an animation, another placement
- * of the same model left as it stands. No call allocates.
+ * following as the animation poses them (Unreal's physics blend). The bones are its skeleton's
+ * nodes (`RagdollSkeleton.node`) — a compiled model's placement's own, or the joints of skinned
+ * meshes —, written quietly and told to the world in one batch (`SceneLink.posed`), which poses
+ * them as it does a clip's (`writeModelNode`): the GPU skinning reads its bones as it reads an
+ * animation, another placement of the same model left as it stands. No call allocates.
  */
 import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { drawOver, type HeldUnder } from '../../../../sdk-core/src/world/animation/blend.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { poseQuietly } from '../nodePose.ts'
 import {
@@ -33,18 +32,18 @@ function takeScale(frame: Frame, s: ArrayLike<number>) {
   return same
 }
 
-/** What a pose keeps: its rig and model; the animation's locals and worlds and the drawn worlds,
+/** What a pose keeps: its rig and root; the animation's locals and worlds and the drawn worlds,
  *  by bone of the rig; what each part's bone was last left holding and its recovery snapshot, by
- *  part; the world of the bones' top parent (the model, or its file's root node under it) and a
+ *  part; the world of the bones' top parent (the root, or a node under it) and a
  *  scratch frame; the parts' bodies at the frame's time (`sim`), their targets, and the bones a
  *  draw wrote, told to the world at its end. */
-function createPoseState(rig: RagdollRig, model: LoadedModel) {
-  const bones = rig.chain.length,
+function createPoseState(rig: RagdollRig, root: Object3D) {
+  const bones = rig.nodes.length,
     parts = rig.partAt.length
   const own = createFrames(2)
   const sim = { position: new Float64Array(parts * 3), quaternion: new Float64Array(parts * 4) }
   return {
-    ...{ rig, model, top: rig.nodes[0].parent ?? model },
+    ...{ rig, root, top: rig.nodes[0].parent ?? root },
     anim: createFrames(bones),
     animWorld: createFrames(bones),
     drawWorld: createFrames(bones),
@@ -66,7 +65,7 @@ type PoseState = ReturnType<typeof createPoseState>
 
 /** Tells the world the bones a draw wrote. */
 function tell(st: PoseState) {
-  if (st.posed.length) st.model._link?.posed(st.posed)
+  if (st.posed.length) st.root._link?.posed(st.posed)
   st.posed.length = 0
 }
 
@@ -92,14 +91,14 @@ function readBone({ rig, anim, wrote, written }: PoseState, c: number) {
  *  read. */
 function readPose(st: PoseState) {
   const { rig, anim, animWorld, world } = st,
-    { chain, parentAt } = rig
+    { nodes, parentAt } = rig
   const now = worldPoseOf(st.top)
   let moved = !samePose(world, now.position, now.quaternion)
   if (moved) copyPose(world, now.position, now.quaternion)
   moved = !takeScale(world, now.scale.elements) || moved
-  for (let c = 0; c < chain.length; c++) moved = readBone(st, c) || moved
+  for (let c = 0; c < nodes.length; c++) moved = readBone(st, c) || moved
   if (moved)
-    for (let c = 0; c < chain.length; c++)
+    for (let c = 0; c < nodes.length; c++)
       compose(animWorld.at[c], parentAt[c] < 0 ? world : animWorld.at[parentAt[c]], anim.at[c])
   return moved
 }
@@ -144,8 +143,8 @@ function blendBone(
  *  (`sim`), or to its snapshot (`fromSnapshot`, a recovery), its children following. */
 function drawPose(st: PoseState, weights: Float32Array, fromSnapshot: boolean) {
   const { rig, anim, drawWorld, written, wrote, posed, world } = st,
-    { chain, parentAt, partOf, nodes } = rig
-  for (let c = 0; c < chain.length; c++) {
+    { parentAt, partOf, nodes } = rig
+  for (let c = 0; c < nodes.length; c++) {
     const parent = parentAt[c] < 0 ? world : drawWorld.at[parentAt[c]],
       k = partOf[c]
     const source =
@@ -195,9 +194,9 @@ function heldUnder(st: PoseState) {
   })
 }
 
-/** The pose of `rig` on `model` (`RagdollRig`): read, targeted and drawn each frame. */
-export function createRagdollPose(rig: RagdollRig, model: LoadedModel) {
-  const st = createPoseState(rig, model)
+/** The pose of `rig` on `root` (`RagdollRig`): read, targeted and drawn each frame. */
+export function createRagdollPose(rig: RagdollRig, root: Object3D) {
+  const st = createPoseState(rig, root)
   const { partAt } = rig,
     { animWorld, simAt, snapshot, written } = st,
     held = heldUnder(st)

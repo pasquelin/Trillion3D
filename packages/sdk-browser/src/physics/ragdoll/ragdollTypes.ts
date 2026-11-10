@@ -1,7 +1,7 @@
 /**
- * THE RAGDOLL OF A MODEL, as a page and the editor hold it (`model.ragdoll()`): types alone, its
- * code a family of its own fetched on first use (`ragdollCode.ts`), so a page with no ragdoll
- * downloads none of it.
+ * THE RAGDOLL OF A SKELETON, as a page and the editor hold it (`ragdoll.make()`, `model.ragdoll()`):
+ * types alone, its code a family of its own fetched on first use (`ragdollCode.ts`), so a page with
+ * no ragdoll downloads none of it.
  */
 import type { CollisionOptions } from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import type {
@@ -15,11 +15,10 @@ import type {
 import type { Clip } from '../../../../sdk-core/src/world/animation/clip.ts'
 import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
-import type { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 
 /** What a ragdoll tells (`Ragdoll.on`): a step taken to catch its balance (`'stumbled'`, once a
  *  stagger), its balance lost (`'lostBalance'`), a hand braced on the ground in its fall
@@ -109,7 +108,7 @@ export type RagdollGuides = Group & {
   hover(pick: Pick<RagdollPick, 'part' | 'kind'> | null): void
 }
 
-/** How a ragdoll is made (`model.ragdoll(asset, options)`). */
+/** How a ragdoll is made (`ragdoll.make(root, asset, options)`, `model.ragdoll(asset, options)`). */
 export interface RagdollOptions {
   /** What its parts are to the other bodies and the scene queries; the `Ragdoll` profile by
    *  default: the physics body channel, the pawn and the visibility channel ignored, as Unreal's
@@ -121,7 +120,7 @@ export interface RagdollOptions {
 export interface RagdollPartControl {
   /** Its rank in `ragdoll.parts` and the asset's. */
   readonly index: number
-  /** The rank of the bone it moves (`ModelBone.index`). */
+  /** The rank of the bone it moves (`ModelBone.index`, `Skeleton.ranks`). */
   readonly bone: number
   readonly role: RagdollRole
   readonly side: -1 | 0 | 1
@@ -142,14 +141,18 @@ export interface RagdollPartControl {
 }
 
 /**
- * A model's ragdoll: one capsule body a part (`RagdollAsset`), one swing-twist joint between a
- * part and its parent, in the world's physics while the model is in a world whose physics runs.
- * Its bones are posed through the model's own nodes, as a clip poses them: a clip keeps playing
- * under it, and what it draws is the clip's pose blended with the simulation, part by part.
+ * A skeleton's ragdoll: one capsule body a part (`RagdollAsset`), one swing-twist joint between a
+ * part and its parent, in the world's physics while its root is in a world whose physics runs.
+ * Its bones are posed through their own nodes, as a clip poses them: a clip keeps playing under
+ * it, and what it draws is the clip's pose blended with the simulation, part by part; every
+ * skinned mesh they bend follows on the GPU.
  */
 export interface Ragdoll {
-  readonly model: LoadedModel
-  /** The parts it is made of (`setAsset` swaps them). */
+  /** The node it was made on: a compiled model, or the root of skinned meshes
+   *  (`ragdoll.make`). Its contacts and the scene queries name it. */
+  readonly model: Object3D
+  /** The parts it is made of (`setAsset` swaps them), bound to its skeleton: each one's `bone` the
+   *  rank there of the bone it names (`boneName`), or the one it gave. */
   readonly asset: RagdollAsset
   /** `'animated'`: kinematic, its parts follow the animation and push what they meet; `'active'`:
    *  driven toward the animation by its muscles and its `hold`, it reacts to hits and still looks
@@ -209,7 +212,7 @@ export interface Ragdoll {
    *  edit, one call an undoable edit: its bodies and joints made again, each part on a bone a part
    *  moved before keeping that part's frame, strength and blend, a part on another bone hanging
    *  from the part above it as the animation holds it, and its mode, strength and hold kept.
-   *  Throws `RangeError` as `model.ragdoll` does, the ragdoll left as it was. */
+   *  Throws `RangeError` as `ragdoll.make` does, the ragdoll left as it was. */
   setAsset(asset: RagdollAsset): void
   /** Leaves the physics, its bones given back to the animation; it is never made again. */
   dispose(): void

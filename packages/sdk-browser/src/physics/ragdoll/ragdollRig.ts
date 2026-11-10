@@ -1,8 +1,8 @@
 /**
- * A ragdoll's rig on its model: the bones its parts' frames hang from — each part's bone and every
- * ancestor of it, parents first —, their scene nodes (`LoadedModel.bone`), the parts' frames at
- * rest, and the RAGDOLL words that make it (`ragdollLayout.ts`). Made once a ragdoll is made in a
- * world; nothing here runs per frame.
+ * A ragdoll's rig on its skeleton (`ragdollSkeleton.ts`): the bones its parts' frames hang from —
+ * each part's bone and every node above it, parents first —, their scene nodes, the parts' frames
+ * at rest, and the RAGDOLL words that make it (`ragdollLayout.ts`). Made once a ragdoll is made in
+ * a world; nothing here runs per frame.
  */
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import {
@@ -17,42 +17,8 @@ import {
   RAGDOLL_PART_WORDS,
   RAGDOLL_ROLE,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
-import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import type { ModelBone } from '../../session/world/models/modelSkeleton.ts'
-import { compose, createFrames, type Frame } from './ragdollFrames.ts'
-
-/** The bones of `asset`'s parts and of every ancestor of them, by rank, parents first. */
-function chainOf(asset: RagdollAsset, byRank: ReadonlyMap<number, ModelBone>) {
-  const depth = (rank: number) => {
-    let d = 0
-    for (let at = byRank.get(rank); at && at.parent >= 0; at = byRank.get(at.parent)) d++
-    return d
-  }
-  const held = new Set<number>()
-  for (const { bone } of asset.parts)
-    for (let rank = bone; rank >= 0 && !held.has(rank); rank = byRank.get(rank)?.parent ?? -1)
-      held.add(rank)
-  return [...held].sort((a, b) => depth(a) - depth(b) || a - b)
-}
-
-/** The frame of each bone of `chain` at rest in the model's frame, its scale kept. */
-function restFrames(chain: readonly number[], byRank: ReadonlyMap<number, ModelBone>) {
-  const frames = createFrames(chain.length + 1),
-    local = frames.at[chain.length]
-  chain.forEach((rank, c) => {
-    const bone = byRank.get(rank)!
-    local.p.set(bone.position)
-    local.q.set(bone.quaternion)
-    local.s.set(bone.scale)
-    const parent = chain.indexOf(bone.parent)
-    if (parent >= 0) return compose(frames.at[c], frames.at[parent], local)
-    frames.at[c].p.set(local.p)
-    frames.at[c].q.set(local.q)
-    frames.at[c].s.set(local.s)
-  })
-  return frames
-}
+import type { Frame } from './ragdollFrames.ts'
+import type { RagdollSkeleton } from './ragdollSkeleton.ts'
 
 /** Scratch of the joint frames: a vector and two turns. */
 const moved = new Float64Array(3),
@@ -128,24 +94,25 @@ function writePart(
 }
 
 /**
- * The rig of `asset` on `model`, its lengths at `scale` (the model's world scale at the make: the
- * asset is in metres for the model at scale 1), its frames at rest turned as the bones' top parent
+ * The rig of `asset` on `skeleton`, its lengths at `scale` (its root's world scale at the make: the
+ * asset is in metres for the root at scale 1), its frames at rest turned as the bones' top parent
  * stands now (`turn`, its world quaternion): its up is the world's, which a fall is measured along.
  */
 export function createRagdollRig(
-  model: LoadedModel,
+  skeleton: RagdollSkeleton,
   asset: RagdollAsset,
   scale: number,
   turn: ArrayLike<number>,
 ) {
-  const byRank = new Map(model.skeleton.bones.map((bone) => [bone.index, bone]))
-  const chain = chainOf(asset, byRank)
-  const partAt = Int32Array.from(asset.parts, ({ bone }) => chain.indexOf(bone))
-  const partOf = new Int32Array(chain.length).fill(-1)
+  const {
+    nodes,
+    parentAt,
+    at: partAt,
+    rest: frames,
+  } = skeleton.chain(asset.parts.map(({ bone }) => bone))
+  const partOf = new Int32Array(nodes.length).fill(-1)
   partAt.forEach((c, part) => (partOf[c] = part))
-  const rest = restFrames(chain, byRank)
-  // A part's frame at rest is its bone's without its scale, at the model's world scale, turned.
-  const frames = asset.parts.map((_, k) => rest.at[partAt[k]])
+  // A part's frame at rest is its bone's without its scale, at the root's world scale, turned.
   for (const { p, q } of frames) {
     rotateByQuaternion(moved, turn, p[0] * scale, p[1] * scale, p[2] * scale)
     p.set(moved)
@@ -153,14 +120,14 @@ export function createRagdollRig(
   }
   return {
     asset,
-    /** The bones parts hang from by rank, parents first; each one's parent among them (-1: the
-     *  model); each part's bone among them, and each one's part (-1: none). */
-    chain,
-    parentAt: Int32Array.from(chain, (rank) => chain.indexOf(byRank.get(rank)!.parent)),
+    /** Each bone's parent among the bones parts hang from, parents first (-1: the root); each
+     *  part's bone among them, and each one's part (-1: none). */
+    parentAt,
     partAt,
     partOf,
-    /** Each bone's scene node, as a page, a clip and the physics move it (`LoadedModel.bone`). */
-    nodes: chain.map((rank) => model.bone(rank)!) as Object3D[],
+    /** Each bone's scene node, as a page, a clip and the physics move it
+     *  (`RagdollSkeleton.node`). */
+    nodes,
     /** The RAGDOLL words of its parts (`RAGDOLL_PART_WORDS` each), their bodies in the slots of
      *  `engines`, each now at its frame of `now` (`PART_POSE_WORDS` a part, in the world). */
     words(engines: readonly number[], now: Float32Array) {
@@ -174,5 +141,5 @@ export function createRagdollRig(
   }
 }
 
-/** A ragdoll's rig on its model (`createRagdollRig`). */
+/** A ragdoll's rig on its skeleton (`createRagdollRig`). */
 export type RagdollRig = ReturnType<typeof createRagdollRig>
