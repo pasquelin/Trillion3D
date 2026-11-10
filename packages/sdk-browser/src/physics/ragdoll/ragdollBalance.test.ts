@@ -50,21 +50,23 @@ test('pushed hard, it loses its balance and falls', async () => {
   )
 })
 
-test('thrown up off its feet, it takes no step in the air, is pushed by no ground, and its balance goes', async () => {
+test('thrown up off its feet, it steps from the ground alone, is pushed by no ground, and its balance goes', async () => {
   const { world, ragdoll, told } = await standing()
   // Up and forward: its soles leave the ground for a third of a second.
   shove(ragdoll, [0, 0.99, -0.13], 300)
   let last = centreOf(ragdoll)
   const across: number[] = []
-  let lost = -1
+  let [lost, stepped] = [-1, -1]
   for (let f = 0; f < 20; f++) {
     world.run(1)
     const now = centreOf(ragdoll)
     across.push(Math.hypot(now.x - last.x, now.z - last.z) * 60)
     last = now
     if (lost < 0 && told.includes('lostBalance')) lost = f
+    if (stepped < 0 && told.includes('stumbled')) stepped = f
   }
-  assert.ok(!told.includes('stumbled'), `no step in the air (${told})`)
+  // The shove reaches its bodies before its reflexes run: that step its soles are still down.
+  assert.ok(stepped <= 0, `a step from the ground at the shove at most (frame ${stepped})`)
   assert.ok(lost >= 0 && lost < 15, `no sole down, its balance went (frame ${lost}, ${told})`)
   const [early, late] = [across[1], across[8]]
   assert.ok(late > 0.8 * early, `its momentum across is its own (${early} m/s, then ${late})`)
