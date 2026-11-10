@@ -22,7 +22,7 @@ import {
   type ClipPlane,
 } from '../../contracts/viewOptions.ts'
 import { NO_VIEW_SET, type ViewSet } from './viewSet.ts'
-import { resolveCameraPost, type CameraPostProcessSettings } from './postProcess.ts'
+import { resolveCameraPost, sameCameraPost, type CameraPostProcessSettings } from './postProcess.ts'
 
 const view = new Float64Array(4)
 /** `setViewTarget`'s offset, and the inverse of the rotation it turns it by. */
@@ -188,25 +188,29 @@ export class Camera extends Object3D {
   /** The post-process settings this camera's view takes over the world's (the reference's camera
    *  Post Process Settings): fields of the world's settings, each set where named, blended by
    *  `postProcessBlendWeight` (`CameraPostProcessSettings`); `null`, the default, sets none. Read, a
-   *  frozen copy of what was written, the fields left out or `null` dropped. A write is checked
-   *  whole, and redraws. @defaultValue null */
+   *  frozen copy of what was written, the fields left out or `null` dropped. A write of other
+   *  settings is checked whole — one refused throws naming its field, the camera keeping what it
+   *  held — and redraws; one of the settings it holds, by value, costs nothing and draws nothing.
+   *  @defaultValue null */
   get postProcessSettings(): Readonly<CameraPostProcessSettings> | null {
     return this._post
   }
   set postProcessSettings(settings: CameraPostProcessSettings | null) {
+    if (sameCameraPost(this._post, settings)) return
     this._post = resolveCameraPost(settings)
     this._link?.pose(this)
   }
   /** How much of its post-process settings the view takes (the reference's Post Process Blend
    *  Weight): a number is taken that share of the way from the world's to the camera's, the rest
-   *  wholly once above 0; 0 or less takes none, 1 or more the camera's whole. A write redraws.
-   *  @defaultValue 1 */
+   *  wholly once above 0; 0 or less takes none, 1 or more the camera's whole. A write of another
+   *  weight redraws; of the one it holds, nothing. @defaultValue 1 */
   get postProcessBlendWeight() {
     return this._postWeight
   }
   set postProcessBlendWeight(weight: number) {
     if (!Number.isFinite(weight))
       throw new TypeError(`postProcessBlendWeight: must be a finite number, got ${String(weight)}`)
+    if (weight === this._postWeight) return
     this._postWeight = weight
     this._link?.pose(this)
   }
