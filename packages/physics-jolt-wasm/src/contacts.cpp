@@ -79,6 +79,24 @@ void passThrough(const Body &a, const Body &b, ContactSettings &settings) {
     settings.mIsSensor = true;
 }
 
+/// Whether the body of engine id `part`, a part of a ragdoll whose reflexes run, is struck by
+/// `striking` (engine id `by`): a body that moves — dynamic or kinematic, not the static scene a
+/// fall lands on —, of no part of the same ragdoll. As Unreal's physical animation answers any
+/// impact, its reflexes answer that blow as they answer a hit (`noteRagdollHit`).
+bool struckPart(uint32_t part, uint32_t by, const Body &striking) {
+  const Slot &own = world().slots[part & INDEX_MASK], &other = world().slots[by & INDEX_MASK];
+  if (!own.part || striking.IsStatic() || (other.part && other.rig == own.rig)) return false;
+  return ragdollReacts(part & INDEX_MASK);
+}
+
+/// Keeps the blow `push` (N·s, world) body `by` gave ragdoll part `part`, noted once `Update` is
+/// done (`replayContacts`).
+void deferStrike(uint32_t part, uint32_t by, Vec3 push) {
+  ContactRecord record{ContactRecord::STRUCK, part, by, 0.0f, Float3(0, 0, 0), 0};
+  push.StoreFloat3(&record.push);
+  deferContact(record);
+}
+
 }  // namespace
 
 void Listener::OnContactPersisted(const Body &a, const Body &b, const ContactManifold &,
@@ -90,22 +108,29 @@ void Listener::OnContactAdded(const Body &a, const Body &b, const ContactManifol
                               ContactSettings &settings) {
   passThrough(a, b, settings);
   uint32_t ia = uint32_t(a.GetUserData()), ib = uint32_t(b.GetUserData());
-  if (!wantsEvents(ia) && !wantsEvents(ib)) return;
-  Vec3 point = Vec3(manifold.GetWorldSpaceContactPointOn1(0));
+  bool events = wantsEvents(ia) || wantsEvents(ib);
+  bool solid = !settings.mIsSensor, strikesA = solid && struckPart(ia, ib, b), strikesB = solid && struckPart(ib, ia, a);
+  if (!events && !strikesA && !strikesB) return;
   // Only a pair's first contact sends its impulse (`replayContacts`).
   // Estimated before the solver runs, at the pair's friction and restitution, bounced back past
   // the page's restitution speed, over the estimator's own iteration count.
   // A pair that passes through exerts none.
   float impulse = 0;
-  if (!settings.mIsSensor) {
+  if (solid) {
     CollisionEstimationResult estimate;
     EstimateCollisionResponse(a, b, manifold, estimate, settings.mCombinedFriction,
                               settings.mCombinedRestitution, world().restitutionSpeed);
     for (float lambda : estimate.mContactImpulse) impulse += lambda;
   }
-  Float3 at;
-  point.StoreFloat3(&at);
-  deferContact({ContactRecord::ADDED, ia, ib, impulse, at, 0});
+  if (events) {
+    Float3 at;
+    Vec3(manifold.GetWorldSpaceContactPointOn1(0)).StoreFloat3(&at);
+    deferContact({ContactRecord::ADDED, ia, ib, impulse, at, 0});
+  }
+  // The normal moves body 2 out of the contact: it takes the impulse along it, body 1 against it.
+  Vec3 push = manifold.mWorldSpaceNormal * impulse;
+  if (strikesA) deferStrike(ia, ib, -push);
+  if (strikesB) deferStrike(ib, ia, push);
 }
 
 ValidateResult Listener::OnContactValidate(const Body &a, const Body &b, RVec3Arg,
@@ -186,7 +211,8 @@ void replayContacts() {
   for (const ContactRecord &r : all) {
     if (r.kind == ContactRecord::ADDED) added(w, r);
     else if (r.kind == ContactRecord::REMOVED) removed(w, r);
-    else soft(w, r);
+    else if (r.kind == ContactRecord::SOFT) soft(w, r);
+    else noteRagdollHit(r.a & INDEX_MASK, Vec3(r.push), true);
   }
 }
 

@@ -27,6 +27,10 @@ constexpr float YIELD_SPEED = 2.0f;
 constexpr float YIELD_TIME = 0.4f, YIELD_MUSCLE = 0.8f;
 /// Seconds the arms guard the head after a hit on it.
 constexpr float HEAD_HIT_TIME = 0.8f;
+/// A body striking a part is a hit once its blow would move the part and those hanging from it
+/// this fast, m/s, a quarter of a full yield: below it, a touch — a foot set on a crate, a hand
+/// brushing a passing body.
+constexpr float STRIKE_SPEED = 0.25f * YIELD_SPEED;
 
 /// Whether role `b` follows role `a` along a limb or the spine: the part whose joint is `a`'s far
 /// end.
@@ -225,11 +229,15 @@ void setReflexes(Rig &rig, const uint32_t *w, uint32_t was) {
   if (!rig.controller || (was == RAGDOLL_ANIMATED && rig.mode != was)) resetReflexes(rig);
 }
 
-void noteRagdollHit(uint32_t index, Vec3 impulse) {
+bool ragdollReacts(uint32_t index) {
+  const Slot &slot = world().slots[index];
+  const Rig *rig = slot.part ? rigAt(slot.rig) : nullptr;
+  return rig && rig->controller;
+}
+
+void noteRagdollHit(uint32_t index, Vec3 impulse, bool struckByBody) {
   Rig *rig = rigAt(world().slots[index].rig);
   if (!rig || !rig->controller) return;
-  // Hit at rest, its reflexes answer in this very step (`reflexesAtRest`).
-  rig->redrive = true;
   Reflexes &r = rig->reflexes;
   int struck = 0;
   while (rig->parts[struck].slot != index) ++struck;
@@ -242,6 +250,9 @@ void noteRagdollHit(uint32_t index, Vec3 impulse) {
   float mass = 0;
   for (int i = struck; i < int(parts.size()); ++i)
     if (under(i)) mass += parts[i].mass;
+  if (struckByBody && impulse.Length() < mass * STRIKE_SPEED) return;
+  // Hit at rest, its reflexes answer in this very step (`reflexesAtRest`).
+  rig->redrive = true;
   float yield = r.stagger * std::min(1.0f, impulse.Length() / (mass * YIELD_SPEED));
   for (int i = struck; i < int(parts.size()); ++i)
     if (under(i)) parts[i].yield = std::max(parts[i].yield, yield);

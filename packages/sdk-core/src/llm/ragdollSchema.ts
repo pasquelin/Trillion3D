@@ -182,7 +182,7 @@ export const RAGDOLL_SCHEMA = {
     ),
     protectHead: reflex(
       'protectHead',
-      "Falling with the head's predicted impact first, or hit on the head: the hands go beside the head on its impact side, elbows out, and the chin drops toward the chest.",
+      "Falling with the head's predicted impact first, or hit on the head (a moving body striking it too): the hands go beside the head on its impact side, elbows out, and the chin drops toward the chest.",
     ),
     writhe: reflex(
       'writhe',
@@ -194,7 +194,7 @@ export const RAGDOLL_SCHEMA = {
     ),
     stagger: reflex(
       'stagger',
-      'A hit makes the part struck and those hanging from it yield — their muscle and hold let go by stagger × the hit over their weight at 2 m/s, fading over 0.4 s —, and the balance steps to catch the push: a small hit staggers, a hard one fells.',
+      'A hit makes the part struck and those hanging from it yield — their muscle and hold let go by stagger × the hit over their weight at 2 m/s, fading over 0.4 s —, and the balance steps to catch the push: a small hit staggers, a hard one fells. A moving body striking a part is a hit once its blow would move what it struck at 0.5 m/s.',
     ),
   },
   getUpClips: {

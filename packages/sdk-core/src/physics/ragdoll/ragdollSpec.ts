@@ -57,8 +57,8 @@ export const RAGDOLL_REFLEXES = {
   writhe: { default: 0.5, minimum: 0, maximum: 1 },
   /** At rest after a fall of its own, gets up: sooner the stronger. */
   getUp: { default: 1, minimum: 0, maximum: 1 },
-  /** A hit makes the part struck and those hanging from it yield, the balance stepping to catch
-   *  the push. */
+  /** A hit — `hit`, or a moving body striking a part — makes the part struck and those hanging
+   *  from it yield, the balance stepping to catch the push. */
   stagger: { default: 1, minimum: 0, maximum: 1 },
 } as const satisfies Record<string, Bounded>
 

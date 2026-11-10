@@ -21,13 +21,15 @@ bool wantsEvents(uint32_t engine);
 /// The engine id of a body a contact names, or `~0u` when that body was removed since.
 uint32_t live(const JPH::BodyID &id);
 /// What a contact callback saw during `Update`: a rigid pair's sub-shape contact added or removed,
-/// or a soft body's touch; `order` is the global order the callbacks ran in.
+/// a soft body's touch, or a ragdoll's part `a` struck by body `b`, `push` the impulse it took
+/// (N·s, world); `order` is the global order the callbacks ran in.
 struct ContactRecord {
-  enum Kind : uint32_t { ADDED, REMOVED, SOFT } kind;
+  enum Kind : uint32_t { ADDED, REMOVED, SOFT, STRUCK } kind;
   uint32_t a, b;
   float impulse;
   JPH::Float3 point;
   uint64_t order;
+  JPH::Float3 push = JPH::Float3(0, 0, 0);
 };
 /// Keeps `record` in the calling thread's own list, next in the global order: during `Update` the
 /// callbacks only read the pairs, and take no lock.

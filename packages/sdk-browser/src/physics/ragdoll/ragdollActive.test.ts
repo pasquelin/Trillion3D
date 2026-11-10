@@ -1,5 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sphere } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
 import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -34,4 +38,36 @@ test('an active ragdoll holds the animated pose, and recovers after a hit', asyn
   const back = maxOf(strays(ragdoll, targets))
   assert.ok(back < 0.02, `it is back in its animated pose (${back.toFixed(4)} m)`)
   assert.ok(!ragdoll.fallen, 'held, it never fell')
+})
+
+/** The nearest a hand of a standing active ragdoll of `protectHead` comes to its head, a second
+ *  from a 2 kg ball dropped from 1.2 m above it: on it half a second later, at some 5 m/s. */
+async function struck(protectHead: number) {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  world.run(2)
+  ragdoll.reflexes = { protectHead }
+  ragdoll.mode = 'active'
+  world.run(30)
+  const head = ragdoll.part('head')
+  const ball = new Mesh(sphere(0.08), new Material('meshStandard'))
+  ball.position.set(head.position.x, head.position.y + 1.2, head.position.z + 0.05)
+  ball.physics = { mass: 2 }
+  world.scene.add(ball)
+  const forearms = ragdoll.parts.filter(({ role }) => role === 'lowerArm')
+  let nearest = Infinity
+  for (let f = 0; f < 60; f++) {
+    world.run(1)
+    for (const { side, position, quaternion } of forearms) {
+      const hand = new Vector3(side * 0.25, 0, 0).applyQuaternion(quaternion).add(position)
+      nearest = Math.min(nearest, hand.distanceTo(head.position))
+    }
+  }
+  return nearest
+}
+
+test('a body striking its head lifts its arms beside it, as a hit there does', async () => {
+  const [bare, guarded] = [await struck(0), await struck(1)]
+  assert.ok(bare > 0.69, `unguarded, its hands stay out (${bare.toFixed(3)} m from the head)`)
+  assert.ok(guarded < bare - 0.08, `guarded, they come up (${guarded.toFixed(3)} m)`)
 })
