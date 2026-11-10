@@ -101,7 +101,6 @@ const aaDeclarations = (T: string, format: GPUTextureFormat, lumaForm: StorageFo
 @group(0) @binding(${SPATIAL_AA_BINDINGS.word}) var reprojected:texture_2d<u32>;
 @group(0) @binding(${SPATIAL_AA_BINDINGS.out}) var antiAliased:texture_storage_2d<${format},write>;
 @group(0) @binding(${SPATIAL_AA_BINDINGS.occluders}) var<storage,read_write> occluders:array<u32>;
-fn aaLoad(p:vec2i,offset:vec2i)->${T}{return ${T}(lumaOf(clampTexel(p+offset)));}
 /** The bilinear sample \`along\` texels from \`p\`, half a texel toward \`side\`: the mean of the texel
  *  there and its neighbour toward the side, each held to the drawn image. */
 fn aaBilinear(p:vec2i,along:vec2i,side:vec2i)->${T}{
@@ -143,28 +142,34 @@ const aaBrowse = (T: string) =>
 
 /**
  * @internal Read by `anti-alias-mask.gpu.ts`.
- * Whether the anti-aliaser browses render texel `p` (`aaAsked`): its history is rejected below a
- * quarter (`REJECTION_BITS` of the grid texel holding it, `analysisBitsAt`) or restarts — the
- * texel's own reprojection word says it restarts and it is not resurrected —, and aliasing is
- * visible there (`aaVisible`): the texel's own 3×3 LDR lumas, the luma of form `lumaForm`
- * (`lumaReadWgsl`), span more than the least contrast the anti-aliaser treats as an edge — read on
- * the render texels whatever the analysis grid's step, where the first two ask it. The program binds
- * the `luma`, the `rejection` and the reprojection word `reprojected`.
+ * Whether the anti-aliaser browses render texel `p`: its history is rejected below a quarter
+ * (`REJECTION_BITS` of the grid texel holding it, `analysisBitsAt`) or restarts — the texel's own
+ * reprojection word says it restarts and it is not resurrected — (`aaAsked`), and aliasing is
+ * visible there (`aaVisible`): the texel's own 3×3 LDR lumas (`aaLumas`, row by row from the upper
+ * left, each texel held to the drawn image), the luma of form `lumaForm` (`lumaReadWgsl`), span more
+ * than the least contrast the anti-aliaser treats as an edge — read on the render texels whatever
+ * the analysis grid's step, where the first asks it, and browsed by the kernel from the same nine.
+ * The program binds the `luma`, the `rejection` and the reprojection word `reprojected`.
  */
 export const aaAskedWgsl = (lumaForm: StorageForm) =>
   wgslBlock(
     `aaAskedWgsl(${lumaForm})`,
     [lumaReadWgsl(lumaForm), TILE_CLAMP_WGSL, REPROJECTED_FLAGS_WGSL, ANALYSIS_CELL_WGSL],
     `
-fn aaVisible(p:vec2i)->bool{
+fn aaLumas(p:vec2i)->array<f32,9>{
+ var lumas:array<f32,9>;
+ for(var k=0;k<9;k++){lumas[k]=lumaOf(clampTexel(p+vec2i(k%3-1,k/3-1)));}
+ return lumas;
+}
+fn aaVisible(lumas:array<f32,9>)->bool{
  var lo=1.0;var hi=0.0;
- for(var k=0;k<9;k++){let l=lumaOf(clampTexel(p+vec2i(k%3-1,k/3-1)));lo=min(lo,l);hi=max(hi,l);}
+ for(var k=0;k<9;k++){lo=min(lo,lumas[k]);hi=max(hi,lumas[k]);}
  return hi-lo>${SPATIAL_ANTI_ALIASER_MIN_LUMINANCE};
 }
 fn aaAsked(p:vec2i)->bool{
  let bits=analysisBitsAt(p);
  let reset=isRestarted(textureLoad(reprojected,p,0).r)&&(bits&${REJECTION_BITS.resurrected}u)==0u;
- return ((bits&${REJECTION_BITS.rejected}u)!=0u||reset)&&aaVisible(p);
+ return (bits&${REJECTION_BITS.rejected}u)!=0u||reset;
 }`,
   )
 
@@ -183,10 +188,13 @@ fn spatialAntiAliasing(@builtin(global_invocation_id) id:vec3u){
  occluders[index]=0u;
  if(view.radius.w!=0.0){occluders[u32(size.x)*u32(size.y)+index]=0u;}
  if(view.quality.y==0.0){return;}
- if(!aaAsked(p)){textureStore(antiAliased,p,vec4u(aaEncode(vec2f(0.0)),0u,0u,0u));return;}
- // The 3×3, each texel clamped to the rendered size (aaLoad).
- let c=aaLoad(p,vec2i(0,0));let n=aaLoad(p,vec2i(0,-1));let s=aaLoad(p,vec2i(0,1));let w=aaLoad(p,vec2i(-1,0));let e=aaLoad(p,vec2i(1,0));
- let nw=aaLoad(p,vec2i(-1,-1));let ne=aaLoad(p,vec2i(1,-1));let sw=aaLoad(p,vec2i(-1,1));let se=aaLoad(p,vec2i(1,1));
+ // The 3×3, each texel clamped to the rendered size, read once where the texel asks it (\`aaLumas\`).
+ let asked=aaAsked(p);
+ var lumas:array<f32,9>;
+ if(asked){lumas=aaLumas(p);}
+ if(!(asked&&aaVisible(lumas))){textureStore(antiAliased,p,vec4u(aaEncode(vec2f(0.0)),0u,0u,0u));return;}
+ let c=${T}(lumas[4]);let n=${T}(lumas[1]);let s=${T}(lumas[7]);let w=${T}(lumas[3]);let e=${T}(lumas[5]);
+ let nw=${T}(lumas[0]);let ne=${T}(lumas[2]);let sw=${T}(lumas[6]);let se=${T}(lumas[8]);
  let found=findBrowsing${S}(c,n,s,e,w,ne,nw,se,sw);
  let browse=found.browse;let noise=found.noise;let side=found.side;let edge=found.edge;
  let lumaDelta=abs(edge-c)*0.5;
@@ -218,9 +226,9 @@ ${aaBrowse(T)}
  * device grants it, else a buffer of packed bytes, a byte a texel (`lumaAt`); made at the render
  * targets' size, the image drawn in its top-left `view.render.xy`: every texel read is held to it,
  * as a filter's clamp to the edge holds it. The rejection's word and the reprojection's word per
- * render pixel where the level runs it; where the history is rejected or restarts, the 9 lumas of
- * the visibility test; where asked, the 9 of the browse, and where the contrast is worth it up to
- * twice the level's bilinear samples, each side's ending at its stop.
+ * render pixel where the level runs it; where the history is rejected or restarts, the 9 lumas the
+ * visibility test and the browse share, and where the contrast is worth it up to twice the level's
+ * bilinear samples, each side's ending at its stop.
  */
 export const spatialAntiAliasingShader = (
   format: GPUTextureFormat = 'rg8uint',
