@@ -48,6 +48,9 @@ type RequestRecords = {
   epoch: number
   keys: Int32Array
   count: number
+  /** Beside each key, the record that first noted it: the one it is started by, as the table
+   *  rebuilt from the whole cut each update kept it. */
+  records: PageRec[]
 }
 
 /** `unit`'s priority this walk, 0 for one it did not reach. */
@@ -65,11 +68,13 @@ function holdUnits(t: RequestRecords, units: number) {
   t.stamp = stamp
 }
 
-/** Streaming page `unit` joins the walk. */
-function addUnit(t: RequestRecords, s: Streaming, unit: number) {
+/** Streaming page `unit`, first noted by `rec`, joins the walk, at no priority yet. */
+function addUnit(t: RequestRecords, s: Streaming, unit: number, rec: PageRec) {
   if (unit >= t.stamp.length) holdUnits(t, Math.max(unit + 1, s.units.count))
   t.stamp[unit] = t.epoch
+  t.priority[unit] = 0
   t.keys = resized(t.keys, t.count + 1)
+  t.records[t.count] = rec
   t.keys[t.count++] = unit
 }
 
@@ -82,7 +87,7 @@ function noteRecord(t: RequestRecords, s: Streaming, rec: PageRec, asked: number
   if (s.covers(key)) return
   const unit = s.units.of(key),
     held = priorityIn(t, unit)
-  if (held === 0) addUnit(t, s, unit)
+  if (held === 0) addUnit(t, s, unit, rec)
   if (asked > held) t.priority[unit] = asked
 }
 
@@ -97,7 +102,7 @@ function liftUnit(t: RequestRecords, s: Streaming, unit: number, asked: number) 
   for (const parent of s.parents(unit)) {
     const held = priorityIn(t, parent)
     if (above <= held || t.stamp[parent] === lifting || !liftsTo(s, parent)) continue
-    if (held === 0) addUnit(t, s, parent)
+    if (held === 0) addUnit(t, s, parent, s.units.records(parent).find(hasPage)!)
     t.priority[parent] = above
     liftUnit(t, s, parent, above)
   }
@@ -113,13 +118,14 @@ function createRequestTable(s: Streaming) {
     epoch: 2,
     keys: new Int32Array(64),
     count: 0,
+    records: [],
   }
   const note = (rec: PageRec, asked: number) => noteRecord(t, s, rec, asked)
   return joined({
     /** A new walk: nothing noted — the stamps of the last name another epoch. Wrapped, every
      *  stamp is cleared once. */
     clear() {
-      t.count = 0
+      t.count = t.records.length = 0
       t.epoch += 2
       if (t.epoch <= EPOCH_MAX) return
       t.stamp.fill(0)
@@ -134,12 +140,16 @@ function createRequestTable(s: Streaming) {
       const noted = t.count
       for (let at = 0; at < noted; at++) liftUnit(t, s, t.keys[at], t.priority[t.keys[at]])
     },
+    get keys() {
+      return t.keys
+    },
     get count() {
       return t.count
     },
+    recordAt: (at: number) => t.records[at],
     priorityOf: (unit: number) => priorityIn(t, unit),
     get byteLength() {
-      return byteLengths(t.priority, t.stamp, t.keys)
+      return byteLengths(t.priority, t.stamp, t.keys) + t.records.length * 8
     },
   })
 }
@@ -203,7 +213,7 @@ type RequestCounters = { walkedRequests: number; walkedUnits: number }
 
 type RequestOptions = Streaming &
   Omit<KeptOptions, 'closure'> &
-  Omit<ReachOptions, 'recordOf'> & {
+  Omit<ReachOptions, 'recordOf' | 'holds'> & {
     packedPages: PageList
     /** A counted closure of the requests' own: never the publication's. */
     closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes' | 'closeOver'>
@@ -214,11 +224,12 @@ type RequestOptions = Streaming &
  *  capture's first — and what the last update walked. */
 function requestsState(options: RequestOptions) {
   const { recordOf } = createPageCatalogue(options.packedPages)
+  const kept = createRequestedUnits(options)
   return {
     options,
     recordOf,
-    kept: createRequestedUnits(options),
-    reach: createRequestReach({ ...options, recordOf }),
+    kept,
+    reach: createRequestReach({ ...options, recordOf, holds: kept.holds }),
     table: createRequestTable(options),
     prefetches: [] as Prefetch[],
     asking: [] as (readonly number[])[],
@@ -261,17 +272,7 @@ function askPrefetch(r: Requests, pages: readonly number[], updates: number, pri
   return ask as { readonly left: number }
 }
 
-/** The record of streaming page `unit` a request asked, else its first with a page: the one it is
- *  started by. */
-function recordOfUnit(r: Requests, unit: number) {
-  const { units } = r.options,
-    keys = units.keys(unit),
-    records = units.records(unit)
-  for (let i = 0; i < keys.length; i++) if (r.kept.holds(keys[i])) return records[i]
-  return records.find(hasPage)!
-}
-
-/** Bytes of the requests' tables: 16 a streaming page, then bounded by the requests, what they close
+/** Bytes of the requests' tables: 14 a streaming page, then bounded by the requests, what they close
  *  over and the prefetches asking. */
 function requestBytes(r: Requests) {
   let bytes = r.table.byteLength + r.kept.byteLength + r.reach.byteLength
@@ -324,8 +325,6 @@ export function createPageRequests(options: RequestOptions) {
     get keys() {
       return kept.keys
     },
-    /** The record streaming page `keys[at]` is started by: one a request asked. */
-    recordAt: (at: number) => recordOfUnit(r, kept.keys[at]),
     /** Unique streaming pages requested, the root cover apart. */
     get count() {
       return kept.count
@@ -334,6 +333,19 @@ export function createPageRequests(options: RequestOptions) {
     requested: kept.requested,
     /** `unit`'s priority this update, once `prioritize` ranked it; 0 for one it did not. */
     priorityOf: r.table.priorityOf,
+    /** The streaming pages the last `prioritize` noted, in the order first noted — every missing
+     *  requested one among them —: read up to `rankedCount`, the order the starts break ties of
+     *  priority by. */
+    get rankedKeys() {
+      return r.table.keys
+    },
+    get rankedCount() {
+      return r.table.count
+    },
+    /** The record that first noted `rankedKeys[at]`, the one it is started by: the same as the
+     *  table rebuilt from the whole cut, since every request noting a ranked page is walked, in
+     *  order. */
+    recordAt: r.table.recordAt,
     /** The streaming pages this update stopped requesting, `leftCount` of them. */
     get left() {
       return kept.left

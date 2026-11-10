@@ -95,7 +95,7 @@ function streamedMoves(s: Streamed) {
     },
     /** `key`'s page landed: resident, where the order holds it. */
     landed: (key: number) => void s.started.set(key, 0),
-    /** `key` used by this update: at the order's end. */
+    /** `key` no longer requested: at the order's end, the last used (`./queue.ts`). */
     touch(key: number) {
       unlink(s, key)
       append(s, key)
@@ -139,7 +139,8 @@ function streamedMoves(s: Streamed) {
  * that one stays.
  *
  * A streaming page joins the order's end when the streaming starts it (`start`), and moves to the
- * end again each update a request names it (`touch`); it leaves the order when its slot is promised
+ * end again when an update stops requesting it (`touch`) — a requested one is never a victim, so
+ * where it stands while requested does not matter —; it leaves the order when its slot is promised
  * to one started — the victim, drawn until that one is written over it — or when it leaves the
  * pool another way (`drop`). A victim whose taker never came goes back to the order's head
  * (`restore`). Every move is O(1): each listed key's neighbours are held in two sparse maps, sized

@@ -21,6 +21,9 @@ export type KeptOptions = {
   /** True for a key of the root cover; its holders per key (`./sets.ts`, `bootstrapKey`). */
   covers: (key: number) => boolean
   coverHolders: Uint8Array
+  /** The catalogue's keys: a source added files its pages, and a streaming page's parents may
+   *  follow (`./queueHold.ts`, `createUnitParents`). */
+  keyCount: () => number
   /** Calls `follow` with each key that joins (`on`) or leaves the root cover from now on. */
   followCover: (follow: (key: number, on: boolean) => void) => void
   closure: Pick<GroupClosure, 'apply' | 'delta' | 'hostBytes'>
@@ -35,14 +38,15 @@ type Kept = {
   asked: ReturnType<typeof createCutDelta>
   /** The keys of the pages the closure holds, counted by holder, the cover's out of `members`. */
   pageKeys: ReturnType<typeof createKeyUnion>
-  /** Per streaming page: its keys the closure holds, the cover's apart. */
-  held: Int32Array
+  /** Per streaming page: its keys the closure holds, the cover's apart — 2 bytes, a streaming page
+   *  holding 128 KiB at most. */
+  held: Uint16Array
   /** The streaming pages whose `held` rose from 0 since the requests were last walked. */
   joined: ReturnType<typeof createDenseKeySet>
   /** Whether a streaming page's `held` crossed 0, or the cover moved, since the last walk. */
   moved: boolean
-  /** The update each streaming page was last requested in (`epoch`). */
-  stamp: Uint32Array
+  /** The walk each streaming page was last requested in (`epoch`), 2 bytes, cleared as it wraps. */
+  stamp: Uint16Array
   epoch: number
   /** The streaming pages requested, each once, and the previous update's (`walkRequested`). */
   requested: Int32Array
@@ -58,8 +62,8 @@ type Kept = {
 /** `held` and `stamp` grown to `units` streaming pages: a source added numbers its own behind. */
 function holdUnits(k: Kept, units: number) {
   if (k.held.length >= units) return
-  const held = new Int32Array(units),
-    stamp = new Uint32Array(units)
+  const held = new Uint16Array(units),
+    stamp = new Uint16Array(units)
   held.set(k.held)
   stamp.set(k.stamp)
   k.held = held
@@ -128,7 +132,7 @@ function walkRequested(k: Kept) {
   k.before = before
   k.count = 0
   holdUnits(k, k.o.units.count)
-  if (++k.epoch > 0xfffffffe) {
+  if (++k.epoch > 0xffff) {
     k.stamp.fill(0)
     k.epoch = 1
   }
@@ -157,10 +161,10 @@ function keptState(o: KeptOptions) {
       onListed: (key) => countKey(k, key, 1),
       onUnlisted: (key) => countKey(k, key, -1),
     }),
-    held: new Int32Array(0),
+    held: new Uint16Array(0),
     joined: createDenseKeySet(),
     moved: false,
-    stamp: new Uint32Array(0),
+    stamp: new Uint16Array(0),
     epoch: 1,
     requested: new Int32Array(64),
     count: 0,
@@ -193,7 +197,7 @@ export function createRequestedUnits(o: KeptOptions) {
     k.pageKeys.cover(key, on)
     k.moved = true
   })
-  let units = 0
+  let keys = 0
   return {
     /** The pages the readbacks' requests `lists` and the prefetches `asking` name this update:
      *  the requested streaming pages follow. */
@@ -206,8 +210,9 @@ export function createRequestedUnits(o: KeptOptions) {
         followClosure(k)
       }
       k.leftCount = 0
-      if (k.moved || units !== o.units.count) walkRequested(k)
-      units = o.units.count
+      // A key filed since may give a streaming page another parent: walked again.
+      if (k.moved || keys !== o.keyCount()) walkRequested(k)
+      keys = o.keyCount()
     },
     /** The streaming pages requested, in the walk's order: read up to `count`. */
     get keys() {
