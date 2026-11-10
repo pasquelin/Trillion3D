@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // The page's `animation` and `camera`: the core's members as they were, and the sequence, the curve
 // and the cine camera, fetched with the cinematics family on first use.
-import { animation, camera } from './cinematicsFamily.ts'
+import { camera } from './cinematicsFamily.ts'
+import { animation } from './animationFamily.ts'
 import { animation as clips } from '../../../sdk-core/src/world/animation/family.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import { families } from '../session/host/families.ts'

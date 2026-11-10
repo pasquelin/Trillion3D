@@ -4,9 +4,12 @@ import assert from 'node:assert/strict'
 // track's clip time is posed by the mixer in the same frame, on the world's fixed step too.
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
+import { installRich } from '../../../../../sdk-core/src/world/animation/mixerRich.ts'
 import { createSequence } from '../../../../../sdk-core/src/world/sequence/sequenceTracks.ts'
-import type { SequenceMixer } from '../../../../../sdk-core/src/world/sequence/sequenceTypes.ts'
 import { createWorldFrames } from './frames.ts'
+
+// The update of the mixers' layers — the track's is one —, as the graph's family installs it.
+installRich()
 
 test('a frame moves the sequences under its scene by its step, before the clips pose', (t) => {
   t.mock.method(performance, 'now', () => 1000)
@@ -18,8 +21,7 @@ test('a frame moves the sequences under its scene by its step, before the clips 
   const slide = animation.clip('slide', 4, [
     animation.numberTrack('arm.position.x', [0, 4], [0, 40]),
   ])
-  // The mixer of the engine today, one action a clip: the track's layer is an extra field it keeps.
-  const mixer = animation.createMixer(scene) as unknown as SequenceMixer
+  const mixer = animation.createMixer(scene)
   const sequence = createSequence(scene, {
     end: 4,
     tracks: [{ kind: 'animation', mixer, sections: [{ clip: slide, start: 0, end: 4 }] }],

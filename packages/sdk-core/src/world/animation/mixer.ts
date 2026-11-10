@@ -1,79 +1,98 @@
 // Plays clips on the nodes under a root: what a world's loop advances each frame while an action
 // plays. It reads what a clip is from `./clip.ts` rather than from the folder's barrel, so nothing
-// has to reach back through one.
+// has to reach back through one. A mixer whose playing actions ask only a weighted blend keeps the
+// update it always had; one that asks a layer, a mask, root motion, a listener, a fade or a driver
+// takes the update of `mixerRich.ts`, which the CDN core does not hold: what asks it are plain
+// fields, read by each update, and its family's module installs it once it arrived
+// (`richUpdate`), the world's frame waiting for it as for any family. A mixer whose clocks stand
+// still asks no frame: a write of an action's time, weight or speed asks one, as a node's move does.
 import type { Object3D } from '../object/object3d.ts'
-import { Blends, type Blend } from './blend.ts'
+import { Blends } from './blend.ts'
 import { clipTimeOf, trackWidth, type Clip, type Track, type TrackBinding } from './clip.ts'
 import { difference, sample } from './sample.ts'
 import { HELD, UNRECORDED, WRITE, holdFrame, holdWalk, holdWritten } from './mixerHold.ts'
 import { advanceBankClocks } from './bankClock.ts'
 import { hangsUnder } from '../object/hangsUnder.ts'
+import { aloneOf, boundFor, boundOf, slotOf, writesOf } from './actionSlots.ts'
+import { Vector3 } from '../math/vector3.ts'
+import { Quaternion } from '../math/quaternion.ts'
 
 /** Every mixer with an action playing: what a world's loop advances each frame. */
 const playing = new Set<Mixer>()
 /** The mixers `advanceMixers` walks this frame, copied first: an update may stop its own mixer. */
 const advancing: Mixer[] = []
 
-/** A track of an action bound once: what it writes, the blend of that property, and whether the
- *  property is a node's pose value its samples fill whole (`Blend.pose`). */
-type Slot = { track: Track; binding: TrackBinding; blend: Blend; pose: boolean }
-/** An action's slots, by the track's place in its clip, read by an update with no lookup;
- *  `alone` once known: whether every track is bound and no two write one property. */
-type Bound = {
-  slots: (Slot | undefined)[]
-  alone?: boolean
-  writes?: Writes
-}
-
-/** A node's position or scale, or its quaternion: what a pose track sets, number by number. */
-type PoseValue = { set(x: number, y: number, z: number, w?: number): unknown }
-
-/** How each track of a lone action writes its property, in flat arrays read in track order:
- *  through its blend (`Blend.writeAlone`), or straight into the node's pose value (`values`). */
-type Writes = {
-  widths: Uint8Array
-  values: (PoseValue | undefined)[]
-  blends: Blend[]
-}
-
-/** The flat write arrays of `slots`, every one bound. */
-function writesOf(slots: (Slot | undefined)[], n: number): Writes {
-  const writes: Writes = { widths: new Uint8Array(n), values: [], blends: [] }
-  for (let t = 0; t < n; t++) {
-    const { binding, blend, pose } = slots[t]!
-    writes.widths[t] = binding.value.length
-    writes.values.push(pose ? (binding.owner[binding.field] as PoseValue) : undefined)
-    writes.blends.push(blend)
-  }
-  return writes
-}
-const boundOf = new WeakMap<Action, Bound>()
-
 /** `Mixer.update`'s step with its mode: `seeking` writes the true pose whatever the view. */
 let stepMixer: (mixer: Mixer, seconds: number, seeking: boolean) => boolean
 
-/** Advances `action` by `seconds`; a `'once'` action past its end stops, sampled one last time. */
-function advance(action: Action, seconds: number) {
-  action.time += seconds * action.timeScale
-  if (action.loop === 'once' && action.time >= action.clip.duration) action.playingNow = false
+/** The update of a mixer that asks more than a weighted blend (`mixerRich.ts`), `seconds` long:
+ *  whether a clock, a fade or a driver still moves. A mixer it leaves with nothing playing and no
+ *  driver leaves the world's loop by its next update, a plain one. */
+export type RichWrite = (
+  mixer: Mixer,
+  actions: ReadonlySet<Action>,
+  blends: Blends,
+  seconds: number,
+  seeking: boolean,
+) => boolean
+
+/** That update and its arrival: `write`, installed by its module (`mixerRich.ts`), `null` until
+ *  then; `fetch`, what fetches that module — the page's family loader (`animationFamily.ts`);
+ *  `asked`, whether a call or an update will need it: the world's next frame waits for its
+ *  family (`frameFamilies.ts`), whose module installs it. */
+export const richUpdate: {
+  write: RichWrite | null
+  fetch: (() => void) | null
+  asked: boolean
+} = { write: null, fetch: null, asked: false }
+
+/** A call or an update will need that update: its module is fetched now, the next frame waits
+ *  for it. */
+function askRich() {
+  if (richUpdate.write || richUpdate.asked) return
+  richUpdate.asked = true
+  richUpdate.fetch?.()
 }
 
-/** Whether `bound`'s slots hold every track of `tracks`, each on a property of its own. */
-function aloneOf(bound: Bound, tracks: readonly Track[]) {
-  if (!allBound(bound, tracks)) return false
-  const { slots } = bound
-  if (bound.alone === undefined) {
-    const blends = new Set<Blend>()
-    for (let t = 0; t < tracks.length; t++) blends.add(slots[t]!.blend)
-    bound.alone = blends.size === tracks.length
+/** Whether `action`, playing, asks more of its mixer than a weighted blend: a layer, a mask, root
+ *  motion, a listener, a fade (its rate, `NaN` or infinite for one of no time) or a blend out. */
+const asksRich = (action: Action) =>
+  action.layer ||
+  action.bones ||
+  action.trackWeights ||
+  action.rootMotion ||
+  action.onEvent ||
+  action.onLoop ||
+  action.onFinished ||
+  action._fadeRate !== 0 ||
+  action._blendOut >= 0
+
+/** Moves `action`'s fade by `seconds`, up to 1 or down to 0 by the sign of its rate; once it is
+ *  there — at once for a rate of no time, infinite, or `NaN`, which stays where it stands —, it
+ *  ends: an action faded out stops (`onFinished`). What the rich update does each update, and a
+ *  mixer while that update is on its way: a fade's reads and its end stay true. */
+export function stepFade(action: Action, seconds: number) {
+  const rate = action._fadeRate,
+    fade = action._fade + rate * seconds,
+    to = rate > 0 ? 1 : rate < 0 ? 0 : action._fade
+  if (rate > 0 ? fade < to : fade > to) {
+    action._fade = fade
+    return
   }
-  return bound.alone
+  action._fade = to
+  action._fadeRate = 0
+  if (action._fade !== 0) return
+  action.stop()
+  action.onFinished?.(action)
 }
 
-/** Whether `bound`'s slots hold every track of `tracks`, in its place. */
-function allBound(bound: Bound, tracks: readonly Track[]) {
-  for (let t = 0; t < tracks.length; t++) if (bound.slots[t]?.track !== tracks[t]) return false
-  return true
+/** Advances `action` by `seconds`; a `'once'` action whose time moves onto its end stops,
+ *  sampled one last time — one standing still at its end keeps its pose and plays on. */
+function advance(action: Action, seconds: number) {
+  const moved = seconds * action.timeScale
+  action.time += moved
+  if (action.loop === 'once' && moved > 0 && action.time >= action.clip.duration)
+    action.playingNow = false
 }
 
 /** `path` = `node.property[.property…]`; an empty node is the mixer's root. */
@@ -89,35 +108,146 @@ function resolve(root: Object3D, path: string) {
 export class Action {
   /** What happens at the end: stop, start again, or go back. */
   loop: 'once' | 'repeat' | 'pingpong' = 'repeat'
-  /** How much this action counts, 0 to 1. */ weight = 1
   /** `'additive'` adds the clip's motion from its first key on top of what the other actions
    *  write — a nod over a walk —, instead of blending with them. */
   blendMode: 'normal' | 'additive' = 'normal'
-  /** Speed: 2 plays twice as fast. */ timeScale = 1
-  /** Seconds played so far. */ time = 0
   /** Whether the action is playing. */ playingNow = false
+  /** When it starts on its mixer's timeline, in seconds: `Mixer.evaluate(t)` reads its clip at
+   *  `(t − startTime) · timeScale`. */
+  startTime = 0
+  /** The nodes it moves, each by name with every node under it — Unreal's branch filter of a
+   *  layered blend per bone: the upper body from `'spine'`; `null`, all of them. Its tracks on any
+   *  other node count 0. Read again when another array is set, not when one is written in place. */
+  bones: readonly string[] | null = null
+  /** A weight per track of its clip, in the clip's order, taking its weight on that track — a
+   *  blend mask; `null`, 1 each. Read again when another array is set, as `bones`. */
+  trackWeights: ArrayLike<number> | null = null
+  /** Whether the motion of its mixer's root bone (`Mixer.rootBone`) is taken out of its pose —
+   *  the bone held at its clip's first key — and given to the mixer (`Mixer.rootMotion`). A normal
+   *  action's alone: an additive one adds none. */
+  rootMotion = false
+  /** Told each event of its clip (`Clip.events`) its time passes, forward or back, with its name. */
+  onEvent: ((name: string, action: Action) => void) | null = null
+  /** Told each lap its time starts again: a repeat's start, a ping-pong's turn. */
+  onLoop: ((action: Action) => void) | null = null
+  /** Told when it stops by itself: a `'once'` action reaching its end, or a fade out ending. */
+  onFinished: ((action: Action) => void) | null = null
   /** The mixer that plays it. */ readonly mixer: Mixer
   /** The clip it plays. */ readonly clip: Clip
+  /** @internal The factor its fade takes its weight by (1 with no fade), and how fast it moves, per
+   *  second: up to 1 above 0, down to 0 below; 0, still; `NaN` or infinite, there at the next
+   *  update. */
+  _fade = 1
+  /** @internal */ _fadeRate = 0
+  /** @internal A montage's blend out (`Mixer.playMontage`): the seconds before its end it fades
+   *  out over, none below 0; -1, no blend out. */
+  _blendOut = -1
+  /** @internal The move its mixer's updates owe its clock while the rich update is on its way,
+   *  since its time was last written or it stopped: the first rich update plays it, its events
+   *  and root motion with it, so the pose lands where it would have stood. */
+  _owed = 0
+  /** @internal Its mask as `actionMask.ts` read it, typed loosely so that no internal record
+   *  reaches the public types; `undefined` until read, and once a track of it binds a node. */
+  declare _mask: object | undefined
+  /** @internal Its take of its mixer's root bone (`rootMotion.ts`'s `RootTake`), typed loosely
+   *  as `_mask`; `undefined` until it takes root motion. */
+  declare _root: object | undefined
+  #layer = 0
+  #weight = 1
+  #timeScale = 1
+  #time = 0
   /** Each track's binding, made on the first sample that finds its target. */
   private readonly bindings = new Map<Track, TrackBinding>()
-  /** The node each binding writes into and its track's place in the clip, to tell one that was
-   *  destroyed or taken off the root. */
-  private readonly targets = new Map<Track, { node: Object3D; at: number }>()
+  /** Each binding's track, the node it writes into and the track's place in the clip, to tell one
+   *  that was destroyed or taken off the root: an array walked by its index, which makes nothing. */
+  private readonly targets: { track: Track; node: Object3D; at: number }[] = []
   constructor(mixer: Mixer, clip: Clip) {
     this.mixer = mixer
     this.clip = clip
   }
+  /** The layer it plays in: 0, the base pose; an action of a higher layer — a montage's slot —
+   *  replaces the layers under it by its weight, property by property: `under · (1 − W) + Σ wᵢ ·
+   *  poseᵢ`, `W` the layer's weights summed (their mean from 1 up), as Unreal's slot lays a montage
+   *  over its source pose. A number from 0 up (`RangeError` else). */
+  get layer() {
+    return this.#layer
+  }
+  set layer(layer: number) {
+    if (!(layer >= 0)) throw new RangeError(`A layer is a number from 0 up: ${layer}.`)
+    this.#layer = layer
+    if (layer) askRich()
+  }
+  /** How much this action counts, 0 to 1. A write that changes it asks its mixer a frame. */
+  get weight() {
+    return this.#weight
+  }
+  set weight(weight: number) {
+    if (weight === this.#weight) return
+    this.#weight = weight
+    this.mixer._wake()
+  }
+  /** Speed: 2 plays twice as fast; 0 holds the time it stands at, and asks no frame. */
+  get timeScale() {
+    return this.#timeScale
+  }
+  set timeScale(scale: number) {
+    if (scale === this.#timeScale) return
+    this.#timeScale = scale
+    this.mixer._wake()
+  }
+  /** Seconds played so far. A write that changes it asks its mixer a frame. */
+  get time() {
+    return this.#time
+  }
+  set time(time: number) {
+    if (time === this.#time) return
+    this.#time = time
+    this._owed = 0
+    this.mixer._wake()
+  }
+  /** Fades in over `seconds`: its weight counts from its fade's factor now — 0 for a stopped
+   *  action, which starts playing — up to all of it, linearly (Unreal's montage blend in). */
+  fadeIn(seconds: number) {
+    if (!this.playingNow) {
+      this._fade = 0
+      this.play()
+    }
+    return this.#fadeTo(1, seconds)
+  }
+  /** Fades out over `seconds`, linearly, then stops (`onFinished`); a stopped action stays so.
+   *  A fade of no time is there at the next update, as Unreal's montage stopped with no blend. */
+  fadeOut(seconds: number) {
+    return this.playingNow ? this.#fadeTo(0, seconds) : this
+  }
+  /** Fades this action out and `other` in over the same `seconds`: a cross-fade. */
+  crossFadeTo(other: Action, seconds: number) {
+    this.fadeOut(seconds)
+    other.fadeIn(seconds)
+    return this
+  }
+  /** Heads the fade to `to`, 0 or 1, over `seconds`: none of them, a rate the next update ends
+   *  the fade at (`mixerRich.ts`). */
+  #fadeTo(to: number, seconds: number) {
+    this._fadeRate = (to - this._fade) / seconds
+    this.mixer._wake()
+    askRich()
+    return this
+  }
   /** Drops the bindings, and the slots made of them, whose node was destroyed or taken off
-   *  the root: the next update resolves their tracks again. */
+   *  the root: the next update resolves their tracks again. A target dropped takes the last one's
+   *  place: their order counts for nothing. */
   unbindStale() {
-    const { root } = this.mixer,
-      bound = boundOf.get(this)
-    for (const [tr, { node, at }] of this.targets) {
+    const { targets } = this,
+      root = this.mixer.root
+    for (let i = targets.length - 1; i >= 0; i--) {
+      const { track, node, at } = targets[i]
       if (node._alive && (node === root || node.parent)) continue
-      this.targets.delete(tr)
-      this.bindings.delete(tr)
+      targets[i] = targets[targets.length - 1]
+      targets.length--
+      this.bindings.delete(track)
+      const bound = boundOf.get(this)
       if (!bound) continue
-      if (bound.slots[at]?.track === tr) bound.slots[at] = undefined
+      if (bound.slots[at]?.track === track) bound.slots[at] = undefined
       bound.alone = bound.writes = undefined
     }
   }
@@ -130,19 +260,26 @@ export class Action {
     const { target, ...place } = found
     const value = new Float64Array(trackWidth(tr))
     this.bindings.set(tr, (bound = { ...place, key: 0, value }))
-    this.targets.set(tr, { node: target, at: at ?? this.clip.tracks.indexOf(tr) })
+    this.targets.push({ track: tr, node: target, at: at ?? this.clip.tracks.indexOf(tr) })
     bound.reference = Float64Array.from(sample(tr, tr.times[0] ?? 0, bound))
     return bound
   }
-  /** Starts playing. */ play() {
+  /** Starts playing; what it asks of its mixer beyond a blend is fetched now. */ play() {
     this.playingNow = true
     playing.add(this.mixer)
     this.mixer.root._link?.pose(this.mixer.root)
+    if (asksRich(this)) askRich()
     return this
   }
-  /** Stops, and goes back to the start. */ stop() {
+  /** Stops, and goes back to the start; a fade or a montage's blend out ends with it. */
+  stop() {
     this.playingNow = false
-    this.time = 0
+    // Its pose is kept until a playing action writes over it: nothing to draw, no frame asked.
+    this.#time = 0
+    this._owed = 0
+    this._fade = 1
+    this._fadeRate = 0
+    this._blendOut = -1
     return this
   }
   /** Poses the clip at `time` seconds now, by its loop mode, playing or not: a playing action goes
@@ -161,50 +298,186 @@ export class Action {
   }
 }
 
+/** The motion of a mixer's root bone its last update took out of the pose (`Action.rootMotion`):
+ *  the move and the turn of that update, in the frame of the mixer's root. */
+export interface RootMotion {
+  /** How far the root bone moved, in the root's frame: what the root's position adds, turned by
+   *  its quaternion and scaled by its scale. */
+  readonly position: Vector3
+  /** How the root bone turned: what the root's quaternion is multiplied by. */
+  readonly quaternion: Quaternion
+}
+
+/** What `Mixer.playMontage` plays a clip with: Unreal's montage settings. */
+export interface MontageOptions {
+  /** The layer it plays in over the base pose (`Action.layer`), its slot: 1. */ layer?: number
+  /** The bones it moves (`Action.bones`): all of them. */ bones?: readonly string[] | null
+  /** Seconds it fades in over: 0.25, Unreal's. */ blendIn?: number
+  /** Seconds before its end it fades out over: 0.25, Unreal's. */ blendOut?: number
+  /** Its speed (`Action.timeScale`): 1. */ timeScale?: number
+  /** Which action of the clip plays it (`Mixer.clipAction`). */ instance?: unknown
+}
+
 /** Plays clips on the nodes under `root`; a world's loop advances it while an action plays. */
 export class Mixer {
-  private readonly actions = new Map<Clip, Action>()
+  /** Its actions, in the order they were made. */ readonly #actions = new Set<Action>()
+  /** Its actions by clip, then by instance (`clipAction`): `undefined`, the clip's own. */
+  readonly #clips = new Map<Clip, Map<unknown, Action>>()
   /** The properties its actions write, blended each update; `#` keeps the type off the API. */
   readonly #blends = new Blends()
+  /** Whether its last update moved nothing, or it plays nothing: a write of an action's time,
+   *  weight or speed then asks a frame (`_wake`). */
+  #resting = true
+  /** @internal What the rich update keeps for it (`mixerRich.ts`'s `RichState`), typed loosely so
+   *  that no internal record reaches the public types: whether its last root motion moved, which
+   *  keeps the mixer on that update until a still one is published. */
+  declare _rich: { moved: boolean } | undefined
+  /** @internal The seeks it made meanwhile, each the actions it posed and their times, then
+   *  `null`: the first rich update poses them again, in order. */
+  declare _seeks: unknown[] | undefined
   /** The node whose children it animates. */ readonly root: Object3D
+  /** The name of the node whose motion an action's root motion takes (`Action.rootMotion`) —
+   *  Unreal's root bone: the one that carries the character's move, best at its feet; `null`,
+   *  none. */
+  rootBone: string | null = null
+  /** The root motion its last update took (`Action.rootMotion`), still when none: what a page
+   *  gives its character. */
+  readonly rootMotion: RootMotion = { position: new Vector3(), quaternion: new Quaternion() }
+  /** Whether each update moves and turns `root` by the root motion it took. */
+  applyRootMotion = false
+  /** @internal What ticks ahead of each update (`animation.graph`). */
+  readonly _drivers: { _drive(seconds: number): boolean }[] = []
   constructor(root: Object3D) {
     this.root = root
   }
-  /** The action that plays `clip`. */ clipAction(clip: Clip) {
-    let action = this.actions.get(clip)
-    if (!action) this.actions.set(clip, (action = new Action(this, clip)))
+  /** The action that plays `clip`; another for each `instance` asked — two sections of one clip
+   *  at once —, made on first ask and the same after. */
+  clipAction(clip: Clip, options?: { instance?: unknown }): Action {
+    let ofClip = this.#clips.get(clip)
+    if (!ofClip) this.#clips.set(clip, (ofClip = new Map()))
+    let action = ofClip.get(options?.instance)
+    if (!action) {
+      ofClip.set(options?.instance, (action = new Action(this, clip)))
+      this.#actions.add(action)
+    }
     return action
   }
-  /** Plays `clip` now. */ play(clip: Clip) {
+  /** Plays `clip` now. */ play(clip: Clip): Action {
     return this.clipAction(clip).play()
   }
-  /** Stops every action. */ stopAll() {
-    for (const action of this.actions.values()) action.stop()
+  /**
+   * Plays `clip` once from its start as Unreal plays a montage: in a layer over the base pose
+   * (`layer`, its slot), on some bones only (`bones`), fading in (`blendIn`) and, `blendOut`
+   * seconds before its end, out again; then it stops (`onFinished`). `action.fadeOut` stops it
+   * early.
+   */
+  playMontage(clip: Clip, options: MontageOptions = {}): Action {
+    const action = this.clipAction(clip, options).stop()
+    action.layer = options.layer ?? 1
+    action.bones = options.bones ?? null
+    action.loop = 'once'
+    action.timeScale = options.timeScale ?? 1
+    action._blendOut = options.blendOut ?? 0.25
+    return action.fadeIn(options.blendIn ?? 0.25)
+  }
+  /** Stops every action; a mixer a driver holds stays in the world's loop. */ stopAll() {
+    for (const action of this.#actions) action.stop()
+    if (this._drivers.length > 0) return
     playing.delete(this)
+    this.#resting = true
   }
   /** Advances every playing action by `seconds`, then writes each property the weighted blend of
    *  its actions' samples over its rest value — unless the view of its scene keeps the pose last
-   *  written within half a pixel of that blend (`mixerHold.ts`): the times alone advance then. */
+   *  written within half a pixel of that blend (`mixerHold.ts`): the times alone advance then.
+   *  Whether a clock, a fade or a driver still moves: a mixer whose actions all stand still asks
+   *  no frame. */
   update(seconds: number): boolean {
     return stepMixer(this, seconds, false)
+  }
+  /**
+   * Poses every playing action at `time` on the mixer's own timeline — its clip read at
+   * `(time − startTime) · timeScale`, by its loop — and writes the pose now, with no clock: no
+   * fade moves, no event is told, nothing advances. An action of `timeScale` 0 keeps the time it
+   * holds: a pose held, or a graph's, whose clocks the graph moves. What a sequence's track reads
+   * at its head.
+   */
+  evaluate(time: number) {
+    for (const action of this.#actions)
+      if (action.playingNow && action.timeScale !== 0)
+        action.time = (time - action.startTime) * action.timeScale
+    stepMixer(this, 0, true)
+    return this
+  }
+  /** @internal An action's time, weight, speed or fade was written while the mixer rested: it
+   *  is walked again, and its root asks its world a frame, as a node moved does. */
+  _wake() {
+    if (!this.#resting) return
+    this.#resting = false
+    playing.add(this)
+    this.root._link?.pose(this.root)
   }
   static {
     stepMixer = (mixer, seconds, seeking) => mixer.#step(seconds, seeking)
   }
-  /** `update`, in the mode of a seek or not. */
+  /** `update`, in the mode of a seek or not; whether a clock, a fade or a driver still moves. */
   #step(seconds: number, seeking: boolean): boolean {
-    const plan = seeking ? WRITE : holdFrame(this, this.actions, seconds)
-    if (plan === HELD) return true
-    const active = this.#write(seconds)
-    if (plan !== UNRECORDED) holdWritten(this, this.actions)
-    return active
+    // Its own writes during the update ask no frame of it.
+    this.#resting = false
+    let moving: boolean
+    if (this.#asksRich()) moving = this.#stepRich(seconds, seeking)
+    else {
+      // The pose held while the view keeps it (`mixerHold.ts`), else written.
+      const plan = seeking ? WRITE : holdFrame(this, this.#actions, seconds)
+      if (plan !== HELD) {
+        this.#write(seconds)
+        if (plan !== UNRECORDED) holdWritten(this, this.#actions)
+      }
+      moving = this.#clocksMove()
+    }
+    this.#resting = !moving
+    return moving
+  }
+  /** Whether a driver holds it, a playing action asks the rich update, its last root motion
+   *  moved — a still one is published by that update first —, or a seek waits to be posed. */
+  #asksRich() {
+    if (this._drivers.length > 0 || this._rich?.moved || this._seeks) return true
+    for (const action of this.#actions) if (action.playingNow && asksRich(action)) return true
+    return false
+  }
+  /** The rich update; while it is on its way, a frame asked, which waits for its family, and the
+   *  update kept — its seconds, or the actions a seek posed and their times —, which the first rich
+   *  update plays: nothing is lost. */
+  #stepRich(seconds: number, seeking: boolean) {
+    const write = richUpdate.write
+    if (write) return write(this, this.#actions, this.#blends, seconds, seeking)
+    askRich()
+    // A frame asked, and the mixer walked by it: a seek of an idle world is posed once it arrived.
+    playing.add(this)
+    this.root._link?.pose(this.root)
+    const seeks = seeking ? (this._seeks ??= []) : null
+    for (const action of this.#actions) {
+      if (!action.playingNow) continue
+      if (seeks) seeks.push(action, action.time)
+      else {
+        // Its fade moved now — read, ended and told as it would be —, its clock owed.
+        if (action._fadeRate !== 0) stepFade(action, seconds)
+        if (action.playingNow) action._owed += seconds * action.timeScale
+      }
+    }
+    seeks?.push(null)
+    return true
+  }
+  /** Whether a playing action's clock moves. */
+  #clocksMove() {
+    for (const action of this.#actions) if (action.playingNow && action.timeScale !== 0) return true
+    return false
   }
   /** `update`'s sample, blend and write of the true pose. */
-  #write(seconds: number): boolean {
+  #write(seconds: number) {
     let active = false,
       only: Action | undefined,
       count = 0
-    for (const action of this.actions.values()) {
+    for (const action of this.#actions) {
       if (!action.playingNow) continue
       action.unbindStale()
       if (count++ === 0) only = action
@@ -212,41 +485,29 @@ export class Mixer {
     if (count === 1 && only!.weight === 1 && only!.blendMode === 'normal' && this.#alone(only!))
       return this.#updateAlone(only!, seconds)
     const blends = this.#blends
-    for (const action of this.actions.values()) {
+    for (const action of this.#actions) {
       if (!action.playingNow) continue
       advance(action, seconds)
       active ||= action.playingNow
       const time = action.clipTime(),
-        tracks = action.clip.tracks
-      let bound = boundOf.get(action)
-      if (!bound) boundOf.set(action, (bound = { slots: [] }))
-      const slots = bound.slots
+        tracks = action.clip.tracks,
+        bound = boundFor(action)
       for (let t = 0; t < tracks.length; t++) {
-        const tr = tracks[t]
-        let slot = slots[t]
-        if (slot?.track !== tr) {
-          // Bound on the first update that finds the target; a track moved in the clip binds again.
-          const target = action.bindingOf(tr, t)
-          if (!target) continue
-          const blend = blends.of(target, tr.kind === 'quaternion')
-          slots[t] = slot = {
-            track: tr,
-            binding: target,
-            blend,
-            pose: target.value.length === blend.size && blend.pose,
-          }
-          bound.alone = undefined
-          bound.writes = undefined
-        }
+        const slot = slotOf(action, bound, t, blends)
+        if (!slot) continue
         const { binding, blend } = slot,
-          value = sample(tr, time, binding)
+          value = sample(tracks[t], time, binding)
         if (action.blendMode === 'normal') blends.add(blend, value, action.weight)
-        else blends.addDifference(blend, difference(tr, value, binding.reference!), action.weight)
+        else
+          blends.addDifference(
+            blend,
+            difference(tracks[t], value, binding.reference!),
+            action.weight,
+          )
       }
     }
     blends.write()
     if (!active) playing.delete(this)
-    return active
   }
   /** Whether `action`, the only one playing, at weight 1, writes each property it binds alone. */
   #alone(action: Action) {
@@ -279,12 +540,11 @@ export class Mixer {
       else pose.set(value[0], value[1], value[2])
     }
     if (!active) playing.delete(this)
-    return active
   }
 }
 
 /** Advances the mixers whose root hangs under `scene`, and the clocks of the animation banks one of
- *  whose owners it holds (`advanceBankClocks`); true while one of them still plays. */
+ *  whose owners it holds (`advanceBankClocks`); true while one of their clocks still moves. */
 export function advanceMixers(scene: Object3D, seconds: number) {
   let active = advanceBankClocks(scene, seconds)
   // From the length found: a listener of a written pose that advances again stacks its own walk.
@@ -296,9 +556,11 @@ export function advanceMixers(scene: Object3D, seconds: number) {
     const to = advancing.length
     for (let i = from; i < to; i++) {
       const mixer = advancing[i]
-      // A root destroyed is gone for good: its mixer plays no more.
-      if (mixer.root._alive === false) mixer.stopAll()
-      else if (hangsUnder(mixer.root, scene)) active = mixer.update(seconds) || active
+      // A root destroyed is gone for good: its mixer plays no more, its drivers with it.
+      if (mixer.root._alive === false) {
+        mixer.stopAll()
+        playing.delete(mixer)
+      } else if (hangsUnder(mixer.root, scene)) active = mixer.update(seconds) || active
     }
   } finally {
     advancing.length = from

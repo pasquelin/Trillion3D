@@ -1,4 +1,3 @@
-import { animation as clips } from '../../../sdk-core/src/world/animation/family.ts'
 import { camera as eyes } from '../../../sdk-core/src/world/camera/index.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type {
@@ -10,8 +9,8 @@ import type { CurveSpec } from '../../../sdk-core/src/world/sequence/keys.ts'
 import type { Sequence, SequenceSpec } from '../../../sdk-core/src/world/sequence/sequenceTypes.ts'
 import { families } from '../session/host/families.ts'
 
-/** What the page's `animation` family adds to clips and mixers: sequences and their curves, whose
- *  code — the cinematics family — is fetched by the first of them. */
+/** What the page's `animation` family (`animationFamily.ts`) adds to clips and mixers: sequences
+ *  and their curves, whose code — the cinematics family — is fetched by the first of them. */
 export interface SequenceCalls {
   /**
    * A sequence played under `root` (Unreal's Level Sequence and its player): its tracks compiled
@@ -31,13 +30,6 @@ export interface SequenceCalls {
    * @throws EngineError `INVALID_SEQUENCE`, naming the key it refuses.
    */
   curve(spec: CurveSpec): Promise<SequenceCurve>
-}
-
-/** The `animation` family of the page: clips and mixers, and sequences (`SequenceCalls`). */
-export const animation: typeof clips & SequenceCalls = {
-  ...clips,
-  sequence: async (root, spec) => (await families.cinematics.load()).createSequence(root, spec),
-  curve: async (spec) => (await families.cinematics.load()).createCurve(spec),
 }
 
 /** A perspective camera with a lens and a film (`camera.cine`), Unreal's Cine Camera: its class,

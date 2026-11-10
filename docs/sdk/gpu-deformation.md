@@ -48,7 +48,8 @@ four-component `skinIndex` / `skinWeight` attributes; morph targets go in
 shared geometry reads its own palette and weights.
 
 Actions blend by `weight`; `action.blendMode = 'additive'` adds the difference from the clip's first
-key. `animation.twoBoneIK(root, mid, end, target, pole?, weight?)` solves a bone chain after
+key. Fades, layers, bone masks, montages, clip events, root motion and the animation graph:
+[Animation graph](animation-graph.md#animation-graph-fades-montages-and-root-motion). `animation.twoBoneIK(root, mid, end, target, pole?, weight?)` solves a bone chain after
 sampling; `animation.windClip(bones, options?)` loops bones (`direction: [x, z]`, `angle` in
 radians, `frequency` in Hz). `mesh.waves` shares the physics' waves with a water mesh
 ([PHYSICS.md](../PHYSICS.md)).

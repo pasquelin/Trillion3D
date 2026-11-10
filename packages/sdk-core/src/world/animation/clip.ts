@@ -17,10 +17,22 @@ export interface Track {
    *  or glTF's cubic spline, whose keys hold an in-tangent, the value and an out-tangent. */
   readonly interpolation?: 'linear' | 'step' | 'cubic'
 }
+/** A named instant of a clip: an event its actions tell (`Action.onEvent`, Unreal's notify), or a
+ *  sync marker its blends line up on (a foot down: Unreal's sync marker). */
+export interface ClipMoment {
+  /** When it happens, in seconds of the clip. */ readonly time: number
+  /** Its name. */ readonly name: string
+}
+
 /** A named animation: tracks played together. */ export interface Clip {
   /** The clip's name. */ readonly name: string
   /** How long the clip lasts, in seconds. */ readonly duration: number
   /** The tracks it plays. */ readonly tracks: Track[]
+  /** Its events, by time: an action tells each one it passes (`Action.onEvent`). */
+  readonly events?: readonly ClipMoment[]
+  /** Its sync markers, by time: the clips of a blend line up on the names they share, the left
+   *  foot of a walk on the left foot of a run (`animation.graph`). */
+  readonly markers?: readonly ClipMoment[]
 }
 
 /** A track bound to what it writes: its owner and field, its last key, one sample's numbers. */

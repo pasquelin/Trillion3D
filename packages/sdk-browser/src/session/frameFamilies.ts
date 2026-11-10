@@ -1,4 +1,5 @@
 import type { FamilyName } from './host/families.ts'
+import { richUpdate } from '../../../sdk-core/src/world/animation/mixer.ts'
 import type { MeasuredWorldOptions } from './options.ts'
 
 /** What a session's frame draws with, among its options: they are read live, a world adding a
@@ -9,7 +10,9 @@ const used: FamilyName[] = []
 
 /**
  * The optional families (`host/families.ts`) the next frame of a session draws with: the
- * particles of its pools, the passes of its effect chain, its guides once one is shown. Those the
+ * particles of its pools, the passes of its effect chain, its guides once one is shown, the
+ * mixers' update of layers, masks, fades, listeners and root motion once a mixer asked it (with
+ * the animation graph's family: its pose is never drawn without it). Those the
  * scene's surfaces use — transmission, deformation — are its engine's, awaited where it prepares
  * them; the engine paints its diagnostic views itself. Read every frame: nothing is allocated.
  */
@@ -18,5 +21,6 @@ export function frameFamilies(held: Held): readonly FamilyName[] {
   if (held.particles?.length) used.push('particles')
   if (held.effects?.size) used.push('effects')
   if (held.guides?.visibleInstances()) used.push('guides')
+  if (richUpdate.asked) used.push('animationGraph')
   return used
 }
