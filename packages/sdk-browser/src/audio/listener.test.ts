@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { object } from '../../../sdk-core/src/world/object/index.ts'
 import { families } from '../session/host/families.ts'
+import type { Engine } from '../session/engine/types.ts'
 import { audioWorld, pageContext } from './audioWorld.fixture.ts'
 import { seconds } from './fakeAudio.fixture.ts'
 
@@ -11,6 +12,7 @@ test('a world whose sounds do not play fetches no audio family and runs nothing 
   const world = audioWorld()
   world.add(object.sound(seconds(2), { autoplay: false }))
   world.listener.volume = 0.5
+  assert.equal(await world.listener.trace({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }), null)
   await families.audio.settled() // a load started would be waited for here
   await new Promise((settle) => setTimeout(settle, 20))
   assert.equal(families.audio.arrived, false)
@@ -58,7 +60,17 @@ test("the listener's fields are checked, and a world disposed asks nothing more"
   world.listener.maxVoices = 7.8
   assert.equal(world.listener.maxVoices, 7)
   world.listener._dispose()
-  assert.equal(await world.listener.trace({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }), null)
+  const line = world.listener.trace({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 })
+  await assert.rejects(line, /listener\.trace/)
+})
+
+test('a line in flight when its world is disposed is refused by name, never left unanswered', async () => {
+  const engine = { castRay: () => new Promise(() => {}) } as unknown as Engine
+  const world = audioWorld({ engine })
+  const line = world.listener.trace({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -5 })
+  await Promise.resolve()
+  world.listener._dispose()
+  await assert.rejects(line, /listener\.trace/)
 })
 
 test('a listener node destroyed hands the ears back to the camera, as the reference does when its actor goes', async () => {

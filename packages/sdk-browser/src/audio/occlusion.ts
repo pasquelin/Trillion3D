@@ -46,13 +46,16 @@ export function traceOcclusion(
     const m = voice.sound.worldMatrix
     const at = { x: m[12], y: m[13], z: m[14] }
     const ear = { x: ears.at[0], y: ears.at[1], z: ears.at[2] }
-    void tracer.line(at, ear, ownerOf(voice)).then((hit) => {
-      voice.tracing = false
-      if (voice.ended || voice.occluded === !!hit) return
-      voice.occluded = !!hit
-      voice.occlusionMoved = !first
-      heard(voice)
-    })
+    void tracer.line(at, ear, ownerOf(voice)).then(
+      (hit) => {
+        voice.tracing = false
+        if (voice.ended || voice.occluded === !!hit) return
+        voice.occluded = !!hit
+        voice.occlusionMoved = !first
+        heard(voice)
+      },
+      () => (voice.tracing = false), // its world let go before the answer
+    )
   }
   return count ? (from + k) % count : 0
 }

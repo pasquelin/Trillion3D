@@ -21,13 +21,18 @@ export interface SoundTraceHit {
 /** A point, as `{ x, y, z }`. */
 export type TracePoint = { readonly x: number; readonly y: number; readonly z: number }
 
-/** One line asked: from, to, the node it passes through, and who hears its answer. */
+/** One line asked: from, to, the node it passes through, and who hears its answer or its refusal. */
 type Line = {
   from: TracePoint
   to: TracePoint
   ignore: Object3D | null
   settle: (hit: SoundTraceHit | null) => void
+  refuse: (error: Error) => void
 }
+
+/** The refusal of a line whose world was let go before it was answered. */
+const disposed = () =>
+  new Error('listener.trace: the world was disposed before the line was answered.')
 
 /** How many surfaces that let a line through a drawn trace passes before it gives up (blocked by
  *  the last), so a forest of leaves costs a bounded number of casts. */
@@ -110,13 +115,17 @@ async function drawnLine(engine: Engine | undefined, { from, to, ignore }: Line)
  * else one dispatch of the engine's ray query on what the world draws, where a blended, transmissive
  * or cut-out surface lets it through. `ignore` names the node a sound hangs on, as the reference
  * ignores a sound's owner: on what is drawn it is passed through with its subtree, on the physics
- * the nearest body at it or above it is.
+ * the nearest body at it or above it is. It needs nothing of the audio: the listener holds it, and
+ * a line cast fetches no audio family. Once the world is let go (`dispose`), every line unanswered
+ * and every line asked after is refused by name.
  */
 export function createTracer(
   physics: () => PhysicsSession | null,
   engine: () => Engine | undefined,
 ) {
   let queue: Line[] = []
+  const unanswered = new Set<Line>()
+  let gone = false
   const flush = () => {
     const lines = queue
     queue = []
@@ -129,10 +138,24 @@ export function createTracer(
   }
   return {
     line(from: TracePoint, to: TracePoint, ignore: Object3D | null = null) {
-      return new Promise<SoundTraceHit | null>((settle) => {
+      return new Promise<SoundTraceHit | null>((answer, refuse) => {
+        if (gone) return refuse(disposed())
+        const settle = (hit: SoundTraceHit | null) => {
+          unanswered.delete(line)
+          answer(hit)
+        }
+        const line: Line = { from, to, ignore, settle, refuse }
+        unanswered.add(line)
         if (!queue.length) queueMicrotask(flush)
-        queue.push({ from, to, ignore, settle })
+        queue.push(line)
       })
+    },
+    /** The world let go: its lines unanswered refused, and every one asked after. */
+    dispose() {
+      gone = true
+      queue = []
+      for (const line of unanswered) line.refuse(disposed())
+      unanswered.clear()
     },
   }
 }
