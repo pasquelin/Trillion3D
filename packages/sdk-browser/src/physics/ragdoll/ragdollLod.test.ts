@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
 import { heard } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('past its budget, the level of detail lets the farthest ragdoll go, and takes it back', async () => {
   const world = await ragdollWorld({ ragdolls: 1 })
@@ -43,7 +44,7 @@ async function woken(wake: (world: World, ragdoll: Ragdoll) => void) {
   wake(world, ragdoll)
   world.run(240)
   const moved = ragdoll.parts.map(({ position }, k) => gap(position.elements, lying[k]))
-  return { moved: Math.max(...moved), again: told.slice(fell) }
+  return { moved: maxOf(moved), again: told.slice(fell) }
 }
 
 test('a limp ragdoll let go of and taken back lies on where it rested, its fall told once', async () => {
