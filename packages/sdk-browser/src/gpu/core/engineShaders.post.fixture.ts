@@ -22,6 +22,7 @@ import { gridWgsl, LOG_LIGHT_WGSL } from '../../post/finish/localWgsl.ts'
 import { BASIC_SETUP_WGSL } from '../../post/exposure/basicWgsl.ts'
 import { ADAPT_WGSL, MEASURE_WGSL } from '../../post/exposure/meterWgsl.ts'
 import { toneBakeShader } from '../../lighting/toneBakeWgsl.ts'
+import { REFERENCE_MEAN_WGSL } from '../../frame/reference/referenceMeanWgsl.ts'
 import { visSelectionShader } from '../../visibility/passes/selectionMaskWgsl.ts'
 import { visEdgesShader } from '../../visibility/passes/meshEdgesWgsl.ts'
 import {
@@ -30,6 +31,8 @@ import {
 } from '../../visibility/passes/selectionRowsWgsl.ts'
 
 export const POST_SHADERS: Record<string, string> = {
+  // The mean a reference capture sums its samples into (`../../frame/reference/referenceMean.ts`).
+  REFERENCE_MEAN: REFERENCE_MEAN_WGSL,
   // The depth of field's passes (`../../post/effects/depthOfField/`), each at its pipeline constants' defaults.
   DOF_SETUP_HALF: setupHalfShader(),
   DOF_SETUP_FULL: setupFullShader(),
