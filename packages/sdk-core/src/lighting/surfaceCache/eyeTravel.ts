@@ -1,4 +1,3 @@
-import { createHeap } from '../../../../math/src/sequence/heap.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { distanceSqVector3, keepNumbers } from '../../../../math/src/vector/vector.ts'
 import type { CardLimits } from './cardResolution.ts'
@@ -11,12 +10,15 @@ import type { Vec3 } from './cardTypes.ts'
  * A distance from an eye to a box that holds still moves no more than the eye does, and the least over the eyes no
  * more than the eye that moved most. So the odometer adds, at each image, how far the eye that moved most went since
  * the last image, and an answer that holds while the distance stays within its slack holds while the odometer stays
- * within that slack of its reading when it was given. Each answer waits in a heap under the reading it holds until
- * (`createWatch`); an image takes out only the answers the odometer passed. The odometer counts in tenths of a
- * micrometre (`STEPS_PER_CM`), each image's step rounded up, so its sum is exact and never short of the path.
+ * within that slack of its reading when it was given. Each answer keeps the reading it holds until, one number by its
+ * index (`createWatch`), and the least of them: an image whose reading has not passed that least reads none, one that
+ * has reads them all once, a plain scan of numbers, and takes out the answers the odometer passed. The odometer counts
+ * in tenths of a micrometre (`STEPS_PER_CM`), each image's step rounded up, so its sum is exact and never short of the
+ * path.
  *
- * Every answer is given again — the heap is no longer read — when the eyes are not the same ones (one more, one less),
- * when the law's limits change, or when the translucent placements start or stop wanting cards: `epoch` moves.
+ * Every answer is given again — the readings kept are no longer read — when the eyes are not the same ones (one more,
+ * one less, or one that is not a point: a coordinate not finite), when the law's limits change, or when the
+ * translucent placements start or stop wanting cards: `epoch` moves.
  */
 
 /** The odometer's steps in a centimetre: its readings are whole numbers of them. */
@@ -67,8 +69,9 @@ function sameLimits(travel: EyeTravel, limits: CardLimits, addTranslucent: boole
 
 /**
  * Reads the image's eyes `origins` (centimetres) under the law's `limits`: the odometer moves on by the farthest any
- * eye moved since the last reading, rounded up to a whole step; other eyes — one more or one less —, other limits or
- * another `addTranslucent` move `epoch` instead, every answer to be given again.
+ * eye moved since the last reading, rounded up to a whole step; other eyes — one more or one less —, an eye now or
+ * last read that is not a point (its step not finite), other limits or another `addTranslucent` move `epoch` instead,
+ * every answer to be given again.
  */
 export function followEyes(
   travel: EyeTravel,
@@ -86,7 +89,7 @@ export function followEyes(
     if (same) farthest = Math.max(farthest, distanceSqVector3(origin, eyes, 0, eye * 3))
     for (let k = 0; k < 3; k++) eyes[eye * 3 + k] = origin[k]
   }
-  if (!same) {
+  if (!same || !Number.isFinite(farthest)) {
     travel.count = count
     travel.epoch++
   } else if (farthest > 0)
@@ -99,69 +102,56 @@ export function followEyes(
 export const heldUntil = (travel: EyeTravel, room: number) =>
   room > 0 ? travel.reading + Math.floor(room * STEPS_PER_CM) : travel.reading
 
-/** What an answer the watch keeps carries: the reading it holds until, and its place in the watch's heap, -1 while it
- *  is in none. */
-export interface Watched {
-  until: number
-  watchAt: number
-}
+/** No answer held at an index: none is ever passed. */
+const NONE = Infinity
 
-/** The answers `T` held until the odometer passes their reading: one heap entry each, the answer itself; and the
- *  odometer's epoch they were given under. */
-export function createWatch<T extends Watched>() {
-  const heap = createHeap<T>(
-    (a, b) => a.until < b.until,
-    (item, at) => {
-      item.watchAt = at
-    },
-  )
+/** The answers held until the odometer passes their reading, by index — a placement's id, a mesh cards' index —, one
+ *  number each, `NONE` where none is held; and the odometer's epoch they were given under. */
+export function createWatch() {
+  let until = new Float64Array(64).fill(NONE)
+  /** No reading held is below it. */
+  let least = NONE
   let epoch = -1
-  /** The first answer the odometer passed at `reading`, let go; none while every answer holds. */
-  const passed = (reading: number) => {
-    const first = heap.items[0]
-    if (first === undefined || !(first.until < reading)) return undefined
-    heap.take()
-    first.watchAt = -1
-    return first
-  }
-  /** Lets every answer go: all are given again. */
-  const clear = () => {
-    for (const item of heap.items) item.watchAt = -1
-    heap.clear()
-  }
   return {
-    /** How many answers are held. */
-    get size() {
-      return heap.size
+    /** Holds the answer at `index` until the reading `reading`, in place of what it held. */
+    arm(index: number, reading: number) {
+      if (index >= until.length) until = resized(until, index + 1, NONE)
+      until[index] = reading
+      least = Math.min(least, reading)
     },
-    /** Holds `item`'s answer until the reading `until`, in place of what it held. */
-    arm(item: T, until: number) {
-      item.until = until
-      if (item.watchAt >= 0) heap.settle(item.watchAt)
-      else heap.push(item)
+    /** Lets the answer at `index` go: it is to be given again, or its item is gone. */
+    disarm(index: number) {
+      if (index < until.length) until[index] = NONE
     },
-    /** Lets `item`'s answer go: it is to be given again, or its item is gone. */
-    disarm(item: T) {
-      if (item.watchAt < 0) return
-      heap.take(item.watchAt)
-      item.watchAt = -1
-    },
-    passed,
-    clear,
-    /** Lists into `due`, by `key`, the answers the odometer `travel` passed, let go; true, and every answer let go
-     *  with none listed, under another epoch than theirs: all are to be given again. */
-    due(travel: EyeTravel, due: { add(index: number): unknown }, key: (item: T) => number) {
-      if (epoch !== travel.epoch) {
+    /** Lists into `due` the indices of the answers the odometer `travel` passed, let go; true, and every answer let go
+     *  with none listed, under another epoch than theirs, or where it passed most of them at once — a jump —: all are
+     *  to be given again, in one walk. */
+    due(travel: EyeTravel, due: { add(index: number): unknown }) {
+      const { reading } = travel
+      if (epoch === travel.epoch && !(least < reading)) return false
+      let passed = 0,
+        held = 0
+      for (let index = 0; index < until.length && epoch === travel.epoch; index++)
+        if (until[index] < reading) passed++
+        else if (until[index] !== NONE) held++
+      if (epoch !== travel.epoch || passed > held) {
         epoch = travel.epoch
-        clear()
+        until.fill(NONE)
+        least = NONE
         return true
       }
-      for (let item = passed(travel.reading); item; item = passed(travel.reading))
-        due.add(key(item))
+      least = NONE
+      for (let index = 0; index < until.length; index++) {
+        const held = until[index]
+        if (held < reading) {
+          due.add(index)
+          until[index] = NONE
+        } else least = Math.min(least, held)
+      }
       return false
     },
   }
 }
 
 /** The answers a watch holds (`createWatch`). */
-export type Watch<T extends Watched> = ReturnType<typeof createWatch<T>>
+export type Watch = ReturnType<typeof createWatch>

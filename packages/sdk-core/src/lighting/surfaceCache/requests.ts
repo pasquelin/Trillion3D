@@ -195,11 +195,20 @@ function verdictSlack(
   return held ? slack : 0
 }
 
-/** The largest coordinate, in size, of the box `bounds` and of the eyes `origins`: what the distance between them
- *  read. */
-function farOf(bounds: ArrayLike<number>, origins: readonly Vec3[]) {
-  let far = 0
+/** The largest coordinate, in size, of the box `bounds` and of the eyes, the eyes' being `eyesFar`: what the distance
+ *  between them read. */
+function farOf(bounds: ArrayLike<number>, eyesFar: number) {
+  let far = eyesFar
   for (let k = 0; k < 6; k++) far = Math.max(far, Math.abs(bounds[k]))
+  return far
+}
+
+/** The largest coordinate, in size, of the eyes the image judges against (`judgeDue`). */
+let judgedEyesFar = 0
+
+/** The largest coordinate, in size, of the eyes `origins`. */
+function eyesFarOf(origins: readonly Vec3[]) {
+  let far = 0
   for (let at = 0; at < origins.length; at++)
     for (let k = 0; k < 3; k++) far = Math.max(far, Math.abs(origins[at][k]))
   return far
@@ -237,44 +246,47 @@ function judge(
   else {
     const slack = verdictSlack(placement, distance, wants, limits, addTranslucent)
     culling.watch.arm(
-      placement,
-      heldUntil(cache.travel, roomOf(slack, farOf(placement.bounds, origins))),
+      placement.id,
+      heldUntil(cache.travel, roomOf(slack, farOf(placement.bounds, judgedEyesFar))),
     )
   }
 }
 
-/** The placements the image judges, into `culling.due`: those whose verdict the eyes may have passed, beside those
- *  told since; every one under another epoch of the odometer. */
-function dueOfImage(cache: SurfaceCache) {
-  const { due, watch } = cache.culling
-  if (watch.due(cache.travel, due, idOf))
-    for (const placement of cache.placements.values()) due.add(placement.id)
-}
-
-/** What the cull's and the law's watches list an answer by: a placement's id, a mesh cards' index. */
-const idOf = (placement: Placement) => placement.id
-const indexOf = (instance: MeshCardsInstance) => instance.index
-
-/**
- * Gives mesh cards to the placements that deserve them and takes them from those that no longer
- * do, judging only those whose verdict may have changed (`dueOfImage`). The placements that want cards and have none
- * are counted (`stats.meshCardsToAdd`); the nearest, up to twice the captures of an image, get them. Those that
- * still wait, to be given cards or to lose them, are judged again at the next image.
- */
-export function cullPlacements(cache: SurfaceCache, view: CardView, limits: CardLimits) {
-  const { culling, settings, stats } = cache
-  const { adds, removes, due } = culling
-  dueOfImage(cache)
+/** Judges the placements whose verdict the eyes may have passed and those told since (`culling.due`), into the
+ *  image's `adds` and `removes` in the order the placements were made; every one, in one walk of them all, where the
+ *  watch gives every answer again (another epoch, a jump). */
+function judgeDue(cache: SurfaceCache, view: CardView, limits: CardLimits) {
+  const { culling, stats } = cache
+  const { due, adds, removes } = culling
   const addTranslucent = view.addTranslucent ?? false
+  judgedEyesFar = eyesFarOf(view.origins)
+  if (culling.watch.due(cache.travel, due)) {
+    for (const placement of cache.placements.values())
+      judge(cache, placement, view.origins, limits, addTranslucent)
+    stats.placementsCulled += cache.placements.size
+    return
+  }
   for (let at = 0; at < due.count; at++) {
     const placement = cache.placements.get(due.list[at])
     if (!placement) continue
     judge(cache, placement, view.origins, limits, addTranslucent)
     stats.placementsCulled++
   }
-  due.clear()
   adds.sort(byOrder)
   removes.sort(byOrder)
+}
+
+/**
+ * Gives mesh cards to the placements that deserve them and takes them from those that no longer
+ * do, judging only those whose verdict may have changed (`judgeDue`). The placements that want cards and have none
+ * are counted (`stats.meshCardsToAdd`); the nearest, up to twice the captures of an image, get them. Those that
+ * still wait, to be given cards or to lose them, are judged again at the next image.
+ */
+export function cullPlacements(cache: SurfaceCache, view: CardView, limits: CardLimits) {
+  const { culling, settings, stats } = cache
+  const { adds, removes, due } = culling
+  judgeDue(cache, view, limits)
+  due.clear()
   for (let at = 0; at < removes.length; at++) noteOp(stats.removeOps, removes[at].id)
   for (let at = 0; at < adds.length; at++) noteOp(stats.addOps, adds[at].id)
   const removed = Math.min(removes.length, settings.surfaceCacheRemovesPerFrame)
@@ -406,40 +418,42 @@ function planCards(
 /** The eyes in the space of the mesh cards the image looks at, three numbers each. */
 let eyes = new Float64Array(3)
 
-/** The mesh cards the image looks at, into `law.due`: those whose answers the eyes may have passed, beside those
- *  told since; every one under another epoch of the odometer, which asks them all. Whether it is another epoch. */
-function dueMeshCards(cache: SurfaceCache) {
-  const { meshCards } = cache
-  const { due, watch } = cache.law
-  const rearmed = watch.due(cache.travel, due, indexOf)
-  if (rearmed)
-    for (let index = 0; index < meshCards.length; index++) if (meshCards.has(index)) due.add(index)
-  return rearmed
+/** Asks the law about every mesh cards, in their order, where the watch gives every answer again (another epoch, a
+ *  jump): the waiting ones listed anew. */
+function lookAtAll(cache: SurfaceCache, origins: readonly Vec3[], limits: CardLimits) {
+  const { law, meshCards } = cache
+  law.waiting = resized(law.waiting, meshCards.length)
+  let count = 0,
+    texels = 0
+  for (let index = 0; index < meshCards.length; index++) {
+    if (!meshCards.has(index)) continue
+    const instance = meshCards.at(index)
+    eyesInMeshSpace(instance, origins, eyes)
+    texels += planCards(cache, instance, eyes, limits)
+    if (instance.lawRequestCount > 0) law.waiting[count++] = index
+  }
+  law.waitingCount = count
+  cache.stats.desiredTexels += texels
 }
 
 /** Looks at the mesh cards `law.due` lists, ascending: the eyes measured in its space against where it was asked
- *  (`lawRoom`), its answers wait again for what is left of their slack, else — and under another epoch, `rearmed` —
- *  the law is asked (`planCards`). */
-function lookAtDue(
-  cache: SurfaceCache,
-  origins: readonly Vec3[],
-  limits: CardLimits,
-  rearmed: boolean,
-) {
+ *  (`lawRoom`), its answers wait again for what is left of their slack, else the law is asked (`planCards`); the
+ *  waiting ones merged into those of before (`mergeWaiting`). */
+function lookAtDue(cache: SurfaceCache, origins: readonly Vec3[], limits: CardLimits) {
   const { law, meshCards } = cache
   const { due } = law
   sortPages(due.list, due.count)
-  if (eyes.length !== origins.length * 3) eyes = new Float64Array(origins.length * 3)
   let texels = 0
   for (let at = 0; at < due.count; at++) {
     if (!meshCards.has(due.list[at])) continue
     const instance = meshCards.at(due.list[at])
     eyesInMeshSpace(instance, origins, eyes)
-    const room = rearmed ? -1 : lawRoom(instance, eyes)
+    const room = lawRoom(instance, eyes)
     if (room > 0) holdLaw(cache, instance, room)
     else texels += planCards(cache, instance, eyes, limits)
   }
   cache.stats.desiredTexels += texels
+  mergeWaiting(cache)
 }
 
 /** The mesh cards whose cards wait for their coarsest mip, ascending: those of the last image the image did not look
@@ -553,8 +567,9 @@ export function planRequests(
     law.waitingCount = 0
     return served
   }
-  lookAtDue(cache, view.origins, limits, dueMeshCards(cache))
-  mergeWaiting(cache)
+  if (eyes.length !== view.origins.length * 3) eyes = new Float64Array(view.origins.length * 3)
+  if (law.watch.due(cache.travel, due)) lookAtAll(cache, view.origins, limits)
+  else lookAtDue(cache, view.origins, limits)
   due.clear()
   hideCards(cache)
   requests.length = 0

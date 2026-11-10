@@ -40,7 +40,7 @@ export function askAgain(cache: SurfaceCache, instance: MeshCardsInstance) {
 
 /** The next image measures the eyes against where `instance` was asked, in its space: it moved or turned. */
 export function lookAgain(cache: SurfaceCache, instance: MeshCardsInstance) {
-  cache.law.watch.disarm(instance)
+  cache.law.watch.disarm(instance.index)
   cache.law.due.add(instance.index)
 }
 
@@ -76,7 +76,7 @@ export function noteLaw(
 
 /** The law's answers about `instance` wait while the eyes travel less than `room` centimetres. */
 export const holdLaw = (cache: SurfaceCache, instance: MeshCardsInstance, room: number) =>
-  cache.law.watch.arm(instance, heldUntil(cache.travel, room))
+  cache.law.watch.arm(instance.index, heldUntil(cache.travel, room))
 
 /** The slack the law's own steps give a card at `distance` and `level`: the nearer of the two distances where the
  *  truncated texels leave their power of two, or the greatest distance; none where a cap or the fixed resolution

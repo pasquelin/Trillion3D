@@ -156,3 +156,12 @@ test('a still view over a still world judges no placement and asks no card; a mo
   assert.ok(walked[151].asked > 0 && walked[151].asked <= 6 * 6, 'and their cards asked, no other')
   for (const image of walked.slice(160)) assert.deepEqual(image, { culled: 0, asked: 0 })
 })
+
+test('an image whose eye is not a point is followed by the same decisions as the full walk', () => {
+  const eyes = (i: number): Vec3 =>
+    i < 30 ? [-3000, 170, 0] : i === 30 ? [Number.NaN, 170, 0] : [2000, 170, 4000]
+  sameDecisions(() => world(150), 60, {
+    view: (i) => ({ origins: [eyes(i)], orthographic: false, reach: 20000 }),
+    settings: () => settings,
+  })
+})

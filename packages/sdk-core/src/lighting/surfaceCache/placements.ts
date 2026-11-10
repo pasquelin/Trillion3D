@@ -53,7 +53,7 @@ function updateBounds(placement: Placement) {
 /** The cull judges `placement` again at the next image (`cullPlacements`): it was made, moved, or given or robbed of
  *  its mesh cards, which its verdict, held until the eyes travel past it, does not know. */
 function cullAgain(cache: SurfaceCache, placement: Placement) {
-  cache.culling.watch.disarm(placement)
+  cache.culling.watch.disarm(placement.id)
   cache.culling.due.add(placement.id)
 }
 
@@ -207,8 +207,6 @@ export function setPlacement(cache: SurfaceCache, id: number, source: PlacementS
     id,
     order: cache.placementsMade++,
     distance: Infinity,
-    until: 0,
-    watchAt: -1,
     world: Float64Array.from(source.world),
     mesh: source.cards,
     shareId,
@@ -232,7 +230,7 @@ export function removePlacement(cache: SurfaceCache, id: number) {
   const placement = cache.placements.get(id)
   if (!placement) return
   removeMeshCards(cache, placement, false)
-  cache.culling.watch.disarm(placement)
+  cache.culling.watch.disarm(placement.id)
   cache.placements.delete(id)
   cache.changes.groups.add(id)
 }

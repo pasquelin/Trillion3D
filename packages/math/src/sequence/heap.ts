@@ -30,8 +30,7 @@ function down<T>({ items, before, put }: Heap<T>, at: number) {
  * changed, in O(log n) wherever it stands. The streamer's jobs (`sdk-browser/src/streaming/
  * queueOrder.ts`), the host caches' entries (`cacheEntries.ts`), the failed reads' waits
  * (`failures.ts`), the places a search of the queue visits and the impostor roots waiting on the view (`sdk-core/src/impostor/
- * watch.ts`), the surface cache's answers held under the eyes' odometer (`sdk-core/src/lighting/surfaceCache/
- * eyeTravel.ts`) are all this heap.
+ * watch.ts`) are all this heap.
  */
 export function createHeap<T>(
   before: (a: T, b: T) => boolean,

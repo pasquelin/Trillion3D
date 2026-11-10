@@ -232,7 +232,7 @@ export function sameDecisions(make: () => SurfaceCache, images: number, play: Pl
 /** Serves an image of `cache` for `view` under `settings` with the full walks: the image's steps before the walks
  *  are the cache's own, taken by an image of a frozen cache, which walks nothing; the requests it serves, and its
  *  captures. */
-function wholeImage(cache: SurfaceCache, settings: SurfaceCacheSettings, view: UpdateView) {
+export function wholeImage(cache: SurfaceCache, settings: SurfaceCacheSettings, view: UpdateView) {
   updateSurfaceCache(cache, { ...settings, surfaceCacheFreeze: true }, view)
   cache.settings = settings
   const limits = cardLimits(settings, view.orthographic, view.reach)
