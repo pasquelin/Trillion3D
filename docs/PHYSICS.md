@@ -186,7 +186,14 @@ module's vehicle constraint; `world.physics.add(v)` / `remove(v)`.
   (`vehicleSizes.test.ts`). The steered wheels' lock is read from `turnRadius` and the wheelbase,
   or is `maxSteerAngle` in radians, in (0, π/2), as ADS and Unreal give it (not both)
   (`vehicleWheels.test.ts`).
-- **Refusals** (`RangeError`): wheel not a body child, wrong wheel count, >6 gears, `maxTorque`
+- **Gearbox.** Jolt's `VehicleTransmissionSettings`: `gears` (1 to 6 ratios), `reverse` (positive,
+  the module negates it), `finalDrive` (the differentials' ratio; Jolt's gearbox has none),
+  `shiftUpRPM` / `shiftDownRPM`, `clutch`, and `switchTime` (0.5 s), `clutchReleaseTime` (0.3 s),
+  `switchLatency` (0.5 s), Jolt's own defaults. The car's default stays the Corvette's six
+  gears (the module's five, plus 0.50); pass `gears` for five. The gearbox is automatic: Jolt's
+  manual mode needs a shift input the vehicle does not have. A tracked vehicle takes the shift times too
+  (`vehicle.test.ts`, `vehicleCommands.test.ts`).
+- **Refusals** (`RangeError`): wheel not a body child, wrong wheel count, >6 gears, a gear, `reverse`, `finalDrive` or `clutch` not above 0, `shiftDownRPM` not below `shiftUpRPM`, a shift time below 0, `maxTorque`
   below 0 or beside `torquePerKg`, `maxSteerAngle` out of (0, π/2) or beside `turnRadius`, a size not above 0, a wheel without bounds whose size is read, option its
   kind ignores (car: `trackTurn`, `maxLean`; motorcycle: `drive`, `trackTurn`, `antiRoll`; tracked:
   `clutch`, `drive`, `turnRadius`, `maxSteerAngle`, `antiRoll`, `maxLean`), `suspensionTravel` not longer than sag

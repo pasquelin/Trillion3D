@@ -81,9 +81,9 @@ int partnerOf(const std::vector<const uint32_t *> &wheels, size_t i, uint32_t wa
 /// The engine and gearbox of the spec at `s` (the VEHICLE words after the header), for a body of
 /// `mass` kilograms.
 void powertrainOf(VehicleEngineSettings &engine, VehicleTransmissionSettings &gearbox, const uint32_t *s, float mass) {
-  // The absolute torque, the spec's last word (past the header's five), where it is given; else
-  // per kilogram of the body.
-  float absolute = f32(s + (VEHICLE_WORDS - 5 - 1));
+  // The absolute torque, the spec's word before its three shift times (the last words, past the
+  // header's five), where it is given; else per kilogram of the body.
+  float absolute = f32(s + (VEHICLE_WORDS - 5 - 4));
   engine.mMaxTorque = absolute > 0 ? absolute : f32(s) * mass;
   // The physics module's default engine is 0.5 kg·m² for 500 N·m; an engine's inertia, and the friction its
   // damping stands for, grow with its size (vehicleSpec.ts ENGINE).
@@ -99,6 +99,9 @@ void powertrainOf(VehicleEngineSettings &engine, VehicleTransmissionSettings &ge
   gearbox.mGearRatios.clear();
   for (uint32_t g = 0; g < MAX_GEARS && f32(s + 16 + g) > 0; ++g) gearbox.mGearRatios.push_back(f32(s + 16 + g));
   gearbox.mReverseGearRatios = {-f32(s + 22)};
+  gearbox.mSwitchTime = f32(s + (VEHICLE_WORDS - 5 - 3));
+  gearbox.mClutchReleaseTime = f32(s + (VEHICLE_WORDS - 5 - 2));
+  gearbox.mSwitchLatency = f32(s + (VEHICLE_WORDS - 5 - 1));
 }
 
 /// The settings of a vehicle on `body` from the VEHICLE words at `w`.
