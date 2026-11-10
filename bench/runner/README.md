@@ -258,8 +258,8 @@ class 2) is drawn by the engine in its reference mode
 `openMeasuredWorld(canvas, { reference: true })`): render scale 1, no temporal reuse, the view held on
 its converged image (lighting histories, exposure), shadows at the level they ask (a shrunk or
 coarsened page pool refuses the capture), then whole frames of the still view, 8 × 8 samples per
-pixel by default, each jittered by an offset of the Hammersley set and drawn through the whole
-display (exposure, bloom, tone curve), the displayed images averaged in linear light.
+pixel by default, each jittered by an offset of the Hammersley set, their light summed before the
+display, which is drawn once on the mean (exposure, bloom, tone curve).
 
     pnpm run build && node bench/runner/references/reference.ts [--scene sponza,facade-7] [--references <dir>]
 

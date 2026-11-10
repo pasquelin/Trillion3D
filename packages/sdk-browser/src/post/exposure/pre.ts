@@ -86,6 +86,8 @@ export function beginPreExposure(rt: WebgpuPagesRuntime) {
       (state = { now: 1, previous: 1, shown: 1, exposure: 1, held: undefined }),
     )
   state.previous = state.now
+  // A reference's samples keep the pre-exposure and the exposure their first was drawn at (`ViewOverrides.mean`).
+  if (rt.views.active.overrides.mean) return state
   state.held = heldExposureOf(rt)
   state.exposure = state.held ? state.held.exposure : rt.gpu.exposure?.last || UNIT_EXPOSURE
   state.now = preExposureNow(rt, state)

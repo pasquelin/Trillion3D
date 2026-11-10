@@ -1,4 +1,3 @@
-import { fromUnorm8, linearToSrgb8, srgbToLinear } from '../../../../math/src/color/color.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
 import type { SampleOffset } from './referenceStand.ts'
 
@@ -16,39 +15,4 @@ export function sampleOffsets(factor: number): SampleOffset[] {
     x: (i + 0.5) / samples - 0.5,
     y: halton(i, 2) + 0.5 / samples - 0.5,
   }))
-}
-
-/** sRGB byte to linear light, once for the 256 values. */
-const LINEAR = Float32Array.from({ length: 256 }, (_, byte) => srgbToLinear(fromUnorm8(byte)))
-
-/**
- * The mean of RGBA images in linear light: colour summed as light and re-encoded to sRGB, alpha
- * as is. Rows keep their order. The one box filter of the reference.
- */
-export function createLinearMean(pixels: number) {
-  const sum = new Float32Array(pixels * 4)
-  let count = 0
-  return {
-    /** Adds one image of `pixels` pixels. */
-    add(rgba: Uint8Array) {
-      for (let i = 0; i < sum.length; i += 4) {
-        sum[i] += LINEAR[rgba[i]]
-        sum[i + 1] += LINEAR[rgba[i + 1]]
-        sum[i + 2] += LINEAR[rgba[i + 2]]
-        sum[i + 3] += rgba[i + 3]
-      }
-      count++
-    },
-    /** The mean of the images added, as sRGB bytes. */
-    result() {
-      const out = new Uint8Array(sum.length)
-      for (let i = 0; i < sum.length; i += 4) {
-        out[i] = linearToSrgb8(sum[i] / count)
-        out[i + 1] = linearToSrgb8(sum[i + 1] / count)
-        out[i + 2] = linearToSrgb8(sum[i + 2] / count)
-        out[i + 3] = Math.round(sum[i + 3] / count)
-      }
-      return out
-    },
-  }
 }

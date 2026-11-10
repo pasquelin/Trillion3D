@@ -14,8 +14,8 @@ import { REFERENCE_APPROXIMATIONS } from './referenceApproximations.ts'
  *   budget shrank, or a full one whose fill raised the maps' resolution bias
  *   (`shadowResolutionBias` above 0), refuses the capture by name, never passes for the reference;
  * - `supersampling`: `factor²` samples a pixel, each a whole frame of the main view drawn with a
- *   sub-pixel jitter of its render matrices (the Hammersley set, `referenceSamples.ts`), accumulated
- *   in linear light (`referenceCapture.ts`);
+ *   sub-pixel jitter of its render matrices (the Hammersley set, `referenceSamples.ts`), its light
+ *   summed before the display, which is drawn once, on the mean (`referenceMean.ts`);
  * - `wallClock`: the clock the image reads is the world's, which stands while the capture draws.
  * The lighting's histories (bounced light, reflections, filtered shadows) and the exposure are the
  * view's own, converged before the first sample and kept through them; each sample is a new image of

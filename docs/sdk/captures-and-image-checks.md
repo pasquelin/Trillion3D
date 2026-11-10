@@ -28,10 +28,12 @@ engine's reference mode: render scale 1, no temporal antialiasing, and its captu
 image, at the canvas's size (another size is refused, `CAPTURE_SIZE`). The capture holds the view on
 its converged image — lighting histories ready, nothing loading, shadows at the detail they ask, the
 exposure settled — with the world's clock standing, then draws `factor²` new images of the still view,
-each with a sub-pixel jitter of the Hammersley set and its own noise, and averages the images it
-shows in linear light: each sample is drawn through the whole display — the one exposure, the bloom,
-the tone curve — so a pixel an edge crosses is the mean of displayed values, not yet the display of
-the mean light its samples see. A planar mirror's image follows each sample's jitter and is read
+each with a sub-pixel jitter of the Hammersley set and its own noise, and sums their light in 32-bit
+floats before any display pass; the last sample's frame draws the display — the exposure fixed when
+the samples began, the bloom, the tone curve — once, on the mean, and that image is the reference. So
+a pixel an edge crosses is the display of the mean light its samples see. The sums take 20 bytes a
+pixel while the samples draw (189 MB at 4112 × 2294), refused by name where the device cannot make
+them (`REFERENCE_TOO_LARGE`). A planar mirror's image follows each sample's jitter and is read
 back through the projection it was drawn with: proven by unit test (`encodePlanarReflection.test.ts`)
 alone, the device proof's mirror world drawing no reflection yet. `world.reference` says what it
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view

@@ -4,6 +4,7 @@ import { setMainRenderScale } from '../backend/state/renderScale.ts'
 import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
 import { ALL_ASKS, CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { breakHeldFrame } from '../backend/state/view.ts'
+import { createReferenceMean } from './referenceMean.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
 export interface SampleOffset {
@@ -24,16 +25,18 @@ export interface ReferenceStand {
    *  stand on (`WebgpuTimingState.forced`), so a frame the view would hold still draws its image all the same: the jump
    *  is metered whether the view already held or not, a meter caught mid-adaptation brought to its target. */
   settleExposure(): void
-  /** After the hold: the exposure it settled is kept for every sample, each forced frame a new image of the still
-   *  view, the noise's clock one image on, counted from here (`noiseFrame`'s anchor) — the samples meet the noise's
-   *  indices 1 to N whatever the frames the view was held for before. */
-  beginSamples(): void
+  /** After the hold: the exposure it settled and its pre-exposure are kept for every sample, each forced frame a new
+   *  image of the still view, the noise's clock one image on, counted from here (`noiseFrame`'s anchor) — the samples
+   *  meet the noise's indices 1 to N whatever the frames the view was held for before —, and the mean of their light
+   *  lent to the main view (`ViewOverrides.mean`, `createReferenceMean`), which the display reads: the image the last
+   *  sample shows is the reference. Refused by name where the device cannot make the mean (`REFERENCE_TOO_LARGE`). */
+  beginSamples(): Promise<void>
   /** Before a sample's frame: the main view's image is drawn shifted by `offset` pixels, a jitter lent to its render
    *  matrices (`ViewOverrides.jitter`, `taaRenderMatrix`) as the temporal pass's own is; the engine camera, the view's
    *  fingerprint, the cut and the motion stay those of the still view. */
   sample(offset: SampleOffset): void
-  /** The main view as it was: every term asked, no jitter lent, no draw forced, and drawn again — the image
-   *  shown is the last sample's, shifted by its offset. */
+  /** The main view as it was: every term asked, no jitter nor mean lent — the mean's targets destroyed —, no draw
+   *  forced, and drawn again: the image shown is the reference. */
   release(): void
 }
 
@@ -42,7 +45,10 @@ export interface ReferenceStand {
  * view already drawn so keeps its hold — with no temporal antialiasing, the hold asking its standing terms
  * (`ReferenceStand`).
  */
-export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
+export function standReference(
+  rt: WebgpuPagesRuntime,
+  meanOf: typeof createReferenceMean = createReferenceMean,
+): ReferenceStand {
   const { main } = rt.views
   const { bounds } = main.scale
   if (bounds.min !== 1 || bounds.max !== 1) setMainRenderScale(rt, 1)
@@ -52,10 +58,13 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
   main.overrides = { ...overrides, jitter }
   rt.run.gate.hold.asks = STANDING_ASKS
   const releaseForced = rt.timing.forced.ask(1)
+  let mean: Awaited<ReturnType<typeof meanOf>> | undefined
   return {
     settleExposure: () => rt.gpu.exposure?.jumpNext(true, undefined),
-    beginSamples() {
+    async beginSamples() {
       rt.gpu.exposure?.jumpNext(false, rt.run.gate.temporalRevision)
+      mean = await meanOf(rt)
+      main.overrides = { ...main.overrides, mean }
       rt.run.gate.hold.noise.anchor = rt.run.frame
     },
     sample({ x, y }) {
@@ -66,12 +75,17 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
     },
     release() {
       rt.run.gate.hold.asks = ALL_ASKS
-      // Only the jitter it lent goes back: what else the view's overrides came to hold meanwhile stays.
-      const { jitter: lent, ...rest } = main.overrides
-      if (lent === jitter)
-        main.overrides = overrides.jitter ? { ...rest, jitter: overrides.jitter } : rest
+      // Only what it lent goes back, the jitter and the mean: what else the view's overrides came to hold meanwhile stays.
+      const { jitter: lent, mean: summed, ...rest } = main.overrides
+      const back = lent === jitter ? overrides.jitter : lent
+      main.overrides = {
+        ...rest,
+        ...(back && { jitter: back }),
+        ...(summed !== mean && summed && { mean: summed }),
+      }
+      mean?.destroy()
       releaseForced()
-      // The image shown is the last sample's, shifted: the view is drawn again as it is.
+      // The image shown is the reference: the view is drawn again as it is.
       breakHeldFrame(rt, main, CAUSE.referenceReleased)
     },
   }
