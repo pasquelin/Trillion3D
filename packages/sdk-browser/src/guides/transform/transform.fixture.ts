@@ -9,6 +9,11 @@ import { createOrbitCameraControls } from '../../camera/controls/orbitControls.t
 import { fixtureSurface } from '../../camera/controls/controls.fixture.ts'
 import { createGuideSet } from '../guideSet.ts'
 import { createTransformControls, type TransformControlsOptions } from './transform.ts'
+import { families } from '../../session/host/families.ts'
+
+// The control's body is a family fetched by the first control (`transformCode.ts`): fetched before
+// any test, every control the rig makes has its body at once, as on a page that made one before.
+await families.transformControls.load()
 
 /**
  * A 400 px square canvas seen by a 50° camera ten units in front of `at`, an orbit on it, and the

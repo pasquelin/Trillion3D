@@ -135,6 +135,19 @@ const NOT_IN_CORE: readonly NotInCore[] = [
     ],
   },
   {
+    // The transform control's body — its handles built, drawn, picked and dragged —, fetched with
+    // the transformControls family by the first `controls.transform`.
+    name: 'the transform control',
+    under: ['sdk-browser/src/guides/transform/', 'math/src/geometry/planarDistance.js'],
+    // The control a page makes at once: its options checked, its state and events (`transform.ts`,
+    // `transformStyle.ts`), and the `controls` family that names it.
+    held: [
+      'sdk-browser/src/guides/transform/index.js',
+      'sdk-browser/src/guides/transform/transform.js',
+      'sdk-browser/src/guides/transform/transformStyle.js',
+    ],
+  },
+  {
     // The sequencer and the cine camera, fetched with the cinematics family by a page that plays a
     // sequence or looks through a lens; the core holds only the hook the frame moves a playing
     // sequence by (`sdk-core/src/world/animation/sequenceSteps.js`).
