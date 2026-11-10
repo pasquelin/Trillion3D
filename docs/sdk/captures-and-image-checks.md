@@ -37,7 +37,8 @@ them (`REFERENCE_TOO_LARGE`). A planar mirror's image follows each sample's jitt
 back through the projection it was drawn with: proven by unit test (`encodePlanarReflection.test.ts`)
 alone, the device proof's mirror world drawing no reflection yet. `world.reference` says what it
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
-not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for),
+not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for, or a sample's
+image withheld from the screen, a load blocking),
 `REFERENCE_SHADOWS_REDUCED`, `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
 past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
 `REFERENCE_CAPTURE_BUSY` for a capture asked while one draws. A reference repeats as well as the held
