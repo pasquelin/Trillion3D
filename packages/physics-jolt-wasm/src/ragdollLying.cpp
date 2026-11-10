@@ -51,9 +51,13 @@ void lie(Rig &rig, float dt, bool asleep) {
     float angle = WRITHE_ANGLE * envelope * std::sin(2 * JPH_PI * rate * r.clock + phase);
     part.local = (part.lie * Quat::sRotation(part.bend, angle)).Normalized();
   }
-  if (envelope > 0 && asleep) {
+  // Writhing, it moves: no part sleeps before the writhe has faded. Woken only once asleep, the
+  // weak late writhe let Jolt sleep it, and the page heard it at rest again at each wake.
+  if (envelope > 0) {
+    BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
     const Array<BodyID> &ids = rig.ragdoll->GetBodyIDs();
-    world().system->GetBodyInterfaceNoLock().ActivateBodies(ids.data(), int(ids.size()));
+    if (asleep) bodies.ActivateBodies(ids.data(), int(ids.size()));
+    for (const BodyID &id : ids) bodies.ResetSleepTimer(id);
   }
   r.still = resting(rig) ? r.still + dt : 0;
   if (r.phase != Phase::Lying || envelope > 0 || (r.still <= REST_TIME && !asleep)) return;
