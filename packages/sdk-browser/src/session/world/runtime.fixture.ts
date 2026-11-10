@@ -92,9 +92,8 @@ export function sessionStandIn() {
       void (written.lights = written.lights.filter((record) => record.id !== id)),
     /** The background, written before the first frame (`./background.ts`). */
     setClearColor() {},
-    /** No rectangle's picture to draw, no profile read to hold, no placed object to draw. */
+    /** No rectangle's picture to draw, no placed object to draw. */
     syncRectLightPictures() {},
-    syncLightProfiles() {},
     syncPlacedObjects() {},
     /** No sky to draw. */
     applySky() {},

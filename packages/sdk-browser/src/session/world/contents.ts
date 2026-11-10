@@ -110,8 +110,6 @@ function contentsTables(state: ContentsState) {
     volumes: members.volumes,
     /** The meshes wearing a decal material: no surface of theirs is drawn. */
     decals: members.decals,
-    /** The planar reflections, reflection captures and local fog volumes the scene holds. */
-    placedObjects: members.placedObjects,
     /** The models' graphs and their rows (`models/models.ts`). */
     models: state.models,
     /** The loaded models the scene holds now, nested ones included (`members.ts`). */

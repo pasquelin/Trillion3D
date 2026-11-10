@@ -16,7 +16,6 @@ import type { MeshDistanceField } from '../../../../sdk-core/src/lighting/distan
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import type { HairStrandsReader } from '../../hair/strandsLoad.ts'
 import type { LightProfileReader } from '../../lighting/lightProfile/profileFile.ts'
-import type { LightProfileRegistry } from '../../lighting/lightProfile/profileSync.ts'
 import type { RectLightImages } from '../../lighting/rectLightAtlas/images.ts'
 import type { RayTracing } from '../../../../sdk-core/src/lighting/rayTracingFile.ts'
 import type { RayTracingReader } from '../../lighting/rays/sceneTrace/rayTracingLoad.ts'
@@ -360,9 +359,6 @@ export interface EngineContext extends SettingOptions {
   /** The reader of the cache's light profiles (`light-profile-*.bin`), called for each profile a light names that is not yet held
    *  (`../../lighting/lightProfile/frame.ts`); none where the session has no cache to read them from. */
   lightProfileFile?: LightProfileReader
-  /** The profiles the lights name that the session holds, by id: those read from the cache's files, and those a page read that the
-   *  world's lamps wear (`syncLightProfiles`); made by the first of them (`../../lighting/lightProfile/frame.ts`). */
-  lightProfiles?: LightProfileRegistry
   /** The pictures the host registered for the rectangle lights (`world.setRectLightTexture`), read by the atlas
    *  (`../../lighting/rectLightAtlas/frame.ts`); made at the first registration. */
   rectLightImages?: RectLightImages

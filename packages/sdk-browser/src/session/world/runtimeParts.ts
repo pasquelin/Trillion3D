@@ -274,10 +274,8 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
         ...inputs.display(),
         irradiance: lights.sync(session),
       })
-      // The rectangles' pictures their lights hold, handed to the session's atlas once each, again where written; the profiles
-      // read that its lamps wear, once each, let go once none does.
+      // The rectangles' pictures their lights hold, handed to the session's atlas once each, again where written.
       session.syncRectLightPictures(lights.pictures)
-      session.syncLightProfiles(lights.profiles)
       // The sky module's parts, after the lights its sun and sky light are: the clouds, their shadow
       // maps and the sky light's capture follow them.
       session.applySky(inputs.modules.sky.resolved)
@@ -285,7 +283,7 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
     state.lightsChanged = state.picturesChanged = false
     volumes.sync(session)
     decals.sync(session)
-    session.syncPlacedObjects(contents.placedObjects, inputs.diagnostic.notices)
+    session.syncPlacedObjects(inputs.scene, contents.shape, inputs.diagnostic.notices)
     background.write(session)
   }
 }

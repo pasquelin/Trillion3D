@@ -6,11 +6,14 @@ import { compileGraph, type CompileOptions } from './compile.ts'
 import { GraphCheck, type GraphProblem } from './graphCheck.ts'
 import { graphCost, type GraphCost } from './graphCost.ts'
 
+export { parameterValue } from '../../../../sdk-core/src/world/material/graph/parameterValue.ts'
+
 /**
- * THE CHECK AND THE COST OF A GRAPH, the code of the `materialGraph` family
- * (`../../session/host/families.ts`), fetched by the first `material.check` or `material.cost`: the
- * graph compiled by the compiler the passes run (`compileGraph`), as the pass of its domain
- * compiles it, so that what a check finds is what a world refuses.
+ * THE CHECK AND THE COST OF A GRAPH, and the values its parameters take (`parameterValue`), the
+ * code of the `materialGraph` family (`../../session/host/families.ts`), fetched by the first
+ * `material.check`, `material.cost` or `material.parameterValue`: the graph compiled by the
+ * compiler the passes run (`compileGraph`), as the pass of its domain compiles it, so that what a
+ * check finds is what a world refuses.
  */
 
 /** How a graph is read where a surface wears it: how the surface blends and whether it is lit. */
