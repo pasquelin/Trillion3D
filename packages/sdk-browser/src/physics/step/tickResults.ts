@@ -1,6 +1,7 @@
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { BODY_INDEX, EVENT_WORDS, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import { MAX_CATCH_UP_STEPS, type PhysicsBudget } from '../../../../sdk-core/src/physics/options.ts'
+import type { EngineErrorCode } from '../../../../sdk-core/src/contracts/errorCodes.ts'
 import type { JoltModule } from '../joltModule.ts'
 import type { CharacterReport } from '../character/characterDriver.ts'
 import {
@@ -29,7 +30,7 @@ function reportStep(jolt: JoltModule, send: Send, overflow: string) {
   const joints = jolt.broken()
   if (joints.length) send({ type: 'broken', joints })
   // Bodies the module took out alone: the page hears their ids and retires them.
-  const leave = (code: string, bodies: number[], what: string) => {
+  const leave = (code: EngineErrorCode, bodies: number[], what: string) => {
     if (bodies.length)
       send({
         type: 'error',

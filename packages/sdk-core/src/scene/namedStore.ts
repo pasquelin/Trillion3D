@@ -1,4 +1,5 @@
 import { EngineError } from '../contracts/cache.ts'
+import type { EngineErrorCode } from '../contracts/errorCodes.ts'
 
 /** What a store of named scene objects needs to know of its kind of object. */
 interface NamedStoreKind<Scene extends { id: string }, Resolved extends Scene> {
@@ -9,8 +10,8 @@ interface NamedStoreKind<Scene extends { id: string }, Resolved extends Scene> {
   /** What the objects are called in a message: `fog volume`. */
   noun: string
   /** The codes of the refusals of a name already held and of an unknown name. */
-  duplicate: string
-  unknown: string
+  duplicate: EngineErrorCode
+  unknown: EngineErrorCode
 }
 
 /**
