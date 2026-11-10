@@ -267,6 +267,7 @@ export class SequencePlayer implements Sequence {
   }
   dispose() {
     this.stop()
+    for (const run of this.#runs) run.dispose?.()
     this.#heard.clear()
     this.#finished.clear()
     this.#looped.clear()

@@ -88,13 +88,14 @@ class Graph implements AnimationGraph, MixerDriver {
     this.mixer._wake()
     return this
   }
-  /** Stops its clips and lets go of its mixer; its states play no more. */
+  /** Stops its clips and lets go of them and of its mixer (`Mixer._forget`): its states play no
+   *  more, and a graph made again on the mixer finds it as this one did. */
   dispose() {
     if (this.#disposed) return
     this.#disposed = true
     for (const state of this.#states) {
       state.leave()
-      for (const { action } of state.players) action.stop()
+      for (const { action } of state.players) this.mixer._forget(action)
     }
     driveMixer(this.mixer, this, false)
   }

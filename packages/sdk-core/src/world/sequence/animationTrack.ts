@@ -49,11 +49,14 @@ class AnimationRun implements TrackRun {
   private readonly cursor: Int32Array
   /** A section's weight curve this frame, 1 where it gives none. */
   private readonly weight = new Float64Array(1)
+  /** The mixer its sections' actions play on. */
+  private readonly mixer: SequenceMixer
   private readonly sections: readonly Played[]
   /** The sequence's last second: a section ending there holds its last frame on it. */
   private readonly last: number
   private readonly restore: boolean
-  constructor(sections: readonly Played[], last: number, restore: boolean) {
+  constructor(mixer: SequenceMixer, sections: readonly Played[], last: number, restore: boolean) {
+    this.mixer = mixer
     this.sections = sections
     this.last = last
     this.restore = restore
@@ -82,6 +85,14 @@ class AnimationRun implements TrackRun {
     if (!this.restore) return
     for (const p of this.sections) {
       if (p.playing) p.action.stop()
+      p.playing = false
+    }
+  }
+  /** Lets go of its sections' actions: a sequence made again on the model finds its mixer as this
+   *  one did. */
+  dispose() {
+    for (const p of this.sections) {
+      this.mixer._forget?.(p.action)
       p.playing = false
     }
   }
@@ -125,5 +136,5 @@ export function animationRun(track: AnimationTrack, last: number, what: string):
   const sections = listed(track.sections, `${what} needs its sections`).map((section, at) =>
     played(track.mixer, section, layer, `${what}'s section ${at}`),
   )
-  return new AnimationRun(sections, last, restores(track.completion, what))
+  return new AnimationRun(track.mixer, sections, last, restores(track.completion, what))
 }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // The machine of an animation graph: its ways, their rules and priorities, its cross-fades.
 import { animation } from '../family.ts'
-import { Mixer, advanceMixers } from '../mixer.ts'
+import { Mixer, advanceMixers, richUpdate } from '../mixer.ts'
 import { Object3D } from '../../object/object3d.ts'
 import { createGraph } from './animationGraph.ts'
 import type { GraphDefinition } from './graphTypes.ts'
@@ -181,6 +181,23 @@ test('a graph holds its mixer in the loop, and lets go of it disposed', () => {
   graph.dispose()
   assert.equal(mixer._drivers.length, 0)
   assert.equal(advanceMixers(root, 0.1), false)
+})
+
+test('a graph made again and again on one mixer, each disposed, leaves it the actions of one', () => {
+  const mixer = new Mixer(new Object3D()),
+    walked = new Set<number>()
+  for (let i = 0; i < 100; i++) {
+    const graph = createGraph(mixer, { states: { idle: { clip: idle }, walk: { clip: walk } } })
+    const write = richUpdate.write!
+    richUpdate.write = (on, actions, ...rest) => (
+      walked.add(actions.size),
+      write(on, actions, ...rest)
+    )
+    mixer.update(0.1)
+    richUpdate.write = write
+    graph.dispose()
+  }
+  assert.deepEqual([...walked], [2], 'its update walks the two clips of one graph, never more')
 })
 
 test('a graph refuses by name what it cannot read', () => {
