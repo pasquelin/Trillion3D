@@ -1,5 +1,4 @@
 import { readySessionOf } from '../../session/world/session.ts'
-import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { families } from '../../session/host/families.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import type { MaterialFunction } from '../../../../sdk-core/src/world/material/graph/functions.ts'
@@ -15,22 +14,6 @@ export type CaptureSize = {
   width: number
   /** Height of the image, in pixels. */
   height: number
-}
-
-type Session = Awaited<ReturnType<typeof readySessionOf>>
-
-/** The reference image (`WorldOptions.reference`, `referenceCapture.ts`), bottom row first: drawn at
- *  the canvas's size, refused by name where another size is asked. */
-async function referenceImage(session: Session, { width, height }: CaptureSize) {
-  const image = await session.capture()
-  const drawn = session.reference!.last!
-  if (drawn.width !== width || drawn.height !== height)
-    throw new EngineError(
-      'CAPTURE_SIZE',
-      'In reference mode a capture is the canvas’s size: ask the size of the canvas’s drawing buffer',
-      { drawn: [drawn.width, drawn.height], asked: [width, height] },
-    )
-  return image
 }
 
 /**
@@ -49,8 +32,10 @@ async function pixels(world: object, size: CaptureSize) {
   // as the world draws it.
   await session.frameWaits()
   ;(world as { render?: () => void }).render?.()
+  // In reference mode, the reference image (`referenceCapture.ts`), drawn at the canvas's size:
+  // another size is refused by name before any sample.
   const bottomUp = session.reference
-    ? await referenceImage(session, size)
+    ? await session.capture(size)
     : await session.captureView(width, height)
   const data = new Uint8Array(width * height * 4)
   for (let row = 0; row < height; row++)
