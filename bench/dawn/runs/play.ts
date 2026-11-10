@@ -186,8 +186,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
     // run; none where the segment is not captured. Each capture is kept under its camera's name
     // (`shotName`), whatever variant plays it: the truth a run is judged against is the camera's.
     const taken: Capture[] = []
-    // The cameras whose truth the engine refused, each with its named failure: no image, the play goes on.
-    const refused: TruthRefusal[] = []
+    const refused: TruthRefusal[] = [] // truths the engine refused by name: no image, the play goes on
     const shoot = async (frame?: number) => {
       const current = (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null })
         .current
@@ -219,14 +218,10 @@ export async function playScenario(options: BenchOptions, stem: string) {
     const shots = (played?.shots ?? []).filter((shot) => shot !== null)
     // A capture the path asked for and the canvas could not give is no silent gap in the comparison;
     // a truth the engine refused by name is said in the report.
-    if (
-      track &&
-      captures &&
-      segment.capture &&
-      shots.length + refused.length !== track.shots.length
-    )
+    const missed = track && captures && segment.capture ? track.shots.length - shots.length : 0
+    if (missed !== refused.length)
       throw new Error(
-        `BENCH_PARITY: ${label}: ${shots.length} of ${track.shots.length} captures taken`,
+        `BENCH_PARITY: ${label}: ${shots.length} of ${track!.shots.length} captures taken`,
       )
     const image = track ? (shots[0] ?? null) : await shoot()
     const numbers = roundNumbers(frames)
