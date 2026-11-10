@@ -163,6 +163,17 @@ bool reflexesRun(const Reflexes &r, uint32_t mode) {
   return mode == RAGDOLL_LIMP ? falls : mode == RAGDOLL_ACTIVE && (falls || r.balance > 0 || r.stagger > 0);
 }
 
+bool reflexesAtRest(const Rig &rig) {
+  const Reflexes &r = rig.reflexes;
+  if (!(rig.status & RAGDOLL_STATUS_ASLEEP) || rig.redrive || rig.moving || r.swing >= 0 || r.headHit > 0)
+    return false;
+  bool steady = r.phase == Phase::Standing && !(r.bits & RAGDOLL_STATUS_STUMBLING);
+  if (!steady && r.phase != Phase::Rested) return false;
+  for (const RagdollPartState &part : rig.parts)
+    if (part.yield > 0) return false;
+  return true;
+}
+
 void mapReflexBody(Rig &rig, const uint32_t *w) {
   Reflexes &r = rig.reflexes;
   r = Reflexes{};
@@ -211,6 +222,8 @@ void setReflexes(Rig &rig, const uint32_t *w, uint32_t was) {
 void noteRagdollHit(uint32_t index, Vec3 impulse) {
   Rig *rig = rigAt(world().slots[index].rig);
   if (!rig || !rig->controller) return;
+  // Hit at rest, its reflexes answer in this very step (`reflexesAtRest`).
+  rig->redrive = true;
   Reflexes &r = rig->reflexes;
   int struck = 0;
   while (rig->parts[struck].slot != index) ++struck;

@@ -318,6 +318,8 @@ void driveRagdolls(float dt) {
     // to do, its kinematic parts rest and a plain ragdoll needs no drive.
     bool idle = rig.mode == RAGDOLL_ANIMATED ? !rig.moving : rig.mode == RAGDOLL_LIMP;
     if (!rig.controller && idle && !rig.redrive) continue;
+    // Its reflexes at rest, asleep and asked nothing new: what they would drive stands still.
+    if (rig.controller && reflexesAtRest(rig)) continue;
     (rig.controller ? rig.controller : followPose)(rig, dt);
     applyDrive(rig, dt);
   }
