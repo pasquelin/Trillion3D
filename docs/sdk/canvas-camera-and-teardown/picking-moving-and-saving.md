@@ -77,6 +77,11 @@ step.
   squares seen edge on.
 - A drag writes the local pose through the parents; the centre cube scales uniformly, by e per
   handle length up the screen. `attach` or `detach` mid-drag ends it with `dragEnd`.
+- The control is made at once and its options are checked at once; its body — the handles built,
+  drawn, picked and dragged — is a family fetched by the first control (`transformControls`): until
+  it lands, `handles` is an empty group, nothing is drawn nor taken, and what the page sets
+  (`attach`, a mode, a space, a size) is kept and drawn once it has, a frame or so later. A
+  control made after it landed has its body at once.
 
 ## Saving a scene
 

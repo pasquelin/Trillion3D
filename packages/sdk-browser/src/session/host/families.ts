@@ -38,6 +38,12 @@ export const families = {
   effects: family('effects', () => import('../../post/effects/effectCode.ts')),
   /** The guide passes. */
   guides: family('guides', () => import('../../guides/guideCode.ts')),
+  /** The transform control's body (`../../guides/transform/transformCode.ts`): its handles built,
+   *  drawn, picked and dragged, behind `controls.transform`, fetched by the first control. */
+  transformControls: family(
+    'transform control',
+    () => import('../../guides/transform/transformCode.ts'),
+  ),
   /** The WebGPU feedback A/B measurements, the frame inspection, the reader of why each image was
    *  drawn and the reader of the frame's time. */
   diagnostics: family('diagnostics', () => import('../../diagnostic/see/viewCode.ts')),
