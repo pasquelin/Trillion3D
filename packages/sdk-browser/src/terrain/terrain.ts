@@ -20,6 +20,7 @@ import { terrainState, type TerrainState, type TerrainStreamingEvent } from './s
 import { setComponent, writeHeights, writeHoles, writeOffsets, writeWeights } from './edits.ts'
 import {
   checkedLayers,
+  checkedPhysicalMaterial,
   dominantLayer,
   quadAt,
   type TerrainLayer,
@@ -105,7 +106,7 @@ export class Terrain extends Group {
       options.heights,
       checkedLayers(options.layers),
     )
-    data.physicalMaterial = options.physicalMaterial
+    data.physicalMaterial = checkedPhysicalMaterial(options.physicalMaterial)
     states.set(this, terrainState(data, this, material, drawnFrom, options.collision ?? true))
     this.loadingRange = options.loadingRange ?? Infinity
   }
@@ -166,7 +167,7 @@ export class Terrain extends Group {
   }
   set physicalMaterial(material: TerrainPhysicalMaterial | undefined) {
     const { data, held } = stateOf(this)
-    data.physicalMaterial = material
+    data.physicalMaterial = checkedPhysicalMaterial(material)
     for (const h of held) if (h?.collider) colliderMaterialsMoved(data, h.collider, h.x, h.z)
   }
   /** What the quads of component `(x, z)` no layer dominates are made of, over the terrain's;
@@ -181,7 +182,7 @@ export class Terrain extends Group {
       throw terrainRefusal(`no component at ${x}, ${z}`, { x, z })
     const rank = componentRank(data.grid, x, z),
       collider = held[rank]?.collider
-    data.componentMaterials[rank] = material
+    data.componentMaterials[rank] = checkedPhysicalMaterial(material)
     if (collider) colliderMaterialsMoved(data, collider, x, z)
   }
   /** What the terrain is made of under local point `(x, z)` (metres): its quad, the layer

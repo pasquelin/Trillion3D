@@ -21,6 +21,70 @@ const regionProperties = (cells: string): Record<string, JsonSchemaProperty> => 
   depth: { type: 'integer', minimum: 1, description: `How many ${cells}s along z.` },
 })
 
+/** A component of the terrain, by its place on the grid. */
+const componentProperties = (): Record<string, JsonSchemaProperty> => ({
+  x: { type: 'integer', minimum: 0, description: 'The component along x.' },
+  z: { type: 'integer', minimum: 0, description: 'The component along z.' },
+})
+
+/** A physical material: its name (`surfaceAt` gives it back), its friction and restitution, as
+ *  the terrain checks them (`checkedPhysicalMaterial`). */
+function physicalMaterialProperty(description: string): JsonSchemaProperty {
+  return {
+    type: 'object',
+    description,
+    properties: {
+      name: {
+        type: 'string',
+        description:
+          'Its name, which surfaceAt gives back at the point a ray or a contact met: a footstep sound, a tyre grip.',
+      },
+      friction: { type: 'number', minimum: 0, description: 'Friction, 0 and up.' },
+      restitution: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description: 'Restitution (bounciness), 0 to 1.',
+      },
+    },
+    required: ['name'],
+  }
+}
+
+/** A painted layer of `TerrainOptions.layers`. */
+const layerProperty = (): JsonSchemaProperty => ({
+  type: 'object',
+  description: 'A painted layer.',
+  properties: {
+    name: { type: 'string', description: 'Its name.' },
+    blend: {
+      type: 'string',
+      enum: ['weight', 'height', 'alpha'],
+      default: 'weight',
+      description:
+        "How the surface mixes it: by its weight, by its weight raised by its height and renormalised, or laid over the others by its weight (the reference's LB_WeightBlend, LB_HeightBlend, LB_AlphaBlend).",
+    },
+    physicalMaterial: physicalMaterialProperty('What its quads are made of where it dominates.'),
+    minimumWeight: {
+      type: 'number',
+      minimum: 0,
+      maximum: 1,
+      default: 0,
+      description:
+        'The least weight, 0 to 1, that lets it dominate a quad for the physics (MinimumCollisionRelevanceWeight).',
+    },
+  },
+  required: ['name'],
+})
+
+/** The range from a streaming source past which a component is let go. */
+const loadingRangeProperty = (): JsonSchemaProperty => ({
+  type: 'number',
+  exclusiveMinimum: 0,
+  description:
+    "Metres, seen from above, from a streaming source (the eye of every view the world draws, the terrain's streamingSources) past which a component is let go: neither drawn nor solid. Infinite, the default, holds every component.",
+})
+
 /** Every field `terrain.create` takes (`TerrainOptions`), as the editor and the agents read them. */
 const terrainOptionProperties = (): Record<string, JsonSchemaProperty> => ({
   components: {
@@ -47,41 +111,11 @@ const terrainOptionProperties = (): Record<string, JsonSchemaProperty> => ({
     'The heights in metres, components[0] × grain + 1 samples along x by components[1] × grain + 1 along z, row by row along x; flat at 0 when left out.',
     'A height in metres.',
   ),
-  loadingRange: {
-    type: 'number',
-    exclusiveMinimum: 0,
-    description:
-      "Metres, seen from above, from a streaming source (the eye of every view the world draws, the terrain's streamingSources) past which a component is let go: neither drawn nor solid. Infinite, the default, holds every component.",
-  },
+  loadingRange: loadingRangeProperty(),
   layers: {
     type: 'array',
     maxItems: MAX_TERRAIN_LAYERS,
-    items: {
-      type: 'object',
-      description: 'A painted layer.',
-      properties: {
-        name: { type: 'string', description: 'Its name.' },
-        blend: {
-          type: 'string',
-          enum: ['weight', 'height', 'alpha'],
-          default: 'weight',
-          description:
-            "How the surface mixes it: by its weight, by its weight raised by its height and renormalised, or laid over the others by its weight (the reference's LB_WeightBlend, LB_HeightBlend, LB_AlphaBlend).",
-        },
-        physicalMaterial: physicalMaterialProperty(
-          'What its quads are made of where it dominates.',
-        ),
-        minimumWeight: {
-          type: 'number',
-          minimum: 0,
-          maximum: 1,
-          default: 0,
-          description:
-            'The least weight, 0 to 1, that lets it dominate a quad for the physics (MinimumCollisionRelevanceWeight).',
-        },
-      },
-      required: ['name'],
-    },
+    items: layerProperty(),
     description:
       'Its painted layers, at most 16, a weight a sample each: one RGBA texture a four layers per component.',
   },
@@ -96,104 +130,145 @@ const terrainOptionProperties = (): Record<string, JsonSchemaProperty> => ({
   },
 })
 
-/** A physical material: its name (`surfaceAt` gives it back), its friction and restitution. */
-function physicalMaterialProperty(description: string): JsonSchemaProperty {
-  return {
+/** A tool acting on the terrain its `id` names, its other `properties` after it, `required` with
+ *  it. */
+const terrainTool = (
+  name: string,
+  description: string,
+  properties: Record<string, JsonSchemaProperty>,
+  required: readonly string[] = Object.keys(properties),
+): Trillion3dTool => ({
+  name,
+  description,
+  parameters: {
     type: 'object',
-    description,
     properties: {
-      name: {
-        type: 'string',
-        description:
-          'Its name, which surfaceAt gives back at the point a ray or a contact met: a footstep sound, a tyre grip.',
-      },
-      friction: { type: 'number', minimum: 0, description: 'Friction, 0 and up.' },
-      restitution: {
-        type: 'number',
-        minimum: 0,
-        maximum: 1,
-        description: 'Restitution (bounciness), 0 to 1.',
-      },
+      id: { type: 'string', description: 'The terrain, by the identifier it was created with.' },
+      ...properties,
     },
-    required: ['name'],
-  }
-}
+    required: ['id', ...required],
+    additionalProperties: false,
+  },
+})
 
-/** The tools that make a terrain and write into it (`terrain.create`, `Terrain`). */
-export const TERRAIN_TOOLS: Trillion3dTool[] = [
+/** The tools that make a terrain, each naming it by its `id` as a light's do. */
+const makingTools = (): Trillion3dTool[] => [
   {
     name: 'trillion3d_create_terrain',
     description:
       'Creates a terrain: a height field cut into components, each drawn at the level of detail its screen size asks, stitched to its neighbours, loaded and let go by distance.',
     parameters: {
       type: 'object',
-      properties: /* @__PURE__ */ terrainOptionProperties(),
-      required: ['components'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'trillion3d_write_terrain_heights',
-    description:
-      'Writes heights over a region of samples of the terrain, in place: only the vertices they move are uploaded.',
-    parameters: {
-      type: 'object',
       properties: {
-        ...regionProperties('sample'),
-        heights: numbers(
-          'width × depth heights in metres, row by row along x.',
-          'A height in metres.',
-        ),
+        id: {
+          type: 'string',
+          description: 'A unique identifier for the terrain, which the other terrain tools name.',
+        },
+        ...terrainOptionProperties(),
       },
-      required: ['x', 'z', 'width', 'depth', 'heights'],
+      required: ['id', 'components'],
       additionalProperties: false,
     },
   },
-  {
-    name: 'trillion3d_write_terrain_weights',
-    description:
-      'Paints a layer of the terrain: its weights, 0 to 1, over a region of samples; the components there read them at the next frame.',
-    parameters: {
-      type: 'object',
-      properties: {
-        layer: { type: 'integer', minimum: 0, description: 'The layer, by its rank.' },
-        ...regionProperties('sample'),
-        weights: numbers('width × depth weights, 0 to 1, row by row along x.', 'A weight, 0 to 1.'),
-      },
-      required: ['layer', 'x', 'z', 'width', 'depth', 'weights'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'trillion3d_write_terrain_holes',
-    description:
-      'Makes quads of the terrain holes (neither drawn nor hit: caves, tunnels) or solid again.',
-    parameters: {
-      type: 'object',
-      properties: {
-        ...regionProperties('quad'),
-        holes: numbers(
-          'width × depth flags, row by row along x: 1 a hole, 0 solid.',
-          'A flag, 0 or 1.',
-        ),
-      },
-      required: ['x', 'z', 'width', 'depth', 'holes'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'trillion3d_set_terrain_component',
-    description:
-      'Removes a component of the terrain (neither drawn nor solid, costing nothing) or puts it back.',
-    parameters: {
-      type: 'object',
-      properties: {
-        x: { type: 'integer', minimum: 0, description: 'The component along x.' },
-        z: { type: 'integer', minimum: 0, description: 'The component along z.' },
-        present: { type: 'boolean', description: 'Whether the component is there.' },
-      },
-      required: ['x', 'z', 'present'],
-      additionalProperties: false,
-    },
-  },
+  terrainTool(
+    'trillion3d_dispose_terrain',
+    'Removes a terrain from its world: every component let go, its meshes, resources and bodies.',
+    {},
+  ),
 ]
+
+/** The tools that write into a terrain's samples and quads. */
+const writingTools = (): Trillion3dTool[] => [
+  terrainTool(
+    'trillion3d_write_terrain_heights',
+    'Writes heights over a region of samples of the terrain, in place: only the vertices they move are uploaded.',
+    {
+      ...regionProperties('sample'),
+      heights: numbers(
+        'width × depth heights in metres, row by row along x.',
+        'A height in metres.',
+      ),
+    },
+  ),
+  terrainTool(
+    'trillion3d_write_terrain_offsets',
+    "Moves samples of the terrain sideways over a region (the reference's retopology): drawn where they move, the collision staying on the grid.",
+    {
+      ...regionProperties('sample'),
+      offsets: numbers(
+        'width × depth pairs, row by row along x: each sample moved along x then along z, in metres.',
+        'An offset in metres.',
+      ),
+    },
+  ),
+  terrainTool(
+    'trillion3d_write_terrain_weights',
+    'Paints a layer of the terrain: its weights, 0 to 1, over a region of samples; the components there read them at the next frame.',
+    {
+      layer: { type: 'integer', minimum: 0, description: 'The layer, by its rank.' },
+      ...regionProperties('sample'),
+      weights: numbers('width × depth weights, 0 to 1, row by row along x.', 'A weight, 0 to 1.'),
+    },
+  ),
+  terrainTool(
+    'trillion3d_write_terrain_holes',
+    'Makes quads of the terrain holes (neither drawn nor hit: caves, tunnels) or solid again.',
+    {
+      ...regionProperties('quad'),
+      holes: numbers(
+        'width × depth flags, row by row along x: 1 a hole, 0 solid.',
+        'A flag, 0 or 1.',
+      ),
+    },
+  ),
+]
+
+/** The tools that set a terrain's components, streaming and matter, and read what it is made of. */
+const settingTools = (): Trillion3dTool[] => [
+  terrainTool(
+    'trillion3d_set_terrain_component',
+    'Removes a component of the terrain (neither drawn nor solid, costing nothing) or puts it back.',
+    {
+      ...componentProperties(),
+      present: { type: 'boolean', description: 'Whether the component is there.' },
+    },
+  ),
+  terrainTool(
+    'trillion3d_set_terrain_loading_range',
+    'Sets how far from a source a terrain holds its components.',
+    {
+      loadingRange: loadingRangeProperty(),
+    },
+  ),
+  terrainTool(
+    'trillion3d_set_terrain_physical_material',
+    "Sets what the terrain's quads are made of where no layer dominates and their component names nothing; left out, the world's default matter.",
+    { physicalMaterial: physicalMaterialProperty('What the quads are made of.') },
+    [],
+  ),
+  terrainTool(
+    'trillion3d_set_terrain_component_physical_material',
+    "Sets what one component's quads are made of where no layer dominates, over the terrain's; left out, the terrain's again.",
+    {
+      ...componentProperties(),
+      physicalMaterial: physicalMaterialProperty("What the component's quads are made of."),
+    },
+    ['x', 'z'],
+  ),
+  terrainTool(
+    'trillion3d_get_terrain_surface',
+    'Reads what the terrain is made of under a point: its quad, the layer dominating it and its physical material; nothing off the terrain, over a hole or an absent component.',
+    {
+      x: { type: 'number', description: "The point along x, metres in the terrain's own frame." },
+      z: { type: 'number', description: "The point along z, metres in the terrain's own frame." },
+    },
+  ),
+]
+
+/** The tools that make a terrain, write into it, set it and read it (`terrain.create`, `Terrain`),
+ *  each naming its terrain. */
+export const TERRAIN_TOOLS: Trillion3dTool[] = /* @__PURE__ */ (() => [
+  ...makingTools(),
+  ...writingTools(),
+  ...settingTools(),
+])()
