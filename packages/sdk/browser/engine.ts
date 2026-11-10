@@ -145,36 +145,6 @@ export type {
 } from '../../sdk-browser/src/physics/overlap.ts'
 export type { OverlapShape } from '../../sdk-browser/src/physics/raycast.ts'
 export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/controls/panZoomControls.ts'
-export type {
-  ParticleAttractor,
-  ParticleBirth,
-  ParticleBoxShape,
-  ParticleCollision,
-  ParticleColor,
-  ParticleColorKey,
-  ParticleCulling,
-  ParticleCurlNoise,
-  ParticleCylinderShape,
-  ParticleDiscShape,
-  ParticleFlipbook,
-  ParticleForces,
-  ParticleKey,
-  ParticleKillVolume,
-  ParticleMeshDraw,
-  ParticleMeshShape,
-  ParticleOverLife,
-  ParticlePointShape,
-  ParticleQualityShare,
-  ParticleRange,
-  ParticleRibbon,
-  ParticleShape,
-  ParticleSphereShape,
-  ParticleVector,
-  ParticleVortex,
-  ParticleWind,
-} from '../../sdk-core/src/fluids/particleModules.ts'
-export type { ParticleBlend, ParticlePoolSpec } from '../../sdk-core/src/fluids/particles.ts'
-export type { ParticleEmitterSpec, ParticleSpawn } from '../../sdk-core/src/fluids/emitter.ts'
 export type { ParticleHandle } from '../../sdk-browser/src/particles/emitterSet.ts'
 export type { PathRun } from '../../sdk-browser/src/camera/path.ts'
 export type { PhysicsStats } from '../../sdk-browser/src/physics/protocol.ts'
@@ -280,11 +250,6 @@ export type {
 } from '../../sdk-core/src/physics/vehicle/vehicle.ts'
 export { VEHICLE_SPECS } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 export type { VehicleSpec, VehicleSpecs } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-export type { WaterBodyOptions } from '../../sdk-core/src/fluids/waterBody.ts'
-export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
-export { WaterSurface } from '../../sdk-core/src/fluids/waterSurface.ts'
-export { Waves } from '../../sdk-core/src/fluids/waves.ts'
-export type { WaveSpec } from '../../sdk-core/src/fluids/waves.ts'
 export { WorldListener } from '../../sdk-browser/src/audio/listener.ts'
 export type { WorldPhysics } from '../../sdk-browser/src/physics/worldPhysics.ts'
 export {

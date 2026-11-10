@@ -64,7 +64,8 @@ const browserOnly = rows.filter(
   (row) => row.entries.includes('browser') && !row.entries.includes('core'),
 )
 // The browser facade is split like the common one, by area — the session's page words, the
-// diagnostics, the geometry's and the world's classes, and the core's contracts (the compile job's
+// diagnostics, the geometry's and the world's classes, the fluids' (the particles' and the water's
+// specs and modules), and the core's contracts (the compile job's
 // options, events and result `prepareInBrowser` takes and gives, the settings' options) apart from
 // the engine's other browser exports — so no generated file outgrows the line limit. A page word
 // that shadows a common contract of the same name is named explicitly in
@@ -75,6 +76,7 @@ const AREAS: readonly (readonly [string, RegExp])[] = [
   ['diagnostic', /\/diagnostic\//],
   ['geometry', /\/sdk-browser\/src\/geometry\//],
   ['world', /\/sdk-core\/src\/world\//],
+  ['fluids', /\/sdk-core\/src\/fluids\//],
   ['contracts', /\/sdk-core\/src\/contracts\//],
 ]
 const browserArea = (row: ExportRow) =>
