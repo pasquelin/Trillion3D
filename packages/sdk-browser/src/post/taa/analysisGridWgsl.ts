@@ -7,8 +7,10 @@ import { uvToNdc } from '../../../../math/src/wgsl/projection.ts'
  * (`analysisStepOf`): 1, the render texels themselves, each read alone; 2, the mean of a 2×2. A quad
  * past the drawn image's right or bottom edge (an odd render size) holds its texels inside it.
  * - `gridSize`: this image's grid, its drawn render texels over the step, rounded up.
- * - `quadCentre`: the quad's centre in render pixels, held to the last drawn texel's; `screenOfQuad`
- *   its device position, unjittered — where the quad's histories are brought from.
+ * - `quadCentre`: the quad's centre in render pixels, held to the last drawn texel's — where its
+ *   pooled reads tap —; `screenOfQuad` the device position, unjittered, of its grid texel's own
+ *   centre, never held — where the quad's histories are brought from: at rest a quad past the odd
+ *   edge reads its own grid texel, as every other does.
  * - The pooled reads of quad `q`: `quadColor`, the mean of the image's four texels (four loads, the
  *   image is bound unfiltered); `quadMeasuredLuma`, the mean of the flicker luma's four (one
  *   bilinear tap at the quad's centre); by one gather each (`nearestSampler`,
@@ -28,7 +30,7 @@ override STEP:i32=2;
 fn gridSize()->vec2i{return (vec2i(view.render.xy)+vec2i(STEP-1))/STEP;}
 fn quadCorner(q:vec2i)->vec2i{return q*STEP;}
 fn quadCentre(q:vec2i)->vec2f{return min((vec2f(q)+0.5)*f32(STEP),view.render.xy-0.5);}
-fn screenOfQuad(q:vec2i)->vec2f{return uvToNdc(quadCentre(q)*view.render.zw);}
+fn screenOfQuad(q:vec2i)->vec2f{return uvToNdc((vec2f(q)+0.5)*f32(STEP)*view.render.zw);}
 /** Where a gather of quad \`q\` reads in a texture of the render targets' size: on the corner its four texels share. */
 fn quadGatherAt(q:vec2i)->vec2f{return vec2f(quadCorner(q)+vec2i(1))*view.analysisGrid.zw;}
 /** A gather's four (left bottom, right bottom, right top, left top), those past the drawn image's right or bottom edge the ones beside them inside it. */
