@@ -76,7 +76,7 @@ test("a burst spawns its share at the world's effects level, rounded down, one a
   )
   assert.deepEqual([burst('max', 10), burst('smooth', 0)], [10, 0], 'all of it; none asked, none')
   assert.equal(pool.dropped, 0, 'what its share leaves out is not dropped')
-  pool.respawn({ ...pool.spawn, qualityShare: { smooth: Number.NaN } })
+  pool.respawn({ ...pool.spawn, qualityShare: { smooth: Number.NaN } }, false)
   assert.equal(burst('smooth', 10), 10, 'a wrong share, refused at the image, scales nothing')
 })
 
@@ -87,7 +87,7 @@ test('culled it spawns nothing whatever its share; a wrong share spawns nothing'
   pool.culled = true
   assert.equal(rateShare(pool), 0)
   pool.culled = false
-  pool.respawn({ ...pool.spawn, qualityShare: { balanced: Number.NaN } })
+  pool.respawn({ ...pool.spawn, qualityShare: { balanced: Number.NaN } }, false)
   assert.equal(rateShare(pool), 0)
 })
 

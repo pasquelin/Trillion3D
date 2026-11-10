@@ -150,7 +150,7 @@ test('on the device its corners are uploaded once a mesh, its heads hold them, i
   const [group] = gpu.bindGroups.filter((g) => [...g.entries].length === 8).slice(-1)
   assert.equal(([...group.entries][7].resource as { buffer: GPUBuffer }).buffer, corners[0])
   // Its mesh gone, a disc's four, its corners given back.
-  pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2 }).pool.spawn)
+  pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2 }).pool.spawn, true)
   frame()
   const last = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' state')).at(-1)!
   assert.equal(new Uint32Array(writtenBytes(last).slice().buffer)[0], 4)
@@ -158,7 +158,7 @@ test('on the device its corners are uploaded once a mesh, its heads hold them, i
   // Given a mesh of indices, its corners read through them, its group binding them; the pool gone,
   // they go with it.
   const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [2, 1, 0] }
-  pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, mesh }).pool.spawn)
+  pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, mesh }).pool.spawn, true)
   for (let i = 0; i < 6 && !frame(); i++) await tick()
   assert.deepEqual(lastFloats(gpu, ' mesh corners'), [0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1])
   const again = gpu.buffers.filter((b) => b.label?.endsWith(' mesh corners')).at(-1)!
