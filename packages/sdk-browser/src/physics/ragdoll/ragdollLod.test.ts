@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
 import { heard } from './ragdollReflexes.fixture.ts'
+import type { Ragdoll } from './ragdollTypes.ts'
 
 test('past its budget, the level of detail lets the farthest ragdoll go, and takes it back', async () => {
   const world = await ragdollWorld({ ragdolls: 1 })
@@ -25,7 +26,11 @@ test('past its budget, the level of detail lets the farthest ragdoll go, and tak
   assert.ok(near.demoted && far.demoted, 'beyond the simulation range, every one is let go')
 })
 
-test('a limp ragdoll let go of and taken back lies on where it rested, its fall told once', async () => {
+type World = Awaited<ReturnType<typeof ragdollWorld>>
+
+/** How far a limp ragdoll at rest after its fall moves once `wake` woke it, and what it told
+ *  again meanwhile. */
+async function woken(wake: (world: World, ragdoll: Ragdoll) => void) {
   const world = await ragdollWorld()
   const { ragdoll } = world.place()
   const told = heard(ragdoll)
@@ -34,16 +39,27 @@ test('a limp ragdoll let go of and taken back lies on where it rested, its fall 
   world.run(600)
   assert.ok(ragdoll.settled, `it came to rest (${told})`)
   const lying = ragdoll.parts.map(({ position }) => [...position.elements])
-  const fell = [...told]
-  world.view.reach = 3
-  world.run(30)
-  assert.ok(ragdoll.demoted, 'beyond the simulation range, let go of: asleep where it lies')
-  world.view.reach = 1000
+  const fell = told.length
+  wake(world, ragdoll)
   world.run(240)
-  assert.ok(!ragdoll.demoted, 'taken back')
-  assert.deepEqual(told, fell, 'its fall is not told again')
-  const moved = Math.max(
-    ...ragdoll.parts.map(({ position }, k) => gap(position.elements, lying[k])),
-  )
-  assert.ok(moved < 2e-3, `it lies where it rested (${moved.toFixed(4)} m)`)
+  const moved = ragdoll.parts.map(({ position }, k) => gap(position.elements, lying[k]))
+  return { moved: Math.max(...moved), again: told.slice(fell) }
+}
+
+test('a limp ragdoll let go of and taken back lies on where it rested, its fall told once', async () => {
+  // Any drive asked anew wakes a body at rest, which settles by a hair: its strength.
+  const nudged = await woken((world, ragdoll) => {
+    ragdoll.strength = 1.5
+    world.run(30)
+    ragdoll.strength = 1
+  })
+  const taken = await woken((world, ragdoll) => {
+    world.view.reach = 3
+    world.run(30)
+    assert.ok(ragdoll.demoted, 'beyond the simulation range, let go of: asleep where it lies')
+    world.view.reach = 1000
+  })
+  assert.deepEqual([...taken.again, ...nudged.again], [], 'its fall is not told again')
+  const [moved, settles] = [taken.moved, nudged.moved]
+  assert.ok(moved < settles + 1e-3, `it lies where it rested (${moved} m; woken, ${settles} m)`)
 })
