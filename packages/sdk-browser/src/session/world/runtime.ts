@@ -152,6 +152,7 @@ function worldFrame(parts: WorldRuntimeParts, apply: () => void) {
     apply()
     if (!state.explorer) return
     if (led) state.explorer.followCanvas()
+    inputs.placeMain?.()
     placeCamera(state.explorer.camera)
   }
   const afterDraw = (metrics: FrameMetrics) => {

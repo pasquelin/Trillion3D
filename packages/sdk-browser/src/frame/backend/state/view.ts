@@ -156,6 +156,13 @@ export interface WebgpuView {
   /** Where a persistent view presents on the canvas (`./persistentView.ts`), and the main view
    *  placed at a rectangle of its own (`placeMainView`, `world.viewport`); a capture has none. */
   rect?: PresentRect
+  /** The rectangle of the main view's canvas a view placed there fills, its image at `rect` inside
+   *  it and the rest black bars: its camera keeps its own shape (`Camera.constrainAspectRatio`);
+   *  none, the view fills `rect` alone. */
+  frame?: PresentRect
+  /** A view the page drew on a canvas of its own (`world.addView({ canvas })`): placed at `rect` of
+   *  it — its camera keeping its own shape —, it clears the rest, as the main view does. */
+  ownsCanvas?: boolean
   /** What a cache kept per view keys it by — its suns' shadow clipmaps among them
    *  (`../../../lighting/shadows/vsm/cacheManager.ts`): a persistent view's own; the main view and a capture, which
    *  draws from the main view's, share `''`. */

@@ -198,7 +198,8 @@ function presentDisplay(rt: WebgpuPagesCore, encoder: GPUCommandEncoder) {
   const offscreen = composesOffscreen(context.diagnosticGpuVariant) || run.imageWithheld
   if (!offscreen && gpu.presenter && gpu.displayTexture && !capture.capturing) {
     // The display colour at its size: a frame drawn below it is the resolve's input, never shown.
-    // The main view at a rectangle of its canvas clears the canvas first (`world.viewport`).
+    // The main view at a rectangle of its canvas clears the canvas first (`world.viewport`), as a
+    // view placed on a canvas of its own does; one placed on the main canvas fills its bars.
     const { active, main } = rt.views
     const [width, height] = gpu.displaySize
     if (
@@ -208,7 +209,8 @@ function presentDisplay(rt: WebgpuPagesCore, encoder: GPUCommandEncoder) {
         width!,
         height!,
         active.rect,
-        active === main,
+        active === main || active.ownsCanvas,
+        active.frame,
       )
     )
       run.gpuDrawCalls++

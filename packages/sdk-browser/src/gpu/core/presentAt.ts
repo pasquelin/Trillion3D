@@ -7,21 +7,37 @@ import { computeTextureEntry, sequentialEntries } from './computeBindings.ts'
 /** A rectangle of the canvas, in canvas pixels from the top left. */
 export type PresentRect = { x: number; y: number; width: number; height: number }
 
-/** The present program: its bind group layout, and its pipeline compiled as it is made. */
+/** The present program: its bind group layout, its pipeline compiled as it is made, and the one
+ *  that fills a placed view's bars (`presentBars`), compiled at its first ask (`bars`). */
 function presentProgram(device: GPUDevice, format: GPUTextureFormat) {
   const layout = device.createBindGroupLayout({
     entries: [computeTextureEntry(0, 'unfilterable-float', '2d', GPUShaderStage.FRAGMENT)],
   })
   const module = device.createShaderModule({ code: PRESENT_AT_SHADER })
-  const pipeline = started(
-    preparedPipeline(device, {
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      vertex: { module, entryPoint: 'fullscreenAt' },
-      fragment: { module, entryPoint: 'presentAt', targets: [{ format }] },
-      primitive: { topology: 'triangle-list' },
-    }),
-  )
-  return { layout, pipeline }
+  const descriptor = (entryPoint: string): GPURenderPipelineDescriptor => ({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+    vertex: { module, entryPoint: 'fullscreenAt' },
+    fragment: { module, entryPoint, targets: [{ format }] },
+    primitive: { topology: 'triangle-list' },
+  })
+  const pipeline = started(preparedPipeline(device, descriptor('presentAt')))
+  let bars: typeof pipeline | undefined
+  return {
+    layout,
+    pipeline,
+    bars: () => (bars ??= started(preparedPipeline(device, descriptor('presentBars')))),
+  }
+}
+
+/** `area` clipped to a canvas of `canvas`'s size, written into `into`: the part past its right or
+ *  bottom edge left out, none at all for an area that starts left of or above it. Whether any of
+ *  it is shown. */
+function clipped(area: PresentRect, canvas: { width: number; height: number }, into: PresentRect) {
+  into.x = area.x
+  into.y = area.y
+  into.width = Math.min(area.width, canvas.width - area.x)
+  into.height = Math.min(area.height, canvas.height - area.y)
+  return into.width > 0 && into.height > 0 && area.x >= 0 && area.y >= 0
 }
 
 /** The bind group of an image, made once and kept as long as the image. */
@@ -67,13 +83,16 @@ const CLEARED: GPURenderPassDescriptor = {
   colorAttachments: [clearedTarget],
 }
 
+const shown: PresentRect = { x: 0, y: 0, width: 0, height: 0 },
+  barred: PresentRect = { x: 0, y: 0, width: 0, height: 0 }
+
 export function createPresent(device: GPUDevice, format: GPUTextureFormat) {
-  const { layout, pipeline } = presentProgram(device, format)
+  const { layout, pipeline, bars } = presentProgram(device, format)
   const group = imageGroups(device, layout)
   return {
-    /** Compiles the program off the frame — already asked when it was made —, before a view
-     *  placed on the canvas presents. */
-    prepare: () => pipeline.prepare(),
+    /** Compiles the program off the frame — already asked when it was made —, and the one of the
+     *  bars, before a view placed on the canvas presents. */
+    prepare: () => Promise.all([pipeline.prepare(), bars().prepare()]),
     /** Draws `image` over the whole of `view`, cleared first. Whether it drew: not while the
      *  program compiles. */
     whole(encoder: GPUCommandEncoder, view: GPUTextureView, image: GPUTexture) {
@@ -88,9 +107,11 @@ export function createPresent(device: GPUDevice, format: GPUTextureFormat) {
       return true
     },
     /** Draws `image` at `at` of `view`, the rest kept — or cleared first (`clear`): the main view
-     *  at a rectangle of its canvas. `canvas` is the canvas's size: the part of `at` past its right
-     *  or bottom edge is not drawn, and a rectangle that starts left of or above it is not drawn
-     *  at all. Whether it presented: not while the program compiles. */
+     *  at a rectangle of its canvas —, inside `frame` filled black first where one is given: a view
+     *  placed on the canvas whose camera keeps its own shape (`WebgpuView.frame`). `canvas` is the
+     *  canvas's size: the part of a rectangle past its right or bottom edge is not drawn, and one
+     *  that starts left of or above it is not drawn at all. Whether it presented: not while a
+     *  program it draws with compiles. */
     at(
       encoder: GPUCommandEncoder,
       view: GPUTextureView,
@@ -98,25 +119,37 @@ export function createPresent(device: GPUDevice, format: GPUTextureFormat) {
       at: PresentRect,
       canvas: { width: number; height: number },
       clear = false,
+      frame?: PresentRect,
     ) {
-      const width = Math.min(at.width, canvas.width - at.x),
-        height = Math.min(at.height, canvas.height - at.y)
-      const shown = width > 0 && height > 0 && at.x >= 0 && at.y >= 0
-      if (!shown && !clear) return true
-      const program = pipeline.get()
-      if (!program) return false
+      const drawn = clipped(at, canvas, shown),
+        framed = !!frame && clipped(frame, canvas, barred)
+      if (!drawn && !framed && !clear) return true
+      const program = pipeline.get(),
+        black = framed ? bars().get() : undefined
+      if (!program || (framed && !black)) return false
       const target = clear ? clearedTarget : placedTarget
       target.view = view
       const pass = encoder.beginRenderPass(clear ? CLEARED : PLACED)
-      if (shown) {
-        pass.setPipeline(program)
-        pass.setBindGroup(0, group(image))
-        pass.setViewport(at.x, at.y, width, height, 0, 1)
-        pass.setScissorRect(at.x, at.y, width, height)
-        pass.draw(3, 1, 0, at.x + at.y * 65536)
-      }
+      if (black) draw(pass, black, group(image), barred, 0)
+      if (drawn) draw(pass, program, group(image), shown, at.x + at.y * 65536)
       pass.end()
       return true
     },
   }
+}
+
+/** One fullscreen triangle of `program` over `area` of the pass's target, reading `image`, the
+ *  origin it reads riding in its first instance (`PRESENT_AT_SHADER`). */
+function draw(
+  pass: GPURenderPassEncoder,
+  program: GPURenderPipeline,
+  image: GPUBindGroup,
+  area: PresentRect,
+  origin: number,
+) {
+  pass.setPipeline(program)
+  pass.setBindGroup(0, image)
+  pass.setViewport(area.x, area.y, area.width, area.height, 0, 1)
+  pass.setScissorRect(area.x, area.y, area.width, area.height)
+  pass.draw(3, 1, 0, origin)
 }

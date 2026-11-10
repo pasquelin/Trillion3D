@@ -34,6 +34,9 @@ canvas) draws the world's own camera over that rectangle, at its size and shape,
 around it: with three views over the other quarters (`addView({ viewport })`), one canvas shows four
 views, as an editor does. `world.raycast` reads a canvas point in it.
 
+- A camera that keeps its own shape (`camera.constrainAspectRatio`) is drawn at that shape inside
+  its rectangle, black bars around it — the world's own inside `world.viewport` or the canvas, a
+  view's inside its `viewport` or its own canvas —, measured again the frame its shape changes.
 - Each view draws its own handles: `controls.transform(view)` (a `WorldView` is a host: its
   `guides` are the world's) and `controls.transform(world)` each size and draw their handles for
   their own camera alone (`GuideLayer.camera`), and hear the pointer in their own rectangle

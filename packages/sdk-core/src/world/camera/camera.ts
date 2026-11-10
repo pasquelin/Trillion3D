@@ -49,7 +49,7 @@ export interface CameraParameters {
   /** The farthest distance an orthographic camera draws; a perspective one draws to infinity, and
    *  reads `far` for the ranges that follow its view (the shadow range). */
   far?: number
-  /** Width divided by height of the picture. */
+  /** Width divided by height of the picture: the shape it keeps where `constrainAspectRatio` is on. */
   aspect?: number
   /** Magnification: 2 shows everything twice as big. */
   zoom?: number
@@ -66,6 +66,8 @@ export interface CameraParameters {
   /** An orthographic camera keeps its box's height and centre and takes its width from the
    *  picture's shape, so a resized canvas never stretches the drawing. On by default. */
   fitAspect?: boolean
+  /** The picture keeps the shape `aspect` names, black bars around it (`Camera.constrainAspectRatio`). Off by default. */
+  constrainAspectRatio?: boolean
 }
 
 /** The optics a camera declares; a write redraws the frame, nothing more to call. */
@@ -103,7 +105,8 @@ export class Camera extends Object3D {
   /** Farthest distance an orthographic camera draws; a perspective one draws to infinity (see
    *  `CameraParameters.far`). @defaultValue 2000 */
   declare far: number
-  /** Width over height of the picture. @defaultValue 1 */
+  /** Width over height of the picture: the shape a camera that keeps its own draws at
+   *  (`constrainAspectRatio`). @defaultValue 1 */
   declare aspect: number
   /** Magnification of the view. @defaultValue 1 */
   declare zoom: number
@@ -120,6 +123,7 @@ export class Camera extends Object3D {
    *  same size; its rays and its projection follow. A write redraws. @defaultValue 0 */
   declare overscan: number
   private _fitAspect: boolean
+  private _constrainAspectRatio: boolean
   /** The view's plane and lists, replaced whole at each write (`ViewSet`). */
   private _set: ViewSet = NO_VIEW_SET
   /**
@@ -155,6 +159,7 @@ export class Camera extends Object3D {
       overscan: p.overscan ?? 0,
     }
     this._fitAspect = p.fitAspect ?? true
+    this._constrainAspectRatio = p.constrainAspectRatio ?? false
     listen(this.viewTarget, () => this._link?.pose(this))
   }
   /** An orthographic box as high as declared and as wide as the picture's shape makes it. @defaultValue true */
@@ -164,6 +169,18 @@ export class Camera extends Object3D {
   set fitAspect(value: boolean) {
     this._fitAspect = value
     this.updateProjectionMatrix()
+  }
+  /** Whether the picture keeps the camera's own shape, its `aspect`: drawn at that shape inside the
+   *  canvas, or the view's rectangle, centred, the rest black bars (the reference's Constrain Aspect
+   *  Ratio); a ray through a canvas point (`canvasRay`, `world.raycast`) and the transform control
+   *  read the picture there. Off, the picture takes the shape it is drawn over. A write redraws.
+   *  @defaultValue false */
+  get constrainAspectRatio() {
+    return this._constrainAspectRatio
+  }
+  set constrainAspectRatio(value: boolean) {
+    this._constrainAspectRatio = value
+    this._link?.pose(this)
   }
   /** The plane that clips what this camera's view draws, `null` for none (the default): the side
    *  its `normal` points to is drawn, the rest is cut. It takes effect where the world was made
@@ -228,6 +245,7 @@ export class Camera extends Object3D {
     if (!(source instanceof Camera)) return this
     ;(this as { _optics: Camera['_optics'] })._optics = { ...source._optics }
     this._fitAspect = source.fitAspect
+    this._constrainAspectRatio = source.constrainAspectRatio
     this._set = source._set
     this.viewTarget.copy(source.viewTarget)
     this.updateProjectionMatrix()
