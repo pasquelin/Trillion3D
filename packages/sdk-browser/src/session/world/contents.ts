@@ -380,9 +380,12 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
 /**
  * Each mesh given another batch is handed over to its new row once `session` draws it with every
  * page resident (`handMovesOver`), and the batches the hand-overs emptied leave it
- * (`letGoEmptied`). True while a mesh waits on a frame.
+ * (`letGoEmptied`). What joined the session since its last image joins its cut first, as that
+ * image's entry would join it (`PlacementGrowth.joinLanded`): a row is handed over in the image
+ * that follows its join. True while a mesh waits on a frame.
  */
 function handOver(state: ContentsState, session?: ModelSession) {
+  session?.joinLanded?.()
   // Counted on the world's clock while a mesh or a dress waits (`stepSpan`): read then alone.
   const waits = state.batches.moving || state.dressing.waiting
   const t = waits ? (state.clock?.() ?? cpuNow()) : 0,

@@ -280,8 +280,8 @@ async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy
 /**
  * What the copies need compiled before they join: the vertices of their pages no quantized page
  * covers (`loadUnpaged`), the kernels of the transparent pass, the compaction and the occlusion
- * test. False when the device refuses a kernel, the source then being refused (the next opening is
- * told by name).
+ * test — none for a source that brings no copy, which draws in no pass of them. False when the
+ * device refuses a kernel, the source then being refused (the next opening is told by name).
  */
 export async function prepareBlendGrowth(
   rt: WebgpuPagesRuntime,
@@ -290,7 +290,7 @@ export async function prepareBlendGrowth(
   pages: readonly PageRec[],
 ) {
   await loadUnpaged(pages)
-  await prepareBlendKernels(rt, device)
+  if (copies.length) await prepareBlendKernels(rt, device)
   // The blend pass writes a front depth a pixel: the reflection's front depth target is made for it before the
   // copies join (`sceneBlends`, `waitsForFrontDepth`).
   if (copies.length) rt.blendState.frontGranted = true

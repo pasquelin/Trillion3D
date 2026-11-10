@@ -15,7 +15,8 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
  * THE GRAPH OUTPUTS OF A SESSION THAT GREW. The cutouts and offsets the rasters evaluate are those of
  * the programs the session's surfaces wear (`WebgpuVisState.rasters`), held at its open; a surface
  * whose graph joined since — a material assigned, a graph edited — brings a program no module holds.
- * At the frame's entry that retakes the census, the programs it counts that the set lacks join it, and
+ * A source about to join brings its own before it enters (`../../placement/append/classGate.ts`);
+ * at the frame's entry that retakes the census, the programs it counts that the set lacks join it, and
  * the modules that hold the set are made again while the frames wait (`track`, `deviceAnswering`),
  * showing the previous image, the session not opened again:
  * - the visibility raster's module and its pipelines, the voxel slots' with them;

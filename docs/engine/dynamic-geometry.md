@@ -11,7 +11,10 @@ open (`frame/render/movedGeometry.ts`, `replayRewrites`). A geometry that is, or
 joins a running session as any run-time cut does, the pages of its cover read from the host and
 loaded into the pool before its roots join (`placement/append/webgpuAppend.ts`, `joinCatalogued`):
 it draws from the frame its roots join the cut — the frame after its cut lands — and every frame
-after. A static geometry written is cut again
+after. A mesh given another material over the same dynamic resource joins as another source of
+its pages, whose bytes the session holds: its records take them at the join
+(`frame/io/catalogue.ts`, `takeHeldBytes`), as the pages' arrival handed them to every record of
+theirs, and it wears its new material at the next frame. A static geometry written is cut again
 and keeps drawing its old pages until the new ones are resident (`session/world/seats.ts`,
 `handOver`), the old resource then let go, its pages too (`releasePlacements`).
 
