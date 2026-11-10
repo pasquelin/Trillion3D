@@ -1,10 +1,12 @@
 import type { TerrainGrid } from './grid.ts'
+import type { TerrainLayer, TerrainPhysicalMaterial } from './layers.ts'
 
 /**
  * WHAT A TERRAIN HOLDS PER SAMPLE AND PER QUAD: its heights, its optional horizontal offsets (two
  * a sample, x then z: the reference's retopology), one hole flag a quad (a quad with it is neither
- * drawn nor hit) and one presence flag a component (an absent one costs nothing). Every list is
- * row by row along x.
+ * drawn nor hit) and one presence flag a component (an absent one costs nothing), its painted
+ * layers' weights (a byte a layer a sample, `layers.ts`) and what its quads are made of. Every list
+ * is row by row along x.
  */
 export type TerrainSamples = {
   readonly grid: TerrainGrid
@@ -14,15 +16,29 @@ export type TerrainSamples = {
   /** How many quads are holes: none, and no quad's holes are read. */
   holeCount: number
   readonly present: Uint8Array
+  readonly layers: readonly TerrainLayer[]
+  readonly weights: Uint8Array
+  /** What a quad no layer dominates is made of, when its component names nothing. */
+  physicalMaterial: TerrainPhysicalMaterial | undefined
+  /** What each component's quads no layer dominates are made of, over the terrain's. */
+  readonly componentMaterials: (TerrainPhysicalMaterial | undefined)[]
 }
 
-/** A terrain of `grid`, at `heights` (copied; flat at 0 when none), with no hole, no offset and
- *  every component present. */
-export function terrainSamples(grid: TerrainGrid, heights?: ArrayLike<number>): TerrainSamples {
+/** A terrain of `grid`, at `heights` (copied; flat at 0 when none), with no hole, no offset,
+ *  every component present and `layers` unpainted. */
+export function terrainSamples(
+  grid: TerrainGrid,
+  heights?: ArrayLike<number>,
+  layers: readonly TerrainLayer[] = [],
+): TerrainSamples {
   const count = grid.samplesX * grid.samplesZ
   const own = new Float32Array(count)
   if (heights) own.set(heights)
   return {
+    layers,
+    weights: new Uint8Array(count * layers.length),
+    physicalMaterial: undefined,
+    componentMaterials: new Array(grid.componentsX * grid.componentsZ).fill(undefined),
     grid,
     heights: own,
     offsets: null,

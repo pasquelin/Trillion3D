@@ -42,7 +42,7 @@ function viewMoved(state: TerrainState, view: TerrainView) {
 function load(state: TerrainState, x: number, z: number, rank: number) {
   const mesh = new Mesh(undefined, state.material)
   mesh.name = `terrain component ${x},${z}`
-  state.held[rank] = holdComponent(state.data, x, z, mesh)
+  state.held[rank] = holdComponent(state.data, x, z, mesh, state.material)
   state.streaming.emit({ x, z, loaded: true })
 }
 

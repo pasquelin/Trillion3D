@@ -65,7 +65,7 @@ function keepAround(state: TerrainState, held: HeldComponent, level: number) {
   const add = (keeper: Parameters<typeof state.root.add>[0]) => void state.root.add(keeper)
   for (let l = 0; l < held.kept.length; l++) {
     const wanted = l >= level - 1 || l === held.previous
-    if (wanted) keepLevel(state.data, held, l, state.material, add)
+    if (wanted) keepLevel(state.data, held, l, held.dress.material, add)
     else dropLevel(held, l)
   }
 }

@@ -245,9 +245,10 @@ test('generated inventory and explicit facade files are current', async () => {
   // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
   // A model's cell (ModelCell, browser only); a job's `ragdoll` option (RagdollOption, RagdollWire).
   // A guide's shape handle (GuideShapeHandle); the mesh edges' options and form (MeshEdges*).
-  // The terrain is its `create` and five types, browser only (terrain, Terrain, TerrainOptions,
-  // TerrainGrid, TerrainRegion, TerrainStreamingEvent): its code a family of its own.
-  assert.equal(inventory.exports.length, 1141) // + the animation graph's 14 types, browser only
+  // The terrain is its `create` and eight types, browser only (terrain, Terrain, TerrainOptions,
+  // TerrainGrid, TerrainRegion, TerrainStreamingEvent, TerrainLayer, TerrainPhysicalMaterial,
+  // TerrainSurface): its code a family of its own.
+  assert.equal(inventory.exports.length, 1144) // + the animation graph's 14 types, browser only
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

@@ -2,6 +2,7 @@ import type { JsonSchemaProperty, Trillion3dTool } from './types.ts'
 import {
   DEFAULT_TERRAIN_GRAIN,
   DEFAULT_TERRAIN_QUAD,
+  MAX_TERRAIN_LAYERS,
   TERRAIN_GRAINS,
 } from '../contracts/terrainOptions.ts'
 
@@ -52,7 +53,61 @@ const terrainOptionProperties = (): Record<string, JsonSchemaProperty> => ({
     description:
       "Metres, seen from above, from a streaming source (the view's eye, the terrain's streamingSources) past which a component is let go: neither drawn nor solid. Infinite, the default, holds every component.",
   },
+  layers: {
+    type: 'array',
+    maxItems: MAX_TERRAIN_LAYERS,
+    items: {
+      type: 'object',
+      description: 'A painted layer.',
+      properties: {
+        name: { type: 'string', description: 'Its name.' },
+        blend: {
+          type: 'string',
+          enum: ['weight', 'height', 'alpha'],
+          default: 'weight',
+          description:
+            "How the surface mixes it: by its weight, by its weight raised by its height and renormalised, or laid over the others by its weight (the reference's LB_WeightBlend, LB_HeightBlend, LB_AlphaBlend).",
+        },
+        physicalMaterial: physicalMaterialProperty(
+          'What its quads are made of where it dominates.',
+        ),
+        minimumWeight: {
+          type: 'number',
+          minimum: 0,
+          maximum: 1,
+          default: 0,
+          description:
+            'The least weight, 0 to 1, that lets it dominate a quad for the physics (MinimumCollisionRelevanceWeight).',
+        },
+      },
+      required: ['name'],
+    },
+    description:
+      'Its painted layers, at most 16, a weight a sample each: one RGBA texture a four layers per component.',
+  },
+  physicalMaterial: physicalMaterialProperty(
+    'What its quads are made of where no layer dominates and their component names nothing.',
+  ),
 })
+
+/** A physical material: the name rays and contacts give back, its friction and restitution. */
+function physicalMaterialProperty(description: string): JsonSchemaProperty {
+  return {
+    type: 'object',
+    description,
+    properties: {
+      name: { type: 'string', description: 'The name rays and contacts give back.' },
+      friction: { type: 'number', minimum: 0, description: 'Friction, 0 and up.' },
+      restitution: {
+        type: 'number',
+        minimum: 0,
+        maximum: 1,
+        description: 'Restitution (bounciness), 0 to 1.',
+      },
+    },
+    required: ['name'],
+  }
+}
 
 /** The tools that make a terrain and write into it (`terrain.create`, `Terrain`). */
 export const TERRAIN_TOOLS: Trillion3dTool[] = [
@@ -81,6 +136,21 @@ export const TERRAIN_TOOLS: Trillion3dTool[] = [
         ),
       },
       required: ['x', 'z', 'width', 'depth', 'heights'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'trillion3d_write_terrain_weights',
+    description:
+      'Paints a layer of the terrain: its weights, 0 to 1, over a region of samples; the components there read them at the next frame.',
+    parameters: {
+      type: 'object',
+      properties: {
+        layer: { type: 'integer', minimum: 0, description: 'The layer, by its rank.' },
+        ...regionProperties('sample'),
+        weights: numbers('width × depth weights, 0 to 1, row by row along x.', 'A weight, 0 to 1.'),
+      },
+      required: ['layer', 'x', 'z', 'width', 'depth', 'weights'],
       additionalProperties: false,
     },
   },

@@ -18,6 +18,8 @@ test('the create tool names every field of TerrainOptions a JSON value can carry
     quad: true,
     heights: true,
     loadingRange: true,
+    layers: true,
+    physicalMaterial: true,
   }
   assert.deepEqual(Object.keys(properties).sort(), Object.keys(fields).sort())
   assert.deepEqual(properties.grain.enum, TERRAIN_GRAINS)
@@ -25,7 +27,14 @@ test('the create tool names every field of TerrainOptions a JSON value can carry
 
 test('what the create tool accepts makes a terrain, what it refuses the terrain refuses', () => {
   const valid = new Ajv().compile(tool('trillion3d_create_terrain').parameters)
-  const made = { components: [2, 1], grain: 16, quad: 0.5, loadingRange: 100 }
+  const made = {
+    components: [2, 1],
+    grain: 16,
+    quad: 0.5,
+    loadingRange: 100,
+    layers: [{ name: 'grass', physicalMaterial: { name: 'grass', friction: 0.9 } }],
+    physicalMaterial: { name: 'dirt' },
+  }
   assert.equal(valid(made), true)
   assert.equal(new Terrain(made as unknown as TerrainOptions, () => undefined).grid.samplesX, 33)
   for (const refused of [
