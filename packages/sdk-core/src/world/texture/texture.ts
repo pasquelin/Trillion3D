@@ -23,6 +23,7 @@ const COUNTER: Record<string, 'sampling' | 'placement'> = {
   repeat: 'placement',
   offset: 'placement',
   rotation: 'placement',
+  repeatFirst: 'placement',
 }
 /** The keys a write never counts: the counters themselves, and `needsUpdate`, whose setter counts. */
 const UNCOUNTED = new Set(['version', 'sampling', 'placement', 'needsUpdate'])
@@ -50,6 +51,11 @@ export class Texture implements TextureRecord {
   offset = new Vector2(0, 0)
   /** How far the picture is turned, in radians. */
   rotation = 0
+  /** Whether `repeat` stretches the coordinates before `rotation` turns them, as glTF's
+   *  `KHR_texture_transform` and Unreal's tiling before its rotator do: a turned picture repeated
+   *  unequally across and up is then slanted. By default the coordinates are turned first: the
+   *  picture is stretched along its own sides, then turned. */
+  repeatFirst = false
   /** How pixels are picked when the picture looks smaller than it is. */
   minFilter: Filter = 'linearMipLinear'
   /** How pixels are picked when the picture looks bigger than it is. */
@@ -69,10 +75,11 @@ export class Texture implements TextureRecord {
   version = 0
   /** Bumped by a write of the addressing, the filters or the anisotropy: set again, nothing sent. */
   sampling = 0
-  /** Bumped by a write of `repeat`, `offset` or `rotation`: placed again, nothing sent. */
+  /** Bumped by a write of `repeat`, `offset`, `rotation` or `repeatFirst`: placed again, nothing
+   *  sent. */
   placement = 0
-  /** `repeat`, `offset` and `rotation` composed into a 3 × 3 matrix, column-major: written again
-   *  by every placement write (`composeAffine2`). */
+  /** `repeat`, `offset` and `rotation` composed into a 3 × 3 matrix, column-major, in the order
+   *  `repeatFirst` says: written again by every placement write (`composeAffine2`). */
   readonly transform = new Float64Array(9)
   readonly _listeners = createListeners()
   /** The record as its holders hold it: the proxy that hears its writes. */
@@ -88,7 +95,7 @@ export class Texture implements TextureRecord {
     this.image = image
     this.layout = layout
     this.format = format
-    composeAffine2(this.transform, this.offset, this.repeat, this.rotation)
+    composeAffine2(this.transform, this.offset, this.repeat, this.rotation, this.repeatFirst)
     const placed = () => this.touch('placement')
     listen(this.repeat, placed)
     listen(this.offset, placed)
@@ -132,7 +139,7 @@ export class Texture implements TextureRecord {
   }
   private touch(counter: 'version' | 'sampling' | 'placement' = 'version') {
     if (counter === 'placement')
-      composeAffine2(this.transform, this.offset, this.repeat, this.rotation)
+      composeAffine2(this.transform, this.offset, this.repeat, this.rotation, this.repeatFirst)
     this[counter]++
     textureJournals.written(this.record)
     this._listeners.emit()
@@ -140,8 +147,12 @@ export class Texture implements TextureRecord {
   /** A new texture showing the same picture with the same settings. */
   clone() {
     const copy = new Texture(this.image, this.layout, this.format)
-    const { name, wrapS, wrapT, rotation, minFilter, magFilter, colorSpace, flipY } = this
-    Object.assign(copy, { name, wrapS, wrapT, rotation, minFilter, magFilter, colorSpace, flipY })
+    const { name, wrapS, wrapT, rotation, repeatFirst, minFilter, magFilter, colorSpace, flipY } =
+      this
+    Object.assign(copy, {
+      ...{ name, wrapS, wrapT, rotation, repeatFirst },
+      ...{ minFilter, magFilter, colorSpace, flipY },
+    })
     copy.premultiplyAlpha = this.premultiplyAlpha
     copy.anisotropy = this.anisotropy
     copy.channel = this.channel

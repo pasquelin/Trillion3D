@@ -92,8 +92,8 @@ pub(crate) struct Surface {
 }
 
 /// A texture slot as the material table reads it (`slot`): its texture, the set it samples and
-/// its `KHR_texture_transform`, composed as the engine's texture does (`host/prepared/textures.ts`:
-/// `offset`, `rotation`, `repeat`): turned, then scaled, then offset.
+/// its `KHR_texture_transform`, composed as glTF says and the engine's importer places it
+/// (`host/prepared/textures.ts`: `repeatFirst`): scaled, then turned, then offset.
 fn texture(material: &Value, pointer: &str) -> (Option<u64>, u64, [f64; 6]) {
     let slot = slot(material.pointer(pointer));
     let number = |p: &str, default: f64| slot.pointer(p).and_then(Value::as_f64).unwrap_or(default);
@@ -106,7 +106,7 @@ fn texture(material: &Value, pointer: &str) -> (Option<u64>, u64, [f64; 6]) {
         number("/transform/scale/1", 1.0),
     );
     let (sin, cos) = number("/transform/rotation", 0.0).sin_cos();
-    let rows = [sx * cos, sx * sin, ox, -sy * sin, sy * cos, oy];
+    let rows = [sx * cos, sy * sin, ox, -sx * sin, sy * cos, oy];
     (
         slot["texture"].as_u64(),
         slot["texCoord"].as_u64().unwrap_or(0),

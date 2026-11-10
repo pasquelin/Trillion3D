@@ -38,6 +38,21 @@ test('a placement write composes the transform to the bit of the pivoted composi
   }
 })
 
+test('a texture that stretches first is placed as glTF composes: stretched, turned, slid', () => {
+  const texture = new Texture(null)
+  texture.offset.set(0.5, 0.25)
+  texture.repeat.set(2, 3)
+  texture.rotation = 0.25
+  const placement = texture.placement
+  texture.repeatFirst = true
+  assert.equal(texture.placement, placement + 1, 'the order is a placement write')
+  // `Translation · Rotation · Scale`, the rotation glTF's [[c, s], [−s, c]]: (1, 0) stretched to
+  // (2, 0), turned to (2c, −2s); (0, 1) to (0, 3), then (3s, 3c).
+  const [c, s] = [Math.cos(0.25), Math.sin(0.25)]
+  const want = [2 * c, -2 * s, 0, 3 * s, 3 * c, 0, 0.5, 0.25, 1]
+  want.forEach((value, k) => assert.ok(Math.abs(value - texture.transform[k]) < 1e-15, `${k}`))
+})
+
 test('a write lands the record its holders hold in every open journal, once', () => {
   const texture = new Texture(null)
   const journal = textureJournals.open()

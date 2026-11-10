@@ -89,3 +89,26 @@ test('a slot reading another set or moved reads a copy, ranked unless the slot n
   }
   assert.equal(await at(0, 0), plain, 'its own set, unmoved: the texture itself')
 })
+
+// glTF stretches the coordinates, then turns them, then slides them (`KHR_texture_transform`'s
+// `Translation · Rotation · Scale`, Unreal's importer: its UV scale, then its rotator, then its
+// offset): a turn with an uneven stretch is placed so, not turned before it is stretched.
+test('a slot placed by its KHR_texture_transform composes it as glTF does: stretched, turned, slid', async () => {
+  const document = {
+    images: [{ uri: 'a.png', view: null, mimeType: null, name: '' }],
+  } as unknown as TableDocument
+  const slot = preparedTextures(
+    tableOf(0),
+    document,
+    () => Promise.resolve({ width: 1, height: 1 }),
+    new Map(),
+  )
+  const transform = { offset: [0.5, 0.25], rotation: 0.25, scale: [2, 3] } as const
+  const m = (await slot({ texture: 0, texCoord: 0, slotTexCoord: 0, transform }, false))!.transform
+  const at = (u: number, v: number) => [m[0] * u + m[3] * v + m[6], m[1] * u + m[4] * v + m[7]]
+  // The rotation glTF's [[c, s], [−s, c]]: (1, 0) → (2, 0) → (2c, −2s); (0, 1) → (0, 3) → (3s, 3c).
+  const [c, s] = [Math.cos(0.25), Math.sin(0.25)]
+  const near = (got: number[], want: number[]) => got.every((x, k) => Math.abs(x - want[k]) < 1e-12)
+  assert.ok(near(at(1, 0), [2 * c + 0.5, -2 * s + 0.25]), `${at(1, 0)}`)
+  assert.ok(near(at(0, 1), [3 * s + 0.5, 3 * c + 0.25]), `${at(0, 1)}`)
+})

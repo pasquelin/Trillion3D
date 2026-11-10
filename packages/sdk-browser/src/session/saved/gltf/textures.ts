@@ -3,11 +3,11 @@
  * (`pictures.ts`), each picture once however many textures show it (`png.ts`), its sampler once
  * per set of words, the primitive's UV set it reads (`Wearer.sets`), and its placement — `offset`,
  * `rotation`, `repeat` — as `KHR_texture_transform`. glTF places a texture by `T · R · S` (slide,
- * turn, stretch), the engine by `T · S · R(−rotation)` (`composeAffine2`): the same matrix where
- * nothing turns or the stretch is one number on both axes, so the placement is written as it is;
- * a texture turned and stretched unevenly has no glTF placement of the engine's matrix, and is
- * written as the engine's importer reads one back (`scene/host/prepared/textures.ts`), told
- * (`texture-transform`).
+ * turn, stretch), as a texture that stretches first does (`repeatFirst`, every one the engine's
+ * importer reads, `scene/host/prepared/textures.ts`); any other by `T · S · R(−rotation)`
+ * (`composeAffine2`): the same matrix where nothing turns or the stretch is one number on both
+ * axes, so the placement is written as it is; such a texture turned and stretched unevenly has no
+ * glTF placement of its matrix, and is written with its numbers, told (`texture-transform`).
  */
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
@@ -81,12 +81,13 @@ function textureOf(context: ExportContext, texture: Texture, picture: Picture) {
 }
 
 /** The `KHR_texture_transform` of `texture`'s placement, or none when it leaves the coordinates as
- *  they are; turned and stretched unevenly, told (`texture-transform`). */
+ *  they are; turned before it is stretched unevenly, told (`texture-transform`). */
 function placement(context: ExportContext, texture: Texture) {
   const { offset, repeat, rotation } = texture
   if (offset.x === 0 && offset.y === 0 && repeat.x === 1 && repeat.y === 1 && rotation === 0)
     return undefined
-  if (rotation !== 0 && repeat.x !== repeat.y) skip(context, texture, 'texture-transform')
+  if (!texture.repeatFirst && rotation !== 0 && repeat.x !== repeat.y)
+    skip(context, texture, 'texture-transform')
   context.writer.use('KHR_texture_transform')
   return {
     KHR_texture_transform: {
