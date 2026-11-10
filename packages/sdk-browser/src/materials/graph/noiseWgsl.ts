@@ -2,46 +2,23 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { wgslF32 } from '../../../../math/src/wgsl/number.ts'
 import { rand3dPcg16 } from '../../../../math/src/wgsl/sampling.ts'
 
-/** The twelve directions of the edges' midpoints of a cube: no component, or one, is 0, the others ±1. */
-const EDGES = [
-  [0, 1, 1],
-  [1, 0, 1],
-  [1, 1, 0],
-  [0, 1, -1],
-  [1, 0, -1],
-  [1, -1, 0],
-  [0, -1, 1],
-  [-1, 0, 1],
-  [-1, 1, 0],
-  [0, -1, -1],
-  [-1, 0, -1],
-  [-1, -1, 0],
-]
-
-/** A table of the edge directions, `middle` the value of the component that is 0. */
-const table = (name: string, middle: number) =>
-  `var<private> ${name}:array<vec3f,12>=array<vec3f,12>(${EDGES.map(
-    (edge) => `vec3f(${edge.map((c) => wgslF32(c === 0 ? middle : c)).join(',')})`,
-  ).join(',')});`
-
 /** The component of a direction a byte of 136 over 255 stands for in a map held between -1 and 1: the
- *  table of the maps' directions has it where the table of the volume's has exactly 0. */
+ *  map's directions have it where the volume's have exactly 0. */
 const MAP_MIDDLE = Math.fround(Math.fround(136 / 255) * 2 - 1)
 
 /** The bits of the stream position of a texel's direction: the map's last texel is the 16384th value
- *  of the stream, the volume's the 3375th. */
+ *  of the stream, the volume's the 3375th — whose draw reads its position's low twelve bits alone. */
 const MAP_STREAM_BITS = 15,
   VOLUME_STREAM_BITS = 12
-const STREAM_BITS = Math.max(MAP_STREAM_BITS, VOLUME_STREAM_BITS)
 
 /** The step of the linear congruential stream `s' = 196314165·s + 907633515` taken 2^i times at once,
- *  `s'' = mul·s + add` in 32 bits, for each `i` below `STREAM_BITS`: the n-th value of the stream is
- *  found by composing the steps of the set bits of n (`mgNoiseDraw`). */
+ *  `s'' = mul·s + add` in 32 bits, for each `i` below `MAP_STREAM_BITS`: the n-th value of the stream
+ *  is the seed stepped by the step of each set bit of n, in any order (`mgNoiseDraw`). */
 const STREAM_STEPS = (() => {
   const steps: { mul: number; add: number }[] = []
   let mul = 196314165,
     add = 907633515
-  for (let i = 0; i < STREAM_BITS; i++) {
+  for (let i = 0; i < MAP_STREAM_BITS; i++) {
     steps.push({ mul, add })
     add = (Math.imul(mul, add) + add) >>> 0
     mul = Math.imul(mul, mul) >>> 0
@@ -49,9 +26,11 @@ const STREAM_STEPS = (() => {
   return steps
 })()
 
-/** One of the steps' words as a private table. */
-const steps = (name: string, word: 'mul' | 'add') =>
-  `var<private> ${name}:array<u32,${STREAM_BITS}>=array<u32,${STREAM_BITS}>(${STREAM_STEPS.map((step) => `${step[word]}u`).join(',')});`
+/** The draw's steps as lines of literals, one a bit of the position: the state stepped where the bit
+ *  is set, one multiply-add a bit — no loop, no table, no load. */
+const DRAW_STEPS = STREAM_STEPS.map(
+  ({ mul, add }, i) => ` s=select(s,${mul}u*s+${add}u,(n&${1 << i}u)!=0u);`,
+).join('\n')
 
 /**
  * THE NOISE FUNCTIONS of a `noise` node, six of them, each from -1 to 1, and the sum of their levels
@@ -64,19 +43,20 @@ const steps = (name: string, word: 'mul' | 'add') =>
  * lattice's directions from a picture the engine does not hold: a map of 128 by 128 directions, the
  * lattice laid on it with a shear of 17 and 89 for each step of the third coordinate
  * (`mgNoiseGradientTex`, `mgNoiseSimplex`), and a volume of 15 cubed directions that repeats
- * (`mgNoiseFast`). Each direction is a choice among the twelve edges by a value of a linear
- * congruential stream (`mgNoiseDraw`, the stream's n-th value found by composing the steps of its set
- * bits) that fills the
- * picture in reading order, so a texel is found without the picture.
+ * (`mgNoiseFast`). Each direction is one of the twelve midpoints of a cube's edges (`mgNoiseEdge`:
+ * edge `k` has its 0 — the map's a byte of 136 — on axis `k % 3`, its two other components, in axis
+ * order, -1 where bits 1 and 0 of `k / 3` are set, +1 where clear), chosen by a value of a linear
+ * congruential stream (`mgNoiseDraw`: the seed stepped by the step of each set bit of n, one
+ * multiply-add of literals a bit, reaches the stream's n-th value) that fills the picture in reading
+ * order, so a texel is found without the picture. Both are arithmetic alone, as the reference reads a
+ * texel: a table of `var<private>` is filled by every thread, and one indexed by a hash is held in the
+ * thread's memory and read back from it — what made a noise of three levels cost a terrain's pixels
+ * more than the rest of their shading.
  */
 export const NOISE_WGSL = wgslBlock(
   'MG_NOISE_WGSL',
   [rand3dPcg16],
-  `${table('mgNoiseMapEdges', MAP_MIDDLE)}
-${table('mgNoiseVolumeEdges', 0)}
-${steps('mgNoiseStepMul', 'mul')}
-${steps('mgNoiseStepAdd', 'add')}
-const MG_NOISE_PRIMES=vec3f(19.0,47.0,101.0);
+  `const MG_NOISE_PRIMES=vec3f(19.0,47.0,101.0);
 const MG_NOISE_SHEAR=vec2f(17.0,89.0);
 fn mgNoiseRamp(t:vec3f)->vec3f{return t*t*t*(t*(t*6.0-15.0)+10.0);}
 fn mgNoiseWrap(v:vec3f,tiling:bool,repeat:f32)->vec3f{return select(v,fract(v/repeat)*repeat,tiling);}
@@ -113,17 +93,19 @@ fn mgNoiseValueAlu(v:vec3f,tiling:bool,repeat:f32)->f32{
  for(var k=0;k<8;k++){c[k]=mgNoiseResidue(mgNoiseSeed(iv,mgNoiseCorner(k),tiling,repeat))*2.0-1.0;}
  return mgNoiseBlend(c,mgNoiseRamp(fv));
 }
-fn mgNoiseDraw(n:u32,seed:u32,bits:i32)->u32{
- var a=1u;var c=0u;
- for(var i=0;i<bits;i++){
-  if(((n>>u32(i))&1u)==1u){c=mgNoiseStepMul[i]*c+mgNoiseStepAdd[i];a=mgNoiseStepMul[i]*a;}
- }
- let m=(a*seed+c)>>9u;
- return u32(f32(m)*(1.0/8388608.0)*12.0);
+fn mgNoiseEdge(k:u32,middle:f32)->vec3f{
+ let g=k/3u;let axis=k-3u*g;
+ let first=select(1.0,-1.0,g>=2u);let second=select(1.0,-1.0,(g&1u)!=0u);
+ return vec3f(select(first,middle,axis==0u),select(select(second,middle,axis==1u),first,axis==0u),select(second,middle,axis==2u));
+}
+fn mgNoiseDraw(n:u32,seed:u32)->u32{
+ var s=seed;
+${DRAW_STEPS}
+ return u32(f32(s>>9u)*(1.0/8388608.0)*12.0);
 }
 fn mgNoiseMap(at:vec2f)->vec3f{
  let t=vec2i(floor(at+0.5))&vec2i(127);
- return mgNoiseMapEdges[mgNoiseDraw(u32((t.y<<7u)|t.x)+1u,12345u,${MAP_STREAM_BITS})];
+ return mgNoiseEdge(mgNoiseDraw(u32((t.y<<7u)|t.x)+1u,12345u),${wgslF32(MAP_MIDDLE)});
 }
 fn mgNoiseGradientTex(v:vec3f,repeat:f32)->f32{
  let fv=fract(v);
@@ -158,7 +140,7 @@ fn mgNoiseSimplex(p:vec3f)->f32{
 }
 fn mgNoiseVolume(c:vec3i)->vec4f{
  let s=c%vec3i(15);
- let g=mgNoiseVolumeEdges[mgNoiseDraw(u32(s.x+s.y*15+s.z*225)+1u,4660u,${VOLUME_STREAM_BITS})];
+ let g=mgNoiseEdge(mgNoiseDraw((u32(s.x+s.y*15+s.z*225)+1u)&${(1 << VOLUME_STREAM_BITS) - 1}u,4660u),0.0);
  return vec4f(g,dot(g,vec3f(c)));
 }
 fn mgNoiseFast(p:vec3f)->f32{
