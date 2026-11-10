@@ -8,9 +8,8 @@ import { resized } from '../../../../math/src/sequence/resized.ts'
 import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
 import { REQUEST_PRIORITY_MAX } from '../dag/request/request.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import type { PageUnits } from './pageUnits.ts'
 import { createRequestedUnits, type KeptOptions } from './requestedUnits.ts'
-import { createRequestReach, type ReachOptions, type RequestList } from './requestReach.ts'
+import { createRequestReach, liftsTo, type ReachOptions, type RequestList } from './requestReach.ts'
 
 /** The highest priority a lift hands: a u32's. */
 const PRIORITY_MAX = 0xffffffff
@@ -34,16 +33,7 @@ type Prefetch = {
 }
 
 /** What a request table reads of the catalogue's streaming pages. */
-type Streaming = {
-  keyOf: (rec: PageRec) => number
-  /** The streaming pages of the catalogue: the one of a key, the keys and the records of one, how
-   *  many (`./pageUnits.ts`). */
-  units: Pick<PageUnits, 'of' | 'keys' | 'records' | 'count'>
-  /** The streaming pages a streaming page depends on (`./queueHold.ts`, `createUnitParents`). */
-  parents: (unit: number) => readonly number[]
-  /** True for a key of the root cover. */
-  covers: (key: number) => boolean
-}
+type Streaming = Pick<KeptOptions, 'keyOf' | 'units' | 'parents' | 'covers'>
 
 /** The streaming pages one walk of the priorities notes: each once, in the order first noted
  *  (`keys`, the first `count`). Its priority and stamp are dense by streaming page — 8 bytes each of
@@ -106,11 +96,8 @@ function liftUnit(t: RequestRecords, s: Streaming, unit: number, asked: number) 
   t.stamp[unit] = lifting
   for (const parent of s.parents(unit)) {
     const held = priorityIn(t, parent)
-    if (above <= held || t.stamp[parent] === lifting || s.covers(s.units.keys(parent)[0])) continue
-    if (held === 0) {
-      if (!s.units.records(parent).some(hasPage)) continue
-      addUnit(t, s, parent)
-    }
+    if (above <= held || t.stamp[parent] === lifting || !liftsTo(s, parent)) continue
+    if (held === 0) addUnit(t, s, parent)
     t.priority[parent] = above
     liftUnit(t, s, parent, above)
   }
