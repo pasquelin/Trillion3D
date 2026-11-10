@@ -100,3 +100,27 @@ fn a_bone_asked_is_made_a_part_the_others_as_the_compile_makes_them() {
         "a bone holding no vertex: the compile's parts"
     );
 }
+
+#[test]
+fn a_bone_asked_leaves_the_merge_retry_as_the_compile_tries_it() {
+    let body = humanoid(Rig::Mannequin);
+    let finger = [body.nodes["index1_l"]];
+    let published = BTreeMap::from([(0, 0)]);
+    let fit = |min_bone_size| {
+        let settings = RagdollSettings {
+            min_bone_size,
+            ..RagdollSettings::default()
+        };
+        fitted_table(
+            (&body.gltf, &body.bin),
+            &published,
+            Some(&settings),
+            &finger,
+        )
+        .expect("a fit")
+    };
+    // No bone as large as 5 m: the merge is tried again at 1 cm, the finger asked counting for
+    // no bone large enough.
+    let retried = fit(5.0);
+    assert!(retried != Value::Null && same(&retried, &fit(0.01)));
+}
