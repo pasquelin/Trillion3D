@@ -12,8 +12,10 @@ import assert from 'node:assert/strict'
 import { IDENTITY_MATRIX4 } from '../../../packages/math/src/matrix/matrix4.ts'
 import {
   TAA_BINDINGS,
+  TAA_VIEW_BYTES,
   createTaaLayout,
 } from '../../../packages/sdk-browser/src/post/taa/bindingsWgsl.ts'
+import { namedEntries } from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
 import { taaResolveShader } from '../../../packages/sdk-browser/src/post/taa/resolveWgsl.ts'
 import { writeTaaView } from '../../../packages/sdk-browser/src/post/taa/view.ts'
 import { createTaaFrameState } from '../../../packages/sdk-browser/src/post/taa/frameState.ts'
@@ -26,7 +28,8 @@ import { TEMPORAL_DEFAULTS } from '../../../packages/sdk-core/src/contracts/temp
 import type { EngineCamera } from '../../../packages/sdk-browser/src/camera/engineCamera.ts'
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
-import { filledTexture, textureBytes } from './analysisGridKit.ts'
+import { readTexture } from '../../kit/device/computeReadback.ts'
+import { dispatchOnce, filledTexture } from './analysisGridKit.ts'
 
 /** The render grid, the history at twice it, and the texel disoccluded: not its quad's first. */
 const RENDER = 4,
@@ -43,7 +46,7 @@ const filled = (count: number, value: number) => new Uint32Array(count).fill(val
  *  field), the analysis on a grid of `step`. */
 function uniformOf(device: GPUDevice, step: AnalysisStep) {
   const uniform = device.createBuffer({
-    size: 4096,
+    size: TAA_VIEW_BYTES,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   })
   const state = createTaaFrameState()
@@ -154,11 +157,7 @@ async function update(device: GPUDevice, code: string, step: AnalysisStep, words
     color: 'rgba16float',
     validity: 'rgba8unorm',
   })
-  const pipeline = await device.createComputePipelineAsync({
-    layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-    compute: { module: device.createShaderModule({ code }), entryPoint: 'resolve' },
-  })
-  const resources: Partial<Record<keyof typeof TAA_BINDINGS, GPUBindingResource>> = {
+  const entries = namedEntries(TAA_BINDINGS, {
     sceneColor: { buffer: sceneColor },
     history: history.createView(),
     historySampler: postSamplers(device).clamped,
@@ -174,24 +173,20 @@ async function update(device: GPUDevice, code: string, step: AnalysisStep, words
     boundary: render(0),
     historyOut: colorOut.createView(),
     validityOut: validityOut.createView(),
-  }
-  const group = device.createBindGroup({
-    layout,
-    entries: Object.entries(resources).map(([name, resource]) => ({
-      binding: TAA_BINDINGS[name as keyof typeof TAA_BINDINGS],
-      resource: resource!,
-    })),
   })
-  const encoder = device.createCommandEncoder()
-  const pass = encoder.beginComputePass()
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, group)
-  pass.dispatchWorkgroups(HISTORY / 8, HISTORY / 8)
-  pass.end()
-  device.queue.submit([encoder.finish()])
+  const errors = await dispatchOnce(
+    device,
+    code,
+    layout,
+    entries,
+    [HISTORY / 8, HISTORY / 8],
+    undefined,
+    'resolve',
+  )
+  assert.deepEqual(errors, [])
   const [color, valid] = await Promise.all([
-    textureBytes(device, colorOut, HISTORY, HISTORY, 8),
-    textureBytes(device, validityOut, HISTORY, HISTORY, 4),
+    readTexture(device, colorOut, 8),
+    readTexture(device, validityOut, 4),
   ])
   return { color, valid }
 }

@@ -14,7 +14,8 @@ import {
   toApiMatrix,
 } from '../../kit/device/sharedSceneProof.ts'
 import { HELD_WITHIN, image, untilHeld } from '../../kit/device/sceneImageProof.ts'
-import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { recordPassLabels, runOnDevice } from '../../kit/device/deviceProof.ts'
+import { FNV1A_BASIS, fnv1aStep } from '../../../packages/math/src/scalar/textHash.ts'
 
 /** The tile's rotation, a third of a radian: its edges are oblique. */
 const TURN = 0.33
@@ -37,26 +38,11 @@ function slide(camera: ReturnType<typeof cameraFace>, x: number) {
   camera.updateMatrixWorld(true)
 }
 
-/** The 32-bit FNV-1a digest of `bytes`, in hexadecimal. */
+/** The 32-bit FNV-1a digest of `bytes` (`fnv1aStep`), in hexadecimal. */
 function digest(bytes: ArrayLike<number>) {
-  let hash = 0x811c9dc5
-  for (let i = 0; i < bytes.length; i++) hash = Math.imul(hash ^ bytes[i], 0x01000193) >>> 0
-  return hash.toString(16).padStart(8, '0')
-}
-
-/** The labels of the compute and render passes `device` encodes until `restore`. */
-function recordPasses(device: GPUDevice) {
-  const labels: string[] = []
-  const create = device.createCommandEncoder.bind(device)
-  device.createCommandEncoder = (descriptor) => {
-    const encoder = create(descriptor)
-    const compute = encoder.beginComputePass.bind(encoder),
-      render = encoder.beginRenderPass.bind(encoder)
-    encoder.beginComputePass = (pass) => (labels.push(pass?.label ?? ''), compute(pass))
-    encoder.beginRenderPass = (pass) => (labels.push(pass.label ?? ''), render(pass))
-    return encoder
-  }
-  return { labels, restore: () => void (device.createCommandEncoder = create) }
+  let hash = FNV1A_BASIS
+  for (let i = 0; i < bytes.length; i++) hash = fnv1aStep(hash, bytes[i])
+  return (hash >>> 0).toString(16).padStart(8, '0')
 }
 
 /** An engine on the scene with the temporal pass on, the thin geometry detection as `thin` asks. */
@@ -90,10 +76,14 @@ async function sequence(device: GPUDevice, events: unknown[], thin: boolean) {
     )
     for (let i = 0; i < 24; i++) await shot()
     const held = await untilHeld(backend, camera, undefined, HELD_WITHIN)
-    const { labels, restore } = recordPasses(device)
+    const { labels, restore } = recordPassLabels(device)
     const after = await image(backend, camera)
     restore()
-    return { digests, held: held.held && !!after.metrics.frameHeld, heldPasses: labels }
+    return {
+      digests,
+      held: held.held && !!after.metrics.frameHeld,
+      heldPasses: Array.from(labels),
+    }
   } finally {
     release(backend, canvas, prepared)
   }

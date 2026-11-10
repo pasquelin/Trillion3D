@@ -17,6 +17,14 @@ import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { postSamplers } from '../../../packages/sdk-browser/src/gpu/core/postSamplers.ts'
 import { bufferWords, dispatchOnce, filledTexture, viewWords } from './analysisGridKit.ts'
+import {
+  computeBufferEntry,
+  computeSamplerEntry,
+  computeTextureEntry,
+  computeUniformEntry,
+  sequentialEntries,
+} from '../../../packages/sdk-browser/src/gpu/core/computeBindings.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The drawn image, odd on both axes, inside textures larger than it whose extra texels hold
  *  values no read may take. */
@@ -67,8 +75,8 @@ function expected(p: ReturnType<typeof pattern>, gx: number, gy: number, step: 1
     color: [0, 1, 2].map((c) => mean(at.map((i) => p.color[i * 4 + c]))),
     luma: mean(at.map((i) => p.luma[i] / 255)),
     flags: at.reduce((or, i) => or | (p.words[i] & 0xff), 0),
-    edge: Math.min(...at.map((i) => (p.words[i] >> 8) & 0xff)),
-    moving: Math.max(...at.map((i) => p.marks[i * 4 + 2])),
+    edge: minOf(at.map((i) => (p.words[i] >> 8) & 0xff)),
+    moving: maxOf(at.map((i) => p.marks[i * 4 + 2])),
     closest: quad[closest],
   }
 }
@@ -98,17 +106,15 @@ const kernel = (name: string, grid: string) =>
     [TAA_VIEW_WGSL, wgslBlock(`PROOF_GRID_${name}_WGSL`, ANALYSIS_GRID_WGSL.deps, grid)],
   )
 
-/** The kernel's bindings, made on the device's run (the GPU's globals exist only there). */
-const entries = (): GPUBindGroupLayoutEntry[] => [
-  { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
-  ...(['unfilterable-float', 'float', 'uint', 'uint', 'depth'] as const).map((sampleType, k) => ({
-    binding: k + 1,
-    visibility: GPUShaderStage.COMPUTE,
-    texture: { sampleType },
-  })),
-  { binding: 6, visibility: GPUShaderStage.COMPUTE, sampler: { type: 'filtering' } },
-  { binding: 7, visibility: GPUShaderStage.COMPUTE, sampler: { type: 'non-filtering' } },
-  { binding: 8, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+/** The kernel's bindings. */
+const ENTRIES: GPUBindGroupLayoutEntry[] = [
+  computeUniformEntry(0),
+  ...(['unfilterable-float', 'float', 'uint', 'uint', 'depth'] as const).map((sampleType, k) =>
+    computeTextureEntry(k + 1, sampleType),
+  ),
+  computeSamplerEntry(6, 'filtering'),
+  computeSamplerEntry(7, 'non-filtering'),
+  computeBufferEntry(8, 'storage'),
 ]
 
 /** The kernel of `grid`, the grid block's text named `name`, run at `step` over the pattern: its
@@ -130,8 +136,8 @@ async function reads(device: GPUDevice, name: string, grid: string, step: 1 | 2)
   const errors = await dispatchOnce(
     device,
     kernel(name, grid),
-    entries(),
-    [
+    device.createBindGroupLayout({ entries: ENTRIES }),
+    sequentialEntries([
       { buffer: uniform },
       filledTexture(device, 'rgba32float', AW, AH, bytes(p.color), 16).createView(),
       filledTexture(device, 'r8unorm', AW, AH, bytes(p.luma), 1).createView(),
@@ -141,7 +147,7 @@ async function reads(device: GPUDevice, name: string, grid: string, step: 1 | 2)
       samplers.clamped,
       samplers.point,
       { buffer: out },
-    ],
+    ]),
     [Math.ceil(gw / 8), Math.ceil(gh / 8)],
     { STEP: step },
   )
