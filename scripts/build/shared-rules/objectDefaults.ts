@@ -28,6 +28,10 @@ function json(value: unknown, where: string): JsonValue {
   throw new Error(`${where} holds ${String(value)}, which no JSON default writes`)
 }
 
+/** Whether two rows say the same but for their kind. */
+export const sameRow = (a: ObjectDefault, b: ObjectDefault) =>
+  JSON.stringify({ ...a, kind: undefined }) === JSON.stringify({ ...b, kind: undefined })
+
 /** The row of `field` of `type`, of `kind` where it is not the plain one. */
 function row(
   type: ObjectType,
@@ -72,8 +76,7 @@ export function objectDefaults(): ObjectDefaultsSchema {
       const fresh = maker.make(kind)
       for (const [at, field] of names.entries()) {
         const own = row(type, maker, fresh.object, field, kind)
-        if (JSON.stringify(own.default) !== JSON.stringify(plainRows[at]!.default))
-          defaults.push(own)
+        if (!sameRow(own, plainRows[at]!)) defaults.push(own)
       }
       for (const field of maker.extras?.(fresh.object, plain.object) ?? [])
         defaults.push(row(type, maker, fresh.object, field, kind))
