@@ -130,6 +130,6 @@ choosing the levels while the eye moves costs 2.4 µs a frame (median; 51 µs at
 percentile), 0.3 µs a still frame; a frame that switches a level and builds it costs 0.2 ms
 (median), up to 53 ms for a component's finest level (66 049 vertices). A brush dab of 21 × 21
 samples writes in 0.06 ms; the frame that uploads it, the world's dynamic read included, 3.9 ms
-(median) for 176 KB sent. Loading the 64 components at once: 0.9 s, on the main thread, of which
-0.1 to 0.4 s builds their collision (4 layers; 34 MB of ADD words sent to the physics worker); a dab
-then sends 1.9 KB to it (0.02 ms).
+(median) for 176 KB sent. Loading the 64 components at once: 0.3 to 0.9 s on the main thread (as
+busy as the machine is), their collision about 0.1 s of it with 4 layers — 34 MB of ADD words for
+the physics worker, packed in 25 to 60 ms; a dab then sends it 1.9 KB (0.02 to 0.03 ms).
