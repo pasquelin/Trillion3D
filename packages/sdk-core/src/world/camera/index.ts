@@ -1,4 +1,4 @@
-import { Camera, type CameraParameters, type CameraPose } from './camera.ts'
+import { Camera, type CameraParameters, type CameraPose, type CameraProjection } from './camera.ts'
 
 /**
  * The `camera` family. A cube, stereo or array camera is a set of perspective eyes placed as its
@@ -56,5 +56,5 @@ export const camera = {
   },
 }
 
-export { Camera, type CameraParameters, type CameraPose }
+export { Camera, type CameraParameters, type CameraPose, type CameraProjection }
 export type { CameraPostProcessSettings } from './postProcess.ts'
