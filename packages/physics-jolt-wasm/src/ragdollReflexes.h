@@ -34,7 +34,9 @@
 //    led along the fall by the chest's height times the horizontal share of its velocity (where a
 //    toppling body lands), by two-bone IK at most `BRACE_REACH` of its arm, elbows out and back,
 //    the shoulders' muscle `BRACE_ARM`·brace, the elbows' `BRACE_ELBOW`, softened to `ELBOW_SOFT`
-//    once a hand touches or the impact is `BRACE_SOON` away, so they give and absorb it; every
+//    once a hand touches or the impact is `BRACE_SOON` away, so they give and absorb it; once one
+//    touches, each hand is pressed onto the ground where it stands, never reaching on for an impact
+//    re-predicted ahead of the chest, out of its reach — there when the chest lands; every
 //    part is simulated, at the fall's tone (`FALL_TONE` active, none limp).
 // 3. PROTECT HEAD (`ragdollBrace.cpp`): when the head's own predicted impact comes first (within
 //    `HEAD_FIRST_SLACK` of the chest's, before `PROTECT_TIME`), or a hit lands on the head or neck,
@@ -45,7 +47,8 @@
 //    bending axis, e falling from 1 to 0 over `WRITHE_TIME`·writhe seconds, at `WRITHE_TONE`·writhe
 //    muscle; then `RELAX_TONE`. At rest — every part slower than `REST_SPEED` and `REST_SPIN` for
 //    `REST_TIME`, or asleep — it tells it, and whether it lies face down: its pelvis's front, found
-//    from its rest pose (up across the hips' right), turned below the horizon.
+//    from its rest pose (up across the hips' right), turned below the horizon; resting, its joints'
+//    targets follow their turns as it lies, so a wake drags it nowhere.
 // 5. GET UP is the page's (`ragdollGetUp.ts`): rested, it is put on the matching get-up clip's
 //    first frame where it lies, or stood where it lies, through `recover`.
 // 6. STAGGER (`ragdollReflexes.cpp`): a hit — an impulse on a part, or a moving body striking one
