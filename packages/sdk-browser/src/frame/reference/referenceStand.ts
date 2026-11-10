@@ -2,7 +2,8 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createLentJitter } from '../backend/state/viewOverrides.ts'
 import { setMainRenderScale } from '../backend/state/renderScale.ts'
 import { setWebgpuTemporalAntialiasing } from '../../post/taa/prepare.ts'
-import { ALL_ASKS, STANDING_ASKS } from '../../diagnostic/why/names.ts'
+import { ALL_ASKS, CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
+import { breakHeldFrame } from '../backend/state/view.ts'
 
 /** Where one sample of a pixel is taken, in pixels from its centre, x right and y up. */
 export interface SampleOffset {
@@ -31,7 +32,8 @@ export interface ReferenceStand {
    *  matrices (`ViewOverrides.jitter`, `taaRenderMatrix`) as the temporal pass's own is; the engine camera, the view's
    *  fingerprint, the cut and the motion stay those of the still view. */
   sample(offset: SampleOffset): void
-  /** The main view as it was: every term asked, no jitter lent, no draw forced. */
+  /** The main view as it was: every term asked, no jitter lent, no draw forced, and drawn again — the image
+   *  shown is the last sample's, shifted by its offset. */
   release(): void
 }
 
@@ -69,6 +71,8 @@ export function standReference(rt: WebgpuPagesRuntime): ReferenceStand {
       if (lent === jitter)
         main.overrides = overrides.jitter ? { ...rest, jitter: overrides.jitter } : rest
       releaseForced()
+      // The image shown is the last sample's, shifted: the view is drawn again as it is.
+      breakHeldFrame(rt, main, CAUSE.referenceReleased)
     },
   }
 }
