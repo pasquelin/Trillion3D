@@ -182,7 +182,7 @@ const updateAnalysisText = ({ p }: UpdateText) => {
   const { F, V2, V4 } = p
   return ` let rejected=${V4}(analysisAt(at));
  var lowFrequency=rejected.r;var clampLift=rejected.g;var validityDrop=rejected.b;
- var bits=u32(round(f32(rejected.a)*255.0));
+ let ownBits=u32(round(f32(rejected.a)*255.0));var bits=ownBits;
  let word=textureLoad(reprojected,dilatedAt,0).r;
  var vector=decodeVector(textureLoad(vectors,dilatedAt,0).r);
  var upscale=${F}(1.0);
@@ -216,7 +216,13 @@ const updatePastText = ({ p }: UpdateText) => {
  let restarts=offScreen||(disoccluded&&!resurrected);
  // On the grid of 2×2 a texel that restarts, not resurrected, takes no lift and the whole validity
  // drop, its own alone: its quad and the grid texels around keep theirs (the step 1 wrote them so).
- if(view.shadingStep.x!=1.0&&isRestarted(word)&&!resurrected){clampLift=${F}(0.0);validityDrop=${F}(1.0);}
+ // Where the field sends the pixel to another texel, the pixel's own texel restarting does as well:
+ // the step 1 takes the least lift and the most drop of the two.
+ if(view.shadingStep.x!=1.0){
+  var reset=isRestarted(word)&&!resurrected;
+  if(any(dilatedAt!=at)){reset=reset||(isRestarted(textureLoad(reprojected,at,0).r)&&(ownBits&${REJECTION_BITS.resurrected}u)==0u);}
+  if(reset){clampLift=${F}(0.0);validityDrop=${F}(1.0);}
+ }
  let noise=${F}(antiAliased.y)/255.0;
  let prevUv=clamp(ndcToUv(prevScreen),0.5*view.viewport.zw,vec2f(1.0)-0.5*view.viewport.zw);
  var past=TaaPast${S}(${V4}(0.0),${V4}(0.0));
