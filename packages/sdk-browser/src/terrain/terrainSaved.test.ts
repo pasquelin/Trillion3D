@@ -55,7 +55,7 @@ function writtenTerrain(world: World) {
   return terrain
 }
 
-const names = (nodes: { name?: string }[] = []) => nodes.map((node) => node.name ?? '')
+const names = (nodes: readonly { name?: string }[] = []) => nodes.map((node) => node.name ?? '')
 
 test('a saved terrain is its own kind, never its meshes, and reads back as the same terrain', async () => {
   const { world, scene, frame } = sceneWorld()
