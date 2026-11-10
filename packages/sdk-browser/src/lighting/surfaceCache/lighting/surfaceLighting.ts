@@ -11,10 +11,6 @@ import {
 } from './meshShadow.ts'
 import { MESH_SUN_STORAGE_BUFFERS } from './meshShadowWgsl.ts'
 import { directLayerStale } from './directLayer.ts'
-import {
-  readCutSetting,
-  viewDistanceFactor,
-} from '../../../../../sdk-core/src/contracts/cutOptions.ts'
 import type { SurfaceCache } from '../../../../../sdk-core/src/lighting/surfaceCache/state.ts'
 import { SURFACE_CACHE_LIGHTING_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import type { CutTables } from '../../../geometry/dag/cut/cutReaders.ts'
@@ -29,21 +25,18 @@ import type { SkyLightReadSet } from '../../../modules/sky/skyLight/read.ts'
 import type { CloudShadowSet } from '../../atmosphere/cloudShadowRead.ts'
 import type { GlobalFieldRead } from '../../distanceField/view.ts'
 import { askRayTracing, hasRayTracing, rayTracingOf } from '../../rays/sceneTrace/runtimeRays.ts'
-import { sceneMaskNone } from '../../rays/sceneTrace/sceneMaskNone.ts'
 import { createMaskHold, isPending, type MaskHold } from '../../rays/sceneTrace/sceneMaskHold.ts'
 import {
   sceneMaskProgramsOf,
   type SceneMaskPrograms,
 } from '../../rays/sceneTrace/sceneMaskPrograms.ts'
-import { NO_SCENE_CUTOUTS, sceneMaskOf, wornActors } from '../../rays/sceneTrace/sceneMaskWords.ts'
 import {
-  ensureSceneTrace,
   sceneTraceWords,
   type SceneTrace,
   type SceneTraceWords,
 } from '../../rays/sceneTrace/sceneTraceResources.ts'
+import { imageSceneTrace } from '../../rays/sceneTrace/sceneTraceImage.ts'
 import type { SurfaceHitResources } from '../hitWgsl.ts'
-import { cacheRootsOf } from '../placements.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
 import type { SurfaceTables } from '../tables.ts'
 import {
@@ -84,7 +77,6 @@ import {
   feedbackWritten,
   shapeOf,
   stochasticSamplesOf,
-  traceViewOf,
   tracedRaysFit,
   writeLightingParams,
   type BufferLimits,
@@ -376,11 +368,11 @@ function releaseTraced(state: SurfaceLightingState) {
   state.rays = undefined
 }
 
-/** What the rays of an image through the scene's triangles are made from — the traced shadows', the radiosity's and the world probes': the scene's file,
- *  the cut's tables and the programs, the light tiles the shadows are sized by (none where only the radiosity is traced) and the
- *  placements — or the first condition they lack, `keep` where it is a wait (for the file being read, for the cut's tables, for the programs
- *  that compile off the frame) that leaves the memory they hold, `refused` where the device refuses the buffers outright: said in `state.why`,
- *  beside the budget's refusals. */
+/** What the rays of an image through the scene's triangles are made from — the traced shadows', the radiosity's and the world
+ *  probes': the scene's file, the cut's tables, the programs and the light tiles the shadows are sized by (none where only the
+ *  radiosity is traced) — or the first condition they lack, `keep` where it is a wait (for the file being read, for the cut's tables,
+ *  for the programs that compile off the frame) that leaves the memory they hold, `refused` where the device refuses the buffers
+ *  outright: said in `state.why`, beside the budget's refusals. */
 type TracedNeeds =
   | { readonly why: string; readonly keep?: boolean; readonly refused?: boolean }
   | {
@@ -393,7 +385,6 @@ type TracedNeeds =
       readonly shadows?: ReturnType<typeof tracedShadowKernels>
       readonly radiosity?: ReturnType<typeof tracedRadiosityKernels>
       readonly lightTiles: number
-      readonly placements: number
     }
 
 /** Why the device's limits keep rays out of the scene's triangles. */
@@ -513,7 +504,6 @@ function tracedNeeds(
     cut,
     ...traced,
     lightTiles,
-    placements,
     refused: shadows && !shadowsFit,
   }
 }
@@ -521,9 +511,8 @@ function tracedNeeds(
 /**
  * The scene the rays of this image are cast through, and the traced shadows made over it, or none where `tracedNeeds` says
  * they are not made — the image then lights through the distance field. Where none is wanted (not for the cut or the programs,
- * which are waited for) the memory they held is given back. Else the scene trace, made once for its size and file — where the
- * device's budget refuses it, `state.why` says so —, its table of placements brought level with the cut's roots and its
- * parameters written for the image's eye; and, where the shadows are traced, their buffers, made once for their size (the
+ * which are waited for) the memory they held is given back. Else the scene trace brought up to the image (`imageSceneTrace`) —
+ * where the device's budget refuses it, `state.why` says so —; and, where the shadows are traced, their buffers, made once for their size (the
  * memory of the shadows alone is given back where only the radiosity is traced). Where the world probes' rays are cast through it
  * too (`probes`), the scene trace is handed out for the image (`SceneRays`).
  */
@@ -544,66 +533,27 @@ function tracedOf(
     if (!needs.keep) releaseTraced(state)
     return {}
   }
-  const { file, cut, shadows, radiosity, lightTiles, placements } = needs
+  const { file, cut, shadows, radiosity, lightTiles } = needs
   if (needs.refused) state.why = TRACED_REFUSED
   if (shadows) {
     const held = ensureTracedShadows(state.tracedBuffers, device, lightTiles, format)
     state.tracedBuffers = held.resources
     state.why = held.why ?? state.why
   } else releaseShadowBuffers(state)
-  const made = ensureSceneTrace(
-    state.sceneTrace,
-    device,
-    file,
-    placements,
-    rt.run.gpuSelection,
-    state.maskHold,
-  )
+  const made = imageSceneTrace(state.sceneTrace, rt, device, file, state.maskHold, {
+    settings,
+    eye,
+    direction,
+    treeRoot: cut.treeRoot,
+  })
   const { sceneTrace } = made
   state.sceneTrace = sceneTrace
   state.why = made.why ?? state.why
   if (!sceneTrace) return {}
-  const { textures, mapsSampler } = rt.vis
-  // The any-hit test reads the atlas, the surfaces' records and the graph frame the rasters read, and cuts by the graph masks they hold.
-  // Until the atlas and the sampler are named it keeps the stand-ins, and no placement is marked masked: the placements and the parameters are written all the same.
-  const held = sceneTrace.maskReads
-  if (textures && mapsSampler) {
-    const table = rt.vis.materialTable.viewFor(device),
-      frame = rt.vis.graphFrame.bufferOn(device)
-    if (
-      held.color !== textures.color ||
-      held.sampler !== mapsSampler ||
-      held.table !== table ||
-      held.frame !== frame
-    )
-      sceneTrace.maskReads = { color: textures.color, sampler: mapsSampler, table, frame }
-  } else if (held !== sceneMaskNone(device)) sceneTrace.maskReads = sceneMaskNone(device)
-  sceneTrace.syncPlacements(
-    rt.layout.selectionRoots,
-    rt.run.gpuSelection,
-    cacheRootsOf(rt),
-    textures && mapsSampler ? sceneMaskOf(rt) : NO_SCENE_CUTOUTS,
-    wornActors(rt.context.worldRoots?.surfaces, file.actorRanks),
-  )
-  sceneTrace.writeParams(
-    traceViewOf(settings, eye, direction, cut.treeRoot, {
-      scale: viewDistanceFactor(rt),
-      culled: readCutSetting(rt, 'cutDrawDistanceCulling'),
-    }),
-  )
   const views = cut.views
   return {
     rays: probes
-      ? {
-          sceneTrace,
-          views,
-          depthBias: settings.surfaceCacheHardwareRayTracingSurfaceCacheSamplingDepthBias,
-          minHitDistance:
-            settings.surfaceCacheHardwareRayTracingMinTraceDistanceToSampleSurfaceCache,
-          selfIntersections: settings.surfaceCacheHardwareRayTracingAvoidSelfIntersections,
-          frame: rt.run.frame,
-          mirrorsAlone,
-        }
+      ? sceneRaysOver(sceneTrace, views, settings, rt.run.frame, mirrorsAlone)
       : undefined,
     scene: radiosity && { kernels: radiosity, sceneTrace, views },
     traced:
@@ -612,6 +562,24 @@ function tracedOf(
         : undefined,
   }
 }
+
+/** The scene rays of the image `frame` cast through `sceneTrace` over the cut's tables `views`: the depth bias the cards are read at
+ *  a hit with, the nearest hit that lights anything and the way a ray avoids the geometry it starts on, as `settings` say. */
+export const sceneRaysOver = (
+  sceneTrace: SceneTrace,
+  views: DagReadTables,
+  settings: SurfaceCacheSettings,
+  frame: number,
+  mirrorsAlone: boolean,
+): SceneRays => ({
+  sceneTrace,
+  views,
+  depthBias: settings.surfaceCacheHardwareRayTracingSurfaceCacheSamplingDepthBias,
+  minHitDistance: settings.surfaceCacheHardwareRayTracingMinTraceDistanceToSampleSurfaceCache,
+  selfIntersections: settings.surfaceCacheHardwareRayTracingAvoidSelfIntersections,
+  frame,
+  mirrorsAlone,
+})
 
 /** The image's parameters written to the lighting's buffer; a new transport epoch restarts the settling of the light. */
 function uploadParams(
