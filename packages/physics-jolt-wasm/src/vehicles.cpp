@@ -5,6 +5,7 @@
 // `packages/sdk-core/src/physics/vehicle/vehicleLayout.ts` (VEHICLE, UNVEHICLE, DRIVE).
 #include "contacts.h"
 #include "slotLists.h"
+#include "terrain.h"
 #include "words.h"
 
 #include <Jolt/Physics/Body/BodyLock.h>
@@ -13,7 +14,6 @@
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Vehicle/MotorcycleController.h>
 #include <Jolt/Physics/Vehicle/TrackedVehicleController.h>
-#include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 
@@ -284,10 +284,10 @@ void add(const uint32_t *w) {
   vehicle.shape = lock.GetBody().GetShape();
   lower(lock.GetBody(), w);
   vehicle.constraint = new VehicleConstraint(lock.GetBody(), settingsOf(w, lock.GetBody()));
-  if (w[2] == TRACKED) vehicle.constraint->SetVehicleCollisionTester(new VehicleCollisionTesterRay(lock.GetBody().GetObjectLayer(), UP));
+  if (w[2] == TRACKED) vehicle.constraint->SetVehicleCollisionTester(new WheelRay(lock.GetBody().GetObjectLayer(), UP));
   // A motorcycle's tyre is rounded across (the whole half width as convex radius, as the
   // motorcycle's cast does): leaned, it rolls on its shoulder rather than on an edge.
-  else vehicle.constraint->SetVehicleCollisionTester(new VehicleCollisionTesterCastCylinder(lock.GetBody().GetObjectLayer(), w[2] == MOTORCYCLE ? 1.0f : 0.1f));
+  else vehicle.constraint->SetVehicleCollisionTester(new WheelCylinder(lock.GetBody().GetObjectLayer(), w[2] == MOTORCYCLE ? 1.0f : 0.1f));
   vehicle.id = id, vehicle.body = slotIndex, vehicle.kind = w[2];
   vehicle.onBodyAt = onBody.add(slotIndex, index);
   float steerTime = f32(w + 5 + 29);
