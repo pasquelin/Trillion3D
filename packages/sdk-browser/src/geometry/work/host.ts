@@ -22,7 +22,7 @@ export function configurePageWorkers(limit: number) {
 
 /** The page tasks' code (`workCode.ts`, the `pageWork` family), arrived — each task is already
  *  asynchronous, so it waits for it here — and told the admission. */
-async function work() {
+export async function work() {
   const code = await families.pageWork.load()
   code.admit(admissionLimit)
   return code
