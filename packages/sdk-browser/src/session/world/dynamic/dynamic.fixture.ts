@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import type { VertexRange } from '../../../placement/engineSceneUpdates.ts'
 import type { ExplorerSource } from '../../prepare.ts'
+import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
 import type { MeasuredWorldOptions } from '../../options.ts'
 import type { FrameMetrics } from '../../../../../sdk-core/src/contracts/metrics.ts'
 import { Scene } from '../scene.ts'
@@ -14,11 +15,14 @@ import '../../../wasm/sdkWasm.fixture.ts'
 
 /** A world on a session stand-in that takes every rewrite and every source in place, `reaches` the reach each
  *  carried and `boxes` a copy of its pages' boxes; `served` counts its pages,
- *  `placed` the row ranges sent it (`updatePlacements`).
+ *  `placed` the row ranges sent it (`updatePlacements`), `added` the sources joined to it, `asked`
+ *  the frames asked of it (`invalidate`).
  *  `frame` draws as a host's `render()` does, `loop` as the session's own loop: `beforeFrame`, the
  *  draw, then `afterDraw`, the `onFrame` a world opens its sessions with (`../world.ts`).
  *  `grows`: the stand-in grows a held batch's rows in place, as a WebGPU session does. */
 export function dynamicWorld({ grows = false } = {}) {
+  const added: DrawSource[] = [],
+    asked = { count: 0 }
   const { session } = sessionStandIn()
   if (grows) Object.assign(session, { growsInPlace: () => true, growPlacements() {} })
   const rewrites: VertexRange[][] = [],
@@ -28,7 +32,8 @@ export function dynamicWorld({ grows = false } = {}) {
     opened: MeasuredWorldOptions[] = [],
     placed = { count: 0 }
   Object.assign(session, {
-    addPlacements: async () => undefined,
+    addPlacements: async (source: DrawSource) => void added.push(source),
+    invalidate: () => void asked.count++,
     updatePlacements: () => void placed.count++,
     updatePlacementRuns: () => void placed.count++,
     updateVertices: (
@@ -66,7 +71,10 @@ export function dynamicWorld({ grows = false } = {}) {
     return metrics
   }
   const end = () => (page.mock.restore(), runtime.dispose())
-  return { scene, runtime, rewrites, reaches, boxes, sources, served, placed, frame, loop, end }
+  return {
+    ...{ scene, runtime, rewrites, reaches, boxes, sources, served, placed, added, asked },
+    ...{ frame, loop, end },
+  }
 }
 
 /** The roots and records a session opened on `source` collects (`collectClusterPages`), each

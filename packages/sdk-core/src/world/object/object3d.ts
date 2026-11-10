@@ -125,6 +125,10 @@ export class Object3D extends TransformNode {
   declare shadowCacheInvalidation: ShadowCacheInvalidation
   /** Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from
    *  the frame it joins the scene, `static` and `stationary` in the static layer until it first moves;
+   *  each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames,
+   *  and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame
+   *  after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut
+   *  static again once unchanged for half a second, unless it declares `usage: 'dynamic'`.
    *  `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for
    *  any other. @defaultValue null */
   declare mobility: ObjectMobility | undefined

@@ -199,8 +199,7 @@ function regroup(state: AssemblyState) {
 /** The world is gone: no frame is asked again, each merged resource is let go. */
 function dispose(state: AssemblyState) {
   state.disposed = true
-  clearTimeout(state.timer)
-  state.timer = undefined
+  state.timer.clear()
   // Each merged resource is let go: a cell's, and one a session still held when its cell undid it.
   const cells = [...state.owners.values()].map(({ cut }) => cut)
   for (const cut of [...cells, ...[...state.orphans].filter((orphan) => orphan.held)]) {
