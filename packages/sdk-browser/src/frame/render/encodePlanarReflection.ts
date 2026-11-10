@@ -158,6 +158,7 @@ function createHeld(
  * The jitter the main view's owner lends it (`ViewOverrides.jitter`, a reference capture's sample) given to the mirrored view of `held` drawn at
  * `size`: the same offset in the mirrored view's own pixels, its horizontal turned as its image is (`mirror.ts`, read flipped back by the
  * composite); none where the main view is drawn steady. A move draws the mirrored view again, never its held image.
+ * @internal
  */
 export function followMainJitter(
   rt: WebgpuPagesRuntime,
