@@ -17,6 +17,7 @@ import { createParticlePictures, type ParticlePictures, type PictureHold } from 
 import { filterPrograms } from '../../post/filters/filterPrograms.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { PoolRing } from './poolStep.ts'
+import type { ParticleMeshDraw } from '../../../../sdk-core/src/fluids/particleModules.ts'
 import { emptyBuffer } from './poolBuffers.ts'
 
 /** What the draw keeps in a pool's step state: its words, its group and the depth it was made on
@@ -34,10 +35,15 @@ export type DrawState = PictureHold & {
   ring: PoolRing
   /** A sorted pool's list: the draw's arguments, then the slots it draws (`poolSort.ts`). */
   sortList?: GPUBuffer
+  /** A mesh's corners, the mesh they were made from, and the vertices a particle its heads hold —
+   *  a mesh's corners, a disc's four (`meshDraw.ts`). */
+  corners?: GPUBuffer
+  cornersOf?: ParticleMeshDraw
+  vertices: number
 }
 
 /** The draw's group layout: its words, the pool's state, the opaque depth, the curves' table, a
- *  flipbook's picture and its sampler, and a sorted pool's list. */
+ *  flipbook's picture and its sampler, a sorted pool's list, and a mesh's corners. */
 const drawLayout = (device: GPUDevice) => {
   const { VERTEX, FRAGMENT } = GPUShaderStage
   return device.createBindGroupLayout({
@@ -50,6 +56,7 @@ const drawLayout = (device: GPUDevice) => {
       computeTextureEntry(4, 'float', '2d', FRAGMENT),
       computeSamplerEntry(5, 'filtering', FRAGMENT),
       computeBufferEntry(6, 'read-only-storage', VERTEX),
+      computeBufferEntry(7, 'read-only-storage', VERTEX),
     ],
   })
 }
@@ -93,6 +100,7 @@ function drawGroup(scope: DrawScope, kept: DrawState, depth: GPUTextureView) {
       picture,
       postSamplers(device).mipped,
       { buffer: kept.sortList ?? empty },
+      { buffer: kept.corners ?? empty },
     ])
     kept.drawn = device.createBindGroup({ label: PARTICLE_DRAW_PASS, layout, entries })
     kept.depth = depth

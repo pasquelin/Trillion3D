@@ -13,6 +13,7 @@ import { PARAMS } from './stepLayout.ts'
 import { bakeCurves, curved, CURVE_FLOATS } from './curveTable.ts'
 import { meshTriangles } from './meshShape.ts'
 import type { DrawState } from './webgpuParticleDraw.ts'
+import { refreshCorners } from './meshDraw.ts'
 import type { StepSlots } from './stepSlots.ts'
 
 /** A pool's GPU state: its draw's (`DrawState`, its ring among it), its step's buffers and groups,
@@ -108,6 +109,7 @@ function remake(buffers: PoolBuffers, kept: PoolState, pool: ParticlePool) {
   kept.stepKey = moduleKey(kept.stepModules)
   kept.look = drawModules(pool.spawn)
   kept.lookKey = moduleKey(kept.look)
+  refreshCorners(device, kept, pool)
   const tableMade = refreshCurves(buffers, kept, pool)
   const { fresh, triangles } = refreshMesh(buffers, kept, pool)
   device.queue.writeBuffer(kept.params, 0, writeParams(words, pool.spawn, triangles))

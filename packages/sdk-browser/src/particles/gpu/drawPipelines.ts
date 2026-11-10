@@ -16,9 +16,21 @@ import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import { particleTargets } from '../particleTargets.ts'
 import { PARTICLE_DRAW_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 
+/** How a look's triangles are laid: a disc's strip, both faces; a mesh's list, the faces turned away
+ *  from the view culled (its triangles counterclockwise seen from outside). */
+const primitiveOf = (look: DrawModules): GPUPrimitiveState =>
+  look.mesh === 'none'
+    ? { topology: DISC_TOPOLOGY }
+    : { topology: 'triangle-list', cullMode: 'back' }
+
 /** The routed pipeline of each blend of `module`'s look on `layout`, its layout made by the first
  *  one asked. */
-function routedPipelines(device: GPUDevice, layout: GPUBindGroupLayout, module: GPUShaderModule) {
+function routedPipelines(
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  module: GPUShaderModule,
+  primitive: GPUPrimitiveState,
+) {
   let routedLayout: GPUPipelineLayout | undefined
   return preparedPipelines((blend: ParticleBlend) =>
     preparedPipeline(device, {
@@ -27,7 +39,7 @@ function routedPipelines(device: GPUDevice, layout: GPUBindGroupLayout, module: 
         bindGroupLayouts: [layout, displayMaskLayout(device)],
       })),
       vertex: { module, entryPoint: 'vs' },
-      primitive: { topology: DISC_TOPOLOGY },
+      primitive,
       fragment: {
         module,
         entryPoint: 'fsRouted',
@@ -58,7 +70,7 @@ export function buildPipelines(
       code: particleDrawShader(look, clipping),
     }),
     plainLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] })
-  const routed = routedPipelines(device, layout, module)
+  const routed = routedPipelines(device, layout, module, primitiveOf(look))
   // The alpha holdout's accumulation, made at the first image that draws it.
   let holdoutPipeline: PreparedPipeline<GPURenderPipeline> | undefined
   const holdout = () =>
@@ -66,7 +78,7 @@ export function buildPipelines(
       label: `${PARTICLE_DRAW_PASS} alpha holdout`,
       layout: plainLayout,
       vertex: { module, entryPoint: 'vs' },
-      primitive: { topology: DISC_TOPOLOGY },
+      primitive: primitiveOf(look),
       fragment: { module, entryPoint: 'fsHoldout', targets: [HOLDOUT_TARGET] },
     }))
   const made = { plain, routed, holdout, failed: false }
@@ -78,7 +90,7 @@ export function buildPipelines(
             label: `${PARTICLE_DRAW_PASS} ${blend}`,
             layout: plainLayout,
             vertex: { module, entryPoint: 'vs' },
-            primitive: { topology: DISC_TOPOLOGY },
+            primitive: primitiveOf(look),
             fragment: { module, entryPoint: 'fs', targets: particleTargets(blend) },
           })
         }),

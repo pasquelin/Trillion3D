@@ -42,6 +42,8 @@ const NO_WINDOW = Uint32Array.of(DISC_VERTICES, 0, 0, 0, 0, 0, 0, 0),
  *  come. */
 export function emptyWindow(device: GPUDevice, pool: ParticlePool, kept: PoolState) {
   pool.alive = 0
+  // A mesh's corners a particle, a disc's four.
+  NO_WINDOW[0] = kept.vertices
   device.queue.writeBuffer(kept.state, 0, NO_WINDOW)
   device.queue.writeBuffer(kept.args, 0, NO_GROUPS)
 }
@@ -58,6 +60,7 @@ export const freeState = (kept: PoolState) =>
     kept.mesh,
     kept.sortWords,
     kept.sortList,
+    kept.corners,
   ].forEach((gone) => gone?.destroy())
 
 /** The one word every pool binds where it has no curves' table or no mesh: a storage binding is
@@ -109,5 +112,6 @@ export function makeState(device: GPUDevice, pool: ParticlePool): PoolState {
     generation: -1,
     pictureOf: undefined,
     picture: undefined,
+    vertices: DISC_VERTICES,
   } as PoolState
 }

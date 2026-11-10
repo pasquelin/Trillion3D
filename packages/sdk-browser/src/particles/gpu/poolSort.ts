@@ -67,7 +67,10 @@ function sortBuffers(device: GPUDevice, pool: ParticlePool, kept: PoolState) {
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
     mappedAtCreation: true,
   })
-  new Uint32Array(list.getMappedRange(0, SORTED_START.length * 4)).set(SORTED_START)
+  const start = new Uint32Array(list.getMappedRange(0, SORTED_START.length * 4))
+  start.set(SORTED_START)
+  // A mesh's corners a particle, a disc's four.
+  start[0] = kept.vertices
   list.unmap()
   kept.sortList = list
   // The draw's group binds the list: made again at the next draw.

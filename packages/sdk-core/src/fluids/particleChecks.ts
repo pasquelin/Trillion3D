@@ -50,12 +50,11 @@ function checkShape(shape: ParticleShape) {
       code,
       'a disc’s inner radius is from 0 to its radius',
     )
-  if (shape.kind === 'mesh') checkMesh(shape.positions, shape.indices)
+  if (shape.kind === 'mesh') checkMesh(code, shape.positions, shape.indices)
 }
 
-function checkMesh(positions: ArrayLike<number>, indices?: ArrayLike<number>) {
-  const code = 'PARTICLE_SHAPE',
-    vertices = positions.length / 3
+function checkMesh(code: string, positions: ArrayLike<number>, indices?: ArrayLike<number>) {
+  const vertices = positions?.length / 3
   need(
     Number.isInteger(vertices) && Array.prototype.every.call(positions, Number.isFinite),
     code,
@@ -210,6 +209,14 @@ export function checkModules(spawn: ParticleSpawn) {
     'a rotation, a spin and a normal speed are finite, an aspect positive, a stretch 0 or more, an alignment camera or velocity, a sort none, viewDepth or viewDistance, a ribbon uv segments or age',
   )
   if (spawn.shape) checkShape(spawn.shape)
+  if (spawn.mesh) {
+    checkMesh('PARTICLE_MESH', spawn.mesh.positions, spawn.mesh.indices)
+    need(
+      [undefined, 'tumble', 'velocity'].includes(spawn.mesh.facing),
+      'PARTICLE_MESH',
+      'a mesh faces as tumble or velocity',
+    )
+  }
   checkFlipbook(spawn.flipbook)
   for (const curve of [
     spawn.colorOverLife,
