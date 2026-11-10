@@ -418,7 +418,8 @@ nodes draw cooks no collider (`physics_cook/skinned.rs`); a floor or a prop of t
 as it stands, is ground as any. A cache cooked before held its skin at rest as ground: a ragdoll
 never meets the static colliders its own model's skinned nodes placed, its parts and those tiles one
 collision group (ADD's `owner`, RAGDOLL's `owner`), as Unreal ignores the owning component's own
-collision; no fall's brace aims at them either (`ragdollCollision.test.ts`, `tileOwner.test.ts`).
+collision; no fall's brace aims at them either (`ragdollCollision.test.ts`, `tileOwner.test.ts`;
+end to end on the compiled `skinned-figure`, `ragdollCompiled.test.ts`).
 
 Tiles use source's `KHR_physics_rigid_bodies` collider, else `DEFAULT_MATTER`. Every drawn node is
 static ground except one drawing through a skin, and one declaring a `motion`: its body as cooked,
