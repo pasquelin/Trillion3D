@@ -1,20 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { fillRagdollHelper } from './ragdollHelper.ts'
-import { gap, ragdollWorld } from './ragdoll.fixture.ts'
+import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import { gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
 
-test('setPart remakes the ragdoll where it lies, the part changed, every body kept', async () => {
+test('setAsset remakes the ragdoll where it lies, the part changed, every body kept', async () => {
   const world = await ragdollWorld()
   const { ragdoll } = world.place()
   ragdoll.fall()
   world.run(300)
   const lying = ragdoll.parts.map(({ position }) => [...position.elements])
   const bodies = world.bodies.count.bodies
-  const head = ragdoll.part('head')
-  ragdoll.setPart(head.index, { radius: 0.14, mass: 6 })
-  assert.equal(ragdoll.asset.parts[head.index].radius, 0.14)
-  assert.throws(() => ragdoll.setPart(head.index, { radius: 0 }), RangeError)
+  const head = ragdoll.part('head').index
+  const parts = ragdoll.asset.parts.map((p, k) => (k === head ? { ...p, radius: 0.14 } : p))
+  ragdoll.setAsset({ parts })
+  assert.equal(ragdoll.asset.parts[head].radius, 0.14)
   world.run(2)
   assert.equal(world.bodies.count.bodies, bodies, 'made again, as many bodies')
   const moved = Math.max(
@@ -23,19 +22,91 @@ test('setPart remakes the ragdoll where it lies, the part changed, every body ke
   assert.ok(moved < 0.1, `it stays where it lay (${moved.toFixed(3)} m)`)
 })
 
-test('the guides draw a capsule a part and a cone a joint, where the parts stand', async () => {
+test('a refused asset leaves the ragdoll as it was', async () => {
   const world = await ragdollWorld()
   const { ragdoll } = world.place()
-  world.run(2)
-  const guides = Object.assign(new Group(), { update() {} })
-  fillRagdollHelper(guides, ragdoll)
-  assert.equal(guides.children.length, ragdoll.parts.length, 'a mark a part')
-  const cones = guides.children.reduce((sum, mark) => sum + mark.children.length - 1, 0)
-  assert.equal(cones, ragdoll.parts.length - 1, 'a cone a joint, on its parent')
+  const [asset, parts] = [ragdoll.asset, ragdoll.parts]
+  const broken = asset.parts.map((p, k) => (k === 2 ? { ...p, radius: 0 } : p))
+  assert.throws(() => ragdoll.setAsset({ parts: broken }), /part 2: radius 0 is not above 0/)
+  assert.throws(() => ragdoll.setAsset({ parts: [{ ...asset.parts[0], bone: 99 }] }), RangeError)
+  assert.equal(ragdoll.asset, asset)
+  assert.equal(ragdoll.parts, parts)
+})
+
+test('an asset of other parts: each bone keeps its asks and its place, a new part hangs on', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  const arm = ragdoll.part('lowerArm', -1)
+  arm.strength = 2.5
+  arm.blend = 0.25
   ragdoll.fall()
-  world.run(120)
-  guides.update()
-  guides.children.forEach((mark, k) =>
-    assert.deepEqual([...mark.position.elements], [...ragdoll.parts[k].position.elements]),
+  world.run(20)
+  // Flung, the forearm comes to lie turned away from the animation's turn.
+  ragdoll.hit(arm.position, { x: 0, y: 12, z: 12 })
+  world.run(300)
+  assert.ok(Math.abs(arm.quaternion.w) < 0.9, `the forearm lies turned (${arm.quaternion.w})`)
+  const lying = new Map(ragdoll.parts.map(({ bone, position }) => [bone, [...position.elements]]))
+  const lowerArm = ragdoll.asset.parts[arm.index]
+  const hand = model.skeleton.bones.find(({ name }) => name === 'handL')!.index
+  // The head goes, a hand comes under the lower arm: the parts after the head move up one rank.
+  const head = ragdoll.part('head').index
+  const kept = ragdoll.asset.parts.filter((_, k) => k !== head)
+  const rank = (k: number) => (k > head ? k - 1 : k)
+  const parts: RagdollAsset['parts'] = [
+    ...kept.map((p) => ({ ...p, parent: p.parent < 0 ? -1 : rank(p.parent) })),
+    { ...lowerArm, bone: hand, parent: rank(arm.index), center: [-0.08, 0, 0], halfHeight: 0 },
+  ]
+  const bodies = world.bodies.count.bodies
+  ragdoll.setAsset({ parts })
+  assert.equal(ragdoll.parts.length, parts.length)
+  const moved = ragdoll.part('lowerArm', -1)
+  assert.deepEqual([moved.index, moved.strength, moved.blend], [rank(arm.index), 2.5, 0.25])
+  const added = ragdoll.parts.at(-1)!
+  assert.deepEqual([added.bone, added.strength, added.blend], [hand, 1, 1], 'a new part: defaults')
+  world.run(1)
+  assert.equal(world.bodies.count.bodies, bodies, 'a body gone, a body come')
+  for (const { bone, position } of ragdoll.parts.slice(0, -1))
+    assert.ok(gap(position.elements, lying.get(bone)!) < 0.1, `bone ${bone} stays where it lay`)
+  // In the forearm's frame, the hand stands where the animation holds it: 0.25 m along its -x.
+  const inForearm = added.position
+    .clone()
+    .sub(moved.position)
+    .applyQuaternion(moved.quaternion.clone().invert())
+  const off = gap(inForearm.elements, [-0.25, 0, 0])
+  assert.ok(off < 0.05, `the hand hangs at the forearm's end (${off.toFixed(3)} m off)`)
+  assert.ok(added.position.y < 0.5, `on the ground with its arm (${added.position.y.toFixed(3)})`)
+})
+
+test("animated again, it is back on the animation at once, a paused world's too: the simulation stops", async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  world.run(2)
+  const standing = ragdoll.parts.map(({ position }) => [...position.elements])
+  const animated = ragdoll.parts.map(({ bone }) => localOf(model.bone(bone)!))
+  ragdoll.strength = 2
+  ragdoll.parts[1].blend = 0.5
+  ragdoll.fall()
+  world.run(300)
+  assert.ok(ragdoll.parts[0].position.y < 0.5, 'it lies')
+  const bodies = world.bodies.count.bodies
+  // The editor's simulation stops: the world paused, its frames step nothing.
+  ragdoll.mode = 'animated'
+  world.hold()
+  assert.equal(world.bodies.count.bodies, bodies, 'the same bodies')
+  ragdoll.parts.forEach(({ position }, k) =>
+    assert.ok(gap(position.elements, standing[k]) < 1e-6, `part ${k} stands as animated`),
+  )
+  ragdoll.parts.forEach(({ bone }, k) =>
+    assert.deepEqual(localOf(model.bone(bone)!), animated[k], `bone ${bone} is the animation's`),
+  )
+  assert.ok(!ragdoll.fallen && !ragdoll.settled)
+  assert.deepEqual([ragdoll.strength, ragdoll.parts[1].blend], [2, 0.5], 'its asks kept')
+  // Simulated again, it starts from rest where the animation stands, not where it lay.
+  ragdoll.fall()
+  world.run(1)
+  const drop = standing[0][1] - ragdoll.parts[0].position.y
+  assert.ok(
+    Math.abs(drop) < 0.01,
+    `its pelvis starts from rest where it stood (${drop.toFixed(4)} m)`,
   )
 })

@@ -215,9 +215,10 @@ test('generated inventory and explicit facade files are current', async () => {
   // ObjectDefaultsSchema, ObjectDefault, ObjectDefaultsType, JsonValue).
   // A model's ragdoll names its asset, parts, joints, roles and modes, in both conditions
   // (RagdollAsset, RagdollPart, RagdollJoint, RagdollRole, RagdollVector, RagdollMode), and the
-  // ragdoll, its parts' controls, options, events, reflexes, get-up clips and guides' colours,
-  // browser only (Ragdoll, RagdollPartControl, RagdollOptions, RagdollEvent, RagdollReflexes,
-  // RagdollGetUpClips, RagdollHelperColours): types alone, its code a family of its own. So is a
+  // ragdoll, its parts' controls, options, events, reflexes, get-up clips, guides' colours and the
+  // page's `ragdoll`, browser only (Ragdoll, RagdollPartControl, RagdollOptions, RagdollEvent,
+  // RagdollReflexes, RagdollGetUpClips, RagdollHelperColours, ragdoll, RagdollCalls,
+  // RagdollProblem; LLM kit: checkRagdollAsset), its code a family of its own. So is a
   // spline mesh: the page's `object` adds `splineMesh` (SplineCalls), naming its node, points,
   // axes, ground, options (SplineMesh, SplinePoint, SplineAxis, SplineGround, SplineMeshOptions).
   // So are the sequencer and the cine camera, browser only: the page's `animation` adds `sequence`
@@ -242,14 +243,13 @@ test('generated inventory and explicit facade files are current', async () => {
   // (SoundAttenuation, SoundConcurrency, SoundReverb, SoundAmbientZone, SoundShape, SoundCurve,
   // NaturalFalloff, ConcurrencyRule) and its listener (WorldListener, SoundClassMix, SoundTraceHit,
   // TracePoint), browser only: its code a family of its own.
-  // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
-  // A model's cell (ModelCell, browser only); a job's `ragdoll` option (RagdollOption, RagdollWire).
-  // A guide's shape handle (GuideShapeHandle); the mesh edges' options and form (MeshEdges*).
+  // The pivot gestures (PivotGestures, GestureChord); a model's cell (ModelCell, browser only); a
+  // job's `ragdoll` (RagdollOption, RagdollWire); a guide's shape (GuideShapeHandle); MeshEdges*.
   // The terrain is its `create` and eight types, browser only (terrain, Terrain, TerrainOptions,
   // TerrainGrid, TerrainRegion, TerrainStreamingEvent, TerrainLayer, TerrainPhysicalMaterial,
   // TerrainSurface): its code a family of its own. A body's height field names its shape and the
   // region a write sends again (PhysicsHeightField, HeightFieldRegion, HeightFieldWritten).
-  assert.equal(inventory.exports.length, 1147) // + the animation graph's 14 types, browser only
+  assert.equal(inventory.exports.length, 1151) // + the page's `ragdoll`, its calls and problems
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

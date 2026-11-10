@@ -1,13 +1,11 @@
 /**
  * What a ragdoll may be and be asked: the roles and sides of its parts, the bounds of each field of
- * an asset (`ragdollAsset.ts`), which `checkRagdollAsset` refuses past, and the controls a ragdoll
- * starts with — one table the runtime reads and `RAGDOLL_SCHEMA` (`../../llm/ragdollSchema.ts`)
- * publishes.
+ * an asset (`ragdollAsset.ts`), which `checkRagdollAsset` (`ragdollCheck.ts`) holds, and the
+ * controls a ragdoll starts with — one table the runtime reads and `RAGDOLL_SCHEMA`
+ * (`../../llm/ragdollSchema.ts`) publishes.
  */
-import type { RagdollAsset, RagdollPart, RagdollRole } from './ragdollAsset.ts'
+import type { RagdollRole } from './ragdollAsset.ts'
 import { RAGDOLL_ROLE } from './ragdollLayout.ts'
-import { hypot4 } from '../../../../math/src/float/hypot.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
 
 /** Every role a part may have, `'other'` last, in the order the module numbers them. */
 export const RAGDOLL_ROLES = Object.keys(RAGDOLL_ROLE) as readonly RagdollRole[]
@@ -82,7 +80,8 @@ export const RAGDOLL_EVENTS = [
 /** Seconds a ragdoll at rest waits before it gets up, by `1 - getUp` of it: none at 1. */
 export const GET_UP_WAIT = 2
 
-/** The bounds of a part's and a joint's numbers, as `checkRagdollAsset` holds them. */
+/** The bounds of a part's and a joint's numbers, as `checkRagdollAsset` (`ragdollCheck.ts`) holds
+ *  them. */
 export const RAGDOLL_PART_BOUNDS = {
   radius: { exclusiveMinimum: 0 },
   halfHeight: { minimum: 0 },
@@ -92,74 +91,6 @@ export const RAGDOLL_PART_BOUNDS = {
   twistMin: { minimum: -Math.PI, maximum: Math.PI },
   twistMax: { minimum: -Math.PI, maximum: Math.PI },
 } as const
-
-/** How far from 1 a unit vector or quaternion may be, and from 0 the dot of two normal axes. */
-const UNIT = 1e-3
-
-const finite = (values: readonly number[]) => values.every(Number.isFinite)
-/** The length of a vector or a quaternion. */
-const length = (v: readonly number[]) =>
-  v.length === 4 ? hypot4(v[0], v[1], v[2], v[3]) : length3(v[0], v[1], v[2])
-
-/** Why `part`, the `index`-th of an asset for a skeleton that has the bones `hasBone` says, stands
- *  nowhere: its
- *  bone, its parent, its role, its side; `null` when it stands. */
-function placeFault(part: RagdollPart, index: number, hasBone: (rank: number) => boolean) {
-  if (!Number.isInteger(part.bone) || !hasBone(part.bone))
-    return `bone ${part.bone} is none of its skeleton's`
-  if (index === 0 && part.parent !== -1) return 'the first part is the root: its parent is -1'
-  if (index > 0 && !(Number.isInteger(part.parent) && part.parent >= 0 && part.parent < index))
-    return 'its parent is the rank of a part before it'
-  if (!RAGDOLL_ROLES.includes(part.role))
-    return `role ${String(part.role)} is none of ${RAGDOLL_ROLES.join(', ')}`
-  return part.side === -1 || part.side === 0 || part.side === 1 ? null : 'its side is -1, 0 or 1'
-}
-
-/** The first of `part`'s bounded numbers out of its bounds (`RAGDOLL_PART_BOUNDS`), or `null`. */
-function boundFault({ radius, halfHeight, mass, joint }: RagdollPart) {
-  const { normalHalfCone, planeHalfCone, twistMin, twistMax } = joint
-  const values = { radius, halfHeight, mass, normalHalfCone, planeHalfCone, twistMin, twistMax }
-  for (const [name, value] of Object.entries(values)) {
-    const bound: { minimum?: number; maximum?: number; exclusiveMinimum?: number } =
-      RAGDOLL_PART_BOUNDS[name as keyof typeof values]
-    const low =
-      value > (bound.exclusiveMinimum ?? -Infinity) && value >= (bound.minimum ?? -Infinity)
-    if (!Number.isFinite(value) || !low || value > (bound.maximum ?? Infinity))
-      return `${name} ${value} is out of its bounds`
-  }
-  return twistMin > twistMax ? 'twistMin is above twistMax' : null
-}
-
-/** Why `part`'s frames are none: a non-finite number, a rotation or an axis not of unit length,
- *  a plane axis not normal to the twist axis; `null` when they are frames. */
-function frameFault({ center, rotation, joint }: RagdollPart) {
-  const { position, twistAxis: t, planeAxis: p } = joint
-  if (!finite([...center, ...rotation, ...position, ...t, ...p])) return 'a non-finite number'
-  if (Math.abs(length(rotation) - 1) > UNIT) return 'its rotation is a unit quaternion'
-  if (Math.abs(length(t) - 1) > UNIT || Math.abs(length(p) - 1) > UNIT)
-    return 'its joint axes are unit vectors'
-  return Math.abs(t[0] * p[0] + t[1] * p[1] + t[2] * p[2]) > UNIT
-    ? 'its joint planeAxis is normal to twistAxis'
-    : null
-}
-
-/** Throws `RangeError` on an asset no ragdoll can be made of, for a skeleton that has the bones
- *  `hasBone` says, by rank:
- *  no part, a part out of order, a bone the skeleton lacks or two parts on one bone, a field out of
- *  its bounds (`RAGDOLL_PART_BOUNDS`). */
-export function checkRagdollAsset(asset: RagdollAsset, hasBone: (rank: number) => boolean) {
-  if (!asset.parts.length) throw new RangeError('A ragdoll: one part or more.')
-  const seen = new Set<number>()
-  asset.parts.forEach((part, index) => {
-    const fault =
-      placeFault(part, index, hasBone) ??
-      boundFault(part) ??
-      frameFault(part) ??
-      (seen.has(part.bone) ? 'another part moves its bone' : null)
-    if (fault) throw new RangeError(`A ragdoll's part ${index}: ${fault}.`)
-    seen.add(part.bone)
-  })
-}
 
 /** `value` held to `bound`, a non-finite one or one past it refused by `name`. */
 function within(name: string, { minimum, maximum }: Bounded, value: number) {

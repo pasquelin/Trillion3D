@@ -61,6 +61,8 @@ export type {
 } from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
 export type { PhysicsStats } from './physics/protocol.ts'
 export type * from './physics/ragdoll/ragdollTypes.ts'
+// The page's `ragdoll`: an asset's check, and its fit (`api/ragdollFamily.ts`).
+export * from './api/ragdollFamily.ts'
 export * from './api/metricFamily.ts'
 export * from './diagnostic/world/index.ts'
 export * from './api/capability/index.ts'

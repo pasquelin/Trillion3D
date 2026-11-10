@@ -10,9 +10,9 @@ import type {
   RagdollPart,
   RagdollRole,
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import { assertRagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
 import {
   boundedControl,
-  checkRagdollAsset,
   RAGDOLL_CONTROLS,
   RAGDOLL_EVENTS,
   RAGDOLL_MODES,
@@ -25,6 +25,7 @@ import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import { partsOf, type PartControl } from './ragdollParts.ts'
 import { ReflexControl } from './ragdollReflexes.ts'
 import type {
   Ragdoll,
@@ -43,36 +44,6 @@ export interface RagdollSessionLink {
   invalidate(): void
   /** Pushes part `k` by `impulse` at `point` (world). */
   hit(k: number, point: XYZLike, impulse: XYZLike): void
-}
-
-/** A part as the page holds it: its asks are its ragdoll's, read by index. */
-class PartControl implements RagdollPartControl {
-  readonly position = new Vector3()
-  readonly quaternion = new Quaternion()
-  readonly bone: number
-  readonly role: RagdollRole
-  readonly side: -1 | 0 | 1
-  private readonly owner: RagdollHandle
-  readonly index: number
-  constructor(owner: RagdollHandle, index: number, part: RagdollPart) {
-    this.owner = owner
-    this.index = index
-    ;[this.bone, this.role, this.side] = [part.bone, part.role, part.side]
-  }
-  get strength() {
-    return this.owner._strengths[this.index]
-  }
-  set strength(value: number) {
-    this.owner._strengths[this.index] = boundedControl('partStrength', value)
-    this.owner._asked()
-  }
-  get blend() {
-    return this.owner._blends[this.index]
-  }
-  set blend(value: number) {
-    this.owner._blends[this.index] = boundedControl('blend', value)
-    this.owner._asked()
-  }
 }
 
 /** The capsule of `part` (frame `at`, in the world, at `scale`): the distance from `point` to its
@@ -99,14 +70,20 @@ const TOLD: readonly (readonly [number, RagdollEvent])[] = [
 ]
 
 /** Whether `model`'s skeleton has a bone of a rank. */
-function hasBoneOf(model: LoadedModel) {
+export function hasBoneOf(model: LoadedModel) {
   const ranks = new Set(model.skeleton.bones.map(({ index }) => index))
   return (rank: number) => ranks.has(rank)
 }
 
+/** `asset` checked against `model`'s skeleton (`assertRagdollAsset`), copied and frozen. */
+function frozenAsset(model: LoadedModel, asset: RagdollAsset): RagdollAsset {
+  assertRagdollAsset(asset, hasBoneOf(model))
+  return Object.freeze({ parts: Object.freeze([...asset.parts]) })
+}
+
 /** A model's ragdoll (`Ragdoll`). */
 export class RagdollHandle implements Ragdoll {
-  readonly parts: readonly PartControl[]
+  #parts: readonly PartControl[]
   #asset: RagdollAsset
   #mode: RagdollMode = 'animated'
   #strength: number = RAGDOLL_CONTROLS.strength.default
@@ -114,9 +91,9 @@ export class RagdollHandle implements Ragdoll {
   readonly #reflexes = new ReflexControl(() => this._asked())
   readonly #events = new Map(RAGDOLL_EVENTS.map((event) => [event, createListeners()]))
   getUpClips: RagdollGetUpClips | null = null
-  /** Each part's strength and blend. */
-  readonly _strengths: Float32Array
-  readonly _blends: Float32Array
+  /** Each part's strength and blend, made again with its parts (`setAsset`). */
+  _strengths: Float32Array
+  _blends: Float32Array
   /** Counts what it asks: the drive (mode, strengths, blends, hold), and the asset. */
   _asks = 0
   _remakes = 0
@@ -130,7 +107,7 @@ export class RagdollHandle implements Ragdoll {
   _status = 0
   _demoted = false
   /** Whether its parts' frames (`parts`) are its simulated bodies': a ragdoll made again
-   *  (`setPart`, or after its module lost it) starts where they stand. */
+   *  (`setAsset`, or after its module lost it) starts where they stand. */
   _shown = false
 
   readonly model: LoadedModel
@@ -139,17 +116,20 @@ export class RagdollHandle implements Ragdoll {
   constructor(model: LoadedModel, asset: RagdollAsset, collision: CollisionOptions) {
     this.model = model
     this.collision = collision
-    checkRagdollAsset(asset, hasBoneOf(model))
-    this.#asset = Object.freeze({ parts: Object.freeze([...asset.parts]) })
-    const count = asset.parts.length
-    this._strengths = new Float32Array(count).fill(RAGDOLL_CONTROLS.partStrength.default)
-    this._blends = new Float32Array(count).fill(RAGDOLL_CONTROLS.blend.default)
-    this.parts = asset.parts.map((part, index) => new PartControl(this, index, part))
+    this.#asset = frozenAsset(model, asset)
+    ;({
+      parts: this.#parts,
+      strengths: this._strengths,
+      blends: this._blends,
+    } = partsOf(this, this.#asset))
     liveRagdolls.add(this)
     this._remade()
   }
   get asset() {
     return this.#asset
+  }
+  get parts() {
+    return this.#parts
   }
   get mode() {
     return this.#mode
@@ -230,11 +210,13 @@ export class RagdollHandle implements Ragdoll {
     if (!heard) throw new RangeError(`A ragdoll tells ${RAGDOLL_EVENTS.join(', ')}, not ${event}.`)
     return heard.subscribe(listener)
   }
-  setPart(index: number, part: Partial<RagdollPart>) {
-    if (!this.#asset.parts[index]) throw new RangeError(`A ragdoll has no part ${index}.`)
-    const parts = this.#asset.parts.map((p, k) => (k === index ? { ...p, ...part } : p))
-    checkRagdollAsset({ parts }, hasBoneOf(this.model))
-    this.#asset = Object.freeze({ parts: Object.freeze(parts) })
+  setAsset(asset: RagdollAsset) {
+    this.#asset = frozenAsset(this.model, asset)
+    ;({
+      parts: this.#parts,
+      strengths: this._strengths,
+      blends: this._blends,
+    } = partsOf(this, this.#asset, this.#parts))
     this._remade()
   }
   dispose() {

@@ -27,6 +27,7 @@ Physics off: nothing fetched. First enable loads module and worker; earlier bodi
 | `enabled` | boolean | `createWorld`'s `physics` | — |
 | `gravity` | live vector, or `'earth'`, `'moon'`, `'mars'`, `'none'` | `'earth'` | — |
 | `paused` | boolean | `false` | — |
+| `step(steps)` | stands it still, then the next frames take `steps` fixed steps (1 by default), a frame's catch-up at most each: Unreal's frame advance; a world at rest takes none | — | not a whole number from 1: `RangeError` |
 | `timeScale` | number: 0.25 slow motion, 0 still | 1 | negative/infinite: `RangeError` |
 | `simulationRange` | metres around camera where bodies simulate | `null`: follows `camera.far` | not `null` or finite > 0: `RangeError` |
 | `water` | `{ level, waves, density, linearDrag, angularDrag, current }` or `null` | `null` | wave out of range: `RangeError` |
@@ -237,7 +238,7 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
 
 | `ragdoll.` | Meaning | Default | Refusal |
 | - | - | - | - |
-| `mode` | `'animated'`: kinematic, follows the clip, pushes what it meets; `'active'`: muscles and hold drive it toward the clip, it reacts to hits; `'limp'`: plain ragdoll | `'animated'` | other: `RangeError` |
+| `mode` | `'animated'`: kinematic, follows the clip, pushes what it meets; `'active'`: muscles and hold drive it toward the clip, it reacts to hits; `'limp'`: plain ragdoll. `'animated'` set from another is back on the clip at once, bodies put there still, a paused world's too: the editor's simulation stop | `'animated'` | other: `RangeError` |
 | `strength` | every part's muscle at once (Unreal's strength multiplier) | 1 | outside 0–4: `RangeError` |
 | `hold` | in `'active'`, how firmly parts are held at the clip's place in the world (1 stands as animated; 0 muscles alone: it keeps its shape, not its balance) | 1 | outside 0–1 |
 | `parts[i].strength` / `.blend` | a part's muscle (1 holds its limb out against three times its weight) / how much of its body is drawn (0 the clip exactly; in `'active'` a part of blend 0 is kinematic and holds its children, which alone react) | 1 / 1 | outside 0–4 / 0–1 |
@@ -250,7 +251,7 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
 | `fallen`, `settled` | root dropped below half its standing height under its target (until back within a quarter, or `'animated'`); every part at rest (asleep, or rested after its fall) | — | — |
 | `on(event, fn)` | `'stumbled'` (a step to catch its balance, once a stagger), `'lostBalance'`, `'braced'` (a hand down in the fall), `'fallen'`, `'settled'`, `'gotUp'` | — | other: `RangeError` |
 | `demoted` | let go by the level of detail | — | — |
-| `setPart(i, partial)` | the editor's live edit: the part replaced, the ragdoll made again where it stands | — | as `model.ragdoll` |
+| `setAsset(asset)` | the editor's live edit, one call an undoable edit: the whole asset swapped, bodies and joints made again where it stands; a part on a bone a part moved keeps its frame, strength and blend, one on another bone hangs from the part above it as the clip holds it | — | as `model.ragdoll`, the ragdoll left as it was |
 | `dispose()` | out of the physics, bones back to the clip | — | — |
 
 - **Pose.** Bones are posed through the model's own nodes (`model.bone`), as a clip poses them, and
@@ -289,6 +290,16 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
   kinematic moves.
 - **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint })`: each capsule and each joint's
   swing cone on its parent, at each `update()`.
+- **Check.** `await ragdoll.check(asset, model?)`: every problem of an asset, `{ part, field,
+  message }` each (`part` -1 for the asset itself), the check going on past each, its bones against
+  `model`'s skeleton: no part, a parent not a part before it, a bone none of its skeleton's or two
+  parts on one, a role or side none of the contract's, a number past its bound (`RAGDOLL_SCHEMA`), a
+  turn or axis not unit, a plane axis not normal to the twist axis. `checkRagdollAsset(asset,
+  hasBone?)` (`trillion3d/llm`) is the same check, synchronous. `model.ragdoll` and `setAsset`
+  refuse an asset by its first.
+- **Simulate in the editor.** A world paused while edited (`world.physics.paused`), run while
+  simulating; `world.physics.step()` advances it by hand; `ragdoll.mode = 'animated'` stops the
+  simulation, the ragdoll at once on its clip; `setAsset` edits it, paused or running.
 - **Schema.** `RAGDOLL_SCHEMA` (`trillion3d/llm`): every field of a part and joint, every control,
   kind, default, bounds and meaning.
 

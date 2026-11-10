@@ -2,7 +2,7 @@
  * The ragdoll a compiled model carries in its scene tables (`ragdoll`, fitted to its skin by
  * `packages/asset-compiler-rust/src/compiler/tables/ragdoll.rs`): read once when the tables are,
  * shaped into the contract (`RagdollAsset`), checked by the runtime's own rule
- * (`checkRagdollAsset`) and frozen — O(parts). Its bones are checked against the skeleton when a
+ * (`assertRagdollAsset`) and frozen — O(parts). Its bones are checked against the skeleton when a
  * ragdoll is made of it, by rank. Tables written before it (version 10 and older) carry none, and a
  * model with no skin `null`: both read `null`.
  */
@@ -14,7 +14,7 @@ import type {
   RagdollRole,
   RagdollVector,
 } from '../../physics/ragdoll/ragdollAsset.ts'
-import { checkRagdollAsset } from '../../physics/ragdoll/ragdollSpec.ts'
+import { assertRagdollAsset } from '../../physics/ragdoll/ragdollCheck.ts'
 
 /** The refusal of a ragdoll that is not the contract's, `what` naming why. */
 function refuse(what: string): never {
@@ -72,7 +72,7 @@ export function readTableRagdoll(value: unknown): RagdollAsset | null {
   const asset = Object.freeze({ parts: Object.freeze((parts as unknown[]).map(part)) })
   try {
     // A bone is a node rank; whether the skeleton has it is the ragdoll's making's to check.
-    checkRagdollAsset(asset, (rank) => rank >= 0)
+    assertRagdollAsset(asset, () => true)
   } catch (error) {
     refuse((error as Error).message)
   }

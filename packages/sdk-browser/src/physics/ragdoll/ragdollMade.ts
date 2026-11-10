@@ -193,6 +193,7 @@ export function showParts(made: Made) {
     const { p, q } = made.pose.part(k, simulated)
     parts[k].position.set(p[0], p[1], p[2])
     parts[k].quaternion.set(q[0], q[1], q[2], q[3])
+    parts[k]._framed = true
   }
 }
 
