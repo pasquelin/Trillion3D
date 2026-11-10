@@ -164,6 +164,16 @@ test('the analysis takes its step as a pipeline constant; the passes after it re
   // Whether the pixel restarts is its texel's reprojection word's, never the grid's.
   assert.match(update, /let word=textureLoad\(reprojected,dilatedAt,0\)\.r;/)
   assert.match(update, /let disoccluded=!offScreen&&isRestarted\(word\);/)
+  // A resurrection is a render texel's own: on the grid of 2×2 the analysis resurrects only the
+  // texels its word restarts, and the update sends only those to the frame to resurrect from.
+  assert.match(
+    analysis,
+    /\(STEP!=1&&!isRestarted\(textureLoad\(reprojected,t,0\)\.r\)\)\)\{continue;\}/,
+  )
+  assert.match(
+    update,
+    /let resurrected=\(bits&1u\)!=0u&&\(view\.shadingStep\.x==1\.0\|\|isRestarted\(word\)\);/,
+  )
   const antiAlias = wgslSource(spatialAntiAliasingShader())
   assert.match(antiAlias, /let bits=analysisBitsAt\(p\);/)
   assert.match(antiAlias, /isRestarted\(textureLoad\(reprojected,p,0\)\.r\)/)
