@@ -35,7 +35,9 @@ texture system for every scene of a process (`materials/virtual/streamer/residen
 `createTileResidency`). The first world's session opens them with its census and, once granted,
 leaves them open on the device (`sharePages`, `frame/prepare/joinTextures.ts`); a later session sits
 on them (`joinedTextures`): those of the encoding it chose, or any when all its textures are host
-pictures, which the lossless lane every encoding has takes. Each texture of its census takes the
+pictures, which the lossless lane every encoding has takes. The opening is registered on the device
+before its first wait (`openingResidency`): a session preparing meanwhile waits for it and sits on
+it once open, or, the opening failed, looks again, one waiter then opening its own. Each texture of its census takes the
 slot that already gives its tiles (the same texture record, layout, lane, tap and source: a host
 picture, or a cook's chain by its hash), or is appended by the path a texture created after open
 takes (`takeWebgpuTexture`).
@@ -70,4 +72,4 @@ grows them for all.
 What cannot share is held twice and said once a texture as `texture-held-twice` (`kind: 'warning'`,
 `texture`, `reason`, `heldApart`): worlds on two devices (a page's own device beside the engine's),
 whose pages cannot read each other, or pools of two encodings on one device (a world whose cooked
-chains choose another block family).
+chains choose another block family); pages of one encoding opened apart on one device are said so.

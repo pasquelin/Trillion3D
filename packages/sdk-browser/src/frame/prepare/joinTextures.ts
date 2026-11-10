@@ -1,7 +1,12 @@
 import { errorText } from '../../../../sdk-core/src/runtime/errorText.ts'
 import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
 import type { TexturePools } from '../../geometry/residency/memoryBudgets.ts'
-import { openResidency, residencyOn } from '../../materials/virtual/streamer/devicePages.ts'
+import {
+  openingOn,
+  openingResidency,
+  openResidency,
+  residencyOn,
+} from '../../materials/virtual/streamer/devicePages.ts'
 import type { TileResidency } from '../../materials/virtual/streamer/residency.ts'
 import { seatOn, type WebgpuTileStreamer } from '../../materials/virtual/streamer/streamer.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
@@ -36,14 +41,12 @@ function censusSurfaces({ setup }: WebgpuPagesRuntime) {
 }
 
 /**
- * A session sits on the texture pages its device already holds (`residencyOn`): those of the
- * encoding it chose, or any where all its textures are host pictures. Its seat is opened on them
- * (`seatOn`), the pools are theirs, and each texture of its census takes the slot that already
- * gives its tiles — one texture worn in two worlds: one slot, one tail, one copy of each tile — or
- * is appended by the path a texture created after open takes (`takeWebgpuTexture`); a texture the
- * pages refuse is said by name and drawn without its map, the others go on. The stacks of its
- * surfaces are listed on the shared tables. False when no pages are open on the device: the session
- * opens its own.
+ * A session sits on the texture pages its device holds (`residencyOn`): those of the encoding it
+ * chose, or any where all its textures are host pictures — once open, when another session on the
+ * device is opening them (`openingOn`): two worlds preparing at once share them as two opened one
+ * after the other do (`sitOn`). When none are open nor opening, the session opens its own: the
+ * opening it returns is registered at once, a session preparing beside it waiting for it, and its
+ * `opened` is said once they are open or failed. None when the session sat on pages.
  */
 export async function joinedTextures(
   rt: WebgpuPagesRuntime,
@@ -51,14 +54,38 @@ export async function joinedTextures(
   census: Census,
   catalogues: ReturnType<typeof textureCatalogues>,
   started: number,
+): Promise<{ opened: () => void } | undefined> {
+  const device = sharedGpuDevice(gpuDevice),
+    { encoding } = catalogues,
+    adopting = hostOnly(catalogues)
+  for (;;) {
+    const residency = residencyOn<TileResidency>(device, encoding, adopting)
+    // Sat on in the turn it was found: no close comes between.
+    if (residency) return sitOn(rt, gpuDevice, census, catalogues, started, residency)
+    const pending = openingOn(device, encoding, adopting)
+    if (!pending) return { opened: openingResidency(device, encoding) }
+    // Open or failed, the pages are looked for again: a failed opening leaves a waiter to open them.
+    await pending
+  }
+}
+
+/**
+ * The session's seat opened on `residency` (`seatOn`), the pools theirs, and each texture of its
+ * census taking the slot that already gives its tiles — one texture worn in two worlds: one slot,
+ * one tail, one copy of each tile — or appended by the path a texture created after open takes
+ * (`takeWebgpuTexture`); a texture the pages refuse is said by name and drawn without its map, the
+ * others go on. The stacks of its surfaces are listed on the shared tables.
+ */
+async function sitOn(
+  rt: WebgpuPagesRuntime,
+  gpuDevice: GPUDevice,
+  census: Census,
+  catalogues: ReturnType<typeof textureCatalogues>,
+  started: number,
+  residency: TileResidency,
 ) {
-  const residency = residencyOn<TileResidency>(
-    sharedGpuDevice(gpuDevice),
-    catalogues.encoding,
-    hostOnly(catalogues),
-  )
-  const pools = residency && poolsOf.get(residency)
-  if (!residency || !pools) return false
+  // Open on the device by `sharePages` alone, its pools with it.
+  const pools = poolsOf.get(residency)!
   const { vis, setup } = rt
   setup.texturePools = pools
   vis.textures = seatOn(residency, seatOptionsFor(rt, gpuDevice))
@@ -94,5 +121,5 @@ export async function joinedTextures(
     minFilter: 'linear',
     mipmapFilter: 'linear',
   })
-  return true
+  return undefined
 }

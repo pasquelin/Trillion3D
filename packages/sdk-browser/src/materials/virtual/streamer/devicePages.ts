@@ -44,6 +44,38 @@ export function openResidency(residency: Residency) {
   held.add(residency)
 }
 
+/** The residencies being opened on each device, by their encoding's word: settled once open, or
+ *  failed (`openingResidency`). */
+const opening = new WeakMap<GPUDevice, Map<string, Promise<void>>>()
+
+/** The opening a session on `device` waits for before it looks again (`residencyOn`): the one in
+ *  the encoding it chose, or, `adopting`, any; none when none is under way there. */
+export function openingOn(device: GPUDevice, encoding: PoolEncoding, adopting: boolean) {
+  const held = opening.get(device)
+  const own = held?.get(encodingKey(encoding))
+  return own ?? (adopting ? held?.values().next().value : undefined)
+}
+
+/**
+ * A session opens a residency on `device` in `encoding`, registered before its first wait: a session
+ * preparing beside it waits for it (`openingOn`) rather than open a second, whose pages would hold
+ * every texture both wear twice. The call returned ends the opening — the residency open
+ * (`openResidency`), or failed —: the sessions waiting look again, one of them opening its own when
+ * this one failed.
+ */
+export function openingResidency(device: GPUDevice, encoding: PoolEncoding) {
+  const key = encodingKey(encoding)
+  let held = opening.get(device)
+  if (!held) opening.set(device, (held = new Map()))
+  let opened!: () => void
+  const pending = new Promise<void>((settled) => (opened = settled))
+  held.set(key, pending)
+  return () => {
+    if (held.get(key) === pending) held.delete(key)
+    opened()
+  }
+}
+
 /** `residency` ended: no session sits on it any more. */
 export const closeResidency = (residency: Residency) =>
   void open.get(residency.device)?.delete(residency)
@@ -69,11 +101,23 @@ export function letGoTexture(texture: Texture | undefined, residency: Residency)
   else held.delete(residency)
 }
 
+/** Why two residencies hold one texture apart: on two devices, in two encodings, or opened apart on
+ *  one device in one encoding. */
+function apartWhy(one: Residency, other: Residency) {
+  if (one.device !== other.device)
+    return 'its worlds draw on two devices, whose pages cannot read each other'
+  const [own, theirs] = [encodingKey(one.encoding), encodingKey(other.encoding)]
+  return own === theirs
+    ? `its worlds opened their pages apart, in one encoding (${own})`
+    : `its worlds sample pools of two encodings (${theirs}, ${own})`
+}
+
 /**
  * Why `texture`, held on `residency`, is held on another one too — the case no sharing reaches: a
  * page's own device beside the engine's (`WorldOptions.device`), whose pages cannot read each
- * other's, or pools of another encoding on one device, whose lanes are other formats —, said once
- * a residency; none when it is not, or was said.
+ * other's, or pools of another encoding on one device, whose lanes are other formats; or pages of
+ * one encoding opened apart on one device, which no sharing meant —, said once a residency; none
+ * when it is not, or was said.
  */
 export function heldApart(texture: Texture, residency: Residency) {
   const held = holding.get(texture)
@@ -84,9 +128,7 @@ export function heldApart(texture: Texture, residency: Residency) {
     if (other === residency) continue
     if (!seen) said.set(texture, (seen = new WeakSet()))
     seen.add(residency)
-    return other.device !== residency.device
-      ? 'its worlds draw on two devices, whose pages cannot read each other'
-      : `its worlds sample pools of two encodings (${encodingKey(other.encoding)}, ${encodingKey(residency.encoding)})`
+    return apartWhy(residency, other)
   }
   return undefined
 }
