@@ -8,8 +8,8 @@ import { REJECTION_BITS } from './rejectionBits.ts'
 import { REPROJECTED_FLAGS_WGSL } from './reprojectWgsl.ts'
 import { ANALYSIS_CELL_WGSL } from './analysisGridWgsl.ts'
 
-/** The least LDR luma contrast the anti-aliaser treats as an edge: below it a staircase is not
- *  visible and the browse would only move noise. */
+/** @internal The least LDR luma contrast the anti-aliaser treats as an edge: below it a staircase
+ *  is not visible and the browse would only move noise; read by `anti-alias-mask.gpu.ts`. */
 export const SPATIAL_ANTI_ALIASER_MIN_LUMINANCE = 0.05
 /** The offset in 4 bits per axis over a range of ±0.5 texel, seven steps each side: the zero
  *  code 8, a step of 0.5 / 7. */
@@ -142,6 +142,7 @@ const aaBrowse = (T: string) =>
   offset=side*saturate(lumaDelta/${SPATIAL_ANTI_ALIASER_MIN_LUMINANCE})*aaDistanceToEdge(incN,incP,lengthN,lengthP);`
 
 /**
+ * @internal Read by `anti-alias-mask.gpu.ts`.
  * Whether the anti-aliaser browses render texel `p` (`aaAsked`): its history is rejected below a
  * quarter (`REJECTION_BITS` of the grid texel holding it, `analysisBitsAt`) or restarts — the
  * texel's own reprojection word says it restarts and it is not resurrected —, and aliasing is
