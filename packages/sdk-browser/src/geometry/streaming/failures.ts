@@ -21,6 +21,7 @@
  * passes (`passed`), its owner lets it go (`leaves`) or the registry is cleared.
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { retryAfterOf } from '../cluster/checked.ts'
 import { createHeap } from '../../../../math/src/sequence/heap.ts'
 import { DEFAULT_STREAMING_NUM_RETRIES } from '../../../../sdk-core/src/contracts/streamingOptions.ts'
@@ -57,10 +58,14 @@ type FailurePolicy = {
   onStalled?: (failure: { key: string; cause: unknown; givenUp: boolean }) => void
 }
 
-/** The error a read of `key` fails with, its `tries`-th failure in a row by `cause`. */
+/** The error a read of `key` fails with, its `tries`-th failure in a row by `cause`: the key and
+ *  the attempts in its details, for a wait that names whose page it is (`world.awaitPages`). */
 function failedRead(key: string, tries: number, cause: unknown) {
   const times = tries === 1 ? 'one attempt' : `${tries} attempts`
-  return new Error(`PAGE_STREAM_FAILED: ${key} after ${times}: ${String(cause)}`, { cause })
+  const message = `PAGE_STREAM_FAILED: ${key} after ${times}: ${String(cause)}`
+  return Object.assign(new EngineError('PAGE_STREAM_FAILED', message, { key, attempts: tries }), {
+    cause,
+  })
 }
 
 /** The failures' due times: one heap on their end and one timer, set for the first; `due` hears

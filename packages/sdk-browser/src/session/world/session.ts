@@ -8,6 +8,8 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { BeforeFrameInfo } from './frames/frames.ts'
 import type { ViewRect, ViewSight } from './views.ts'
 import { families } from '../host/families.ts'
+import type { LoadedModel } from './models/loadedModel.ts'
+import { namedPageFailure } from './pageFailure.ts'
 
 /** What the families that read a world's engine reach it by, without the page holding it: its
  *  session, its last frame, and its wait for what it will draw (`world.awaitPages`). */
@@ -124,10 +126,16 @@ export const lastFrameOf = (world: object) => worlds.get(world)?.last() ?? null
  * `session` while the session that draws the view settles, then `pages`: those the view reads,
  * resident as each one lands (`session/lifecycle.ts`). A session that closes for another — a lost
  * device, a reopen — ends its wait, never with a rejection: the wait carries on with the next
- * session, until one has its pages resident.
+ * session, until one has its pages resident. A page that cannot arrive rejects it, by its name and
+ * its model's (`namedPageFailure`), once the loader's wait and the streamer's tries are through.
  */
 export async function awaitViewPages(
-  runtime: { drawable(): Promise<unknown>; ended(session: MeasuredWorld): Promise<void> },
+  runtime: {
+    drawable(): Promise<unknown>
+    ended(session: MeasuredWorld): Promise<void>
+    /** The models the world holds: whose page a failure names. */
+    models: Iterable<LoadedModel>
+  },
   session: () => MeasuredWorld | null,
   onProgress?: (event: JobProgress) => void,
 ) {
@@ -142,7 +150,7 @@ export async function awaitViewPages(
     try {
       await Promise.race([pages, runtime.ended(current)])
     } catch (error) {
-      if (session() === current) throw error
+      if (session() === current) throw namedPageFailure(error, runtime.models)
     }
     if (session() === current) return
   }

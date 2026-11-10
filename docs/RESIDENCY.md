@@ -102,8 +102,9 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 - Started pages install in start order once their bytes are in, at most
   `streamingMaxInstallsPerFrame` (128, never above pending) per frame; one whose object turned
   invalid meanwhile is dropped on arrival.
-- A failed read (network error, 5xx, 404) is requeued at once, up to `streamingNumRetries` times (3
-  default; negative = endless). First failure (warning) and give-up (the failure) are said once;
+- A failed read (network error, 5xx, 404, a request that brought nothing for 30 s) is requeued at
+  once, up to `streamingNumRetries` times (3 default; negative = endless). First failure (warning)
+  and give-up (the failure) are said once;
   after give-up the page's object is invalid and none of its pages are read. Only wait: server's
   `Retry-After` (10 s at most). Baked texture levels: same (`geometry/streaming/failures.ts`).
 
