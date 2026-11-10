@@ -2,29 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { RagdollAsset, RagdollPart } from './ragdollAsset.ts'
 import { assertRagdollAsset, checkRagdollAsset } from './ragdollCheck.ts'
-
-/** A part on `bone` under `parent`, a spine part unless `change` says otherwise. */
-const part = (bone: number, parent: number, change: Partial<RagdollPart> = {}): RagdollPart => ({
-  bone,
-  parent,
-  role: 'spine',
-  side: 0,
-  center: [0, 0.1, 0],
-  rotation: [0, 0, 0, 1],
-  radius: 0.1,
-  halfHeight: 0.05,
-  mass: 10,
-  joint: {
-    position: [0, 0, 0],
-    twistAxis: [0, 1, 0],
-    planeAxis: [1, 0, 0],
-    normalHalfCone: 0.5,
-    planeHalfCone: 0.5,
-    twistMin: -0.2,
-    twistMax: 0.2,
-  },
-  ...change,
-})
+import { part } from './ragdollAsset.fixture.ts'
 
 /** Each problem as `part field`. */
 const named = (asset: RagdollAsset, hasBone?: (rank: number) => boolean) =>
@@ -76,6 +54,14 @@ test('a bone a part, of its skeleton: by rank, any rank from 0 with no skeleton 
     ['1 bone', '2 bone', '3 bone'],
   )
   assert.deepEqual(named({ parts: [part(0, -1), part(0, 0)] }), ['1 bone'])
+})
+
+test("a bone's name, given, is a name: none of the skeleton's is read here, its binding's", () => {
+  const asset = (...names: unknown[]) => ({
+    parts: names.map((boneName, k) => part(k, k - 1, { boneName } as Partial<RagdollPart>)),
+  })
+  assert.deepEqual(named(asset('pelvis', undefined, 'thigh_l')), [])
+  assert.deepEqual(named(asset('', 7, null, 'spine')), ['0 boneName', '1 boneName', '2 boneName'])
 })
 
 test('the frames: unit turns and axes, the plane axis normal to the twist axis', () => {
