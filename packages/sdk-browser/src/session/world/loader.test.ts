@@ -9,6 +9,21 @@ import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { modelInstancing } from '../../../../sdk-core/src/world/object/instances.ts'
 import { loadedModel, meshLinks } from './models/models.fixture.ts'
 import { isModelInstances } from './models/modelInstances.ts'
+import { families } from '../host/families.ts'
+
+test('a compiled model is read by the manifest’s family, fetched by the first load of one', async () => {
+  assert.equal(families.manifestLoad.arrived, false, 'nothing loaded, nothing fetched')
+  const original = globalThis.fetch
+  // A pointer that says it is a compiled model, and nothing more: its read is refused.
+  globalThis.fetch = (async () => new Response('{"status":"ready"}')) as typeof fetch
+  try {
+    const load = worldModelLoader(Promise.resolve(), undefined, createPageCache())
+    await assert.rejects(load('http://cache.test/one/manifest.json', {}))
+    assert.equal(families.manifestLoad.arrived, true, 'the read ran in the family')
+  } finally {
+    globalThis.fetch = original
+  }
+})
 
 test('a manifest loaded again is read once, and each load places its model again', async () => {
   const asked: string[] = []
