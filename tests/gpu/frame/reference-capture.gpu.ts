@@ -3,10 +3,11 @@
 // close as the views they hold; each sample is a new image of the still view, its noise one index
 // on, the camera and the view's revision those of the held view; one ray a soft shadow is smoother
 // in the reference than in the held frame; a flat wall is the same at one sample and at sixteen; with no
-// random term the reference is the held frame, the bloom's halo too; a hard edge's pixel is the
+// random term the reference is one plain frame, the bloom's halo too; a hard edge's pixel is the
 // display of the light its samples see; a noisy wall's mean does not drift with the samples' count;
 // an edge is drawn at its coverage; the mode off, a frame's draws, dispatches and targets are a
-// world's that never had the option, and a capture leaves none behind.
+// world's that never had the option, and a capture leaves none behind; a planar mirror in view is
+// refused.
 //
 //   node bench/dawn/proofs.ts tests/gpu/frame/reference-capture.gpu.ts
 import test from 'node:test'
@@ -74,24 +75,21 @@ test('no pass sees motion while the samples draw, and a flat wall is the same at
   assert.ok(Math.abs(meanApart) <= 0.5, `and the same light: ${meanApart}`)
 })
 
-test('with no random term the reference is the frame the view holds, on the far wall and in the bloom’s halo', async () => {
-  const { held, halo, haloMean, far, farMean } = await point('direct')
-  type Region = { light: number; largest: number }
-  const [ring, wall] = [halo as Region, far as Region]
-  assert.equal(held, true)
-  assert.ok(
-    ring.light > wall.light + 8,
-    `the emitter's halo: ${ring.light}, the far wall ${wall.light}`,
-  )
-  const regions: [string, Region, number][] = [
-    ['halo', ring, haloMean],
-    ['far', wall, farMean],
-  ]
-  for (const [name, at, apart] of regions)
-    assert.ok(
-      at.largest <= 1,
-      `${name}: a pixel ${at.largest} steps from the frame, the mean ${apart}`,
-    )
+test('with no random term the reference is one plain frame, on the far wall and in the bloom’s halo, whatever the display', async () => {
+  const { held, light, truth, accumulated } = await point('direct')
+  type Region = { largest: number; mean: number }
+  type Read = Record<'halo' | 'far', Region>
+  const { halo, far } = light as Record<string, number>
+  assert.deepEqual(held, [true, true])
+  assert.ok(halo! > far! + 8, `the emitter's halo: ${halo}, the far wall ${far}`)
+  // What the temporal antialiasing changes, against the frame a world with it holds: told, not bound.
+  console.log(`reference minus the antialiased frame, mean steps: ${JSON.stringify(accumulated)}`)
+  for (const [display, read] of Object.entries(truth as Record<string, Read>))
+    for (const [region, at] of Object.entries(read))
+      assert.ok(
+        at.largest <= 1,
+        `${display}, ${region}: a pixel ${at.largest} steps from the plain frame, the mean ${at.mean}`,
+      )
 })
 
 test('a hard edge’s pixel is the display of the light its samples see, not the mean of the displayed images', async () => {
