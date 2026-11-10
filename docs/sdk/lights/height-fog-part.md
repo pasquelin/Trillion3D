@@ -21,23 +21,23 @@ level's fog: `baseDensity` 0.00436 per metre at `baseHeight` −68.5 m, table de
 part naming a field keeps the level's others. Law: [ENGINE.md](../../engine/fog.md#fog). Reference
 centimetres: density or falloff ÷ 10, distance ÷ 100.
 
-| Field | Default | Meaning |
-| - | - | - |
-| `color` | black | Light the fog scatters itself, linear RGB; with an atmosphere the sky's light is added. |
-| `baseDensity` | `0.002` | Density at `baseHeight`, per metre, ≥ 0. |
-| `falloff` | `0.02` | Per metre, ≥ 0: density halves every `1 / falloff` m up. |
-| `baseHeight` | `0` | Height of `baseDensity`, metres. |
-| `maxOpacity` | `1` | Most of a surface's light the fog may hide, [0, 1]. |
-| `startDistance` | `0` | Metres from the eye where fog starts, ≥ 0. |
-| `cutoffDistance` | `0` | Metres from the eye past which no fog, ≥ 0; 0 none. |
-| `directional` | `{ exponent: 4, startDistance: 100, color: [0, 0, 0] }` | Sun lobe: `exponent` > 0, metres before sun light scatters, luminance scattered toward the sun times the sun's own. |
-| `skyContribution` | `[1, 1, 1]` | Factor of the atmosphere's sky radiance the fog takes, per channel, ≥ 0. |
-| `inMainView` | `true` | Views the page draws show the fog. |
-| `inSkyCapture` | `true` | Distant fog laid over the sky light's real-time capture. |
-| `inReflectionCaptures` | `true` | Scene captured by the sky light (`capturedScene`) shows the fog. |
-| `holdout` | `false` | Fog draws black, punches a hole in alpha by its coverage; needs `primitiveAlphaHoldout`, `propagateAlpha`. |
-| `skyLightScattering` | `{ strength: 0, roughness: 0.15 }` | Sky light capture lights the fog's in-scattering: `strength` ≥ 0, `roughness` [0, 1]. Read only where `fogReadsSkyLight` is on. |
-| `screenSpaceScattering` | `false` | Fog blurred in screen plane (below): `true` for defaults, or an object. |
+| Field                   | Default                                                 | Meaning                                                                                                                         |
+| ----------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `color`                 | black                                                   | Light the fog scatters itself, linear RGB; with an atmosphere the sky's light is added.                                         |
+| `baseDensity`           | `0.002`                                                 | Density at `baseHeight`, per metre, ≥ 0.                                                                                        |
+| `falloff`               | `0.02`                                                  | Per metre, ≥ 0: density halves every `1 / falloff` m up.                                                                        |
+| `baseHeight`            | `0`                                                     | Height of `baseDensity`, metres.                                                                                                |
+| `maxOpacity`            | `1`                                                     | Most of a surface's light the fog may hide, [0, 1].                                                                             |
+| `startDistance`         | `0`                                                     | Metres from the eye where fog starts, ≥ 0.                                                                                      |
+| `cutoffDistance`        | `0`                                                     | Metres from the eye past which no fog, ≥ 0; 0 none.                                                                             |
+| `directional`           | `{ exponent: 4, startDistance: 100, color: [0, 0, 0] }` | Sun lobe: `exponent` > 0, metres before sun light scatters, luminance scattered toward the sun times the sun's own.             |
+| `skyContribution`       | `[1, 1, 1]`                                             | Factor of the atmosphere's sky radiance the fog takes, per channel, ≥ 0.                                                        |
+| `inMainView`            | `true`                                                  | Views the page draws show the fog.                                                                                              |
+| `inSkyCapture`          | `true`                                                  | Distant fog laid over the sky light's real-time capture.                                                                        |
+| `inReflectionCaptures`  | `true`                                                  | Scene captured by the sky light (`capturedScene`) shows the fog.                                                                |
+| `holdout`               | `false`                                                 | Fog draws black, punches a hole in alpha by its coverage; needs `primitiveAlphaHoldout`, `propagateAlpha`.                      |
+| `skyLightScattering`    | `{ strength: 0, roughness: 0.15 }`                      | Sky light capture lights the fog's in-scattering: `strength` ≥ 0, `roughness` [0, 1]. Read only where `fogReadsSkyLight` is on. |
+| `screenSpaceScattering` | `false`                                                 | Fog blurred in screen plane (below): `true` for defaults, or an object.                                                         |
 
 A view without the fog draws none of it; atmosphere haze and local fog volumes stay.
 
@@ -106,12 +106,12 @@ A mesh with a volume-domain material draws no surface: the box its geometry fill
 is voxelised into the `heightFog` part's `volumetric` volume (needs it, with `volumetricFogQuality`
 other than `off`), adding to every cell it covers. `material.volume` outputs, per metre, linear:
 
-| Output | Default | Meaning |
-| - | - | - |
-| `albedo` | white | Share scattered per channel, [0, 1] (held). |
-| `extinction` | `0` | Fraction of light taken per metre, ≥ 0 (held to 65 000); 0 adds no medium. |
-| `emissive` | black | Light given off, ≥ 0 per channel (held to 65 000), times `emissiveIntensity`; read where `volumetricFogGlow` is on. |
-| `emissiveOnly` | `false` | True: albedo and extinction count as zero, only emissive is added. |
+| Output         | Default | Meaning                                                                                                             |
+| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `albedo`       | white   | Share scattered per channel, [0, 1] (held).                                                                         |
+| `extinction`   | `0`     | Fraction of light taken per metre, ≥ 0 (held to 65 000); 0 adds no medium.                                          |
+| `emissive`     | black   | Light given off, ≥ 0 per channel (held to 65 000), times `emissiveIntensity`; read where `volumetricFogGlow` is on. |
+| `emissiveOnly` | `false` | True: albedo and extinction count as zero, only emissive is added.                                                  |
 
 A cell adds `albedo · extinction`, `extinction` and emissive, times a fade (1 up to 0.6 of fog
 distance, 0 at it), where its centre lies in the box. Overlaps add. Beyond fog distance plus radius:
@@ -180,19 +180,32 @@ session.localFogVolumes() // detached copies, in the order they were added
 session.removeLocalFogVolume('valley')
 ```
 
-| Field | Default | Meaning |
-| - | - | - |
-| `id` | — | Unique name. |
-| `matrix` | identity | 16 numbers, column-major, own space to world, metres. Radius 5 m times largest column length; second column is the height law's up (world up +y); shear, reflection dropped. |
-| `radialDensity` | `1` | Radial extinction at centre, per metre, ≥ 0 (held). |
-| `heightDensity` | `1` | Height extinction at height 0, per metre, ≥ 0 (held). |
-| `heightFalloff` | `1000` | ≥ 1 (held): density `heightDensity · e^(−falloff / 100 · h)`, `h` height in radii. |
-| `heightOffset` | `0` | Height, in radii, of `heightDensity`. |
-| `scatteringDistribution` | `0.2` | Phase `g`, [0, 0.999] (held): 0 isotropic, near 1 forward. |
-| `albedo` | white | Share scattered per channel, [0, 1] (held). |
-| `emissive` | black | Luminance given off, ≥ 0 per channel (held); follows coverage. |
-| `startDistance` | `0` | Metres from the eye before which it does not show, ≥ 0 (held); `localFogVolumeStartDistance` floors it. |
-| `sortPriority` | `0` | Integer [-127, 127] (held): lower drawn behind higher; equal go farthest first. |
+A page places one in its scene as a node, as Unreal places a Local Fog Volume actor:
+`object.localFogVolume(settings)` takes the fields below but `id` and `matrix`, its node giving its
+place (five metres times its largest scale in radius, its up the node's). Shown, it is the session's
+volume; moved, or its `settings` written, it is written again from the next image; hidden or removed,
+it goes.
+
+```js
+const mist = object.localFogVolume({ radialDensity: 0.6, albedo: [0.9, 0.95, 1] })
+mist.position.set(40, 1, -25)
+mist.scale.setScalar(3) // a radius of 15 m
+world.scene.add(mist)
+```
+
+| Field                    | Default  | Meaning                                                                                                                                                                      |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | —        | Unique name.                                                                                                                                                                 |
+| `matrix`                 | identity | 16 numbers, column-major, own space to world, metres. Radius 5 m times largest column length; second column is the height law's up (world up +y); shear, reflection dropped. |
+| `radialDensity`          | `1`      | Radial extinction at centre, per metre, ≥ 0 (held).                                                                                                                          |
+| `heightDensity`          | `1`      | Height extinction at height 0, per metre, ≥ 0 (held).                                                                                                                        |
+| `heightFalloff`          | `1000`   | ≥ 1 (held): density `heightDensity · e^(−falloff / 100 · h)`, `h` height in radii.                                                                                           |
+| `heightOffset`           | `0`      | Height, in radii, of `heightDensity`.                                                                                                                                        |
+| `scatteringDistribution` | `0.2`    | Phase `g`, [0, 0.999] (held): 0 isotropic, near 1 forward.                                                                                                                   |
+| `albedo`                 | white    | Share scattered per channel, [0, 1] (held).                                                                                                                                  |
+| `emissive`               | black    | Luminance given off, ≥ 0 per channel (held); follows coverage.                                                                                                               |
+| `startDistance`          | `0`      | Metres from the eye before which it does not show, ≥ 0 (held); `localFogVolumeStartDistance` floors it.                                                                      |
+| `sortPriority`           | `0`      | Integer [-127, 127] (held): lower drawn behind higher; equal go farthest first.                                                                                              |
 
 Units: metres and per metre (reference: centimetres). Refused: held name
 `DUPLICATE_SCENE_LOCAL_FOG_VOLUME`; unknown `UNKNOWN_SCENE_LOCAL_FOG_VOLUME`; `null` or non-finite
@@ -202,17 +215,17 @@ never drawn).
 
 Nine volumetric fog settings (`world.volumetricFog…`, `setVolumetricFog`):
 
-| Setting | Default | Meaning |
-| - | - | - |
-| `localFogVolumeSupport` | `true` | Project switch, read once at session open. Off: no program holds their code (sky light capture's either), no pass, buffer or block; declarable, never drawn. |
-| `localFogVolumes` | `true` | Whether drawn. |
-| `localFogVolumeInVolume` | `true` | Voxelised into the fog's volume where it has one: analytic law then draws only past the volume's far end, under the volume's light. Off: analytic law draws them whole, over the finished fog. |
-| `localFogVolumeMaxVolumeDensity` | `1` | Most extinction per metre a volume gives a fog-volume cell, ≥ 0 (held). |
-| `localFogVolumeStartDistance` | `10` | Metres before which none shows, whatever its own start; ≥ 0.1. |
-| `localFogVolumeMaxCount` | `32` | Most volumes a view draws (farthest, lowest priority dropped); 1…256. |
-| `localFogVolumeTileSize` | `128` | Pixel side of the screen tiles volumes are culled by (per-tile lists); 8…512. |
-| `localFogVolumeUsesDepthPyramid` | `true` | A tile's list drops a volume wholly behind the depth pyramid's surfaces. Off, or no pyramid: frustum culls alone. |
-| `localFogVolumeOnTranslucent` | `false` | Translucent surfaces fogged by them too; off, scene fog alone. |
+| Setting                          | Default | Meaning                                                                                                                                                                                        |
+| -------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `localFogVolumeSupport`          | `true`  | Project switch, read once at session open. Off: no program holds their code (sky light capture's either), no pass, buffer or block; declarable, never drawn.                                   |
+| `localFogVolumes`                | `true`  | Whether drawn.                                                                                                                                                                                 |
+| `localFogVolumeInVolume`         | `true`  | Voxelised into the fog's volume where it has one: analytic law then draws only past the volume's far end, under the volume's light. Off: analytic law draws them whole, over the finished fog. |
+| `localFogVolumeMaxVolumeDensity` | `1`     | Most extinction per metre a volume gives a fog-volume cell, ≥ 0 (held).                                                                                                                        |
+| `localFogVolumeStartDistance`    | `10`    | Metres before which none shows, whatever its own start; ≥ 0.1.                                                                                                                                 |
+| `localFogVolumeMaxCount`         | `32`    | Most volumes a view draws (farthest, lowest priority dropped); 1…256.                                                                                                                          |
+| `localFogVolumeTileSize`         | `128`   | Pixel side of the screen tiles volumes are culled by (per-tile lists); 8…512.                                                                                                                  |
+| `localFogVolumeUsesDepthPyramid` | `true`  | A tile's list drops a volume wholly behind the depth pyramid's surfaces. Off, or no pyramid: frustum culls alone.                                                                              |
+| `localFogVolumeOnTranslucent`    | `false` | Translucent surfaces fogged by them too; off, scene fog alone.                                                                                                                                 |
 
 ```js
 world.localFogVolumes = false // draw none of them, whatever the scene declares
@@ -232,8 +245,8 @@ tile's frustum; with `localFogVolumeUsesDepthPyramid` not wholly behind the pyra
 tile-grid buffer while a view draws a volume, counted in `metrics.views` bytes. Diagnostics (none
 stops drawing):
 
-| Diagnostic | Meaning and what to do |
-| - | - |
+| Diagnostic                  | Meaning and what to do                                                                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fog-local-tiles-too-large` | Lists would not fit a device storage buffer: view untiled, every pixel walks every volume. Raise `localFogVolumeTileSize`; said once per size. |
-| `fog-local-cull-failed` | Culling pass did not compile: untiled until it does. |
-| `fog-local-sky-failed` | Sky light term pass did not compile: term black, sun and own light drawn. |
+| `fog-local-cull-failed`     | Culling pass did not compile: untiled until it does.                                                                                           |
+| `fog-local-sky-failed`      | Sky light term pass did not compile: term black, sun and own light drawn.                                                                      |

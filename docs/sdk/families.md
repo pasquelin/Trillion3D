@@ -44,7 +44,10 @@ pixels' first row at v = 0.
 The world is not a family: it carries `scene`, `camera`, `budget`, `diagnostic`, `controls`,
 `listener` (its ears: [Sound](sound.md)), `onFrame`, `render`, `invalidate` and `dispose`. The
 `object` family also places sounds and rooms of sound: `object.sound(await loader.sound(url))`,
-`object.audioVolume(reverb, zone)`. There is no level-of-detail object and no batched
+`object.audioVolume(reverb, zone)`; and the objects a session draws of its own, placed as nodes where
+Unreal places their actors: `object.planarReflection(settings)`, `object.reflectionCapture(settings)`
+and `object.localFogVolume(settings)` ([reflections](canvas-camera-and-teardown/ambient-cubemap-and-reflection-captures.md),
+[local fog volumes](lights/height-fog-part.md#local-fog-volumes)). There is no level-of-detail object and no batched
 mesh type: DAG cut, instancing and draw grouping are native — meshes of one shape and material are
 one batch; `object.instanced` places one at many matrices with no node each, and
 `object.instances(source, { capacity })` a mesh or a whole compiled model, one row per copy in the

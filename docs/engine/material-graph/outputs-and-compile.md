@@ -65,9 +65,10 @@ operator, conversion and call of a body (a constructor, a literal, its sign, a f
 arguments are no comparisons), every branch once; a call of `colorSample`, `mgSampleLevel` or
 `svtSample` is a texture read. The world position offset and the displacement are the vertex stage,
 the other functions the pixel stage. Samplers: the colour atlas's one where a texture is read, of a
-stage's sixteen; textures: the colour slots of `Slots`, of the atlas's `MAX_TILE_SLOTS`. Both
-`material.check` and `material.cost` load the `materialGraph` family (`graphCode.ts`), so the
-compiler stays out of the CDN core.
+stage's sixteen; textures: the colour slots of `Slots`, of the atlas's `MAX_TILE_SLOTS`.
+`material.check`, `material.cost` and `material.parameterValue` (the value a parameter takes where the
+graph is drawn: the one written, an instance's own else its nearest parent's, else its first node's
+default) load the `materialGraph` family (`graphCode.ts`), so the compiler stays out of the CDN core.
 
 **The values** a compiled function reads are one uniform `MgValues`: `v`, a `vec4f` per parameter
 name (a scalar reads `.x`), then `t`, the colour-atlas slot of each texture, four to a `vec4u`
