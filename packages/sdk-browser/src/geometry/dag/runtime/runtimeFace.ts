@@ -1,4 +1,4 @@
-import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuSelection } from '../../../gpu/core/selection.ts'
 import { growthAsked, holdListCaps } from '../queueGrowth.ts'
 import { recutMain } from './runtimeState.ts'
@@ -29,24 +29,25 @@ import { laidTree } from '../placement/placementTree.ts'
  */
 
 /** The members of the cut's face `selectionTables` builds. */
-type TablesFace = Pick<
-  GpuSelection,
-  | 'gpuBytes'
-  | 'hostBytes'
-  | 'visible'
-  | 'visibleCap'
-  | 'info'
-  | 'edges'
-  | 'infoShift'
-  | 'maskBuffer'
-  | 'maskOffset'
-  | 'postMaskOffset'
-  | 'pageCount'
-  | 'worldCapacity'
-  | 'frames'
-  | 'worlds'
-  | 'previous'
->
+type TablesFace = JoinedObject &
+  Pick<
+    GpuSelection,
+    | 'gpuBytes'
+    | 'hostBytes'
+    | 'visible'
+    | 'visibleCap'
+    | 'info'
+    | 'edges'
+    | 'infoShift'
+    | 'maskBuffer'
+    | 'maskOffset'
+    | 'postMaskOffset'
+    | 'pageCount'
+    | 'worldCapacity'
+    | 'frames'
+    | 'worlds'
+    | 'previous'
+  >
 
 /** The cut's tables the passes beside it bind, and their sizes. */
 export function selectionTables(run: DagRun): TablesFace {
@@ -89,19 +90,20 @@ export function selectionTables(run: DagRun): TablesFace {
 }
 
 /** The members of the cut's face `selectionPoses` builds. */
-type PosesFace = Pick<
-  GpuSelection,
-  | 'keepPoses'
-  | 'posesDrawn'
-  | 'poses'
-  | 'keepPosesOf'
-  | 'posesMoving'
-  | 'composedPlacement'
-  | 'treeFollowed'
-  | 'treeParented'
-  | 'groupOf'
-  | 'groupsMoved'
->
+type PosesFace = JoinedObject &
+  Pick<
+    GpuSelection,
+    | 'keepPoses'
+    | 'posesDrawn'
+    | 'poses'
+    | 'keepPosesOf'
+    | 'posesMoving'
+    | 'composedPlacement'
+    | 'treeFollowed'
+    | 'treeParented'
+    | 'groupOf'
+    | 'groupsMoved'
+  >
 
 /** The placements' poses and tree: the tree's follower read at each call, one made as the tree
  *  asleep in the room wakes (`../tree/treeFollow.ts`, `runtimeAppend.ts`). */
@@ -130,17 +132,18 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
 }
 
 /** The members of the cut's face `selectionWorlds` builds. */
-type WorldsFace = Pick<
-  GpuSelection,
-  | 'world'
-  | 'cellStates'
-  | 'worldRevision'
-  | 'updateWorlds'
-  | 'placeInCell'
-  | 'waitRow'
-  | 'switchedPages'
-  | 'worldsMovedOnGpu'
->
+type WorldsFace = JoinedObject &
+  Pick<
+    GpuSelection,
+    | 'world'
+    | 'cellStates'
+    | 'worldRevision'
+    | 'updateWorlds'
+    | 'placeInCell'
+    | 'waitRow'
+    | 'switchedPages'
+    | 'worldsMovedOnGpu'
+  >
 
 /** The world's cells and files, and the rows a pose moved. */
 export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
@@ -189,19 +192,20 @@ export function selectionWorlds(run: DagRun, live: () => boolean): WorldsFace {
 }
 
 /** The members of the cut's face `selectionPlacements` builds. */
-type PlacementsFace = Pick<
-  GpuSelection,
-  | 'growing'
-  | 'cutHeld'
-  | 'holdLists'
-  | 'appendRoots'
-  | 'parkWorld'
-  | 'markWorld'
-  | 'drawDistanceWorld'
-  | 'rootParentWorld'
-  | 'drawDistances'
-  | 'holdFilter'
->
+type PlacementsFace = JoinedObject &
+  Pick<
+    GpuSelection,
+    | 'growing'
+    | 'cutHeld'
+    | 'holdLists'
+    | 'appendRoots'
+    | 'parkWorld'
+    | 'markWorld'
+    | 'drawDistanceWorld'
+    | 'rootParentWorld'
+    | 'drawDistances'
+    | 'holdFilter'
+  >
 
 /** The growth of the cut's lists, and the roots and placements a host moves. */
 export function selectionPlacements(run: DagRun, live: () => boolean): PlacementsFace {
@@ -237,10 +241,8 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
 }
 
 /** The members of the cut's face `selectionBoxes` builds. */
-type BoxesFace = Pick<
-  GpuSelection,
-  'cutTables' | 'placementBoxes' | 'placementExtent' | 'placementBoxesBytes'
->
+type BoxesFace = JoinedObject &
+  Pick<GpuSelection, 'cutTables' | 'placementBoxes' | 'placementExtent' | 'placementBoxesBytes'>
 
 /** What the passes beside the cut read of it: its tables (`../cut/cutReaders.ts`), and the world boxes of its placements. */
 export function selectionBoxes(run: DagRun, live: () => boolean): BoxesFace {

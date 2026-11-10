@@ -20,6 +20,7 @@ import type { PlacementBoxes } from '../../geometry/dag/placement/placementBoxes
 import type { CutTables } from '../../geometry/dag/cut/cutReaders.ts'
 import type { CutListCaps } from '../../geometry/dag/lists/cutListCaps.ts'
 import type { SelectionUniforms } from './selectionUniforms.ts'
+import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 
 export type { SelectionUniforms }
 
@@ -79,7 +80,7 @@ export type ResidencyChanges = { pages: Int32Array; count: number }
 type Visit = (page: number) => void
 /** Told `true` when the shared command buffer reached the queue, `false` when the image dropped it. */
 export type SelectionSubmission = (submitted: boolean) => void
-export type GpuSelection = {
+export type GpuSelection = JoinedObject & {
   /** The cut's `work`, which holds the masks of the BLENDED clusters it draws, a bit a packed page
    *  (`../../geometry/dag/shader/blendMaskWgsl.ts`): the blended pass reads them where
    *  they lie. The clusters the visibility rasters draw are `visible`. */

@@ -3,6 +3,7 @@ import type { EngineContext, Engine } from './engine/types.ts'
 import type { ClusterManifest } from '../../../sdk-core/src/contracts/geometry.ts'
 import type { ExplorerSession } from './session.ts'
 import type { Texture } from '../../../sdk-core/src/texture/contract.ts'
+import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 
 type PageSources = Parameters<typeof prepareExplorerEngine>[1]['pageSources']
 
@@ -32,13 +33,10 @@ export async function probeEngineContext(
   } = {},
 ) {
   let seen: EngineContext | undefined
-  const backend = {
-    id: 'probe',
-    prepare: async () => {},
-    dispose: () => {},
-    hostTableBytes: () => 0,
-    ...probe,
-  } as unknown as Engine
+  const backend = joined(
+    { id: 'probe', prepare: async () => {}, dispose: () => {}, hostTableBytes: () => 0 },
+    probe,
+  ) as unknown as Engine
   const opened = {
     canvas: { width: 4, height: 4 },
     options: { ...options, importedLights: false },

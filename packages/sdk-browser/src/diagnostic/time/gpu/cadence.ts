@@ -1,4 +1,4 @@
-import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../../sdk-core/src/runtime/joined.ts'
 /** The cadence no reader asks: the timer samples nothing, and counts nothing it did not sample.
  *  Here, where the readers ask, so a reader's ask draws in none of the timer it asks
  *  (`./timingState.ts`). */
@@ -12,7 +12,7 @@ export const NEVER = Infinity
  * integer (`every`). A switch counts its asks the same way, on while `every !== NEVER`: the
  * session's forced draws (`WebgpuTimingState.forced`), which no timer samples by.
  */
-export type Cadence = {
+export type Cadence = JoinedObject & {
   /** The smallest cadence asked here or by a cadence followed, `NEVER` with none. */
   readonly every: number
   /** Asks `every` images between two samples until the release it returns is called: 1 for an

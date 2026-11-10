@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { joined } from './joined.ts'
-import { dictionaries } from '../../../../tests/kit/assert/fastProperties.ts'
+import { dictionaries } from '../../../math/src/fastProperties.fixture.ts'
 
 /** A part of many members, an accessor among them, reading `state`. */
 function part(state: { n: number }, prefix: string) {

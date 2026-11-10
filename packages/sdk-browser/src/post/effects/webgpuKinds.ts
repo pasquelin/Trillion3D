@@ -14,6 +14,7 @@ import type { FusedFlatten } from './motionBlur/motionBlurLayout.ts'
 import type { UpsampleHost } from '../../blend/translucencyCompose.ts'
 import type { TranslucencyTargets } from '../../blend/translucency.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
+import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 
 /** What a pass left to the composition: the glow it drew, which the composition adds to the image
  *  it reads where it applies the exposure — the glow times `1 + mask × factor` where a dirt mask
@@ -42,25 +43,26 @@ type KindResources = {
 
 /** One kind of pass on WebGPU that runs before tone mapping: its programs, compiled once, and the
  *  resources its passes share. `V` is what the view's settings of the kind resolve to. */
-export type WebgpuEffectKind<P, V = undefined> = KindResources & {
-  /** Encodes `pass`, the `nth` of its kind in the chain, from `input` into `output`, or with no
-   *  `output` leaves its last blend to the composition (`blend`); returns the render passes
-   *  encoded, zero when it has nothing to draw. `post` is what the frame's passes share
-   *  (`../finish/finish.ts`); `settings` how the view draws the kind (`KIND_RULES[kind].settings`),
-   *  its defaults where the frame names no session. */
-  encode(
-    encoder: GPUCommandEncoder,
-    pass: P,
-    nth: number,
-    input: GPUTextureView,
-    output: GPUTextureView | undefined,
-    post: PostFrame,
-    settings: V,
-  ): number
-  /** The blend the last `encode` left to the composition, if it did: a kind without it never
-   *  leaves one, and is always handed an output. */
-  readonly blend?: FusedBlend
-}
+export type WebgpuEffectKind<P, V = undefined> = KindResources &
+  JoinedObject & {
+    /** Encodes `pass`, the `nth` of its kind in the chain, from `input` into `output`, or with no
+     *  `output` leaves its last blend to the composition (`blend`); returns the render passes
+     *  encoded, zero when it has nothing to draw. `post` is what the frame's passes share
+     *  (`../finish/finish.ts`); `settings` how the view draws the kind (`KIND_RULES[kind].settings`),
+     *  its defaults where the frame names no session. */
+    encode(
+      encoder: GPUCommandEncoder,
+      pass: P,
+      nth: number,
+      input: GPUTextureView,
+      output: GPUTextureView | undefined,
+      post: PostFrame,
+      settings: V,
+    ): number
+    /** The blend the last `encode` left to the composition, if it did: a kind without it never
+     *  leaves one, and is always handed an output. */
+    readonly blend?: FusedBlend
+  }
 
 /** What the passes before the temporal pass know of its accumulation: whether the image is accumulated in
  *  time, so each pass may stabilise what it makes from the motion measured, whether its history
@@ -140,32 +142,33 @@ export type ResolveFrame = {
 /** One kind of pass on WebGPU that runs on the lit image before the temporal pass, or on the image it
  *  resolved, before anything else reads it: the programs and the targets its passes share. `V` is what
  *  the view's settings of the kind resolve to. */
-export type WebgpuResolveKind<P, V = undefined> = KindResources & {
-  /** Draws `pass`, the `nth` of its kind in the chain, over `input`, the image the stage was handed or
-   *  the one the pass before left; returns the image after it, `input` itself when it drew nothing.
-   *  `settings` is how the view draws the kind (`KIND_RULES[kind].settings`), its defaults where the
-   *  frame names no session. */
-  resolve(
-    encoder: GPUCommandEncoder,
-    pass: P,
-    nth: number,
-    input: GPUTextureView,
-    frame: ResolveFrame,
-    settings: V,
-  ): GPUTextureView
-  /** The render and compute passes the last `resolve` encoded. */
-  readonly passes: number
-  /** For a kind that writes the half-size image of the image it leaves, as it writes the image
-   *  (`motionBlur/filterWgsl.ts`): that image of the last `resolve`, none where it wrote none or
-   *  drew nothing. The scene's chain reads it in place of the pass that draws it
-   *  (`../filters/sceneChain.ts`). */
-  readonly half?: GPUTextureView
-  /** For a kind whose motion the temporal pass's nearest velocity can flatten as it dilates it: sets
-   *  the first `pass` of the kind up for this image, ahead of the temporal pass, and returns what that
-   *  dispatch is to write (`FusedFlatten`) — none where the image takes the kind's own way: the
-   *  kind's `resolve` then finds the flattening done (`ResolveFrame.flatten`). */
-  fuse?(pass: P, frame: ResolveFrame, settings: V): FusedFlatten | undefined
-}
+export type WebgpuResolveKind<P, V = undefined> = KindResources &
+  JoinedObject & {
+    /** Draws `pass`, the `nth` of its kind in the chain, over `input`, the image the stage was handed or
+     *  the one the pass before left; returns the image after it, `input` itself when it drew nothing.
+     *  `settings` is how the view draws the kind (`KIND_RULES[kind].settings`), its defaults where the
+     *  frame names no session. */
+    resolve(
+      encoder: GPUCommandEncoder,
+      pass: P,
+      nth: number,
+      input: GPUTextureView,
+      frame: ResolveFrame,
+      settings: V,
+    ): GPUTextureView
+    /** The render and compute passes the last `resolve` encoded. */
+    readonly passes: number
+    /** For a kind that writes the half-size image of the image it leaves, as it writes the image
+     *  (`motionBlur/filterWgsl.ts`): that image of the last `resolve`, none where it wrote none or
+     *  drew nothing. The scene's chain reads it in place of the pass that draws it
+     *  (`../filters/sceneChain.ts`). */
+    readonly half?: GPUTextureView
+    /** For a kind whose motion the temporal pass's nearest velocity can flatten as it dilates it: sets
+     *  the first `pass` of the kind up for this image, ahead of the temporal pass, and returns what that
+     *  dispatch is to write (`FusedFlatten`) — none where the image takes the kind's own way: the
+     *  kind's `resolve` then finds the flattening done (`ResolveFrame.flatten`). */
+    fuse?(pass: P, frame: ResolveFrame, settings: V): FusedFlatten | undefined
+  }
 
 /** What the frame offers a pass drawn over its display image: the image and the canvas it was
  *  presented to, the roots it drew, and the selection's mask it can draw. */

@@ -70,6 +70,8 @@ export type {
 } from './diagnostic/frameTime.ts'
 export * from './runtime/stageProfile.ts'
 export type { RenderSettingSource } from './runtime/renderSettings.ts'
+// The world and the objects it hands out are joined: no own property, their members read by name.
+export type { JoinedObject } from './runtime/joined.ts'
 export {
   PAGE_INTEGRATION_FAILURES,
   PAGE_INTEGRATION_PROTOCOL,

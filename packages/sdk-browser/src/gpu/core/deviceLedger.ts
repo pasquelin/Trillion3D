@@ -10,7 +10,7 @@
  * snapshot carries it, so that each allocation is counted once. A texture of a format unknown to the table counts zero
  * bytes and increments `unknownFormats`: a total that carries any is not a proof.
  */
-import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import {
   BUDGET_EXCEEDED,
   checkAllocation,
@@ -25,7 +25,7 @@ import {
   type LedgerDevice,
 } from './ledgerBooks.ts'
 
-export interface GpuDeviceLedger {
+export interface GpuDeviceLedger extends JoinedObject {
   snapshot(): GpuDeviceLedgerSnapshot
   readonly bytes: number
   /** Bytes the limit still admits beside `bytes` (negative past it, none when it is not finite);

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { createSparseInts } from './sparseInts.ts'
 import { createDenseKeySet } from './adoption/denseKeys.ts'
 import { createChangedRuns } from '../residency/ranges.ts'
-import { dictionaries } from '../../../../../tests/kit/assert/fastProperties.ts'
+import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
 
 test('the maps, sets and runs keep fast properties, each made twice and written', () => {
   for (let made = 0; made < 2; made++) {

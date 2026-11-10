@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { createMarkedList } from './markedList.ts'
 import { createHeap } from './heap.ts'
 import { createSpanAllocator } from './spanAllocator.ts'
-import { dictionaries } from '../../../../tests/kit/assert/fastProperties.ts'
+import { dictionaries } from '../fastProperties.fixture.ts'
 
 test('the lists keep fast properties, each one made', () => {
   for (let made = 0; made < 2; made++) {

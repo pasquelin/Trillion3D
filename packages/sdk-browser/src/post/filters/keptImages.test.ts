@@ -7,7 +7,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { createLayer, sizedImage } from './sizedImage.ts'
 import { createGaussianStage, createGaussianTargets } from './gaussianStage.ts'
-import { dictionaries } from '../../../../../tests/kit/assert/fastProperties.ts'
+import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
 
 installGpuGlobals()
 

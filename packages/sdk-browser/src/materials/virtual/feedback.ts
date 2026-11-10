@@ -12,7 +12,7 @@
  * 256 images, in an order that spreads the first of them over the square (`reversedMortonOffset`); a
  * barrier that must converge asks for every pixel at once.
  */
-import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import { floorLog2 } from '../../../../math/src/scalar/integers.ts'
 import { reversedMortonOffset } from '../../../../math/src/sequence/reversedMorton.ts'
 import { PICK_CYCLE } from './pickCycle.ts'
@@ -54,7 +54,7 @@ export type FeedbackHits = {
   readonly weight: Uint32Array
 }
 
-export type WebgpuTileFeedback = {
+export type WebgpuTileFeedback = JoinedObject & {
   /** The counters, one per rank, the reduction adds to. */
   readonly buffer: GPUBuffer
   /** The list the reduction appends the tiles it counts to, and the gather fills the weights of:

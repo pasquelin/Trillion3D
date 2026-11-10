@@ -1,6 +1,7 @@
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import type { PlacementOf } from '../../placement/rows/rows.ts'
+import type { JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 
 /** Where a ray meets what the world draws (`world.raycast`): the object hit, the world point and the
  *  surface's normal there, how far along the ray, and which drawn triangle. */
@@ -70,7 +71,7 @@ export type RowsUnder = {
  *  them, a loaded model one placement at a time (`of`, `session/world/models/placedTargets.ts`),
  *  and the revision of the scene's shape it reads them at, which moves whenever a node entered,
  *  left or changed parent (`revision`): what the engine keeps of an answer is keyed on it. */
-export type PlacedTargets = {
+export type PlacedTargets = JoinedObject & {
   of(nodes: readonly Object3D[]): readonly RootTarget[]
   readonly revision: number
 }

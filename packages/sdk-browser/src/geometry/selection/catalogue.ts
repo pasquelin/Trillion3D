@@ -1,4 +1,4 @@
-import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type JoinedObject } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { DeformationOutput, PageRec } from './types.ts'
 import { rootOfPacked, type PlacementIndex } from './placements.ts'
 
@@ -7,7 +7,7 @@ import { rootOfPacked, type PlacementIndex } from './placements.ts'
  * through the placement tables to its root and the root's shared `pages`, a cluster being its
  * primitive's page offset plus the instance's base.
  */
-type PackedPages = {
+type PackedPages = JoinedObject & {
   readonly length: number
   recordOf(packed: number): PageRec | undefined
   /** Where the instance's deformation writes the results of its page, none for a page that is not

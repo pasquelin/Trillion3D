@@ -19,7 +19,7 @@ import { gatedDevice } from './gatedDevice.fixture.ts'
 import { computeDescriptor, fakeClock, refusingDevice, triangle } from './fullscreen.fixture.ts'
 import { startedComputeStages } from '../../gpu/core/computeStages.ts'
 import { createKernel } from '../surfaceCache/kernel.ts'
-import { dictionaries } from '../../../../../tests/kit/assert/fastProperties.ts'
+import { dictionaries } from '../../../../math/src/fastProperties.fixture.ts'
 
 test('an asked pipeline compiles off the thread once, the frames waiting until it landed', async () => {
   const { device, compiled, land, renderPipelines } = gatedDevice()
