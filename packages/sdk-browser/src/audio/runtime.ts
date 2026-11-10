@@ -111,10 +111,18 @@ export class WorldAudio {
     this.compact()
     rankVoices(this.voices, this.state.maxVoices)
   }
+  /** The node the world is heard from: the listener's, else the camera — and the camera again for
+   *  good once the listener's was destroyed, as the reference falls back when its actor goes. */
+  private earsNode() {
+    const node = this.state.node
+    if (node?._alive) return node
+    this.state.node = null
+    return this.needs.camera()
+  }
   /** Reads the listener and the volume it stands in; whether it or the rooms moved. */
   private listen(delta: number) {
     const ears = this.ears,
-      moved = readEars(ears, this.state.node ?? this.needs.camera(), delta)
+      moved = readEars(ears, this.earsNode(), delta)
     if (!moved && !this.roomsMoved) return false
     const at = ears.at
     const room = this.volumes.length ? this.rooms.at(this.volumes, at[0], at[1], at[2]) : null
