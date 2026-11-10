@@ -66,19 +66,29 @@ test('readingDiffers compares a stamped reading once until a write comes, a plai
   assert.equal(differ({ gain: 3 }), true)
 })
 
-test('readingDiffers compares again a reading of another context, no write coming between', () => {
+test('readingDiffers follows a used reading rewritten from views of two contexts drawn in turn, no write between', () => {
   const rules = {
     gain: { kind: 'float', field: 'gain', default: 1, range: [0, 8] },
   } as unknown as SettingRules
   const world = trackSettings({ gain: 2 } as Record<string, unknown>),
     view = trackSettings({ gain: 3 } as Record<string, unknown>)
   const now = {} as Record<string, unknown>,
-    used = { gain: 2 }
-  const differ = (context: object) => (
-    resolveSettingsStamped(rules, context as never, now as never),
-    readingDiffers(rules, used as never, now as never)
-  )
-  assert.equal(differ(world), false, 'agreed with the world’s')
-  assert.equal(differ(view), true, 'a view of its own reads another gain')
-  assert.equal(differ(world), false)
+    used = { gain: 0 }
+  // What a pass shared by two views does each image: its `used` rewritten from the reading it was
+  // told differs, as the tone table and the finishing do.
+  const draw = (context: object) => {
+    resolveSettingsStamped(rules, context as never, now as never)
+    const differs = readingDiffers(rules, used as never, now as never)
+    if (differs) Object.assign(used, now)
+    return differs
+  }
+  assert.equal(draw(world), true, 'nothing drawn yet')
+  assert.equal(draw(world), false, 'agreed with the world’s')
+  for (let image = 0; image < 3; image++) {
+    assert.equal(draw(view), true, 'a view of its own reads another gain')
+    assert.equal(used.gain, 3)
+    assert.equal(draw(world), true, 'the world’s again: the table holds the view’s')
+    assert.equal(used.gain, 2)
+  }
+  assert.equal(draw(world), false)
 })

@@ -511,7 +511,12 @@ export function readingDiffers<T extends SettingRules>(
     stamped = stamp?.epoch === settingsEpoch,
     held = agreed.get(used)
   if (stamped && held?.epoch === settingsEpoch && held.options === stamp.options) return false
-  if (settingsDiffer(rules, used, settings)) return true
+  if (settingsDiffer(rules, used, settings)) {
+    // The caller rewrites `used` from `settings`: the agreement it kept was of the old values, and
+    // vouches for them no more — a view drawn in another context next is compared again.
+    agreed.delete(used)
+    return true
+  }
   if (!stamped) return false
   if (held) {
     held.epoch = settingsEpoch
