@@ -20,6 +20,7 @@ test('the create tool names every field of TerrainOptions a JSON value can carry
     loadingRange: true,
     layers: true,
     physicalMaterial: true,
+    collision: true,
   }
   assert.deepEqual(Object.keys(properties).sort(), Object.keys(fields).sort())
   assert.deepEqual(properties.grain.enum, TERRAIN_GRAINS)
@@ -34,6 +35,7 @@ test('what the create tool accepts makes a terrain, what it refuses the terrain 
     loadingRange: 100,
     layers: [{ name: 'grass', physicalMaterial: { name: 'grass', friction: 0.9 } }],
     physicalMaterial: { name: 'dirt' },
+    collision: false,
   }
   assert.equal(valid(made), true)
   assert.equal(new Terrain(made as unknown as TerrainOptions, () => undefined).grid.samplesX, 33)

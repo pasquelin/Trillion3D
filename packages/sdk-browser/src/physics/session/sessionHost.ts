@@ -65,5 +65,19 @@ export function createSessionHost(
       if (mesh) writer.flags(body._index, flagsOf(mesh))
       invalidate()
     },
+    heightField(body, what, region) {
+      const field = body.shape
+      if (field?.type !== 'heightField') return
+      const heights = what === 'heights',
+        side = heights ? field.sampleCount : field.sampleCount - 1
+      writer.heightFieldWrite(
+        body._index,
+        what,
+        region,
+        heights ? field.heights : field.quadMaterials,
+        side,
+      )
+      invalidate()
+    },
   }
 }

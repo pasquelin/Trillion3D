@@ -7,6 +7,7 @@
 // through what it overlaps (`filters.h`), crouches to a shorter capsule where the room is. Word
 // layouts: `layout.ts` (CHARACTER, CHARACTER_MOVE, CHARACTER_STATE_WORDS).
 #include "binding.h"
+#include "terrain.h"
 #include "words.h"
 
 #include <Jolt/Physics/Character/CharacterVirtual.h>
@@ -42,6 +43,14 @@ public:
     return taken(filterOf(layer), filterOf(other)) == Meeting::Block;
   }
 };
+
+/// What the character meets of the bodies it blocks: all but a terrain's holes (`terrain.h`).
+class PastHoles final : public CharacterContactListener {
+public:
+  bool OnContactValidate(const CharacterVirtual *, const CharacterContact &contact) override {
+    return !holeAt(contact.mBodyB, contact.mSubShapeIDB);
+  }
+} pastHoles;
 
 /// Half the total `height` of a capsule of `radius`: never less than the radius.
 float halfOf(float height, float radius) { return std::max(height * 0.5f, radius); }
@@ -111,6 +120,7 @@ void create(const uint32_t *w) {
   settings->mMaxStrength = f32(w + 6);
   stepHeight = f32(w + 4);
   character = new CharacterVirtual(settings, RVec3(vec3(w + 7)), Quat::sIdentity(), engine, world.system);
+  character->SetListener(&pastHoles);
   // A slot of its own: a contact's enter and leave both name the capsule, as any body's do.
   slot.id = character->GetInnerBodyID();
   slot.engine = engine;

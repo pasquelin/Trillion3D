@@ -45,7 +45,22 @@ export const OP = {
   /** The ragdolls' (`ragdoll/ragdollLayout.ts`). */ ragdoll: 29,
   ragdollDrive: 30,
   ragdollPose: 31,
+  /** A height field's region written again (`HEIGHT_FIELD_WORDS`). */ heightFieldWrite: 32,
 } as const
+
+/**
+ * HEIGHT_FIELD_WRITE writes a region of a static height field body (`SHAPE.heightField`) again in
+ * place: `op, slot, what, x, z, width, depth`, then `width × depth` values row by row along x —
+ * heights (floats, metres before the body's scale; `FLOAT32_MAX` a sample with no collision) when
+ * `what` is `HEIGHT_FIELD_WRITTEN.heights`, quad material ranks (words; `HEIGHT_FIELD_HOLE` a hole)
+ * when it is `HEIGHT_FIELD_WRITTEN.materials`. The module widens the region to its blocks, keeping
+ * what lies outside it, and wakes the bodies over it.
+ */
+export const HEIGHT_FIELD_WORDS = 7
+export const HEIGHT_FIELD_WRITTEN = { heights: 0, materials: 1 } as const
+/** The quad material rank of a hole: no contact, ray nor the character meets the quad (the
+ *  reference's `LandscapeHolePhysicalMaterial`). */
+export const HEIGHT_FIELD_HOLE = 255
 
 /** How a body moves: fixed, moved by the page, or moved by the simulation. */
 export const MOTION = { static: 0, kinematic: 1, dynamic: 2 } as const
@@ -85,7 +100,9 @@ export const FILTER_BIT = { query: 1, physics: 2, still: 4 } as const
 
 /** Shape kinds of the ADD command: four exact primitives, a triangle mesh, a convex hull, a
  *  cooked shape (`physics.json`), named by the handle a RESTORE gave it — its first data word —
- *  and scaled by `a, b, c`, and a compound of primitives. */
+ *  and scaled by `a, b, c`, a compound of primitives, and a static height field (`a, b, c` its
+ *  scale; data words `sample count, material count`, per material `friction, restitution`, then
+ *  `count²` heights and `(count − 1)²` quad material ranks, `HEIGHT_FIELD_HOLE` a hole). */
 export const SHAPE = {
   box: 0,
   sphere: 1,
@@ -95,6 +112,7 @@ export const SHAPE = {
   hull: 5,
   cooked: 6,
   compound: 7,
+  heightField: 8,
 } as const
 
 /**
