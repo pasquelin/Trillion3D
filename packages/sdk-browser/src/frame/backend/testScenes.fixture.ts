@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { dagRoots, exactPrimitive } from '../../session/engine/pagesEngine.fixture.ts'
 import { webgpuPagesEngine } from './pages.ts'
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
+import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { EngineContext, Engine } from '../../session/engine/types.ts'
@@ -110,7 +110,7 @@ export async function flushedGpuScene(
   limits?: Record<string, number>,
 ) {
   const collected = collectClusterPages(scene.source, scene.draws, scene.metadata, scene.indices)
-  const packed = packDagSelection(collected.roots)
+  const packed = openPacked(collected.roots)
   const gpu = fakeDevice({ ...BACKEND, packed, limits })
   const backend = backendOf({ ...scene, gpuDevice: gpu.device, ...options })
   await backend.prepare()
@@ -126,7 +126,7 @@ export function packedOf(fixture: {
   indices: Map<string, Uint32Array>
 }) {
   const { source, associations, metadata, indices } = fixture
-  return packDagSelection(
+  return openPacked(
     collectClusterPages(source, graphDraws(source, associations), metadata, indices).roots,
   )
 }

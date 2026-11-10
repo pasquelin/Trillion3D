@@ -97,9 +97,10 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   if (!gpuDevice || !gpu.cache) throw new Error('WEBGPU_UNAVAILABLE')
   rt.timing.marks.preStart = cpuNow()
   // Placements grown in place join with the cut made over them, between two images; the growths
-  // since the last image ask one cut more, made beside this one.
+  // since the last image take the room of a cut, which they join in this very image, or ask one
+  // cut more, made beside this one.
   adoptGrownCut(rt)
-  startGrownCut(rt)
+  if (startGrownCut(rt)) adoptGrownCut(rt)
   // The display's cadence, read on the main view's frames at the frame's rAF timestamp: the
   // render-scale budget, and its cost where the device cannot timestamp.
   if (isMainImage(rt)) {

@@ -7,7 +7,7 @@ import type { PlacementRows } from '../../../placement/rows/rows.ts'
 import { MANIFEST_IDENTITY } from '../../../session/engine/pagesEngine.fixture.ts'
 import type { EngineContext } from '../../../session/engine/types.ts'
 import { collectClusterPages } from '../../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../../geometry/dag/pack/pack.ts'
+import { openPacked } from '../../../geometry/dag/pack/pack.fixture.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -35,7 +35,7 @@ export async function floorCasterBackend(
   const links: DrawAssociations = scene.associations
   if (placements) links.get(caster)!.placements = placements
   const { roots } = collectClusterPages(scene.source, scene.draws, scene.metadata, scene.indices)
-  const gpu = fakeDevice({ ...BACKEND, packed: packDagSelection(roots), limits: SHADOW_LIMITS })
+  const gpu = fakeDevice({ ...BACKEND, packed: openPacked(roots), limits: SHADOW_LIMITS })
   const lights = createSceneLightStore()
   lights.add(light)
   const backend = backendOf({

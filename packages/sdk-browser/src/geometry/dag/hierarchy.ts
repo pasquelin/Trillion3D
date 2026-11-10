@@ -2,6 +2,13 @@ import { CULL_CHILD_COUNT, CULL_FIRST_CHILD } from './types.ts'
 import type { CullingLinks } from '../cut/links.ts'
 import type { ClusterStructureIndex } from '../selection/types.ts'
 
+/** One past the deepest level `levels` counts anything at: 0 when it counts nothing. */
+export function deepestLevel(levels: ArrayLike<number>) {
+  let deepest = levels.length
+  while (deepest > 0 && levels[deepest - 1] === 0) deepest--
+  return deepest
+}
+
 /**
  * Node count of each hierarchy level, root at level zero. Its length is the depth,
  * i.e. the number of passes descent needs to exhaust it.

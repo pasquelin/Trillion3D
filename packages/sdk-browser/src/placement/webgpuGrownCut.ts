@@ -5,7 +5,6 @@
  * boxes —, the cut made over them replaces the running one — or the running one took them in
  * place —, and the new placement rows follow their owner's writes.
  */
-import { MATRIX_VALUES } from '../../../math/src/batch/strides.ts'
 import { blendedPagesOf } from '../frame/prepare/layout.ts'
 import { postPackedBases } from '../geometry/selection/placements.ts'
 import { rootMark } from '../deformation/halfFloat.ts'
@@ -15,7 +14,7 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { forgetRowRoots } from './update.ts'
 import { adoptRootedReaders } from './compose/gpuCompose.ts'
 import { updateWebgpuPlacements } from './webgpuPlacements.ts'
-import { adoptCut } from '../frame/prepare/cut.ts'
+import { adoptCut, layOutWorlds } from '../frame/prepare/cut.ts'
 import { coverHeldRoots, isWorldRoot } from '../frame/prepare/worldRoot.ts'
 import { takeGrownCopies } from './growth/webgpuGrowth.ts'
 import { growBlend, waitsForFrontDepth, waitsForRefraction } from '../blend/growth.ts'
@@ -23,16 +22,6 @@ import { announceGrowth, replayMoves, type GrownRoots } from './growth/growthAnn
 import { joinDeformation, placeDeformation } from '../deformation/growth.ts'
 import { followPlacementMobility } from '../frame/render/followMobility.ts'
 import { replayRewrites } from '../frame/render/movedGeometry.ts'
-
-/** The worlds the cut takes laid out for `placements` placements: a growth into its room keeps
- *  them, one past it lays them out once more. */
-function layOutWorlds(layout: WebgpuPagesRuntime['layout'], placements: number) {
-  const slots = placements * MATRIX_VALUES
-  if (layout.worldUpdates.length === slots) return
-  const worlds = new Float32Array(slots)
-  worlds.set(layout.worldUpdates.subarray(0, Math.min(slots, layout.worldUpdates.length)))
-  layout.worldUpdates = worlds
-}
 
 /**
  * At frame entry, a cut made over every root replaces the running one (step 3): the waiting roots

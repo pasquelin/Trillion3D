@@ -1,11 +1,12 @@
 // The roots a growth brings join the running GPU cut in place at the next frame entry
 // (`startGrownCut`, `GpuSelection.appendRoots`). A cut made beside it for fewer roots, landed but not
-// adopted yet, is released when the running cut takes the roots instead; and a running cut whose
-// list is growing between two frames takes them at the next entry rather than a whole cut packed.
-// The worlds the host sends hold the appended roots' at once: a host walk before their adoption
+// adopted yet, takes the roots that came since into its room, adopted at once; one with no room for
+// them is released when the running cut takes them instead; and a running cut whose list is
+// growing between two frames takes them at the next entry rather than a whole cut packed. The
+// worlds the host sends hold the appended roots' at once: a host walk before their adoption
 // compares them as the cut holds them, never as zeros. One cut is made beside it at a time, a
-// landed one for fewer roots released before the next is made: sources streamed over many images
-// never hold the tables of several cuts at once.
+// landed one for fewer roots, without room for the rest, released before the next is made: sources
+// streamed over many images never hold the tables of several cuts at once.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPlacementRows, growPlacementRows, placementWorld } from '../rows/rows.ts'
@@ -60,16 +61,35 @@ function session() {
   return { rt, cut, grow, refusals }
 }
 
-test('a made cut not adopted is released when the running cut takes the roots in place', () => {
-  const { rt, cut, grow } = session()
-  grow()
-  // The state a cut made beside the running one leaves once it lands (`makeCut`).
-  const made = fakeCut(),
-    growth = rt.growth!
+/** `session()` with a cut made beside its running one for its first growth landed, not adopted —
+ *  the state `makeCut` leaves —, `full` when it has no room left, then a second growth. */
+function landedBeside(full: boolean) {
+  const s = session()
+  s.grow()
+  const made = Object.assign(fakeCut(), { full }),
+    growth = s.rt.growth!
   growth.asked = false
   growth.ready = { cut: made as unknown as GpuSelection, roots: 2 }
-  grow()
-  startGrownCut(rt)
+  s.grow()
+  return { ...s, made, growth }
+}
+
+test('a made cut not adopted takes the roots that came since into its room, adopted at once', () => {
+  const { rt, cut, made, growth } = landedBeside(false)
+  // It holds the session's root and the first growth's; the second's rows bring the rest.
+  const lacked = growth.roots.length - 1
+  assert.equal(startGrownCut(rt), true, 'they join this very image')
+  assert.deepEqual(made.taken, [lacked], 'the roots it lacked, in place')
+  assert.equal(growth.ready?.cut, made as unknown as GpuSelection, 'the made cut is ready')
+  assert.equal(growth.ready?.roots, 1 + growth.roots.length)
+  assert.equal(growth.ready?.inPlace, undefined, 'swapped in for the running one')
+  assert.deepEqual(cut.taken, [], 'the running cut takes none')
+  assert.equal(made.disposed + cut.disposed, 0)
+})
+
+test('a made cut not adopted with no room for them is released when the running cut takes the roots in place', () => {
+  const { rt, cut, made, growth } = landedBeside(true)
+  assert.equal(startGrownCut(rt), true)
   assert.equal(made.disposed, 1, 'the made cut is released, never left behind')
   assert.equal(growth.ready?.cut, cut as unknown as GpuSelection, 'the running cut is ready')
   assert.equal(growth.ready?.inPlace, true)
@@ -140,12 +160,12 @@ test('one cut is made at a time: roots that come while it is made wait for it to
   assert.equal(growth.making, undefined, 'landed: the next entry may make one')
 })
 
-test('a landed cut for fewer roots is released before a cut over them all is made', async () => {
+test('a landed cut for fewer roots, without room for the rest, is released before a cut over them all is made', async () => {
   const { rt, cut, grow } = session()
   Object.assign(rt.layout, { rows: {}, packedPages: [] })
   cut.full = true
   grow()
-  const landed = fakeCut(),
+  const landed = Object.assign(fakeCut(), { full: true }),
     growth = rt.growth!
   growth.ready = { cut: landed as unknown as GpuSelection, roots: 2 }
   grow()

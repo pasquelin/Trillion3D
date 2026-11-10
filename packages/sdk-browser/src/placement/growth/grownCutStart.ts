@@ -8,27 +8,32 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { GrowthInFlight } from './webgpuGrowth.ts'
 import { stopped } from '../../frame/io/lost.ts'
 
-/** THE GROWN CUT STARTED (`webgpuGrowth.ts`), at frame entry: the roots appended in place, or a
- *  cut over every root made beside the running one, which the swap adopts (`../webgpuGrownCut.ts`). */
+/** THE GROWN CUT STARTED (`webgpuGrowth.ts`), at frame entry: the roots appended in place into a
+ *  cut's room — the running one's, or one made beside it for fewer roots —, which join that very
+ *  image, or a cut over every root made beside the running one, which a later swap adopts
+ *  (`../webgpuGrownCut.ts`). */
 
 /** At frame entry: the roots the growths since the last image brought, appended in place into the
- *  running cut's room, or a cut over every root made beside it at a grown capacity. */
+ *  room of a cut made beside the running one for fewer roots (`takenBeside`), or of the running
+ *  one, or a cut over every root made beside it at a grown capacity. True when they wait in a
+ *  cut's room for this image's adoption (`adoptGrownCut`). */
 export function startGrownCut(rt: WebgpuPagesRuntime) {
   const growth = rt.growth
-  if (!growth?.asked) return
+  if (!growth?.asked) return false
   const cut = rt.run.gpuSelection
   // A list growing between two frames takes no root: asked again at the next frame entry, rather
   // than a whole cut packed for a growth that ends within a frame or two. Nor while a cut is made
   // beside it: one cut is made at a time, the roots that came meanwhile asked once it landed — a
   // stream of sources joining over many images never holds the tables of several cuts at once.
-  if (cut?.growing || growth.making) return
+  if (cut?.growing || growth.making) return false
   growth.asked = false
   const added = growth.roots.slice(growth.appended),
     starved = growth.starved
   growth.starved = undefined
-  // Copies alone bring no root: the running cut holds what they join. A cut that cannot take the
-  // groups above its instances' roots — short of nodes for them, or its leaves holding no ball —
-  // takes none in place: another is made, that can.
+  // A cut that cannot take the groups above its instances' roots — short of nodes for them, or its
+  // leaves holding no ball — takes none in place: another is made, that can.
+  if (!starved && takenBeside(rt, growth)) return true
+  // Copies alone bring no root: the running cut holds what they join.
   if (cut && !starved && (!added.length || cut.appendRoots(added))) {
     // The worlds the host sends hold theirs at once, at their ranks.
     holdGrownWorlds(
@@ -43,22 +48,45 @@ export function startGrownCut(rt: WebgpuPagesRuntime) {
     dropLanded(growth)
     const roots = rt.layout.selectionRoots.length + growth.roots.length
     growth.ready = { cut, roots, inPlace: true }
-    return
+    return true
   }
   growth.making = makeCut(rt, growth).finally(() => (growth.making = undefined))
+  return false
+}
+
+/** The cut made beside the running one, landed for fewer roots than wait now — those that came
+ *  while it was made, or none, the cut an empty session opens with (`../../frame/prepare/cut.ts`)
+ *  —, takes the rest into its room in place: its swap adopts it at once, nothing made again. */
+function takenBeside(rt: WebgpuPagesRuntime, growth: GrowthInFlight) {
+  if (growth.spare && !rt.run.gpuSelection) {
+    growth.ready = { cut: growth.spare, roots: 0 }
+    growth.spare = undefined
+  }
+  const { ready } = growth
+  if (!ready || ready.inPlace) return false
+  const roots = rt.layout.selectionRoots.length + growth.roots.length,
+    missing = roots - ready.roots
+  // The roots it lacks are the last that came: it packed every one before them.
+  if (missing < 0 || (missing > 0 && !ready.cut.appendRoots(growth.roots.slice(-missing))))
+    return false
+  ready.roots = roots
+  return true
 }
 
 /** The capacity a cut over `roots` is packed at: twice the pages and placements the session held
  *  at least (`grownLength`), nodes in the pages' proportion, and room for the primitives and
- *  sources later growths bring (`ahead`). */
+ *  sources later growths bring (`ahead`); the placements held, which the tree's rule reads
+ *  (`DagCapacity.held`). */
 function grownCutCapacity(rt: WebgpuPagesRuntime, roots: readonly ClusterRoot<PageRec>[]) {
   const needed = dagRootCounts(roots),
-    pages = grownLength(rt.layout.packedPages.length, needed.pages)
+    pages = grownLength(rt.layout.packedPages.length, needed.pages),
+    held = rt.layout.selectionRoots.length
   return {
     pages,
     nodes: ceilDiv(needed.nodes * pages, Math.max(1, needed.pages)),
-    worlds: grownLength(rt.layout.selectionRoots.length, needed.worlds),
+    worlds: grownLength(held, needed.worlds),
     ahead: true,
+    held,
   }
 }
 

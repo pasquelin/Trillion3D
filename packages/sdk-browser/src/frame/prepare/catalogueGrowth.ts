@@ -121,3 +121,13 @@ export function holdCatalogueCover(rt: WebgpuPagesRuntime, cover: readonly PageR
   rt.services.residencySets.holdCover(cover, true)
   rt.run.gate.resourcesChanged(CAUSE.catalogueCover)
 }
+
+/** `cover` loaded into the pool now, each page pinned on arrival, as the open's is before its first
+ *  image (`../loop/bootstrap.ts`, `pinCover`): the image the roots join draws it. A page the pool
+ *  refuses is left to the streaming, which asks it as any page of the cover. */
+export async function loadCatalogueCover(rt: WebgpuPagesRuntime, cover: readonly PageRec[]) {
+  const cache = rt.gpu.cache
+  if (!cache) return
+  const load = (page: PageRec) => cache.load(pageAddress(page), rt.signal, true).catch(() => {})
+  await Promise.all(cover.map(load))
+}

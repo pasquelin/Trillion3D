@@ -290,9 +290,11 @@ function disposeCut(rt: WebgpuPagesRuntime) {
     ({ vis }) => (vis.deformedEntries?.table?.destroy(), (vis.deformedEntries = undefined)),
     ({ vis }) => (vis.deformationCompute?.dispose(), (vis.deformationCompute = undefined)),
     dropGpuSelection,
-    // A cut a growth made beside the running one, never adopted, goes with it.
+    // A cut a growth made beside the running one, never adopted, and the one an empty session
+    // keeps for its first roots go with it.
     (rt) => {
       if (rt.growth?.ready && !rt.growth.ready.inPlace) rt.growth.ready.cut.dispose()
+      rt.growth?.spare?.dispose()
       rt.growth = undefined
     },
     disposeVis,

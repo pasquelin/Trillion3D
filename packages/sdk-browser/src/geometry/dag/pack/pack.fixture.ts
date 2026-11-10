@@ -1,6 +1,13 @@
 import { worldToRenderOrigin } from '../../../../../math/src/projection/renderOrigin.ts'
 import { rootWorlds } from './packWorlds.ts'
+import { packDagSelection } from './pack.ts'
+import { openCapacity } from './packCapacity.ts'
 import type { PackedDag, DagRoot } from '../types.ts'
+
+/** `roots` packed as a session's open packs them, its room kept (`openCapacity`): the cut a mock
+ *  GPU is handed for a session opened on them reads the tables that session writes. */
+export const openPacked = (roots: readonly DagRoot[]) =>
+  packDagSelection(roots, openCapacity(roots))
 
 /** Each root's world brought to `origin` in single precision, the double subtraction first: the
  *  worlds a cut reads at that eye (`../shader/worldPoseWgsl.ts`), word for word. */

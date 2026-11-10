@@ -6,7 +6,7 @@ import {
 } from '../../diagnostic/events/presentationDiagnostic.ts'
 
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
+import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -73,7 +73,7 @@ test('trace diagnostics retain one bounded snapshot for every rendered frame', a
     fixture.metadata,
     fixture.indices,
   )
-  const { device } = fakeDevice({ ...BACKEND, packed: packDagSelection(collected.roots) })
+  const { device } = fakeDevice({ ...BACKEND, packed: openPacked(collected.roots) })
   const backend = backendOf({
     ...fixture,
     gpuDevice: device,

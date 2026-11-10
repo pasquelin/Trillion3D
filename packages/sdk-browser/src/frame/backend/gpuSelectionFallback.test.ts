@@ -7,7 +7,7 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { compareImages } from '../../../../sdk-core/src/diagnostic/compareImages.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
+import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import {
   backendRasterRgba,
   backendVisibilityIds,
@@ -45,7 +45,7 @@ test('GPU page ids skip a non-hierarchy primitive that sits first in allPages', 
   )
   const metadata: ClusterManifest = { ...metadataPartial, ...MANIFEST_IDENTITY }
   const collected = collectClusterPages(source, graphDraws(source, associations), metadata, indices)
-  const packed = packDagSelection(collected.roots)
+  const packed = openPacked(collected.roots)
   const { device } = fakeDevice({ ...BACKEND, packed })
   const viewport: [number, number] = [32, 32]
   const backend = backendOf({
@@ -78,7 +78,7 @@ test('a failed GPU selection readback keeps the device: the cut is read again', 
   installGpuGlobals()
   const { source, metadata, indices, associations, geometry, material } = quadScene()
   const collected = collectClusterPages(source, graphDraws(source, associations), metadata, indices)
-  const packed = packDagSelection(collected.roots)
+  const packed = openPacked(collected.roots)
   const { device } = fakeDevice({ ...BACKEND, packed, failMap: true })
   const backend = backendOf({
     source,

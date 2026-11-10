@@ -4,7 +4,9 @@ import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import { linkWorldCells } from './worldRoot.ts'
-import type { DagCapacity } from '../../geometry/dag/pack/packCapacity.ts'
+import { openCapacity, type DagCapacity } from '../../geometry/dag/pack/packCapacity.ts'
+import { growing } from '../../placement/growth/growthOf.ts'
+import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import type { GpuSelection } from '../../gpu/core/selection.ts'
 import { rootsOnGpu } from '../../placement/roots/rootPasses.ts'
 import { deriveEveryRoot } from '../../placement/roots/rootMoves.ts'
@@ -18,6 +20,13 @@ import { requestBounds } from '../../geometry/dag/lists/requestSize.ts'
  * The clusters it draws are a list it writes each frame, sized by what the view asks
  * (`../../geometry/dag/visible/visibleGrowth.ts`), so nothing grows with the placements (#1232). A
  * device that cannot hold it refuses the scene by name: nothing else would draw it. `step` is prepare's, which a close or a loss stops.
+ *
+ * It keeps room past the roots for what joins the session while it runs (`openCapacity`): those
+ * roots join it in place, in the image that follows their join. The room is an advance, not a
+ * need: a device that cannot hold the cut with it opens on the roots alone. A session opened on no
+ * root draws no cut: the one made over none waits beside it (`GrowthInFlight.spare`), and the first
+ * roots that join take its room (`../../placement/growth/grownCutStart.ts`); refused, the first
+ * join makes one.
  */
 export async function prepareGpuCut(
   rt: WebgpuPagesRuntime,
@@ -25,15 +34,29 @@ export async function prepareGpuCut(
   step: <T>(name: string, work: () => Promise<T>) => Promise<T>,
 ) {
   const { selectionRoots } = rt.layout
-  if (!selectionRoots.length) return
-  const made = await step('GPU cut', () => createSessionCut(rt, gpuDevice, selectionRoots))
+  const open = (capacity?: DagCapacity) =>
+    step('GPU cut', () => createSessionCut(rt, gpuDevice, selectionRoots, capacity, true))
+  let made = await open(openCapacity(selectionRoots))
+  if (!selectionRoots.length) return void (made.cut && (growing(rt).spare = made.cut))
+  if (!made.cut) made = await open()
   if (!made.cut) throw new Error(`GPU_SELECTION_REFUSED: ${made.refused}`)
+  layOutWorlds(rt.layout, Math.max(1, selectionRoots.length, made.cut.worldCapacity))
   adoptCut(rt, made.cut)
 }
 
-/** The session's GPU cut over `roots` — at open, exactly theirs, or beside the running one for a
- *  growth in place (`../../placement/growth/webgpuGrowth.ts`), at the grown `capacity` later growths
- *  append into —, or why the device refused it, said by name. Before each of its cuts the roots'
+/** The worlds the host sends a cut laid out for `placements` placements, those held kept: a growth
+ *  into its room keeps them, one past it lays them out once more. */
+export function layOutWorlds(layout: WebgpuPagesRuntime['layout'], placements: number) {
+  const slots = placements * MATRIX_VALUES
+  if (layout.worldUpdates.length === slots) return
+  const worlds = new Float32Array(slots)
+  worlds.set(layout.worldUpdates.subarray(0, Math.min(slots, layout.worldUpdates.length)))
+  layout.worldUpdates = worlds
+}
+
+/** The session's GPU cut over `roots` — at open (`opening`), or beside the running one for a
+ *  growth in place (`../../placement/growth/webgpuGrowth.ts`) —, at the `capacity` later growths
+ *  append into, or why the device refused it, said by name. Before each of its cuts the roots'
  *  worlds, boxes and stretches are written on the GPU, and its placement tree's leaves from them
  *  (`rootsOnGpu`). */
 export async function createSessionCut(
@@ -41,13 +64,14 @@ export async function createSessionCut(
   gpuDevice: GPUDevice,
   roots: readonly ClusterRoot<PageRec>[],
   capacity?: DagCapacity,
+  opening = false,
 ) {
   let refused = 'camera cut creation failed'
   // At open, each sub-step is prepare's step too: an opening that waits names the one it waits
   // in. A growth beside a running cut prepares nothing.
-  const progress = capacity
-    ? undefined
-    : (note: string) => rt.context.preparationStep?.(`GPU cut: ${note}`)
+  const progress = opening
+    ? (note: string) => rt.context.preparationStep?.(`GPU cut: ${note}`)
+    : undefined
   progress?.('pack, at 0.0 s')
   const packStart = cpuNow()
   const packed = packDagSelection(roots, capacity)

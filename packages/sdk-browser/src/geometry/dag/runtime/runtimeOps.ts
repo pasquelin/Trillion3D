@@ -34,8 +34,10 @@ export type DagRun = ReturnType<typeof createDagDispatch> & {
   resources: DagResources
   state: DagRuntimeState
   uploadResidency: ReturnType<typeof createDagResidencyUpload>
-  /** The placement tree's follower (`../tree/treeFollow.ts`), none without a tree. */
+  /** The placement tree's follower (`../tree/treeFollow.ts`), none without a tree: made as the
+   *  tree asleep in the room wakes (`runtimeAppend.ts`), over the writer of its `leaves`. */
   tree: TreeFollower | undefined
+  leaves: TreeLeaves | undefined
   /** The placements' world boxes (`../placement/placementBoxes.ts`). */
   boxes: PlacementBoxesTracker
   /** The world cells' follower (`../worlds/worldFollow.ts`), none without a world DAG. */

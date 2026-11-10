@@ -19,6 +19,7 @@ import { cutReaders } from '../cut/cutReaders.ts'
 import { cutBytes } from '../cut/cutBuffers.ts'
 import { holdViewFilter } from '../viewFilterRegion.ts'
 import { NO_PLACEMENT_BOXES, NO_PLACEMENT_EXTENT } from '../placement/placementBoxes.ts'
+import { laidTree } from '../placement/placementTree.ts'
 
 /**
  * THE PARTS OF THE CAMERA CUT'S FACE (`GpuSelection`, `runtime.ts`): each a set of its members over
@@ -101,10 +102,10 @@ type PosesFace = Pick<
   | 'groupsMoved'
 >
 
-/** The placements' poses and tree. */
+/** The placements' poses and tree: the tree's follower read at each call, one made as the tree
+ *  asleep in the room wakes (`../tree/treeFollow.ts`, `runtimeAppend.ts`). */
 export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
-  const { tree } = run
-  const { frames } = run.resources
+  const { frames, packed } = run.resources
   return {
     keepPoses: () => live() && frames.previous.keep(),
     posesDrawn: () => frames.previous.drawn(),
@@ -115,12 +116,15 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
     },
     composedPlacement(w, composed) {
       if (!composed && live()) rewritePlacement(run, w)
-      tree?.touch(w)
+      run.tree?.touch(w)
     },
-    treeFollowed: !!tree,
-    treeParented: !!tree?.parented,
-    groupOf: (w) => tree?.groupOf(w) ?? -1,
-    groupsMoved: (groups) => tree?.groupsMoved(groups),
+    // A tree asleep in the room is followed once it wakes: its leaves' kernel asked from the first.
+    treeFollowed: !!laidTree(packed),
+    get treeParented() {
+      return run.tree?.parented ?? !!packed.parentNode
+    },
+    groupOf: (w) => run.tree?.groupOf(w) ?? -1,
+    groupsMoved: (groups) => run.tree?.groupsMoved(groups),
   }
 }
 

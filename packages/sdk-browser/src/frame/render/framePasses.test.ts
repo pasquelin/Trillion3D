@@ -30,7 +30,7 @@ import {
   VISIBILITY_SECONDARY_PASS,
 } from '../../diagnostic/time/stage/passLabels.ts'
 import type { Engine } from '../../session/engine/types.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
+import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import { backendOf, camera, quadScene } from '../backend/testScenes.fixture.ts'
 import { graphDraws } from '../../geometry/selection/drawSource.ts'
 
@@ -100,7 +100,7 @@ test('the GPU cut is one compute pass, its arguments armed inside it, before the
   const fixture = quadScene()
   const { source, metadata, indices, associations } = fixture
   const collected = collectClusterPages(source, graphDraws(source, associations), metadata, indices)
-  const gpu = fakeDevice({ ...BACKEND, packed: packDagSelection(collected.roots) })
+  const gpu = fakeDevice({ ...BACKEND, packed: openPacked(collected.roots) })
   const backend = backendOf({
     ...fixture,
     gpuDevice: gpu.device,

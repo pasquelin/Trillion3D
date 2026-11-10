@@ -1,5 +1,6 @@
 import { cutListCaps, type CutListCaps } from './lists/cutListCaps.ts'
 import type { PackedDag } from './types.ts'
+import { laidTree } from './placement/placementTree.ts'
 import { clamp, clampLowWins } from '../../../../math/src/scalar/reals.ts'
 
 /**
@@ -38,11 +39,17 @@ export function liveQueueZeroEntries(
 
 /** The entries a pass's descent array holds that no node budget bounds: queue 0's
  *  (`queueZeroEntries`), and with a placement tree each of its cells and each member a kept group
- *  deposits, once a pass at most (`shader/placementTreeWgsl.ts`). */
-export function instanceEntries(packed: Partial<Pick<PackedDag, 'worldCount' | 'placementTree'>>) {
-  const tree = packed.placementTree,
-    zero = queueZeroEntries(packed)
-  if (!tree) return zero
+ *  deposits, once a pass at most (`shader/placementTreeWgsl.ts`). A tree asleep in the room
+ *  (`PackedDag.roomTree`) is counted woken, queue 0 laid out for its top and for every placement,
+ *  each of which it seeds while the tree sleeps. */
+export function instanceEntries(
+  packed: Partial<Pick<PackedDag, 'worldCount' | 'placementTree' | 'roomTree'>>,
+) {
+  const tree = laidTree(packed)
+  if (!tree) return queueZeroEntries(packed)
+  const zero = packed.placementTree
+    ? queueZeroEntries(packed)
+    : tree.levels[0].count + Math.max(1, packed.worldCount ?? 0)
   return zero + tree.levels.reduce((cells, level) => cells + level.count, 0) + tree.capacity
 }
 
@@ -100,7 +107,9 @@ export const flagShapeWords = (shape: FlagShape) => flagSectionStart(FLAG_SECTIO
  */
 export function dagFlagShape(
   packed: Pick<PackedDag, 'pageCount'> &
-    Partial<Pick<PackedDag, 'entryCount' | 'nodeCount' | 'worldCount' | 'placementTree'>>,
+    Partial<
+      Pick<PackedDag, 'entryCount' | 'nodeCount' | 'worldCount' | 'placementTree' | 'roomTree'>
+    >,
   caps: CutListCaps = cutListCaps(),
 ): FlagShape {
   const pages = Math.max(1, packed.pageCount),

@@ -99,7 +99,8 @@ change since the last (`await world.awaitPages()` waits for pages). A `render()`
 can draw (session opening, engine part loading) steps nothing and is drawn once it can; on a world
 that draws nothing yet it opens the session, on an empty scene too. Values
 written on a node (`mesh.position.x = 100`, `mesh.visible = false`, a light's intensity, colour or
-pose) and lights added or removed show next frame, with no call. `world.setTransform(name,
+pose) and lights added or removed show next frame, with no call; a mesh added shows in the frame
+after its triangles are cut into pages, and in every frame after. `world.setTransform(name,
 matrix)` moves a node by its `object.name`, world pose brought into its parent's space. An
 asynchronous render failure stops automatic work, emits `INTERACTIVE_RENDER_FAILED` and is
 reported via `reportError`.

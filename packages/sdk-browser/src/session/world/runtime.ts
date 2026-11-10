@@ -17,7 +17,9 @@ import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import { askedFrame } from './frames/askedFrame.ts'
 import { noticeRefused } from '../../diagnostic/world/worldNotices.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { microtaskOnce } from '../../../../sdk-core/src/runtime/microtaskOnce.ts'
 import {
+  seatLanded,
   startingRuntimeState,
   worldApply,
   worldChain,
@@ -119,10 +121,14 @@ function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
  *  again while some is stale; a change made meanwhile asks the next pass; a throw ends the pass. */
 function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply: () => void) {
   const { inputs, state, contents, invalidate } = parts
-  // A mesh whose resource landed is seated at the next frame, or opens the first session.
+  // A mesh whose resource landed is seated at once where a session draws, the meshes of a burst
+  // together (`seatLanded`): its batch joins it now, and the next frame draws it. Without one, it
+  // opens the first session.
+  const seat = microtaskOnce(() => seatLanded(parts, reopens))
   const landed = () => {
     state.seatWanted = true
-    if (!state.explorer && !reopens.running) apply()
+    if (state.explorer && !reopens.running) seat.schedule()
+    else if (!reopens.running) apply()
     invalidate()
   }
   return async () => {

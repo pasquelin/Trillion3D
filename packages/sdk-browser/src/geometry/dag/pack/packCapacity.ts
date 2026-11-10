@@ -1,6 +1,13 @@
 import { grownLength } from '../../../../../math/src/sequence/resized.ts'
 import type { DagRoot } from '../types.ts'
-import { memberShift, placementTreeShape, treeNodeCount } from '../placement/placementTree.ts'
+import {
+  memberShift,
+  placementTreeShape,
+  seatMembers,
+  treeAsked,
+  treeLevelCapacity,
+  treeNodeCount,
+} from '../placement/placementTree.ts'
 import { cullingOf, emptyShared, levelSizesOf, type PackShared } from './packRoots.ts'
 import { newParents } from './packParents.ts'
 
@@ -24,6 +31,41 @@ export type DagCapacity = {
    *  it bring — each doubling of them packs the roots again, O(log) times in all. The absolute
    *  counts above add to it. */
   ahead?: boolean
+  /** An open's room (`openCapacity`): as many primitive nodes and records past the live ones,
+   *  whatever they are. */
+  past?: number
+  /** The levels laid out at least, those past the roots' empty: a root as deep as they joins in
+   *  place. None the descent reaches costs a dispatch (`../encode.ts`, `levelsDispatched`). */
+  levels?: number
+  /** The placements the session held before these roots, which the tree's rule reads
+   *  (`treeAsked`): a growth's; none at an open. */
+  held?: number
+}
+
+/** THE ROOM A SESSION'S FIRST CUT KEEPS, for what joins it while it runs — a mesh added, a terrain
+ *  chunk, the sources of a model —, appended in place and drawn in the very frame its roots join
+ *  (`appendDagRoots`, `../../../placement/growth/grownCutStart.ts`): a reserve, as the GPU scene
+ *  and the root pages keep one past what a level loads, but a fixed one, never a share of the
+ *  world — about a mebibyte of tables whatever the world holds, inert until a root names it. Pages,
+ *  and as many records and primitive nodes; queue entries for twice as many; placements up to the
+ *  most the placement tree holds at its depth (`treeLevelCapacity`), its tree laid out for them —
+ *  asleep until its rule asks it (`treeAsked`): a tree the room made or made deeper would add
+ *  levels to every descent. Past it, a cut is made beside, at a grown capacity
+ *  (`DagCapacity.ahead`). */
+const OPEN_ROOM = { pages: 4096, placements: 4096, levels: 16 }
+
+/** The capacity a session's first cut over `roots` is packed at (`OPEN_ROOM`). */
+export function openCapacity(roots: readonly DagRoot[]): DagCapacity {
+  const live = dagRootCounts(roots),
+    world = roots.reduce((count, root) => count + (root.hlod ? 1 : 0), 0),
+    members = live.worlds - world
+  return {
+    pages: live.pages + OPEN_ROOM.pages,
+    nodes: live.nodes + 2 * OPEN_ROOM.pages,
+    worlds: world + Math.min(members + OPEN_ROOM.placements, treeLevelCapacity(members)),
+    past: OPEN_ROOM.pages,
+    levels: OPEN_ROOM.levels,
+  }
 }
 
 /** The least primitive nodes and records a growth's room (`DagCapacity.ahead`) keeps past the
@@ -31,10 +73,10 @@ export type DagCapacity = {
 const AHEAD_MIN = 64
 const roomAhead = (held: number) => Math.max(grownLength(held, held + 1), held + AHEAD_MIN)
 
-/** Slots a packing keeps for `held` live ones: the room's absolute count, and its growth's room
- *  past them when `room.ahead`, whichever is larger. */
+/** Slots a packing keeps for `held` live ones: the room's absolute count, its growth's room past
+ *  them when `room.ahead`, and an open's past them (`room.past`), whichever is larger. */
 export const roomFor = (held: number, absolute: number | undefined, room?: DagCapacity) =>
-  Math.max(held, absolute ?? 0, room?.ahead ? roomAhead(held) : 0)
+  Math.max(held + (room?.past ?? 0), absolute ?? 0, room?.ahead ? roomAhead(held) : 0)
 
 /** The live counts of `roots` — pages, queue entries (a placement's node each), nodes, each
  *  primitive's once and none a packing already `holds`, `parents`, one for each distinct group above
@@ -80,9 +122,10 @@ export function dagRootCounts(roots: readonly DagRoot[]): DagCapacity {
 /**
  * What a packing of `roots` at `capacity` holds before any is written: its live counts, the
  * placement tree over every placement but the world DAG's — wherever they sit, each starting its
- * own descent —, laid out for the capacity's placements, and its levels: a member's lie below the
- * tree's. The world DAG's ranks are named (`PackedWorld.roots`), so a packing that holds it keeps
- * room as any other, its links laid out for every placement the room takes.
+ * own descent —, laid out for the capacity's placements and seated when its rule asks
+ * (`treeAsked`), and its levels: a member's lie below a seated tree's. The world DAG's ranks are
+ * named (`PackedWorld.roots`), so a packing that holds it keeps room as any other, its links laid
+ * out for every placement the room takes.
  */
 export function packPlan(roots: readonly DagRoot[], shared: PackShared, capacity?: DagCapacity) {
   const worldRoots = worldRanks(roots),
@@ -97,16 +140,28 @@ export function packPlan(roots: readonly DagRoot[], shared: PackShared, capacity
   // in the room finds its group's node and no cut is made again for the want of one.
   const parentRoom = room?.ahead && first.parents > 0 ? Math.max(0, worlds - roots.length) : 0
   const primitiveNodes = roomFor(first.nodes, room?.primitiveNodes, room) + parentRoom
-  const tree = placementTreeShape(roots, isWorld, { members, worlds }, primitiveNodes)
+  // Laid out for the room's members, the tree is seated when the placements ask it, else it sleeps
+  // in the room (`roomTree`) and adds no level until an append wakes it (`packAppend.ts`).
+  const laid = placementTreeShape({ members, worlds }, primitiveNodes),
+    asked = laid && treeAsked(room?.held ?? 0, roots.length, worldRoots.length)
+  if (asked) seatMembers(laid, roots, isWorld)
+  const tree = asked ? laid : undefined,
+    roomTree = asked ? undefined : laid
   const shift = memberShift(tree)
   const counted = shift ? countRoots(roots, shared, (w) => (isWorld.has(w) ? 0 : shift)) : first
   tree?.levels.forEach(({ count }, l) => (counted.levels[l] = (counted.levels[l] ?? 0) + count))
-  const treeNodes = treeNodeCount(tree),
+  const treeNodes = treeNodeCount(laid),
     nodes = primitiveNodes + treeNodes
   // Every placement's entry for each of its nodes — the room's included —, one at least for each
   // placement's root slot (`dagPrepare`), then the tree's.
   const entries = Math.max(first.entries, room?.nodes ?? 0, worlds) + treeNodes
-  return { ...counted, nodes, primitiveNodes, entries, tree, worldRoots, room, worlds }
+  // The levels laid out: the room's, and the roots' below the tree asleep in it, which wakes over
+  // them in place (`packWake.ts`).
+  const levelsLaid = Math.max(room?.levels ?? 0, first.levels.length + memberShift(roomTree))
+  return {
+    ...{ ...counted, nodes, primitiveNodes, entries, tree, roomTree },
+    ...{ worldRoots, room, worlds, levelsLaid },
+  }
 }
 
 /** The ranks of `roots` that place the world DAG (an `hlod`), by the row each is placed by —

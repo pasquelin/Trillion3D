@@ -97,7 +97,8 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * transparents write, the decode and the bins of the visible clusters, the transparent
  * entries' pass once a transparent table is made, the kernels
  * composing placements once a parent links placements, the roots' boxes and the tree's leaves — these
- * five once the session's cut is adopted, never queued ahead of its compiles —, the
+ * five once the session's cut is adopted or made for its first roots, never queued ahead of its
+ * compiles —, the
  * lobe code of a lobed surface (`askLobedPrograms`), the bounce's probes once a lamp, a sky light or a surface that gives light rigs them (`askBounce`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
  * refraction, display-filter and holdout pipelines (`askBlendReach`), the atmosphere's passes once the scene
  * declares one (`askAtmosphere`), the fog's volume once the scene turns it on
@@ -203,9 +204,10 @@ function askAll(rt: WebgpuPagesRuntime) {
   askGuidePass(rt, device)
   askParticles(rt, device)
   // The passes beside the cut — the decode and the bins of its clusters, the transparent entries,
-  // the composition, the roots — once it is adopted: asked before, they would queue ahead of its own
-  // compiles.
-  if (rt.run.gpuSelection) {
+  // the composition, the roots — once it is adopted, or made for the first roots an empty session
+  // takes (`GrowthInFlight.spare`): asked before, they would queue ahead of its own compiles; asked
+  // with it, the image those roots join waits on none.
+  if (rt.run.gpuSelection || rt.growth?.spare) {
     askVisibleStages(rt, device)
     askEntryCorners(rt, device)
     askComposedPlacements(rt, device)

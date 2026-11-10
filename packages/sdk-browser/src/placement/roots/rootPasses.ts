@@ -79,10 +79,12 @@ export const rootsOnGpu = (rt: WebgpuPagesRuntime): RootsOnGpu => ({
 })
 
 /** Asks the kernels the roots' passes bind at a frame's entry (`../../frame/loop/framePipelines.ts`):
- *  the root boxes pass once there is a root, the tree's leaves once its cut has a tree. */
+ *  the root boxes pass once there is a root, or a cut made for the first (`GrowthInFlight.spare`),
+ *  the tree's leaves once its cut — that one included — has a tree, or one asleep in its room: the
+ *  image whose roots wake it waits on no compile. */
 export function askRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!rt.layout.selectionRoots.length) return
+  if (!rt.layout.selectionRoots.length && !rt.growth?.spare) return
   rootBoxesKernel(device).ask()
-  const cut = rt.run.gpuSelection
+  const cut = rt.run.gpuSelection ?? rt.growth?.spare
   if (cut?.treeFollowed) leafKernel(cut.treeParented)(device).ask()
 }

@@ -29,7 +29,7 @@ const sizeOf = (plan: ReturnType<typeof packPlan>): DagCapacity => ({
 export function packDagSelection(roots: readonly DagRoot[], capacity?: DagCapacity): PackedDag {
   const shared = emptyShared()
   const plan = packPlan(roots, shared, capacity),
-    { worldRoots, tree, room } = plan
+    { worldRoots, tree, roomTree, room } = plan
   const size = sizeOf(plan)
   // The table holds the placements' own nodes; the tree's live in its own (`../tree/treeTable.ts`).
   const p = allocatePacking({ ...size, nodes: plan.primitiveNodes }, shared),
@@ -57,7 +57,7 @@ export function packDagSelection(roots: readonly DagRoot[], capacity?: DagCapaci
     rootBases: p.rootBases,
     mark: p.mark,
     drawDistance: p.drawDistance,
-    levelSizes: Uint32Array.from(plan.levels, (count) => count ?? 0),
+    levelSizes: paddedLevels(plan.levels, plan.levelsLaid),
     nodeCount: size.nodes,
     entryCount: plan.entries,
     worldCount: size.worlds,
@@ -76,6 +76,7 @@ export function packDagSelection(roots: readonly DagRoot[], capacity?: DagCapaci
     ...(p.parentNode && { parentNode: p.parentNode }),
     ...(room && { shared }),
     ...(tree && { placementTree: tree }),
+    ...(roomTree && { roomTree }),
     ...(worldRoots.length && {
       world: packWorldLinks(roots, worldRoots, plan.worlds, {
         ...{ cutLinks: p.cutLinks, cold, at: linkBase },
@@ -83,6 +84,11 @@ export function packDagSelection(roots: readonly DagRoot[], capacity?: DagCapaci
     }),
   }
 }
+
+/** Each level's node count, laid out for `laid` levels at least (`packPlan`, `levelsLaid`): the
+ *  levels past the roots' empty. */
+const paddedLevels = (levels: readonly (number | undefined)[], laid: number) =>
+  Uint32Array.from({ length: Math.max(levels.length, laid) }, (_, l) => levels[l] ?? 0)
 
 /** Every root placed in `p`, its records shared with an earlier placement's where they match. */
 function placeRoots(

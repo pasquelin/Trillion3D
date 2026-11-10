@@ -4,7 +4,7 @@ import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { createArrivalQueue } from '../../geometry/integration/arrivalQueue.ts'
 import { createFrameBudget } from '../../geometry/integration/frameBudget.ts'
 import { collectClusterPages } from '../../geometry/selection/collect.ts'
-import { packDagSelection } from '../../geometry/dag/pack/pack.ts'
+import { openPacked } from '../../geometry/dag/pack/pack.fixture.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals, transparentDraws } from '../../../../../tests/kit/fakeDevice/globals.ts'
@@ -29,7 +29,7 @@ test('paged transparent commands disappear outside the view and return with both
       fixture.metadata,
       fixture.indices,
     ).roots
-    const mock = fakeDevice({ ...BACKEND, packed: gpuCut ? packDagSelection(roots) : undefined })
+    const mock = fakeDevice({ ...BACKEND, packed: gpuCut ? openPacked(roots) : undefined })
     const backend = backendOf({
       ...fixture,
       draws: graphDraws(fixture.source, fixture.associations),

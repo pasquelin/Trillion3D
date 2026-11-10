@@ -165,11 +165,13 @@ export type GpuSelection = {
    *  (`../../placement/compose/gpuCompose.ts`): its tree group opens while it is; unlinked, the pose the
    *  host holds is written again over the one its parent composed. */
   composedPlacement(world: number, composed: boolean): void
-  /** Whether its cut follows a placement tree (`../../geometry/dag/tree/treeFollow.ts`): what the kernel writing
-   *  the tree's leaves is asked for before a frame binds it (`../../placement/roots/rootPasses.ts`). */
+  /** Whether its cut follows a placement tree (`../../geometry/dag/tree/treeFollow.ts`), or one
+   *  asleep in its room that it follows once woken: what the kernel writing the tree's leaves is
+   *  asked for before a frame binds it (`../../placement/roots/rootPasses.ts`). */
   readonly treeFollowed: boolean
   /** Whether the leaves of that tree hold the balls of the groups above instances' roots, its
-   *  packing naming some when the cut was made: which kernel of the leaves is asked for. */
+   *  packing naming some when it was seated — or now, while it sleeps: which kernel of the leaves
+   *  is asked for. */
   readonly treeParented: boolean
   /** The member group of placement `world` in the placement tree, -1 outside it: what a
    *  composition names the groups of the roots a parent moves by. */
