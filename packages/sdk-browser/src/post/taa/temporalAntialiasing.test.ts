@@ -74,9 +74,7 @@ test('each history is a colour and its validity, stored together and counted', a
       ['closest', 'r32uint', 8, 4],
       ['reprojected', 'r32uint', 8, 4],
       ['marks', 'rgba8uint', 8, 4],
-      ['flickerReprojected', 'rgba8unorm', 8, 4],
       ['rejection', 'rgba8unorm', 8, 4],
-      ['guidesReprojected', 'rgba16float', 8, 4],
       ['field', 'r32uint', 8, 4],
       // The measures before the translucency and the thin geometry's outputs, four layers of eight
       // bits (four bytes on the core's formats), since the flicker luma and the coverage are measured
@@ -84,7 +82,8 @@ test('each history is a colour and its validity, stored together and counted', a
       ['measures', 'rgba8unorm', 8, 4],
       ...[0, 1, 2, 3].map((frame) => [`shading history ${frame}`, 'rgba16float', 8, 4]),
       ['boundary', 'r32uint', 8, 4],
-      ['flicker history', 'rgba8unorm', 8, 4],
+      ['flicker history 0', 'rgba8unorm', 8, 4],
+      ['flicker history 1', 'rgba8unorm', 8, 4],
       ['thin geometry', 'rgba8uint', 8, 4],
       // The anti-aliaser's offsets, stored by its dispatch.
       ['spatial anti-aliasing', 'rgba8uint', 8, 4],
@@ -97,11 +96,10 @@ test('each history is a colour and its validity, stored together and counted', a
   assert.deepEqual(['vectors', 'closest', 'field'].map(named), [0, 1, 1])
   // The four frames of the history at 16 × 8 (a half-float colour and the validity's four bytes on
   // the core's formats), the half-size image, the resolved image (its colour), then the analysis at
-  // 8 × 4: five
+  // 8 × 4: four
   // words of targets, the scene colour (two words of half floats without the packed formats) and the
-  // LDR luma's byte, the anti-aliaser's four bytes, two layers each of the reprojected shading
-  // histories (four half floats on the core's formats) and the field, the flicker and thin geometry
-  // histories, a shading history of four half floats for
+  // LDR luma's byte, the anti-aliaser's four bytes, the field's two layers, the two flicker
+  // histories and the thin geometry history, a shading history of four half floats for
   // each of the four frames, the field's boundary, a perspective's occluder word and the word of the
   // rejection's mask the anti-aliaser reads.
   assert.equal(
@@ -109,7 +107,7 @@ test('each history is a colour and its validity, stored together and counted', a
     4 * 16 * 8 * (8 + 4) +
       4 * 2 * 8 +
       8 * 4 * 8 +
-      8 * 4 * (5 * 4 + 4 * 4 + 8 + 1 + 4 + 2 * 8 + 2 * 4 + 4 + 4 + 4 * 8 + 4 + 4 + 4),
+      8 * 4 * (4 * 4 + 4 * 4 + 8 + 1 + 4 + 2 * 4 + 2 * 4 + 4 + 4 * 8 + 4 + 4 + 4),
   )
   temporal.dispose()
 })

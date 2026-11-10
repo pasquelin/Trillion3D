@@ -41,12 +41,8 @@ import {
   FLICKER_GATES_WGSL,
 } from './rejectionShared.ts'
 import { FIELD_FORMAT, FIELD_LAYERS } from './reprojectionFieldWgsl.ts'
-import {
-  FLICKER_FORMAT,
-  GUIDE_LAYERS,
-  REPROJECT_BITS,
-  REPROJECTED_WORD_WGSL,
-} from './reprojectWgsl.ts'
+import { FLICKER_FORMAT, REPROJECT_BITS, REPROJECTED_WORD_WGSL } from './reprojectWgsl.ts'
+import { ANALYSIS_HISTORIES_WGSL } from './analysisHistoriesWgsl.ts'
 import { RESURRECTION_WGSL } from './resurrectionWgsl.ts'
 import {
   antiAliasMaskWgsl,
@@ -63,7 +59,7 @@ export const REJECT_SHADING_BINDINGS = {
   current: 1,
   translucency: 2,
   word: 3,
-  guides: 4,
+  prevGuide: 4,
   marks: 5,
   thin: 6,
   depth: 7,
@@ -75,9 +71,12 @@ export const REJECT_SHADING_BINDINGS = {
   luma: 13,
   thinHistory: 14,
   antiAliasMask: 15,
-  flicker: 16,
+  prevFlicker: 16,
   measuredLuma: 17,
   flickerOut: 18,
+  resurrectGuide: 19,
+  vectors: 20,
+  historySampler: 21,
 } as const
 
 /** The shading rejection of each render texel, what the history update reads: the low frequency
@@ -214,7 +213,10 @@ const rejectionBindingsText = (
 @group(0) @binding(${B.current}) var current:texture_2d<f32>;
 @group(0) @binding(${B.translucency}) var translucency:texture_2d<f32>;
 @group(0) @binding(${B.word}) var reprojected:texture_2d<u32>;
-@group(0) @binding(${B.guides}) var guides:texture_2d_array<f32>;
+@group(0) @binding(${B.prevGuide}) var prevGuide:texture_2d<f32>;
+@group(0) @binding(${B.resurrectGuide}) var resurrectGuide:texture_2d<f32>;
+@group(0) @binding(${B.historySampler}) var historySampler:sampler;
+@group(0) @binding(${B.vectors}) var vectors:texture_2d<u32>;
 @group(0) @binding(${B.marks}) var marks:texture_2d<u32>;
 @group(0) @binding(${B.thin}) var thin:texture_2d<f32>;
 @group(0) @binding(${B.thinHistory}) var thinHistory:texture_2d<f32>;
@@ -226,7 +228,7 @@ ${storageDeclaration(ANTI_ALIAS_MASK, maskForm, 'write', B.antiAliasMask)}
 @group(0) @binding(${B.occluders}) var<storage,read_write> occluders:array<u32>;
 @group(0) @binding(${B.sceneColor}) var<storage,read_write> sceneColorOut:array<u32>;
 ${storageDeclaration(LDR_LUMA, lumaForm, 'write', B.luma)}
-@group(0) @binding(${B.flicker}) var flicker:texture_2d<f32>;
+@group(0) @binding(${B.prevFlicker}) var prevFlicker:texture_2d<f32>;
 @group(0) @binding(${B.measuredLuma}) var measuredLuma:texture_2d<f32>;
 @group(0) @binding(${B.flickerOut}) var flickerOut:texture_storage_2d<${FLICKER_FORMAT},write>;`
 }
@@ -279,7 +281,7 @@ const entryHeadText = (
 ) => `${tileEntryText(rows, 'rejectShading', wave)}
  var pixel:array<vec2i,${rows}>;var place:array<vec2i,${rows}>;
  var inner:array<bool,${rows}>;var writes:array<bool,${rows}>;
- var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;
+ var word:array<u32,${rows}>;var composed:array<vec3f,${rows}>;var layers:array<vec4f,${rows}>;var opaque:array<vec3f,${rows}>;var back:array<vec2f,${rows}>;
  var relax:array<${F},${rows}>;`
 
 /** The store of the LDR luma `luma` of texel `g` (place `at`), in the luma's form. */
@@ -309,6 +311,7 @@ const loadText = (
   let image=textureLoad(current,c,0);let raw=image.rgb;
   let lay=${layersRead(reduced, 'c').text};
   layers[r]=lay;opaque[r]=beforeLayers(raw,lay);composed[r]=min(raw,vec3f(most));
+  back[r]=historyPlace(c);
   // The scene colour the history update reads, held below the largest scene colour and the largest
   // small float, rounded stochastically to the history's colour format; and, where the level runs the
   // spatial anti-aliaser (view.quality.y), its LDR luma, which the anti-aliaser browses: a texel of
@@ -344,7 +347,7 @@ const relaxationText = (
  *  analysis view is shown: its error and count at each texel of the tile, none else. It is given the
  *  thin geometry's relaxation only where `thinAntiFlickers`; the rejection after it takes it whole. */
 const flickerReadText = (rows: LaneRows) => ` var flick:Flicker;
- if(flickerMeasured()){flick=measureFlicker(pixel,place,writes,word,opaque,composed,layers,relax,relaxing&&thinAntiFlickers(),scale);}
+ if(flickerMeasured()){flick=measureFlicker(pixel,place,writes,word,opaque,composed,layers,back,relax,relaxing&&thinAntiFlickers(),scale);}
  let cellError=flick.error;
  // @cut flicker keep: if(f32(cellError[0])+f32(cellError[1])+f32(cellError[${Math.min(2, rows - 1)}])+f32(cellError[${Math.min(3, rows - 1)}])<-1e30){occluders[0]=2u;}`
 
@@ -357,8 +360,8 @@ const historiesText = (
  let resurrecting=RESURRECTION&&view.resurrection.x!=0.0;
  var guide:array<${V4},${rows}>;var other:array<${V4},${rows}>;var blurIn:Px;
  for(var r=0;r<${rows};r++){
-  guide[r]=${cast(V4, `textureLoad(guides,pixel[r],${GUIDE_LAYERS.previous},0)`)};
-  if(resurrecting){other[r]=${cast(V4, `textureLoad(guides,pixel[r],${GUIDE_LAYERS.resurrected},0)`)};}
+  guide[r]=${cast(V4, 'guideAt(back[r])')};
+  if(resurrecting){other[r]=${cast(V4, 'resurrectedGuideAt(pixel[r])')};}
   blurIn[r]=${cast(V4, 'select(layers[r],vec4f(composed[r],0.0),isAnimated(word[r]))')};
  }
  let blurred=blur3x3(blurIn);
@@ -509,7 +512,8 @@ const entryText = (
  *   otherwise, and the flicker history it writes. The rejection widens by the error.
  * - The input for the rejection: the scene under the translucency composed with the translucency's
  *   3×3 blur — a pixel animation taking its whole colour into that blur —; the history: the shading
- *   history reprojected (`reprojectWgsl.ts`), squared back to the measurement space. Written for
+ *   history brought to this image (`guideAt`, `analysisHistoriesWgsl.ts`), squared back to the
+ *   measurement space. Written for
  *   the later passes: the scene colour held below the largest scene colour and small float, rounded
  *   stochastically to the history's colour format `colorFormat` into a buffer of its words
  *   (`sceneColorWgsl`), which the history update reads; where the level runs the spatial
@@ -586,6 +590,7 @@ export const rejectShadingShader = (
       antiAliasMaskWgsl(maskForm, 'write'),
       REPROJECTED_WORD_WGSL,
       RESURRECTION_WGSL,
+      ANALYSIS_HISTORIES_WGSL,
       TRANSLUCENCY_WGSL,
       layersRead(reduced, '').uses,
       measureWgsl(rows, p, wave),

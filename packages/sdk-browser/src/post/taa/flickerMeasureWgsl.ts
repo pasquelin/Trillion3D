@@ -42,7 +42,7 @@ const inputsText = (rows: LaneRows, t: RejectionTypes) => {
   let inputLuma=measured*measured;
   let change=dot(abs(linearToMeasure(scene)-linearToMeasure(composed[r]*scale)),vec3f(${wgslF32(1 / LUMA_TO_CHANNEL)}));
   modification[r]=${cast(F, `max(max(max(0.0,abs(inputLuma-measureLuma(scene))-${wgslF32(LUMA_STEP_ERROR)}),change),1.0-layers[r].a)`)};
-  prev[r]=${cast(V4, 'textureLoad(flicker,c,0)')};
+  prev[r]=${cast(V4, 'flickerAt(back[r],c)')};
   still[r]=${cast(F, '1.0-f32(textureLoad(marks,c,0).b)/255.0')};
   lumas[r]=${V2}(${cast(F, 'inputLuma')},prev[r].x*prev[r].x);
  }
@@ -152,7 +152,8 @@ const replayText = (rows: LaneRows, { F, V2, V4, rcp, cast }: RejectionTypes) =>
  * rejection's flicker error is none. The flicker luma measured on the scene before the translucency, in
  * eight bits (`measureFlickerLumaShader`, `flickerLumaWgsl.ts`), how far the translucency and the
  * rounding modified it — against the scene the composed image held before its layers
- * (`beforeLayers`) —, and the reprojected flicker history; the rejection's heuristic on that one
+ * (`beforeLayers`) —, and the flicker history at the place the texel's surface had in the last
+ * image (`flickerAt`, `back`, `analysisHistoriesWgsl.ts`); the rejection's heuristic on that one
  * channel — the input and the history each held onto the other, blurred, the box — relaxed toward
  * the history by the thin geometry's weight —, the clamp error (in the responsive mode widened by the blur of the lesser total
  * variation of the input's change and of the input), the energy past it against the delta,
@@ -188,7 +189,7 @@ export const flickerMeasureWgsl = (
       DISPLAY_STEP_ERROR_WGSL,
     ],
     `struct Flicker{error:array<${F},${rows}>,count:array<${F},${rows}>}
-fn measureFlicker(pixel:array<vec2i,${rows}>,place:array<vec2i,${rows}>,writes:array<bool,${rows}>,word:array<u32,${rows}>,opaque:array<vec3f,${rows}>,composed:array<vec3f,${rows}>,layers:array<vec4f,${rows}>,relax:array<${F},${rows}>,relaxing:bool,scale:f32)->Flicker{
+fn measureFlicker(pixel:array<vec2i,${rows}>,place:array<vec2i,${rows}>,writes:array<bool,${rows}>,word:array<u32,${rows}>,opaque:array<vec3f,${rows}>,composed:array<vec3f,${rows}>,layers:array<vec4f,${rows}>,back:array<vec2f,${rows}>,relax:array<${F},${rows}>,relaxing:bool,scale:f32)->Flicker{
 ${[inputsText(rows, t), boxText(rows, t), replayText(rows, t)].join('\n')}`,
   )
 }

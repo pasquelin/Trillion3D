@@ -25,23 +25,20 @@ import type { HistoryFormats } from './historyShape.ts'
 const OCCLUDER_BYTES = 4
 
 /** The render-resolution targets of one image, each named by what it holds between which passes:
- *  the closest depth, the reprojection word, the velocity marks, the flicker history reprojected
- *  and the rejection the history update reads. The vectors the reprojection starts from are the
- *  velocity stage's (`../velocity.ts`), which the motion blur reads after the pass: none is kept
- *  here. */
+ *  the closest depth, the reprojection word, the velocity marks and the rejection the history
+ *  update reads. The vectors the reprojection starts from are the velocity stage's
+ *  (`../velocity.ts`), which the motion blur reads after the pass: none is kept here. */
 const TRANSIENT_FORMATS = {
   closest: CLOSEST_FORMAT,
   reprojected: REPROJECTED_FORMAT,
   marks: MARKS_FORMAT,
-  flickerReprojected: FLICKER_FORMAT,
   rejection: REJECTION_FORMAT,
 } as const
-/** The textures of layers (`GUIDE_LAYERS` of `reprojectWgsl.ts`, `FIELD_LAYERS`), each written by one
- *  pass through one binding: the shading histories reprojected — the last image's frame's, and the
- *  resurrected frame's where the history keeps frames to resurrect from —; the reprojection field
- *  — the hole-filled vector, and the jacobian where the history reprojects by the field. */
-const guideLayersOf = (sequence: FrameSequence) => (sequence.storage > 1 ? 2 : 1)
+/** The layers of the reprojection field (`FIELD_LAYERS`): the hole-filled vector, and the jacobian
+ *  where the history reprojects by the field. */
 const fieldLayersOf = (field: boolean) => (field ? 2 : 1)
+/** The flicker histories: two taking turns, one read while the other is written (`flickerSlots`). */
+const FLICKER_SLOTS = 2
 /** The scene colour the shading rejection writes as a buffer in the history's colour format
  *  (`SCENE_COLOR_WORDS`), which the history update reads. */
 const SCENE_COLOR_BYTES = 4 * SCENE_COLOR_WORDS
@@ -55,10 +52,9 @@ const bytesOf = (formats: Record<string, GPUTextureFormat>) =>
  *  reprojects by the field when `field`, masks the anti-aliaser when `antiAliased` (the mask and the
  *  LDR luma it browses are made then alone), and whose anti-aliaser's target and shading histories
  *  are of `formats` (`HistoryFormats`): its scene colour buffer, its
- *  targets, the anti-aliaser's, the layers of the reprojected shading histories and of the field,
- *  the flicker and thin geometry histories, a shading history for each frame, the field's
- *  boundary where it reprojects by it, and a perspective's occluder word — an orthographic view adds
- *  one word more. */
+ *  targets, the anti-aliaser's, the layers of the field, the two flicker histories and the thin
+ *  geometry history, a shading history for each frame, the field's boundary where it reprojects by
+ *  it, and a perspective's occluder word — an orthographic view adds one word more. */
 export const analysisBytesPerPixel = (
   sequence: FrameSequence,
   field: boolean,
@@ -70,9 +66,8 @@ export const analysisBytesPerPixel = (
   SCENE_COLOR_BYTES +
   texelBytesOf(antiAlias) +
   (antiAliased ? ANTI_ALIAS_MASK.texelBytes[mask] + LDR_LUMA.texelBytes[luma] : 0) +
-  guideLayersOf(sequence) * texelBytesOf(guide) +
   fieldLayersOf(field) * texelBytesOf(FIELD_FORMAT) +
-  texelBytesOf(FLICKER_FORMAT) +
+  FLICKER_SLOTS * texelBytesOf(FLICKER_FORMAT) +
   texelBytesOf(THIN_GEOMETRY_FORMAT) +
   slotsOf(sequence) * texelBytesOf(guide) +
   (field ? texelBytesOf(BOUNDARY_FORMAT) : 0) +
@@ -110,9 +105,6 @@ export interface AnalysisShape {
 
 /** The analysis's targets at one size: the views its passes name, and the occluder words. */
 export type AnalysisTargetViews = Record<keyof typeof TRANSIENT_FORMATS, GPUTextureView> & {
-  /** The reprojected shading histories, all their layers: the reprojection writes them, the
-   *  shading rejection reads them. */
-  guidesReprojected: GPUTextureView
   /** The reprojection field, all its layers (the shading rejection writes the resurrected pixels'),
    *  then its vector's layer alone (the reprojection writes it, the history update reads it), its
    *  jacobian's (the nearest velocity writes it; a stand-in where the history reprojects by no
@@ -121,8 +113,9 @@ export type AnalysisTargetViews = Record<keyof typeof TRANSIENT_FORMATS, GPUText
   vectors: GPUTextureView
   jacobian: GPUTextureView
   boundary: GPUTextureView
-  /** The flicker history: the shading rejection writes it, the next image's reprojection reads it. */
-  flicker: GPUTextureView
+  /** The flicker histories, taking turns: the shading rejection reads the one the last image wrote
+   *  and writes the other. */
+  flickers: GPUTextureView[]
   /** The scene colour (`sceneColorWgsl`) of each render texel. */
   sceneColor: GPUBuffer
   /** The LDR luma as the groups bind it: an `r8unorm` texture, or a buffer of packed bytes
@@ -247,11 +240,6 @@ function makeViews(
   shape: AnalysisShape,
 ): AnalysisTargetViews {
   const transient = pool.named(TRANSIENT_FORMATS)
-  const guidesReprojected = pool.layered(
-    'Trillion3D TAA guidesReprojected',
-    shape.formats.guide,
-    guideLayersOf(shape.sequence),
-  )
   const field = pool.layered('Trillion3D TAA field', FIELD_FORMAT, fieldLayersOf(shape.field))
   const measure = pool.layered(
     'Trillion3D TAA measures',
@@ -263,7 +251,6 @@ function makeViews(
   )
   return {
     ...transient,
-    guidesReprojected: guidesReprojected.all,
     field: field.all,
     vectors: field.layer(FIELD_LAYERS.vector),
     jacobian: shape.field
@@ -272,7 +259,9 @@ function makeViews(
     boundary: shape.field
       ? pool.target('Trillion3D TAA boundary', BOUNDARY_FORMAT)
       : pool.standIn('Trillion3D TAA boundary none', BOUNDARY_FORMAT),
-    flicker: pool.target('Trillion3D TAA flicker history', FLICKER_FORMAT),
+    flickers: Array.from({ length: FLICKER_SLOTS }, (_, slot) =>
+      pool.target(`Trillion3D TAA flicker history ${slot}`, FLICKER_FORMAT),
+    ),
     sceneColor: pool.buffer(
       'Trillion3D TAA scene colour',
       pool.size.width * pool.size.height * SCENE_COLOR_WORDS,

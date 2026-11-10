@@ -122,16 +122,12 @@ test('the reprojection dilates the stage’s vectors by the closest surface its 
   // The texel (5, 5) took the neighbour at the offset its marks' first nibble codes.
   const code = (x: number, y: number) => x + 1 + (y + 1) * 4
   const run = (offset: Vec, word: number) =>
-    shaderRun<{ dilatedVector: (texel: Vec) => Vec }>(
-      reprojectShader('rgba8unorm'),
-      ['dilatedVector'],
-      {
-        view: movedView(),
-        marks: { load: () => [0, 0, 0, code(offset[0], offset[1])] },
-        vectors: { load: (at: Vec) => [at[0] === 6 ? word : encodeOwnVector([-0.1, 0], false)] },
-        depth: { load: () => 0.5 },
-      },
-    ).dilatedVector([5, 5])
+    shaderRun<{ dilatedVector: (texel: Vec) => Vec }>(reprojectShader(), ['dilatedVector'], {
+      view: movedView(),
+      marks: { load: () => [0, 0, 0, code(offset[0], offset[1])] },
+      vectors: { load: (at: Vec) => [at[0] === 6 ? word : encodeOwnVector([-0.1, 0], false)] },
+      depth: { load: () => 0.5 },
+    }).dilatedVector([5, 5])
   // A neighbour that moves by itself lends its own vector; one that does not, the camera's motion at
   // the texel with its depth; none taken, the texel's own word.
   close(run([1, 0], encodeOwnVector([0.3, 0.2], true)), [0.3, 0.2])

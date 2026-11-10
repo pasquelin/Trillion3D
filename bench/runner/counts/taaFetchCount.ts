@@ -1,9 +1,10 @@
 // The texels the temporal pass fetches for one display pixel of a still image whose history every
 // pixel keeps, on flat surfaces with no pixel animation: each pass's fetches as its shipped WGSL
 // issues them (`packages/sdk-browser/src/post/taa/`), per render texel for the analysis — the nearest
-// velocity, the reprojection (the resurrected frame's guide in it where the level resurrects), the
+// velocity, the reprojection, the
 // thin geometry detection where the setting asks for it (`temporalThinGeometry`, off by default),
-// the shading rejection, with the flicker measure its first stage where the level runs one, the
+// the shading rejection, which brings its histories to the image, with the flicker measure its first
+// stage where the level runs one, the
 // spatial anti-aliaser —
 // per history pixel for the history update, and per display pixel for the resolve that brings a
 // history larger than the display down. The resurrected pixels' field is written only where a pixel
@@ -56,14 +57,13 @@ export const TAA_PASS_FETCHES = {
   velocity: { perTexel: 9 + 1 + 1 + 1, field: 9, sites: 7 },
   // The marks, the closest word, its dilated vector (`dilatedVector`: its offset's code in the marks
   // and the vector it names; the closest surface's depth only where that vector is the camera's
-  // alone), the shading history's five Catmull-Rom taps (`bicubicRead`'s site besides), the flicker
-  // history, the thin geometry coverage; the 3×3 dilated vectors of the reprojection edge only where
-  // the texel's velocity is offset (none on a flat surface). Its text also holds the resurrected
-  // frame's guide (`guide`).
-  reproject: { perTexel: 1 + 1 + 2 + 5 + 1 + 1, sites: 11 },
-  // Where the level resurrects, in the reprojection: the marks, the depth the closest offset names,
-  // and a bilinear read of the frame's shading history.
-  guide: { perTexel: 3 },
+  // alone), the thin geometry coverage; the 3×3 dilated vectors of the reprojection edge only where
+  // the texel's velocity is offset (none on a flat surface). Its text also holds the closest
+  // surface's depth the resurrection reads (`guide`).
+  reproject: { perTexel: 1 + 1 + 2 + 1, sites: 7 },
+  // Where the level resurrects, in the reprojection: the marks and the depth the closest offset
+  // names, whether the point lies off the frame's screen.
+  guide: { perTexel: 2 },
   // Before the translucency: the flicker luma, the colour a texel, where the flicker measure or the
   // detection runs; the material's coverage, the identifier, where the detection runs (its page a
   // storage read, no fetch).
@@ -85,20 +85,23 @@ export const TAA_PASS_FETCHES = {
   // Its weight relaxation, a texel: the detection's word, the colour and the translucency the image
   // was composed with (the translucency's share of the colour's luma).
   relaxation: { perTexel: 3, sites: 3 },
-  // The shading rejection, a texel of its tile: the reprojection word, the colour, the translucency
-  // and the reprojected shading history; the thin geometry mask, read once for the flicker measure's
-  // relaxation and the rejection's, where the detection runs; the resurrected frame's shading
-  // history where the level resurrects; the flicker measure, its first stage where the level runs
-  // one, the flicker luma measured before the translucency, the reprojected flicker history and the
-  // marks (it takes the word, the colour and the translucency from the rejection's own loads, and
-  // passes its error and count in registers). Its text also holds the resurrected pixels' field (the
-  // marks and the depth) and the analysis views' reads.
+  // The shading rejection, a texel of its tile: the reprojection word, the colour, the translucency,
+  // the texel's dilated vector (its offset's code in the marks and the vector it names) and the last
+  // image's shading history at the point it names, five Catmull-Rom taps (`bicubicRead`'s site
+  // besides); the thin geometry mask, read once for the flicker measure's relaxation and the
+  // rejection's, where the detection runs; where the level resurrects, the resurrected frame's
+  // shading history at the point the closest surface falls at there (the marks and the depth of that
+  // surface, a bilinear read); the flicker measure, its first stage where the level runs one, the
+  // flicker luma measured before the translucency, the flicker history at the point and the marks
+  // (it takes the word, the colour and the translucency from the rejection's own loads, and passes
+  // its error and count in registers). Its text also holds the resurrected pixels' field (the marks
+  // and the depth) and the analysis views' reads.
   reject: {
-    perTexel: perRejectTexel(4),
+    perTexel: perRejectTexel(3 + 2 + 5),
     flicker: perRejectTexel(3),
     thin: perRejectTexel(1),
-    resurrection: perRejectTexel(1),
-    sites: 12 + 3,
+    resurrection: perRejectTexel(3),
+    sites: 18,
   },
   // The rejection's bits; where they ask for it — a rejected or disoccluded edge, none in a still,
   // kept image — its 3×3 lumas and the samples a level browses, words of the LDR luma's buffer

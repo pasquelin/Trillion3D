@@ -74,9 +74,9 @@ export const fusedVelocityFits = (limits: GPUSupportedLimits, variant: BlurVaria
 /** The layouts of the analysis's first two passes: the nearest velocity, which reads the frame's
  *  surfaces and the velocity stage's vectors and writes the closest depth, the marks, the occluders
  *  and the reprojection field's words, and the reprojection, which reads the velocity stage's
- *  vectors, the depth, the marks and the histories — the frame's a pixel may be resurrected from
- *  among them — and writes the reprojected shading histories' layers. */
-function texelLayouts(layoutOf: LayoutOf, guide: GPUTextureFormat) {
+ *  vectors, the depth, the marks, the occluders and the thin geometry's coverage history and writes
+ *  the reprojection's word and the field's vector. */
+function texelLayouts(layoutOf: LayoutOf) {
   return {
     velocity: layoutOf(velocityEntries()),
     reproject: layoutOf([
@@ -85,16 +85,10 @@ function texelLayouts(layoutOf: LayoutOf, guide: GPUTextureFormat) {
       computeTextureEntry(REPROJECT_BINDINGS.closest, 'uint'),
       computeTextureEntry(REPROJECT_BINDINGS.vectors, 'uint'),
       readOnly(REPROJECT_BINDINGS.occluders),
-      computeTextureEntry(REPROJECT_BINDINGS.prevShading, 'float'),
-      computeSamplerEntry(REPROJECT_BINDINGS.historySampler, 'filtering'),
-      computeTextureEntry(REPROJECT_BINDINGS.prevFlicker, 'float'),
-      computeStorageTextureEntry(REPROJECT_BINDINGS.shading, guide, 'write-only', '2d-array'),
-      computeStorageTextureEntry(REPROJECT_BINDINGS.flicker, FLICKER_FORMAT),
       computeStorageTextureEntry(REPROJECT_BINDINGS.word, REPROJECTED_FORMAT),
       computeStorageTextureEntry(REPROJECT_BINDINGS.field, FIELD_FORMAT, 'write-only', '2d-array'),
       computeTextureEntry(REPROJECT_BINDINGS.prevThin, 'float'),
       computeTextureEntry(REPROJECT_BINDINGS.depth, 'depth'),
-      computeTextureEntry(REPROJECT_BINDINGS.resurrectGuide, 'float'),
     ]),
   }
 }
@@ -142,8 +136,9 @@ const measureLayouts = (layoutOf: LayoutOf, measure: GPUTextureFormat) => ({
 })
 
 /** The entries of the shading rejection's layout: the image, the translucency, the reprojection word,
- *  the reprojected shading histories' layers, the marks, the thin geometry mask and the depth it
- *  reads, with the reprojected flicker history and the flicker luma the flicker measure reads; the
+ *  the marks, the velocity stage's vectors, the thin geometry mask and the depth it reads, the last
+ *  image's shading history and the resurrected frame's, which it brings to this image through the
+ *  bilinear sampler, with the flicker history and the flicker luma the flicker measure reads; the
  *  shading history, the flicker history, the rejection and the reprojection field's layers, the
  *  anti-aliaser's mask and its LDR luma it writes — four storage textures, and up to six where the
  *  device grants them, the mask taking priority for the fifth (`rejectionStorageForms`), each a
@@ -157,7 +152,10 @@ const rejectShadingEntries = (
   computeTextureEntry(REJECT_SHADING_BINDINGS.current, 'unfilterable-float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.translucency, 'float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.word, 'uint'),
-  computeTextureEntry(REJECT_SHADING_BINDINGS.guides, 'float', '2d-array'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.prevGuide, 'float'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.resurrectGuide, 'float'),
+  computeSamplerEntry(REJECT_SHADING_BINDINGS.historySampler, 'filtering'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.vectors, 'uint'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.marks, 'uint'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.thin, 'float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.thinHistory, 'float'),
@@ -169,7 +167,7 @@ const rejectShadingEntries = (
   computeBufferEntry(REJECT_SHADING_BINDINGS.sceneColor, 'storage', GPUShaderStage.COMPUTE),
   storageEntry(LDR_LUMA, luma, 'write', REJECT_SHADING_BINDINGS.luma),
   storageEntry(ANTI_ALIAS_MASK, mask, 'write', REJECT_SHADING_BINDINGS.antiAliasMask),
-  computeTextureEntry(REJECT_SHADING_BINDINGS.flicker, 'float'),
+  computeTextureEntry(REJECT_SHADING_BINDINGS.prevFlicker, 'float'),
   computeTextureEntry(REJECT_SHADING_BINDINGS.measuredLuma, 'float'),
   computeStorageTextureEntry(REJECT_SHADING_BINDINGS.flickerOut, FLICKER_FORMAT),
 ]
@@ -206,7 +204,7 @@ export function createAnalysisLayouts(
   const layoutOf: LayoutOf = (entries) => device.createBindGroupLayout({ entries })
   const fused = new Map<string, GPUBindGroupLayout>()
   return {
-    ...texelLayouts(layoutOf, guide),
+    ...texelLayouts(layoutOf),
     fusedVelocity(variant: BlurVariant) {
       const key = `${variant.directions} ${variant.flat}`
       let layout = fused.get(key)
