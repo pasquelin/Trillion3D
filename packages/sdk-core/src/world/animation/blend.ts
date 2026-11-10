@@ -29,18 +29,21 @@ type Held = Record<string, number> & {
 export class Blend {
   /** The object the property belongs to. */ private readonly owner: Record<string, unknown>
   /** The property's field on `owner`. */ private readonly field: string
-  /** Whether the values are rotations, blended on the unit sphere. */
-  private readonly rotation: boolean
-  /** The value the property held when an action first bound it. */
-  private readonly rest: Float64Array
-  /** This frame's sum of weighted samples. */ private readonly sum: Float64Array
-  /** This frame's sum of weights. */ private weight = 0
+  /** @internal Whether the values are rotations, blended on the unit sphere. */
+  readonly rotation: boolean
+  /** @internal The value the property held when an action first bound it. */
+  readonly rest: Float64Array
+  /** @internal This frame's sum of weighted samples. */ readonly sum: Float64Array
+  /** @internal This frame's sum of weights. */ weight = 0
   /** This frame's additive part: a sum of weighted differences, or a product of partial turns. */
   private readonly added: Float64Array
   /** Whether an additive action touched it this frame. */ private adds = false
-  /** Whether `sum` holds this frame's first sample yet: until then it reads as zeros. */
-  private filled = false
-  /** Whether `sum` holds exactly one sample. */ private single = false
+  /** @internal Whether `sum` holds this frame's first sample yet: until then it reads as zeros. */
+  filled = false
+  /** @internal Whether `sum` holds exactly one sample. */ single = false
+  /** @internal The sums of a layer over the base this frame (`mixerRich.ts`'s `Over`), made by
+   *  the first such layer to touch it; typed loosely, the record kept off this module. */
+  _over: object | null = null
   /** The update of its `Blends` that last touched it. */ touchedAt = 0
   /** Whether the property is a node's position, quaternion or scale of the right width: the value
    *  the mixer sets straight from its samples, without this blend's sums (`mixer.ts`). */
@@ -152,8 +155,10 @@ export class Blends {
   private readonly byOwner = new Map<object, Map<string, Blend>>()
   /** Each track target's blend, found once. */
   private readonly byTarget = new Map<Target, Blend>()
-  /** The blends this update's actions touched, in the order they were first touched. */
+  /** The blends this update's actions touched, in the order they were first touched: the first
+   *  `count` entries, the array kept whole between updates so that no update grows it again. */
   private readonly touched: Blend[] = []
+  private count = 0
   /** This update's number: a blend whose `touchedAt` differs has not been touched yet. */
   private update = 1
   /** The blend of what `target` writes, made on first use with the value it holds as its rest;
@@ -169,11 +174,11 @@ export class Blends {
     this.byTarget.set(target, blend)
     return blend
   }
-  /** The blend, emptied if this update had not touched it yet. */
-  private touch(blend: Blend) {
+  /** @internal The blend, emptied if this update had not touched it yet. */
+  touch(blend: Blend) {
     if (blend.touchedAt !== this.update) {
       blend.touchedAt = this.update
-      this.touched.push(blend)
+      this.touched[this.count++] = blend
       blend.clear()
     }
     return blend
@@ -188,8 +193,8 @@ export class Blends {
   }
   /** Writes every blend touched this update, then forgets them. */ write() {
     const touched = this.touched
-    for (let i = 0; i < touched.length; i++) touched[i].write()
-    touched.length = 0
+    for (let i = 0; i < this.count; i++) touched[i].write()
+    this.count = 0
     this.update++
   }
 }

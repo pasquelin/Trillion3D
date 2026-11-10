@@ -1,5 +1,5 @@
 import type { Object3D } from '../object/object3d.ts'
-import type { Clip, Track, TrackKind } from './clip.ts'
+import type { Clip, ClipMoment, Track, TrackKind } from './clip.ts'
 import { Mixer } from './mixer.ts'
 import { Skeleton } from './skeleton.ts'
 import { solveTwoBoneIK } from './ik.ts'
@@ -14,14 +14,26 @@ const track =
     values: new Float32Array(values),
   })
 
+/** A clip's named instants (`animation.clip`): what its actions tell, what its blends line up on. */
+export interface ClipMoments {
+  /** Its events (`Clip.events`). */ events?: readonly ClipMoment[]
+  /** Its sync markers (`Clip.markers`). */ markers?: readonly ClipMoment[]
+}
+
 /** The `animation` family: clips of keyed tracks, played by a mixer on a node and its children. */
 export const animation = {
   /** A player of clips for a node and its children.
    *  @param root - The node whose children the clips move. */
   createMixer: (root: Object3D) => new Mixer(root),
-  /** A named animation made of tracks.
-   *  @param name - Its name. @param duration - How long it lasts, in s. @param tracks - What moves. */
-  clip: (name: string, duration: number, tracks: Track[]): Clip => ({ name, duration, tracks }),
+  /** A named animation made of tracks, with its events and sync markers, each list by time.
+   *  @param name - Its name. @param duration - How long it lasts, in s. @param tracks - What moves.
+   *  @param moments - Its events (`Action.onEvent`) and its sync markers (`animation.graph`). */
+  clip: (name: string, duration: number, tracks: Track[], moments?: ClipMoments): Clip => ({
+    name,
+    duration,
+    tracks,
+    ...moments,
+  }),
   /** A track of plain numbers.
    *  @param path - `node.field` it animates. @param times - Key times, in s. @param values - Values. */
   track: track('number'),

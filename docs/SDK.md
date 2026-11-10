@@ -81,6 +81,9 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Sequencer and cine camera
 [sdk/sequencer.md](sdk/sequencer.md): curves with keyed tangents, property, step, event, audio, animation and camera cut tracks, the player, the cine camera
 
+## Animation graph, fades, montages and root motion
+[sdk/animation-graph.md](sdk/animation-graph.md): The graph
+
 ## Sampled lighting: guide filter
 [sdk/sampled-lighting-guide-filter.md](sdk/sampled-lighting-guide-filter.md)
 

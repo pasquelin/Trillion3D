@@ -1,0 +1,147 @@
+// AN ANIMATION GRAPH: a state machine of clips and blend spaces driving a mixer's actions — Unreal's
+// animation blueprint's state machine, whose pose the mixer blends. Each update, ahead of the
+// mixer's (`MixerDriver`), the graph reads its parameters, takes the ways whose rules hold, moves
+// its fades, then gives each state that counts its weight and moves its clips; the mixer then
+// samples and blends them as any actions, by their layer and bones, with their root motion. Its
+// code is a family of its own, fetched by the first `animation.graph`: a page with no graph loads
+// none of it, and a mixer with no graph runs as it always did.
+import type { Action, Mixer } from '../mixer.ts'
+import { driveMixer, installRich, type MixerDriver } from '../mixerRich.ts'
+import { GraphParameters } from './graphParameters.ts'
+import { StateRun } from './graphStates.ts'
+import { Machine, wayOf } from './graphMachine.ts'
+import type { AnimationGraph, GraphDefinition } from './graphTypes.ts'
+
+/** A state machine of clips and blend spaces playing on a mixer (`animation.graph`): the page's
+ *  `AnimationGraph`, kept off the API so the class stays in its family's chunk. */
+class Graph implements AnimationGraph, MixerDriver {
+  /** The mixer it plays its clips on. */ readonly mixer: Mixer
+  /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state. */
+  onEvent: ((name: string, state: string) => void) | null = null
+  /** Told each state entered, with the state left. */
+  onEnter: ((state: string, from: string) => void) | null = null
+  readonly #parameters: GraphParameters
+  readonly #states: StateRun[]
+  readonly #ranks = new Map<string, number>()
+  readonly #machine: Machine
+  /** Each state's listener of its leader's events, made once. */
+  readonly #tells: ((name: string, action: Action) => void)[]
+  /** Hears each state the machine enters: the state entered, in its sync group, and told. */
+  readonly #enter = (to: number, from: number) => {
+    const state = this.#states[to]
+    if (state.weight <= 0 || !state.active) state.enter(this.#groupOf(state))
+    this.onEnter?.(state.name, this.#states[from].name)
+  }
+  #disposed = false
+  #weight = 1
+  constructor(mixer: Mixer, definition: GraphDefinition) {
+    installRich()
+    this.mixer = mixer
+    this.#parameters = new GraphParameters(definition)
+    const names = Object.keys(definition.states)
+    if (!names.length) throw new RangeError('A graph holds at least one state.')
+    names.forEach((name, rank) => this.#ranks.set(name, rank))
+    const instance = {}
+    this.#states = names.map(
+      (name) =>
+        new StateRun(name, definition.states[name], mixer, definition, this.#parameters, instance),
+    )
+    this.#tells = this.#states.map((state) => (name: string) => this.onEvent?.(name, state.name))
+    const ways = (definition.transitions ?? []).map((way) =>
+      wayOf(way, this.#ranks, this.#parameters),
+    )
+    this.#machine = new Machine(names.length, ways, this.#rankOf(definition.initial ?? names[0]))
+    this.#states[this.#machine.current].enter(null)
+    driveMixer(mixer, this, true)
+  }
+  /** How much the whole graph counts, 0 to 1: its states' weights taken by it. A write asks its
+   *  mixer a frame. */
+  get weight() {
+    return this.#weight
+  }
+  set weight(weight: number) {
+    this.#weight = weight
+    this.mixer._wake()
+  }
+  /** The state it plays: the last one entered. */
+  get state() {
+    return this.#states[this.#machine.current].name
+  }
+  /** The value of the parameter `name`, a boolean as one (`RangeError` for one it lacks). */
+  get(name: string) {
+    return this.#parameters.valueAt(this.#parameters.rankOf(name, 'get'))
+  }
+  /** Sets the parameter `name`, read by the next update (`RangeError` for one it lacks). */
+  set(name: string, value: number | boolean) {
+    this.#parameters.store(this.#parameters.rankOf(name, 'set'), value)
+    this.mixer._wake()
+    return this
+  }
+  /** How much the state `name` counts now, 0 to 1. */
+  stateWeight(name: string) {
+    return this.#machine.weightOf(this.#rankOf(name))
+  }
+  /** Goes to the state `name` whatever the ways say, fading over `seconds` — a script's forced
+   *  state; the machine's ways lead on from it. */
+  setState(name: string, seconds = 0) {
+    this.#machine.take(this.#rankOf(name), seconds, true, this.#enter)
+    this.mixer._wake()
+    return this
+  }
+  /** Stops its clips and lets go of its mixer; its states play no more. */
+  dispose() {
+    if (this.#disposed) return
+    this.#disposed = true
+    for (const state of this.#states) {
+      state.leave()
+      for (const { action } of state.players) action.stop()
+    }
+    driveMixer(this.mixer, this, false)
+  }
+  #rankOf(name: string) {
+    const rank = this.#ranks.get(name)
+    if (rank === undefined) throw new RangeError(`The graph has no state '${name}'.`)
+    return rank
+  }
+  /** The state of `state`'s sync group that counts most, other than it; `null`, none. */
+  #groupOf(state: StateRun) {
+    if (state.syncGroup === null) return null
+    let best: StateRun | null = null
+    for (const other of this.#states)
+      if (
+        other !== state &&
+        other.syncGroup === state.syncGroup &&
+        other.weight > (best?.weight ?? 0)
+      )
+        best = other
+    return best
+  }
+  /** @internal One update of `seconds`, ahead of the mixer's: parameters read, ways taken, fades
+   *  moved, each state that counts weighed and moved, each that no longer counts let go. Whether a
+   *  way was taken, a fade runs or a clock moved: a graph standing on a held pose asks no frame,
+   *  and a body that moves, or a parameter set, brings the next. */
+  _drive(seconds: number) {
+    const parameters = this.#parameters,
+      states = this.#states,
+      machine = this.#machine
+    parameters.read(this.mixer.root)
+    let moved = machine.step(states, parameters, this.#enter)
+    machine.advance(seconds)
+    moved ||= machine.fading
+    machine.weighAll(states, this.#weight)
+    for (let rank = 0; rank < states.length; rank++) {
+      const state = states[rank]
+      if (state.weight > 0) {
+        if (!state.active) state.enter(this.#groupOf(state))
+        moved = state.update(seconds, parameters, this.onEvent ? this.#tells[rank] : null) || moved
+      } else if (state.active) state.leave()
+    }
+    return moved
+  }
+}
+
+/** A graph of `definition` playing on `mixer`: what `animation.graph` answers once its family
+ *  arrived. Its states, ways and parameters are checked here, each refusal naming what it read. */
+export function createGraph(mixer: Mixer, definition: GraphDefinition): AnimationGraph {
+  return new Graph(mixer, definition)
+}
