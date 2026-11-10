@@ -22,8 +22,13 @@ type Player = {
   /** The names of its sync markers. */ readonly markers: ReadonlySet<string>
 }
 
-/** Every marker name counts: a state entered lines up on all its group's leader's. */
-const all = () => true
+/** The marker names a state entered lines up on, as a follower of a blend does (`shared`): those its
+ *  group's leading clip and the clip entering both hold — set before each read, so nothing is made. */
+const entering: { lead: ReadonlySet<string>; player: ReadonlySet<string> } = {
+  lead: new Set(),
+  player: new Set(),
+}
+const heldByBoth = (name: string) => entering.lead.has(name) && entering.player.has(name)
 
 /** The fraction of a lap `time` stands at in a clip of `length`. */
 const lapFraction = (time: number, length: number) => time / length
@@ -117,8 +122,12 @@ export class StateRun {
     const lead = group?.players[group.leader]
     for (let i = 0; i < this.players.length; i++) {
       const player = this.players[i]
-      const onMarkers =
-        lead !== undefined && this.loop && markerSync(lead.action, player.action, all)
+      let onMarkers = false
+      if (lead !== undefined && this.loop) {
+        entering.lead = lead.markers
+        entering.player = player.markers
+        onMarkers = markerSync(lead.action, player.action, heldByBoth)
+      }
       player.action.time = onMarkers ? synced.time : this.phase * player.length
     }
     this.active = this.entered = true

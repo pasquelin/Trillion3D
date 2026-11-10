@@ -101,7 +101,8 @@ graph.onEvent = (name, state) => (name === 'foot' ? playStep() : undefined)
 
 - **States**: a `clip` or a `blend` space, `loop` (true; false holds the last pose), `speed` (1),
   `speedFrom` (a parameter it is taken by), `rootMotion`, `syncGroup`. A state entered while
-  another of its sync group counts starts where that one stands.
+  another of its sync group counts starts where that one stands: on the sync markers both clips
+  hold, else at the same fraction of their length.
 - **Blend spaces**: samples along one parameter (`x`) or two (`x`, `y`), read in their box made
   unit. In 1D the two around the reading blend linearly; in 2D the Delaunay triangle holding it by
   its barycentric coordinates, and outside the samples the nearest point of their hull (Unreal's
