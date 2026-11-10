@@ -143,7 +143,10 @@ export async function addWebgpuPlacements(
   if (!(await prepareDeformationGrowth(rt, gpu.device, into.roots, into.allPages)))
     return 'the deformation stage or the float pool was refused'
   if (closed(rt)) return CLOSED
-  return joinCatalogued(rt, into, copies)
+  const refused = await joinCatalogued(rt, into, copies)
+  // Among what the session draws: its materials are in the scene's table from now on.
+  if (!refused) context.draws.push(source)
+  return refused
 }
 
 /** A model's manifest was read for a world whose session runs: what its content will need is asked

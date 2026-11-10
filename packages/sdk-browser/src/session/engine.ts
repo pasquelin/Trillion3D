@@ -187,7 +187,8 @@ function engineContext(
       streamer.readBytes(url, own ?? streamer.signal, priority),
     geometryPageFailed: streamer.failed,
     worldRoots,
-    draws: inputs.draws,
+    // The session's own list: what joins in place is added to it, what is let go taken out.
+    draws: [...inputs.draws],
     signal,
     onDiagnostic: diagnosticChannel.enabled ? diagnosticChannel.emit : undefined,
     preparationStep: (step) => diagnose('engine-preparation-step', step, { kind: 'preparation' }),

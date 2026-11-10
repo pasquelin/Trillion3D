@@ -14,7 +14,7 @@ import { createExplorerMaterialApi } from './materialApi.ts'
 import { webgpuMaterialClassRefusal } from '../frame/io/refreshMaterials.ts'
 import type { PageRec } from '../geometry/selection/types.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import { graphDraws } from '../geometry/selection/drawSource.ts'
+import { drawSourceOf, graphDraws } from '../geometry/selection/drawSource.ts'
 
 const slot = (texture: number): TableTextureSlot => ({
   texture,
@@ -57,7 +57,8 @@ export const entry = (overrides: Partial<TableMaterial>): TableMaterial => ({
 })
 
 /** Rank 0 opaque with its own map, worn in two geometry variants; rank 1 masked; ranks 2 and 3
- *  share one map; rank 4 blended. */
+ *  share one map; rank 4 blended; rank 5 worn by no source the session opened with: `bark`, the
+ *  source of a model joining it later. */
 export async function scene(
   materialClassRefusal: typeof webgpuMaterialClassRefusal = webgpuMaterialClassRefusal,
 ) {
@@ -69,6 +70,7 @@ export async function scene(
       entry({ name: 'left', map: slot(1) }),
       entry({ name: 'right', map: slot(1) }),
       entry({ name: 'glass', alphaMode: 'BLEND', opacity: 0.25 }),
+      entry({ name: 'bark', roughness: 0.75 }),
     ],
     async (from) => textures[from.texture],
   )
@@ -105,7 +107,9 @@ export async function scene(
     draws,
     engine: backend,
   })
-  return { api, associations, draws, floor, textures, refreshes, source }
+  const barkSurface = await materialOf(5, plain)
+  const bark = drawSourceOf(G.mesh(undefined, barkSurface), { meshes: 9 })
+  return { api, associations, draws, floor, textures, refreshes, source, bark, barkSurface }
 }
 
 export const refusal = (code: string) => (error: unknown) =>

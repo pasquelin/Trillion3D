@@ -275,8 +275,11 @@ export interface EngineContext extends SettingOptions {
   metadata: ClusterManifest
   indices: Map<string, Uint32Array>
   /** What the session draws, source by source: its geometry, surface and primitive ranks, and the
-   *  instance rows that place it in place of a node's pose (`geometry/selection/drawSource.ts`). */
-  draws: readonly DrawSource[]
+   *  instance rows that place it in place of a node's pose (`geometry/selection/drawSource.ts`) —
+   *  those it opened with, then each joined in place (`Engine.addPlacements`), less each let go
+   *  (`Engine.releasePlacements`): the list the scene's materials are read from
+   *  (`../../api/materialApi.ts`). */
+  draws: DrawSource[]
   /** The caches the drawn textures come from — the session's own, each model a world adds —: the
    *  chain of each texture and the reader of its levels (`../../materials/texture/textureCaches.ts`). */
   textureCaches: TextureCaches

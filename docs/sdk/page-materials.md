@@ -1,8 +1,8 @@
 # Page materials
 
 Once `await world.awaitPages()` has opened the drawing session, a page reads and edits a loaded
-model's
-materials through its `world`:
+model's materials through its `world`: the table lists every model the session draws, one loaded
+after it opened included, as soon as that wait settles, and a model let go leaves it.
 
 | Call | Result |
 | - | - |
