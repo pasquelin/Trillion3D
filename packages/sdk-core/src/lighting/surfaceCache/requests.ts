@@ -285,13 +285,18 @@ export function cullPlacements(cache: SurfaceCache, view: CardView, limits: Card
   const { adds, removes, due } = culling
   judgeDue(cache, view, limits)
   due.clear()
-  for (let at = 0; at < removes.length; at++) noteOp(stats.removeOps, removes[at].id)
-  for (let at = 0; at < adds.length; at++) noteOp(stats.addOps, adds[at].id)
+  // Each is counted, and judged again at the next image: given or robbed of its cards, or still waiting.
+  for (let at = 0; at < removes.length; at++) {
+    noteOp(stats.removeOps, removes[at].id)
+    due.add(removes[at].id)
+  }
+  for (let at = 0; at < adds.length; at++) {
+    noteOp(stats.addOps, adds[at].id)
+    due.add(adds[at].id)
+  }
   const removed = Math.min(removes.length, settings.surfaceCacheRemovesPerFrame)
   for (let at = 0; at < removed; at++) removeMeshCards(cache, removes[at])
   addNearest(cache, adds)
-  for (let at = 0; at < adds.length; at++) due.add(adds[at].id)
-  for (let at = 0; at < removes.length; at++) due.add(removes[at].id)
   adds.length = 0
   removes.length = 0
 }
