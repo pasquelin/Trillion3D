@@ -3,7 +3,8 @@
 // previous and its new bounds (`VirtualShadowMapCacheManager.cpp`, `FInvalidatingPrimitiveCollector::AddInvalidation` and `ProcessInvalidations`, which read the instance's previous and current transforms).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MOBILITY_MOVING } from '../mobilityBits.ts'
+import { MOBILITY_MOVING, MOBILITY_SHADOWLESS } from '../mobilityBits.ts'
+import { CAST_TRAIL } from './castChanges.ts'
 import { A, B, diffKernel } from './castDiffKernel.fixture.ts'
 
 const C = [8, 0, 0, 10, 2, 2],
@@ -38,12 +39,41 @@ test('a caster that moves pose after pose and stops: both boxes at every move, n
   }
   // It settles: the static layer draws it again where it stands, and over every place it passed.
   kernel.place(0, D, 0)
-  const { records } = kernel.step()
+  const { records, facts } = kernel.step()
   assert.deepEqual(records[0], { box: D, moving: false }, 'where it stands')
   assert.equal(records.length, 2)
   const swept = records[1]!.box
   assert.equal(records[1]!.moving, false)
+  assert.deepEqual(
+    facts.map(({ offset }) => offset & CAST_TRAIL),
+    [0, CAST_TRAIL],
+    'the places it passed are its trail, where it stands is not',
+  )
   for (const pose of [B, C, D])
     assert.ok(holds(swept, pose), `the pose ${pose} is under the swept boxes`)
   assert.deepEqual(kernel.step().records, [], 'once')
+})
+
+// Every sweep a mover leaves is its trail, flagged for the stale (`CAST_TRAIL`): the places a
+// primitive an arrival replaced passed, those of a mover that stops casting, and a sweep grown too
+// wide, staled as it goes; none of the boxes beside them is.
+test('every sweep a mover leaves is its trail, and no box beside it', () => {
+  const trails = (facts: { offset: number }[]) => facts.map(({ offset }) => offset & CAST_TRAIL)
+  const moved = () => {
+    const kernel = diffKernel(1)
+    kernel.place(0, A)
+    kernel.step(true)
+    kernel.place(0, B, MOBILITY_MOVING)
+    kernel.step()
+    return kernel
+  }
+  const replaced = moved()
+  replaced.place(0, B, 0)
+  assert.deepEqual(trails(replaced.step(false, [0]).facts), [CAST_TRAIL, 0, 0], 'replaced')
+  const left = moved()
+  left.place(0, B, MOBILITY_MOVING | MOBILITY_SHADOWLESS)
+  assert.deepEqual(trails(left.step().facts), [0, CAST_TRAIL], 'it stopped casting')
+  const far = moved()
+  far.place(0, [400, 0, 0, 402, 2, 2], MOBILITY_MOVING)
+  assert.deepEqual(trails(far.step().facts), [CAST_TRAIL, 0, 0], 'a sweep grown too wide')
 })

@@ -68,7 +68,8 @@ const logged = (source: string) => {
   } as Record<string, Fn>
 }
 
-const { LIGHT_KIND_DIRECTIONAL, VSM_BOX_MOVING } = wgslConstants(INVALIDATION)
+const { LIGHT_KIND_DIRECTIONAL, VSM_BOX_MOVING, VSM_BOX_TRAIL, VSM_PAGE_FINE } =
+  wgslConstants(INVALIDATION)
 
 /** Case `k`'s light and box, drawn from its seed: the map's projection data and the instance, as the
  *  golden and the receiver-cover test hand them to `vsmStaleBoxPages`. */
@@ -219,4 +220,39 @@ test('an instance whose offset invalidates its shadows is cached as dynamic in t
   )
   // The always bit alone says nothing: the placement's offset must invalidate its shadows.
   assert.equal(statically({ offsetBits: MOBILITY_OFFSET_ALWAYS }, {}), true)
+})
+
+// A mover's trail — the places it passed while cached as dynamic, named once it settles — is staled
+// for the pages that kept their dynamic layer as it passed: in a map whose coarse pages keep theirs,
+// the pages a static box stales but the fine ones, which drew each of its moves again; in another
+// map none, its pages having taken every move; in a distant light's map of one page, that page.
+test('a mover’s trail stales the coarse pages a static box stales, in the maps that keep their dynamic layer alone', () => {
+  const is = run(INVALIDATION, STALE_NAMES, logged(INVALIDATION))
+  let coarse = 0,
+    fine = 0
+  for (let k = 0; k < CASES / 4; k++) {
+    const { pd, inst } = invalidationCase(k)
+    const stale = (keeps: boolean, flags: number) => {
+      const now = use(tables(k, inputs(k)))
+      is.vsmStaleBoxPages(
+        { ...pd, uncached: false, coarseDynamicCached: keeps },
+        { ...inst, flags },
+      )
+      const writes = now.writes.filter((entry) => typeof entry[0] === 'number') as number[][]
+      const marks = (cell: number[]) => now.vsmPageMarkWord({ tableXY: cell.slice(0, 2) })
+      return { writes, fine: (cell: number[]) => (marks(cell) & VSM_PAGE_FINE) !== 0 }
+    }
+    const still = stale(true, 0),
+      trail = stale(true, VSM_BOX_TRAIL)
+    const kept = still.writes.filter((cell) => pd.distant || !still.fine(cell))
+    assert.deepEqual(trail.writes, kept, `case ${k}: the coarse pages`)
+    coarse += kept.length
+    fine += still.writes.length - kept.length
+    assert.deepEqual(
+      stale(false, VSM_BOX_TRAIL).writes,
+      pd.distant ? stale(false, 0).writes : [],
+      `case ${k}: a map whose pages took every move`,
+    )
+  }
+  assert.ok(coarse > 0 && fine > 0, `coarse pages ${coarse}, fine pages ${fine} left out`)
 })

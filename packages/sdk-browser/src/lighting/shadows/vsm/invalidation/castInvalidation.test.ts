@@ -16,6 +16,11 @@ import { pipelinesSettled } from '../../../deferred/compileLedger.ts'
 import { createVsmResources } from '../resources.ts'
 import { fakeDevice } from '../../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { dispatchedEntries } from '../../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { CAST_TRAIL } from '../../casters/castChanges.ts'
+import { castInvalidationWgsl } from './castInvalidationWgsl.ts'
+import { vsmLayout } from '../layout.ts'
+import { shaderRun } from '../../../../materials/texture/shaderRun.fixture.ts'
+import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 
 /** A sun of one map holding cached pages, a point light of six over a receiver cover, a spot never
  *  rendered; the cache accepting invalidations when `accepts`. */
@@ -144,4 +149,40 @@ test('the stale reads the CPU boxes after the list, from their own buffer: the l
     !fake.clears.some((clear) => clear.buffer === casts.buffer),
     'a list no pass appended to left as it is',
   )
+})
+
+// A record the diff flags as a mover's trail (`CAST_TRAIL`) reaches the stale of its pages as one
+// (`VSM_BOX_TRAIL`), beside the layer its sign names; a CPU box is never one.
+test('a record of the list flagged as a trail reaches the stale as a trail, a CPU box never', () => {
+  const text = castInvalidationWgsl(
+    vsmLayout({ coverMode: 'suns', fullMapCapacity: 63, occlusion: false }),
+  )
+  const C = wgslConstants(text)
+  const bits = (x: number) => new Uint32Array(new Float32Array([x]).buffer)[0]!
+  /** A record of a unit box: its sign, its facts. */
+  const record = (sign: number, facts: number) => [
+    [0, 0, 0, bits(sign)],
+    [bits(1), 0, 0, 0xffffffff],
+    [0, bits(1), 0, facts],
+    [0, 0, bits(1), 0],
+  ]
+  const handed: number[] = []
+  const { vsmStaleCasts } = shaderRun<{ vsmStaleCasts(...a: unknown[]): void }>(
+    text,
+    ['vsmStaleCasts'],
+    {
+      ...C,
+      vsmCast: { mapCount: 1, boxCount: 1, useHzb: 0 },
+      vsmCastMaps: [0],
+      vsmCasts: [[2, 0, 0, 0], ...record(1, CAST_TRAIL), ...record(-1, 0)],
+      vsmCastBoxes: record(1, 0),
+      vsmProjectionData: [{}],
+      arrayLength: (pointer: { get: () => unknown[] }) => pointer.get().length,
+      vsmHandleFromId: (id: number) => ({ id }),
+      vsmProjectionOf: () => ({}),
+      vsmStaleBoxPages: (_: unknown, inst: { flags: number }) => void handed.push(inst.flags),
+    },
+  )
+  for (let thread = 0; thread < 3; thread++) vsmStaleCasts([0, 0, 0], [1, 1, 1], thread)
+  assert.deepEqual(handed, [C.VSM_BOX_TRAIL, C.VSM_BOX_MOVING, 0])
 })
