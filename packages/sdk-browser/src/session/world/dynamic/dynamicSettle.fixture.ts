@@ -55,8 +55,9 @@ export function dynamicOn(t: TestContext, wall = false) {
 
 /** A mesh of a plane `declared` dynamic or not, read as the world's table reads it: the dynamic
  *  path's resource, worn by the mesh in place of the one it wore (`cuts.ts`, `wear`), when it takes
- *  it, else null. Its holders told it changed with no new version — a world reads its meshes again
- *  (`Mesh.heard`) — name it in `rereads`. */
+ *  it, else null. Each write of it is heard as the world hears it (`contents.ts`, `stale`); its
+ *  holders told it changed with no new version — a world reads its meshes again (`Mesh.heard`) —
+ *  name it in `rereads`. */
 export function sheet(world: ReturnType<typeof dynamicOn>, declared = false, name = 'sheet') {
   const { dynamic, rereads } = world
   const plane = geometry.plane(1, 1, 3, 3)
@@ -65,6 +66,7 @@ export function sheet(world: ReturnType<typeof dynamicOn>, declared = false, nam
   mesh.name = name
   let version = plane.version
   plane._listeners.subscribe(() => {
+    dynamic.heard(plane)
     if (plane.version === version) rereads.push(name)
     version = plane.version
   })

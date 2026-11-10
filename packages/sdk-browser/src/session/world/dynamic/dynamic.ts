@@ -37,10 +37,10 @@ type Made = (cut: Cut) => void
 
 /**
  * THE DYNAMIC GEOMETRY OF A WORLD. A geometry that declares `usage: 'dynamic'`, or whose
- * version changes on two consecutive frames — said under `geometry-dynamic` each time it turns,
- * naming the mesh —, is cut into pages once, index pages alone (`servePrimitive`), and never again while its
- * triangles keep their corners: a new version is read, and its changed vertices wait for
- * `upload`, which writes them in place under the frame's budget. Vertices that leave the held box
+ * version changes on two consecutive frames (`heard`) — said under `geometry-dynamic` each time it
+ * turns, naming the mesh —, is cut into pages once, index pages alone (`servePrimitive`), and never
+ * again while its triangles keep their corners: a new version is read, and its changed vertices wait
+ * for `upload`, which writes them in place under the frame's budget. Vertices that leave the held box
  * serve the same pages again in a larger one — nothing is cut —; corners that change are cut anew.
  * One its rewrites turned dynamic goes back to the static path once quiet on the world's `clock`
  * (`../quietWindow.ts`), every rewrite of it read and uploaded: the meshes drawing it are read again,
@@ -69,6 +69,8 @@ export function createWorldDynamic(
   }
   return {
     wants: (mesh: Mesh) => wants(state, mesh),
+    /** `geometry`, worn by a mesh of the world, was written now (`heard`). */
+    heard: (geometry: Geometry) => heard(state, geometry),
     /** A frame was drawn, by the host's `render()` or the session's own loop: its metrics carry
      *  the bytes uploaded since the last one, and two changes a frame apart are consecutive. */
     drew(metrics: { dynamicUploadBytes?: number }) {
@@ -106,9 +108,11 @@ export type DynamicState = {
   serial: number
   /** Bytes uploaded since the last frame drawn. */
   sent: number
-  /** Each geometry's version and the frame it was read at: one that rested reads as changed on the
-   *  frame before whatever the frame (`dynamicSettle.ts`), its next rewrite turning it at once. */
-  changes: WeakMap<Geometry, { version: number; frame: number }>
+  /** Each geometry the world read: its version, the frame its last change was heard on, and
+   *  whether two of its changes came a frame apart (`stroke`), which turns it at its next read. One
+   *  that rested reads as changed on the frame before whatever the frame (`dynamicSettle.ts`), its
+   *  next rewrite turning it at once. */
+  changes: WeakMap<Geometry, { version: number; frame: number; stroke: boolean }>
   dynamic: WeakSet<Geometry>
   ways: WeakMap<Geometry, Map<string, Promise<Cut | null>>>
   /** How each resource leaves its geometry's reading, once released. */
@@ -136,22 +140,35 @@ function pend(state: DynamicState, cut: Cut, version: number) {
   return cut
 }
 
-/** Whether `mesh`'s geometry takes the dynamic path: declared, or changed on two frames in a row —
- *  once after it rested, its stroke going on (`changes`). One turned by its changes rests once quiet
- *  (`dynamicSettle.ts`): handed to the `pageWork` family, whose tasks cut it; one it cannot reach
- *  stays dynamic. */
-function wants(state: DynamicState, mesh: Mesh) {
+/**
+ * `geometry` was written, on the frame the world draws next: its change is stamped now, never when
+ * a read reaches it. A read comes once the one before it is cut, as many frames later as that cut
+ * outlasted — a large geometry's, a loaded machine's —: a stroke judged at its reads was seen only
+ * while each cut fit in a frame, and the geometry, never turned, was cut static at every read. One
+ * the world never read, one turned, or a write that left its version — its mesh's material, a mesh
+ * read again — changes nothing.
+ */
+function heard(state: DynamicState, geometry: Geometry) {
   const { changes, dynamic, frame } = state
+  const seen = changes.get(geometry)
+  if (!seen || seen.version === geometry.version || dynamic.has(geometry)) return
+  const stroke = seen.stroke || frame - seen.frame === 1
+  changes.set(geometry, { version: geometry.version, frame, stroke })
+}
+
+/** Whether `mesh`'s geometry takes the dynamic path: declared, or heard changed on two frames in a
+ *  row, however late this read — once after it rested, its stroke going on (`changes`). One turned
+ *  by its changes rests once quiet (`dynamicSettle.ts`): handed to the `pageWork` family, whose
+ *  tasks cut it; one it cannot reach stays dynamic. */
+function wants(state: DynamicState, mesh: Mesh) {
+  const { changes, dynamic } = state
   const geometry = mesh.geometry,
     declared = geometry.usage === 'dynamic'
   if (dynamic.has(geometry)) return true
   const seen = changes.get(geometry)
-  const changed = !!seen && seen.version !== geometry.version,
-    detected = changed && frame - seen.frame === 1
-  // First seen, a geometry has changed on no frame yet.
-  if (!seen || changed)
-    changes.set(geometry, { version: geometry.version, frame: seen ? frame : -Infinity })
-  if (!declared && !detected) return false
+  // First read, a geometry has changed on no frame yet.
+  if (!seen) changes.set(geometry, { version: geometry.version, frame: -Infinity, stroke: false })
+  if (!declared && !seen?.stroke) return false
   // Turned in this world alone: `usage` says what the page declared, and another world drawing the
   // geometry reads it by its own frames.
   dynamic.add(geometry)

@@ -94,6 +94,7 @@ function step(rest: Rest, t: number) {
         get frame() {
           return world.frame - 1
         },
+        stroke: false,
       })
       // Its meshes read again as a page's write asks, the same version: cut static.
       geometry._listeners.emit()

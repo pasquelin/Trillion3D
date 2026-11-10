@@ -20,7 +20,12 @@ size — is written in place; one past it serves the same pages again in a large
 (`dynamicRead.ts`, `heldBox`). Culling bounds each page by its own vertices where they are, measured
 at each rewrite, grown by the farthest any moved from where its page was cut (`pageMotion.ts`).
 
-A geometry the world turned dynamic itself (changed on two consecutive frames) goes back to the
+A geometry turns dynamic itself once changed on two consecutive frames, each change stamped with the
+frame it was made on as the world hears it (`session/world/contents.ts`, `stale`; `dynamic.ts`,
+`heard`), never when a read reaches it: a read comes once the cut before it landed, frames late for
+a large geometry or on a loaded machine, so a stroke judged at its reads went unseen. The reference
+likewise stamps a primitive's invalidation with the frame it was made in
+(`LastPrimitiveInvalidatedFrame`). A geometry the world turned dynamic itself goes back to the
 static path once unchanged for the world's quiet window, half a second on its clock
 (`session/world/quietWindow.ts`, the assemblies' too) seen at two steps of its timer, so half a
 second to a second after its last change, every rewrite read and uploaded

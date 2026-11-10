@@ -79,6 +79,30 @@ test('a geometry changed on consecutive frames turns dynamic by itself, and says
   assert.equal(world.rewrites.length, 8)
 })
 
+// Where the turn was judged at the frames the world read the geometry, a page leading frames the
+// world's reads lag — each pass of them waiting on the cut before it, on a loaded machine — never
+// saw two changes a frame apart: its sheet rewritten every frame was cut static at every pass (#1286).
+test('a geometry rewritten every frame turns dynamic though the world reads it three frames late', async () => {
+  const world = dynamicWorld()
+  const heard: unknown[] = []
+  const stop = worldNoticeListeners.subscribe(
+    (n) => void (n.phase === 'geometry-dynamic' && heard.push(n.context)),
+  )
+  const sheet = geometry.plane(1, 1, 4, 4)
+  world.scene.add(object.mesh(sheet, material.meshStandard({})))
+  await world.frame()
+  for (let frame = 0; frame < 9; frame++) {
+    sheet.attributes.position.setZ(0, (frame % 2) * 0.1)
+    sheet.attributes.position.needsUpdate = true
+    // Frames drawn as the page asks them, never waiting on the world: it reads every third.
+    world.runtime.render()
+    if (frame % 3 === 2) await world.runtime.settled()
+  }
+  world.end()
+  stop()
+  assert.ok(heard.length > 0, 'turned dynamic by its stroke, read three frames late')
+})
+
 test("the session's own loop hands its frame hooks the upload bytes, and still detects a rewrite", async () => {
   const world = dynamicWorld()
   const sheet = geometry.plane(1, 1, 4, 4)
