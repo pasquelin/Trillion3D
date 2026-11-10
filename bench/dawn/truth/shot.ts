@@ -1,6 +1,6 @@
 // A camera's truth image (#1553): at a captured frame the clock stands, the view holds its image
 // and the engine's reference capture is written as that camera's PNG with its record.
-import { writeFileSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { encodePng } from '../../../packages/sdk-node/src/image/png.mts'
 import type { World } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import type { BenchClock } from '../capture/frames.ts'
@@ -28,6 +28,14 @@ function holdReasons(window: Awaited<ReturnType<World['diagnostic']['why']['open
   })
 }
 
+/** The refusals that are the camera's own: a view that does not hold, samples past their bound,
+ *  shadows coarser than they ask. Any other — a capture busy, a canvas resized — is the harness's. */
+const CAMERA_REFUSALS: ReadonlySet<string | undefined> = new Set([
+  'REFERENCE_NOT_HELD',
+  'REFERENCE_SAMPLE_NOT_DRAWN',
+  'REFERENCE_SHADOWS_REDUCED',
+])
+
 /** The engine's refusal of a capture, named as it named it: `BENCH_TRUTH: <code> …`. */
 function refusal(error: unknown, shot: string) {
   const { code, message, details } = error as { code?: string; message?: string; details?: unknown }
@@ -41,9 +49,9 @@ function refusal(error: unknown, shot: string) {
  * Takes the truth of the camera `shot` of `segment` of the world's camera, now: the clock stands for
  * the capture (the world takes no step but the one frame the capture starts with, of no time), and
  * the image is written under `options.truthDir`, opaque as a canvas capture is. Resolves to the
- * image's path and size, as a canvas capture does. A camera the engine refuses by a reference's name
- * (`REFERENCE_*`: a view that never holds, samples past their bound, …) resolves to its refusal as it
- * named it, no image written, and the play goes on; any other failure ends the play.
+ * image's path and size, as a canvas capture does. A camera the engine refuses as its own
+ * (`CAMERA_REFUSALS`) resolves to its refusal as it named it, its image and record of an older run
+ * taken out of the folder, and the play goes on; any other failure ends the play, named.
  */
 export async function takeTruth(
   world: World,
@@ -64,7 +72,9 @@ export async function takeTruth(
   try {
     const taken = await api.buffer(world, { width, height }).catch((error: unknown) => {
       const named = refusal(error, shot)
-      if (!(error as { code?: string }).code?.startsWith('REFERENCE_')) throw named
+      if (!CAMERA_REFUSALS.has((error as { code?: string }).code)) throw named
+      for (const kind of ['png', 'json'])
+        rmSync(`${truthStem(options.truthDir, shot)}.${kind}`, { force: true })
       console.error(`[bench] truth refused: ${named.message}`)
       return { refused: named.message }
     })
