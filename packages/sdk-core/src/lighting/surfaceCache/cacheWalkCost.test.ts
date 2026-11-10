@@ -1,15 +1,19 @@
 // What the surface cache's walks (`cullPlacements`, `planRequests`) cost, counted, on a world whose atlas is too
 // small for its cards: the image a jump of the eye starts judges every placement and asks every card once, in one
 // walk — no answer taken out of its watch one by one —; a walking eye judges and asks a share of them; a still image
-// reads nothing, not even the watches' numbers. Counts, not clocks: the same on a machine at rest or under load.
+// reads nothing, not even the watches' numbers, and makes nothing, though thousands of cards wait for room. Counts,
+// not clocks: the same on a machine at rest or under load.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
 import { resolveSettingsInto, type SettingValues } from '../../contracts/settingRules.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { meshCardsFromBounds } from './boundsCards.ts'
+import { cardLimits } from './cardResolution.ts'
 import type { Vec3 } from './cardTypes.ts'
+import { followEyes } from './eyeTravel.ts'
 import { setPlacement } from './placements.ts'
+import { cullPlacements, planRequests } from './requests.ts'
 import { createSurfaceCache, type SurfaceCache } from './state.ts'
 import { updateSurfaceCache } from './update.ts'
 
@@ -18,16 +22,16 @@ resolveSettingsInto(SURFACE_CACHE_RULES, { surfaceCacheAtlasSize: 1024 }, settin
 const BOX = meshCardsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
 const PLATE = meshCardsFromBounds(1, [-2, -0.05, -2, 2, 0.05, 2])
 
-/** 6 000 boxes and plates of 1 to 12 metres over 1 600 metres, a lamp now and then. */
-function world() {
+/** 6 000 boxes and plates of 1 to 12 metres over `across` metres, a lamp now and then. */
+function world(across = 1600) {
   const random = lcgRandom(7)
   const cache = createSurfaceCache(settings)
   for (let id = 0; id < 6000; id++) {
     const [k, x, y, z] = [
       1 + random() * 11,
-      (random() - 0.5) * 1600,
+      (random() - 0.5) * across,
       random() * 6,
-      (random() - 0.5) * 1600,
+      (random() - 0.5) * across,
     ]
     setPlacement(cache, id, {
       world: [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, x, y, z, 1],
@@ -94,4 +98,28 @@ test('a jump walks everything once, in one walk; a walk a share of it; a still i
       'a still image judges, asks and reads nothing',
     )
   }
+})
+
+test('a still image makes nothing, though thousands of cards wait for room in the atlas', () => {
+  const cache = world(400)
+  const view = { origins: [[-3000, 170, 500] as Vec3], orthographic: false, reach: 60000 }
+  for (let i = 0; i < 200; i++) updateSurfaceCache(cache, settings, view)
+  const limits = cardLimits(settings, view.orthographic, view.reach)
+  /** The walks of one image, the captures left out: what waits, waits as it did. */
+  const walks = () => {
+    followEyes(cache.travel, view.origins, limits, false)
+    cullPlacements(cache, view, limits)
+    planRequests(cache, view, limits)
+  }
+  for (let i = 0; i < 200; i++) walks()
+  const bytes: number[] = []
+  for (let run = 0; run < 9; run++) {
+    const before = process.memoryUsage().heapUsed
+    for (let i = 0; i < 20; i++) walks()
+    bytes.push((process.memoryUsage().heapUsed - before) / 20)
+  }
+  const { requestCount } = cache.law
+  assert.ok(requestCount > 2000, `${requestCount} cards wait for room`)
+  const made = bytes.sort((a, b) => a - b)[4]
+  assert.ok(made < 1024, `a still image makes ${made.toFixed(0)} bytes`)
 })

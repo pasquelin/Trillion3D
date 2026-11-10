@@ -485,8 +485,8 @@ function mergeWaiting(cache: SurfaceCache) {
   law.waitingCount = count
 }
 
-/** Lists the requests of the waiting mesh cards from `from` in `law.waiting` whose index is under `end`, into
- *  `law.requests` and the bins' counts; where it stopped. */
+/** Lists the requests of the waiting mesh cards from `from` in `law.waiting` whose index is under `end`, after the
+ *  `law.requestCount` of `law.requests`, and counts them in their bins; where it stopped. */
 function listWaiting(cache: SurfaceCache, from: number, end: number) {
   const { law, meshCards } = cache
   const { waiting, waitingCount, requests, histogram } = law
@@ -494,7 +494,7 @@ function listWaiting(cache: SurfaceCache, from: number, end: number) {
   for (; at < waitingCount && waiting[at] < end; at++) {
     const { lawRequests, lawRequestCount } = meshCards.at(waiting[at])
     for (let k = 0; k < lawRequestCount; k++) {
-      requests.push(lawRequests[k])
+      requests[law.requestCount++] = lawRequests[k]
       histogram[lawRequests[k].bin]++
     }
   }
@@ -514,12 +514,14 @@ function hideCards(cache: SurfaceCache) {
 }
 
 /**
- * Cuts `requests` at the budget into `served`: those of the bins nearer than the one the budget ends in, and as many
- * of that bin as the budget leaves, in their order. The cut counts the plain budget where the check of whether it
- * was reached counts the doubled one of a fast camera.
+ * Cuts the first `requestCount` of `requests` at the budget into `served`: those of the bins nearer than the one the
+ * budget ends in, and as many of that bin as the budget leaves, in their order. The cut counts the plain budget where
+ * the check of whether it was reached counts the doubled one of a fast camera. `served` is written in place, and
+ * made no shorter than it must: an image that serves as many as the last makes nothing.
  */
 function cutAtBudget(
   requests: readonly SurfaceRequest[],
+  requestCount: number,
   histogram: Int32Array,
   settings: SurfaceCacheSettings,
   served: SurfaceRequest[],
@@ -537,17 +539,17 @@ function cutAtBudget(
       break
     }
   }
-  if (count === 0) return
-  for (let at = 0; at < requests.length; at++) {
+  let taken = 0
+  for (let at = 0; at < requestCount && taken < count; at++) {
     const request = requests[at]
     if (request.bin > lastBin) continue
     if (request.bin === lastBin) {
       if (lastBinCount === 0) continue
       lastBinCount--
     }
-    served.push(request)
-    if (--count === 0) return
+    served[taken++] = request
   }
+  served.length = taken
 }
 
 /**
@@ -563,11 +565,11 @@ export function planRequests(
   feedback?: Feedback,
 ): readonly SurfaceRequest[] {
   const { law, stats } = cache
-  const { requests, histogram, served, due } = law
-  served.length = 0
+  const { requests, finer, histogram, served, due } = law
   if (cache.meshCards.length === 0) {
     due.clear()
     law.waitingCount = 0
+    served.length = 0
     return served
   }
   if (eyes.length !== view.origins.length * 3) eyes = new Float64Array(view.origins.length * 3)
@@ -575,15 +577,15 @@ export function planRequests(
   else lookAtDue(cache, view.origins, limits)
   due.clear()
   hideCards(cache)
-  requests.length = 0
+  law.requestCount = 0
   histogram.fill(0)
   const first = listWaiting(cache, 0, MESH_CARDS_PER_SLICE)
-  const before = requests.length
+  finer.length = 0
   if (feedback && cache.settings.surfaceCacheFeedback)
-    feedbackRequests(cache, feedback, view.origins, requests, histogram)
-  const finer = requests.length - before
+    feedbackRequests(cache, feedback, view.origins, finer, histogram)
+  for (let at = 0; at < finer.length; at++) requests[law.requestCount++] = finer[at]
   listWaiting(cache, first, INT32_MAX)
-  stats.lockedCardsToUpdate += requests.length - finer
-  cutAtBudget(requests, histogram, cache.settings, served)
+  stats.lockedCardsToUpdate += law.requestCount - finer.length
+  cutAtBudget(requests, law.requestCount, histogram, cache.settings, served)
   return served
 }
