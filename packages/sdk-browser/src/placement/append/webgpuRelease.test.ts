@@ -79,3 +79,22 @@ test('a source the session opened with lets its pages go the same way', async ()
     world.dispose()
   }
 })
+
+test('a source joined is among what the session draws until it is let go', async () => {
+  const world = await session(1)
+  try {
+    const { rt } = world
+    rt.context.readPage = async () => new Uint32Array([0, 1, 2])
+    const [opened] = rt.context.draws
+    assert.equal((await world.join(1, primitive(8, 'fresh'))).refused, undefined)
+    const joined = rt.layout.selectionRoots.at(-1)!.pages[0].drawSource!
+    // The list the scene's materials are read from (`../../api/materialApi.ts`).
+    assert.deepEqual(rt.context.draws, [opened, joined], 'listed once it joined')
+    releaseWebgpuPlacements(rt, joined)
+    assert.deepEqual(rt.context.draws, [opened], 'let go, listed no more')
+    releaseWebgpuPlacements(rt, joined)
+    assert.deepEqual(rt.context.draws, [opened], 'let go twice, nothing else leaves')
+  } finally {
+    world.dispose()
+  }
+})

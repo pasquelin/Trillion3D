@@ -65,6 +65,10 @@ function unpool(rt: WebgpuPagesRuntime, address: string) {
  *  read are let go (see the module's note). Nothing on a session that holds no GPU cut. */
 export function releaseWebgpuPlacements(rt: WebgpuPagesRuntime, source: DrawSource) {
   if (shut(rt) || !rt.run.gpuSelection) return
+  // No longer among what the session draws: its materials leave the scene's table.
+  const { draws } = rt.context
+  const listed = draws.indexOf(source)
+  if (listed >= 0) draws.splice(listed, 1)
   const roots = rootsOf(rt, source)
   if (!roots.length) return
   uncover(rt, roots)
