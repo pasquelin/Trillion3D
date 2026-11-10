@@ -24,8 +24,9 @@ await world.scene.load('assets/city/manifest.json') // a compiled model, added l
 
 `world.ready` resolves once the WebGPU device is granted; earlier additions and loads are queued.
 A world whose scene holds no mesh and no model draws all the same: its background and sky, once
-its scene is read (a light added), a frame is asked (`world.invalidate()`, `world.render()`) or its
-image is waited for (`world.awaitPages()`, `capture`); what the scene gains later joins it. A frame
+its scene is read (a light added), a particle effect is added or changed (`world.particles`), a
+frame is asked (`world.invalidate()`, `world.render()`) or its image is waited for
+(`world.awaitPages()`, `capture`): particles alone are drawn; what the scene gains later joins it. A frame
 the world asks itself (a camera move) opens nothing: a model loaded right after would join it.
 `scene.load` takes a real `manifestUrl` (no default) and the `slice` scope unless told
 `{ scope: 'full' }`; another scope's pointer or manifest is rejected with `SCOPE_MISMATCH`.
