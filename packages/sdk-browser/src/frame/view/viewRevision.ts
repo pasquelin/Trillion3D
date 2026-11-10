@@ -49,5 +49,7 @@ export const createViewHold = (values: number, view: number, seenAt: number) => 
   view,
   camera: undefined as ViewCamera | undefined,
   cameraRevision: 0,
+  /** The projection's clip-w weight its last image was drawn under (`EngineCamera.perspective`). */
+  perspective: 1,
   temporalRevision: 0,
 })
