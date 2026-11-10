@@ -9,7 +9,7 @@ import type { FrameSlices } from './historyFrames.ts'
 import type { TaaExecution } from './waveOps.ts'
 import {
   createAnalysisTargets,
-  gridSizeOf,
+  gridSideOf,
   type AnalysisShape,
   type AnalysisTargetViews,
 } from './analysisTargets.ts'
@@ -64,7 +64,7 @@ function* stagesOf(
 }
 
 /** The dispatches of the analysis over `render` texels — the shading rejection over its grid's
- *  (`gridSizeOf`) —, each in its compute pass of `DISPATCHES`, each over its group of `set` at its
+ *  (`gridSideOf`) —, each in its compute pass of `DISPATCHES`, each over its group of `set` at its
  *  place (`stagesOf` for the programs); the nearest velocity's pipeline is `fused`, the one that
  *  flattens the motion blur's motion, where it is given. */
 function dispatchAnalysis(
@@ -90,11 +90,14 @@ function dispatchAnalysis(
       pass.dispatchWorkgroups(ceilDiv(render[0], FUSED_TILE), ceilDiv(render[1], FUSED_TILE))
       continue
     }
-    const [width, height] =
-      name === 'reject' ? gridSizeOf(render[0], render[1], analysisStepOf(work)) : render
+    // The shading rejection over its grid's texels, the others over the render texels (the step 1).
+    const step = name === 'reject' ? analysisStepOf(work) : 1
     pass.setPipeline(pipeline)
     pass.setBindGroup(0, set[at])
-    pass.dispatchWorkgroups(ceilDiv(width, tile[0]), ceilDiv(height, tile[1]))
+    pass.dispatchWorkgroups(
+      ceilDiv(gridSideOf(render[0], step), tile[0]),
+      ceilDiv(gridSideOf(render[1], step), tile[1]),
+    )
   }
 }
 
