@@ -93,9 +93,10 @@ measure low frequencies only: boxes, blurs, medians and dilations over a neighbo
 a grid whose texel is a quad of 2 × 2 render texels, a quarter of the work, where the thin geometry
 detection does not run (the default); where it runs — the setting asks it, or an analysis view is
 shown — the grid is the render texels themselves, since what that detection finds is thinner than a
-texel. The step is a pipeline constant of the one program (`STEP`); the programs of the step 1 are
-made at their first ask, and a change of step makes the analysis's targets again and restarts the
-history.
+texel. The step is a pipeline constant of the one program (`STEP`). The targets are made, and
+counted, at the step the next image asks (`analysisStepAsked`), and the programs of the step 1 are
+asked with them, off the frame: the first image remakes nothing and runs at once. A change of step
+during the session makes the analysis's targets again and restarts the history.
 
 - A grid texel reads its quad pooled: the image's colour as the mean of its four texels (four loads,
   the image is bound unfiltered), the translucency and the flicker luma as their mean (one bilinear

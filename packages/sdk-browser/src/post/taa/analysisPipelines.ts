@@ -273,22 +273,32 @@ const rejectionConstants = (resurrects: boolean, step: AnalysisStep) =>
     ? { ...(resurrects && { RESURRECTION: 1 }), ...(step === 1 && { STEP: 1 }) }
     : undefined
 
-/** The shading rejection on the render texels (`STEP` 1, `analysisStepOf`), made off the frame at the
- *  first ask from the family's `modules`, by whether the history resurrects and the variant an
- *  execution runs (`variantOf`): a variant left out runs the one that does what it does with less. */
+/** The shading rejection on the render texels (`STEP` 1, `analysisStepOf`), made off the frame from
+ *  the family's `modules`, by whether the history resurrects, one program a module: `of` the one the
+ *  variant an execution runs reads (`variantOf`: a variant left out runs the one that does what it
+ *  does with less), `ask` those of every module, asked where the analysis is made on the render
+ *  texels, as the grid's are made with the pass. */
 function fineStagesOf(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
   modules: Family<GPUShaderModule>,
 ) {
-  const held = new Map<number, PreparedStage>()
+  const held = [
+    new Map<GPUShaderModule, PreparedStage>(),
+    new Map<GPUShaderModule, PreparedStage>(),
+  ]
   const members = variants(modules)
-  return (resurrects: boolean, variant: number) =>
-    entryOf(held, 2 * variant + Number(resurrects), () => {
-      const module = members[variant]
+  const stageOf = (resurrects: boolean, module: GPUShaderModule) =>
+    entryOf(held[Number(resurrects)], module, () => {
       const constants = rejectionConstants(resurrects, 1)
       return preparedOn(device, layout, module, 'rejectShading', constants, module.label)
     })
+  return {
+    of: (resurrects: boolean, variant: number) => stageOf(resurrects, members[variant]),
+    ask(resurrects: boolean) {
+      for (const module of new Set(members)) stageOf(resurrects, module).ask()
+    },
+  }
 }
 
 /**

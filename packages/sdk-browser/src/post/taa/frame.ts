@@ -26,13 +26,8 @@ import type { LentJitter } from '../../frame/backend/state/viewOverrides.ts'
 import type { TaaInputs } from './inputs.ts'
 import { followVelocity, keepImage, readVelocityInputs } from './velocityFrame.ts'
 import { taaViewCode } from '../../visibility/shader/shadeMode.ts'
-import {
-  FULL_ANALYSIS,
-  analysisStepOf,
-  taaKnobs,
-  type AnalysisStep,
-  type AnalysisWork,
-} from './levels.ts'
+import { analysisStepOf, taaKnobs, type AnalysisStep, type AnalysisWork } from './levels.ts'
+import { workOf } from './imageWork.ts'
 import {
   TEMPORAL_RULES,
   THIN_GEOMETRY_SHADING_RANGES,
@@ -40,7 +35,6 @@ import {
 } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import { FLAGS_VIEW } from '../../materials/surface/surfaceOutputs.ts'
-import { FIRST_ANALYSIS_VIEW } from './rejectionShared.ts'
 import { writesResponsive } from '../../frame/prepare/responsiveTarget.ts'
 import { keepFrame, planFrame, type FrameSlices } from './historyFrames.ts'
 import { sameShape, wantedShapeOf, type HistoryShape } from './historyShape.ts'
@@ -54,22 +48,6 @@ const translucencyDrawn = new Float32Array(2)
 const historyTerms = {} as { -readonly [K in keyof TaaHistoryTerms]: TaaHistoryTerms[K] }
 /** The pass's settings this image, resolved in place: the one reading of them every image makes. */
 const settings = {} as TemporalValues
-
-/** The analyses of a level without the flicker measure, made once for each: a flicker period of 0
- *  runs none. */
-const withoutFlicker = new WeakMap<AnalysisWork, AnalysisWork>()
-const flickerlessOf = (work: AnalysisWork) => {
-  let made = withoutFlicker.get(work)
-  if (!made) withoutFlicker.set(work, (made = { ...work, flicker: false }))
-  return made
-}
-
-/** The analysis the level and the settings ask of an image of view `viewCode`. */
-function workOf(knobs: ReturnType<typeof taaKnobs>, viewCode: number) {
-  const shown = viewCode >= FIRST_ANALYSIS_VIEW
-  const work = shown ? FULL_ANALYSIS : settings.temporalThinGeometry ? knobs.thinWork : knobs.work
-  return !shown && settings.temporalFlickeringPeriod === 0 ? flickerlessOf(work) : work
-}
 
 /** What the thin coverage measure reads of this image, rewritten by each. */
 const measured = {} as MeasuredScene
@@ -95,7 +73,7 @@ export function measureBeforeTranslucency(
   if (!temporal?.frame.active || !vis.visView || !vis.pageTable || !gpu.surfaces) return
   if (measuredAt.get(temporal) === run.frame) return
   resolveSettingsStamped(TEMPORAL_RULES, rt.context, settings)
-  const work = workOf(taaKnobs(gpu.temporalLevel, settings), taaViewCode(run.diagnostic))
+  const work = workOf(taaKnobs(gpu.temporalLevel, settings), taaViewCode(run.diagnostic), settings)
   if (!work.flicker && !work.thin) return
   const scale = 2 ** settings.temporalShadingExposureOffset
   measured.ids = vis.visView
@@ -418,7 +396,7 @@ export function encodeTaaPass(
   const pre = preExposureOf(rt)
   const knobs = taaKnobs(gpu.temporalLevel, settings),
     viewCode = taaViewCode(run.diagnostic)
-  const work = workOf(knobs, viewCode),
+  const work = workOf(knobs, viewCode, settings),
     restart = analysisRestarts(state, work)
   const shape = fitHistory(rt, temporal, analysisStepOf(work))
   // The frames this image reads and writes in the history, which starts again with the analysis.
