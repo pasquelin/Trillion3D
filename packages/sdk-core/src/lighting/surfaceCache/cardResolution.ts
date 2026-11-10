@@ -44,7 +44,7 @@ export const MAX_CARDS_PER_MESH = MAX_MESH_CARDS
 /** The least distance of a card from the eye its resolution is taken at. */
 const NEAREST_DISTANCE = 100
 /** The distance the bins start at: nearer requests all fall in the first. */
-const BIN_BASE_DISTANCE = 1000
+export const BIN_BASE_DISTANCE = 1000
 /** The bias of the proportion of a card is held to the levels there are above the least. */
 const MAX_BIAS = 8
 /** The greatest integer a bin is counted from, a distance the way a signed 32-bit word holds it. */
