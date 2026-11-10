@@ -32,6 +32,7 @@ import type { AnalysisFormats } from './analysisTargets.ts'
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { taaExecutionOf, type TaaExecution, type Wave } from './waveOps.ts'
 import type { AnalysisStep } from './levels.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 
 /** A compute stage prepared off the frame (`preparedComputeStage`). */
 type PreparedStage = ReturnType<typeof preparedComputeStage>
@@ -282,19 +283,12 @@ function fineStagesOf(
 ) {
   const held = new Map<number, PreparedStage>()
   const members = variants(modules)
-  return (resurrects: boolean, variant: number) => {
-    const key = 2 * variant + Number(resurrects)
-    let stage = held.get(key)
-    if (!stage) {
+  return (resurrects: boolean, variant: number) =>
+    entryOf(held, 2 * variant + Number(resurrects), () => {
       const module = members[variant]
       const constants = rejectionConstants(resurrects, 1)
-      held.set(
-        key,
-        (stage = preparedOn(device, layout, module, 'rejectShading', constants, module.label)),
-      )
-    }
-    return stage
-  }
+      return preparedOn(device, layout, module, 'rejectShading', constants, module.label)
+    })
 }
 
 /**
