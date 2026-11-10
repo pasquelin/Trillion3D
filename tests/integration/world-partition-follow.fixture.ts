@@ -1,7 +1,7 @@
-// A compiled world read whole as a world reads it (`loadModel`), its cells followed by the
-// session's per-frame step (`createPartitionFrame`) on an engine stand-in that grows its rows in
-// place (`growPlacements`), as the engine does; its cell records read from disk as the runtime
-// reads them (`cellRecords`).
+// A compiled world read whole as a world reads it (`loadModel`) and placed as a world places it
+// (`WorldModels.place`), its cells followed by the session's per-frame step
+// (`createPartitionFrame`) on an engine stand-in that grows its rows in place (`growPlacements`),
+// as the engine does; its cell records read from disk as the runtime reads them (`cellRecords`).
 import { composeStandIn } from '../../packages/sdk-browser/src/geometry/partition/composeStandIn.fixture.ts'
 import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
@@ -16,6 +16,8 @@ import { createPageCache } from '../../packages/sdk-browser/src/geometry/streami
 import { createPageStreamer } from '../../packages/sdk-browser/src/geometry/streaming/pageStreamer.ts'
 import type { LoadedModel } from '../../packages/sdk-browser/src/session/world/models/loadedModel.ts'
 import { loadModel } from '../../packages/sdk-browser/src/session/world/models/modelLoad.ts'
+import { createWorldModels } from '../../packages/sdk-browser/src/session/world/models/models.ts'
+import { createWorldRanks } from '../../packages/sdk-browser/src/session/world/ranks.ts'
 import { primePartitions } from '../../packages/sdk-browser/src/scene/drive/partitionFrame.ts'
 import { frameOn } from '../../packages/sdk-browser/src/scene/drive/partitionFrame.fixture.ts'
 import { readCellPage } from '../../packages/sdk-core/src/scene/core/tablePartition.ts'
@@ -41,16 +43,21 @@ export async function served(t: TestContext, prefix: string, gltf: ReturnType<ty
   })
 }
 
-/** `model`'s cells, their streamer and a 60°, 300 m camera at `eye`, the cells within its reach
+/** `model` placed in a world's models as a world places it before its session primes a cell
+ *  (`WorldModels.place`): its cells read their core parents where it poses them — a page's move of
+ *  its node is its own, never its file's graph's —; `models`, what its world's poses write it by.
+ *  Then its cells, their streamer and a 60°, 300 m camera at `eye`, the cells within its reach
  *  primed as a session opened now primes them. */
 export async function primed(model: LoadedModel, eye: readonly number[]) {
+  const models = createWorldModels(createWorldRanks())
+  assert.equal(models.place(model), undefined, 'the world places the model')
   const [cells] = model.record.scene.partitions
   const streamer = createPageStreamer(cells.pages, model.record.base, { cache: createPageCache() })
   const camera = hostFramingCamera(60, 16 / 9, 0.1, 300)
   camera.position.set(eye[0], eye[1], eye[2])
   camera.updateMatrixWorld()
   await primePartitions([cells], camera, streamer, true)
-  return { cells, streamer, camera }
+  return { cells, streamer, camera, models }
 }
 
 /** The engine stand-in: the rows it draws, those of its open, each grown one in their place. */
@@ -78,7 +85,7 @@ function standIn(opened: Iterable<PlacementRows>) {
  * complete.
  */
 export async function followed(model: LoadedModel, eye: readonly number[]) {
-  const { cells, streamer, camera } = await primed(model, eye)
+  const { cells, streamer, camera, models } = await primed(model, eye)
   // The engine opens on the rows primed.
   const atOpen = [...model.record.scene.associations.values()].flatMap(({ placements }) =>
     placements ? [placements] : [],
@@ -102,7 +109,7 @@ export async function followed(model: LoadedModel, eye: readonly number[]) {
     }
     return cells.stats()
   }
-  return { cells, camera, engine, renewed, settle }
+  return { cells, camera, engine, renewed, settle, models }
 }
 
 /** Asserts every node of `cells` within the main grid's loading range of `camera`, on the ground,
