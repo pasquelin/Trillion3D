@@ -61,10 +61,9 @@ uint32_t dataWords(uint32_t count, uint32_t materials) {
 }
 
 /// A height field of `count` samples a side (`samples`, the page's metres before `scale`), each
-/// quad of `materials[ranks[q]]`. Jolt quantizes its heights over the range it is made over, here
-/// its heights' with `FIELD_ROOM` about them — a field of no ground gets one too, its samples kept
-/// where Jolt would keep none —, each block at Jolt's 8 bits a sample, its most: a write in place is
-/// as fine as a field made again. Null for a field Jolt refuses.
+/// quad of `materials[ranks[q]]`, quantized over its heights' range with `FIELD_ROOM` about it — a
+/// field of no ground gets one too, its samples kept where Jolt would keep none — at 16 bits a
+/// sample, Jolt's most and the reference's: in place as fine as made again. Null if Jolt refuses.
 RefConst<Shape> madeField(const float *samples, uint32_t count, Vec3 scale, const uint8_t *ranks,
                           const PhysicsMaterialList &materials) {
   HeightFieldShapeSettings settings(samples, Vec3::sZero(), scale, count, ranks, materials);
@@ -76,6 +75,7 @@ RefConst<Shape> madeField(const float *samples, uint32_t count, Vec3 scale, cons
   const float room = std::max(high - low, FIELD_ROOM);
   settings.mMinHeightValue = low - room;
   settings.mMaxHeightValue = high + room;
+  settings.mBitsPerSample = HeightFieldShapeConstants::cMaxBitsPerSample;
   ShapeSettings::ShapeResult result = settings.Create();
   return result.HasError() ? nullptr : result.Get();
 }
@@ -99,9 +99,14 @@ void widen(uint32_t block, uint32_t count, uint32_t from, uint32_t size, uint32_
   span = std::min((from + size + block - 1) / block * block, count) - at;
 }
 
-/// Whether `field` holds every height of `written` in place: the range it was made over (with
-/// room, `madeField`) reaches each. Jolt clamps a height past it.
+/// Whether `field` holds `written` in place. Jolt's `SetHeights` keeps the range hierarchy its
+/// queries cull by over a power of two of blocks alone: else it writes the levels above the finest
+/// at half their stride (`HeightFieldShape.cpp:1169`; upstream now at `1 << level`), so a body over
+/// raised ground is culled and falls through while a ray still meets it. A terrain component
+/// (`grain + 1` a side) is such a field, made again until Jolt carries the fix. Then the range it
+/// was made over (with room, `madeField`) must reach each height: Jolt clamps one past it.
 bool holds(const HeightFieldShape &field, const Written &written, float scaleY) {
+  if (!IsPowerOf2(field.GetSampleCount() / field.GetBlockSize())) return false;
   const float low = field.GetMinHeightValue(), high = field.GetMaxHeightValue();
   for (uint32_t j = 0; j < written.depth; ++j)
     for (uint32_t i = 0; i < written.width; ++i) {
@@ -149,9 +154,9 @@ RefConst<Shape> remadeField(const HeightFieldShape &field, const Slot &slot, con
   return madeField(samples.data(), count, Vec3(slot.fieldScale), ranks.data(), field.GetMaterialList());
 }
 
-/// `written` into the height field `field` of body `id` (slot `slot`): in place where its range
-/// holds the heights, else made again over them — decided before anything is written, so a field
-/// made again reads its own heights untouched. False for a field Jolt refuses.
+/// `written` into the height field `field` of body `id` (slot `slot`): in place where it holds the
+/// heights, else made again over them — decided before anything is written, so a field made again
+/// reads its own heights untouched. False for a field Jolt refuses.
 bool writeField(HeightFieldShape &field, BodyID id, const Slot &slot, const Written &written) {
   const float scaleY = slot.fieldScale.y;
   BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();

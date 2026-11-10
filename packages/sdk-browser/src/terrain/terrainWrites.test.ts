@@ -1,7 +1,8 @@
 // A height field written by region in the module (`terrain.cpp`): in place within the room its
-// range was made with, made again past it over its heights untouched, waking the bodies over the
-// ground it changed alone; a quad rank past the materials the last material, never a hole; a field
-// of no ground written as any other.
+// range was made with where Jolt's `SetHeights` keeps its range hierarchy (a power of two of
+// blocks), else made again over its heights untouched, every body meeting it after; waking the
+// bodies over the ground it changed alone; a quad rank past the materials the last material, never
+// a hole; a field of no ground written as any other.
 // Needs the module built with `terrain.cpp`'s room and `jolt_field_remakes` (layout 25).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -25,7 +26,8 @@ function standsAt(
 }
 
 test("a flat field's first write and ten rising dabs stay in place, each where written", async () => {
-  const field = fieldOf(33, () => 1.5)
+  // 32 samples a side: 16 blocks of Jolt's, a power of two, which it writes in place.
+  const field = fieldOf(32, () => 1.5)
   const ground = await fieldModule(field)
   ground.run(1)
   // A ridge along z, 0.3 m higher each dab at x 16, down to 1.5 m at the region's x edges.
@@ -42,9 +44,9 @@ test("a flat field's first write and ten rising dabs stay in place, each where w
 })
 
 test('a steep write keeps the ground around it to the millimetre', async () => {
-  // A gentle slope, 1 cm a metre along x, whose blocks Jolt would quantize to 4 bits (an even
-  // count: its blocks all whole); one sample raised 15 times as steeply.
-  const field = fieldOf(34, (i) => 0.01 * i)
+  // A gentle slope, 1 cm a metre along x, whose blocks Jolt would quantize to 4 bits (16 blocks,
+  // written in place); one sample raised 15 times as steeply.
+  const field = fieldOf(32, (i) => 0.01 * i)
   const ground = await fieldModule(field)
   ground.run(1)
   const spike = { x: 16, z: 16, width: 1, depth: 1 }
@@ -64,10 +66,10 @@ test('a steep write keeps the ground around it to the millimetre', async () => {
 })
 
 test('a write past the room the field was made with makes it again, landing where written', async () => {
-  const field = fieldOf(33, (i) => 0.1 * i)
+  const field = fieldOf(32, (i) => 0.1 * i)
   const ground = await fieldModule(field)
   ground.run(1)
-  // 80 m: past the field's 3.2 m and the 64 m of room above them.
+  // 80 m: past the field's 3.1 m and the 64 m of room above them.
   const peak = { x: 10, z: 10, width: 3, depth: 3 }
   shape(field, peak, () => 80)
   ground.write('heights', peak)
@@ -132,7 +134,7 @@ test('a quad rank past the materials is the last material, never a hole: made or
 })
 
 test('a field of no ground takes heights written in place, the rest left without ground', async () => {
-  const field = fieldOf(9, () => FLOAT32_MAX)
+  const field = fieldOf(8, () => FLOAT32_MAX)
   const ground = await fieldModule(field)
   ground.run(1)
   assert.ok(Number.isNaN(ground.down(3.5, 3.5)), 'nothing to meet')
@@ -141,6 +143,40 @@ test('a field of no ground takes heights written in place, the rest left without
   ground.write('heights', patch)
   ground.run(1)
   standsAt(ground, [[3.5, 3.5]], () => 1, 0.001)
-  assert.ok(Number.isNaN(ground.down(7.5, 7.5)), 'no ground where none was written')
+  assert.ok(Number.isNaN(ground.down(6.5, 6.5)), 'no ground where none was written')
   assert.equal(ground.jolt.remakes(), 0, 'written in place')
+})
+
+/** Spots `x, z` over a slope of 0.3 along x written `rise` higher over samples 12 to 21: in the
+ *  written region, then about it. */
+const DROPS = [
+  [16.5, 16.5, 1],
+  [26.5, 26.5, 0],
+  [5.5, 5.5, 0],
+  [16.5, 5.5, 0],
+  [5.5, 16.5, 0],
+  [26.5, 16.5, 0],
+]
+
+test('fresh cubes dropped in and out of a written region rest on it, raised 0.2 m or 1.5 m', async () => {
+  // 33 samples, a terrain component's: 17 blocks, no power of two; 32: 16 blocks.
+  for (const count of [33, 32])
+    for (const rise of [0.2, 1.5]) {
+      const slope = (x: number) => 0.3 * x
+      const field = fieldOf(count, slope)
+      const ground = await fieldModule(field)
+      ground.run(1)
+      const region = { x: 12, z: 12, width: 10, depth: 10 }
+      shape(field, region, (i) => slope(i) + rise)
+      ground.write('heights', region)
+      ground.run(1)
+      DROPS.forEach(([x, z, raised], k) => ground.cube(k + 1, [x, slope(x) + rise * raised + 1, z]))
+      ground.run(120)
+      DROPS.forEach(([x, z, raised], k) => {
+        // A cube resting on the slope stands its half side along the slope's normal over it.
+        const [at, y] = ground.at(k + 1),
+          over = y - slope(at) - rise * raised
+        assert.ok(over > 0.45 && over < 0.6, `${count}, +${rise}: from (${x}, ${z}) at ${over}`)
+      })
+    }
 })
