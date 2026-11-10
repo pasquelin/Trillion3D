@@ -33,6 +33,7 @@ import { lightMobility } from './lightMobility.ts'
 import { defineLightingChannels } from './lightChannels.ts'
 import { copySource, defineSourceSettings, hearPicture, takeSource } from './lightSourceSettings.ts'
 import type { Texture } from '../texture/texture.ts'
+import type { LightProfile } from './lightProfile.ts'
 
 export type { LightParameters }
 
@@ -190,16 +191,17 @@ export class Light extends Object3D {
   /** Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before it over which the light and its shadow fade
    *  out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance. @defaultValue 0 */
   declare maxDistanceFadeRange: number
-  /** Point and spot only: the id of the light profile that shapes its light (`SceneLight.iesProfile`), read toward its `target` and
-   *  round its node's own up; `null` for none. An imported light's is the profile file its cache holds. @defaultValue null */
-  declare iesProfile: string | null
+  /** Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up — a profile a
+   *  page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds (`SceneLight.iesProfile`):
+   *  an imported light's is the profile file its cache holds —; `null` for none. @defaultValue null */
+  declare iesProfile: string | LightProfile | null
   /** Beside an `iesProfile`: whether the light's intensity is its profile's brightness (`iesBrightness`) times `iesBrightnessScale`, in
    *  its unit, in place of `intensity` (`SceneLight.useIesBrightness`). @defaultValue false */
   declare useIesBrightness: boolean
   /** Beside an `iesProfile` and `useIesBrightness`: the factor on the profile's brightness, at least 0. @defaultValue 1 */
   declare iesBrightnessScale: number
-  /** Beside an `iesProfile`: the profile's brightness, its greatest candela, as its cache's lights carry it; 0 for none, the light
-   *  then keeps its `intensity`. @defaultValue 0 */
+  /** Beside an `iesProfile` id: the profile's brightness, its greatest candela, as its cache's lights carry it; 0 for none, the light
+   *  then keeps its `intensity`. A profile read carries its own (`LightProfile.brightness`). @defaultValue 0 */
   declare iesBrightness: number
   /** Rect only: the texture whose picture the rectangle's light is multiplied by where it lights (`SceneLight.sourceTexture`): a window,
    *  a screen, a gobo; its left-to-right axis runs along the node's x, its top edge toward its y. Its image is drawn into the world's

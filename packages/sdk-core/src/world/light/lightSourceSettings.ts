@@ -3,6 +3,7 @@ import { BARN_DOOR_DEFAULT_LENGTH, BARN_DOOR_FLAT_ANGLE } from '../../scene/ligh
 import { DEFAULT_SHADOW_BIAS } from '../../scene/light/fields.ts'
 import { EngineError } from '../../contracts/cache.ts'
 import type { Texture } from '../texture/texture.ts'
+import { isLightProfile, type LightProfile } from './lightProfile.ts'
 import { Vector3 } from '../math/vector3.ts'
 import type { Light } from './light.ts'
 import { lightFlag } from './lightFlags.ts'
@@ -14,7 +15,7 @@ import type { LightParameters } from './lightParameters.ts'
  * picture (`sourceTexture`) — few lights do, so maps and not fields every light carries —, and how they reach the light's record with
  * the numbers of the source and the classic shadow's filter (`recordSource`): each only where it differs from its default.
  */
-const PROFILES = new WeakMap<Light, string>()
+const PROFILES = new WeakMap<Light, string | LightProfile>()
 const PICTURES = new WeakMap<Light, Texture>()
 /** What stops the hearing of a light's picture, while the light is in a world. */
 const HEARD = new WeakMap<Light, () => void>()
@@ -22,27 +23,29 @@ const useIesBrightness = lightFlag('useIesBrightness', false)
 
 /** What a page passes of a light's source. */
 export interface LightSourceParameters {
-  /** Point and spot only: the id of the light profile that shapes the light (`SceneLight.iesProfile`); none by default. */
-  iesProfile?: string | null
+  /** Point and spot only: the light profile that shapes the light, a profile a page read (`loader.lightProfile`) or the id of one
+   *  its cache holds (`SceneLight.iesProfile`); none by default. */
+  iesProfile?: string | LightProfile | null
   /** Beside an `iesProfile`: whether the light's intensity is its profile's brightness times `iesBrightnessScale`; off by default. */
   useIesBrightness?: boolean
   /** Rect only: the texture whose picture the rectangle's light is multiplied by; none by default. */
   sourceTexture?: Texture | null
 }
 
-/** `id` as a profile id: a name, or none. */
-function profileId(light: Light, id: unknown): string | undefined {
+/** `id` as a profile: a profile read, a profile's id, or none. */
+function profileId(light: Light, id: unknown): string | LightProfile | undefined {
   if (id === null || id === undefined) return undefined
+  if (isLightProfile(id)) return id
   if (typeof id !== 'string' || !id)
     throw new EngineError(
       'INVALID_SCENE_LIGHT',
-      `${light.name || 'light'}: iesProfile expects a profile id`,
+      `${light.name || 'light'}: iesProfile expects a light profile or a profile id`,
       { iesProfile: id },
     )
   return id
 }
 
-function holdProfile(light: Light, id: string | undefined) {
+function holdProfile(light: Light, id: string | LightProfile | undefined) {
   if (id === undefined) PROFILES.delete(light)
   else PROFILES.set(light, id)
 }
@@ -97,6 +100,12 @@ export function copySource(light: Light, source: Light) {
 /** The picture a light holds, none for most. */
 export const pictureOf = (light: Light) => PICTURES.get(light)
 
+/** The profile a light wears that a page read (`LightProfile`), none for a profile's id or none worn. */
+export function readProfileOf(light: Light) {
+  const worn = PROFILES.get(light)
+  return isLightProfile(worn) ? worn : undefined
+}
+
 /** Defines `iesProfile`, `useIesBrightness` and `sourceTexture` as accessors of `proto`: a write is noted on the light and reaches the
  *  world at once. */
 export function defineSourceSettings(proto: Light) {
@@ -105,7 +114,7 @@ export function defineSourceSettings(proto: Light) {
     get(this: Light) {
       return PROFILES.get(this) ?? null
     },
-    set(this: Light, id: string | null) {
+    set(this: Light, id: string | LightProfile | null) {
       holdProfile(this, profileId(this, id))
       lightChanged(this)
     },
@@ -135,15 +144,18 @@ function profileAxis(light: Light, direction: readonly number[]) {
   return axis.toArray()
 }
 
-/** Writes a point or spot's profile into `record`, where it names one: the id, its switch, scale and brightness, the way it shines —
- *  toward its target, a point's as a spot's (straight down where they meet) — and the axis it is read round (`profileAxis`). */
+/** Writes a point or spot's profile into `record`, where it names one: the id, its switch, scale and brightness — a profile read gives
+ *  its own —, the way it shines — toward its target, a point's as a spot's (straight down where they meet) — and the axis it is read
+ *  round (`profileAxis`). */
 function recordProfile(light: Light, record: SceneLight) {
-  const id = PROFILES.get(light)
-  if (id === undefined || (record.kind !== 'point' && record.kind !== 'spot')) return
-  record.iesProfile = id
+  const worn = PROFILES.get(light)
+  if (worn === undefined || (record.kind !== 'point' && record.kind !== 'spot')) return
+  const read = isLightProfile(worn)
+  record.iesProfile = read ? worn.id : worn
   if (light.useIesBrightness) record.useIesBrightness = true
   if (light.iesBrightnessScale !== 1) record.iesBrightnessScale = light.iesBrightnessScale
-  if (light.iesBrightness > 0) record.iesBrightness = light.iesBrightness
+  const brightness = read ? worn.brightness : light.iesBrightness
+  if (brightness > 0) record.iesBrightness = brightness
   if (!record.direction) {
     light.target.getWorldPosition(facing).sub(light.getWorldPosition(axis))
     record.direction = (facing.lengthSq() > 0 ? facing.normalize() : facing.set(0, -1, 0)).toArray()

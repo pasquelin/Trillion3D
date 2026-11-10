@@ -108,7 +108,10 @@ test('a profile is read toward the light’s target and round its node’s up, a
   )
   straight.iesProfile = null
   assert.equal(record(straight).iesProfile, undefined)
-  assert.throws(() => (straight.iesProfile = ''), /iesProfile expects a profile id/)
+  assert.throws(
+    () => (straight.iesProfile = ''),
+    /iesProfile expects a light profile or a profile id/,
+  )
   assert.equal(
     record(new Light('rectArea', { iesProfile: 'p' })).iesProfile,
     undefined,

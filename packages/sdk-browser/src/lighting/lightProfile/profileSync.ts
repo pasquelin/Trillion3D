@@ -13,6 +13,12 @@ export function createLightProfileRegistry() {
       loaded.set(id, data)
       version++
     },
+    /** Lets profile `id` go, asked for again should a light name it later; the lights that still name it light as lamps with no
+     *  profile from the next sync. */
+    forget(id: string) {
+      asked.delete(id)
+      if (loaded.delete(id)) version++
+    },
     /** Whether `id` was not asked for before and is not held: true once, for the caller to load it. */
     ask(id: string) {
       if (loaded.has(id) || asked.has(id)) return false
