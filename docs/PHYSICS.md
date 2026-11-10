@@ -292,19 +292,18 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
   dropped a third of a leg, the holds let go: `'lostBalance'`, a fall. Fallen with its balance off
   or on legs the animation moves, its fall begins all the same, and its reflexes after. *Brace*: the chest's ballistic path is
   cast through the scene; the hands reach the impact beside the shoulders, elbows giving as it
-  comes; once one touches, each is pressed onto the ground where it stands, never reaching on for
-  an impact re-predicted ahead of the chest: down when the chest lands. *Protect head*: the head's impact first, or a hit on it (a body striking it too): hands
-  beside the head, chin down. *Writhe*: lying, a fading swing about the pose it fell in, then relaxed; at rest it is
-  `settled`, face up or down, its relaxed muscles holding the pose it lies in, however it settles
-  on: woken, it stays where it lies. *Get up* (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at
-  rest is turned and moved so that `getUpClips`' clip of its side, else its animation, lies where
-  its body does, blended in as `recover` does — a bone the clip turns and the model's animation
-  does not blends back to the animation's value, never to the pose the ragdoll drew it lying in,
-  as Unreal's anim graph tops up from the reference pose —; then `'active'` again, `'gotUp'`.
-  *Stagger*: a hit
-  makes the struck part and those below it yield, the balance stepping to catch the push; a moving
-  body or vehicle striking a part is one once its blow would move what it struck at 0.5 m/s, a
-  quarter of a full yield (as Unreal's physical animation answers any impact; the static scene a
+  comes; once one touches, each is pressed onto the ground where it stands, never reaching on for an
+  impact re-predicted ahead of the chest: down when the chest lands. *Protect head*: the head's
+  impact first, or a hit on it (a body striking it too): hands beside the head, chin down. *Writhe*:
+  lying, a fading swing about the pose it fell in, then relaxed; at rest it is `settled`, face up or
+  down. *Get up* (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at rest is turned and moved
+  so that `getUpClips`' clip of its side, else its animation, lies where its body does, blended in
+  as `recover` does — a bone the clip turns and the model's animation does not blends back to the
+  animation's value, never to the pose the ragdoll drew it lying in, as Unreal's anim graph tops up
+  from the reference pose —; then `'active'` again, `'gotUp'`. *Stagger*: a hit makes the struck
+  part and those below it yield, the balance stepping to catch the push; a moving body or vehicle
+  striking a part is one once its blow would move what it struck at 0.5 m/s, a quarter of a full
+  yield (as Unreal's physical animation answers any impact; the static scene a
   fall lands on strikes nothing). A
   `'limp'` ragdoll runs the fall's alone (brace, protect head, writhe).
 - **Level of detail.** `budget.physics.ragdolls` (8) are simulated at once, the nearest the eye
