@@ -1,0 +1,71 @@
+# Terrain
+
+`terrain.create(world, options)` makes the reference's landscape: a height field cut into
+components, each drawn at the level of detail its screen size asks and stitched to its neighbours,
+written in place by region, loaded and let go by distance. Its code is a family of its own
+(`terrain`), fetched by the first `create`: a page that makes no terrain downloads none of it.
+
+```ts
+import { createWorld, terrain } from 'trillion3d'
+
+const world = createWorld('view')
+const land = await terrain.create(world, { components: [8, 8], grain: 256, quad: 1, heights })
+land.writeHeights({ x: 1000, z: 900, width: 21, depth: 21 }, brush) // the vertices it moved alone
+land.writeHoles({ x: 400, z: 380, width: 4, depth: 3 }, new Uint8Array(12).fill(1)) // a cave's mouth
+land.setComponent(3, 5, false) // an absent component: neither drawn nor solid
+land.loadingRange = 1500 // components past 1.5 km of the eye, seen from above, let go
+land.streamingSources.push(player.position) // and those near the player held
+```
+
+## Options
+
+| Field          | Default             | What it is                                                                                                                   |
+| -------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `components`   | required            | Components along x and along z, whole numbers above 0.                                                                       |
+| `grain`        | `64`                | Quads along a component's side: 16, 32, 64, 128 or 256. Any other is refused (`TERRAIN_GRAIN`): the terrain never resamples. |
+| `quad`         | `1`                 | Metres between two neighbouring samples.                                                                                     |
+| `heights`      | flat at 0           | `components[0] · grain + 1` by `components[1] · grain + 1` heights in metres, row by row along x, copied.                    |
+| `material`     | grey `meshStandard` | What every component wears.                                                                                                  |
+| `loadingRange` | `Infinity`          | Metres from a streaming source past which a component is let go.                                                             |
+
+A bad shape is refused by name (`INVALID_TERRAIN`). The terrain is added to the world's scene; move,
+turn or scale it as any node.
+
+## The terrain
+
+| Member                          | What it does                                                                                          |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `grid`                          | `componentsX`, `componentsZ`, `grain`, `quad`, `levels` (`log2(grain) + 1`), `samplesX`, `samplesZ`.  |
+| `material`                      | Read and set: every component wears it.                                                               |
+| `loadingRange`                  | Read and set, above 0 (`INVALID_TERRAIN` otherwise).                                                  |
+| `streamingSources`              | World points besides the eye that hold the components within range (a player), read each frame.       |
+| `writeHeights(region, heights)` | Heights over the samples of `region` (`{ x, z, width, depth }`), row by row along x.                  |
+| `readHeights(region, out?)`     | The heights of `region`, into `out` when given.                                                       |
+| `writeOffsets(region, offsets)` | Each sample's horizontal offset, x then z, in metres (the reference's retopology).                    |
+| `writeHoles(region, holes)`     | One flag a quad over the quads of `region`: non-zero a hole, neither drawn nor hit; zero solid again. |
+| `setComponent(x, z, present)`   | A component absent (nothing drawn, nothing solid, nothing held) or present again.                     |
+| `hasComponent(x, z)`            | Whether it is present.                                                                                |
+| `levelOf(x, z)`                 | The level it wears now, 0 its finest; -1 while not loaded.                                            |
+| `onStreaming(listener)`         | Hears `{ x, z, loaded }` for each component loaded or let go; returns its remover.                    |
+| `dispose()`                     | Lets every component go and leaves the world.                                                         |
+
+A write outside the terrain, or with values of another length, is refused (`INVALID_TERRAIN`).
+
+## Levels of detail
+
+Each component is drawn at the coarsest level whose error — the farthest a sample lies from the
+surface the level draws, an offset it drops and a hole's outline it rounds included — shows under the
+world's `pixelError` at the component's nearest point: the cluster cut's own rule, so a level changes
+below a pixel. Level `L` keeps one sample in `2^L` of each axis, never resampled. A component's side
+next to a coarser neighbour is drawn on that neighbour's grid, positions and normals the very floats
+it draws: no crack, whatever the two levels, and during a switch too. The level is chosen from the
+main view's eye: a still view costs one comparison a frame.
+
+## Costs
+
+Measured in Node on an Apple M-series, a terrain of 8 × 8 components of 256 quads, 4 km²:
+choosing the levels while the eye moves costs 2.4 µs a frame (median; 51 µs at the 99th
+percentile), 0.3 µs a still frame; a frame that switches a level and builds it costs 0.2 ms
+(median), up to 53 ms for a component's finest level (66 049 vertices). A brush dab of 21 × 21
+samples writes in 0.06 ms; the frame that uploads it, the world's dynamic read included, 3.9 ms
+(median) for 176 KB sent. Loading the 64 components at once: 0.9 s, on the main thread.

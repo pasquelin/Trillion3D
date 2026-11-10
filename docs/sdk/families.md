@@ -18,7 +18,7 @@ Thirteen families describe the scene:
 | `effect`            | post-processing                                                                                 | [Canvas, camera and teardown](canvas-camera-and-teardown.md#canvas-camera-and-teardown)                              |
 | constants           | `blending`, `side`, `wrap`, `filter`, `colorSpace`, `toneMapping`, one named value per constant | `steel.side = side.double`, `world.toneMapping = toneMapping.none`                                                   |
 
-Eight more, because geometry is **cut into pages** moved in and out of memory:
+Nine more, because geometry is **cut into pages** moved in and out of memory:
 
 | Family       | Members                                                      | What it does                          | Example                                                                                                                                            |
 | ------------ | ------------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -30,6 +30,7 @@ Eight more, because geometry is **cut into pages** moved in and out of memory:
 | `capture`    | `surface`, `buffer`, `graphNode`                             | an image aside, at another resolution | `capture.surface(world, { width: 3840, height: 2160 })`                                                                                            |
 | `pose`       | `fromBounds`, `runPath`, `pointOfInterest`                   | named poses, framing, path replay     | `world.camera.set(pose.fromBounds(math.box3().setFromObject(set)))`                                                                                |
 | `batch`      | `transformPoints`, `composeMatrix4`, `frustumKeepsBox`       | many matrices at once                 | `batch.composeMatrix4(outputs, positions, quaternions, scales, 1000)`                                                                              |
+| `terrain`    | `create`                                                     | a landscape cut into components       | `await terrain.create(world, { components: [8, 8], grain: 256 })`, [Terrain](terrain.md#terrain)                                                   |
 
 `metric.frame(world)` is never `null`: before the first frame it holds every metric key, totals
 (`cpuFrameMs`, `pageLoads`, `pageBytesRead`) at zero and every measure `null`.

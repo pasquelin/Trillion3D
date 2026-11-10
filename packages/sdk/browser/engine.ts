@@ -218,6 +218,11 @@ export type {
   SurfaceDisplacement,
   VisMaterial,
 } from '../../sdk-browser/src/visibility/materialType.ts'
+export { terrain } from '../../sdk-browser/src/api/terrainFamily.ts'
+export type { Terrain } from '../../sdk-browser/src/api/terrainFamily.ts'
+export type { TerrainGrid, TerrainRegion } from '../../sdk-browser/src/terrain/grid.ts'
+export type { TerrainOptions } from '../../sdk-browser/src/terrain/terrain.ts'
+export type { TerrainStreamingEvent } from '../../sdk-browser/src/terrain/state.ts'
 export type { TexelKind } from '../../sdk-browser/src/materials/texture/floatTexels.ts'
 export type { TextureCache } from '../../sdk-browser/src/materials/texture/textureCaches.ts'
 export type {

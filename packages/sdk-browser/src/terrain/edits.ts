@@ -1,0 +1,133 @@
+import {
+  checkedRegion,
+  componentRank,
+  holdsComponent,
+  terrainRefusal,
+  type TerrainRegion,
+} from './grid.ts'
+import { rewriteRegion } from './levelMesh.ts'
+import { edgesAgain, holesKept, noteWritten, touchKept, type HeldComponent } from './component.ts'
+import { unload } from './frame.ts'
+import type { TerrainState } from './state.ts'
+
+/** Whether `held`'s samples, widened by `reach` on every side, meet samples `[x0, x1] × [z0, z1]`. */
+function meets(
+  state: TerrainState,
+  held: HeldComponent,
+  region: readonly [number, number, number, number],
+  reach: number,
+) {
+  const { grain } = state.data.grid,
+    [x0, z0, x1, z1] = region
+  const sx = held.x * grain,
+    sz = held.z * grain
+  return (
+    x1 >= sx - reach && x0 <= sx + grain + reach && z1 >= sz - reach && z0 <= sz + grain + reach
+  )
+}
+
+/**
+ * The samples `[x0, x1] × [z0, z1]` moved: each kept level of each held component that reads one —
+ * its positions, or a normal up to the coarsest grid's step away (`grain`) — written again over
+ * them alone, its collapsed sides again, then told written: the world uploads the vertices that
+ * moved, in place (`../session/world/dynamic/dynamic.ts`), nothing cut again. A component whose own
+ * samples moved is measured again before its next level is chosen.
+ */
+function samplesMoved(state: TerrainState, region: readonly [number, number, number, number]) {
+  const { data } = state,
+    { grain } = data.grid
+  for (const held of state.held) {
+    if (!held || !meets(state, held, region, grain)) continue
+    if (meets(state, held, region, 0)) noteWritten(data, held, region)
+    for (const kept of held.kept) {
+      if (!kept || !rewriteRegion(data, kept.lists, kept.place, region)) continue
+      edgesAgain(data, kept)
+      touchKept(kept)
+    }
+  }
+  state.pending = true
+}
+
+/** The samples a region of samples covers, as `[x0, z0, x1, z1]`. */
+const spanOf = ({ x, z, width, depth }: TerrainRegion) =>
+  [x, z, x + width - 1, z + depth - 1] as const
+
+/** `heights` written over the samples of `region`, row by row along x (`Terrain.writeHeights`). */
+export function writeHeights(
+  state: TerrainState,
+  region: TerrainRegion,
+  heights: ArrayLike<number>,
+) {
+  const { grid, heights: own } = state.data
+  checkedRegion(region, grid.samplesX, grid.samplesZ, 'heights', {
+    length: heights.length,
+    stride: 1,
+  })
+  for (let j = 0; j < region.depth; j++)
+    for (let i = 0; i < region.width; i++)
+      own[(region.z + j) * grid.samplesX + region.x + i] = heights[j * region.width + i]
+  samplesMoved(state, spanOf(region))
+}
+
+/** `offsets` (x then z, a pair a sample) written over the samples of `region`
+ *  (`Terrain.writeOffsets`); the terrain's first offsets make its list, zero elsewhere. */
+export function writeOffsets(
+  state: TerrainState,
+  region: TerrainRegion,
+  offsets: ArrayLike<number>,
+) {
+  const { data } = state,
+    { grid } = data
+  checkedRegion(region, grid.samplesX, grid.samplesZ, 'offsets', {
+    length: offsets.length,
+    stride: 2,
+  })
+  const own = (data.offsets ??= new Float32Array(2 * grid.samplesX * grid.samplesZ))
+  for (let j = 0; j < region.depth; j++)
+    for (let i = 0; i < region.width; i++) {
+      const at = (region.z + j) * grid.samplesX + region.x + i,
+        from = j * region.width + i
+      own[2 * at] = offsets[2 * from]
+      own[2 * at + 1] = offsets[2 * from + 1]
+    }
+  samplesMoved(state, spanOf(region))
+}
+
+/**
+ * `holes` written over the quads of `region`, one a quad (non-zero a hole, `Terrain.writeHoles`):
+ * each kept level of each held component over them gets its triangles again — a new list the world
+ * cuts anew, drawing the level as it was until its pages are resident —, and is measured again.
+ */
+export function writeHoles(state: TerrainState, region: TerrainRegion, holes: ArrayLike<number>) {
+  const { data } = state,
+    { grid } = data,
+    width = grid.samplesX - 1
+  checkedRegion(region, width, grid.samplesZ - 1, 'holes', { length: holes.length, stride: 1 })
+  for (let j = 0; j < region.depth; j++)
+    for (let i = 0; i < region.width; i++) {
+      const at = (region.z + j) * width + region.x + i,
+        hole = holes[j * region.width + i] ? 1 : 0
+      data.holeCount += hole - data.holes[at]
+      data.holes[at] = hole
+    }
+  // Quads (x, z) to (x + w - 1, z + d - 1) span samples up to one past them.
+  const span = [region.x, region.z, region.x + region.width, region.z + region.depth] as const
+  for (const held of state.held) {
+    if (!held || !meets(state, held, span, 0)) continue
+    noteWritten(data, held, span)
+    for (const kept of held.kept) if (kept) holesKept(data, kept)
+  }
+  state.pending = true
+}
+
+/** Component `(x, z)` present or absent (`Terrain.setComponent`): an absent one is let go at
+ *  once — neither drawn nor solid —, a present one loads at the next frame within its range. */
+export function setComponent(state: TerrainState, x: number, z: number, present: boolean) {
+  const { grid } = state.data
+  if (!holdsComponent(grid, x, z)) throw terrainRefusal(`no component at ${x}, ${z}`, { x, z })
+  const rank = componentRank(grid, x, z)
+  state.data.present[rank] = present ? 1 : 0
+  const held = state.held[rank]
+  if (!present && held) unload(state, held)
+  state.pending = true
+}

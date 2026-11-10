@@ -1,0 +1,76 @@
+import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
+import type { Material } from '../../../sdk-core/src/world/material/material.ts'
+import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import { createListeners } from '../../../sdk-core/src/runtime/listeners.ts'
+import type { HeldComponent } from './component.ts'
+import type { TerrainSamples } from './samples.ts'
+
+/** A component loaded or let go by the streaming (`Terrain.onStreaming`). */
+export type TerrainStreamingEvent = {
+  /** The component's place on the grid, along x and z. */
+  readonly x: number
+  readonly z: number
+  /** Whether it was loaded (drawn and solid) or let go (neither). */
+  readonly loaded: boolean
+}
+
+/** What the world tells a terrain of the view it draws: the main view's eye in world space, the
+ *  scale of an error on its screen (`lod.ts`, `lodScale`) and whether it is a perspective one. */
+export type TerrainView = {
+  readonly eye: ArrayLike<number>
+  readonly scale: number
+  readonly perspective: boolean
+}
+
+/**
+ * WHAT A TERRAIN HOLDS BETWEEN FRAMES: its samples, the components it holds and the view it last
+ * chose their levels for; `pending` keeps the frames choosing while a write or a hand-over has
+ * not settled, `edges` names the components whose sides are to be drawn again.
+ */
+export type TerrainState = {
+  readonly data: TerrainSamples
+  material: Material
+  /** The node its meshes hang under: the terrain itself. */
+  readonly root: Object3D
+  readonly held: (HeldComponent | undefined)[]
+  loadingRange: number
+  /** The eye last chosen for, local, and the scale, perspective first: NaN before any. */
+  readonly last: Float64Array
+  /** The eye and the sources, local, written each frame. */
+  readonly eye: Float64Array
+  sources: Float64Array
+  pending: boolean
+  readonly edges: Uint8Array
+  /** The resource the world draws a mesh from now, none while it draws it from no row
+   *  (`../session/world/drawnFrom.ts`): a mesh is handed over to its level once drawn from the
+   *  resource that level's keeper is drawn from. */
+  readonly drawnFrom: (mesh: Mesh) => object | undefined
+  readonly streaming: ReturnType<typeof createListeners<[event: TerrainStreamingEvent]>>
+  /** What lets go of the world it is bound to (`createTerrain`), none while unbound. */
+  detach: (() => void) | null
+}
+
+/** The state of a terrain of `data`, under `root`, drawn in `material`. */
+export function terrainState(
+  data: TerrainSamples,
+  root: Object3D,
+  material: Material,
+  drawnFrom: (mesh: Mesh) => object | undefined,
+): TerrainState {
+  const count = data.grid.componentsX * data.grid.componentsZ
+  return {
+    data,
+    material,
+    root,
+    held: new Array<HeldComponent | undefined>(count),
+    loadingRange: Infinity,
+    last: new Float64Array(5).fill(NaN),
+    eye: new Float64Array(3),
+    sources: new Float64Array(2),
+    pending: true,
+    edges: new Uint8Array(count),
+    drawnFrom,
+    streaming: createListeners<[event: TerrainStreamingEvent]>(),
+    detach: null,
+  }
+}

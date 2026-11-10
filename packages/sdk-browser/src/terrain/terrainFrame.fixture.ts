@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict'
+import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
+import { Terrain, stateOf, type TerrainOptions } from './terrain.ts'
+import { terrainFrame } from './frame.ts'
+import { positionKeys, sideVertices } from './terrain.fixture.ts'
+import type { HeldComponent } from './component.ts'
+
+/** What a mesh `waiting` on its hand-over is drawn from, and every other. */
+const BEFORE = { drawn: 'the level it wore' },
+  WORN = { drawn: 'the level it wears' }
+
+/** A terrain of `options` with no world: a mesh in `waiting` is drawn from the level it wore, any
+ *  other from the one it wears; `frame` chooses its levels for an eye at `eye` at `scale`. */
+export function bareTerrain(options: TerrainOptions) {
+  const waiting = new Set<Mesh>()
+  const terrain = new Terrain(options, (mesh) => (waiting.has(mesh) ? BEFORE : WORN))
+  const frame = (eye: [number, number, number], scale = 1000, perspective = true) =>
+    terrainFrame(stateOf(terrain), { eye, scale, perspective }, terrain.streamingSources)
+  return { terrain, waiting, frame, state: stateOf(terrain) }
+}
+
+/** The side of a component `(x, z)` facing each neighbour, and the side facing back. */
+const ACROSS = [
+  [0, -1, 0, 2],
+  [1, 0, 1, 3],
+  [0, 1, 2, 0],
+  [-1, 0, 3, 1],
+] as const
+
+/** The positions on side `side` of each level `held` may draw now, as sets of keys. */
+function sideKeys(held: HeldComponent, side: number, quad: number, grain: number): Set<string>[] {
+  const sets: Set<string>[] = [],
+    corner = [held.x * grain * quad, held.z * grain * quad] as const
+  for (const level of [held.level, held.previous]) {
+    const kept = level >= 0 ? held.kept[level] : undefined
+    if (!kept) continue
+    const vertices = sideVertices(kept.lists.positions, side, corner, grain * quad)
+    sets.push(new Set(positionKeys(kept.lists.positions, vertices)))
+  }
+  return sets
+}
+
+/** Asserts no crack: on every side two held components share, each level either may draw holds
+ *  the very points each level of the other may draw. */
+export function assertStitched(terrain: Terrain) {
+  const state = stateOf(terrain),
+    { grid } = state.data
+  let sides = 0
+  for (const held of state.held) {
+    if (!held) continue
+    for (const [dx, dz, side, back] of ACROSS) {
+      const x: number = held.x + dx,
+        z: number = held.z + dz
+      if (x < 0 || z < 0 || x >= grid.componentsX || z >= grid.componentsZ) continue
+      const other: HeldComponent | undefined = state.held[z * grid.componentsX + x]
+      if (!other) continue
+      for (const mine of sideKeys(held, side, grid.quad, grid.grain))
+        for (const theirs of sideKeys(other, back, grid.quad, grid.grain))
+          assert.deepEqual(mine, theirs, `${held.x},${held.z} side ${side}`)
+      sides++
+    }
+  }
+  return sides
+}
