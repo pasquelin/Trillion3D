@@ -84,21 +84,27 @@ export const FORCE_TEXT = {
 }
 
 /** The exact move under the acceleration `a` and a linear drag toward the wind's velocity: with
- *  `k` the drag and the wind's resistance, the velocity tends to `(a + resistance·wind) / k` as
- *  `e^(−k·t)`, the place by its integral. Without drag, `x += (v + a·dt/2)·dt`, `v += a·dt`. */
+ *  `k` the drag and the wind's resistance and `f = a + resistance·wind` the pull, `v' = v·e^(−k·dt)
+ *  + f·shed` and `dx = v·shed + f·(dt − shed)/k`, `shed = (1 − e^(−k·dt))/k`, written in the shares
+ *  of `dt` they are — `(dt − shed)/(k·dt²)` by its series `1/2 − x/6 + x²/24` while `x = k·dt` is
+ *  small (below 0.1, where the series is as near as the 32-bit difference, which cancels below it),
+ *  and `shed/dt = 1 − x·(dt − shed)/(k·dt²)`
+ *  from it —, so a small drag under gravity, and none, move as exactly as a large one. Without
+ *  drag, `x += (v + a·dt/2)·dt`, `v += a·dt`. */
 export const moveText = (drag: boolean) =>
   drag
-    ? `let k = params.drag + params.resistance;
- let toward = (a + params.resistance * s.wind) / max(k, 1e-30);
- let fall = exp(-k * dt);
- let shed = select(dt, (1.0 - fall) / k, k * dt > 1e-6);
- var dx = toward * dt + (v - toward) * shed;
- if (k == 0.0) { dx = (v + 0.5 * a * dt) * dt; }
- v = select(toward + (v - toward) * fall, v + a * dt, k == 0.0);`
+    ? `let pull = a + params.resistance * s.wind;
+ let kt = (params.drag + params.resistance) * dt;
+ let fall = exp(-kt);
+ let late = select((kt - 1.0 + fall) / (kt * kt), 0.5 - kt / 6.0 + kt * kt / 24.0, kt < 0.1);
+ let early = 1.0 - kt * late;
+ var dx = (v * early + pull * (dt * late)) * dt;
+ v = v * fall + pull * (dt * early);`
     : `var dx = (v + 0.5 * a * dt) * dt;
  v += a * dt;`
 
-/** A turn of the place about the vortex's axis by its speed over `dt`, after the move. */
+/** A turn of the place about the vortex's axis by its speed over `dt`, and of the velocity with it,
+ *  after the move and before the collision, which reads it as part of the move. */
 export const VORTEX_TURN_TEXT = `{
   let axis = rotateByQuaternion(s.orientation, params.vortexAxis);
   let centre = emitterPoint(params.vortexCenter, s);
@@ -106,7 +112,11 @@ export const VORTEX_TURN_TEXT = `{
   let along = axis * dot(across, axis);
   let off = across - along;
   let angle = params.vortexSpeed * dt;
-  x = centre + along + off * cos(angle) + cross(axis, off) * sin(angle);
+  let cosine = cos(angle);
+  let sine = sin(angle);
+  x = centre + along + off * cosine + cross(axis, off) * sine;
+  let spun = v - axis * dot(v, axis);
+  v += spun * (cosine - 1.0) + cross(axis, spun) * sine;
  }`
 
 /** Death inside the kill volume — a box of half size `killExtent`, or a sphere of radius

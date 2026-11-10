@@ -17,12 +17,14 @@ import type { createPoolCounts } from './poolCount.ts'
 
 /** What the step reads of the image, beside what the draw reads (`ParticleView`): the world's
  *  view-projection, the eye and the world's clock in seconds, which the culling reads, and the
- *  scene's opaque depth, which a colliding step reads (`collisionWgsl.ts`). */
+ *  scene's opaque depth and the size the image is drawn in at its top left (`gpu.targetSize`, the
+ *  render scale's), which a colliding step reads (`collisionWgsl.ts`). */
 export type SeenView = {
   viewProj: ArrayLike<number>
   eye: ArrayLike<number>
   time: number
   depth?: GPUTextureView
+  drawn?: ArrayLike<number>
   /** The camera's world matrix, whose forward axis a sorted pool's depth is along (`poolSort.ts`). */
   world?: ArrayLike<number>
 }
@@ -37,6 +39,9 @@ export function sceneDepth(device: GPUDevice, layout: GPUBindGroupLayout) {
     },
     get viewProj() {
       return seen?.viewProj
+    },
+    get drawn() {
+      return seen?.drawn
     },
     group() {
       const view = seen?.depth
@@ -99,8 +104,9 @@ export function createStepPlanner(scope: PlanScope) {
   let current: ParticlePool, sight: PoolSight | undefined
   const took = (taken: Readonly<ParticleStep>) => {
     const slot = stepped.slots++,
-      groups = particleGroups(taken.count)
-    writeStepWords(slots.reserve(slot), slots.base(slot), current, taken, groups, sight)
+      groups = particleGroups(taken.count),
+      words = slots.reserve(slot)
+    writeStepWords(words, slots.base(slot), current, taken, groups, sight, scope.depth.drawn)
     stepped.births[slot] = groups
     stepped.offsets[slot] = slots.offset(slot)
   }
@@ -125,8 +131,8 @@ export function createStepPlanner(scope: PlanScope) {
     if (!pool.moving) return
     sight = undefined
     if (set.collides) {
-      // A colliding pool waits for an image with a depth to collide with.
-      if (!(kept.sceneDepth = scope.depth.group())) return
+      // A colliding pool waits for an image with a depth to collide with, and its drawn size.
+      if (!(kept.sceneDepth = scope.depth.group()) || !scope.depth.drawn) return
       sight = poolClip(pool, scope.depth.viewProj!)
     }
     const first = stepped.slots

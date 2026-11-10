@@ -7,6 +7,7 @@ import {
   WORKGROUP_THREADS_WGSL,
 } from '../../gpu/dispatch/grid.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
+import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
 import { stepFoldWgsl } from './stepFoldWgsl.ts'
 import { STATE_WGSL } from './stateWgsl.ts'
 import { PARAMS_STRUCT, STEP_STRUCT } from './stepLayout.ts'
@@ -24,7 +25,7 @@ import type { StepModules } from './moduleSet.ts'
 import { COLLISION_TEXT, DEPTH_BINDING_TEXT, SCENE_POINT_WGSL } from './collisionWgsl.ts'
 
 /** The move of a live particle over `dt`: the forces its modules run on `a`, the exact move, its
- *  speed over life, its collision with the scene's depth, the vortex's turn and the kill volume, in
+ *  speed over life, the vortex's turn, its collision with the scene's depth and the kill volume, in
  *  that order; a particle dies by taking its lifetime as its age. */
 const movedText = (m: StepModules) => /* wgsl */ `
 fn moved(p: Particle, dt: f32, s: Step) -> Particle {
@@ -38,8 +39,8 @@ fn moved(p: Particle, dt: f32, s: Step) -> Particle {
  ${moveText(m.drag)}
  ${m.speedCurve ? 'dx *= curveAt(p.position.w / p.velocity.w, 1u).z;' : ''}
  x += dx;
- ${m.collision ? COLLISION_TEXT : ''}
  ${m.vortex ? VORTEX_TURN_TEXT : ''}
+ ${m.collision ? COLLISION_TEXT : ''}
  ${m.killVolume ? KILL_VOLUME_TEXT : ''}
  return Particle(vec4f(x, select(p.position.w + dt, p.velocity.w, dead)), vec4f(v, p.velocity.w), p.shape, p.color);
 }`
@@ -67,8 +68,15 @@ fn stepSlot(i: u32, s: Step) -> bool {
  state.particles[i] = p;
  return p.position.w < p.velocity.w;
 }
-fn spanOf(i: u32, alive: bool) -> vec2u { return select(vec2u(0u), vec2u(~i, i + 1u), alive); }
-fn windowGroups() -> u32 { return (step.capacity + (WORKGROUP_THREADS-1u)) / WORKGROUP_THREADS; }`
+fn spanOf(i: u32, alive: bool) -> vec2u { return select(vec2u(0u), vec2u(~i, i + 1u), alive); }`
+
+/** The workgroups of a pool's whole window of `capacity` slots: the births' partials come after
+ *  theirs, in the step that writes them and the bound that folds them. */
+const WINDOW_GROUPS_WGSL = wgslFn(
+  'windowGroups',
+  [WORKGROUP_THREADS_WGSL],
+  `fn windowGroups(capacity: u32) -> u32 { return (capacity + (WORKGROUP_THREADS-1u)) / WORKGROUP_THREADS; }`,
+)
 
 /** The step of the live window (`main`) and of the births (`emit`), each folding its slots' span. */
 const STEP_ENTRIES_TEXT = /* wgsl */ `@compute @workgroup_size(WORKGROUP_THREADS)
@@ -86,7 +94,7 @@ fn emit(@builtin(global_invocation_id) id: vec3u, @builtin(workgroup_id) wg: vec
   let i = select(j, j - step.capacity, j >= step.capacity);
   let span = foldStep(local, spanOf(i, k < step.count && stepSlot(i, step)));
   // A group of the last row past the births, its first lane past the count, writes no partial.
-  if (local == 0u && k < step.count) { partials[windowGroups() + flatIndex(wg, n, 1u)] = span; }
+  if (local == 0u && k < step.count) { partials[windowGroups(step.capacity) + flatIndex(wg, n, 1u)] = span; }
 }`
 
 const BINDINGS_TEXT = /* wgsl */ `@group(0) @binding(0) var<uniform> step: Step;
@@ -139,6 +147,7 @@ ${STEP_ENTRIES_TEXT}`,
       stepFoldWgsl(subgroups),
       FLAT_INDEX_WGSL,
       WORKGROUP_THREADS_WGSL,
+      WINDOW_GROUPS_WGSL,
     ],
   )
 }
@@ -154,14 +163,13 @@ export const boundWgsl = (subgroups: boolean) =>
 @group(0) @binding(1) var<storage, read_write> state: State;
 @group(0) @binding(2) var<storage, read_write> partials: array<vec2u>;
 @group(0) @binding(3) var<storage, read_write> args: array<u32>;
-fn windowGroups() -> u32 { return (step.capacity + (WORKGROUP_THREADS-1u)) / WORKGROUP_THREADS; }
 @compute @workgroup_size(WORKGROUP_THREADS)
 fn bound(@builtin(local_invocation_index) local: u32) {
   var span = vec2u(0u);
   // The window's workgroups \`main\` stepped: its rows' padding wrote no partial.
   let stepped = (state.window.instances + (WORKGROUP_THREADS-1u)) / WORKGROUP_THREADS;
   for (var g = local; g < stepped; g += WORKGROUP_THREADS) { span = max(span, partials[g]); }
-  for (var g = local; g < step.groups; g += WORKGROUP_THREADS) { span = max(span, partials[windowGroups() + g]); }
+  for (var g = local; g < step.groups; g += WORKGROUP_THREADS) { span = max(span, partials[windowGroups(step.capacity) + g]); }
   span = foldStep(local, span);
   if (local == 0u) {
     let first = select(0u, ~span.x, span.y != 0u);
@@ -172,7 +180,14 @@ fn bound(@builtin(local_invocation_index) local: u32) {
     args[1] = grid.y;
   }
 }`,
-    [STATE_WGSL, STEP_STRUCT, stepFoldWgsl(subgroups), GROUP_GRID_WGSL, WORKGROUP_THREADS_WGSL],
+    [
+      STATE_WGSL,
+      STEP_STRUCT,
+      stepFoldWgsl(subgroups),
+      GROUP_GRID_WGSL,
+      WORKGROUP_THREADS_WGSL,
+      WINDOW_GROUPS_WGSL,
+    ],
   )
 
 /** `count`: one invocation per slot of the live window the last `bound` wrote; its workgroup adds

@@ -39,6 +39,7 @@ export function encodeParticles(
   seen.world = camera.world
   seen.time = rt.run.graphClocks.time
   seen.depth = rt.gpu.depthView
+  seen.drawn = rt.gpu.targetSize
   rt.run.gpuComputeDispatches += rt.gpu.particles.run(pools, encoder, seen)
 }
 

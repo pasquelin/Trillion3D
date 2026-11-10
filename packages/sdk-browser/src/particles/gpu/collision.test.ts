@@ -34,24 +34,34 @@ const unproject = invertMatrix4(new Float64Array(16), viewProj)
 const times = (m: ArrayLike<number>, [x, y, z]: number[]) =>
   [0, 1, 2, 3].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r])
 
-/** The image of a floor that camera sees, 64 texels a side — a particle under it projects to texel
- *  32 —: the plane y = `slope`·z; from texel column `edge` on — row with `rows` —, `drop` metres
- *  lower, a silhouette's edge, or the `sky`, nothing. Each texel's depth is its centre's ray's. */
-function floor({ slope = 0, edge = 64, rows = false, drop = 0, sky = false } = {}): RunDepth {
+/** The image of a floor that camera sees, drawn 64 texels a side at the top left of a depth of
+ *  `texture` — a particle under it projects to texel 32 —: the plane y = `slope`·z; from texel
+ *  column `edge` on — row with `rows` —, `drop` metres lower, a silhouette's edge, or the `sky`,
+ *  nothing; past what is drawn, a larger image's stale floor two metres higher. Each texel's depth
+ *  is its centre's ray's. */
+function floor({
+  slope = 0,
+  edge = 64,
+  rows = false,
+  drop = 0,
+  sky = false,
+  texture = 64,
+} = {}): RunDepth {
   const load = ([x, y]: number[]) => {
-    const past = (rows ? y : x) >= edge
+    const stale = x >= 64 || y >= 64,
+      past = !stale && (rows ? y : x) >= edge
     if (past && sky) return 0
     const ndc = [(x + 0.5) / 32 - 1, 1 - (y + 0.5) / 32]
     const far = times(unproject, [ndc[0], ndc[1], 0.5])
     const ray = [0, 1, 2].map((a) => far[a] / far[3] - eye[a])
-    const t = (-(past ? drop : 0) - eye[1]) / (ray[1] - slope * ray[2])
+    const t = (-(past ? drop : stale ? -2 : 0) - eye[1]) / (ray[1] - slope * ray[2])
     const clip = times(
       viewProj,
       [0, 1, 2].map((a) => eye[a] + t * ray[a]),
     )
     return clip[2] / clip[3]
   }
-  return { viewProj, size: [64, 64], load }
+  return { viewProj, size: [texture, texture], drawn: [64, 64], load }
 }
 
 const near = (a: number, b: number, tolerance = 1e-4) => Math.abs(a - b) <= tolerance
@@ -98,6 +108,23 @@ test('a particle falling onto the floor bounces off it at its restitution, a rad
   assert.ok(alive(p))
 })
 
+test('the depth is read where the image is drawn, at the top left of a larger depth', () => {
+  // The render scale below the most: the image drawn in a quarter of the depth's texels.
+  const p = fall([0, 0.5, 0], [0, -9, 0], {}, floor({ texture: 128 }))
+  assert.ok(near(p.velocity[1], 4.5), `${p.velocity}`)
+  // At the drawn image's right edge, its last texel: the stale texels past it make no plane.
+  const edge = fall([2.04, 0.5, 0], [0, -9, 0], {}, floor({ texture: 128 }))
+  assert.ok(near(edge.position[1], -0.1), `nothing met: ${edge.position}`)
+})
+
+test('a vortex’s turn into the floor meets it: the turn is the move the collision reads', () => {
+  // A quarter turn in the step about a horizontal axis on the floor, from half a metre above it to
+  // half a metre under it.
+  const vortex = { axis: [0, 0, 1], center: [0.5, -0.5, 0], speed: (Math.PI / 2) * 15 } as const
+  const p = fall([0, 0.5, 0], [0, -1e-6, 0], {}, floor(), { vortex })
+  assert.ok(p.position[1] > 0.05, `held above the floor: ${p.position}`)
+})
+
 test('a bounce takes its friction along the floor; a stop keeps nothing; a kill ends it', () => {
   const rubbed = fall([0, 0.5, 0], [3, -9, 0], { friction: 0.5, restitution: 0.25 })
   assert.ok(near(rubbed.velocity[0], 1.5) && near(rubbed.velocity[1], 2.25), `${rubbed.velocity}`)
@@ -139,8 +166,13 @@ test('a particle about on the floor slides on from where it is, not jumped back 
   assert.ok(near(p.position[1], 0.105 + 0.05 / 15), `${p.position}`)
 })
 
-test('the depth is compared one radius ahead, within the bounds; one crossing from behind dies', () => {
-  assert.equal(alive(fall([0, -0.5, 0], [0, 9, 0])), false, 'met from behind: dead')
+test('the depth is compared one radius ahead, within the bounds; one wholly behind it dies', () => {
+  // As Unreal's improved depth collision: behind the surface before the move and after, dead; one
+  // coming out from behind it lives.
+  assert.equal(alive(fall([0, -0.5, 0], [0, 3, 0])), false, 'behind it: dead')
+  const out = fall([0, -0.5, 0], [0, 15, 0])
+  assert.ok(alive(out) && near(out.position[1], 0.5), `out from behind: ${out.position}`)
+  assert.equal(alive(fall([0, -0.5, 0], [3, 0, 0])), false, 'along it, behind: dead')
   const deep = fall([0, -10, 0], [0, 160, 0])
   assert.ok(alive(deep) && near(deep.position[1], -10 + 160 / 15, 1e-3), 'past the depth bounds')
   const fast = fall([0, 3.5, 0], [0, -90, 0])
