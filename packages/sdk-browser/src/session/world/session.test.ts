@@ -16,6 +16,7 @@ test('world.awaitPages says the view opens, waits for it, then for pages alone, 
   const runtime = {
     drawable: async () => void steps.push('drawable'),
     ended: () => new Promise<void>(() => {}), // the session stays
+    models: [],
   }
   const onProgress = (event: JobProgress) => void steps.push(event.phase)
   await awaitViewPages(runtime, () => session, onProgress)
