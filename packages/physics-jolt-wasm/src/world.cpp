@@ -65,6 +65,10 @@ public:
   JobHandle CreateJob(const char *name, ColorArg color, const JobFunction &function, uint32 dependencies) override {
     return pool.CreateJob(name, color, function, dependencies);
   }
+  void CreateJobs(const char *name, ColorArg color, const JobFunction &function, JobHandle *jobs, uint32 count,
+                  uint32 dependencies) override {
+    pool.CreateJobs(name, color, function, jobs, count, dependencies);
+  }
   Barrier *CreateBarrier() override { return pool.CreateBarrier(); }
   void DestroyBarrier(Barrier *barrier) override { pool.DestroyBarrier(barrier); }
   void WaitForJobs(Barrier *barrier) override { pool.WaitForJobs(barrier); }

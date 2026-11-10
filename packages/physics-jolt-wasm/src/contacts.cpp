@@ -119,8 +119,7 @@ void Listener::OnContactAdded(const Body &a, const Body &b, const ContactManifol
   float impulse = 0;
   if (solid) {
     CollisionEstimationResult estimate;
-    EstimateCollisionResponse(a, b, manifold, estimate, settings.mCombinedFriction,
-                              settings.mCombinedRestitution, world().restitutionSpeed);
+    EstimateCollisionResponse(a, b, manifold, estimate, settings, world().restitutionSpeed);
     for (float lambda : estimate.mContactImpulse) impulse += lambda;
   }
   if (events) {

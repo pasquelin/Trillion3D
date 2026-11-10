@@ -5,8 +5,8 @@ Trillion3D ships the following third-party software in its builds. Each keeps it
 ## Jolt Physics
 
 - Source: https://github.com/jrouwe/JoltPhysics, pinned as the git submodule
-  `packages/physics-jolt-wasm/JoltPhysics` (tag `v5.6.0`); its sources are not copied into this
-  repository.
+  `packages/physics-jolt-wasm/JoltPhysics` (commit `6a985659`, upstream `master` past `v5.6.0`);
+  its sources are not copied into this repository.
 - Shipped as: `packages/sdk-browser/src/physics/joltPhysics.wasm` and
   `packages/sdk-browser/src/physics/joltPhysicsThreads.wasm` (the threaded build), both built from
   those sources by `scripts/build/build-physics-wasm.ts`. This notice travels with them in the npm

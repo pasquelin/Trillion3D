@@ -99,14 +99,9 @@ void widen(uint32_t block, uint32_t count, uint32_t from, uint32_t size, uint32_
   span = std::min((from + size + block - 1) / block * block, count) - at;
 }
 
-/// Whether `field` holds `written` in place. Jolt's `SetHeights` keeps the range hierarchy its
-/// queries cull by over a power of two of blocks alone: else it writes the levels above the finest
-/// at half their stride (`HeightFieldShape.cpp:1169`; upstream now at `1 << level`), so a body over
-/// raised ground is culled and falls through while a ray still meets it. A terrain component
-/// (`grain + 1` a side) is such a field, made again until Jolt carries the fix. Then the range it
-/// was made over (with room, `madeField`) must reach each height: Jolt clamps one past it.
+/// Whether `field` holds every height of `written` in place: the range it was made over (with
+/// room, `madeField`) reaches each. Jolt clamps a height past it.
 bool holds(const HeightFieldShape &field, const Written &written, float scaleY) {
-  if (!IsPowerOf2(field.GetSampleCount() / field.GetBlockSize())) return false;
   const float low = field.GetMinHeightValue(), high = field.GetMaxHeightValue();
   for (uint32_t j = 0; j < written.depth; ++j)
     for (uint32_t i = 0; i < written.width; ++i) {
