@@ -41,7 +41,7 @@ export async function settledOf(parts: WorldRuntimeParts, reopens: WorldReopens)
   const { state, contents } = parts
   const next = () => ahead(parts, reopens, () => contents.joining)
   for (let under = next(); under; under = next()) await under
-  await state.explorer?.familiesPending() // a family on its way: a change not drawn yet
+  await state.explorer?.frameWaits() // what the frame waits for: a change not drawn yet
 }
 
 /**
@@ -70,10 +70,11 @@ const onItsWay = (parts: WorldRuntimeParts, reopens: WorldReopens) =>
  * the opening, the scene's resolution, the joins, every model load in flight —, again while one
  * starts another. A world left with no session then is asked one, once a wait: a scene that holds
  * nothing opens on its emptiness and draws its background and sky; an opening that fails is said
- * (`diagnostic.failed`) and ends the wait. Then the families its frame draws with arrive, and
- * `apply` — the frame's prologue, nothing stepped — hands the session the world's change list: the
- * wait reads the scene and the camera as they stand, not as the last frame left them. A hidden page
- * opens no session until it is shown: the wait lasts until then.
+ * (`diagnostic.failed`) and ends the wait. Then what its frame waits for arrives — the families it
+ * draws with, another wait drawing its images —, and `apply` — the frame's prologue, nothing
+ * stepped — hands the session the world's change list: the wait reads the scene and the camera as
+ * they stand, not as the last frame left them. A hidden page opens no session until it is shown:
+ * the wait lasts until then.
  */
 export async function drawableOf(
   parts: WorldRuntimeParts,
@@ -96,7 +97,7 @@ export async function drawableOf(
       reopens.request()
       continue
     }
-    await session.familiesPending()
+    await session.frameWaits()
     if (state.explorer !== session) continue
     apply()
     // What the change list started — a model joining, a resource read again — is waited for too.

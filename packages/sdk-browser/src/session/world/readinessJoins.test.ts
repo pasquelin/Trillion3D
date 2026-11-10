@@ -33,7 +33,7 @@ const turns = async () => {
 }
 
 test('the world settles once a model joining its session is through', async () => {
-  const world = joining({ familiesPending: async () => {} })
+  const world = joining({ frameWaits: async () => {} })
   let settled = false
   const wait = settledOf(world.parts, reopens).then(() => void (settled = true))
   await turns()
@@ -43,7 +43,7 @@ test('the world settles once a model joining its session is through', async () =
 })
 
 test('the wait for the image lasts while a model joins, then hands the session its changes once', async () => {
-  const session = { familiesPending: async () => {} }
+  const session = { frameWaits: async () => {} }
   const world = joining(session)
   let applied = 0,
     answered = false

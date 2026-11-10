@@ -8,6 +8,7 @@ import type { MeasuredWorldOptions } from '../../session/options.ts'
 import type { ExplorerResources, PreparedExplorer } from '../../session/prepare.ts'
 import type { ExplorerSession } from '../../session/session.ts'
 import type { PartitionCells } from '../../geometry/partition/cells.ts'
+import { createPageBarrier } from '../../session/pageBarrier.ts'
 
 type Inputs = {
   prepared: PreparedExplorer
@@ -54,9 +55,10 @@ export function createSessionRuntime(session: ExplorerSession, inputs: Inputs) {
     partitions: inputs.partitions,
   })
   const { render, profiler, streaming, partitionsJoin } = frame
+  const barrier = createPageBarrier()
   const { dispose, flush, awaitPages } = createExplorerLifecycle(session, {
     ...{ check, state, gpuDevice, profiler, ownedControls, streaming, engine, source, camera },
-    streamer: pageSources.streamer,
+    ...{ streamer: pageSources.streamer, barrier },
   })
   return {
     ...{ options, camera, center, bounds, metadata, canvas, render, gpuDevice, dispose, setPose },
@@ -64,9 +66,10 @@ export function createSessionRuntime(session: ExplorerSession, inputs: Inputs) {
     ...{ profiler, state, partitionsJoin },
     /** The session's one engine, the WebGPU page raster. */
     engine,
-    /** The families the next frame draws with still on their way, `undefined` once none is: a
-     *  frame that waits is not drawn (`familyUse.ts`). */
-    familiesPending: () => frameWaits(options),
+    /** What the next frame waits for — the families it draws with on their way, a wait for pages
+     *  drawing its images —, `undefined` once nothing is: a frame that waits is neither drawn nor
+     *  stepped (`familyUse.ts`). */
+    frameWaits: () => frameWaits(options, barrier),
     pendingFrame: pendingFrameOf(options, state, engine, frame),
     ...engineReads(engine, check, camera),
     setDiagnostic: (mode: SessionState['diagnostic']) => {

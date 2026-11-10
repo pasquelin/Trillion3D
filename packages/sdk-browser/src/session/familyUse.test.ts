@@ -42,7 +42,7 @@ test("a session's own loop: the frame waits for its pools' code, neither stepped
     options: { width: 4, height: 4, pixelRatio: 1 },
     ownedControls: [],
     state: { disposed: false },
-    familiesPending: () => frameWaits(held),
+    frameWaits: () => frameWaits(held),
     engine: {
       holdsFrame: () => false,
       skipsFrame: () => false,
