@@ -247,8 +247,9 @@ test('generated inventory and explicit facade files are current', async () => {
   // The terrain is its `create` and eight types, browser only (terrain, Terrain, TerrainOptions,
   // TerrainGrid, TerrainRegion, TerrainStreamingEvent, TerrainLayer, TerrainPhysicalMaterial,
   // TerrainSurface): its code a family of its own. A body's height field names its shape and the
-  // region a write sends again (PhysicsHeightField, HeightFieldRegion, HeightFieldWritten).
-  assert.equal(inventory.exports.length, 1163) // + a ragdoll fit's options, a camera's post (3)
+  // region a write sends again (PhysicsHeightField, HeightFieldRegion, HeightFieldWritten). A saved
+  // scene's terrain (SavedTerrain), browser only.
+  assert.equal(inventory.exports.length, 1164) // + a saved scene's terrain (1)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

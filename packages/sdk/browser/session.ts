@@ -63,6 +63,7 @@ export type {
   SavedMaterial,
   SavedNode,
   SavedScene,
+  SavedTerrain,
   SavedWaterBody,
 } from '../../sdk-browser/src/session/saved/format.ts'
 export type {
