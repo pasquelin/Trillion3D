@@ -117,8 +117,9 @@ export interface SequenceSoundVoice {
   /** Jumps to `offset` seconds into the sound, playing on. */ seek(offset: number): void
   /** Its loudness, 1 the sound's own. */ volume: number
   /** Its pitch, 1 the sound's own. */ pitch: number
-  /** Seconds into the sound now, read to find a drift; a voice without one is never resynced. */
-  readonly time?: number
+  /** Seconds of the clock it plays on now: the head's seconds since the last play or seek against
+   *  this clock's are its drift, whatever its pitch; a voice without one is never resynced. */
+  readonly clock?: number
 }
 
 /** One sound of an audio track (Unreal's Audio section). */
@@ -127,7 +128,7 @@ export interface AudioSection {
   /** Its last second: the sound stops there. */ end: number
   /** The sound. */ voice: SequenceSoundVoice
   /** Seconds of the sound skipped at its start; 0 by default. */ offset?: number
-  /** Whether the voice loops: a looping voice is never resynced on its time; false by default. */
+  /** Whether the voice loops: a looping voice is never resynced; false by default. */
   loop?: boolean
   /** Its volume curve, 1 where it gives none. */ volume?: CurveSpec
   /** Its pitch curve, 1 where it gives none. */ pitch?: CurveSpec

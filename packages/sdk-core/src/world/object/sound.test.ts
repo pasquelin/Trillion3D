@@ -23,6 +23,7 @@ function heardScene() {
     seek: () => false,
     fade: () => false,
     changed: (node) => void heard.push(`changed ${name(node)}`),
+    clock: () => 0,
   }
   playSoundsThrough(link, player)
   return { scene, heard }

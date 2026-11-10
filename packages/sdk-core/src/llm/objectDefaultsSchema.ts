@@ -438,6 +438,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Sound', field: 'occlusionInterval', default: 0.1 },
     { type: 'Sound', field: 'playing', default: false },
     { type: 'Sound', field: 'time', default: 0 },
+    { type: 'Sound', field: 'clock', default: 0 },
     { type: 'Sound', field: 'renderOrder', default: 0 },
     { type: 'Sound', field: 'visible', default: true },
     { type: 'Sound', field: 'castShadow', default: false },

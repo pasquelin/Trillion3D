@@ -1,8 +1,9 @@
 // An audio track's sounds on the sequence's clock: Unreal's `UMovieSceneAudioSystem`
 // (`MovieSceneAudioSystem.cpp`) — a section heard while the head plays forwards inside it, started
 // where the head stands in it (its start offset added), started again from a jump, resynced past
-// Unreal's half second of drift (`Sequencer.Audio.MaxDesyncTolerance`), silenced when the head
-// leaves it, pauses or plays backwards; its volume curve times its ease, its pitch curve.
+// Unreal's half second of drift (`Sequencer.Audio.MaxDesyncTolerance`) — the head's seconds since
+// the last play or seek against the voice's clock's, so no pitch reads as a drift —, silenced when
+// the head leaves it, pauses or plays backwards; its volume curve times its ease, its pitch curve.
 import type { CurveChannel } from './curveData.ts'
 import { finite, invalidSequence, listed } from './keys.ts'
 import { registers, TIME } from './registers.ts'
@@ -22,6 +23,9 @@ type Voice = {
   readonly volume: CurveChannel | null
   readonly pitch: CurveChannel | null
   sounding: boolean
+  /** Where the head stood in its sound, and the voice's clock, at its last play or seek. */
+  playedAt: number
+  clockAt: number | undefined
 }
 
 class AudioRun implements TrackRun {
@@ -53,17 +57,23 @@ class AudioRun implements TrackRun {
       this.sound(v, head)
     }
   }
-  /** Starts `v` where the head stands in its sound, or seeks it there after a jump or a drift. */
+  /** Starts `v` where the head stands in its sound, or seeks it there after a jump or a drift: the
+   *  head's seconds since the last play or seek more than half a second off its clock's. */
   private sound(v: Voice, head: Head) {
-    const into = registers[TIME] - v.start + v.offset
-    if (!v.sounding) {
-      v.voice.play(into)
-      v.sounding = true
-      return
-    }
-    const heard = v.voice.time
-    const drifted = !v.loop && heard !== undefined && Math.abs(heard - into) > MAX_DESYNC
-    if (head.jumped || drifted) v.voice.seek(into)
+    const into = registers[TIME] - v.start + v.offset,
+      clock = v.voice.clock
+    if (v.sounding) {
+      const drifted =
+        !v.loop &&
+        clock !== undefined &&
+        v.clockAt !== undefined &&
+        Math.abs(into - v.playedAt - (clock - v.clockAt)) > MAX_DESYNC
+      if (!head.jumped && !drifted) return
+      v.voice.seek(into)
+    } else v.voice.play(into)
+    v.sounding = true
+    v.playedAt = into
+    v.clockAt = clock
   }
   release() {
     for (const v of this.voices) {
@@ -88,6 +98,8 @@ function voiceOf(section: AudioSection, what: string): Voice {
     volume: optionalCurve(section.volume, `${what}'s volume`),
     pitch: optionalCurve(section.pitch, `${what}'s pitch`),
     sounding: false,
+    playedAt: 0,
+    clockAt: undefined,
   }
 }
 
