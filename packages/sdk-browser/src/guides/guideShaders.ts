@@ -51,12 +51,13 @@ export const GUIDE_WGSL = wgslProgram(
 struct View { matrix: mat4x4f, viewport: vec4f, pixelRatio: f32, scene: vec2f };
 @group(0) @binding(0) var<uniform> view: View;
 struct Out { @builtin(position) position: vec4f, @location(0) color: vec4f };
+// Each end in its own colour, the quad shading from one to the other; a cap is its end's.
 @vertex fn vertexMain(@builtin(vertex_index) k: u32, @location(0) a: vec3f, @location(1) b: vec3f,
-    @location(2) color: vec4f, @location(3) width: f32) -> Out {
+    @location(2) colorA: vec4f, @location(4) colorB: vec4f, @location(3) width: f32) -> Out {
   var corners = array<vec2f, 6>(vec2f(0.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
     vec2f(0.0, -1.0), vec2f(1.0, 1.0), vec2f(0.0, 1.0));
   var out: Out;
-  out.color = color;
+  out.color = select(colorA, colorB, corners[k].x > 0.5);
   out.position = guideCorner(view.matrix * vec4f(a, 1.0), view.matrix * vec4f(b, 1.0), corners[k],
     width, view.viewport.xy, view.pixelRatio);
   return out;

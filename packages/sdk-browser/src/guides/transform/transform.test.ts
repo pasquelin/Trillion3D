@@ -10,6 +10,10 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { fixtureDrag, fixtureSurface } from '../../camera/controls/controls.fixture.ts'
 import { createTransformControls } from './transform.ts'
 import { colourOf, extent, hover, near, radius, rig, unit } from './transform.fixture.ts'
+import { families } from '../../session/host/families.ts'
+// The packing a pass uploads is the guides' code, a family on demand (`packGroup`): loaded as a
+// frame that shows a guide loads it.
+await families.guides.load()
 
 test('dragging an arrow moves the object and keeps the orbit still; beside it, the orbit turns', () => {
   const { surface, camera, scene, gizmo, guides } = rig({ x: 0, y: 0, z: 0 })

@@ -1,6 +1,6 @@
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
-import { Color, type ColorInput } from '../../../sdk-core/src/world/math/color.ts'
+import type { ColorInput } from '../../../sdk-core/src/world/math/color.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { poseSourceOf } from '../session/world/helperMark.ts'
@@ -11,15 +11,27 @@ import {
   type FollowedEntry,
   type GuidePiece,
 } from './guideObject.ts'
-import { createGuidePacking, packGuides, type GuidePacking } from './guidePack.ts'
+import type { GuidePacking } from './guidePack.ts'
+import {
+  hexOf,
+  shapeHandle,
+  shapePiece,
+  type GuideShape,
+  type GuideShapeHandle,
+} from './guideShape.ts'
+import { families } from '../session/host/families.ts'
+
+export type { GuideShapeHandle } from './guideShape.ts'
 
 /**
- * Most vertices the guides of one world hold together: two per segment, one per point. Declared,
- * not derived: it bounds the one instance buffer the pass uploads at 64 Ki × 32 bytes = 2 MiB,
- * whatever a page asks — a grid of 16 000 lines fits, a point cloud of a scanned city does not,
- * and belongs in the scene.
+ * Most vertices the guides of one world hold together: two per segment, one per point. Derived
+ * from what holds them: all of one layer's segments live in one vertex buffer, two vertices an
+ * instance of `GUIDE_INSTANCE_FLOATS` floats (36 bytes), and that buffer is held to the largest
+ * every WebGPU device makes (`maxBufferSize`'s default, 268 435 456 bytes) — a mesh of some
+ * 2.5 million triangles drawn as its edges. The buffers grow on demand to what is drawn, each
+ * growth admitted by the memory budget (`./guidePass.ts`), which may refuse it.
  */
-export const GUIDE_VERTEX_CEILING = 65536
+export const GUIDE_VERTEX_CEILING = 14_913_080
 
 /** One set of guides a page drew; each setter answers the handle. */
 export interface GuideHandle {
@@ -53,6 +65,10 @@ export interface GuideLines extends GuideLayer {
   positions: ArrayLike<number>
   /** Their colour; white by default. */
   color?: ColorInput
+  /** One colour an end, three linear numbers each (`r`, `g`, `b`, as a colour's array form), in
+   *  place of `color`: a segment shades from one end's to the other's. One count for each end
+   *  `positions` holds, or refused with a `TypeError`; none by default, `color` drawn. */
+  colors?: ArrayLike<number>
   /** Width on the screen, in CSS pixels, as every line of the engine. @defaultValue 1 */
   width?: number
 }
@@ -62,6 +78,9 @@ export interface GuidePoints extends GuideLayer {
   positions: ArrayLike<number>
   /** Their colour; white by default. */
   color?: ColorInput
+  /** One colour a dot, three linear numbers each, in place of `color`; one count for each dot, or
+   *  refused with a `TypeError`; none by default, `color` drawn. */
+  colors?: ArrayLike<number>
   /** Side of each square dot on the screen, in CSS pixels. @defaultValue 4 */
   size?: number
 }
@@ -82,9 +101,9 @@ export interface Guides {
   /** Vertices held now, two per segment and one per dot, hidden guides included. */
   readonly vertexCount: number
   /** Draws line segments, two ends each; refused above the ceiling (`GUIDE_CEILING`). */
-  lines(lines: GuideLines): GuideHandle
+  lines(lines: GuideLines): GuideShapeHandle
   /** Draws square dots, one position each; refused above the ceiling (`GUIDE_CEILING`). */
-  points(points: GuidePoints): GuideHandle
+  points(points: GuidePoints): GuideShapeHandle
   /**
    * Draws the line and point meshes of `object` — every `helper` builds them —, in their material
    * colours, its hidden nodes left out; its triangles only where `faces` asks, flat in their
@@ -97,8 +116,6 @@ export interface Guides {
   /** Removes every guide. */
   clear(): void
 }
-
-const hexOf = (color: ColorInput | undefined) => new Color(color ?? 0xffffff).getHex()
 
 /** Refused: `count` more vertices past the `held` ones go above the ceiling. */
 function assertRoom(held: number, count: number) {
@@ -146,21 +163,47 @@ function guideHandle(
  * The guides of one layer seen through one camera, or through every one (`GuideLayer.camera`),
  * packed apart: a gizmo that follows its view every image packs its few handles, never the grid
  * beside it, nor another view's gizmo. `stamp` is the set's change count at its last change, which
- * its packing is read against.
+ * its packing is read against; `shaped` the change at its last change of shape — a guide added,
+ * removed, shown, hidden, placed, or rewritten at another count —, which packs it whole, the guides
+ * rewritten since at their own count (`patched`) packed alone otherwise. Its `packing` is made and
+ * written by the guides' code (`packGroup`, `./guidePack.ts`), never the core's; `drawn` counts its
+ * instances and corners, counted again only once its shape moved past `counted`.
  */
-type GuideGroup = { entries: Set<HeldEntry>; stamp: number; packing: GuidePacking }
+export type GuideGroup = {
+  entries: Set<HeldEntry>
+  stamp: number
+  shaped: number
+  patched: Set<HeldEntry>
+  packing?: GuidePacking
+  drawn: number
+  counted: number
+}
 /** A guide with the group it is packed in. */
 type HeldEntry = FollowedEntry & { group: GuideGroup }
 /** The scene's layer and the foreground's, in the order they are drawn. */
 const LAYERS = [false, true] as const
-/** A layer's packing that holds nothing: what a camera with no guide of its own reads. */
-const NONE = createGuidePacking()
 
 const newGroup = (): GuideGroup => ({
   entries: new Set(),
   stamp: 0,
-  packing: createGuidePacking(),
+  shaped: 0,
+  patched: new Set(),
+  drawn: 0,
+  counted: 0,
 })
+
+/** The instances and face corners `group`'s visible guides draw: zero for no group. */
+function drawnOf(group: GuideGroup | undefined) {
+  if (!group) return 0
+  if (group.counted !== group.shaped) {
+    group.counted = group.shaped
+    group.drawn = 0
+    for (const entry of group.entries)
+      if (entry.visible)
+        for (const piece of entry.pieces) group.drawn += piece.ends.length / (piece.faces ? 3 : 6)
+  }
+  return group.drawn
+}
 /** The two layers of guides, the scene's (0) and the foreground's (1). */
 const groupPair = () => [newGroup(), newGroup()] as const
 type GroupPair = ReturnType<typeof groupPair>
@@ -204,16 +247,16 @@ function createGuideGroups() {
       return own && own !== shared ? Math.max(seen, own[0].stamp, own[1].stamp) : seen
     },
     /** The visible guides of the scene, or of the `foreground`, every view's or those of `camera`
-     *  alone, as instances and corners (`packGuides`), packed again only when that group moved. */
-    pack(foreground = false, camera?: object) {
-      const group = of(camera)?.[Number(foreground)]
-      if (!group) return NONE
-      if (group.packing.stamp !== group.stamp) {
-        packGuides(group.entries, group.packing)
-        group.packing.stamp = group.stamp
-      }
-      return group.packing
+     *  alone, as instances and corners, packed again only when that group moved (`packGroup`): read
+     *  by the guide pass, the guides' code arrived — a frame that shows one waits for it. */
+    pack(foreground = false, camera?: object): GuidePacking {
+      return families.guides.get()!.packGroup(of(camera)?.[Number(foreground)])
     },
+    /** The instances and corners the scene's layer, or the `foreground`'s, draws in the views
+     *  through `camera`: every view's guides and that camera's own. */
+    drawn: (foreground: boolean, camera?: object) =>
+      drawnOf(shared[Number(foreground)]) +
+      (camera ? drawnOf(of(camera)?.[Number(foreground)]) : 0),
   }
 }
 
@@ -223,7 +266,7 @@ function createGuideStore(onChange: () => void) {
   const groups = createGuideGroups()
   let vertices = 0,
     revision = 0
-  const stamp = (entry: HeldEntry) => void (entry.group.stamp = ++revision)
+  const stamp = (entry: HeldEntry) => void (entry.group.stamp = entry.group.shaped = ++revision)
   const changed = (entry: FollowedEntry) => {
     stamp(entry as HeldEntry)
     onChange()
@@ -235,22 +278,58 @@ function createGuideStore(onChange: () => void) {
       ;(entry as HeldEntry).group.entries.delete(entry as HeldEntry)
     },
   }
+  /** A guide of `pieces` held and counted in its layer's group, placed where its node stands. */
+  const admit = (pieces: GuidePiece[], layer: GuideLayer, node?: Object3D) => {
+    const foreground = layer.foreground === true
+    const group = groups.of(layer.camera, true)![Number(foreground)]
+    const entry = newEntry(pieces, foreground, group, node)
+    assertRoom(vertices, entry.vertices)
+    entries.add(entry)
+    group.entries.add(entry)
+    vertices += entry.vertices
+    followNode(entry)
+    changed(entry)
+    return entry
+  }
+  /** `entry`'s one piece made `piece` (`GuideShapeHandle`): counted against the ceiling, its own
+   *  vertices given back first; drawn in place where its count stays, else packed again with its
+   *  group; a hidden one waits to be shown, a removed one is left. */
+  const rewrite = (entry: HeldEntry, piece: GuidePiece) => {
+    if (!entries.has(entry)) return
+    assertRoom(vertices - entry.vertices, piece.vertices)
+    const inPlace = piece.vertices === entry.vertices
+    vertices += piece.vertices - entry.vertices
+    entry.vertices = piece.vertices
+    entry.pieces[0] = piece
+    if (!entry.visible) return
+    if (!inPlace) return changed(entry)
+    entry.group.patched.add(entry)
+    entry.group.stamp = ++revision
+    onChange()
+  }
   return {
     entries,
     vertices: () => vertices,
     revision: () => revision,
     revisionFor: groups.revisionFor,
     open(pieces: GuidePiece[], layer: GuideLayer, node?: Object3D): GuideHandle {
-      const foreground = layer.foreground === true
-      const group = groups.of(layer.camera, true)![Number(foreground)]
-      const entry = newEntry(pieces, foreground, group, node)
-      assertRoom(vertices, entry.vertices)
-      entries.add(entry)
-      group.entries.add(entry)
-      vertices += entry.vertices
-      followNode(entry)
-      changed(entry)
-      return guideHandle(entry, entries, on)
+      return guideHandle(admit(pieces, layer, node), entries, on)
+    },
+    /** A guide `lines` or `points` drew, of `shape`, at `positions`, in `color` or `colors`. */
+    openShape(
+      shape: GuideShape,
+      layer: GuideLayer & { color?: ColorInput; colors?: ArrayLike<number> },
+      positions: ArrayLike<number>,
+    ): GuideShapeHandle {
+      const piece = shapePiece(shape, positions, hexOf(layer.color), layer.colors)
+      const entry = admit([piece], layer)
+      const handle = guideHandle(entry, entries, on)
+      return shapeHandle(
+        handle,
+        () => entry.pieces[0]!,
+        shape,
+        (next) => rewrite(entry, next),
+      )
     },
     /**
      * Moves each shown guide that follows a node to where the node stands now: called once per
@@ -272,6 +351,7 @@ function createGuideStore(onChange: () => void) {
       onChange()
     },
     pack: groups.pack,
+    drawn: groups.drawn,
   }
 }
 
@@ -283,7 +363,7 @@ function createGuideStore(onChange: () => void) {
  */
 export function createGuideSet(onChange: () => void = () => {}) {
   const store = createGuideStore(onChange)
-  const { open } = store
+  const { open, openShape } = store
   return {
     ceiling: GUIDE_VERTEX_CEILING,
     get vertexCount() {
@@ -294,22 +374,10 @@ export function createGuideSet(onChange: () => void = () => {}) {
       return store.revision()
     },
     follow: store.follow,
-    lines(lines: GuideLines) {
-      const { positions, color, width = 1 } = lines
-      const ends = Float64Array.from(positions).subarray(
-        0,
-        positions.length - (positions.length % 6),
-      )
-      return open([{ ends, color: hexOf(color), width, vertices: ends.length / 3 }], lines)
-    },
-    points(points: GuidePoints) {
-      const { positions, color, size = 4 } = points
-      const n = Math.floor(positions.length / 3),
-        ends = new Float64Array(n * 6)
-      for (let i = 0; i < n; i++)
-        for (let c = 0; c < 3; c++) ends[i * 6 + c] = ends[i * 6 + 3 + c] = positions[i * 3 + c]
-      return open([{ ends, color: hexOf(color), width: size, vertices: n }], points)
-    },
+    lines: (lines: GuideLines) =>
+      openShape({ dots: false, width: lines.width ?? 1 }, lines, lines.positions),
+    points: (points: GuidePoints) =>
+      openShape({ dots: true, width: points.size ?? 4 }, points, points.positions),
     add(object: Object3D, options: GuideAddOptions = {}) {
       object.updateWorldMatrix(true, true)
       const { width = 1, size = 4, faces = false } = options
@@ -321,15 +389,8 @@ export function createGuideSet(onChange: () => void = () => {}) {
     revisionFor: store.revisionFor,
     /** Instances and face corners the views through `camera` draw now, both layers', every view's
      *  guides and that camera's: zero when nothing is shown, and then no pass runs. */
-    visibleInstances(camera?: object) {
-      let drawn = 0
-      for (const front of LAYERS) {
-        const shared = store.pack(front),
-          own = camera ? store.pack(front, camera) : NONE
-        drawn += shared.count + shared.corners + own.count + own.corners
-      }
-      return drawn
-    },
+    visibleInstances: (camera?: object) =>
+      LAYERS.reduce((drawn, front) => drawn + store.drawn(front, camera), 0),
     pack: store.pack,
   }
 }

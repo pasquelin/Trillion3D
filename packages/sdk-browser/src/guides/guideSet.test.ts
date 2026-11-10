@@ -16,6 +16,10 @@ import { BufferAttribute } from '../../../sdk-core/src/world/buffer/attribute.ts
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { object } from '../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
+import { families } from '../session/host/families.ts'
+// The packing a pass uploads is the guides' code, a family on demand (`packGroup`): loaded as a
+// frame that shows a guide loads it.
+await families.guides.load()
 
 test('a guide above the vertex ceiling is refused by name, and nothing of it is held', () => {
   const guides = createGuideSet()
@@ -50,8 +54,9 @@ test('a handle hides, moves and leaves; every change asks for a frame', () => {
   const { data, anchor } = guides.pack()
   assert.deepEqual([...anchor], [5, 6, 7], 'anchored at the first guide')
   assert.deepEqual([...data.subarray(0, 6)], [0, 0, 0, 1, 0, 0], 'relative to the anchor')
-  assert.equal(new Uint32Array(data.buffer)[6], 0xff0000ff, 'bytes r, g, b, a in memory')
-  assert.equal(data[7], 3)
+  const words = new Uint32Array(data.buffer)
+  assert.deepEqual([words[6], words[7]], [0xff0000ff, 0xff0000ff], 'each end’s r, g, b, a bytes')
+  assert.equal(data[8], 3)
   const before = asked
   line.remove()
   line.remove()
@@ -67,7 +72,7 @@ test('packing is rebuilt only when the set changed', () => {
     { stamp, data } = first
   assert.equal(guides.pack().stamp, stamp, 'not packed again')
   assert.deepEqual([...first.data.subarray(0, 6)], [1, 2, 3, 1, 2, 3], 'a point: both ends alike')
-  assert.equal(first.data[7], 6, 'its size is its width')
+  assert.equal(first.data[8], 6, 'its size is its width')
   guides.clear()
   assert.notEqual(guides.pack().stamp, stamp)
   assert.equal(guides.pack().count, 0)
@@ -138,7 +143,11 @@ test('a guide added from a node follows it, and moves nothing while it stands st
   parent.position.set(5, 0, 0)
   guides.follow()
   assert.equal(guides.revision, placed + 1, 'the first guide still follows')
-  assert.deepEqual([...guides.pack().data.subarray(96, 99)], [4, 9, 9], 'placed: it stays')
+  assert.deepEqual(
+    [...guides.pack().data.subarray(12 * GUIDE_INSTANCE_FLOATS, 12 * GUIDE_INSTANCE_FLOATS + 3)],
+    [4, 9, 9],
+    'placed: it stays',
+  )
 })
 
 test('a light helper drawn as a guide follows its light with no update from the page', () => {

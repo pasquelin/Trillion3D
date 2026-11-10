@@ -35,12 +35,15 @@ const viewer: GuideViewer = { camera: undefined, key: {} }
 
 /** The guide pass, made by the frame entry that first finds a guide shown, its code arrived — a
  *  world that shows none fetches none — and its pipeline asked there, the frame held on it
- *  (`../loop/framePipelines.ts`). */
+ *  (`../loop/framePipelines.ts`). A growth of its buffers the memory budget refuses is said by
+ *  name (`onContentRefused`, `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
   if (gpu.guides || !context.guides?.visibleInstances(viewerCamera(rt))) return
   // Their code, which a frame that shows one waits for (`../../session/host/families.ts`).
-  gpu.guides = families.guides.get()?.createWebgpuGuidePass(device)
+  gpu.guides = families.guides
+    .get()
+    ?.createWebgpuGuidePass(device, (reason) => context.onContentRefused?.('guides', reason))
 }
 
 /** The guide pass over the composed image (`createWebgpuGuidePass`). */

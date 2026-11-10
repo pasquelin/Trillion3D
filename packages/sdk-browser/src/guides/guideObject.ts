@@ -16,7 +16,9 @@ import type { GuideEntry } from './guidePack.ts'
  *  two ends are the same. `vertices` is what the ceiling counts: two per segment, one per point.
  *  A piece of `faces` holds triangles instead, three corners each, in its colour, `width` unread,
  *  three vertices a triangle, as opaque as `opacity` says (1 unset): below 1, blended over what is
- *  drawn. */
+ *  drawn. `colors`, where the page gave one a vertex (`GuideLines.colors`), holds three linear
+ *  numbers a vertex in place of `color`, a piece of faces none; `endWords` their packed colour an
+ *  end, the packer's to make once (`./guidePack.ts`). */
 export interface GuidePiece {
   ends: Float64Array
   color: number
@@ -24,6 +26,8 @@ export interface GuidePiece {
   vertices: number
   faces?: boolean
   opacity?: number
+  colors?: Float32Array
+  endWords?: Uint32Array
 }
 
 const inverse = new Float64Array(16),
