@@ -118,7 +118,8 @@ function movedBecause({ gate }: WebgpuPagesRuntime['run']) {
  */
 function holdDecision(rt: WebgpuPagesRuntime) {
   const { run } = rt
-  let unsettled = unsettledMask(rt, run.frame)
+  // The work the hold asks: every reason, or none owed to a clock while the world's clock stands.
+  let unsettled = unsettledMask(rt, run.frame) & run.gate.hold.asks.reasons
   const held = run.gate.held(),
     established = held && unsettled === 0
   const term = established ? drawsEveryImage(rt) : -1

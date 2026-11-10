@@ -7,7 +7,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { createCadence, NEVER } from '../../diagnostic/time/gpu/cadence.ts'
-import { ALL_TERMS, EVERY_IMAGE_TERMS, STANDING_TERMS } from '../../diagnostic/why/names.ts'
+import {
+  ALL_ASKS,
+  EVERY_IMAGE_TERMS,
+  STANDING_ASKS,
+  UNSETTLED_REASONS,
+} from '../../diagnostic/why/names.ts'
 import { taaRenderJitter, taaRenderMatrix, taaRenderProjection } from '../../post/taa/frame.ts'
 import { NO_OVERRIDES } from '../backend/state/viewOverrides.ts'
 import { createFrameHold } from '../revisions.ts'
@@ -71,17 +76,21 @@ test('a sample’s offset moves every world point by that many pixels, right and
   assert.deepEqual(pixelOf(taaRenderMatrix(rt, cam), point, 8, 4), still)
 })
 
-test('the hold asks no term owed to a clock while the stand lasts', () => {
+test('the hold asks no term nor work owed to a clock while the stand lasts', () => {
   const { rt } = runtime()
   const stand = standReference(rt)
-  const asked = rt.run.gate.hold.terms.map((at) => EVERY_IMAGE_TERMS[at])
-  assert.equal(rt.run.gate.hold.terms, STANDING_TERMS)
+  const asked = rt.run.gate.hold.asks.terms.map((at) => EVERY_IMAGE_TERMS[at])
+  assert.equal(rt.run.gate.hold.asks, STANDING_ASKS)
+  const bit = (reason: string) => 1 << UNSETTLED_REASONS.indexOf(reason as never)
+  assert.equal(rt.run.gate.hold.asks.reasons & bit('exposure'), 0, 'the exposure’s adaptation')
+  for (const reason of ['finishing', 'texturesPending', 'shadowsPending', 'reflections'])
+    assert.notEqual(rt.run.gate.hold.asks.reasons & bit(reason), 0, reason)
   for (const term of ['graphsAnimated', 'particles', 'finishAnimated', 'cloudsAnimated'])
     assert.ok(!asked.includes(term as never), term)
   for (const term of ['surfaceCache', 'skyCubemaps', 'decals', 'cloudsSettling', 'hairDebug'])
     assert.ok(asked.includes(term as never), term)
   stand.release()
-  assert.equal(rt.run.gate.hold.terms, ALL_TERMS)
+  assert.equal(rt.run.gate.hold.asks, ALL_ASKS)
 })
 
 test('the exposure jumps at each frame of the hold, is kept from the samples on, the samples’ draws forced until the release and their noise counted from their start', () => {
