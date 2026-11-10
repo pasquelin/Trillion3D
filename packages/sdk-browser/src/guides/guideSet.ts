@@ -200,7 +200,8 @@ function drawnOf(group: GuideGroup | undefined) {
     group.drawn = 0
     for (const entry of group.entries)
       if (entry.visible)
-        for (const piece of entry.pieces) group.drawn += piece.ends.length / (piece.faces ? 3 : 6)
+        for (const piece of entry.pieces)
+          group.drawn += piece.ends.length / (piece.faces || piece.dots ? 3 : 6)
   }
   return group.drawn
 }

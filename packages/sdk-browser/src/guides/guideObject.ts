@@ -13,21 +13,23 @@ import { transformAffinePoint } from '../../../math/src/vector/vector.ts'
 import type { GuideEntry } from './guidePack.ts'
 
 /** Segments of one colour and width, two ends of three numbers each; a point is a segment whose
- *  two ends are the same. `vertices` is what the ceiling counts: two per segment, one per point.
+ *  two ends are the same, held once where the piece is of `dots` (`Guides.points`). `vertices` is
+ *  what the ceiling counts: two per segment, one per point.
  *  A piece of `faces` holds triangles instead, three corners each, in its colour, `width` unread,
  *  three vertices a triangle, as opaque as `opacity` says (1 unset): below 1, blended over what is
  *  drawn. `colors`, where the page gave one a vertex (`GuideLines.colors`), holds three linear
- *  numbers a vertex in place of `color`, a piece of faces none; `endWords` their packed colour an
- *  end, the packer's to make once (`./guidePack.ts`). */
+ *  numbers a vertex in place of `color`, a piece of faces none; `words` their packed colour a
+ *  vertex, the packer's to make once (`./guidePack.ts`). */
 export interface GuidePiece {
   ends: Float64Array
   color: number
   width: number
   vertices: number
   faces?: boolean
+  dots?: boolean
   opacity?: number
   colors?: Float32Array
-  endWords?: Uint32Array
+  words?: Uint32Array
 }
 
 const inverse = new Float64Array(16),

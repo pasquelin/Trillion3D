@@ -6,8 +6,8 @@ import type { ColorInput } from '../world/math/color.ts'
  * lit image with its wireframe, an editor's « both ».
  */
 export interface MeshEdgesOptions {
-  /** Their colour; each surface's own base colour where left out. @defaultValue the surface's */
-  color?: ColorInput
+  /** Their colour; each surface's own base colour where left out or `null`. @defaultValue null */
+  color?: ColorInput | null
   /** How opaque they are, from 0 to 1. @defaultValue 1 */
   opacity?: number
 }

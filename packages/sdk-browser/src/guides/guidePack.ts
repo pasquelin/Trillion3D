@@ -78,26 +78,24 @@ const packedColour = (color: number, opacity = 1) =>
   ((color & 255) << 16) |
   (Math.round(saturate(opacity) * 255) << 24)
 
-/** The packed colour of the linear `r`, `g`, `b`, opaque, each encoded to its sRGB byte as
- *  `Color.getHex` encodes a colour. */
+/** @internal The packed colour of the linear `r`, `g`, `b`, opaque, each encoded to its sRGB byte
+ *  as `Color.getHex` encodes a colour. */
 export const packedLinear = (r: number, g: number, b: number) =>
   (linearToSrgb8(r) | (linearToSrgb8(g) << 8) | (linearToSrgb8(b) << 16) | (255 << 24)) >>> 0
 
-/** The packed colour of each end of `piece` where it carries one a vertex (`GuidePiece.colors`):
- *  a segment's ends their own, a dot's two its one. Made at its first packing and kept on it — a
- *  rewrite makes a new piece. */
-function endWords(piece: GuidePiece) {
+/** The packed colour of each vertex of `piece` where it carries one a vertex (`GuidePiece.colors`),
+ *  made at its first packing and kept on it — a rewrite makes a new piece. */
+function vertexWords(piece: GuidePiece) {
   const { colors } = piece
-  if (!colors || piece.endWords) return piece.endWords
-  const ends = piece.ends.length / 3,
-    perVertex = ends / piece.vertices,
-    words = new Uint32Array(ends)
-  for (let e = 0; e < ends; e++) {
-    const v = Math.floor(e / perVertex) * 3
-    words[e] = packedLinear(colors[v]!, colors[v + 1]!, colors[v + 2]!)
-  }
-  return (piece.endWords = words)
+  if (!colors || piece.words) return piece.words
+  const words = new Uint32Array(colors.length / 3)
+  for (let v = 0; v < words.length; v++)
+    words[v] = packedLinear(colors[v * 3]!, colors[v * 3 + 1]!, colors[v * 3 + 2]!)
+  return (piece.words = words)
 }
+
+/** The instances of a piece of segments: one a segment, or one a dot. */
+const instancesOf = (piece: GuidePiece) => piece.ends.length / (piece.dots ? 3 : 6)
 
 /** Whether a piece of faces is drawn translucent, blended after the opaque ones. */
 const translucent = (piece: GuidePiece) => piece.faces === true && (piece.opacity ?? 1) < 1
@@ -120,21 +118,24 @@ function packFaces(
   return at
 }
 
-/** The segments of a piece as instances, placed by `m`, `anchor` taken off, from instance `at` on:
- *  each end in its vertex's colour where the piece carries one a vertex, else in `colour`. */
+/** The segments of a piece as instances, placed by `m`, `anchor` taken off, from instance `at` on —
+ *  a dot a segment of two equal ends —: each end in its vertex's colour where the piece carries one
+ *  a vertex, else in `colour`. */
 function packSegments(m: Float64Array, piece: GuidePiece, into: GuidePacking, at: number) {
-  const { ends, width } = piece,
+  const { ends, width, dots } = piece,
     { data, words, anchor } = into,
     colour = packedColour(piece.color, piece.opacity),
-    own = endWords(piece)
-  for (let s = 0; s < ends.length; s += 6) {
+    own = vertexWords(piece),
+    step = dots ? 3 : 6
+  for (let s = 0; s < ends.length; s += step) {
     const o = at++ * GUIDE_INSTANCE_FLOATS
     for (let e = 0; e < 6; e += 3) {
-      transformAffinePoint(placed, m, ends[s + e], ends[s + e + 1], ends[s + e + 2])
+      const k = dots ? s : s + e
+      transformAffinePoint(placed, m, ends[k], ends[k + 1], ends[k + 2])
       for (let c = 0; c < 3; c++) data[o + e + c] = placed[c] - anchor[c]
     }
     words[o + 6] = own ? own[s / 3]! : colour
-    words[o + 7] = own ? own[s / 3 + 1]! : colour
+    words[o + 7] = own ? own[(dots ? s : s + 3) / 3]! : colour
     data[o + 8] = width
   }
   return at
@@ -162,7 +163,7 @@ function grow(into: GuidePacking, count: number, corners: number) {
  * corners first, the translucent ones after; each guide's first instance kept on it (`at`).
  * Nothing allocated but an array outgrown, or a piece's colours a vertex at its first packing.
  */
-export function packGuides(entries: Iterable<GuideEntry>, into = createGuidePacking()) {
+function packGuides(entries: Iterable<GuideEntry>, into = createGuidePacking()) {
   let count = 0,
     corners = 0,
     opaque = 0,
@@ -171,7 +172,7 @@ export function packGuides(entries: Iterable<GuideEntry>, into = createGuidePack
     if (!entry.visible) continue
     first ??= entry
     for (const piece of entry.pieces)
-      if (!piece.faces) count += piece.ends.length / 6
+      if (!piece.faces) count += instancesOf(piece)
       else {
         corners += piece.ends.length / 3
         if (!translucent(piece)) opaque += piece.ends.length / 3
@@ -210,7 +211,7 @@ export function packGuides(entries: Iterable<GuideEntry>, into = createGuidePack
  * at the instance its last whole packing put them at, with the count it was packed with: the range
  * marked `dirty`, what an upload sends alone, never the layer whole.
  */
-export function repackGuide(into: GuidePacking, entry: GuideEntry) {
+function repackGuide(into: GuidePacking, entry: GuideEntry) {
   const from = entry.at!,
     to = packSegments(entry.matrix, entry.pieces[0]!, into, from)
   into.dirty[0] = Math.min(into.dirty[0], from)

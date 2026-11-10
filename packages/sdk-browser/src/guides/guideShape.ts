@@ -23,46 +23,37 @@ export interface GuideShapeHandle extends GuideHandle {
   setColor(color: ColorInput): GuideShapeHandle
 }
 
-/** What `lines` and `points` draw: segments, or dots — each a segment of two equal ends —, of
- *  `width` CSS pixels. */
+/** What `lines` and `points` draw: segments, or `dots`, of `width` CSS pixels. */
 export type GuideShape = { dots: boolean; width: number }
 
 /** The hexadecimal sRGB colour of `color`, white where none. */
 export const hexOf = (color: ColorInput | undefined) => new Color(color ?? 0xffffff).getHex()
 
-/** `colors` as the piece of `vertices` vertices holds them, three linear numbers a vertex; refused
- *  with a `TypeError` naming the counts. */
-function linearColours(colors: ArrayLike<number>, vertices: number) {
-  if (colors.length !== vertices * 3)
+/** `colors` as a piece of `ends` holds them, three linear numbers a vertex as its ends hold three
+ *  numbers each; refused with a `TypeError` naming the counts. */
+function linearColours(colors: ArrayLike<number>, ends: Float64Array) {
+  if (colors.length !== ends.length)
     throw new TypeError(
-      `guide colors: ${colors.length} numbers for ${vertices} vertices, three a vertex expected`,
+      `guide colors: ${colors.length} numbers for ${ends.length / 3} vertices, three a vertex expected`,
     )
   return Float32Array.from(colors)
 }
 
-/** The piece of `shape` at `positions`, in `color`, or in `colors`, one a vertex: whole segments,
- *  or every dot twice. */
+/** The piece of `shape` at `positions` — whole segments, or every dot —, in `color`, or in
+ *  `colors`, one a vertex. */
 export function shapePiece(
   { dots, width }: GuideShape,
   positions: ArrayLike<number>,
   color: number,
   colors?: ArrayLike<number> | null,
 ): GuidePiece {
-  const n = Math.floor(positions.length / 3)
-  const ends = dots
-    ? new Float64Array(n * 6)
-    : Float64Array.from(positions).subarray(0, positions.length - (positions.length % 6))
-  if (dots)
-    for (let i = 0; i < n; i++)
-      for (let c = 0; c < 3; c++) ends[i * 6 + c] = ends[i * 6 + 3 + c] = positions[i * 3 + c]!
-  const vertices = dots ? n : ends.length / 3
-  return {
-    ends,
-    color,
-    width,
-    vertices,
-    colors: colors ? linearColours(colors, vertices) : undefined,
-  }
+  const ends = Float64Array.from(positions).subarray(
+    0,
+    positions.length - (positions.length % (dots ? 3 : 6)),
+  )
+  const piece: GuidePiece = { ends, color, width, vertices: ends.length / 3, dots }
+  if (colors) piece.colors = linearColours(colors, ends)
+  return piece
 }
 
 /**
@@ -77,8 +68,9 @@ export function shapeHandle(
   rewrite: (next: GuidePiece) => void,
 ): GuideShapeHandle {
   const shaped = handle as GuideShapeHandle
-  const write = (next: GuidePiece) => {
-    rewrite(next)
+  /** `piece` drawn in place of the one it replaces, the colours `colors` a vertex. */
+  const write = (next: GuidePiece, colors?: Float32Array) => {
+    rewrite({ ...next, colors, words: undefined })
     return shaped
   }
   return Object.assign(shaped, {
@@ -86,16 +78,10 @@ export function shapeHandle(
       const { color, colors } = piece()
       const next = shapePiece(shape, positions, color)
       // Colours a vertex stay with a count that stays.
-      if (colors?.length === next.vertices * 3) next.colors = colors
-      return write(next)
+      return write(next, colors?.length === next.ends.length ? colors : undefined)
     },
-    setColors(colors: ArrayLike<number> | null) {
-      const { vertices } = piece()
-      const given = colors ? linearColours(colors, vertices) : undefined
-      return write({ ...piece(), colors: given, endWords: undefined })
-    },
-    setColor(color: ColorInput) {
-      return write({ ...piece(), color: hexOf(color), colors: undefined, endWords: undefined })
-    },
+    setColors: (colors: ArrayLike<number> | null) =>
+      write(piece(), colors ? linearColours(colors, piece().ends) : undefined),
+    setColor: (color: ColorInput) => write({ ...piece(), color: hexOf(color) }),
   })
 }
