@@ -4,6 +4,7 @@
 // goes to —, so a newborn picks a triangle by its area in one read, whatever the count
 // (Niagara's static mesh sampling keeps the same table). Built once a shape, never per image.
 import type { ParticleMeshShape } from '../../../../sdk-core/src/fluids/particleModules.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
 
 /** Floats of one triangle: three `vec4f`. */
 const TRIANGLE_FLOATS = 12
@@ -26,7 +27,7 @@ export function meshTriangles({ positions, indices }: ParticleMeshShape) {
     }
     const u = [0, 1, 2].map((k) => positions[b + k] - positions[a + k]),
       v = [0, 1, 2].map((k) => positions[c + k] - positions[a + k])
-    areas[t] = Math.hypot(
+    areas[t] = length3(
       u[1] * v[2] - u[2] * v[1],
       u[2] * v[0] - u[0] * v[2],
       u[0] * v[1] - u[1] * v[0],

@@ -32,6 +32,10 @@ export type {
 export type { CineCalls, CineCamera, SequenceCalls } from './cinematicsFamily.ts'
 export type * from '../../../sdk-core/src/world/sequence/sequenceTypes.ts'
 export type {
+  ParticlesTrack,
+  SequenceParticleEffect,
+} from '../../../sdk-core/src/world/sequence/particlesTrack.ts'
+export type {
   CurveKey,
   CurveSpec,
   Extrapolation,

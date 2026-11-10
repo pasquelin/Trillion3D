@@ -23,6 +23,7 @@ test('a curve key of the schema is a curve key of the runtime, its defaults the 
     'enum',
     'event',
     'number',
+    'particles',
     'transform',
   ])
 })

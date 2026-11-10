@@ -1,13 +1,15 @@
-// The shipped step program run on the processor (`shaderRun`): a pool's step as its GPU would take
-// it, from the words the engine writes for it — its `Params` (`paramWords.ts`), its `Step` of an
-// image (`stepWords.ts`), its curves' table and its mesh's triangles —, each slot through the
-// program's own `stepSlot`, so a test of a module runs the text the device compiles.
+// The shipped step program run on the processor (`shaderRun`): a pool's steps of an image as its GPU
+// would take them, planned as the renderer plans them (`poolStep.ts`), from the words the engine
+// writes for it — its `Params` (`paramWords.ts`), each `Step` (`stepWords.ts`), its curves' table and
+// its mesh's triangles —, each slot through the program's own `stepSlot`, so a test of a module runs
+// the text the device compiles.
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { stepWgsl } from './stepWgsl.ts'
 import { PARAMS, STEP } from './stepLayout.ts'
 import { stepModules, type StepModules } from './moduleSet.ts'
 import { writeParams } from './paramWords.ts'
-import { createStepWords } from './stepWords.ts'
+import { writeStepWords } from './stepWords.ts'
+import { planSteps, restarted, ringOf, type ParticleStep } from './poolStep.ts'
 import { bakeCurves, CURVE_FLOATS } from './curveTable.ts'
 import { meshTriangles } from './meshShape.ts'
 import { particleGroups } from './particlesWgsl.ts'
@@ -47,14 +49,18 @@ const dead = (): RunParticle => ({
 })
 
 /**
- * `pool`'s GPU step on the processor: `step()` flushes the pool and runs every slot the step
- * covers — the window the last step left and this image's births — through the program of the
- * pool's modules (`modules`, read from its spawn by default); `particles` holds the slots, `alive`
- * the live ones.
+ * `pool`'s GPU steps on the processor: `step()` takes the image's steps the renderer would — the
+ * pool emptied at a restart or a skip ahead, its time ahead in steps — and runs each one's slots —
+ * the window the last step left and its births — through the program of the pool's modules
+ * (`modules`, read from its spawn by default); `particles` holds the slots, `alive` the live ones.
  */
 export function stepRun(pool: ParticlePool, modules: StepModules = stepModules(pool.spawn)) {
   const particles = Array.from({ length: pool.capacity }, dead)
-  const words = createStepWords()
+  const words = new ArrayBuffer(STEP.words * 4),
+    target = { floats: new Float32Array(words), uints: new Uint32Array(words) },
+    ring = ringOf(pool),
+    planned = { taken: 0, emptied: false },
+    step: ParticleStep = { first: 0, count: 0, dt: 0, born: 0, clock: 0, from: new Float64Array(3) }
   let window = [0, 0]
   const scope = () => {
     const spawn = pool.spawn,
@@ -72,39 +78,47 @@ export function stepRun(pool: ParticlePool, modules: StepModules = stepModules(p
       mesh: mesh ? vec4s(mesh.words) : [],
     }
   }
+  /** Runs one step's slots; returns its words as the engine writes them. */
+  const run = (taken: Readonly<ParticleStep>) => {
+    writeStepWords(target, 0, pool, taken, particleGroups(taken.count))
+    const s = structOf(STEP, words)
+    const program = shaderRun<{ stepSlot: (i: number, s: object) => boolean }>(
+      stepWgsl(false, modules),
+      ['stepSlot'],
+      { step: s, ...scope() },
+    )
+    const slots = [
+      ...Array.from({ length: window[1] }, (_, n) => window[0] + n),
+      ...Array.from({ length: taken.count }, (_, n) => (taken.first + n) % pool.capacity),
+    ]
+    let [low, high] = [pool.capacity, 0]
+    for (const i of slots)
+      if (program.stepSlot(i, s)) [low, high] = [Math.min(low, i), Math.max(high, i + 1)]
+    window = high ? [low, high - low] : [0, 0]
+    return [...target.uints]
+  }
   return {
     particles,
     alive: () => particles.filter((p) => p.position[3] < p.velocity[3]),
-    /** The program's functions, run with the pool's words now. */
-    program: () =>
-      shaderRun<{
-        stepSlot: (i: number, s: object) => boolean
-        spawned: (n: number, t: number, s: object) => RunParticle
-      }>(stepWgsl(false, modules), ['stepSlot', 'spawned'], { step: {}, ...scope() }),
-    /** The pool's `Step` of this image as the program reads it. */
-    stepOf: (step: Parameters<typeof words.write>[1]) => {
-      words.write(pool, step, 0)
-      return structOf(STEP, words.buffer)
-    },
-    /** Flushes the pool and runs its step; returns the step's words as the engine writes them. */
+    /** The ring the steps are taken from. */
+    ring,
+    /** Takes and runs the image's steps; returns each step's words as the engine writes them. */
     step() {
-      const step = pool.flush()
-      words.write(pool, step, particleGroups(step.count))
-      const s = structOf(STEP, words.buffer)
-      const run = shaderRun<{ stepSlot: (i: number, s: object) => boolean }>(
-        stepWgsl(false, modules),
-        ['stepSlot'],
-        { step: s, ...scope() },
+      if (restarted(pool, ring)) window = [0, 0]
+      const words: number[][] = []
+      planSteps(
+        pool,
+        ring,
+        step,
+        (taken) => {
+          // A skip ahead empties the window before the first step.
+          if (planned.emptied && !words.length) window = [0, 0]
+          words.push(run(taken))
+        },
+        planned,
       )
-      const slots = [
-        ...Array.from({ length: window[1] }, (_, n) => window[0] + n),
-        ...Array.from({ length: step.count }, (_, n) => (step.first + n) % pool.capacity),
-      ]
-      let [low, high] = [pool.capacity, 0]
-      for (const i of slots)
-        if (run.stepSlot(i, s)) [low, high] = [Math.min(low, i), Math.max(high, i + 1)]
-      window = high ? [low, high - low] : [0, 0]
-      return [...new Uint32Array(words.buffer)]
+      if (planned.emptied && !words.length) window = [0, 0]
+      return words
     },
   }
 }

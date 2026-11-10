@@ -164,6 +164,10 @@ export { MotionBlur } from '../../sdk-core/src/world/effect/motionBlur.ts'
 export type { NodeKind, NodeProp } from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
 export { Outline } from '../../sdk-core/src/world/effect/outline.ts'
 export type { OutlineOptions } from '../../sdk-core/src/world/effect/outline.ts'
+export type {
+  ParticlesTrack,
+  SequenceParticleEffect,
+} from '../../sdk-core/src/world/sequence/particlesTrack.ts'
 export { Quaternion } from '../../sdk-core/src/world/math/quaternion.ts'
 export type { SceneLink } from '../../sdk-core/src/world/object/sceneLink.ts'
 export type { SequenceCurve } from '../../sdk-core/src/world/sequence/curve.ts'

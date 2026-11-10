@@ -7,7 +7,7 @@
 // vertices, as many instances as from the first live slot to the last, none once all are dead
 // (#755) — across workgroups too, their partial windows folded by `bound`. Both folds of a
 // workgroup's lanes, by subgroup where the device has them and through workgroup memory, give the
-// same state. The words are the engine's (`writeParams`, `createStepWords`); only this proof reads
+// same state. The words are the engine's (`writeParams`, `writeStepWords`); only this proof reads
 // the state back.
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import test from 'node:test'
@@ -95,14 +95,14 @@ async function step({ programs, capacity, images }: Steps) {
       const encoder = device.createCommandEncoder()
       const pass = encoder.beginComputePass()
       for (let n = 0; n < image.times; n++) {
-        pass.setBindGroup(0, group)
+        pass.setBindGroup(0, group, [0])
         pass.setPipeline(main)
         pass.dispatchWorkgroupsIndirect(args, 0)
         if (image.births) {
           pass.setPipeline(emit)
           pass.dispatchWorkgroups(image.births)
         }
-        pass.setBindGroup(0, bounds)
+        pass.setBindGroup(0, bounds, [0])
         pass.setPipeline(bound)
         pass.dispatchWorkgroups(1)
       }
@@ -137,7 +137,7 @@ function script(spec: ParticleEmitterSpec, plan: Planned[]) {
     let words: number[] = []
     for (let n = 0; n < times; n++) {
       emitter.pool.advance(dt)
-      words = model.step()
+      words = model.step()[0] ?? []
     }
     images.push({ params: [...params], step: words, births: particleGroups(births), times })
     slots.push(

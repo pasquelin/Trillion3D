@@ -13,6 +13,17 @@ linear drag toward the wind's velocity (the exponential integrated in closed for
 gradient noises, an attractor's pull, a vortex's turn and pull, its speed over life, and dies in a
 kill volume (`particles/gpu/forcesWgsl.ts`).
 
+The processor counts what the page asks of a pool — bursts, the world's time times the pool's
+`timeScale`, time asked ahead (`advance`, `warmup`), restarts — and the renderer turns it into the
+image's steps (`particles/gpu/poolStep.ts`): the rate's births counted at each, one step a frame, or
+as many steps of a fifteenth as time asked ahead needs (64 an image at most, Niagara's seek spread
+over images), the seconds that leave nothing alive skipped and their births numbered without a step.
+The ring's slots, birth numbers and clock are the renderer's: a restart numbers the births from 0
+again and empties the pool's window by the queue, so a restart and an advance replay the same
+effect. Every step's words are a slot of one uniform buffer written once an image, read at dynamic
+offsets (`stepSlots.ts`); the steps go round after round in the one pass (`stepEncode.ts`). A paused
+pool is drawn as it stands and neither steps nor keeps the image from being held.
+
 The step and the draw are compiled for the modules an emitter uses (`particles/gpu/moduleSet.ts`),
 once a set of modules, every emitter of that set sharing them: a module no emitter uses is in no
 program. A pool's modules are written once a change (`particles/gpu/poolModules.ts`): their words, the

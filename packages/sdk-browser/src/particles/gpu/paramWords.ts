@@ -8,6 +8,7 @@ import type {
   ParticleShape,
 } from '../../../../sdk-core/src/fluids/particleModules.ts'
 import { PARAMS } from './stepLayout.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
 
 const at = PARAMS.at
 const ZERO = [0, 0, 0] as const
@@ -33,11 +34,11 @@ function shapeWords(shape: ParticleShape | undefined, triangles: number): number
 /** The cone's frame about `direction`: two unit tangents and the unit axis, the first tangent the
  *  world axis least along it crossed with it. */
 function coneFrame(direction: readonly number[]) {
-  const length = Math.hypot(direction[0], direction[1], direction[2])
+  const length = length3(direction[0], direction[1], direction[2])
   const [ax, ay, az] = direction.map((x) => x / length)
   const [hx, hy, hz] = Math.abs(ax) < 0.9 ? [1, 0, 0] : [0, 1, 0]
   let [ux, uy, uz] = [ay * hz - az * hy, az * hx - ax * hz, ax * hy - ay * hx]
-  const norm = Math.hypot(ux, uy, uz)
+  const norm = length3(ux, uy, uz)
   ;[ux, uy, uz] = [ux / norm, uy / norm, uz / norm]
   return [
     [ux, uy, uz],
@@ -48,7 +49,7 @@ function coneFrame(direction: readonly number[]) {
 
 /** `vector` made unit. */
 const unit = (vector: readonly number[]) => {
-  const length = Math.hypot(vector[0], vector[1], vector[2])
+  const length = length3(vector[0], vector[1], vector[2])
   return vector.map((x) => x / length)
 }
 

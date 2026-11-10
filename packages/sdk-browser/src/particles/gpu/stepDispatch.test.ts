@@ -14,6 +14,7 @@ import { boundWgsl, stepWgsl } from './stepWgsl.ts'
 import { stepModules } from './moduleSet.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { groupWidth } from '../../gpu/dispatch/grid.ts'
+import { STEP } from './stepLayout.ts'
 
 /** What `gpu`'s compute passes took: each pipeline set, each dispatch and each end. */
 const logOf = (gpu: ReturnType<typeof fakeDevice>) =>
@@ -49,9 +50,11 @@ test('pools step their windows, then their records, then bound; each knows its w
     ...['emit', ...groups.map(String)],
     ...['bound', '1', '1', 'end'],
   ])
-  const steps = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' step'))
-  const counts = steps.map((write) => new Uint32Array(new Uint8Array(written(write)).buffer)[7])
-  assert.deepEqual(counts, groups, "the step words' last word: the record workgroups bound folds")
+  // One write of every step's words, a slot of 256 bytes each.
+  const [steps] = gpu.writes.filter(({ buffer }) => buffer.label.endsWith(' steps'))
+  const words = new Uint32Array(new Uint8Array(written(steps)).buffer)
+  const counts = groups.map((_, slot) => words[slot * 64 + STEP.at.groups])
+  assert.deepEqual(counts, groups, "each step's words: the record workgroups bound folds")
 })
 
 test('records past one dimension of a dispatch step in rows of 65,535 groups', async () => {
@@ -63,11 +66,9 @@ test('records past one dimension of a dispatch step in rows of 65,535 groups', a
     { pool } = new ParticleEmitter({ capacity: 64, emitPerFrame: 1 })
   pool.birth(1)
   pool.advance(0.01)
-  const step = pool.flush()
-  pool.flush = () => ({ ...step, count: born })
   const encoder = gpu.device.createCommandEncoder()
   for (let i = 0; i < 2; i++, await tick()) particles.run([pool], encoder)
-  pool.birth(1)
+  pool.staged = born
   particles.run([pool], encoder)
   // 65,536 groups: two rows of 65,535, the last row's groups past the records writing nothing.
   const log = logOf(gpu)

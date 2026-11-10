@@ -1,10 +1,11 @@
 /**
  * A PARTICLE EMITTER: the part of an effect that decides when particles are born, over a pool that
- * spawns, holds and steps them on the GPU (`./particles.ts`). It asks `rate` births a second (the
- * fraction owed carried to the next image) and any burst the page asks; what each newborn is drawn
- * with — its place in the `shape`, its lifetime, speed and direction inside a cone, its look — and
- * what moves it are its modules (`./particleModules.ts`), which the GPU reads. The processor never
- * touches a particle.
+ * spawns, holds and steps them on the GPU (`./particles.ts`). It spawns `rate` births a second —
+ * counted by the renderer at each step it takes (`particles/gpu/poolStep.ts`) — and any burst the
+ * page asks, on its own clock: paused, slowed or sped up, stepped ahead, restarted. What each newborn
+ * is drawn with — its place in the `shape`, its lifetime, speed and direction inside a cone, its
+ * look — and what moves it are its modules (`./particleModules.ts`), which the GPU reads. The
+ * processor never touches a particle.
  */
 import { GRAVITY_PRESETS } from '../physics/options.ts'
 import type { TranslucencyPass } from '../world/constants/index.ts'
@@ -63,6 +64,15 @@ export interface ParticleSpawn extends ParticleBirth, ParticleOverLife, Particle
   translucencyPass?: TranslucencyPass
   /** A volume the particles die in. */
   killVolume?: ParticleKillVolume
+  /** Whether its clock stands still (Niagara's `SetPaused`): nothing is born nor moves, its
+   *  particles are drawn as they stand; an `advance` still steps it. @defaultValue false */
+  paused?: boolean
+  /** Seconds of the effect a second of the world (Niagara's time dilation): 0.5 plays it at half
+   *  speed, its births with it; 0 or more. @defaultValue 1 */
+  timeScale?: number
+  /** Seconds stepped at once when the emitter is made and at each `restart` (Niagara's warm-up
+   *  time), in steps of a fifteenth: clouds and smoke formed from the first image. @defaultValue 0 */
+  warmup?: number
 }
 
 /** An emitter and its pool: the pool's own spec (`capacity` is required) and the spawn. */
@@ -74,6 +84,12 @@ export interface ParticleEmitterSpec extends ParticlePoolSpec, ParticleSpawn {
 /** `range` as `[min, max]`. */
 export const rangeOf = (range: ParticleRange): readonly [number, number] =>
   typeof range === 'number' ? [range, range] : [range[0], range[1]]
+
+/** Refuses `seconds` unless finite, 0 or more. */
+function checkTime(seconds: number) {
+  if (!(seconds >= 0 && seconds < Infinity))
+    throw new Error('PARTICLE_TIME: a time scale, a warm-up and an advance are finite, 0 or more')
+}
 
 /** The spawn's checks: each refused by name. */
 function checked(spawn: ParticleSpawn) {
@@ -89,6 +105,9 @@ function checked(spawn: ParticleSpawn) {
     throw new Error('PARTICLE_DIRECTION: a direction is three finite numbers, not all zero')
   if (!(spread >= 0 && spread <= Math.PI))
     throw new Error('PARTICLE_SPREAD: a cone has a half angle from 0 to π radians')
+  const { timeScale = 1, warmup = 0 } = spawn
+  checkTime(timeScale)
+  checkTime(warmup)
   if (!PARTICLE_BLENDS.includes(spawn.blend ?? 'additive'))
     throw new Error(`PARTICLE_BLEND: a pool blends as ${PARTICLE_BLENDS.join(' or ')}`)
   checkModules(spawn)
@@ -99,7 +118,6 @@ export class ParticleEmitter {
   readonly pool: ParticlePool
   /** The spawn as the page gave it, every update merged in. */
   private spec: ParticleSpawn
-  private owed = 0
 
   constructor(spec: ParticleEmitterSpec) {
     this.spec = { ...spec }
@@ -130,15 +148,11 @@ export class ParticleEmitter {
     this.pool.birth(count)
   }
 
-  /** Spawns what `seconds` of the rate owe, the fraction carried on; at most one image's births, so
-   *  a stalled frame does not flood the pool. */
+  /** Steps the effect `seconds` ahead at the next image, whatever `paused` says (Niagara's
+   *  `AdvanceSimulation`): a warm-up, a seek forward; refused by name unless finite, 0 or more. */
   advance(seconds: number) {
-    const { rate = 0, active = true } = this.spec
-    if (!active || rate === 0) return
-    this.owed += rate * seconds
-    const count = Math.min(Math.floor(this.owed), this.pool.emitPerFrame)
-    this.owed = Math.min(this.owed - count, 1)
-    this.burst(count)
+    checkTime(seconds)
+    this.pool.ahead += seconds
   }
 }
 
