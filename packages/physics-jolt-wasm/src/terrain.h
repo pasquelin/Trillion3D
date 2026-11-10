@@ -41,7 +41,8 @@ JPH::ValidateResult validateTerrain(const JPH::Body &a, const JPH::SubShapeID &s
 float frictionAt(const JPH::Body &body, const JPH::SubShapeID &id);
 float restitutionAt(const JPH::Body &body, const JPH::SubShapeID &id);
 
-/// The closest hit of `ray` through what `blocks` and `ignored` let it meet, holes passed through.
+/// The closest hit of `ray` through what `blocks` and `ignored` let it meet, on either face of a
+/// mesh's or a field's triangles, holes passed through.
 bool castRayPastHoles(const JPH::NarrowPhaseQuery &query, const JPH::RRayCast &ray,
                       JPH::RayCastResult &hit, const JPH::ObjectLayerFilter &blocks,
                       const JPH::BodyFilter &ignored);

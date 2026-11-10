@@ -1,7 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import { Worker as NodeWorker } from 'node:worker_threads'
 import { channelWords, resolveCollision } from '../../../sdk-core/src/physics/collisionChannels.ts'
-import { CAST, CAST_AT, CAST_WORDS, EVENT_WORDS } from '../../../sdk-core/src/physics/layout.ts'
+import {
+  CAST,
+  CAST_AT,
+  CAST_WORDS,
+  EVENT_WORDS,
+  HIT_AT,
+} from '../../../sdk-core/src/physics/layout.ts'
 import {
   DEFAULT_PHYSICS_BUDGET,
   DEFAULT_RESTITUTION_THRESHOLD,
@@ -33,10 +39,10 @@ export async function startModule(
   const full = { ...DEFAULT_PHYSICS_BUDGET, bodies: 64, memoryBytes: 64 << 20, ...budget }
   const opened = await openJolt(bytes, full.memoryBytes, pool)
   const jolt = startJolt(opened, full, pool?.count ?? 1, step, DEFAULT_RESTITUTION_THRESHOLD)
-  /** A diagnostic count the module keeps since it started: the joints some work has visited. */
+  /** A diagnostic count the module keeps since it started. */
   const count = (name: string) => () => (opened.exports[name] as () => number)()
-  /** By the gear linking, the step's breaking, and the bodies placed against the view
-   *  (`jolt_*_visits`). */
+  /** The joints visited by the gear linking, the step's breaking, and the bodies placed against
+   *  the view (`jolt_*_visits`). */
   const visits = {
     link: count('jolt_link_visits'),
     break: count('jolt_break_visits'),
@@ -76,12 +82,13 @@ export function events(jolt: Module) {
   })
 }
 
-/** The query of a ray straight down at `x`, from y = 5 for 10 m, in the visibility channel. */
-export function rayDown(x: number) {
+/** The query of a ray from `origin` along `travel`, as far as it reaches, in the visibility
+ *  channel. */
+function rayQuery(origin: readonly number[], travel: readonly number[]) {
   const query = new Uint32Array(CAST_WORDS)
   query[CAST_AT.kind] = CAST.ray
   query[CAST_AT.ignored] = NO_INDEX
-  new Float32Array(query.buffer).set([x, 5, 0, 0, -10, 0], CAST_AT.origin)
+  new Float32Array(query.buffer).set([...origin, ...travel], CAST_AT.origin)
   query.set(
     channelWords(resolveCollision({ objectType: 'visibility' }, 'BlockAll')),
     CAST_AT.channel,
@@ -89,8 +96,18 @@ export function rayDown(x: number) {
   return query
 }
 
+/** The query of a ray straight down at `x`, from y = 5 for 10 m, in the visibility channel. */
+export const rayDown = (x: number) => rayQuery([x, 5, 0], [0, -10, 0])
+
 /** A ray down at `x` through the module, straight (`rayDown`): its hit words. */
 export const castDown = (jolt: Module, x: number) => jolt.cast(rayDown(x))
+
+/** The height at which a ray from `origin` along `travel` (`rayQuery`) meets `jolt`'s bodies; NaN
+ *  where it meets none. */
+export function hitHeight(jolt: Module, origin: readonly number[], travel: readonly number[]) {
+  const hit = jolt.cast(rayQuery(origin, travel))
+  return hit[HIT_AT.body] === NO_INDEX ? NaN : new Float32Array(hit.buffer)[HIT_AT.point + 1]
+}
 
 /** `world.raycast(ray, options)` asked of `jolt`, its bodies those of `bodies`: the hit named. */
 export function moduleRaycast(jolt: Module, bodies: ReturnType<typeof createPhysicsBodies>) {
