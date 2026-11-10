@@ -19,11 +19,11 @@ import { particleDrawShader } from './particlesWgsl.ts'
 import { DRAW, DRAW_FLOATS, writeDrawWords } from '../drawWords.ts'
 import { structOf } from './stepRun.fixture.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
-import { meshCorners } from './meshDraw.ts'
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-/** A triangle in the xy plane. */
+/** A triangle in the xy plane, and its corners as the draw reads them. */
 const TRIANGLE = { positions: [1, 0, 0, 0, 1, 0, 0, 0, 0] }
+const CORNERS = [1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1]
 const round = (x: number[]) => x.map((n) => Math.round(n * 1e5) / 1e5 + 0)
 /** The image's target and depth, the same at every image: a group is made again for its own causes. */
 const SCENE = {} as GPUTextureView
@@ -47,7 +47,7 @@ function program(spec: Partial<ParticleEmitterSpec>, velocity: number[], rotatio
   return shaderRun<Program>(particleDrawShader(drawModules(pool.spawn)), ['vs', 'meshTurn'], {
     draw: { ...structOf(DRAW, words.buffer), clip: new Mat(IDENTITY) },
     state: { window: { first: 0 }, particles: [particle, particle, particle, particle] },
-    corners: [0, 1, 2].map((c) => [...meshCorners(TRIANGLE).subarray(c * 4, c * 4 + 4)]),
+    corners: [0, 1, 2].map((c) => CORNERS.slice(c * 4, c * 4 + 4)),
   })
 }
 
@@ -101,11 +101,13 @@ test('a mesh is refused unless its triangles are whole and its facing named; a r
     ['tumble', 'none', 'none'],
     'a ribbon in its place; no picture',
   )
-  assert.deepEqual(
-    meshCorners({ positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [2, 1, 0] }),
-    Float32Array.of(0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1),
-  )
 })
+
+/** The floats last written into a buffer labelled with `suffix`. */
+function lastFloats(gpu: ReturnType<typeof fakeDevice>, suffix: string) {
+  const write = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(suffix)).at(-1)!
+  return [...new Float32Array(writtenBytes(write).slice().buffer)]
+}
 
 test('on the device its corners are uploaded once a mesh, its heads hold them, its triangles culled', async () => {
   const gpu = fakeDevice(),
@@ -130,6 +132,7 @@ test('on the device its corners are uploaded once a mesh, its heads hold them, i
   assert.equal(draws, 1)
   const corners = gpu.buffers.filter((b) => b.label?.endsWith(' mesh corners'))
   assert.equal(corners.length, 1)
+  assert.deepEqual(lastFloats(gpu, ' mesh corners'), CORNERS)
   const heads = gpu.writes.filter(
     ({ buffer, offset }) => buffer.label?.endsWith(' state') && offset === 0,
   )
@@ -152,9 +155,12 @@ test('on the device its corners are uploaded once a mesh, its heads hold them, i
   const last = gpu.writes.filter(({ buffer }) => buffer.label?.endsWith(' state')).at(-1)!
   assert.equal(new Uint32Array(writtenBytes(last).slice().buffer)[0], 4)
   assert.ok(gpu.destroyed.includes(corners[0]))
-  // Given a mesh again, its group binds the new corners; the pool gone, they go with it.
-  pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, mesh: TRIANGLE }).pool.spawn)
+  // Given a mesh of indices, its corners read through them, its group binding them; the pool gone,
+  // they go with it.
+  const mesh = { positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [2, 1, 0] }
+  pool.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, mesh }).pool.spawn)
   for (let i = 0; i < 6 && !frame(); i++) await tick()
+  assert.deepEqual(lastFloats(gpu, ' mesh corners'), [0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1])
   const again = gpu.buffers.filter((b) => b.label?.endsWith(' mesh corners')).at(-1)!
   const [regrouped] = gpu.bindGroups.filter((g) => [...g.entries].length === 8).slice(-1)
   assert.equal(([...regrouped.entries][7].resource as { buffer: GPUBuffer }).buffer, again)

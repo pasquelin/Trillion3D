@@ -9,7 +9,7 @@ import { DISC_VERTICES } from './particlesWgsl.ts'
 import type { PoolState } from './poolModules.ts'
 
 /** `mesh`'s corners, three a triangle, `x, y, z, 1` each, its indices read where it has them. */
-export function meshCorners(mesh: ParticleMeshDraw) {
+function meshCorners(mesh: ParticleMeshDraw) {
   const { positions, indices } = mesh,
     count = indices?.length ?? positions.length / 3,
     out = new Float32Array(count * 4)
