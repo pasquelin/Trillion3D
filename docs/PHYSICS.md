@@ -288,8 +288,13 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
   `'limp'` ones sleep where they lie, until they are among the nearest again, running no reflex.
   An `'animated'` ragdoll whose clip stands still costs nothing; one whose clip plays costs its
   kinematic moves.
-- **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint })`: each capsule and each joint's
-  swing cone on its parent, at each `update()`.
+- **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint, selected, hovered })`: each
+  capsule and each joint's swing cone on its parent, at each `update()` (made again after
+  `setAsset`). `guides.pick(ray)`: `{ part, kind: 'capsule' | 'cone', distance }`, the nearest
+  shown one the ray meets — a capsule exactly, a cone by its drawn surface — or `null`, as Unreal
+  picks a body or a constraint; `world.raycast` skips guides. `guides.select(pick | null)` and
+  `hover(pick | null)` light one each (Unreal's selection blue, the hovered handle's yellow), the
+  selection over the hover.
 - **Check.** `await ragdoll.check(asset, model?)`: every problem of an asset, `{ part, field,
   message }` each (`part` -1 for the asset itself), the check going on past each, its bones against
   `model`'s skeleton: no part, a parent not a part before it, a bone none of its skeleton's or two

@@ -188,9 +188,12 @@ export type {
   Ragdoll,
   RagdollEvent,
   RagdollGetUpClips,
+  RagdollGuides,
   RagdollHelperColours,
   RagdollOptions,
   RagdollPartControl,
+  RagdollPick,
+  RagdollPickKind,
   RagdollReflexes,
 } from '../../sdk-browser/src/physics/ragdoll/ragdollTypes.ts'
 export type {

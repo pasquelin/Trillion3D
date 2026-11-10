@@ -14,6 +14,8 @@ import type {
 } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import type { Clip } from '../../../../sdk-core/src/world/animation/clip.ts'
 import type { ColorInput } from '../../../../sdk-core/src/world/math/color.ts'
+import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
+import type { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { XYZLike } from '../../../../sdk-core/src/world/math/likes.ts'
 import type { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
@@ -64,6 +66,45 @@ export interface RagdollHelperColours {
   capsule?: ColorInput
   /** The joints' cones, sky blue by default. @defaultValue "#00ccff" */
   joint?: ColorInput
+  /** The capsule or cone shown selected (`RagdollGuides.select`): Unreal's editor selection
+   *  colour by default. @defaultValue "#18a0fb" */
+  selected?: ColorInput
+  /** The capsule or cone under the pointer (`RagdollGuides.hover`), not selected: the yellow of a
+   *  hovered handle by default. @defaultValue "#ffff00" */
+  hovered?: ColorInput
+}
+
+/** What a ragdoll's guides are made of: a part's capsule — its body —, or the cone of its joint to
+ *  its parent part — its constraint. */
+export type RagdollPickKind = 'capsule' | 'cone'
+
+/** A part of a ragdoll's guides a ray met (`RagdollGuides.pick`), or the one shown selected or
+ *  hovered. */
+export interface RagdollPick {
+  /** The part's rank in the asset. */
+  readonly part: number
+  /** Its capsule, or its joint's cone. */
+  readonly kind: RagdollPickKind
+  /** How far along the ray it was met, metres. */
+  readonly distance: number
+}
+
+/** A ragdoll's guides (`helper.ragdoll`): the group the page adds to its scene, placed at each
+ *  `update()` where the parts stand, picked and lit as the Physics Asset editor's are. */
+export type RagdollGuides = Group & {
+  /** Places each capsule and cone where its part stands now; a ragdoll's guides made again first
+   *  when its asset changed (`setAsset`), its selection and hover kept where their parts are. */
+  update(): void
+  /** The capsule or cone `ray` (world) meets first — each capsule met exactly, a cone by its drawn
+   *  surface, open at its base, a hidden one passed by —, as Unreal picks a body or a constraint by its hit
+   *  proxy; `null` for none, and until the ragdoll family has arrived. */
+  pick(ray: Ray): RagdollPick | null
+  /** Shows `pick`'s capsule or cone selected (`colours.selected`), the one before given its colour
+   *  back; `null` selects none. */
+  select(pick: Pick<RagdollPick, 'part' | 'kind'> | null): void
+  /** Shows `pick`'s capsule or cone under the pointer (`colours.hovered`) unless it is the one
+   *  selected; `null` hovers none. */
+  hover(pick: Pick<RagdollPick, 'part' | 'kind'> | null): void
 }
 
 /** How a ragdoll is made (`model.ragdoll(asset, options)`). */

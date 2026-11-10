@@ -17,7 +17,12 @@ import { circle, lines } from './helperLines.ts'
 import type { LoadedModel } from '../session/world/models/loadedModel.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { families } from '../session/host/families.ts'
-import type { Ragdoll, RagdollHelperColours } from '../physics/ragdoll/ragdollTypes.ts'
+import type {
+  Ragdoll,
+  RagdollGuides,
+  RagdollHelperColours,
+} from '../physics/ragdoll/ragdollTypes.ts'
+import type { RagdollLit } from '../physics/ragdoll/ragdollHelper.ts'
 
 /** The four sides of the square of half-width `h` in the `xy` plane. */
 // prettier-ignore
@@ -233,13 +238,21 @@ export const helper = markedFamily({
   skeleton: (model: LoadedModel, color?: ColorInput) => skeletonLines(model, color),
   /** A ragdoll's capsules and its joints' swing cones, as the Physics Asset editor shows them, at
    *  each `update()` where its bodies stand — or a model's own ragdoll (`skeleton.ragdoll`) where
-   *  its bones stand. Its code is the ragdoll family's: the group fills once it has arrived.
-   *  @param target - The ragdoll, or the model. @param colours - Of the capsules and the cones. */
-  ragdoll(target: LoadedModel | Ragdoll, colours?: RagdollHelperColours) {
-    const group = Object.assign(new Group(), { update() {} })
+   *  its bones stand —, picked by a ray and lit (`RagdollGuides`). Its code is the ragdoll
+   *  family's: the group fills once it has arrived, showing what was selected and hovered before.
+   *  @param target - The ragdoll, or the model.
+   *  @param colours - Of the capsules and the cones, and of the selected and hovered one. */
+  ragdoll(target: LoadedModel | Ragdoll, colours?: RagdollHelperColours): RagdollGuides {
+    const lit: RagdollLit = { selected: null, hovered: null }
+    const group: RagdollGuides = Object.assign(new Group(), {
+      update() {},
+      pick: () => null,
+      select: (pick: RagdollLit['selected']) => void (lit.selected = pick),
+      hover: (pick: RagdollLit['hovered']) => void (lit.hovered = pick),
+    })
     void families.ragdoll
       .load()
-      .then(({ fillRagdollHelper }) => fillRagdollHelper(group, target, colours))
+      .then(({ fillRagdollHelper }) => fillRagdollHelper(group, target, colours, lit))
     return group
   },
   /** Two circles in a hemisphere light's sky and ground colours.
