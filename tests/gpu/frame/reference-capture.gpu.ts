@@ -123,16 +123,10 @@ test('the mode off draws and holds what a world never given it does; a capture l
   assert.deepEqual(after, never)
 })
 
-test('a sharp edge reflected in a planar mirror is as narrow in the reference as the edge seen directly', async () => {
-  const { held, reference: ramps, shown, reflectedLight } = await point('mirror')
-  const reference = ramps as { direct: number; reflected: number }
+test('a capture with a planar mirror in view is refused by name, the view held before it', async () => {
+  const { held, refused } = await point('mirror')
   assert.equal(held, true)
-  assert.ok(reflectedLight > 100, `the reflection drawn: ${reflectedLight}`)
-  console.log(`ramps, reference ${JSON.stringify(reference)}, frame ${JSON.stringify(shown)}`)
-  assert.ok(
-    reference.reflected <= reference.direct,
-    `reflected ${reference.reflected} px, direct ${reference.direct}`,
-  )
+  assert.equal(refused, 'REFERENCE_PLANAR_MIRROR')
 })
 
 test('a reference taken with the meter caught mid-adaptation is the one taken with the meter settled, within the A/A bound', async () => {

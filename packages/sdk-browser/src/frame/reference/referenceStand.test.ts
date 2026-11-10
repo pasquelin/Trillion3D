@@ -2,7 +2,7 @@
 // sample's offset reaches the render matrices as the temporal pass's jitter does — a world point
 // moves by the offset, in pixels, right and up — and never the engine camera; the hold asks no term
 // owed to a clock; the exposure jumps then is kept; the samples' draws are forced; the release puts
-// the view back.
+// the view back; a planar mirror in view refuses the reference.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCadence, NEVER } from '../../diagnostic/time/gpu/cadence.ts'
@@ -176,4 +176,24 @@ test('the samples’ mean is lent to the main view from their start, taken back 
   assert.equal(main.overrides.mean, undefined, 'taken back')
   assert.equal(main.overrides.reflections, false, 'the page’s override')
   assert.equal(destroyed.at(-1), lent, 'its targets destroyed')
+})
+
+test('a planar mirror in view refuses the reference by name: at the stand before anything is stood, at the samples’ start and at a sample where one came into view', async () => {
+  const refused = { code: 'REFERENCE_PLANAR_MIRROR', details: { mirror: 'floor' } }
+  const at = runtime()
+  assert.throws(() => standReference(at.rt, meanOf, () => 'floor'), refused)
+  assert.equal(at.rt.timing.forced.every, NEVER, 'no draw forced')
+  assert.equal(at.main.overrides, NO_OVERRIDES, 'nothing lent')
+  assert.equal(at.rt.run.gate.hold.asks, ALL_ASKS, 'every term asked')
+  let mirror: string | undefined
+  const later = runtime()
+  const stand = standReference(later.rt, meanOf, () => mirror)
+  mirror = 'floor'
+  await assert.rejects(stand.beginSamples(), refused)
+  assert.equal(later.main.overrides.mean, undefined, 'no mean made')
+  mirror = undefined
+  await stand.beginSamples()
+  mirror = 'floor'
+  assert.throws(() => stand.sample({ x: 0.25, y: 0.25 }), refused)
+  stand.release()
 })

@@ -33,13 +33,14 @@ floats before any display pass; the last sample's frame draws the display — th
 the samples began, the bloom, the tone curve — once, on the mean, and that image is the reference. So
 a pixel an edge crosses is the display of the mean light its samples see. The sums take 20 bytes a
 pixel while the samples draw (189 MB at 4112 × 2294), refused by name where the device cannot make
-them (`REFERENCE_TOO_LARGE`). A planar mirror's image follows each sample's jitter and is read
-back through the projection it was drawn with: proven by unit test (`encodePlanarReflection.test.ts`)
-alone, the device proof's mirror world drawing no reflection yet. `world.reference` says what it
+them (`REFERENCE_TOO_LARGE`). A world with a planar mirror in view is refused by name
+(`REFERENCE_PLANAR_MIRROR`), at the capture's start or as soon as one comes into view: the device
+proof's mirror world draws no reflection yet, and the capture's hold does not wait for the mirror's
+own; #1565 lifts the refusal. `world.reference` says what it
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
 not held within `holdFrames` and `holdSeconds`, with the reason it was still drawn for, or a sample's
 image withheld from the screen, a load blocking),
-`REFERENCE_SHADOWS_REDUCED`, `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
+`REFERENCE_SHADOWS_REDUCED`, `REFERENCE_PLANAR_MIRROR`, `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
 past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
 `REFERENCE_CAPTURE_BUSY` for a capture asked while one draws. A reference repeats as well as the held
 view it starts from, no better: two worlds that took different frames to hold one view may differ by
