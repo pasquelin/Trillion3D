@@ -1,6 +1,6 @@
 // A light's own filter of its classic shadow (`shadowVirtualEnable` off): its two bias factors and its sharpening packed in one word the
-// shipped shader unpacks (`classicBiasWord`, `classicUserBias`), the sharpening applied to every kind's filtered visibility
-// (`classicSharpened`, `vsmClassicShadow`), and a sun's shadow fading out over the end of its reach (`shadowDistanceFadeoutFraction`,
+// shipped shader unpacks (`classicBiasWord`, `classicUserBias`), the sharpening (`classicSharpened`; its place in each kind's chain:
+// `classicSharpen.test.ts`), and a sun's shadow fading out over the end of its reach (`shadowDistanceFadeoutFraction`,
 // `shadowFadeout`, `classicFadedOut`), its words in the view's block.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -11,6 +11,7 @@ import { VSM_UNIT_PER_CM } from '../vsm/constants.ts'
 import { vsmLayout } from '../vsm/layout.ts'
 import { vsmSunsProjectionWgsl } from '../vsm/projection/projectionWgsl.ts'
 import { CLASSIC_VEC4S, classicBiasWord, writeClassicView } from './classicView.ts'
+import { VSM_PROJECTION_LIGHT_STRUCT } from '../vsm/projection/projectionView.ts'
 import { CLASSIC_PCF_WGSL } from './pcfWgsl.ts'
 import { DEFAULT_SUN_CASCADES, shadowFadeout } from './cascadeSplits.ts'
 
@@ -22,16 +23,13 @@ const pcf = shaderRun<{
   classicFadedOut: (visibility: number, depth: number, fadeout: number[]) => number
 }>(wgslModule(CLASSIC_PCF_WGSL), ['classicSharpened', 'classicFadedOut'], {})
 
-/** The float whose bits are `word`, as the record's slot holds it. */
-const asFloat = (word: number) => new Float32Array(new Uint32Array([word]).buffer)[0]!
-
 /** The shipped unpacking of a record holding `word`. */
 const unpacked = (word: number) =>
   shaderRun<{ classicUserBias: (light: object) => number[] }>(
     program,
     ['classicUserBias'],
     {},
-  ).classicUserBias({ sourceRadius: asFloat(word) })
+  ).classicUserBias({ sourceWord: word })
 
 test('a light’s two bias factors and its sharpening pack in a word the shader unpacks', () => {
   const [bias, slope, sharpen] = unpacked(classicBiasWord(1, 2, 0.75))
@@ -45,6 +43,15 @@ test('a light’s two bias factors and its sharpening pack in a word the shader 
   assert.equal(classicBiasWord(), classicBiasWord(0.5, 0.5, 0))
 })
 
+test('the word rides in a word lane: a slope of 4 or 2, whose bits are a NaN’s or a subnormal’s, reaches the shader whole', () => {
+  assert.ok(VSM_PROJECTION_LIGHT_STRUCT.includes('sourceWord:u32,'), 'never a float lane')
+  const nan = classicBiasWord(1, 4, 0.5)
+  assert.ok(Number.isNaN(new Float32Array(new Uint32Array([nan]).buffer)[0]), 'a NaN’s bits')
+  const [bias, slope, sharpen] = unpacked(nan)
+  assert.ok(Math.abs(bias! - 1) < 1e-3 && slope === 4 && Math.abs(sharpen! - 0.5) < 3e-3)
+  assert.ok(Math.abs(unpacked(classicBiasWord(1, 2, 0))[1]! - 2) < 1e-3, 'a subnormal’s')
+})
+
 test('a sharpening of 0 leaves the visibility as filtered, 1 narrows the penumbra eight times about its middle', () => {
   for (const v of [0, 0.1, 0.33, 0.5, 0.71, 1]) assert.equal(pcf.classicSharpened(v, 0), v)
   assert.ok(Math.abs(pcf.classicSharpened(0.55, 1) - 0.9) < 1e-6)
@@ -52,30 +59,6 @@ test('a sharpening of 0 leaves the visibility as filtered, 1 narrows the penumbr
   assert.equal(pcf.classicSharpened(0.7, 1), 1)
   assert.equal(pcf.classicSharpened(0.5, 0.5), 0.5)
   assert.ok(Math.abs(pcf.classicSharpened(0.6, 0.5) - 0.95) < 1e-6)
-})
-
-test('every kind’s classic shadow is sharpened by its light’s own factor', () => {
-  const run = (kind: number, directional: boolean, sharpen: number) =>
-    shaderRun<{ vsmClassicShadow: (...args: unknown[]) => number }>(program, ['vsmClassicShadow'], {
-      classicSun: () => 0.55,
-      classicSpot: () => 0.55,
-      classicPoint: () => 0.55,
-    }).vsmClassicShadow(
-      { kind, sourceRadius: asFloat(classicBiasWord(0.5, 0.5, sharpen)) },
-      [0, 0, 0],
-      [0, 1, 0],
-      [0, 1, 0],
-      1,
-      directional,
-    )
-  for (const [kind, directional] of [
-    [2, true],
-    [1, false],
-    [0, false],
-  ] as const) {
-    assert.equal(run(kind, directional, 0), 0.55)
-    assert.ok(Math.abs(run(kind, directional, 1) - 0.9) < 1e-2)
-  }
 })
 
 test('a sun’s shadow fades out over the last share of its reach: its cascades’, or its distance-field cascade’s past them', () => {

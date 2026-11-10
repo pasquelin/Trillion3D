@@ -23,11 +23,26 @@ test('an editor’s helper and its subtree cast no shadow, give no light and lea
   assert.equal(body.editorHelper, false, 'none by default')
   body.editorHelper = true
   assert.equal(body.editorHelper, true)
-  for (const node of [body, shade, bulb])
+  for (const node of [body, shade])
     assert.deepEqual(seen(node), [false, false, false, false, false], `${node.type}: all off`)
   assert.equal(shade.editorHelper, true, 'its meshes too')
   body.editorHelper = false
   assert.deepEqual(seen(shade), [true, true, true, true, true], 'a mesh casts again, as by default')
   assert.deepEqual(seen(body), [false, true, true, true, true], 'a group casts only when asked')
-  assert.equal(bulb.castShadow, false, 'a light as well')
+})
+
+test('a light in a helper keeps its own shadows: its castShadow is the light’s, not a body’s', () => {
+  const lamp = new Light('PointLight'),
+    body = new Mesh()
+  lamp.add(body)
+  lamp.editorHelper = true
+  assert.equal(lamp.castShadow, true, 'the light still casts its shadows')
+  assert.equal(lamp.editorHelper, true, 'and reads as a helper')
+  assert.deepEqual(seen(body), [false, false, false, false, false], 'its body casts none')
+  lamp.editorHelper = false
+  assert.equal(lamp.castShadow, true)
+  const dark = new Light('PointLight', { castShadow: false })
+  dark.editorHelper = true
+  dark.editorHelper = false
+  assert.equal(dark.castShadow, false, 'a light set to cast none is left so')
 })

@@ -161,7 +161,8 @@ const traceLightTracedText = (screenRay: boolean) => /* wgsl */ `
    // The light's disk as the receiver sees it: a sun's sine of its angular radius, a local light's
    // emitter over its distance. A local point source's rays all meet the map in one texel:
    // no steps; a sun's rays march their steps, its disk of no width or not.
-   s=select(min(light.sourceRadius/dist,1.0),light.sourceRadius,directional);
+   let sourceRadius=bitcast<f32>(light.sourceWord);
+   s=select(min(sourceRadius/dist,1.0),sourceRadius,directional);
    // A sun's disk grows as its subsurface receiver's opacity falls, to emulate the light's diffusion
    // in the material (\`vsm.subsurfaceMinSourceRadius\`, a sun alone).
    if(directional&&pixel.info.opacity>=0.0){s=max(s,(1.0-pixel.info.opacity)*vsm.subsurfaceMinSourceRadius);}
