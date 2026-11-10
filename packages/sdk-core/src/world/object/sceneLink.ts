@@ -14,6 +14,10 @@ export interface SceneLink {
    *  out of the world included. A node the world never knew is read with its parent. */
   entered?(node: Object3D): void
   /** A node's shape or material changed. */ content(node: Object3D): void
+  /** Only the picture a light holds was written in place (a rect light's `sourceTexture`, its
+   *  `needsUpdate`): the light's record is as it was, the picture is handed again. A link without
+   *  it is told `content`. */
+  picture?(node: Object3D): void
   /** Only the values written to the parameters of the graph a node's material wears changed
    *  (`GraphStore.set`, a parameter collection's write): no program, no field. A link without it
    *  is told `content`. */

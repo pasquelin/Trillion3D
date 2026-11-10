@@ -48,6 +48,7 @@ export function wiredLights(scene: Object3D = object.group()) {
     lights,
     invalidate: () => void calls.invalidate++,
     relight: () => void calls.relight++,
+    repicture: () => {},
     schedule: () => {},
     sky: () => {},
   })

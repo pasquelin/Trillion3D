@@ -25,6 +25,7 @@ function wiredScene() {
     lights: {} as never,
     invalidate: () => calls.invalidate++,
     relight: () => {},
+    repicture: () => {},
     schedule: () => calls.schedule++,
     sky: () => {},
   })

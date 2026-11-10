@@ -2629,6 +2629,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.materialChanged': word('material changed', 'The page changed a material.'),
   'cause.shadingModels': word('shading models', 'The shading models changed.'),
   'cause.sceneLights': word('lights set', 'The page set the lights.'),
+  'cause.lightPictures': word('light pictures', "A rect light's picture was written."),
   'cause.fogVolumes': word('fog volumes', 'The page set the fog volumes.'),
   'cause.posesMoved': word('poses moved', 'The engine moved poses.'),
   'cause.verticesRewritten': word('vertices rewritten', 'The engine rewrote vertices.'),
