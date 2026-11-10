@@ -16,6 +16,7 @@ import {
 } from './runtimeOps.ts'
 import { rewritePlacement, updateRuntimeWorlds } from './runtimeWorlds.ts'
 import { appendRoots } from './runtimeAppend.ts'
+import { fitsDagRoots } from '../pack/packAppend.ts'
 import { cutReaders } from '../cut/cutReaders.ts'
 import { cutBytes } from '../cut/cutBuffers.ts'
 import { holdViewFilter } from '../viewFilterRegion.ts'
@@ -199,6 +200,7 @@ type PlacementsFace = JoinedObject &
     | 'cutHeld'
     | 'holdLists'
     | 'appendRoots'
+    | 'fitsRoots'
     | 'parkWorld'
     | 'markWorld'
     | 'drawDistanceWorld'
@@ -220,6 +222,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     },
     holdLists: (caps) => live() && holdListCaps(resources, state, caps),
     appendRoots: (roots) => appendRoots(run, roots),
+    fitsRoots: (roots) => fitsDagRoots(resources.packed, roots),
     parkWorld: (w, parked) => live() && parkRoot(run, w, parked),
     // A placement of the world DAG keeps its mark (`WORLD_ROOT_MARK`), one that names a draw
     // distance its bits (`DRAW_MARKS`, `drawDistanceWorld`) and an instance of an assembly its own
