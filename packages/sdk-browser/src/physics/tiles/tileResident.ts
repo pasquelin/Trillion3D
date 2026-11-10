@@ -7,7 +7,6 @@ import {
 import { physicsMatterOf } from '../../../../sdk-core/src/physics/matter.ts'
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { createPhysicsBodies } from '../bodies/bodies.ts'
-import { collisionGroupOf } from '../bodies/collisionGroups.ts'
 import type { SharedShapes } from '../sharedShapes.ts'
 import { tilePose, type Placed } from './tilePlace.ts'
 
@@ -31,8 +30,7 @@ export function createResidentTiles(
   }
   return {
     held,
-    /** Builds tile `p`'s static body on its restored shape: one its node's skin placed, of its
-     *  model's collision group, which that model's ragdoll never meets. */
+    /** Builds tile `p`'s static body on its restored shape. */
     build(p: Placed) {
       p.id = bodies.claim(0, 0, { model: p.model, tile: p })
       const { position, quaternion, scale } = tilePose(p)
@@ -43,7 +41,6 @@ export function createResidentTiles(
         ...{ flags: 0, position, quaternion, size: [scale.x, scale.y, scale.z] },
         ...{ mass: 0, density: 0, friction: matter.friction, restitution: matter.restitution },
         ...{ gravityScale: 1, indices: [p.shape.handle] },
-        ...(p.skinned && { owner: collisionGroupOf(p.model) }),
       })
       shapes.use(p.shape)
       held.bodies++

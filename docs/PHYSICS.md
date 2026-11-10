@@ -425,11 +425,10 @@ as Unreal's physics asset simulates apart from a component's collision preset
 **A skinned model collides by its ragdoll.** As an Unreal skeletal mesh, whose collision is its
 physics asset alone: a node drawing its mesh through a skin is no static ground, and a mesh only such
 nodes draw cooks no collider (`physics_cook/skinned.rs`); a floor or a prop of the same file, drawn
-as it stands, is ground as any. A cache cooked before held its skin at rest as ground: a ragdoll
-never meets the static colliders its own model's skinned nodes placed, its parts and those tiles one
-collision group (ADD's `owner`, RAGDOLL's `owner`), as Unreal ignores the owning component's own
-collision; no fall's brace aims at them either (`ragdollCollision.test.ts`, `tileOwner.test.ts`;
-end to end on the compiled `skinned-figure`, `ragdollCompiled.test.ts`).
+as it stands, is ground as any. A cache cooked before held its skin at rest as ground: those
+colliders are placed by none, whatever cooked the file — no body, no query, no ragdoll meets them
+(`tileSkinned.test.ts`, `ragdollCollision.test.ts`; end to end on the compiled `skinned-figure`,
+`ragdollCompiled.test.ts`).
 
 Tiles use source's `KHR_physics_rigid_bodies` collider, else `DEFAULT_MATTER`. Every drawn node is
 static ground except one drawing through a skin, and one declaring a `motion`: its body as cooked,

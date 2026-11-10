@@ -49,10 +49,6 @@ export interface Placed {
   shape: TileShape
   /** The glTF material of every triangle the tile holds, `-1` for none: its collider's. */
   material: number
-  /** Whether its node draws through a skin: placed by a cook made before a skinned model's
-   *  collision was its ragdoll, its skin at rest, which that ragdoll never meets (its body of the
-   *  model's collision group, `collisionGroupOf`). */
-  skinned: boolean
   /** Its world box, six values (`boxTransform`). */
   box: Float64Array
   /** The body's engine id once resident, -1 while out. */
@@ -99,7 +95,10 @@ export const cookedHref = (model: Model, url: string) => new URL(url, model.reco
 
 /** Each cooked tile of `cooked` placed by each instance of its collider in `model`, out, its shape
  *  held from `shapes` (`SharedShapes`) by every placement of it: once per tile, by their count,
- *  once every placement is read — a file that throws holds nothing. */
+ *  once every placement is read — a file that throws holds nothing. An instance a node drawing
+ *  through a skin placed — its skin at rest, which a cook made before a skinned model's collision
+ *  was its ragdoll held as ground — places none: a skinned model collides by its ragdoll alone,
+ *  as Unreal's skeletal mesh by its physics asset, whatever cooked its file. */
 export function placedOf(
   model: Model,
   cooked: CookedPhysics,
@@ -108,15 +107,14 @@ export function placedOf(
   const placed: Placed[] = [],
     byTile = new Map<CookedTile, { href: string; placed: Placed[] }>()
   for (const instance of cooked.instances) {
+    if (model._skinned?.(instance.node)) continue
     const { tiles, material } = cooked.colliders[instance.collider]
-    const skinned = model._skinned?.(instance.node) ?? false
     for (const tile of tiles) {
       // Its shape set below, once every placement is read.
       const p = {
         model,
         instance,
         material: material ?? -1,
-        skinned,
         box: new Float64Array(6),
         id: -1,
         near: Infinity,

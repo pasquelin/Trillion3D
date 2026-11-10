@@ -335,7 +335,7 @@ export class LoadedModel extends Object3D {
     return this.record.scene.nodes?.[index] ?? null
   }
   /** Whether source node `index` draws a mesh bent by a skin (`drawsThroughSkin`): what a cook
-   *  placed by it is its skin at rest, none of its ragdoll's ground. */
+   *  placed by it is its skin at rest, no collision. */
   _skinned(index: number) {
     return drawsThroughSkin(this.record.scene.nodes ?? [], index)
   }
