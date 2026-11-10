@@ -1,5 +1,6 @@
 import { material as matter } from '../../../sdk-core/src/world/material/index.ts'
 import type { MaterialGraph } from '../../../sdk-core/src/world/material/graph/api.ts'
+import type { ParameterValue } from '../../../sdk-core/src/world/material/graph/graph.ts'
 import { families } from '../session/host/families.ts'
 import type { GraphProblem } from '../materials/graph/graphCheck.ts'
 import type { GraphCost } from '../materials/graph/graphCost.ts'
@@ -10,7 +11,8 @@ export type { GraphBlend } from '../../../sdk-core/src/world/material/graph/outp
 export type { GraphBudget, GraphStageCost } from '../materials/graph/graphCost.ts'
 
 /** What the page's `material` family adds to the kinds and the graph of the matter: a graph
- *  checked and costed by the compiler the passes run, fetched on first use (`materialGraph`). */
+ *  checked and costed by the compiler the passes run, and the values its parameters take, fetched
+ *  on first use (`materialGraph`). */
 export interface GraphCalls {
   /**
    * Every refusal compiling `graph` meets, as the pass of its domain compiles it (a surface for
@@ -37,6 +39,17 @@ export interface GraphCalls {
    *   compile (`check` lists every refusal).
    */
   cost(graph: MaterialGraph, options?: GraphReadingOptions): Promise<GraphCost>
+  /**
+   * The value the parameter `name` takes where `graph` is drawn, as Unreal's
+   * `GetScalarParameterValue`, `GetVectorParameterValue` and `GetTextureParameterValue` read it: the
+   * one written to it (`graph.set`) — an instance's own, else the nearest of its parents' —, else
+   * the default of its first node of that name, a node of a function the graph calls among them.
+   * @param graph - The graph, an instance's (`material.instance(parent).graph`) among them.
+   * @param name - The parameter's name.
+   * @returns Its value: a number, the numbers of a vector, a texture, or a sparse volume's scene
+   *   node; none for a name no parameter holds.
+   */
+  parameterValue(graph: MaterialGraph, name: string): Promise<ParameterValue | undefined>
 }
 
 /**
@@ -49,4 +62,6 @@ export const material: typeof matter & GraphCalls = {
     (await families.materialGraph.load()).checkGraph(graph, options),
   cost: async (graph, options = {}) =>
     (await families.materialGraph.load()).costOfGraph(graph, options),
+  parameterValue: async (graph, name) =>
+    (await families.materialGraph.load()).parameterValue(graph, name),
 }

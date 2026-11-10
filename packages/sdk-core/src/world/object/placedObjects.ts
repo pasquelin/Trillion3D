@@ -16,16 +16,11 @@ export type LocalFogVolumeSettings = Omit<SceneLocalFogVolume, 'id' | 'matrix'>
  * another node and is copied (`clone`) as any node; its `settings` are read at each frame, a write applying from the next.
  */
 export class PlacedObject<S extends object> extends Object3D {
-  /** Always `true`: tells a placed object apart. */
-  readonly isPlacedObject = true as const
   /** Its settings, each field left out at its default; read at each frame. */
   settings: S
-  constructor(settings: S) {
+  constructor(settings = {} as S) {
     super()
     this.settings = settings
-  }
-  protected override blank(): this {
-    return new (this.constructor as new (settings: S) => this)(this.settings)
   }
   /** Takes `source`'s node values and, from a placed object, a copy of its settings. */
   override copy(source: Object3D, recursive = true) {
@@ -55,7 +50,3 @@ export class LocalFogVolume extends PlacedObject<LocalFogVolumeSettings> {
   /** The kind of node, `'LocalFogVolume'`. @defaultValue "LocalFogVolume" */
   override type = 'LocalFogVolume'
 }
-
-/** Whether `node` is a placed object (`PlacedObject`). */
-export const isPlacedObject = (node: unknown): node is PlacedObject<object> =>
-  (node as PlacedObject<object> | null)?.isPlacedObject === true

@@ -13,7 +13,6 @@ import { createExplorerRuleApi } from './ruleApi.ts'
 import { createExplorerViewportApi } from './viewportApi.ts'
 import { createExplorerTelemetryApi } from './telemetryApi.ts'
 import { createExplorerLightApi } from './lightApi.ts'
-import { createExplorerLightProfileApi } from './lightProfileApi.ts'
 import { createExplorerPlacedObjectApi } from './placedObjectApi.ts'
 import { createExplorerFogVolumeApi } from './fogVolumeApi.ts'
 import { createExplorerDecalApi } from './decalApi.ts'
@@ -55,7 +54,6 @@ function engineApis(inputs: Inputs, onDispose: (release: () => void) => void) {
       store: context.sceneLights,
       imported: context.importedLightIds ?? [],
     }),
-    ...createExplorerLightProfileApi({ check, context }),
     ...createExplorerPlacedObjectApi({ check, engine, context }),
     ...createExplorerFogVolumeApi({ check, engine, store: context.sceneVolumes }),
     ...createExplorerDecalApi({ check, engine, store: context.sceneDecals }),

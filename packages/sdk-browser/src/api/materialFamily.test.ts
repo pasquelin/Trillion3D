@@ -37,3 +37,13 @@ test('a check and a cost fetch the compiler on first use and answer from it', as
   assert.deepEqual((await material.cost(ok)).pixel.outputs, [])
   assert.deepEqual((await material.cost(ok, { blend: 'blend' })).pixel.outputs, ['opacity'])
 })
+
+test('the value of a parameter is read by the graph family: written over the default, an instance’s over its parent’s', async () => {
+  const g = material.graph('surface')
+  g.output('roughness', g.scalarParameter('roughness', 0.5))
+  const parent = material.meshStandard({ graph: g })
+  const instance = material.instance(parent, { roughness: 0.2 })
+  assert.equal(await material.parameterValue(g, 'roughness'), 0.5)
+  assert.equal(await material.parameterValue(instance.graph!, 'roughness'), 0.2)
+  assert.equal(await material.parameterValue(g, 'nothing'), undefined)
+})
