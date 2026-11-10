@@ -229,6 +229,27 @@ async function readTerrainOf(scene: Target, saved: SavedTerrain, material: Mater
   return (await families.terrain.load()).readTerrain(world as World, saved, material)
 }
 
+/** The bodies each water exclusion volume of `built` names, found again: ranks in the saved tree
+ *  of `tops` read depth first, or a loaded model's node by its name. */
+function nameBodies(tops: readonly SavedNode[], built: ReadonlyMap<SavedNode, Object3D>) {
+  const ranked: Object3D[] = []
+  const rankAll = (saved: SavedNode) => {
+    ranked.push(built.get(saved)!)
+    saved.children.forEach(rankAll)
+  }
+  tops.forEach(rankAll)
+  for (const [saved, o] of built)
+    if (saved.waterExclusion)
+      (o as WaterExclusionVolume).bodies = saved.waterExclusion.bodies.map((ref) => {
+        const body =
+          typeof ref === 'number'
+            ? ranked[ref]
+            : ref && (ranked[ref.model] as LoadedModel | undefined)?.getObjectByName(ref.name)
+        // A body the save could not name keeps its place in the list, as a node that is in no scene.
+        return body ?? new Object3D()
+      })
+}
+
 /**
  * Fills `scene` with a saved scene (`format.ts`) in place of what it held, its `helper` marks
  * excepted: every node, shape, material and light built again through the families, each loaded
@@ -282,23 +303,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     await dropLoads(loads)
     throw error
   }
-  // The bodies a volume names are ranks in the saved tree read depth first.
-  const ranked: Object3D[] = []
-  const rankAll = (saved: SavedNode) => {
-    ranked.push(built.get(saved)!)
-    saved.children.forEach(rankAll)
-  }
-  json.children.forEach(rankAll)
-  for (const [saved, o] of built)
-    if (saved.waterExclusion)
-      (o as WaterExclusionVolume).bodies = saved.waterExclusion.bodies.map((ref) => {
-        const body =
-          typeof ref === 'number'
-            ? ranked[ref]
-            : ref && (ranked[ref.model] as LoadedModel | undefined)?.getObjectByName(ref.name)
-        // A body the save could not name keeps its place in the list, as a node that is in no scene.
-        return body ?? new Object3D()
-      })
+  nameBodies(json.children, built)
   if (before.length) scene.remove(...before)
   if (children.length) scene.add(...children)
   scene.background = json.background && new Color().setRGB(...json.background)
