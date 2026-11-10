@@ -6,6 +6,9 @@ import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compare
 import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
+import { mean } from '../../../packages/math/src/scalar/quantile.ts'
+import { flipRows } from '../../kit/device/patternImage.ts'
 import {
   card,
   covered,
@@ -22,15 +25,8 @@ import type { ProofWorld } from './referenceWorld.ts'
 const { width: W, height: H } = SIZE
 /** The image of a world, top row first, as the object API's capture gives it. */
 const image = async ({ world }: ProofWorld) => (await capture.buffer(world, SIZE)).data
-/** An image read back bottom row first, top row first. */
-function turned(bottomUp: Uint8Array) {
-  const out = new Uint8Array(bottomUp.length)
-  for (let row = 0; row < H; row++)
-    out.set(bottomUp.subarray((H - 1 - row) * W * 4, (H - row) * W * 4), row * W * 4)
-  return out
-}
 /** The image the world shows, top row first: the engine's own capture. */
-const shown = async ({ world }: ProofWorld) => turned(await sessionOf(world).capture())
+const shown = async ({ world }: ProofWorld) => flipRows(await sessionOf(world).capture(), W)
 const luma = (rgba: Uint8Array, at: number) =>
   (rgba[at * 4]! + rgba[at * 4 + 1]! + rgba[at * 4 + 2]!) / 3
 /** The pixels of a rectangle of the image, top-left `x0, y0` to `x1, y1` excluded. */
@@ -41,8 +37,7 @@ const box = (x0: number, y0: number, x1: number, y1: number) => {
 }
 /** The largest channel difference of two images over `pixels`. */
 const largest = (a: Uint8Array, b: Uint8Array, pixels: number[]) =>
-  Math.max(...pixels.flatMap((p) => [0, 1, 2].map((c) => Math.abs(a[p * 4 + c]! - b[p * 4 + c]!))))
-const mean = (values: number[]) => values.reduce((s, v) => s + v, 0) / values.length
+  maxOf(pixels.flatMap((p) => [0, 1, 2].map((c) => Math.abs(a[p * 4 + c]! - b[p * 4 + c]!))))
 
 /** Runs `point` on worlds it opens and closes, its readings or its error. */
 async function reading<T>(point: (open: typeof openWorld) => Promise<T>) {
@@ -110,7 +105,7 @@ const samples = (open: typeof openWorld) =>
     const [before, read] = [soft.frames.length, soft.reads.length]
     const reference = await image(soft)
     // Each sample's own image, top row first, as the capture read it.
-    const taken = soft.reads.slice(read).map((bottomUp) => turned(bottomUp))
+    const taken = soft.reads.slice(read).map((bottomUp) => flipRows(bottomUp, W))
     const lent = soft.frames.slice(before).filter((f) => f.lent)
     const drawn = lent.filter((f) => ['drawn', 'noiseFinal', 'swapped'].includes(f.verdict!))
     const still = soft.frames[before - 1]!
@@ -139,10 +134,7 @@ const samples = (open: typeof openWorld) =>
       },
       // How far each pixel of the band moves from sample to sample: the noise each sample draws anew.
       spread: mean(
-        band.map(
-          (p) =>
-            Math.max(...taken.map((t) => luma(t, p))) - Math.min(...taken.map((t) => luma(t, p))),
-        ),
+        band.map((p) => maxOf(taken.map((t) => luma(t, p))) - minOf(taken.map((t) => luma(t, p)))),
       ),
       reads: taken.length,
     }
@@ -225,7 +217,7 @@ const edges = (open: typeof openWorld) =>
       const cornered = (p: number) =>
         corners.some(([cx, cy]) => Math.floor(cx) === p % W && Math.floor(cy) === Math.floor(p / W))
       const crossed = box(0, 0, W, H).filter((p) => share(p) > 0 && share(p) < 1 && !cornered(p))
-      out[`worst${turn}`] = Math.max(...crossed.map((p) => Math.abs(light(p) / full - share(p))))
+      out[`worst${turn}`] = maxOf(crossed.map((p) => Math.abs(light(p) / full - share(p))))
       out[`full${turn}`] = full
       out[`crossed${turn}`] = crossed.length
       out[`held${turn}`] = lit.held
