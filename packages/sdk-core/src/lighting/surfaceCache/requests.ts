@@ -203,10 +203,7 @@ function farOf(bounds: ArrayLike<number>, eyesFar: number) {
   return far
 }
 
-/** The largest coordinate, in size, of the eyes the image judges against (`judgeDue`). */
-let judgedEyesFar = 0
-
-/** The largest coordinate, in size, of the eyes `origins`. */
+/** The largest coordinate, in size, of the eyes `origins`: what `farOf` reads of them. */
 function eyesFarOf(origins: readonly Vec3[]) {
   let far = 0
   for (let at = 0; at < origins.length; at++)
@@ -226,13 +223,14 @@ const byOrder = (a: Placement, b: Placement) => a.order - b.order
 /** The adds' order: the nearest first, those at one distance in the order they came. */
 const byDistance = (a: Placement, b: Placement) => a.distance - b.distance
 
-/** Judges `placement` against the eyes `origins`: one that wants mesh cards and has none waits to be given them,
- *  one that has them and wants none waits to lose them, the image's `adds` and `removes`; any other verdict holds
- *  until the eyes travel past it. */
+/** Judges `placement` against the eyes `origins`, whose largest coordinate in size is `eyesFar`: one that wants mesh
+ *  cards and has none waits to be given them, one that has them and wants none waits to lose them, the image's `adds`
+ *  and `removes`; any other verdict holds until the eyes travel past it. */
 function judge(
   cache: SurfaceCache,
   placement: Placement,
   origins: readonly Vec3[],
+  eyesFar: number,
   limits: CardLimits,
   addTranslucent: boolean,
 ) {
@@ -247,7 +245,7 @@ function judge(
     const slack = verdictSlack(placement, distance, wants, limits, addTranslucent)
     culling.watch.arm(
       placement.id,
-      heldUntil(cache.travel, roomOf(slack, farOf(placement.bounds, judgedEyesFar))),
+      heldUntil(cache.travel, roomOf(slack, farOf(placement.bounds, eyesFar))),
     )
   }
 }
@@ -259,17 +257,17 @@ function judgeDue(cache: SurfaceCache, view: CardView, limits: CardLimits) {
   const { culling, stats } = cache
   const { due, adds, removes } = culling
   const addTranslucent = view.addTranslucent ?? false
-  judgedEyesFar = eyesFarOf(view.origins)
+  const eyesFar = eyesFarOf(view.origins)
   if (culling.watch.due(cache.travel, due)) {
     for (const placement of cache.placements.values())
-      judge(cache, placement, view.origins, limits, addTranslucent)
+      judge(cache, placement, view.origins, eyesFar, limits, addTranslucent)
     stats.placementsCulled += cache.placements.size
     return
   }
   for (let at = 0; at < due.count; at++) {
     const placement = cache.placements.get(due.list[at])
     if (!placement) continue
-    judge(cache, placement, view.origins, limits, addTranslucent)
+    judge(cache, placement, view.origins, eyesFar, limits, addTranslucent)
     stats.placementsCulled++
   }
   adds.sort(byOrder)
