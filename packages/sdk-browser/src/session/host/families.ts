@@ -69,7 +69,8 @@ export const families = {
     await requireSdkWasm()
     return import('../../geometry/codec/geometryPage.ts')
   }),
-  /** The manifest's read, its pages' checks and the voxel levels (`../../scene/manifestRead.ts`), fetched by the first model or session that reads one. */
+  /** The manifest's read, its pages' checks and the voxel levels (`../../scene/manifestRead.ts`), and a compiled model's read, which
+   *  begins with its manifest's (`scene.load`, `../world/models/modelLoad.ts`), fetched by the first model or session that reads one. */
   manifestLoad: family('manifest load', () => import('../../scene/manifestLoad.ts')),
   /** The saved scene's reader behind `scene.fromJSON` (`../saved/read.ts`): every node, shape,
    *  material and light built again, fetched by the first read. */

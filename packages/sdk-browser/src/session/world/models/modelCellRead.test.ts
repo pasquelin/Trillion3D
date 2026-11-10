@@ -12,10 +12,10 @@ import type { TablePartition } from '../../../../../sdk-core/src/scene/core/tabl
 import { createPageCache } from '../../../geometry/streaming/pageCache.ts'
 import { compiledManifest, compiledModel, servedFromDisk } from './compiledModel.fixture.ts'
 import { joinWorld } from './modelJoin.fixture.ts'
-import { loadModel } from './loadedModel.ts'
+import { cellOfPartition, loadModel } from './modelLoad.ts'
 import { answerModelInstances, type ModelInstances } from './modelInstances.ts'
 import { copiedCell } from './modelInstanceCell.ts'
-import { cellOfPartition, readCell } from './modelCellRead.ts'
+import { readCell } from './modelCellRead.ts'
 import { readModelCell } from './modelCell.ts'
 
 // As a world's loader says it (`../loader.ts`).

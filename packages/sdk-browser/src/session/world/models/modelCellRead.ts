@@ -8,11 +8,10 @@
  * or for which HLOD actors stand far away, is a world that streams by cells: no copy is made of it.
  *
  * The model's load reads the partition's root with its tables and says what it can of its cell at
- * no cost (`cellOfPartition`): its one index page, or why it streams. The page and the cell file are
+ * no cost (`modelLoad.ts`, `cellOfPartition`): its one index page, or why it streams. The page and the cell file are
  * read at the first `object.instances` of the model alone (`readCell`), once a record, by the
  * copies' family (`modelCopiesCode.ts`): a model never copied asks nothing more of the network.
  */
-import type { TablePartition } from '../../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import type { CellRows } from '../../../geometry/partition/cellDecode.ts'
 import { families } from '../../host/families.ts'
@@ -25,20 +24,6 @@ export type ModelCell =
   | { readonly rows: CellRows; readonly url: string }
   | { readonly streams: string }
   | { readonly unread: string }
-
-/** What `partition`'s root — a model's, its tables beside `base` — tells of its one cell: its one
- *  index page to read, or why it streams by cells; none for a model with no partition. Nothing is
- *  read. */
-export function cellOfPartition(
-  partition: TablePartition | null,
-  base: string,
-): ModelCell | undefined {
-  if (!partition) return undefined
-  if (partition.hlod.cells > 0) return { streams: 'HLOD actors stand for its cells' }
-  if (partition.pages.length !== 1) return { streams: 'its cell index spans several pages' }
-  const { url, bytes, sha256 } = partition.pages[0].page
-  return { page: { url: new URL(url, base).href, bytes, sha256 } }
-}
 
 /** Each record's read of its one cell (`readCell`). */
 const reads = new WeakMap<ModelRecord, Promise<void>>()
