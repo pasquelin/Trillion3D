@@ -10,6 +10,7 @@ import { installBrowser } from '../page/dom.ts'
 import { machineFor } from '../machine/machine.ts'
 import { FED, REFRESH_MS, createClock, runFrames, settleLoading } from '../capture/frames.ts'
 import { takeTruth } from '../truth/shot.ts'
+import { shotName } from '../truth/record.ts'
 import { truthEnvironment } from '../truth/settings.ts'
 import { warmUp } from '../capture/warmUp.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
@@ -180,15 +181,20 @@ export async function playScenario(options: BenchOptions, stem: string) {
     player.begin(segment)
     census = null
     const { track } = segment
-    const slug = label.replace(/\W+/g, '-')
-    // The canvas's image now, under `name`; none where the segment is not captured.
-    const shoot = async (name: string) => {
+    // The camera's image now — its last frame's, or image `frame`'s of a path —, its truth in a truth
+    // run; none where the segment is not captured. Each capture is kept under its camera's name
+    // (`shotName`), whatever variant plays it: the truth a run is judged against is the camera's.
+    const taken: { shot: string; path: string }[] = []
+    const shoot = async (frame?: number) => {
       const current = (browser.canvases[0].getContext('webgpu') as { current: GPUTexture | null })
         .current
       if (!captures || !segment.capture || !current) return null
-      return options.truth
-        ? await takeTruth(world, current, clock, options, label)
-        : await captureCanvas(gpu, device, current, `${stem}-${name}.png`)
+      const shot = shotName(segment.name, frame)
+      const capture = options.truth
+        ? await takeTruth(world, current, clock, options, { segment: segment.name, shot })
+        : await captureCanvas(gpu, device, current, `${stem}-${shotName(label, frame)}.png`)
+      taken.push({ shot, path: capture.path })
+      return capture
     }
     // A parity path is drawn at its own rate, and its captures are taken among its frames.
     clock.step = track ? 1000 / track.fps : REFRESH_MS
@@ -198,7 +204,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
           clock,
           captures && segment.capture ? track : { ...track, shots: [] },
           (i) => player.step(segment, i),
-          (i) => shoot(`${slug}-f${String(i).padStart(5, '0')}`),
+          (i) => shoot(i),
         )
       : null
     const frames =
@@ -212,7 +218,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       throw new Error(
         `BENCH_PARITY: ${label}: ${shots.length} of ${track.shots.length} captures taken`,
       )
-    const image = track ? (shots[0] ?? null) : await shoot(slug)
+    const image = track ? (shots[0] ?? null) : await shoot()
     const numbers = roundNumbers(frames)
     const bench = benchPasses(frames)
     segments.push({
@@ -229,6 +235,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
       counts: countsPerFrame(frames),
       image,
       shots: shots.map((shot) => shot.path),
+      captures: taken,
       taaFormats: { ...gpu.held.formats },
     })
     for (let i = 0; i < 3; i++) unit.push(await calibration.time())

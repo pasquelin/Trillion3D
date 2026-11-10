@@ -2,11 +2,12 @@
 import { basename } from 'node:path'
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import { DEFAULT_LEAST_MS } from '../report/abStats.ts'
-import { measureOutput } from '../../core/paths.ts'
 import { engineRoot } from '../page/engineRoot.ts'
 import { pageFile } from '../page/page.ts'
 import { PROFILES } from '../report/profiles.ts'
-import { readScenario } from './scenario.ts'
+import { readScenario, type Scenario } from './scenario.ts'
+import { defaultTruthDir } from '../truth/record.ts'
+import { truthTimeoutS } from '../truth/settings.ts'
 
 /** Every option of a run, by name: what `parseArgs` reads, and what `childArgs.ts` reads of which take
  *  no value. */
@@ -66,15 +67,7 @@ export function benchOptions(args = process.argv.slice(2)) {
     throw new Error('usage: --ab-images goes with --ab <checkout A> <checkout B>')
   if (values['ab-images'] && values['no-capture'])
     throw new Error('BENCH_AB: --ab-images takes images: --no-capture asks for none')
-  if (
-    values.truth &&
-    (values['truth-from'] || values.ab || values.dissect || values['cpu-profile'])
-  )
-    throw new Error(
-      'usage: --truth draws the truth alone, with no --truth-from, --ab, --dissect or --cpu-profile',
-    )
-  if (values['truth-dir'] && !values.truth)
-    throw new Error('usage: --truth-dir is where --truth writes; --truth-from reads')
+  refuseTruthRuns(values)
   if (values.ab && values.dissect)
     throw new Error('usage: --dissect and --ab are two runs, one at a time')
   if (values.ab && (!Number.isInteger(rounds) || rounds < 2))
@@ -82,6 +75,7 @@ export function benchOptions(args = process.argv.slice(2)) {
   if (values.ab && !(least >= 0))
     throw new Error(`BENCH_AB: --least ${values.least}: a number of ms, zero or more`)
   const scenario = readScenario(values.scenario)
+  const timeoutS = Number(values.timeout)
   const page = positionals[0] ?? scenario.page
   if (!page || positionals.length > 1)
     throw new Error(
@@ -111,11 +105,17 @@ export function benchOptions(args = process.argv.slice(2)) {
     scale: values.truth ? '1' : values.scale,
     truth: values.truth,
     truthDir:
-      values['truth-dir'] ?? measureOutput('truth', `${basename(file, '.html')}-${scenario.name}`),
+      values['truth-dir'] ??
+      defaultTruthDir(
+        basename(file, '.html'),
+        scenario.name,
+        engine.commit,
+        engine.dirty.length > 0,
+      ),
     truthFrom: values['truth-from'],
     cpuProfile: values['cpu-profile'],
     warm: scenario.warm ?? Number(values.warm),
-    timeoutS: Number(values.timeout),
+    timeoutS: values.truth ? truthTimeoutS(timeoutS, capturedCount(scenario)) : timeoutS,
     switches: values.switch,
     search: values.switch.length ? `?${values.switch.join('&')}` : '',
     recalibrate: values.recalibrate,
@@ -133,6 +133,38 @@ export function benchOptions(args = process.argv.slice(2)) {
 }
 
 export type BenchOptions = ReturnType<typeof benchOptions>
+
+/** The cameras a scenario captures: each captured segment's last frame, or each shot of its path. */
+const capturedCount = (scenario: Scenario) =>
+  scenario.segments
+    .filter((segment) => segment.capture)
+    .reduce((sum, segment) => sum + (segment.track ? new Set(segment.track.shots).size : 1), 0)
+
+/**
+ * Refuses by name a run where a truth would be drawn or judged in silence: `--truth` draws the truth
+ * alone — no `--truth-from`, A/B, dissect, CPU profile, variants (`BENCH_VARIANTS`, every variant
+ * would write the same camera) or `--no-capture` (it would write none); `--truth-from` judges a run's
+ * or an A/B's captures — none in a dissect, a profiled play or a run that captures nothing, and
+ * `--ab-images` compares the two engines' images with each other.
+ */
+function refuseTruthRuns(values: Record<string, unknown>) {
+  const asked = (names: string[]) => names.filter((name) => values[name]).map((name) => `--${name}`)
+  if (values.truth) {
+    const beside = asked(['truth-from', 'ab', 'dissect', 'cpu-profile', 'no-capture'])
+    if (process.env.BENCH_VARIANTS) beside.push('BENCH_VARIANTS')
+    if (beside.length)
+      throw new Error(`BENCH_TRUTH: --truth draws the truth alone, not with ${beside.join(', ')}`)
+  }
+  if (values['truth-from']) {
+    const beside = asked(['dissect', 'ab-images', 'cpu-profile', 'no-capture'])
+    if (beside.length)
+      throw new Error(
+        `BENCH_TRUTH: --truth-from judges a run's or an A/B's captures, none with ${beside.join(', ')}`,
+      )
+  }
+  if (values['truth-dir'] && !values.truth)
+    throw new Error('usage: --truth-dir is where --truth writes; --truth-from reads')
+}
 
 /** Now, as a file name's part: an ISO time with no colon or dot. */
 export const stamp = () => new Date().toISOString().replace(/[:.]/g, '-')

@@ -14,6 +14,9 @@ import { playChild } from '../runs/playChild.ts'
 import { engineRoot } from '../page/engineRoot.ts'
 import { ms, percent } from './reportText.ts'
 import { table } from '../../core/table.ts'
+import { judgeShots } from '../truth/judge.ts'
+import type { TruthRecord } from '../truth/record.ts'
+import { truthSection } from '../truth/truthText.ts'
 
 /** One play of `root`'s engine on `page`: its numbers. A verdict reads times, so no image is taken, none left behind
  *  — unless `report` names where the play's images go (`abImages`). */
@@ -62,12 +65,33 @@ function compareRounds(a: readonly BenchPlay[], b: readonly BenchPlay[], least: 
     })
 }
 
-/** Plays the rounds and writes the verdict; resolves to its text and path. */
+/** Each side's plays held to `truths` (`--truth-from`): per segment, each camera's FLIP in every
+ *  round of the side, their median and spread — one section a side. */
+function sideTruths(plays: { a: BenchPlay[]; b: BenchPlay[] }, truths: Truths) {
+  return (['a', 'b'] as const).flatMap((side) =>
+    truthSection(
+      plays[side][0].segments.map(({ name }) => ({
+        name,
+        truth: judgeShots(
+          plays[side].map((p) => p.segments.find((s) => s.name === name)?.captures),
+          truths,
+        ),
+      })),
+      `## Truth — ${side.toUpperCase()}`,
+    ),
+  )
+}
+
+type Truths = ReadonlyMap<string, TruthRecord>
+
+/** Plays the rounds and writes the verdict; resolves to its text and path. Given `truths`, the
+ *  plays capture their cameras and each side is held to them (`sideTruths`). */
 export async function abTest(
   options: BenchOptions,
   sides: [string, string],
   rounds: number,
   least: number,
+  truths: Truths | null = null,
 ) {
   if (!options.scenario.segments.some((segment) => segment.measure !== false))
     throw new Error(`BENCH_AB: the scenario ${options.scenario.name} measures no segment`)
@@ -89,6 +113,7 @@ export async function abTest(
             page,
             side === 'a' ? a : b,
             join(out, `${stamp()}-ab-${side}${round + 1}.json`),
+            !!truths,
           ),
         )
       } catch (error) {
@@ -101,7 +126,8 @@ export async function abTest(
   if (done < 2) throw new Error(`BENCH_AB: ${stopped || 'fewer than two rounds'}`)
   plays.a.length = plays.b.length = done
   const results = compareRounds(plays.a, plays.b, least)
-  const text = abText(options, [a, b], results, done, least, stopped)
+  const judged = truths ? sideTruths(plays, truths) : []
+  const text = [abText(options, [a, b], results, done, least, stopped), ...judged].join('\n')
   const stem = join(out, `${stamp()}-ab-${options.name}`)
   writeFileSync(`${stem}.md`, text)
   writeFileSync(

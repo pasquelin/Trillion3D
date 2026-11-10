@@ -1,54 +1,74 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  capturedShots,
   checkTruth,
+  defaultTruthDir,
   loadTruths,
   readTruthRecord,
+  shotName,
   truthStem,
+  truthSubject,
   writeTruthRecord,
   type TruthRecord,
 } from './record.ts'
-import { TRUTH_SETTINGS, truthEnvironment } from './settings.ts'
+import { TRUTH_SETTINGS, truthEnvironment, truthTimeoutS } from './settings.ts'
+import { SHADOW_RULES } from '../../../packages/sdk-core/src/contracts/shadowOptions.ts'
+import { REFLECTION_RULES } from '../../../packages/sdk-core/src/contracts/reflectionOptions.ts'
+import { settingFits } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import type { BenchOptions } from '../runs/options.ts'
 
 const display = { width: 4112, height: 2294, ratio: 2 }
-const record = (segment = 'still', more: Partial<TruthRecord> = {}): TruthRecord => ({
-  page: 'a-first-world',
-  scenario: 'tour',
-  segments: ['walk', 'still'],
-  segment,
+/** The options a run is judged by: what the truths read, a track segment among them. */
+const options = {
+  name: 'a-first-world',
   display,
+  featuresOff: ['atomic-vec2u-min-max'],
+  profileName: 'desktop',
+  switches: ['trillion3dX=1'],
+  search: '?trillion3dX=1',
+  scenario: {
+    name: 'tour',
+    segments: [
+      { name: 'walk', frames: 60 },
+      { name: 'still', frames: 30, capture: true },
+      { name: 'path', capture: true, track: { shots: [12, 3, 12] } },
+    ],
+  },
+} as unknown as BenchOptions
+const subject = truthSubject(options)
+const record = (shot = 'still', more: Partial<TruthRecord> = {}): TruthRecord => ({
+  ...subject,
+  segment: shot,
+  shot,
   commit: 'base0000000000',
   samples: 16,
   settings: TRUTH_SETTINGS,
   seconds: 41.5,
   framesToHold: 70,
+  secondsToHold: 12,
   image: '',
   ...more,
 })
-const subject = { page: 'a-first-world', scenario: 'tour', segments: ['walk', 'still'], display }
-/** The options a run is judged by: only what the truths read. */
-const options = {
-  ...subject,
-  name: subject.page,
-  scenario: {
-    name: 'tour',
-    segments: [{ name: 'walk' }, { name: 'still', capture: true }],
-  },
-} as unknown as BenchOptions
 
-/** A truth folder holding a record and an image for each of `segments`. */
-function folder(...segments: string[]) {
+/** A truth folder holding a record and an image for each of `shots`. */
+function folder(...shots: string[]) {
   const dir = mkdtempSync(join(tmpdir(), 'truth-'))
-  for (const segment of segments) {
-    writeTruthRecord(dir, record(segment))
-    writeFileSync(`${truthStem(dir, segment)}.png`, 'png')
+  for (const shot of shots) {
+    writeTruthRecord(dir, record(shot))
+    writeFileSync(`${truthStem(dir, shot)}.png`, 'png')
   }
   return dir
 }
+
+test('a camera is a segment’s last frame or a shot of its path, named as its canvas capture is', () => {
+  assert.equal(shotName('turn left'), 'turn-left')
+  assert.equal(shotName('variant:still', 7), 'variant-still-f00007')
+  assert.deepEqual(capturedShots(options), ['still', 'path-f00012', 'path-f00003'])
+})
 
 test('a truth is read as it was written, its image beside it', () => {
   const dir = folder('still')
@@ -56,34 +76,48 @@ test('a truth is read as it was written, its image beside it', () => {
     readTruthRecord(dir, 'still'),
     record('still', { image: `${truthStem(dir, 'still')}.png` }),
   )
-  assert.equal(truthStem(dir, 'turn left'), join(dir, 'turn-left'))
 })
 
-test('a truth drawn for another page, scenario, segment list or display is refused by name', () => {
+test('a truth drawn for another subject is refused by name: page, scenario or its content, display, features, profile, switches', () => {
   assert.doesNotThrow(() => checkTruth(record(), subject))
-  const refused = (key: keyof typeof subject, value: unknown, code: string) =>
+  const refused = (key: keyof typeof subject, value: unknown) =>
     assert.throws(() => checkTruth(record(), { ...subject, [key]: value }), {
-      message: new RegExp(`^${code}`),
+      message: new RegExp(`^BENCH_TRUTH_${key.toUpperCase()}`),
     })
-  refused('page', 'long-district', 'BENCH_TRUTH_PAGE')
-  refused('scenario', 'orbit', 'BENCH_TRUTH_SCENARIO')
-  refused('segments', ['walk'], 'BENCH_TRUTH_SEGMENTS')
-  refused('display', { ...display, ratio: 1 }, 'BENCH_TRUTH_DISPLAY')
+  refused('page', 'long-district')
+  refused('scenario', 'orbit')
+  refused('display', { ...display, ratio: 1 })
+  refused('featuresOff', [])
+  refused('profile', 'mobile')
+  refused('switches', [])
+  refused('search', '')
+  // The scenario's file edited under the same name: another digest.
+  const edited = structuredClone(options.scenario)
+  edited.segments[1]!.frames = 31
+  refused('digest', truthSubject({ ...options, scenario: edited }).digest)
 })
 
 test('a truth of another commit is judged: the candidate is held to its base’s truth', () => {
   assert.doesNotThrow(() => checkTruth(record('still', { commit: 'another000000' }), subject))
 })
 
-test('a run reads the truth of every segment it captures, and none missing passes', () => {
-  const truths = loadTruths(folder('still'), options)
-  assert.deepEqual([...truths.keys()], ['still'])
-  const empty = mkdtempSync(join(tmpdir(), 'truth-'))
-  mkdirSync(empty, { recursive: true })
-  assert.throws(() => loadTruths(empty, options), { message: /^BENCH_TRUTH_MISSING/ })
-  const other = folder('still')
+test('a run reads the truth of every camera it captures, each shot of a path its own; none missing passes', () => {
+  const truths = loadTruths(folder('still', 'path-f00003', 'path-f00012'), options)
+  assert.deepEqual([...truths.keys()], ['still', 'path-f00012', 'path-f00003'])
+  assert.throws(() => loadTruths(folder('still', 'path-f00012'), options), {
+    message: /^BENCH_TRUTH_MISSING: no truth of path-f00003/,
+  })
+  const other = folder('still', 'path-f00003', 'path-f00012')
   writeTruthRecord(other, record('still', { page: 'long-district' }))
   assert.throws(() => loadTruths(other, options), { message: /^BENCH_TRUTH_PAGE/ })
+})
+
+test('the default truth folder is kept out of the outputs, one a page, scenario and commit', () => {
+  const at = defaultTruthDir('a-first-world', 'tour', '0123456789abcdef', false)
+  assert.match(at, /\.mesure\/truth\/a-first-world-tour\/0123456789$/)
+  assert.doesNotMatch(at, /\.mesure\/out/)
+  assert.notEqual(at, defaultTruthDir('a-first-world', 'tour', 'fedcba9876543210', false))
+  assert.match(defaultTruthDir('a-first-world', 'tour', '0123456789abcdef', true), /-dirty$/)
 })
 
 test('a truth run draws the reference mode at the preset and the maxima, over the run’s own groups', () => {
@@ -94,11 +128,35 @@ test('a truth run draws the reference mode at the preset and the maxima, over th
     }),
   }
   truthEnvironment(env)
-  assert.deepEqual(JSON.parse(env.BENCH_REFERENCE!), { factor: 4, holdFrames: 1200 })
+  assert.deepEqual(JSON.parse(env.BENCH_REFERENCE!), {
+    factor: 4,
+    holdFrames: TRUTH_SETTINGS.holdFrames,
+    holdSeconds: TRUTH_SETTINGS.holdSeconds,
+  })
   assert.equal(env.BENCH_QUALITY, 'cinematic')
   const groups = JSON.parse(env.BENCH_WORLD!)
   assert.equal(groups.shadows.shadowRayCountDirectional, 16, 'the maxima win')
+  assert.ok(groups.shadows.shadowMaxPhysicalPages > 8192, 'a pool past the presets’ largest')
   assert.equal(groups.shadows.shadowDistanceScale, 2, 'the rest is the run’s')
   assert.deepEqual(groups.sky, { a: 1 })
   assert.ok(groups.reflections.reflectionMaxFramesAccumulated > 12)
+})
+
+test('each maximum is a setting of its group, within the range it takes', () => {
+  const groups = { shadows: SHADOW_RULES, reflections: REFLECTION_RULES } as const
+  for (const [group, maxima] of Object.entries(TRUTH_SETTINGS.maxima)) {
+    const rules = groups[group as keyof typeof groups] as Record<
+      string,
+      Parameters<typeof settingFits>[0]
+    >
+    for (const [name, value] of Object.entries(maxima)) {
+      assert.ok(rules[name], `${group}.${name} is a setting`)
+      assert.ok(settingFits(rules[name]!, value), `${group}.${name} takes ${value}`)
+    }
+  }
+})
+
+test('a truth play’s timeout covers each camera’s hold and samples past the run’s own', () => {
+  assert.equal(truthTimeoutS(600, 0), 600)
+  assert.ok(truthTimeoutS(600, 3) - truthTimeoutS(600, 2) > TRUTH_SETTINGS.holdSeconds)
 })
