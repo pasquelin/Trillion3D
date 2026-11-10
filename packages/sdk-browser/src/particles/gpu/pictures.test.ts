@@ -168,7 +168,7 @@ test('a pool whose picture has no levels yet is not drawn; one given another pic
   const changing = pool(first)
   for (let i = 0; i < 6 && frame(other, later, [changing]) < 1; i++) await tick()
   const respawn = (spec: object) =>
-    changing.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, ...spec }).pool.spawn)
+    changing.respawn(new ParticleEmitter({ capacity: 8, lifetime: 2, ...spec }).pool.spawn, true)
   respawn({ flipbook: { image: second } })
   assert.equal(frame(other, later, [changing]), 1)
   const textures = other.textures.filter((t) => t.format === PICTURE_FORMAT)

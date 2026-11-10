@@ -100,6 +100,40 @@ test('WebGPU: an image writes a moving pool’s step alone; its modules again on
   assert.deepEqual(frame(), [['curves', 'params', 'steps'], 0, 0])
 })
 
+test('WebGPU: a page changing what the image reads every frame writes the step’s words alone, no module’s', async () => {
+  const gpu = fakeDevice()
+  const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
+  const emitter = emitterOf({ rate: 600, lifetime: 10, wind: {}, curlNoise: {} })
+  const frame = (patch: Parameters<typeof emitter.update>[0]) => {
+    emitter.update(patch)
+    emitter.pool.advance(1 / 60)
+    const from = gpu.writes.length
+    particles.run([emitter.pool], gpu.device.createCommandEncoder())
+    return writtenTo(gpu, from)
+  }
+  for (let i = 0; i < 3; i++, await tick()) frame({})
+  const patches = [
+    { rate: 300 },
+    { active: false },
+    { active: true, timeScale: 0.5 },
+    { warmup: 1, cull: { distance: 1000 }, qualityShare: { smooth: 0.5 } },
+    { acceleration: [0, 1, 0], inheritVelocity: 0.5 },
+    { wind: { velocity: [3, 0, 0] }, curlNoise: { pan: [1, 0, 0] } },
+    { fade: [1, 1, 1, 0], softness: 0.3, stretch: 0.1 },
+    { blend: 'premultiplied', translucencyPass: 'afterMotionBlur', sortPriority: 2 },
+    { origin: [1, 0, 0], orientation: [0, 0, 0, 1] },
+  ] as const
+  for (const patch of patches) assert.deepEqual(frame(patch), ['steps'], JSON.stringify(patch))
+  assert.equal(emitter.pool.revision, 0, 'no module of the GPU changed')
+  // What the GPU's words hold does: the wind's resistance, the noise's strength, a lifetime.
+  for (const patch of [
+    { wind: { resistance: 2 } },
+    { curlNoise: { strength: 2 } },
+    { lifetime: 5 },
+  ] as const)
+    assert.deepEqual(frame(patch), ['params', 'steps'], JSON.stringify(patch))
+})
+
 test('WebGPU: emitters of one set of modules share one program; a module none uses is in no text', async () => {
   const gpu = fakeDevice()
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
