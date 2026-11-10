@@ -21,8 +21,9 @@ export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
     list: Made[] = []
   const ids = createSimulatedIds<Made>()
   const states = createRagdollStates(c.budget.bodies, ids)
-  const wanted = (r: RagdollHandle) =>
-    !r._disposed && r.model.collision !== false && hangsUnder(r.model, c.root)
+  // A ragdoll is no part of its model's cook: `model.collision` false lets go of the cook alone,
+  // as Unreal's physics asset simulates apart from a component's collision preset.
+  const wanted = (r: RagdollHandle) => !r._disposed && hangsUnder(r.model, c.root)
   const drop = (m: Made) => {
     dropMade(c, ids, m)
     states.forget(m)

@@ -26,7 +26,7 @@ export interface LoadOptions {
   /** Where the model's origin goes in the scene. */
   position?: readonly [number, number, number] | { x: number; y: number; z: number }
   /** `false` loads it as decoration (`LoadedModel.collision`): its cooked physics is never read.
-   *  @defaultValue true */
+   *  Its ragdoll is not its cook: it runs by its own mode all the same. @defaultValue true */
   collision?: boolean
   /** Hears how far the load has got: `bytes` at each chunk of every file read, up to
    *  `completed === total`; `manifest` once the manifest is read, `tables` once the scene tables

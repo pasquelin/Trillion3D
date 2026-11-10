@@ -221,7 +221,9 @@ export class LoadedModel extends Object3D {
   #collision = true
   /** Whether it collides. `false` makes it decoration, drawn alone: nothing of its cooked physics
    *  (`physics.json`) is read or made — no ground, no body or cloth its nodes declare —, and what
-   *  was is let go of, until it is set back. @defaultValue true */
+   *  was is let go of, until it is set back. Its ragdoll (`model.ragdoll()`) is not its cook: it
+   *  runs by its own mode all the same, as Unreal's physics asset simulates apart from a
+   *  component's collision preset. @defaultValue true */
   get collision() {
     return this.#collision
   }
