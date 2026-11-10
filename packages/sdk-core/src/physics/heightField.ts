@@ -1,6 +1,7 @@
 import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { EngineError } from '../contracts/cache.ts'
 import type { XYZLike } from '../world/math/likes.ts'
+import { isFieldHeight, isQuadRank, quadMaterialCount } from './heightFieldRegion.ts'
 import { HEIGHT_FIELD_HOLE, SHAPE } from './layout.ts'
 import { TRIANGLE_BYTES, type PhysicsHeightField, type PhysicsType } from './options.ts'
 import type { ResolvedShape } from './shape.ts'
@@ -23,22 +24,37 @@ function refusal(name: string, wanted: string, details: Record<string, unknown>)
   })
 }
 
-/** `field` checked: static, a whole sample count of 2 and up, arrays of its sizes, at most 255
- *  materials, a positive scale (`s`) and quad. */
+/** The first index of `values` that `fails`; -1 for none. */
+function firstFailing(values: ArrayLike<number>, fails: (value: number) => boolean) {
+  for (let k = 0; k < values.length; k++) if (fails(values[k])) return k
+  return -1
+}
+
+/** `field` checked: static, a whole sample count of 3 and up (Jolt's two blocks of 2 at least),
+ *  arrays of its sizes, finite heights, at most 254 materials, each quad's rank one of them or the
+ *  hole, a positive scale (`s`) and quad. */
 function check(field: PhysicsHeightField, s: XYZLike, type: PhysicsType, name: string) {
   const count = field.sampleCount,
-    materials = field.materials?.length ?? 1
+    materials = quadMaterialCount(field),
+    ranks = field.quadMaterials
   if (type !== 'static') throw refusal(name, 'is static: it never moves', { type })
-  if (!(Number.isInteger(count) && count >= 2))
-    throw refusal(name, 'has a whole sample count of 2 and up', { sampleCount: count })
+  if (!(Number.isInteger(count) && count >= 3))
+    throw refusal(name, 'has a whole sample count of 3 and up', { sampleCount: count })
   if (field.heights.length !== count * count)
     throw refusal(name, 'has sampleCount² heights', { heights: field.heights.length })
-  if (field.quadMaterials && field.quadMaterials.length !== (count - 1) ** 2)
-    throw refusal(name, 'has (sampleCount − 1)² quad materials', {
-      quadMaterials: field.quadMaterials.length,
-    })
+  const height = firstFailing(field.heights, (h) => !isFieldHeight(h))
+  if (height >= 0)
+    throw refusal(name, 'has finite heights', { at: height, height: field.heights[height] })
+  if (ranks && ranks.length !== (count - 1) ** 2)
+    throw refusal(name, 'has (sampleCount − 1)² quad materials', { quadMaterials: ranks.length })
   if (!(materials >= 1 && materials < HEIGHT_FIELD_HOLE))
     throw refusal(name, `has 1 to ${HEIGHT_FIELD_HOLE - 1} materials`, { materials })
+  const rank = ranks ? firstFailing(ranks, (r) => !isQuadRank(r, materials)) : -1
+  if (rank >= 0)
+    throw refusal(name, `has quad ranks of its ${materials} materials or the hole`, {
+      at: rank,
+      rank: ranks![rank],
+    })
   if (!(field.quad > 0 && s.x > 0 && s.y > 0 && s.z > 0))
     throw refusal(name, 'has a positive quad and scale', { quad: field.quad, scale: s })
 }

@@ -29,11 +29,11 @@ export type PhysicsShape =
  */
 export type PhysicsHeightField = {
   type: 'heightField'
-  /** Samples along each side, 2 at least. */
+  /** Samples along each side, 3 at least. */
   sampleCount: number
   /** Metres between two neighbouring samples. */
   quad: number
-  /** `sampleCount²` heights, metres. */
+  /** `sampleCount²` heights, metres, finite: `FLOAT32_MAX` is no ground, no quad about it met. */
   heights: ArrayLike<number>
   /** What each rank of `quadMaterials` is made of, at most 254: a friction or a restitution left
    *  out is the body's. Left out, one material: the body's. */
