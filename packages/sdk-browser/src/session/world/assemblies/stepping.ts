@@ -12,7 +12,8 @@ import { cellGrid, cellOf, standsAt } from './cells.ts'
 import type { Cell, Group, Joined } from './cells.ts'
 import { assemblyRequest } from './request.ts'
 import { castAs } from './merged.ts'
-import { QUIET_MS, changed, giveUp, goLive, later, type AssemblyState } from './assemblyState.ts'
+import { changed, giveUp, goLive, later, type AssemblyState } from './assemblyState.ts'
+import { QUIET_MS } from '../quietWindow.ts'
 import { LIVE_MS } from '../residentWait.ts'
 
 /** What a page worker's build of a cell gives (`assembleRuntimePrimitive`). */

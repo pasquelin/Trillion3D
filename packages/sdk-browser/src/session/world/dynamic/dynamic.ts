@@ -15,6 +15,8 @@ import { createPageMotion, type PageMotion } from '../pageMotion.ts'
 import { fits, heldBox, readInPlace, readingOf, type Reading } from './dynamicRead.ts'
 import type { Cut } from '../cuts.ts'
 import { hostGeometry } from '../geometry.ts'
+import { createDynamicSettle, type DynamicSettle } from './dynamicSettle.ts'
+import { quietNow } from '../quietWindow.ts'
 
 /** THE PER-FRAME UPLOAD BUDGET OF DYNAMIC GEOMETRY, in bytes sent the GPU: past it an
  *  upload waits for the next frame, never dropped; a larger one still goes as a frame's first. Not
@@ -26,6 +28,9 @@ export const DYNAMIC_UPLOAD_BUDGET_BYTES = 4 * MIB
  *  each page has its vertices (`motion`, its pages bounded where they were cut) and the farthest
  *  any vertex lies on an axis from there (`reach`), which every cut grows those bounds by. */
 export type DynamicHeld = Reading & {
+  /** When its last rewrite went up, its making for none, on the world's quiet clock
+   *  (`../quietWindow.ts`): what its geometry's rest waits a window from (`dynamicSettle.ts`). */
+  uploaded: number
   box: HeldBox
   cut: PageCutPayload
   version: number
@@ -35,6 +40,12 @@ export type DynamicHeld = Reading & {
 type Options = NonNullable<Parameters<typeof drawnTriangles>[2]>
 type Made = (cut: Cut) => void
 
+/** What the world lends its dynamic geometry: its clock (`../quietWindow.ts`), how a mesh is read
+ *  again — once its geometry went back to the static path (`dynamicSettle.ts`) —, and how it is
+ *  asked a frame for a geometry that waits to. Given at its making, not set on what it returns:
+ *  an accessor there slows every call the frame makes on it. */
+type DynamicHooks = { clock?: () => number; reread?: (mesh: Mesh) => void; wake?: () => void }
+
 /**
  * THE DYNAMIC GEOMETRY OF A WORLD. A geometry that declares `usage: 'dynamic'`, or whose
  * version changes on two consecutive frames — said once under `geometry-dynamic`, naming the
@@ -42,8 +53,15 @@ type Made = (cut: Cut) => void
  * triangles keep their corners: a new version is read, and its changed vertices wait for
  * `upload`, which writes them in place under the frame's budget. Vertices that leave the held box
  * serve the same pages again in a larger one — nothing is cut —; corners that change are cut anew.
+ * One its rewrites turned dynamic goes back to the static path once quiet, every rewrite of it read
+ * and uploaded: the meshes drawing it are read again (`reread`), cut static once
+ * (`dynamicSettle.ts`); one declared stays dynamic.
  */
-export function createWorldDynamic(notices: WorldNotices | undefined, counts: { cuts: number }) {
+export function createWorldDynamic(
+  notices: WorldNotices | undefined,
+  counts: { cuts: number },
+  { clock, reread = () => {}, wake }: DynamicHooks = {},
+) {
   const state: DynamicState = {
     notices,
     counts,
@@ -56,9 +74,22 @@ export function createWorldDynamic(notices: WorldNotices | undefined, counts: { 
     leaves: new WeakMap(),
     dirty: new Set(),
     reaching: new Set(),
+    clock,
+    settle: createDynamicSettle(clock, {
+      wake,
+      ready: (geometry, cut) =>
+        !state.dirty.has(cut) && dynamicOf(cut).version === geometry.version,
+      uploaded: (cut) => dynamicOf(cut).uploaded,
+      settle(geometry, cuts) {
+        leaveDynamic(state, geometry)
+        for (const cut of cuts) for (const mesh of cut.users) reread(mesh)
+      },
+    }),
   }
   return {
     wants: (mesh: Mesh) => wants(state, mesh),
+    /** No geometry rests any more. */
+    dispose: () => state.settle.dispose(),
     /** A frame was drawn, by the host's `render()` or the session's own loop: its metrics carry
      *  the bytes uploaded since the last one, and two changes a frame apart are consecutive. */
     drew(metrics: { dynamicUploadBytes?: number }) {
@@ -69,11 +100,14 @@ export function createWorldDynamic(notices: WorldNotices | undefined, counts: { 
     /** The dynamic resource `mesh` draws read `way`; `made` hears each new one. */
     of: (mesh: Mesh, way: string, options: Options, blended: boolean, made: Made) =>
       dynamicRead(state, mesh, way, { options, blended, made }),
-    /** A resource released, its pages no longer served: a later read makes another. */
+    /** A resource released, its pages no longer served: a later read makes another. Its geometry,
+     *  turned dynamic by its rewrites, leaves the dynamic path with the last of its resources. */
     forget(cut: Cut) {
       state.dirty.delete(cut)
       state.reaching.delete(cut)
       state.leaves.get(cut)?.()
+      const left = state.settle.forget(cut)
+      if (left) leaveDynamic(state, left)
     },
     /** Writes the read vertices of the resources that changed, in order, until the next would
      *  pass `budget` bytes as `uploads` weighs them; one the session does not draw yet waits.
@@ -100,9 +134,21 @@ type DynamicState = {
   /** The resources whose vertices lie away from where their pages are bounded: a new session
    *  hears where. */
   reaching: Set<Cut>
+  /** The world's clock its uploads are stamped on (`quietNow`), none for the wall clock. */
+  clock: (() => number) | undefined
+  /** The geometries its rewrites turned dynamic, each back to the static path once quiet. */
+  settle: DynamicSettle
 }
 
 const dynamicOf = (cut: Cut) => cut.dynamic!
+
+/** `geometry` leaves the dynamic path: said static again, its next change weighed as any other's —
+ *  but that it turns it dynamic again at once (`DynamicSettle.resumes`). */
+function leaveDynamic(state: DynamicState, geometry: Geometry) {
+  state.dynamic.delete(geometry)
+  geometry.usage = 'static'
+  state.changes.set(geometry, { version: geometry.version, frame: state.frame })
+}
 
 /** `cut`'s lists read at its geometry's `version`: they wait for the next `upload`. */
 function pend(state: DynamicState, cut: Cut, version: number) {
@@ -111,28 +157,46 @@ function pend(state: DynamicState, cut: Cut, version: number) {
   return cut
 }
 
-/** Whether `mesh`'s geometry takes the dynamic path: declared, or changed on two frames in a row. */
+/** Whether `mesh`'s geometry takes the dynamic path: declared, changed on two frames in a row, or
+ *  changed once after its rewrites turned it dynamic and it rested (`DynamicSettle.resumes`): its
+ *  stroke goes on. One turned by its changes rests once quiet (`settle`). */
 function wants(state: DynamicState, mesh: Mesh) {
-  const { changes, dynamic, frame } = state
+  const { changes, dynamic, frame, settle } = state
   const geometry = mesh.geometry,
     declared = geometry.usage === 'dynamic'
   if (dynamic.has(geometry)) return true
   const seen = changes.get(geometry)
-  const detected = !!seen && seen.version !== geometry.version && frame - seen.frame === 1
+  const changed = !!seen && seen.version !== geometry.version,
+    resumed = changed && settle.resumes(geometry),
+    detected = changed && (frame - seen.frame === 1 || resumed)
   // First seen, a geometry has changed on no frame yet.
   if (!seen || seen.version !== geometry.version)
     changes.set(geometry, { version: geometry.version, frame: seen ? frame : -Infinity })
   if (!declared && !detected) return false
   dynamic.add(geometry)
-  // Said dynamic from now on, as a declared one: what reads `usage` (the water's carry) sees it.
+  // Said dynamic while it is, as a declared one: the page reading `usage` sees it.
   geometry.usage = 'dynamic'
+  if (!declared) settle.turn(geometry)
+  // Said once: a stroke that goes on after a rest is the same.
+  if (!resumed) sayDynamic(state, mesh, declared)
+  return true
+}
+
+/** What `geometry-dynamic` says of a geometry declared dynamic, and of one its rewrites turned. */
+const DYNAMIC_SAYS = {
+  declared: 'declares its geometry dynamic: its vertices are uploaded in place, never cut again',
+  turned:
+    'rewrites its geometry every frame: its vertices are uploaded in place until it rests, then it is cut static again',
+}
+
+/** Says, under `geometry-dynamic`, that `mesh`'s geometry takes the dynamic path. */
+function sayDynamic(state: DynamicState, mesh: Mesh, declared: boolean) {
   const name = mesh.name || `(unnamed ${mesh.type})`
   state.notices?.say(
     'geometry-dynamic',
-    `Mesh "${name}" ${declared ? 'declares' : 'rewrites every frame'} its geometry: its vertices are uploaded in place, never cut again`,
+    `Mesh "${name}" ${declared ? DYNAMIC_SAYS.declared : DYNAMIC_SAYS.turned}`,
     { kind: 'lifecycle', mesh: name, declared },
   )
-  return true
 }
 
 /** A new resource for `drawn`: cut, or `before`'s cut served in a larger box. */
@@ -160,7 +224,10 @@ async function make(
   const motion = createPageMotion(cut, new Float32Array(drawn.positions))
   const runtime = servePrimitive(cut, drawn, motion.boxes)
   const [key, users] = [`dynamic:${state.serial++}`, new Set<Mesh>()]
-  const dynamic: DynamicHeld = { ...reading, box, cut, motion, reach: 0 }
+  const dynamic: DynamicHeld = {
+    ...{ ...reading, box, cut, motion, reach: 0 },
+    uploaded: quietNow(state.clock),
+  }
   // A dynamic resource's vertices are rewritten in place: the engine reads them as floats.
   const host = hostGeometry(drawn)
   host.usage = 'dynamic'
@@ -194,10 +261,12 @@ async function dynamicRead(state: DynamicState, mesh: Mesh, way: string, read: R
   // A new resource replaces it: what it read and did not upload is read there again.
   if (before) state.dirty.delete(before)
   const leave = () => byWay.get(way) === next && byWay.delete(way)
+  // Its quiet window waits on the new resource (`DynamicSettle.making`, `made`).
+  state.settle.making(geometry)
   // A failed cut leaves no trace, as a static one: the mesh draws nothing, the next read retries.
   const next: Promise<Cut | null> = make(state, drawn, geometry, blended, before ?? undefined).then(
-    (cut) => (state.leaves.set(cut, leave), made(cut), cut),
-    () => (leave(), null),
+    (cut) => (state.leaves.set(cut, leave), state.settle.made(geometry, way, cut), made(cut), cut),
+    () => (leave(), state.settle.made(geometry, way, null), null),
   )
   byWay.set(way, next)
   return next
@@ -206,7 +275,8 @@ async function dynamicRead(state: DynamicState, mesh: Mesh, way: string, read: R
 /** The resources that changed written in order under `budget` (`createWorldDynamic.upload`). */
 function upload(state: DynamicState, budget: number, uploads: VertexUploads) {
   const { dirty, reaching } = state
-  let spent = 0
+  let spent = 0,
+    at = NaN
   // A new session's roots start at rest: each resource that moved tells them its reach.
   if (uploads.renewed()) for (const cut of reaching) dirty.add(cut)
   for (const cut of dirty) {
@@ -222,6 +292,8 @@ function upload(state: DynamicState, budget: number, uploads: VertexUploads) {
     if (!uploads.write(cut, changed.ranges, changed.box, held.reach, held.motion.boxes)) continue
     spent += bytes
     dirty.delete(cut)
+    // Its geometry rests a window from now (`dynamicSettle.ts`): the clock read once a frame.
+    held.uploaded = Number.isNaN(at) ? (at = quietNow(state.clock)) : at
   }
   state.sent += spent
   return spent

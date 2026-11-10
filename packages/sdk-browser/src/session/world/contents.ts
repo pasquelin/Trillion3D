@@ -179,7 +179,7 @@ function newContentsState(
   notices: WorldNotices,
   clock: (() => number) | undefined,
 ): ContentsState {
-  const cuts = createWorldCuts(notices),
+  const cuts = createWorldCuts(notices, clock),
     materials = materialsTelling(notices),
     poses = createWorldPoses()
   const ranks = createWorldRanks()
