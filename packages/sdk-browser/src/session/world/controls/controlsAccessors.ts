@@ -1,5 +1,7 @@
 import { CONTROL_SETTINGS, type ControlSetting } from './controlsSettings.ts'
 import type { CharacterSettings } from '../characterAccessors.ts'
+import { checkGestures } from '../../../camera/controls/gestures.ts'
+import { refusal, type Refuse } from '../../../../../sdk-core/src/contracts/nameMatch.ts'
 
 type Settings = typeof CONTROL_SETTINGS
 
@@ -57,9 +59,10 @@ export interface ControlSettings {
   /** Flight only: flies forward at `movementSpeed` with no key, W faster, S to a halt. */
   autoForward: Settings['autoForward']
   /** Pivot controllers: which press does what — `{ rotate, pan, dolly, fly }`, each a list of chords of a button (`PointerEvent.button`)
-   *  and the modifiers held (`alt`, `shift`, `ctrl`, `meta`: `true` held, `false` not, absent either); a press takes the first gesture
-   *  it matches, `dolly`, `fly`, `rotate`, `pan` in that order. `null`, the default, is the controller's own: the primary button turns,
-   *  Shift with it or any other pans (the pan-zoom pans with any). `fly` is the orbit's alone. */
+   *  and the modifiers held (`alt`, `shift`, `ctrl`, `meta`: `true` held, `false` not, absent either); a press takes the gesture of the
+   *  most constrained chord it matches, `dolly`, `fly`, `rotate`, `pan` in that order among chords as constrained. `null`, the default,
+   *  is the controller's own: the primary button turns, Shift with it or any other pans (the pan-zoom pans with any). `fly` is the
+   *  orbit's alone. */
   gestures: Settings['gestures']
   /** Orbit only: the point a turn turns about, apart from `target`, which turns with the eye and stays on the line of sight; `null`, the
    *  default, turns about `target`. */
@@ -71,21 +74,44 @@ export interface ControlSettings {
   pivotAtPointer: Settings['pivotAtPointer']
 }
 
+/** Checks `pivot` as the orbit's pivot where it is not `null` or left out — the target: a point of finite `x`, `y` and `z`, which a
+ *  turn reads (`turnTarget`). */
+function checkPivot(pivot: unknown, refuse: Refuse) {
+  if (pivot === null || pivot === undefined) return
+  const point = pivot as { x?: unknown; y?: unknown; z?: unknown }
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z))
+    refuse(`pivot must be a point of finite x, y and z, or null, got ${String(pivot)}`)
+}
+
+/** The settings a write is checked for before anything takes it, each refused by name: the controllers read them only at a press, where
+ *  a table or a point that is not one would throw far from the write. */
+const CHECKED: Partial<Record<ControlSetting, (value: unknown, refuse: Refuse) => void>> = {
+  gestures: checkGestures,
+  pivot: checkPivot,
+}
+const refuse = refusal('world.controls')
+
 /**
  * The settings of `world.controls`, one accessor each: a read returns what the handle keeps, a
- * write goes through `setting`, which keeps it and hands it to the controller in place.
+ * write goes through `setting`, which keeps it and hands it to the controller in place — once
+ * checked where the setting is (`CHECKED`): refused, nothing changes.
  */
 export function controlSettingAccessors(
   settings: Settings,
   setting: <K extends ControlSetting>(name: K, value: Settings[K]) => void,
 ) {
   const accessors = {} as ControlSettings & CharacterSettings
-  for (const name of Object.keys(CONTROL_SETTINGS) as ControlSetting[])
+  for (const name of Object.keys(CONTROL_SETTINGS) as ControlSetting[]) {
+    const check = CHECKED[name]
     Object.defineProperty(accessors, name, {
       get: () => settings[name],
-      set: (value: Settings[typeof name]) => setting(name, value),
+      set: (value: Settings[typeof name]) => {
+        check?.(value, refuse)
+        setting(name, value)
+      },
       enumerable: true,
       configurable: true,
     })
+  }
   return accessors
 }

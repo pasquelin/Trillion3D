@@ -35,9 +35,12 @@ trackball and the pan-zoom to the presses that start it: `rotate` (turn about th
 `dolly` (drag toward `target` and back: up or right nearer, a surface's height about twenty wheel
 notches) and `fly` (the orbit's alone). Each is a list of chords: `button` (`PointerEvent.button`: 0
 left, 1 middle, 2 right; absent, any) and `alt`, `shift`, `ctrl`, `meta` (`true` held, `false` not,
-absent either). A press takes the first gesture it matches in the order `dolly`, `fly`, `rotate`, `pan`
-and keeps it till its button is let go; one that matches none does nothing. The table is kept across
-`kind`.
+absent either). A press takes the gesture of the most constrained chord it matches — the one naming
+the most of its button and modifiers, as Unreal's chord that adds a modifier masks the other: with
+`rotate: [{ button: 1 }]` and `pan: [{ button: 1, shift: true }]`, Shift + middle pans —, chords as
+constrained in the order `dolly`, `fly`, `rotate`, `pan`, and keeps it till its button is let go; one
+that matches none does nothing. A table that is not one, or a `pivot` that is no point, is refused by
+name when it is set. The table is kept across `kind`.
 
 While a `fly` press is held the drag turns the view about the eye and `W`/`S`, `A`/`D`, `E`/`Q` move
 eye and target together at `movementSpeed` (world units a second, `1`); let go, the orbit turns about
