@@ -187,7 +187,8 @@ export class Camera extends Object3D {
    *  it on the camera as it stands: its `type`, its projection matrix and its rays, and from the
    *  next image the views drawn through it — their culling, shadows, guides and picking —, each
    *  view's temporal history broken once, as the reference cuts a view whose projection switched.
-   *  Any other value is refused by name; a write of the one it holds costs nothing. */
+   *  Any other value is refused by name; a write of the one it holds costs nothing.
+   *  @defaultValue "perspective" */
   get projection(): CameraProjection {
     return this._projection
   }
