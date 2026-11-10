@@ -91,6 +91,25 @@ test('a boolean track holds each key until the next; an enum takes only its list
   )
 })
 
+test('a channel of steps plays its keys again a lap away, an oscillation mirrored', () => {
+  const node = object.group()
+  const keys = ['a', 'b', 'c'].map((value, time) => ({ time, value }))
+  const played = (postInfinity: 'cycle' | 'oscillate') =>
+    sequenceOf(9, [
+      {
+        kind: 'enum',
+        target: node,
+        property: 'name',
+        values: ['a', 'b', 'c'],
+        channel: { keys, postInfinity },
+      },
+    ])
+  played('cycle').seek(2.5)
+  assert.equal(node.name, 'a', 'a lap on')
+  played('oscillate').seek(2.5)
+  assert.equal(node.name, 'b', 'a lap on, run backwards')
+})
+
 test('a colour track writes its curves and keeps a component without one', () => {
   const lamp = light.point({ color: 0x0000ff })
   const sequence = sequenceOf(2, [
@@ -104,6 +123,24 @@ test('a colour track writes its curves and keeps a component without one', () =>
     () => sequenceOf(1, [{ kind: 'color', target: lamp, property: 'intensity', channels: {} }]),
     refused,
   )
+})
+
+test('a track whose value, channel or target the engine cannot play is refused, naming it', () => {
+  const node = object.group(),
+    lamp = light.point()
+  const named = (at: number) => ({ code: 'INVALID_SEQUENCE', message: new RegExp(`track ${at}`) })
+  const ramp = { kind: 'number' as const, target: node, property: 'position.x', channel: linear() }
+  const refuse = (track: object, at = 1) =>
+    assert.throws(() => sequenceOf(1, [ramp, track as never]), named(at))
+  refuse({ kind: 'number', target: lamp, property: 'color', channel: linear([0, 1]) })
+  refuse({ kind: 'bool', target: lamp, property: 'intensity', channel: { keys: [] } })
+  refuse({ kind: 'number', target: node, property: 'position.y' })
+  refuse({ kind: 'number', target: node, property: 'position.y', channel: {} })
+  refuse({ kind: 'bool', target: node, property: 'visible', channel: {} })
+  refuse({ kind: 'transform', target: { position: node.position }, position: { x: linear() } })
+  refuse({ kind: 'animation', mixer: { clipAction: () => ({}) } })
+  refuse({ kind: 'audio' })
+  refuse({ kind: 'cameraCut', view: {} })
 })
 
 test('a transform track turns in degrees and leaves untouched what has no curve', () => {

@@ -6,9 +6,10 @@ import type { Vector3 } from '../math/vector3.ts'
 import type { Object3D } from '../object/object3d.ts'
 import { curveValue } from './curveChannel.ts'
 import type { CurveChannel } from './curveData.ts'
+import { invalidSequence } from './keys.ts'
 import { registers, VALUE } from './registers.ts'
 import { optionalCurve, restores, type TrackRun } from './trackRun.ts'
-import type { AxisCurves, TransformTrack } from './sequenceTypes.ts'
+import type { TransformTrack } from './sequenceTypes.ts'
 
 /** The three vectors a node is placed by, as the track writes them. */
 type Triple = { x: number; y: number; z: number; set(x: number, y: number, z: number): unknown }
@@ -82,13 +83,18 @@ class TransformRun implements TrackRun {
   }
 }
 
-/** A transform track compiled against its node. */
+/** The vectors a transform track writes, in its order. */
+const VECTORS = ['position', 'rotation', 'scale'] as const
+
+/** A transform track compiled against its node: refused unless its target holds the three. */
 export function transformRun(track: TransformTrack, what: string): TrackRun {
-  const groups: (AxisCurves | undefined)[] = [track.position, track.rotation, track.scale]
-  const names = ['position', 'rotation', 'scale']
-  const curves = groups.flatMap((group, v) =>
+  const node = track.target as Partial<Object3D> | undefined
+  for (const vector of VECTORS)
+    if (typeof node?.[vector]?.set !== 'function')
+      throw invalidSequence(`${what}'s target must be a node: it has no ${vector} to set`)
+  const curves = VECTORS.flatMap((vector) =>
     (['x', 'y', 'z'] as const).map((axis) =>
-      optionalCurve(group?.[axis], `${what}'s ${names[v]}.${axis}`),
+      optionalCurve(track[vector]?.[axis], `${what}'s ${vector}.${axis}`),
     ),
   )
   const moved = [0, 1, 2].map((v) => curves.slice(v * 3, v * 3 + 3).some(Boolean))

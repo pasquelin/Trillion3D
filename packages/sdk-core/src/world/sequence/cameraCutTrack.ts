@@ -2,7 +2,7 @@
 // through its own camera between shots, and gets it back once the sequence stops or ends where the
 // track restores. A shot's end is its own: the next shot's start takes over on the same frame.
 import type { Camera } from '../camera/camera.ts'
-import { invalidSequence } from './keys.ts'
+import { invalidSequence, listed } from './keys.ts'
 import { registers, TIME } from './registers.ts'
 import { restores, span, type TrackRun } from './trackRun.ts'
 import type { CameraCutSection, CameraCutTrack, SequenceView } from './sequenceTypes.ts'
@@ -62,7 +62,9 @@ class CameraCutRun implements TrackRun {
 /** A camera cut track compiled, its shots in their order of start. */
 export function cameraCutRun(track: CameraCutTrack, last: number, what: string): TrackRun {
   if (!track.view || typeof track.view !== 'object') throw invalidSequence(`${what} needs a view`)
-  const shots = [...track.sections].sort((a, b) => a.start - b.start)
+  const shots = [...listed(track.sections, `${what} needs its sections`)].sort(
+    (a, b) => a.start - b.start,
+  )
   shots.forEach((shot, at) => {
     span(shot, `${what}'s section ${at}`)
     if (!shot.camera) throw invalidSequence(`${what}'s section ${at} needs a camera`)
