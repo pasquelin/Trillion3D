@@ -58,10 +58,12 @@ export function createWorldContents(
     resolve: (landed?: () => void) => resolve(state, landed),
     seat: (session?: ModelSession) => seat(state, session),
     handOver: (session?: ModelSession) => handOver(state, session),
-    /** A mesh's geometry or material was written: it is read again on the next resolve. */
+    /** A mesh's geometry or material was written: it is read again on the next resolve, its
+     *  geometry's change heard on this frame (`dynamic/dynamic.ts`, `heard`). */
     stale(mesh: Mesh) {
       members.retype(mesh)
       stale.add(mesh)
+      state.cuts.dynamic.heard(mesh.geometry)
     },
     /** Whether an entry was repainted since the last take (`repainted`). */
     get repaintPending() {
