@@ -8,6 +8,7 @@ import { sameElements } from '../../../../math/src/matrix/matrixElements.ts'
 import { NO_DISTANCE_FIELD_ROOT, NO_INDIRECT_ROOT } from '../../visibility/shader/castingMark.ts'
 import { halfExtent, holding } from './objectBoxes.ts'
 import { minimumAxisScale, objectWorldBox } from './objectRecords.ts'
+import { holdBox, MAX_PARTIAL_REGIONS } from './regionBounds.ts'
 
 /**
  * THE TABLE OF THE PLACEMENTS THAT HAVE A DISTANCE FIELD (`objectTracker.ts` keeps it level with the
@@ -70,6 +71,12 @@ export const CACHE_FULL = 1
 
 /** The regions changed since they were last taken, a flat list of boxes (six numbers each) for each cache. */
 export type ModifiedBoxes = readonly [readonly number[], readonly number[]]
+
+/** The regions named to a cache between two takes, at most: four times what a clipmap composites
+ *  partially (`MAX_PARTIAL_REGIONS`), so a frame of that many changes reaches the clipmaps as each
+ *  was named; past them, the last region grows to hold the rest: a frame that moves 96,000 copies
+ *  of a forest names a bounded list, whatever the runs its copies were written in. */
+const MOST_NAMED = 4 * MAX_PARTIAL_REGIONS
 
 /** What a key tells apart: a compiled mesh's field (one of its tiles) or cards, or an HLOD cell's. */
 type Placed = Pick<MeshDistanceField, 'mesh' | 'hlodCell'> & { readonly tile?: number }
@@ -143,7 +150,7 @@ export const createObjectTable = (atlas: AtlasState): ObjectTable => ({
 })
 
 const note = (table: ObjectTable, cache: number, box: Float64Array) =>
-  table.modified[cache].push(box[0], box[1], box[2], box[3], box[4], box[5])
+  holdBox(table.modified[cache], MOST_NAMED, box, 0)
 const cacheOf = (moving: boolean) => (moving ? CACHE_FULL : CACHE_STATIC)
 
 // A placement's new box, filled and read within one call, which calls nothing back: a frame takes one
