@@ -13,7 +13,7 @@ import { POOL_SORT_WORDS } from '../../gpu/sort/sortWords.ts'
 import { POOL_RANKS_WGSL } from '../../gpu/sort/rankWgsl.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
 import { fieldLayout } from '../../gpu/core/fieldLayout.ts'
-import { STATE_WGSL } from './particlesWgsl.ts'
+import { STATE_WGSL } from './stateWgsl.ts'
 
 /** How a pool's particles are ordered: by depth along the view, or distance from the eye; or a
  *  ribbon's, by birth. */

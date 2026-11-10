@@ -2,7 +2,6 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { DISPLAY_ROUTE_WGSL, displayMaskWgsl } from '../../blend/display/displayFilter.ts'
 import { WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
-import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { drawStruct } from '../drawWords.ts'
 import {
   perspectiveDivide,
@@ -31,6 +30,7 @@ import {
   texelText,
 } from './flipbookWgsl.ts'
 import { SORTED_BINDING_TEXT } from './depthSortWgsl.ts'
+import { STATE_WGSL } from './stateWgsl.ts'
 import { ribbonVertexText } from './ribbonWgsl.ts'
 import { MESH_CORNERS_BINDING_TEXT, meshDecls, meshVertexText } from './meshDrawWgsl.ts'
 
@@ -51,16 +51,6 @@ export const PARTICLE_STATE_HEAD = 32
 /** Bytes of a step workgroup's partial window: its lowest live slot as a complement, one past its
  *  highest, 0 and 0 without one. */
 export const PARTICLE_PARTIAL_BYTES = 8
-
-/** A pool's state as the step writes it: the window (`PARTICLE_STATE_HEAD`), then the slots. */
-export const STATE_WGSL = wgslBlock(
-  'STATE_WGSL',
-  [],
-  `
-struct Particle { position: vec4f, velocity: vec4f, shape: vec4f, color: vec4f }
-struct Window { vertices: u32, instances: u32, firstVertex: u32, firstInstance: u32, first: u32, pad0: u32, pad1: u32, pad2: u32 }
-struct State { window: Window, particles: array<Particle> }`,
-)
 
 /** Bytes of a pool's window dispatch: its workgroups along x, its rows of them along y past one
  *  dimension's (`groupGrid`), then 1, written by `bound`. */
