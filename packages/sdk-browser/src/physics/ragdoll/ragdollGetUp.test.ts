@@ -47,5 +47,8 @@ test('settled face down, it gets up by the face-down clip where it lies, then st
   assert.ok(model.position.z < -0.3, `moved there (${model.position.z.toFixed(2)} m)`)
   world.run(70, clips)
   assert.equal(ragdoll.mode, 'active', 'risen, it is active again')
-  assert.equal(told.at(-1), 'gotUp')
+  // Up, it tells it, once; standing still after, it settles again as any active ragdoll at rest.
+  const after = told.slice(told.indexOf('settled') + 1)
+  assert.equal(after[0], 'gotUp', `up, it tells it (${told})`)
+  assert.equal(after.filter((e) => e === 'gotUp').length, 1)
 })
