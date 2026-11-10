@@ -7,6 +7,7 @@ import type { BinInputs } from '../bins/bins.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { MeshEdges } from '../../../../sdk-core/src/diagnostic/meshEdges.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { sameValue } from '../../../../sdk-core/src/contracts/settingRules.ts'
 
 /** What the steps of a pass's binning read, set before each binning and read only by its steps:
  *  nothing allocated on a replayed frame. */
@@ -62,13 +63,23 @@ const SURFACE_EDGES: MeshEdges = { color: null, opacity: 1 }
 export const meshEdgesOf = ({ run }: WebgpuPagesRuntime): MeshEdges | null =>
   run.meshEdges ?? (run.diagnostic === 'wireframe' ? SURFACE_EDGES : null)
 
+/** Whether two edges are the same: none both, or one opacity and one colour, number by number —
+ *  each a new object at every write of the page's (`resolveMeshEdges`). */
+const sameEdges = (a: MeshEdges | null, b: MeshEdges | null) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.opacity === b.opacity &&
+    (a.color === b.color || (!!a.color && !!b.color && sameValue(a.color, b.color))))
+
 /** The page's edges (`Engine.setMeshEdges`), from the next image: the software raster's rows go to
  *  the slots the edges walk (`writeBinOptions`), so a held image is drawn again — its temporal
- *  history kept, the edges lying after it. */
+ *  history kept, the edges lying after it. The same edges written again change nothing; others
+ *  move the scene in place: they reshape no node, so a slider's every tick walks nothing. */
 export function setWebgpuMeshEdges(rt: WebgpuPagesRuntime, edges: MeshEdges | null) {
-  if (edges === rt.run.meshEdges) return
+  if (sameEdges(edges, rt.run.meshEdges)) return
   rt.run.meshEdges = edges
-  rt.run.gate.sceneChanged(CAUSE.diagnosticView)
+  rt.run.gate.movedInPlace(CAUSE.diagnosticView)
 }
 
 /** Sends the image's options to the bins (`GpuBins.write`), once before its passes: an image that
