@@ -2,6 +2,7 @@
 // chest's and the head's ballistic paths through the scene, the hands reaching for it, elbows soft,
 // the head guarded by the arms and the chin dropped when it would strike first or was hit.
 #include "ragdollShared.h"
+#include "terrain.h"
 
 #include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -64,7 +65,8 @@ float impactOf(const Rig &rig, Vec3 from, Vec3 speed, Vec3 &point) {
     float t1 = PREDICT_TIME * float(k) / PREDICT_CHORDS;
     Vec3 end = from + speed * t1 + gravity * (0.5f * t1 * t1);
     RayCastResult hit;
-    if (query.CastRay(RRayCast(RVec3(start), end - start), hit, {}, layers, others)) {
+    // A terrain's hole is no impact: the body falls through it (`terrain.cpp`).
+    if (castRayPastHoles(query, RRayCast(RVec3(start), end - start), hit, layers, others)) {
       point = start + (end - start) * hit.mFraction;
       return t0 + (t1 - t0) * hit.mFraction;
     }
