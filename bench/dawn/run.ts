@@ -5,6 +5,12 @@
 //     [--display 4112x2294@2] [--features-off subgroups,shader-f16] [--cpu-profile] [--warm 120]
 //     [--engine <checkout, e.g. .worktrees/831-serve>] [--dirty] [--recalibrate] [--dissect <pass label> [--dissect-segment <name>]]
 //     [--ab <checkout A> <checkout B> [--rounds 6] [--least 0.05] | --ab-images]
+//     [--truth [--truth-dir <dir>] | --truth-from <dir>]
+// `--truth` plays the scenario once in the engine's reference mode at the truth's preset and maxima
+// (`truth/settings.ts`) and writes each captured camera's truth image and record under
+// `--truth-dir` (`.mesure/truth/<page>-<scenario>/<commit>` by default); `--truth-from` holds the
+// run's captures — or each side's of an A/B — to the truths of a folder: per camera, each play's
+// mean LDR-FLIP, their median and spread.
 // <page>: a bench scene's name (`an-open-world-of-every-cost`), a path, or a validation page's prefix (`v06`) with
 // TRILLION3D_VALIDATION_DIR set; a scenario file may name its page. One bench at a time on the
 // machine (`runs/lock.ts`). The report, JSON and Markdown, lands in `.mesure/out/bench-gpu/`.
@@ -63,7 +69,7 @@ if (options.ab && options.abImages) {
 }
 
 if (options.ab) {
-  const { stem, text } = await abTest(options, options.ab, options.rounds, options.least)
+  const { stem, text } = await abTest(options, options.ab, options.rounds, options.least, truths)
   console.log(text)
   console.log(`report: ${stem}.md`)
   process.exit(0)

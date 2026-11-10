@@ -8,8 +8,14 @@ const TRUTH_PRESET = 'cinematic'
 /** Samples a pixel and axis: 4 gives the 16 samples of a truth. */
 const TRUTH_FACTOR = 4
 
-/** The most frames a truth waits for the view to hold its image. */
+/** The most frames and seconds a truth waits for the view to hold its image: the engine refuses
+ *  the camera by name past either (`REFERENCE_NOT_HELD`). */
 const TRUTH_HOLD_FRAMES = 1200
+const TRUTH_HOLD_SECONDS = 240
+
+/** The most seconds a truth's samples take once the view holds, beside its hold: what the play's
+ *  timeout grants each camera (`truthTimeoutS`). */
+const TRUTH_SAMPLES_SECONDS = 120
 
 /**
  * The maxima of the shadows and the reflections over the preset, each a setting of its group
@@ -29,6 +35,10 @@ const TRUTH_MAXIMA = {
     shadowResolutionLodBiasDirectional: -2,
     shadowResolutionLodBiasLocal: -2,
     shadowGeometryLodBias: 0,
+    // The page pool the finer maps fill: the most the device binds (`vsmPoolPagesBound`), so the
+    // pool's pressure raises no resolution bias, which would refuse the truth
+    // (`REFERENCE_SHADOWS_REDUCED`).
+    shadowMaxPhysicalPages: 16384,
   },
   reflections: {
     // The history a pixel accumulates, the ray directions of the cache and the neighbours read.
@@ -44,8 +54,16 @@ export const TRUTH_SETTINGS = {
   factor: TRUTH_FACTOR,
   samples: TRUTH_FACTOR ** 2,
   holdFrames: TRUTH_HOLD_FRAMES,
+  holdSeconds: TRUTH_HOLD_SECONDS,
   maxima: TRUTH_MAXIMA,
 } as const
+
+/** The seconds a truth play may take: the run's own `timeout` for the page's load, warm-up and
+ *  segments, and for each camera it captures (`shots`) the most its hold and its samples take — so a
+ *  view that never holds ends as the engine's refusal (`REFERENCE_NOT_HELD`), never as the play's
+ *  timeout. */
+export const truthTimeoutS = (timeoutS: number, shots: number) =>
+  timeoutS + shots * (TRUTH_HOLD_SECONDS + TRUTH_SAMPLES_SECONDS)
 
 /** The groups `BENCH_WORLD` holds, the truth's maxima over any the run was given. */
 function truthGroups(given: string | undefined) {
@@ -58,7 +76,11 @@ function truthGroups(given: string | undefined) {
 /** Puts the truth's world into `env`, where the page's `createWorld` reads it (`page/page.ts`): the
  *  reference mode, the preset, the maxima. */
 export function truthEnvironment(env: NodeJS.ProcessEnv) {
-  env.BENCH_REFERENCE = JSON.stringify({ factor: TRUTH_FACTOR, holdFrames: TRUTH_HOLD_FRAMES })
+  env.BENCH_REFERENCE = JSON.stringify({
+    factor: TRUTH_FACTOR,
+    holdFrames: TRUTH_HOLD_FRAMES,
+    holdSeconds: TRUTH_HOLD_SECONDS,
+  })
   env.BENCH_QUALITY = TRUTH_PRESET
   env.BENCH_WORLD = JSON.stringify(truthGroups(env.BENCH_WORLD))
 }

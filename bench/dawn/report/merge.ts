@@ -78,6 +78,8 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     images,
     /** The first play's captures along a path (a parity path), each under its image's number. */
     shots: of[0].shots ?? [],
+    /** Each play's captures, under their camera's name (`shotName`): what a truth judges. */
+    captures: of.map((segment) => segment.captures),
     /** The formats of the engine's temporal textures as the middle play's segment left them. */
     taaFormats: mid.taaFormats ?? {},
     sameImages,

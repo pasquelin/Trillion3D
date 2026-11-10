@@ -46,10 +46,43 @@ test('a truth run is one play at the display’s scale, written under its folder
   const page = 'an-open-world-of-every-cost'
   const truth = benchOptions([page, '--truth', '--repeat', '3', '--scale', '0.5', '--dirty'])
   assert.deepEqual([truth.truth, truth.repeat, truth.scale], [true, 1, '1'])
-  assert.match(truth.truthDir, /truth.*an-open-world-of-every-cost/)
+  assert.match(truth.truthDir, /\.mesure\/truth\/an-open-world-of-every-cost-orbit\/[0-9a-f]{10}/)
+  assert.ok(truth.timeoutS > 600, 'the play’s timeout covers its cameras’ holds')
   assert.equal(benchOptions([page, '--truth', '--truth-dir', 'out', '--dirty']).truthDir, 'out')
   const judged = benchOptions([page, '--truth-from', 'out', '--dirty'])
-  assert.deepEqual([judged.truth, judged.truthFrom, judged.scale], [false, 'out', '0.5'])
-  assert.throws(() => benchOptions([page, '--truth', '--truth-from', 'out']), /usage/)
+  assert.deepEqual(
+    [judged.truth, judged.truthFrom, judged.scale, judged.timeoutS],
+    [false, 'out', '0.5', 600],
+  )
   assert.throws(() => benchOptions([page, '--truth-dir', 'out']), /usage/)
+})
+
+test('a truth drawn or judged in silence is refused by name', () => {
+  const page = 'an-open-world-of-every-cost'
+  for (const beside of [
+    ['--truth-from', 'out'],
+    ['--ab', 'A', 'B'],
+    ['--dissect', 'pass'],
+    ['--cpu-profile'],
+    ['--no-capture'],
+  ])
+    assert.throws(() => benchOptions([page, '--truth', ...beside]), /^Error: BENCH_TRUTH: --truth/)
+  for (const beside of [
+    ['--dissect', 'pass'],
+    ['--ab', 'A', 'B', '--ab-images'],
+    ['--cpu-profile'],
+    ['--no-capture'],
+  ])
+    assert.throws(
+      () => benchOptions([page, '--truth-from', 'out', ...beside]),
+      /^Error: BENCH_TRUTH: --truth-from/,
+    )
+  // An A/B judges each side's captures against the truth.
+  assert.doesNotThrow(() => benchOptions([page, '--truth-from', 'out', '--ab', 'A', 'B']))
+  process.env.BENCH_VARIANTS = '[]'
+  try {
+    assert.throws(() => benchOptions([page, '--truth', '--dirty']), /BENCH_VARIANTS/)
+  } finally {
+    delete process.env.BENCH_VARIANTS
+  }
 })
