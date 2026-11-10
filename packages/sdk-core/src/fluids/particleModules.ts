@@ -105,6 +105,13 @@ export interface ParticleBirth {
   rotation?: ParticleRange
   /** Radians a second it turns by, drawn from the range. @defaultValue 0 */
   spin?: ParticleRange
+  /** How its sprite faces: across the view, upright on the screen (`'camera'`), or along its
+   *  velocity as the view sees it (`'velocity'`, Niagara's velocity-aligned sprite): rain, sparks,
+   *  tracers. @defaultValue "camera" */
+  align?: 'camera' | 'velocity'
+  /** Seconds of its travel a velocity-aligned sprite's length takes beside its size: a streak as
+   *  long as the way it goes across the view in that time (a stretched billboard). @defaultValue 0 */
+  stretch?: number
   /** Its colour at birth: one, or two it is drawn between. @defaultValue [1, 0.8, 0.5, 1] */
   color?: ParticleColor | readonly [ParticleColor, ParticleColor]
   /** Metres a second along the shape's outward direction where it is born — from the centre for a

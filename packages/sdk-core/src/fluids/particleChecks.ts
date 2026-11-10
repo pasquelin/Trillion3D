@@ -182,9 +182,11 @@ export function checkModules(spawn: ParticleSpawn) {
   need(
     [spawn.rotation, spawn.spin, spawn.normalSpeed].every(range) &&
       atLeast(spawn.aspect, 0, true) &&
-      finite(spawn.inheritVelocity, 1),
+      finite(spawn.inheritVelocity, 1) &&
+      atLeast(spawn.stretch, 0) &&
+      [undefined, 'camera', 'velocity'].includes(spawn.align),
     'PARTICLE_LOOK',
-    'a rotation, a spin and a normal speed are finite, an aspect positive',
+    'a rotation, a spin and a normal speed are finite, an aspect positive, a stretch 0 or more, an alignment camera or velocity',
   )
   if (spawn.shape) checkShape(spawn.shape)
   for (const curve of [
