@@ -88,14 +88,14 @@ function framesNow(r: RagdollHandle, targets: Float32Array) {
   if (!r._shown || framed < 0) return targets
   const now = new Float32Array(targets.length)
   r.parts.forEach(({ position, quaternion, _framed }, k) => {
-    if (_framed) {
-      now.set(position.elements, k * PART_POSE_WORDS)
-      now.set(quaternion.elements, k * PART_POSE_WORDS + 3)
-      return
-    }
-    // Parents first: the part above it holds a frame by now.
+    if (!_framed) return
+    now.set(position.elements, k * PART_POSE_WORDS)
+    now.set(quaternion.elements, k * PART_POSE_WORDS + 3)
+  })
+  // Parents first: the part above an unframed one holds its frame by the time it is carried.
+  r.parts.forEach(({ _framed }, k) => {
     const parent = r.asset.parts[k].parent
-    carried(now, targets, k, parent >= 0 ? parent : framed)
+    if (!_framed) carried(now, targets, k, parent >= 0 ? parent : framed)
   })
   return now
 }
