@@ -1,27 +1,23 @@
 import type { LightProfileData } from './profileCodec.ts'
 import type { LightProfileAtlas } from './profileAtlas.ts'
+import { readProfile } from './readProfiles.ts'
 
-/** The profiles the engine has read, by id: from a cache's files, or registered by a host. */
+/** The profiles the engine has read, by id: from a cache's files, or registered by a host; and those a page read
+ *  (`readProfile`), found by their id and never held here. */
 export function createLightProfileRegistry() {
   const loaded = new Map<string, LightProfileData>()
   const asked = new Set<string>()
   let version = 0
   return {
-    get: (id: string) => loaded.get(id),
+    get: (id: string): LightProfileData | undefined => loaded.get(id) ?? readProfile(id),
     /** Holds `data` as profile `id`; the lights that name it pick it up at the next sync. */
     register(id: string, data: LightProfileData) {
       loaded.set(id, data)
       version++
     },
-    /** Lets profile `id` go, asked for again should a light name it later; the lights that still name it light as lamps with no
-     *  profile from the next sync. */
-    forget(id: string) {
-      asked.delete(id)
-      if (loaded.delete(id)) version++
-    },
-    /** Whether `id` was not asked for before and is not held: true once, for the caller to load it. */
+    /** Whether `id` was not asked for before and is not held, nor a profile a page read: true once, for the caller to load it. */
     ask(id: string) {
-      if (loaded.has(id) || asked.has(id)) return false
+      if (loaded.has(id) || asked.has(id) || readProfile(id)) return false
       asked.add(id)
       return true
     },

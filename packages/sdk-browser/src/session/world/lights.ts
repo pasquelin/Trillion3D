@@ -10,12 +10,8 @@ import type { SceneLight } from '../../../../sdk-core/src/scene/light/contracts.
 import { sameLightRecord } from '../../../../sdk-core/src/scene/light/equal.ts'
 import { boxPointReach } from '../../../../math/src/geometry/boxDistance.ts'
 import { NO_SKY, type WorldSky } from './worldModules.ts'
-import {
-  pictureOf,
-  readProfileOf,
-} from '../../../../sdk-core/src/world/light/lightSourceSettings.ts'
+import { pictureOf } from '../../../../sdk-core/src/world/light/lightSourceSettings.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import type { LightProfile } from '../../../../sdk-core/src/world/light/lightProfile.ts'
 
 /** The light calls of a session (`api/lightApi.ts`) the world writes its lights through. */
 type LightApi = {
@@ -62,7 +58,6 @@ export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = (
     below: new Map(),
     shown: new Set(),
     pictures: new Map(),
-    profiles: new Map(),
     sh: emptyIrradiance(),
     next: 1,
     boundsStale: true,
@@ -99,10 +94,6 @@ export function createWorldLights(scene: Object3D, moduleSky: () => WorldSky = (
     get pictures(): ReadonlyMap<string, Texture> {
       return state.pictures
     },
-    /** The profiles a page read that the point and spot lights shown at the last sync wear (`LightProfile`), by their ids. */
-    get profiles(): ReadonlyMap<string, LightProfile> {
-      return state.profiles
-    },
     /** True when moving `node` moves a light. */
     holds: (node: Object3D) => (state.indexed ? state.holders.has(node) : lightsUnder(node)),
     sync: (api: LightApi) => sync(state, api, reachOf),
@@ -125,8 +116,6 @@ type LightsState = {
   shown: Set<Light>
   /** The pictures the shown rectangles hold, by their records' ids: rewritten by each sync. */
   pictures: Map<string, Texture>
-  /** The profiles read that the shown lamps wear, by their ids: rewritten by each sync. */
-  profiles: Map<string, LightProfile>
   sh: number[]
   next: number
   boundsStale: boolean
@@ -203,7 +192,6 @@ function sync(
   }
   shown.clear()
   state.pictures.clear()
-  state.profiles.clear()
   sh.fill(0)
   state.surrounding = false
   state.held = 0
@@ -220,8 +208,6 @@ function sync(
     }
     if (record.sourceTexture !== undefined)
       state.pictures.set(record.sourceTexture, pictureOf(light)!)
-    const read = record.iesProfile === undefined ? undefined : readProfileOf(light)
-    if (read) state.profiles.set(read.id, read)
     if (last && sameLightRecord(last.record, record)) continue
     // A lamp keeping its members is written in its slot; one gaining or losing one is
     // written anew, so no member of its former record survives.

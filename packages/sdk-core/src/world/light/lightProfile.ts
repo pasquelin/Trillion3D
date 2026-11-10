@@ -16,7 +16,3 @@ export interface LightProfile {
    *  greatest candela each direction gives. */
   readonly texels: Uint16Array<ArrayBuffer>
 }
-
-/** Whether `value` is a light profile, not a profile's id. */
-export const isLightProfile = (value: unknown): value is LightProfile =>
-  (value as LightProfile | null)?.isLightProfile === true

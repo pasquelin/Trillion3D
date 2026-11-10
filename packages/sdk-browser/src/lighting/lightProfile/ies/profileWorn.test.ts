@@ -1,6 +1,6 @@
 // A light made in code wears a profile a page read from an IES file (`loader.lightProfile`), as an Unreal light takes an IES Texture:
-// its record names the profile and its brightness, the world hands the profile to its session while a shown lamp wears it, the
-// session's atlas draws its texels, and the profile is let go once no lamp wears it.
+// its record names the profile and its brightness, the frame finds the profile by that id — never asking a cache for it —, its atlas
+// draws the texels while a lamp wears it and lets them go once none does.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
@@ -9,12 +9,11 @@ import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { Light } from '../../../../../sdk-core/src/world/light/light.ts'
 import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contracts.ts'
-import type { EngineContext } from '../../../session/engine/types.ts'
-import { createExplorerLightProfileApi } from '../../../api/lightProfileApi.ts'
 import { loader } from '../../../api/loaderFamily.ts'
 import { createWorldLights } from '../../../session/world/lights.ts'
 import { engineWorld } from '../../../session/world/engineWorld.fixture.ts'
 import { running } from '../../../session/world/restyle.fixture.ts'
+import { createLightProfileRegistry } from '../profileSync.ts'
 import { readLightProfile } from './iesCode.ts'
 
 const SMALL =
@@ -33,7 +32,7 @@ function recording() {
   }
 }
 
-test('a lamp wearing a profile read names it in its record with the profile’s brightness; the world lists what its shown lamps wear', () => {
+test('a lamp wearing a profile read names it in its record with the profile’s brightness, kept with its id written back', () => {
   const profile = readLightProfile(file())
   const scene = new Group()
   const spot = new Light('spot', { distance: 5, iesProfile: profile, useIesBrightness: true })
@@ -53,34 +52,25 @@ test('a lamp wearing a profile read names it in its record with the profile’s 
     [record.iesProfile, record.iesBrightness, record.useIesBrightness],
     [profile.id, 200, true],
   )
-  assert.deepEqual([...lights.profiles.values()], [profile], 'a profile id, a sun: none listed')
   spot.iesProfile = profile.id
+  spot.intensity = 2
   lights.sync(api)
-  assert.deepEqual([...lights.profiles.values()], [profile], 'its id written back keeps it')
-  spot.visible = false
-  lights.sync(api)
-  assert.equal(lights.profiles.size, 0, 'a hidden lamp wears nothing shown')
+  const [kept] = [...api.records.values()].filter((each) => each.kind === 'spot')
+  assert.deepEqual([kept.iesProfile, kept.iesBrightness], [profile.id, 200], 'its id written back')
   assert.throws(() => (named.iesProfile = {} as never), { code: 'INVALID_SCENE_LIGHT' })
 })
 
-test('the session holds each profile its world hands it once, lets it go once none is handed, and holds it again', () => {
-  const context = {} as EngineContext
-  const api = createExplorerLightProfileApi({ check() {}, context })
+test('a frame finds a profile read by its id, holding none of it, and never asks a cache for it', () => {
+  const registry = createLightProfileRegistry()
   const profile = readLightProfile(file())
-  const worn = new Map([[profile.id, profile]])
-  api.syncLightProfiles(worn)
-  const profiles = context.lightProfiles!
-  const version = profiles.version
-  api.syncLightProfiles(worn)
-  assert.equal(profiles.get(profile.id), profile)
-  assert.equal(profiles.version, version, 'handed once')
-  api.syncLightProfiles(new Map())
-  assert.equal(profiles.get(profile.id), undefined, 'let go')
-  api.syncLightProfiles(worn)
-  assert.equal(profiles.get(profile.id), profile, 'held again')
+  assert.equal(registry.get(profile.id), profile)
+  assert.equal(registry.ask(profile.id), false, 'no cache asked')
+  assert.equal(registry.ask('light-profile-0123456789abcdef.bin'), true, 'a cache’s profile is')
+  assert.equal(registry.get('light-profile-read-0'), undefined)
+  assert.equal(registry.version, 0, 'nothing held')
 })
 
-test('a running world draws a profile read into its atlas while a lamp wears it', async (t) => {
+test('a running world draws a profile read into its atlas while a lamp wears it, and lets the atlas go once none does', async (t) => {
   const world = engineWorld(t)
   const profile = readLightProfile(file())
   const spot = new Light('spot', { distance: 5, iesProfile: profile })
@@ -94,6 +84,11 @@ test('a running world draws a profile read into its atlas while a lamp wears it'
         profile.texels.every((bits, at) => data[at] === bits),
     )
   await running(world, () => written().length > 0)
+  const atlas = () =>
+    world.gpu.destroyed.filter((made) => made.label === 'light profile atlas').length
+  const before = atlas()
+  spot.iesProfile = null
+  await running(world, () => atlas() > before)
   assert.deepEqual(world.said.failed, [])
 })
 

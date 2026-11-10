@@ -3,7 +3,7 @@ import { BARN_DOOR_DEFAULT_LENGTH, BARN_DOOR_FLAT_ANGLE } from '../../scene/ligh
 import { DEFAULT_SHADOW_BIAS } from '../../scene/light/fields.ts'
 import { EngineError } from '../../contracts/cache.ts'
 import type { Texture } from '../texture/texture.ts'
-import { isLightProfile, type LightProfile } from './lightProfile.ts'
+import type { LightProfile } from './lightProfile.ts'
 import { Vector3 } from '../math/vector3.ts'
 import type { Light } from './light.ts'
 import { lightFlag } from './lightFlags.ts'
@@ -35,7 +35,7 @@ export interface LightSourceParameters {
 /** `id` as a profile: a profile read, a profile's id, or none. */
 function profileOf(light: Light, id: unknown): string | LightProfile | undefined {
   if (id === null || id === undefined) return undefined
-  if (isLightProfile(id)) return id
+  if ((id as LightProfile).isLightProfile === true) return id as LightProfile
   if (typeof id !== 'string' || !id)
     throw new EngineError(
       'INVALID_SCENE_LIGHT',
@@ -100,22 +100,16 @@ export function copySource(light: Light, source: Light) {
 /** The picture a light holds, none for most. */
 export const pictureOf = (light: Light) => PICTURES.get(light)
 
-/** The profile a light wears that a page read (`LightProfile`), none for a profile's id or none worn. */
-export function readProfileOf(light: Light) {
-  const worn = PROFILES.get(light)
-  return isLightProfile(worn) ? worn : undefined
-}
+/** The id of `profile`: a profile read's own (`LightProfile.id`), a profile's id itself. */
+const idOf = (profile: unknown) => (profile as LightProfile | undefined)?.id ?? profile
 
-/** The id of the profile `light` wears, a profile read's own (`Light.iesProfile`); `null` for none. */
-export function wornProfileId(light: Light) {
-  const worn = PROFILES.get(light)
-  return isLightProfile(worn) ? worn.id : (worn ?? null)
-}
+/** The id of the profile `light` wears (`Light.iesProfile`); `null` for none. */
+export const wornProfileId = (light: Light) => (idOf(PROFILES.get(light)) ?? null) as string | null
 
 /** `light` wears `profile`, a profile read or a profile's id, none for `null`, and the world hears it at once; the id of the profile
  *  it wears changes nothing, so that a profile read, its id written back, is kept. */
 export function wearProfile(light: Light, profile: unknown) {
-  if ((isLightProfile(profile) ? profile.id : profile) === wornProfileId(light)) return
+  if (idOf(profile) === wornProfileId(light)) return
   holdProfile(light, profileOf(light, profile))
   lightChanged(light)
 }
@@ -155,11 +149,10 @@ function profileAxis(light: Light, direction: readonly number[]) {
 function recordProfile(light: Light, record: SceneLight) {
   const worn = PROFILES.get(light)
   if (worn === undefined || (record.kind !== 'point' && record.kind !== 'spot')) return
-  const read = isLightProfile(worn)
-  record.iesProfile = read ? worn.id : worn
+  record.iesProfile = idOf(worn) as string
   if (light.useIesBrightness) record.useIesBrightness = true
   if (light.iesBrightnessScale !== 1) record.iesBrightnessScale = light.iesBrightnessScale
-  const brightness = read ? worn.brightness : light.iesBrightness
+  const brightness = (worn as Partial<LightProfile>).brightness ?? light.iesBrightness
   if (brightness > 0) record.iesBrightness = brightness
   if (!record.direction) {
     light.target.getWorldPosition(facing).sub(light.getWorldPosition(axis))
