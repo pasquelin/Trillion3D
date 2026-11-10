@@ -36,9 +36,13 @@ import {
  *
  * `mobility` (`static`, `stationary` or `movable`) says whether the object is often moving: a
  * `movable` one is cached in the dynamic layer of the shadow maps from the frame it joins the scene,
- * the others in the static layer until they first move. Left unset (the default, `undefined`) it is
- * the object's own: `movable` for one whose vertices a skin or a morph moves, `static` otherwise;
- * the engine resolves it where it reads the object's shadows (`castFlagsOf`).
+ * the others in the static layer until they first move; any goes back to the static layer once still
+ * for `shadowCacheFramesStaticThreshold` frames, as the reference's primitive does
+ * (`r.Shadow.Virtual.Cache.FramesStaticThreshold`). Its geometry is another matter: rewritten on
+ * consecutive frames it turns dynamic itself and is cut static again once unchanged for the world's
+ * quiet window, unless it declares `usage: 'dynamic'` (`Geometry.usage`). Left unset (the default,
+ * `undefined`) it is the object's own: `movable` for one whose vertices a skin or a morph moves,
+ * `static` otherwise; the engine resolves it where it reads the object's shadows (`castFlagsOf`).
  *
  * Two more switches of the object are held beside them, as they are as seldom set:
  * `firstPerson` (false), an object drawn as a first-person one — in the view's space, close to the

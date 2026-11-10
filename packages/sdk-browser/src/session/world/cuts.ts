@@ -118,24 +118,13 @@ type Reading = { version: number; read: Promise<Content | null> }
  * version and way of reading, keyed by their content, and cut into pages only when no resource of
  * that key exists (`cutRuntimePrimitive`): two geometry objects of the same content share one set
  * of pages; `counts.duplicates` says how often the table folded one onto another, `counts.cuts` how
- * many cuts it made. A dynamic geometry is read by `dynamic` instead, and never hashed.
+ * many cuts it made. A dynamic geometry is read by `dynamic` instead, and never hashed; one its
+ * rewrites turned dynamic is read here again once it rests (`dynamic/dynamicSettle.ts`), on `clock`
+ * (`quietWindow.ts`).
  */
-export function createWorldCuts(notices?: WorldNotices) {
-  const counts = { duplicates: 0, cuts: 0 }
-  const state: CutsState = {
-    byKey: new Map(),
-    rooted: () => {},
-    reread: () => {},
-    unrefined: new WeakSet(),
-    notices,
-    readings: new WeakMap(),
-    drawnBy: new Map(),
-    superseded: new Set(),
-    refinedOf: new WeakMap(),
-    pending: Promise.resolve(),
-    counts,
-    dynamic: createWorldDynamic(notices, counts),
-  }
+export function createWorldCuts(notices?: WorldNotices, clock?: () => number) {
+  const state = newCutsState(notices, clock),
+    { counts } = state
   const made = (cut: Cut) => void state.byKey.set(cut.key, Promise.resolve(cut))
   return {
     counts,
@@ -144,9 +133,14 @@ export function createWorldCuts(notices?: WorldNotices) {
     set rooted(rooted: (mesh: Mesh) => void) {
       state.rooted = rooted
     },
-    /** Hears each mesh whose resource was refined: it is seated on the refined pages (`refine`). */
+    /** Hears each mesh whose resource was refined: it is seated on the refined pages (`refine`); and
+     *  each mesh whose geometry went back to the static path: it is cut static (`dynamic`). */
     set reread(reread: (mesh: Mesh) => void) {
       state.reread = reread
+    },
+    /** Asks a frame for a geometry turned dynamic that waits to rest (`dynamic/dynamicSettle.ts`). */
+    set wake(wake: () => void) {
+      state.wake = wake
     },
     /** The resource `mesh` draws, cut if no resource of its content exists; null when it draws
      *  no triangle. The mesh is counted among its users until it leaves. */
@@ -160,6 +154,7 @@ export function createWorldCuts(notices?: WorldNotices) {
     /** `cut` is let go once no mesh draws it and no session reads it. */
     release: (cut: Cut) => release(state, cut),
     dispose() {
+      state.dynamic.dispose()
       for (const mesh of [...state.drawnBy.keys()]) leave(state, mesh)
       for (const cut of [...state.superseded]) hold(state, cut, false)
       for (const pending of state.byKey.values())
@@ -170,6 +165,32 @@ export function createWorldCuts(notices?: WorldNotices) {
   }
 }
 
+/** A world's geometry table before any mesh was read, on `clock` (`createWorldCuts`). */
+function newCutsState(notices: WorldNotices | undefined, clock: (() => number) | undefined) {
+  const counts = { duplicates: 0, cuts: 0 }
+  const state: CutsState = {
+    byKey: new Map(),
+    rooted: () => {},
+    reread: () => {},
+    wake: () => {},
+    unrefined: new WeakSet(),
+    notices,
+    readings: new WeakMap(),
+    drawnBy: new Map(),
+    superseded: new Set(),
+    refinedOf: new WeakMap(),
+    pending: Promise.resolve(),
+    counts,
+    // A geometry back on the static path has its meshes read again, as a refined one's (`reread`).
+    dynamic: createWorldDynamic(notices, counts, {
+      clock,
+      reread: (mesh) => state.reread(mesh),
+      wake: () => state.wake(),
+    }),
+  }
+  return state
+}
+
 /** What a world's geometry table holds (`createWorldCuts`). */
 type CutsState = {
   byKey: Map<string, Promise<Cut | null>>
@@ -178,8 +199,10 @@ type CutsState = {
   /** The resources no mesh drew by their refinement's turn: refined once one wears them again. */
   unrefined: WeakSet<Cut>
   /** A mesh whose resource was refined, read again by the contents alone: nothing else of it
-   *  changed (`refine`). */
+   *  changed (`refine`); or whose geometry went back to the static path (`dynamic`). */
   reread: (mesh: Mesh) => void
+  /** Asks the world a frame (`dynamic`). */
+  wake: () => void
   notices?: WorldNotices
   readings: WeakMap<Geometry, Map<string, Reading>>
   drawnBy: Map<Mesh, Cut>

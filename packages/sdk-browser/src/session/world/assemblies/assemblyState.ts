@@ -9,12 +9,9 @@ import type { Cut } from '../cuts.ts'
 import type { Batch, createWorldBatches } from '../batches.ts'
 import type { Cell, Group, Joined } from './cells.ts'
 import { writeParents, type Merged } from './merged.ts'
-import { cpuNow } from '../../../diagnostic/time/stopwatch.ts'
 import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { nodeWrites } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
-
-/** How long a cell stays unchanged before it is merged. */
-export const QUIET_MS = 500
+import { QUIET_MS, createQuietTimer, quietNow, type QuietTimer } from '../quietWindow.ts'
 
 /** What the assemblies read of the world: its batches, whether a mesh is shown, the rows they
  *  touch, the row of a merged cell's mesh written, and a resource held by the session or let go. */
@@ -60,9 +57,8 @@ export type AssemblyState = {
   bySlot: Map<number, Mesh>
   /** The world is gone: a build that lands is let go. */
   disposed: boolean
-  timer: ReturnType<typeof setTimeout> | undefined
-  /** When `timer` fires. */
-  timerAt: number
+  /** The frame asked once a quiet window passed (`createQuietTimer`), which `wake`s the world. */
+  timer: QuietTimer
   /** A frame asked; `seat`, its seat pass too (a merged mesh landed). */
   wake: (seat: boolean) => void
 }
@@ -71,25 +67,11 @@ export type AssemblyState = {
  *  the world's clock its frames advance — the reference's `-FixedTimeStep`: two runs of one sequence
  *  of frames then begin merging the same cells at the same frames (a merge lands when its worker
  *  answers). */
-export const assemblyNow = (state: AssemblyState) => state.parts.clock?.() ?? cpuNow()
+export const assemblyNow = (state: AssemblyState) => quietNow(state.parts.clock)
 
-/** A frame asked once `delay` passed (`QUIET_MS` by default): one timer at a time, the earliest. On a
- *  fixed time step the delay passes as the world's frames are drawn, and the timer, on the wall clock,
- *  only asks one: a world that draws on demand lives one step a wake. */
-export function later(state: AssemblyState, delay = QUIET_MS) {
-  const at = assemblyNow(state) + delay
-  // The earliest frame asked stands: a later one is asked by the step it wakes.
-  if (state.timer !== undefined && state.timerAt <= at) return
-  clearTimeout(state.timer)
-  state.timerAt = at
-  state.timer = setTimeout(
-    () => {
-      state.timer = undefined
-      state.wake(false)
-    },
-    Math.max(0, delay),
-  )
-}
+/** A frame asked once `delay` passed (`QUIET_MS` by default), the earliest asked standing
+ *  (`QuietTimer.later`). */
+export const later = (state: AssemblyState, delay = QUIET_MS) => state.timer.later(delay)
 
 /** `cell` changed: undone at once when merged, merged again once quiet. */
 export function changed(state: AssemblyState, cell: Cell) {
@@ -133,25 +115,31 @@ export function goLive(state: AssemblyState, merged: Merged, on: boolean) {
 }
 
 /** The state of a world's assemblies before any mesh joined. */
-export const newAssemblyState = (parts: Parts): AssemblyState => ({
-  parts,
-  groups: new Map(),
-  joined: new Map(),
-  owners: new Map(),
-  orphans: new Set(),
-  apart: new Set(),
-  named: () => [],
-  unplaced: new Set(),
-  pending: new Set(),
-  eligible: false,
-  building: 0,
-  merges: 0,
-  stepped: undefined,
-  switchEdits: offsetSwitchEdits(),
-  writesRead: nodeWrites(),
-  bySlot: new Map(),
-  disposed: false,
-  timer: undefined,
-  timerAt: 0,
-  wake: () => {},
-})
+export function newAssemblyState(parts: Parts): AssemblyState {
+  const state: AssemblyState = {
+    parts,
+    groups: new Map(),
+    joined: new Map(),
+    owners: new Map(),
+    orphans: new Set(),
+    apart: new Set(),
+    named: () => [],
+    unplaced: new Set(),
+    pending: new Set(),
+    eligible: false,
+    building: 0,
+    merges: 0,
+    stepped: undefined,
+    switchEdits: offsetSwitchEdits(),
+    writesRead: nodeWrites(),
+    bySlot: new Map(),
+    disposed: false,
+    // Its frame wakes the world through `wake`, which the runtime sets after.
+    timer: createQuietTimer(
+      () => assemblyNow(state),
+      () => state.wake(false),
+    ),
+    wake: () => {},
+  }
+  return state
+}

@@ -16,3 +16,20 @@ the held box — the first vertices joined to `maxBounds` when declared, else gr
 size — is written in place; one past it serves the same pages again in a larger box, nothing cut
 (`dynamicRead.ts`, `heldBox`). Culling bounds each page by its own vertices where they are, measured
 at each rewrite, grown by the farthest any moved from where its page was cut (`pageMotion.ts`).
+
+A geometry the world turned dynamic itself (changed on two consecutive frames) goes back to the
+static path once unchanged for the world's quiet window, half a second on its clock
+(`session/world/quietWindow.ts`, the assemblies' too) from its last upload, every rewrite read and
+uploaded (`session/world/dynamic/dynamicSettle.ts`): its meshes are read again and cut static once,
+then with their coarser levels (`session/world/cuts.ts`, `refine`), each drawing its dynamic pages
+until the static ones are resident (`session/world/contents.ts`, `handOver`) — the same triangles,
+no image without them. The dynamic path had no coarser level, no tree for the rays (so no distance
+field nor traced triangles), no run-time assembly, and its rows' `FLAG_DYNAMIC` made the temporal
+antialiasing read its pixels as animated; the static path has them all again. Its next change turns
+it dynamic at once, its stroke going on. The rest is the quiet window's timer's: no frame and no
+rewrite pays for it but one clock read a frame that uploads, and a world that draws nothing
+meanwhile rests it too. A geometry declared `usage: 'dynamic'` never rests. As the reference draws
+an edited landscape its static way again once its edits stop for a lag
+(`ALandscapeProxy::UpdateNaniteRepresentation`), and caches a primitive as static again once it
+stopped invalidating (`r.Shadow.Virtual.Cache.FramesStaticThreshold`), which the shadows do for a
+moved node ([SHADOWS.md](../shadows/one-frame.md#one-frame)).
