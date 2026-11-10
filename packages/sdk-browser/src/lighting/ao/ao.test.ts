@@ -12,11 +12,12 @@ import { HORIZON_PARAMS, HORIZON_PARAMS_BYTES } from './horizon/layout.ts'
 import { occlusionRuntime } from './occlusion.fixture.ts'
 import { AO_SETUP_WGSL } from './setupWgsl.ts'
 import { createScene, HEIGHT, sceneScope, settingsOf, uniformOf, WIDTH } from './scene.fixture.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 const GEOMETRY = { floor: 1.5, wall: 6, box: 3.5 }
 const history = (x: number, y: number) => 0.5 + 0.3 * Math.sin(x * 0.7 + y * 0.3)
 const worstOf = (a: number[][], b: number[][]) =>
-  Math.max(...a.flatMap((row, y) => row.map((v, x) => Math.abs(v - b[y][x]))))
+  maxOf(a.flatMap((row, y) => row.map((v, x) => Math.abs(v - b[y][x]))))
 
 test('the horizon method draws its search, its spatial filter as a compute pass, its temporal filter and its upsample', async () => {
   const run = await occlusionRuntime({ ambientOcclusionMethod: 'horizon' })
@@ -115,10 +116,7 @@ test('a missing history is white: the first image of an open wall is the image d
   const white = runHorizon({ wall: 5 }, {}, { history: () => 1 })
   assert.ok(first.worst < 2e-6 && white.worst < 2e-6)
   assert.ok(worstOf(first.wgsl.ao, white.wgsl.ao) < 1e-6, 'the same image, at the corner too')
-  assert.ok(
-    Math.min(...first.wgsl.ao.flat()) > 0.99,
-    'an open wall stays open at the picture’s edge',
-  )
+  assert.ok(minOf(first.wgsl.ao.flat()) > 0.99, 'an open wall stays open at the picture’s edge')
 })
 
 test('what a camera that moved left outside the picture reads white, held to the range about this image’s value', () => {
@@ -135,14 +133,14 @@ test('with the spatial filter off the last pass applies the power and the intens
   const bare = runHorizon({ wall: 5 }, off)
   assert.ok(bare.worst < 2e-6)
   // The integral an unoccluded surface leaves is two over π: the pass that ends the plan takes it back to one.
-  assert.ok(Math.abs(Math.max(...bare.wgsl.raw.flat()) - 2 / Math.PI) < 5e-3)
+  assert.ok(Math.abs(maxOf(bare.wgsl.raw.flat()) - 2 / Math.PI) < 5e-3)
   assert.ok(
     bare.wgsl.ao[18].slice(16, 48).every((v) => v > 0.99),
     `${bare.wgsl.ao[18][32]}`,
   )
   // And the two settings do something: the intensity weighs the darkening a crease leaves, the power raises it.
   const crease = (options: object) =>
-    Math.min(...runHorizon(GEOMETRY, { ...off, ...options }).wgsl.ao.flat())
+    minOf(runHorizon(GEOMETRY, { ...off, ...options }).wgsl.ao.flat())
   const [half, full, raised] = [
     crease({ ambientOcclusionIntensity: 0.5 }),
     crease({ ambientOcclusionIntensity: 1 }),
@@ -213,7 +211,7 @@ test('the horizon search leaves an open wall whole, darkens a crease, and fades 
     'an open wall',
   )
   const ao = at({ floor: 1.5, wall: 6 }).ao
-  const crease = Math.min(...[23, 24, 25, 26, 27, 28].flatMap((y) => ao[y]))
+  const crease = minOf([23, 24, 25, 26, 27, 28].flatMap((y) => ao[y]))
   assert.ok(crease < 0.94 && crease > 0.5, `the crease: ${crease}`)
   assert.ok(
     ao[2].slice(16, 48).every((v) => v > 0.985),
@@ -228,7 +226,7 @@ test('the horizon search leaves an open wall whole, darkens a crease, and fades 
     'the wall past the fade',
   )
   const darkening = (intensity: number) =>
-    1 - Math.min(...at({ floor: 1.5, wall: 6 }, { ambientOcclusionIntensity: intensity }).ao.flat())
+    1 - minOf(at({ floor: 1.5, wall: 6 }, { ambientOcclusionIntensity: intensity }).ao.flat())
   assert.ok(
     Math.abs(darkening(0.25) - darkening(1) / 4) < 1e-9,
     'a quarter of the intensity, a quarter of the darkening',

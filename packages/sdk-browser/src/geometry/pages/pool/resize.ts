@@ -5,6 +5,7 @@ import { evictResident } from './commit.ts'
 import { checkBudget, storageBufferCap } from '../../../session/memory/pools.ts'
 import { extendHomes, pageHomes, type PageHomes } from './homes.ts'
 import { createPlacement, poolBytes, type Placement, type RootSlots } from './placement.ts'
+import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** Bytes of a pool of `slots` streaming pages of `pageBytes` at most, `roots` its root region
  *  (`poolBytes`), refused past one storage binding. */
@@ -61,10 +62,10 @@ function heldUnits(context: GpuPageContext, old: Placement, fits: boolean): Held
   const units: HeldUnit[] = []
   for (const [unit, { start, keys }] of old.placed) {
     const pages = [...keys].flatMap((key) => resident.get(key) ?? [])
-    const rank = Math.min(
-      ...pages.map((page) => (cover.has(page.key) ? 0 : eviction.isPinned(page.key) ? 1 : 2)),
+    const rank = minOf(
+      pages.map((page) => (cover.has(page.key) ? 0 : eviction.isPinned(page.key) ? 1 : 2)),
     )
-    const latest = Math.max(...pages.map((page) => page.generation))
+    const latest = maxOf(pages.map((page) => page.generation))
     const [key] = keys
     units.push({ unit, start, key, pages, rank, latest })
   }

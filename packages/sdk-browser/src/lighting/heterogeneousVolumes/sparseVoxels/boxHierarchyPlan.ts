@@ -1,5 +1,6 @@
 import { mipCountOf, mipVolumeResolution, voxelCountOf, voxelListBytes } from './sparseVoxelPlan.ts'
 import { alignUp, ceilDiv } from '../../../../../math/src/scalar/integers.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 type Vec3 = readonly [number, number, number]
 
@@ -16,7 +17,7 @@ export const boxLevelResolution = (resolution: Vec3, level: number): [number, nu
 
 /** @internal The levels the hierarchy of a volume has: down to a single node over the whole volume. */
 export const boxLevelCount = (resolution: Vec3) =>
-  Math.ceil(Math.log2(Math.max(...resolution, 1))) + 1
+  Math.ceil(Math.log2(Math.max(maxOf(resolution), 1))) + 1
 
 /**
  * The layout of the buffer of the boxes of a volume of `resolution` voxels whose sparse voxels start at mip `bias`: the header, the nodes of the

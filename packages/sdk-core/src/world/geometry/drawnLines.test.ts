@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { drawnTriangles, lineCorners } from './drawn.ts'
 import { BufferAttribute } from '../buffer/attribute.ts'
 import { Geometry } from './geometry.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 const attr = (values: number[], width: number) =>
   new BufferAttribute(new Float32Array(values), width)
@@ -65,7 +66,7 @@ test('wireframe dash distances continue through every edge and empty line meshes
   const g = new Geometry().setAttribute('position', position([0, 0, 0, 3, 0, 0, 0, 4, 0]))
   const wire = drawnTriangles(g, 'triangles', { wireframe: true, dashed: true })!
   assert.equal(wire.lines, true)
-  assert.equal(Math.max(...wire.uvs!), 12)
+  assert.equal(maxOf(wire.uvs!), 12)
   assert.equal(wire.uvs![wire.uvs!.length - 2], 12)
   for (const vertices of [
     [1, 2, 3],

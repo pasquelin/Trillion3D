@@ -35,6 +35,7 @@ import {
   TILE,
 } from './layout.ts'
 import { surfaceCacheReadLayoutEntries } from './sampleWgsl.ts'
+import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * THE CAPTURE'S KERNELS ON THE GPU (`copyWgsl.ts`): the pipelines of the five — six for a compressed
@@ -196,7 +197,7 @@ function layoutEntriesOf(
     encode: [...captureLayerEntries(), computeBufferEntry(7, 'storage')],
     lights: lightsEntries(formats, light),
   }
-  for (const entries of Object.values(layouts)) entries.unshift(...lists)
+  for (const entries of Object.values(layouts)) spliceAll(entries, 0, 0, lists)
   return layouts
 }
 

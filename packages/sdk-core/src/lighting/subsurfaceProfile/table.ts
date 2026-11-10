@@ -3,6 +3,7 @@ import { clamp, mix } from '../../../../math/src/scalar/reals.ts'
 import { diffuseMeanFreePathOf, meanFreePathOf, type Rgba } from './burleyMath.ts'
 import { mirroredKernel, transmissionProfileSamples } from './burleyTables.ts'
 import { defaultSkinProfile, upgradedProfile, type SubsurfaceProfile } from './profile.ts'
+import { maxOf, spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The texel columns of a row of the table, in order: the tint and world unit scale, the surface
  *  albedo, the diffuse mean free path, the transmission terms, the boundary colour bleed, the dual
@@ -77,10 +78,11 @@ function spliceKernels(row: Rgba[], albedo: Rgba, dmfp: Rgba, scatterRadius: num
     ['kernel2', 'kernel2Size'],
   ] as const
   for (const [at, size] of kernels) {
-    row.splice(
+    spliceAll(
+      row,
       PROFILE_COLUMNS[at],
       PROFILE_COLUMNS[size],
-      ...mirroredKernel(PROFILE_COLUMNS[size], albedo, dmfp, scatterRadius),
+      mirroredKernel(PROFILE_COLUMNS[size], albedo, dmfp, scatterRadius),
     )
   }
 }
@@ -104,7 +106,7 @@ function rowTexels(source: SubsurfaceProfile, samplingChannel: number): Rgba[] {
   const reach = [0, 1, 2].map((c) =>
       samplingChannel === 0 ? dmfp[c]! : meanFreePathOf(albedo[c]!, dmfp[c]!),
     ),
-    maxReach = Math.max(...reach),
+    maxReach = maxOf(reach),
     index = reach.findIndex((v) => v === maxReach)
   albedo[3] = albedo[index]!
   dmfp[3] = dmfp[index]!
@@ -118,12 +120,13 @@ function rowTexels(source: SubsurfaceProfile, samplingChannel: number): Rgba[] {
   row[PROFILE_COLUMNS.dualSpecular] = dualSpecularTexel(data)
   row[PROFILE_COLUMNS.transmission] = transmissionTexel(data)
 
-  const scatterRadius = Math.max(Math.max(...dmfp.slice(0, 4)) * 0.1, 0.1)
+  const scatterRadius = Math.max(maxOf(dmfp.slice(0, 4)) * 0.1, 0.1)
   spliceKernels(row, albedo, dmfp, scatterRadius)
-  row.splice(
+  spliceAll(
+    row,
     PROFILE_COLUMNS.transmissionProfile,
     PROFILE_COLUMNS.transmissionProfileSize,
-    ...transmissionProfileSamples(
+    transmissionProfileSamples(
       PROFILE_COLUMNS.transmissionProfileSize,
       data.extinctionScale,
       albedo,

@@ -96,7 +96,7 @@ test('a geometry declared dynamic draws once it joins a running world, before it
   const [still, stroked] = [sheet(true), sheet(true)]
   const meshes = [still, stroked].map((plane) => object.mesh(plane, material.meshStandard()))
   const drew = await led(world, meshes, (frame) => {
-    if (frame === 0) world.scene.add(...meshes)
+    if (frame === 0) for (const mesh of meshes) world.scene.add(mesh)
     if (frame >= 5 && frame < 20) rewrite(still, frame)
     if (frame < 20) rewrite(stroked, frame)
   })
@@ -112,7 +112,7 @@ test('a geometry its rewrites turn dynamic draws throughout: drawn before its st
   const drawnFirst = [turned, shared, outgrown].map((plane) =>
     object.mesh(plane, material.meshStandard()),
   )
-  world.scene.add(...drawnFirst)
+  for (const mesh of drawnFirst) world.scene.add(mesh)
   await running(world)
   // A second mesh of each of the last two: placed apart, it joins once its geometry is dynamic.
   const joining = [shared, outgrown].map((plane) => object.mesh(plane, material.meshStandard()))

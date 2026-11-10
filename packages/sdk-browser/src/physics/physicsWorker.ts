@@ -27,6 +27,7 @@ import { createStepTimes } from './step/stepTimes.ts'
 import { startPhysics } from './workerStart.ts'
 import { joinedWords } from '../../../math/src/sequence/joined.ts'
 import type { WorkerScope } from '../session/host/workerScope.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 const scope = globalThis as unknown as WorkerScope<
   ToPhysics,
@@ -180,7 +181,7 @@ async function start(message: Extract<ToPhysics, { type: 'start' }>) {
   tuner = started.tuner
   results = started.results
   step = message.step
-  buffers.push(...message.buffers)
+  appendAll(buffers, message.buffers)
   scope.postMessage({ type: 'ready' })
   pump()
 }

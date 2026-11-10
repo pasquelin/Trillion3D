@@ -9,6 +9,7 @@ import { clamp, mix } from '../../../../math/src/scalar/reals.ts'
 import { multiply3 } from '../../../../math/src/matrix/matrix3.ts'
 import { fromRows } from '../filmCurveConstants.ts'
 import { times3, type V3 } from '../triple.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 const AP0_TO_AP1 = fromRows([
   1.4514393161, -0.2365107469, -0.2149285693, -0.0765537734, 1.1762296998, -0.0996759264,
@@ -234,7 +235,7 @@ function sweeteners(aces: V3): V3 {
 /** The colour `aces` with its distance from the achromatic axis compressed (the gamut compression). */
 function compressed(aces: V3): V3 {
   const ap1 = times3(AP0_TO_AP1, aces)
-  const largest = Math.max(...ap1)
+  const largest = maxOf(ap1)
   if (largest < 1e-10 || aces.some((c) => c < 0)) return aces
   const limit = [1.147, 1.264, 1.312],
     threshold = [0.815, 0.803, 0.88],

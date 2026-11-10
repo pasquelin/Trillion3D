@@ -15,6 +15,7 @@ import {
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { DeferredPlaceholders } from '../../../packages/sdk-browser/src/lighting/deferred/setup.ts'
 import type { RigFace } from './rigRuntime.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 export const CENTIMETRES = 100
 /** The pages along the rig's clipmap: 56 voxels across the faces' box, widened by a third. */
@@ -145,7 +146,7 @@ export function rigField(
     for (const point of triangle)
       point.forEach((c, a) => ((low[a] = Math.min(low[a], c)), (high[a] = Math.max(high[a], c))))
   const centre = low.map((l, a) => ((l + high[a]) / 2) * CENTIMETRES) as Vec3
-  const extent = (Math.max(...low.map((l, a) => high[a] - l)) / 2) * CENTIMETRES * MARGIN
+  const extent = (maxOf(low.map((l, a) => high[a] - l)) / 2) * CENTIMETRES * MARGIN
   // The field of a closed face is signed, negative inside, as a mesh's volume is: the distance of a thick surface is linear across
   // it, so a march that steps over the surface reads a negative distance and is placed back on it. An open face is thin, zero on it.
   // Where closed faces overlap (the body and its teeth) the least of their fields is not the exact field of their union inside them;
@@ -155,9 +156,9 @@ export function rigField(
     const metres = p.map((x) => x / CENTIMETRES) as Vec3
     return (
       CENTIMETRES *
-      Math.min(
-        ...meshes.map((mesh, k) => {
-          const d = Math.min(...mesh.map(([a, b, c]) => triangleDistance(metres, a, b, c)))
+      minOf(
+        meshes.map((mesh, k) => {
+          const d = minOf(mesh.map(([a, b, c]) => triangleDistance(metres, a, b, c)))
           return solids[k] && insideMesh(metres, faces[k].triangles) ? -d : d
         }),
       )

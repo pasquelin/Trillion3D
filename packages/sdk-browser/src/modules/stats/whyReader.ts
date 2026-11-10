@@ -8,6 +8,7 @@ import type {
   WhyWindow,
 } from '../../diagnostic/why/types.ts'
 import { lazyReader } from './lazyReader.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** What the stats module reads of why a world's images were drawn or held
  *  (`world.diagnostic.why`), and the sessions the world has opened so far
@@ -59,7 +60,7 @@ const holdsNothing = (tally: WhyTally) =>
 
 /** `list` with `items` added at its end, its oldest dropped past `most`. */
 export function keepLast<T>(list: T[], items: readonly T[], most: number) {
-  list.push(...items)
+  appendAll(list, items)
   if (list.length > most) list.splice(0, list.length - most)
 }
 

@@ -14,6 +14,7 @@ import { BLENDS } from '../../particles/drawWords.ts'
 import { overTargets } from '../blendTargets.ts'
 import { blendTargets } from '../blendTargets.ts'
 import { particleTargets } from '../../particles/particleTargets.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Pixel = { lit: Rgba; tint: Rgba; add: Rgba }
 type Layer = {
@@ -104,7 +105,7 @@ function assertWitness(name: string, base: Rgba, layers: Layer[]) {
       `${name} ${c}`,
     )
   assert.ok(
-    Math.max(...witness.map((w, c) => Math.abs(develop[c] - w))) > 0.02,
+    maxOf(witness.map((w, c) => Math.abs(develop[c] - w))) > 0.02,
     `${name}: develop is off`,
   )
 }

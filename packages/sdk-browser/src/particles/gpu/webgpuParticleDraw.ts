@@ -19,6 +19,7 @@ import { filterPrograms } from '../../post/filters/filterPrograms.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import type { PoolRing } from './poolStep.ts'
 import type { ParticleMeshDraw } from '../../../../sdk-core/src/fluids/particleModules.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** What the draw keeps in a pool's step state: its words, its group and the depth it was made on
  *  (none: made again at the next draw — a new table or picture forgets it), its curves' table, the modules its look compiles
@@ -80,7 +81,7 @@ function beginDraw(
 ) {
   drawTarget.view = target
   drawTargets.length = 1
-  if (filter) drawTargets.push(...filter.attachments())
+  if (filter) appendAll(drawTargets, filter.attachments())
   const pass = encoder.beginRenderPass(DRAW_PASS)
   pass.setViewport(0, 0, width, height, 0, 1)
   return pass

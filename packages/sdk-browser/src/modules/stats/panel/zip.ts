@@ -7,6 +7,7 @@
  * is copied into the page's memory whole.
  */
 import { crcOn } from '../../../../../sdk-core/src/runtime/crc32.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** The CRC-32 of `blob`, read through its stream. */
 async function crcOfBlob(blob: Blob) {
@@ -157,8 +158,9 @@ export async function zip(files: readonly ZipFile[], at = ZIP64_AT): Promise<Blo
     wide = false
   files.forEach(({ name, bytes }, k) => {
     const made = entries(encoder.encode(name), bytes.size, crcs[k], offset, at)
-    parts.push(...made.local, bytes)
-    central.push(...made.central)
+    appendAll(parts, made.local)
+    parts.push(bytes)
+    appendAll(central, made.central)
     offset += made.local.reduce((sum, part) => sum + part.length, 0) + bytes.size
     wide ||= made.wide
   })

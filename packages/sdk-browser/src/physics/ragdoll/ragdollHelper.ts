@@ -65,7 +65,7 @@ function build(group: Group, model: LoadedModel, asset: RagdollAsset, colours: t
     marks[part.parent].add(cone)
     return { capsule, half, radius, cone, triangles: coneTriangles(shape) }
   })
-  group.add(...marks)
+  for (const mark of marks) group.add(mark)
   return { marks, parts }
 }
 

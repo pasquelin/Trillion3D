@@ -11,6 +11,7 @@ import {
 import { analysisBytes } from './analysisTargets.ts'
 import { outputBytes } from './historyResolve.ts'
 import { halfSize } from '../filters/levelSizes.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** One frame of the history: its colour, and its validity (`HistoryFormats.validity`). */
 export interface HistoryFrame {
@@ -95,7 +96,7 @@ export function createTaaHistoryTargets(device: GPUDevice) {
       targets.drop()
       targets.shape = shape
       const { frames, half } = makeHistoryFrames(device, textures, shape)
-      targets.frames.push(...frames)
+      appendAll(targets.frames, frames)
       targets.half = half
       targets.width = shape.width
       targets.height = shape.height

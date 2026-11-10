@@ -29,6 +29,7 @@ import {
   standaloneMaskWgsl,
   type StandaloneMaskProgram,
 } from './standaloneMaskWgsl.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /**
  * THE HOST OF THE LIGHT FUNCTIONS EVALUATED IN THE MASKS' KERNEL, apart from the atlas (`standaloneMaskWgsl.ts` says what the program is): which lights
@@ -267,7 +268,7 @@ export function uploadStandalone(
   }
   if (!ready.length) return { passes: [], flags: state.flags, given: undefined }
   const align = device.limits.minUniformBufferOffsetAlignment
-  const stride = alignUp(Math.max(...ready.map((r) => r.bytes)), align)
+  const stride = alignUp(maxOf(ready.map((r) => r.bytes)), align)
   const size = ready.length * stride
   if (!state.given || state.givenSize !== size || state.givenStride !== stride) {
     if (state.given) retire(device, state.given)

@@ -18,6 +18,7 @@ import { LOCAL_FOG_FLOATS, LOCAL_FOG_SLOT } from './fog/localLayout.ts'
 import type { LocalFogTiling } from './fog/localTiling.ts'
 import { fogTilesWgsl } from './fog/localWgsl.ts'
 import type { Vec3 as V3 } from '../../../math/src/vector/vectorTuple.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** The view of the tests: a camera at the origin's height 2, looking down −z. */
 export const VIEW = camera([0, 2, 0])
@@ -157,7 +158,7 @@ export function coverageOracle(
   { start = 0, excluded = 0, steps = 20000 } = {},
 ) {
   const v = resolveLocalFogVolume(volume)
-  const radius = 5 * Math.max(...[0, 4, 8].map((k) => Math.hypot(...v.matrix.slice(k, k + 3))))
+  const radius = 5 * maxOf([0, 4, 8].map((k) => Math.hypot(...v.matrix.slice(k, k + 3))))
   const centre = [v.matrix[12], v.matrix[13], v.matrix[14]]
   const length = Math.hypot(...toward)
   const dir = unit([...toward])

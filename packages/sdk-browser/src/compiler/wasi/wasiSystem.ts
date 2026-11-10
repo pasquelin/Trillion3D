@@ -6,6 +6,7 @@
  */
 import { CLOCK, ERRNO, EVENT, SUBSCRIPTION, SUBSCRIPTION_ABSTIME } from './wasiLayout.ts'
 import type { Call } from './mailbox.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 const encoder = new TextEncoder()
 
@@ -75,7 +76,7 @@ function pollClocks(
     if (view.getUint8(at + SUBSCRIPTION.TAG) !== 0) return ERRNO.NOTSUP
     waits.push(waitOf(view, at))
   }
-  const wait = Math.min(...waits)
+  const wait = minOf(waits)
   if (wait > 0 && wait < Infinity) Atomics.wait(nap, 0, 0, wait)
   // Another thread may have grown the memory meanwhile: its view is taken anew.
   const after = new DataView(memory())

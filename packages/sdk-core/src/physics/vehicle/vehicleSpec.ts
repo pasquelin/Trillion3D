@@ -1,4 +1,5 @@
 import { DEG2RAD } from '../../../../math/src/constants.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 /*
  * THE VEHICLES A BODY STARTS AS: three real machines, every number read from them or declared as
  * a game's choice, never tuned on a scene. The engine's torque is given per kilogram of the body
@@ -140,7 +141,7 @@ export interface VehicleSpec {
 /** The shift points of a gearbox (see SHIFTS). */
 function shifts(peakPowerRPM: number, maxRPM: number, gears: readonly number[]) {
   const up = Math.min(peakPowerRPM, 0.9 * maxRPM)
-  const step = Math.min(...gears.slice(1).map((ratio, i) => ratio / gears[i]))
+  const step = minOf(gears.slice(1).map((ratio, i) => ratio / gears[i]))
   return { shiftUpRPM: up, shiftDownRPM: up * step * 0.9 }
 }
 

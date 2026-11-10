@@ -28,6 +28,7 @@ import {
   TRANSLUCENCY_GI_SLOT_SIDE,
   volumeExtent,
 } from './layout.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 const values = resolveSettings(TRANSLUCENCY_GI_RULES, {})
 
@@ -196,7 +197,7 @@ test('a trace workgroup’s block of cone texels touches no more cells a side th
   for (let tracing = 2; tracing <= 16; tracing++)
     assert.ok(giSlotSide(tracing) <= TRANSLUCENCY_GI_SLOT_SIDE, `${tracing}`)
   assert.equal(
-    Math.max(...Array.from({ length: 15 }, (_, k) => giSlotSide(k + 2))),
+    maxOf(Array.from({ length: 15 }, (_, k) => giSlotSide(k + 2))),
     TRANSLUCENCY_GI_SLOT_SIDE,
   )
 })

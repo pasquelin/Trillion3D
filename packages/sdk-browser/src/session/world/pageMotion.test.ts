@@ -19,6 +19,7 @@ import { createPageMotion } from './pageMotion.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import type { PageRec } from '../../geometry/selection/types.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The same pseudo-random numbers in [0, 1) every run. */
 const randomOf = lcgRandom
@@ -115,8 +116,8 @@ test("every vertex lies in its row's sphere and corners, whatever the placement 
         assert.ok(d <= s[3], `frame ${frame}, page ${k}: ${d} past ${s[3]}`)
         for (let a = 0; a < 3; a++)
           assert.ok(
-            p[a] >= Math.min(...hull[a]) - 1e-9 * Math.abs(p[a]) &&
-              p[a] <= Math.max(...hull[a]) + 1e-9 * Math.abs(p[a]),
+            p[a] >= minOf(hull[a]) - 1e-9 * Math.abs(p[a]) &&
+              p[a] <= maxOf(hull[a]) + 1e-9 * Math.abs(p[a]),
             `frame ${frame}, page ${k}, axis ${a}`,
           )
       }

@@ -2,12 +2,15 @@
 // or Rust, and the header and comments of the file they print into.
 import ts from 'typescript'
 import { type Target, expression, trigPairs, unsupported } from './printer.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The source statements `list` in the target, one line each, indented `depth` steps; `tail`
  *  when the list ends the function, whose last `return` Rust writes as its value. */
 export function statements(list: readonly ts.Statement[], t: Target, depth: number, tail = false) {
   const lines: string[] = []
-  list.forEach((node, i) => lines.push(...statement(node, t, depth, tail && i === list.length - 1)))
+  list.forEach((node, i) =>
+    appendAll(lines, statement(node, t, depth, tail && i === list.length - 1)),
+  )
   return lines
 }
 
@@ -74,8 +77,10 @@ function statement(node: ts.Statement, t: Target, depth: number, tail: boolean):
     const condition = expression(node.expression, t)
     const open = wgsl ? `if(${condition}){` : rust ? `if ${condition} {` : `if (${condition}) {`
     const lines = [pad(open), ...body(node.thenStatement, t, depth + 1)]
-    if (node.elseStatement)
-      lines.push(pad(wgsl ? '}else{' : '} else {'), ...body(node.elseStatement, t, depth + 1))
+    if (node.elseStatement) {
+      lines.push(pad(wgsl ? '}else{' : '} else {'))
+      appendAll(lines, body(node.elseStatement, t, depth + 1))
+    }
     return [...lines, pad('}')]
   }
   if (ts.isWhileStatement(node)) {

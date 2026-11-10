@@ -10,6 +10,7 @@ import { declarationOf, resolved } from './scope.fixture.ts'
 import { calledOn } from './callers.fixture.ts'
 import { filled, holesOf, holeText, once, unknown, type Value } from './value.fixture.ts'
 import { holeValues, keysOf, member, valueOf } from './values.fixture.ts'
+import { appendAll } from '../../../../../../math/src/sequence/lists.ts'
 
 /** The array methods whose callback's first parameter is each element. */
 const WALKS = new Set(['forEach', 'map', 'flatMap', 'filter', 'some', 'every', 'find'])
@@ -126,7 +127,7 @@ function assignedValues(tree: Tree, decl: ts.VariableDeclaration, depth: number)
       ts.isIdentifier(node.left) &&
       node.left.text === decl.name.getText()
     if (assigned && declarationOf(node.left as ts.Identifier) === decl)
-      out.push(...valueOf(tree, (node as ts.BinaryExpression).right, depth))
+      appendAll(out, valueOf(tree, (node as ts.BinaryExpression).right, depth))
     ts.forEachChild(node, visit)
   }
   visit(scope)

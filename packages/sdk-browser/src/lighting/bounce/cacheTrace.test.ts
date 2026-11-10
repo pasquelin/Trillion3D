@@ -11,6 +11,7 @@ import {
   cacheTraceProgramOf,
 } from './cache/cacheTraceWgsl.ts'
 import { WORD_LIGHT_FORMAT } from '../../gpu/core/lightAtlasFormat.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 const CACHE_TRACE_PROGRAM = cacheTraceProgramOf(WORD_LIGHT_FORMAT, false)
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
@@ -101,12 +102,10 @@ test('the tiles of a probe: a level a whole map; the setting’s level, half pas
     for (const level of [0, 1, 2]) {
       const { kit, lanes } = scene([0, 0, 0, 0], { level: 1, resolution })
       const found = lanes((lane) => kit.cacheUniformTiles(7, level, lane))
-      const traced = Math.max(...found.map((tile) => +tile.split(':')[0]))
+      const traced = maxOf(found.map((tile) => +tile.split(':')[0]))
       const side = (resolution / 2) * 2 ** traced
       const reach =
-        Math.max(
-          ...found.map((tile) => Math.max(...tile.split(':')[1].split(',').map(Number)) + 1),
-        ) * 8
+        maxOf(found.map((tile) => maxOf(tile.split(':')[1].split(',').map(Number)) + 1)) * 8
       assert.ok(
         reach <= side || found.length === 1,
         `${resolution} texels, level ${level}: tiles within ${side}`,

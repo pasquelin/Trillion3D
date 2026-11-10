@@ -10,6 +10,7 @@ import { floorLog2, nextPow2 } from '../../../../../../math/src/scalar/integers.
 import { clamp, clampCompare } from '../../../../../../math/src/scalar/reals.ts'
 import { chainSizes } from '../../../filters/levelSizes.ts'
 import type { TransformShape } from './transformShape.ts'
+import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
 
 /** What bounds a transform on the device: the widest texture, the longest line the workgroup memory
  *  holds (`maxLine`), the most bytes a storage buffer binds (each of the two spectra is one). */
@@ -201,8 +202,7 @@ export function planConvolution(ask: ConvolutionAsk, limits: ConvolutionLimits):
   let fraction = convolutionFraction(ask.percent, ask.view, limits)
   let plan = planAt(fraction, ask.view, ask.size, ask.bufferScale, limits.maxLine)
   const fits = (p: ConvolutionPlan) =>
-    Math.max(...p.frequency) <= limits.maxLine &&
-    Math.max(p.bytes.image, p.bytes.kernel) <= limits.bytes
+    maxOf(p.frequency) <= limits.maxLine && Math.max(p.bytes.image, p.bytes.kernel) <= limits.bytes
   for (let step = 0; step < FIT_STEPS && !fits(plan); step++) {
     fraction *= FIT_FACTOR
     plan = planAt(fraction, ask.view, ask.size, ask.bufferScale, limits.maxLine)

@@ -14,6 +14,7 @@ import type { PageRec } from '../../geometry/selection/types.ts'
 import { describePageSlots, pageAddress } from '../../geometry/rows/page/pageSlots.ts'
 import { GEOMETRY_PAGE_FORMAT_VERSION } from '../../../../sdk-core/src/page/format.ts'
 import { residentGeometryPage } from '../../geometry/codec/geometryPage.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The quad as two clusters whose two widths disagree: the first draws both triangles from
  *  positions alone — six corners in the fewest bytes the format can hold them — while the second
@@ -49,12 +50,12 @@ test('the draw ceiling is the catalogue largest corner count, not the slot width
     const corners = fixture.encoded.map((page) => page.indexCount),
       bytes = fixture.encoded.map((page) => page.residentBytes)
     // The fixture is only worth something while the two widest are not the same page.
-    assert.equal(corners.indexOf(Math.max(...corners)), 0)
-    assert.equal(bytes.indexOf(Math.max(...bytes)), 1)
+    assert.equal(corners.indexOf(maxOf(corners)), 0)
+    assert.equal(bytes.indexOf(maxOf(bytes)), 1)
     const declared = geometryPages(events).context
     const ceiling = Number(declared.drawCorners),
       slotWords = Number(declared.slotBytes) / 4
-    assert.equal(ceiling, Math.max(...corners), 'the ceiling is the largest corner count')
+    assert.equal(ceiling, maxOf(corners), 'the ceiling is the largest corner count')
     for (const count of corners) assert.ok(ceiling >= count, 'every corner is still drawn')
     assert.notEqual(ceiling, slotWords, 'the ceiling no longer follows the slot width')
   } finally {

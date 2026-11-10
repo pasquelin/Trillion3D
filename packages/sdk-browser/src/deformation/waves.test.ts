@@ -9,6 +9,7 @@ import { createDeformationFrame } from './frame.ts'
 import { deformedOf } from './source.ts'
 import { recordLayout } from './layout.ts'
 import { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
+import { minOf } from '../../../math/src/sequence/lists.ts'
 
 const WORLD = { elements: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) }
 
@@ -63,7 +64,7 @@ test('a sheared placement reaches its crest over its least singular value, past 
   frame.update()
   const model = surface.waveModel,
     crest = model.amplitude[0] + model.lateral[0],
-    column = Math.min(...[0, 4, 8].map((k) => Math.hypot(...elements.slice(k, k + 3))))
+    column = minOf([0, 4, 8].map((k) => Math.hypot(...elements.slice(k, k + 3))))
   assert.ok(Math.abs(frame.reach[0] / (4 * crest) - 1) < 1e-12, `${frame.reach[0]} vs ${4 * crest}`)
   // Every vertex the drawn waves move stays within the reach; the shortest column's would not.
   const at = frame.bases[0] - 1 + recordLayout(placed.shape).wave

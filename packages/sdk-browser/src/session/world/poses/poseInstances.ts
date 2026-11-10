@@ -12,6 +12,7 @@ import { dropInstanceMarks, dropLink, NONE, type PoseFrame, type PoseState } fro
 import { writeInstances } from './poseSeat.ts'
 import { isModelInstances, type ModelInstances } from '../models/modelInstances.ts'
 import { modelRowsWritten, writeModel } from './poseLinks.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /**
  * AN INSTANCED MESH'S ROWS, COMPOSED UNDER ITS OWN WORLD.
@@ -142,7 +143,7 @@ function writeRuns(
     const from = pairs[2 * k]!,
       to = pairs[2 * k + 1]!
     writeInstances(state, mesh, seat, shown, from, to)
-    links.push(...instanceLinks(mesh, seat, from, to))
+    appendAll(links, instanceLinks(mesh, seat, from, to))
   }
   dropInstanceMarks(state, key)
   const { composer } = frame

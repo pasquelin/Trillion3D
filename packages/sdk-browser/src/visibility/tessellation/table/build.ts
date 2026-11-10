@@ -1,5 +1,6 @@
 import { TABLE_DATA_WORD, TABLE_SIZE } from '../contract.ts'
 import { pattern } from './remesh.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** The tessellation table: `offsets`, two words per pattern — where its words start in `data`, and
  *  its vertex and triangle counts packed `vertices << 13 | triangles << 22` —, and `data`, each
@@ -25,7 +26,8 @@ export function buildTessellationTable(): TessellationTable {
     const at = 2 * ((z - 1) * 256 + (y - 1) * 16 + (x - 1))
     offsets[at] = data.length
     offsets[at + 1] = ((verts.length << 13) | (indexes.length << 22)) >>> 0
-    data.push(...verts, ...indexes)
+    appendAll(data, verts)
+    appendAll(data, indexes)
   }
   return { offsets, data: Uint32Array.from(data) }
 }

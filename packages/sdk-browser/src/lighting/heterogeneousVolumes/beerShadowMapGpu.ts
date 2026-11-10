@@ -3,6 +3,7 @@ import { LIGHT_KIND } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { HV_SHADOW_FACES } from './beerShadowMapWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The bytes of the map uniform (`HvShadow`): the info words, the bounding sphere, the near distance. */
 export const HV_SHADOW_BYTES = 12 * 4
@@ -60,10 +61,10 @@ export function boundingSphere(
       )
     }
   const centre = [0, 1, 2].map(
-    (i) => (Math.min(...corners.map((c) => c[i])) + Math.max(...corners.map((c) => c[i]))) / 2,
+    (i) => (minOf(corners.map((c) => c[i])) + maxOf(corners.map((c) => c[i]))) / 2,
   )
-  const radius = Math.max(
-    ...corners.map((c) => hypot3(c[0] - centre[0], c[1] - centre[1], c[2] - centre[2])),
+  const radius = maxOf(
+    corners.map((c) => hypot3(c[0] - centre[0], c[1] - centre[1], c[2] - centre[2])),
   )
   return [centre[0], centre[1], centre[2], radius]
 }

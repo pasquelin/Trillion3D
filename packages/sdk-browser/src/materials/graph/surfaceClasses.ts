@@ -2,6 +2,7 @@ import { FEATURE_CLASS_KEYS } from '../../visibility/shader/materialClass.ts'
 import { refuseGraph } from './kept.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import type { SurfaceProgram } from './surfaceProgram.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * THE RESOLVE CLASSES OF THE GRAPHS: a surface that wears a graph is shaded by the resolve of its
@@ -64,7 +65,7 @@ const standing = ({ made, census: at }: Release) =>
 function compactReleases() {
   const kept = releases.slice(firstRelease).filter(standing)
   releases.length = firstRelease = 0
-  releases.push(...kept)
+  appendAll(releases, kept)
 }
 
 /** The oldest class released two censuses ago or more, whose key is the next one to take. */

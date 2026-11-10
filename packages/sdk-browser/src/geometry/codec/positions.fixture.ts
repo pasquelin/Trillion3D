@@ -5,6 +5,7 @@
 import type { PageAttributes } from '../../../../sdk-core/src/page/pageInput.ts'
 import { xorshiftRandom } from '../../../../math/src/sequence/random.ts'
 import { crossVector3 } from '../../../../math/src/vector/vector.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 export type Mesh = { indices: number[]; attributes: PageAttributes }
 
@@ -31,8 +32,8 @@ export function flatMesh(): Mesh {
       v = c.map((w, k) => w - a[k])
     const n = crossVector3([0, 0, 0], u, v)
     for (const p of [a, b, c]) {
-      positions.push(...p)
-      normals.push(...n)
+      appendAll(positions, p)
+      appendAll(normals, n)
     }
   }
   const along = (f: (p: number) => number[], size: number) => ({

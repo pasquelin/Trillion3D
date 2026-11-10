@@ -89,7 +89,7 @@ export async function evaluateInstalledPage({
   const samples = [primer, replay].map((item) => item.metrics)
   const value: Record<string, number> = { ...samples[1] }
   for (const key of ['pagesChecked', 'pagesPlannedOffThread'])
-    value[key] = Math.max(...samples.map((sample) => sample?.[key] ?? 0))
+    value[key] = Math.max(samples[0]?.[key] ?? 0, samples[1]?.[key] ?? 0)
   const pointerUrl = new URL(manifestUrl, location.href)
   const pointer = (await (await fetch(pointerUrl)).json()) as { url: string }
   const metadataUrl = new URL(pointer.url, pointerUrl)

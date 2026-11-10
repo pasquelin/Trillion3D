@@ -6,6 +6,7 @@ import { plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
 import { castDown } from '../module.fixture.ts'
 import { CLOTH, flatCloth, FLOOR, settle, softWorld } from './soft.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** A turn of a quarter about the vertical after FLAT: its vertices, in its own frame, unchanged. */
 const QUARTER = [-0.5, 0.5, 0.5, 0.5]
@@ -40,10 +41,7 @@ test('a soft body teleported further than 3 m starts again at rest in its rest s
   const flat = readPoints(plane(1, 1, 10, 10).getAttribute('position')!)
   for (let i = 0; i < flat.length; i++)
     assert.ok(Math.abs(moved[i] - flat[i]) < 2.5e-3, `${i}: ${flat[i]} → ${moved[i]}`)
-  assert.ok(
-    Math.max(...Array.from(rest, (z, i) => (i % 3 === 2 ? -z : 0))) > 0.9,
-    'it lay 1 m down',
-  )
+  assert.ok(maxOf(Array.from(rest, (z, i) => (i % 3 === 2 ? -z : 0))) > 0.9, 'it lay 1 m down')
   assert.equal(castDown(jolt, 25)[0], CLOTH, 'it is where it was sent')
   assert.equal(castDown(jolt, 0)[0], FLOOR, 'and left where it was')
 })

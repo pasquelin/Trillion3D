@@ -17,6 +17,7 @@ import {
   type UpdateBound,
   type Vec3,
 } from './regionBounds.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * WHERE EACH CLIPMAP LIES AND WHAT OF IT TO COMPOSITE AGAIN, frame by frame: the part of the global
@@ -148,7 +149,7 @@ function planCache(input: RegionInputs, memory: ClipmapMemory, c: CacheCase) {
     where.influence,
   )
   plan.updates = own
-  if (partial && c.inherited) plan.updates.push(...c.inherited.updates)
+  if (partial && c.inherited) appendAll(plan.updates, c.inherited.updates)
   else if (partial) {
     const move = where.pages.map((p, k) => p - memory.lastOrigin[k]) as Vec3
     for (let axis = 0; axis < 3; axis++) {
@@ -186,7 +187,7 @@ function openPlans(
 function holdRegions(memory: ClipmapMemory, modified: ModifiedBoxes, separately: boolean) {
   for (let cache = 0; cache < modified.length; cache++) {
     const boxes = modified[cache]
-    if (boxes.length) memory.modified[separately ? cache : CACHE_FULL].push(...boxes)
+    if (boxes.length) appendAll(memory.modified[separately ? cache : CACHE_FULL], boxes)
   }
 }
 

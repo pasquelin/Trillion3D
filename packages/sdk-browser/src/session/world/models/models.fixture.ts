@@ -23,7 +23,7 @@ export function loadedModel(
 ) {
   const source = new Group(),
     drawn = links.map(() => new Mesh(new Geometry(), new Material('meshStandard')))
-  source.add(...drawn)
+  for (const mesh of drawn) source.add(mesh)
   const associations = new Map(drawn.map((mesh, i) => [mesh, links[i]]))
   const primitives = links.map((link) => ({ mesh: link.meshes, primitive: 0, pages: [] }))
   const loaded = new LoadedModel({

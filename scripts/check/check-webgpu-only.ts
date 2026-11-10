@@ -7,6 +7,7 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { repositoryFiles, REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 
 const join = (...pieces: string[]) => pieces.join('')
 const GL = join('g', 'l')
@@ -97,7 +98,7 @@ export function glHits(directory?: string): Hit[] {
     const path = resolve(root, file)
     const stat = statSync(path)
     if (!stat.isFile() || (stat.size > LARGE && !file.endsWith('.json'))) continue
-    hits.push(...contentHits(path, file))
+    appendAll(hits, contentHits(path, file))
   }
   return hits
 }

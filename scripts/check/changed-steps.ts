@@ -1,5 +1,6 @@
 import { GOLDEN } from '../native/golden-checks.ts'
 import { TREE_GATES } from './validate-steps.ts'
+import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 
 // What `check:changed` runs for a change (`scripts/check/check-changed.ts`). A change that touches only
 // documentation — Markdown, and images outside the code trees — runs the gates, and no scene cache,
@@ -67,7 +68,7 @@ export function changedSteps(
   if (sources || existing.some((file) => file.endsWith('.rs'))) steps.push('duplicates')
   // A deleted source can leave an export only its tests used: any code change, deletions included.
   if (code) steps.push('check:unused')
-  steps.push(...TREE_GATES)
+  appendAll(steps, TREE_GATES)
   // The compiler embeds the message catalogue (`asset-compiler-rust/src/cli/messages.rs`). A golden
   // value alone is no Rust change: the `golden` step below holds it to the crates.
   if (existing.some((file) => file.endsWith('.rs') || file === MESSAGE_CATALOGUE))

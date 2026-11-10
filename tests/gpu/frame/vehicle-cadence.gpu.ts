@@ -19,6 +19,7 @@ import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { length3 } from '../../../packages/math/src/vector/vector.ts'
 import type { CadenceReading } from './vehicleCadencePage.ts'
 import { REFRESH } from './playedDisplay.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The display time the car takes to get under way, refreshes of 120 Hz: two seconds. */
 const UNDER_WAY = 240
@@ -98,6 +99,6 @@ for (const pixelRatio of [1, 3])
       if (Math.abs(speeds[i] / speeds[i - 1] - 1) <= 0.1) even++
     assert.ok(even >= STEADY * (speeds.length - 1), `even speed: ${even} of ${speeds.length - 1}`)
     // The chase camera aims at the car as drawn.
-    const aim = Math.max(...frames.map((frame) => frame.aim))
+    const aim = maxOf(frames.map((frame) => frame.aim))
     assert.ok(aim < 1e-4, `the camera aims at the drawn car: ${aim} rad off`)
   })

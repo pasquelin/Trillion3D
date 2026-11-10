@@ -2,6 +2,7 @@
 // each, with a capture taken straight after each image the path asks for.
 import { runFrames, type BenchClock, type FrameRecord, type FrameRig } from '../capture/frames.ts'
 import type { ParityTrack } from './parityScenario.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** Plays all of `track`'s images, `pose(i)` ahead of image `i`; after each image of `track.shots`,
  *  `shoot(i)` runs, between two frames and in none's window. Resolves to the frames and the shots.
@@ -21,7 +22,7 @@ export async function runTrack<Shot>(
   const stops = [...new Set([...wanted, last])].sort((a, b) => a - b)
   let from = 0
   for (const stop of stops) {
-    frames.push(...(await play(rig, clock, stop - from + 1, (i) => pose(from + i))))
+    appendAll(frames, await play(rig, clock, stop - from + 1, (i) => pose(from + i)))
     if (wanted.has(stop)) shots.push(await shoot(stop))
     from = stop + 1
   }

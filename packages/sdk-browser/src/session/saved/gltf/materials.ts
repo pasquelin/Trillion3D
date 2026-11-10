@@ -23,6 +23,7 @@ import { textureInfo } from './textures.ts'
 import { metalRoughPicture } from './pictures.ts'
 import { normalTexture } from './normalMaps.ts'
 import { EXTENSION_MAPS, physicalExtensions } from './materialExtensions.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** The map fields of the core material. */
 const CORE_MAPS = new Set([
@@ -101,7 +102,7 @@ function pbr(
  *  strength it is divided by. */
 function emission(m: Material) {
   const glow = m.emissive.toArray().map((c) => c * m.emissiveIntensity)
-  const peak = Math.max(...glow)
+  const peak = maxOf(glow)
   if (!(peak > 0)) return { factor: undefined, strength: undefined }
   if (peak <= 1) return { factor: glow, strength: undefined }
   return { factor: glow.map((c) => c / peak), strength: peak }

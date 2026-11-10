@@ -9,6 +9,7 @@ import { HALF_PI } from '../../../../math/src/constants.ts'
 import { rigReach } from './rigLevers.ts'
 import { halton } from '../../../../math/src/sequence/halton.ts'
 import { screenErrorBound } from '../../lod/screenErrorBound.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 const close = (actual: number, expected: number, tolerance = 1e-5) =>
   assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`)
@@ -127,7 +128,7 @@ test('rig levers under the length rule keep the hold verdict of `Math.hypot` ove
     // The levers and radius as `Math.hypot` gave them: the oracle.
     const box = hand.localBounds()!,
       grow = (node: typeof arm | typeof hand) =>
-        Math.max(...[node.scale.x, node.scale.y, node.scale.z].map(Math.abs))
+        maxOf([node.scale.x, node.scale.y, node.scale.z].map(Math.abs))
     let handSpan = 0
     for (const x of [box.min.x, box.max.x])
       for (const y of [box.min.y, box.max.y])

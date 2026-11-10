@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VEHICLE_SPECS } from './vehicleSpec.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 const specs = Object.entries(VEHICLE_SPECS)
 
@@ -29,7 +30,7 @@ test("every gearbox switches in the physics module's own times, the car keeps it
 test('the gearboxes shift down below where an upshift lands, and up below the redline', () => {
   for (const [kind, spec] of specs) {
     const steps = spec.gears.slice(1).map((ratio, i) => ratio / spec.gears[i])
-    assert.ok(spec.shiftDownRPM < spec.shiftUpRPM * Math.min(...steps), `${kind} never hunts`)
+    assert.ok(spec.shiftDownRPM < spec.shiftUpRPM * minOf(steps), `${kind} never hunts`)
     assert.ok(spec.shiftUpRPM < spec.maxRPM, `${kind} redline`)
     assert.ok(spec.idleRPM < spec.shiftDownRPM, `${kind} above idle`)
   }
@@ -44,7 +45,7 @@ test('each torque curve runs from standstill to the redline, its peak the engine
       rpms.every((rpm, i) => i === 0 || rpm > rpms[i - 1]),
       `${kind} rising`,
     )
-    assert.equal(Math.max(...torques), 1, `${kind} peak`)
+    assert.equal(maxOf(torques), 1, `${kind} peak`)
     assert.ok(
       torques.every((torque) => torque > 0),
       kind,

@@ -17,6 +17,7 @@ import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 import { cross, unit } from '../../../../math/src/vector/vectorTuple.ts'
 import { splitSumTerm } from '../../../../math/src/wgsl/lighting.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type V = number[]
 type V3 = [number, number, number]
@@ -96,7 +97,7 @@ function light(distance: number, size: number, origin = 0) {
   }
 }
 
-const worst = (errors: number[]) => Math.max(...errors)
+const worst = (errors: number[]) => maxOf(errors)
 
 test('the f64 reference is the integral of the clamped cosine over the rectangle (Monte Carlo)', () => {
   for (let i = 0; i < 4; i++) {

@@ -16,6 +16,7 @@ import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
 import { DAG_SELECTION_SHADER } from '../../geometry/dag/shader/selectionShader.fixture.ts'
 import { DOUBLE_HELPERS, generated, pair, type Pair } from './composeDoubles.fixture.ts'
 import { FLOAT32_MAX } from '../../../../math/src/constants.ts'
+import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The parent's and the local matrix's doubles the shipped `composed` reads, one case at a time:
  *  the worlds pass's product, the decode's rounding of a double to a word, and the cut's, which
@@ -62,8 +63,8 @@ test('parent · local, at the eye, is the CPU world word for word, near and far 
     multiplyMatrix4(product, parent, local)
     rows.set(product)
     worldToRenderOrigin(atEye, product, eye)
-    parents.splice(0, 16, ...Array.from(parent, pair))
-    locals.splice(0, 16, ...Array.from(local, pair))
+    spliceAll(parents, 0, 16, Array.from(parent, pair))
+    spliceAll(locals, 0, 16, Array.from(local, pair))
     for (let k = 0; k < 16; k++) {
       const value = compose.composed(0, 0, k)
       assert.equal(decode.toF32(value) >>> 0, f32Bits(rows[k]), `row word ${k}, case ${i}`)

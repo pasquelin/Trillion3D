@@ -61,7 +61,7 @@ test('meshes, materials, rows, models and partitions join and leave one session,
   )
   // More meshes of a batch than its rows hold: the rows grow in place.
   await change(() =>
-    scene.add(...Array.from({ length: 40 }, () => object.mesh(geometry.box(), paint))),
+    Array.from({ length: 40 }, () => scene.add(object.mesh(geometry.box(), paint))),
   )
   await change(() => scene.remove(first))
   // A model with cells, then a second one, each leaving and coming back.

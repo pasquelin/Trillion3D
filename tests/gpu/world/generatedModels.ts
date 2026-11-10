@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { compileFullCache } from '../../../scripts/native/native-compiler.ts'
 import { measureOutput } from '../../../bench/core/paths.ts'
 import { REPOSITORY_ROOT } from '../../../scripts/git/repository-files.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A unit cube's corners — four to a face, with its normal — and its twelve triangles. */
 function cube(size: number) {
@@ -73,8 +74,8 @@ function cube(size: number) {
     indices: number[] = []
   faces.forEach(([normal, corners], face) => {
     for (const corner of corners) {
-      positions.push(...corner)
-      normals.push(...normal)
+      appendAll(positions, corner)
+      appendAll(normals, normal)
     }
     const base = face * 4
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3)

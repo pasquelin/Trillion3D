@@ -30,6 +30,7 @@ import {
   wrapped,
 } from './rejectionNetwork.fixture.ts'
 import { spatialAntiAliasingShader } from './spatialAntiAliasingWgsl.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 test('a texel whose material asks a restart is restarted as a disoccluded one is, and a pixel animation alone is not', () => {
   const { isRestarted, asksRestart } = shaderRun<{
@@ -81,13 +82,13 @@ test('the network gives each texel the operators of its 3×3, the neighbourhood 
     const values = (k: number) => around.map(({ texel }) => texel[k])
     near(
       box(x, y).lo,
-      channels.map((k) => Math.min(...values(k))),
+      channels.map((k) => minOf(values(k))),
       `${at} lowest`,
       1e-12,
     )
     near(
       box(x, y).hi,
-      channels.map((k) => Math.max(...values(k))),
+      channels.map((k) => maxOf(values(k))),
       `${at} highest`,
       1e-12,
     )

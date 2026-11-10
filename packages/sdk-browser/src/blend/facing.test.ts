@@ -5,6 +5,7 @@ import { shaderRun } from '../materials/texture/shaderRun.fixture.ts'
 import { Mat } from '../materials/texture/shaderRunMatrix.fixture.ts'
 import { BLEND_SHADER } from '../gpu/core/shaderTexts.fixture.ts'
 import { lcgRandom } from '../../../math/src/sequence/random.ts'
+import { spliceAll } from '../../../math/src/sequence/lists.ts'
 
 type Corner = readonly [x: number, y: number, z: number, w: number]
 type Triangle = readonly [Corner, Corner, Corner]
@@ -26,7 +27,7 @@ const shipped = shaderRun<{
 /** `vertexFacing` of `FACING_WGSL`, as shipped, on clip-space corners and a target size. */
 function vertexFacing(cull: number, triangle: Triangle, viewport: readonly [number, number]) {
   drawn.triangle = triangle
-  drawn.viewport.splice(0, 2, ...viewport)
+  spliceAll(drawn.viewport, 0, 2, viewport)
   return shipped.vertexFacing(cull, IDENTITY, 0, 0, [0, 1, 2])
 }
 const { facingDiscarded } = shipped

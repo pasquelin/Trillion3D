@@ -26,6 +26,7 @@ import { memberShift, TREE_SPAN } from './placementTree.ts'
 import { cullingOf } from '../pack/packRoots.ts'
 import { hierarchyLevelSizes } from '../hierarchy.ts'
 import { leavesWritten, parentLeafOf } from '../tree/treeRefitRun.fixture.ts'
+import { maxOf, spliceAll } from '../../../../../math/src/sequence/lists.ts'
 
 test('the descent reads through the tree every placement the frustum may hold within its draw distance, and no more as the world grows', () => {
   // A view has no far plane: each placement is drawn within 120 m of the eye, as an object names.
@@ -161,9 +162,9 @@ test('a group of the placement tree rejects only what none of its instances’ o
     for (let k = Math.ceil(range(0, 4)); k > 0; k--) {
       const s = range(0.2, 5),
         at = [range(-300, 300), range(-300, 300), -range(1, 30000)]
-      pose.m.splice(0, 16, s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, ...at, 1)
+      spliceAll(pose.m, 0, 16, [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, ...at, 1])
       const ball = [range(-3, 3), range(-3, 3), range(-3, 3), range(0.1, 8)]
-      node.splice(0, 5, ...ball, range(0, 2) ** 2)
+      spliceAll(node, 0, 5, [...ball, range(0, 2) ** 2])
       if (!parentKernel(pose, s, tree, node).outsideRootParent(0, ROOT_PARENT_MARK)) any = true
       // The group's ball: the instances' balls in the world, its error theirs scaled to it.
       for (let a = 0; a < 3; a++) {
@@ -264,9 +265,9 @@ test('a group of instances at uneven scales, from their worlds through the leave
       let opens = false
       for (const { w, axes, at, parent } of poses) {
         if (Math.floor(tree.slot[w] / TREE_SPAN) !== g) continue
-        pose.m.splice(0, 16, axes[0], 0, 0, 0, 0, axes[1], 0, 0, 0, 0, axes[2], 0, ...at, 1)
-        node.splice(0, 5, ...parent.sphere, parent.error)
-        const own = parentKernel(pose, Math.max(...axes), words, node)
+        spliceAll(pose.m, 0, 16, [axes[0], 0, 0, 0, 0, axes[1], 0, 0, 0, 0, axes[2], 0, ...at, 1])
+        spliceAll(node, 0, 5, [...parent.sphere, parent.error])
+        const own = parentKernel(pose, maxOf(axes), words, node)
         if (!own.outsideRootParent(0, ROOT_PARENT_MARK)) opens = true
       }
       const rejects = kernel.outsideGroupRootParent(5)

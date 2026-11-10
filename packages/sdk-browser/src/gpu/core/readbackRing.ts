@@ -1,4 +1,5 @@
 import { releaseAll } from '../../../../sdk-core/src/runtime/releasable.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** `GPUMapMode.READ`, or its value where a test device leaves the enum empty. */
 const mapRead = () => (globalThis as { GPUMapMode?: { READ: number } }).GPUMapMode?.READ ?? 1
@@ -141,7 +142,7 @@ function createStagingPool<T>(
   if (options.eager) {
     for (let k = 0; k < options.count && room(); k++) make(options.bytes)
     // Taken in the order made; each one read is the next taken.
-    free.push(...all.slice().reverse())
+    appendAll(free, all.slice().reverse())
   }
   return { free, all, waiting, state, landed, room, freeOf }
 }

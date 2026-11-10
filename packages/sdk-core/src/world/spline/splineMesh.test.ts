@@ -10,6 +10,7 @@ import { BufferAttribute } from '../buffer/attribute.ts'
 import { Mesh } from '../object/mesh.ts'
 import { material } from '../material/index.ts'
 import { geometry } from '../geometry/index.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 test('a straight curve lays copies of the source end to end, each as it is', () => {
   const tile = roadTile()
@@ -51,7 +52,7 @@ test("a point's width scales the source across, its length with it, and its heig
   ]
   const span = (mesh: Mesh, axis: number) => {
     const list = listOf(mesh).filter((_, i) => i % 3 === axis)
-    return [Math.min(...list), Math.max(...list)]
+    return [minOf(list), maxOf(list)]
   }
   const wide = new SplineMesh(roadTile(), { points }).segments[0]
   near(span(wide, 2), [-8, 8], 1e-4, 'across')
@@ -76,8 +77,8 @@ test("a point's width scales the source across, its length with it, and its heig
       i % 3 === 0 && Math.abs(x - at) < 1e-3 ? [all[i + 2]] : [],
     )
   const quarter = 4 * (1 + 0.5 - 0.5 * Math.cos(Math.PI / 4))
-  near([Math.min(...across(3)), Math.max(...across(3))], [-quarter, quarter], 1e-3, 'a quarter')
-  near([Math.min(...across(6)), Math.max(...across(6))], [-6, 6], 1e-3, 'halfway')
+  near([minOf(across(3)), maxOf(across(3))], [-quarter, quarter], 1e-3, 'a quarter')
+  near([minOf(across(6)), maxOf(across(6))], [-6, 6], 1e-3, 'halfway')
 })
 
 test('a stretched surface is lit as it faces: its normals follow the bent triangles', () => {

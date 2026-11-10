@@ -15,6 +15,7 @@ import { createTimeRecord, type TimeRecord } from './record.ts'
 import { openTime } from './window.ts'
 import { NEVER } from './gpu/cadence.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const TIMED: FakeDeviceOptions = { ...BACKEND, features: ['timestamp-query'] }
 
@@ -48,7 +49,7 @@ async function framesUntil(
 ) {
   const decided: [string, string | null][] = []
   while (decided.length < 400 && String(decided.at(-1)) !== String(until))
-    decided.push(...(await frames(rt, 1, seen)))
+    appendAll(decided, await frames(rt, 1, seen))
   assert.deepEqual(decided.at(-1), until, 'the view settled')
   return decided
 }

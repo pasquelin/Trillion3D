@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { sphereArrays, turnPoint } from './sphere.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** What `near` allows: equal to ten places. */
 const EPS = 1e-10
@@ -77,7 +78,7 @@ test('a full arc starting away from zero rotates its first point by that offset'
 test('a part of a sphere: a dome down to its equator, a band between two latitudes, a wedge of longitudes', () => {
   const dome = sphereArrays([0, 0, 0], 1, 8, 4, { thetaLength: HALF_PI })
   const ys = dome.positions.filter((_, k) => k % 3 === 1)
-  assert.ok(Math.min(...ys) > -1e-12 && Math.max(...ys) === 1, 'the north half, from its pole')
+  assert.ok(minOf(ys) > -1e-12 && maxOf(ys) === 1, 'the north half, from its pole')
   // Its pole row folds one triangle a column, its open rim keeps both.
   assert.equal(dome.indices.length / 3, 8 + 3 * 16)
   const band = sphereArrays([0, 0, 0], 1, 8, 4, { thetaStart: HALF_PI / 2, thetaLength: HALF_PI })
@@ -85,6 +86,6 @@ test('a part of a sphere: a dome down to its equator, a band between two latitud
   const wedge = sphereArrays([0, 0, 0], 1, 4, 2, { phiLength: HALF_PI })
   const xs = wedge.positions.filter((_, k) => k % 3 === 0),
     zs = wedge.positions.filter((_, k) => k % 3 === 2)
-  assert.ok(Math.min(...xs) > -1e-12 && Math.min(...zs) > -1e-12, 'a quarter of longitudes')
+  assert.ok(minOf(xs) > -1e-12 && minOf(zs) > -1e-12, 'a quarter of longitudes')
   assert.deepEqual(sphereArrays([1, 2, 3], 2, 6, 3, {}), sphereArrays([1, 2, 3], 2, 6, 3), 'whole')
 })

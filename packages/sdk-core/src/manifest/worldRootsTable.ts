@@ -60,7 +60,10 @@ function opened(
 ) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const word = (at: number) => view.getUint32(at, true)
-  if (bytes.byteLength < header || String.fromCharCode(...bytes.subarray(0, 4)) !== magic)
+  if (
+    bytes.byteLength < header ||
+    String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== magic
+  )
     refuseWorldRoots(`not a ${magic} file`)
   if (!WORLD_ROOTS_READABLE_VERSIONS.includes(word(4))) refuseWorldRoots(`version ${word(4)}`)
   const poolStart = poolAt(word)

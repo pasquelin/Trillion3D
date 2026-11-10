@@ -3,6 +3,7 @@ import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 import type { ReadbackRing } from '../../../gpu/core/readbackRing.ts'
 import type { TimingEntry } from './sample.ts'
 import { TIMED_APART, TIMED_ENCODER } from './timedEncoder.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 /** A part's first query: its resolve lands at a 256-byte offset, 32 timestamps. */
 const PART_ALIGN = 32
@@ -132,7 +133,7 @@ function requestGrowth(device: GPUDevice, resources: TimingResources, need: numb
         return
       }
       const old = resources.resolve
-      resources.sets.push(...sets)
+      appendAll(resources.sets, sets)
       resources.resolve = resolve
       resources.capacity = capacity
       void device.queue.onSubmittedWorkDone().then(() => old.destroy())

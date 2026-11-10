@@ -79,6 +79,10 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
   modules: no function over 60 lines or a complexity of 20, unless
   `scripts/check/check-cohesion-baseline.json` names it with the reason it cannot be split: it may
   not grow, and its entry falls as it shrinks. The bound reads the functions a branch changes. No duplicated block, no copied helper.
+- No list spread into a call that takes any number of arguments (`push(...list)`,
+  `Math.max(...list)`, a node's `add(...children)`): past about 100,000 items V8 overflows the
+  stack. `packages/math/src/sequence/lists.ts` walks the list instead; the lint refuses the spread
+  (`scripts/lint/lint-spread.ts`).
 - Generic engine: no scene names, no constant tuned on a measurement scene (every value derives
   from what the object carries, or is declared); the engine never reads another project.
 - Platform APIs (DOM, filesystem, React, Vite) stay out of the core contracts. `formatVersion`

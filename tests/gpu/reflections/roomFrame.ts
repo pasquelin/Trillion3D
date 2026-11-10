@@ -8,6 +8,7 @@ import { boxFrame, type Block } from './boxFrame.ts'
 import type { RigFrame } from './rigFrame.ts'
 import type { RigFace } from './rigRuntime.ts'
 import type { Vec3 } from '../../../packages/math/src/vector/vectorTuple.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The room's inner extent: x, y and z from `low` to `high`. */
 const LOW: Vec3 = [-5, 0, -10],
@@ -58,7 +59,7 @@ function roomProxy(faces: typeof FACES) {
       [corner(0, 0), corner(1, 0), corner(1, 1)],
       [corner(0, 0), corner(1, 1), corner(0, 1)],
     ]) {
-      triangles.push(...quad.flat())
+      appendAll(triangles, quad.flat())
     }
     proxy.push({ triangles: Float32Array.from(triangles), radiance: color })
   }

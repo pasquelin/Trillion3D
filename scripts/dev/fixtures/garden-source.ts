@@ -6,6 +6,7 @@ import type { Geometry } from '../../../packages/sdk-core/src/world/geometry/geo
 import { crossVector3 } from '../../../packages/math/src/vector/vector.ts'
 import { hypot3 } from '../../../packages/math/src/float/hypot.ts'
 import { bufferPacker } from './gltf.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 interface GltfMesh {
   name: string
@@ -46,8 +47,11 @@ export async function writeGarden(directory: string) {
       // `hypot3`, the bits of `Math.hypot`, not `length3`: the committed normals in `garden.bin`
       // hold its bits.
       const length = hypot3(n[0], n[1], n[2]) || 1
-      positions.push(...p)
-      normals.push(...n.map((c) => c / length))
+      appendAll(positions, p)
+      appendAll(
+        normals,
+        n.map((c) => c / length),
+      )
     }
     for (let u = 0; u < nu; u++)
       for (let v = 0; v < nv; v++) {

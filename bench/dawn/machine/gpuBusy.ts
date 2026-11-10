@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { stats } from '../../core/chrono.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The share of the GPU the macOS accelerator says it is busy, 0–100, or `null` where none says. */
 function gpuUtilization(): number | null {
@@ -31,5 +32,5 @@ export async function gpuBusy(samples = 8, everyMs = 250) {
   }
   if (!read.length) return null
   const { medianeMs: median } = stats(read)
-  return { median, max: Math.max(...read), busy: median > BUSY_PERCENT }
+  return { median, max: maxOf(read), busy: median > BUSY_PERCENT }
 }

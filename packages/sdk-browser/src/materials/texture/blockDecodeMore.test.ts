@@ -36,7 +36,7 @@ test('BC4 and eight-bit blocks decode to one byte a texel, or to RGBA8 by their 
 test('the blocks of a wide level keep their rows apart', () => {
   const left = Uint8Array.from({ length: 16 }, () => 1),
     right = Uint8Array.from({ length: 16 }, () => 2)
-  const level = decodeRawLevel(Uint8Array.of(...left, ...right), 8, 4, 'g8', true)
+  const level = decodeRawLevel(Uint8Array.from([...left, ...right]), 8, 4, 'g8', true)
   assert.deepEqual([...level.subarray(0, 8)], [1, 1, 1, 1, 2, 2, 2, 2])
   assert.equal(level.length, 8 * 4)
 })

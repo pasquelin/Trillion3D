@@ -16,6 +16,7 @@ import { BOX_VALUES } from '../../../math/src/geometry/box.ts'
 import { createWebgpuBlendState, type BlendGpuItem } from './state.ts'
 import { drawSourceOf } from '../geometry/selection/drawSource.ts'
 import type { PageMesh } from '../geometry/pages/pageMesh.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** A transparent item reduced to what the refresh reads: its matrix, box, geometry. The scene
  *  carries the parent from the start: that is the shape the engine indexes at prepare. */
@@ -42,7 +43,7 @@ function item(position: Vector3, cullable = true) {
 /** The boxes of `items` refreshed, as the list of a state holding them. */
 function refreshed(items: BlendGpuItem[]) {
   const state = createWebgpuBlendState()
-  state.blendGpu.push(...items)
+  appendAll(state.blendGpu, items)
   refreshBlendWorlds(state)
   return state.keyStale.reduce((taken, one) => taken + one, 0)
 }

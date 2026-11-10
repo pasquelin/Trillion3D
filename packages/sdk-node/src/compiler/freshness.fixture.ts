@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { compilerFileName } from './platform.mts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 const binaryName = compilerFileName(process.platform)
 
@@ -58,7 +59,10 @@ export async function linkedCrates() {
     for (const test of ['src/lib_tests.rs', 'src/golden/value.rs', 'src/screen.rs'])
       await writeFile(join(packages, crate, test), '')
     const sources = ['Cargo.toml', 'src/lib.rs', 'src/lib_tests.rs', 'src/golden/value.rs']
-    files.push(...[...sources, 'src/screen.rs'].map((file) => join(packages, crate, file)))
+    appendAll(
+      files,
+      [...sources, 'src/screen.rs'].map((file) => join(packages, crate, file)),
+    )
   }
   for (const file of files) await utimes(file, 1_000, 1_000)
   await utimes(binary, 2_000, 2_000)

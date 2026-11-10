@@ -12,6 +12,7 @@ import {
 } from '../contracts/distanceFieldAbi.ts'
 import type { SettingValues } from '../contracts/settingRules.ts'
 import type { Scene, Vec3 } from './distanceFieldScene.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /**
  * THE GRID OF A MESH'S FIELD AND ITS BRICKS (`asset-compiler-rust/src/distance_field/grid.rs` and `brick.rs`, which this follows step by
@@ -83,7 +84,7 @@ export function gridOf(
       high.map((h, k) => h + texel[k]) as Vec3,
     ]
   }
-  const halfMax = Math.max(...high.map((h, k) => 0.5 * (h - low[k])))
+  const halfMax = maxOf(high.map((h, k) => 0.5 * (h - low[k])))
   const toVolume = 1 / halfMax
   const bricks0 = mip0Bricks(high.map((h, k) => h - low[k]) as Vec3, settings)
   const mip = (index: number): MipGrid => {

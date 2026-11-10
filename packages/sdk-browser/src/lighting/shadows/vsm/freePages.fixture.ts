@@ -10,6 +10,7 @@ import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import { vsmPhysicalPageKernels } from './physicalPagesWgsl.ts'
 import { vsmLayout } from './layout.ts'
 import { VSM_PAGE_LISTS } from './constants.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 const KERNELS = vsmPhysicalPageKernels(vsmLayout({ coverMode: 'suns', fullMapCapacity: 7 }))
 const KEEP_CODE = KERNELS.keepPages.code
@@ -228,7 +229,7 @@ function twinPool(pages: number) {
         popped.push(page)
       }
       const free = listed.length - grants
-      requestedList.push(...available)
+      appendAll(requestedList, available)
       order = requestedList
       return {
         available: listed,

@@ -15,6 +15,7 @@ import type { ActiveGpuMemory } from './activeMemory.ts'
 import { worldRootsFixture } from '../../geometry/hlod/worldRootsPages.fixture.ts'
 import { SHADOW_POOL_BYTES, BOUNCE_PROBE_BYTES } from './shadowBudgetBytes.ts'
 import { DEFAULT_GPU_BUDGET } from './budget.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 // The million-page/300-root pool fixture of pools.test.ts, using the actual floor rule.
 const geometryMinimum = geometryPoolFor({
@@ -144,7 +145,7 @@ test('the open-world fixture keeps the bundles a held HLOD 0 cell holds beside 4
   const { table } = worldRootsFixture()
   const held = table.hlod[0]
   const roots = held.reduce((count, bundle) => count + table.bundles[bundle].count, 0)
-  const pageBytes = Math.max(...table.bundles.map((bundle) => bundle.bytes / bundle.count))
+  const pageBytes = maxOf(table.bundles.map((bundle) => bundle.bytes / bundle.count))
   const floor = geometryPoolFor({
     budgetBytes: 1,
     pageBytes,

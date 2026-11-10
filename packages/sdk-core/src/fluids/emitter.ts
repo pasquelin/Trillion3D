@@ -33,6 +33,7 @@ import {
   type ParticleBlend,
   type ParticlePoolSpec,
 } from './particles.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** What an emitter spawns with and moves its particles by: all of it can be changed while it lives
  *  (`ParticleEmitter.update`). */
@@ -129,7 +130,7 @@ function checked(spawn: ParticleSpawn) {
   if (!PARTICLE_BLENDS.includes(spawn.blend ?? 'additive'))
     throw new Error(`PARTICLE_BLEND: a pool blends as ${PARTICLE_BLENDS.join(' or ')}`)
   checkModules(spawn)
-  return Math.max(...life)
+  return maxOf(life)
 }
 
 export class ParticleEmitter {
@@ -237,7 +238,7 @@ function rewrites(patch: ParticleSpawn, was: ParticleSpawn) {
  *  longest life, `most` — its place none: the pool's own (`ParticlePool.place`). */
 function resolved(spec: ParticleSpawn, most: number) {
   const size = rangeOf(spec.size ?? 0.1)
-  const softness = spec.softness ?? Math.max(...size)
+  const softness = spec.softness ?? maxOf(size)
   if (!size.every((x) => floored(x, 'size')) || !floored(softness, 'softness'))
     throw new Error('PARTICLE_SIZE: a particle has a finite positive size and softness')
   return Object.freeze({

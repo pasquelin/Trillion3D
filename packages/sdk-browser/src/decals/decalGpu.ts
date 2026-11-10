@@ -14,6 +14,7 @@ import { SURFACE_COLOURS_FORMAT } from '../materials/surface/surfaceOutputs.ts'
 import { HDR_FORMAT } from '../scene/targetFormats.ts'
 import { DECAL_BINDINGS, DECAL_MAPS, DECAL_SAMPLER, DECAL_VIEW } from './decalWgsl.ts'
 import { decalMasks, type DecalProgram } from './decalProgram.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** The label of the decals' passes. */
 const LABEL = 'Trillion3D decals'
@@ -150,7 +151,8 @@ function decalGroups(device: GPUDevice, kit: DecalLayouts, view: UniformBlock) {
       let identity = identities.get(draw.given)
       if (!identity) identities.set(draw.given, (identity = createWebgpuBindIdentity()))
       identity.next.length = 0
-      identity.next.push(view.buffer, draw.given.buffer, scene.depth, ...(draw.maps ?? []))
+      identity.next.push(view.buffer, draw.given.buffer, scene.depth)
+      appendAll(identity.next, draw.maps ?? [])
       let group = held.get(draw.given)
       if (identity.moved() || !group) held.set(draw.given, (group = made(draw, scene)))
       return group

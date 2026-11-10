@@ -13,6 +13,7 @@ import { Group } from '../../../sdk-core/src/world/object/object3d.ts'
 import { owners } from './tiles/tileShapes.fixture.ts'
 import { cooked, landed, place, settle, streamedModel, tile } from './tiles/tiles.fixture.ts'
 import { createWorldPhysics } from './worldPhysics.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** Tiles of the generated scene, 10 m apart along x, and the triangles of each: 15 M in all. */
 const TILES = 1500,
@@ -75,7 +76,7 @@ test('a 15 M-triangle static scene is never refused: its tiles follow a moving b
     // The nearest `fit` tiles: none resident farther than the `fit`-th nearest centre.
     const far = (c: number) => Math.abs(c - x)
     const nearest = Array.from({ length: TILES }, (_, i) => far(i * 10 + 5)).sort((a, b) => a - b)
-    assert.ok(Math.max(...held.map(far)) <= nearest[fit - 1], `the nearest around x = ${x}`)
+    assert.ok(maxOf(held.map(far)) <= nearest[fit - 1], `the nearest around x = ${x}`)
   }
   // The eye left out of reach: the body alone holds tiles, the one under it, wherever it goes.
   for (const x of [7005, 1005]) {

@@ -11,6 +11,7 @@ import * as F from '../types.ts'
 import { perspectiveProjection } from '../../../../math/src/projection/camera.ts'
 import { lcgFloatRandom } from '../../../../math/src/sequence/seeded.fixture.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const random = lcgFloatRandom(831)
 const floats = (n: number, at: () => number) => Float32Array.from({ length: n }, at)
@@ -61,7 +62,8 @@ function scene() {
     for (const full of [false, true])
       for (const shared of [false, true]) {
         const [at, triangles] = [words.length, SIZES[size]]
-        words.push(...encoded(triangles, SIZES[size + 1], full, shared), 0, 0)
+        appendAll(words, encoded(triangles, SIZES[size + 1], full, shared))
+        words.push(0, 0)
         for (const [flags, lineWidth] of ROWS)
           pages.push({
             ...{ world: pages.length % 3 ? FAR : MIRROR, material: { sprite: [0, 0], lineWidth } },
@@ -71,7 +73,10 @@ function scene() {
           })
       }
   const offset = words.length
-  words.push(...Array.from({ length: 36 }, () => Math.floor(random() * 8)))
+  appendAll(
+    words,
+    Array.from({ length: 36 }, () => Math.floor(random() * 8)),
+  )
   const pool = Array.from(floats(24, () => random() * 4 - 2))
   pages.push({
     ...{ world: FAR, material: { sprite: [0, 0], lineWidth: 0 } },

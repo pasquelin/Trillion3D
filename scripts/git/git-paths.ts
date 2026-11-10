@@ -47,7 +47,8 @@ export async function gitPaths(args: string[], cwd = process.cwd()): Promise<str
     for await (const chunk of child.stdout) {
       const entries = (pending + String(chunk)).split('\0')
       pending = entries.pop() ?? ''
-      paths.push(...entries.filter(Boolean))
+      // One push a path, no spread and no import: the hooks copy this helper alone.
+      for (const entry of entries) if (entry) paths.push(entry)
     }
     if (pending) paths.push(pending)
   })()

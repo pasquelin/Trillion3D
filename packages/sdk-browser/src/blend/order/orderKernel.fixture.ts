@@ -16,6 +16,7 @@ import { planWords, RUN_WORDS } from '../plan/planLayout.ts'
 import { createWebgpuBlendState, type BlendGpuItem, type WebgpuBlendState } from '../state.ts'
 import type { TransparentTable } from '../transparent/table.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The GPU buffers of one scene as plain arrays, and the kernel's functions over them. */
 export function gpuOf(blendState: WebgpuBlendState) {
@@ -92,7 +93,7 @@ export function transparentScene(count: number, seed: number) {
     items.push(item)
   }
   const blendState = createWebgpuBlendState()
-  blendState.blendGpu.push(...items)
+  appendAll(blendState.blendGpu, items)
   blendState.table = {
     maxVertexWords: 48,
     length: ranges.length / 2,

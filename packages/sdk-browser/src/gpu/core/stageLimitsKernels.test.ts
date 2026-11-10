@@ -45,6 +45,7 @@ import {
   tracedSceneKernel,
 } from '../../lighting/bounce/screen/kernels.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 const CACHE_FIXUP_PROGRAM = cacheFixupProgram(WORD_LIGHT_FORMAT)
 const CACHE_TRACED_PROGRAM = cacheTracedProgramOf(WORD_LIGHT_FORMAT)
 const CACHE_SPLAT_PROGRAM = cacheSplatProgramOf(WORD_LIGHT_FORMAT)
@@ -113,7 +114,7 @@ test('a device whose binding holds the cut’s largest buffer binds the cut at t
     ),
   } as unknown as PackedDag
   // Every other limit at WebGPU's default: the check reads a limit the device leaves out as such.
-  const largest = Math.max(...Object.values(cameraCutBuffers(packed).rows).map((row) => row.size))
+  const largest = maxOf(Object.values(cameraCutBuffers(packed).rows).map((row) => row.size))
   const limits = { maxStorageBufferBindingSize: largest }
   assert.equal(dagDeviceRefusal(limits, packed), undefined, 'the device holds the cut')
   withinDefaults([{ bindGroupLayouts: [{ entries: dagBindEntries() }] as never }], 'its culling')

@@ -112,7 +112,7 @@ test('a pipeline goes with the last owner that asked it, never while the engine 
 const MET = [
   [0x99b7, 0xe60e, 0x2dff, 0x0041],
   [0xbcda, 0xc83f, 0x80ed, 0xc265],
-].map((units) => `// ${String.fromCharCode(...units)}\n${CODE}`)
+].map((units) => `// ${units.map((unit) => String.fromCharCode(unit)).join('')}\n${CODE}`)
 
 test('two shaders whose texts share one word are two pipelines, never one served for the other', async () => {
   assert.equal(textWord(MET[0]), textWord(MET[1]), 'one word for two texts')

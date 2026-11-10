@@ -305,8 +305,10 @@ export class Object3D extends TransformNode {
   override copy(source: Object3D, recursive = true) {
     return copyObject(this, source, recursive)
   }
-  /** Takes every child off this node. */ override clear() {
-    return this.remove(...this.children)
+  /** Takes every child off this node: one `remove` each, so a node of any number of children is
+   *  cleared. */ override clear() {
+    for (const child of this.children.slice()) this.remove(child)
+    return this
   }
   /** Calls `fn` on this node and all below it. */ traverse(fn: (node: Object3D) => void) {
     fn(this)

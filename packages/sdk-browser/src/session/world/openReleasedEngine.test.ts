@@ -28,7 +28,7 @@ function goneAtOpening(t: TestContext) {
     served.release(first.pages.flatMap((page) => [page.url, page.geometry!.url]))
   })
   const paint = material.meshStandard()
-  world.scene.add(...[1, 2, 3].map((size) => object.mesh(geometry.box(size, size, size), paint)))
+  for (const size of [1, 2, 3]) world.scene.add(object.mesh(geometry.box(size, size, size), paint))
   return { ...world, paint, gone }
 }
 

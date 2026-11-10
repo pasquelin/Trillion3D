@@ -4,6 +4,7 @@ import { bareTerrain } from '../../terrain/terrainFrame.fixture.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { contactsOver, heard, NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The ranks of `ragdoll`'s forearms: the humanoid's hands are their tips. */
 const forearms = (ragdoll: Ragdoll) =>
@@ -19,11 +20,11 @@ test('falling forward, its hands reach the ground before its chest', async () =>
   shove(ragdoll, [0, 0, -1], 180)
   const chest = ragdoll.part('chest').index
   const { first, heights } = contactsOver(world, ragdoll, 150, chest)
-  const hand = Math.min(...forearms(ragdoll).map((k) => first[k]))
+  const hand = minOf(forearms(ragdoll).map((k) => first[k]))
   assert.ok(hand < Infinity, 'a hand reached the ground')
   assert.ok(hand < first[chest], `the hands touched first (frame ${hand}, chest ${first[chest]})`)
   assert.ok(
-    first[chest] === Infinity || Math.min(...forearms(ragdoll).map((k) => heights[k])) <= 0.01,
+    first[chest] === Infinity || minOf(forearms(ragdoll).map((k) => heights[k])) <= 0.01,
     'when the chest touches, a hand is down',
   )
   assert.ok(told.includes('braced'), `it told it braced (${told})`)
@@ -44,7 +45,7 @@ async function headFirst(protectHead: number) {
   const { first } = contactsOver(world, ragdoll, 90)
   return {
     head: first[ragdoll.part('head').index],
-    hands: Math.min(...forearms(ragdoll).map((k) => first[k])),
+    hands: minOf(forearms(ragdoll).map((k) => first[k])),
     braced: told.includes('braced'),
   }
 }

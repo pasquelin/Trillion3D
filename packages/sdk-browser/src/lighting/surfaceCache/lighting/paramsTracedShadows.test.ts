@@ -6,6 +6,7 @@ import { LIGHTING_FLAG, LIGHTING_PARAMS, tracedShadowWords } from './layout.ts'
 import { shapeKey, shapeOf, tracedRaysFit, writeLightingParams } from './params.ts'
 import { lightingImage, lightingSettings as settings } from './params.fixture.ts'
 import { WORD_LIGHT_FORMAT } from '../../../gpu/core/lightAtlasFormat.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 test('the traced rays fit only where every buffer — the shadows’ masks and traces, the scene trace’s geometry and table — fits a binding and a buffer of the device', () => {
   const shape = shapeOf(settings, 4096, false, WORD_LIGHT_FORMAT)
@@ -50,7 +51,7 @@ test('the traced shadows’ sizes are one list: the buffers are made at it and t
     traces: 1 + 64 * 100,
   })
   const sceneSmall = { geometry: 1, table: 1 }
-  const most = Math.max(...Object.values(tracedShadowWords(100, 'grey'))) * 4
+  const most = maxOf(Object.values(tracedShadowWords(100, 'grey'))) * 4
   const limits = { maxStorageBufferBindingSize: most, maxBufferSize: most }
   assert.equal(tracedRaysFit(limits, 100, sceneSmall, 'grey'), true)
   assert.equal(
@@ -86,7 +87,7 @@ test('the coloured atlas doubles the masks, two bytes a texel: 32 words a light 
   assert.equal(tracedShadowWords(100, 'grey').masks, 1600)
   // The masks count in the fit of the buffers.
   const sceneSmall = { geometry: 1, table: 1 }
-  const most = Math.max(...Object.values(tracedShadowWords(100, 'colour'))) * 4
+  const most = maxOf(Object.values(tracedShadowWords(100, 'colour'))) * 4
   const limits = { maxStorageBufferBindingSize: most, maxBufferSize: most }
   assert.equal(tracedRaysFit(limits, 100, sceneSmall, 'colour'), true)
   assert.equal(

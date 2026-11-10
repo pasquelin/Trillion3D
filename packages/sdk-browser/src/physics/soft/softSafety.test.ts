@@ -12,6 +12,7 @@ import { fromArrays } from '../../../../sdk-core/src/world/geometry/builder.ts'
 import type { Module } from '../module.fixture.ts'
 import { addSoft, CLOTH, softWorld, stepped } from './soft.fixture.ts'
 import { FLAT } from '../records.fixture.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 const G = 9.81
 /** The module's substep (`SoftBodyCreationSettings::mNumIterations`, 5 a step of 1/60 s). */
@@ -126,7 +127,7 @@ test('a rope coiled at rest hangs out to its length: never taken for diverged', 
     )
     let lowest = 0
     for (const { vertices } of stepped(jolt, record, 10)) {
-      if (vertices) lowest = Math.min(lowest, ...vertices.filter((_, i) => i % 3 === 1))
+      if (vertices) lowest = Math.min(lowest, minOf(vertices.filter((_, i) => i % 3 === 1)))
     }
     assert.ok(-lowest > 0.9 * length, `a ${length} m rope hangs ${-lowest} m below its pin`)
   }

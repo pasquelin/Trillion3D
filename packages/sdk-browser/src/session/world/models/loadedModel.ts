@@ -289,8 +289,11 @@ export class LoadedModel extends Object3D {
   }
   /** Adds nodes the source file carried (`loadModel`). */
   _addFromFile(...nodes: Object3D[]) {
-    for (const node of nodes) this.carried.add(node)
-    return this.add(...nodes)
+    for (const node of nodes) {
+      this.carried.add(node)
+      this.add(node)
+    }
+    return this
   }
   /** The scene node standing for each graph node a page looked up, and for its ancestors. */
   private readonly looked = new Map<Object3D, Object3D>()

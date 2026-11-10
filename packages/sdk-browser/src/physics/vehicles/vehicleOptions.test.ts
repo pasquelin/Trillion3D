@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import type { VehicleOptions } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
 import { VEHICLE_SPECS } from '../../../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 import { driveCar, type VehicleRig, vehicleRig } from './vehicles.fixture.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 // The chassis options of every vehicle — suspension, steering, brakes, driven wheels, tracks and
 // lean — set against its machine's own value on the committed module: each test fails if
@@ -67,7 +68,7 @@ test('suspensionDamping: underdamped, the body rocks longer once the throttle le
       rig.hold({}, 1 / 60)
       pitches.push(pitch(rig))
     }
-    return Math.max(...pitches) - Math.min(...pitches)
+    return maxOf(pitches) - minOf(pitches)
   }
   const [own, loose] = [await rocking(CAR.suspensionDamping), await rocking(0.05)]
   assert.ok(loose > 2 * own, `${loose} against ${own}`)

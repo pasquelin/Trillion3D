@@ -113,7 +113,7 @@ function twoPrimitives() {
   const model = object.group(),
     parts = [0, 1].map(() => object.mesh(geometry.box(1, 1, 1)))
   holdPrimitiveGroup(model)
-  model.add(...parts)
+  for (const part of parts) model.add(part)
   return { model, parts }
 }
 

@@ -17,6 +17,7 @@ import { createMaterialTable } from '../materials/table/materialTable.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import type { DrawSource } from '../geometry/selection/drawSource.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** What a scene's refresh reads of the engine around its blend state. */
 const runtimeOf = (blendState: WebgpuBlendState) =>
@@ -40,7 +41,7 @@ test('the plan of a mount reads its items’ windings, whatever walk came before
   )
   const prepared = createWebgpuBlendState()
   prepareWebgpuBlend([mirrored], prepared)
-  blendState.blendGpu.push(...prepared.blendGpu)
+  appendAll(blendState.blendGpu, prepared.blendGpu)
   buildBlendStatics(blendState, 256)
   blendState.itemPacked = new Float32Array(BLEND_ITEM_WORDS)
   blendState.itemInts = new Uint32Array(blendState.itemPacked.buffer)

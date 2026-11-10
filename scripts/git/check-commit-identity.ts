@@ -4,6 +4,7 @@
 // and the reason names every offending hash, one per line, so the CI names them all.
 // Usage: PR_NUMBER=… GITHUB_TOKEN=… GITHUB_REPOSITORY=owner/repo node scripts/git/check-commit-identity.ts
 import { githubApi } from '../release/github-api.ts'
+import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 
 /** A commit as the REST API returns it, the fields the check reads. */
 export interface Commit {
@@ -78,7 +79,7 @@ async function pullCommits(repo: string, token: string, number: string): Promise
   const commits: Commit[] = []
   for (let page = 1; ; page += 1) {
     const batch = await api<Commit[]>(`pulls/${number}/commits?per_page=${PER_PAGE}&page=${page}`)
-    commits.push(...batch)
+    appendAll(commits, batch)
     if (batch.length < PER_PAGE) return commits
   }
 }

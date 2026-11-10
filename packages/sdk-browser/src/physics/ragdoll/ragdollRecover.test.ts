@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { localOf, ragdollWorld } from './ragdoll.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('recover blends the fallen pose back into the animation, which it is at the end exactly', async () => {
   const world = await ragdollWorld()
@@ -44,7 +45,7 @@ test('under a playing clip a ragdoll at rest stays drawn, and its recovery start
   world.run(240, clip)
   const fallen = bones.map(localOf)
   const apart = (a: number[][], b: number[][]) =>
-    Math.max(...a.flatMap((pose, k) => pose.map((v, i) => Math.abs(v - b[k][i]))))
+    maxOf(a.flatMap((pose, k) => pose.map((v, i) => Math.abs(v - b[k][i]))))
   assert.ok(apart(fallen, held) > 0.3, 'at rest, its bones are its bodies, not the clip')
   ragdoll.recover(0.5)
   world.run(1, clip)

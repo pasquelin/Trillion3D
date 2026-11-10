@@ -30,7 +30,7 @@ export async function paintedModel(cells = false) {
     meshes.push(new Mesh(new Geometry(), trim as never))
     links.push({ meshes: 3, placements: createPlacementRows(1) })
   }
-  source.add(...meshes)
+  for (const mesh of meshes) source.add(mesh)
   const primitives = links.map(({ meshes: mesh }) => ({ mesh, primitive: 0, pages: [] }))
   const model = new LoadedModel({
     base: 'file:///cache/',

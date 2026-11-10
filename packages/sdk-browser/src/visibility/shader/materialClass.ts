@@ -16,9 +16,10 @@ import { MODEL_SHIFT, SURFACE_MODEL } from '../../materials/surface/surfaceModel
 import { CLASS_FEATURE } from './classWords.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { visPageIndex, visRowIn } from '../visWords.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 export type MaterialClassFeature = keyof typeof CLASS_FEATURE
 /** Keys the features address: one more bit than the highest feature. */
-export const FEATURE_CLASS_KEYS = Math.max(...Object.values(CLASS_FEATURE)) * 2
+export const FEATURE_CLASS_KEYS = maxOf(Object.values(CLASS_FEATURE)) * 2
 /** Keys addressable: the features', then as many again for the classes of the surfaces that wear
  *  a graph — a class of them a graph's program over a set of features
  *  (`../../materials/graph/surfaceClasses.ts`). */

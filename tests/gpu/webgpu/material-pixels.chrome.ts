@@ -12,6 +12,7 @@ import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { inChrome } from '../../kit/device/onChrome.ts'
 import { ANISOTROPY_GAIN, fixtures } from './materialFixtures.ts'
 import type { run } from './materialPixelsPage.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const PAGE = resolve(import.meta.dirname, 'materialPixelsPage.ts')
 
@@ -38,7 +39,7 @@ test('every material fixture draws at its feature', { timeout: 600_000 }, async 
     const found = results.find((fixture) => fixture.name === name)
     assert.ok(found, `no fixture named ${name}`)
     const means = found.samples.map((sample) => mean(sample.engine))
-    return Math.max(...means) - Math.min(...means)
+    return maxOf(means) - minOf(means)
   }
   const flat = spread('grazing stripes, anisotropy 1'),
     sharp = spread('grazing stripes, anisotropy 16')

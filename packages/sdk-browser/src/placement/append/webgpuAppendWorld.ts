@@ -21,6 +21,7 @@ import { worldDagRoots, worldFits, worldInstances } from '../../frame/prepare/wo
 import { catalogueRefusal } from '../../frame/prepare/catalogueGrowth.ts'
 import { appendSurfaceTextures, CLOSED, closed, joinCatalogued } from './webgpuAppend.ts'
 import { shut } from '../growth/growthOf.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The session draws the world DAG `hold` holds, once its model's sources joined: `undefined` once
  *  its root waits to join the cut — or when there is nothing to draw: no DAG, no actor's surface
@@ -39,8 +40,8 @@ export async function addWebgpuWorldRoots(
   const placed = worldDagRoots(hold, roots)
   if (!placed.length) return undefined
   const into = collectedSink()
-  into.roots.push(...placed)
-  into.allPages.push(...placed[0].pages)
+  appendAll(into.roots, placed)
+  appendAll(into.allPages, placed[0].pages)
   const full = catalogueRefusal(rt, into.allPages)
   if (full) return full
   // Its actors' flattened materials read their atlases from its model's cache, as a source's do.

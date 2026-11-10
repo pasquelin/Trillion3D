@@ -17,6 +17,7 @@ import { CAM, GRID, frameScope, image, pointOf, table, type V3 } from './fogVolu
 import { hizCellSpan } from '../../../sdk-core/src/hiz/oracles.fixture.ts'
 import { scatter } from './fogScatterRun.fixture.ts'
 import { HEIGHT, RGB, wgslFogged } from './fogShaderRun.fixture.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** The furthest depth's program over a pyramid of `levels` levels, whose cells a test table answers
  *  (`hizCellCullFarthest`, the depth pyramid's own read, by level and cell). */
@@ -261,7 +262,7 @@ function columnDepths(column: [number, number], density: number, falloff: number
     exact += 0.5 * density * 2 ** (-falloff * y) * (length / n)
   }
   const heights = cells.map((cell) => pointOf(cell)[1])
-  const rise = Math.max(...heights.map((y, z) => Math.abs(y - (heights[z - 1] ?? y))))
+  const rise = maxOf(heights.map((y, z) => Math.abs(y - (heights[z - 1] ?? y))))
   return { volume: -Math.log(kept), analytic: -Math.log(analytic), exact, rise }
 }
 

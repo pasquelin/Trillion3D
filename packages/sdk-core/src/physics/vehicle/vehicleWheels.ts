@@ -2,6 +2,7 @@ import { Vector3 } from '../../world/math/vector3.ts'
 import type { Object3D } from '../../world/object/object3d.ts'
 import type { Vehicle } from './vehicle.ts'
 import { WHEEL_ROLE } from './vehicleLayout.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 const size = new Vector3()
 
@@ -30,12 +31,11 @@ export function wheelsOf({ kind, body, wheels, spec }: Vehicle) {
     return { x: centre.x, y: centre.y, z: centre.z, ...sizeOf(wheel, scale, spec) }
   })
   const zs = placed.map((wheel) => wheel.z)
-  const front = Math.min(...zs),
-    rear = Math.max(...zs),
+  const front = minOf(zs),
+    rear = maxOf(zs),
     middle = (front + rear) / 2
   /** Per side, the rearmost wheel's z: a track's sprocket. */
-  const sprocket = (x: number) =>
-    Math.max(...placed.filter((w) => w.x < 0 === x < 0).map((w) => w.z))
+  const sprocket = (x: number) => maxOf(placed.filter((w) => w.x < 0 === x < 0).map((w) => w.z))
   const drives = {
     front: (z: number) => z < middle,
     rear: (z: number) => z >= middle,

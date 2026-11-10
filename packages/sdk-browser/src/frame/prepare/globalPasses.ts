@@ -6,6 +6,7 @@ import { askToneBake } from '../../lighting/toneLut.ts'
 import { askDeviceNoise } from './blueNoiseAsk.ts'
 import { prepareReserveVsmPipelines } from '../../lighting/shadows/vsm/frame/vsmPlan.ts'
 import { beautyImage } from './lit.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** One pass of no light and no material: what its programs are asked with, off the frame. The promises it returns are awaited by the preparation. */
 type GlobalPass = (rt: WebgpuPagesRuntime, device: GPUDevice) => unknown
@@ -35,7 +36,7 @@ export async function askGlobalPasses(rt: WebgpuPagesRuntime, device: GPUDevice)
   for (const ask of GLOBAL_PASSES) {
     const made = ask(rt, device)
     if (made instanceof Promise) compiling.push(made)
-    else if (Array.isArray(made)) compiling.push(...(made as Promise<unknown>[]))
+    else if (Array.isArray(made)) appendAll(compiling, made as Promise<unknown>[])
   }
   await Promise.allSettled(compiling)
 }

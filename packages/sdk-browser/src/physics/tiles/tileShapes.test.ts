@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import type { PhysicsBudget } from '../../../../sdk-core/src/physics/options.ts'
 import { crate, reads, recorded, repeated, residentAt } from './tileShapes.fixture.ts'
 import { landed, settle, streamedModel } from './tiles.fixture.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /** `repeated(count)` opened by a tile streamer within `budget` (twice `count` bodies), what its
  *  writer writes recorded, and the reads of the tile's object. */
@@ -49,11 +50,11 @@ test('the collision share counts a shared tile once and each placement one body:
   const { bodies, errors, restored, reads } = streamer
   await settle(streamer, [0, 0, 0], 1e5)
   assert.deepEqual([bodies.count.collisionBytes, bodies.count.bodies, errors], [2, 600, []])
-  assert.equal(Math.max(...residentAt(bodies, 1200)), 5990, 'the 600 nearest')
+  assert.equal(maxOf(residentAt(bodies, 1200)), 5990, 'the 600 nearest')
   // Nearer the other end: each body that leaves makes room for one that waited, on the shape held.
   await settle(streamer, [10_000, 0, 0], 1e5)
   assert.deepEqual([bodies.count.bodies, restored.length, reads(), errors], [600, 1, 1, []])
-  assert.equal(Math.min(...residentAt(bodies, 1200)), 4000, 'the 600 nearest the other end')
+  assert.equal(minOf(residentAt(bodies, 1200)), 4000, 'the 600 nearest the other end')
 })
 
 test('a placement coming within range while its tile is resident gets its body with no read', async () => {
@@ -79,7 +80,7 @@ test('an update builds a bounded number of tile bodies, nearest first: a thousan
   tiles.update([0, 0, 0], 1e5)
   const first = bodies.count.bodies - landing
   assert.ok(first === landing && landing + first < 1000, `${first} bodies in one update`)
-  assert.equal(Math.max(...residentAt(bodies, 2000)), (landing + first - 1) * 10, 'the nearest')
+  assert.equal(maxOf(residentAt(bodies, 2000)), (landing + first - 1) * 10, 'the nearest')
   const built = (await settle(streamer, [0, 0, 0], 1e5)).filter((added) => added > 0)
   assert.ok(
     built.every((added, i) => added === first || i === built.length - 1),
@@ -92,10 +93,10 @@ test('tile bodies take every free slot; a page body that needs one takes the far
   const streamer = await streamed(100, { bodies: 8 })
   const { scene, bodies, errors } = streamer
   await settle(streamer, [0, 0, 0], 1e5)
-  assert.deepEqual([bodies.count.bodies, Math.max(...residentAt(bodies, 8))], [8, 70])
+  assert.deepEqual([bodies.count.bodies, maxOf(residentAt(bodies, 8))], [8, 70])
   scene.add(crate('dynamic'))
   bodies.reconcile(new Set(), (error) => assert.fail(String(error)))
-  assert.deepEqual([bodies.count.bodies, Math.max(...residentAt(bodies, 8)), errors], [8, 60, []])
+  assert.deepEqual([bodies.count.bodies, maxOf(residentAt(bodies, 8)), errors], [8, 60, []])
 })
 test('the bodies an update leaves unbuilt ask another frame; none left, none is asked', async () => {
   const streamer = await streamed(200)

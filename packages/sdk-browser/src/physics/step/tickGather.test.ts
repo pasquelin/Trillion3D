@@ -27,7 +27,9 @@ function stepRecords(next: () => number, bodies: number, count: number) {
 /** `poses` and `befores` (`n` words each) end to end, a slot's earlier pose the tick does not
  *  hold — its id word another body's — read as its id word alone: the rest is never read. */
 function joined(poses: Uint32Array, befores: Uint32Array, n: number) {
-  const out = Uint32Array.of(...poses.subarray(0, n), ...befores.subarray(0, n))
+  const out = new Uint32Array(2 * n)
+  out.set(poses.subarray(0, n))
+  out.set(befores.subarray(0, n), n)
   for (let at = 0; at < n; at += POSE_WORDS)
     if (((out[n + at] ^ out[at]) & ~ASLEEP_BIT) !== 0) out.fill(0, n + at + 1, n + at + POSE_WORDS)
   return out

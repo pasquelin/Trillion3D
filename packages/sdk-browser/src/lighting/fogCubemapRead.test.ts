@@ -9,6 +9,7 @@ import { fogBlockOf } from './fog/readWgsl.ts'
 import { FOG_VIEW_SLOT, FOG_VIEW_SLOTS } from './fog/viewSlots.ts'
 import type { V3 } from './fogVolumeRun.fixture.ts'
 import { fogRun } from './fogShaderRun.fixture.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** The colour the fog's cubemap gives a ray of `span` metres in direction `ray` (`fogInscattering`):
  *  a scene whose cubemap is turned by `turn` degrees, the cube a fake texture asked through
@@ -74,7 +75,7 @@ test('the cubemap’s turn: a positive angle carries what lies ahead round to th
  *  texel of the next face where the tap leaves its own. Valid where one other axis is off the face's. */
 function seamless(means: number[], d: number[]) {
   const abs = d.map(Math.abs)
-  const major = abs.indexOf(Math.max(...abs))
+  const major = abs.indexOf(maxOf(abs))
   const face = (axis: number) => axis * 2 + (d[axis] < 0 ? 1 : 0)
   let own = 1
   let across = 0

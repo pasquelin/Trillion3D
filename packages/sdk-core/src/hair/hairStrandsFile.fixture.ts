@@ -14,6 +14,7 @@ import {
 } from '../contracts/hairStrandsAbi.ts'
 import { alignUp } from '../../../math/src/scalar/integers.ts'
 import { toHalf } from '../../../math/src/float/half.ts'
+import { maxOf, minOf } from '../../../math/src/sequence/lists.ts'
 
 /** A group of strands as a test writes it: the points of each curve, in metres, flat `x, y, z`, and
  *  the optional attributes — a word for each curve's root coordinates, a word for each point's colour,
@@ -34,12 +35,8 @@ export function hairStrandsFixture(groups: readonly FixtureGroup[]): Uint8Array<
   const built = groups.map((group) => {
     const counts = group.curves.map((curve) => curve.length / 3)
     const all = group.curves.flat()
-    const low = [0, 1, 2].map((axis) =>
-      Math.fround(Math.min(...all.filter((_, at) => at % 3 === axis))),
-    )
-    const high = [0, 1, 2].map((axis) =>
-      Math.fround(Math.max(...all.filter((_, at) => at % 3 === axis))),
-    )
+    const low = [0, 1, 2].map((axis) => Math.fround(minOf(all.filter((_, at) => at % 3 === axis))))
+    const high = [0, 1, 2].map((axis) => Math.fround(maxOf(all.filter((_, at) => at % 3 === axis))))
     const centre = low.map((value, axis) => Math.fround((value + high[axis]!) * 0.5))
     const points = new DataView(new ArrayBuffer((all.length / 3) * 8))
     let point = 0

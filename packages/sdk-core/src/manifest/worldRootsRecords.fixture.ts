@@ -7,6 +7,7 @@ import { uint64Words } from '../../../math/src/scalar/uint64.fixture.ts'
 import type { ClusterGroup, CullingHierarchy } from '../contracts/geometry.ts'
 import { CHAIN_ACTOR, type WorldRoots, type WorldRootsCluster } from './worldRoots.ts'
 import { WORLD_ROOTS_VERSION } from '../contracts/writtenFormats.ts'
+import { appendAll } from '../../../math/src/sequence/lists.ts'
 
 /** A world-roots table stated plainly: its pages as a list. */
 export type WorldRootsSpec = Omit<WorldRoots, 'pages'> & {
@@ -45,7 +46,7 @@ function writer(magic: string) {
     /** `list` in the pool, its first word and its length in the record. */
     pooled(list: ArrayLike<number>) {
       r.word(pool.length, list.length)
-      pool.push(...Array.from(list))
+      appendAll(pool, Array.from(list))
     },
     /** `value`'s UTF-8 in the pool, four bytes a word, the last one's unused bytes zeros: its
      *  first word and its length in bytes in the record. */
@@ -54,7 +55,7 @@ function writer(magic: string) {
         words = new Uint8Array(Math.ceil(utf8.length / 4) * 4)
       words.set(utf8)
       r.word(pool.length, utf8.length)
-      pool.push(...new Uint32Array(words.buffer))
+      appendAll(pool, new Uint32Array(words.buffer))
     },
     end(header: (poolWords: number) => number[]) {
       parts.splice(1, 0, bytesOf(header(pool.length), false))

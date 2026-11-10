@@ -14,6 +14,7 @@ import { quantileOf } from '../../../packages/math/src/scalar/quantile.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { sceneView } from './cutScene.ts'
 import { writeHostStretches } from '../../../packages/sdk-browser/src/geometry/dag/hostStretches.fixture.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 interface Sweep {
   /** Scene sizes, in leaves: the pyramid holds about twice as many pages. */
@@ -107,7 +108,7 @@ async function measure(
       name,
       ms: Number((quantileOf(times[v], 0.5) as number).toFixed(4)),
       // The rounds' spread: a gap inside it is no gap.
-      spread: Number((Math.max(...times[v]) - Math.min(...times[v])).toFixed(4)),
+      spread: Number((maxOf(times[v]) - minOf(times[v])).toFixed(4)),
     })),
   }
 }

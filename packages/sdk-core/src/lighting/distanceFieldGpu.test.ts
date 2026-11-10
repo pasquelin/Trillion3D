@@ -15,6 +15,7 @@ import {
   DISTANCE_FIELD_KERNEL_ECHO_SHIFT,
   DISTANCE_FIELD_KERNEL_NONE,
 } from './distanceFieldKernel.ts'
+import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 const f = Math.fround
 const BRICK_VOXELS = DISTANCE_FIELD_BRICK ** 3
@@ -168,11 +169,15 @@ test('the scene words hold the tree, the triangles about the box centre, the ray
     }
   }
   const largest = Math.max(
-    ...Array.from({ length: slots * 12 }, (_, k) =>
-      k % 4 === 3 ? 0 : Math.abs(floats[trianglesAt + k]),
+    maxOf(
+      Array.from({ length: slots * 12 }, (_, k) =>
+        k % 4 === 3 ? 0 : Math.abs(floats[trianglesAt + k]),
+      ),
     ),
-    ...grid.mips.flatMap((mip) =>
-      volumeOf(mip).flatMap((corner) => corner.map((v, a) => Math.abs(f(v - origin[a])))),
+    maxOf(
+      grid.mips.flatMap((mip) =>
+        volumeOf(mip).flatMap((corner) => corner.map((v, a) => Math.abs(f(v - origin[a])))),
+      ),
     ),
   )
   assert.equal(

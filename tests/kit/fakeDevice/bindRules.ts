@@ -4,6 +4,7 @@ import type { BufferInfo } from './bufferRules.ts'
 import type { ViewInfo } from './textureRules.ts'
 
 import { checkStageLimits, limitOf } from './limitRules.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /**
  * The binding rules a device validates when a layout, a group or a pipeline layout is made, as the
@@ -160,7 +161,7 @@ export function checkPipelineShaders(descriptor: {
   for (const stage of [descriptor.vertex, descriptor.fragment, descriptor.compute]) {
     const code = stage?.module?.code
     if (typeof code !== 'string' || !stage?.entryPoint) continue
-    problems.push(...layoutProblems(code, groups, stage.entryPoint))
+    appendAll(problems, layoutProblems(code, groups, stage.entryPoint))
   }
   if (problems.length)
     throw new Error(`[Pipeline "${descriptor.label ?? ''}"]: ${problems.join('; ')}.`)

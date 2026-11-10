@@ -22,6 +22,7 @@ import {
 import { evaluateDagSelectionKernel } from '../../../packages/sdk-browser/src/geometry/dag/oracle/oracle.fixture.ts'
 import { runSelectionKernel } from './selectionKernel.ts'
 import { posedSelection } from './selectionCase.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 const VIEWPORT: [number, number] = [1280, 720]
 
@@ -109,8 +110,10 @@ test('the GPU cut agrees with its oracle and with itself unpruned while every po
     // The same word is the same priority, whatever it decodes to; two words apart, their floats.
     const worst = Math.max(
       0,
-      ...asked.map(([, word], k) =>
-        word === expected[k][1] ? 0 : Math.abs(priorityOf(word) / priorityOf(expected[k][1]) - 1),
+      maxOf(
+        asked.map(([, word], k) =>
+          word === expected[k][1] ? 0 : Math.abs(priorityOf(word) / priorityOf(expected[k][1]) - 1),
+        ),
       ),
     )
     assert.ok(worst < 1e-5, `${name}: a priority ${worst} off its oracle's, outside f32 rounding`)

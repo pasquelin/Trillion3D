@@ -17,6 +17,7 @@ import { pose } from '../../scene/host/prepared/nodes.ts'
 import { composeMatrix4 } from '../../../../math/src/matrix/matrix4Compose.ts'
 import { DRAW_DISTANCE_STRIDE, writeDrawDistanceAt } from '../dag/drawDistance.ts'
 import type { RootParent } from '../selection/types.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const scratch = new Object3D()
 
@@ -57,7 +58,10 @@ export function decodeCellFile(source: ArrayBuffer, url = 'a scene cell'): CellP
     writeDrawDistanceAt(drawDistances, at, node.drawDistance)
     farFields[at] = node.farField ? 1 : 0
     node.rootParents?.forEach((parent, primitive) => {
-      if (parent) rootParents.push(at, primitive, ...parent)
+      if (parent) {
+        rootParents.push(at, primitive)
+        appendAll(rootParents, parent)
+      }
     })
   })
   return {

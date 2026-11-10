@@ -20,7 +20,7 @@ const live = (context: FakeContext, sound: Sound) =>
 /** A world playing `sounds`, its context and the audio time they started at. */
 async function playing(...sounds: Sound[]) {
   const world = audioWorld()
-  world.add(...sounds)
+  for (const sound of sounds) world.add(sound)
   await world.settled()
   const context = await pageContext()
   return { world, context, start: context.currentTime }

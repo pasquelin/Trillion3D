@@ -16,6 +16,7 @@ import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { LIGHT_KIND, LIGHT_KIND_MARKER } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { FOG_PROGRAMS } from '../fog/programs.ts'
 import { INJECT_PROGRAM } from '../translucency/injectWgsl.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 type V = number[]
 type View = { a: V; b: V; c: V; d: V; window: number; slot: V }
@@ -152,7 +153,7 @@ test('a sampled ray aims at the part of the face the doors leave the point, and 
     hits.push(hit[0]!)
   }
   // Spread over the shown part, from near its left edge to near its right one: not the centre alone.
-  assert.ok(Math.min(...hits) < -0.4 && Math.max(...hits) > 0.1, `${hits}`)
+  assert.ok(minOf(hits) < -0.4 && maxOf(hits) > 0.1, `${hits}`)
   const [dx, dy] = trace.lightSampleTrace(0, [2, 0.1, 0], [0.5, 0.5])
   const toCentre = Math.hypot(2, 0.1)
   assert.ok(Math.abs(dx! + 2 / toCentre) < 1e-6 && Math.abs(dy! + 0.1 / toCentre) < 1e-6)

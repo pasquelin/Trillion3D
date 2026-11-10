@@ -34,8 +34,8 @@ test('a key held replays its bundle; one that moves records once more', () => {
   const stream = new RenderBundles(1),
     buffer = {} as GPUBuffer,
     into = pass()
-  const frame = (...offsets: number[]) => {
-    stream.keyed(LAYOUT).push(buffer, ...offsets)
+  const frame = (first: number, second: number) => {
+    stream.keyed(LAYOUT).push(buffer, first, second)
     stream.execute(into.pass, device, record)
   }
   frame(0, 16)

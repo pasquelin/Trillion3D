@@ -1,3 +1,4 @@
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 /**
  * THE BLOCK ALLOCATOR OF THE MESH FIELDS' SPACE: it hands out blocks of the brick atlas, a block being a
  * fixed number of bricks (`meshDistanceFieldBlockBricks`): the blocks given back last are handed out
@@ -21,7 +22,7 @@ export function createBlockAllocator() {
     },
     /** Gives the blocks back. */
     release(given: readonly number[]) {
-      free.push(...given)
+      appendAll(free, given)
     },
     /** The blocks the atlas has had to hold at once. */
     get size() {

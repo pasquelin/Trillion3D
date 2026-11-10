@@ -5,6 +5,7 @@ import { skyLightColor } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { readSurfaceCacheSetting } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
 import { heldSkyLight } from '../render/skyLightHeld.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The factor a colour must grow or shrink by to be a big change of the lighting. */
 const BIG_CHANGE = 4
@@ -18,7 +19,7 @@ function sunColourOf(store: Pick<SceneLightStore, 'ids' | 'light'>) {
     const light = store.light(id)
     if (light?.kind !== 'directional' || contactShadowOfLight(light).indirectLightingIntensity <= 0)
       continue
-    return Math.max(...lightColour(light)) * intensityOf(light)
+    return maxOf(lightColour(light)) * intensityOf(light)
   }
   return 0
 }
@@ -39,7 +40,7 @@ export function followGlobalLighting(rt: WebgpuPagesRuntime, probes: { discard()
   const { bounce, lights } = rt
   const part = heldSkyLight(rt)
   const sun = sunColourOf(lights.store)
-  const sky = part ? Math.max(...skyLightColor(part, true)) : 0
+  const sky = part ? maxOf(skyLightColor(part, true)) : 0
   const changed = changedGreatly(bounce.sunColour, sun) || changedGreatly(bounce.skyColour, sky)
   bounce.sunColour = sun
   bounce.skyColour = sky

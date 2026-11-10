@@ -58,6 +58,7 @@ import {
   probeLitFinishLayout,
   probeLitSceneLayout,
 } from './screen/hitLitKernels.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const LIGHTS: LightAtlasFormat[] = ['r32uint', 'rg11b10ufloat', 'rgba16float', 'rgba32float']
 /** A set of graph masks the any-hit test evaluates: its text reaches the material table and the graph frame beside the trace's bindings. */
@@ -102,14 +103,18 @@ test('the reflections’ passes over the list of the hits to light bind what the
       NO_SCENE_MASKS,
       'finish',
     )
-    problems.push(
-      ...problemsOf(
+    appendAll(
+      problems,
+      problemsOf(
         `litDirect ${light}`,
         direct,
         [hardwareLitLayout(device), reflectionHitLayout(device), hardwareMaskedTraceLayout(device)],
         'litDirect',
       ),
-      ...problemsOf(
+    )
+    appendAll(
+      problems,
+      problemsOf(
         `litFinish ${light}`,
         finish,
         [
@@ -137,8 +142,9 @@ test('the screen probes’ passes bind what their text declares, with and withou
   ]
   for (const light of LIGHTS)
     for (const fog of [false, true])
-      problems.push(
-        ...problemsOf(
+      appendAll(
+        problems,
+        problemsOf(
           `spLitFinish ${light} fog ${fog}`,
           probeLitFinishProgram(8, [4, 4], fog, light),
           [
@@ -159,8 +165,9 @@ test('the radiance cache’s passes bind what their text declares, for every for
     ]),
   ]
   for (const light of LIGHTS)
-    problems.push(
-      ...problemsOf(`cacheLitFinish ${light}`, cacheLitFinishProgram(light), [
+    appendAll(
+      problems,
+      problemsOf(`cacheLitFinish ${light}`, cacheLitFinishProgram(light), [
         cacheLitFinishLayout(device, light),
       ]),
     )
@@ -174,8 +181,9 @@ test('the passes that mark the hits bind what their text declares, for every for
   for (const programs of SETS)
     for (const light of LIGHTS) {
       const [own, scene] = cacheTracedLayouts(light, true)
-      problems.push(
-        ...problemsOf(
+      appendAll(
+        problems,
+        problemsOf(
           `cache marking ${light} masks ${programs.length}`,
           cacheTracedProgramOf(light, programs, true),
           [layout(own), layout(scene)],
@@ -183,8 +191,9 @@ test('the passes that mark the hits bind what their text declares, for every for
         ),
       )
       for (const fog of [false, true])
-        problems.push(
-          ...problemsOf(
+        appendAll(
+          problems,
+          problemsOf(
             `screen marking ${light} fog ${fog} masks ${programs.length}`,
             traceTracedShader(8, [4, 4], fog, light, programs, true),
             [

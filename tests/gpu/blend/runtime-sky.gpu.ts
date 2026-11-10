@@ -12,6 +12,7 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import { GREEN, MAGENTA, type runAfterLamp } from './runtimeSkyPage.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 type Image = { body: Uint8Array; w: number; h: number }
 type Images = Record<'plain' | 'rewritten' | 'moduleMagenta' | 'moduleGreen', Image>
@@ -107,7 +108,7 @@ test('a dome and a real-time sky light, on the default passes, hold, the floor l
   // A sky light rigs the probes as a lamp does: the sky reaches a floor under a roof through them, whatever lit it before.
   assert.ok(roofed[1]! < 0.75 * alone[1]!, `the roof hides the sky: ${roofed}, ${alone}`)
   assert.ok(near(roofedAfterSun, roofed, 6), `as after a sun: ${roofedAfterSun}, ${roofed}`)
-  assert.ok(Math.max(...allGone) <= 1, `no light, no floor: ${allGone}`)
+  assert.ok(maxOf(allGone) <= 1, `no light, no floor: ${allGone}`)
   // The sky light's own changes reach the probes: its intensity, under the four times that discards them, its going, a
   // cube that lands after they began, another given, and a captured scene.
   assert.ok(near(dimmedLater, dimmedAtOnce, 2), `dimmed: ${dimmedLater}, ${dimmedAtOnce}`)
@@ -116,7 +117,7 @@ test('a dome and a real-time sky light, on the default passes, hold, the floor l
     near(dimmedByQuality, dimmedAtOnce, 2),
     `by quality: ${dimmedByQuality}, ${dimmedAtOnce}`,
   )
-  assert.ok(Math.max(...roofGone) <= 1, `gone, it lights nothing: ${roofGone}`)
+  assert.ok(maxOf(roofGone) <= 1, `gone, it lights nothing: ${roofGone}`)
   throughProbes(roofedGiven, given, 'a given cube')
   assert.ok(near(givenAgain, givenAtOnce, 4), `another cube: ${givenAgain}, ${givenAtOnce}`)
   assert.ok(captured[1]! > 40 && captured[1]! > captured[2]!, `of the green dome: ${captured}`)

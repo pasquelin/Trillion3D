@@ -17,6 +17,7 @@ import { outsideDrawDistances } from '../drawDistanceOracle.fixture.ts'
 import { REQUEST_CATEGORY, REQUEST_PRIORITY_MAX, REQUEST_PRIORITY_MIN } from '../request/request.ts'
 import { f32Bits } from '../../../../../math/src/float/bits.ts'
 import { clamp } from '../../../../../math/src/scalar/reals.ts'
+import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** The reach of error word `word` of node `n` read by placement `w`, in pixels, at its LOD ball's
  *  smallest edge scale (`edge` 0) or its largest (1): the replacement ceiling the descent compares
@@ -192,7 +193,7 @@ export function outsideRootDrawDistance(
           Math.abs(world[4 + i]) * half[1] +
           Math.abs(world[8 + i]) * half[2],
       )
-    radius = Math.min(Math.hypot(...half) * Math.sqrt(Math.max(...rows)), Math.hypot(...extent))
+    radius = Math.min(Math.hypot(...half) * Math.sqrt(maxOf(rows)), Math.hypot(...extent))
   }
   return outsideDrawDistances(Math.hypot(...away), radius, distance.min, distance.max, scale)
 }
@@ -248,8 +249,8 @@ export function outsideGroupDrawDistance(
     slack = Math.hypot(...[0, 1, 2].map((a) => high[a] - low[a]))
   const away = Math.hypot(...centre)
   return (
-    outsideDrawDistances(away, slack, 0, far, Math.max(...scales)) ||
-    outsideDrawDistances(away, slack, near, 0, Math.min(...scales))
+    outsideDrawDistances(away, slack, 0, far, maxOf(scales)) ||
+    outsideDrawDistances(away, slack, near, 0, minOf(scales))
   )
 }
 
@@ -267,7 +268,7 @@ export type DrawDistances = { near: number; far: number }
 export function fitDrawDistances(members: readonly DrawDistances[]): DrawDistances {
   if (!members.length || members.some((member) => !(member.far > 0))) return { near: 0, far: 0 }
   return {
-    near: Math.min(...members.map((member) => member.near)),
-    far: Math.max(...members.map((member) => member.far)),
+    near: minOf(members.map((member) => member.near)),
+    far: maxOf(members.map((member) => member.far)),
   }
 }

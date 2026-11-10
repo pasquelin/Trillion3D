@@ -5,6 +5,7 @@ import { aoOcclusionShader, aoShapeOf } from './occlusionWgsl.ts'
 import { quadBlur } from './reference.fixture.ts'
 import { runChain } from './chain.fixture.ts'
 import { createScene, HEIGHT, sceneScope, settingsOf, uniformOf, WIDTH } from './scene.fixture.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 // The screen-space ambient occlusion (`./`): its tables, its plan and its uniform, then its shaders run in JavaScript over
 // a synthetic view (`scene.fixture.ts`) and set against the search written apart (`reference.fixture.ts`).
@@ -33,11 +34,11 @@ test('a flat wall, a box’s face and the open sky are unoccluded; a concave cor
   )
   // A floor seen at a grazing angle is lightly marked, by the depth pyramid's blocks of two pixels, never as a crease.
   const floor = values(searchOf({ floor: 1.5 }).at, every)
-  assert.ok(Math.min(...floor) > 0.8, `a grazing floor: ${Math.min(...floor)}`)
+  assert.ok(minOf(floor) > 0.8, `a grazing floor: ${minOf(floor)}`)
   const corner = searchOf({ floor: 1.5, wall: 6 }).at
   // The crease sits near row 26 of 36: the wall just above it and the floor just under it are occluded, the far wall is not.
   const near = values(corner, [23, 24, 25, 26, 27, 28])
-  assert.ok(Math.min(...near) < 0.7, `the crease: ${Math.min(...near)}`)
+  assert.ok(minOf(near) < 0.7, `the crease: ${minOf(near)}`)
   assert.ok(near.every((v) => v <= 1 && v > 0.5))
   assert.ok(
     values(corner, [0, 1, 2, 3, 4, 5]).every((v) => v === 1),
@@ -128,7 +129,7 @@ test('a pixel past the fade’s end leaves the occlusion at one, and the intensi
   )
   const half = runChain(geometry, { ambientOcclusionLevels: 1, ambientOcclusionIntensity: 0.25 })
   const full = runChain(geometry, { ambientOcclusionLevels: 1, ambientOcclusionIntensity: 1 })
-  const crease = (chain: typeof half) => Math.min(...chain.wgsl.flat())
+  const crease = (chain: typeof half) => minOf(chain.wgsl.flat())
   // 1 - (1 - raised) · intensity: a quarter of the darkening is a quarter of the whole's.
   assert.ok(Math.abs(1 - crease(half) - (1 - crease(full)) / 4) < 1e-6)
 })

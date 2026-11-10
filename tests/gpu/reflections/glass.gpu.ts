@@ -15,6 +15,7 @@ import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import type { GlassKind, GlassReading } from './glassPage.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
+import { minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The Pearson correlation of two series, and the mean magnitude of the first. */
 function correlate(x: number[], y: number[]) {
@@ -127,7 +128,7 @@ function checkGlass(result: Partial<GlassReading> & { error?: string; errors?: s
     }
     return explained(shown, behind, met)
   })
-  const alone = Math.min(...channels)
+  const alone = minOf(channels)
   console.log(
     JSON.stringify({
       pane: [seesPane.length, pane],

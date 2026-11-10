@@ -26,7 +26,7 @@ async function scene(count: number, occlusion: boolean) {
     if (k < count) cart.add(object.sound(seconds(10), { loop: true, attenuation: { occlusion } }))
     carts.push(cart)
   }
-  world.add(...carts)
+  for (const cart of carts) world.add(cart)
   await world.settled()
   world.frame()
   return { world, carts, step: 0 }

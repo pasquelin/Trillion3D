@@ -44,7 +44,8 @@ function placedScene(links: readonly RowLink[]) {
   const surface = G.basicSurface({ color: 0xff0000, side: G.DOUBLE_SIDE })
   const [ground, ...leaves] = geometries.map((geometry) => G.mesh(geometry, surface))
   const source = new Group()
-  source.add(ground, ...leaves)
+  source.add(ground)
+  for (const leaf of leaves) source.add(leaf)
   const structure = { version: 1, roots: [0], groups: [] }
   const primitive = (mesh: number, rank: number, url: string) => ({
     mesh,

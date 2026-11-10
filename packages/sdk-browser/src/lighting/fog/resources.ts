@@ -23,6 +23,7 @@ import { hasFloat32Filterable } from '../../gpu/core/float32Filterable.ts'
 import type { VoxelGraphSet } from './voxelGraph.ts'
 import { FOG_VOLUME_FORMAT } from './read.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
+import { spliceAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The scatters made at the first ask, the plain `scatter` serving in place of them until then. */
 export type LazyProgram = 'scatterSky' | 'scatterSampled' | 'scatterSkySampled'
@@ -149,7 +150,7 @@ function createFogPrograms(device: GPUDevice, failed: (error: unknown) => void, 
   const graphs: { key: string; program: FogProgram }[] = []
   const graphVoxelize = (set: VoxelGraphSet) => {
     const at = graphs.findIndex(({ key }) => key === set.key)
-    if (at > 0) graphs.unshift(...graphs.splice(at, 1))
+    if (at > 0) spliceAll(graphs, 0, 0, graphs.splice(at, 1))
     if (at >= 0) return graphs[0]!.program
     const label = 'Trillion3D fog voxelize graphs'
     const module = device.createShaderModule({ label, code: fogGraphProgram(set) })

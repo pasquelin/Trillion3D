@@ -1,3 +1,4 @@
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 /**
  * THE DISPATCHES OF A SCREEN-SPACE SHADOW MARCHED FROM A LIGHT'S PLACE ON THE SCREEN (`bendWgsl.ts`): the kernel marches a
  * wavefront of `BEND_WAVE` pixels along the line from each pixel toward the light, so its groups are laid in the four quadrants about
@@ -120,7 +121,7 @@ export function bendDispatchList(
   // The rectangle relative to the light, y up: left, bottom, right, top.
   const b = [min[0] - at[0], -(max[1] - at[1]), max[0] - at[0], -(min[1] - at[1])]
   const list: BendDispatch[] = []
-  for (let q = 0; q < 4; q++) list.push(...quadrantDispatches(q, b, wave))
+  for (let q = 0; q < 4; q++) appendAll(list, quadrantDispatches(q, b, wave))
   for (const d of list) {
     d.offset[0] *= wave
     d.offset[1] *= wave

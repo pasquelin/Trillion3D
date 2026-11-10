@@ -9,6 +9,7 @@ import { nearRelative } from '../../../../math/src/float/near.fixture.ts'
 import { dotVector3 } from '../../../../math/src/vector/vector.ts'
 import { subtract } from '../../../../math/src/vector/vectorTuple.ts'
 import { run, take, type V } from './libraryGeometry.fixture.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 test('the slab entry is where the slab cut starts, from 0 on, or past the limit on a miss', () => {
   const g = lcgRandom(5)
@@ -59,7 +60,7 @@ test('the ray meets the triangle where the ray meets its plane inside its corner
     const inside = sides.every((s) => s >= 0) || sides.every((s) => s <= 0)
     const want = inside && t > 1e-4 && t < limit ? t : limit
     // A ray grazing an edge may fall either side of it in rounding: those are left out.
-    if (Math.min(...sides.map(Math.abs)) < 1e-9) continue
+    if (minOf(sides.map(Math.abs)) < 1e-9) continue
     nearRelative(got, want, `ray ${i}`)
     hits += Number(want < limit)
   }

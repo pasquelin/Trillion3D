@@ -7,12 +7,13 @@ import { tileRegion } from '../virtual/write.ts'
 import { writeTileFromBlocks } from '../virtual/writeBlocks.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** `rows` block rows of `blocks` blocks from `data`, `stride` bytes apart from `offset`. */
 function rowsOf(data: Uint8Array, offset: number, stride: number, rows: number, blocks: number) {
   const out: number[] = []
   for (let row = 0; row < rows; row++)
-    out.push(...data.subarray(offset + row * stride, offset + row * stride + blocks * 16))
+    appendAll(out, data.subarray(offset + row * stride, offset + row * stride + blocks * 16))
   return out
 }
 

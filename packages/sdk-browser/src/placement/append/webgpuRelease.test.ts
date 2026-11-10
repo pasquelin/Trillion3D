@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { primitive, session } from './appendSession.fixture.ts'
 import { releaseWebgpuPlacements } from './webgpuRelease.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 test("a source let go takes its pages out of the cover, the catalogue and the host's bytes", async () => {
   const world = await session(1)
@@ -14,7 +15,7 @@ test("a source let go takes its pages out of the cover, the catalogue and the ho
     const { setup } = rt
     const forgotten: string[] = []
     rt.context.readPage = async () => new Uint32Array([0, 1, 2])
-    rt.context.forgetPages = (urls) => void forgotten.push(...urls)
+    rt.context.forgetPages = (urls) => void appendAll(forgotten, urls)
     assert.equal((await world.join(1, primitive(8, 'fresh'))).refused, undefined)
     const joined = rt.layout.selectionRoots.at(-1)!,
       [opened] = rt.layout.selectionRoots
@@ -66,7 +67,7 @@ test('a source the session opened with lets its pages go the same way', async ()
     const { rt } = world
     const { setup } = rt
     const forgotten: string[] = []
-    rt.context.forgetPages = (urls) => void forgotten.push(...urls)
+    rt.context.forgetPages = (urls) => void appendAll(forgotten, urls)
     const [opened] = rt.layout.selectionRoots
     const [page] = opened.pages
     assert.equal(setup.bootstrapKey[setup.tracking.keyOf(page)], 1, 'covered from the open')

@@ -16,6 +16,7 @@ import { luminance } from '../../../packages/math/src/color/luminance.fixture.ts
 import { runOnDawn } from '../../kit/device/onDawn.ts'
 import { settle } from '../world/proofWorld.ts'
 import { FACING, openFacingWorld, region } from '../frame/facingWorld.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The settled image of the golden `name`, and whether it was held. */
 async function settledImage(name: string) {
@@ -51,18 +52,13 @@ async function readings() {
  *  within a few levels — what light the view direction changes across it —; a pixel of another
  *  layer jumps by the gap between the two colours, tens of levels. */
 const spread = (pixels: number[][]) =>
-  Math.max(
-    ...[0, 1, 2].map(
-      (c) => Math.max(...pixels.map((p) => p[c])) - Math.min(...pixels.map((p) => p[c])),
-    ),
-  )
+  maxOf([0, 1, 2].map((c) => maxOf(pixels.map((p) => p[c])) - minOf(pixels.map((p) => p[c]))))
 
 test('coplanar layers draw the top one alone, and a blended glass over its base', async () => {
   const errors: string[] = []
   const read = await runOnDawn(readings, null, errors)
-  const darkest = (pixels: number[][]) => Math.min(...pixels.map(([r, g, b]) => luminance(r, g, b)))
-  const lightest = (pixels: number[][]) =>
-    Math.max(...pixels.map(([r, g, b]) => luminance(r, g, b)))
+  const darkest = (pixels: number[][]) => minOf(pixels.map(([r, g, b]) => luminance(r, g, b)))
+  const lightest = (pixels: number[][]) => maxOf(pixels.map(([r, g, b]) => luminance(r, g, b)))
   console.log(
     JSON.stringify({
       held: read.held,

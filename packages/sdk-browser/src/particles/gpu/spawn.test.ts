@@ -8,6 +8,7 @@ import {
   type ParticleEmitterSpec,
 } from '../../../../sdk-core/src/fluids/emitter.ts'
 import { stepRun, type RunParticle } from './stepRun.fixture.ts'
+import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 const COUNT = 400
 
@@ -157,7 +158,7 @@ test('a newborn’s life, size, aspect, turn, spin and colour are drawn from the
     // Between the two colours: red falls as blue rises, the opacity with them.
     assert.ok(near(color[0] + color[2], 1) && near(color[3], 1 - 0.5 * color[2]) && color[1] === 0)
   }
-  const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
+  const spread = (values: number[]) => maxOf(values) - minOf(values)
   // Each draw spread over most of its range: the half width's 0.2, the turn's 1, the spin's 2.
   for (const [word, width] of [
     [0, 0.2],

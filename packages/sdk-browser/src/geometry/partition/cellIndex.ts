@@ -15,6 +15,7 @@ import type { StreamPage } from '../streaming/types.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import type { CellBoxes, Declared } from './boxes.ts'
 import { boxDistance } from './reach.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** A page of the index: its file, its boxes, and once opened the pages it lists or its cells. */
 export type IndexPage = Declared & {
@@ -102,7 +103,7 @@ const named = (s: Index, roots = true) => {
   for (let page = walk.pop(); page; page = walk.pop()) {
     if (!tops?.has(page)) out.push(page.slot)
     if (!page.body) continue
-    if ('pages' in page.body) walk.push(...page.body.pages)
+    if ('pages' in page.body) appendAll(walk, page.body.pages)
     else for (const cell of page.body.cells) out.push(fileOf(s, cell))
   }
   return out
@@ -159,7 +160,7 @@ const walkNear = (s: Index, ...[eye, radius, keep, held, visit, unread]: NearArg
     if (away > radius) {
       if (away > keep && idle(page, held)) close(s, page)
     } else if (!page.body) unread(page, away)
-    else if ('pages' in page.body) open.push(...page.body.pages)
+    else if ('pages' in page.body) appendAll(open, page.body.pages)
     else
       for (const cell of page.body.cells) {
         tested.cells++

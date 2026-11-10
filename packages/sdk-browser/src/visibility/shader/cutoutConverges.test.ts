@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { TAA_SAMPLES, taaJitter } from '../../post/taa/jitter.ts'
 import { taaWindow } from '../../post/taa/filterWeights.fixture.ts'
 import { clamp, saturate } from '../../../../math/src/scalar/reals.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** Still images accumulated: six whole jitter cycles. */
 const STILL_IMAGES = 6 * TAA_SAMPLES
@@ -112,7 +113,7 @@ test('the hard cut, accumulated on a still camera, converges to the coverage of 
     const crossed = [...want.keys()].filter((i) => want[i]! > 1e-3 && want[i]! < 1 - 1e-3)
     assert.ok(crossed.length > 0, `${name}: the silhouette crosses no pixel`)
     const errors = crossed.map((i) => Math.abs(got[i]! - want[i]!))
-    const worst = Math.max(...errors),
+    const worst = maxOf(errors),
       mean = errors.reduce((a, b) => a + b, 0) / errors.length
     // Eleven jitter positions (the prime cycle): a pixel lands within a fifth of its coverage,
     // on average about a twentieth.

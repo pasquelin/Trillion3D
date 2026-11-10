@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { WRITE_CAP, coalesceRanges, writeRule, type RangeRule } from './ranges.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The rule spelled out: steps up to `gap` joined, past `cap` runs the narrowest joined first. */
 function reference(sorted: Int32Array, gap: number, cap: number) {
@@ -33,7 +34,10 @@ function indices(next: () => number, count: number, spread: number) {
 const run = (count: number, step: number, from = 0) =>
   Int32Array.from({ length: count }, (_, i) => from + i * step)
 const edges = [run(0, 1), run(1, 1), run(1, 1, 2 ** 31 - 1), run(500, 3)]
-edges.push(...[WRITE_CAP, WRITE_CAP + 1].map((n) => run(n, 1000)))
+appendAll(
+  edges,
+  [WRITE_CAP, WRITE_CAP + 1].map((n) => run(n, 1000)),
+)
 edges.push(Int32Array.from({ length: 200 }, (_, i) => i * 100 + (i % 3) * 17))
 
 test('the write rule joins as its reference, for words and for wider records', () => {

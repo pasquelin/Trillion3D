@@ -41,6 +41,7 @@ import {
 } from './list.ts'
 import { cameraAxes, rectSymbol, sphereSymbol, spotSymbol } from './symbols.ts'
 import { lerp } from '../../../../../../math/src/scalar/reals.ts'
+import { maxOf } from '../../../../../../math/src/sequence/lists.ts'
 
 /** `GPUShaderStage.FRAGMENT`, written in the clear. */
 const FRAGMENT = 2
@@ -187,7 +188,7 @@ function lightColor(light: ComplexityLight, selected: boolean, own: boolean) {
       faded(NOT_SEEN[1], SEEN[1]),
       faded(NOT_SEEN[2], SEEN[2]),
     )
-  const peak = Math.max(...light.color, 1e-8)
+  const peak = Math.max(maxOf(light.color), 1e-8)
   const [r, g, b] = light.color.map((c) => c / peak) as [number, number, number]
   return debugColor(faded(r * 0.5, r), faded(g * 0.5, g), faded(b * 0.5, b))
 }

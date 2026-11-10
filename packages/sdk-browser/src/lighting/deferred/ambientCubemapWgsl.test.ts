@@ -11,6 +11,7 @@ import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { lerp } from '../../../../math/src/scalar/reals.ts'
 import { unit } from '../../../../math/src/vector/vectorTuple.ts'
 import { ambientCubemapWgsl } from './ambientCubemapWgsl.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type V3 = [number, number, number]
 type Sample = { dir: number[]; mip: number }
@@ -43,7 +44,7 @@ const samples: Sample[] = []
 /** The host's lighting the program lists, as stubs the weights of which the test knows. */
 const f0Of = (rgb: number[], metal: number) => rgb.map((x) => 0.04 + x * metal)
 const pair = (rough: number, NoV: number) => [0.9 - 0.4 * rough, 0.05 + 0.2 * NoV * (1 - rough)]
-const slab = (f0: number[]) => Math.min(Math.max(50 * Math.max(...f0), 0), 1)
+const slab = (f0: number[]) => Math.min(Math.max(50 * maxOf(f0), 0), 1)
 const coat = { coat: 0.6, coatRough: 0.3, coatN: unit([0.2, 0.1, 1]) as V3 }
 let coated = false
 /** What the host's \`coatLayerKeep\` answers while a coated pixel is lit: one minus the coat's weight times its own lobe's energy. */

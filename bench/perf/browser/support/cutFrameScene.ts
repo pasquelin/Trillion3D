@@ -11,6 +11,7 @@ import {
   clusterSphere,
 } from '../../../../packages/sdk-browser/src/session/engine/pagesEngine.fixture.ts'
 import type { ClusterManifest } from '../../../../packages/sdk-core/src/contracts/geometry.ts'
+import { appendAll } from '../../../../packages/math/src/sequence/lists.ts'
 
 const CELL = 4,
   BLOCK = 4,
@@ -39,7 +40,7 @@ export function cutFrameScene(side: number) {
       sphere: clusterSphere(page),
       ...extra,
     } as Page)
-    if (exact) all.push(...corners)
+    if (exact) appendAll(all, corners)
     return id
   }
   const blocks = side / BLOCK,

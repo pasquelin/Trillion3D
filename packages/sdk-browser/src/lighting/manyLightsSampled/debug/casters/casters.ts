@@ -42,6 +42,7 @@ import {
   castersHairEntries,
   castersHairWgsl,
 } from './castersHairWgsl.ts'
+import { appendAll } from '../../../../../../math/src/sequence/lists.ts'
 
 /** The longest a ray goes, in metres. */
 const REACH = 10485.76
@@ -206,17 +207,9 @@ export function encodeCasters(
   const { next } = state.identity
   const { nodes, frames, worlds, tree } = rays.views
   next.length = 0
-  next.push(
-    kit.layout,
-    state.params,
-    state.hits.view,
-    deferred.uniform,
-    ...tone.resources.slice(1),
-    nodes,
-    frames,
-    worlds,
-    tree,
-  )
+  next.push(kit.layout, state.params, state.hits.view, deferred.uniform)
+  appendAll(next, tone.resources.slice(1))
+  next.push(nodes, frames, worlds, tree)
   if (state.identity.moved())
     state.group = device.createBindGroup({
       label: 'Trillion3D sampled casters',

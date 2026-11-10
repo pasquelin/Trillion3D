@@ -26,6 +26,7 @@ import { wgslComputeLayout } from './wgslBindings.fixture.ts'
 import { storageBufferCount, withinDefaults } from './stageLimits.fixture.ts'
 import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 import { SURFACE_CACHE_SHADERS as S } from './engineShaders.surfaceCache.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 const RESAMPLE_WGSL = resampleProgramOf(false, WORD_LIGHT_FORMAT)
 const RESAMPLE_COMPRESSED_WGSL = resampleProgramOf(true, WORD_LIGHT_FORMAT)
 const RESAMPLE_LIGHTING_WGSL = resampleLightingProgramOf(false, WORD_LIGHT_FORMAT)
@@ -70,7 +71,7 @@ test("the suns' shadow through the meshes' fields fits the storage buffers a dev
   for (const layout of layouts)
     assert.ok((storageBufferCount(layout) ?? 0) <= MESH_SUN_STORAGE_BUFFERS)
   assert.equal(
-    Math.max(...layouts.map((layout) => storageBufferCount(layout) ?? 0)),
+    maxOf(layouts.map((layout) => storageBufferCount(layout) ?? 0)),
     MESH_SUN_STORAGE_BUFFERS,
   )
 })

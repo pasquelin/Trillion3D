@@ -28,6 +28,7 @@ import {
 } from '../drawDistance.ts'
 import { drawSphereRadius, outsideDrawDistances } from '../drawDistanceOracle.fixture.ts'
 import { fitDrawDistances, outsideGroupDrawDistance } from '../oracle/nodeVerdict.fixture.ts'
+import { maxOf, minOf } from '../../../../../math/src/sequence/lists.ts'
 
 const OWN = DRAW_DISTANCE_MARK,
   INSTANCE = DRAW_DISTANCE_MARK | DRAW_INSTANCE_MARK
@@ -84,7 +85,7 @@ test('the radius the cut and the rays take equals the reference’s on poses str
     assert.ok(Math.abs(shipped - reference) <= 1e-4 * reference, `kernel ${n}`)
     // The hold is not idle: the unheld sphere is often the larger.
     const unheld =
-      Math.hypot(...half) * Math.max(...[0, 1, 2].map((r) => Math.hypot(m[r], m[4 + r], m[8 + r])))
+      Math.hypot(...half) * maxOf([0, 1, 2].map((r) => Math.hypot(m[r], m[4 + r], m[8 + r])))
     if (unheld > reference * 1.01) held++
   }
   assert.ok(held > 300, `${held} of 2000 held to the box`)
@@ -107,8 +108,8 @@ test('a group is out only where no placement can be drawn, whatever the stretch 
   for (let n = 0; n < 4000; n++) {
     const group = members(next),
       scales = [next() < 0.5 ? 1 : next() * 3, next() < 0.5 ? 1 : next() * 3] as const
-    const low = [0, 1, 2].map((a) => Math.min(...group.map((m) => m.carried.low[a]))),
-      high = [0, 1, 2].map((a) => Math.max(...group.map((m) => m.carried.high[a])))
+    const low = [0, 1, 2].map((a) => minOf(group.map((m) => m.carried.low[a]))),
+      high = [0, 1, 2].map((a) => maxOf(group.map((m) => m.carried.high[a])))
     const fit = fitDrawDistances(group)
     if (!outsideGroupDrawDistance(fit.near, fit.far, low, high, scales)) {
       kept++

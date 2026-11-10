@@ -7,6 +7,7 @@ import { preparedComputePipeline } from '../deferred/fullscreen.ts'
 import { HV_SHADOW_BYTES, type HeterogeneousShadowMap } from './beerShadowMapGpu.ts'
 import { PACK_WGSL } from './beerShadowMapPackWgsl.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The words a block of a map takes, the header of the shadow struct included. */
 const blockWords = (map: HeterogeneousShadowMap, precision: number) =>
@@ -54,7 +55,7 @@ export function encodePack(c: {
   const { device, encoder, packed, maps, precision } = c
   const pipeline = c.resources.pipeline.get()
   if (!pipeline) return
-  const ranks = Math.max(...maps.map((m) => m.slice)) + 1
+  const ranks = maxOf(maps.map((m) => m.slice)) + 1
   const header = new Uint32Array(1 + ranks)
   header[0] = ranks
   let at = 1 + ranks
@@ -96,6 +97,6 @@ export function encodePack(c: {
 /** The words the packed buffer of `maps` takes: the header and the blocks. */
 export const packedWordsOf = (maps: readonly HeterogeneousShadowMap[], precision: number) =>
   1 +
-  Math.max(...maps.map((m) => m.slice)) +
+  maxOf(maps.map((m) => m.slice)) +
   1 +
   maps.reduce((sum, m) => sum + blockWords(m, precision), 0)

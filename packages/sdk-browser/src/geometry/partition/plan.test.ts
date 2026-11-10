@@ -44,7 +44,7 @@ function planBoxes(
   const plan = createCellPlan(index, source)
   const { leave, waiting } = plan.plan(eye, partition.hlod.grids, placed)
   const slots = createLoadSlots(streaming, partition.scheme)
-  waiting.push(...extra)
+  for (const page of extra) waiting.push(page)
   slots.admit(waiting, false)
   const grids = partition.hlod.grids
   return { leave: [...leave], visible: [...plan.files(slots, placed)], plan, slots, grids, placed }

@@ -6,6 +6,7 @@ import {
   SORTED_HEAD,
 } from '../../../packages/sdk-browser/src/particles/gpu/depthSortWgsl.ts'
 import { PARTICLE_FLOATS } from '../../../packages/sdk-core/src/fluids/particles.ts'
+import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** Words of a pool's state before its particles (`PARTICLE_STATE_HEAD`): its window's. */
 const WINDOW_WORDS = 8
@@ -57,7 +58,7 @@ export function fakeParticleSort(
   for (let j = 0; j < instances; j++) if (program.sortAlive(j)) keys.push(program.sortKey(j))
   // The range in the words `sortRange` folds it into: the bits of a key are ordered as it is.
   const bits = new Uint32Array(
-    Float32Array.from(keys.length ? [Math.min(...keys), Math.max(...keys)] : [Infinity, 0]).buffer,
+    Float32Array.from(keys.length ? [minOf(keys), maxOf(keys)] : [Infinity, 0]).buffer,
   )
   ;[sorted[4], sorted[5]] = [bits[0], bits[1]]
   const { queue, total } = sortPool(instances, program.poolSlotRank, sortStep.capacity)

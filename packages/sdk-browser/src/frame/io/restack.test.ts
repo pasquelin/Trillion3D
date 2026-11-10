@@ -6,6 +6,7 @@ import { siblingRef, siblingWord } from '../../materials/virtual/page/pageTable.
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { TileTexture } from '../../materials/virtual/tileTexture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 const texture = () =>
   ({
@@ -30,7 +31,7 @@ test('the maps of a material in the atlases are listed to each other, by the bia
       textures: {
         color: { textures: [sized(1), sized(2048)] },
         data: { textures: [sized(1), sized(1024)] },
-        stack: (joins: unknown[]) => calls.push(...joins),
+        stack: (joins: unknown[]) => appendAll(calls, joins),
       },
     },
   } as unknown as WebgpuPagesRuntime
@@ -85,7 +86,7 @@ test('a map that took another slot lists its stacks again, on each surface that 
       textures: {
         color: { textures: [sized(1), sized(512), sized(512)] },
         data: { textures: [sized(1), sized(512), sized(512)] },
-        stack: (joins: { slot: number; kind: string }[]) => joined.push(...joins),
+        stack: (joins: { slot: number; kind: string }[]) => appendAll(joined, joins),
       },
     },
   } as unknown as WebgpuPagesRuntime

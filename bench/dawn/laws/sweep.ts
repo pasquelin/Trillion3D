@@ -18,6 +18,7 @@ import { cookPoint } from './cook.ts'
 import { lawTable, pointRow, type PointRow } from './lawTable.ts'
 import { lawOf, type Law } from './points.ts'
 import { readJson } from '../../../scripts/git/repository-files.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 const here = (file: string) => new URL(file, import.meta.url).pathname
 
@@ -53,7 +54,9 @@ async function measure(law: Law) {
   for (const point of law.points) {
     console.error(`law ${law.name}: ${law.x} = ${point.x}`)
     const args = [here('../run.ts'), here('./world.html'), '--scenario', here('./sway.json')]
-    args.push('--repeat', values.repeat, ...point.args, ...extra)
+    args.push('--repeat', values.repeat)
+    appendAll(args, point.args)
+    appendAll(args, extra)
     if (values['cpu-profile']) args.push('--cpu-profile')
     const child = await runChild(args, env, true, 3600_000)
     const report = /^report: (.*)\.md$/m.exec(child.stdout ?? '')?.[1]

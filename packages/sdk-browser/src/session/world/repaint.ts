@@ -23,6 +23,7 @@ import type {
   Repaint,
   RepaintedEntry,
 } from './materials/materials.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** The parameters a session lays out when it opens, and so the only ones never written in place:
  *  `kind` its family, `transparent`, `blending` and `transmission` its pass, `side` its
@@ -217,7 +218,7 @@ export function repaintSurfaces(painted: readonly RepaintedEntry[], refresh?: Re
     if (!alpha) continue
     const way = `${alpha.from}>${alpha.to}`
     const change = moved.get(way)
-    if (change) change.surfaces.push(...worn)
+    if (change) appendAll(change.surfaces, worn)
     else moved.set(way, { ...alpha, surfaces: worn })
   }
   if (!refresh || !written) return

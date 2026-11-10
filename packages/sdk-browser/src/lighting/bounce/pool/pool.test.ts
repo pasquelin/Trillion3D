@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { BOUNCE_SETTINGS } from '../../../../../sdk-core/src/bounce/contracts.ts'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import { poolAt, queueFor } from './pool.fixture.ts'
+import { appendAll } from '../../../../../math/src/sequence/lists.ts'
 
 const { cascadeSize: SIDE } = BOUNCE_SETTINGS
 
@@ -54,8 +55,9 @@ test('a probe is told to the lit passes by its first trace, and forgotten the mo
       for (let dz = -reach; dz <= reach; dz++) cells.push(around(0, dx, dy, dz))
   for (const dz of [0, 1])
     for (const dy of [-8, -7]) for (const dx of [-20, 20]) cells.push(around(0, dx, dy, dz))
-  cells.push(
-    ...cells
+  appendAll(
+    cells,
+    cells
       .map(([x, y, z]) => [x + 1, y, z + 13] as [number, number, number])
       .filter((c) => cascades.holds(0, ...c)),
   )

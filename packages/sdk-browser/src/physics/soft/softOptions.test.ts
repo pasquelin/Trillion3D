@@ -4,6 +4,7 @@ import { SOFT_STATE_WORDS } from '../../../../sdk-core/src/physics/soft/softLayo
 import { plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { addSoft, at, ropeLine, settle, softWorld } from './soft.fixture.ts'
 import { FLAT } from '../records.fixture.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 test('a rope bent stiff reaches out from its two pinned ends; folding freely, it hangs', async () => {
   // A fold edge only pulls against the second order of a sag: the stiff rope bows, yet reaches.
@@ -36,7 +37,7 @@ test('a cloth dropped flat on the floor rebounds by its restitution', async () =
       // The geometry's z is the world's up: its height above the floor is `2 + z`. It stops 1 cm
       // above the floor (its thickness), within a step's fall of it as it bounces.
       const z = new Float32Array(words.slice(SOFT_STATE_WORDS).buffer).filter((_, i) => i % 3 === 2)
-      touched ||= 2 + Math.min(...z) < 0.05
+      touched ||= 2 + minOf(z) < 0.05
       if (touched) peak = Math.max(peak, 2 + z.reduce((a, b) => a + b) / z.length)
     }
     assert.ok(touched, 'it reached the floor')

@@ -1,6 +1,7 @@
 import { ceilDiv, nextPow2 } from '../../../../../math/src/scalar/integers.ts'
 import { wgslProgram } from '../../../../../math/src/wgsl/assemble.ts'
 import { VG_TYPES_WGSL } from './gridTypesWgsl.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /**
  * THE BITMASK OF THE TOP LEVEL: one bit for each non-empty top-level cell, the cells of a block of 4 x 4 x 4 gathered in the two words of
@@ -32,7 +33,7 @@ fn topLevelCreateBitmask(
 
 /** The entries the bitmask buffer holds for a top level of `resolution` cells: the Morton extent of its 4-cell blocks. */
 export function topLevelBitmaskEntries(resolution: readonly [number, number, number]) {
-  const blocks = Math.max(...resolution.map((n) => ceilDiv(n, 4)))
+  const blocks = maxOf(resolution.map((n) => ceilDiv(n, 4)))
   // No block (a resolution of no cell) holds no entry: `nextPow2` would give one.
   const side = blocks === 0 ? 0 : nextPow2(blocks)
   return side ** 3

@@ -35,6 +35,7 @@ import {
 } from './voxelGridSettings.ts'
 import { gridSourcesOf } from './voxelGridSources.ts'
 import { gridViewOf } from './voxelGridView.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The voxel grids an image built, for the passes after it (the shadow maps rendered through them, the diagnostic view of their transmittance). */
 export interface VoxelGrids {
@@ -234,8 +235,8 @@ export function encodeVoxelGridShadows(c: FrameContext) {
   if (!c.settings('heterogeneousVolumesShadows') || !(grids.ortho || grids.frustum)) return
   // One list buffer serves every light in turn, large enough for the largest.
   const avsm = avsmSettingsOf(c.settings)
-  const mostBytes = Math.max(
-    ...c.shadow.lights.map((light) =>
+  const mostBytes = maxOf(
+    c.shadow.lights.map((light) =>
       avsmListBytes(c.shadow.resolution, light.faces, avsm.maxSampleCount),
     ),
   )

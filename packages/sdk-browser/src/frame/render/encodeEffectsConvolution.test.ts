@@ -10,6 +10,7 @@ import {
 import { analyseKernel, applyConstants } from '../../post/effects/bloom/convolution/kernelStats.ts'
 import { planConvolution } from '../../post/effects/bloom/convolution/plan.ts'
 import { transformLineOf } from '../../post/effects/bloom/convolution/convolutionPrograms.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 test('the convolution plan and the kernel’s reading follow the reference’s numbers', () => {
   const at = (percent: number) =>
@@ -32,7 +33,7 @@ test('the convolution plan and the kernel’s reading follow the reference’s n
     { view: [3840, 2160], percent: 50, size: 1, bufferScale: 0.133 },
     { ...LIMITS, maxLine: 2048 },
   )
-  assert.deepEqual([half.fraction, Math.max(...half.frequency)], [0.5, 2048])
+  assert.deepEqual([half.fraction, maxOf(half.frequency)], [0.5, 2048])
   const stats = analyseKernel(testKernel(64), 1920, 1)
   const { sceneTint, multiply } = applyConstants(stats, 0.675)
   assert.deepEqual(stats.centre, [32, 32], 'the brightest texel is the centre')

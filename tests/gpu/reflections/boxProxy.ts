@@ -3,6 +3,7 @@
 import type { Box } from '../../../packages/sdk-browser/src/lighting/reflections/boxes.fixture.ts'
 import type { Block } from './boxFrame.ts'
 import type { RigFace } from './rigRuntime.ts'
+import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** The four corners of the face of `box` that looks along `axis`, on its high side or its low one, wound around. */
 function corners(box: Box, axis: number, high: boolean) {
@@ -27,7 +28,12 @@ export function boxTriangles(box: Box) {
   for (let axis = 0; axis < 3; axis++)
     for (const high of [false, true]) {
       const [a, b, c, d] = corners(box, axis, high)
-      triangles.push(...a, ...b, ...c, ...a, ...c, ...d)
+      appendAll(triangles, a)
+      appendAll(triangles, b)
+      appendAll(triangles, c)
+      appendAll(triangles, a)
+      appendAll(triangles, c)
+      appendAll(triangles, d)
     }
   return Float32Array.from(triangles)
 }

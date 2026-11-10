@@ -11,6 +11,7 @@ import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { SHADING_MODEL_LIGHT_WGSL, SHADING_MODEL_PIXEL_WGSL } from './shadingModelWgsl.ts'
 import { PIXEL_MODEL } from '../../materials/surface/pixelModel.ts'
 import { SKIN_TABLE_SIZE, skinTableWords } from '../../../../sdk-core/src/lighting/skinTable.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Fn = (...args: unknown[]) => any
 const words = skinTableWords(
@@ -242,7 +243,7 @@ test('a thin subsurface pixel gives the lerp of its transmitted colour and its c
   assert.ok(Math.abs(term(1, 1)[0] - 0.8 / (2 * Math.PI)) < 1e-5, `${term(1, 1)}`)
   assert.ok(Math.abs(term(1, 0.5)[1] - 0.5 * (0.4 / (2 * Math.PI))) < 1e-5)
   // Shadowed: the transmitted colour keeps the colour's value (its largest channel).
-  assert.ok(Math.abs(Math.max(...term(0, 1)) * 2 * Math.PI - 0.8) < 1e-4, `${term(0, 1)}`)
+  assert.ok(Math.abs(maxOf(term(0, 1)) * 2 * Math.PI - 0.8) < 1e-4, `${term(0, 1)}`)
   // The indirect diffuse colour adds the subsurface colour.
   assert.deepEqual(
     (at.modelDiffuse([0.5, 0.5, 0.5, 0]) as number[])

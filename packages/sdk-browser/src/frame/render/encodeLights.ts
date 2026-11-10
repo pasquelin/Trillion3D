@@ -75,6 +75,7 @@ import { requestSkyAir } from './encodeClouds.ts'
 import { encodeSkyCapture } from './encodeSkyLight.ts'
 import { cloudShadowStandIn } from '../../lighting/atmosphere/cloudShadowStandIn.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /**
  * The image's exposure words. Exposure is not a light: it sets conversion of radiance into an image,
@@ -117,7 +118,8 @@ function markersOf(rt: WebgpuPagesRuntime): readonly PoolMarker[] {
   if (!held) markings.set(rt, (held = { hair: hairMarker(rt), eye: eyeMarker(rt), list: [] }))
   const { list } = held
   list.length = 0
-  list.push(...translucencyGiMarkers(rt, 'shared'), held.hair, held.eye)
+  appendAll(list, translucencyGiMarkers(rt, 'shared'))
+  list.push(held.hair, held.eye)
   return list
 }
 

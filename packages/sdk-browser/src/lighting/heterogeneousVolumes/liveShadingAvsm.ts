@@ -14,6 +14,7 @@ import {
 import { volumetricShadowPassesOf } from './volumetricShadow/volumetricShadowPasses.ts'
 import { VG_PARAMS_STRIDE } from './voxelGrid/gridPasses.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Settings = (field: HeterogeneousVolumeField) => number
 
@@ -30,7 +31,7 @@ export const avsmSettingsOf = (settings: Settings) => ({
 
 /** The words before the first block of the pack: the count of slices and the offset of each, padded to the alignment. */
 const headerWordsOf = (lights: readonly ShadowLight[]) =>
-  ceilDiv(2 + Math.max(...lights.map((l) => l.slice), 0), AVSM_BLOCK_ALIGN) * AVSM_BLOCK_ALIGN
+  ceilDiv(2 + Math.max(maxOf(lights.map((l) => l.slice)), 0), AVSM_BLOCK_ALIGN) * AVSM_BLOCK_ALIGN
 
 type Scene = {
   held: State
@@ -129,7 +130,7 @@ export function packAvsmMaps(c: Scene & { uniformOf(rank: number): GPUBuffer }) 
   const settings = avsmSettingsOf(c.settings)
   const passes = volumetricShadowPassesOf(device, 'rgba16float')
   const header = new Uint32Array(headerWordsOf(lights))
-  header[0] = Math.max(...lights.map((l) => l.slice)) + 1
+  header[0] = maxOf(lights.map((l) => l.slice)) + 1
   let at = header.length
   const placed = lights.map((light) => {
     const layout = avsmBlockLayout(resolution, light.faces, settings.maxSampleCount)

@@ -9,6 +9,7 @@ import type { Program, placementOf } from './liveShadingState.ts'
 import { NO_LOD, worldBoundsOf } from './volumeLod.ts'
 import type { GridSource } from './voxelGrid/gridRasterize.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { minOf } from '../../../../math/src/sequence/lists.ts'
 
 type Placed = ReturnType<typeof placementOf>
 
@@ -54,7 +55,7 @@ function minimumVoxelSizeOf(item: Placed) {
       (2 * item.extent[axis] * hypot3(m[4 * axis], m[4 * axis + 1], m[4 * axis + 2])) /
       Math.max(item.entry.resolution[axis], 1),
   )
-  return Math.max(Math.min(...sizes), 0.001)
+  return Math.max(minOf(sizes), 0.001)
 }
 
 /**

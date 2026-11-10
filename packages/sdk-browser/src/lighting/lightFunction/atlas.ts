@@ -15,6 +15,7 @@ import {
 } from './slotPrograms.ts'
 import { createAtlasTexture, fitAtlasTexture, type AtlasTexture } from './atlasTexture.ts'
 import type { AtlasShape, LightFunctionPlan } from './plan.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** What the atlas keeps of a slot it drew: the material, its version, the format it was drawn in,
  *  the slots of its textures in the colour atlas (empty for none) and whether they were read at the
@@ -177,9 +178,7 @@ function encodeAtlas(
   const due = dueSlots(atlas, plan, at, format, maps, fresh)
   const { view } = atlas.texture
   if (!due.length || !view) return
-  const widest = Math.max(
-    ...plan.slots.map(({ material }) => usableGraphSlot(material)?.bytes ?? 0),
-  )
+  const widest = maxOf(plan.slots.map(({ material }) => usableGraphSlot(material)?.bytes ?? 0))
   fitGiven(atlas, plan.slots.length, widest)
   const groupOf = groupsOf(atlas, maps)
   const pass = encoder.beginRenderPass({

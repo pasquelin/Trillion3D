@@ -170,7 +170,7 @@ function engineContext(
   // The caches the scene's textures come from, their levels held among the pages the streamer
   // reads, in their page cache.
   const textureCaches = createTextureCaches(pageCache, signal, streamer.numRetries)
-  textureCaches.add(...inputs.textureCaches)
+  textureCaches.add(inputs.textureCaches)
   // Every write of its settings is a writer's (`api/ruleApi.ts`): tracked, so a frame reads a rest once.
   return trackSettings({
     ...optionContext(session),

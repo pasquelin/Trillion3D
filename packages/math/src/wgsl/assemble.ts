@@ -1,5 +1,6 @@
 import { commentEnd } from './comments.ts'
 import type { WgslDecl } from './decl.ts'
+import { appendAll } from '../sequence/lists.ts'
 
 /** A declaration's key: its WGSL name; a fragment's apart, as its name is no identifier. */
 const keyOf = (decl: WgslDecl) => (decl.kind === 'block' ? `block ${decl.name}` : decl.name)
@@ -148,7 +149,7 @@ function assembled(decls: readonly WgslDecl[]) {
   const found: string[] = []
   const texts = ordered(decls).map((decl) => {
     const own = directivesOfDecl(decl)
-    found.push(...own.found)
+    appendAll(found, own.found)
     return own.rest
   })
   return { found, text: texts.join('\n') }

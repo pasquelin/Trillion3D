@@ -12,6 +12,7 @@ import { determinantMatrix4, multiplyMatrix4 } from './matrix4.ts'
 import { invertMatrix4 } from './matrix4Inverse.ts'
 import { normalMatrix3 } from './matrix3.ts'
 import { nearRelative } from '../float/near.fixture.ts'
+import { maxOf } from '../sequence/lists.ts'
 
 type Vec3 = [number, number, number]
 type Quat = [number, number, number, number]
@@ -103,7 +104,7 @@ const collapsed = (chain: Level[]) => chain.some((l) => l.scale.some((c) => c ==
 
 test('the chains cover depth, mirrored axes, zero scale and a non-uniform scale under a rotated parent', () => {
   const all = chains()
-  assert.ok(Math.max(...all.map((c) => c.length)) >= 6)
+  assert.ok(maxOf(all.map((c) => c.length)) >= 6)
   const levels = all.flat()
   assert.ok(
     levels.some((l) => l.scale.filter((c) => c < 0).length === 1),

@@ -11,6 +11,7 @@ import { MATERIAL_SHADING_PASS_PREFIX } from '../../../packages/sdk-browser/src/
 import { COUNTS, type Counts } from '../machine/device.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { WATCHED } from '../page/watched.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** Plays agreeing within this relative spread of their medians make a stable segment. */
 export const STABLE_SPREAD = 0.03
@@ -156,7 +157,7 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
     counterMax: Object.fromEntries(
       WATCHED.flatMap((key) => {
         const seen = drawn.flatMap((frame) => (key in frame.counters ? [frame.counters[key]] : []))
-        return seen.length ? [[key, Math.max(...seen)]] : []
+        return seen.length ? [[key, maxOf(seen)]] : []
       }),
     ) as Record<string, number>,
     cpuMs: spread(drawn.map((frame) => frame.cpuMs)),
@@ -165,8 +166,8 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
     engineGpuMs: spread(samplesOf(drawn).map(sampleTotal)),
     engineFrameGpuMs: spread(drawn.map((frame) => frame.engineGpuMs ?? NaN)),
     engineCpuMs: spread(drawn.map((frame) => frame.engineCpuMs ?? NaN)),
-    worstGpuMs: Math.max(0, ...gpu),
-    worstCpuMs: Math.max(0, ...drawn.map((frame) => frame.cpuMs).filter(Number.isFinite)),
+    worstGpuMs: Math.max(0, maxOf(gpu)),
+    worstCpuMs: Math.max(0, maxOf(drawn.map((frame) => frame.cpuMs).filter(Number.isFinite))),
     hitchFrames: hitches.map((hitch) => hitch.frame),
     hitches,
     /** The frame after which the segment drew nothing more — a still image held — or null. */

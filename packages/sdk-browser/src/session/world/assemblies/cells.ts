@@ -22,6 +22,7 @@ import type { Merged } from './merged.ts'
 import type { Waiting } from './waiting.ts'
 import { BOX_VALUES, boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
 import { holdsNode } from '../../../../../sdk-core/src/world/material/graph/flatten.ts'
+import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** A cell of a group: its placements, when it last changed and its version, its merge. */
 export type Cell = {
@@ -150,7 +151,7 @@ export function cellGrid(
   boxEmpty(box, 0)
   for (const [x, y, z] of points) boxExpandByPoint(box, 0, x, y, z)
   const spans = [0, 1, 2].map((a) => box[3 + a] - box[a])
-  const widest = Math.max(...spans)
+  const widest = maxOf(spans)
   if (!(widest > 0))
     return { side: 1, corner: (points[0] ?? [0, 0, 0]) as readonly [number, number, number] }
   const spanned = spans.filter((span) => span > widest * 0.01)

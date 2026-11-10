@@ -13,6 +13,7 @@ import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import type { Geometry } from '../../../packages/sdk-core/src/world/geometry/geometry.ts'
 import type { Object3D } from '../../../packages/sdk-core/src/world/object/object3d.ts'
 import type { FamilyCase, Rgb, Shape } from './runtimeFamilyCases.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 
 /** A linear colour: an array is read as it is, never as the sRGB a hex string names. */
 const linear = (c: Rgb): [number, number, number] => [c[0], c[1], c[2]]
@@ -65,7 +66,7 @@ function shapeGeometry(s: Shape): Geometry {
 
 /** `s` as a mesh at `at` (its centre, or where its move ends). */
 function shapeMesh(s: Shape) {
-  const peak = Math.max(...s.emission, 1e-6)
+  const peak = Math.max(maxOf(s.emission), 1e-6)
   const mesh = object.mesh(
     shapeGeometry(s),
     material.meshStandard({
@@ -109,15 +110,13 @@ export function familyWorld(canvas: HTMLCanvasElement, c: FamilyCase) {
     if (s.kind !== 'skinned') return
     const bones = [object.group(), object.group()]
     for (const bone of bones) bone.position.set(...s.centre)
-    world.scene.add(...bones)
+    for (const bone of bones) world.scene.add(bone)
     meshes[k].skeleton = animation.skeleton(bones)
     uppers.set(k, bones[1])
   })
-  world.scene.add(
-    floor,
-    ...meshes,
-    light.hemisphere({ color: '#ffffff', groundColor: '#ffffff', intensity: 0 }),
-  )
+  world.scene.add(floor)
+  for (const mesh of meshes) world.scene.add(mesh)
+  world.scene.add(light.hemisphere({ color: '#ffffff', groundColor: '#ffffff', intensity: 0 }))
   world.camera.set({ position: [...c.eye], target: [...c.target], fov: c.fov })
   world.temporalAntialiasing = c.temporal
   const moved = () =>

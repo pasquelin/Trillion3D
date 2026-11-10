@@ -15,6 +15,7 @@ import type { worldDiagnostic } from './handles.ts'
 import { sessionPools, type worldPools } from './budget.ts'
 import type { worldSwitches } from './switches.ts'
 import type { createWorldViews } from './views.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** What a world shows of itself and its page sets: its camera, curve, exposure, sharpening and
  *  vignette, and whether it is gone. */
@@ -63,7 +64,10 @@ function namedObjects(effects: EffectChain, cameras: () => readonly Camera[]) {
       outlined = effects.passes.flatMap((pass) => (pass instanceof Outline ? pass.objects : []))
     }
     const named = [...outlined]
-    for (const camera of cameras()) named.push(...camera.hidden, ...(camera.showOnly ?? []))
+    for (const camera of cameras()) {
+      appendAll(named, camera.hidden)
+      appendAll(named, camera.showOnly ?? [])
+    }
     return named
   }
 }
