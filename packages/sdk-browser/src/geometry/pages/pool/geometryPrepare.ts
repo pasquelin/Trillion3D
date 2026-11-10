@@ -51,16 +51,19 @@ interface Packing {
 }
 
 /** Places the deformation block after `count` vertices and the result blocks after it: a
- *  growth's table replaces the one placed before it, which is freed. */
+ *  growth's table is written into the one placed before it while that holds it, else replaces it,
+ *  which is freed. */
 const placePooled = (g: Packing, count: number) => {
   g.deformation?.place(count * 3)
   g.recordFloats = g.deformation?.floats ?? 0
-  g.pooledDeformation?.table.destroy()
+  const held = g.pooledDeformation?.table
   g.pooledDeformation = g.pooled.upload(
     g.device,
     count * 3 + (g.deformation?.floats ?? 0),
     (attributes) => g.geometryBlocks.get(attributes)!,
+    held,
   )
+  if (held !== g.pooledDeformation?.table) held?.destroy()
 }
 
 /** The pool's buffers and the blocks re-placed, the owners told. */

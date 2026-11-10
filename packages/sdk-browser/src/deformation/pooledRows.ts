@@ -8,6 +8,18 @@ import type { DeformationOutput } from '../geometry/selection/types.ts'
 import type { SessionDeformation } from './session.ts'
 import { PAGE_INFO } from '../visibility/pageInfo.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
+import { grownLength } from '../../../math/src/sequence/resized.ts'
+
+/** The buffer a table of `bytes` is written into: `held` while it holds them, else one twice as
+ *  large at least (`grownLength`). */
+const tableBuffer = (device: GPUDevice, bytes: number, held?: GPUBuffer) =>
+  held && held.size >= bytes
+    ? held
+    : device.createBuffer({
+        label: 'Trillion3D pooled deformation rows',
+        size: grownLength(held?.size ?? 0, bytes),
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      })
 
 /**
  * Setup-only layout of the float-pool blocks of the pages drawn from it (`pooled`,
@@ -34,10 +46,15 @@ export function pooledDeformationRows(
     floats,
     /** Rows of the table: the float-pool blocks' passes. */
     rows,
+    /** The table written for the blocks placed after `base`: into `held`, the table placed
+     *  before, while it holds it — a growth that adds a few rows makes no buffer, so the device's
+     *  ledger and what it funds stay as they were —, else into one twice as large at least
+     *  (`grownLength`), which the caller frees `held` for. */
     upload(
       device: GPUDevice,
       base: number,
       blockOf: (attributes: Geometry['attributes']) => GeometryBlock,
+      held?: GPUBuffer,
     ) {
       const table = new Uint32Array(rows * ROW_WORDS)
       let row = 0
@@ -62,11 +79,7 @@ export function pooledDeformationRows(
       })
       // Only the blocks of pages' own results: their rows are the page table's.
       if (!rows) return undefined
-      const buffer = device.createBuffer({
-        label: 'Trillion3D pooled deformation rows',
-        size: table.byteLength,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      })
+      const buffer = tableBuffer(device, table.byteLength, held)
       device.queue.writeBuffer(buffer, 0, table)
       return { table: buffer, count: rows }
     },
