@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
 import { centreOf, heard, shove } from './ragdollReflexes.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** The humanoid's front: up across its right (`+x`). */
 const FRONT = [0, 0, -1] as const
@@ -92,9 +93,7 @@ test('legs whose root is a thigh are no legs to balance on: active, they stand a
   const animated = ragdoll.parts.map(({ position }) => [...position.elements])
   ragdoll.mode = 'active'
   world.run(120)
-  const stray = Math.max(
-    ...ragdoll.parts.map(({ position }, k) => gap(position.elements, animated[k])),
-  )
+  const stray = maxOf(ragdoll.parts.map(({ position }, k) => gap(position.elements, animated[k])))
   assert.ok(stray < 0.02, `held as animated, every part within 2 cm (${stray.toFixed(3)} m)`)
 })
 

@@ -4,6 +4,7 @@ import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { advanceMixers, Mixer } from '../../../../sdk-core/src/world/animation/mixer.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { heard, holdClip, shove } from './ragdollReflexes.fixture.ts'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 /** A hand's turn each get-up clip holds, told apart by it: the hands move no part. */
 const FACE_UP = [Math.SQRT1_2, 0, 0, Math.SQRT1_2],
@@ -90,6 +91,6 @@ test("its get-up plays over the model's own animation, and blends out into it at
   assert.ok(turnBetween(turns[0], FACE_DOWN) < 1e-4, 'it rose by its clip')
   assert.ok(turnBetween(turns.at(-1)!, STILL) < 1e-4, 'up, the hand is the animation’s again')
   const steps = turns.slice(1).map((turn, k) => turnBetween(turn, turns[k]))
-  const jump = Math.max(...steps)
+  const jump = maxOf(steps)
   assert.ok(jump < whole / 4, `blended out, no frame turns it by ${jump.toFixed(3)} of ${whole}`)
 })
