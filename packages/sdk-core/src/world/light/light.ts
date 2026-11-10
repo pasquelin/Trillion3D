@@ -31,7 +31,14 @@ import { copyLamp, defineLampSettings, takeLamp } from './lightLampSettings.ts'
 import { lightFlag } from './lightFlags.ts'
 import { lightMobility } from './lightMobility.ts'
 import { defineLightingChannels } from './lightChannels.ts'
-import { copySource, defineSourceSettings, hearPicture, takeSource } from './lightSourceSettings.ts'
+import {
+  copySource,
+  defineSourceSettings,
+  hearPicture,
+  takeSource,
+  wearProfile,
+  wornProfileId,
+} from './lightSourceSettings.ts'
 import type { Texture } from '../texture/texture.ts'
 import type { LightProfile } from './lightProfile.ts'
 
@@ -191,10 +198,16 @@ export class Light extends Object3D {
   /** Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before it over which the light and its shadow fade
    *  out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance. @defaultValue 0 */
   declare maxDistanceFadeRange: number
-  /** Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up — a profile a
-   *  page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds (`SceneLight.iesProfile`):
-   *  an imported light's is the profile file its cache holds —; `null` for none. @defaultValue null */
-  declare iesProfile: string | LightProfile | null
+  /** Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a
+   *  profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds
+   *  (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears — a profile
+   *  read's own (`LightProfile.id`), which written back keeps that profile —; `null` for none. @defaultValue null */
+  get iesProfile(): string | null {
+    return wornProfileId(this)
+  }
+  set iesProfile(profile: string | LightProfile | null) {
+    wearProfile(this, profile)
+  }
   /** Beside an `iesProfile`: whether the light's intensity is its profile's brightness (`iesBrightness`) times `iesBrightnessScale`, in
    *  its unit, in place of `intensity` (`SceneLight.useIesBrightness`). @defaultValue false */
   declare useIesBrightness: boolean
