@@ -1,0 +1,52 @@
+// A body is made with the velocities its physics holds (`bodies.ts` `launches`): written before the
+// frame that makes it — a ball launched as it is added, as Unreal's actor takes a velocity set the
+// moment it spawns —, or its last step's when it is made again for a new mass. Run whole, page and
+// worker, on the committed module (`liveWorld.fixture.ts`).
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { PhysicsBodyOptions } from '../../../../sdk-core/src/physics/options.ts'
+import { box, sphere } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { rounded } from '../bodyPushes.fixture.ts'
+import { liveWorld } from '../session/liveWorld.fixture.ts'
+
+/** A weightless dynamic body of 4 kg at `x, y`, 20 m ahead of the eye, that nothing slows. */
+function free(geometry: Geometry, x: number, y: number, options: PhysicsBodyOptions = {}) {
+  const mesh = new Mesh(geometry, new Material('meshStandard'))
+  mesh.position.set(x, y, -20)
+  const still = { linear: 0, angular: 0 }
+  mesh.physics = { type: 'dynamic', mass: 4, gravityScale: 0, damping: still, ...options }
+  return mesh
+}
+
+test('a velocity written before the body is made launches it, linear and angular, even one made asleep; made again, it moves on', async () => {
+  const world = await liveWorld()
+  try {
+    const ball = free(sphere(0.3), -3, 3),
+      top = free(box(1, 1, 1), 0, 0),
+      sleeper = free(box(1, 1, 1), 3, -3, { startAwake: false })
+    // Written before the frame that makes the bodies: none of them has one yet.
+    ball.physics!.velocity.set(10, 0, 0)
+    top.physics!.angularVelocity.set(0, 3, 0)
+    sleeper.physics!.velocity.set(0, 2, 0)
+    world.scene.add(ball, top, sleeper)
+    // Read as the frame that makes them ends, before the worker steps: made awake.
+    let made = true
+    world.frame(undefined, () => (made = sleeper.physics!.asleep))
+    assert.equal(made, false, 'a launch makes awake a body that asks to start asleep')
+    world.frames(29)
+    assert.deepEqual(rounded(ball.physics!.velocity), [10, 0, 0], 'launched')
+    assert.deepEqual(rounded(top.physics!.angularVelocity), [0, 3, 0], 'spinning')
+    assert.deepEqual(rounded(top.physics!.velocity), [0, 0, 0], 'in place')
+    assert.equal(sleeper.physics!.asleep, false, 'and it stays so')
+    assert.deepEqual(rounded(sleeper.physics!.velocity), [0, 2, 0])
+    // A new mass makes the body again, where and as it moves, as Unreal's body keeps its velocity.
+    ball.physics!.mass = 8
+    world.frames(10)
+    assert.deepEqual(rounded(ball.physics!.velocity), [10, 0, 0], 'made again, it moves on')
+  } finally {
+    world.restore()
+  }
+})

@@ -77,12 +77,16 @@ centerOfMassOffset, inertiaScale, startAwake }`.
   the body turns about it, inertia moved there by the parallel-axis theorem); `inertiaScale`
   (`[x, y, z]`, the inertia of the shape stretched so at the same mass: 2 along x turns it 2.5×
   harder about y and z); `startAwake` (`true`; `false`: asleep in the air until touched, pushed or
-  `wake()`d, at its first making only: made again for a new scale, mass or parent, it is awake).
+  `wake()`d, at its first making only, and unless launched: made again for a new scale, mass or
+  parent, it is awake).
   Out of range: `RangeError` (`bodyInstance.test.ts`). Forms read these structured
   fields, `damping` and an object's `lightingChannels`, `customDepthStencilWriteMask`,
   `shadowCapsules` from `STRUCTURED_FIELDS_SCHEMA` (`trillion3d/llm`).
 - **Motion.** `mesh.physics.velocity` (read: last step's; write: launch), `angularVelocity`
-  (rad/s, world axes; read: last step's; write: spin, zero stops it), `applyImpulse(x, y, z)`,
+  (rad/s, world axes; read: last step's; write: spin, zero stops it). A body is made with the
+  velocities its physics holds: written before the frame that makes it (a ball launched as it is
+  added), or its last step's when made again for a new scale, mass or parent, as Unreal's body
+  keeps its velocity (`launchVelocity.test.ts`). `applyImpulse(x, y, z)`,
   `wake()`, `asleep`. A velocity, impulse, force, force point or torque with a component not
   finite: `RangeError` naming it, before the simulation sees it (`objectPhysicsHost.test.ts`).
 - **Forces.** `applyForce(force, point?)` (N, world frame; through `point` it turns the body too)

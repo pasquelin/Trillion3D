@@ -10,6 +10,7 @@
  * flags, its poses.
  */
 
+import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 
@@ -20,3 +21,14 @@ export type Bodied = Mesh & { physics: NonNullable<Mesh['physics']> }
  *  ones the simulation was given a body for are stepped, posed and read back. */
 export const hasBody = (node: Object3D): node is Bodied =>
   (node as { physics?: unknown }).physics != null
+
+/** Refused: a dynamic or soft body is not a direct child of the scene `root`. */
+export function assertDirectChild(mesh: Bodied, root: Object3D) {
+  const type = mesh.physics.type
+  if (type !== 'static' && type !== 'kinematic' && mesh.parent !== root)
+    throw new EngineError(
+      'PHYSICS_NESTED',
+      'A dynamic or soft body must be a direct child of the scene: the simulation owns its world pose.',
+      { name: mesh.name },
+    )
+}
