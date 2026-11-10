@@ -44,11 +44,12 @@ import type { TranslucencyGiOptions } from '../../../../sdk-core/src/contracts/t
 import type { VolumetricFogOptions } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import type { VolumetricLightmapOptions } from '../../../../sdk-core/src/contracts/volumetricLightmapOptions.ts'
 import type { FamilyValues } from '../../../../sdk-core/src/runtime/settingFamilies.ts'
+import type { WorldPathTracingSettings } from './worldPathTracingTypes.ts'
 
 /** The world's image settings by rule (`SETTING_FAMILIES`): the shading bins, the exposure, the
- *  temporal pass, the sun's shadows and the rest of the drawing's families, read and written as the scene settings are
- *  (`WorldSceneSettings`). */
-export interface WorldImageSettings {
+ *  temporal pass, the sun's shadows, the path tracer and the rest of the drawing's families, read and written as the scene
+ *  settings are (`WorldSceneSettings`). */
+export interface WorldImageSettings extends WorldPathTracingSettings {
   /** How the shading bins hold each material class's pixels, each setting by its field
    *  (`WorldOptions`), resolved over the page and the quality preset. Written, the settings named
    *  apply from the next frame over the preset — one `null` gives it back to it, one left out
