@@ -226,7 +226,7 @@ export class Light extends Object3D {
   readonly kind: string
   /** The kind of node, its light's kind and `Light`: `'pointLight'`, `'directionalLight'`…
    *  @defaultValue "pointLight" */
-  declare type: string
+  declare readonly type: string
   /** What its colours and its target's place call while it is in a world; made on its first entry. */
   declare private _heard?: () => void
   constructor(kind: string, p: LightParameters = {}) {

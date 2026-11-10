@@ -58,57 +58,77 @@ import type { CharacterMode } from './characterModes.ts'
 
 /** What a character body reads on every tick; the controller publishes it as its settings. */
 export interface CharacterSettings extends CharacterMovementSettings {
-  /** Character only: metres per second on foot; 6 by default. */
+  /** Character only: metres per second on foot; 6 by default. @defaultValue 6 */
   walkSpeed: number
-  /** Character only: upward speed a jump starts with, m/s; 4.2 by default (a 0.9 m apex on Earth). */
+  /** Character only: upward speed a jump starts with, m/s; 4.2 by default (a 0.9 m apex on Earth).
+   *  @defaultValue 4.2 */
   jumpSpeed: number
-  /** Character only: the share of the world's gravity (`world.physics.gravity`) the body feels; 1 by default, 0 is weightless. */
+  /** Character only: the share of the world's gravity (`world.physics.gravity`) the body feels; 1 by default, 0 is weightless.
+   *  @defaultValue 1 */
   gravityScale: number
-  /** Character only: the share of the keys' push a body in the air has; 0.05 by default, 0 is ballistic. */
+  /** Character only: the share of the keys' push a body in the air has; 0.05 by default, 0 is ballistic.
+   *  @defaultValue 0.05 */
   airControl: number
-  /** Character only: radius of the body, metres; 0.34 by default. */
+  /** Character only: radius of the body, metres; 0.34 by default. @defaultValue 0.34 */
   capsuleRadius: number
-  /** Character only: height of the body, metres; 1.76 by default. */
+  /** Character only: height of the body, metres; 1.76 by default. @defaultValue 1.76 */
   capsuleHeight: number
-  /** Character only: height of the camera above the feet, metres; 1.52 by default. */
+  /** Character only: height of the camera above the feet, metres; 1.52 by default.
+   *  @defaultValue 1.52 */
   eyeHeight: number
-  /** Character only: highest ledge climbed without a jump, metres; 0.45 by default. */
+  /** Character only: highest ledge climbed without a jump, metres; 0.45 by default.
+   *  @defaultValue 0.45 */
   stepHeight: number
-  /** Character only: steepest floor stood on, radians from level; acos(0.71), 44.765°, by default. */
+  /** Character only: steepest floor stood on, radians from level; acos(0.71), 44.765°, by default.
+   *  @defaultValue 0.7812981174487247 */
   maxSlope: number
-  /** Character only: metres the eye rises and falls each step at a jog; 0.035 by default, 0 keeps it level. */
+  /** Character only: metres the eye rises and falls each step at a jog; 0.035 by default, 0 keeps it level.
+   *  @defaultValue 0.035 */
   headBob: number
-  /** Character only: seconds from touch-down to the lowest point of the eye's landing dip, as deep as the impact is fast; 0.06 by default, 0 turns it off. */
+  /** Character only: seconds from touch-down to the lowest point of the eye's landing dip, as deep as the impact is fast; 0.06 by default, 0 turns it off.
+   *  @defaultValue 0.06 */
   landingDip: number
-  /** Character only, with physics: kilograms the body presses on what it stands on; 100 by default. */
+  /** Character only, with physics: kilograms the body presses on what it stands on; 100 by default.
+   *  @defaultValue 100 */
   mass: number
-  /** Character only, with physics: newtons the body pushes bodies with; 250 by default, an adult's sustained push. */
+  /** Character only, with physics: newtons the body pushes bodies with; 250 by default, an adult's sustained push.
+   *  @defaultValue 250 */
   pushStrength: number
-  /** Character only, with physics: whether the crouch key shrinks the body; false by default. */
+  /** Character only, with physics: whether the crouch key shrinks the body; false by default.
+   *  @defaultValue false */
   canCrouch: boolean
-  /** Character only: total height of the body crouched, metres; 0.8 by default (a half height of 0.4 m). It never goes under the body's width. */
+  /** Character only: total height of the body crouched, metres; 0.8 by default (a half height of 0.4 m). It never goes under the body's width.
+   *  @defaultValue 0.8 */
   crouchedHeight: number
-  /** Character only: metres per second on foot crouched; half the walk speed by default. */
+  /** Character only: metres per second on foot crouched; half the walk speed by default.
+   *  @defaultValue 3 */
   crouchedSpeed: number
-  /** Character only: whether a crouch keeps the body's base where it was (else its centre, and the feet rise); false by default. */
+  /** Character only: whether a crouch keeps the body's base where it was (else its centre, and the feet rise); false by default.
+   *  @defaultValue false */
   crouchKeepsBase: boolean
-  /** Character only: whether water carries the body, which then swims; true by default. */
+  /** Character only: whether water carries the body, which then swims; true by default.
+   *  @defaultValue true */
   canSwim: boolean
-  /** Character only: top speed swimming, metres per second; 3 by default. */
+  /** Character only: top speed swimming, metres per second; 3 by default. @defaultValue 3 */
   swimSpeed: number
-  /** Character only: top speed flying, metres per second; 6 by default. */
+  /** Character only: top speed flying, metres per second; 6 by default. @defaultValue 6 */
   flySpeed: number
-  /** Character only: whether the body flies, free of gravity; false by default. Setting it false again lets the body fall. */
+  /** Character only: whether the body flies, free of gravity; false by default. Setting it false again lets the body fall.
+   *  @defaultValue false */
   flying: boolean
-  /** Character only: the share of its weight the water lifts a fully submerged body by; 1 by default, a body that floats in place. */
+  /** Character only: the share of its weight the water lifts a fully submerged body by; 1 by default, a body that floats in place.
+   *  @defaultValue 1 */
   buoyancy: number
-  /** Character only: the friction of the fluid a body swims or flies through, per second; 0.3 by default. */
+  /** Character only: the friction of the fluid a body swims or flies through, per second; 0.3 by default.
+   *  @defaultValue 0.3 */
   fluidFriction: number
-  /** Character only: metres per second squared the body gathers speed by on a floor, in the air, swimming and flying; 20.48 by default. */
+  /** Character only: metres per second squared the body gathers speed by on a floor, in the air, swimming and flying; 20.48 by default.
+   *  @defaultValue 20.48 */
   maxAcceleration: number
-  /** Character only: metres per second squared the body brakes by swimming with no key held, on top of the water's friction; 0 by default. */
+  /** Character only: metres per second squared the body brakes by swimming with no key held, on top of the water's friction; 0 by default.
+   *  @defaultValue 0 */
   swimBraking: number
-  /** Character only: the same flying; 0 by default. */
+  /** Character only: the same flying; 0 by default. @defaultValue 0 */
   flyBraking: number
 }
 

@@ -45,6 +45,7 @@ export const FAMILY_MODULES = {
   cinematics: ['sdk-browser/src/cinematics/cinematicsCode.js'],
   audio: ['sdk-browser/src/audio/audioCode.js'],
   modelCopies: ['sdk-browser/src/session/world/models/modelCopiesCode.js'],
+  fields: ['sdk-browser/src/api/fieldsCode.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 

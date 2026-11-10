@@ -72,6 +72,8 @@ export * from './runtime/stageProfile.ts'
 export type { RenderSettingSource } from './runtime/renderSettings.ts'
 // The world and the objects it hands out are joined: no own property, their members read by name.
 export type { JoinedObject } from './runtime/joined.ts'
+export type { KnownName } from './runtime/byName.ts'
+export type { FieldInput, FieldName, FieldOwner, FieldValue } from './world/fields/fieldTypes.ts'
 export {
   PAGE_INTEGRATION_FAILURES,
   PAGE_INTEGRATION_PROTOCOL,

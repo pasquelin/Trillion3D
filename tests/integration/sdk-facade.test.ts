@@ -211,8 +211,9 @@ test('generated inventory and explicit facade files are current', async () => {
   // MATERIAL_GRAPH_SCHEMA, MaterialGraphSchema, MaterialNodeSchema, MaterialOutputSchema), a
   // ragdoll's asset and controls (RAGDOLL_SCHEMA), and the default of every field a form draws of a
   // material, a light, a camera, a mesh, a spline mesh, a body, the physics world, a sound and its
-  // settings, an audio volume and the listener, per kind (OBJECT_DEFAULTS_SCHEMA,
-  // ObjectDefaultsSchema, ObjectDefault, ObjectDefaultsType, JsonValue).
+  // settings, an audio volume, the listener and a character, per kind, with each field's schema
+  // (OBJECT_DEFAULTS_SCHEMA, ObjectDefaultsSchema, ObjectDefault, ObjectDefaultsType,
+  // ObjectFieldSchema, JsonValue), a world option's place (WORLD_OPTION_PLACES, WorldOptionPlace).
   // A model's ragdoll names its asset, parts, joints, roles and modes, in both conditions
   // (RagdollAsset, RagdollPart, RagdollJoint, RagdollRole, RagdollVector, RagdollMode), and the
   // ragdoll, its parts' controls, options, events, reflexes, get-up clips, guides' colours and the
@@ -248,7 +249,11 @@ test('generated inventory and explicit facade files are current', async () => {
   // scene's terrain (SavedTerrain), browser only. A joined object's brand (JoinedObject). An IES
   // profile read (LightProfile); the placed nodes the session draws objects of its own for
   // (PlacedObject, PlanarReflection, ReflectionCapture, LocalFogVolume) and their three *Settings.
-  assert.equal(inventory.exports.length, 1176) // + live edits: a camera projection, two particle types
+  // By name: the fields' loader, browser only (fields, Fields), and their types (KnownName,
+  // FieldTarget, WorldSettingsByName, SettingField, SettingFieldOption, SettingFieldValue,
+  // PhysicsByName, PhysicsFieldInput, PhysicsFieldValue, FieldOwner, FieldOwnerOf, FieldName,
+  // FieldInput, FieldValue).
+  assert.equal(inventory.exports.length, 1195) // + fields by name and their schema (19)
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with
@@ -284,12 +289,8 @@ test('generated inventory and explicit facade files are current', async () => {
     const entry = inventory.exports.find(
       (row) => row.name === name && row.currentEntryPoints.includes(entryPoint),
     )
-    assert.ok(entry, `${name} is missing from the inventory`)
+    assert.ok(entry, `${name} must remain reachable from ${entryPoint}`)
     assert.equal(entry.kind, 'type', `${name} must remain a named public type`)
-    assert.ok(
-      entry.currentEntryPoints.includes(entryPoint),
-      `${name} must remain reachable from ${entryPoint}`,
-    )
   }
 })
 

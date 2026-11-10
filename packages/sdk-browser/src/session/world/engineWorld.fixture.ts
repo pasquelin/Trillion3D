@@ -18,7 +18,7 @@ import { Scene } from './scene.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 /** A canvas whose WebGPU context presents into a mock texture of `device`. */
-function canvasOf(device: GPUDevice) {
+export function canvasOf(device: GPUDevice) {
   const context = {
     configure() {},
     unconfigure() {},

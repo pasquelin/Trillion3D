@@ -29,13 +29,22 @@ export class Color extends Observed {
     super()
     if (value !== undefined) this.set(value)
   }
-  /** Sets the colour from a number like `0xff8800`, a CSS name or another colour. */
+  /** Sets the colour from a number like `0xff8800`, a CSS name or another colour.
+   *  @throws TypeError for a number that is no whole 0xRRGGBB (`0.5` is no grey), or channels that
+   *  are not finite numbers: the colour is left as it was. */
   set(value: ColorInput): this {
-    if (typeof value === 'number') return this.setHex(value)
     if (typeof value === 'string') return this.setStyle(value)
-    if (Array.isArray(value)) return this.setRGB(value[0], value[1], value[2])
-    const c = value as { r: number; g: number; b: number }
-    return this.setRGB(c.r, c.g, c.b)
+    if (typeof value === 'number') {
+      if (value >= 0 && value <= 0xffffff && value % 1 === 0) return this.setHex(value)
+    } else {
+      const list = Array.isArray(value)
+      const c = value as { r: number; g: number; b: number }
+      const r = list ? value[0] : c.r,
+        g = list ? value[1] : c.g,
+        b = list ? value[2] : c.b
+      if (Number.isFinite(r + g + b)) return this.setRGB(r, g, b)
+    }
+    throw new TypeError(`${String(value)} is no colour`)
   }
   /** Sets red, green and blue, each from 0 to 1. */
   setRGB(r: number, g: number, b: number) {

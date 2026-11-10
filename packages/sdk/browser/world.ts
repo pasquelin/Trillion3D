@@ -126,6 +126,7 @@ export type { EffectKind, EffectStage } from '../../sdk-core/src/world/effect/ch
 export { Euler } from '../../sdk-core/src/world/math/euler.ts'
 export type { EulerLike, XYZSink, XYZWLike, XYZWSink } from '../../sdk-core/src/world/math/likes.ts'
 export type { ExtrudeOptions } from '../../sdk-core/src/world/geometry/shape.ts'
+export type { FieldOwnerOf, FieldTarget } from '../../sdk-core/src/world/fields/fieldTypes.ts'
 export { Frustum, Plane, Ray, Sphere, Triangle } from '../../sdk-core/src/world/math/volumes.ts'
 export { MaterialFunction } from '../../sdk-core/src/world/material/graph/functions.ts'
 export type {

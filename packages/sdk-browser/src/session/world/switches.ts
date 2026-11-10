@@ -16,7 +16,7 @@ import {
   temporalAntialiasingLevel,
   type TemporalAntialiasingOption,
 } from '../../../../sdk-core/src/contracts/materialOptions.ts'
-import { worldFamilies } from './ruledSwitches.ts'
+import { worldFamilies, type WorldFamilies } from './ruledSwitches.ts'
 import { rasterAccessors, ruledAccessors } from './ruledAccessors.ts'
 import {
   resolveAmbientCubemap,
@@ -71,6 +71,9 @@ type Held = ReturnType<typeof heldSwitches>
 type WorldBase = {
   held: Held
   settings: WorldSettings
+  /** The families by rule (`worldFamilies`): what every accessor of a family reads and writes, and
+   *  what `Fields.settings` names one of by its name. */
+  families: WorldFamilies
   quality: ReturnType<typeof createWorldQuality>['quality']
   /** Settled once the quality is decided (`createWorldQuality`): the world's first session opens after it. */
   decided(): Promise<void>
@@ -304,6 +307,7 @@ export function worldSwitches(
   const base: WorldBase = {
     held,
     settings,
+    families,
     quality,
     decided,
     apply(opened, given) {
