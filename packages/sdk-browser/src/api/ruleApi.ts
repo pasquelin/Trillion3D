@@ -17,6 +17,8 @@ import { SETTING_FAMILIES, type FamilyName } from '../../../sdk-core/src/runtime
 import { familyWriters } from './familyWriters.ts'
 import type { HostImage } from '../../../sdk-core/src/contracts/hostImage.ts'
 import { createRectLightImages } from '../lighting/rectLightAtlas/images.ts'
+import { syncLightPictures } from '../session/world/lightPictures.ts'
+import type { Texture } from '../../../sdk-core/src/world/texture/texture.ts'
 
 type Inputs = { check: () => void; context: EngineContext }
 
@@ -81,6 +83,9 @@ export interface ExplorerRuleApi {
   setRectLightTexture(id: string, image: HostImage | null): void
   /** The picture `id` changed in place (a canvas drawn into, a video frame): it is drawn into the atlas again at the next image. */
   refreshRectLightTexture(id: string): void
+  /** Hands the session the pictures the world's shown rectangle lights hold (`Light.sourceTexture`), by the id their records name them by
+   *  (`syncLightPictures`): each once, again where its image is another or its texture was written, forgotten once no shown light holds it. */
+  syncRectLightPictures(used: ReadonlyMap<string, Texture>): void
   /** Writes the temporal pass's setting `field` (`temporalOptions.ts`): whether it looks for
    *  geometry thinner than a pixel; read by the next image's pass. */
   setTemporal: FamilyWriter<'temporal'>
@@ -264,6 +269,20 @@ export interface ExplorerRuleApi {
  *  field, the exposure's curve and metering mask, the ambient cubemap's cube, and the cluster raster's five. */
 export function createExplorerRuleApi({ check, context }: Inputs): ExplorerRuleApi {
   const raster = settingWriter(SETTING_FAMILIES.raster.rules, context, check)
+  /** The rectangles' pictures' writers: what the world's lights hand this session (`syncLightPictures`). */
+  const pictures = {
+    setRectLightTexture(id: string, image: HostImage | null) {
+      check()
+      const images = (context.rectLightImages ??= createRectLightImages())
+      images.set(id, image)
+      settingsWritten()
+    },
+    refreshRectLightTexture(id: string) {
+      check()
+      context.rectLightImages?.refresh(id)
+      settingsWritten()
+    },
+  }
   return {
     ...(familyWriters(context, check) as FamilyWriters),
     setExposureCurve(option) {
@@ -284,17 +303,8 @@ export function createExplorerRuleApi({ check, context }: Inputs): ExplorerRuleA
       context.localExposureShadowContrastCurve = option
       settingsWritten()
     },
-    setRectLightTexture(id, image) {
-      check()
-      const images = (context.rectLightImages ??= createRectLightImages())
-      images.set(id, image)
-      settingsWritten()
-    },
-    refreshRectLightTexture(id) {
-      check()
-      context.rectLightImages?.refresh(id)
-      settingsWritten()
-    },
+    ...pictures,
+    syncRectLightPictures: (used) => syncLightPictures(pictures, used),
     setExposureMeterMask(image) {
       const mask = resolveExposureMeterMask(image)
       check()

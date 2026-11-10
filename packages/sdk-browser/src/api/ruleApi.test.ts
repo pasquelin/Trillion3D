@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { EngineContext } from '../session/engine/types.ts'
 import { createExplorerRuleApi } from './ruleApi.ts'
+import { Texture } from '../../../sdk-core/src/world/texture/texture.ts'
 
 const cube = (size: number) => ({
   size,
@@ -34,4 +35,23 @@ test('a cube of another form is refused by name and leaves the context as it was
   api.setAmbientCubemapCube(cube(16))
   assert.throws(() => api.setAmbientCubemapCube(cube(24)), /ambientCubemap/)
   assert.equal(context.ambientCubemap?.size, 16)
+})
+
+test('the pictures the world’s rectangles hold are handed through the session’s own writers, once each', () => {
+  const context = {} as EngineContext
+  const api = createExplorerRuleApi({ check: () => undefined, context })
+  const picture = new Texture({ width: 2, height: 2 })
+  picture.image = { width: 2, height: 2 }
+  const used = new Map([[picture.id, picture]])
+  api.syncRectLightPictures(used)
+  const images = context.rectLightImages!
+  const version = images.version
+  assert.equal(images.get(picture.id), picture.image, 'registered in the session’s atlas')
+  api.syncRectLightPictures(used)
+  assert.equal(images.version, version, 'handed once')
+  api.syncRectLightPictures(new Map())
+  assert.equal(images.get(picture.id), undefined, 'forgotten once no light shown holds it')
+  const reopened = {} as EngineContext
+  createExplorerRuleApi({ check: () => undefined, context: reopened }).syncRectLightPictures(used)
+  assert.equal(reopened.rectLightImages?.get(picture.id), picture.image, 'a new session anew')
 })
