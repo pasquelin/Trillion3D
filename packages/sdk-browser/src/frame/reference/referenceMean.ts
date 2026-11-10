@@ -7,24 +7,19 @@ import { buildComputePipeline } from '../../lighting/deferred/fullscreen.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { destroyAll, validationScope } from '../../gpu/core/errorScope.ts'
+import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 
-/** The pass's pipeline, one a device, built off the frame. */
-const pipelines = new WeakMap<GPUDevice, Promise<GPUComputePipeline>>()
-const pipelineOf = (device: GPUDevice) => {
-  let made = pipelines.get(device)
-  if (!made) {
-    const label = 'Trillion3D reference mean'
-    made = createCheckedShaderModule(device, REFERENCE_MEAN_WGSL, label).then((module) =>
-      buildComputePipeline(device, {
-        label,
-        layout: 'auto',
-        compute: { module, entryPoint: 'main' },
-      }),
-    )
-    pipelines.set(device, made)
-  }
-  return made
-}
+/** The pass's pipeline, once a device (`oncePerDevice`), built off the frame. */
+const pipelineOf = oncePerDevice((device: GPUDevice) => {
+  const label = 'Trillion3D reference mean'
+  return createCheckedShaderModule(device, REFERENCE_MEAN_WGSL, label).then((module) =>
+    buildComputePipeline(device, {
+      label,
+      layout: 'auto',
+      compute: { module, entryPoint: 'main' },
+    }),
+  )
+})
 
 /** The bytes a pixel of the mean holds: three sums of 4 bytes, the mean's 8. */
 const PIXEL_BYTES = 3 * 4 + 8
