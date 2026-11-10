@@ -26,6 +26,7 @@ export {
   type GraphStageCost,
 } from './api/materialFamily.ts'
 export { light, Light, type LightParameters } from '../../sdk-core/src/world/light/light.ts'
+export type { LightProfile } from '../../sdk-core/src/world/light/lightProfile.ts'
 export * from '../../sdk-core/src/world/effect/index.ts'
 export * from '../../sdk-core/src/world/camera/index.ts'
 export * from './api/animationExports.ts'

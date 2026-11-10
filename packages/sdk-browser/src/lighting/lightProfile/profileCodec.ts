@@ -32,15 +32,23 @@ const refused = (why: string) =>
  *  lights file names is not fetched. */
 const COMPILED_NAME = /^light-profile-[0-9a-f]{16}\.bin$/
 
+/** The bytes `bytes` hold, viewed, never copied. */
+export const bytesOf = (bytes: ArrayBuffer | ArrayBufferView) =>
+  bytes instanceof ArrayBuffer
+    ? new Uint8Array(bytes)
+    : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+
+/** A texel's half-float `bits` as a profile holds it: one that is NaN or below 0 (its sign bit set)
+ *  is 0, as the atlas takes the texels in. */
+export const heldTexel = (bits: number) =>
+  bits & HALF_SIGN || (bits & HALF_MAGNITUDE) > HALF_INFINITY ? 0 : bits
+
 /**
  * Reads the bytes of a profile file (`light_profile/format.rs`, written by the compiler). A file of
  * another magic, version or size is refused, never reinterpreted.
  */
 export function decodeLightProfile(bytes: ArrayBuffer | ArrayBufferView): LightProfileData {
-  const raw =
-    bytes instanceof ArrayBuffer
-      ? new Uint8Array(bytes)
-      : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const raw = bytesOf(bytes)
   checkSidecarHead(raw, {
     magic: MAGIC,
     version: VERSION,
@@ -53,11 +61,7 @@ export function decodeLightProfile(bytes: ArrayBuffer | ArrayBufferView): LightP
   const count = PROFILE_SIDE * PROFILE_SIDE
   if (view.byteLength !== HEADER_BYTES + 2 * count) throw refused('its texels are cut')
   const texels = new Uint16Array(count)
-  for (let i = 0; i < count; i++) {
-    const bits = view.getUint16(HEADER_BYTES + 2 * i, true)
-    // A texel that is NaN or below 0 (its sign bit set) is 0, as the atlas takes the texels in.
-    texels[i] = bits & HALF_SIGN || (bits & HALF_MAGNITUDE) > HALF_INFINITY ? 0 : bits
-  }
+  for (let i = 0; i < count; i++) texels[i] = heldTexel(view.getUint16(HEADER_BYTES + 2 * i, true))
   return { texels }
 }
 

@@ -2,6 +2,7 @@ import { checked } from '../geometry/cluster/checked.ts'
 import { fetchDecoded } from '../materials/texture/decode.ts'
 import { texture } from '../materials/live/index.ts'
 import { families } from '../session/host/families.ts'
+import type { LightProfile } from '../../../sdk-core/src/world/light/lightProfile.ts'
 
 /** The picture at `url`, fetched and decoded by the engine's one decoder (`fetchDecoded`). */
 const rawBitmap = (url: string) => fetchDecoded(url, undefined)
@@ -58,6 +59,17 @@ export const loader = {
   async sound(url: string): Promise<AudioBuffer> {
     const bytes = await (await checked(url)).arrayBuffer()
     return (await families.audio.load()).decodeSound(bytes)
+  },
+  /**
+   * Reads an IES photometric file (IESNA LM-63) into a light profile any point or spot light wears (`light.iesProfile = profile`), as
+   * Unreal's IES Texture: read by the rules the compiler reads a scene's profiles with, the reader fetched by the first file. A file
+   * the reader refuses is refused by name (`INVALID_SCENE_LIGHT`).
+   * @param source - Where the file is, or its bytes.
+   * @example spot.iesProfile = await loader.lightProfile('/lamps/downlight.ies');
+   */
+  async lightProfile(source: string | ArrayBuffer | ArrayBufferView): Promise<LightProfile> {
+    const bytes = typeof source === 'string' ? await (await checked(source)).arrayBuffer() : source
+    return (await families.lightProfile.load()).readLightProfile(bytes)
   },
   /**
    * An image file read as linear RGBA numbers: a data texture. Its picture is the bitmap the
