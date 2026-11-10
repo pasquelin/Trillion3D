@@ -37,10 +37,10 @@ leaves them open on the device (`sharePages`, `frame/prepare/joinTextures.ts`); 
 on them (`joinedTextures`): those of the encoding it chose, or any when all its textures are host
 pictures, which the lossless lane every encoding has takes. The opening is registered on the device
 before its first wait (`openingResidency`): a session preparing meanwhile waits for it and sits on
-it once open, or, the opening failed, looks again, one waiter then opening its own. Each texture of its census takes the
-slot that already gives its tiles (the same texture record, layout, lane, tap and source: a host
-picture, or a cook's chain by its hash), or is appended by the path a texture created after open
-takes (`takeWebgpuTexture`).
+it once open, or, the opening failed, looks again, one waiter then opening its own. Each texture of
+its census takes the slot that already gives its tiles (the same texture record, layout, lane, tap
+and source: a host picture, or a cook's chain by its hash), or is appended by the path a texture
+created after open takes (`takeWebgpuTexture`).
 
 | Shared by every world on the device | Each world's own |
 | - | - |

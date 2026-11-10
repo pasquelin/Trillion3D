@@ -36,9 +36,10 @@ no frame and no rewrite pays for it, and a world on the wall clock that draws no
 rests it too (one on a fixed time step rests it as its frames advance its clock). Its code comes
 with the page tasks' family (`geometry/work/workCode.ts`), whose tasks cut the geometry, reached by
 the first geometry turned: the CDN core holds only the turn (`dynamic.ts`, `wants`). The turn is
-the world's that saw the changes, never written on the geometry: another world drawing it reads it by
-its own frames, and `usage` keeps what the page declared. A geometry declared `usage: 'dynamic'`,
-before or during a stroke, never rests; the rest stops with its world. As the reference draws
+the world's that saw the changes, never written on the geometry: another world drawing it reads it
+by its own frames, and `usage` keeps what the page declared. A geometry declared
+`usage: 'dynamic'`, before or during a stroke, never rests; the rest stops with its world. As the
+reference draws
 an edited landscape its static way again once its edits stop for a lag
 (`ALandscapeProxy::UpdateNaniteRepresentation`), and caches a primitive as static again once it
 stopped invalidating (`r.Shadow.Virtual.Cache.FramesStaticThreshold`), which the shadows do for a
