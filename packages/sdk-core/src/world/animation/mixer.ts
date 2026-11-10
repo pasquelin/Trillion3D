@@ -5,7 +5,8 @@
 // takes the update of `mixerRich.ts`, which the CDN core does not hold: what asks it are plain
 // fields, read by each update, and its family's module installs it once it arrived
 // (`richUpdate`), the world's frame waiting for it as for any family. A mixer whose clocks stand
-// still asks no frame: a write of an action's time, weight or speed asks one, as a node's move does.
+// still asks no frame: a write that changes an action's time, weight, speed, layer, mask, blend or
+// root motion, or the root bone, asks one, as a node's move does.
 import type { Object3D } from '../object/object3d.ts'
 import { Blends } from './blend.ts'
 import { clipTimeOf, trackWidth, type Clip, type Track, type TrackBinding } from './clip.ts'
@@ -116,24 +117,10 @@ function resolve(root: Object3D, path: string) {
 export class Action {
   /** What happens at the end: stop, start again, or go back. */
   loop: 'once' | 'repeat' | 'pingpong' = 'repeat'
-  /** `'additive'` adds the clip's motion from its first key on top of what the other actions
-   *  write — a nod over a walk —, instead of blending with them. */
-  blendMode: 'normal' | 'additive' = 'normal'
   /** Whether the action is playing. */ playingNow = false
   /** When it starts on its mixer's timeline, in seconds: `Mixer.evaluate(t)` reads its clip at
    *  `(t − startTime) · timeScale`. */
   startTime = 0
-  /** The nodes it moves, each by name with every node under it — Unreal's branch filter of a
-   *  layered blend per bone: the upper body from `'spine'`; `null`, all of them. Its tracks on any
-   *  other node count 0. Read again when another array is set, not when one is written in place. */
-  bones: readonly string[] | null = null
-  /** A weight per track of its clip, in the clip's order, taking its weight on that track — a
-   *  blend mask; `null`, 1 each. Read again when another array is set, as `bones`. */
-  trackWeights: ArrayLike<number> | null = null
-  /** Whether the motion of its mixer's root bone (`Mixer.rootBone`) is taken out of its pose —
-   *  the bone held at its clip's first key — and given to the mixer (`Mixer.rootMotion`). A normal
-   *  action's alone: an additive one adds none. */
-  rootMotion = false
   /** Told each event of its clip (`Clip.events`) its time passes, forward or back, with its name. */
   onEvent: ((name: string, action: Action) => void) | null = null
   /** Told each lap its time starts again: a repeat's start, a ping-pong's turn. */
@@ -164,6 +151,10 @@ export class Action {
   #weight = 1
   #timeScale = 1
   #time = 0
+  #blendMode: 'normal' | 'additive' = 'normal'
+  #bones: readonly string[] | null = null
+  #trackWeights: ArrayLike<number> | null = null
+  #rootMotion = false
   /** Each track's binding, made on the first sample that finds its target. */
   private readonly bindings = new Map<Track, TrackBinding>()
   /** Each binding's track, the node it writes into and the track's place in the clip, to tell one
@@ -182,8 +173,52 @@ export class Action {
   }
   set layer(layer: number) {
     if (!(layer >= 0)) throw new RangeError(`A layer is a number from 0 up: ${layer}.`)
+    if (layer === this.#layer) return
     this.#layer = layer
     if (layer) askRich()
+    this.mixer._wake()
+  }
+  /** `'additive'` adds the clip's motion from its first key on top of what the other actions
+   *  write — a nod over a walk —, instead of blending with them. */
+  get blendMode() {
+    return this.#blendMode
+  }
+  set blendMode(mode: 'normal' | 'additive') {
+    if (mode === this.#blendMode) return
+    this.#blendMode = mode
+    this.mixer._wake()
+  }
+  /** The nodes it moves, each by name with every node under it — Unreal's branch filter of a
+   *  layered blend per bone: the upper body from `'spine'`; `null`, all of them. Its tracks on any
+   *  other node count 0. Read again when another array is set, not when one is written in place. */
+  get bones() {
+    return this.#bones
+  }
+  set bones(bones: readonly string[] | null) {
+    if (bones === this.#bones) return
+    this.#bones = bones
+    this.mixer._wake()
+  }
+  /** A weight per track of its clip, in the clip's order, taking its weight on that track — a
+   *  blend mask; `null`, 1 each. Read again when another array is set, as `bones`. */
+  get trackWeights() {
+    return this.#trackWeights
+  }
+  set trackWeights(weights: ArrayLike<number> | null) {
+    if (weights === this.#trackWeights) return
+    this.#trackWeights = weights
+    this.mixer._wake()
+  }
+  /** Whether the motion of its mixer's root bone (`Mixer.rootBone`) is taken out of its pose —
+   *  the bone held at its clip's first key — and given to the mixer (`Mixer.rootMotion`). A normal
+   *  action's alone: an additive one adds none. */
+  get rootMotion() {
+    return this.#rootMotion
+  }
+  set rootMotion(taken: boolean) {
+    if (taken === this.#rootMotion) return
+    this.#rootMotion = taken
+    this.mixer._wake()
   }
   /** How much this action counts, 0 to 1. A write that changes it asks its mixer a frame. */
   get weight() {
@@ -346,10 +381,18 @@ export class Mixer {
    *  `null`: the first rich update poses them again, in order. */
   declare _seeks: unknown[] | undefined
   /** The node whose children it animates. */ readonly root: Object3D
+  #rootBone: string | null = null
   /** The name of the node whose motion an action's root motion takes (`Action.rootMotion`) —
    *  Unreal's root bone: the one that carries the character's move, best at its feet; `null`,
-   *  none. */
-  rootBone: string | null = null
+   *  none. A write that changes it asks a frame. */
+  get rootBone() {
+    return this.#rootBone
+  }
+  set rootBone(name: string | null) {
+    if (name === this.#rootBone) return
+    this.#rootBone = name
+    this._wake()
+  }
   /** The root motion its last update took (`Action.rootMotion`), still when none: what a page
    *  gives its character. */
   readonly rootMotion: RootMotion = { position: new Vector3(), quaternion: new Quaternion() }

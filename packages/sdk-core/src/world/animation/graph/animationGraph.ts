@@ -54,12 +54,13 @@ class Graph implements AnimationGraph, MixerDriver {
     this.#states[this.#machine.current].enter(null)
     driveMixer(mixer, this, true)
   }
-  /** How much the whole graph counts, 0 to 1: its states' weights taken by it. A write asks its
-   *  mixer a frame. */
+  /** How much the whole graph counts, 0 to 1: its states' weights taken by it. A write that
+   *  changes it asks its mixer a frame. */
   get weight() {
     return this.#weight
   }
   set weight(weight: number) {
+    if (weight === this.#weight) return
     this.#weight = weight
     this.mixer._wake()
   }
@@ -71,9 +72,13 @@ class Graph implements AnimationGraph, MixerDriver {
   get(name: string) {
     return this.#parameters.valueAt(this.#parameters.rankOf(name, 'get'))
   }
-  /** Sets the parameter `name`, read by the next update (`RangeError` for one it lacks). */
+  /** Sets the parameter `name`, read by the next update (`RangeError` for one it lacks); a value
+   *  that changes it asks the mixer a frame. */
   set(name: string, value: number | boolean) {
-    this.#parameters.store(this.#parameters.rankOf(name, 'set'), value)
+    const parameters = this.#parameters,
+      rank = parameters.rankOf(name, 'set')
+    if (Object.is(parameters.valueAt(rank), value)) return this
+    parameters.store(rank, value)
     this.mixer._wake()
     return this
   }

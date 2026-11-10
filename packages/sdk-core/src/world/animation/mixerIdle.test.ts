@@ -126,3 +126,53 @@ test('ways beyond three an update are taken by the next, which they ask', () => 
   assert.equal(graph.state, 's5')
   assert.equal(root.renderOrder, 5)
 })
+
+test("a write that changes an action's layer, mask, blend or root motion, or the root bone, asks one", () => {
+  const { root, asked, mixer, ramp } = rig()
+  const held = mixer.play(ramp)
+  held.timeScale = 0
+  const bones = [''],
+    weights = [0.5]
+  const writes: [string, () => void][] = [
+    ['layer', () => (held.layer = 1)],
+    ['bones', () => (held.bones = bones)],
+    ['trackWeights', () => (held.trackWeights = weights)],
+    ['blendMode', () => (held.blendMode = 'additive')],
+    ['rootMotion', () => (held.rootMotion = true)],
+    ['rootBone', () => (mixer.rootBone = 'hip')],
+  ]
+  for (const [name, write] of writes) {
+    assert.equal(advanceMixers(root, 0.1), false, 'a held pose')
+    asked.length = 0
+    write()
+    assert.deepEqual(asked, [root], `${name}: a frame asked`)
+    advanceMixers(root, 0.1)
+    asked.length = 0
+    write()
+    assert.deepEqual(asked, [], `${name}: the same value asks none`)
+  }
+})
+
+test("a graph's weight or a parameter written as it stands asks no frame", () => {
+  const { root, asked, mixer, ramp } = rig()
+  const graph = createGraph(mixer, {
+    states: { held: { clip: ramp, speed: 0 } },
+    parameters: { go: false, pace: 2 },
+  })
+  assert.equal(advanceMixers(root, 0.1), false, 'a held pose')
+  asked.length = 0
+  graph.weight = 1
+  graph.set('go', false).set('pace', 2)
+  assert.deepEqual(asked, [], 'nothing changed')
+  graph.weight = 0.5
+  assert.deepEqual(asked, [root], 'a weight changed')
+  advanceMixers(root, 0.1)
+  asked.length = 0
+  graph.set('pace', 1)
+  assert.deepEqual(asked, [root], 'a parameter changed')
+  advanceMixers(root, 0.1)
+  asked.length = 0
+  graph.set('pace', true)
+  assert.deepEqual(asked, [root], 'a number become a boolean, though both count 1')
+  assert.equal(graph.get('pace'), true)
+})

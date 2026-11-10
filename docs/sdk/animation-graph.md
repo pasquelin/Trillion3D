@@ -54,9 +54,11 @@ with their events and root motion, so the pose lands where a world that had it a
 Meanwhile an action's `time` reads the clock without the move kept.
 
 A mixer whose clocks all stand still asks no frame: an action held (`timeScale` 0), a sequence
-paused, a graph on a held pose, a montage held. A write of an action's `time`, `weight` or
-`timeScale`, a fade, a parameter set (`graph.set`) or a forced state asks one, as a node's move
-does; a clock, a fade or a cross-fade that moves asks the next.
+paused, a graph on a held pose, a montage held. A write that changes an action's `time`, `weight`,
+`timeScale`, `layer`, `bones`, `trackWeights`, `blendMode` or `rootMotion`, the mixer's `rootBone`,
+a graph's `weight` or a parameter (`graph.set`), a fade or a forced state asks one, as a node's move
+does — a value written as it stands asks none; a clock, a fade or a cross-fade that moves asks the
+next.
 
 ## The graph
 
