@@ -301,34 +301,44 @@ interface TableState {
   stagedAt: number
 }
 
-/** The kept upload staging's size, in bytes: an update of more than half of it has its own. */
+/** The kept upload staging's least size, in bytes. */
 const STAGING_BYTES = 16384
 
-/** The kept staging's range of an update of `bytes` on `encoder`: the next one after the updates
- *  of encoders not yet submitted — a write on the queue lands before their commands run, so each
- *  takes its own range —, from the start once the encoder before was submitted. A staging with too
- *  little room left is replaced, the one it replaces retired once the image is submitted: a copy
- *  already encoded from it still reads it. */
+/**
+ * The kept staging's range of an update of `bytes` on `encoder`: the next one after the updates
+ * of encoders not yet submitted — a write on the queue lands before their commands run, so each
+ * takes its own range —, from the start once the encoder before was submitted. A staging with too
+ * little room left is replaced by one of the power of two over the ranges taken with this update,
+ * the update at its range in it: the updates of such an image fit from then on, as Unreal's
+ * scatter keeps its upload buffer (`FRDGScatterUploadBuffer::Init`). With no pool of buffers to
+ * take a smaller one from, it never shrinks; the one it replaces is retired once the image is
+ * submitted: a copy already encoded from it still reads it. None where that staging would pass the
+ * tables' own power of two, which bounds it: such an update has its own.
+ */
 function stagingFor(state: TableState, encoder: GPUCommandEncoder, bytes: number) {
   const before = state.stagedFor
   if (before !== encoder && before && isSettledEncoder(before)) state.stagedAt = 0
   state.stagedFor = encoder
-  if (!state.staging || state.staging.size < state.stagedAt + bytes) {
+  const needed = state.stagedAt + bytes
+  if (!state.staging || state.staging.size < needed) {
+    const size = Math.max(STAGING_BYTES, nextPow2(needed))
+    if (size > Math.max(STAGING_BYTES, nextPow2(state.buffer!.size))) return undefined
     if (state.staging) retire(state.device, state.staging)
+    // The update takes the range it would have had in one staging of them all.
     state.staging = state.device.createBuffer({
       label: 'Trillion3D surface cache tables upload',
-      size: STAGING_BYTES,
+      size,
       usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
     })
-    state.stagedAt = 0
   }
   const at = state.stagedAt
   state.stagedAt = at + bytes
   return at
 }
 
-/** An upload buffer of the words of an update too large for the kept staging — the tables made or
- *  grown —, its own, retired once the image is submitted. */
+/** An upload buffer of the words of an update the kept staging does not take — the tables made
+ *  again, written whole, or more than the staging may hold —, its own, retired once the image is
+ *  submitted. */
 function ownStaging(device: GPUDevice, upload: Upload) {
   const staging = device.createBuffer({
     label: 'Trillion3D surface cache tables upload',
@@ -342,19 +352,19 @@ function ownStaging(device: GPUDevice, upload: Upload) {
   return staging
 }
 
-/** Sends what `upload` holds into the tables, each run copied on `encoder` where the update stands,
- *  from the kept staging (`stagingFor`) the words written on the queue — an image's own small
- *  update, made no buffer of —, or from an upload buffer of their own where they are more than half
- *  of it (`ownStaging`). */
-function sendUpload(state: TableState, encoder: GPUCommandEncoder) {
+/** Sends what `upload` holds into the tables, each run copied on `encoder` where the update stands:
+ *  from the kept staging (`stagingFor`) the words written on the queue — an image's updates, no
+ *  buffer made once it holds them —, or from an upload buffer of their own (`ownStaging`) where
+ *  they are the tables written whole (`whole`: made again, once) or the staging takes none. */
+function sendUpload(state: TableState, encoder: GPUCommandEncoder, whole: boolean) {
   const { upload, device } = state
-  const bytes = upload.used * 4
+  const kept = whole ? undefined : stagingFor(state, encoder, upload.used * 4)
   let staging: GPUBuffer, base: number
-  if (bytes > STAGING_BYTES / 2) {
+  if (kept === undefined) {
     staging = ownStaging(device, upload)
     base = 0
   } else {
-    base = stagingFor(state, encoder, bytes)
+    base = kept
     staging = state.staging!
     // The words are a plain buffer's (`createUpload` makes them), never a shared one's.
     const words = upload.words as Uint32Array<ArrayBuffer>
@@ -413,7 +423,7 @@ function updateTables(
     words.u32.set(header, at)
     sentHeader.set(header)
   }
-  if (upload.used) sendUpload(state, encoder)
+  if (upload.used) sendUpload(state, encoder, grown)
   return grown
 }
 
