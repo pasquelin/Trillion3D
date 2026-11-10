@@ -29,7 +29,7 @@ test('falling forward, its hands reach the ground before its chest', async () =>
 })
 
 /** The frame the head and the forearms first touch the ground, its model dropped head first with
- *  its fall's reflexes `protectHead`. */
+ *  its fall's reflexes `protectHead`, and whether it told a brace. */
 async function headFirst(protectHead: number) {
   const world = await ragdollWorld()
   const { ragdoll, model } = world.place()
@@ -37,12 +37,14 @@ async function headFirst(protectHead: number) {
   model.quaternion.set(0, 0, 1, 0)
   model.position.y = 2.45
   ragdoll.reflexes = { ...NO_REFLEXES, protectHead }
+  const told = heard(ragdoll)
   world.run(2)
   ragdoll.fall()
   const { first } = contactsOver(world, ragdoll, 90)
   return {
     head: first[ragdoll.part('head').index],
     hands: Math.min(...forearms(ragdoll).map((k) => first[k])),
+    braced: told.includes('braced'),
   }
 }
 
@@ -57,4 +59,6 @@ test('a head-first fall keeps the head from striking first when protectHead is o
     guarded.hands < guarded.head,
     `guarded, the arms do (${guarded.hands}, ${guarded.head})`,
   )
+  // The arms guard the head; the brace, off, never reaches for the ground.
+  assert.ok(!guarded.braced, 'guarding its head alone, it braces not')
 })

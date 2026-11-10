@@ -25,14 +25,17 @@ test('settled face down, it gets up by the face-down clip where it lies, then st
   world.run(20, clips)
   shove(ragdoll, [0, 0, -1], 180)
   const hand = model.bone('handL')!
-  let rising = -1
+  let rising = -1,
+    rested = -1
   const lay = ragdoll.parts[0].position.clone()
   for (let f = 0; f < 600 && rising < 0; f++) {
     world.run(1, clips)
+    if (rested < 0 && told.includes('settled')) rested = f
     if ((ragdoll.mode as string) === 'animated') rising = f
     else lay.copy(ragdoll.parts[0].position)
   }
   assert.ok(rising >= 0, `it rose (${told})`)
+  assert.equal(rising, rested, 'its get-up at 1, it rises as it comes to rest')
   assert.deepEqual(
     told.filter((e) => e !== 'stumbled' && e !== 'braced'),
     ['lostBalance', 'fallen', 'settled'],
