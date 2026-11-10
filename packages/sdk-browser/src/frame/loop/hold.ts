@@ -53,9 +53,32 @@ function recordHeldFrameWork(rt: WebgpuPagesRuntime, presented: boolean, submitM
   timing.cpuSample = undefined
 }
 
+/** Whether a view is placed at a rectangle of the main view's canvas (`world.addView({ rect })`): its present draws over what the main view's took that
+ *  frame, so the main view presents at each frame, held or drawn. */
+function placedOnMain({ persistent }: WebgpuPagesRuntime['views']) {
+  for (let at = 0; at < persistent.length; at++) if (!persistent[at]!.ownsCanvas) return true
+  return false
+}
+
+/** Whether the canvas the drawn view presents on still shows its held image as it was presented, whole or at its rectangle (`holds`), and no view placed
+ *  on it presents this frame: then nothing is encoded. A view placed on the main canvas holds nothing there — its present forgets what the canvas holds
+ *  (`presentOn`) —, so it always presents. */
+function canvasHolds(
+  rt: WebgpuPagesRuntime,
+  presenter: NonNullable<WebgpuPagesRuntime['gpu']['presenter']>,
+  image: GPUTexture,
+) {
+  const { active, main } = rt.views
+  const [width, height] = rt.gpu.displaySize
+  return (
+    presenter.holds(image, width, height, active.rect) &&
+    !(active === main && placedOnMain(rt.views))
+  )
+}
+
 /** Whether the held image was presented again: nothing is shown while nothing is drawn yet, targets are not granted or hold no image yet (`freshDisplay`: granted
  *  while the frames were held, the canvas keeping the one it shows), or the image is withheld — till the view has loaded, or while a load blocks on slow streaming
- *  (`firstImage.ts`). */
+ *  (`firstImage.ts`); nor while its canvas holds it (`canvasHolds`). */
 function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean) {
   const { run, gpu } = rt
   const { presenter, displayTexture } = gpu,
@@ -67,7 +90,7 @@ function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean
     run.imageRevision <= 0 ||
     run.imageWithheld ||
     awaited ||
-    (!at && presenter.holds(displayTexture, width, height))
+    canvasHolds(rt, presenter, displayTexture)
   )
     return false
   // The canvas lost the image: the display colour is composed again where it was not written —
