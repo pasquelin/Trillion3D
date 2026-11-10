@@ -173,19 +173,24 @@ void applyInput(Vehicle &v, float dt) {
   float forward = v.throttle, brake = v.brake;
   if (forward > 0 || brake > 0) v.parked = false;
   else if (std::abs(speed) < STOPPED) v.parked = true;
-  if (brake > 0 && forward == 0 && speed < STOPPED) forward = -brake, brake = 0;
+  // An engine of no torque (`maxTorque` 0) drives nothing, as Unreal's gives its wheels none
+  // (`FSimpleEngineSim`): Jolt holds an engine at its idle whatever its torque
+  // (`VehicleEngine::ClampRPM`), which in gear would creep the vehicle. It stays in neutral.
+  VehicleEngine &engine = vehicleEngine(v);
+  bool drives = engine.mMaxTorque > 0;
+  if (!drives) forward = 0;
+  else if (brake > 0 && forward == 0 && speed < STOPPED) forward = -brake, brake = 0;
   else if (forward > 0 && speed < -STOPPED) brake = forward, forward = 0;
   VehicleController *controller = v.constraint->GetController();
   float left = 1, right = 1;
   if (v.kind == TRACKED) {
     float amount = std::abs(v.steered);
     float &inner = v.steered > 0 ? right : left;
-    if (amount > 0 && forward == 0 && brake == 0 && std::abs(speed) < PIVOT) forward = amount, inner = -1;
+    if (drives && amount > 0 && forward == 0 && brake == 0 && std::abs(speed) < PIVOT) forward = amount, inner = -1;
     else inner = 1 - amount * (1 - v.trackTurn);
   }
   if (v.parked && forward == 0) {
     brake = 1;
-    VehicleEngine &engine = vehicleEngine(v);
     if (!engine.AllowSleep()) engine.SetCurrentRPM(engine.mMinRPM);
   }
   if (v.kind == TRACKED)
