@@ -34,20 +34,23 @@ type FieldTable = readonly (readonly [string, keyof typeof TYPES | FieldType])[]
  * past the table's, a runtime-sized array a storage buffer's struct ends with.
  */
 export function fieldLayout<T extends FieldTable>(name: string, table: T, tail = '') {
-  const at = {} as Record<T[number][0], number>
+  const starts: [string, number][] = []
   let end = 0,
     align = 1
   for (const [field, type] of table) {
     const [words, alignment] = typeof type === 'string' ? TYPES[type] : [type.words, type.align]
     end = alignUp(end, alignment)
-    at[field as T[number][0]] = end
+    starts.push([field, end])
     end += words
     align = Math.max(align, alignment)
   }
   const wgsl = `struct ${name}{${table
     .map(([field, type]) => `${field}:${typeof type === 'string' ? type : type.wgsl},`)
     .join('')}${tail}}`
-  return { name, at: at as Readonly<typeof at>, words: alignUp(end, align), align, wgsl }
+  // Made whole: given one by one, past a few fields the record was a dictionary, and every word a
+  // frame writes was looked up by name.
+  const at = Object.fromEntries(starts) as Readonly<Record<T[number][0], number>>
+  return { name, at, words: alignUp(end, align), align, wgsl }
 }
 
 /** `count` `vec4f` of an array member: four words each, aligned to four. */

@@ -85,6 +85,8 @@ function createStagingPool<T>(
   device: Pick<GPUDevice, 'createBuffer'>,
   options: RingOptions<T>,
   read: (mapped: ArrayBuffer, staging: GPUBuffer, tag: T) => void,
+  /** Where the bytes of the buffers made are counted: the ring's own field. */
+  sized: { bytes: number },
 ) {
   const free: Staging<T>[] = [],
     all: Staging<T>[] = [],
@@ -122,6 +124,7 @@ function createStagingPool<T>(
       },
     }
     all.push(staging)
+    sized.bytes += buffer.size
     return staging
   }
   const room = () => !state.destroyed && all.length < options.count
@@ -131,6 +134,7 @@ function createStagingPool<T>(
     if (!staging) return room() ? make(bytes) : undefined
     if (staging.buffer.size >= bytes) return staging
     all.splice(all.indexOf(staging), 1)
+    sized.bytes -= staging.buffer.size
     staging.buffer.destroy()
     return make(bytes)
   }
@@ -140,6 +144,19 @@ function createStagingPool<T>(
     free.push(...all.slice().reverse())
   }
   return { free, all, waiting, state, landed, room, freeOf }
+}
+
+/** Settles the buffers taken, `pending` — `buffer` alone, else all — by `act`, in the order taken. */
+function settle<T>(
+  pending: Staging<T>[],
+  buffer: GPUBuffer | undefined,
+  act: (staging: Staging<T>) => void,
+) {
+  if (!pending.length) return
+  let kept = 0
+  for (const staging of pending.splice(0))
+    if (buffer && staging.buffer !== buffer) pending[kept++] = staging
+    else act(staging)
 }
 
 /** The chained read of `staging`: mapped behind the caller's work, read, given back. */
@@ -179,11 +196,6 @@ export function createReadbackRing<T = number>(
   options: RingOptions<T>,
   read: (mapped: ArrayBuffer, staging: GPUBuffer, tag: T) => void,
 ): ReadbackRing<T> {
-  const { free, all, waiting, state, landed, room, freeOf } = createStagingPool(
-    device,
-    options,
-    read,
-  )
   const pending: Staging<T>[] = []
   const { chain } = options
   const map = (staging: Staging<T>) => {
@@ -192,15 +204,10 @@ export function createReadbackRing<T = number>(
     else staging.buffer.mapAsync(mapRead()).then(staging.mapped, staging.failed)
   }
   const back = (staging: Staging<T>) => void (state.destroyed || free.push(staging))
-  /** Settles the taken buffers — `buffer` alone, else all — by `act`, in the order taken. */
-  const settle = (buffer: GPUBuffer | undefined, act: (staging: Staging<T>) => void) => {
-    if (!pending.length) return
-    let kept = 0
-    for (const staging of pending.splice(0))
-      if (buffer && staging.buffer !== buffer) pending[kept++] = staging
-      else act(staging)
-  }
-  return {
+  // The bytes its buffers hold, a field the pool counts them in: a getter made the ring a
+  // dictionary, every call on it a lookup by name.
+  const ring: ReadbackRing<T> & { bytes: number } = {
+    bytes: 0,
     take(tag, bytes = options.bytes) {
       if (state.destroyed) return undefined
       const last = chain ? undefined : pending.pop()
@@ -220,17 +227,21 @@ export function createReadbackRing<T = number>(
       !state.destroyed && ((!chain && pending.length > 0) || free.length > 0 || room()),
     held: () => pending.length + state.flying,
     pending: () => pending.length,
-    get bytes() {
-      return all.reduce((sum, staging) => sum + staging.buffer.size, 0)
-    },
-    submitted: (buffer) => settle(buffer, map),
-    dropped: (buffer) => settle(buffer, back),
+    submitted: (buffer) => settle(pending, buffer, map),
+    dropped: (buffer) => settle(pending, buffer, back),
     settled: () =>
       state.flying > 0 ? new Promise<void>((resolve) => waiting.push(resolve)) : SETTLED,
     destroy() {
       state.destroyed = true
       for (const staging of all) staging.buffer.destroy()
-      all.length = free.length = pending.length = 0
+      all.length = free.length = pending.length = ring.bytes = 0
     },
   }
+  const { free, all, waiting, state, landed, room, freeOf } = createStagingPool(
+    device,
+    options,
+    read,
+    ring,
+  )
+  return ring
 }

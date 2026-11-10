@@ -15,3 +15,13 @@ export const dictionaries = (objects: Readonly<Record<string, object>>) =>
   Object.entries(objects)
     .filter(([, object]) => !probe(object))
     .map(([name]) => name)
+
+/** Gives 2000 empty objects one member each, each of its own name: the empty literal's shape then
+ *  holds as many transitions as a whole engine's does, past which V8 makes an object given its
+ *  members one by one a dictionary at once. A test process alone never reaches it. */
+export function saturateEmptyShape() {
+  for (let k = 0; k < 2000; k++) {
+    const empty: Record<string, number> = {}
+    empty[`saturating${k}`] = k
+  }
+}

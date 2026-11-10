@@ -93,10 +93,14 @@ const LAYOUT = fieldLayout('Uniforms', VIEW_FIELDS)
 /** Words the block holds: the size the host allocates. */
 export const VIEW_BLOCK_WORDS = LAYOUT.words
 
+/** The fields' words by name, for `viewWord`'s reads by a name that varies: a map, as such a read
+ *  of a record looks its (shape, name) up in V8's shared cache, twice as slow. */
+const WORDS = new Map<string, number>(Object.entries(LAYOUT.at))
+
 /** The word a field starts at. `viewWord('occlusion')` is where the host writes what the kernels
  *  read as `cutView.occlusion`; nothing else may hold that number. */
 export const viewWord = (field: FieldName): number => {
-  const at: number | undefined = LAYOUT.at[field]
+  const at = WORDS.get(field)
   if (at === undefined) throw new Error(`${field} is not a field of the cut's uniform block`)
   return at
 }

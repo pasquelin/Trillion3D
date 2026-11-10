@@ -29,18 +29,33 @@ export function createClusterState(
   /** The pool slot, in words, an address holds in the page cache, -1 none (`./pageState.ts`). */
   slotWords: (address: string) => number,
 ) {
+  const journal = createClusterJournal()
+  const flags = createClusterPageState(
+    createPageCatalogue(packedPages).recordOf,
+    () => packedPages.length,
+    slotWords,
+  )
+  // Each member by name, never a spread: a spread reads an accessor once and keeps that value.
   const state = {
-    /** Pages named by the cache and those whose residency flag just flipped. */
-    ...createClusterJournal(),
+    /** Pages named by the cache and those whose residency flag just flipped (`./journal.ts`). */
+    residencyChanges: journal.residencyChanges,
+    noteResidencyChange: journal.noteResidencyChange,
+    clearResidencyChanges: journal.clearResidencyChanges,
+    touched: journal.touched,
+    touchPage: journal.touchPage,
+    touchRevision: journal.touchRevision,
+    watchTouched: journal.watchTouched,
+    clearTouched: journal.clearTouched,
     instances,
     /** A record's packed ranks all share its pool address: the address's first rank names it. A
      *  caller that needs ONE instance's rank uses the packed list the cut publishes, never this. */
     pageIndexOf: (rec: PageRec) => instances.first(pageAddress(rec)),
-    ...createClusterPageState(
-      createPageCatalogue(packedPages).recordOf,
-      () => packedPages.length,
-      slotWords,
-    ),
+    /** Each page's residency flag and its address's pool slot (`./pageState.ts`). */
+    residentFlag: flags.residentFlag,
+    setResidentFlag: flags.setResidentFlag,
+    offsetOf: flags.offsetOf,
+    residentPages: flags.residentPages,
+    residency: flags.residency,
     /**
      * Age of what the cluster records hold of the surfaces: advanced when a surface's record or the
      * atlases' headers changed since (`../../frame/render/render.ts`), the records of every resident
