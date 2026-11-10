@@ -49,13 +49,6 @@ const SUN_INDEX = new WeakMap<Light, AtmosphereSunIndex>()
 /** The lights set against their kind's default `shadowsFog`. */
 const FOG_SHADOW = new WeakMap<Light, boolean>()
 
-/** What a light says of the fields every node has, where its default is its own. */
-export interface Light {
-  /** Whether the light casts shadows: on unless set `false`. @defaultValue true */
-  get castShadow(): boolean
-  set castShadow(value: boolean)
-}
-
 /**
  * A light placed in the scene. Its numbers are accessors: a write reaches the world's light
  * store at once. Directional and spot lights aim at `target`, a node of its own that the page
@@ -65,6 +58,13 @@ export class Light extends Object3D {
   /** Always `true`: tells a light apart from any other object. */
   get isLight(): true {
     return true
+  }
+  /** Whether the light casts shadows: on unless set `false`. @defaultValue true */
+  override get castShadow() {
+    return super.castShadow
+  }
+  override set castShadow(value: boolean) {
+    super.castShadow = value
   }
   /** The light's colour, white by default; change it in place with `set`, or announce channels
    *  written straight with `needsUpdate = true`. @defaultValue [1, 1, 1] */
