@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ragdollWorld } from './ragdoll.fixture.ts'
+import { gap, ragdollWorld } from './ragdoll.fixture.ts'
+import { heard } from './ragdollReflexes.fixture.ts'
 
 test('past its budget, the level of detail lets the farthest ragdoll go, and takes it back', async () => {
   const world = await ragdollWorld({ ragdolls: 1 })
@@ -22,4 +23,27 @@ test('past its budget, the level of detail lets the farthest ragdoll go, and tak
   world.view.reach = 3
   world.run(5)
   assert.ok(near.demoted && far.demoted, 'beyond the simulation range, every one is let go')
+})
+
+test('a limp ragdoll let go of and taken back lies on where it rested, its fall told once', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = world.place()
+  const told = heard(ragdoll)
+  world.run(2)
+  ragdoll.fall()
+  world.run(600)
+  assert.ok(ragdoll.settled, `it came to rest (${told})`)
+  const lying = ragdoll.parts.map(({ position }) => [...position.elements])
+  const fell = [...told]
+  world.view.reach = 3
+  world.run(30)
+  assert.ok(ragdoll.demoted, 'beyond the simulation range, let go of: asleep where it lies')
+  world.view.reach = 1000
+  world.run(240)
+  assert.ok(!ragdoll.demoted, 'taken back')
+  assert.deepEqual(told, fell, 'its fall is not told again')
+  const moved = Math.max(
+    ...ragdoll.parts.map(({ position }, k) => gap(position.elements, lying[k])),
+  )
+  assert.ok(moved < 2e-3, `it lies where it rested (${moved.toFixed(4)} m)`)
 })

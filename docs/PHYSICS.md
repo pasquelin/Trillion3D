@@ -277,8 +277,10 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
   over the planted feet — the centre of pressure at the capture point plus its error to the
   animation's centre, held in the feet's polygon and the hips' reach —, the pose held about the
   centre of mass, the legs on their ankles by two-bone IK; a *step* lands an ankle at the capture
-  point; past a step's reach, four steps, no foot down, a trunk tilted 60° or a pelvis dropped a
-  third of a leg, the holds let go: `'lostBalance'`, a fall. *Brace*: the chest's ballistic path is
+  point, from a foot on the ground; past a step's reach, four steps, no foot down (a step on its
+  way or not: no step in the air, no push from a ground it is off), a trunk tilted 60° or a pelvis
+  dropped a third of a leg, the holds let go: `'lostBalance'`, a fall. Fallen with its balance off
+  or on legs the animation moves, its fall begins all the same, and its reflexes after. *Brace*: the chest's ballistic path is
   cast through the scene; the hands reach the impact beside the shoulders, elbows giving as it
   comes. *Protect head*: the head's impact first, or a hit on it: hands beside the head, chin
   down. *Writhe*: lying, a fading swing about the pose it fell in, then relaxed; at rest it is
@@ -289,7 +291,8 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
   `'limp'` ragdoll runs the fall's alone (brace, protect head, writhe).
 - **Level of detail.** `budget.physics.ragdolls` (8) are simulated at once, the nearest the eye
   within `simulationRange`; the others are `demoted`: `'active'` ones follow the clip kinematically,
-  `'limp'` ones sleep where they lie, until they are among the nearest again, running no reflex.
+  `'limp'` ones sleep where they lie, until they are among the nearest again, running no reflex:
+  paused, their fall's reflexes go on where they were, told once.
   An `'animated'` ragdoll whose clip stands still costs nothing; one whose clip plays costs its
   kinematic moves.
 - **Guides.** `helper.ragdoll(model | ragdoll, { capsule, joint, selected, hovered })`: each
