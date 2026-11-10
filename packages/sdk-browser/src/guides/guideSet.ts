@@ -24,12 +24,13 @@ import { families } from '../session/host/families.ts'
 export type { GuideShapeHandle } from './guideShape.ts'
 
 /**
- * Most vertices the guides of one world hold together: two per segment, one per point. Derived
- * from what holds them: all of one layer's segments live in one vertex buffer, two vertices an
- * instance of `GUIDE_INSTANCE_FLOATS` floats (36 bytes), and that buffer is held to the largest
- * every WebGPU device makes (`maxBufferSize`'s default, 268 435 456 bytes) — a mesh of some
- * 2.5 million triangles drawn as its edges. The buffers grow on demand to what is drawn, each
- * growth admitted by the memory budget (`./guidePass.ts`), which may refuse it.
+ * Most vertices the guides of one world hold together: two per segment and two per point — a dot
+ * is drawn as a whole instance, a segment's —, one per face corner. Derived from what holds them:
+ * all of one layer's segments and dots live in one vertex buffer, two vertices an instance of
+ * `GUIDE_INSTANCE_FLOATS` floats (36 bytes), and that buffer is held to the largest every WebGPU
+ * device makes (`maxBufferSize`'s default, 268 435 456 bytes) — a mesh of some 2.5 million
+ * triangles drawn as its edges. The buffers grow on demand to what is drawn, held to the device's
+ * largest, each growth admitted by the memory budget (`./guidePass.ts`), which may refuse it.
  */
 export const GUIDE_VERTEX_CEILING = 14_913_080
 
@@ -98,7 +99,7 @@ export interface GuideAddOptions extends GuideLayer {
 export interface Guides {
   /** Most vertices the guides hold together (`GUIDE_VERTEX_CEILING`). */
   readonly ceiling: number
-  /** Vertices held now, two per segment and one per dot, hidden guides included. */
+  /** Vertices held now, two per segment or dot and one per face corner, hidden guides included. */
   readonly vertexCount: number
   /** Draws line segments, two ends each; refused above the ceiling (`GUIDE_CEILING`). */
   lines(lines: GuideLines): GuideShapeHandle
@@ -180,9 +181,6 @@ export type GuideGroup = {
 }
 /** A guide with the group it is packed in. */
 type HeldEntry = FollowedEntry & { group: GuideGroup }
-/** The scene's layer and the foreground's, in the order they are drawn. */
-const LAYERS = [false, true] as const
-
 const newGroup = (): GuideGroup => ({
   entries: new Set(),
   stamp: 0,
@@ -390,8 +388,7 @@ export function createGuideSet(onChange: () => void = () => {}) {
     revisionFor: store.revisionFor,
     /** Instances and face corners the views through `camera` draw now, both layers', every view's
      *  guides and that camera's: zero when nothing is shown, and then no pass runs. */
-    visibleInstances: (camera?: object) =>
-      LAYERS.reduce((drawn, front) => drawn + store.drawn(front, camera), 0),
+    visibleInstances: (camera?: object) => store.drawn(false, camera) + store.drawn(true, camera),
     pack: store.pack,
   }
 }

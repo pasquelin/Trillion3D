@@ -83,7 +83,34 @@ test('a pass that missed rewrites sends every range rewritten since the whole pa
   assert.deepEqual([last.dataOffset, last.size], [0, 3 * F], 'both rewrites, the one between kept')
   const [own] = instanceBuffers(first.buffers)
   const mine = first.writes.findLast((w) => w.buffer === own)!
-  assert.deepEqual([mine.dataOffset, mine.size], [0, 3 * F], 'the range grows to the last whole')
+  assert.deepEqual([mine.dataOffset, mine.size], [2 * F, F], 'a pass that missed none: the last')
+})
+
+test('a stroke over a large guide is sent once: the brush moved after it sends its own dot alone', async () => {
+  const { device, writes, buffers } = fakeDevice()
+  const encoder = device.createCommandEncoder()
+  const guides = createGuideSet(),
+    pass = createWebgpuGuidePass(device)
+  await pipelinesSettled(device)
+  const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
+  const brush = guides.points({ positions: [0, 0, 0] })
+  const edges = Array.from({ length: 6000 }, (_, i) => i % 7)
+  const mesh = guides.lines({ positions: edges })
+  draw()
+  const [instances] = instanceBuffers(buffers)
+  const sent = () => writes.filter((w) => w.buffer === instances).map((w) => [w.dataOffset, w.size])
+  mesh.setPositions(edges.map((v) => v + 1))
+  draw()
+  for (let step = 1; step <= 3; step++) {
+    brush.setPositions([step, 0, 0])
+    draw()
+  }
+  assert.deepEqual(sent().slice(1), [
+    [F, 1000 * F],
+    [0, F],
+    [0, F],
+    [0, F],
+  ])
 })
 
 test('a growth the memory budget refuses keeps the packing drawing what it held, said once', async () => {
@@ -117,6 +144,42 @@ test('a growth the memory budget refuses keeps the packing drawing what it held,
   guides.lines({ positions: Array.from({ length: 1200 }, (_, i) => i % 5) })
   draw()
   assert.equal(said.length, 2, 'a refusal after room is said again')
+})
+
+test('a buffer grows no larger than the device’s largest; a packing past it is refused, said once, never the session’s', async () => {
+  const gpu = fakeDevice({ limits: { maxBufferSize: 5 * F * 4 } })
+  const ledger = installGpuDeviceLedger(gpu.device, {})
+  const encoder = gpu.device.createCommandEncoder()
+  const said: string[] = []
+  const guides = createGuideSet(),
+    pass = createWebgpuGuidePass(gpu.device, (reason) => said.push(reason))
+  await pipelinesSettled(gpu.device)
+  const draw = () => pass.encode(encoder, guides, color, depth, view, [8, 4], 1, [0, 0])
+  const segments = (n: number) =>
+    guides.lines({ positions: Array.from({ length: 6 * n }, (_, i) => i % 7) })
+  segments(1)
+  draw()
+  segments(3)
+  draw()
+  segments(1)
+  draw()
+  assert.deepEqual(
+    instanceBuffers(gpu.buffers).map((b) => b.size),
+    [F * 4, 4 * F * 4, 5 * F * 4],
+    'twice the last at least, the largest at most',
+  )
+  segments(1)
+  draw()
+  draw()
+  assert.equal(said.length, 1, 'said once while it stays past the largest')
+  assert.match(said[0]!, /216 bytes of Trillion3D guides.*180/)
+  assert.equal(ledger.refusal, undefined, 'the session is not refused for it')
+  assert.equal(instanceBuffers(gpu.buffers).length, 3, 'no buffer made past it')
+  assert.deepEqual(
+    gpu.draws.slice(-2).map((d) => d.instanceCount),
+    [5, 5],
+    'what it held, drawn on',
+  )
 })
 
 test('a buffer refused after its twin grew leaves both as they were', async () => {

@@ -104,7 +104,7 @@ test('positions of another count pack the group whole and count against the ceil
   const { packs } = guides.pack()
   brush.setPositions([0, 0, 0, 1, 1, 1])
   assert.equal(guides.pack().packs, packs + 1)
-  assert.equal(guides.vertexCount, 2)
+  assert.equal(guides.vertexCount, 4, 'two a dot')
   assert.equal(guides.visibleInstances(), 2)
   assert.equal(guides.pack().count, 2)
   assert.deepEqual(
@@ -120,7 +120,7 @@ test('positions of another count pack the group whole and count against the ceil
   brush.setPositions([6, 6, 6])
   assert.equal(guides.pack().packs, before + 1)
   assert.deepEqual([...guides.pack().data.subarray(0, 3)], [6, 6, 6], 'the brush where it went')
-  guides.lines({ positions: new Float32Array((GUIDE_VERTEX_CEILING - 4) * 3) })
+  guides.lines({ positions: new Float32Array((GUIDE_VERTEX_CEILING - 6) * 3) })
   brush.setPositions([0, 0, 0, 1, 1, 1])
   assert.equal(guides.vertexCount, GUIDE_VERTEX_CEILING, 'its own vertices given back first')
   assert.throws(
@@ -128,7 +128,7 @@ test('positions of another count pack the group whole and count against the ceil
     (error: unknown) => error instanceof EngineError && error.code === 'GUIDE_CEILING',
   )
   assert.equal(guides.vertexCount, GUIDE_VERTEX_CEILING, 'refused: nothing changed')
-  assert.equal(guides.pack().count, 3 + (GUIDE_VERTEX_CEILING - 4) / 2)
+  assert.equal(guides.pack().count, 3 + (GUIDE_VERTEX_CEILING - 6) / 2)
 })
 
 test('a hidden guide rewritten asks no frame, and shows its new positions once shown', () => {
