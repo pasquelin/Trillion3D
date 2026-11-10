@@ -22,11 +22,14 @@ import { stateDump } from '../stateDump.fixture.ts'
  *  and `18b54d36…` before, which the same module built with no imperfection still gives). The
  *  reference's body defaults (linear damping 0.01, no angular damping, friction 0.7 and restitution
  *  0.3 averaged, a 10 m/s² restitution threshold) and Jolt's own contact estimate moved them again
- *  (`a271ae3d…` and `1909ce77…` before). */
-const DEVELOP_MOTION = '5de94946dcfd4a5a942b0ddfce91a9e65d11938b63f00e88a21b52c923a221fe'
+ *  (`a271ae3d…` and `1909ce77…` before). Jolt past v5.6.0 (6a985659) moved them again (`5de94946…`
+ *  and `5cd6e9c5…` before): its cloth's attachments and bends take an approximate reciprocal square
+ *  root, its contacts their cached tangents and a friction clamp by it (#2141); two runs give the
+ *  same two hashes. */
+const DEVELOP_MOTION = '0db52bf1eafa4a376cbde957a769602958c5a353feb7f33c43b1365f536e114f'
 /** `stateDump` whole, vertices bit for bit, as the write-back of one matrix per body gives it, the
  *  events in the order the engine sent them (see `stateDump`), not the module's callback order. */
-const FULL_DUMP = '5cd6e9c54d8375929cdd95c03ef27beb1d74326eeef89cd9062aca346f5bdd0d'
+const FULL_DUMP = 'eff8f3eb0e5b320b1c903fbd525d525c8384bd80003a66ad957fa800279d248d'
 
 test('a finite scene steps exactly as before, but for pinned cloths that never stretch and the thickness of soft bodies', async () => {
   assert.deepEqual(stateDump(await startModule()), { motion: DEVELOP_MOTION, full: FULL_DUMP })
