@@ -159,16 +159,8 @@ function createStagingPool<T>(
   }
   /** A buffer whose read came home, or whose copy was never submitted: free, unused for no take yet. */
   const home = (staging: Staging<T>) => void ((staging.idle = 0), free.push(staging))
-  /** One take of the ring more: a free buffer it left unused past `SPARE_TAKES` takes is destroyed —
-   *  an eager ring's never, made for its life. */
-  const age = () => {
-    if (options.eager) return
-    let kept = 0
-    for (const staging of free)
-      if (++staging.idle <= SPARE_TAKES) free[kept++] = staging
-      else drop(staging)
-    free.length = kept
-  }
+  /** One take of the ring more for its free buffers (`ageFree`): an eager ring's never, made for its life. */
+  const age = () => void (options.eager || ageFree(free, drop))
   const room = () => !state.destroyed && all.length < options.count
   /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. */
   const freeOf = (bytes: number) => {
@@ -184,6 +176,16 @@ function createStagingPool<T>(
     appendAll(free, all.slice().reverse())
   }
   return { free, all, waiting, state, landed, room, freeOf, home, age }
+}
+
+/** One take of a ring more for its free buffers `free`: one left unused past `SPARE_TAKES` takes is
+ *  destroyed (`drop`). */
+function ageFree<T>(free: Staging<T>[], drop: (staging: Staging<T>) => void) {
+  let kept = 0
+  for (const staging of free)
+    if (++staging.idle <= SPARE_TAKES) free[kept++] = staging
+    else drop(staging)
+  free.length = kept
 }
 
 /** Settles the buffers taken, `pending` — `buffer` alone, else all — by `act`, in the order taken. */
