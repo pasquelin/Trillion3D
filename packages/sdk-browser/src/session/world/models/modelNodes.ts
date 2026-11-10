@@ -17,8 +17,14 @@ const owners = new WeakMap<Object3D, LoadedModel>()
 const shownRevisions = new WeakMap<object, number>()
 
 /** A scene node standing for a graph node of a loaded model: shown or hidden, it moves its
- *  model's revision (`shownRevision`), the one a placement's hidden graph is read at. */
+ *  model's revision (`shownRevision`), the one a placement's hidden graph is read at. A pose
+ *  written while it stood in no world — none heard it (`SceneLink.pose`) — is its placement's own
+ *  once it enters one (`writeModelNode`), before the world reads the placement, as Unreal's scene
+ *  component keeps its relative transform until it registers. */
 class ModelNode extends Object3D {
+  protected override linked(inWorld: boolean) {
+    if (inWorld) writeModelNode(this)
+  }
   override get visible() {
     return super.visible
   }
