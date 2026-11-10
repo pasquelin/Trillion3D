@@ -21,6 +21,8 @@ interface OwnRays {
   readonly maskHold: MaskHold
   readonly settings: SurfaceCacheSettings
   readonly report: (pass: string) => void
+  /** Why the device refused the trace, as last said: a refusal is said once, again only once a trace was made since. */
+  said?: string
 }
 
 const owned = new WeakMap<WebgpuPagesRuntime, OwnRays>()
@@ -61,8 +63,13 @@ export function pathTracingRays(
   own.maskHold.settle(sceneMaskProgramsOf(rt.vis.rasters), rt.run.frame, own.report)
   const direction = cameraForward<[number, number, number]>([0, 0, 0], cam.world)
   const eye = { settings: own.settings, eye: cam.eye, direction, treeRoot: cut.treeRoot }
-  const { sceneTrace } = imageSceneTrace(own.sceneTrace, rt, device, file, own.maskHold, eye)
+  const { sceneTrace, why } = imageSceneTrace(own.sceneTrace, rt, device, file, own.maskHold, eye)
   own.sceneTrace = sceneTrace
+  if (why !== own.said && why)
+    rt.diag.engineDiagnostic('path-tracing-refused', 'The path tracer’s scene trace is refused', {
+      why,
+    })
+  own.said = why
   if (!sceneTrace) return undefined
   sceneTrace.cullPlacements(encoder, cut.views)
   return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)

@@ -8,6 +8,7 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND, type FakeDeviceOptions } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 import { openMeasuredWorld } from '../explorer.ts'
 import type { ExplorerSource } from '../prepare.ts'
 import type { Seat } from './batches.ts'
@@ -39,13 +40,14 @@ function canvasOf(device: GPUDevice) {
  * engine's own session over a mock device `gpu` made with `device`'s options (`BACKEND`: pipelines
  * built at the call): `opening` hears the source of each opening before the session opens on it.
  * `said` keeps every content the session left out (`content-refused`) and
- * every failure; `seatOf` is the row a mesh is drawn from, and `draws` whether it draws now: its row
+ * every failure; `heard`, where given, hears the engine's diagnostics (`onDiagnostic`); `seatOf` is the row a mesh is drawn from, and `draws` whether it draws now: its row
  * live, with every page of it resident (`sourceResident`).
  */
 export function engineWorld(
   t: TestContext,
   opening?: (source: ExplorerSource) => void,
   device: FakeDeviceOptions = BACKEND,
+  heard?: (diagnostic: EngineDiagnostic) => void,
 ) {
   t.mock.method(console, 'error', () => {})
   t.mock.method(console, 'warn', () => {})
@@ -61,7 +63,11 @@ export function engineWorld(
   )
   const open: typeof openMeasuredWorld = async (target, options, source) => {
     opening?.(source!)
-    return openMeasuredWorld(target, { ...options, gpuDevice: gpu.device }, source)
+    return openMeasuredWorld(
+      target,
+      { ...options, gpuDevice: gpu.device, onDiagnostic: heard },
+      source,
+    )
   }
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
   const runtime = createWorldRuntime({

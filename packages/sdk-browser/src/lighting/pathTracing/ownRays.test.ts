@@ -12,9 +12,14 @@ import { engineWorld } from '../../session/world/engineWorld.fixture.ts'
 import { running } from '../../session/world/restyle.fixture.ts'
 import { SCENE_TRACE_PARAMS } from '../rays/sceneTrace/sceneTraceWgsl.ts'
 
-/** A world drawing a floor under a sun, wearing `worn`, on a device left at WebGPU's limits: four storage textures a stage. */
-async function litFloor(t: Parameters<typeof engineWorld>[0], worn = material.meshStandard()) {
-  const world = engineWorld(t)
+/** A world drawing a floor under a sun, wearing `worn`, on a device left at WebGPU's limits: four storage textures a stage;
+ *  `heard` hears the engine's diagnostics. */
+async function litFloor(
+  t: Parameters<typeof engineWorld>[0],
+  worn = material.meshStandard(),
+  heard?: Parameters<typeof engineWorld>[3],
+) {
+  const world = engineWorld(t, undefined, undefined, heard)
   const floor = object.mesh(geometry.box(4, 0.1, 4), worn)
   world.scene.add(floor, new Light('directional', { intensity: 3 }))
   await running(world, () => world.draws(floor))
@@ -99,4 +104,20 @@ test("the tracer's own trace cuts by the graph masks the world's materials hold"
     })
   await running(world, () => passes(world).includes('Trillion3D path tracer sample') && cut())
   assert.deepEqual(world.said.failed, [])
+})
+
+test('a trace the device refuses leaves the view to the lighting and is said once, why with it', async (t) => {
+  const told: string[] = []
+  const world = await litFloor(t, undefined, ({ phase, context }) => {
+    if (phase === 'path-tracing-refused') told.push(String(context.why))
+  })
+  world.runtime.explorer!.setPathTracing('pathTracing', true)
+  await running(world, () => passes(world).includes('Trillion3D path tracer sample'))
+  const limits = world.gpu.device.limits as { maxStorageBufferBindingSize: number }
+  limits.maxStorageBufferBindingSize = 64
+  const from = world.gpu.computePasses.length
+  for (let frame = 0; frame < 4; frame++) await running(world, () => true)
+  assert.ok(!passes(world, from).includes('Trillion3D path tracer sample'), 'nothing traced')
+  assert.equal(told.length, 1, 'said once')
+  assert.match(told[0]!, /bind past the device's storage limit/)
 })
