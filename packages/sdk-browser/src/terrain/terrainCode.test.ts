@@ -8,8 +8,9 @@ import { createTerrain } from './terrainCode.ts'
 import { stateOf } from './terrain.ts'
 import { hills } from './terrain.fixture.ts'
 
-/** The levels a terrain of 4 × 4 components chose at its first frame, seen from 80 units up
- *  through a 50° camera overscanned by `overscan`, on a 400 pixel canvas. */
+/** The levels a terrain of 4 × 4 components chose, seen from 80 units up through a 50° camera
+ *  overscanned by `overscan`, on a 400 pixel canvas, once each holds one: its builds run within
+ *  the main thread's budget of time a frame (`builds.ts`), over more frames on a loaded machine. */
 function levelsSeen(overscan: number) {
   const camera = new Camera('perspective', { fov: 50, overscan })
   camera.position.set(80, 80, 80)
@@ -26,8 +27,9 @@ function levelsSeen(overscan: number) {
     heights = new Float32Array(side * side)
   for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) heights[j * side + i] = hills(i, j)
   const terrain = createTerrain(world, { components: [4, 4], grain: 16, heights })
-  frame()
-  return stateOf(terrain).held.map((held) => held!.level)
+  const levels = () => stateOf(terrain).held.map((held) => held!.level)
+  for (let frames = 0; frames < 600 && (frames === 0 || levels().includes(-1)); frames++) frame()
+  return levels()
 }
 
 test('an overscanned camera chooses its terrain’s levels by the picture it draws', () => {
