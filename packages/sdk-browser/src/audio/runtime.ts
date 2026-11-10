@@ -49,7 +49,7 @@ const spatialOf = (sound: Sound) => !!sound.attenuation && sound.attenuation.spa
 /**
  * ONE WORLD'S SOUND, made by its first sound: its mix, rooms and line-of-sight queries on the page's
  * one context; its voices started, held, sought, faded and stopped as its sounds ask; and its one
- * pass at each drawn frame (`pass`), which hears again only the voices whose node or listener moved
+ * pass at each drawn frame (`heardFrame`), which hears again only the voices whose node or listener moved
  * — none in a still world, so a scene that draws nothing costs nothing —, traces the occlusions due
  * within their budget, and ranks the voices against `maxVoices`.
  */
@@ -83,7 +83,7 @@ export class WorldAudio {
     this.rooms = new Rooms(this.context, this.mix.master, this.mix.reverb)
     this.tracer = createTracer(needs.physics, needs.engine)
     this.clock = createClock(this.context)
-    this.stopFrames = needs.frames.add((frame) => this.pass(frame))
+    this.stopFrames = needs.frames.add((frame) => this.heardFrame(frame))
   }
   private worldHolds(sound: Sound) {
     const { paused, timeScale } = this.state
@@ -177,11 +177,11 @@ export class WorldAudio {
     this.roomsMoved = false
     this.rank()
   }
-  /** THE PASS OF A DRAWN FRAME: the listener read; each voice whose fade out ran out or whose
+  /** WHAT A DRAWN FRAME HEARS: the listener read; each voice whose fade out ran out or whose
    *  virtual time passed its end stopped; each whose node or listener moved heard again, the others
    *  back at their own pitch; the voices ranked where any changed; the occlusions due traced.
    *  Allocates nothing but the traces. */
-  pass(frame: FrameInfo) {
+  private heardFrame(frame: FrameInfo) {
     const voices = this.voices
     this.compact()
     if (!voices.length) return
