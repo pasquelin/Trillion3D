@@ -94,10 +94,9 @@ export function createWebgpuPagesLayout(
     deformationOutputOf: catalogue.outputOf,
     /** The root rank of each packed rank, and the packed base of each root (#1235): one object for
      *  the session, read-only here, which a growth rewrites in place (`postPackedBases(roots, into)`)
-     *  so the readers built once — the closure, the page parents, the held residency — follow it. */
-    get placement() {
-      return placement
-    },
+     *  so the readers built once — the closure, the page parents, the held residency — follow it.
+     *  A field: an accessor made the layout a dictionary, every read of it a lookup by name. */
+    placement,
     /** The pages the blend pass draws, which the cut lists but no raster draws: the opaque ones are
      *  the rest. */
     blendedPageCount,

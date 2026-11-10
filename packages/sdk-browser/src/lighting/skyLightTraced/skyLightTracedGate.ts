@@ -7,8 +7,9 @@ import {
   type SkyLightRayAsk,
 } from '../../../../sdk-core/src/contracts/rayTracedSkyLightOptions.ts'
 import {
-  resolveSettingsInto,
+  resolveSettingsStamped,
   rulesOf,
+  settingsRecord,
   type SettingValues,
 } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -33,11 +34,12 @@ export function skyLightTracedSettings(rt: Pick<WebgpuPagesRuntime, 'context' | 
   const key = viewKey(rt.gpu)
   let held = resolved.get(key)
   if (!held) {
-    held = { frame: NaN, values: {} as SettingValues<typeof FIELD_RULES> }
+    held = { frame: NaN, values: settingsRecord(FIELD_RULES) }
     resolved.set(key, held)
   }
   if (held.frame !== rt.run.frame) {
-    resolveSettingsInto(FIELD_RULES, rt.context, held.values)
+    // Read again only after a write (`resolveSettingsStamped`).
+    resolveSettingsStamped(FIELD_RULES, rt.context, held.values)
     held.frame = rt.run.frame
   }
   return held.values as RayTracedSkyLightSettings

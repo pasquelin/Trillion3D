@@ -347,16 +347,40 @@ export const readSetting = <R extends SettingRules, F extends keyof R>(
   field: F,
 ): R[F]['default'] => resolveHeld(rules[field], options) as R[F]['default']
 
+/** Every setting of `rules` at its default, by the name `rules` give it, its members made at once:
+ *  the object a reading (`resolveSettingsInto`) writes in place and a frame reads by name. Given
+ *  one by one, past a few members it was a dictionary, every read of it a lookup by name. */
+export const settingsRecord = <T extends SettingRules>(rules: T) =>
+  Object.fromEntries(
+    Object.entries(rules).map(([name, rule]) => [name, rule.default]),
+  ) as SettingValues<T>
+
 /** The reader of the settings of the rules by field `rules` a runtime's context holds: `read(rt,
  *  field)` is `readSetting` of `rt.context`, each frame's one reading of a setting a session
- *  writes in place. */
-export const contextReader =
-  <R extends SettingRules>(rules: R) =>
-  <F extends keyof R>(
+ *  writes in place. A tracked context (`trackSettings`) is read whole once a write
+ *  (`settingsWritten`), into a map of its own: the context holds every family's settings —
+ *  thousands, past what V8 keeps fast —, and a reading by name looked each one up there; a map
+ *  answers a name that varies faster than a record would. */
+export function contextReader<R extends SettingRules>(rules: R) {
+  const values = new Map<keyof R, unknown>()
+  let read: object | undefined,
+    epoch = NaN
+  return <F extends keyof R>(
     runtime: { readonly context: SettingOptions<R> },
     field: F,
-  ): R[F]['default'] =>
-    readSetting(rules, runtime.context, field)
+  ): R[F]['default'] => {
+    const { context } = runtime
+    if (context !== read || epoch !== settingsEpoch) {
+      if (!tracked.has(context)) return readSetting(rules, context, field)
+      // A refusal midway leaves no reading standing.
+      read = undefined
+      for (const [field, rule] of namedRules(rules)) values.set(field, resolveHeld(rule, context))
+      read = context
+      epoch = settingsEpoch
+    }
+    return values.get(field) as R[F]['default']
+  }
+}
 
 /**
  * Writes into `options` the setting of field `field` of the rules by field `rules` that `option`

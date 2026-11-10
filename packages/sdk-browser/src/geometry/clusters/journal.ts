@@ -1,5 +1,6 @@
 import { createDenseKeySet } from '../cut/adoption/denseKeys.ts'
 import { createChangedRuns } from '../residency/ranges.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 
 /**
  * The two lists that drive the cluster residency.
@@ -31,27 +32,28 @@ export function createClusterJournal() {
     for (const page of taken) changed.mark(page)
     return (taken = changed.take())
   }
-  const residencyChanges = {
+  // Joined, as `touched`: a literal holding a getter is a dictionary, every read of it a lookup by name.
+  const residencyChanges = joined({
     get pages() {
       return settled()
     },
     get count() {
       return settled().length
     },
-  }
+  })
   const clearResidencyChanges = () => {
     changed.clear()
     taken = taken.subarray(0, 0)
   }
   const touchedSet = createDenseKeySet()
-  const touched = {
+  const touched = joined({
     get pages() {
       return touchedSet.list
     },
     get count() {
       return touchedSet.count
     },
-  }
+  })
   let watcher: ((page: number) => void) | undefined
   /** Advanced by every page named: what a reader of the pages' bytes and slots compares. */
   let touchRevision = 0
@@ -67,7 +69,7 @@ export function createClusterJournal() {
     touched,
     touchPage,
     /** Advanced by every `touchPage`: bytes received or returned, a cache slot taken or given. A
-     *  function, as the cluster state spreads the journal (`clusterState.ts`). */
+     *  function, as the cluster state takes the journal's members by name (`clusterState.ts`). */
     touchRevision: () => touchRevision,
     /** The one watcher of `touchPage` (the cut publication): a second one is a defect. */
     watchTouched(watch: (page: number) => void) {

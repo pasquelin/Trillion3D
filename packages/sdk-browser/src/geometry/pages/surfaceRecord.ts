@@ -311,13 +311,13 @@ const waterOf = (d: SurfaceDeclaration, { lit }: Reading) => ({
   water: lit && GRAPH_FAMILIES.has(d.family) && isWaterGraph(d.graph?.outputs),
 })
 
-/** Fills `into` from `d`; a map its model never reads is refused by name. */
-function fill(into: PageSurface, d: SurfaceDeclaration) {
+/** The members of a surface `into` declared `d`; a map its model never reads is refused by name. */
+function members(into: PageSurface, d: SurfaceDeclaration) {
   const unread = unreadMapRefusal(d.family, d)
   if (unread) throw new Error(unread)
   const read = reading(d)
   return Object.assign(
-    into,
+    {},
     factors(into, d, read),
     slots(d, read),
     relief(d, read),
@@ -332,12 +332,17 @@ function fill(into: PageSurface, d: SurfaceDeclaration) {
   )
 }
 
-/** The record of a surface declared `d`, at version 0. */
-export const declareSurface = (d: SurfaceDeclaration): PageSurface =>
-  fill(Object.assign(new Releasable(), { version: 0 }) as PageSurface, d)
+/** The record of a surface declared `d`, at version 0: its members defined at once, as members
+ *  given one by one past a few made it a dictionary, every read of it a lookup by name. A
+ *  declaration again writes the same members (`redeclareSurface`), and it stays as it was made. */
+export function declareSurface(d: SurfaceDeclaration): PageSurface {
+  const record = new Releasable() as PageSurface
+  const made = Object.assign({ version: 0 }, members(record, d))
+  return Object.defineProperties(record, Object.getOwnPropertyDescriptors(made))
+}
 
 /** Fills `record` again from `d`, in place, and journals the write: every holder sees it. */
 export function redeclareSurface(record: PageSurface, d: SurfaceDeclaration) {
-  fill(record, d)
+  Object.assign(record, members(record, d))
   surfaceWritten(record)
 }
