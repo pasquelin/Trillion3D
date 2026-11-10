@@ -79,7 +79,7 @@ export function materialInstance(
     throw graphError('an instance writes the parameters of its parent’s graph: it wears none')
   let graph: GraphInstance | undefined
   let writes = 0
-  let name = `${typeof parent.name === 'string' && parent.name ? parent.name : parent.kind}_Inst`
+  let name = `${(parent.name as string) || parent.kind}_Inst`
   const listeners = relayListeners(() => parent._listeners)
   const heard = (values: boolean) => {
     writes++
@@ -109,7 +109,11 @@ export function materialInstance(
       listeners.clear()
     },
   }
-  const named = (value: unknown) => void (name = value as string)
+  const named = (value: unknown) => {
+    if (typeof value !== 'string')
+      throw graphError('an instance’s name is a string', { name: value })
+    name = value
+  }
   return new Proxy(parent, instanceTraps(own, named)) as unknown as MaterialInstance
 }
 
