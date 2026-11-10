@@ -1,7 +1,15 @@
 import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
+import { DISTANCE_BINS } from './cardResolution.ts'
 import { createCardSharing, type CardSharing } from './cardSharing.ts'
 import type { Card, MeshCards, MeshCardsInstance } from './cardTypes.ts'
+import {
+  createEyeTravel,
+  createWatch,
+  type EyeTravel,
+  type Watch,
+  type Watched,
+} from './eyeTravel.ts'
 import { createKeyedHeap, type KeyedHeap } from './keyedHeap.ts'
 import { createPageAllocator, type PageAllocator } from './pageAllocator.ts'
 import { createSpanArray, type SpanArray } from './spanArray.ts'
@@ -100,9 +108,17 @@ export const LOCKED_MIP = 0xffff
 /** Whether `request` asks for the whole coarsest mip of its card. */
 export const isLockedMip = (request: SurfaceRequest) => request.localPage === LOCKED_MIP
 
+/** A request whose numbers are written again each time its card is asked (`MeshCardsInstance.lawRequests`). */
+export type HeldRequest = { -readonly [K in keyof SurfaceRequest]: SurfaceRequest[K] }
+
 /** A placement of a mesh that has cards: what the scene knows of it. */
-export interface Placement {
+export interface Placement extends Watched {
   readonly id: number
+  /** Its place in the order the cache's placements were made in (`SurfaceCache.placements`): the cull's order. */
+  readonly order: number
+  /** The eyes' distance to its box when the cull last judged it, centimetres: the nearest are given mesh cards
+   *  first. */
+  distance: number
   /** Its matrix, metres, by column. */
   readonly world: Float64Array
   readonly mesh: MeshCards
@@ -133,6 +149,10 @@ interface SurfaceCacheStats {
   meshCardsToAdd: number
   lockedCardsToUpdate: number
   hiResPagesToAdd: number
+  /** The placements the image judged against the eyes (`cullPlacements`), and the cards it asked the law about
+   *  (`planRequests`): those whose answers the eyes' travel or a change may have moved. */
+  placementsCulled: number
+  cardsAsked: number
   /** The texels the cards the law keeps would take in the atlas at the levels it asks. */
   desiredTexels: number
   /** The scene operations of the last image, for the debug table: the count of the placements that wanted mesh cards (`addOps`) or lost them (`removeOps`), then the ids of the first few. */
@@ -145,6 +165,41 @@ const SCENE_OPS_WORDS = 8
 
 /** Indices each listed once, in the order they came. */
 export type IndexList = ReturnType<typeof createMarkedList>
+
+/** What the cull of the placements keeps between images (`cullPlacements`). */
+interface PlacementCulling {
+  /** The verdicts that hold until the eyes travel past them. */
+  readonly watch: Watch<Placement>
+  /** The placements judged again at the next image, by id: made, moved, given mesh cards or robbed of them, and
+   *  those still waiting to be given them or to lose them. */
+  readonly due: IndexList
+  /** The odometer's epoch the verdicts were given under (`EyeTravel.epoch`). */
+  epoch: number
+  /** The image's placements that want mesh cards and have none, and those that have them and want none. */
+  readonly adds: Placement[]
+  readonly removes: Placement[]
+}
+
+/** What the law's asking of the mesh cards keeps between images (`planRequests`). */
+interface MeshCardsLaw {
+  /** The mesh cards whose answers hold until the eyes travel past them. */
+  readonly watch: Watch<MeshCardsInstance>
+  /** The mesh cards asked again at the next image, by index: made, moved, a card served, or gone. */
+  readonly due: IndexList
+  /** The odometer's epoch the answers were given under (`EyeTravel.epoch`). */
+  epoch: number
+  /** The mesh cards whose cards asked for their coarsest mip when last asked, ascending, `waitingCount` of them;
+   *  `next`, the list the next image writes. */
+  waiting: Int32Array
+  waitingCount: number
+  next: Int32Array
+  /** The image's requests in the order they are cut, the cards it takes out of the atlas, the requests in each bin,
+   *  and the requests it serves. */
+  readonly requests: SurfaceRequest[]
+  readonly hide: number[]
+  readonly histogram: Int32Array
+  readonly served: SurfaceRequest[]
+}
 
 /** The indices the GPU's tables have not heard of since the last upload, each once. */
 interface SurfaceCacheChanges {
@@ -197,12 +252,38 @@ export interface SurfaceCache {
    *  (the clock of the pages' last reads). */
   frame: number
   feedbackFrame: number
-  /** The law's limits as last seen, and their stamp, moved when one of them changes (`limitsStamp`). */
-  lawLimits: Float64Array
-  lawStamp: number
+  /** The number the next placement made takes (`Placement.order`). */
+  placementsMade: number
+  /** The eyes' odometer (`eyeTravel.ts`), and what the cull and the law keep of their answers under it. */
+  readonly travel: EyeTravel
+  readonly culling: PlacementCulling
+  readonly law: MeshCardsLaw
   readonly changes: SurfaceCacheChanges
   readonly stats: SurfaceCacheStats
 }
+
+/** A cull that holds no verdict: its first image judges every placement. */
+const createCulling = (): PlacementCulling => ({
+  watch: createWatch<Placement>(),
+  due: createMarkedList(),
+  epoch: -1,
+  adds: [],
+  removes: [],
+})
+
+/** A law that holds no answer: its first image asks every mesh cards. */
+const createLaw = (): MeshCardsLaw => ({
+  watch: createWatch<MeshCardsInstance>(),
+  due: createMarkedList(),
+  epoch: -1,
+  waiting: new Int32Array(64),
+  waitingCount: 0,
+  next: new Int32Array(64),
+  requests: [],
+  hide: [],
+  histogram: new Int32Array(DISTANCE_BINS),
+  served: [],
+})
 
 /** A surface cache with nothing in it: its atlas is made at the first image. */
 export function createSurfaceCache(settings: SurfaceCacheSettings): SurfaceCache {
@@ -226,8 +307,10 @@ export function createSurfaceCache(settings: SurfaceCacheSettings): SurfaceCache
     allowDownsampleFromSelf: false,
     frame: 1,
     feedbackFrame: 0,
-    lawLimits: new Float64Array(6).fill(Number.NaN),
-    lawStamp: 0,
+    placementsMade: 0,
+    travel: createEyeTravel(),
+    culling: createCulling(),
+    law: createLaw(),
     changes: {
       cards: createMarkedList(),
       meshCards: createMarkedList(),
@@ -239,6 +322,8 @@ export function createSurfaceCache(settings: SurfaceCacheSettings): SurfaceCache
       meshCardsToAdd: 0,
       lockedCardsToUpdate: 0,
       hiResPagesToAdd: 0,
+      placementsCulled: 0,
+      cardsAsked: 0,
       desiredTexels: 0,
       addOps: new Uint32Array(SCENE_OPS_WORDS),
       removeOps: new Uint32Array(SCENE_OPS_WORDS),

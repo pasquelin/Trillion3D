@@ -1,9 +1,10 @@
 import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 import { distanceSqVector3 } from '../../../../math/src/vector/vector.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import type { GlobalDistanceFieldSettings } from '../../contracts/globalDistanceFieldOptions.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
+import { sortPages } from '../../page/integrationPlan.ts'
 import { clampCameraOffset } from '../globalDistanceField.ts'
 import {
   DISTANCE_BINS,
@@ -12,9 +13,10 @@ import {
   viewerDistance,
   type CardLimits,
 } from './cardResolution.ts'
-import { setDesiredLevel, type MeshCardsInstance, type Vec3 } from './cardTypes.ts'
+import { setDesiredLevel, type Card, type MeshCardsInstance, type Vec3 } from './cardTypes.ts'
+import { heldUntil, roomOf } from './eyeTravel.ts'
 import { feedbackRequests, type Feedback } from './feedback.ts'
-import { lawHolds, lawSlack, limitsStamp, noteLaw } from './planMemo.ts'
+import { binSlack, holdLaw, lawRoom, lawSlack, noteLaw } from './planMemo.ts'
 import { INT32_MAX } from '../../contracts/settingRules.ts'
 import { surfaceCacheFrozen } from './lightingMath.ts'
 import { addMeshCards, removeMeshCards } from './placements.ts'
@@ -29,20 +31,26 @@ import { removeCardFromAtlas } from './virtualSurface.ts'
  * first, from the room of twice as many as an image captures; one that no longer qualifies loses
  * them, at most `surfaceCacheRemovesPerFrame` in an image.
  *
- * The second asks the law about every CARD of every mesh cards (`planRequests`): the eye's distance
+ * The second asks the law about the CARDS of the mesh cards (`planRequests`): the eye's distance
  * to its box gives the resolution level it should be kept at (`cardResLevel`), or none. A card
  * that left the law is taken out of the atlas. A card whose level is not the one its coarsest mip
  * was made for makes a REQUEST for that mip. Requests are sorted into 16 bins by the log2 of their
  * distance, the nearest first, and cut at the budget of captures an image has
  * (`surfaceCacheCardCapturesPerFrame`): all the requests of the nearer bins, and as many of the
  * last bin as are left. The requests of the finer pages the feedback asks for (`feedbackRequests`)
- * share the bins, behind the coarse ones of their distance. A mesh cards whose cards asked nothing
- * when last asked and whose eyes stayed within the slack of the law is not asked again
- * (`planMemo.ts`): its answers cannot have changed.
+ * share the bins, behind the coarse ones of the first slice of the mesh cards.
+ *
+ * Neither pass walks what cannot have changed. A verdict on a placement, and the law's answers about a mesh cards —
+ * the levels of its cards, the requests of those still waiting for room —, hold while the eyes travel less than
+ * their slack (`eyeTravel.ts`, `planMemo.ts`): an image judges again only the placements whose verdict the eyes may
+ * have passed, those made, moved or given or robbed of mesh cards, and those still waiting to be given them or to
+ * lose them, whose distance decides their turn; it asks the law only about the mesh cards whose answers the eyes may
+ * have passed, those made or moved, and those one of whose cards was served. What it does not ask stands as it was
+ * given, in the order of the mesh cards: a still view over a still world asks nothing, and judges nothing.
  */
 
-/** The mesh cards the law is asked about in one slice of the scene: the order of the requests in a
- *  bin is the order of the slices, then of the mesh cards. */
+/** The mesh cards of the first slice of the scene, whose requests come before the feedback's: the order of the
+ *  requests is that of a walk of the mesh cards in slices of 128, the feedback's finer pages joined to the first. */
 const MESH_CARDS_PER_SLICE = 128
 /** The distance a card that already has a level is pushed back by, to be served after the cards that
  *  have none: the less the level changes, the more. */
@@ -102,6 +110,13 @@ export function viewOriginOf(
 /** The most views the cache keeps an origin for: one image's streaming origins fill the list up to it. */
 const MAX_VIEW_ORIGINS = 2
 
+/** Whether `origin` lies `squared`'s root or more from every origin `origins` holds. */
+function apart(origins: readonly Vec3[], origin: Vec3, squared: number) {
+  for (let at = 0; at < origins.length; at++)
+    if (distanceSqVector3(origin, origins[at]) < squared) return false
+  return true
+}
+
 /** Adds the origins of the streaming views to `origins`, which holds the main view's, kept whatever the threshold: each only if it lies
  *  `threshold` centimetres (`surfaceCacheViewOriginDistanceThreshold`) or more from every origin held, and
  *  while fewer than `MAX_VIEW_ORIGINS` are. */
@@ -111,10 +126,8 @@ export function addStreamingViewOrigins(
   threshold: number,
 ) {
   const squared = threshold * threshold
-  for (const origin of streaming) {
-    if (origins.length >= MAX_VIEW_ORIGINS) return
-    if (origins.every((held) => distanceSqVector3(origin, held) >= squared)) origins.push(origin)
-  }
+  for (let at = 0; at < streaming.length && origins.length < MAX_VIEW_ORIGINS; at++)
+    if (apart(origins, streaming[at], squared)) origins.push(streaming[at])
 }
 
 /** The captures an image may make: the budget, doubled for a fast camera. */
@@ -134,7 +147,10 @@ export const maxTileCapturesPerFrame = (settings: SurfaceCacheSettings) => {
 /** The distance from the eyes to the box `bounds` (`minX..maxZ`): that of the nearest. */
 export function nearestDistance(bounds: ArrayLike<number>, origins: readonly Vec3[]) {
   let nearest = Infinity
-  for (const [x, y, z] of origins) nearest = Math.min(nearest, boxPointDistance(bounds, 0, x, y, z))
+  for (let at = 0; at < origins.length; at++) {
+    const eye = origins[at]
+    nearest = Math.min(nearest, boxPointDistance(bounds, 0, eye[0], eye[1], eye[2]))
+  }
   return nearest
 }
 
@@ -155,6 +171,40 @@ export function wantsCards(
   )
 }
 
+/** How far the eyes' distance `distance` to `placement` may move with `wantsCards` still saying `wants`: to the
+ *  distance where it turns — it says yes nearer than one distance and no past it —, `Infinity` where it says no at
+ *  every distance, 0 where the turn is not found by its own arithmetic. */
+function verdictSlack(
+  placement: Placement,
+  distance: number,
+  wants: boolean,
+  limits: CardLimits,
+  addTranslucent: boolean,
+) {
+  if (!wants && !wantsCards(placement, 0, limits, addTranslucent)) return Infinity
+  const least = placement.emissive ? 1 : limits.minResolution
+  const turn = Math.min(
+    limits.maxDistance,
+    (limits.texelDensity * placement.extentMax) / (least - 0.01),
+  )
+  const slack = (wants ? turn - distance : distance - turn) * (1 - 1e-9)
+  if (!(slack > 0)) return 0
+  const held = wants
+    ? wantsCards(placement, distance + slack, limits, addTranslucent)
+    : !wantsCards(placement, Math.max(distance - slack, 0), limits, addTranslucent)
+  return held ? slack : 0
+}
+
+/** The largest coordinate, in size, of the box `bounds` and of the eyes `origins`: what the distance between them
+ *  read. */
+function farOf(bounds: ArrayLike<number>, origins: readonly Vec3[]) {
+  let far = 0
+  for (let k = 0; k < 6; k++) far = Math.max(far, Math.abs(bounds[k]))
+  for (let at = 0; at < origins.length; at++)
+    for (let k = 0; k < 3; k++) far = Math.max(far, Math.abs(origins[at][k]))
+  return far
+}
+
 /** Counts an operation of the scene in `ops` (the count, then the ids of the first ones). */
 export function noteOp(ops: Uint32Array, id: number) {
   const at = ops[0]! + 1
@@ -162,50 +212,90 @@ export function noteOp(ops: Uint32Array, id: number) {
   if (at < ops.length) ops[at] = id
 }
 
+/** The cull's order: that of the cache's placements, as they were made. */
+const byOrder = (a: Placement, b: Placement) => a.order - b.order
+/** The adds' order: the nearest first, those at one distance in the order they came. */
+const byDistance = (a: Placement, b: Placement) => a.distance - b.distance
+
+/** Judges `placement` against the eyes `origins`: one that wants mesh cards and has none waits to be given them,
+ *  one that has them and wants none waits to lose them, the image's `adds` and `removes`; any other verdict holds
+ *  until the eyes travel past it. */
+function judge(
+  cache: SurfaceCache,
+  placement: Placement,
+  origins: readonly Vec3[],
+  limits: CardLimits,
+  addTranslucent: boolean,
+) {
+  const { culling } = cache
+  const distance = nearestDistance(placement.bounds, origins)
+  const wants = wantsCards(placement, distance, limits, addTranslucent)
+  if (wants && !placement.visible && placement.validMeshCards) {
+    placement.distance = distance
+    culling.adds.push(placement)
+  } else if (!wants && placement.visible) culling.removes.push(placement)
+  else {
+    const slack = verdictSlack(placement, distance, wants, limits, addTranslucent)
+    culling.watch.arm(
+      placement,
+      heldUntil(cache.travel, roomOf(slack, farOf(placement.bounds, origins))),
+    )
+  }
+}
+
+/** The placements the image judges, into `culling.due`: those whose verdict the eyes may have passed, beside those
+ *  told since; every one under another epoch of the odometer. */
+function dueOfImage(cache: SurfaceCache) {
+  const { culling, travel } = cache
+  const { due, watch } = culling
+  if (culling.epoch !== travel.epoch) {
+    culling.epoch = travel.epoch
+    watch.clear()
+    for (const placement of cache.placements.values()) due.add(placement.id)
+    return
+  }
+  for (let passed = watch.passed(travel.reading); passed; passed = watch.passed(travel.reading))
+    due.add(passed.id)
+}
+
 /**
  * Gives mesh cards to the placements that deserve them and takes them from those that no longer
- * do. The placements that want cards and have none are counted (`stats.meshCardsToAdd`); the
- * nearest, up to twice the captures of an image, get them.
+ * do, judging only those whose verdict may have changed (`dueOfImage`). The placements that want cards and have none
+ * are counted (`stats.meshCardsToAdd`); the nearest, up to twice the captures of an image, get them. Those that
+ * still wait, to be given cards or to lose them, are judged again at the next image.
  */
 export function cullPlacements(cache: SurfaceCache, view: CardView, limits: CardLimits) {
-  const { settings } = cache
-  const adds: { placement: Placement; distance: number }[] = []
-  const removes: Placement[] = []
-  const { addOps, removeOps } = cache.stats
-  for (const placement of cache.placements.values()) {
-    const distance = nearestDistance(placement.bounds, view.origins)
-    if (wantsCards(placement, distance, limits, view.addTranslucent ?? false)) {
-      if (!placement.visible && placement.validMeshCards) {
-        adds.push({ placement, distance })
-        noteOp(addOps, placement.id)
-      }
-    } else if (placement.visible) {
-      noteOp(removeOps, placement.id)
-      if (removes.length < settings.surfaceCacheRemovesPerFrame) removes.push(placement)
-    }
+  const { culling, settings, stats } = cache
+  const { adds, removes, due } = culling
+  dueOfImage(cache)
+  const addTranslucent = view.addTranslucent ?? false
+  for (let at = 0; at < due.count; at++) {
+    const placement = cache.placements.get(due.list[at])
+    if (!placement) continue
+    judge(cache, placement, view.origins, limits, addTranslucent)
+    stats.placementsCulled++
   }
-  for (const placement of removes) removeMeshCards(cache, placement)
+  due.clear()
+  adds.sort(byOrder)
+  removes.sort(byOrder)
+  for (let at = 0; at < removes.length; at++) noteOp(stats.removeOps, removes[at].id)
+  for (let at = 0; at < adds.length; at++) noteOp(stats.addOps, adds[at].id)
+  const removed = Math.min(removes.length, settings.surfaceCacheRemovesPerFrame)
+  for (let at = 0; at < removed; at++) removeMeshCards(cache, removes[at])
   addNearest(cache, adds)
+  for (let at = 0; at < adds.length; at++) due.add(adds[at].id)
+  for (let at = 0; at < removes.length; at++) due.add(removes[at].id)
+  adds.length = 0
+  removes.length = 0
 }
 
-/** Counts the placements that want mesh cards (`stats.meshCardsToAdd`) and gives them to the nearest, up to twice the captures of an image. */
-export function addNearest(
-  cache: SurfaceCache,
-  adds: { placement: Placement; distance: number }[],
-) {
+/** Counts the placements that want mesh cards (`stats.meshCardsToAdd`) and gives them to the nearest, up to twice
+ *  the captures of an image: `adds`, each with its distance (`Placement.distance`), in the order ties keep. */
+export function addNearest(cache: SurfaceCache, adds: Placement[]) {
   cache.stats.meshCardsToAdd = adds.length
-  adds.sort((a, b) => a.distance - b.distance)
-  for (const { placement } of adds.slice(0, 2 * maxCapturesPerFrame(cache.settings)))
-    addMeshCards(cache, placement)
-}
-
-/** What a slice of the scene asked: the requests, the cards that left the law, the requests in each
- *  bin, and the change of the texels wanted. */
-interface Plan {
-  readonly requests: SurfaceRequest[]
-  readonly hide: number[]
-  readonly histogram: Int32Array
-  desiredTexels: number
+  adds.sort(byDistance)
+  const count = Math.min(adds.length, 2 * maxCapturesPerFrame(cache.settings))
+  for (let at = 0; at < count; at++) addMeshCards(cache, adds[at])
 }
 
 /** Puts the eyes in the space of the mesh cards, into `eyes`: each taken from the instance's origin
@@ -216,79 +306,82 @@ function eyesInMeshSpace(
   eyes: Float64Array,
 ) {
   const { localToWorld: m, rotation: r } = instance
-  origins.forEach(([x, y, z], eye) => {
-    const dx = x - m[12],
-      dy = y - m[13],
-      dz = z - m[14]
+  for (let eye = 0; eye < origins.length; eye++) {
+    const origin = origins[eye]
+    const dx = origin[0] - m[12],
+      dy = origin[1] - m[13],
+      dz = origin[2] - m[14]
     for (let k = 0; k < 3; k++)
       eyes[eye * 3 + k] = r[k * 3] * dx + r[k * 3 + 1] * dy + r[k * 3 + 2] * dz
-  })
+  }
 }
 
-/** The request for the coarsest mip of card `index` at `level`, if its level changed: counted into
- *  the plan's bin. */
-function planCard(cache: SurfaceCache, index: number, level: number, distance: number, plan: Plan) {
-  const card = cache.cards.at(index)
-  plan.desiredTexels += setDesiredLevel(card, level)
-  if (level === card.desiredOnLastAlloc) return
-  let pushed = distance
+/** Each card's distance, level and push as `planCards` asked them, three numbers a card: the push is that of its
+ *  request (`request`), `NaN` for a card that makes none. */
+let asked = new Float64Array(96)
+
+/** The request card `index` of `instance` makes for its coarsest mip at `level`, its level changed, held in
+ *  `instance.lawRequests` in the order of its cards; its push, the distance a card that has a level already waits
+ *  behind the new ones by, the more the less its level changes. */
+function request(
+  instance: MeshCardsInstance,
+  index: number,
+  card: Card,
+  level: number,
+  distance: number,
+) {
+  let push = 0
   if (card.visible) {
-    // A card that has a level already waits behind the new ones, the less its level changes.
     const change = Math.abs(card.desiredOnLastAlloc - level)
-    pushed += (1 - saturate((change + 1) / 3)) * LEVEL_CHANGE_PUSH
+    push = (1 - saturate((change + 1) / 3)) * LEVEL_CHANGE_PUSH
   }
-  const bin = distanceBin(pushed)
-  plan.histogram[bin]++
-  plan.requests.push({ card: index, resLevel: level, localPage: LOCKED_MIP, bin })
+  const held = (instance.lawRequests[instance.lawRequestCount++] ??= {
+    card: 0,
+    resLevel: 0,
+    localPage: LOCKED_MIP,
+    bin: 0,
+  })
+  held.card = index
+  held.resLevel = level
+  held.bin = distanceBin(distance + push)
+  return push
 }
 
-/** The eyes in the space of the mesh cards `planSlice` asks about, three numbers each. */
-let eyes = new Float64Array(3)
-
-/** Asks the law about the cards of the `count` mesh cards from `first`. */
-function planSlice(
+/** The least slack of the cards of `instance` as `planCards` left them in `asked`: the span its eyes may move with
+ *  the law saying each card's level, and each request falling in its bin. */
+function slackOf(
   cache: SurfaceCache,
-  first: number,
-  count: number,
-  origins: readonly Vec3[],
+  instance: MeshCardsInstance,
+  least: number,
   limits: CardLimits,
-  stamp: number,
-): Plan {
-  const plan: Plan = {
-    requests: [],
-    hide: [],
-    histogram: new Int32Array(DISTANCE_BINS),
-    desiredTexels: 0,
+) {
+  const { firstCard, numCards, resolutionScale } = instance
+  let slack = Infinity
+  for (let k = 0; k < numCards && slack > 0; k++) {
+    const distance = asked[3 * k],
+      level = asked[3 * k + 1],
+      push = asked[3 * k + 2]
+    const { maxExtent } = cache.cards.at(firstCard + k)
+    slack = lawSlack(distance, level, maxExtent, resolutionScale, least, limits, slack)
+    if (push === push) slack = binSlack(distance, push, distanceBin(distance + push), slack)
   }
-  const end = Math.min(first + count, cache.meshCards.length)
-  if (eyes.length !== origins.length * 3) eyes = new Float64Array(origins.length * 3)
-  for (let at = first; at < end; at++) {
-    if (!cache.meshCards.has(at)) continue
-    const instance = cache.meshCards.at(at)
-    eyesInMeshSpace(instance, origins, eyes)
-    if (lawHolds(instance, eyes, stamp)) continue
-    noteLaw(instance, eyes, stamp, planCards(cache, instance, eyes, limits, plan))
-  }
-  return plan
+  return slack
 }
 
-/** Each card's distance and level as `planCards` asked them, two numbers a card. */
-let asked = new Float64Array(64)
-
-/** Asks the law about the cards of `instance`, the eyes in its space `eyes`, into `plan`; returns the least slack
- *  of its cards (`lawSlack`), 0 where one of them asks for its coarsest mip: a card the law keeps asks nothing at the
- *  level that mip was made for, and one it keeps not leaves the atlas in this very image (`planRequests`). */
+/** Asks the law about the cards of `instance`, the eyes in its space `eyes`: each card's level wanted, its request
+ *  if its level is not the one its coarsest mip was made for, the cards the law keeps no more to take out of the
+ *  atlas (`law.hide`); what the answers hold for is noted (`noteLaw`). The change of the texels wanted. */
 function planCards(
   cache: SurfaceCache,
   instance: MeshCardsInstance,
   eyes: Float64Array,
   limits: CardLimits,
-  plan: Plan,
 ) {
   const least = instance.emissive ? 1 : limits.minResolution
   const { firstCard, numCards } = instance
-  if (asked.length < 2 * numCards) asked = new Float64Array(2 * numCards)
-  let settled = true
+  if (asked.length < 3 * numCards) asked = new Float64Array(3 * numCards)
+  instance.lawRequestCount = 0
+  let texels = 0
   for (let k = 0; k < numCards; k++) {
     const card = cache.cards.at(firstCard + k)
     let distance = Infinity
@@ -298,39 +391,129 @@ function planCards(
         viewerDistance(boxPointDistance(card.box, 0, eyes[e], eyes[e + 1], eyes[e + 2])),
       )
     const level = cardResLevel(distance, card.maxExtent, instance.resolutionScale, least, limits)
-    if (level >= 0) planCard(cache, firstCard + k, level, distance, plan)
-    else if (card.visible) plan.hide.push(firstCard + k)
-    settled &&= level < 0 || level === card.desiredOnLastAlloc
-    asked[2 * k] = distance
-    asked[2 * k + 1] = level
+    let push = Number.NaN
+    if (level >= 0) {
+      texels += setDesiredLevel(card, level)
+      if (level !== card.desiredOnLastAlloc)
+        push = request(instance, firstCard + k, card, level, distance)
+    } else if (card.visible) cache.law.hide.push(firstCard + k)
+    asked[3 * k] = distance
+    asked[3 * k + 1] = level
+    asked[3 * k + 2] = push
   }
-  let slack = settled ? Infinity : 0
-  for (let k = 0; k < numCards && slack > 0; k++) {
-    const { maxExtent } = cache.cards.at(firstCard + k)
-    const { resolutionScale } = instance
-    slack = lawSlack(
-      asked[2 * k],
-      asked[2 * k + 1],
-      maxExtent,
-      resolutionScale,
-      least,
-      limits,
-      slack,
-    )
+  cache.stats.cardsAsked += numCards
+  noteLaw(cache, instance, eyes, slackOf(cache, instance, least, limits))
+  return texels
+}
+
+/** The eyes in the space of the mesh cards the image looks at, three numbers each. */
+let eyes = new Float64Array(3)
+
+/** The mesh cards the image looks at, into `law.due`: those whose answers the eyes may have passed, beside those
+ *  told since; every one under another epoch of the odometer, which asks them all. Whether it is another epoch. */
+function dueMeshCards(cache: SurfaceCache) {
+  const { law, travel, meshCards } = cache
+  const { due, watch } = law
+  if (law.epoch !== travel.epoch) {
+    law.epoch = travel.epoch
+    watch.clear()
+    for (let index = 0; index < meshCards.length; index++) if (meshCards.has(index)) due.add(index)
+    return true
   }
-  return slack
+  for (let passed = watch.passed(travel.reading); passed; passed = watch.passed(travel.reading))
+    due.add(passed.index)
+  return false
+}
+
+/** Looks at the mesh cards `law.due` lists, ascending: the eyes measured in its space against where it was asked
+ *  (`lawRoom`), its answers wait again for what is left of their slack, else — and under another epoch, `rearmed` —
+ *  the law is asked (`planCards`). */
+function lookAtDue(
+  cache: SurfaceCache,
+  origins: readonly Vec3[],
+  limits: CardLimits,
+  rearmed: boolean,
+) {
+  const { law, meshCards } = cache
+  const { due } = law
+  sortPages(due.list, due.count)
+  if (eyes.length !== origins.length * 3) eyes = new Float64Array(origins.length * 3)
+  let texels = 0
+  for (let at = 0; at < due.count; at++) {
+    if (!meshCards.has(due.list[at])) continue
+    const instance = meshCards.at(due.list[at])
+    eyesInMeshSpace(instance, origins, eyes)
+    const room = rearmed ? -1 : lawRoom(instance, eyes)
+    if (room > 0) holdLaw(cache, instance, room)
+    else texels += planCards(cache, instance, eyes, limits)
+  }
+  cache.stats.desiredTexels += texels
+}
+
+/** The mesh cards whose cards wait for their coarsest mip, ascending: those of the last image the image did not look
+ *  at, and those it looked at that still wait (`law.due`, ascending). */
+function mergeWaiting(cache: SurfaceCache) {
+  const { law, meshCards } = cache
+  const { due, waiting, waitingCount } = law
+  const next = (law.next = resized(law.next, waitingCount + due.count))
+  let held = 0,
+    looked = 0,
+    count = 0
+  while (held < waitingCount || looked < due.count) {
+    const kept = held < waitingCount ? waiting[held] : INT32_MAX
+    const index = looked < due.count ? due.list[looked] : INT32_MAX
+    if (kept < index) {
+      next[count++] = kept
+      held++
+      continue
+    }
+    if (kept === index) held++
+    if (meshCards.has(index) && meshCards.at(index).lawRequestCount > 0) next[count++] = index
+    looked++
+  }
+  law.next = waiting
+  law.waiting = next
+  law.waitingCount = count
+}
+
+/** Lists the requests of the waiting mesh cards from `from` in `law.waiting` whose index is under `end`, into
+ *  `law.requests` and the bins' counts; where it stopped. */
+function listWaiting(cache: SurfaceCache, from: number, end: number) {
+  const { law, meshCards } = cache
+  const { waiting, waitingCount, requests, histogram } = law
+  let at = from
+  for (; at < waitingCount && waiting[at] < end; at++) {
+    const { lawRequests, lawRequestCount } = meshCards.at(waiting[at])
+    for (let k = 0; k < lawRequestCount; k++) {
+      requests.push(lawRequests[k])
+      histogram[lawRequests[k].bin]++
+    }
+  }
+  return at
+}
+
+/** Takes out of the atlas the cards the law no longer keeps (`law.hide`), in the order of the mesh cards. */
+function hideCards(cache: SurfaceCache) {
+  const { hide } = cache.law
+  for (let at = 0; at < hide.length; at++) {
+    const card = cache.cards.at(hide[at])
+    if (!card.visible) continue
+    card.visible = false
+    removeCardFromAtlas(cache, hide[at])
+  }
+  hide.length = 0
 }
 
 /**
- * Cuts the requests of the slices at the budget: those of the bins nearer than the one the budget
- * ends in, and as many of that bin as the budget leaves, in the order of the slices. The cut counts
- * the plain budget where the check of whether it was reached counts the doubled one of a fast
- * camera.
+ * Cuts `requests` at the budget into `served`: those of the bins nearer than the one the budget ends in, and as many
+ * of that bin as the budget leaves, in their order. The cut counts the plain budget where the check of whether it
+ * was reached counts the doubled one of a fast camera.
  */
 function cutAtBudget(
-  slices: readonly Plan[],
+  requests: readonly SurfaceRequest[],
   histogram: Int32Array,
   settings: SurfaceCacheSettings,
+  served: SurfaceRequest[],
 ) {
   const budget = settings.surfaceCacheCardCapturesPerFrame
   const reach = maxCapturesPerFrame(settings)
@@ -345,60 +528,53 @@ function cutAtBudget(
       break
     }
   }
-  const served: SurfaceRequest[] = []
-  if (count === 0) return served
-  for (const slice of slices) {
-    for (const request of slice.requests) {
-      if (request.bin > lastBin) continue
-      if (request.bin === lastBin) {
-        if (lastBinCount === 0) continue
-        lastBinCount--
-      }
-      served.push(request)
-      if (--count === 0) return served
+  if (count === 0) return
+  for (let at = 0; at < requests.length; at++) {
+    const request = requests[at]
+    if (request.bin > lastBin) continue
+    if (request.bin === lastBin) {
+      if (lastBinCount === 0) continue
+      lastBinCount--
     }
+    served.push(request)
+    if (--count === 0) return
   }
-  return served
 }
 
 /**
- * Asks the law about every card, takes the cards it no longer keeps out of the atlas, takes in the
- * feedback of the rays, and returns the requests this image serves, nearest first.
+ * Asks the law about the cards whose answers may have changed (`lookAtDue`), takes the cards it no longer keeps out
+ * of the atlas, takes in the feedback of the rays, and returns the requests this image serves, nearest first: those
+ * the cards waiting for their coarsest mip made, in the order of the mesh cards, asked this image or not. The list
+ * is the cache's, written again by the next image.
  */
 export function planRequests(
   cache: SurfaceCache,
   view: CardView,
   limits: CardLimits,
   feedback?: Feedback,
-) {
-  const slices: Plan[] = []
-  const sliceCount = ceilDiv(cache.meshCards.length, MESH_CARDS_PER_SLICE)
-  const stamp = limitsStamp(cache, limits)
-  for (let slice = 0; slice < sliceCount; slice++)
-    slices.push(
-      planSlice(
-        cache,
-        slice * MESH_CARDS_PER_SLICE,
-        MESH_CARDS_PER_SLICE,
-        view.origins,
-        limits,
-        stamp,
-      ),
-    )
-  if (slices.length === 0) return []
-  const histogram = new Int32Array(DISTANCE_BINS)
-  for (const slice of slices) {
-    cache.stats.lockedCardsToUpdate += slice.requests.length
-    cache.stats.desiredTexels += slice.desiredTexels
-    for (let bin = 0; bin < DISTANCE_BINS; bin++) histogram[bin] += slice.histogram[bin]
-    for (const index of slice.hide) {
-      const card = cache.cards.at(index)
-      if (!card.visible) continue
-      card.visible = false
-      removeCardFromAtlas(cache, index)
-    }
+): readonly SurfaceRequest[] {
+  const { law, stats } = cache
+  const { requests, histogram, served, due } = law
+  served.length = 0
+  if (cache.meshCards.length === 0) {
+    due.clear()
+    law.waitingCount = 0
+    return served
   }
+  lookAtDue(cache, view.origins, limits, dueMeshCards(cache))
+  mergeWaiting(cache)
+  due.clear()
+  hideCards(cache)
+  requests.length = 0
+  histogram.fill(0)
+  const first = listWaiting(cache, 0, MESH_CARDS_PER_SLICE)
+  const before = requests.length
   if (feedback && cache.settings.surfaceCacheFeedback)
-    feedbackRequests(cache, feedback, view.origins, slices[0].requests, histogram)
-  return cutAtBudget(slices, histogram, cache.settings)
+    feedbackRequests(cache, feedback, view.origins, requests, histogram)
+  const finer = requests.length - before
+  listWaiting(cache, first, INT32_MAX)
+  stats.lockedCardsToUpdate += requests.length - finer
+  cutAtBudget(requests, histogram, cache.settings, served)
+  requests.length = 0
+  return served
 }
