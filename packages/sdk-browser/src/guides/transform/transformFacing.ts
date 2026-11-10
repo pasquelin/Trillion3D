@@ -2,6 +2,7 @@ import { HALF_PI } from '../../../../math/src/constants.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { length2 } from '../../../../math/src/vector/vector.ts'
 import type { buildTransformHandles, TransformPart } from './transformHandles.ts'
 import type { TransformMode } from './transformMath.ts'
 
@@ -58,7 +59,7 @@ function faceEye(part: TransformPart, camera: Camera, parts: Parts) {
     return true
   }
   inRing.copy(eye).applyQuaternion(BACK[axis!])
-  const lookedDown = Math.hypot(inRing.x, inRing.y) < EDGE_ON * inRing.length()
+  const lookedDown = length2(inRing.x, inRing.y) < EDGE_ON * inRing.length()
   if (facing === 'whole') return lookedDown
   // The half ring spans the turn from +x to −x through +y: its middle, +y, turned to the eye.
   spin.setFromAxisAngle(UNIT.z, Math.atan2(inRing.y, inRing.x) - HALF_PI)
