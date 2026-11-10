@@ -114,9 +114,16 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
    - Memory (`occlusionPyramidBytes`, `vsmTableBytes`): pyramid a third of a pool slice; kept
      tables two copies of page table, marks, stale rects.
 
-7. Post render (`vsm/pageManagementPass.ts:encodeVsmAfterRaster`), then projection into the suns'
-   and local lights' masks (`projection/projectionPass.ts`, `projection/projectionWgsl.ts`,
-   `trace/traceWgsl.ts`).
+7. Post render (`vsm/pageManagementEncode.ts:encodeVsmAfterRaster`): the raster's marks folded into
+   the pages' words, the static layer of the pages that drew it merged into slice 0, then the edge
+   bounds of every page the frame cleared, drew or merged built from slice 0 — its nearest and its
+   farthest depth every 4×4 texels, two words a tile, an eighth of a slice (`vsm/edgeBoundsWgsl.ts`,
+   `physicalPagesWgsl.ts:edgeBuild`, listed by `selectMerges` from the pages' drawn bits); a frame
+   that wrote no page lists none and builds nothing, and a word never built reads as no bound. Then
+   projection into the suns' and local lights' masks (`projection/projectionPass.ts`,
+   `projection/projectionWgsl.ts`, `trace/traceWgsl.ts`): a light of no ray answers each pixel's
+   filtered window from those bounds where they decide it, and reads its sixteen taps elsewhere
+   ([Reading the shadow](reading-the-shadow.md#reading-the-shadow)).
 8. The lighting pass reads the masks; the frame end copies counters back a few frames late
    (`lighting/shadows/vsm/frame/vsmFrameEnd.ts`).
 
