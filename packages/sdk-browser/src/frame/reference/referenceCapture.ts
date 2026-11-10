@@ -179,8 +179,9 @@ export function referenceCapture({ mode, keep }: ReferenceModeKeep, inputs: Refe
   let running = false
   const capture = async () => {
     if (running) throw captureBusy()
-    running = true
+    // Busy once the view stands: a stand refused leaves no capture running.
     const stand = inputs.stand()
+    running = true
     try {
       const hold = await holdView(mode, inputs, stand)
       const [width, height] = sizeOf(inputs.metrics())
