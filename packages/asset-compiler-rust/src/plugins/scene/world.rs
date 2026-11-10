@@ -104,7 +104,12 @@ impl ScenePlugin for World {
 
 /// The refusal of `actor`'s, its message naming it first.
 fn refused(code: &'static str, actor: &str, why: impl std::fmt::Display) -> CompilerError {
-    CompilerError::new(code, format!("world actor \"{actor}\": {why}"))
+    actors(actor, CompilerError::new(code, why.to_string()))
+}
+
+/// `refusal` as `actor`'s, its message naming it first (`prefixed`), its code and scope kept.
+fn actors(actor: &str, refusal: CompilerError) -> CompilerError {
+    refusal.prefixed(format_args!("world actor \"{actor}\""))
 }
 
 /// Whether `path` names a world file, its extension read as the router reads it.
@@ -186,11 +191,10 @@ fn model(
     // Read where it really lies, its files beside it, whatever the spelling or link naming it.
     let poured = match pour(&actor.key, request, scene, root) {
         Ok(poured) => poured,
-        // The job's own refusal (`refused`'s message), its scope kept: the job stops.
+        // The job's own refusal, told as the actor's (`actors`), its scope kept: the job stops.
         Err(Unpoured::Refused(mut refusal)) => {
-            let why = format!("its model is not read ({})", refusal.message);
-            refusal.message = format!("world actor \"{}\": {why}", actor.id);
-            return Err(refusal);
+            refusal.message = format!("its model is not read ({})", refusal.message);
+            return Err(actors(&actor.id, refusal));
         }
         Err(unpoured) => {
             cancel::check(request.cancelled)?;
