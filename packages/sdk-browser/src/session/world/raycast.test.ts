@@ -2,12 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { canvasRay, createWorldRaycast } from './raycast.ts'
+import { recordedRaycast } from './raycast.fixture.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { markHelper } from './helperMark.ts'
 import type { Engine } from '../engine/types.ts'
-import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
+import type { EngineHit } from '../../api/query/types.ts'
 import { loadedModel } from './models/models.fixture.ts'
 import { placeModel, type LoadedModel } from './models/loadedModel.ts'
 import { ModelInstances } from './models/modelInstances.ts'
@@ -41,41 +42,6 @@ test('a point of a view over a rectangle of the canvas is read in that rectangle
   const expected = camera.rayThrough(1, 0.5, 1)
   assert.ok(edge.direction.distanceTo(expected.direction) < 1e-12, 'its right edge, at its shape')
 })
-
-/** A world's raycast over an engine that records what it is asked and answers `answer` (none by
- *  default), its scene holding the loaded `models`; no engine at all when `engine` is false. */
-function recordedRaycast({
-  engine = true,
-  answer = null,
-  models = [],
-  viewport,
-  orthographic = false,
-}: {
-  engine?: boolean
-  answer?: EngineHit | null
-  models?: LoadedModel[]
-  viewport?: { x: number; y: number; width: number; height: number }
-  /** An orthographic camera, its box 4 units high, in place of the 50° one. */
-  orthographic?: boolean
-} = {}) {
-  const asked: Array<{ ray: Ray; filter?: RayFilter; bounds?: RayReach }> = []
-  const castRay = (ray: Ray, filter?: RayFilter, bounds?: RayReach) => (
-    asked.push({ ray, filter, bounds }),
-    Promise.resolve(answer)
-  )
-  const canvas = { clientWidth: 400, clientHeight: 400, width: 400, height: 400 }
-  const box = { left: -2, right: 2, top: 2, bottom: -2 }
-  const raycast = createWorldRaycast(
-    () => (orthographic ? new Camera('orthographic', box) : new Camera('perspective', { fov: 50 })),
-    canvas as HTMLCanvasElement,
-    () => null,
-    () => (engine ? ({ castRay } as unknown as Engine) : undefined),
-    () => models,
-    async () => engine,
-    () => viewport,
-  )
-  return { raycast, asked }
-}
 
 test('a canvas point is read in the rectangle the main view is drawn over', () => {
   const { raycast, asked } = recordedRaycast({
@@ -139,6 +105,16 @@ test('a line is hit within pixels of the view, at every distance: a slope in per
   // A box 4 units high over 400 pixels: four pixels are 0.04 units, at every distance.
   assert.ok(Math.abs(flat.asked[0]!.bounds!.lineReach! - 0.54) < 1e-12)
   assert.equal(flat.asked[0]!.bounds!.lineSlope, 0)
+})
+
+test('an overscanned view’s pixels are read in the picture it draws, wider than its field or box', () => {
+  const { raycast, asked } = recordedRaycast({ overscan: 0.3 })
+  raycast({ x: 200, y: 200 }, { lineThreshold: 0, linePixels: 4 })
+  const slope = (4 * 2 * Math.tan((25 * Math.PI) / 180) * 1.3) / 400
+  assert.ok(Math.abs(asked[0]!.bounds!.lineSlope! - slope) < 1e-12)
+  const flat = recordedRaycast({ orthographic: true, overscan: 0.3 })
+  flat.raycast({ x: 200, y: 200 }, { lineThreshold: 0.5, linePixels: 4 })
+  assert.ok(Math.abs(flat.asked[0]!.bounds!.lineReach! - 0.552) < 1e-12)
 })
 
 test('a reach that is no distance is refused by name, nothing cast', async () => {

@@ -5,7 +5,7 @@ import {
   segmentDistance2,
   triangleDistance2,
 } from '../../../../math/src/geometry/planarDistance.ts'
-import { drawnView, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
+import { drawnView, drawnZoom, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
 import {
   length2,
   length3,
@@ -84,13 +84,15 @@ function shapeOf(part: TransformPart): Shape {
   }
 }
 
-/** The view's projection, read once a pick: the camera's view matrix, and its slope or box. */
+/** The view's projection, read once a pick: the camera's view matrix, and its slope or box at the
+ *  zoom it is drawn at (`drawnZoom`). */
 function readView(view: PickView) {
   const { camera, aspect } = view
   camera.updateWorldMatrix(true, false)
   invertMatrix4(viewInverse, camera.matrixWorld.elements)
-  if (camera.projection === 'orthographic') drawnView(camera, aspect, camera.zoom, box)
-  return camera.projection === 'perspective' ? perspectiveSlope(camera.fov, camera.zoom) : 0
+  const zoom = drawnZoom(camera)
+  if (camera.projection === 'orthographic') drawnView(camera, aspect, zoom, box)
+  return camera.projection === 'perspective' ? perspectiveSlope(camera.fov, zoom) : 0
 }
 
 /** Where the view point `placed` lands in the view, CSS pixels, written into `flat` at `at`; false
