@@ -11,7 +11,8 @@ reference editor's audio engine (`UAudioComponent`, `FSoundAttenuationSettings`,
 the CDN core holds; the audio family (`audio/audioCode.ts`) is a chunk of its own, fetched by the
 first sound a world plays or the first file `loader.sound` decodes, which also makes the page's one
 `AudioContext`. A browser holds that context until the page is first touched: the engine resumes it
-at the first press, key or touch, and the sounds asked before then start from where they were asked.
+at the first gesture the browser counts — a key, a mouse press, a touch's release —, listening until
+it really runs, and the sounds asked before then start from where they were asked.
 A world whose sounds do not play runs no hook at its frames.
 
 ```js
