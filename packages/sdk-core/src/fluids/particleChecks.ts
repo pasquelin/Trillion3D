@@ -4,6 +4,7 @@ import type { ParticleSpawn } from './emitter.ts'
 import type { ParticleColorKey, ParticleKey, ParticleShape } from './particleModules.ts'
 import { lengthQuaternion } from '../../../math/src/quaternion/quaternion.ts'
 import { isImageSize } from '../../../math/src/scalar/integers.ts'
+import { floored, PARTICLE_TOPS } from './particleBounds.ts'
 
 const SHAPES = ['point', 'box', 'sphere', 'cylinder', 'disc', 'mesh']
 
@@ -59,10 +60,6 @@ export function checkPlace(origin: unknown, orientation: unknown) {
   )
 }
 
-/** Whether `value`, when given, is a finite number of at least `least` (above it with `above`). */
-const atLeast = (value: number | undefined, least: number, above = false) =>
-  value === undefined || (Number.isFinite(value) && (above ? value > least : value >= least))
-
 const range = (value: unknown) => finite(value, 1) || finite(value, 2)
 
 function checkShape(shape: ParticleShape) {
@@ -70,24 +67,22 @@ function checkShape(shape: ParticleShape) {
   need(SHAPES.includes(shape.kind), code, `a shape is one of ${SHAPES.join(', ')}`)
   need(finite(shape.offset, 3), code, 'an offset is three finite numbers')
   const sizes = shape.kind === 'box' ? (shape.size ?? []) : []
-  const lengths = [
-    ...sizes,
-    'radius' in shape ? shape.radius : undefined,
-    'height' in shape ? shape.height : undefined,
-  ]
   need(
     finite(shape.kind === 'box' ? shape.size : undefined, 3),
     code,
     'a box size is three numbers',
   )
   need(
-    lengths.every((length) => atLeast(length, 0, shape.kind !== 'box')),
+    sizes.every((size) => floored(size, 'shape.size')) &&
+      floored('radius' in shape ? shape.radius : undefined, 'shape.radius') &&
+      floored('height' in shape ? shape.height : undefined, 'shape.height'),
     code,
     'a radius and a height are positive, a box size 0 or more',
   )
   if (shape.kind === 'disc')
     need(
-      atLeast(shape.innerRadius, 0) && (shape.innerRadius ?? 0) <= (shape.radius ?? 1),
+      floored(shape.innerRadius, 'shape.innerRadius') &&
+        (shape.innerRadius ?? 0) <= (shape.radius ?? 1),
       code,
       'a disc’s inner radius is from 0 to its radius',
     )
@@ -121,8 +116,8 @@ function checkCurve(keys: readonly (ParticleKey | ParticleColorKey)[] | undefine
     keys.length > 0 &&
       keys.every(
         (key, i) =>
-          key.at >= 0 &&
-          key.at <= 1 &&
+          floored(key.at, 'curve.at') &&
+          key.at <= PARTICLE_TOPS['curve.at'] &&
           (i === 0 || key.at >= keys[i - 1].at) &&
           ('color' in key ? finite(key.color, 4) : Number.isFinite(key.value)),
       ),
@@ -134,13 +129,15 @@ function checkCurve(keys: readonly (ParticleKey | ParticleColorKey)[] | undefine
 function checkForces({ drag, wind, curlNoise, attractor, vortex, killVolume }: ParticleSpawn) {
   const code = 'PARTICLE_FORCE'
   need(
-    atLeast(drag, 0) && atLeast(wind?.resistance, 0) && finite(wind?.velocity, 3),
+    floored(drag, 'drag') &&
+      floored(wind?.resistance, 'wind.resistance') &&
+      finite(wind?.velocity, 3),
     code,
     'a drag and a resistance are 0 or more, a wind three finite numbers',
   )
   need(
     finite(curlNoise?.strength, 1) &&
-      atLeast(curlNoise?.frequency, 0, true) &&
+      floored(curlNoise?.frequency, 'curlNoise.frequency') &&
       finite(curlNoise?.pan, 3) &&
       (curlNoise?.seed === undefined || Number.isInteger(curlNoise.seed)),
     code,
@@ -149,7 +146,9 @@ function checkForces({ drag, wind, curlNoise, attractor, vortex, killVolume }: P
   need(
     finite(attractor?.position, 3) &&
       finite(attractor?.strength, 1) &&
-      [attractor?.radius, attractor?.falloff, attractor?.killRadius].every((x) => atLeast(x, 0)),
+      floored(attractor?.radius, 'attractor.radius') &&
+      floored(attractor?.falloff, 'attractor.falloff') &&
+      floored(attractor?.killRadius, 'attractor.killRadius'),
     code,
     'an attractor has a finite place and strength, a radius, falloff and kill radius of 0 or more',
   )
@@ -167,8 +166,8 @@ function checkForces({ drag, wind, curlNoise, attractor, vortex, killVolume }: P
     (killVolume?.kind ?? 'box') in { box: 1, sphere: 1 } &&
       finite(killVolume?.center, 3) &&
       finite(killVolume?.size, 3) &&
-      (killVolume?.size ?? [1]).every((x) => x > 0) &&
-      atLeast(killVolume?.radius, 0, true),
+      (killVolume?.size ?? [1]).every((x) => floored(x, 'killVolume.size')) &&
+      floored(killVolume?.radius, 'killVolume.radius'),
     code,
     'a kill volume is a box of positive size or a sphere of positive radius, its centre finite',
   )
@@ -177,9 +176,9 @@ function checkForces({ drag, wind, curlNoise, attractor, vortex, killVolume }: P
 /** A culling: a positive distance and radius, a time of 0 or more, a reaction it names. */
 function checkCull(cull: ParticleSpawn['cull']) {
   need(
-    atLeast(cull?.distance, 0, true) &&
-      atLeast(cull?.radius, 0, true) &&
-      atLeast(cull?.outsideView, 0) &&
+    floored(cull?.distance, 'cull.distance') &&
+      floored(cull?.radius, 'cull.radius') &&
+      floored(cull?.outsideView, 'cull.outsideView') &&
       [undefined, 'asleepAndClear', 'asleep', 'pause'].includes(cull?.reaction),
     'PARTICLE_CULL',
     'a distance and a radius above 0, a time of 0 or more, a reaction asleepAndClear, asleep or pause',
@@ -191,12 +190,12 @@ function checkCull(cull: ParticleSpawn['cull']) {
 function checkCollision(collision: ParticleSpawn['collision']) {
   // Read field by field as `checkCull` reads its own: the gzip core compresses the two alike.
   need(
-    atLeast(collision?.restitution, 0) &&
-      atLeast(collision?.friction, 0) &&
-      (collision?.friction ?? 0) <= 1 &&
-      atLeast(collision?.radiusScale, 0) &&
+    floored(collision?.restitution, 'collision.restitution') &&
+      floored(collision?.friction, 'collision.friction') &&
+      (collision?.friction ?? 0) <= PARTICLE_TOPS['collision.friction'] &&
+      floored(collision?.radiusScale, 'collision.radiusScale') &&
       finite(collision?.radiusBias, 1) &&
-      atLeast(collision?.depthBounds, 0, true) &&
+      floored(collision?.depthBounds, 'collision.depthBounds') &&
       [undefined, 'bounce', 'stop', 'kill'].includes(collision?.response),
     'PARTICLE_COLLISION',
     'a response bounce, stop or kill, a restitution and a radius scale of 0 or more, a friction from 0 to 1, positive depth bounds',
@@ -213,7 +212,7 @@ function checkFlipbook(book: ParticleSpawn['flipbook']) {
     isImageSize(image?.width, image?.height) &&
       isImageSize(grid[0], grid[1]) &&
       isImageSize(frames, grid[0] * grid[1] - frames + 1) &&
-      atLeast(book.rate, 0) &&
+      floored(book.rate, 'flipbook.rate') &&
       range(book.startFrame) &&
       [undefined, 'life', 'rate', 'random'].includes(book.mode),
     'PARTICLE_FLIPBOOK',
@@ -234,9 +233,9 @@ export function checkModules(spawn: ParticleSpawn) {
   )
   need(
     [spawn.rotation, spawn.spin, spawn.normalSpeed].every(range) &&
-      atLeast(spawn.aspect, 0, true) &&
+      floored(spawn.aspect, 'aspect') &&
       finite(spawn.inheritVelocity, 1) &&
-      atLeast(spawn.stretch, 0) &&
+      floored(spawn.stretch, 'stretch') &&
       [undefined, 'camera', 'velocity'].includes(spawn.align) &&
       [undefined, 'none', 'viewDepth', 'viewDistance'].includes(spawn.sort) &&
       finite(spawn.sortPriority, 1) &&

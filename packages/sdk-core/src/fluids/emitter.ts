@@ -12,6 +12,7 @@ import type { TranslucencyPass } from '../world/constants/index.ts'
 import type { XYZLike, XYZWLike } from '../world/math/likes.ts'
 import { EngineError } from '../contracts/cache.ts'
 import { checkModules, checkPlace } from './particleChecks.ts'
+import { floored, PARTICLE_TOPS } from './particleBounds.ts'
 import type {
   ParticleBirth,
   ParticleCollision,
@@ -104,23 +105,23 @@ export const rangeOf = (range: ParticleRange): readonly [number, number] =>
 
 /** Refuses `seconds` unless finite, 0 or more. */
 function checkTime(seconds: number) {
-  if (!(seconds >= 0 && seconds < Infinity))
+  if (seconds === undefined || !floored(seconds, 'warmup'))
     throw new Error('PARTICLE_TIME: a time scale, a warm-up and an advance are finite, 0 or more')
 }
 
 /** The spawn's checks: each refused by name. */
 function checked(spawn: ParticleSpawn) {
   const { rate = 0, lifetime = 1, speed = 1, direction = [0, 1, 0], spread = 0 } = spawn
-  if (!(rate >= 0) || !Number.isFinite(rate))
+  if (!floored(rate, 'rate'))
     throw new Error('PARTICLE_RATE: a rate is a finite count of particles a second, 0 or more')
   const [life, pace] = [rangeOf(lifetime), rangeOf(speed)]
-  if (![...life, ...pace].every(Number.isFinite) || !(Math.min(...life) > 0))
+  if (!pace.every(Number.isFinite) || !life.every((x) => floored(x, 'lifetime')))
     throw new Error(
       'PARTICLE_SPAWN: a lifetime is positive and a speed finite, as a number or [min, max]',
     )
   if (direction.length !== 3 || !direction.every(Number.isFinite) || !direction.some(Boolean))
     throw new Error('PARTICLE_DIRECTION: a direction is three finite numbers, not all zero')
-  if (!(spread >= 0 && spread <= Math.PI))
+  if (!(floored(spread, 'spread') && spread <= PARTICLE_TOPS.spread))
     throw new Error('PARTICLE_SPREAD: a cone has a half angle from 0 to π radians')
   const { timeScale = 1, warmup = 0 } = spawn
   checkTime(timeScale)
@@ -237,7 +238,7 @@ function rewrites(patch: ParticleSpawn, was: ParticleSpawn) {
 function resolved(spec: ParticleSpawn, most: number) {
   const size = rangeOf(spec.size ?? 0.1)
   const softness = spec.softness ?? Math.max(...size)
-  if (!(Math.min(...size) > 0 && softness > 0) || ![...size, softness].every(Number.isFinite))
+  if (!size.every((x) => floored(x, 'size')) || !floored(softness, 'softness'))
     throw new Error('PARTICLE_SIZE: a particle has a finite positive size and softness')
   return Object.freeze({
     ...spec,
