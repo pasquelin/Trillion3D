@@ -1,4 +1,4 @@
-import { perspectiveSlope } from '../../../math/src/projection/camera.ts'
+import { drawnZoom, perspectiveSlope } from '../../../math/src/projection/camera.ts'
 import { resolveCameraWorld } from '../camera/world.ts'
 import type { World } from '../session/world/world.ts'
 import { drawnFromIn } from '../session/world/session.ts'
@@ -26,9 +26,11 @@ function readView(world: World, view: HeldView): TerrainView {
   view.eye[2] = e[14]
   const height = Math.max(world.canvas.height, 1)
   view.perspective = camera.projection === 'perspective'
+  // The picture the camera draws, its overscan in it (`drawnZoom`).
+  const zoom = drawnZoom(camera)
   const slope = view.perspective
-    ? perspectiveSlope(camera.fov, camera.zoom)
-    : (camera.top - camera.bottom) / (2 * camera.zoom)
+    ? perspectiveSlope(camera.fov, zoom)
+    : (camera.top - camera.bottom) / (2 * zoom)
   view.scale = lodScale(height, slope, world.pixelError)
   return view
 }

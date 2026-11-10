@@ -20,7 +20,7 @@ import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { helperRoots } from './helperMark.ts'
 import { drawnAspect } from '../../api/viewportApi.ts'
 import { drawnRect, rectAspect } from './viewRect.ts'
-import { drawnView, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
+import { drawnView, drawnZoom, perspectiveSlope } from '../../../../math/src/projection/camera.ts'
 import type { ViewRect } from './views.ts'
 import {
   asksPhysics,
@@ -111,10 +111,12 @@ function pixelCone(
   const picture = drawnRect(canvas, viewport, camera, drawn)
   const height = picture ? picture.height : canvas.clientHeight
   if (!(pixels > 0 && height > 0)) return { reach: 0, slope: 0 }
-  // World units a CSS pixel spans: a perspective view's a unit ahead, an orthographic one's.
+  // World units a CSS pixel spans: a perspective view's a unit ahead, an orthographic one's, in the
+  // picture the camera draws (`drawnZoom`).
+  const zoom = drawnZoom(camera)
   if (camera.projection === 'perspective')
-    return { reach: 0, slope: (pixels * 2 * perspectiveSlope(camera.fov, camera.zoom)) / height }
-  const box = drawnView(camera, viewAspect(canvas, picture), camera.zoom)
+    return { reach: 0, slope: (pixels * 2 * perspectiveSlope(camera.fov, zoom)) / height }
+  const box = drawnView(camera, viewAspect(canvas, picture), zoom)
   return { reach: (pixels * 2 * box[3]!) / height, slope: 0 }
 }
 

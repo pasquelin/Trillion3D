@@ -11,7 +11,7 @@ import { referenceProjection } from './referenceProjection.ts'
 import {
   DEFAULT_NEAR,
   drawnView,
-  overscannedZoom,
+  drawnZoom,
   perspectiveSlope,
 } from '../../../../math/src/projection/camera.ts'
 import {
@@ -305,18 +305,14 @@ export class Camera extends Object3D {
    */
   rayThrough(x: number, y: number, aspect: number, out = new Ray()) {
     this.updateWorldMatrix(true, false)
-    const m = this.matrixWorld
+    const m = this.matrixWorld,
+      zoom = drawnZoom(this)
     if (this.projection === 'perspective') {
-      const t = perspectiveSlope(this.fov, overscannedZoom(this.zoom, this.overscan))
+      const t = perspectiveSlope(this.fov, zoom)
       out.origin.setFromMatrixPosition(m)
       out.direction.set(x * t * aspect, y * t, -1)
     } else {
-      const [cx, cy, w, h] = drawnView(
-        this,
-        aspect,
-        overscannedZoom(this.zoom, this.overscan),
-        view,
-      )
+      const [cx, cy, w, h] = drawnView(this, aspect, zoom, view)
       out.origin.set(cx + x * w, cy + y * h, 0).applyMatrix4(m)
       out.direction.set(0, 0, -1)
     }
