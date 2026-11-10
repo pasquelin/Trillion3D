@@ -2,7 +2,14 @@ import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import type { CardRoot } from './placements.ts'
-import { cacheOf, disposeMade, identity, placementsOf, root } from './placements.fixture.ts'
+import {
+  MESH_SEVEN,
+  cacheOf,
+  disposeMade,
+  identity,
+  placementsOf,
+  root,
+} from './placements.fixture.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 
@@ -41,28 +48,11 @@ test('a compiled root with no cards gets none from its box', () => {
 })
 
 test('the primitives of a mesh are one placement, and a capture draws them all', () => {
-  const cards = {
-    mesh: 7,
-    hlodCell: false,
-    mostlyTwoSided: false,
-    min: [-1, -1, -1],
-    max: [1, 1, 1],
-    cards: [
-      {
-        origin: [0, 0, 0],
-        extent: [1, 1, 0.1],
-        axisX: [1, 0, 0],
-        axisY: [0, 1, 0],
-        axisZ: [0, 0, 1],
-        direction: 5,
-      },
-    ],
-  } satisfies MeshCards
   const primitive = (): CardRoot => ({ ...root(0, false), mesh: 7 })
   const other = { ...root(9, false), mesh: 8 }
   const roots = [primitive(), other, primitive()]
   const cache = cacheOf()
-  const placements = placementsOf([cards])
+  const placements = placementsOf([MESH_SEVEN])
   placements.sync(cache, roots, 0, () => 1, false, 0)
   assert.equal(cache.placements.size, 1)
   const [id] = cache.placements.keys()

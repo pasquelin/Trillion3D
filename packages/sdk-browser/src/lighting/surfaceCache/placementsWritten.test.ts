@@ -4,32 +4,13 @@
 // them all leaves. Too many writes, or one that names no root, poll them all.
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import type { MeshCards } from '../../../../sdk-core/src/lighting/meshCardsFile.ts'
 import { worldMoved } from '../../geometry/selection/rootWorld.ts'
 import { rootWritten } from '../../geometry/selection/rootsRevision.ts'
 import type { CardRoot } from './placements.ts'
-import { cacheOf, disposeMade, placementsOf, root } from './placements.fixture.ts'
+import { MESH_SEVEN, cacheOf, disposeMade, placementsOf, root } from './placements.fixture.ts'
 
 /** Placements of the mesh, two primitives each: twice as many roots. */
 const PLACED = 2048
-
-const cards = {
-  mesh: 7,
-  hlodCell: false,
-  mostlyTwoSided: false,
-  min: [-1, -1, -1],
-  max: [1, 1, 1],
-  cards: [
-    {
-      origin: [0, 0, 0],
-      extent: [1, 1, 0.1],
-      axisX: [1, 0, 0],
-      axisY: [0, 1, 0],
-      axisZ: [0, 0, 1],
-      direction: 5,
-    },
-  ],
-} satisfies MeshCards
 
 /** A primitive of mesh 7 standing at `x` metres. */
 const primitive = (x: number): CardRoot => ({
@@ -49,7 +30,7 @@ function forest(
   whole = false,
 ) {
   const cache = cacheOf()
-  const placements = placementsOf([cards])
+  const placements = placementsOf([MESH_SEVEN])
   let polled = 0,
     channels = 0
   const sync = () => {
