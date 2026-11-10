@@ -22,6 +22,15 @@ export type PoolState = DrawState & {
   params: GPUBuffer
   partials: GPUBuffer
   args: GPUBuffer
+  /** The capacity and the births an image its state and partial windows hold, the pool's shape
+   *  they were last brought to (`poolReshape.ts`). */
+  capacity: number
+  emitPerFrame: number
+  /** The pool's switches of space its particles were last re-expressed at (`ParticlePool.reframes`),
+   *  and the words and the group a re-expression reads, made at the first. */
+  reframes: number
+  reframeWords?: GPUBuffer
+  reframeGroup?: GPUBindGroup
   /** The step's and the bound's groups, made again when a table changes or the step slots grow
    *  (`generation`, theirs when made). */
   group?: GPUBindGroup
@@ -51,12 +60,13 @@ export type PoolState = DrawState & {
   stepKey: string
 }
 
-/** What the refresh makes its buffers and groups with: the device, the step's and the bound's
- *  layouts, the word bound where a pool has no table, and the image's step slots. */
+/** What the refresh makes its buffers and groups with: the device, the step's, the bound's and a
+ *  re-expression's layouts, the word bound where a pool has no table, and the image's step slots. */
 export type PoolBuffers = {
   device: GPUDevice
   layout: GPUBindGroupLayout
   boundLayout: GPUBindGroupLayout
+  reframeLayout: GPUBindGroupLayout
   empty: GPUBuffer
   slots: StepSlots
 }

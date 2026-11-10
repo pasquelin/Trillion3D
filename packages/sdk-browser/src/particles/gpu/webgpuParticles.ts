@@ -23,13 +23,15 @@ import { clearStepped, encodeSteps, steppedPools } from './stepEncode.ts'
 import { restarted } from './poolStep.ts'
 import { createPoolSorts } from './poolSort.ts'
 import { createStepPlanner, sceneDepth, type SeenView } from './stepPlan.ts'
+import { encodeReframes, reframeState, reshapeState } from './poolReshape.ts'
 
 export type { SeenView } from './stepPlan.ts'
 
 /** What an image's step reads and keeps: the step's buffers, each pool's state and draw, the
  *  pipelines, the pools stepped this image, their counts and sorts, the pass, the view the pools are
- *  culled against and whether the image has one, the scene depth, and the planner of a pool's
- *  steps (`stepPlan.ts`). */
+ *  culled against and whether the image has one, the scene depth, the planner of a pool's steps
+ *  (`stepPlan.ts`), whether the device binds a pool's state, the image's encoder and the states
+ *  whose particles it re-expresses (`poolReshape.ts`). */
 type ImageScope = {
   buffers: PoolBuffers
   made: ReturnType<typeof createPoolStates<PoolState>>
@@ -43,6 +45,9 @@ type ImageScope = {
   seeing: boolean
   depth: ReturnType<typeof sceneDepth>
   plan: ReturnType<typeof createStepPlanner>
+  binds: (pool: ParticlePool) => boolean
+  encoder?: GPUCommandEncoder
+  reframed: PoolState[]
 }
 
 /**
@@ -88,13 +93,15 @@ export function createWebgpuParticles(
     pipelines = createStepPipelines(device, layouts, fail),
     stepped = steppedPools(),
     depth = sceneDepth(device, layouts.depthLayout)
+  const binds = (pool: ParticlePool) => bindsState(pool, most, told, fail)
   const plan = createStepPlanner({
     ...{ buffers, pipelines, stepped, counts, depth, of: made.of },
-    holds: (pool) => bindsState(pool, most, told, fail) && sharesHold(pool, fail),
+    holds: (pool) => binds(pool) && sharesHold(pool, fail),
     ready: (pool, kept) => readyPool(scope, pool, kept),
   })
   const scope: ImageScope = {
-    ...{ buffers, made, drawn, pipelines, stepped, counts, depth, plan, seeing: false },
+    ...{ buffers, made, drawn, pipelines, stepped, counts, depth, plan, binds, seeing: false },
+    reframed: [],
     sorts: createPoolSorts(device, slots),
     pass: new LazyComputePass(PARTICLES_PASS),
     view: cullView(),
@@ -123,9 +130,12 @@ export function createWebgpuParticles(
 /** `pool` readied for the image before its steps, stepped or not, `kept` its state where it has
  *  one: culled or woken from the image's view — one with none culled before one is made, so an
  *  effect culled from its birth holds no buffer —, its rate's share at the world's effects quality
- *  taken, its window emptied at a restart, its modules brought to the page's last change; its state
- *  given back where the view culls it to clear (`ParticlePool.cleared`), as Niagara frees a culled
- *  instance's data. Returns the state it still holds. */
+ *  taken, its window emptied at a restart, its buffers brought to the shape the page last gave the
+ *  pool — a capacity the device does not bind left to the plan, which refuses the pool — and its
+ *  particles listed for re-expression where its space switched (`poolReshape.ts`), its modules
+ *  brought to the page's last change; its state given back where the view culls it to clear
+ *  (`ParticlePool.cleared`), as Niagara frees a culled instance's data. Returns the state it still
+ *  holds. */
 function readyPool(scope: ImageScope, pool: ParticlePool, kept: PoolState | undefined) {
   if (!kept) {
     if (scope.seeing) cullUnheld(pool, scope.view)
@@ -138,8 +148,12 @@ function readyPool(scope: ImageScope, pool: ParticlePool, kept: PoolState | unde
     scope.made.drop(pool)
     return undefined
   }
-  if (restarted(pool, kept.ring)) emptyWindow(scope.buffers.device, pool, kept)
-  return refreshModules(scope.buffers, kept, pool)
+  const { buffers } = scope
+  if (restarted(pool, kept.ring)) emptyWindow(buffers.device, pool, kept)
+  if (kept.capacity === pool.capacity || scope.binds(pool))
+    reshapeState(buffers.device, scope.encoder!, pool, kept)
+  if (reframeState(buffers, pool, kept)) scope.reframed.push(kept)
+  return refreshModules(buffers, kept, pool)
 }
 
 /** The image's steps of `pools` in `encoder`, seen by `seen`: each pool readied, its picture brought
@@ -152,6 +166,8 @@ function stepImage(
 ) {
   const { stepped, counts, sorts, made, drawn } = scope
   clearStepped(stepped)
+  scope.encoder = encoder
+  scope.reframed.length = 0
   counts.begin()
   sorts.begin(seen)
   const counting = counts.ready()
@@ -170,19 +186,21 @@ function stepImage(
     if (kept?.look.sorted) sorts.take(pool, kept, stepped)
   }
   made.keep(pools)
-  if (!bound || (!stepped.states.length && !sorts.any)) return 0
+  if (!bound || (!stepped.states.length && !sorts.any && !scope.reframed.length)) return 0
   return encodeImage(scope, encoder, bound)
 }
 
-/** The image's pass in `encoder`: its slots sent, its pools' groups made, its steps under `bound`,
- *  its counts — cleared ahead, copied after — and its sorts. Returns the dispatches. */
+/** The image's pass in `encoder`: its slots sent, its pools' groups made, its re-expressions first
+ *  (`poolReshape.ts`), its steps under `bound`, its counts — cleared ahead, copied after — and its
+ *  sorts. Returns the dispatches. */
 function encodeImage(scope: ImageScope, encoder: GPUCommandEncoder, bound: GPUComputePipeline) {
-  const { stepped, counts, sorts, buffers, pass } = scope
+  const { stepped, counts, sorts, buffers, pass, pipelines } = scope
   buffers.slots.send(stepped.slots)
   for (const kept of stepped.states) stepGroups(buffers, kept)
   counts.clear(encoder)
   const computing = pass.begin(encoder).pass
   const dispatches =
+    encodeReframes(computing, pipelines.reframe()!, scope.reframed) +
     encodeSteps(computing, bound, stepped) +
     counts.encode(computing, stepped.offsets) +
     sorts.encode(computing, stepped.offsets)

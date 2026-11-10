@@ -1,8 +1,9 @@
 // Every particle program the engine can compile, by name: the step of each shape and of each force
-// alone — the collision with the scene's depth among them —, of every module at once, with and without subgroups; `bound`; `count`; the draw of each
+// alone — the collision with the scene's depth among them —, of every module at once, with and without subgroups; `bound`; `count`; `reframe`; the draw of each
 // look — a flipbook's of each mode among them —, cut at a view's plane or not. The shader checks read them all (`engineShaders.fixture.ts`).
 import { boundWgsl, countWgsl, stepWgsl } from '../../particles/gpu/stepWgsl.ts'
 import { particleDrawShader } from '../../particles/gpu/particlesWgsl.ts'
+import { reframeWgsl } from '../../particles/gpu/reframeWgsl.ts'
 import { depthSortWgsl } from '../../particles/gpu/depthSortWgsl.ts'
 import type { DrawModules, StepModules } from '../../particles/gpu/moduleSet.ts'
 import type { ShapeKind } from '../../particles/gpu/spawnWgsl.ts'
@@ -64,6 +65,7 @@ export const PARTICLE_SHADERS: Record<string, string> = {
   PARTICLE_BOUND: boundWgsl(false),
   PARTICLE_BOUND_SUBGROUPS: boundWgsl(true),
   PARTICLE_COUNT: countWgsl(),
+  PARTICLE_REFRAME: reframeWgsl(),
   PARTICLE_DRAW: particleDrawShader(PLAIN_LOOK),
   PARTICLE_DRAW_RATE: particleDrawShader({ ...PLAIN_LOOK, spin: 'rate' }),
   PARTICLE_DRAW_ALIGNED: particleDrawShader({ ...PLAIN_LOOK, align: true }),

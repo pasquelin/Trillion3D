@@ -1,27 +1,26 @@
 /**
  * The engine's particle pool, spawned and stepped on the GPU (`sdk-browser/src/particles/`): a
- * fixed capacity, a ring where each birth takes the oldest slot. The processor counts what the page
- * asks — bursts, the world's time, time asked ahead (`ahead`), a restart —, never a particle: the
- * renderer turns them into steps, the rate's births among them (`particles/gpu/poolStep.ts`), and
- * the GPU draws each newborn from the emitter's modules (`./particleModules.ts`) by a hash of its
- * birth number and the seed, so one seed and one clock give one effect. Nothing is compacted: a
- * particle past its lifetime is dead, and the GPU skips it. A world-space pool's positions are from
- * its anchor, the emitter's place when it was made — ten kilometres out a particle still moves by a
- * fraction of a millimetre, which 32-bit world floats round away —; a local-space pool's from the
- * emitter's place and turn now, so its particles move with it. The step never reads the origin;
- * drawing adds it back.
+ * capacity, a ring where each birth takes the oldest slot, reshaped while it lives (`reshape`). The
+ * processor counts what the page asks — bursts, the world's time, time asked ahead (`ahead`), a
+ * restart —, never a particle: the renderer turns them into steps, the rate's births among them
+ * (`particles/gpu/poolStep.ts`), and the GPU draws each newborn from the emitter's modules
+ * (`./particleModules.ts`) by a hash of its birth number and the seed, so one seed and one clock
+ * give one effect. Nothing is compacted: a particle past its lifetime is dead, and the GPU skips
+ * it. A world-space pool's positions are from its anchor, the emitter's place when it was made or
+ * last turned to world space — ten kilometres out a particle still moves by a fraction of a
+ * millimetre, which 32-bit world floats round away —; a local-space pool's from the emitter's place
+ * and turn now, so its particles move with it. The step never reads the origin; drawing adds it
+ * back.
  */
 import type { TranslucencyPass } from '../world/constants/index.ts'
 import type { QualityLevel } from '../runtime/qualityLevels.ts'
 import type { ParticleSpawn } from './emitter.ts'
 import { readPlace } from './particleChecks.ts'
+import { stillFrame, switchFrame, type ParticleSpace, type PoolShape } from './poolShape.ts'
 
 /** Floats of one particle as the GPU keeps it: position then age, velocity then lifetime, half
  *  width, half height, rotation and spin at birth, colour and opacity at birth. */
 export const PARTICLE_FLOATS = 16
-/** The largest pool the ring's 32-bit slot arithmetic holds; the device bounds it below that, by
- *  the storage buffer its state takes (the renderer refuses a pool past it, `PARTICLE_CAPACITY`). */
-const MAX_CAPACITY = 2 ** 31
 /** The longest step the GPU takes, seconds — an image's, a stalled tab's included, and each of the
  *  steps time asked ahead is cut into (Niagara's warm-up tick, a fifteenth): a particle is never
  *  flung away. */
@@ -32,25 +31,14 @@ export const PARTICLE_BLENDS = ['additive', 'premultiplied'] as const
 /** How a pool's particles blend (`ParticleSpawn.blend`), one of `PARTICLE_BLENDS`. */
 export type ParticleBlend = (typeof PARTICLE_BLENDS)[number]
 
-/** How a pool is made; fixed for its life. */
-export interface ParticlePoolSpec {
-  /** Particles the pool holds, as many as the device's storage buffers hold; births past it
-   *  overwrite the oldest. */
-  capacity: number
-  /** Births one image may take: as many as the pool holds by default, 1 to `capacity`; a stalled
-   *  frame's rate past it is dropped (`dropped`). */
-  emitPerFrame?: number
-  /** Where the particles live: `world`, left where they were born when the emitter moves; `local`,
-   *  carried with the emitter's place and turn. @defaultValue "world" */
-  space?: 'world' | 'local'
-}
-
 export class ParticlePool {
-  readonly capacity: number
-  readonly emitPerFrame: number
-  readonly space: 'world' | 'local'
-  /** The emitter's place when the pool was made, in double precision: a world-space pool's
-   *  positions are from it. */
+  /** Its shape (`ParticlePoolSpec`), as the page last set it (`reshape`): the renderer brings the
+   *  pool's buffers to it at its next image. */
+  capacity: number
+  emitPerFrame: number
+  space: ParticleSpace
+  /** The emitter's place when the pool was made, or last turned to world space, in double
+   *  precision: a world-space pool's positions are from it. */
   readonly anchor: Float64Array
   /** The emitter's place now and its turn, a unit quaternion `x, y, z, w` (`place`). */
   readonly origin = new Float64Array(3)
@@ -86,6 +74,10 @@ export class ParticlePool {
   ahead: number
   /** Times the pool was emptied (`restart`): the renderer clears its window when it changes. */
   restarts = 0
+  /** Times its space switched (`reshape`), and the move of its particles' frame since the renderer
+   *  last re-expressed them (`FrameMove`), which it sets back to none once it has. */
+  reframes = 0
+  readonly reframe = stillFrame()
   /** Set by the renderer while the view culls the effect (`ParticleSpawn.cull`): its rate spawns
    *  nothing, and, culled to `'pause'`, its clock stands. */
   culled = false
@@ -97,20 +89,14 @@ export class ParticlePool {
    *  spawns its share of the rate at it (`ParticleSpawn.qualityShare`). */
   effects: QualityLevel = 'max'
 
-  /** `origin` and `orientation`, the emitter's place and turn as the page gave them (`place`). */
+  /** `shape` checked already (`poolShape`); `origin` and `orientation`, the emitter's place and turn
+   *  as the page gave them (`place`). */
   constructor(
-    spec: ParticlePoolSpec,
+    { capacity, emitPerFrame, space }: PoolShape,
     spawn: ResolvedSpawn,
     origin?: ParticleSpawn['origin'],
     orientation?: ParticleSpawn['orientation'],
   ) {
-    const { capacity, emitPerFrame = capacity, space = 'world' } = spec
-    if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CAPACITY)
-      throw new Error(`PARTICLE_CAPACITY: a pool holds 1 to ${MAX_CAPACITY} particles`)
-    if (!Number.isInteger(emitPerFrame) || emitPerFrame < 1 || emitPerFrame > capacity)
-      throw new Error('PARTICLE_EMISSION: a pool takes 1 to `capacity` births a frame')
-    if (space !== 'world' && space !== 'local')
-      throw new Error("PARTICLE_SPACE: a pool's particles live in 'world' or 'local' space")
     this.capacity = capacity
     this.emitPerFrame = emitPerFrame
     this.space = space
@@ -119,6 +105,30 @@ export class ParticlePool {
     this.anchor = Float64Array.from(this.origin)
     this.stood = Float64Array.from(this.origin)
     this.ahead = spawn.warmup ?? 0
+  }
+
+  /** Takes another shape, checked already (`poolShape`): the renderer brings its buffers to the
+   *  capacity and the births an image at its next image, the newest live particles kept where they
+   *  fit (Niagara's reallocation in place), a pool it refused looked at again for another capacity;
+   *  births staged past the new count an image are dropped; a space switched leaves the live
+   *  particles where they stand, re-expressed by the renderer in the new one (`reframe`) — a
+   *  world-space pool anchored where the emitter stands. */
+  reshape({ capacity, emitPerFrame, space }: PoolShape) {
+    // Another capacity is looked at again: one the device binds is stepped again.
+    if (capacity !== this.capacity) this.refused = false
+    this.capacity = capacity
+    this.emitPerFrame = emitPerFrame
+    const over = this.staged - emitPerFrame
+    if (over > 0) {
+      this.staged = emitPerFrame
+      this.emitted -= over
+      this.dropped += over
+    }
+    if (space === this.space) return
+    switchFrame(this.reframe, space, this.origin, this.orientation, this.anchor)
+    if (space === 'world') this.anchor.set(this.origin)
+    this.space = space
+    this.reframes++
   }
 
   /** Takes the emitter's spawn as resolved anew, every module — its place is its own (`place`) —,
