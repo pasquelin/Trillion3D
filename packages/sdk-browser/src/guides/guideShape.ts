@@ -51,7 +51,14 @@ export function shapePiece(
     0,
     positions.length - (positions.length % (dots ? 3 : 6)),
   )
-  const piece: GuidePiece = { ends, color, width, vertices: ends.length / 3, dots }
+  // Two vertices an instance, a dot's as a segment's: what the ceiling counts (`GUIDE_VERTEX_CEILING`).
+  const piece: GuidePiece = {
+    ends,
+    color,
+    width,
+    vertices: (2 * ends.length) / (dots ? 3 : 6),
+    dots,
+  }
   if (colors) piece.colors = linearColours(colors, ends)
   return piece
 }

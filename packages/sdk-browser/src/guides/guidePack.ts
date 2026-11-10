@@ -32,9 +32,11 @@ export interface GuideEntry {
  * arrays grown when a packing outgrows them, never otherwise; `anchor` the world point they are
  * taken relative to; `stamp` the change of the set it was packed at, its packer's to write: what an
  * upload compares. `packs` counts the whole packings, `dirty` the instances rewritten in place since
- * the last (`repackGuide`, `[from, to)`, empty while `from` is past `to`): an upload that holds the
- * last whole packing sends that range alone. `shaped`, the change of the set's shapes it was
- * packed whole at (`GuideGroup.shaped`).
+ * the last (`repackGuide`, `[from, to)`, empty while `from` is past `to`), `newest` those rewritten
+ * at `stamp` alone, over the packing of the stamp it `follows`: an upload that holds that stamp
+ * sends `newest` alone — a brush's dot moved after a stroke over a large mesh, its dot —, one that
+ * holds an older stamp of the last whole packing sends `dirty`. `shaped`, the change of the set's
+ * shapes it was packed whole at (`GuideGroup.shaped`).
  */
 export interface GuidePacking {
   data: Float32Array<ArrayBuffer>
@@ -49,6 +51,8 @@ export interface GuidePacking {
   shaped: number
   packs: number
   dirty: [from: number, to: number]
+  newest: [from: number, to: number]
+  follows: number
 }
 
 /** A packing that holds nothing yet. */
@@ -68,6 +72,8 @@ export function createGuidePacking(): GuidePacking {
     shaped: 0,
     packs: 0,
     dirty: [0, 0],
+    newest: [0, 0],
+    follows: -1,
   }
 }
 
@@ -201,21 +207,33 @@ function packGuides(entries: Iterable<GuideEntry>, into = createGuidePacking()) 
   into.corners = corners
   into.opaque = opaque
   into.packs++
-  into.dirty[0] = count
-  into.dirty[1] = 0
+  emptied(into.dirty, count)
+  emptied(into.newest, count)
   return into
+}
+
+/** `range` made empty: its start past its end, `count` the instances it may start at. */
+function emptied(range: [number, number], count: number) {
+  range[0] = count
+  range[1] = 0
+}
+
+/** `range` grown to hold `[from, to)`. */
+function widened(range: [number, number], from: number, to: number) {
+  range[0] = Math.min(range[0], from)
+  range[1] = Math.max(range[1], to)
 }
 
 /**
  * Rewrites the segments of `entry` — one piece of them, `lines` or `points` — in place in `into`,
  * at the instance its last whole packing put them at, with the count it was packed with: the range
- * marked `dirty`, what an upload sends alone, never the layer whole.
+ * marked `newest` and `dirty`, what an upload sends alone, never the layer whole.
  */
 function repackGuide(into: GuidePacking, entry: GuideEntry) {
   const from = entry.at!,
     to = packSegments(entry.matrix, entry.pieces[0]!, into, from)
-  into.dirty[0] = Math.min(into.dirty[0], from)
-  into.dirty[1] = Math.max(into.dirty[1], to)
+  widened(into.newest, from, to)
+  widened(into.dirty, from, to)
 }
 
 /** A group's packing that holds nothing: what a camera with no guide of its own reads. */
@@ -224,15 +242,20 @@ const NONE = createGuidePacking()
 /**
  * `group`'s packing (`GuidePacking`), made at its first read, packed again only when the group
  * changed since (`GuideGroup.stamp`): whole where its shapes changed (`GuideGroup.shaped`), else
- * only the guides rewritten in place since (`GuideGroup.patched`, `repackGuide`). `NONE` for no
- * group.
+ * only the guides rewritten in place since (`GuideGroup.patched`, `repackGuide`), marked as the
+ * rewrites that follow the stamp it held (`GuidePacking.newest`, `follows`). `NONE` for no group.
  */
 export function packGroup(group: GuideGroup | undefined) {
   if (!group) return NONE
   const packing = (group.packing ??= createGuidePacking())
   if (packing.stamp === group.stamp) return packing
   if (packing.shaped !== group.shaped) packGuides(group.entries, packing)
-  else for (const entry of group.patched) repackGuide(packing, entry)
+  else {
+    // The rewrites of this stamp alone, over the packing of the one before.
+    packing.follows = packing.stamp
+    emptied(packing.newest, packing.count)
+    for (const entry of group.patched) repackGuide(packing, entry)
+  }
   group.patched.clear()
   packing.shaped = group.shaped
   packing.stamp = group.stamp

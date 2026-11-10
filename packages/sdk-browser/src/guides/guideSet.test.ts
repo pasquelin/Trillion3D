@@ -34,8 +34,21 @@ test('a guide above the vertex ceiling is refused by name, and nothing of it is 
   )
   assert.equal(guides.vertexCount, GUIDE_VERTEX_CEILING - 2)
   assert.equal(guides.revision, revision, 'a refusal changes nothing')
-  guides.points({ positions: [0, 0, 0, 1, 1, 1] })
+  assert.throws(() => guides.points({ positions: [0, 0, 0, 1, 1, 1] }), EngineError)
+  guides.points({ positions: [0, 0, 0] })
   assert.equal(guides.vertexCount, GUIDE_VERTEX_CEILING, 'exactly at the ceiling is admitted')
+})
+
+test('a dot counts two vertices against the ceiling: it is drawn as a whole instance, as a segment', () => {
+  const guides = createGuideSet()
+  guides.points({ positions: [0, 0, 0, 1, 1, 1, 2, 2, 2] })
+  assert.equal(guides.vertexCount, 6)
+  const cloud = new Geometry().setAttribute('position', new BufferAttribute(new Float32Array(6), 3))
+  guides.add(new Mesh(cloud, undefined, 'points'))
+  assert.equal(guides.vertexCount, 6 + 4, 'a points mesh’s dots too')
+  assert.equal(guides.visibleInstances(), 5, 'one instance a dot')
+  // Dots alone at the ceiling fill one vertex buffer every device makes, no more.
+  assert.ok((GUIDE_VERTEX_CEILING / 2) * GUIDE_INSTANCE_FLOATS * 4 <= 268_435_456)
 })
 
 test('a handle hides, moves and leaves; every change asks for a frame', () => {

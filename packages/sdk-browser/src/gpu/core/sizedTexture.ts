@@ -16,7 +16,8 @@ export interface SizedTextureSpec {
 
 /**
  * The texture kept for `size`: `held` where it is for that size, else made again with `extent` texels (the size by default) and the old one retired (the image being encoded may still
- * name it). None where `extent` passes the device's texture edge: the old one is given back all the same.
+ * name it), its size a copy of `size` — a caller may hand the live size it writes in place, and nothing is allocated while it holds. None where `extent` passes the device's texture edge: the
+ * old one is given back all the same.
  */
 export function sizedTexture(
   device: GPUDevice,
@@ -30,7 +31,7 @@ export function sizedTexture(
   const limit = device.limits.maxTextureDimension2D
   if (extent[0] > limit || extent[1] > limit) return undefined
   const texture = device.createTexture({ ...spec, size: [extent[0], extent[1]] })
-  return { size, texture, view: texture.createView() }
+  return { size: [size[0], size[1]], texture, view: texture.createView() }
 }
 
 /** The texture given back, retired; none to hold in its place. */

@@ -79,8 +79,9 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
   const members: Record<string, unknown> = {
     label: '',
     features: new Set<string>(features),
-    // A device lists every limit: those its test granted, WebGPU's defaults for the rest.
-    limits: { ...WEBGPU_DEFAULT_LIMITS, ...limits },
+    // A device lists every limit: those its test granted, WebGPU's defaults for the rest — its
+    // largest buffer among them, which a buffer grown by the CPU is held to (`grownBufferSize`).
+    limits: { ...WEBGPU_DEFAULT_LIMITS, maxBufferSize: 268_435_456, ...limits },
     destroy: () => void destroyed.push(device),
     createBuffer: (descriptor: GPUBufferDescriptor) => (
       allocate(descriptor),

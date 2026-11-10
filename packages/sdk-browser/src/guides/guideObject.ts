@@ -14,7 +14,7 @@ import type { GuideEntry } from './guidePack.ts'
 
 /** Segments of one colour and width, two ends of three numbers each; a point is a segment whose
  *  two ends are the same, held once where the piece is of `dots` (`Guides.points`). `vertices` is
- *  what the ceiling counts: two per segment, one per point.
+ *  what the ceiling counts: two per segment and two per point, each drawn as a whole instance.
  *  A piece of `faces` holds triangles instead, three corners each, in its colour, `width` unread,
  *  three vertices a triangle, as opaque as `opacity` says (1 unset): below 1, blended over what is
  *  drawn. `colors`, where the page gave one a vertex (`GuideLines.colors`), holds three linear
@@ -96,7 +96,7 @@ function meshPiece(mesh: Mesh, width: number, size: number, faces: boolean) {
     ends,
     color,
     width: points ? size : width,
-    vertices: points ? read.length / 2 : read.length,
+    vertices: read.length,
   }
 }
 
