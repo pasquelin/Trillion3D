@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { createCadence, NEVER } from '../../diagnostic/time/gpu/cadence.ts'
 import {
   ALL_ASKS,
+  CAUSE,
   EVERY_IMAGE_TERMS,
   STANDING_ASKS,
   UNSETTLED_REASONS,
@@ -22,14 +23,20 @@ import { originCamera as camera, pixelOf } from '../../post/taa/renderPixel.fixt
 /** A runtime of the state the stand reads, its main view drawn `width × height` at `bounds`. */
 function runtime(bounds = { auto: false, min: 1, max: 1 }) {
   const asked: unknown[] = [],
-    jumps: unknown[] = []
+    jumps: unknown[] = [],
+    broken: number[] = []
   const scale = { bounds, set: (s: unknown) => void asked.push(s) }
   const main = { scale, overrides: NO_OVERRIDES }
   const rt = {
     views: { main, active: main },
     run: {
       frame: 41,
-      gate: { hold: createFrameHold(1, 0), temporalRevision: 7, resourcesChanged() {} },
+      gate: {
+        hold: createFrameHold(1, 0),
+        temporalRevision: 7,
+        resourcesChanged() {},
+        breakView: (cause: number) => void broken.push(cause),
+      },
     },
     gpu: {
       temporalLevel: 'off',
@@ -38,7 +45,7 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }) {
     },
     timing: { forced: createCadence() },
   }
-  return { rt: rt as unknown as WebgpuPagesRuntime, main, asked, jumps }
+  return { rt: rt as unknown as WebgpuPagesRuntime, main, asked, jumps, broken }
 }
 
 test('a sample’s offset moves every world point by that many pixels, right and up, through the render matrices alone', () => {
@@ -134,4 +141,14 @@ test('the release takes back only the jitter it lent: an override the page wrote
   stand.release()
   assert.equal(main.overrides.reflections, false, 'the page’s override')
   assert.equal(main.overrides.jitter, undefined, 'no jitter lent')
+})
+
+test('the release draws the view again: the image shown is the last sample’s, shifted', () => {
+  const { rt, broken } = runtime()
+  const stand = standReference(rt)
+  stand.beginSamples()
+  stand.sample({ x: 0.375, y: -0.125 })
+  assert.deepEqual(broken, [], 'nothing broken while the samples draw')
+  stand.release()
+  assert.deepEqual(broken, [CAUSE.referenceReleased])
 })
