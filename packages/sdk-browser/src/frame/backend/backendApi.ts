@@ -27,6 +27,7 @@ import { BOUNDS_AT, createTimeRecord, FRAME_WORD } from '../../diagnostic/time/r
 import { releaseRows } from '../../diagnostic/time/filing.ts'
 import { setWebgpuTransform, setWebgpuTransforms } from '../render/transform.ts'
 import { webgpuPlacementApi } from '../../placement/growth/webgpuGrowth.ts'
+import { joinLandedRoots } from '../../placement/webgpuGrownCut.ts'
 import { composeWebgpuPlacements } from '../../placement/compose/gpuCompose.ts'
 import { webgpuVertexApi } from './dynamicVertices.ts'
 import { disposeWebgpuPages, metricsOf, type PublishedMetrics } from '../io/metrics.ts'
@@ -135,6 +136,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     addTextureCaches: (caches) => rt.context.textureCaches.add(caches),
     addWorldRoots: (roots) => addWebgpuWorldRoots(rt, roots as WorldRootsHold),
     sourceResident: (rows, row) => webgpuSourceResident(rt, rows, row),
+    joinLanded: () => joinLandedRoots(rt),
     ...runtimeMaterialApi(rt),
     setClearColor: (hex) => setWebgpuClearColor(rt, hex),
     setViewOriginCast: (cast) => setViewOriginCast(rt, cast),
@@ -221,9 +223,7 @@ export function backendHostApi(rt: WebgpuPagesRuntime, draw: (camera: ViewCamera
     skipsFrame: () => skipsWebgpuFrame(rt),
     initialLoad: () => run.initialLoad,
     streamingBlocks: (blocked) => void (run.streamingBlocks = blocked),
-    flush(options?: { image?: boolean }) {
-      return flushWebgpuPages(rt, options)
-    },
+    flush: (options?: { image?: boolean }) => flushWebgpuPages(rt, options),
     captureSurfaceView(camera, options) {
       return captureSurfaceView(rt, camera, options)
     },

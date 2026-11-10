@@ -32,6 +32,7 @@ import { shut } from '../growth/growthOf.ts'
 import { rootRankOfRow } from '../update.ts'
 import type { PlacementRows } from '../rows/rows.ts'
 import { primitivePages } from '../../scene/manifestPageIndex.ts'
+import { awaitsPageBytes } from '../../geometry/rows/page/pageSlots.ts'
 import { objectClassesCompiled } from './classGate.ts'
 import {
   catalogueRefusal,
@@ -170,9 +171,12 @@ export function foreseeWebgpuManifest(
  *  residency updates. */
 const asked = new WeakMap<object, { readonly left: number }>()
 
-/** Whether row `row` of `rows` draws with all its pages (`PlacementGrowth.sourceResident`): the
- *  root that reads it in the cut (`rootRankOfRow`, the rows' index the follow keeps), and every
- *  page of its primitive resident in the residency the cut reads (`clusters.residency`). The pages
+/** Whether row `row` of `rows` draws with all its pages in the image that follows
+ *  (`PlacementGrowth.sourceResident`): the root that reads it in the cut (`rootRankOfRow`, the
+ *  rows' index the follow keeps), and every page of its primitive in its pool slot with its bytes —
+ *  what that image's residency pass flags resident, its record written in the same pass
+ *  (`../../geometry/clusters/clusterResidency.ts`): a root that joined the cut with its cover loaded
+ *  draws whole in the image of its join. The pages
  *  missing are asked for (`prefetch`), seen or not: the finest levels of a cell's merged mesh lie
  *  inside the placements it merges, whose depth hides them from the cut's requests
  *  (`../../geometry/dag/request/request.ts`), and the coarser ones would stand in for them beside
@@ -186,7 +190,7 @@ export function webgpuSourceResident(rt: WebgpuPagesRuntime, rows: PlacementRows
   const waiting = (asked.get(root)?.left ?? 0) > 0
   const missing: number[] = []
   for (let page = 0; page < root.pages.length; page++)
-    if (clusters.residency.flag(base + page) === 0) {
+    if (clusters.offsetOf(base + page) < 0 || awaitsPageBytes(root.pages[page])) {
       if (waiting) return false
       missing.push(base + page)
     }

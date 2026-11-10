@@ -1,8 +1,8 @@
-// An object enters the GPU scene once the pipelines of its classes are compiled, the image's and the cards' (`classGate.ts`).
+// An object enters the GPU scene once the pipelines of its classes are compiled, the image's and the
+// cards' (`classGate.ts`), its graphs' among them (`../../session/world/restyleNextFrame.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FEATURE_CLASS_KEYS } from '../../visibility/shader/materialClass.ts'
-import { compiledClasses, featureClasses } from './classGate.ts'
+import { compiledClasses } from './classGate.ts'
 
 /** A class pipeline whose compile the test lands or refuses. */
 function pending() {
@@ -54,8 +54,4 @@ test('a session without a cache asks no card; a refused compile does not keep th
     undefined,
     'no class set: nothing to wait for',
   )
-})
-
-test('the classes of the graphs are no part of the gate: only those of the features are waited for', () => {
-  assert.deepEqual(featureClasses([0, 5, FEATURE_CLASS_KEYS, FEATURE_CLASS_KEYS + 3]), [0, 5])
 })

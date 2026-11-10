@@ -1,0 +1,144 @@
+// What the proofs of a drawn mesh restyled in a running world share (`restyleNextFrame.test.ts`,
+// `dressNextFrame.test.ts`): a device whose pipelines compile over frames, as a browser's do, and the
+// frames led from a change on, each read for the look the display shows.
+import assert from 'node:assert/strict'
+import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
+import type { engineWorld } from './engineWorld.fixture.ts'
+
+/** A display frame's span. */
+const FRAME_MS = 16
+/** The frames a pipeline the device is asked compiles over. */
+export const COMPILE_FRAMES = 4
+/** The longest gap between two frames on a device whose compiles are held: what else the frame
+ *  before asked lands within it. */
+const HELD_GAP_MS = 200
+/** The verdicts of a frame whose image the display shows (`FrameMetrics.frameVerdict`). */
+const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFinal'])
+
+export type World = ReturnType<typeof engineWorld>
+
+const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
+
+/** Whether the image of the frame `metrics` describes is the one the display shows. */
+const shown = (metrics: FrameMetrics | null) =>
+  !!metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn')
+
+/** `world` opened on what its scene holds, its first image shown with `drawn` true, then settled: the
+ *  frame that follows owes nothing to its opening. */
+export async function running(world: World, drawn: () => boolean) {
+  for (let frame = 0; frame < 80; frame++) {
+    assert.ok(await world.runtime.drawable(), `a session runs: ${world.said.failed}`)
+    const metrics = world.runtime.render() as FrameMetrics | null
+    await Promise.all([pause(FRAME_MS), world.runtime.settled()])
+    if (shown(metrics) && drawn()) return
+  }
+  assert.fail('what it opened on is shown')
+}
+
+/**
+ * Every pipeline `world`'s mock device builds from now on compiles over `COMPILE_FRAMES` frames, as
+ * a browser compiles off the thread: `step` lands, at a frame's entry, those asked that many frames
+ * before; `pending` counts those still compiling; `modules` holds the code of each shader module
+ * made since.
+ */
+export function compilingDevice(world: World) {
+  const device = world.gpu.device as unknown as Record<string, (descriptor: never) => unknown>
+  const waiting: { due: number; land: () => void }[] = []
+  const held = { frame: 0, modules: [] as string[] }
+  for (const name of ['createComputePipelineAsync', 'createRenderPipelineAsync']) {
+    const make = device[name].bind(device)
+    device[name] = (descriptor: never) =>
+      new Promise<void>((land) => waiting.push({ due: held.frame + COMPILE_FRAMES, land })).then(
+        () => make(descriptor),
+      )
+  }
+  const module = device.createShaderModule.bind(device)
+  device.createShaderModule = (descriptor: never) => (
+    held.modules.push((descriptor as GPUShaderModuleDescriptor).code),
+    module(descriptor)
+  )
+  return {
+    get pending() {
+      return waiting.length
+    },
+    get modules(): readonly string[] {
+      return held.modules
+    },
+    /** The entry of frame `frame`: the compiles due land. */
+    step(frame: number) {
+      held.frame = frame
+      for (let at = waiting.length - 1; at >= 0; at--)
+        if (waiting[at].due <= frame) waiting.splice(at, 1)[0].land()
+    },
+  }
+}
+
+export type CompilingDevice = ReturnType<typeof compilingDevice>
+
+/** What a frame led from a change on showed: whether the display shows its image, the look drawn
+ *  — the one worn before, the new one, or none —, the looks drawn at once, and the compiles still
+ *  in flight. */
+export type Frame = {
+  shown: boolean
+  look: 'before' | 'after' | 'none'
+  drawn: number
+  compiling: number
+}
+
+/** What `looks` reads of the world after each frame: whether the look worn before and the new one
+ *  are drawn — their rows live, every page resident. */
+export type Looks = () => { before: boolean; after: boolean }
+
+/**
+ * `frames` frames led as a page leads them, `change` made before the first; each read by `looks`
+ * once drawn. The gap between two frames holds the work the frame before asked (`runtime.settled`),
+ * `HELD_GAP_MS` at most on a device whose compiles land at frames (`compiles`).
+ */
+export async function ledFrames(
+  world: World,
+  change: () => void,
+  looks: Looks,
+  frames: number,
+  compiles?: CompilingDevice,
+) {
+  const led: Frame[] = []
+  for (let frame = 0; frame < frames; frame++) {
+    if (frame === 0) change()
+    compiles?.step(frame)
+    const metrics = world.runtime.render() as FrameMetrics | null
+    const { before, after } = looks()
+    const look = after ? 'after' : before ? 'before' : 'none'
+    led.push({
+      shown: shown(metrics),
+      look,
+      drawn: +before + +after,
+      compiling: compiles?.pending ?? 0,
+    })
+    // A join may ask a compile within the gap and wait on it: the gap ends then all the same.
+    const settled = world.runtime.settled()
+    await Promise.all([
+      pause(FRAME_MS),
+      compiles ? Promise.race([settled, pause(HELD_GAP_MS)]) : settled,
+    ])
+  }
+  return led
+}
+
+/**
+ * The display holds the mesh in every image — the look it wore, or its new one, never none, never
+ * both —, a frame that draws no image showing the one before; the new look first at frame
+ * `first`, and in every image after. Returns the frames that drew no image.
+ */
+export function heldThroughout(led: readonly Frame[], first: number, what: string) {
+  let shownLook: Frame['look'] = 'before'
+  const held: number[] = []
+  led.forEach((frame, at) => {
+    if (frame.shown) {
+      assert.equal(frame.drawn, 1, `${what}: frame ${at} draws the mesh once (${frame.look})`)
+      shownLook = frame.look
+    } else held.push(at)
+    const wanted = at < first ? 'before' : 'after'
+    assert.equal(shownLook, wanted, `${what}: the display shows the ${wanted} look at frame ${at}`)
+  })
+  return held
+}

@@ -19,7 +19,12 @@
   `transparent` written — draws from the row it holds while the row it moves to is taken hidden and
   joins the session; it is handed over to the newest such row that draws with every page resident
   (`sourceResident`), the row it leaves parked in the same write (`session/world/seats.ts`,
-  `handOver`): no image draws it nowhere or twice. The batch a hand-over empties then leaves the
+  `handOver`): no image draws it nowhere or twice. The row joins the cut in the change list of the
+  frame that draws it (`session/world/contents.ts`, `handOver`, `joinLanded`), its pages read in
+  their pool slots, which that frame flags resident: the new look is in the image of the frame that
+  follows its join — the next one for a resource cut, the one after its pipelines compiled for a
+  class it brings, a graph's included (`placement/append/classGate.ts`), frames never held
+  meanwhile. The batch a hand-over empties then leaves the
   table, and the last of a resource leaves the session with its pages — out of the cover, the pool
   and the catalogue, their bytes with them (`releasePlacements`, `append/webgpuRelease.ts`) —, the
   resource let go as a mesh leaving it lets it go (`cuts.ts`, `release`): a chunk cut again at each

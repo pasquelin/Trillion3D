@@ -77,6 +77,10 @@ export type PlacementGrowth = {
    *  instances give way to it (`session/world/assemblies`) —; the pages missing are asked for
    *  meanwhile, whether the cut sees them or not. */
   sourceResident?(rows: PlacementRows, row: number): boolean
+  /** The sources whose join landed since the last image (`addPlacements`) join the cut now, as the
+   *  next image's entry would join them: asked before an owner reads `sourceResident` to hand a
+   *  placement over to a row that joined, so that the image that follows draws it. */
+  joinLanded?(): void
 }
 
 /** What an engine lets a host change in the scene it prepared, without preparing it again. */

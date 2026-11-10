@@ -22,7 +22,7 @@ import {
   paddedPageBytes,
   pageUnit,
 } from '../../geometry/rows/page/pageSlots.ts'
-import { indexSourceBytes } from '../io/catalogue.ts'
+import { indexSourceBytes, takeHeldBytes } from '../io/catalogue.ts'
 import { growCoverKeys } from '../../geometry/residency/coverKeys.ts'
 import type { GrownPages } from '../../geometry/pages/pool/resize.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -68,6 +68,7 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
   tracking.append(allPages)
   growCoverKeys(setup.bootstrapKey, tracking.keyCount)
   indexPagesByUrl(allPages, setup.byUrl)
+  takeHeldBytes(allPages, setup.sourceBytes)
   indexSourceBytes(allPages, setup.sourceBytes)
   for (const page of allPages) setup.allPages.push(page)
   // What the pool lays out: the streaming pages the records add, and their widths.

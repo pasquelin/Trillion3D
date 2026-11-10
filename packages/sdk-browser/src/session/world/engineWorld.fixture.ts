@@ -5,7 +5,7 @@ import type { TestContext } from 'node:test'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { BACKEND, type FakeDeviceOptions } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createWorldNotices, worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
 import { openMeasuredWorld } from '../explorer.ts'
@@ -36,17 +36,22 @@ function canvasOf(device: GPUDevice) {
 
 /**
  * A world its page leads (`interactive: false`), built in code — its side files none —, on the
- * engine's own session over a mock device `gpu`: `opening` hears the source of each opening before
- * the session opens on it. `said` keeps every content the session left out (`content-refused`) and
+ * engine's own session over a mock device `gpu` made with `device`'s options (`BACKEND`: pipelines
+ * built at the call): `opening` hears the source of each opening before the session opens on it.
+ * `said` keeps every content the session left out (`content-refused`) and
  * every failure; `seatOf` is the row a mesh is drawn from, and `draws` whether it draws now: its row
  * live, with every page of it resident (`sourceResident`).
  */
-export function engineWorld(t: TestContext, opening?: (source: ExplorerSource) => void) {
+export function engineWorld(
+  t: TestContext,
+  opening?: (source: ExplorerSource) => void,
+  device: FakeDeviceOptions = BACKEND,
+) {
   t.mock.method(console, 'error', () => {})
   t.mock.method(console, 'warn', () => {})
   installGpuGlobals()
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
-  const gpu = fakeDevice(BACKEND)
+  const gpu = fakeDevice(device)
   const canvas = canvasOf(gpu.device)
   const said = { refused: [] as string[], failed: [] as string[] }
   t.after(

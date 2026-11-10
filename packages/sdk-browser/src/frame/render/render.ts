@@ -20,8 +20,7 @@ import { followSimpleLights } from './encodeLights.ts'
 import { followClosureLimit } from '../prepare/closures.ts'
 import { lightingPhase } from '../../lighting/surfaceCache/lighting/phase.ts'
 import { askFramePipelines } from '../loop/framePipelines.ts'
-import { adoptGrownCut } from '../../placement/webgpuGrownCut.ts'
-import { startGrownCut } from '../../placement/growth/grownCutStart.ts'
+import { joinLandedRoots } from '../../placement/webgpuGrownCut.ts'
 import { imageTimeMs, takeGraphClocks } from '../../materials/graph/clocks.ts'
 import { followShadowSettings } from '../../lighting/shadows/vsm/frame/vsmFarShadow.ts'
 import { followSkyQuality } from './airState.ts'
@@ -99,8 +98,7 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   // Placements grown in place join with the cut made over them, between two images; the growths
   // since the last image take the room of a cut, which they join in this very image, or ask one
   // cut more, made beside this one.
-  adoptGrownCut(rt)
-  if (startGrownCut(rt)) adoptGrownCut(rt)
+  joinLandedRoots(rt)
   // The display's cadence, read on the main view's frames at the frame's rAF timestamp: the
   // render-scale budget, and its cost where the device cannot timestamp.
   if (isMainImage(rt)) {
