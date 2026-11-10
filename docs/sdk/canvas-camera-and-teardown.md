@@ -1,8 +1,9 @@
 # Canvas, camera and teardown
 
 The drawing buffer follows the canvas's CSS box, `pixelRatio` the browser's, unless set;
-`world.resize(width, height)` sets a size, omitted arguments reading the CSS box. A canvas hidden or
-zero-size at creation needs an explicit `resize()` or showing first; one hidden later keeps its size.
+`world.resize(width, height)` sets a size, omitted arguments reading the CSS box. A world made on a
+canvas hidden or zero-size waits for its box to get a size — a panel opened, a tab shown — and opens
+then, as a viewport waits for its size; one hidden later keeps its size.
 Once the canvas has shown an image, a new size is taken by the first image drawn at it
 (`canvas.width` follows then), never a blank frame. While the size keeps moving, a window's edge or a
 panel dragged, a world's own loop keeps its targets and the canvas's drawing buffer: each image is

@@ -41,11 +41,13 @@ export function worldMethods(parts: WorldParts) {
     /** The world's memory pools, read and set in bytes, and the physics envelopes. */
     budget: worldBudget(pools, runtime, frames, physics.budget),
     diagnostic: diagnostic.handle,
-    /** Particle emitters spawning and stepping with the world's frames (`ParticleHandle`). */
+    /** Particle emitters spawning and stepping with the world's frames (`ParticleHandle`). What
+     *  the page does to an effect asks a frame as `world.invalidate` does: a world that holds
+     *  nothing else opens its session for it, and draws the particles alone. */
     particles: createParticleSet(switches.held.particles, {
       beforeFrame: frames.before,
       onFrame: frames.add,
-      invalidate,
+      invalidate: runtime.ask,
     }),
     /** Lines, points and helpers drawn over the image (`Guides`). */ guides: switches.guides,
     /** The world's ears and its sounds' clock and mix (`WorldListener`). */ listener,

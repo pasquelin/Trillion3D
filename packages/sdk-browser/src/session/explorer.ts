@@ -3,6 +3,7 @@ import { msSince } from '../diagnostic/time/stopwatch.ts'
 import { explorerSwitch } from '../../../sdk-core/src/runtime/explorerSwitches.ts'
 import { resolveExplorerTarget, type MeasuredWorldTarget } from './target.ts'
 import { interactiveOptions } from './interactiveOptions.ts'
+import { sizedCanvas } from './canvasSize.ts'
 import { startInteractiveExplorer } from './interactive.ts'
 import { canvasFollower } from './interactiveResize.ts'
 import { releaseHeld } from './lifecycle.ts'
@@ -109,6 +110,9 @@ export async function openMeasuredWorld(
   source?: ExplorerSource,
 ) {
   const canvas = resolveExplorerTarget(target)
+  // A canvas without a size yet opens once it has one (`sizedCanvas`).
+  original.signal?.throwIfAborted()
+  await sizedCanvas(canvas, original)
   const { options, reference } = referenceOptions(interactiveOptions(canvas, original))
   options.signal?.throwIfAborted()
   const lifetime = explorerSwitch(options, 'interactive') ? new AbortController() : undefined
