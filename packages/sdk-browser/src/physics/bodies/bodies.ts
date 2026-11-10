@@ -1,4 +1,3 @@
-import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { BODY_INDEX, engineId, FLAG, MOTION } from '../../../../sdk-core/src/physics/layout.ts'
 import { bodyCollision } from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import type { PhysicsType } from '../../../../sdk-core/src/physics/options.ts'
@@ -10,7 +9,7 @@ import { TRIANGLE_BYTES, type PhysicsBudget } from '../../../../sdk-core/src/phy
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { reachOf, worldPoseOf } from './bodyFrame.ts'
-import { hasBody, type Bodied } from './bodied.ts'
+import { assertDirectChild, hasBody, type Bodied } from './bodied.ts'
 import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
 import { createBodySlots, type SlotOwner } from './bodySlots.ts'
@@ -27,19 +26,14 @@ export function flagsOf(mesh: Pick<Bodied, 'physics' | 'visible'>) {
   )
 }
 
+/** Whether `p`'s body is made moving: the velocities it holds — written before it was made, or its
+ *  last step's when it is made again — not both zero, as Unreal's body takes a velocity set the
+ *  moment its actor spawns (here the body is made at the next frame). Sent as a write would be: a
+ *  static or soft body takes none. */
+const launches = (p: ObjectPhysics) => p.velocity.lengthSq() > 0 || p.angularVelocity.lengthSq() > 0
+
 type BodySlots = ReturnType<typeof createBodySlots>
 type BodyLedger = ReturnType<typeof createBodyLedger>
-
-/** Refused: a dynamic or soft body is not a direct child of the scene. */
-function assertDirectChild(mesh: Bodied, root: Object3D) {
-  const type = mesh.physics.type
-  if (type !== 'static' && type !== 'kinematic' && mesh.parent !== root)
-    throw new EngineError(
-      'PHYSICS_NESTED',
-      'A dynamic or soft body must be a direct child of the scene: the simulation owns its world pose.',
-      { name: mesh.name },
-    )
-}
 
 /** The command that adds `mesh`'s rigid body in slot `id`, at `pose`, `asleep` where it starts so
  *  (`startsAsleep`). */
@@ -86,18 +80,22 @@ function createBodyClaims(
   const { count } = ledger
   /** The bodies made once in this simulation, by their physics. */
   const made = new WeakSet<Bodied['physics']>()
-  /** Whether `p`'s body is made asleep: a dynamic one that asks it (`startAwake`), at its first
-   *  making alone — made again for a new scale, mass or parent, a body falling falls on. */
+  /** Whether `p`'s body is made asleep: a dynamic one that asks it (`startAwake`) and holds no
+   *  velocity (`launches`), at its first making alone — made again for a new scale, mass or parent,
+   *  a body falling falls on. */
   const startsAsleep = (p: Bodied['physics']) =>
-    p.type === 'dynamic' && !p.startAwake && !made.has(p)
+    p.type === 'dynamic' && !p.startAwake && !made.has(p) && !launches(p)
   /** A slot's body made: the mesh that holds it, asleep where it starts so (`startsAsleep`), awake
-   *  otherwise, whatever the slot's last body was. */
+   *  otherwise, whatever the slot's last body was, and moving as its physics holds (`launches`). */
   const hold = (mesh: Bodied, index: number) => {
     const p = mesh.physics
     if (p.decorative) count.decorative++
     state.asleep[index] = startsAsleep(p) ? 1 : 0
     made.add(p)
     p._attach(host, index, state)
+    if (!launches(p)) return
+    writer.velocity(index, p.velocity.elements)
+    writer.angularVelocity(index, p.angularVelocity.elements)
   }
   /** A slot held by `owner`, its engine id: `bytes` of collision, `softVertices` counted too. A
    *  body no tile holds makes room for itself from the farthest tiles, once all else fits

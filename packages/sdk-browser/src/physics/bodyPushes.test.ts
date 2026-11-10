@@ -2,11 +2,7 @@
 // stepped on the committed module.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CUBE_INERTIA, CUBE_MASS, pushRig } from './bodyPushes.fixture.ts'
-
-/** Three numbers, each to `digits` decimals (no negative zero). */
-const rounded = (v: { x: number; y: number; z: number }, digits = 3) =>
-  [v.x, v.y, v.z].map((n) => Math.round(n * 10 ** digits) / 10 ** digits + 0)
+import { CUBE_INERTIA, CUBE_MASS, pushRig, rounded } from './bodyPushes.fixture.ts'
 
 /** A cube pushed by `force` newtons along x for one second of frames `seconds` apart, the clock at
  *  `timeScale`, then left alone a little: its speed, m/s. */
