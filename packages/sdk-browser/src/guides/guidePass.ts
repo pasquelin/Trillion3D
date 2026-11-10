@@ -165,22 +165,12 @@ const madeFor = (device: GPUDevice, held: GPUBuffer | undefined, bytes: number, 
       )
 
 /**
- * A packing's instances and corners, uploaded only when it changed (`GuidePacking.stamp`): whole
- * when it was packed whole since, else only the instances rewritten in place — at the last stamp
- * alone where the buffers hold the one it follows (`GuidePacking.newest`), every one since the
- * whole packing where they hold an older one (`GuidePacking.dirty`).
- * Each buffer is grown by the engine's rule, the two made before either outgrown one is retired:
- * the memory budget refusing one, or a packing past the device's largest buffer (`maxBufferSize`),
- * neither changes, the packing keeps drawing what it held (`held`), `refused` is told the reason
- * once until one grows again — the session never refused for it —, and the next image asks again.
+ * A packing's two vertex buffers, its instances and its faces' corners, each grown by the engine's
+ * rule (`madeFor`), the two made before either outgrown one is retired: refused — by the memory
+ * budget, or a packing past the device's largest buffer (`maxBufferSize`) —, neither changes.
  */
-function packingVertices(device: GPUDevice, label: string, refused: (reason: string) => void) {
-  let instances: GPUBuffer | undefined,
-    corners: GPUBuffer | undefined,
-    uploaded = -1,
-    packs = -1,
-    told = false
-  const held: Held = { count: 0, corners: 0, opaque: 0, anchor: new Float64Array(3) }
+function createVertexPair(device: GPUDevice, label: string) {
+  let instances: GPUBuffer | undefined, corners: GPUBuffer | undefined
   /** Both buffers grown to hold `packed`; refused, it throws and neither changed. */
   const room = (packed: GuidePacking) => {
     const nextInstances = madeFor(device, instances, packed.count * STRIDE, label)
@@ -196,30 +186,66 @@ function packingVertices(device: GPUDevice, label: string, refused: (reason: str
     instances = nextInstances
     corners = nextCorners
   }
-  /** False, `reason` told once until a packing is uploaded whole again. */
-  const refuse = (reason: string) => {
-    if (!told) refused(reason)
-    told = true
-    return false
+  return {
+    /** Both grown to hold `packed`: the reason where they were not — no buffer of the device holds
+     *  it, or the budget refused one —, neither changed. */
+    grow(packed: GuidePacking) {
+      const bytes = Math.max(packed.count * STRIDE, packed.corners * CORNER_STRIDE),
+        largest = device.limits.maxBufferSize
+      if (bytes > largest)
+        return `the ${bytes} bytes of ${label} pass the device's largest buffer, ${largest}`
+      try {
+        room(packed)
+      } catch (error) {
+        if (!budgetRefused(error)) throw error
+        return `the memory budget refused the ${error.requested} bytes of ${label}`
+      }
+      return undefined
+    },
+    get instances() {
+      return instances!
+    },
+    get corners() {
+      return corners!
+    },
+    drop() {
+      instances?.destroy()
+      corners?.destroy()
+      instances = corners = undefined
+    },
   }
-  /** `packed` uploaded whole into buffers grown for it; false where no buffer of the device holds
-   *  it or the budget refused them. */
+}
+
+/**
+ * A packing's instances and corners (`createVertexPair`), uploaded only when it changed
+ * (`GuidePacking.stamp`): whole when it was packed whole since, else only the instances rewritten
+ * in place — at the last stamp alone where the buffers hold the one it follows
+ * (`GuidePacking.newest`), every one since the whole packing where they hold an older one
+ * (`GuidePacking.dirty`). A growth refused, the packing keeps drawing what it held (`held`),
+ * `refused` is told the reason once until one grows again — the session never refused for it —,
+ * and the next image asks again.
+ */
+function packingVertices(device: GPUDevice, label: string, refused: (reason: string) => void) {
+  const buffers = createVertexPair(device, label)
+  let uploaded = -1,
+    packs = -1,
+    told = false
+  const held: Held = { count: 0, corners: 0, opaque: 0, anchor: new Float64Array(3) }
+  /** `packed` uploaded whole into buffers grown for it; false where they were not, the reason told
+   *  once until a packing is uploaded whole again. */
   const whole = (packed: GuidePacking) => {
-    const bytes = Math.max(packed.count * STRIDE, packed.corners * CORNER_STRIDE),
-      largest = device.limits.maxBufferSize
-    if (bytes > largest)
-      return refuse(`the ${bytes} bytes of ${label} pass the device's largest buffer, ${largest}`)
-    try {
-      room(packed)
-    } catch (error) {
-      if (!budgetRefused(error)) throw error
-      return refuse(`the memory budget refused the ${error.requested} bytes of ${label}`)
+    const reason = buffers.grow(packed)
+    if (reason !== undefined) {
+      if (!told) refused(reason)
+      told = true
+      return false
     }
     told = false
+    const { instances, corners } = buffers
     if (packed.count)
-      device.queue.writeBuffer(instances!, 0, packed.data, 0, packed.count * GUIDE_INSTANCE_FLOATS)
+      device.queue.writeBuffer(instances, 0, packed.data, 0, packed.count * GUIDE_INSTANCE_FLOATS)
     if (packed.corners)
-      device.queue.writeBuffer(corners!, 0, packed.faces, 0, packed.corners * GUIDE_CORNER_FLOATS)
+      device.queue.writeBuffer(corners, 0, packed.faces, 0, packed.corners * GUIDE_CORNER_FLOATS)
     held.count = packed.count
     held.corners = packed.corners
     held.opaque = packed.opaque
@@ -236,7 +262,7 @@ function packingVertices(device: GPUDevice, label: string, refused: (reason: str
         if (!whole(packed)) return held
       } else if (to > from)
         device.queue.writeBuffer(
-          instances!,
+          buffers.instances,
           from * STRIDE,
           packed.data,
           from * GUIDE_INSTANCE_FLOATS,
@@ -245,16 +271,10 @@ function packingVertices(device: GPUDevice, label: string, refused: (reason: str
       uploaded = packed.stamp
       return held
     },
-    get instances() {
-      return instances!
-    },
-    get corners() {
-      return corners!
-    },
+    /** The two buffers, as the last upload left them. */
+    buffers,
     drop() {
-      instances?.destroy()
-      corners?.destroy()
-      instances = corners = undefined
+      buffers.drop()
       uploaded = packs = -1
       held.count = held.corners = held.opaque = 0
     },
@@ -292,18 +312,18 @@ function drawPacking(
   if (blended) {
     if (packed.corners === packed.opaque) return
     pass.setPipeline(drawn.blended!)
-    pass.setVertexBuffer(0, vertices.corners)
+    pass.setVertexBuffer(0, vertices.buffers.corners)
     pass.draw(packed.corners - packed.opaque, 1, packed.opaque)
     return
   }
   if (packed.count) {
     pass.setPipeline(drawn.segments!)
-    pass.setVertexBuffer(0, vertices.instances)
+    pass.setVertexBuffer(0, vertices.buffers.instances)
     pass.draw(6, packed.count)
   }
   if (packed.opaque) {
     pass.setPipeline(drawn.faces!)
-    pass.setVertexBuffer(0, vertices.corners)
+    pass.setVertexBuffer(0, vertices.buffers.corners)
     pass.draw(packed.opaque)
   }
 }
@@ -372,7 +392,7 @@ function createPackingBuffers(
 }
 type PackingBuffers = ReturnType<typeof createPackingBuffers>
 
-/** The scene's layer then the foreground's; the opaque parts then the translucent faces. */
+/** The opaque parts then the translucent faces. */
 const BOTH = [false, true] as const
 
 /** Whether a packing, or what its buffers hold, has anything to draw. */
@@ -539,6 +559,57 @@ const NOTHING = createGuidePacking()
 const ANY_VIEW: GuideViewer = { camera: undefined, key: {} }
 
 /**
+ * The layers of the guide pass (`createWebgpuGuidePass`): its programs, each packing's buffers, each
+ * view's depth of the foreground and the camera it looks through, and what a layer reads — the
+ * scene depth, the view, the programs —, held and never made again.
+ */
+function createGuideLayers(device: GPUDevice, refused: (reason: string) => void) {
+  const programs = createGuidePrograms(device)
+  const packings = createPackings(device, programs.layout, refused),
+    fronts = createFrontDepths(device),
+    cameras = createCameraPackings(packings.drop)
+  const packs: GuidePacking[] = [],
+    held: Held[] = [],
+    drawn: Programs = { segments: null, faces: null, blended: null }
+  const reads: [GPUTextureView, ViewOf, Programs] = [undefined as never, viewOf(), drawn]
+  return {
+    /** What the layers are drawn against: the scene `depth` and the view (`writeView`). */
+    reads,
+    /**
+     * The scene's layer, or the foreground's (`front`), of `guides` drawn for `viewer` — every
+     * view's and its camera's own —, the foreground's on a depth of the view's `size`: whether it
+     * was, none shown or a program it draws with compiling.
+     */
+    layer(encoder: GPUCommandEncoder, guides: GuideSet, viewer: GuideViewer, front: boolean) {
+      packs[0] = guides.pack(front)
+      packs[1] = viewer.camera ? guides.pack(front, viewer.camera) : NOTHING
+      cameras.look(viewer, front, packs[1])
+      // A camera's guides gone: their buffers with them.
+      if (!drawsAny(packs[1])) packings.drop(packs[1]!)
+      held[0] = packings.upload(packs[0])
+      held[1] = packings.upload(packs[1])
+      const shows = drawsAny(held[0]) || drawsAny(held[1])
+      const ready = shows && programsOf(programs, held, front, drawn)
+      // The foreground's depth while it shows, released once it shows none.
+      const own = front ? fronts.of(viewer.key, reads[1].size, shows) : undefined
+      if (!ready || (front && !own)) return false
+      packings.drawLayer(encoder, packs, held, reads, own)
+      return true
+    },
+    /** A view left (`GuideViewer.key`): the depth of its foreground goes, and the buffers of its
+     *  camera's own guides where no other view looks through it. */
+    releaseView(key: object) {
+      fronts.release(key)
+      cameras.release(key)
+    },
+    dispose() {
+      packings.dispose()
+      fronts.dispose()
+    },
+  }
+}
+
+/**
  * The WebGPU guide pass. Nothing exists until a guide is shown: the frame entry that first finds
  * one makes the pass (`../frame/loop/framePipelines.ts`), whose pipeline compiles off the frame
  * from then, the frame held on it; its buffers are made by the first image it draws. It draws on
@@ -564,16 +635,7 @@ export function createWebgpuGuidePass(
   device: GPUDevice,
   refused: (reason: string) => void = () => {},
 ) {
-  const programs = createGuidePrograms(device)
-  const packings = createPackings(device, programs.layout, refused),
-    fronts = createFrontDepths(device),
-    cameras = createCameraPackings(packings.drop)
-  const packs: GuidePacking[] = [],
-    held: Held[] = [],
-    drawn: Programs = { segments: null, faces: null, blended: null }
-  const of = viewOf()
-  /** What a layer is drawn with: the scene depth, the view, the programs; held, never made again. */
-  const reads: [GPUTextureView, ViewOf, Programs] = [undefined as never, of, drawn]
+  const layers = createGuideLayers(device, refused)
   return {
     /**
      * Draws the visible guides over `color`, tested against `depth`, seen through the camera's
@@ -597,37 +659,13 @@ export function createWebgpuGuidePass(
       viewer: GuideViewer = ANY_VIEW,
     ) {
       guideTarget.view = color
-      reads[0] = depth
-      writeView(of, camera, size, pixelRatio, jitter, scene)
-      let encoded = false
-      for (const front of BOTH) {
-        packs[0] = guides.pack(front)
-        packs[1] = viewer.camera ? guides.pack(front, viewer.camera) : NOTHING
-        cameras.look(viewer, front, packs[1])
-        // A camera's guides gone: their buffers with them.
-        if (!drawsAny(packs[1])) packings.drop(packs[1]!)
-        held[0] = packings.upload(packs[0])
-        held[1] = packings.upload(packs[1])
-        const shows = drawsAny(held[0]) || drawsAny(held[1])
-        const ready = shows && programsOf(programs, held, front, drawn)
-        // The foreground's depth while it shows, released once it shows none.
-        const own = front ? fronts.of(viewer.key, size, shows) : undefined
-        if (!ready || (front && !own)) continue
-        packings.drawLayer(encoder, packs, held, reads, own)
-        encoded = true
-      }
-      return encoded
+      layers.reads[0] = depth
+      writeView(layers.reads[1], camera, size, pixelRatio, jitter, scene)
+      const sceneDrawn = layers.layer(encoder, guides, viewer, false)
+      return layers.layer(encoder, guides, viewer, true) || sceneDrawn
     },
-    /** A view left (`GuideViewer.key`): the depth of its foreground goes, and the buffers of its
-     *  camera's own guides where no other view looks through it. */
-    releaseView(key: object) {
-      fronts.release(key)
-      cameras.release(key)
-    },
-    dispose() {
-      packings.dispose()
-      fronts.dispose()
-    },
+    releaseView: layers.releaseView,
+    dispose: layers.dispose,
   }
 }
 
