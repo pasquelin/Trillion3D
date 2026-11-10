@@ -33,6 +33,10 @@ export interface SessionParts {
   writer: CommandWriter
   clock: ReturnType<typeof createStepClock>
   stale: Set<Object3D>
+  /** The meshes with physics and the models that came into the scene since its bodies were last
+   *  reconciled, as they came, and the models whose `collision` changed: what a reconcile reads.
+   *  None until the session's first, which reads the whole scene. */
+  arrived?: Object3D[]
   poses: ReturnType<typeof createPhysicsPoses>
   bodies: ReturnType<typeof createPhysicsBodies>
   joints: ReturnType<typeof createPhysicsJoints>
