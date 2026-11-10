@@ -61,6 +61,15 @@ export function createNamedStore<Scene extends { id: string }, Resolved extends 
       records.set(id, merged)
       revision++
     },
+    /** Adds an object, or replaces the one of its name whole: a field it leaves out takes its
+     *  default. Putting an object as it is held changes nothing. */
+    put(object: Scene) {
+      const resolved = kind.resolve(object),
+        current = records.get(resolved.id)
+      if (current && kind.same(current, resolved)) return
+      records.set(resolved.id, resolved)
+      revision++
+    },
     /** Removes an object. */
     remove(id: string) {
       if (!records.delete(id)) throw unknown(id)

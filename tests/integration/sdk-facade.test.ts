@@ -249,8 +249,11 @@ test('generated inventory and explicit facade files are current', async () => {
   // TerrainSurface): its code a family of its own. A body's height field names its shape and the
   // region a write sends again (PhysicsHeightField, HeightFieldRegion, HeightFieldWritten). A saved
   // scene's terrain (SavedTerrain), browser only. A joined object's brand (JoinedObject).
-  // A light's profile read from an IES file (LightProfile).
-  assert.equal(inventory.exports.length, 1169) // + live edits: a camera projection, two particle types
+  // A light's profile read from an IES file (LightProfile). The nodes a page places that the
+  // session draws objects of its own for (PlacedObject, PlanarReflection, ReflectionCapture,
+  // LocalFogVolume) and their settings (PlanarReflectionSettings, ReflectionCaptureSettings,
+  // LocalFogVolumeSettings).
+  assert.equal(inventory.exports.length, 1176) // + live edits: a camera projection, two particle types
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

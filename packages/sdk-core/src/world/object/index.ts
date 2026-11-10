@@ -9,6 +9,14 @@ import { cloneObject } from './clone.ts'
 import { instancesOf } from './instances.ts'
 import { Sound, type SoundBuffer, type SoundOptions } from './sound.ts'
 import { AudioVolume } from './audioVolume.ts'
+import {
+  LocalFogVolume,
+  PlanarReflection,
+  ReflectionCapture,
+  type LocalFogVolumeSettings,
+  type PlanarReflectionSettings,
+  type ReflectionCaptureSettings,
+} from './placedObjects.ts'
 import type { SoundAmbientZone, SoundReverb } from './soundSettings.ts'
 
 /** A mesh reading its geometry as `primitive`, in the material kind a page gets by default. */
@@ -130,4 +138,25 @@ export const object = {
     volume.zone = zone
     return volume
   },
+  /**
+   * A mirror the scene is drawn in again (`PlanarReflection`, Unreal's Planar Reflection): the surfaces near its plane — the node's
+   * local XZ, facing its local +y, 20 metres times its scale along x and z — read it as their reflection, sharp.
+   * @param settings - Its settings (`PlanarReflectionSettings`): `hidden`, `screenPercentage`… each left out at its default.
+   * @example const mirror = object.planarReflection({ hidden: [lake] }); mirror.position.y = 1; world.scene.add(mirror);
+   */
+  planarReflection: (settings: PlanarReflectionSettings = {}) => new PlanarReflection(settings),
+  /**
+   * A place the scene is captured from into a cube (`ReflectionCapture`, Unreal's Sphere or Box Reflection Capture), which the
+   * surfaces around it read as their distant light: a sphere of `influenceRadius`, or a box of the node's scale as half extents.
+   * @param settings - Its settings (`ReflectionCaptureSettings`): `shape`, `influenceRadius`… each left out at its default.
+   * @example const hall = object.reflectionCapture({ shape: 'box' }); hall.scale.set(10, 4, 20); world.scene.add(hall);
+   */
+  reflectionCapture: (settings: ReflectionCaptureSettings = {}) => new ReflectionCapture(settings),
+  /**
+   * A sphere of fog placed in the scene (`LocalFogVolume`, Unreal's Local Fog Volume): five metres times the node's largest scale
+   * in radius, densest at its centre and thinning with its height along the node's up.
+   * @param settings - Its settings (`LocalFogVolumeSettings`): `radialDensity`, `heightDensity`… each left out at its default.
+   * @example const mist = object.localFogVolume({ albedo: [0.8, 0.9, 1] }); mist.scale.setScalar(4); world.scene.add(mist);
+   */
+  localFogVolume: (settings: LocalFogVolumeSettings = {}) => new LocalFogVolume(settings),
 }

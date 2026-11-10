@@ -150,6 +150,17 @@ export type { InstancePlacements } from '../../sdk-core/src/world/object/instanc
 export { light, Light } from '../../sdk-core/src/world/light/light.ts'
 export type { LightParameters } from '../../sdk-core/src/world/light/lightParameters.ts'
 export type { LightProfile } from '../../sdk-core/src/world/light/lightProfile.ts'
+export {
+  LocalFogVolume,
+  PlacedObject,
+  PlanarReflection,
+  ReflectionCapture,
+} from '../../sdk-core/src/world/object/placedObjects.ts'
+export type {
+  LocalFogVolumeSettings,
+  PlanarReflectionSettings,
+  ReflectionCaptureSettings,
+} from '../../sdk-core/src/world/object/placedObjects.ts'
 export { Material } from '../../sdk-core/src/world/material/material.ts'
 export { MaterialGraph } from '../../sdk-core/src/world/material/graph/api.ts'
 export type { MaterialInstance } from '../../sdk-core/src/world/material/materialInstance.ts'
