@@ -4,6 +4,7 @@ import { referenceCapture, refusedWhileDrawing, type ReferenceMetrics } from './
 import { referenceOptions, type ReferenceOptions } from './referenceMode.ts'
 import { sampleOffsets } from './referenceSamples.ts'
 import type { SampleOffset } from './referenceStand.ts'
+import { HELD_FRAME_VERDICTS } from '../../../../sdk-core/src/contracts/metrics.ts'
 
 const modeOf = (asked: Exclude<ReferenceOptions, boolean> = {}) =>
   referenceOptions({ manifestUrl: 'm.json', reference: { factor: 2, holdFrames: 5, ...asked } })
@@ -42,7 +43,8 @@ function session(
     render() {
       frame++
       log.push(sampling ? 'sample frame' : 'hold frame')
-      if (!sampling || metrics().frameVerdict !== 'drawn') return
+      // Every image drawn is summed, one withheld from the screen too: a held frame draws none.
+      if (!sampling || HELD_FRAME_VERDICTS.has(metrics().frameVerdict!)) return
       const shift = offset ? offset.x : 0
       for (let x = 0; x < 4; x++) summed[x]! += x + 0.5 + shift >= 2.3 ? 1 : 0
       count[0]!++
@@ -173,6 +175,18 @@ test('a sample frame that drew no image is waited for and never counted; one tha
     details: { sample: 0, frames: 5, verdict: 'targetsAwaited' },
   })
   assert.equal(never.log.at(-1), 'release')
+})
+
+test('a sample withheld from the screen, its light summed all the same, refuses the capture by name, never drawn again', async () => {
+  const withheld = session(1, (frame, sampling) =>
+    sampling && frame === 3 ? { frameVerdict: 'withheld' } : {},
+  )
+  await assert.rejects(referenceCapture(modeOf(), withheld.inputs)(), {
+    code: 'REFERENCE_NOT_HELD',
+    details: { sample: 1, reason: null, verdict: 'withheld' },
+  })
+  assert.equal(withheld.frames(), 3, 'no frame drawn again at the withheld sample’s offset')
+  assert.equal(withheld.log.at(-1), 'release')
 })
 
 test('a canvas that changes size while the samples draw refuses the capture, the main view given back', async () => {
