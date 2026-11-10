@@ -19,7 +19,7 @@ import {
 import { createSessionRuntime, type SessionRuntime } from '../frame/schedule/sessionRuntime.ts'
 import { createExplorerApi } from '../api/api.ts'
 import { referenceOptions } from '../frame/reference/referenceMode.ts'
-import { referenceTilesCapture } from '../frame/reference/referenceTiles.ts'
+import { referenceCapture } from '../frame/reference/referenceCapture.ts'
 import type { EngineProfiler } from '../diagnostic/time/telemetry.ts'
 
 type Opened = Awaited<ReturnType<typeof createExplorerSession>>
@@ -32,7 +32,27 @@ function exposeProfiler(profiler: EngineProfiler) {
   Object.assign(window, { __trillion3d: { profiler } })
 }
 
-/** The public session over its runtime: the API, its own loop when interactive, and the captures
+/** The capture of reference mode (`referenceCapture.ts`) over the session's runtime: its frames are
+ *  the session's own, drawn without a step of the world. */
+function sessionReference(runtime: SessionRuntime, mode: NonNullable<Reference>) {
+  const { engine, camera } = runtime
+  return referenceCapture(mode, {
+    render: () => runtime.render(),
+    metrics: () => engine.metrics(),
+    read: () => engine.capture(),
+    settle: () => engine.flush({ image: false }),
+    setTile(tile) {
+      camera.viewTile = tile
+    },
+    // The mode's own scale and temporal pass, which a page may have set again since the opening.
+    fix() {
+      if (engine.renderScale() !== 1) engine.setRenderScale(1)
+      engine.setTemporalAntialiasing('off')
+    },
+  })
+}
+
+/** The public session over its runtime: the API, its own loop when interactive, and the capture
  *  of reference mode. */
 function sessionApi(
   runtime: SessionRuntime,
@@ -48,6 +68,9 @@ function sessionApi(
   const { opened, original, reference, prepared, source } = inputs
   const explorer = createExplorerApi({
     ...runtime,
+    // In reference mode the capture is the reference image itself: whole frames of the view,
+    // shifted by a sub-pixel offset each and accumulated in linear light (`referenceCapture.ts`).
+    capture: reference ? sessionReference(runtime, reference) : runtime.capture,
     capabilities: prepared.capabilities,
     preparationMs: msSince(inputs.preparationStart),
     moveNamed: source?.moveNamed,
@@ -59,23 +82,7 @@ function sessionApi(
   const invalidate = explorerSwitch(runtime.options, 'interactive')
     ? startInteractiveExplorer(explorer, runtime, original, opened, followCanvas)
     : () => {}
-  // In reference mode the capture is the reference image itself: tile by tile at a heavy
-  // supersampling (`referenceTiles.ts`), box-filtered and assembled in linear light, refused
-  // while the shadows draw coarser than they ask. Outside it, the drawn frame.
-  const shadowBias = () => runtime.engine.metrics().shadowResolutionBias
-  const capture = reference
-    ? referenceTilesCapture(
-        (width, height) => explorer.captureView(width, height),
-        (tile) => {
-          ;(explorer.camera as { viewTile?: unknown }).viewTile = tile
-        },
-        reference.tiles,
-        shadowBias,
-      )
-    : explorer.capture
-  return Object.assign(explorer, {
-    ...{ invalidate, followCanvas, capture, reference },
-  })
+  return Object.assign(explorer, { invalidate, followCanvas, reference })
 }
 
 /** The manifest the session opens on: the one handed in, or the one `manifestUrl` points at. */

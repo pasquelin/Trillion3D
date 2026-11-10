@@ -66,7 +66,12 @@ function loopScheduler(loop: LoopWiring, captures: Captures, follow: () => boole
 
 /** A capture puts the view back without what frames build up (the effect chain, the temporal
  *  accumulation, the water): the loop draws it again once it is over. */
-function wrapCaptures(explorer: Explorer, captures: Captures, invalidate: () => void) {
+function wrapCaptures(
+  explorer: Explorer,
+  captures: Captures,
+  invalidate: () => void,
+  reference: boolean,
+) {
   const aside = <T>(take: () => Promise<T>) => {
     captures.count++
     return new Promise<T>((taken) => taken(take())).finally(() => {
@@ -77,6 +82,11 @@ function wrapCaptures(explorer: Explorer, captures: Captures, invalidate: () => 
   const { captureView, captureSurfaceView } = explorer
   explorer.captureView = (width, height) => aside(() => captureView(width, height))
   explorer.captureSurfaceView = (pose, size) => aside(() => captureSurfaceView(pose, size))
+  // The reference capture draws the main view itself: the loop draws none meanwhile.
+  if (reference) {
+    const { capture } = explorer
+    explorer.capture = () => aside(() => capture())
+  }
 }
 
 /** Opt-in browser lifecycle. Manual sessions never install listeners or schedule a frame. */
@@ -108,7 +118,7 @@ export function startInteractiveExplorer(
   options.signal?.throwIfAborted()
   resizing.resize()
   if (!held(runtime, captures)) drawFrame(loop)
-  wrapCaptures(explorer, captures, invalidate)
+  wrapCaptures(explorer, captures, invalidate, !!options.reference)
   invalidate()
   return invalidate
 }

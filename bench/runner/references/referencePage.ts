@@ -44,12 +44,13 @@ export async function referenceView(options: MeasureViewOptions): Promise<Refere
   const settleFrames = await measure.calmPose(explorer, options.pose, REFERENCE_HOLD_LIMIT)
   if (settleFrames === null)
     return { error: `the pose did not hold in ${REFERENCE_HOLD_LIMIT} frames: ${lost.join('; ')}` }
-  const { factor, approximations, tiles } = reference
-  // The image: the engine's own renderer, captured tile by tile (`referenceTiles.ts`). Refused by
-  // name while the shadows draw coarser than they ask, their page pool short
-  // (`referenceTilesCapture`).
+  const { factor, approximations } = reference
+  // The image: the engine's own renderer, whole frames accumulated (`referenceCapture.ts`), at the
+  // canvas's size. Refused by name while the view does not hold or the shadows draw coarser than
+  // they ask, their page pool short.
   const rgba = await explorer.capture()
-  const response = await measure.posterCapture(options.captureFile, rgba, tiles.width, tiles.height)
+  const { width, height } = canvas
+  const response = await measure.posterCapture(options.captureFile, rgba, width, height)
   explorer.dispose()
   canvas.remove()
   if (!response.ok) return { error: `the capture was not received: HTTP ${response.status}` }

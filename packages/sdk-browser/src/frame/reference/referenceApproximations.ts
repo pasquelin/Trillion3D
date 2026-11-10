@@ -4,4 +4,5 @@ export const REFERENCE_APPROXIMATIONS = [
   'temporalReuse',
   'shadowResolution',
   'supersampling',
+  'wallClock',
 ] as const
