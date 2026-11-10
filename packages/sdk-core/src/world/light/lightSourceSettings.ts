@@ -33,7 +33,7 @@ export interface LightSourceParameters {
 }
 
 /** `id` as a profile: a profile read, a profile's id, or none. */
-function profileId(light: Light, id: unknown): string | LightProfile | undefined {
+function profileOf(light: Light, id: unknown): string | LightProfile | undefined {
   if (id === null || id === undefined) return undefined
   if (isLightProfile(id)) return id
   if (typeof id !== 'string' || !id)
@@ -85,7 +85,7 @@ export function hearPicture(light: Light, on: boolean) {
 
 /** Takes the profile, its switch and the picture `p` names. */
 export function takeSource(light: Light, p: LightSourceParameters) {
-  holdProfile(light, profileId(light, p.iesProfile))
+  holdProfile(light, profileOf(light, p.iesProfile))
   useIesBrightness.take(light, p.useIesBrightness)
   holdPicture(light, p.sourceTexture)
 }
@@ -116,7 +116,7 @@ export function wornProfileId(light: Light) {
  *  it wears changes nothing, so that a profile read, its id written back, is kept. */
 export function wearProfile(light: Light, profile: unknown) {
   if ((isLightProfile(profile) ? profile.id : profile) === wornProfileId(light)) return
-  holdProfile(light, profileId(light, profile))
+  holdProfile(light, profileOf(light, profile))
   lightChanged(light)
 }
 
