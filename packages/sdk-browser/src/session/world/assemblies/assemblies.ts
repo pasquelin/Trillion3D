@@ -234,17 +234,14 @@ function stepAll(state: AssemblyState, session: ModelSession | undefined) {
   return waiting
 }
 
+/** The run-time assemblies of a world of `parts`, the runtime's hooks among them
+ *  (`AssemblyHooks`). */
 export function createWorldAssemblies(parts: Parts) {
   const state = newAssemblyState(parts)
   return {
     /** Whether `mesh` is the mesh a live merged cell is drawn by: shown wherever it is seated, hidden
      *  until live. */
     owns: (mesh: Mesh) => !!state.owners.get(mesh)?.live,
-    /** The frame the assemblies ask for when a cell becomes quiet, and its seat pass when a build
-     *  lands (`seat`). */
-    set wake(wake: (seat: boolean) => void) {
-      state.wake = wake
-    },
     /** `mesh` is seated in `batch`: it joins its group, or leaves the one it was in. */
     seated(mesh: Mesh, batch: Batch) {
       // A resolve or a refinement still in flight once the world is gone joins nothing.
@@ -269,11 +266,6 @@ export function createWorldAssemblies(parts: Parts) {
     /** One step before a frame: quiet placements placed in their cells, quiet cells merged, merged
      *  cells resident given way to. True while something waits on a frame. */
     step: (session: ModelSession | undefined) => !state.disposed && stepAll(state, session),
-    /** The objects the world names one by one (an outline's, a camera's hidden or only shown
-     *  ones), read each step: they draw themselves. */
-    set named(named: () => readonly Object3D[]) {
-      state.named = named
-    },
     /** The world is gone (`runtime.ts`). */
     dispose: () => dispose(state),
   }

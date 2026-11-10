@@ -13,9 +13,20 @@ import { offsetSwitchEdits } from '../../../../../sdk-core/src/world/object/offs
 import { nodeWrites } from '../../../../../sdk-core/src/scene/core/nodeEdits.ts'
 import { later, quietNow, type QuietTimer } from '../quietWindow.ts'
 
+/** What the runtime lends the assemblies at their making (`../runtime.ts`): the frame they ask —
+ *  `seat`, its seat pass too, a merged mesh landed — and the objects the world names one by one (an
+ *  outline's, a camera's hidden or only shown ones), read each step: they draw themselves. Given at
+ *  the making, never set on what `createWorldAssemblies` returns: an object literal holding an
+ *  accessor is made a dictionary, and every call the frame makes on it looks its member up by name. */
+export type AssemblyHooks = {
+  wake?: (seat: boolean) => void
+  named?: () => readonly Object3D[]
+}
+
 /** What the assemblies read of the world: its batches, whether a mesh is shown, the rows they
- *  touch, the row of a merged cell's mesh written, and a resource held by the session or let go. */
-export type Parts = {
+ *  touch, the row of a merged cell's mesh written, a resource held by the session or let go, and
+ *  the runtime's hooks. */
+export type Parts = AssemblyHooks & {
   batches: ReturnType<typeof createWorldBatches>
   shown: (mesh: Mesh) => boolean
   touch: (batch: Batch, row: number) => void
@@ -111,7 +122,7 @@ export const newAssemblyState = (parts: Parts): AssemblyState => ({
   owners: new Map(),
   orphans: new Set(),
   apart: new Set(),
-  named: () => [],
+  named: parts.named ?? (() => []),
   unplaced: new Set(),
   pending: new Set(),
   eligible: false,
@@ -124,5 +135,5 @@ export const newAssemblyState = (parts: Parts): AssemblyState => ({
   disposed: false,
   timer: undefined,
   timerAt: 0,
-  wake: () => {},
+  wake: parts.wake ?? (() => {}),
 })
