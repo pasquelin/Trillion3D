@@ -26,7 +26,8 @@ over the skinned vertices, then a few over the bones; the runtime reads it once,
      passed over. When no bone is large enough, the merge is tried again at 1 cm, as Unreal does.
      A part named as its parent part is, on its side (a twist bone, a second neck bone), joins it.
      `bodyForAll` keeps every bone with a vertex.
-   - Several roots are held by the bone above them all, as Unreal forces the root body.
+   - Several roots are held by the bone above them all, as Unreal forces the root body, its body
+     built from its own vertices and those that joined it, even where it had joined its parent.
 3. **Roles and sides.** By the names first (Mixamo `mixamorig:LeftForeArm`, the mannequin's
    `lowerarm_l`, Blender `forearm.L`, Character Creator, VRM, Biped, Daz); they hold when they name a
    pelvis, a head, and an upper arm and a thigh each side, the chest being the spine part the upper
