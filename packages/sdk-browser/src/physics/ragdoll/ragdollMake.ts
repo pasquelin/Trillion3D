@@ -109,6 +109,7 @@ export function makeMade(c: RagdollParts, ids: Ids, r: RagdollHandle): Made | nu
   pose.target()
   const engines = claimParts(c, r)
   if (!engines) return null
+  pose.drawsOver(true)
   const start = framesNow(r, pose.targets)
   const made = createMade(r, -1, engines, rig, pose, start)
   made.id = ids.take(made)
@@ -139,6 +140,7 @@ export function dropMade({ bodies }: RagdollParts, ids: Ids, made: Made) {
     made.pose.read()
     made.pose.restore()
   }
+  made.pose.drawsOver(false)
   const { ragdoll } = made
   ragdoll._session = null
   ragdoll._demoted = false

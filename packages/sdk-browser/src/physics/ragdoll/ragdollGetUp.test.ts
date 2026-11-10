@@ -94,3 +94,38 @@ test("its get-up plays over the model's own animation, and blends out into it at
   const jump = maxOf(steps)
   assert.ok(jump < whole / 4, `blended out, no frame turns it by ${jump.toFixed(3)} of ${whole}`)
 })
+
+test("up, a bone its get-up turns that the model's animation does not is the animation's again, never as it lay", async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  const told = heard(ragdoll)
+  ragdoll.reflexes = { writhe: 0, getUp: 1 }
+  // The get-up turns the left upper arm down and back to its rest; the model's own animation holds
+  // the head alone, never the arm.
+  const arm = model.bone('upperArmL')!,
+    rest = [...arm.quaternion.elements]
+  const getUp = holdClip('upperArmL', [0, 0, Math.SQRT1_2, Math.SQRT1_2], 0.5, rest)
+  ragdoll.getUpClips = { faceUp: getUp, faceDown: getUp }
+  new Mixer(model).clipAction(holdClip('head', [0, 0, 0, 1], 1)).play()
+  const clips = () => advanceMixers(world.scene, PHYSICS_STEP)
+  world.run(2, clips)
+  ragdoll.mode = 'active'
+  world.run(20, clips)
+  shove(ragdoll, [0, 0, -1], 180)
+  let lay = rest
+  for (let f = 0; f < 600 && ragdoll.mode === 'active'; f++) {
+    lay = [...arm.quaternion.elements]
+    world.run(1, clips)
+  }
+  assert.equal(ragdoll.mode, 'animated', `it rose (${told})`)
+  const fell = turnBetween(lay, rest)
+  assert.ok(fell > 0.1, `it lay with its arm turned from its rest (${fell.toFixed(3)} rad)`)
+  for (let f = 0; f < 90 && !told.includes('gotUp'); f++) world.run(1, clips)
+  assert.ok(told.includes('gotUp'), `it got up (${told})`)
+  // Given back to the animation, its bones are the animation's: the arm at its rest, as Unreal's
+  // anim graph tops up from the reference pose — never from the pose the physics drew it in.
+  ragdoll.mode = 'animated'
+  world.run(1, clips)
+  const off = turnBetween(arm.quaternion.elements, rest)
+  assert.ok(off < 1e-3, `the arm is at its rest, not as it lay (${off.toFixed(4)} rad off)`)
+})

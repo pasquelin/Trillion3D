@@ -75,9 +75,14 @@ export function heard(ragdoll: Ragdoll) {
   return told
 }
 
-/** A clip of `seconds` that holds node `name` turned `turn`. */
-export function holdClip(name: string, turn: readonly number[], seconds: number): Clip {
-  const values = new Float32Array([...turn, ...turn])
+/** A clip of `seconds` that holds node `name` turned `turn` — or turns it on to `end` by its end. */
+export function holdClip(
+  name: string,
+  turn: readonly number[],
+  seconds: number,
+  end: readonly number[] = turn,
+): Clip {
+  const values = new Float32Array([...turn, ...end])
   const track = { name: `${name}.quaternion`, kind: 'quaternion' as const }
   return {
     name,

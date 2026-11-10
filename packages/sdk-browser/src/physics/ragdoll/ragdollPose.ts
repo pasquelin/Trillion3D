@@ -10,6 +10,7 @@
  * of the same model left as it stands. No call allocates.
  */
 import { PART_POSE_WORDS } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { drawOver, type HeldUnder } from '../../../../sdk-core/src/world/animation/blend.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import { worldPoseOf } from '../bodies/bodyFrame.ts'
@@ -163,13 +164,19 @@ function drawPose(st: PoseState, weights: Float32Array, fromSnapshot: boolean) {
   tell(st)
 }
 
+/** Whether part `k`'s bone still holds what the ragdoll last drew there. */
+function holdsDrawing({ rig, wrote, written }: PoseState, k: number) {
+  const { position, quaternion } = rig.nodes[rig.partAt[k]]
+  return wrote[k] === 1 && samePose(written.at[k], position.elements, quaternion.elements)
+}
+
 /** Every part's bone the ragdoll left holding its own pose goes back to the animation. */
 function restorePose(st: PoseState) {
-  const { rig, anim, written, wrote, posed } = st
+  const { rig, anim, wrote, posed } = st
   for (let k = 0; k < rig.partAt.length; k++) {
     const c = rig.partAt[k],
       { position, quaternion } = rig.nodes[c]
-    if (!wrote[k] || !samePose(written.at[k], position.elements, quaternion.elements)) continue
+    if (!holdsDrawing(st, k)) continue
     if (samePose(anim.at[c], position.elements, quaternion.elements)) continue
     poseQuietly(rig.nodes[c], anim.at[c].p, anim.at[c].q)
     posed.push(rig.nodes[c])
@@ -178,11 +185,22 @@ function restorePose(st: PoseState) {
   tell(st)
 }
 
+/** What the animation holds of each part's bone while it holds the ragdoll's drawing: an action
+ *  that binds it then takes that as its rest (`drawOver`). */
+function heldUnder(st: PoseState) {
+  return Array.from(st.rig.partAt, (c, k): HeldUnder => {
+    const { p, q } = st.anim.at[c]
+    return (field) =>
+      !holdsDrawing(st, k) ? null : field === 'position' ? p : field === 'quaternion' ? q : null
+  })
+}
+
 /** The pose of `rig` on `model` (`RagdollRig`): read, targeted and drawn each frame. */
 export function createRagdollPose(rig: RagdollRig, model: LoadedModel) {
   const st = createPoseState(rig, model)
   const { partAt } = rig,
-    { animWorld, simAt, snapshot, written } = st
+    { animWorld, simAt, snapshot, written } = st,
+    held = heldUnder(st)
   return {
     /** The parts' frames in the world the simulation gives at the frame's time. */
     sim: st.sim,
@@ -192,6 +210,12 @@ export function createRagdollPose(rig: RagdollRig, model: LoadedModel) {
     target: () => targetPose(st),
     draw: (weights: Float32Array, fromSnapshot: boolean) => drawPose(st, weights, fromSnapshot),
     restore: () => restorePose(st),
+    /** Its bones drawn over their animation from now on (`on`), or no longer: an action binding
+     *  one while it holds the drawing blends over the animation's value, never the drawing
+     *  (`drawOver`). */
+    drawsOver(on: boolean) {
+      for (let k = 0; k < partAt.length; k++) drawOver(rig.nodes[partAt[k]], on ? held[k] : null)
+    },
     /** Keeps each part's bone as the ragdoll last drew it, whatever a clip wrote over it since:
      *  what a recovery blends back from, the pose shown (Unreal's `SnapshotPose`). */
     snap() {
