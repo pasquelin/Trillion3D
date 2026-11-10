@@ -36,6 +36,9 @@ test('a balanced ragdoll pushed lightly stays up, stepping when it must', async 
 
 test('pushed hard, it loses its balance and falls', async () => {
   const { world, ragdoll, told } = await standing()
+  // Its get-up off: at rest after its fall it would rise within these three seconds
+  // (`ragdollGetUp.test.ts`), and this is the fall's.
+  ragdoll.reflexes = { getUp: 0 }
   shove(ragdoll, FRONT, 180)
   world.run(180)
   assert.ok(told.includes('lostBalance'), `it lost its balance (${told})`)
