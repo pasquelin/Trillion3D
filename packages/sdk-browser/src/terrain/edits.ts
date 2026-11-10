@@ -32,7 +32,8 @@ function meets(
 /**
  * The samples `[x0, x1] × [z0, z1]` moved: each kept level of each held component that reads one —
  * its positions, or a normal up to the coarsest grid's step away (`grain`) — written again over
- * them alone, its collapsed sides again, then told written: the world uploads the vertices that
+ * them alone, each side it collapses onto a coarser neighbour again where that side's normals reach
+ * one (`edgesAgain`), then told written: the world uploads the vertices that
  * moved, in place (`../session/world/dynamic/dynamic.ts`), nothing cut again. A level's lists still
  * being built are written again there too (`builds.ts`). A component whose own samples moved is
  * measured again before its next level is chosen.
@@ -46,9 +47,9 @@ function samplesMoved(state: TerrainState, region: readonly [number, number, num
     const { build } = held
     if (build?.kind === 'level') rewriteRegion(data, build.lists, build.place, region)
     for (const kept of held.kept) {
-      if (!kept || !rewriteRegion(data, kept.lists, kept.place, region)) continue
-      edgesAgain(data, kept)
-      touchKept(kept)
+      if (!kept) continue
+      const rewritten = rewriteRegion(data, kept.lists, kept.place, region)
+      if (edgesAgain(data, kept, region) || rewritten) touchKept(kept)
     }
   }
   state.pending = true
