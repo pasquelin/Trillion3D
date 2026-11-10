@@ -9,6 +9,7 @@ import { boolRun, colorRun, enumRun, numberRun } from './propertyTracks.ts'
 import { Object3D } from '../object/object3d.ts'
 import { SequencePlayer, settingsOf, type CompiledTracks } from './sequencePlayer.ts'
 import { transformRun } from './transformTrack.ts'
+import { particlesRun } from './particlesTrack.ts'
 import type { TrackRun } from './trackRun.ts'
 import type { Sequence, SequenceSpec, SequenceTrack } from './sequenceTypes.ts'
 
@@ -33,6 +34,8 @@ function compileTrack(track: SequenceTrack, end: number, what: string): TrackRun
       return animationRun(track, end, what)
     case 'cameraCut':
       return cameraCutRun(track, end, what)
+    case 'particles':
+      return particlesRun(track, what)
     default:
       throw invalidSequence(`${what} is of no kind a sequence plays`, {
         kind: (track as { kind?: unknown }).kind,

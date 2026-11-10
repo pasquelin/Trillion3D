@@ -48,8 +48,8 @@ test('WebGPU: one timed pass; the processor writes the step’s words, never a p
   assert.deepEqual(computePassesOf(gpu), [{ label: PARTICLES_PASS, dispatches: ['window', 1, 1] }])
   assert.deepEqual(
     writtenTo(gpu),
-    ['params', 'step'],
-    'its modules once, its step: no birth record',
+    ['params', 'steps'],
+    'its modules once, the image’s steps: no birth record',
   )
   const words = new Uint8Array(written(gpu.writes[1])).buffer
   assert.deepEqual(
@@ -63,11 +63,11 @@ test('WebGPU: one timed pass; the processor writes the step’s words, never a p
     'first slot, births, capacity, their workgroups, first birth number, seed',
   )
   assert.equal(particles.run([pool], encoder), 0, 'no birth, no time: no pass')
-  const made = 'state, step, modules, draw words, partials and window dispatch made once'
+  const made = 'state, modules, draw words, partials and window dispatch made once, the steps'
   const own = gpu.buffers.filter(({ label }) => !label?.endsWith('empty'))
   assert.equal(own.length, 6, made)
   particles.run([], encoder)
-  assert.equal(gpu.destroyed.length, 6, 'a pool the world let go of gives its buffers back')
+  assert.equal(gpu.destroyed.length, 5, 'a pool the world let go of gives its buffers back')
 })
 
 test('WebGPU: an image writes a moving pool’s step alone; its modules again once the page changes them', async () => {
@@ -75,7 +75,6 @@ test('WebGPU: an image writes a moving pool’s step alone; its modules again on
   const particles = createWebgpuParticles(gpu.device, (error) => assert.fail(String(error)))
   const emitter = emitterOf({ rate: 600, lifetime: 10 })
   const frame = () => {
-    emitter.advance(1 / 60)
     emitter.pool.advance(1 / 60)
     const from = gpu.writes.length,
       groups = gpu.bindGroups.length,
@@ -84,9 +83,9 @@ test('WebGPU: an image writes a moving pool’s step alone; its modules again on
     return [writtenTo(gpu, from), gpu.bindGroups.length - groups, gpu.buffers.length - buffers]
   }
   for (let i = 0; i < 3; i++, await tick()) frame()
-  assert.deepEqual(frame(), [['step'], 0, 0], 'a step’s words, nothing made')
+  assert.deepEqual(frame(), [['steps'], 0, 0], 'a step’s words, nothing made')
   emitter.update({ origin: [3, 0, 0] })
-  assert.deepEqual(frame(), [['step'], 0, 0], 'a move is the step’s words')
+  assert.deepEqual(frame(), [['steps'], 0, 0], 'a move is the step’s words')
   emitter.update({ drag: 1 })
   assert.deepEqual(
     frame(),
@@ -94,11 +93,11 @@ test('WebGPU: an image writes a moving pool’s step alone; its modules again on
     'a step module changed: its words, its program compiling',
   )
   await tick()
-  assert.deepEqual(frame(), [['step'], 0, 0], 'its program landed')
+  assert.deepEqual(frame(), [['steps'], 0, 0], 'its program landed')
   emitter.update({ sizeOverLife: [{ at: 0, value: 1 }] })
-  assert.deepEqual(frame(), [['curves', 'params', 'step'], 1, 1], 'a curve: its table, made once')
+  assert.deepEqual(frame(), [['curves', 'params', 'steps'], 1, 1], 'a curve: its table, made once')
   emitter.update({ sizeOverLife: [{ at: 0, value: 2 }] })
-  assert.deepEqual(frame(), [['curves', 'params', 'step'], 0, 0])
+  assert.deepEqual(frame(), [['curves', 'params', 'steps'], 0, 0])
 })
 
 test('WebGPU: emitters of one set of modules share one program; a module none uses is in no text', async () => {

@@ -1,8 +1,5 @@
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 
-/** The slots a step covers: past them nothing was ever emitted, and nothing changes. */
-export const usedSlots = (pool: ParticlePool) => Math.min(pool.capacity, pool.emitted)
-
 const moving = (pool: ParticlePool) => pool.moving
 /** True while one of `pools` moves: the image changes, and is not held. */
 export const anyMoving = (pools?: readonly ParticlePool[]) => !!pools?.some(moving)

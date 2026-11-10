@@ -168,6 +168,19 @@ export const PARTICLE_EMITTER_SCHEMA = object(
     },
     rate: number('Particles born a second.', 0, 0),
     active: flag('Whether the rate spawns; a burst spawns whatever it says.', true),
+    paused: flag(
+      'Whether its clock stands still: nothing born nor moving, its particles drawn as they stand; an advance still steps it.',
+    ),
+    timeScale: number(
+      'Seconds of the effect a second of the world: 0.5 plays it at half speed, its births with it.',
+      1,
+      0,
+    ),
+    warmup: number(
+      'Seconds stepped at once when the emitter is made and at each restart, in steps of a fifteenth: formed from the first image.',
+      0,
+      0,
+    ),
     lifetime: range('Seconds a particle lives.', 1, 0),
     speed: range('Metres a second at birth along the cone.', 1),
     direction: vector('The cone’s axis, in the emitter’s frame.', [0, 1, 0]),

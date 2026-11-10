@@ -80,11 +80,32 @@ them, held past the ends, each multiplying what the particle was born with. With
 | `vortex`     | a whirl about an `axis` through `center` at `speed` radians a second, and a `pull` toward it |
 | `killVolume` | a `box` or a `sphere` the particles die in, or outside of with `invert`          |
 
+## Its clock
+
+An effect runs on its own clock, as a Niagara component does. `paused: true` stops it — nothing is
+born nor moves, its particles are drawn as they stand —; `timeScale` plays it slower or faster, its
+births with it. `handle.advance(seconds)` steps it ahead at the next image, paused or not, in steps
+of a fifteenth of a second (at most 64 an image, the rest at the next ones); time past what anything
+lives is skipped, its births counted, so a long advance costs what the effect's last lifetime does.
+`handle.restart()` empties it and starts its clock from 0, its births numbered from 0 again: with an
+`advance`, a seek backward replays the same effect. `warmup` is stepped when the emitter is made and
+at each restart: clouds and smoke formed from the first image. A sequence's `particles` track drives
+the clock from its head (`docs/sdk/sequencer.md`).
+
+```js
+const clouds = world.particles.add({ capacity: 4000, rate: 50, lifetime: 20, warmup: 20 })
+clouds.update({ timeScale: 0.25 }) // slow motion
+clouds.update({ paused: true }) // frozen, still drawn
+clouds.restart() // from its beginning, warm-up again
+clouds.advance(5) // five seconds on, at the next image
+```
+
 ## Refusals
 
 A rate, spawn or module the contract refuses throws by name where the page wrote it, at `add` and
 at `update`: `PARTICLE_RATE`, `PARTICLE_SPAWN`, `PARTICLE_DIRECTION`, `PARTICLE_SPREAD`,
 `PARTICLE_BLEND`, `PARTICLE_SIZE`, `PARTICLE_COLOR`, `PARTICLE_PLACE`, `PARTICLE_LOOK`,
-`PARTICLE_SHAPE`, `PARTICLE_CURVE`, `PARTICLE_FORCE`; a pool out of bounds `PARTICLE_CAPACITY`,
+`PARTICLE_SHAPE`, `PARTICLE_CURVE`, `PARTICLE_FORCE`, `PARTICLE_TIME` (a time scale, a warm-up or an
+advance below 0 or not finite); a pool out of bounds `PARTICLE_CAPACITY`,
 `PARTICLE_EMISSION` or `PARTICLE_SPACE`; a pool the device cannot hold `PARTICLE_CAPACITY`.
 `capacity` below `rate * lifetime` makes the pool overwrite its oldest particles.

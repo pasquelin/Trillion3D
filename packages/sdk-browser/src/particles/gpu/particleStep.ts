@@ -4,30 +4,28 @@
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
 import { createCheckedShaderModule } from '../../gpu/core/shaderModule.ts'
 import { buildComputeStage } from '../../gpu/core/computeStages.ts'
-import { computeBufferEntries } from '../../gpu/core/computeBindings.ts'
+import { computeBufferEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { boundWgsl, stepWgsl } from './stepWgsl.ts'
 import type { StepModules } from './moduleSet.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import { STEP } from './stepLayout.ts'
 
 /** The pipelines of a set's two entries (`stepWgsl`). */
 export type StepPipelines = { main: GPUComputePipeline; emit: GPUComputePipeline }
 
 /** The step's buffers — its words, the modules' words, the state, the partial windows, the curves'
  *  table and a mesh shape's triangles —, and the bound's — its words, the state, the partials and
- *  the window dispatch: the layouts of `main` and `emit`, and of `bound`. */
+ *  the window dispatch: the layouts of `main` and `emit`, and of `bound`. The step's words are a
+ *  slot of the image's (`stepSlots.ts`), read at its dynamic offset. */
 export function stepLayouts(device: GPUDevice) {
+  const words = computeUniformEntry(0, { hasDynamicOffset: true, minBindingSize: STEP.words * 4 })
   const layoutOf = (types: GPUBufferBindingType[]) =>
-    device.createBindGroupLayout({ entries: computeBufferEntries(types) })
+    device.createBindGroupLayout({
+      entries: [words, ...types.map((type, at) => computeBufferEntry(at + 1, type))],
+    })
   return {
-    layout: layoutOf([
-      'uniform',
-      'uniform',
-      'storage',
-      'storage',
-      'read-only-storage',
-      'read-only-storage',
-    ]),
-    boundLayout: layoutOf(['uniform', 'storage', 'storage', 'storage']),
+    layout: layoutOf(['uniform', 'storage', 'storage', 'read-only-storage', 'read-only-storage']),
+    boundLayout: layoutOf(['storage', 'storage', 'storage']),
   }
 }
 

@@ -31,7 +31,6 @@ function drawingPool(chain: EffectChain, passes: readonly TranslucencyPass[]) {
   const pools = passes.map((translucencyPass) => {
     const { pool } = new ParticleEmitter({ capacity: 8, origin: [0, 0, -20], translucencyPass })
     pool.birth(1)
-    pool.flush()
     return pool
   })
   const sides: unknown[] = []

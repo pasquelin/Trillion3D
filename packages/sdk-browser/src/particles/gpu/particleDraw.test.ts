@@ -27,7 +27,6 @@ function scene(fire: Partial<ParticleEmitterSpec> = {}) {
   const pool = (z: number, n: number, spec: Partial<ParticleEmitterSpec> = {}) => {
     const made = new ParticleEmitter({ capacity: 8, origin: [0, 0, z], lifetime: 2, ...spec }).pool
     made.birth(n)
-    made.flush()
     return made
   }
   return [pool(-2, 3, { blend: 'premultiplied' }), pool(-20, 2, fire), pool(-50, 0)]

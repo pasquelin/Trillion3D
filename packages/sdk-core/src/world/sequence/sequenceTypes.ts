@@ -1,8 +1,8 @@
 // What a page writes to make a sequence, and what it plays it by: Unreal's Level Sequence — its
-// playback range and settings, its tracks (properties, transforms, colours, steps, events, sound,
-// skeletal animation, camera cuts) — and its player. Types alone: the sequence itself is fetched
-// with the cinematics family on first use (`animation.sequence`).
+// range, settings and tracks (properties, transforms, colours, steps, events, sound, animation,
+// camera cuts, particles) and its player; types alone, played by the cinematics family.
 import type { Clip } from '../animation/clip.ts'
+import type { ParticlesTrack } from './particlesTrack.ts'
 import type { Camera } from '../camera/camera.ts'
 import type { Object3D } from '../object/object3d.ts'
 import type { CurveSpec, StepSpec } from './keys.ts'
@@ -239,6 +239,7 @@ export type SequenceTrack =
   | AudioTrack
   | AnimationTrack
   | CameraCutTrack
+  | ParticlesTrack
 
 /** A sequence as a page writes it: its playback range and settings, and its tracks
  *  (Unreal's Level Sequence and its `FMovieSceneSequencePlaybackSettings`). */

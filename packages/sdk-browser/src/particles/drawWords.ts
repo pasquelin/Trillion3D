@@ -5,7 +5,6 @@ import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { composeMatrix4 } from '../../../math/src/matrix/matrix4Compose.ts'
 import { rotateByQuaternion } from '../../../math/src/quaternion/quaternion.ts'
 import type { ParticleBlend, ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
-import { usedSlots } from './gpu/poolStates.ts'
 import { ADD_ONE, KEEP } from '../blend/equations.ts'
 import { BLEND_EQUATIONS } from '../materials/surface/materialBlending.ts'
 import { BAKE_LAYOUT } from '../lighting/toneBakeWgsl.ts'
@@ -130,11 +129,11 @@ export function writeDrawWords(
 
 const keys: number[] = []
 
-/** Whether `pool` draws: it has particles alive, in one of the set of passes `passes`
- *  (`translucencyPassBit`) where one is given. */
+/** Whether `pool` draws: it has particles alive — paused or not —, in one of the set of passes
+ *  `passes` (`translucencyPassBit`) where one is given. */
 const drawsPool = (pool: ParticlePool, passes?: number) =>
-  pool.moving &&
-  usedSlots(pool) > 0 &&
+  !pool.refused &&
+  pool.liveFor > 0 &&
   (!passes || (passes & translucencyPassBit(pool.spawn.translucencyPass)) !== 0)
 
 /** Whether one of `pools` draws (`drawsPool`). */

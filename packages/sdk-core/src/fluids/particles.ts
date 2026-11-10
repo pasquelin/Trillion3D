@@ -1,13 +1,15 @@
 /**
  * The engine's particle pool, spawned and stepped on the GPU (`sdk-browser/src/particles/`): a
- * fixed capacity, a ring where each birth takes the oldest slot. The processor counts births and
- * time, never a particle: the GPU draws each newborn from the emitter's modules
- * (`./particleModules.ts`) by a hash of its birth number and the seed, so one seed and one clock
- * give one effect. Nothing is compacted or read back: a particle past its lifetime is dead, and
- * the GPU skips it. A world-space pool's positions are from its anchor, the emitter's place when it
- * was made — ten kilometres out a particle still moves by a fraction of a millimetre, which 32-bit
- * world floats round away —; a local-space pool's from the emitter's place and turn now, so its
- * particles move with it. The step never reads the origin; drawing adds it back.
+ * fixed capacity, a ring where each birth takes the oldest slot. The processor counts what the page
+ * asks — bursts, the world's time, time asked ahead (`ahead`), a restart —, never a particle: the
+ * renderer turns them into steps, the rate's births among them (`particles/gpu/poolStep.ts`), and
+ * the GPU draws each newborn from the emitter's modules (`./particleModules.ts`) by a hash of its
+ * birth number and the seed, so one seed and one clock give one effect. Nothing is compacted: a
+ * particle past its lifetime is dead, and the GPU skips it. A world-space pool's positions are from
+ * its anchor, the emitter's place when it was made — ten kilometres out a particle still moves by a
+ * fraction of a millimetre, which 32-bit world floats round away —; a local-space pool's from the
+ * emitter's place and turn now, so its particles move with it. The step never reads the origin;
+ * drawing adds it back.
  */
 import type { TranslucencyPass } from '../world/constants/index.ts'
 import type { ParticleSpawn } from './emitter.ts'
@@ -18,8 +20,10 @@ export const PARTICLE_FLOATS = 16
 /** The largest pool the ring's 32-bit slot arithmetic holds; the device bounds it below that, by
  *  the storage buffer its state takes (the renderer refuses a pool past it, `PARTICLE_CAPACITY`). */
 const MAX_CAPACITY = 2 ** 31
-/** The longest step an image takes, seconds: a stalled tab does not fling its particles away. */
-const MAX_STEP = 1 / 15
+/** The longest step the GPU takes, seconds — an image's, a stalled tab's included, and each of the
+ *  steps time asked ahead is cut into (Niagara's warm-up tick, a fifteenth): a particle is never
+ *  flung away. */
+export const MAX_STEP = 1 / 15
 
 /** How particles blend: `additive` light in any order (fire), `premultiplied` cover (smoke). */
 export const PARTICLE_BLENDS = ['additive', 'premultiplied'] as const
@@ -37,16 +41,6 @@ export interface ParticlePoolSpec {
   /** Where the particles live: `world`, left where they were born when the emitter moves; `local`,
    *  carried with the emitter's place and turn. @defaultValue "world" */
   space?: 'world' | 'local'
-}
-
-/** One image's step: `count` births land from ring slot `first`, the first of them birth number
- *  `born`, then live ones move `dt` s; `from` is where the emitter stood at the step before. */
-export type ParticleStep = {
-  first: number
-  count: number
-  dt: number
-  born: number
-  readonly from: Float64Array
 }
 
 export class ParticlePool {
@@ -70,21 +64,17 @@ export class ParticlePool {
   emitted = 0
   dropped = 0
   refused = false
-  /** Seconds the pool has stepped since creation: the drift of a field that moves with time. */
-  clock = 0
-  private readonly step: ParticleStep = {
-    first: 0,
-    count: 0,
-    dt: 0,
-    born: 0,
-    from: new Float64Array(3),
-  }
-  private readonly last = new Float64Array(3)
-  private cursor = 0
-  private staged = 0
-  private pending = 0
-  /** Seconds the longest-lived particle may have, one step over: the GPU's 32-bit age lags. */
-  private liveFor = 0
+  /** Births asked and not stepped yet — the page's bursts and the rate's —, the world's seconds the
+   *  next step takes, and those the longest-lived particle may have left, one step over: the GPU's
+   *  32-bit age lags. The renderer takes them as it steps (`particles/gpu/poolStep.ts`). */
+  staged = 0
+  pending = 0
+  liveFor = 0
+  /** Seconds of the effect asked ahead of the next image, stepped then whatever `paused` says: its
+   *  `warmup` at creation and at each `restart`, and each `ParticleHandle.advance`. */
+  ahead: number
+  /** Times the pool was emptied (`restart`): the renderer clears its window when it changes. */
+  restarts = 0
 
   constructor(spec: ParticlePoolSpec, spawn: ResolvedSpawn) {
     const { capacity, emitPerFrame = capacity, space = 'world' } = spec
@@ -100,8 +90,8 @@ export class ParticlePool {
     this.spawn = spawn
     this.origin = Float64Array.from(spawn.origin)
     this.anchor = Float64Array.from(spawn.origin)
-    this.last.set(this.origin)
     this.orientation.set(spawn.orientation)
+    this.ahead = spawn.warmup ?? 0
   }
 
   /** Takes the emitter's spawn as resolved anew: its place and turn, and every module. */
@@ -119,7 +109,7 @@ export class ParticlePool {
     if (orientation) this.orientation.set(orientation)
   }
 
-  /** Asks `count` births at the next image, as many as its births have room for; returns those
+  /** Asks `count` births at the next step, as many as its births have room for; returns those
    *  taken, the rest counted in `dropped`. */
   birth(count: number) {
     const taken = this.refused ? 0 : Math.min(count, this.emitPerFrame - this.staged)
@@ -131,35 +121,31 @@ export class ParticlePool {
     return taken
   }
 
-  /** Whether the next step changes anything: a birth asked, or a particle still alive. An idle
-   *  pool neither dispatches nor keeps the image from being held. */
+  /** Whether the next image steps it: time asked ahead, or, unless `paused`, a birth asked, a
+   *  particle still alive or a rate that spawns. A pool that does not move neither dispatches nor
+   *  keeps the image from being held. */
   get moving() {
-    return !this.refused && (this.staged > 0 || this.liveFor > 0)
+    const { paused, active, rate = 0 } = this.spawn
+    return (
+      !this.refused &&
+      (this.ahead > 0 ||
+        (!paused && (this.staged > 0 || this.liveFor > 0 || (active !== false && rate > 0))))
+    )
   }
 
-  /** Adds `seconds` to the time the next image steps; an idle pool lets them pass untaken, so
-   *  a held image's time never flings the next newborn particles. */
+  /** Adds `seconds` of the world, times `timeScale` (Niagara's time dilation), to the time the next
+   *  step takes; a pool that does not move, or is `paused`, lets them pass untaken, so a held
+   *  image's time never flings the next newborn particles. */
   advance(seconds: number) {
-    if (this.moving) this.pending += seconds
+    if (this.moving && !this.spawn.paused) this.pending += seconds * (this.spawn.timeScale ?? 1)
   }
 
-  /** The step of the image being encoded, always the same object: the births take the ring's next
-   *  slots, the time advanced since the last step, clamped, is consumed, and the place the emitter
-   *  stood at is the one it moves from; an idle pool's step takes no time. */
-  flush(): Readonly<ParticleStep> {
-    const step = this.step
-    step.first = this.cursor
-    step.count = this.staged
-    step.born = this.emitted - this.staged
-    step.dt = Math.min(this.pending, MAX_STEP)
-    step.from.set(this.last)
-    this.last.set(this.origin)
-    this.liveFor -= step.dt
-    this.clock += step.dt
-    this.cursor = (this.cursor + this.staged) % this.capacity
-    this.staged = 0
-    this.pending = 0
-    return step
+  /** Empties the pool (Niagara's reset): its particles gone, its births numbered from 0 again and
+   *  its clock at 0 at its next step, its `warmup` asked ahead again. */
+  restart() {
+    this.restarts++
+    this.staged = this.pending = this.liveFor = 0
+    this.ahead = this.spawn.warmup ?? 0
   }
 }
 
