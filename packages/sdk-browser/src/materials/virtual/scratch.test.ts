@@ -94,18 +94,31 @@ test('a picture that says flipY false is copied as it is', () => {
   assert.equal(upload(kept, [1, 1]).copies[0].source.flipY, false)
 })
 
-// #43: texels the RGBA8 working texture cannot hold as stored — three channels, one, floats, fewer
-// bytes than the size holds — are refused in `texelsReason`'s words, never written as RGBA8 to
+// #43: texels the RGBA8 working texture cannot be filled from — floats, fewer bytes than the
+// size holds in their format — are refused in `texelsReason`'s words, never written as RGBA8 to
 // draw wrong or fail the device's validation.
-test('texels the RGBA8 working texture cannot hold as stored are refused by name', () => {
+test('texels the RGBA8 working texture cannot be filled from are refused by name', () => {
   const refused: [string, ...Parameters<typeof texture.data>][] = [
-    ['texel format rgb is unsupported: RGBA only', new Uint8Array(12), 2, 2, 'rgb'],
-    ['texel format r is unsupported: RGBA only', new Uint8Array(4), 2, 2, 'r'],
     ['texel storage is unsupported: 8-bit texels only', new Float32Array(16), 2, 2],
     ['texel storage holds 8 bytes, not 2×2 RGBA', new Uint8Array(8), 2, 2],
+    ['texel storage holds 8 bytes, not 2×2 RGB', new Uint8Array(8), 2, 2, 'rgb'],
+    ['texel storage holds 3 bytes, not 2×2 R', new Uint8Array(3), 2, 2, 'r'],
   ]
   for (const [message, ...texels] of refused)
     assert.throws(() => upload(texture.data(...texels), [2, 2]), { message })
+})
+
+// Unreal samples a G8 texture grey and an RGB8 one opaque: texels of one or three bytes go up
+// widened to the working texture's RGBA8, a grey g as (g, g, g, 255), a colour as (r, g, b, 255).
+test('grey and colour texels go up widened to RGBA8: (g, g, g, 255) and (r, g, b, 255)', () => {
+  const grey = upload(texture.data(new Uint8Array([10, 20, 30, 40]), 2, 2, 'r'), [2, 2])
+  assert.deepEqual(
+    [...grey.rows[0]],
+    [10, 10, 10, 255, 20, 20, 20, 255, 30, 30, 30, 255, 40, 40, 40, 255],
+  )
+  const texels = Uint8Array.from({ length: 12 }, (_, i) => i + 1)
+  const colour = upload(texture.data(texels, 2, 2, 'rgb'), [2, 2])
+  assert.deepEqual([...colour.rows[0]], [1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255])
 })
 
 // A host texture that says `premultiplyAlpha` lands with its colour times its alpha.

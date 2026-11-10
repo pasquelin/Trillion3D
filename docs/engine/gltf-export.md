@@ -89,7 +89,8 @@ every axis has its node turned; otherwise a child node holds the light, turned.
 
 **Pictures.** The engine keeps no picture's file bytes, so each is encoded again (`png.ts`): PNG,
 8 bits a channel, rows filtered "up", deflated by `CompressionStream`. Pixels in memory
-(`texture.data`, `ImageData`) are written as they are; a picture the browser draws is read through
+(`texture.data`, `ImageData`) are written as they are — a grey one (`'r'`) a grey PNG, which a
+reader decodes (g, g, g, 1) as the engine samples it; a picture the browser draws is read through
 an `OffscreenCanvas`, whose 2D context premultiplies colour: an opaque pixel is exact, a
 see-through one's colour holds the precision its alpha leaves. A texture sampled flipped (`flipY`)
 is written with its rows turned, so glTF's top-left origin samples the same texel. A picture shown
