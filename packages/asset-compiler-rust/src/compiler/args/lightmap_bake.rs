@@ -8,6 +8,7 @@
 //! A job naming no bake compiles as before, its cache key unchanged. Read and checked here once;
 //! what does not read is the job's refusal (`INVALID_OPTIONS`, `validate_compile_options`).
 use super::name_match::present;
+use super::reader::number;
 use crate::compiler::validate::OPTIONS;
 use crate::volumetric_lightmap::bake::abi::*;
 use crate::volumetric_lightmap::bake::{BakeSettings, SkySettings};
@@ -28,15 +29,6 @@ fn whole(map: &Map<String, Value>, key: &str, range: (u32, u32), into: &mut u32)
         let takes = format!("a whole number from {} to {}", range.0, range.1);
         let bounds = (i64::from(range.0), i64::from(range.1));
         *into = OPTIONS.whole(value, key, bounds, &takes)? as u32;
-    }
-    Ok(())
-}
-
-/// A number setting within its range.
-fn number(map: &Map<String, Value>, key: &str, range: (f64, f64), into: &mut f64) -> Result<()> {
-    if let Some(value) = present(map.get(key)) {
-        let takes = format!("a number from {} to {}", range.0, range.1);
-        *into = OPTIONS.bounded(value, key, range, &takes)?;
     }
     Ok(())
 }

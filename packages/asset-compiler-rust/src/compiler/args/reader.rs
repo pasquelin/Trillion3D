@@ -64,3 +64,17 @@ impl<'a> Reader<'a> {
             .transpose()
     }
 }
+
+/// The number setting `key` of `map` within `range`, left as it is where the map holds none.
+pub(crate) fn number(
+    map: &Map<String, Value>,
+    key: &str,
+    range: (f64, f64),
+    into: &mut f64,
+) -> Result<()> {
+    if let Some(value) = present(map.get(key)) {
+        let takes = format!("a number from {} to {}", range.0, range.1);
+        *into = OPTIONS.bounded(value, key, range, &takes)?;
+    }
+    Ok(())
+}
