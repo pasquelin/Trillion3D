@@ -95,10 +95,14 @@ function valueKey(value: unknown, pictures = true, values = true): string {
 
 /** The material's parameters as one string, by name; `values` false leaves the value fields out,
  *  which is what two materials must share for one to be repainted into the other's entry;
- *  `pictures` false leaves out what its textures' pictures are at. */
+ *  `pictures` false leaves out what its textures' pictures are at. Its name draws nothing and is
+ *  left out: an instance that writes nothing over its parent but a name is its parent's entry. */
 export function materialKey(material: Material, values = true, pictures = true) {
   const fields = Object.keys(material)
-    .filter((name) => !MATERIAL_BOOKKEEPING.has(name) && (values || !isValue(material, name)))
+    .filter(
+      (name) =>
+        !MATERIAL_BOOKKEEPING.has(name) && name !== 'name' && (values || !isValue(material, name)),
+    )
     .sort()
     .map((name) => `${name}=${valueKey(material[name], pictures, values)}`)
   return fields.join(';')

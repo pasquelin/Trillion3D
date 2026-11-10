@@ -34,7 +34,11 @@ test('an instance reads every field of its parent, and its parent’s values whe
   assert.equal(instance.roughness, 0.9, 'a field written to the parent is the instance’s')
   instance.graph!.unset('tint')
   assert.deepEqual(instance.graph!.values.get('tint'), [0, 1, 0, 1], 'the parent’s again')
-  assert.deepEqual(Object.keys(instance), Object.keys(parent), 'the parent’s fields')
+  assert.deepEqual(
+    Object.keys(instance),
+    [...Object.keys(parent), 'name'],
+    'the parent’s fields, and its own name',
+  )
 })
 
 test('an instance’s program is its parent’s: a node written to the parent is the instance’s, one written to it refused', () => {
@@ -94,4 +98,22 @@ test('an instance follows the graph its parent takes, its values kept; an instan
   instance.graph!.set('strength', 8)
   assert.equal(grand.graph!.values.get('strength'), 8)
   assert.throws(() => material.instance(material.meshBasic(), { a: 1 }), /it wears none/)
+})
+
+test('an instance has a name of its own, its parent’s with `_Inst` by default, written with nothing drawn again', () => {
+  const parent = parentMaterial()
+  assert.equal(material.instance(parent).name, 'meshStandard_Inst', 'an unnamed parent’s kind')
+  parent.name = 'Gold'
+  const instance = material.instance(parent)
+  assert.equal(instance.name, 'Gold_Inst')
+  let heard = 0
+  instance._listeners.subscribe(() => heard++)
+  const version = instance.version
+  instance.name = 'gold'
+  assert.deepEqual([instance.name, parent.name], ['gold', 'Gold'], 'the parent keeps its own')
+  assert.deepEqual([instance.version, heard], [version, 0], 'nothing drawn changed')
+  assert.equal(material.instance(instance).name, 'gold_Inst', 'an instance’s instance')
+  assert.equal(instance.clone().name, 'gold', 'its copy holds its name')
+  parent.name = 'Silver'
+  assert.equal(instance.name, 'gold', 'a parent renamed renames none of its instances')
 })
