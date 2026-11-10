@@ -6,6 +6,7 @@
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { RETRY_AFTER_CAP_MS } from './retryCap.ts'
 import { waited } from '../../../../sdk-core/src/runtime/sharedRead.ts'
+import { watchActivity } from './activityWatch.ts'
 /** Whether a failure of HTTP `status` a second request may not meet: the network (`null`), a
  *  timeout (408), a rate limit (429) or a server error (5xx). Any other 4xx would meet it again. */
 const retriable = (status: number | null) =>
@@ -50,10 +51,12 @@ export const HTTP_ATTEMPTS = 2
  * Reads `url`, asking once more (`attempts`, the most requests it makes) when the first request
  * fails in a way that may pass (`retriable`), after the wait its `Retry-After` asks, capped
  * (`RETRY_AFTER_CAP_MS`); a refusal another request would meet again — a 404, a 403 — is not
- * asked twice. What still fails is refused by an `EngineError` naming the address. An aborted
- * `signal` rejects with its reason and asks nothing more; `request` goes with every request: its
- * `headers` (a texture tile's `Range`), its `priority` (a file no image waits for, `low`). The SDK
- * guide states this policy (docs/SDK.md).
+ * asked twice. A request that brings nothing for `HTTP_ACTIVITY_TIMEOUT_MS` — no answer, then no
+ * byte of its body — is given up as the network fails (`watchActivity`). What still fails is
+ * refused by an `EngineError` naming the address. An aborted `signal` rejects with its reason and
+ * asks nothing more; `request` goes with every request: its `headers` (a texture tile's `Range`),
+ * its `priority` (a file no image waits for, `low`). The SDK guide states this policy
+ * (docs/sdk/create-a-world.md, « Files over HTTP »).
  */
 export async function checked(
   url: string,
@@ -61,18 +64,21 @@ export async function checked(
   attempts = HTTP_ATTEMPTS,
   request: Pick<RequestInit, 'headers' | 'priority'> = {},
 ) {
-  let response: Response | undefined, cause: unknown
-  for (let attempt = 1; attempt <= attempts; attempt++) {
+  let response: Response | undefined, cause: unknown, watch: ReturnType<typeof watchActivity>
+  for (let attempt = 1; ; attempt++) {
     signal?.throwIfAborted()
+    watch = watchActivity(signal)
     try {
-      response = await fetch(url, { ...request, signal })
+      response = await fetch(url, { ...request, signal: watch.signal })
     } catch (error) {
+      watch.end()
       signal?.throwIfAborted()
       ;[response, cause] = [undefined, error]
     }
-    if (response && !retriable(response.status)) break
-    if (attempt === attempts || !response) continue
+    if ((response && !retriable(response.status)) || attempt === attempts) break
+    if (!response) continue
     letGo(response)
+    watch.end()
     const wait = retryAfter(response)
     if (wait) await pause(wait, signal)
   }
@@ -87,8 +93,9 @@ export async function checked(
         contentType: null,
       },
     )
-  if (response.ok) return response
+  if (response.ok) return watch.body(response)
   letGo(response)
+  watch.end()
   const contentType = response.headers.get('content-type'),
     wait = retryAfter(response)
   // The wait the server asked, capped, for a caller that retries on its own terms (`ONE_REQUEST`).

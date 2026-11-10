@@ -7,6 +7,8 @@ import { createPageCache } from '../geometry/streaming/pageCache.ts'
 import * as G from '../scene/host/graph/graph.fixture.ts'
 import { createExplorerLifecycle } from './lifecycle.ts'
 import { createPageBarrier } from './pageBarrier.ts'
+import { activityWaits, silentFetch } from '../geometry/cluster/activityWatch.fixture.ts'
+import type { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 
 type Session = Parameters<typeof createExplorerLifecycle>[0]
 type Inputs = Parameters<typeof createExplorerLifecycle>[1]
@@ -176,6 +178,27 @@ test('awaitPages counts a held page once when a backend reads it again after the
   })
   assert.deepEqual(heard.at(-1), [1, 1])
   streamer.dispose()
+})
+
+// A page that cannot arrive: its server answers nothing — a cache cut short behind a server that
+// keeps the request open. Each request is given up after the loader's wait, the streamer asks it
+// again its tries over, and the wait ends refused, the page named.
+test('awaitPages ends refused, the page named, when its server never answers', async (t) => {
+  const { lifecycle, streamer } = await lackingPages(['b.bin'])
+  t.after(() => streamer.dispose())
+  const time = activityWaits(t)
+  t.mock.method(globalThis, 'fetch', silentFetch)
+  let error: unknown
+  const waited = lifecycle.awaitPages({ image: false }).catch((failed) => (error = failed))
+  for (let request = 0; request < 4 && !error; request++) {
+    await new Promise((wake) => setImmediate(wake))
+    await time.elapse()
+  }
+  await waited
+  const { code, message, details } = error as EngineError
+  assert.equal(code, 'PAGE_STREAM_FAILED')
+  assert.deepEqual(details, { key: 'b.bin', attempts: 4 }, 'its first try and its three again')
+  assert.match(message, /b\.bin after 4 attempts: .*TimeoutError: No byte came for 30 s/)
 })
 
 test('a disposed session stops its page reads with a reason, never "aborted without reason"', () => {

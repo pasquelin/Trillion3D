@@ -99,7 +99,9 @@ wait goes on with the reopened one. It answers while the world moves, as at rest
 images of the pose no frame steps nor draws the world — no clip, ragdoll or particle moves, the last
 image stays on screen —, as Unreal's flushes tick nothing, and the world moves on right after; it
 waits for the shadow maps to be drawn, not for a moving caster to stop redrawing them (a capture
-waits for that).
+waits for that). A page it reads that cannot arrive rejects it with `PAGE_STREAM_FAILED` once the
+page's tries are through (see « Files over HTTP »): `details.key` the page, `details.attempts`,
+`details.model` the manifest of the model whose folder holds it, also at the head of the message.
 
 **Vertices.** `scene.load` reads no vertex buffer (`source.bin`); it is read once, on first need.
 Until `geometry.loadVertices()` resolves, `array`, `getX` and every synchronous vertex read of a
@@ -122,13 +124,16 @@ asked again once after its `Retry-After` wait (ten seconds at most), or by the r
 (a physics tile's next update). The page streamer and HTTP page source ask a page again
 `streamingNumRetries` times (3 by default, negative: without end), at once, with no wait but the
 server's `Retry-After`; a page past its last try fails for good, its object invalid. Baked texture
-levels follow the same count, asked again by each frame that wants them. What still fails is
-`RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for the network). `lights.json` and
-`physics.json` are absent, not failed, on a 404 or a hiding store's 403. An unreadable
-`kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise (`blueNoise.bin`,
-3 MB) is asked at a low priority when a lit session opens, and no image waits for it: until it
-lands the images read a white noise of the same size, and the light's histories (surface cache,
-screen probes, temporal antialiasing) begin once it is in. Unreadable, the white noise stays.
+levels follow the same count, asked again by each frame that wants them. A request that brings
+nothing for 30 s — no answer, then no byte of its body; Unreal's `HttpConnectionTimeout` and
+`HttpActivityTimeout` — fails as the network does (`TimeoutError`); a slow body that keeps coming is
+never cut. What still fails is `RESOURCE_HTTP_ERROR` (`details.url`, `details.status`, `null` for
+the network). `lights.json` and `physics.json` are absent, not failed, on a 404 or a hiding store's
+403. An unreadable `kernels.wasm` leaves the batch kernels to their JavaScript twins. The blue noise
+(`blueNoise.bin`, 3 MB) is asked at a low priority when a lit session opens, and no image waits
+for it: until it lands the images read a white noise of the same size, and the light's histories
+(surface cache, screen probes, temporal antialiasing) begin once it is in. Unreadable, the white
+noise stays.
 
 Optional families ([README](../../README.md#public-sdk)), the world stream and each renderer are
 chunks imported on first use, a failed import tried once more at once; what still fails is
