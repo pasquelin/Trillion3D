@@ -10,7 +10,8 @@
  * The model's load reads the partition's root with its tables and says what it can of its cell at
  * no cost (`modelLoad.ts`, `cellOfPartition`): its one index page, or why it streams. The page and the cell file are
  * read at the first `object.instances` of the model alone (`readCell`), once a record, by the
- * copies' family (`modelCopiesCode.ts`): a model never copied asks nothing more of the network.
+ * copies' family (`modelCopiesCode.ts`): a model never copied asks nothing more of the network. A
+ * read that failed is forgotten: the next copies ask it again (`retryCell`).
  */
 import { entryOf } from '../../../../../math/src/sequence/counts.ts'
 import type { CellRows } from '../../../geometry/partition/cellDecode.ts'
@@ -25,8 +26,11 @@ export type ModelCell =
   | { readonly streams: string }
   | { readonly unread: string }
 
-/** Each record's read of its one cell (`readCell`). */
+/** Each record's read of its one cell while it runs (`readCell`). */
 const reads = new WeakMap<ModelRecord, Promise<void>>()
+/** The index page of each record whose one cell did not read: the next copies read it again
+ *  (`retryCell`). */
+const failed = new WeakMap<ModelRecord, Extract<ModelCell, { page: unknown }>['page']>()
 
 /** `record`'s one cell read, once a record: the copies' family fetched, then its index page and
  *  its cell file, after which the record holds the cell's nodes, or why it streams by cells or did
@@ -42,13 +46,29 @@ export function readCell(record: ModelRecord): Promise<void> | undefined {
       .then((code) => code.readModelCell(cell.page))
       .then(
         (read) => void (record.cell = read),
-        (error: unknown) => void (record.cell = { unread: String(error) }),
-      ),
+        (error: unknown) => {
+          record.cell = { unread: String(error) }
+          failed.set(record, cell.page)
+        },
+      )
+      // Done, read or not: a cell that did not read is read anew by the next copies (`retryCell`).
+      .finally(() => reads.delete(record)),
   )
 }
 
 /** Whether `record`'s one cell is still to read. */
 export const cellToRead = ({ cell }: ModelRecord) => !!cell && 'page' in cell
+
+/** `record`'s one cell, which did not read, to read again for the copies asking it now — the
+ *  reference queues a load that failed again at its next request
+ *  (`FStreamableManager::StreamInternal`) —; the copies that waited on the read that failed were
+ *  told why (`copiesRefused`). */
+export function retryCell(record: ModelRecord) {
+  const page = failed.get(record)
+  if (!page) return
+  failed.delete(record)
+  record.cell = { page }
+}
 
 /** What a model that streams by cells is copied by instead. */
 const STREAMED =
