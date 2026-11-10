@@ -2,10 +2,10 @@ import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../selection/types.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
 import type { GroupClosure } from '../cut/groupClosure.ts'
-import { createSparseInts } from '../cut/sparseInts.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { hasPage } from '../rows/page/pageSlots.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
+import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
 import { REQUEST_PRIORITY_MAX } from '../dag/request/request.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { PageUnits } from './pageUnits.ts'
@@ -30,29 +30,55 @@ type Prefetch = {
 /** What a request table reads of the catalogue's streaming pages. */
 type Streaming = {
   keyOf: (rec: PageRec) => number
-  /** The streaming pages of the catalogue: the one of a key, the keys and the records of one
-   *  (`./pageUnits.ts`). */
-  units: Pick<PageUnits, 'of' | 'keys' | 'records'>
+  /** The streaming pages of the catalogue: the one of a key, the keys and the records of one, how
+   *  many (`./pageUnits.ts`). */
+  units: Pick<PageUnits, 'of' | 'keys' | 'records' | 'count'>
   /** The streaming pages a streaming page depends on (`./queueHold.ts`, `createUnitParents`). */
   parents: (unit: number) => readonly number[]
   /** True for a key of the root cover. */
   covers: (key: number) => boolean
 }
 
+/** The last epoch an update takes before the stamps start again: the one above it, a lift's, still
+ *  fits a u32. */
+const EPOCH_MAX = 0xfffffffc
+
 /** The streaming pages requested in one update: each once, in the order first requested
- *  (`keys`, the first `count`), and beside each the record it was first requested by. */
+ *  (`keys`, the first `count`), and beside each the record it was first requested by. Its priority
+ *  and stamp are dense by streaming page — 8 bytes each of the catalogue, never of its placements —,
+ *  and a page's priority is read only while its stamp names this update: a new update forgets the
+ *  last by a count, no table cleared nor hashed. */
 type RequestRecords = {
-  /** Each requested streaming page's priority, a u32 held in an int's bits. */
-  priority: ReturnType<typeof createSparseInts>
-  /** The streaming pages a lift is in, so a hop back onto one ends it. */
-  lifting: ReturnType<typeof createSparseInts>
+  /** Each streaming page's priority, a u32: this update's where `stamp` names it. */
+  priority: Uint32Array
+  /** The update each streaming page was last requested in: its `epoch` — even —, or one above it
+   *  while a lift holds the page, so a hop back onto it ends the lift. */
+  stamp: Uint32Array
+  epoch: number
   keys: Int32Array
   count: number
   records: PageRec[]
 }
 
+/** `unit`'s priority this update, 0 for one it does not request. */
+const priorityIn = (t: RequestRecords, unit: number) =>
+  t.stamp[unit] >>> 1 === t.epoch >>> 1 ? t.priority[unit] : 0
+
+/** The dense arrays grown to `units` streaming pages: a source added to the session numbers its own
+ *  behind those held (`./pageUnits.ts`). Grown to the count, never doubled. */
+function holdUnits(t: RequestRecords, units: number) {
+  const priority = new Uint32Array(units),
+    stamp = new Uint32Array(units)
+  priority.set(t.priority)
+  stamp.set(t.stamp)
+  t.priority = priority
+  t.stamp = stamp
+}
+
 /** Streaming page `unit`, first requested by `rec`, joins the table. */
-function addUnit(t: RequestRecords, unit: number, rec: PageRec) {
+function addUnit(t: RequestRecords, s: Streaming, unit: number, rec: PageRec) {
+  if (unit >= t.stamp.length) holdUnits(t, Math.max(unit + 1, s.units.count))
+  t.stamp[unit] = t.epoch
   t.keys = resized(t.keys, t.count + 1)
   t.records[t.count] = rec
   t.keys[t.count++] = unit
@@ -66,48 +92,54 @@ function noteRecord(t: RequestRecords, s: Streaming, rec: PageRec, asked: number
   const key = s.keyOf(rec)
   if (s.covers(key)) return
   const unit = s.units.of(key),
-    held = t.priority.get(unit) >>> 0
-  if (held === 0) addUnit(t, unit, rec)
-  if (asked > held) t.priority.set(unit, asked | 0)
+    held = priorityIn(t, unit)
+  if (held === 0) addUnit(t, s, unit, rec)
+  if (asked > held) t.priority[unit] = asked
 }
 
 /** The streaming pages `unit`, requested at `asked`, depends on, each raised to one above it, and
  *  theirs in turn, while a priority rises. The root cover is no request, and a hop back onto a
  *  streaming page the lift is in leaves it be. */
 function liftUnit(t: RequestRecords, s: Streaming, unit: number, asked: number) {
-  const above = asked + 1
+  const above = asked + 1,
+    lifting = t.epoch + 1
   if (above > PRIORITY_MAX) return
-  t.lifting.set(unit, 1)
+  t.stamp[unit] = lifting
   for (const parent of s.parents(unit)) {
-    const held = t.priority.get(parent) >>> 0
-    if (above <= held || t.lifting.has(parent) || s.covers(s.units.keys(parent)[0])) continue
+    const held = priorityIn(t, parent)
+    if (above <= held || t.stamp[parent] === lifting || s.covers(s.units.keys(parent)[0])) continue
     if (held === 0) {
       const rec = s.units.records(parent).find(hasPage)
       if (!rec) continue
-      addUnit(t, parent, rec)
+      addUnit(t, s, parent, rec)
     }
-    t.priority.set(parent, above | 0)
+    t.priority[parent] = above
     liftUnit(t, s, parent, above)
   }
-  t.lifting.set(unit, 0)
+  t.stamp[unit] = t.epoch
 }
 
 /** The table of one update's requests: `note` raises a page to the priority asked, `liftRequested`
  *  raises what every page asked depends on, a hop a streaming page. */
 function createRequestTable(s: Streaming) {
   const t: RequestRecords = {
-    priority: createSparseInts(),
-    lifting: createSparseInts(),
+    priority: new Uint32Array(0),
+    stamp: new Uint32Array(0),
+    epoch: 2,
     keys: new Int32Array(64),
     count: 0,
     records: [],
   }
   const note = (rec: PageRec, asked: number) => noteRecord(t, s, rec, asked)
   return joined({
-    /** A new update: nothing requested. */
+    /** A new update: nothing requested — the stamps of the last name another epoch. Wrapped, every
+     *  stamp is cleared once. */
     clear() {
-      t.priority.clear()
       t.count = t.records.length = 0
+      t.epoch += 2
+      if (t.epoch <= EPOCH_MAX) return
+      t.stamp.fill(0)
+      t.epoch = 2
     },
     note,
     /** `note` as the group closure visits a record (`closeOver`). */
@@ -116,8 +148,7 @@ function createRequestTable(s: Streaming) {
      *  stands. Those a lift adds are lifted by it, in turn: only the ones asked so far are walked. */
     liftRequested() {
       const requested = t.count
-      for (let at = 0; at < requested; at++)
-        liftUnit(t, s, t.keys[at], t.priority.get(t.keys[at]) >>> 0)
+      for (let at = 0; at < requested; at++) liftUnit(t, s, t.keys[at], t.priority[t.keys[at]])
     },
     get keys() {
       return t.keys
@@ -126,10 +157,10 @@ function createRequestTable(s: Streaming) {
     get count() {
       return t.count
     },
-    requested: (unit: number) => t.priority.get(unit) !== 0,
-    priorityOf: (unit: number) => t.priority.get(unit) >>> 0,
+    requested: (unit: number) => priorityIn(t, unit) !== 0,
+    priorityOf: (unit: number) => priorityIn(t, unit),
     get byteLength() {
-      return t.priority.byteLength + t.keys.byteLength + t.records.length * 8
+      return byteLengths(t.priority, t.stamp, t.keys) + t.records.length * 8
     },
   })
 }
@@ -214,8 +245,9 @@ function takeRequests(
  * `keys` lists the streaming pages once each, the views' requests first, in their readbacks'
  * order, then the prefetches', then what they depend on, in the walks' order: the order the
  * streaming moves them to the end of its use order (`./streamedPages.ts`). Their count is the
- * update's unique requests, what the pool's pressure reads (`./poolPressure.ts`). The tables follow
- * the requests, never the catalogue.
+ * update's unique requests, what the pool's pressure reads (`./poolPressure.ts`). The priorities
+ * are dense by streaming page, 8 bytes each of the catalogue's — never of its placements —, so no
+ * request is hashed; the lists follow the requests.
  */
 export function createPageRequests(
   options: Streaming & {
@@ -260,7 +292,8 @@ export function createPageRequests(
     requested: table.requested,
     /** `unit`'s priority this update, 0 for one it does not request. */
     priorityOf: table.priorityOf,
-    /** Bytes of its tables, bounded by the requests and the prefetches asking. */
+    /** Bytes of its tables: 8 a streaming page, then bounded by the requests and the prefetches
+     *  asking. */
     get byteLength() {
       let asking = 0
       for (const ask of prefetches) asking += ask.pages.length * 8 + ask.ranks.byteLength

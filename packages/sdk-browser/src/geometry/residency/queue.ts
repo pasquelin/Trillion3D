@@ -110,8 +110,8 @@ function update(s: QueueState, readbacks: ViewReadbacks) {
     const { requests } = s,
       { streamed } = o.sets
     requests.take(cuts)
-    for (let at = 0; at < requests.count; at++)
-      if (streamed.has(requests.keys[at])) streamed.touch(requests.keys[at])
+    const { keys, count } = requests
+    for (let at = 0; at < count; at++) if (streamed.has(keys[at])) streamed.touch(keys[at])
     const slots = o.streamingSlots()
     s.pressure.update(slots ? (requests.count / slots) * 100 : 0, s.limits)
   }
