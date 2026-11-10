@@ -74,10 +74,13 @@ export const gridBytesPerTexel = (sequence: FrameSequence, { guide }: AnalysisFo
   FLICKER_SLOTS * texelBytesOf(FLICKER_FORMAT) +
   slotsOf(sequence) * texelBytesOf(guide)
 
-/** The grid of `step` render texels a side over `width × height` render texels: those over the
- *  step, rounded up. */
+/** The grid texels of `step` render texels a side along a side of `side` render texels: those over
+ *  the step, rounded up — what a frame reads without making a pair (`gridSizeOf`). */
+export const gridSideOf = (side: number, step: AnalysisStep) => ceilDiv(side, step)
+
+/** The grid of `step` render texels a side over `width × height` render texels (`gridSideOf`). */
 export const gridSizeOf = (width: number, height: number, step: AnalysisStep) =>
-  [ceilDiv(width, step), ceilDiv(height, step)] as const
+  [gridSideOf(width, step), gridSideOf(height, step)] as const
 
 /** The bytes of the analysis's targets at the render size `width × height` for a history of `shape`
  *  on a grid of `step`, `extraOccluderSlices` occluder words a texel beyond the first (an
