@@ -136,6 +136,7 @@ const bloom = (open: typeof openWorld) =>
   (async () => {
     const lit = await open({ factor: 4 }, emitter)
     const one = await shown(lit)
+    const heldExposure = lit.frames.at(-1)!.exposure
     const reference = await image(lit)
     const centre = [W / 2, H / 2]
     const ring = box(0, 0, W, H).filter((p) => {
@@ -143,6 +144,15 @@ const bloom = (open: typeof openWorld) =>
       return d > 5 && d < 9
     })
     const far = box(0, 0, 10, 10)
+    // Where the far wall's gap arises: the exposure read back before the capture and at its last
+    // sample; the same wall with the bloom off, and drawn flat (an exposure of one, no curve).
+    const farGap = async (look: (world: ProofWorld['world']) => void) => {
+      const other = await open({ factor: 4 }, emitter)
+      look(other.world)
+      other.held = await held(other.world)
+      const [plain, truth] = [await shown(other), await image(other)]
+      return mean(far.map((p) => luma(truth, p) - luma(plain, p)))
+    }
     return {
       held: lit.held,
       ring: mean(ring.map((p) => luma(reference, p))),
@@ -150,6 +160,11 @@ const bloom = (open: typeof openWorld) =>
       farApart: largest(reference, one, far),
       farMeanApart: mean(far.map((p) => luma(reference, p) - luma(one, p))),
       ringOne: mean(ring.map((p) => luma(one, p))),
+      stages: {
+        exposure: [heldExposure, lit.frames.at(-1)!.exposure],
+        bloomOff: await farGap((world) => void (world.bloom = { bloomQuality: 'off' })),
+        flat: await farGap(flat),
+      },
     }
   })()
 
