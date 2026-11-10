@@ -57,7 +57,7 @@ function cubeOf(
   fit: NonNullable<ReturnType<typeof cubemapPairFit>>,
 ) {
   let cube = held
-  if (!(held && held.data.texels === data?.texels && held.fit.cube === fit.cube)) {
+  if (!(held && held.data === data && held.fit.cube === fit.cube)) {
     if (held) retire(device, held.texture)
     cube = data && { data, ...openSkyCubemap(device, data, fit) }
   }
@@ -100,8 +100,8 @@ export function followSkyCubemaps(
   held.measuring = followMeasured(device, held, held.measuring, wanted)
   if (wanted.length > 0) prepareCubeHalf(device)
   // A cube not held yet keeps its float cube on the GPU until it is converted from it.
-  const unconverted = ({ texels }: SkyLightCubemap) =>
-    ![held.source, held.destination].some((cube) => cube?.data.texels === texels)
+  const unconverted = (cube: SkyLightCubemap) =>
+    held.source?.data !== cube && held.destination?.data !== cube
   const fit = cubemapPairFit(device, held, unconverted, source, destinationData)
   if (!fit) {
     held.pending = true

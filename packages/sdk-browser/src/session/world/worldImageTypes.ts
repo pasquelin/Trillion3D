@@ -270,7 +270,7 @@ export interface WorldImageSettings {
    *  16 to 1024), given at creation (`WorldOptions.ambientCubemap`) or since, `null` for none; with none, nothing is drawn. Written,
    *  the settings named apply from the next frame — one `null` gives it back to its default, one left out stays —; a cube named
    *  replaces the one held in the running world, its mip chain filtered over the next images, and every session opened later takes
-   *  it; `null` takes the light away. A cube that is not one, or a setting it does not take, is refused, nothing changed. */
+   *  it — the one held named again, its texels written in place, is checked and filtered again —; `null` takes the light away. A cube that is not one, or a setting it does not take, is refused, nothing changed. */
   get ambientCubemap(): FamilyValues<'ambientCubemap'> & {
     readonly ambientCubemap: NonNullable<AmbientCubemapOptions['ambientCubemap']> | null
   }

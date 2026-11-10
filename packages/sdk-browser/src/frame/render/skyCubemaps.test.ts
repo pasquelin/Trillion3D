@@ -15,7 +15,10 @@ import {
   resolveSkyLight,
   type SkyLightPart,
 } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import type { SkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
+import {
+  renewSkyLightCubemap,
+  type SkyLightCubemap,
+} from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
 import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
@@ -34,13 +37,13 @@ import { followSkyCubemaps, releaseSkyCubemaps, type SkyCubemaps } from './skyCu
 const LIGHT = { realTimeCapture: false, sourceType: 'specifiedCubemap' }
 
 /** The sky light of a specified cubemap of `size` texels a side filled with `fill` (a function of
- *  the channel's rank), blending to `destination` at 0.5 when it is given. */
+ *  the channel's rank) — or holding `texels` —, blending to `destination` at 0.5 when it is given. */
 function skyLightOf(
   size: number,
   fill: (i: number) => number,
   destination?: { size: number; texels: Float32Array },
+  texels = new Float32Array(6 * size * size * 3).map((_, i) => fill(i)),
 ) {
-  const texels = new Float32Array(6 * size * size * 3).map((_, i) => fill(i))
   return resolveSky(
     mergeModuleParts(SKY_MODULE, [
       resolveModuleOption(SKY_MODULE, {
@@ -230,13 +233,39 @@ test('a picture given up before its peak is back destroys its measure at once', 
   )
   const measure = gpu.textures.find((texture) => texture.label === 'Trillion3D cube peak')!
   assert.ok(!gpu.destroyed.includes(measure), 'alive while its kernels compile')
-  followSkyCubemaps(
-    device,
-    held,
-    skyLightOf(1, () => 5),
-  )
+  const texels = new Float32Array(18).fill(5)
+  const given = () =>
+    followSkyCubemaps(
+      device,
+      held,
+      skyLightOf(1, () => 0, undefined, texels),
+    )
+  given()
   assert.ok(gpu.destroyed.includes(measure))
+  // Its texels given again before the peak is back: the old cube's measure goes as well.
+  const pending = gpu.textures.findLast((texture) => texture.label === 'Trillion3D cube peak')!
+  renewSkyLightCubemap({ texels })
+  given()
+  assert.ok(gpu.destroyed.includes(pending), 'given again, the old cube is given up')
   releaseSkyCubemaps(device, held)
+})
+
+test('a part written again over its texels keeps its cube; given again, written in place, they are measured and converted again', async () => {
+  const { gpu, device, follow, cubeTextures } = recordingDevice()
+  const texels = new Float32Array(18).fill(2)
+  const part = () => skyLightOf(1, () => 0, undefined, texels)
+  const held: SkyCubemaps = {}
+  const first = await follow(held, part())
+  const halves = () => gpu.dispatches.filter((d) => d.entryPoint === CUBE_HALF_ENTRY).length
+  followSkyCubemaps(device, held, part())
+  assert.deepEqual([cubeTextures().length, halves()], [1, 1], 'a blend’s write: the cube kept')
+  texels.fill(3)
+  renewSkyLightCubemap({ texels })
+  for (let image = 0; image < 10_000; image++) {
+    if (followSkyCubemaps(device, held, part()).cubemap !== first.cubemap) break
+    await new Promise((resolve) => setTimeout(resolve))
+  }
+  assert.deepEqual([cubeTextures().length, halves()], [2, 2], 'measured and converted again')
 })
 
 /** The inputs a capture is keyed by, of a light whose fields are `fields`. */
