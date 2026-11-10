@@ -8,9 +8,14 @@ import {
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes } from './objectTracker.ts'
 import {
+  holdBox,
+  keepReaching,
+  MAX_PARTIAL_REGIONS,
   pageSizeOf,
   placeAt,
+  placedAt,
   reachingRegions,
+  reaches,
   slabBound,
   wholeBound,
   type Placed,
@@ -29,11 +34,12 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  * shape among the changes (a finer mip it wanted, `noteRefined`). A clipmap is composited whole
  * when it has never been, when the settings or the scene changed under it, on request, and when
  * too many regions changed. Which clipmaps are looked at in a frame follows `updateFrequency`. With the static
- * meshes cached apart, the movable clipmap inherits the regions of the static one.
+ * meshes cached apart, the movable clipmap inherits the regions of the static one. A clipmap holds
+ * at most `MAX_PARTIAL_REGIONS` regions between its updates (`holdRegions`): a frame that moves a
+ * forest costs it a bounded walk, however many placements moved.
  */
 
-/** The regions a clipmap may name before it is composited whole, and the frames its phase counts. */
-const MAX_PARTIAL_REGIONS = 1024
+/** The frames a clipmap's phase counts. */
 const MAX_UPDATE_INDEX = 128
 
 /** Why a clipmap is composited whole, for the labels of its passes. */
@@ -183,11 +189,31 @@ function openPlans(
 }
 
 /** The regions named since the last frame join those `memory` holds, in the full cache alone where
- *  the static meshes are not kept apart. Most frames name none: no call, and no closure for each clipmap. */
-function holdRegions(memory: ClipmapMemory, modified: ModifiedBoxes, separately: boolean) {
+ *  the static meshes are not kept apart: at most `MAX_PARTIAL_REGIONS` in each, past which the
+ *  clipmap is composited whole anyway. A list that fills keeps only the regions within reach of
+ *  `last`, where the clipmap was last composited, whose contents it holds — another is out of reach
+ *  wherever it stands next, or in the slab its move uncovers, composited anyway (`slabBound`) — and
+ *  takes only such regions until the frame is over; what still does not fit grows its last region
+ *  (`holdBox`). */
+function holdRegions(
+  memory: ClipmapMemory,
+  modified: ModifiedBoxes,
+  separately: boolean,
+  last: Placed,
+) {
+  const box = [...last.min, ...last.max]
   for (let cache = 0; cache < modified.length; cache++) {
     const boxes = modified[cache]
-    if (boxes.length) appendAll(memory.modified[separately ? cache : CACHE_FULL], boxes)
+    const held = memory.modified[separately ? cache : CACHE_FULL]
+    let culled = false
+    for (let at = 0; at < boxes.length; at += 6) {
+      if (!culled && held.length >= MAX_PARTIAL_REGIONS * 6) {
+        keepReaching(held, box, last.influence)
+        culled = true
+      }
+      if (!culled || reaches(boxes, at, box, last.influence))
+        holdBox(held, MAX_PARTIAL_REGIONS, boxes, at)
+    }
   }
 }
 
@@ -203,7 +229,9 @@ function planClipmap(
   const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
   const first = separately ? CACHE_STATIC : CACHE_FULL
   const extent = clipmapExtent(settings, index)
-  holdRegions(memory, input.modified, separately)
+  // Most frames name none: no call, and no place made for each clipmap.
+  if (input.modified[0].length || input.modified[1].length)
+    holdRegions(memory, input.modified, separately, placedAt(settings, index, memory.lastOrigin))
   memory.forced =
     input.reallocated ||
     !state.initialized ||
