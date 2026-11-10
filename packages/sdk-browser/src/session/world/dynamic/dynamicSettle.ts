@@ -17,7 +17,8 @@
  * static way again once its edits stopped for a lag (`ALandscapeProxy::UpdateNaniteRepresentation`,
  * `landscape.Nanite.LiveRebuildOnModification`) and caches a primitive as static again once it
  * stopped invalidating (`r.Shadow.Virtual.Cache.FramesStaticThreshold`). A geometry declared dynamic
- * (`usage: 'dynamic'`) is never turned, and stays so.
+ * (`usage: 'dynamic'`) is never turned, and stays so — one declared while turned too (`step`). The
+ * turn is this world's: `usage` keeps what the page declared.
  *
  * The rest is the quiet window's timer's alone: no frame and no rewrite pays a thing for it. It reads
  * the geometry's resources where the world keeps them (`DynamicState.ways`), and asks no frame: its
@@ -65,13 +66,18 @@ export function settle(world: DynamicState, geometry: Geometry) {
 
 /**
  * The quiet window's timer fired at `t`: each geometry turned dynamic unchanged since a step a window
- * ago, waiting on nothing (`waitOf`), rests: it leaves the dynamic path — said static again, its next
- * change turning it dynamic at once — and the meshes drawing it are read again. One rewritten since
- * starts its window again; the timer waits again for each one that does not rest.
+ * ago, waiting on nothing (`waitOf`), rests: it leaves the dynamic path — its next change turning it
+ * dynamic at once — and the meshes drawing it are read again. One rewritten since starts its window
+ * again; the timer waits again for each one that does not rest. One the page declared dynamic since
+ * is dynamic as declared: it leaves the rest, and stays.
  */
 function step(rest: Rest, t: number) {
   const { parts: world, turned } = rest
   for (const [geometry, held] of turned) {
+    if (geometry.usage === 'dynamic') {
+      turned.delete(geometry)
+      continue
+    }
     if (geometry.version !== held.version) {
       held.version = geometry.version
       held.at = t
@@ -82,7 +88,6 @@ function step(rest: Rest, t: number) {
     else {
       turned.delete(geometry)
       world.dynamic.delete(geometry)
-      geometry.usage = 'static'
       // Changed on the frame before whatever the frame: its next rewrite turns it at once.
       world.changes.set(geometry, {
         version: geometry.version,
