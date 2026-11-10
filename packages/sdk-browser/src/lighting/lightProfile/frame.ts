@@ -12,7 +12,8 @@ import {
   type LightProfileRegistry,
 } from './profileSync.ts'
 
-/** What the frame keeps of the light profiles: the atlas, the profiles read, and the sync that follows the lights. */
+/** What the frame keeps of the light profiles: the atlas, the profiles read (the session's, `EngineContext.lightProfiles`), and the
+ *  sync that follows the lights. */
 export interface LightProfileFrame {
   readonly atlas: LightProfileAtlas
   readonly registry: LightProfileRegistry
@@ -29,7 +30,7 @@ const frameOf = (rt: Rt, device: GPUDevice) => {
   const held = rt.lights.lightProfile
   if (held) return held
   const atlas = createLightProfileAtlas(device)
-  const registry = createLightProfileRegistry()
+  const registry = (rt.context.lightProfiles ??= createLightProfileRegistry())
   return (rt.lights.lightProfile = {
     atlas,
     registry,
