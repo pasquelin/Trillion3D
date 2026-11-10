@@ -3,7 +3,7 @@ import { matrixAtRenderOrigin } from '../../../math/src/projection/renderOrigin.
 import { copyMatrix4, multiplyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { composeMatrix4 } from '../../../math/src/matrix/matrix4Compose.ts'
-import { rotateByQuaternion } from '../../../math/src/quaternion/quaternion.ts'
+import { conjugateQuaternion, rotateByQuaternion } from '../../../math/src/quaternion/quaternion.ts'
 import type { ParticleBlend, ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { ADD_ONE, KEEP } from '../blend/equations.ts'
 import { BLEND_EQUATIONS } from '../materials/surface/materialBlending.ts'
@@ -55,6 +55,13 @@ export const drawStruct = (clipped: boolean) =>
 const PLANE_AT = DRAW.words
 /** The words of a pool's draw, the clip plane's four included. */
 export const DRAW_FLOATS = PLANE_AT + 4
+/** Bytes a pool's draw words take, a dynamic offset's 256 apart. */
+const DRAW_STRIDE = Math.ceil((DRAW_FLOATS * 4) / 256) * 256
+/** The dynamic offsets of a pool's two draws of an image, each into its own words: the image's,
+ *  then the alpha holdout's (`gpu/webgpuParticleDraw.ts`). */
+export const DRAW_SLOTS = [[0], [DRAW_STRIDE]] as const
+/** Bytes of a pool's draw words, both slots. */
+export const DRAW_BYTES = DRAW_STRIDE * DRAW_SLOTS.length
 
 /** Each blend's factors on the translucency target, one table for both draws, the layers' own
  *  (`../materials/surface/materialBlending.ts`): smoke, its colour premultiplied by its coverage,
@@ -75,6 +82,16 @@ const [clip, unclip, frame, view] = [0, 0, 0, 0].map(() => new Float64Array(16))
 const looking = new Float64Array(3),
   turned = new Float64Array(3),
   back = new Float64Array(4)
+
+/** `(x, y, z)` turned back by the unit quaternion `q`, its inverse turn, into `out`: a world vector
+ *  in a local-space pool's frame. */
+export const turnedBack = (
+  out: Float64Array,
+  q: ArrayLike<number>,
+  x: number,
+  y: number,
+  z: number,
+) => rotateByQuaternion(out, conjugateQuaternion(back, q), x, y, z)
 /** The view's right, up and forward axes in the world, the last `writeViewAxes` wrote. */
 const axes = new Float64Array(9)
 const AXIS_WORDS = [DRAW.at.right, DRAW.at.up, DRAW.at.forward]
@@ -92,10 +109,8 @@ export function writeViewAxes(out: Float32Array, world: Vec) {
 
 /** Writes the view's axes turned into a local-space pool's frame, by the inverse of its turn. */
 function writeTurnedAxes(out: Float32Array, q: Float64Array) {
-  back.set(q)
-  for (let c = 0; c < 3; c++) back[c] = -q[c]
   for (let a = 0; a < 3; a++) {
-    rotateByQuaternion(turned, back, axes[a * 3], axes[a * 3 + 1], axes[a * 3 + 2])
+    turnedBack(turned, q, axes[a * 3], axes[a * 3 + 1], axes[a * 3 + 2])
     out.set(turned, AXIS_WORDS[a])
   }
 }
@@ -129,6 +144,8 @@ function writeFrameWords(out: Float32Array, pool: ParticlePool, born: number) {
 /** The last `viewProj` inverted, and its inverse: the image's, every pool of it reading it. */
 const inverted = new Float64Array(16).fill(Number.NaN),
   inverse = new Float64Array(16)
+/** The two matrices `poolClip` writes, one object for every call. */
+const sight = { clip, unclip } as const
 
 /** The inverse of `viewProj`, in double precision, made again only for another matrix. */
 function inverseOf(viewProj: Vec) {
@@ -146,7 +163,7 @@ export function poolClip(pool: ParticlePool, viewProj: Vec) {
     composeMatrix4(frame, pool.origin, pool.orientation, UNIT)
     multiplyMatrix4(clip, copyMatrix4(view, viewProj), frame)
     invertMatrix4(unclip, clip)
-    return { clip, unclip } as const
+    return sight
   }
   // `viewProj · T(o)` and its inverse `T(−o) · viewProj⁻¹`: the inverse taken once an image, each
   // pool's its rows moved by its anchor times the last.
@@ -157,7 +174,7 @@ export function poolClip(pool: ParticlePool, viewProj: Vec) {
     for (let r = 0; r < 3; r++) unclip[c + r] = back[c + r] - o[r] * back[c + 3]
     unclip[c + 3] = back[c + 3]
   }
-  return { clip, unclip } as const
+  return sight
 }
 
 /** Writes `pool`'s draw words into `out` from the image's world `viewProj` and the view's clip
@@ -186,10 +203,9 @@ export function writeDrawWords(
   out[DRAW.at.stretch] = pool.spawn.stretch ?? 0
   writeFrameWords(out, pool, born)
   // The plane in the pool's frame: its normal turned back, its offset moved to the frame's origin.
-  back.set(pool.orientation)
-  for (let c = 0; c < 3; c++) back[c] = local ? -back[c] : 0
-  if (!local) back[3] = 1
-  rotateByQuaternion(turned, back, plane[0], plane[1], plane[2])
-  out.set(turned, PLANE_AT)
+  if (local) {
+    turnedBack(turned, pool.orientation, plane[0], plane[1], plane[2])
+    out.set(turned, PLANE_AT)
+  } else for (let c = 0; c < 3; c++) out[PLANE_AT + c] = plane[c]
   out[PLANE_AT + 3] = plane[3] + plane[0] * o[0] + plane[1] * o[1] + plane[2] * o[2]
 }

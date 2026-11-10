@@ -1,5 +1,5 @@
 import { PARTICLE_BLENDS, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import { DRAW, DRAW_FLOATS, writeDrawWords, writeViewAxes } from '../drawWords.ts'
+import { DRAW, DRAW_FLOATS, DRAW_SLOTS, writeDrawWords, writeViewAxes } from '../drawWords.ts'
 import { drawOrder } from '../drawOrder.ts'
 import type { DisplayFilter } from '../../blend/display/displayFilter.ts'
 import type { DrawModules } from './moduleSet.ts'
@@ -12,6 +12,7 @@ import {
   computeBufferEntry,
   computeSamplerEntry,
   computeTextureEntry,
+  computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 import { createParticlePictures, type ParticlePictures, type PictureHold } from './pictures.ts'
 import { filterPrograms } from '../../post/filters/filterPrograms.ts'
@@ -41,14 +42,15 @@ export type DrawState = PictureHold & {
   vertices: number
 }
 
-/** The draw's group layout: its words, the pool's state, the opaque depth, the curves' table, a
- *  flipbook's picture and its sampler, a sorted pool's list, and a mesh's corners. */
+/** The draw's group layout: its words — the slot of the image's draw at a dynamic offset
+ *  (`DRAW_SLOTS`) —, the pool's state, the opaque depth, the curves' table, a flipbook's picture and
+ *  its sampler, a sorted pool's list, and a mesh's corners. */
 const drawLayout = (device: GPUDevice) => {
   const { VERTEX, FRAGMENT } = GPUShaderStage
   return device.createBindGroupLayout({
     label: PARTICLE_DRAW_PASS,
     entries: [
-      computeBufferEntry(0, 'uniform', VERTEX | FRAGMENT),
+      computeUniformEntry(0, { hasDynamicOffset: true }, VERTEX | FRAGMENT),
       computeBufferEntry(1, 'read-only-storage', VERTEX),
       computeTextureEntry(2, 'depth', '2d', FRAGMENT),
       computeBufferEntry(3, 'read-only-storage', VERTEX),
@@ -90,10 +92,10 @@ function beginDraw(
 function drawGroup(scope: DrawScope, kept: DrawState, depth: GPUTextureView) {
   if (kept.depth !== depth) {
     const { device, layout, empty } = scope
-    const buffers = [kept.draw, kept.state].map((buffer) => ({ buffer }))
     const picture = kept.picture ?? filterPrograms(device).empty
     const entries = sequentialEntries([
-      ...buffers,
+      { buffer: kept.draw, size: DRAW_FLOATS * 4 },
+      { buffer: kept.state },
       depth,
       { buffer: kept.curves ?? empty },
       picture,
@@ -170,6 +172,12 @@ function pipelineOf(pool: ParticlePool, made: Made, view: ParticleView) {
   return view.filter ? made.routed.of(blend).get() : made.plain[blend]
 }
 
+/** Asks a look's routed pipelines, one a blend, and its alpha holdout's: made once. */
+function askRouted(made: Made) {
+  for (let b = 0; b < PARTICLE_BLENDS.length; b++) made.routed.of(PARTICLE_BLENDS[b]).ask()
+}
+const askHoldout = (made: Made) => made.holdout().ask()
+
 /** What the draw draws with: its device, group layout, the word bound where a pool has no table,
  *  each pool's state and its look's pipelines, the words written for each pool and the order the
  *  pools are drawn in, kept from image to image. */
@@ -202,12 +210,15 @@ function drawPools(scope: DrawScope, pools: readonly ParticlePool[], view: Parti
     const listed = kept?.look.sorted ? kept.sortList : kept?.state
     if (!kept || !pipeline || !listed || (pool.spawn.flipbook && !kept.picture)) continue
     writeDrawWords(words, pool, view.viewProj, view.clipPlane, kept.ring.born)
-    device.queue.writeBuffer(kept.draw, 0, words)
+    // A pool drawn twice in one image — the layers' alpha holdout after them — reads each draw's
+    // own words: the queue writes both before the image runs.
+    const slot = DRAW_SLOTS[view.holdout ? 1 : 0]
+    device.queue.writeBuffer(kept.draw, slot[0], words)
     const routes = view.holdout ? undefined : filter
     pass ??= beginDraw(encoder, view.holdout ?? view.target, routes, width, height)
     if (routes) pass.setBindGroup(1, routes.maskGroup)
     pass.setPipeline(pipeline)
-    pass.setBindGroup(0, drawGroup(scope, kept, view.depth))
+    pass.setBindGroup(0, drawGroup(scope, kept, view.depth), slot)
     // The live slots' span the step wrote (`particlesWgsl`): no slot past it is drawn; a sorted
     // pool's live slots its sort listed.
     pass.drawIndirect(listed, 0)
@@ -241,7 +252,7 @@ export function createWebgpuParticleDraw(
       looks.set(kept.lookKey, (made = buildPipelines(device, layout, kept.look, fail, clipping)))
     return made
   }
-  /** Runs `asking` on the pipelines of each look of `pools` that has a state. */
+  /** Runs `asking` on the pipelines of each look of `pools` that has a state: nothing made. */
   const ask = (pools: readonly ParticlePool[], asking: (made: Made) => void) => {
     for (const pool of pools) {
       const kept = stateOf(pool)
@@ -264,11 +275,10 @@ export function createWebgpuParticleDraw(
     draw: (pools: readonly ParticlePool[], view: ParticleView) => drawPools(scope, pools, view),
     /** Asks the routed pipelines of the looks of `pools` off the frame: the frame entry's, before
      *  an image routes a pool through the display layers. */
-    askRouted: (pools: readonly ParticlePool[]) =>
-      ask(pools, (made) => PARTICLE_BLENDS.forEach((blend) => made.routed.of(blend).ask())),
+    askRouted: (pools: readonly ParticlePool[]) => ask(pools, askRouted),
     /** Asks the alpha holdout's accumulation of the looks of `pools` off the frame, as `askRouted`
      *  does. */
-    askHoldout: (pools: readonly ParticlePool[]) => ask(pools, (made) => made.holdout().ask()),
+    askHoldout: (pools: readonly ParticlePool[]) => ask(pools, askHoldout),
     /** Brings a pool's picture to its flipbook's, its levels drawn in the encoder ahead of any
      *  pass of the image's particles: the step's, before its pass (`pictures.ts`). */
     picture(pool: ParticlePool, kept: DrawState, encoder: GPUCommandEncoder) {

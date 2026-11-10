@@ -4,11 +4,11 @@
 // slots, the farthest first, where the draw reads them. One sort program a key, each made at the
 // first pool of it; a pool's list and the sort's words made the first time it is sorted.
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
-import { rotateByQuaternion } from '../../../../math/src/quaternion/quaternion.ts'
 import { createPoolSortKit, poolSortBytes } from '../../gpu/sort/sortKit.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { cameraForward } from '../../camera/forward.ts'
+import { turnedBack } from '../drawWords.ts'
 import {
   depthSortWgsl,
   SORT_STEP,
@@ -25,8 +25,17 @@ type Kit = ReturnType<typeof createPoolSortKit<'sortRange'>>
 /** The pool sort's dispatches; a sort by key takes its range's before them. */
 const SORT_DISPATCHES = 6
 
-const turned = new Float64Array(3),
-  back = new Float64Array(4)
+const turned = new Float64Array(3)
+
+/** `(x, y, z)` in `pool`'s frame: a local-space pool's turned back by its turn, a world-space
+ *  pool's as it is. */
+function framed(pool: ParticlePool, x: number, y: number, z: number) {
+  if (pool.space === 'local') return turnedBack(turned, pool.orientation, x, y, z)
+  turned[0] = x
+  turned[1] = y
+  turned[2] = z
+  return turned
+}
 
 /** Writes the sort's words of `pool` (`SORT_STEP`) at word `base` of `floats` and `uints`: the eye
  *  `eye` and the view's `forward` in the pool's frame — a world-space pool's from its anchor, a
@@ -42,13 +51,8 @@ function writeSortWords(
   const local = pool.space === 'local',
     o = local ? pool.origin : pool.anchor,
     at = SORT_STEP.at
-  back.set(pool.orientation)
-  for (let c = 0; c < 3; c++) back[c] = local ? -back[c] : 0
-  if (!local) back[3] = 1
-  rotateByQuaternion(turned, back, eye[0] - o[0], eye[1] - o[1], eye[2] - o[2])
-  target.floats.set(turned, base + at.eye)
-  rotateByQuaternion(turned, back, forward[0], forward[1], forward[2])
-  target.floats.set(turned, base + at.forward)
+  target.floats.set(framed(pool, eye[0] - o[0], eye[1] - o[1], eye[2] - o[2]), base + at.eye)
+  target.floats.set(framed(pool, forward[0], forward[1], forward[2]), base + at.forward)
   target.uints[base + at.capacity] = pool.capacity
   target.uints[base + at.cursor] = cursor
 }
