@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // Fades and cross-fades of the mixer's actions, and Unreal's montage: blend in, blend out at the end.
 import { animation } from './family.ts'
-import { Mixer, type Action } from './mixer.ts'
+import { Mixer, richUpdate, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
 
@@ -15,7 +15,8 @@ const counts = (action: Action) => action.weight * action._fade
 const close = (actual: number, expected: number, what = '') =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${what} ${actual} ≠ ${expected}`)
 
-/** A root with an `arm` node and two still clips holding its x at 10 and at 20. */
+/** A root with an `arm` node, two still clips holding its x at 10 and at 20, and a ramp moving it
+ *  100 a second over two seconds. */
 function rig() {
   const root = new Object3D(),
     arm = new Object3D()
@@ -23,7 +24,17 @@ function rig() {
   root.add(arm)
   const hold = (name: string, x: number, duration = 1) =>
     animation.clip(name, duration, [animation.numberTrack('arm.position.x', [0, duration], [x, x])])
-  return { root, arm, mixer: new Mixer(root), ten: hold('ten', 10), twenty: hold('twenty', 20) }
+  const ramp = animation.clip('ramp', 2, [
+    animation.numberTrack('arm.position.x', [0, 2], [0, 200]),
+  ])
+  return {
+    root,
+    arm,
+    mixer: new Mixer(root),
+    ten: hold('ten', 10),
+    twenty: hold('twenty', 20),
+    ramp,
+  }
 }
 
 test('a fade in counts its action from nothing to all of it, linearly, over its seconds', () => {
@@ -145,4 +156,64 @@ test('a montage fades in over the base, fades out over its last seconds, then st
   assert.equal(ended, 1, 'told once, though its fade and its end meet')
   mixer.update(0.1)
   close(arm.position.x, 10, 'the base again')
+})
+
+test('a montage played again while it plays starts anew over its earlier instance blending out', () => {
+  const { arm, mixer, ramp } = rig()
+  const montage = mixer.playMontage(ramp)
+  mixer.update(0.5)
+  close(arm.position.x, 50, 'in full')
+  assert.equal(mixer.playMontage(ramp), montage, 'the action plays the new instance')
+  mixer.update(0.016)
+  close(counts(montage), 0.064, 'blending in from its start')
+  close(montage.time, 0.016)
+  // Not the new instance's 6.4 % over the rest: the earlier one goes on under it, blending out.
+  close(arm.position.x, 0.064 * 1.6 + 0.936 * 51.6, 'no pop')
+  mixer.update(0.3)
+  close(arm.position.x, 31.6, 'the earlier one blended out: the new instance alone')
+  const write = richUpdate.write!,
+    walked = new Set<number>()
+  richUpdate.write = (on, actions, ...rest) => (
+    walked.add(actions.size),
+    write(on, actions, ...rest)
+  )
+  for (let again = 0; again < 5; again++) {
+    mixer.playMontage(ramp)
+    mixer.update(0.5)
+  }
+  richUpdate.write = write
+  assert.deepEqual([...walked], [2], 'its earlier instance made once, taken again')
+})
+
+test('a montage blends out the montages of its layer over its blend in, not those of others', () => {
+  const { arm, mixer, ten, twenty } = rig()
+  const first = mixer.playMontage(ten, { blendIn: 0 }),
+    above = mixer.playMontage(twenty, { layer: 2, blendIn: 0 })
+  above.weight = 0
+  mixer.update(0.1)
+  mixer.playMontage(twenty, { instance: 'next', blendIn: 0.2 })
+  mixer.update(0.1)
+  close(arm.position.x, 15, 'half of each, not their mean over a weight of 1.5')
+  mixer.update(0.1)
+  close(arm.position.x, 20, 'the next alone')
+  assert.equal(first.playingNow, false, 'the first blended out and stopped')
+  assert.equal(above.playingNow, true, 'a montage of another layer plays on')
+})
+
+test('a montage played again blending in hands on what it counts; one blending out keeps its blend', () => {
+  const { arm, mixer, ramp, ten, twenty } = rig()
+  mixer.playMontage(ramp)
+  mixer.update(0.125)
+  close(arm.position.x, 0.5 * 12.5, 'half blended in')
+  mixer.playMontage(ramp)
+  mixer.update(0.0625)
+  // The earlier instance down from the half it counted over the blend in, the new one up from 0.
+  close(arm.position.x, 0.25 * 6.25 + 0.375 * 18.75, 'neither summed past what they counted')
+  const ending = mixer.playMontage(ten, { layer: 3, blendIn: 0, blendOut: 0.4 })
+  mixer.update(0.6)
+  mixer.update(0.2)
+  close(counts(ending), 0.5, 'half blended out')
+  mixer.playMontage(twenty, { layer: 3, blendIn: 0.1 })
+  mixer.update(0.15)
+  close(counts(ending), 0.125, "its blend out goes on as it was, not over the next one's blend in")
 })

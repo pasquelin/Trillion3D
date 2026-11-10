@@ -18,7 +18,11 @@ action also has, as Unreal's animation system has them:
   written in place.
 - **Montages**: `mixer.playMontage(clip, { layer, bones, blendIn, blendOut, timeScale })` plays a
   clip once from its start in a layer (1), fading in over `blendIn` (0.25 s) and out over its last
-  `blendOut` seconds (0.25 s), then stops it.
+  `blendOut` seconds (0.25 s), then stops it. Each play is a new instance, as Unreal's
+  `Montage_PlayInternal`: the montages of its layer blend out over its blend in (one montage at a
+  time a group), one blending out already keeping its own blend; played again while it plays, the
+  clip's action starts anew and what it played goes on blending out under it, so the pose never
+  drops to the layers under it.
 - **Events**: `animation.clip(name, duration, tracks, { events, markers })` holds both as given,
   each list by time: a graph refuses a clip whose markers are not (`RangeError`), and the events
   of one move are told in their order.
