@@ -217,3 +217,17 @@ test('a montage played again blending in hands on what it counts; one blending o
   mixer.update(0.15)
   close(counts(ending), 0.125, "its blend out goes on as it was, not over the next one's blend in")
 })
+
+test("a 'once' action its clock takes past its end forgets its fade and its blend out", () => {
+  const { arm, mixer, ten } = rig()
+  const montage = mixer.playMontage(ten, { blendIn: 5 })
+  mixer.update(2)
+  assert.equal(montage.playingNow, false, 'ended by its clock, its blend in under way')
+  assert.deepEqual([montage._fade, montage._fadeRate, montage._blendOut], [1, 0, -1])
+  montage.time = 0
+  montage.play()
+  mixer.update(0.9)
+  close(arm.position.x, 10, 'played again: in full')
+  mixer.update(0.05)
+  close(arm.position.x, 10, 'and no blend out left from the montage')
+})
