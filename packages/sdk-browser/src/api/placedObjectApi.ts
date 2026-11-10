@@ -1,5 +1,4 @@
-import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import { PlacedObject } from '../../../sdk-core/src/world/object/placedObjects.ts'
+import type { PlacedObject } from '../../../sdk-core/src/world/object/placedObjects.ts'
 import { noticeRefused, type WorldNotices } from '../diagnostic/world/worldNotices.ts'
 import type { Engine, EngineContext } from '../session/engine/types.ts'
 import { shown } from '../session/world/volumes.ts'
@@ -44,20 +43,11 @@ export function createExplorerPlacedObjectApi({
   } as Record<string, Put | undefined>
   const held = new Map<PlacedObject<object>, { id: string; kind: Put }>()
   const said = new WeakSet<PlacedObject<object>>()
-  const nodes = new Set<PlacedObject<object>>()
-  let next = 0,
-    shape = -1
+  let next = 0
   return {
-    /** Puts each shown placed node of `scene` into its store and removes those held that are gone or hidden; a refusal is said on
-     *  `notices`. The scene is looked through for its placed nodes only where its shape moved (`sceneShape`, `contents.shape`). */
-    syncPlacedObjects(scene: Object3D, sceneShape: number, notices: WorldNotices) {
-      if (sceneShape !== shape) {
-        shape = sceneShape
-        nodes.clear()
-        scene.traverse((node) => {
-          if (node instanceof PlacedObject) nodes.add(node)
-        })
-      }
+    /** Puts each shown node of `nodes`, the scene's placed nodes as its members keep them (`members.ts`), into its store and removes
+     *  those held that are gone or hidden; a refusal is said on `notices`. */
+    syncPlacedObjects(nodes: ReadonlySet<PlacedObject<object>>, notices: WorldNotices) {
       for (const [node, { id, kind }] of held)
         if (!nodes.has(node) || !shown(node)) {
           kind.remove(id)

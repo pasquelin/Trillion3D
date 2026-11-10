@@ -283,7 +283,7 @@ export function worldApply(parts: WorldRuntimeParts, reopens: WorldReopens) {
     state.lightsChanged = state.picturesChanged = false
     volumes.sync(session)
     decals.sync(session)
-    session.syncPlacedObjects(inputs.scene, contents.shape, inputs.diagnostic.notices)
+    session.syncPlacedObjects(contents.placedObjects, inputs.diagnostic.notices)
     background.write(session)
   }
 }

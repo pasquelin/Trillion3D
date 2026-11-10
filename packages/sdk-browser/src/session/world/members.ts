@@ -4,6 +4,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { isDecalNode, isLightNode, isVolumeNode } from '../../scene/host/graph/kinds.ts'
 import { rootedUnder } from '../../scene/host/world/rooted.ts'
+import { PlacedObject } from '../../../../sdk-core/src/world/object/placedObjects.ts'
 
 /** What a world's members are kept in: what each node's children were when last compared, the
  *  meshes, models and volumes, and whether a light entered or left. */
@@ -17,6 +18,9 @@ type Members = {
   /** The meshes wearing a decal material: projected onto the surfaces in their box, drawn as no
    *  surface. */
   decals: Set<Mesh>
+  /** The planar reflections, reflection captures and local fog volumes: nodes the session draws an object of its own for, kept as
+   *  they enter and leave, never looked for through the scene. */
+  placedObjects: Set<PlacedObject<object>>
   retyped: Set<Mesh>
   /** Raised when a light entered or left: the session's light store is written again. */
   lit: boolean
@@ -31,6 +35,7 @@ const enter = (members: Members, node: Object3D, added: Mesh[]) =>
   node.traverse((child) => {
     members.known.set(child, child.children)
     members.lit ||= isLightNode(child)
+    if (child instanceof PlacedObject) members.placedObjects.add(child)
     if ((child as Mesh).isMesh) {
       const apart = apartOf(members, child)
       if (apart) apart.add(child as Mesh)
@@ -54,6 +59,7 @@ function leave(members: Members, node: Object3D, removed: Mesh[]) {
   if (members.meshes.delete(node as Mesh)) removed.push(node as Mesh)
   members.volumes.delete(node as Mesh)
   members.decals.delete(node as Mesh)
+  members.placedObjects.delete(node as PlacedObject<object>)
   members.retyped.delete(node as Mesh)
   members.models.delete(node as LoadedModel)
   for (const child of children) leave(members, child, removed)
@@ -146,6 +152,7 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     models: new Set(),
     volumes: new Set(),
     decals: new Set(),
+    placedObjects: new Set(),
     retyped: new Set(),
     lit: false,
     shape: 0,
@@ -158,6 +165,7 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     meshes,
     volumes,
     decals,
+    placedObjects: members.placedObjects,
     models,
     /** The revision of the scene's shape, as the last `take` found it (`Members.shape`). */
     get shape() {
