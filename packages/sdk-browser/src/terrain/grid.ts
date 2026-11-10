@@ -60,6 +60,29 @@ export function terrainGrid(
 /** The rank of component `(x, z)` in a grid's per-component lists, row by row along x. */
 export const componentRank = (grid: TerrainGrid, x: number, z: number) => z * grid.componentsX + x
 
+/**
+ * The part of the terrain's cells `[x0, z0, x1, z1]` within component `(x, z)` — its samples, or
+ * its quads, one fewer a side, for `quads` —, widened by `reach` on every side, written into `out`
+ * in the terrain's cells: whether they meet. The one clamp of a write to a component.
+ */
+export function spanWithin(
+  grid: TerrainGrid,
+  x: number,
+  z: number,
+  span: ArrayLike<number>,
+  out: { [k: number]: number },
+  quads = false,
+  reach = 0,
+) {
+  const { grain } = grid,
+    last = quads ? grain - 1 : grain
+  out[0] = Math.max(span[0], x * grain - reach)
+  out[1] = Math.max(span[1], z * grain - reach)
+  out[2] = Math.min(span[2], x * grain + last + reach)
+  out[3] = Math.min(span[3], z * grain + last + reach)
+  return out[0] <= out[2] && out[1] <= out[3]
+}
+
 /** Whether `(x, z)` names a component of `grid`. */
 export const holdsComponent = (grid: TerrainGrid, x: number, z: number) =>
   x >= 0 && z >= 0 && x < grid.componentsX && z < grid.componentsZ

@@ -4,6 +4,7 @@ import type { Material } from '../../../sdk-core/src/world/material/material.ts'
 import { materialInstance } from '../../../sdk-core/src/world/material/materialInstance.ts'
 import type { HeldComponent } from './component.ts'
 import type { TerrainSamples } from './samples.ts'
+import { spanWithin } from './grid.ts'
 
 /**
  * THE WEIGHTS A COMPONENT IS DRAWN WITH: one RGBA texture of `grain + 1` texels a side per four
@@ -24,21 +25,21 @@ const readsWeights = (material: Material) =>
   )
 
 /** The weights of layers `4 · group` to `4 · group + 3` over samples `[x0, z0, x1, z1]` of `held`,
- *  written into its texture's texels. */
+ *  its own (`spanWithin`), written into its texture's texels. */
 function writeTexels(
   data: TerrainSamples,
   held: HeldComponent,
   group: number,
   texels: Uint8Array,
-  region: ArrayLike<number>,
+  span: ArrayLike<number>,
 ) {
   const { grain, samplesX } = data.grid,
     count = data.layers.length,
     side = grain + 1,
     sx = held.x * grain,
     sz = held.z * grain
-  for (let j = Math.max(region[1], sz); j <= Math.min(region[3], sz + grain); j++)
-    for (let i = Math.max(region[0], sx); i <= Math.min(region[2], sx + grain); i++) {
+  for (let j = span[1]; j <= span[3]; j++)
+    for (let i = span[0]; i <= span[2]; i++) {
       const texel = 4 * ((j - sz) * side + (i - sx)),
         at = (j * samplesX + i) * count
       for (let k = 0; k < 4; k++) {
@@ -79,17 +80,16 @@ export function dressComponent(
   return { material: materialInstance(material, values) as Material, textures }
 }
 
+const moved = new Float64Array(4)
+
 /** The weights of samples `region` written into `held`'s textures, the rows of texels they cross
  *  told written (`Texture.writeRows`): the surface reads them again at the next frame, the upload
  *  sends those rows alone, as the reference updates a weightmap's region (`AddMipUpdateRegion`). */
 export function weightsMoved(data: TerrainSamples, held: HeldComponent, region: ArrayLike<number>) {
-  const { grain } = data.grid,
-    sz = held.z * grain,
-    first = Math.max(region[1], sz) - sz,
-    last = Math.min(region[3], sz + grain) - sz
-  if (first > last) return
+  if (!spanWithin(data.grid, held.x, held.z, region, moved)) return
+  const sz = held.z * data.grid.grain
   held.dress.textures.forEach((texture, group) => {
-    writeTexels(data, held, group, (texture.image as { data: Uint8Array }).data, region)
-    texture.writeRows(first, last)
+    writeTexels(data, held, group, (texture.image as { data: Uint8Array }).data, moved)
+    texture.writeRows(moved[1] - sz, moved[3] - sz)
   })
 }

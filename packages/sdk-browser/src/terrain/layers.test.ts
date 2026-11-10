@@ -34,6 +34,14 @@ test('weights are written and read back a sample at a time, held to 0 to 1, by l
   assert.throws(() => terrain.writeWeights(0, { ...region, x: 32 }, [0, 0, 0, 0]), {
     code: 'INVALID_TERRAIN',
   })
+  // A region refused before anything is made for it, however large it says it is.
+  for (const [layer, width] of [
+    [0, 1e9],
+    [9, 1e9],
+  ])
+    assert.throws(() => terrain.readWeights(layer, { x: 0, z: 0, width, depth: 1e9 }), {
+      code: 'INVALID_TERRAIN',
+    })
 })
 
 test('the layer dominating a quad names what it is made of, past its least weight', () => {
