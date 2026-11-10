@@ -3,10 +3,21 @@
 // counted in the error; components held by distance from above.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { levelErrors, remeasure } from './levelErrors.ts'
+import { measureRow, remeasure, takeErrors, unmeasured } from './levelErrors.ts'
 import { levelAt, lodScale } from './lod.ts'
 import { holdsAt } from './streaming.ts'
 import { samplesOf } from './terrain.fixture.ts'
+import type { TerrainSamples } from './samples.ts'
+
+/** The errors of component `(cx, cz)` measured as its load measures them, a row at a time. */
+function levelErrors(data: TerrainSamples, cx: number, cz: number) {
+  const measured = unmeasured(data.grid)
+  for (let level = 1; level < data.grid.levels; level++)
+    for (let row = 0; row < data.grid.grain >> level; row++)
+      measureRow(data, cx, cz, measured, level, row)
+  takeErrors(measured)
+  return measured
+}
 
 test('a flat component errs by nothing at any level; a bump by its height from level 1', () => {
   const flat = samplesOf([1, 1], 16, 1, () => 2)

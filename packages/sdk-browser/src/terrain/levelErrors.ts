@@ -82,16 +82,45 @@ function quadError(data: TerrainSamples, x: number, z: number, step: number) {
  */
 export type LevelErrors = { readonly errors: Float32Array; readonly quads: Float32Array[] }
 
-/** The errors of component `(cx, cz)`, every level quad measured: O(samples · levels). */
-export function levelErrors(data: TerrainSamples, cx: number, cz: number): LevelErrors {
-  const { grain, levels } = data.grid
+/** The errors of a component of `grid`, none measured yet: every level quad's list, zero
+ *  (`measureRow`, `takeErrors`). */
+export function unmeasured({ grain, levels }: TerrainSamples['grid']): LevelErrors {
   const quads = Array.from(
     { length: levels },
     (_, level) => new Float32Array((grain >> level) ** 2),
   )
-  const measured = { errors: new Float32Array(levels), quads }
-  remeasure(data, cx, cz, measured, [cx * grain, cz * grain, (cx + 1) * grain, (cz + 1) * grain])
-  return measured
+  return { errors: new Float32Array(levels), quads }
+}
+
+/** Row `j` of level `level`'s quads of component `(cx, cz)` measured, its quads `i0` to `i1`:
+ *  O(their samples). A load measures a row at a time (`../terrain/builds.ts`). */
+export function measureRow(
+  data: TerrainSamples,
+  cx: number,
+  cz: number,
+  measured: LevelErrors,
+  level: number,
+  j: number,
+  i0 = 0,
+  i1 = (data.grid.grain >> level) - 1,
+) {
+  const { grain } = data.grid,
+    step = 1 << level,
+    n = grain >> level,
+    list = measured.quads[level]
+  for (let i = i0; i <= i1; i++)
+    list[j * n + i] = quadError(data, cx * grain + i * step, cz * grain + j * step, step)
+}
+
+/** Each level's error taken from its quads, never below the finer level's: O(quads). */
+export function takeErrors({ errors, quads }: LevelErrors) {
+  errors[0] = 0
+  for (let level = 1; level < errors.length; level++) {
+    const list = quads[level]
+    let error = errors[level - 1]
+    for (let k = 0; k < list.length; k++) if (list[k] > error) error = list[k]
+    errors[level] = error
+  }
 }
 
 /**
@@ -105,22 +134,15 @@ export function remeasure(
   measured: LevelErrors,
   [x0, z0, x1, z1]: readonly [number, number, number, number],
 ) {
-  const { grain, levels } = data.grid,
-    { errors, quads } = measured
-  errors[0] = 0
+  const { grain, levels } = data.grid
   for (let level = 1; level < levels; level++) {
     const step = 1 << level,
-      n = grain >> level,
-      list = quads[level]
+      n = grain >> level
     const i0 = Math.max(0, Math.floor((x0 - cx * grain) / step) - 1),
       i1 = Math.min(n - 1, Math.floor((x1 - cx * grain) / step)),
       j0 = Math.max(0, Math.floor((z0 - cz * grain) / step) - 1),
       j1 = Math.min(n - 1, Math.floor((z1 - cz * grain) / step))
-    for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++)
-        list[j * n + i] = quadError(data, cx * grain + i * step, cz * grain + j * step, step)
-    let error = errors[level - 1]
-    for (let k = 0; k < list.length; k++) if (list[k] > error) error = list[k]
-    errors[level] = error
+    for (let j = j0; j <= j1; j++) measureRow(data, cx, cz, measured, level, j, i0, i1)
   }
+  takeErrors(measured)
 }

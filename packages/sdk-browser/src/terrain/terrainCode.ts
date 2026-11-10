@@ -2,7 +2,9 @@ import { drawnZoom, perspectiveSlope } from '../../../math/src/projection/camera
 import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { resolveCameraWorld } from '../camera/world.ts'
 import type { World } from '../session/world/world.ts'
-import { drawnFromIn, mainRectIn, viewSightsIn } from '../session/world/session.ts'
+import { drawnFromIn, lastFrameOf, mainRectIn, viewSightsIn } from '../session/world/session.ts'
+import { MAIN_THREAD_FRAME_MS } from '../session/engine/common.ts'
+import { createFrameBudget, type FrameClock } from '../geometry/integration/frameBudget.ts'
 import { canvasPixels } from '../session/world/viewRect.ts'
 import type { ViewRect } from '../session/world/views.ts'
 import { lodScale } from './lod.ts'
@@ -57,21 +59,61 @@ function readViews(world: World, views: HeldView[]): readonly TerrainView[] {
   return views
 }
 
+/** The budget a world's terrains build in (`builds.ts`), and how many of them spend it. */
+type WorldClock = { clock: FrameClock; terrains: number; stop: () => void }
+const clocks = new WeakMap<World, WorldClock>()
+
+/**
+ * The one budget `world`'s terrains build in, made with its first: the engine's main-thread share
+ * of a frame (`MAIN_THREAD_FRAME_MS`), opened before each frame's terrains, stopped between them.
+ * Until the world drew its first frame nothing is on screen to keep smooth, and it is the whole
+ * frame, as a session's own clock is (`../geometry/integration/frameBudget.ts`, `widen`).
+ */
+function worldClock(world: World) {
+  let held = clocks.get(world)
+  if (!held) {
+    const clock = createFrameBudget(MAIN_THREAD_FRAME_MS)
+    const stop = world.beforeFrame(() => {
+      if (lastFrameOf(world)) clock.narrow()
+      else clock.widen(Infinity)
+      clock.open()
+      clock.pause()
+    })
+    clocks.set(world, (held = { clock, terrains: 0, stop }))
+  }
+  held.terrains++
+  return held
+}
+
+/** One terrain of `world` let go: the last one takes its budget with it. */
+function dropClock(world: World, held: WorldClock) {
+  if (--held.terrains > 0) return
+  held.stop()
+  clocks.delete(world)
+}
+
 /**
  * A terrain of `options` in `world`: added to its scene, its levels and its streaming followed at
- * each frame the world draws — before the frame, from every view it draws (`frame.ts`); still
- * views and sources cost a comparison each. `terrain.dispose()` lets it go.
+ * each frame the world draws — before the frame, from every view it draws (`frame.ts`), its builds
+ * in the world's terrain budget (`worldClock`); still views and sources cost a comparison each.
+ * `terrain.dispose()` lets it go.
  */
 export function createTerrain(world: World, options: TerrainOptions) {
   const terrain = new Terrain(options, (mesh) => drawnFromIn(world, mesh))
   const views: HeldView[] = []
+  const held = worldClock(world)
   const stop = world.beforeFrame(() => {
     const state = stateOf(terrain)
-    terrainFrame(state, readViews(world, views), terrain.streamingSources)
-    // A level waiting on its hand-over asks the frame that sees it handed over.
+    held.clock.resume()
+    terrainFrame(state, readViews(world, views), terrain.streamingSources, held.clock)
+    held.clock.pause()
+    // A build left, or a level waiting on its hand-over, asks the frame that goes on with it.
     if (state.pending) world.invalidate()
   })
-  stateOf(terrain).detach = stop
+  stateOf(terrain).detach = () => {
+    stop()
+    dropClock(world, held)
+  }
   world.scene.add(terrain)
   world.invalidate()
   return terrain

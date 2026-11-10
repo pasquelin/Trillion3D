@@ -4,21 +4,27 @@ import { Box3 } from '../../../sdk-core/src/world/math/box3.ts'
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import type { Material } from '../../../sdk-core/src/world/material/material.ts'
-import {
-  collapseSide,
-  levelIndices,
-  levelLists,
-  levelPlace,
-  type LevelLists,
-  type LevelPlace,
-} from './levelMesh.ts'
+import { collapseSide, levelIndices, type LevelLists, type LevelPlace } from './levelMesh.ts'
 import { samplePosition, type TerrainSamples } from './samples.ts'
-import { levelErrors, remeasure, type LevelErrors } from './levelErrors.ts'
+import { remeasure, unmeasured, type LevelErrors } from './levelErrors.ts'
 import { dressComponent } from './layerTextures.ts'
 import type { Texture } from '../../../sdk-core/src/world/texture/texture.ts'
 
 /** A side's edge drawn at the level's own grid: nothing collapsed. */
 const OWN = -1
+
+/** A build of a held component under way (`builds.ts`): a part of its load
+ *  (`HeldComponent.loaded`) from row `row`, its errors' at level `level`; or the lists of level
+ *  `level`, written up to row `row`. */
+export type Build =
+  | { readonly kind: 'load'; row: number; level: number }
+  | {
+      readonly kind: 'level'
+      readonly level: number
+      readonly place: LevelPlace
+      readonly lists: LevelLists
+      row: number
+    }
 
 /**
  * One level of a loaded component, kept: its lists, worn as a dynamic geometry (its vertices
@@ -40,7 +46,8 @@ export type KeptLevel = {
  * A component a terrain holds: its box and its levels' errors, its drawn mesh, the level it wears
  * (`level`) and, while the world has not handed it over to it yet, the one it may still draw
  * (`previous`, -1 once drawn as worn). Its kept levels run from the one finer than it wears — so a
- * nearer eye finds it cut — to the coarsest.
+ * nearer eye finds it cut — to the coarsest. What it is made of is built over frames (`builds.ts`):
+ * its load's parts first (`loaded` of them through), then the level the views ask (`target`).
  */
 export type HeldComponent = {
   readonly x: number
@@ -51,13 +58,19 @@ export type HeldComponent = {
   /** The samples written since its errors were read, `[x0, z0, x1, z1]`; NaN while none was. */
   readonly written: Float64Array
   readonly mesh: Mesh
-  /** Its collision (`collision.ts`), none for a terrain without. */
+  /** Its collision (`collision.ts`), none for a terrain without; in the scene once whole. */
   collider: Mesh | null
   /** What its meshes wear: the terrain's material, or an instance of it holding the component's
    *  weights (`layerTextures.ts`). */
   dress: { material: Material; textures: Texture[] }
   level: number
   previous: number
+  /** The level the views ask (`builds.ts`, `levelFor`), worn once kept; -1 until it is loaded. */
+  target: number
+  /** The parts of its load through (`builds.ts`, `LOADED` all of them). */
+  loaded: number
+  /** Its build under way, none between two. */
+  build: Build | null
   readonly kept: (KeptLevel | undefined)[]
 }
 
@@ -81,7 +94,7 @@ function levelGeometry(lists: LevelLists, box: Float64Array) {
 const corner = new Float32Array(3)
 
 /** `held`'s box grown by its samples `[x0, z0, x1, z1]`, held to its own. */
-function growBox(data: TerrainSamples, held: HeldComponent, region: ArrayLike<number>) {
+export function growBox(data: TerrainSamples, held: HeldComponent, region: ArrayLike<number>) {
   const { grain } = data.grid,
     box = held.box
   const i0 = Math.max(region[0], held.x * grain),
@@ -124,59 +137,62 @@ export function measureWritten(data: TerrainSamples, held: HeldComponent) {
   written.fill(NaN)
 }
 
-/** A component of `data` held, drawn by `mesh` once it wears a level (`wearLevel`), dressed in
- *  `material` (`dressComponent`). */
+/** A component of `data` held, nothing of it built yet but the parts of its load before `from`
+ *  (`builds.ts`): drawn by `mesh` once it wears a level (`wearLevel`), dressed in `material` until
+ *  its weights are. */
 export function holdComponent(
   data: TerrainSamples,
   x: number,
   z: number,
   mesh: Mesh,
   material: Material,
-) {
-  const { grain, levels } = data.grid
-  const held: HeldComponent = {
+  from: number,
+): HeldComponent {
+  return {
     x,
     z,
     box: Float64Array.of(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity),
-    measured: levelErrors(data, x, z),
+    measured: unmeasured(data.grid),
     written: new Float64Array(4).fill(NaN),
     mesh,
     collider: null,
     dress: { material, textures: [] },
     level: -1,
     previous: -1,
-    kept: new Array<KeptLevel | undefined>(levels),
+    target: -1,
+    loaded: from,
+    build: null,
+    kept: new Array<KeptLevel | undefined>(data.grid.levels),
   }
-  growBox(data, held, [x * grain, z * grain, (x + 1) * grain, (z + 1) * grain])
-  dressHeld(data, held, material)
-  return held
 }
 
-/** `held` and its keepers dressed again in `material` (`dressComponent`). */
-export function dressHeld(data: TerrainSamples, held: HeldComponent, material: Material) {
-  held.dress = dressComponent(data, held, material)
+/** `held` and its keepers dressed again in `material` (`dressComponent`), its weights `written`. */
+export function dressHeld(
+  data: TerrainSamples,
+  held: HeldComponent,
+  material: Material,
+  written = true,
+) {
+  held.dress = dressComponent(data, held, material, written)
   held.mesh.material = held.dress.material
   if (held.collider) held.collider.material = material
   for (const kept of held.kept) if (kept) kept.keeper.material = held.dress.material
 }
 
-/** Level `level` of `held` kept: its lists read, a hidden keeper wearing it under `parent`. */
-export function keepLevel(
-  data: TerrainSamples,
+/** Level `level` of `held` kept, its `lists` built at `place`: a hidden keeper wearing them added
+ *  by `add`. */
+export function keepLists(
   held: HeldComponent,
   level: number,
-  material: Material,
+  place: LevelPlace,
+  lists: LevelLists,
   add: (keeper: Mesh) => void,
 ) {
-  const found = held.kept[level]
-  if (found) return found
-  const lists = levelLists(data, held.x, held.z, level)
   const geometry = levelGeometry(lists, held.box)
-  const keeper = new Mesh(geometry, material)
+  const keeper = new Mesh(geometry, held.dress.material)
   keeper.visible = false
   keeper.name = `terrain keeper ${held.x},${held.z} level ${level}`
   add(keeper)
-  const place = levelPlace(data, held.x, held.z, level)
   const kept: KeptLevel = {
     level,
     place,
@@ -185,8 +201,7 @@ export function keepLevel(
     keeper,
     edges: new Int8Array(4).fill(OWN),
   }
-  held.kept[level] = kept
-  return kept
+  return (held.kept[level] = kept)
 }
 
 /** Side `side` of `kept` drawn against a neighbour at edge level `edge`: rewritten in place when

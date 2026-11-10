@@ -343,6 +343,19 @@ function drawDue(state: ViewsState, refreshMs: number | null) {
   }
 }
 
+/** What the views of `world` keep, before any is added. */
+const viewsState = (world: WorldOfViews): ViewsState => ({
+  world,
+  records: [],
+  adopt: cameraAdopter(world.invalidate),
+  explorer: null,
+  drawn: [],
+  drawnRecords: [],
+  main: undefined,
+  placed: undefined,
+  drawnMain: { x: 0, y: 0, width: 0, height: 0 },
+})
+
 /**
  * THE WORLD'S VIEWS (`world.addView`): one scene drawn by several cameras, each into a canvas of
  * its own or over a rectangle of the world's. A view shares everything that does not depend on a
@@ -353,17 +366,7 @@ function drawDue(state: ViewsState, refreshMs: number | null) {
  * every view due, in the order they were added, in one loop and on one budget.
  */
 export function createWorldViews(world: WorldOfViews) {
-  const state: ViewsState = {
-    world,
-    records: [],
-    adopt: cameraAdopter(world.invalidate),
-    explorer: null,
-    drawn: [],
-    drawnRecords: [],
-    main: undefined,
-    placed: undefined,
-    drawnMain: { x: 0, y: 0, width: 0, height: 0 },
-  }
+  const state = viewsState(world)
   const { records, drawn, drawnRecords } = state
   return {
     addView: (options: ViewOptions) => addView(state, options),

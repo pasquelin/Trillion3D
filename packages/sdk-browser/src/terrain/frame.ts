@@ -1,12 +1,11 @@
-import { boxPointDistance } from '../../../math/src/geometry/boxDistance.ts'
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
+import type { FrameBudget } from '../geometry/integration/frameBudget.ts'
 import { componentRank } from './grid.ts'
 import { dropLevel, holdComponent, measureWritten, type HeldComponent } from './component.ts'
-import { levelAt } from './lod.ts'
 import { holdsAt } from './streaming.ts'
-import { makeCollider } from './collision.ts'
+import { BOX, COLLISION, LOADED, levelFor, runBuilds } from './builds.ts'
 import { drawEdges, edgesMoved, settle, wearLevel } from './switching.ts'
 import type { TerrainState, TerrainView } from './state.ts'
 
@@ -50,27 +49,26 @@ function viewsMoved(state: TerrainState, views: readonly TerrainView[]) {
   return moved
 }
 
-/** Component `rank` held now: its drawn mesh and its collision made, its level chosen at the next
- *  pass. */
+/** Component `rank` held now, nothing of it built yet: its load is built over the next frames
+ *  (`builds.ts`), its collision first. */
 function load(state: TerrainState, x: number, z: number, rank: number) {
   const mesh = new Mesh(undefined, state.material)
   mesh.name = `terrain component ${x},${z}`
-  const held = (state.held[rank] = holdComponent(state.data, x, z, mesh, state.material))
-  if (state.collision)
-    state.root.add((held.collider = makeCollider(state.data, x, z, state.material)))
-  state.streaming.emit({ x, z, loaded: true })
+  const from = state.collision ? COLLISION : BOX
+  state.held[rank] = holdComponent(state.data, x, z, mesh, state.material, from)
 }
 
 /** Component `held` let go: its meshes leave, its resources with them, its neighbours' sides drawn
- *  at their own. */
+ *  at their own; told when it was drawn. */
 export function unload(state: TerrainState, held: HeldComponent) {
+  const told = held.level >= 0
   held.mesh.removeFromParent()
   held.collider?.removeFromParent()
   for (let level = 0; level < held.kept.length; level++) dropLevel(held, level)
   state.held[componentRank(state.data.grid, held.x, held.z)] = undefined
   held.level = -1
   edgesMoved(state, held)
-  state.streaming.emit({ x: held.x, z: held.z, loaded: false })
+  if (told) state.streaming.emit({ x: held.x, z: held.z, loaded: false })
 }
 
 /** Whether the page's streaming sources moved since the last frame — one came, went or stepped —,
@@ -98,8 +96,8 @@ function sourcesMoved(state: TerrainState, extra: readonly Vector3[]) {
 
 const box = new Float64Array(6)
 
-/** Loads and lets go of components by the sources (`streaming.ts`): every present one with an
- *  infinite range. */
+/** Loads and lets go of components by the sources (`streaming.ts`), each by its box once its load
+ *  measured it, by its place on the grid before: every present one with an infinite range. */
 function stream(state: TerrainState) {
   const { grid, present } = state.data
   const { quad, grain } = grid
@@ -110,41 +108,40 @@ function stream(state: TerrainState) {
       box[2] = z * grain * quad
       box[3] = box[0] + grain * quad
       box[5] = box[2] + grain * quad
+      const boxed = held && held.loaded > BOX ? held.box : box
       const wanted =
         present[rank] === 1 &&
-        holdsAt(held?.box ?? box, 0, state.sources, state.sourceCount, state.loadingRange, !!held)
+        holdsAt(boxed, 0, state.sources, state.sourceCount, state.loadingRange, !!held)
       if (wanted && !held) load(state, x, z, rank)
       else if (!wanted && held) unload(state, held)
     }
 }
 
-/** The level `held` is drawn at for every view in `state.views`: the finest any of them asks
- *  (`levelAt`), as the reference picks a landscape's level in each view and one mesh draws them
- *  all; an orthographic view's error is the same at every distance. */
-function levelFor(state: TerrainState, held: HeldComponent) {
-  const { views, viewCount } = state
-  let level = Infinity
-  for (let o = 0; o < 5 * viewCount; o += 5) {
-    const distance = views[o]
-      ? boxPointDistance(held.box, 0, views[o + 2], views[o + 3], views[o + 4])
-      : 1
-    level = Math.min(level, levelAt(held.measured.errors, distance, views[o + 1], held.level))
-  }
-  return level
-}
-
-/** Each held component's level for the views: hand-overs waited for, a moved one measured again, a
- *  new level worn; `pending` set while one waits on its hand-over. */
+/** Each loaded component's level for the views (`levelFor`): hand-overs waited for, a moved one
+ *  measured again; `pending` set while one waits on its hand-over. */
 function chooseLevels(state: TerrainState) {
-  for (let rank = 0; rank < state.held.length; rank++) {
-    const held = state.held[rank]
-    if (!held) continue
+  for (const held of state.held) {
+    if (!held || held.loaded < LOADED) continue
     if (!settle(state, held)) {
       state.pending = true
       continue
     }
     measureWritten(state.data, held)
-    const level = levelFor(state, held)
+    held.target = levelFor(state, held)
+  }
+}
+
+/** Each loaded component not waiting on a hand-over wears the level the views ask once it is
+ *  built; one drawing nothing yet wears its coarsest meanwhile. */
+function wearTargets(state: TerrainState) {
+  const coarsest = state.data.grid.levels - 1
+  for (const held of state.held) {
+    if (!held || held.loaded < LOADED || held.previous >= 0) continue
+    const level = held.kept[held.target]
+      ? held.target
+      : held.level < 0 && held.kept[coarsest]
+        ? coarsest
+        : held.level
     if (level !== held.level) wearLevel(state, held, level)
   }
 }
@@ -152,14 +149,16 @@ function chooseLevels(state: TerrainState) {
 /**
  * A terrain's frame: the eyes of the views it is drawn in (`views`, the main one first) and the
  * page's streaming sources (`extra`) brought into its frame; while none of them nor anything
- * written moved since the last frame, nothing is done (O(views + sources), nothing allocated).
- * Else the components are streamed by every eye and source, their levels chosen, their sides
- * drawn again where a level moved: O(components · views), nothing allocated but what a load makes.
+ * written moved since the last frame and no build waits, nothing is done (O(views + sources),
+ * nothing allocated). Else the components are streamed by every eye and source, their levels
+ * chosen, what they wait on built while `budget` lasts (`builds.ts`), the levels built worn, their
+ * sides drawn again where a level moved: O(components · views) and the builds' pieces.
  */
 export function terrainFrame(
   state: TerrainState,
   views: readonly TerrainView[],
   extra: readonly Vector3[],
+  budget: FrameBudget,
 ) {
   state.root.updateWorldMatrix(true, false)
   inverse.copy(state.root.matrixWorld).invert()
@@ -169,5 +168,7 @@ export function terrainFrame(
   stream(state)
   state.pending = false
   chooseLevels(state)
+  if (runBuilds(state, budget)) state.pending = true
+  wearTargets(state)
   drawEdges(state)
 }

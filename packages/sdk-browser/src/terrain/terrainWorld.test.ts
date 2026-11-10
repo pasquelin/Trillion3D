@@ -7,6 +7,9 @@ import { Terrain, stateOf } from './terrain.ts'
 import { terrainFrame } from './frame.ts'
 import { hills } from './terrain.fixture.ts'
 import { assertStitched } from './terrainFrame.fixture.ts'
+import { createFrameBudget } from '../geometry/integration/frameBudget.ts'
+
+const unbounded = createFrameBudget(Infinity)
 
 /** A terrain of 2 × 2 components of 32 quads in a world on a session stand-in. */
 async function terrainWorld() {
@@ -19,7 +22,7 @@ async function terrainWorld() {
   )
   world.scene.add(terrain)
   const frame = async (eye: [number, number, number], scale = 30) => {
-    terrainFrame(stateOf(terrain), [{ eye, scale, perspective: true }], [])
+    terrainFrame(stateOf(terrain), [{ eye, scale, perspective: true }], [], unbounded)
     return world.frame()
   }
   return { world, terrain, frame }
