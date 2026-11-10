@@ -1,6 +1,11 @@
+import { mipSize } from '../../../../math/src/scalar/integers.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { madeTextureBytes } from '../../gpu/core/textureBytes.ts'
 import { imageTexture } from '../../gpu/core/imageTexture.ts'
+import { levelView } from '../../gpu/core/textureViews.ts'
+import { downsampleGroup, downsampleUniform } from './downsampleChain.ts'
+import { filterPrograms } from './filterPrograms.ts'
+import { fullscreenDraw } from './fullscreenDraw.ts'
 
 /**
  * A PAGE PICTURE HELD AS A TEXTURE: `of(image, mips)` is the texture `image` is copied into —
@@ -43,4 +48,32 @@ export function heldImageTexture<Image extends { width: number; height: number }
     },
     release,
   }
+}
+
+/**
+ * Draws the mip levels 1 to `levels − 1` of `texture`, of `format`, in `encoder`, each the mean of
+ * four texels of the one above (the downsample's `halve`), the passes named `label`. Whether they
+ * are drawn: none is while the program compiles, so the caller draws them again.
+ */
+export function drawImageLevels(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  texture: GPUTexture,
+  levels: number,
+  format: GPUTextureFormat,
+  label: string,
+) {
+  const filters = filterPrograms(device)
+  const draw = fullscreenDraw(label)
+  const pipeline = filters.pipeline('halve', format).get()
+  if (!pipeline) return false
+  const sizeAt = (level: number) => [mipSize(texture.width, level), mipSize(texture.height, level)]
+  for (let level = 1; level < levels; level++) {
+    const uniform = downsampleUniform(device, label, sizeAt(level), sizeAt(level - 1))
+    const reads = levelView(texture, level - 1)
+    const group = downsampleGroup(device, filters, reads, uniform)
+    draw(encoder, levelView(texture, level), pipeline, group)
+    retire(device, uniform)
+  }
+  return true
 }

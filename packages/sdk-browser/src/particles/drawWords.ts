@@ -19,8 +19,10 @@ import { translucencyPassBit } from '../blend/translucencyPasses.ts'
  *  and the display scale in the room the axes leave; how the image shows the pool — display curve,
  *  unlit flag, pre-exposure and the size it draws —, a copy of the tone table's baking words
  *  (`BAKE_LAYOUT`) which a disc drawn on display values shows its colour through, and the factor
- *  its colour and opacity reach at death. The words of the view's clip plane, from the pool's
- *  origin, follow them where a module cuts at it (`writeDrawWords`). */
+ *  its colour and opacity reach at death; the ring's next birth number, its capacity and the seed,
+ *  which give a slot's particle its birth number and its draws (`gpu/flipbookWgsl.ts`), and its
+ *  picture's grid, frames, rate and start frames. The words of the view's clip plane, from the
+ *  pool's origin, follow them where a module cuts at it (`writeDrawWords`). */
 const DRAW_FIELDS = [
   ['clip', 'mat4x4f'],
   ['unclip', 'mat4x4f'],
@@ -36,6 +38,11 @@ const DRAW_FIELDS = [
   ['bake', { wgsl: BAKE_LAYOUT.name, words: BAKE_LAYOUT.words, align: BAKE_LAYOUT.align }],
   ['ending', 'vec4f'],
   ['stretch', 'f32'],
+  ['born', 'u32'],
+  ['capacity', 'u32'],
+  ['seed', 'u32'],
+  ['flip', 'vec4f'],
+  ['startFrame', 'vec2f'],
 ] as const
 const PLAIN = fieldLayout('Draw', DRAW_FIELDS),
   CLIPPED = fieldLayout('Draw', DRAW_FIELDS, 'clipPlane:vec4f,')
@@ -63,7 +70,8 @@ export const BLENDS: Record<ParticleBlend, GPUBlendState> = {
 type Vec = ArrayLike<number>
 const NO_PLANE: Vec = [0, 0, 0, 0],
   NO_FADE: Vec = [1, 1, 1, 1],
-  UNIT = [1, 1, 1]
+  UNIT = [1, 1, 1],
+  ONE_FRAME = [1, 1] as const
 const [clip, unclip, frame, view] = [0, 0, 0, 0].map(() => new Float64Array(16))
 const looking = new Float64Array(3),
   turned = new Float64Array(3),
@@ -93,6 +101,31 @@ function writeTurnedAxes(out: Float32Array, q: Float64Array) {
   }
 }
 
+/** The words last written as unsigned integers, a view made again only for other words. */
+let viewed: Float32Array | undefined,
+  uints: Uint32Array = new Uint32Array(0)
+
+/** Writes the words a slot's particle draws its picture's frame by: the ring's next birth number
+ *  `born`, its capacity and the seed (`gpu/flipbookWgsl.ts`), the picture's grid, frames, rate and
+ *  start frames. */
+function writeFrameWords(out: Float32Array, pool: ParticlePool, born: number) {
+  const book = pool.spawn.flipbook
+  if (!book) return
+  if (viewed !== out) uints = new Uint32Array(out.buffer, out.byteOffset, (viewed = out).length)
+  uints[DRAW.at.born] = born
+  uints[DRAW.at.capacity] = pool.capacity
+  uints[DRAW.at.seed] = pool.seed
+  const [columns, rows] = book.grid ?? ONE_FRAME,
+    start = book.startFrame ?? 0,
+    at = DRAW.at.flip
+  out[at] = columns
+  out[at + 1] = rows
+  out[at + 2] = book.frames ?? columns * rows
+  out[at + 3] = book.rate ?? 30
+  out[DRAW.at.startFrame] = typeof start === 'number' ? start : start[0]
+  out[DRAW.at.startFrame + 1] = typeof start === 'number' ? start : start[1]
+}
+
 /** `pool`'s clip matrix from the image's world `viewProj` and its inverse, in double precision, from
  *  its frame — a world-space pool's anchor, a local-space pool's place and turn now —: two
  *  matrices rewritten at each call, the draw's and a colliding step's (`gpu/collisionWgsl.ts`). */
@@ -109,12 +142,14 @@ export function poolClip(pool: ParticlePool, viewProj: Vec) {
  *  plane `plane` — `dot(xyz, p) + w` at least 0 drawn in the world, none for all zeros — moved to
  *  the pool's frame, in double precision: a world-space pool's particles are from its anchor, a
  *  local-space pool's from the emitter's place and turn now. The view's axes (`writeViewAxes`) and
- *  how the image shows the pool are the same for every pool, a local pool's axes turned with it. */
+ *  how the image shows the pool are the same for every pool, a local pool's axes turned with it.
+ *  `born`, the ring's next birth number (`PoolRing.born`), gives each slot its particle's. */
 export function writeDrawWords(
   out: Float32Array,
   pool: ParticlePool,
   viewProj: Vec,
   plane: Vec = NO_PLANE,
+  born = 0,
 ) {
   const local = pool.space === 'local',
     o = local ? pool.origin : pool.anchor
@@ -127,6 +162,7 @@ export function writeDrawWords(
   out[DRAW.at.softness] = pool.spawn.softness
   out.set(pool.spawn.fade ?? NO_FADE, DRAW.at.ending)
   out[DRAW.at.stretch] = pool.spawn.stretch ?? 0
+  writeFrameWords(out, pool, born)
   // The plane in the pool's frame: its normal turned back, its offset moved to the frame's origin.
   back.set(pool.orientation)
   for (let c = 0; c < 3; c++) back[c] = local ? -back[c] : 0

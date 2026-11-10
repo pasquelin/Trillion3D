@@ -13,7 +13,7 @@ export type ShapeKind = ParticleShape['kind']
 /** Four words of the hash of birth `n`, seed `seed`, stream `stream` — the engine's one integer
  *  hash (`mixWord`), chained over the three, then once a word —, and one of them as a share of one
  *  in [0, 1), its top 24 bits. */
-const BIRTH_RANDOM_WGSL = wgslBlock(
+export const BIRTH_RANDOM_WGSL = wgslBlock(
   'BIRTH_RANDOM_WGSL',
   [mixWord],
   `

@@ -1,18 +1,12 @@
-import { PARTICLE_FLOATS, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import { createStepPipelines, stepLayouts } from './particleStep.ts'
 import { createPoolStates } from './poolStates.ts'
 import { createWebgpuParticleDraw } from './webgpuParticleDraw.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
-import { DRAW_FLOATS } from '../drawWords.ts'
-import {
-  DISC_VERTICES,
-  particleGroups,
-  PARTICLE_ARGS_BYTES,
-  PARTICLE_PARTIAL_BYTES,
-  PARTICLE_STATE_HEAD,
-} from './particlesWgsl.ts'
+import { particleGroups } from './particlesWgsl.ts'
+import { bindsState, emptyBuffer, emptyWindow, freeState, makeState } from './poolBuffers.ts'
 import { writeStepWords } from './stepWords.ts'
-import { PARAMS, STEP } from './stepLayout.ts'
+import { STEP } from './stepLayout.ts'
 import { createPoolCounts } from './poolCount.ts'
 import { cullPool, cullView, seeView } from './poolCull.ts'
 import { poolClip } from '../drawWords.ts'
@@ -23,25 +17,7 @@ import { storageBufferCap } from '../../session/memory/pools.ts'
 import { refreshModules, stepGroups, type PoolState, type PoolBuffers } from './poolModules.ts'
 import { createStepSlots } from './stepSlots.ts'
 import { clearStepped, encodeSteps, steppedPools } from './stepEncode.ts'
-import { planSteps, restarted, ringOf, type ParticleStep, type PoolSteps } from './poolStep.ts'
-
-/** Bytes of `pool`'s state: the window the draw reads its arguments from, then its slots. */
-const stateBytes = (pool: ParticlePool) => PARTICLE_STATE_HEAD + pool.capacity * PARTICLE_FLOATS * 4
-
-/** Whether the device binds `pool`'s state, `most` bytes at the most; a pool it does not is told
- *  once, by name. */
-function bindsState(
-  pool: ParticlePool,
-  most: number,
-  told: WeakSet<ParticlePool>,
-  fail: (error: unknown) => void,
-) {
-  if (stateBytes(pool) <= most) return true
-  if (!told.has(pool))
-    fail(new Error(`PARTICLE_CAPACITY: ${pool.capacity} particles, past the device's binding`))
-  told.add(pool)
-  return false
-}
+import { planSteps, restarted, type ParticleStep, type PoolSteps } from './poolStep.ts'
 
 /**
  * The WebGPU particle step: one compute pass, timed under `PARTICLES_PASS`, where each moving pool
@@ -77,7 +53,10 @@ export function createWebgpuParticles(
   const slots = createStepSlots(device)
   const pass = new LazyComputePass(PARTICLES_PASS)
   const buffers: PoolBuffers = { device, ...layouts, empty: emptyBuffer(device), slots }
-  const made = createPoolStates<PoolState>((pool) => makeState(device, pool), freeState)
+  const made = createPoolStates<PoolState>(
+    (pool) => makeState(device, pool),
+    (kept) => (freeState(kept), drawn.forget(kept)),
+  )
   // The pools stepped this image, their steps' slots and birth workgroups, kept from image to image.
   const stepped = steppedPools(),
     step: ParticleStep = {
@@ -170,6 +149,8 @@ export function createWebgpuParticles(
       for (const pool of pools) {
         const kept = made.peek(pool)
         if (kept) ready(pool, kept)
+        // A picture's levels are drawn by passes of their own, ahead of the step's and the draw's.
+        if (kept && (pool.spawn.flipbook || kept.pictureOf)) drawn.picture(pool, kept, encoder)
         // Until `bound` lands, every pool's births and time wait.
         if (bound !== undefined) plan(pool, kept, bound)
       }
@@ -190,17 +171,15 @@ export function createWebgpuParticles(
     draw: drawn.draw,
     askRouted: drawn.askRouted,
     askHoldout: drawn.askHoldout,
+    askPictures: drawn.askPictures,
     dispose() {
       made.dispose()
+      drawn.dispose()
       slots.dispose()
       counts.dispose()
     },
   }
 }
-
-/** A window of no slot, and the dispatch of no workgroup that steps it. */
-const NO_WINDOW = Uint32Array.of(DISC_VERTICES, 0, 0, 0, 0, 0, 0, 0),
-  NO_GROUPS = Uint32Array.of(0, 1, 1)
 
 /** What the step reads of the image, beside what the draw reads (`ParticleView`): the world's
  *  view-projection, the eye and the world's clock in seconds, which the culling reads, and the
@@ -237,62 +216,6 @@ function sceneDepth(device: GPUDevice, layout: GPUBindGroupLayout) {
       return made
     },
   }
-}
-
-/** Empties `pool`'s window, its state `kept`'s, by the queue, ahead of the image's steps and draw:
- *  no particle of it is stepped, drawn or counted again, its slots overwritten by the births to
- *  come. */
-function emptyWindow(device: GPUDevice, pool: ParticlePool, kept: PoolState) {
-  pool.alive = 0
-  device.queue.writeBuffer(kept.state, 0, NO_WINDOW)
-  device.queue.writeBuffer(kept.args, 0, NO_GROUPS)
-}
-
-/** Gives `kept`'s buffers back. */
-const freeState = (kept: PoolState) =>
-  [kept.params, kept.state, kept.draw, kept.partials, kept.args, kept.curves, kept.mesh].forEach(
-    (gone) => gone?.destroy(),
-  )
-
-/** The one word every pool binds where it has no curves' table or no mesh: a storage binding is
- *  never empty. */
-const emptyBuffer = (device: GPUDevice) =>
-  device.createBuffer({
-    label: `${PARTICLES_PASS} empty`,
-    size: 16,
-    usage: GPUBufferUsage.STORAGE,
-  })
-
-/** `pool`'s buffers: its modules' words, state — a disc's vertices and no instance until the first
- *  window is written —, draw words, partial windows (the window's workgroups, then the births') and
- *  window dispatch — no workgroup until then —, and its ring at its start. Its modules' tables and
- *  groups are made by `refreshModules` and `stepGroups`. */
-function makeState(device: GPUDevice, pool: ParticlePool): PoolState {
-  const { STORAGE, UNIFORM, COPY_DST, INDIRECT } = GPUBufferUsage
-  const buffer = (name: string, size: number, usage: number, words?: number[]) => {
-    const made = device.createBuffer({
-      label: `${PARTICLES_PASS} ${name}`,
-      size,
-      usage,
-      mappedAtCreation: !!words,
-    })
-    if (words) {
-      new Uint32Array(made.getMappedRange(0, words.length * 4)).set(words)
-      made.unmap()
-    }
-    return made
-  }
-  const params = buffer('params', PARAMS.words * 4, UNIFORM | COPY_DST),
-    state = buffer('state', stateBytes(pool), STORAGE | INDIRECT | COPY_DST, [DISC_VERTICES]),
-    draw = buffer('draw', DRAW_FLOATS * 4, UNIFORM | COPY_DST),
-    partials = buffer(
-      'partials',
-      (particleGroups(pool.capacity) + particleGroups(pool.emitPerFrame)) * PARTICLE_PARTIAL_BYTES,
-      STORAGE,
-    ),
-    args = buffer('window dispatch', PARTICLE_ARGS_BYTES, STORAGE | INDIRECT | COPY_DST, [0, 1, 1])
-  const ring = ringOf(pool)
-  return { params, state, draw, partials, args, ring, revision: -1, generation: -1 } as PoolState
 }
 
 export type WebgpuParticles = ReturnType<typeof createWebgpuParticles>

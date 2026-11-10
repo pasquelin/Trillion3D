@@ -156,6 +156,7 @@ export type {
   ParticleCurlNoise,
   ParticleCylinderShape,
   ParticleDiscShape,
+  ParticleFlipbook,
   ParticleForces,
   ParticleKey,
   ParticleKillVolume,

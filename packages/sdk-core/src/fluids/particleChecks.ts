@@ -3,6 +3,7 @@
 import type { ParticleSpawn } from './emitter.ts'
 import type { ParticleColorKey, ParticleKey, ParticleShape } from './particleModules.ts'
 import { lengthQuaternion } from '../../../math/src/quaternion/quaternion.ts'
+import { isImageSize } from '../../../math/src/scalar/integers.ts'
 
 const SHAPES = ['point', 'box', 'sphere', 'cylinder', 'disc', 'mesh']
 
@@ -162,6 +163,24 @@ function checkCollision(collision: ParticleSpawn['collision']) {
   )
 }
 
+/** A flipbook: a picture, a grid of whole columns and rows, whole frames within it, a rate of 0 or
+ *  more, a finite start frame, a mode it names. A grid and its frames are whole sizes as an image's
+ *  are: the frames past the grid's last leave none. */
+function checkFlipbook(book: ParticleSpawn['flipbook']) {
+  if (!book) return
+  const { image, grid = [1, 1], frames = 1 } = book
+  need(
+    isImageSize(image?.width, image?.height) &&
+      isImageSize(grid[0], grid[1]) &&
+      isImageSize(frames, grid[0] * grid[1] - frames + 1) &&
+      atLeast(book.rate, 0) &&
+      range(book.startFrame) &&
+      [undefined, 'life', 'rate', 'random'].includes(book.mode),
+    'PARTICLE_FLIPBOOK',
+    'a picture, a whole grid and frames within it, a rate of 0 or more, a start, a mode life, rate or random',
+  )
+}
+
 /** Checks every module of `spawn`, the place and the look; throws the first refused, by name. */
 export function checkModules(spawn: ParticleSpawn) {
   const { origin, orientation: q, acceleration, color, fade } = spawn
@@ -189,6 +208,7 @@ export function checkModules(spawn: ParticleSpawn) {
     'a rotation, a spin and a normal speed are finite, an aspect positive, a stretch 0 or more, an alignment camera or velocity',
   )
   if (spawn.shape) checkShape(spawn.shape)
+  checkFlipbook(spawn.flipbook)
   for (const curve of [
     spawn.colorOverLife,
     spawn.sizeOverLife,
