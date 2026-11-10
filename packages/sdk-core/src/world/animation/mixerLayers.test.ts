@@ -141,6 +141,25 @@ test('a mask reads again when a node it names arrives under the root', () => {
   close(hand.position.x, 9)
 })
 
+test('a mask weighs the node a track writes, as bound, not another found by the name since', () => {
+  const { root, arm, mixer } = body()
+  const over = mixer.play(pose('over', 9, ['arm']))
+  over.layer = 1
+  over.bones = ['spine']
+  mixer.update(0.1)
+  close(arm.position.x, 9, 'the arm under the spine')
+  // The arm the track writes renamed, another of its old name beside the spine: the binding stays.
+  arm.name = 'forearm'
+  const decoy = new Object3D()
+  decoy.name = 'arm'
+  root.add(decoy)
+  arm.position.x = 0
+  over.bones = ['spine']
+  mixer.update(0.1)
+  close(arm.position.x, 9, 'the arm it writes is still under the spine')
+  assert.equal(decoy.position.x, 0, 'the other one is written by nobody')
+})
+
 test('a layer below 0, or no number, is refused by name; one from 0 up is read as set', () => {
   const action = body().mixer.clipAction(pose('p', 1))
   for (const layer of [-1, -0.5, NaN])

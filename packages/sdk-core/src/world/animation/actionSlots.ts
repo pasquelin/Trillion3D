@@ -4,10 +4,18 @@
 import type { Blend, Blends } from './blend.ts'
 import type { Track, TrackBinding } from './clip.ts'
 import type { Action } from './mixer.ts'
+import type { Object3D } from '../object/object3d.ts'
 
-/** A track of an action bound once: what it writes, the blend of that property, and whether the
- *  property is a node's pose value its samples fill whole (`Blend.pose`). */
-export type Slot = { track: Track; binding: TrackBinding; blend: Blend; pose: boolean }
+/** A track of an action bound once: what it writes and the node that holds it, the blend of that
+ *  property, and whether the property is a node's pose value its samples fill whole
+ *  (`Blend.pose`). */
+export type Slot = {
+  track: Track
+  binding: TrackBinding
+  node: Object3D
+  blend: Blend
+  pose: boolean
+}
 /** An action's slots, by the track's place in its clip, read by an update with no lookup;
  *  `alone` once known: whether every track is bound and no two write one property. */
 export type Bound = {
@@ -61,6 +69,7 @@ export function slotOf(action: Action, bound: Bound, t: number, blends: Blends) 
   slots[t] = slot = {
     track: tr,
     binding: target,
+    node: action._nodeOf(tr)!,
     blend,
     pose: target.value.length === blend.size && blend.pose,
   }
