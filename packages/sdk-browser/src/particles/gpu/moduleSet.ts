@@ -20,12 +20,14 @@ export interface StepModules {
   collision: boolean
 }
 
-/** The draw's modules: the colour by its curve (else the `fade`), the size by its curve, and a turn
- *  over the life — at the spin's rate, or by its curve. */
+/** The draw's modules: the colour by its curve (else the `fade`), the size by its curve, a turn
+ *  over the life — at the spin's rate, or by its curve —, and a sprite along its velocity. */
 export interface DrawModules {
   colorCurve: boolean
   sizeCurve: boolean
   spin: 'none' | 'rate' | 'curve'
+  /** Velocity-aligned (`ParticleBirth.align`), stretched by `stretch`. */
+  align: boolean
 }
 
 /** The step's modules of `spawn`. */
@@ -47,6 +49,7 @@ export function drawModules(spawn: ResolvedSpawn): DrawModules {
     colorCurve: !!spawn.colorOverLife,
     sizeCurve: !!spawn.sizeOverLife,
     spin: !turns ? 'none' : spawn.spinOverLife ? 'curve' : 'rate',
+    align: spawn.align === 'velocity',
   }
 }
 

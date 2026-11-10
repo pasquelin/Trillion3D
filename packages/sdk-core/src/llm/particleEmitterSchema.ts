@@ -284,6 +284,17 @@ export const PARTICLE_EMITTER_SCHEMA = object(
     aspect: number('Half height over half width.', 1, 0),
     rotation: range('Its turn on the screen at birth, radians, clockwise.', 0),
     spin: range('Radians a second it turns by.', 0),
+    align: {
+      type: 'string',
+      enum: ['camera', 'velocity'],
+      default: 'camera',
+      description: 'camera: across the view; velocity: along its velocity as seen (rain, sparks).',
+    },
+    stretch: number(
+      'Seconds of its travel a velocity-aligned sprite is lengthened by: a streak.',
+      0,
+      0,
+    ),
     color: {
       anyOf: [
         color('One colour.', [1, 0.8, 0.5, 1]),

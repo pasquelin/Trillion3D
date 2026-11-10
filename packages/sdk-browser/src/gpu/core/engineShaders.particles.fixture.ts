@@ -27,9 +27,14 @@ const FORCES = [
   'collision',
 ] as const
 const EVERY: StepModules = { ...NONE, ...Object.fromEntries(FORCES.map((f) => [f, true])) }
-const EVERY_LOOK: DrawModules = { colorCurve: true, sizeCurve: true, spin: 'curve' }
+const EVERY_LOOK: DrawModules = { colorCurve: true, sizeCurve: true, spin: 'curve', align: true }
 /** The draw's modules of an emitter none of whose looks change over its life. */
-export const PLAIN_LOOK: DrawModules = { colorCurve: false, sizeCurve: false, spin: 'none' }
+export const PLAIN_LOOK: DrawModules = {
+  colorCurve: false,
+  sizeCurve: false,
+  spin: 'none',
+  align: false,
+}
 
 export const PARTICLE_SHADERS: Record<string, string> = {
   ...Object.fromEntries(
@@ -45,6 +50,7 @@ export const PARTICLE_SHADERS: Record<string, string> = {
   PARTICLE_COUNT: countWgsl(),
   PARTICLE_DRAW: particleDrawShader(PLAIN_LOOK),
   PARTICLE_DRAW_RATE: particleDrawShader({ ...PLAIN_LOOK, spin: 'rate' }),
+  PARTICLE_DRAW_ALIGNED: particleDrawShader({ ...PLAIN_LOOK, align: true }),
   PARTICLE_DRAW_CURVES: particleDrawShader(EVERY_LOOK),
   PARTICLE_DRAW_CLIP: particleDrawShader(EVERY_LOOK, 'distance'),
   PARTICLE_DRAW_CLIP_PIXEL: particleDrawShader(PLAIN_LOOK, 'pixel'),

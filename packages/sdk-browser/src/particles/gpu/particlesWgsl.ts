@@ -66,6 +66,24 @@ const lookText = (m: DrawModules) => `
   let angle = ${m.spin === 'curve' ? 'p.shape.z + p.shape.w * p.velocity.w * curveAt(life, 1u).y' : m.spin === 'rate' ? 'p.shape.z + p.shape.w * p.position.w' : 'p.shape.z'};
   o.color = p.color * ${m.colorCurve ? 'curveAt(life, 0u)' : 'mix(vec4f(1), draw.ending, life)'};`
 
+/** The sprite's axes in the pool's frame and its half size `side` at its corner: across the view
+ *  (`draw.right`, `draw.up`), or along the velocity as the view sees it — its length lengthened
+ *  by half the way it goes across the view in `draw.stretch` seconds —, the view's up where it
+ *  heads straight along the view. */
+const facingText = (m: DrawModules) =>
+  m.align
+    ? `
+  let seen = vec2f(dot(p.velocity.xyz, draw.right), dot(p.velocity.xyz, draw.up));
+  let pace = length(seen);
+  let along = select(vec2f(0, 1), seen / pace, pace > DIVISOR_FLOOR);
+  let axisUp = draw.right * along.x + draw.up * along.y;
+  let axisRight = draw.right * along.y - draw.up * along.x;
+  let side = o.corner * vec2f(p.shape.x * grow, p.shape.y * grow + 0.5 * pace * draw.stretch);`
+    : `
+  let axisUp = draw.up;
+  let axisRight = draw.right;
+  let side = o.corner * p.shape.xy * grow;`
+
 /** The binding of the curves' table in the draw's group. */
 const DRAW_CURVES_BINDING = 3
 
@@ -89,10 +107,9 @@ struct Out { ${PARTICLE_OUT.join(', ')} }${clipping === 'distance' ? `\n${clippe
   o.at = vec4f(2, 2, 2, 1);
   if (!(p.position.w < p.velocity.w)) { return ${clipReturn('Out', clipping, 'o', '1.0')}; }
   o.corner = unitToSigned2(vec2f(f32(v & 1u), f32(v >> 1u)));
-  let life = p.position.w / p.velocity.w;${lookText(m)}
-  let side = o.corner * p.shape.xy * grow;
+  let life = p.position.w / p.velocity.w;${lookText(m)}${facingText(m)}
   let turn = vec2f(cos(angle), sin(angle));
-  o.local = p.position.xyz + draw.right * (side.x * turn.x + side.y * turn.y) + draw.up * (side.y * turn.x - side.x * turn.y);
+  o.local = p.position.xyz + axisRight * (side.x * turn.x + side.y * turn.y) + axisUp * (side.y * turn.x - side.x * turn.y);
   o.at = draw.clip * vec4f(o.local, 1);
   return ${clipReturn('Out', clipping, 'o', 'planeDistance(draw.clipPlane, o.local)')};
 }

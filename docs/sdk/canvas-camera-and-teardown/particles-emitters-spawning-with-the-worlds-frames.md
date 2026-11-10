@@ -59,6 +59,7 @@ a millimetre.
 | `inheritVelocity` | the share of the emitter's velocity a newborn takes                             |
 | `size`, `aspect`  | half width, drawn from a range; half height over half width                    |
 | `rotation`, `spin`| the turn at birth and the radians a second it turns by, each from a range      |
+| `align`, `stretch`| `'camera'`: across the view; `'velocity'`: along its velocity as seen (Niagara's velocity-aligned sprite), lengthened by the way it goes across the view in `stretch` seconds — rain, sparks, tracers |
 | `color`           | one colour, or two a newborn's is drawn between                                |
 
 ## Over its life

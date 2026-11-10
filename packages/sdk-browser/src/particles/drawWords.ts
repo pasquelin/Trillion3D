@@ -35,6 +35,7 @@ const DRAW_FIELDS = [
   ['drawn', 'vec2f'],
   ['bake', { wgsl: BAKE_LAYOUT.name, words: BAKE_LAYOUT.words, align: BAKE_LAYOUT.align }],
   ['ending', 'vec4f'],
+  ['stretch', 'f32'],
 ] as const
 const PLAIN = fieldLayout('Draw', DRAW_FIELDS),
   CLIPPED = fieldLayout('Draw', DRAW_FIELDS, 'clipPlane:vec4f,')
@@ -125,6 +126,7 @@ export function writeDrawWords(
   out.set(unclip, DRAW.at.unclip)
   out[DRAW.at.softness] = pool.spawn.softness
   out.set(pool.spawn.fade ?? NO_FADE, DRAW.at.ending)
+  out[DRAW.at.stretch] = pool.spawn.stretch ?? 0
   // The plane in the pool's frame: its normal turned back, its offset moved to the frame's origin.
   back.set(pool.orientation)
   for (let c = 0; c < 3; c++) back[c] = local ? -back[c] : 0
