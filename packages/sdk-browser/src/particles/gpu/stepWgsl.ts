@@ -8,7 +8,7 @@ import {
 } from '../../gpu/dispatch/grid.ts'
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { stepFoldWgsl } from './stepFoldWgsl.ts'
-import { STATE_WGSL } from './particlesWgsl.ts'
+import { STATE_WGSL } from './stateWgsl.ts'
 import { PARAMS_STRUCT, STEP_STRUCT } from './stepLayout.ts'
 import { meshBinding, spawnWgsl } from './spawnWgsl.ts'
 import {
