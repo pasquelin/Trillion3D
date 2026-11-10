@@ -92,7 +92,10 @@ centerOfMassOffset, inertiaScale, startAwake }`.
 - **Forces.** `applyForce(force, point?)` (N, world frame; through `point` it turns the body too)
   and `applyTorque(torque)` (N·m) act over the simulated time of the frame that sends them, as
   the impulse `force × seconds` before its steps: applied each frame, the same push at any frame
-  rate (`bodyPushes.test.ts`); paused, none. Over a frame of no step, sent with the next.
+  rate (`bodyPushes.test.ts`); paused, none. Over a frame of no step, sent with the next. A force
+  held on a body of a world at rest wakes it and the world, as Unreal's `AddForce` does; a zero one
+  through the centre of mass wakes nothing, through a point it does, as there
+  (`restingPushes.test.ts`).
 - **Events.** `on('contact' | 'enter' | 'leave')` gives other object — as a scene query names it:
   the model for its cooked or ragdoll bodies (`contactsNamed.test.ts`) —, impulse estimate, point;
   merged in body pair key order (`contactThreads.test.ts`).
