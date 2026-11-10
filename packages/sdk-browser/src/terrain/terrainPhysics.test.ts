@@ -116,6 +116,33 @@ test('a hole written under a resting cube lets it fall', async () => {
   assert.ok(height(rig, cube) < 0, `fell to ${height(rig, cube)}`)
 })
 
+test("heights written past a flat field's range land where written, by its scale", async () => {
+  const rig = await jointRig()
+  const terrain = groundIn(rig)
+  terrain.scale.set(1, 2, 1)
+  rig.run(1)
+  sessionWrites(rig, terrain)
+  // Up past the flat field's one height, and a slope its first bits could not resolve.
+  const slope = Array.from({ length: 81 }, (_, k) => 2 + 0.25 * (k % 9))
+  terrain.writeHeights({ x: 20, z: 20, width: 9, depth: 9 }, slope)
+  rig.run(1)
+  for (const [i, j] of [
+    [0, 0],
+    [4, 6],
+    [8, 8],
+  ]) {
+    const hit = await rig.raycast(new Ray(new Vector3(20 + i, 50, 20 + j), new Vector3(0, -1, 0)), {
+      exact: true,
+      maxDistance: 100,
+    })
+    const want = 2 * (2 + 0.25 * i)
+    assert.ok(
+      hit && Math.abs(hit.point.y - want) < 0.01,
+      `(${i}, ${j}) at ${hit?.point.y}, not ${want}`,
+    )
+  }
+})
+
 /** The height of the character's feet after a second standing still at `feet` on a flat field
  *  20 m a side at y 0, its quads 12..15 along x and 8..11 along z a hole (x 2 to 6, z −2 to 2). */
 async function characterAfterASecond(feet: number[]) {

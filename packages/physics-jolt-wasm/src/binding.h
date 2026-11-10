@@ -45,6 +45,10 @@ struct Slot {
    *  ragdoll's record, not the pose buffer, and its removal takes the whole ragdoll out. */
   bool part = false;
   uint32_t rig = 0;
+  /** A height field's samples a side and its frame's scale, as its ADD gave them: what its writes
+   *  are read in (`terrain.cpp`); 0 samples for any other body. */
+  uint32_t fieldSamples = 0;
+  JPH::Float3 fieldScale = {1, 1, 1};
   /** Writes since it rested: a body's pose, a soft body's vertices, a vehicle's state go while
    *  it moves and `writes` times at rest; `rests` says when to skip. */
   uint32_t restWrites = 0;
