@@ -52,8 +52,10 @@ export class SequencePlayer implements Sequence {
   #reversed = false
   /** Laps played since the last play from an end. */
   #laps = 0
-  /** Whether the next sweep tells an event standing on the head itself: playing starts there. */
-  #inclusive = false
+  /** Whether the next sweep tells an event standing on the head itself: the head is new there — a
+   *  run starting, a jump, a stop, a lap — as Unreal's position whose last evaluation was reset
+   *  (`FMovieScenePlaybackPosition::JumpTo`); a play on from a pause or a play to told it already. */
+  #inclusive = true
   readonly #head: Head = { playing: false, jumped: false }
   readonly #runs: readonly TrackRun[]
   readonly #events: readonly EventRun[]
@@ -87,19 +89,24 @@ export class SequencePlayer implements Sequence {
   playReverse() {
     this.#begin(true)
   }
-  /** Plays in the direction `reversed` says, from an end it already stands on again from the other. */
+  /** Plays in the direction `reversed` says, from an end it already stands on again from the other
+   *  — a jump, as Unreal's `PlayInternal` rewinds. Its world, which draws on demand, is asked a
+   *  frame. */
   #begin(reversed: boolean) {
     this.#moves++
     if (!this.#playing) {
-      if (!reversed && this.#clock[0] >= this.end) this.#clock[0] = this.start
-      if (reversed && this.#clock[0] <= this.start) this.#clock[0] = this.end
-      if (this.#clock[0] === (reversed ? this.end : this.start)) this.#laps = 0
-      this.#inclusive = true
+      const from = reversed ? this.end : this.start
+      if (reversed ? this.#clock[0] <= this.start : this.#clock[0] >= this.end) {
+        this.#clock[0] = from
+        this.#inclusive = true
+      }
+      if (this.#clock[0] === from) this.#laps = 0
       this.#head.jumped = true
     }
     this.#reversed = reversed
     this.#playing = true
     playingSequences.add(this)
+    this.#askFrame()
   }
   pause() {
     if (!this.#playing) return
@@ -115,13 +122,16 @@ export class SequencePlayer implements Sequence {
     this.#release()
     this.#clock[0] = this.#reversed ? this.end : this.start
     this.#laps = 0
+    this.#inclusive = true
+    this.#askFrame()
   }
   seek(time: number) {
     this.#moves++
     this.#clock[0] = clamp(finite(time, 'a seek time'), this.start, this.end)
-    this.#inclusive = false
+    this.#inclusive = true
     this.#head.jumped = true
     this.#write()
+    this.#askFrame()
   }
   playTo(time: number) {
     const to = clamp(finite(time, 'a time to play to'), this.start, this.end)
@@ -130,6 +140,12 @@ export class SequencePlayer implements Sequence {
     if (!this.#sweep()) return
     this.#clock[0] = to
     this.#write()
+    this.#askFrame()
+  }
+  /** Asks the world it plays in a frame, nothing moved by the ask itself: a page's move of the head
+   *  draws in an idle world, what its tracks write telling the rest (`SceneLink.frame`). */
+  #askFrame() {
+    this.root._link?.frame?.()
   }
   update(seconds: number) {
     if (!this.#playing) return false
@@ -234,8 +250,11 @@ export class SequencePlayer implements Sequence {
     }
     head.jumped = false
   }
+  /** Completes every track, the last first: two on one property give back what the first found, as
+   *  Unreal restores its pre-animated state in reverse. */
   #release() {
-    for (const run of this.#runs) run.release()
+    const runs = this.#runs
+    for (let i = runs.length - 1; i >= 0; i--) runs[i].release()
   }
   onEvent(listener: SequenceEventListener) {
     return this.#heard.subscribe(listener)
