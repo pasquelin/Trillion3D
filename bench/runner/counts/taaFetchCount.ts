@@ -119,8 +119,10 @@ export const TAA_PASS_FETCHES = {
   // tap of the grid and the bits of the grid texel), the reprojection's word, the anti-aliaser's
   // offset (the kernel's five colours are words of the scene colour's buffer, `sceneColorAt`: no
   // fetch); a kept pixel's history, five Catmull-Rom taps of the colour and of the validity; on the
-  // field's levels the boundary, the dilated texel's rejection and its jacobian.
-  update: { perPixel: { 1: 4, 2: 5 }, history: 5 * 2, field: { 1: 3, 2: 4 }, sites: 12 },
+  // field's levels the boundary, the dilated texel's rejection and its jacobian. Its text also holds,
+  // on the 2×2, the word of the pixel's own texel where the field sends it to another, read on the
+  // boundary's texels alone.
+  update: { perPixel: { 1: 4, 2: 5 }, history: 5 * 2, field: { 1: 3, 2: 4 }, sites: 13 },
   // Per display pixel, where the history is larger than the display's: the sixteen history pixels
   // around it, their colour.
   resolveHistory: { perPixel: 16, sites: 1 },
