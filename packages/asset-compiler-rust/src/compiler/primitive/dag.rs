@@ -4,7 +4,7 @@ use crate::dag::DagStrategy;
 use crate::hlod::chain::SourceCover;
 use crate::ray_tracing::{primitive_tree, PrimitiveTree, Traced};
 use crate::*;
-use paged::{page_dag, Paged};
+use paged::{page_dag, Collider, Paged};
 use read::{read_dag, Read};
 use trillion3d_page_codec::bits::grid::PageGrid;
 mod paged;
@@ -59,6 +59,9 @@ pub(crate) struct DagInputs {
     /// Whether its clusters are its level 0 alone, every one a root, whatever the job's strategy:
     /// the mesh is drawn whole at every distance (a fallback mesh, `source/fallback.rs`).
     pub exact: bool,
+    /// Whether it cooks a collider: not when only nodes drawing through a skin draw it
+    /// (`physics_cook::skinned_meshes`).
+    pub collides: bool,
     /// What names its tree for ray tracing and the flags of its material (`primitive_tree`).
     pub traced: Traced,
 }
@@ -138,7 +141,7 @@ pub(crate) fn build_dag_primitive(
         true => RootCover::of(&built.clusters, pos, &carried),
         false => None,
     };
-    let own_collider = role.own_collider;
+    let collider = Collider::of(inputs.collides, role.own_collider);
     let read = read_dag(
         (strategy, role),
         inputs.precision,
@@ -150,7 +153,7 @@ pub(crate) fn build_dag_primitive(
     // The cut is taken of the clusters as the trim left them: the ranks the pages carry.
     let ray_tracing = primitive_tree(pos, &carried, &built.clusters, inputs.traced)?;
     laps.lap("rayTracingMs");
-    let to_page = (read.grid, inputs.root_pages, inputs.scale, own_collider);
+    let to_page = (read.grid, inputs.root_pages, inputs.scale, collider);
     let paged = page_dag(
         (o, &mut laps),
         (&built, pos, &carried),
