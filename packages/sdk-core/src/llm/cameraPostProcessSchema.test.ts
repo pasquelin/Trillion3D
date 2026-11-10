@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAMERA_POST_PROCESS_SCHEMA } from './cameraPostProcessSchema.ts'
 import { cameraPostRules } from '../world/camera/postProcess.ts'
+import { ruleProperties } from './settingProperties.ts'
 import { WORLD_SETTINGS_SCHEMA } from './worldSettingsSchema.ts'
 
 test('every field a camera’s post-process takes is described, as the world’s setting it overrides', () => {
@@ -26,4 +27,19 @@ test('every field a camera’s post-process takes is described, as the world’s
   )
   assert.equal(CAMERA_POST_PROCESS_SCHEMA.vignette!.property.default, 0.4)
   assert.equal(CAMERA_POST_PROCESS_SCHEMA.sharpness!.property.maximum, 10)
+})
+
+test('the vignette and sharpening are described from the rules the camera checks them by', () => {
+  const { vignette, sharpness } = cameraPostRules()
+  const meant = {
+    vignette: CAMERA_POST_PROCESS_SCHEMA.vignette!.property.description,
+    sharpness: CAMERA_POST_PROCESS_SCHEMA.sharpness!.property.description,
+  }
+  assert.deepEqual(
+    {
+      vignette: CAMERA_POST_PROCESS_SCHEMA.vignette!.property,
+      sharpness: CAMERA_POST_PROCESS_SCHEMA.sharpness!.property,
+    },
+    ruleProperties({ vignette: vignette!, sharpness: sharpness! }, meant),
+  )
 })
