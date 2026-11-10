@@ -29,7 +29,8 @@ import {
 import { directLightResources } from '../prepare/contractLight.ts'
 import { heldCompiles, track } from '../../lighting/deferred/compileLedger.ts'
 import { advanceImageNumber } from './imageNumber.ts'
-import { CAUSE } from '../../diagnostic/why/names.ts'
+import { ALL_ASKS, CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 installGpuGlobals()
 
@@ -253,4 +254,27 @@ test('an image after a change, kept once, confirms it; one whose last two images
   keptImage(rt)
   assert.equal(holdWebgpuFrame(rt, device), false)
   assert.equal(rt.run.drawnBecause, 'unstable', 'the last two images’ work differed')
+})
+
+test('while the world’s clock stands, an established view is held through a term and a work owed to a clock alone, and drawn again by them once it runs', () => {
+  // A material graph that animates (a term), the beauty image's exposure still adapting on the
+  // world's seconds (a work).
+  const clocked = {
+    graphsAnimated: (rt: WebgpuPagesRuntime) => void (rt.vis.graphsAnimated = true),
+    exposure: (rt: WebgpuPagesRuntime) => {
+      rt.run.diagnostic = 'beauty'
+      rt.gpu.exposure = { moving: true, changed: () => false } as never
+    },
+  }
+  for (const [name, start] of Object.entries(clocked)) {
+    // Established while the clock stands, as a reference's hold is.
+    const { rt, device } = establishedRt((made) => {
+      start(made)
+      made.run.gate.hold.asks = STANDING_ASKS
+    })
+    assert.equal(holdWebgpuFrame(rt, device), true, `${name}: held while the clock stands`)
+    rt.run.gate.hold.asks = ALL_ASKS
+    assert.equal(holdWebgpuFrame(rt, device), false, `${name}: drawn once it runs`)
+    assert.equal(rt.run.drawnBecause, name)
+  }
 })
