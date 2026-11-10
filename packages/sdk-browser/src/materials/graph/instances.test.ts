@@ -164,6 +164,8 @@ test('a world holds one entry for an instance that writes nothing over its paren
   const parent = parentMaterial(4.5)
   const plain = material.instance(parent)
   assert.equal(materialKey(plain), materialKey(parent))
+  plain.name = 'Plain'
+  assert.equal(materialKey(plain), materialKey(parent), 'a name draws nothing')
   const tinted = material.instance(parent, { tint: [0, 1, 0, 1] })
   assert.notEqual(materialKey(tinted), materialKey(parent))
   assert.equal(
