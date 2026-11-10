@@ -23,7 +23,9 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
  *   from the Abrams.
  * - ENGINE inertia: the physics module's default engine is 0.5 kg·m² for 500 N·m; an engine's rotating mass, and
  *   the friction its damping stands for, grow with its size, so the inertia is scaled by the
- *   engine's torque. Left at 0.5, a motorcycle's damping alone ate half its torque.
+ *   engine's torque. Left at 0.5, a motorcycle's damping alone ate half its torque. It is never
+ *   below Unreal's least rev-up inertia, 0.01 kg·m² (`EngineRevUpMOI`): the module divides each
+ *   step by it, and an engine of no torque (`maxTorque: 0`) still turns, idling.
  * - SHIFTS: an automatic gearbox at full throttle shifts up at the engine's peak power, or at 90 %
  *   of the redline when the power peaks there (the turbine), since the governor stops the engine
  *   at it; and down below the speed the largest ratio step lands at, less a tenth, so a shift
@@ -48,7 +50,7 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
  *   deflection), is refused: the wheel would rest past full bump, the body on its bump stops.
  * - ANTI-ROLL 1: a road car's bars range from a third of its axle's spring stiffness to twice it;
  *   a bar as stiff as its springs is within
- *   it. Each bar pushes with that stiffness in N/m (`vehicles.cpp` setBars). Sensitivity, on the
+ *   it. Each bar pushes with that stiffness in N/m (`vehicleSettings.cpp` barOf). Sensitivity, on the
  *   Corvette of the tests at 0.84 g: 2.6° of roll with no bar, 1.1° at 0.5, 0.7° at 1, 0.4° at 2.
  * - STEERING: a road car turns in a 10 to 12 m kerb-to-kerb circle, a radius of 5.5 m; a road
  *   motorcycle's full lock fits a 5.5 m circle too. The steered wheels' lock is the angle that
@@ -66,7 +68,7 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
  * - TRACKS grip their ground with a friction of 1 along and 0.5 across, the tractive and lateral
  *   resistance coefficients of a track on firm ground.
  * - TRACK MASS 0.05, a game's choice, declared: each track and its road wheels spin as a twentieth
- *   of the vehicle's mass at the sprocket's radius (`vehicles.cpp` TRACK_MASS), an inertia of
+ *   of the vehicle's mass at the sprocket's radius (`vehicleSettings.cpp` TRACK_MASS), an inertia of
  *   0.05 m r². Seen from the ground, that inertia adds 0.05 m to the mass the sprocket drives, so
  *   the hull's pull-away and a pivot turn's spin-up take 1 / 1.05 of the engine's force per
  *   kilogram. Sensitivity: doubled to 0.1 they are 4.5 % slower (1.05 / 1.10), halved to 0.025
