@@ -51,8 +51,8 @@ export interface RagdollSessionLink {
 /** The capsule of `part` (frame `at`, in the world, at `scale`): the distance from `point` to its
  *  surface, negative inside. */
 function capsuleDistance(part: RagdollPart, at: PartControl, scale: number, point: XYZLike) {
-  const centre = new Vector3(...part.center).multiplyScalar(scale)
-  const axis = new Vector3(0, 1, 0).applyQuaternion(new Quaternion(...part.rotation))
+  const centre = new Vector3().fromArray(part.center).multiplyScalar(scale)
+  const axis = new Vector3(0, 1, 0).applyQuaternion(new Quaternion().fromArray(part.rotation))
   centre.applyQuaternion(at.quaternion).add(at.position)
   axis.applyQuaternion(at.quaternion)
   const offset = new Vector3(point.x, point.y, point.z).sub(centre)

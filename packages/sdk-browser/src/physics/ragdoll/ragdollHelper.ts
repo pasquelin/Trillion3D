@@ -55,8 +55,8 @@ function build(group: Group, model: Object3D, asset: RagdollAsset, colours: type
   const parts = asset.parts.map((part, k): PickedPart => {
     const [radius, half] = [part.radius * scale, part.halfHeight * scale]
     const capsule = lines(capsuleLines(radius, half), colours.capsule)
-    capsule.position.set(...(part.center.map((v) => v * scale) as [number, number, number]))
-    capsule.quaternion.set(...part.rotation)
+    capsule.position.fromArray(part.center).multiplyScalar(scale)
+    capsule.quaternion.fromArray(part.rotation)
     marks[k].add(capsule)
     if (part.parent < 0) return { capsule, half, radius, cone: null, triangles: new Float64Array() }
     const o = k * RAGDOLL_PART_WORDS + RAGDOLL_PART_AT.jointOnParent

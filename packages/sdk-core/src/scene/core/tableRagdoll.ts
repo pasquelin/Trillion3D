@@ -7,13 +7,7 @@
  * model with no skin `null`: both read `null`.
  */
 import { EngineError } from '../../contracts/cache.ts'
-import type {
-  RagdollAsset,
-  RagdollJoint,
-  RagdollPart,
-  RagdollRole,
-  RagdollVector,
-} from '../../physics/ragdoll/ragdollAsset.ts'
+import type { RagdollAsset, RagdollJoint, RagdollPart } from '../../physics/ragdoll/ragdollAsset.ts'
 import { assertRagdollAsset } from '../../physics/ragdoll/ragdollCheck.ts'
 
 /** The refusal of a ragdoll that is not the contract's, `what` naming why. */
@@ -29,7 +23,7 @@ function numbers(value: unknown, n: number, what: string): readonly number[] {
 }
 
 /** `value` as three numbers: a point or a direction. */
-const vector = (value: unknown, what: string) => numbers(value, 3, what) as RagdollVector
+const vector = (value: unknown, what: string) => numbers(value, 3, what)
 
 /** A part's joint to its parent part, shaped. */
 function joint(value: unknown, what: string): RagdollJoint {
@@ -54,10 +48,10 @@ function part(value: unknown, at: number): RagdollPart {
     // A bone its source leaves unnamed is bound by its rank alone.
     ...(p.boneName !== undefined && { boneName: p.boneName as string }),
     parent: p.parent as number,
-    role: p.role as RagdollRole,
-    side: p.side as RagdollPart['side'],
+    role: p.role as string,
+    side: p.side as number,
     center: vector(p.center, `${what}.center`),
-    rotation: numbers(p.rotation, 4, `${what}.rotation`) as RagdollPart['rotation'],
+    rotation: numbers(p.rotation, 4, `${what}.rotation`),
     radius: p.radius as number,
     halfHeight: p.halfHeight as number,
     mass: p.mass as number,

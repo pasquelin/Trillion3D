@@ -17,7 +17,7 @@ test('every problem of every part is named by its rank and field, the check goin
   const asset = {
     parts: [
       part(0, -1, { radius: 0, mass: -1 }),
-      part(2, 0, { role: 'tail' as never, side: 2 as never }),
+      part(2, 0, { role: 'tail', side: 2 }),
       part(2, 5, { halfHeight: -0.1, joint }),
       part(4, 0, { rotation: [0, 0, 0, 2], center: [0, Number.NaN, 0] }),
     ],
@@ -69,9 +69,7 @@ test('the frames: unit turns and axes, the plane axis normal to the twist axis',
   assert.deepEqual(named({ parts: [joint({ twistAxis: [0, 2, 0] })] }), ['0 joint.twistAxis'])
   assert.deepEqual(named({ parts: [joint({ planeAxis: [0, 1, 0] })] }), ['0 joint.planeAxis'])
   assert.deepEqual(named({ parts: [joint({ position: [0, 0] })] }), ['0 joint.position'])
-  assert.deepEqual(named({ parts: [part(0, -1, { rotation: [0, 0, 1] as never })] }), [
-    '0 rotation',
-  ])
+  assert.deepEqual(named({ parts: [part(0, -1, { rotation: [0, 0, 1] })] }), ['0 rotation'])
 })
 
 test('whatever the asset holds, the check names it and throws nothing', () => {
@@ -81,6 +79,30 @@ test('whatever the asset holds, the check names it and throws nothing', () => {
   assert.deepEqual(named({ parts: [7 as unknown as RagdollPart] }), ['0 part'])
   const bare = named({ parts: [{ bone: 0, parent: -1 } as RagdollPart] })
   assert.ok(bare.includes('0 joint.twistAxis') && bare.includes('0 mass'), bare.join(', '))
+})
+
+/** What `JSON.parse(JSON.stringify(value))` holds of a `T` as a reader of the file types it — the
+ *  editor's validator, a schema's —: a tuple a list, a literal its primitive, nothing read-only. */
+type JsonCopy<T> = T extends string
+  ? string
+  : T extends number
+    ? number
+    : T extends readonly (infer U)[]
+      ? JsonCopy<U>[]
+      : { -readonly [K in keyof T]: JsonCopy<T[K]> }
+
+test('an asset copied through JSON is an asset as it stands: typed so, and passing the check', () => {
+  const asset: RagdollAsset = {
+    parts: [part(0, -1, { role: 'pelvis' }), part(3, 0, { role: 'thigh', side: -1 })],
+  }
+  const copy: JsonCopy<RagdollAsset> = JSON.parse(JSON.stringify(asset))
+  // No cast: a role read from a file is a string, a side a number, a vector a list (`tsc -p
+  // tsconfig.tools.json` holds this line); the check, not the type, refuses a wrong one.
+  const read: RagdollAsset = copy
+  assert.deepEqual(checkRagdollAsset(read), [])
+  assert.deepEqual(read, asset)
+  const wrong: RagdollAsset = { parts: [{ ...copy.parts[0], role: 'tail', side: 2 }] }
+  assert.deepEqual(named(wrong), ['0 role', '0 side'])
 })
 
 test('the runtime refuses an asset by its first problem', () => {
