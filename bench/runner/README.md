@@ -21,6 +21,8 @@ The measurement rules (same input and budgets, `null` for the unmeasured, CPU an
     node bench/dawn/suite.ts [<page[:scenario]>,…]        # at most 5 scenes, never more
     node bench/dawn/run.ts <page> --dissect <pass label> [--dissect-segment <name>]
     node bench/dawn/run.ts <page> --ab <checkout A> <checkout B> [--rounds 6] [--least 0.05]
+    node bench/dawn/run.ts <page> --scenario <s> --truth [--truth-dir <dir>]   # each camera's truth image
+    node bench/dawn/run.ts <page> --scenario <s> --truth-from <dir>            # FLIP against the truths
     pnpm run test:gpu                  # the GPU proofs on Dawn (bench/dawn/proofs.ts)
     pnpm run test:chrome               # the proofs Dawn cannot run, in Chrome
 
@@ -71,6 +73,19 @@ the shader whole (their drift is the noise floor). `--ab` plays two checkouts' e
 own page, alternating A B / B A for the rounds, and gives the mean difference with its 95 % interval
 and a verdict: gain, loss, or noise. The proofs, their discovery rule and what is excluded:
 [docs/TESTS.md](../../docs/TESTS.md#gpu-proofs-on-dawn).
+
+**Truth images** (`bench/dawn/truth/`). `--truth` plays the scenario once on its page in the engine's
+reference mode (`docs/sdk/captures-and-image-checks.md`) at the preset and the maxima of
+`truth/settings.ts`, 16 samples a pixel, render scale 1: at each camera a segment captures (its last
+frame, or each shot of a parity path) the clock stands, the view holds, and the reference is written as
+that camera's PNG with a record of the page, the scenario's digest, the display, the switches, the
+commit and the seconds it took, under `.mesure/truth/<page>-<scenario>/<commit>` (kept: it is never
+under `.mesure/out`). A view that does not hold within the bounds of `settings.ts` is refused by the
+engine's name (`REFERENCE_NOT_HELD`), and no image is written for it. `--truth-from <dir>` reads those
+truths before any play, refuses one drawn for another page, scenario, display or switches, and reports
+per camera the mean LDR-FLIP of each play against its truth, their median and the spread between plays
+(the A/A spread a change must pass; n/a with one play), beside the truth's commit: judge a change
+against the truth of its base commit, drawn on the same display and `--features-off`.
 
 The tools beside it, each a command of its own under the same lock:
 
