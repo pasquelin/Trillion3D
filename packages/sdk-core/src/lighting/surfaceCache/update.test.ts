@@ -15,6 +15,10 @@ resolveSettingsInto(SURFACE_CACHE_RULES, {}, defaults)
 /** A placement of 20 metres, in range of the eye at the origin, that wants mesh cards. */
 const placementWanting = (): Placement => ({
   id: 0,
+  order: 0,
+  distance: Infinity,
+  until: 0,
+  watchAt: -1,
   world: new Float64Array(16),
   mesh: {
     cards: [],

@@ -20,6 +20,10 @@ resolveSettingsInto(SURFACE_CACHE_RULES, {}, defaults)
 
 const placement = (id: number, meshCards = -1): Placement => ({
   id,
+  order: id,
+  distance: Infinity,
+  until: 0,
+  watchAt: -1,
   world: new Float64Array(16),
   mesh: {
     cards: [],
