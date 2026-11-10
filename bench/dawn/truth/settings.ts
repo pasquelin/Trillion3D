@@ -9,13 +9,15 @@ const TRUTH_PRESET = 'cinematic'
 const TRUTH_FACTOR = 4
 
 /** The most frames and seconds a truth waits for the view to hold its image: the engine refuses
- *  the camera by name past either (`REFERENCE_NOT_HELD`). */
+ *  the camera by name past either (`REFERENCE_NOT_HELD`). A truth is drawn offline, its time no
+ *  target but on a light scene: on a heavy one a frame at the truth's settings takes seconds
+ *  (long-district at 4112 × 2294: 2.6 s), and its hold hundreds of them. */
 const TRUTH_HOLD_FRAMES = 1200
-const TRUTH_HOLD_SECONDS = 240
+const TRUTH_HOLD_SECONDS = 1800
 
 /** The most seconds a truth's samples take once the view holds, beside its hold: what the play's
- *  timeout grants each camera (`truthTimeoutS`). */
-const TRUTH_SAMPLES_SECONDS = 120
+ *  timeout grants each camera (`truthTimeoutS`), sixteen frames of seconds each and their reads. */
+const TRUTH_SAMPLES_SECONDS = 600
 
 /**
  * The maxima of the shadows and the reflections over the preset, each a setting of its group
