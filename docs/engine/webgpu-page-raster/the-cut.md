@@ -14,6 +14,7 @@ a node, leaves = group parts, level roots under one root; each node carries box,
 replacement error, least own error below.
 
 Keep rules:
+
 - Cell, node, cluster: box grown by deformation reach meets the frustum (`cutFrustumCulling`).
 - Node: the error its subtree replaces shows at the threshold at its LOD ball.
 - Leaf: least own error does not show even at its ball's nearest, unless a cluster's finer group is
@@ -37,6 +38,7 @@ one is resident, else the cut draws its parent. The descent dispatches only leve
 draw it opens (`geometry/dag/shader/worldGateWgsl.ts`).
 
 Occlusion (`cutTwoPassOcclusion`, `cutOcclusionCulling`; `geometry/dag/shader/occlusionWgsl.ts`):
+
 - Main pass: tests every frustum-passing cell, node, cluster against the previous image's depth
   pyramid, at the pose that image drew it at, with that image's matrices. Hidden: held on post lists.
   Shown: drawn, descends.
@@ -82,6 +84,7 @@ opens whatever the group says until the session makes a cut that can.
 
 Fixed list caps, laid out once in the cut's flags (`geometry/dag/flagSections.ts`), never grown on
 demand:
+
 - nodes one pass opens: `cutMaxNodes`, rounded down to a multiple of 16;
 - candidate clusters of both passes plus those the previous pyramid hid, one list shared from both
   ends: `cutMaxCandidateClusters`, rounded down to a multiple of 64.
