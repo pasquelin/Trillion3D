@@ -44,12 +44,12 @@ fn bones(ragdoll: &Value) -> BTreeSet<u64> {
 
 #[test]
 fn the_fit_a_host_asks_is_the_ragdoll_its_compile_publishes() {
-    for (rig, job) in [
-        (Rig::Mixamo, None),
-        (
-            Rig::Mannequin,
-            Some(json!({"bodyForAll": true, "mass": 60})),
-        ),
+    // The job's settings reach both: every bone with a vertex a part — the mannequin's 18 and its
+    // 4 twist bones —, and a body 1.82 m tall weighing `mass × (1.82 / 1.8)³`.
+    let every = json!({"bodyForAll": true, "mass": 60});
+    for (rig, job, (parts, mass)) in [
+        (Rig::Mixamo, None, (None, 75.0)),
+        (Rig::Mannequin, Some(every), (Some(22), 60.0)),
     ] {
         let published = compiled(rig, job.clone())["ragdoll"].clone();
         assert!(published != Value::Null, "{rig:?}: a ragdoll published");
@@ -57,6 +57,13 @@ fn the_fit_a_host_asks_is_the_ragdoll_its_compile_publishes() {
             same(&fit(rig, job), &published),
             "{rig:?}: the fit is the compile's"
         );
+        let made = published["parts"].as_array().expect("parts");
+        assert!(parts.is_none_or(|parts| made.len() == parts), "{rig:?}");
+        let total: f64 = (made.iter())
+            .map(|part| part["mass"].as_f64().expect("a mass"))
+            .sum();
+        let human = mass * (1.82f64 / 1.8).powi(3);
+        assert!((total - human).abs() < 0.05, "{rig:?}: {total} kg");
     }
     assert_eq!(
         fit(Rig::Plain, Some(json!(false))),
