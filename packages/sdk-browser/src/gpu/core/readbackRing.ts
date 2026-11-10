@@ -36,6 +36,8 @@ interface Staging<T> {
   range?: number
   /** What the frame that took the buffer says of its copy, given back to `read`. */
   tag: T
+  /** The ring's takes since it came back free, none of them its own (`SPARE_TAKES`). */
+  idle: number
   /** The mapping's callbacks, made once with the buffer: a frame allocates no closure. */
   mapped(): void
   failed(): void
@@ -80,10 +82,11 @@ type RingOptions<T> = {
 /** What a ring's mappings share: whether it is destroyed, and the mappings in flight. */
 type RingState = { destroyed: boolean; flying: number }
 
-/** The free buffers a ring keeps at most: what a burst took beyond them is destroyed as its reads
- *  come home, so a still scene, which draws no frame, holds no more than its pace needs, and a
- *  steady pace makes and destroys none. */
-const SPARES = 1
+/** The takes of its ring a free buffer waits unused before it is destroyed: the render graph's buffer
+ *  pool's, released once unused for more than 30 frames (`kFramesUntilRelease`, UE 5.8
+ *  `RenderGraphResourcePool.cpp`). A burst's buffers go once the pace no longer takes them; a pace
+ *  whose reads come home unevenly, two between two takes, keeps the ones it takes again. */
+export const SPARE_TAKES = 30
 
 /** The staging buffer `buffer` of a ring: once mapped, read over the range it took and given back
  *  (`home`); once its mapping failed, given back. Neither past the ring's end; each tells the ring it
@@ -98,6 +101,7 @@ function stagingOf<T>(
   const staging: Staging<T> = {
     buffer,
     tag: undefined as T,
+    idle: 0,
     mapped() {
       if (state.destroyed) return landed()
       try {
@@ -153,11 +157,18 @@ function createStagingPool<T>(
     sized.bytes -= staging.buffer.size
     staging.buffer.destroy()
   }
-  /** The free buffers kept: an eager ring's are all its own, made for its life; another's `SPARES`. */
-  const spares = options.eager ? options.count : SPARES
-  /** A buffer whose read came home: free while the ring keeps fewer than `spares`, destroyed past them. */
-  const home = (staging: Staging<T>) =>
-    void (free.length < spares ? free.push(staging) : drop(staging))
+  /** A buffer whose read came home, or whose copy was never submitted: free, unused for no take yet. */
+  const home = (staging: Staging<T>) => void ((staging.idle = 0), free.push(staging))
+  /** One take of the ring more: a free buffer it left unused past `SPARE_TAKES` takes is destroyed —
+   *  an eager ring's never, made for its life. */
+  const age = () => {
+    if (options.eager) return
+    let kept = 0
+    for (const staging of free)
+      if (++staging.idle <= SPARE_TAKES) free[kept++] = staging
+      else drop(staging)
+    free.length = kept
+  }
   const room = () => !state.destroyed && all.length < options.count
   /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. */
   const freeOf = (bytes: number) => {
@@ -172,7 +183,7 @@ function createStagingPool<T>(
     // Taken in the order made; each one read is the next taken.
     appendAll(free, all.slice().reverse())
   }
-  return { free, all, waiting, state, landed, room, freeOf }
+  return { free, all, waiting, state, landed, room, freeOf, home, age }
 }
 
 /** Settles the buffers taken, `pending` — `buffer` alone, else all — by `act`, in the order taken. */
@@ -214,9 +225,9 @@ async function mapThenRead<T>(
  * samples nothing.
  *
  * At most `count` buffers under `label`, each of `bytes` bytes or what a take asks — a free one too
- * small for it is made again at its size —, made when first taken and given back as their reads
- * come home past one spare (`SPARES`): a burst grows the ring, quiet brings it back to its pace's.
- * With `eager`, all are made at once and kept for the ring's life.
+ * small for it is made again at its size —, made when first taken, and destroyed once left free for
+ * more than `SPARE_TAKES` takes of the ring: a burst grows the ring, a steady pace brings it back to
+ * what it takes again. With `eager`, all are made at once and kept for the ring's life.
  * `read(mapped, staging, tag)` runs when a buffer maps, over the mapped range valid for that call
  * alone. With `chain`, a caller whose reads land in order is handed each read (`chain(read, tag)`)
  * to run behind its own work: the buffer is mapped only then, the read awaited there, and a mapping
@@ -234,20 +245,21 @@ export function createReadbackRing<T = number>(
     if (chain) chain(() => mapThenRead(state, landed, staging, options.used), staging.tag)
     else staging.buffer.mapAsync(mapRead()).then(staging.mapped, staging.failed)
   }
-  const back = (staging: Staging<T>) => void (state.destroyed || free.push(staging))
+  const back = (staging: Staging<T>) => void (state.destroyed || home(staging))
   // The bytes its buffers hold, a field the pool counts them in: a getter made the ring a
   // dictionary, every call on it a lookup by name.
   const ring: ReadbackRing<T> & { bytes: number } = {
     bytes: 0,
     take(tag, bytes = options.bytes) {
       if (state.destroyed) return undefined
+      age()
       const last = chain ? undefined : pending.pop()
       if (last && last.buffer.size >= bytes) {
         last.tag = tag as T
         pending.push(last)
         return last.buffer
       }
-      if (last) free.push(last)
+      if (last) home(last)
       const staging = freeOf(bytes)
       if (!staging) return undefined
       staging.tag = tag as T
@@ -268,7 +280,7 @@ export function createReadbackRing<T = number>(
       all.length = free.length = pending.length = ring.bytes = 0
     },
   }
-  const { free, all, waiting, state, landed, room, freeOf } = createStagingPool(
+  const { free, all, waiting, state, landed, room, freeOf, home, age } = createStagingPool(
     device,
     options,
     read,

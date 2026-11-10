@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createReadbackRing, ReadbackRefused } from './readbackRing.ts'
+import { createReadbackRing, ReadbackRefused, SPARE_TAKES } from './readbackRing.ts'
 
 const settled = () => new Promise((resolve) => setImmediate(resolve))
 
@@ -161,29 +161,33 @@ function paced() {
   return { ring, frame, made: () => buffers.length, destroyed: () => destroyed.length }
 }
 
-test('a burst grows the ring; once its reads come home it keeps one spare, and a new burst grows it again', async () => {
-  const { ring, frame, made, destroyed } = paced()
-  frame(3)
-  assert.equal(ring.bytes, 48, 'three in flight')
-  assert.equal(destroyed(), 0, 'a buffer in flight is never destroyed')
-  await settled()
-  assert.equal(ring.bytes, 16, 'quiet: one spare kept, no frame needed to give the rest back')
-  assert.equal(destroyed(), 2)
-  frame(3)
-  assert.equal(ring.bytes, 48, 'a new burst grows it again')
-  assert.equal(made(), 5)
+test('a steady pace whose reads come home two at a time between two takes makes and destroys nothing once warm', async () => {
+  const { frame, made, destroyed } = paced()
+  // A frame takes one buffer; the reads come home every other frame, two at once.
+  const pace = async (frames: number) => {
+    for (let k = 0; k < frames; k++) {
+      frame(1)
+      if (k % 2) await settled()
+    }
+  }
+  await pace(2 * SPARE_TAKES)
+  const [before, gone] = [made(), destroyed()]
+  await pace(3 * SPARE_TAKES)
+  assert.deepEqual([made(), destroyed()], [before, gone])
 })
 
-test('a steady pace makes and destroys nothing once it runs', async () => {
-  const { frame, made, destroyed } = paced()
-  frame(1)
+test('a burst comes back to the buffers its pace takes once they were left free past SPARE_TAKES takes', async () => {
+  const { ring, frame } = paced()
+  frame(3)
   await settled()
-  const [before, gone] = [made(), destroyed()]
-  for (let k = 0; k < 8; k++) {
+  assert.equal(ring.bytes, 48, 'three, their reads home')
+  for (let k = 0; k < SPARE_TAKES; k++) {
     frame(1)
     await settled()
   }
-  assert.deepEqual([made(), destroyed()], [before, gone])
+  assert.equal(ring.bytes, 48, 'the two left free, not yet past their takes')
+  frame(1)
+  assert.equal(ring.bytes, 16, 'past them: destroyed, the one the pace takes kept')
 })
 
 test('an eager ring keeps every buffer it made at once as their reads come home', async () => {
