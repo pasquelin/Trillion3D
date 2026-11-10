@@ -75,6 +75,13 @@ export class ParticlePool {
   ahead: number
   /** Times the pool was emptied (`restart`): the renderer clears its window when it changes. */
   restarts = 0
+  /** Set by the renderer while the view culls the effect (`ParticleSpawn.cull`): its rate spawns
+   *  nothing, and, culled to `'pause'`, its clock stands. */
+  culled = false
+  /** Live particles at the GPU's last count, read back a few images late (`ParticleHandle.alive`),
+   *  and whether the page reads them, which keeps them counted. */
+  alive = 0
+  counted = false
 
   constructor(spec: ParticlePoolSpec, spawn: ResolvedSpawn) {
     const { capacity, emitPerFrame = capacity, space = 'world' } = spec
@@ -125,19 +132,24 @@ export class ParticlePool {
    *  particle still alive or a rate that spawns. A pool that does not move neither dispatches nor
    *  keeps the image from being held. */
   get moving() {
-    const { paused, active, rate = 0 } = this.spawn
+    const { active, rate = 0 } = this.spawn,
+      spawns = active !== false && rate > 0 && !this.culled
     return (
       !this.refused &&
-      (this.ahead > 0 ||
-        (!paused && (this.staged > 0 || this.liveFor > 0 || (active !== false && rate > 0))))
+      (this.ahead > 0 || (!this.stands && (this.staged > 0 || this.liveFor > 0 || spawns)))
     )
   }
 
+  /** Whether its clock stands: `paused`, or culled to `'pause'`. */
+  get stands() {
+    return !!this.spawn.paused || (this.culled && this.spawn.cull?.reaction === 'pause')
+  }
+
   /** Adds `seconds` of the world, times `timeScale` (Niagara's time dilation), to the time the next
-   *  step takes; a pool that does not move, or is `paused`, lets them pass untaken, so a held
+   *  step takes; a pool that does not move, or whose clock stands, lets them pass untaken, so a held
    *  image's time never flings the next newborn particles. */
   advance(seconds: number) {
-    if (this.moving && !this.spawn.paused) this.pending += seconds * (this.spawn.timeScale ?? 1)
+    if (this.moving && !this.stands) this.pending += seconds * (this.spawn.timeScale ?? 1)
   }
 
   /** Empties the pool (Niagara's reset): its particles gone, its births numbered from 0 again and

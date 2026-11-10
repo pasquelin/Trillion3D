@@ -240,8 +240,8 @@ test('generated inventory and explicit facade files are current', async () => {
   // curves over life and their keys, the forces, the kill volume, its vectors and colours —
   // (ParticlePoolSpec, ParticleShape and its six, ParticleBirth, ParticleOverLife, ParticleKey,
   // ParticleColorKey, ParticleForces, ParticleWind, ParticleCurlNoise, ParticleAttractor,
-  // ParticleVortex, ParticleKillVolume, ParticleVector, ParticleColor), and the LLM kit its schema
-  // (PARTICLE_EMITTER_SCHEMA).
+  // ParticleVortex, ParticleKillVolume, ParticleCulling, ParticleVector, ParticleColor), and the LLM
+  // kit its schema (PARTICLE_EMITTER_SCHEMA).
   // A world's sound names its nodes and what they carry (Sound, SoundBuffer, SoundFields,
   // SoundOptions, SoundPlayer, SoundStart, SoundVoiceState, AudioVolume), their settings
   // (SoundAttenuation, SoundConcurrency, SoundReverb, SoundAmbientZone, SoundShape, SoundCurve,
@@ -250,7 +250,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // The pivot controllers' gesture table names its presses (PivotGestures, GestureChord).
   // A model's cell (ModelCell, browser only); a job's `ragdoll` option (RagdollOption, RagdollWire).
   // A guide's shape handle (GuideShapeHandle); the mesh edges' options and form (MeshEdges*).
-  assert.equal(inventory.exports.length, 1131) // + the animation graph's 14 types, browser only
+  assert.equal(inventory.exports.length, 1132) // + the animation graph's 14 types, browser only
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

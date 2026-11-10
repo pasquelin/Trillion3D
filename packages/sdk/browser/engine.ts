@@ -146,6 +146,7 @@ export type {
   ParticleBoxShape,
   ParticleColor,
   ParticleColorKey,
+  ParticleCulling,
   ParticleCurlNoise,
   ParticleCylinderShape,
   ParticleDiscShape,

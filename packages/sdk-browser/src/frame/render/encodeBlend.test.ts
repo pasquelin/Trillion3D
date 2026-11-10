@@ -36,7 +36,7 @@ function drawingPool(chain: EffectChain, passes: readonly TranslucencyPass[]) {
   const sides: unknown[] = []
   const cam = { eye: [0, 0, 0], world: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }
   Object.assign(rt.context, { particles: pools })
-  Object.assign(rt.run, { lastCamera: cam, gate: { cam } })
+  Object.assign(rt.run, { lastCamera: cam, gate: { cam }, graphClocks: { time: 0, realTime: 0 } })
   Object.assign(rt.gpu, {
     particles: {
       run: () => 0,

@@ -12,7 +12,9 @@ import {
   PARTICLE_STATE_HEAD,
 } from './particlesWgsl.ts'
 import { writeStepWords } from './stepWords.ts'
-import { PARAMS } from './stepLayout.ts'
+import { PARAMS, STEP } from './stepLayout.ts'
+import { createPoolCounts } from './poolCount.ts'
+import { cullPool, cullView, seeView } from './poolCull.ts'
 import { PARTICLES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { LazyComputePass } from '../../gpu/core/lazyComputePass.ts'
 import { storageBufferCap } from '../../session/memory/pools.ts'
@@ -95,6 +97,22 @@ export function createWebgpuParticles(
     stepped.offsets[slot] = slots.offset(slot)
   }
   const drawn = createWebgpuParticleDraw(device, made.peek, fail, clipping)
+  const counts = createPoolCounts(device, slots, fail),
+    view = cullView()
+  // Whether this image culls against a view, and counts.
+  let seeing = false,
+    counting = false
+  /** `pool`'s state `kept` before its steps: culled or woken from the image's view, its window
+   *  emptied at a restart — whether or not it steps: none of it is drawn again. */
+  const ready = (pool: ParticlePool, kept: PoolState) => {
+    if (seeing) cullPool(pool, kept.ring, view)
+    if (restarted(pool, kept.ring)) emptyWindow(device, pool, kept)
+  }
+  /** Lists a counted `pool` stepped this image, its word in its last step's (`slot`) words. */
+  const count = (pool: ParticlePool, kept: PoolState, slot: number) => {
+    if (!pool.counted || !counting) return
+    slots.reserve(slot).uints[slots.base(slot) + STEP.at.tally] = counts.take(pool, kept, slot)
+  }
   /** `pool`'s state — `held`, or made —, its modules brought up to date, where this image steps it:
    *  it moves; one `bound` could not compile for, or the device cannot bind, is `refused`. */
   const takes = (
@@ -116,24 +134,32 @@ export function createWebgpuParticles(
       set = kept && pipelines.of(kept.stepKey, kept.stepModules)
     pool.refused ||= set === null
     if (!kept || !set) return
+    // A state made this image is culled before its first step.
+    if (!held) ready(pool, kept)
+    if (!pool.moving) return
     const first = stepped.slots
     current = pool
-    if (planSteps(pool, kept.ring, step, took, steps).emptied) emptyWindow(device, kept)
+    if (planSteps(pool, kept.ring, step, took, steps).emptied) emptyWindow(device, pool, kept)
     if (!steps.taken) return
     stepped.states.push(kept)
     stepped.sets.push(set)
     stepped.firsts.push(first)
     stepped.counts.push(steps.taken)
+    count(pool, kept, first + steps.taken - 1)
   }
   return {
-    /** Steps `pools` in `encoder`; returns the dispatches encoded. */
-    run(pools: readonly ParticlePool[], encoder: GPUCommandEncoder) {
+    /** Steps `pools` in `encoder`, culled against the image's view where it has one (`seen`): the
+     *  world's `viewProj`, its `eye` and its clock `time`. Returns the dispatches encoded. */
+    run(pools: readonly ParticlePool[], encoder: GPUCommandEncoder, seen?: SeenView) {
       clearStepped(stepped)
+      counts.begin()
+      counting = counts.ready()
+      seeing = !!seen
+      if (seen) seeView(view, seen.viewProj, seen.eye, seen.time)
       const bound = pipelines.bound()
       for (const pool of pools) {
         const kept = made.peek(pool)
-        // A restarted pool's window is emptied whether or not it steps: none of it is drawn again.
-        if (kept && restarted(pool, kept.ring)) emptyWindow(device, kept)
+        if (kept) ready(pool, kept)
         // Until `bound` lands, every pool's births and time wait.
         if (bound !== undefined) plan(pool, kept, bound)
       }
@@ -141,14 +167,23 @@ export function createWebgpuParticles(
       if (!bound || !stepped.states.length) return 0
       slots.send(stepped.slots)
       for (const kept of stepped.states) stepGroups(buffers, kept)
-      return encodeSteps(pass.begin(encoder).pass, bound, stepped, () => pass.end())
+      counts.clear(encoder)
+      const computing = pass.begin(encoder).pass
+      const dispatches =
+        encodeSteps(computing, bound, stepped) + counts.encode(computing, stepped.offsets)
+      pass.end()
+      counts.copy(encoder)
+      return dispatches
     },
+    /** The image that stepped the pools is submitted: their counts map. */
+    submitted: counts.submitted,
     draw: drawn.draw,
     askRouted: drawn.askRouted,
     askHoldout: drawn.askHoldout,
     dispose() {
       made.dispose()
       slots.dispose()
+      counts.dispose()
     },
   }
 }
@@ -157,9 +192,15 @@ export function createWebgpuParticles(
 const NO_WINDOW = Uint32Array.of(DISC_VERTICES, 0, 0, 0, 0, 0, 0, 0),
   NO_GROUPS = Uint32Array.of(0, 1, 1)
 
-/** Empties `kept`'s window by the queue, ahead of the image's steps and draw: no particle of it is
- *  stepped or drawn again, its slots overwritten by the births to come. */
-function emptyWindow(device: GPUDevice, kept: PoolState) {
+/** What the culling reads of the image, beside what the draw reads (`ParticleView`): the world's
+ *  view-projection, the eye and the world's clock in seconds. */
+export type SeenView = { viewProj: ArrayLike<number>; eye: ArrayLike<number>; time: number }
+
+/** Empties `pool`'s window, its state `kept`'s, by the queue, ahead of the image's steps and draw:
+ *  no particle of it is stepped, drawn or counted again, its slots overwritten by the births to
+ *  come. */
+function emptyWindow(device: GPUDevice, pool: ParticlePool, kept: PoolState) {
+  pool.alive = 0
   device.queue.writeBuffer(kept.state, 0, NO_WINDOW)
   device.queue.writeBuffer(kept.args, 0, NO_GROUPS)
 }
