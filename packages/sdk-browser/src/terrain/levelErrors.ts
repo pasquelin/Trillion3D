@@ -93,7 +93,7 @@ export function unmeasured({ grain, levels }: TerrainSamples['grid']): LevelErro
 }
 
 /** Row `j` of level `level`'s quads of component `(cx, cz)` measured, its quads `i0` to `i1`:
- *  O(their samples). A load measures a row at a time (`../terrain/builds.ts`). */
+ *  O(their samples). A load measures a row at a time (`builds.ts`). */
 export function measureRow(
   data: TerrainSamples,
   cx: number,
