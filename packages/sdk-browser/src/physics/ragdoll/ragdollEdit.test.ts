@@ -97,12 +97,13 @@ test('a hit between setAsset and the next frame reaches no other body', async ()
   const added = { bone: hand, parent: arm, center: [-0.08, 0, 0], halfHeight: 0 } as const
   ragdoll.setAsset({ parts: [...ragdoll.asset.parts, { ...ragdoll.asset.parts[arm], ...added }] })
   assert.equal(ragdoll.hit({ x: -0.08, y: 0, z: 0 }, { x: 0, y: 200, z: 0 }).bone, hand)
+  const slot = crate.physics!._index
   for (let f = 0; f < 10; f++) {
     world.frame()
     const count = world.step()
     const words = world.jolt.poses(count)
     for (let r = 0; r < count; r++)
-      assert.notEqual(words[r * POSE_WORDS] & BODY_INDEX, crate.physics._index, 'the crate moved')
+      assert.notEqual(words[r * POSE_WORDS] & BODY_INDEX, slot, 'the crate moved')
     world.receive()
   }
 })
