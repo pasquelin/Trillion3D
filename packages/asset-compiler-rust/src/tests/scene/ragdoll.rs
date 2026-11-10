@@ -18,6 +18,7 @@ mod fit;
 mod fitted;
 mod mesh;
 mod root;
+mod settings;
 
 const RIGS: [Rig; 3] = [Rig::Mixamo, Rig::Mannequin, Plain];
 use Rig::Plain;
@@ -37,7 +38,12 @@ fn ragdoll_of(body: &Humanoid, settings: &RagdollSettings) -> Value {
 
 /// The parts of `body`'s ragdoll with the default settings, each with its bone's key.
 fn parts(body: &Humanoid) -> Vec<(String, Value)> {
-    let ragdoll = ragdoll_of(body, &RagdollSettings::default());
+    parts_with(body, &RagdollSettings::default())
+}
+
+/// The parts of `body`'s ragdoll with `settings`, each with its bone's key.
+fn parts_with(body: &Humanoid, settings: &RagdollSettings) -> Vec<(String, Value)> {
+    let ragdoll = ragdoll_of(body, settings);
     let parts = ragdoll["parts"].as_array().expect("parts").clone();
     let key = |node: u64| {
         (body.nodes.iter())
@@ -160,45 +166,5 @@ fn a_model_with_no_skin_or_no_body_or_asking_none_has_no_ragdoll() {
         ragdoll_of(&body, &RagdollSettings::default()),
         Value::Null,
         "no skin"
-    );
-}
-
-#[test]
-fn settings_tune_which_bones_make_a_part() {
-    let body = humanoid(Rig::Mannequin);
-    // No bone as large as the settings ask: the merge is tried again at 1 cm, as Unreal does.
-    let at = |min_bone_size| RagdollSettings {
-        min_bone_size,
-        ..RagdollSettings::default()
-    };
-    let retried = ragdoll_of(&body, &at(5.0));
-    assert!(retried != Value::Null && retried == ragdoll_of(&body, &at(0.01)));
-    let count = |s: RagdollSettings| {
-        ragdoll_of(&body, &s)["parts"]
-            .as_array()
-            .map_or(0, Vec::len)
-    };
-    let defaults = count(RagdollSettings::default());
-    // Every bone with a vertex: the twist bones come back.
-    assert_eq!(
-        count(RagdollSettings {
-            body_for_all: true,
-            ..RagdollSettings::default()
-        }),
-        defaults + 4
-    );
-    // Larger bones only: the hands and the feet join their limbs.
-    assert!(
-        count(RagdollSettings {
-            min_bone_size: 0.15,
-            ..RagdollSettings::default()
-        }) < defaults
-    );
-    // Every weight: a bone sharing a ring of its child's may make a part more.
-    assert!(
-        count(RagdollSettings {
-            any_weight: true,
-            ..RagdollSettings::default()
-        }) >= defaults
     );
 }
