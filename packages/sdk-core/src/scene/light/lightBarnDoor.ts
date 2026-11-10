@@ -21,7 +21,7 @@ export interface SceneLightBarnDoor {
 /** The angle, in degrees, from which the doors lie on the face's plane and shade nothing: a rect's default. */
 export const BARN_DOOR_FLAT_ANGLE = 88
 /** The widest angle a door opens to. */
-const BARN_DOOR_MAX_ANGLE = 90
+export const BARN_DOOR_MAX_ANGLE = 90
 /** The length of a rect's doors when it names none, in metres. */
 export const BARN_DOOR_DEFAULT_LENGTH = 0.2
 

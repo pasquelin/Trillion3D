@@ -1,7 +1,11 @@
 import { LIGHT_SETTINGS } from '../scene/light/contracts.ts'
 import { DEFAULT_INNER_CONE_ANGLE } from '../scene/light/fields.ts'
 import { DEFAULT_LIGHT_UNITS, LIGHT_UNITS } from '../scene/light/lightUnits.ts'
-import { BARN_DOOR_DEFAULT_LENGTH, BARN_DOOR_FLAT_ANGLE } from '../scene/light/lightBarnDoor.ts'
+import {
+  BARN_DOOR_DEFAULT_LENGTH,
+  BARN_DOOR_FLAT_ANGLE,
+  BARN_DOOR_MAX_ANGLE,
+} from '../scene/light/lightBarnDoor.ts'
 import { lightContactShadowProperties } from './lightContactShadowSchema.ts'
 import { lightShadowProperties } from './lightShadowSchema.ts'
 import type { JsonSchemaProperty } from './types.ts'
@@ -87,7 +91,7 @@ function sourceProperties(): Record<string, JsonSchemaProperty> {
     barnDoorAngle: {
       type: 'number',
       minimum: 0,
-      maximum: 90,
+      maximum: BARN_DOOR_MAX_ANGLE,
       default: BARN_DOOR_FLAT_ANGLE,
       description:
         "Rect only: the angle in degrees between each of its four barn doors and the face's normal; the doors shade the face from the points they stand between it and, 0 narrowing the beam the most. From 88 up they lie flat and shade nothing.",
