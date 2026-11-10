@@ -11,7 +11,7 @@ import {
   uniqueSortedInPlace,
 } from './integers.ts'
 import { hasBit, setBit } from './bits.ts'
-import { lastAtMost, lastTrue } from './search.ts'
+import { bucketsOf, lastAtMost, lastAtMostIn, lastTrue } from './search.ts'
 import { HALTON_SWEEP, haltonSpan } from '../sequence/sweep.fixture.ts'
 
 test('nextPow2 is exact on its whole domain: each power, either side of it, and reals', () => {
@@ -59,6 +59,24 @@ test('lastAtMost is lastTrue over a sorted array, with repeats and either end', 
           `${sorted} at ${value}`,
         )
     }
+})
+
+test('lastAtMostIn is lastAtMost for every value, whatever the shift and the spread', () => {
+  for (let length = 1; length <= 12; length++)
+    for (let seed = 0; seed < 30; seed++)
+      for (let shift = 0; shift <= 4; shift++) {
+        const sorted: number[] = []
+        for (let i = 0, value = 0; i < length; i++) sorted.push((value += (seed * (i + 1)) % 7))
+        const span = sorted[length - 1] + 5,
+          buckets = bucketsOf(sorted, span, shift)
+        assert.equal(buckets.length, Math.ceil(span / 2 ** shift))
+        for (let value = 0; value < span; value++)
+          assert.equal(
+            lastAtMostIn(sorted, buckets, shift, value),
+            lastAtMost(sorted, value),
+            `${sorted} at ${value}, shift ${shift}`,
+          )
+      }
 })
 
 test('lastTrue: past 2^31 the division does not wrap', () => {
