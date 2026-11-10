@@ -56,13 +56,17 @@ export function pageAddress(file: string, search: string) {
  *  bench each world the page makes, set with the settings `BENCH_WORLD` names (e.g.
  *  `{"reflections":{"reflectionStatistics":true}}`), and `animation.createMixer` each mixer (`benchMixers`). */
 const engineModule = (engine: string) => `export * from '${engine}';
-import { createWorld as engineWorld, animation as engineAnimation } from '${engine}';
+import { createWorld as engineWorld, animation as engineAnimation, capture as engineCapture } from '${engine}';
+// The object API's capture of this engine, which a truth run takes the world's reference image by.
+globalThis.benchCapture = engineCapture;
 export function createWorld(...args) {
   // Settings a session reads once when it opens (BENCH_WORLD, a JSON of groups): the options the world is
   // made with, flat as its options are, over the page's own; a setter after creation reaches only the next opening.
   const groups = JSON.parse(process.env.BENCH_WORLD ?? '{}');
   const [target, options = {}, ...rest] = args;
-  const world = engineWorld(target, Object.assign({}, options, ...Object.values(groups)), ...rest);
+  // The reference mode a truth run asks (BENCH_REFERENCE, the options of the reference mode), over the page's own.
+  const reference = process.env.BENCH_REFERENCE ? { reference: JSON.parse(process.env.BENCH_REFERENCE) } : {};
+  const world = engineWorld(target, Object.assign({}, options, ...Object.values(groups), reference), ...rest);
   for (const group of Object.keys(groups)) {
     // An unknown group would be a plain property that changes nothing.
     if (!(group in world)) throw new Error('BENCH_WORLD: the world has no setting group ' + group);

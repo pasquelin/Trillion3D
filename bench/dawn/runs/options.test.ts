@@ -41,3 +41,15 @@ test('an A/B or a dissect is no business of the invoking checkout’s dirt, and 
   assert.throws(() => benchOptions(['an-open-world-of-every-cost', '--ab=A']), /usage/)
   assert.doesNotThrow(() => benchOptions(['an-open-world-of-every-cost', '--ab', 'A', 'B']))
 })
+
+test('a truth run is one play at the display’s scale, written under its folder; reading and writing are two runs', () => {
+  const page = 'an-open-world-of-every-cost'
+  const truth = benchOptions([page, '--truth', '--repeat', '3', '--scale', '0.5', '--dirty'])
+  assert.deepEqual([truth.truth, truth.repeat, truth.scale], [true, 1, '1'])
+  assert.match(truth.truthDir, /truth.*an-open-world-of-every-cost/)
+  assert.equal(benchOptions([page, '--truth', '--truth-dir', 'out', '--dirty']).truthDir, 'out')
+  const judged = benchOptions([page, '--truth-from', 'out', '--dirty'])
+  assert.deepEqual([judged.truth, judged.truthFrom, judged.scale], [false, 'out', '0.5'])
+  assert.throws(() => benchOptions([page, '--truth', '--truth-from', 'out']), /usage/)
+  assert.throws(() => benchOptions([page, '--truth-dir', 'out']), /usage/)
+})
