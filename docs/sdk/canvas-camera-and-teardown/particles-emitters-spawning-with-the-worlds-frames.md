@@ -1,13 +1,18 @@
 # Particles: emitters spawning with the world's frames
 
-`world.particles.add(spec)` makes an emitter over a fixed particle pool, spawned, stepped and drawn
+`world.particles.add(spec)` makes an emitter over a particle pool, spawned, stepped and drawn
 on the GPU with the translucent layers. Like an effect's emitter in Unreal's Niagara, it is a stack
 of modules written as fields: it spawns `rate` particles a second plus any `burst` the page asks;
 each newborn is drawn on the GPU — its place in the `shape`, its lifetime, speed and direction
 inside a cone, its look — from a hash of its birth number and the `seed`, so one seed and one clock
-give one effect and the processor never touches a particle. Every field but the pool's
-(`capacity`, `emitPerFrame`, `space`) can be changed while the emitter lives, with no new pool:
-what a particle is born with, from the next particle on; the rest at once. A module left out costs
+give one effect and the processor never touches a particle. Every field can be changed while the
+emitter lives, with no new pool: what a particle is born with, from the next particle on; the rest
+at once. The pool's own follow Niagara, never a frame without the effect: another `capacity`
+reallocates it in place at the next image, its newest live particles kept where they fit and the
+ring going on where it stood; another `emitPerFrame` takes effect at once (one that was never set
+follows the capacity); another `space` leaves every live particle where it stands, re-expressed in
+the new frame by one dispatch. A capacity past the device's binding refuses the pool by name
+(`PARTICLE_CAPACITY`), its particles kept, until one it binds is given. A module left out costs
 no shader work: the GPU programs are compiled once per set of modules an emitter uses, shared by
 the emitters of that set. The schema of every field, with its default and bounds, is
 `PARTICLE_EMITTER_SCHEMA` (`trillion3d/llm`).
@@ -35,6 +40,7 @@ const fire = world.particles.add({
 })
 fire.update({ origin: actor.position }) // follows its actor, every image, no new pool
 fire.update({ rate: 20, spread: 0.1 }) // from the next particle on
+fire.update({ capacity: 4000, space: 'local' }) // its live particles kept, where they stand
 fire.burst(200) // now, whatever the rate says
 fire.update({ active: false }) // stops the rate; a burst still spawns
 fire.dispose() // its particles go with it
@@ -51,8 +57,10 @@ emitter's own velocity over that frame. A move made in a frame's hook (`world.be
 emitter's motion; one made between two frames — before the frame, or while the world idles — is a
 jump, which spreads nothing and lends no velocity. In
 `space: 'local'` they live in the emitter's frame and move and turn with it. A world-space pool's
-positions are kept from where it was made, so a pool ten kilometres out still moves by fractions of
-a millimetre.
+positions are kept from where it was made, or last switched to world space, so a pool ten
+kilometres out still moves by fractions of a millimetre. A switch of `space` while the emitter lives
+keeps each live particle where it stands at the switch, in the world, and from then on in the new
+space.
 
 ## Where and how a particle is born
 

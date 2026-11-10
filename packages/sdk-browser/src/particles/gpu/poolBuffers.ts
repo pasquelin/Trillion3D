@@ -2,6 +2,7 @@
 // the device binds — a pool past it refused by name —, its window emptied by the queue, given back
 // with the pool.
 import { PARTICLE_FLOATS, type ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { settleFrame } from '../../../../sdk-core/src/fluids/poolShape.ts'
 import { DRAW_BYTES } from '../drawWords.ts'
 import {
   DISC_VERTICES,
@@ -17,6 +18,43 @@ import type { PoolState } from './poolModules.ts'
 
 /** Bytes of `pool`'s state: the window the draw reads its arguments from, then its slots. */
 const stateBytes = (pool: ParticlePool) => PARTICLE_STATE_HEAD + pool.capacity * PARTICLE_FLOATS * 4
+
+/** A buffer of `size` bytes on `device`, labelled `name`, its first words `words` where given. */
+function bufferOf(
+  device: GPUDevice,
+  name: string,
+  size: number,
+  usage: number,
+  words?: ArrayLike<number>,
+) {
+  const made = device.createBuffer({
+    label: `${PARTICLES_PASS} ${name}`,
+    size,
+    usage,
+    mappedAtCreation: !!words,
+  })
+  if (words) {
+    new Uint32Array(made.getMappedRange(0, words.length * 4)).set(words)
+    made.unmap()
+  }
+  return made
+}
+
+/** `pool`'s state at its capacity, its window's head `head` (`PARTICLE_STATE_HEAD`): read by the
+ *  step and the draw, copied from where the pool is given another capacity (`poolReshape.ts`). */
+export const stateBuffer = (device: GPUDevice, pool: ParticlePool, head: ArrayLike<number>) => {
+  const { STORAGE, INDIRECT, COPY_SRC, COPY_DST } = GPUBufferUsage
+  return bufferOf(device, 'state', stateBytes(pool), STORAGE | INDIRECT | COPY_SRC | COPY_DST, head)
+}
+
+/** `pool`'s partial windows: its window's workgroups, then its births'. */
+export const partialsBuffer = (device: GPUDevice, pool: ParticlePool) =>
+  bufferOf(
+    device,
+    'partials',
+    (particleGroups(pool.capacity) + particleGroups(pool.emitPerFrame)) * PARTICLE_PARTIAL_BYTES,
+    GPUBufferUsage.STORAGE,
+  )
 
 /** Whether the device binds `pool`'s state, `most` bytes at the most; a pool it does not is told
  *  once, by name. */
@@ -68,6 +106,7 @@ export const freeState = (kept: PoolState) =>
     kept.sortWords,
     kept.sortList,
     kept.corners,
+    kept.reframeWords,
   ].forEach((gone) => gone?.destroy())
 
 /** The one word every pool binds where it has no curves' table or no mesh: a storage binding is
@@ -79,35 +118,26 @@ export const emptyBuffer = (device: GPUDevice) =>
     usage: GPUBufferUsage.STORAGE,
   })
 
-/** `pool`'s buffers: its modules' words, state — a disc's vertices and no instance until the first
- *  window is written —, draw words, partial windows (the window's workgroups, then the births') and
- *  window dispatch — no workgroup until then —, and its ring at its start. Its modules' tables and
- *  groups are made by `refreshModules` and `stepGroups`. */
+/** `pool`'s buffers at its shape: its modules' words, state — a disc's vertices and no instance
+ *  until the first window is written —, draw words, partial windows (the window's workgroups, then
+ *  the births') and window dispatch — no workgroup until then —, and its ring at its start; a move
+ *  of its frame still owed to particles it no longer holds settled (`ParticlePool.reframe`). Its
+ *  modules' tables and groups are made by `refreshModules` and `stepGroups`. */
 export function makeState(device: GPUDevice, pool: ParticlePool): PoolState {
   const { STORAGE, UNIFORM, COPY_DST, INDIRECT } = GPUBufferUsage
-  const buffer = (name: string, size: number, usage: number, words?: number[]) => {
-    const made = device.createBuffer({
-      label: `${PARTICLES_PASS} ${name}`,
-      size,
-      usage,
-      mappedAtCreation: !!words,
-    })
-    if (words) {
-      new Uint32Array(made.getMappedRange(0, words.length * 4)).set(words)
-      made.unmap()
-    }
-    return made
-  }
-  const params = buffer('params', PARAMS.words * 4, UNIFORM | COPY_DST),
-    state = buffer('state', stateBytes(pool), STORAGE | INDIRECT | COPY_DST, [DISC_VERTICES]),
-    draw = buffer('draw', DRAW_BYTES, UNIFORM | COPY_DST),
-    partials = buffer(
-      'partials',
-      (particleGroups(pool.capacity) + particleGroups(pool.emitPerFrame)) * PARTICLE_PARTIAL_BYTES,
-      STORAGE,
-    ),
-    args = buffer('window dispatch', PARTICLE_ARGS_BYTES, STORAGE | INDIRECT | COPY_DST, [0, 1, 1])
+  const params = bufferOf(device, 'params', PARAMS.words * 4, UNIFORM | COPY_DST),
+    state = stateBuffer(device, pool, [DISC_VERTICES]),
+    draw = bufferOf(device, 'draw', DRAW_BYTES, UNIFORM | COPY_DST),
+    partials = partialsBuffer(device, pool),
+    args = bufferOf(
+      device,
+      'window dispatch',
+      PARTICLE_ARGS_BYTES,
+      STORAGE | INDIRECT | COPY_DST,
+      [0, 1, 1],
+    )
   const ring = ringOf(pool)
+  settleFrame(pool.reframe)
   return {
     params,
     state,
@@ -115,6 +145,9 @@ export function makeState(device: GPUDevice, pool: ParticlePool): PoolState {
     partials,
     args,
     ring,
+    capacity: pool.capacity,
+    emitPerFrame: pool.emitPerFrame,
+    reframes: pool.reframes,
     revision: -1,
     generation: -1,
     epoch: 0,

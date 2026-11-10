@@ -44,9 +44,14 @@ export * from './geometry/runtime/index.ts'
 export * from './api/budgetFamily.ts'
 export * from '../../sdk-core/src/physics/index.ts'
 export type { ParticleHandle } from './particles/emitterSet.ts'
-export type { ParticleEmitterSpec, ParticleSpawn } from '../../sdk-core/src/fluids/emitter.ts'
+export type {
+  ParticleEmitterSpec,
+  ParticleEmitterUpdate,
+  ParticleSpawn,
+} from '../../sdk-core/src/fluids/emitter.ts'
 export type * from '../../sdk-core/src/fluids/particleModules.ts'
-export type { ParticleBlend, ParticlePoolSpec } from '../../sdk-core/src/fluids/particles.ts'
+export type { ParticleBlend } from '../../sdk-core/src/fluids/particles.ts'
+export type { ParticlePoolSpec, ParticleSpace } from '../../sdk-core/src/fluids/poolShape.ts'
 export type { WorldPhysics } from './physics/worldPhysics.ts'
 export type { OverlapHit, OverlapOptions, OverlapResult } from './physics/overlap.ts'
 export type { OverlapShape } from './physics/raycast.ts'

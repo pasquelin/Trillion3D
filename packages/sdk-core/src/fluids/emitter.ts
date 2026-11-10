@@ -27,12 +27,8 @@ import type {
   ParticleVector,
   ParticleWind,
 } from './particleModules.ts'
-import {
-  PARTICLE_BLENDS,
-  ParticlePool,
-  type ParticleBlend,
-  type ParticlePoolSpec,
-} from './particles.ts'
+import { PARTICLE_BLENDS, ParticlePool, type ParticleBlend } from './particles.ts'
+import { poolShape, type ParticlePoolSpec } from './poolShape.ts'
 import { maxOf } from '../../../math/src/sequence/lists.ts'
 
 /** What an emitter spawns with and moves its particles by: all of it can be changed while it lives
@@ -100,6 +96,10 @@ export interface ParticleEmitterSpec extends ParticlePoolSpec, ParticleSpawn {
   seed?: number
 }
 
+/** What an emitter's update changes (`ParticleEmitter.update`): its spawn, and its pool's shape —
+ *  capacity, births an image, space —, each left out staying. */
+export interface ParticleEmitterUpdate extends ParticleSpawn, Partial<ParticlePoolSpec> {}
+
 /** `range` as `[min, max]`. */
 export const rangeOf = (range: ParticleRange): readonly [number, number] =>
   typeof range === 'number' ? [range, range] : [range[0], range[1]]
@@ -135,29 +135,35 @@ function checked(spawn: ParticleSpawn) {
 
 export class ParticleEmitter {
   readonly pool: ParticlePool
-  /** The spawn as the page gave it, every update merged in. */
-  private spec: ParticleSpawn
+  /** The spec as the page gave it, every update merged in. */
+  private spec: ParticleEmitterSpec
 
   constructor(spec: ParticleEmitterSpec) {
     this.spec = { ...spec }
     checkPlace(spec.origin, spec.orientation)
+    const shape = poolShape(spec)
     const spawn = resolved(this.spec, checked(this.spec))
-    this.pool = new ParticlePool(spec, spawn, spec.origin, spec.orientation)
+    this.pool = new ParticlePool(shape, spawn, spec.origin, spec.orientation)
     this.pool.seed = (spec.seed ?? 1) >>> 0
   }
 
   /** Changes what the emitter spawns with and moves by, from the next particle on for what a
-   *  particle is born with, at once for the rest; a field left out stays, a refused patch changes
-   *  nothing. A patch of the place and the turn alone — an emitter following its actor at every
-   *  image — writes them and nothing else, nothing allocated. */
-  update(patch: ParticleSpawn) {
+   *  particle is born with, at once for the rest, and its pool's shape, its live particles kept
+   *  (`ParticlePool.reshape`); a field left out stays — births an image the page never set follow
+   *  the capacity —, a refused patch changes nothing. A patch of the place and the turn alone — an
+   *  emitter following its actor at every image — writes them and nothing else, nothing
+   *  allocated. */
+  update(patch: ParticleEmitterUpdate) {
     const { origin, orientation } = patch
     checkPlace(origin, orientation)
     let placeOnly = true
     for (const key in patch) placeOnly &&= key === 'origin' || key === 'orientation'
     if (!placeOnly) {
       const next = { ...this.spec, ...patch }
-      this.pool.respawn(resolved(next, checked(next)), rewrites(patch, this.spec))
+      const shape = poolShape(next),
+        spawn = resolved(next, checked(next))
+      this.pool.respawn(spawn, rewrites(patch, this.spec))
+      this.pool.reshape(shape)
       this.spec = next
     }
     this.pool.place(origin, orientation)
@@ -190,6 +196,10 @@ export class ParticleEmitter {
  *  alone leaves its revision (`ParticlePool.revision`), so a page changing one at every frame costs
  *  the GPU nothing. */
 const READ_EACH_IMAGE: ReadonlySet<string> = new Set([
+  // The pool's shape: the renderer brings its buffers to it (`particles/gpu/poolReshape.ts`).
+  'capacity',
+  'emitPerFrame',
+  'space',
   'rate',
   'active',
   'paused',
@@ -221,7 +231,7 @@ const sameNoise = (a?: ParticleCurlNoise, b?: ParticleCurlNoise) =>
 
 /** Whether `patch` changes from `was` a field a pool's words on the GPU hold — its modules' words,
  *  its curves, the sets of modules its programs are compiled for. */
-function rewrites(patch: ParticleSpawn, was: ParticleSpawn) {
+function rewrites(patch: ParticleEmitterUpdate, was: ParticleSpawn) {
   for (const key in patch) {
     const field = key as keyof ParticleSpawn
     if (READ_EACH_IMAGE.has(field) || patch[field] === was[field]) continue

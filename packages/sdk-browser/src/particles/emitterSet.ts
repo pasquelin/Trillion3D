@@ -1,7 +1,7 @@
 import {
   ParticleEmitter,
   type ParticleEmitterSpec,
-  type ParticleSpawn,
+  type ParticleEmitterUpdate,
 } from '../../../sdk-core/src/fluids/emitter.ts'
 import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { attachPool, type PoolHooks } from '../session/world/session.ts'
@@ -9,8 +9,10 @@ import { attachPool, type PoolHooks } from '../session/world/session.ts'
 /** An emitter the page made (`world.particles.add`): it spawns with the world's frames until
  *  `dispose()`. */
 export interface ParticleHandle {
-  /** Changes what it spawns with, from the next particle on; a field left out stays. */
-  update(patch: ParticleSpawn): void
+  /** Changes what it spawns with, from the next particle on, and its pool's capacity, births an
+   *  image and space, its live particles kept where they fit — never a frame without them —; a
+   *  field left out stays, a refused patch changes nothing. */
+  update(patch: ParticleEmitterUpdate): void
   /** Spawns `count` particles now, whatever the rate and `active` say. */
   burst(count: number): void
   /** Steps the effect `seconds` ahead at the next image, whatever `paused` says (Niagara's
@@ -31,7 +33,8 @@ export interface ParticleHandle {
 export function createParticleSet(pools: ParticlePool[], world: PoolHooks) {
   return {
     /** Makes an emitter over a pool of `spec.capacity` particles, spawning at `spec.rate` a second
-     *  and by `burst`; the pool's capacity, emission and space are fixed for its life. */
+     *  and by `burst`; every field, the pool's capacity, emission and space among them, changes
+     *  while it lives (`update`). */
     add(spec: ParticleEmitterSpec): ParticleHandle {
       const emitter = new ParticleEmitter(spec)
       const detach = attachPool(pools, world, emitter.pool)

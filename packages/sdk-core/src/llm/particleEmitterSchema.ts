@@ -182,12 +182,13 @@ const FORCES: Fields = {
 
 /** Every field of `ParticleEmitterSpec`: the pool's, the spawn's, and each module's. */
 export const PARTICLE_EMITTER_SCHEMA = object(
-  'A particle emitter and its pool: spawned, moved and drawn on the GPU; every field but the pool’s can be changed while it lives (`handle.update`).',
+  'A particle emitter and its pool: spawned, moved and drawn on the GPU; every field but the seed can be changed while it lives (`handle.update`), the pool’s keeping its live particles.',
   {
     capacity: {
       type: 'integer',
       minimum: 1,
-      description: 'Particles the pool holds; births past it overwrite the oldest. Required.',
+      description:
+        'Particles the pool holds; births past it overwrite the oldest; a change keeps the newest that fit. Required.',
     },
     emitPerFrame: {
       type: 'integer',
@@ -199,7 +200,7 @@ export const PARTICLE_EMITTER_SCHEMA = object(
       enum: ['world', 'local'],
       default: 'world',
       description:
-        'world: particles stay where born when the emitter moves; local: they move and turn with it.',
+        'world: particles stay where born when the emitter moves; local: they move and turn with it. A switch leaves them where they stand.',
     },
     seed: {
       type: 'integer',
