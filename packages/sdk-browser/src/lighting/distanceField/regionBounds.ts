@@ -9,10 +9,16 @@ import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contr
 /**
  * THE BOXES OF THE CLIPMAPS' UPDATES (`updateRegions.ts`), in centimetres: where a clipmap stands
  * for a camera, the slab it uncovers as the camera steps, the regions a placement changed that reach
- * it. A box is its centre and its half-extent on each axis, or six numbers, `min` then `max`.
+ * it. A box is its centre and its half-extent on each axis, or six numbers, `min` then `max`. A list
+ * of changed regions is held to a bound (`holdBox`): past it, its last box grows to hold the rest.
  */
 
 export type Vec3 = [number, number, number]
+
+/** The regions reaching a clipmap that it composites partially: at this many it is composited
+ *  whole (Unreal: `NumCulledPrimitiveModifiedBounds < 1024`, `GlobalDistanceField.cpp`), and a
+ *  clipmap holds no more between its updates. */
+export const MAX_PARTIAL_REGIONS = 1024
 
 /** A region to composite again: its box, and whether the field's influence range grows it. */
 export interface UpdateBound {
@@ -31,6 +37,45 @@ function squaredBoxDistance(a: ArrayLike<number>, at: number, b: ArrayLike<numbe
     sum += Math.max(apart, 0) ** 2
   }
   return sum
+}
+
+/** Whether the box of six numbers at `at` of `boxes` lies within `influence` of the box `box`. */
+export const reaches = (
+  boxes: ArrayLike<number>,
+  at: number,
+  box: ArrayLike<number>,
+  influence: number,
+) => squaredBoxDistance(boxes, at, box) < influence * influence
+
+/** The box of six numbers at `at` of `from` added to `list`, a flat list of boxes held to `most`:
+ *  past them, the last box grows to hold it — one region for all that came after, which a partial
+ *  update composites as it would each of them. */
+export function holdBox(list: number[], most: number, from: ArrayLike<number>, at: number) {
+  const last = list.length - 6
+  if (last < (most - 1) * 6)
+    return void list.push(
+      from[at],
+      from[at + 1],
+      from[at + 2],
+      from[at + 3],
+      from[at + 4],
+      from[at + 5],
+    )
+  for (let k = 0; k < 3; k++) {
+    list[last + k] = Math.min(list[last + k], from[at + k])
+    list[last + 3 + k] = Math.max(list[last + 3 + k], from[at + 3 + k])
+  }
+}
+
+/** `list`, a flat list of boxes, left with those within `influence` of `box`, in their order. */
+export function keepReaching(list: number[], box: ArrayLike<number>, influence: number) {
+  let kept = 0
+  for (let at = 0; at < list.length; at += 6) {
+    if (!reaches(list, at, box, influence)) continue
+    for (let k = 0; k < 6; k++) list[kept + k] = list[at + k]
+    kept += 6
+  }
+  list.length = kept
 }
 
 /** The region the camera's step of `move` pages along `axis` uncovered: the slab of that many
@@ -64,7 +109,7 @@ export function reachingRegions(
 ) {
   const regions: UpdateBound[] = []
   for (let at = 0; at < boxes.length; at += 6) {
-    if (squaredBoxDistance(boxes, at, box) >= influence * influence) continue
+    if (!reaches(boxes, at, box, influence)) continue
     const x = boxes[at],
       y = boxes[at + 1],
       z = boxes[at + 2],
@@ -96,15 +141,18 @@ export const pageSizeOf = (settings: GlobalDistanceFieldSettings, index: number)
   PAGE * ((2 * clipmapExtent(settings, index)) / clipmapResolution(settings))
 
 /** Where clipmap `index` stands when the camera is at `origin`: its centre the nearest whole page. */
-export function placeAt(
+export const placeAt = (settings: GlobalDistanceFieldSettings, index: number, origin: Vec3) =>
+  placedAt(settings, index, origin.map((c) => Math.round(c / pageSizeOf(settings, index))) as Vec3)
+
+/** Where clipmap `index` stands centred on the page `pages`. */
+export function placedAt(
   settings: GlobalDistanceFieldSettings,
   index: number,
-  origin: Vec3,
+  pages: Vec3,
 ): Placed {
   const extent = clipmapExtent(settings, index)
   const voxel = (2 * extent) / clipmapResolution(settings)
   const pageSize = PAGE * voxel
-  const pages = origin.map((c) => Math.round(c / pageSize)) as Vec3
   const snapped = pages.map((p) => p * pageSize) as Vec3
   return {
     pages,
