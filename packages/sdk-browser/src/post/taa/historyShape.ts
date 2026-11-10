@@ -2,6 +2,7 @@ import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { hasTextureFormatsTier1 } from '../../gpu/core/textureFormatsTier.ts'
 import type { StorageForm } from './storageForms.ts'
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { textureLimits } from '../../gpu/core/textureLimits.ts'
 import { HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { halfSize } from '../filters/levelSizes.ts'
@@ -62,13 +63,11 @@ const CORE_FORMATS = {
 /** The formats held, one object for each choice (packed or core, then the luma's form):
  *  `sameShape` compares them by identity. */
 const FORMATS = new Map<string, HistoryFormats>()
-const formatsOf = (base: 'packed' | 'core', luma: StorageForm): HistoryFormats => {
-  const key = `${base} ${luma}`
-  let held = FORMATS.get(key)
-  if (!held)
-    FORMATS.set(key, (held = { ...(base === 'packed' ? PACKED_FORMATS : CORE_FORMATS), luma }))
-  return held
-}
+const formatsOf = (base: 'packed' | 'core', luma: StorageForm): HistoryFormats =>
+  entryOf(FORMATS, `${base} ${luma}`, () => ({
+    ...(base === 'packed' ? PACKED_FORMATS : CORE_FORMATS),
+    luma,
+  }))
 
 /** Bytes of the half-size image of a display `width × height`, which the history update writes
  *  beside its colour where the history is the display's size, the resolve where it is larger
