@@ -1,3 +1,4 @@
+import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { setBit } from '../../../math/src/scalar/bits.ts'
 import { BECAUSE } from '../diagnostic/why/names.ts'
 import { CAUSE_WORDS } from '../diagnostic/why/record.ts'
@@ -84,7 +85,7 @@ export function createFrameHold(values: number, seenAt: number) {
     kept.scene === revisions.scene &&
     kept.view === revisions.view &&
     kept.resources === revisions.resources
-  const hold = {
+  const hold = joined({
     sample,
     causes,
     /** What the view's noise clock keeps from one image to the next (`frame/render/noiseFrame.ts`). */
@@ -126,6 +127,6 @@ export function createFrameHold(values: number, seenAt: number) {
       if (caused) causes.fill(0)
       caused = false
     },
-  }
+  })
   return hold
 }

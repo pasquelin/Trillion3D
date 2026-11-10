@@ -153,7 +153,7 @@ test('a tile one world landed is resident and counted served for the other, sent
   const b = await world(gpu, G.basicSurface({ color: 0xffffff, map }))
   const textures = a.rt.vis.textures!,
     slot = a.slot(map)!
-  const served = () => [a, b].map((w) => w.rt.vis.textures!.counters.served)
+  const served = () => [a, b].map((w) => w.rt.vis.textures!.residency.tally.served)
   const before = served()
   // The finest level asked by the first world alone, until it lands: its working texture built off
   // the image, its tiles copied the image after.

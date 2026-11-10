@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import type { CapturePage } from '../../../../sdk-core/src/lighting/surfaceCache/captures.ts'
 import { dispatchGrid, groupWidth } from '../../gpu/dispatch/grid.ts'
@@ -640,7 +641,7 @@ export function createCaptureKernels(
   const { kernels } = ctx
   const clear = compressed ? createBlockClear(device) : undefined
 
-  return {
+  return joined({
     /** Whether the atlas these kernels are for is compressed, and the format of its light: the kernels are made again when it is not. */
     compressed,
     light,
@@ -671,7 +672,7 @@ export function createCaptureKernels(
       for (const buffer of Object.values(ctx.params)) buffer.destroy()
       ctx.energy.destroy()
     },
-  }
+  })
 }
 
 /** The capture's kernels (`createCaptureKernels`). */

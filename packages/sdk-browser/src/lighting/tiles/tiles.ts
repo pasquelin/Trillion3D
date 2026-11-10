@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { LIGHT_SETTINGS } from '../../../../sdk-core/src/scene/light/contracts.ts'
 import { tileViewInverse } from './tileFrame.ts'
 import { GRID_HEAD_WORDS, TILE_STRIDE_WORDS } from '../direct/lightWgsl.ts'
@@ -264,7 +265,7 @@ function lightTiles(
     origin: new Float64Array(3),
     rows: new Float64Array(8),
   }
-  return {
+  return joined({
     /** The buffer every reader of a list binds; never undefined after an `ensure()`. */
     get buffer() {
       return s.tiles
@@ -281,5 +282,5 @@ function lightTiles(
       return view.start + recordsOf(view) + view.poolWords
     },
     ...tileCalls(s),
-  }
+  })
 }

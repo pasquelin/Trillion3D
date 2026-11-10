@@ -10,6 +10,7 @@
  * snapshot carries it, so that each allocation is counted once. A texture of a format unknown to the table counts zero
  * bytes and increments `unknownFormats`: a total that carries any is not a proof.
  */
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import {
   BUDGET_EXCEEDED,
   checkAllocation,
@@ -96,7 +97,7 @@ function ledgerOver(
   unobserve: (() => void) | undefined,
 ): GpuDeviceLedger {
   const { limit, admissions } = books
-  const ledger: GpuDeviceLedger = {
+  const ledger: GpuDeviceLedger = joined({
     get bytes() {
       return books.liveBytes + (base?.bytes ?? 0)
     },
@@ -139,7 +140,7 @@ function ledgerOver(
     transaction: () => ledgerTransaction(books),
     sweep: () => ledgerSweep(books),
     snapshot: () => ledgerSnapshot(books),
-  }
+  })
   return ledger
 }
 

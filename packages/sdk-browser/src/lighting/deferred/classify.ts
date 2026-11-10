@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { askedComputeStage, dispatchOn } from '../../gpu/core/computeStages.ts'
 import { computeBufferEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
@@ -46,7 +47,7 @@ export function createTileClassification(device: GPUDevice, failed: (error: unkn
     return lists
   }
   const descriptor: GPUComputePassDescriptor = { label: TILE_CLASSIFICATION_PASS }
-  return {
+  return joined({
     /** The three classes' indirect draws (`tileArgsAt`). */
     draws,
     /** The lists of the three classes (`tileCount` words each), after `ensure`. */
@@ -94,5 +95,5 @@ export function createTileClassification(device: GPUDevice, failed: (error: unkn
       lists?.destroy()
       lists = undefined
     },
-  }
+  })
 }

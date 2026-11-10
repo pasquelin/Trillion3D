@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../selection/types.ts'
 import { createDenseKeySet } from '../cut/adoption/denseKeys.ts'
 import type { createKeyUnion } from '../cut/adoption/keyUnion.ts'
@@ -134,7 +135,7 @@ export function createCoverHolders(options: CoverOptions) {
     lacking: createDenseKeySet(missingPages),
   }
   for (let key = 0; key < holders.length; key++) if (holders[key]) countKey(c, key, 1)
-  return {
+  return joined({
     /** `pages` gain a holder, `held`, or lose one; true when one joined or left the cover. */
     hold(pages: readonly PageRec[], held: boolean) {
       let moved = false
@@ -153,5 +154,5 @@ export function createCoverHolders(options: CoverOptions) {
     get byteLength() {
       return c.lacking.byteLength + c.coveredKeys.byteLength
     },
-  }
+  })
 }

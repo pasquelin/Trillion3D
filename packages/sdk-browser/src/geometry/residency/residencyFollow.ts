@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { GpuPageCache } from '../pages/pool/pages.ts'
 import type { PackedInstances } from '../rows/instances.ts'
 
@@ -42,7 +43,7 @@ export function createResidencyFollower(options: FollowerOptions) {
     }
   }
 
-  return {
+  return joined({
     sync,
     get dirty() {
       return dirty
@@ -50,5 +51,5 @@ export function createResidencyFollower(options: FollowerOptions) {
     set dirty(value: boolean) {
       dirty = value
     },
-  }
+  })
 }

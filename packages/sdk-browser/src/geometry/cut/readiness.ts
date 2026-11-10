@@ -255,14 +255,11 @@ export function createCutReadiness(
     /** Writes the first `count` open counts into `out`: a walk that reads them densely. */
     writeOpen: (out: Int32Array | Uint32Array, count: number) =>
       writeOpenCounts(base, closed, out, count),
-    /** Bytes of the state: what the resident pages hold, never the catalogue. */
-    get hostBytes() {
-      return bytes()
-    },
+    /** Bytes of the state: what the resident pages hold, never the catalogue. Reads are
+     *  functions, never accessors, which would make the readiness a dictionary. */
+    hostBytes: bytes,
     /** True when nothing is resident and nothing is pending: the state reads as one just made. */
-    get holdsNothing() {
-      return !pending.length && !resident.size && !groupReady.size && !closed.size
-    },
+    holdsNothing: () => !pending.length && !resident.size && !groupReady.size && !closed.size,
     /** Records page `page`'s residency; `settle` propagates it. True when it changed. */
     set(page: number, value: boolean) {
       if (resident.set(page, value ? 1 : 0) === (value ? 1 : 0)) return false

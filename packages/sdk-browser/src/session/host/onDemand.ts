@@ -38,6 +38,7 @@ export function onDemand<M>(
     for (let tried = 0; tried < HTTP_ATTEMPTS; tried++) {
       try {
         module = await load()
+        demand.arrived = true
         refusal = undefined
         return
       } catch (error) {
@@ -54,14 +55,15 @@ export function onDemand<M>(
     refused(refusal)
   }
   const start = () => (loading ??= round())
-  return {
+  // Whether it arrived a data field, set as it lands, never an accessor: one would make the family a
+  // dictionary, each ask a lookup by name.
+  const demand = {
     get(): M | undefined {
       if (module === undefined) void start()
       return module
     },
-    get arrived() {
-      return module !== undefined
-    },
+    /** Whether the module is here. */
+    arrived: false,
     settled: () => loading ?? Promise.resolve(),
     async load(): Promise<M> {
       if (module === undefined) await start()
@@ -69,4 +71,5 @@ export function onDemand<M>(
       return module
     },
   }
+  return demand
 }

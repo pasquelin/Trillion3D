@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import { createTileScratch, type TileScratch } from './scratch.ts'
 import { generateMaterialMips } from '../texture/mipBatch.ts'
@@ -183,7 +184,7 @@ export function createScratches(
 ) {
   const st: ScratchState = { entries: new Map(), building: undefined, liveBytes: 0, passing: 0 }
   const { entries } = st
-  return {
+  return joined({
     release: (id: number) => release(st, id),
     /** The working texture held for `id`, built or live, if one is. */
     get(id: number) {
@@ -233,5 +234,5 @@ export function createScratches(
     destroy() {
       for (const id of [...entries.keys()]) release(st, id)
     },
-  }
+  })
 }

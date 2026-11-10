@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { PageSurface } from '../pages/surface.ts'
 
 /**
@@ -22,7 +23,7 @@ export function createResidentSurfaces() {
       held = undefined
     }
   }
-  return {
+  return joined({
     /** Cluster record `record` wears `surface`. */
     set(record: number, surface: PageSurface) {
       if (surfaceOf.get(record) === surface) return
@@ -46,5 +47,5 @@ export function createResidentSurfaces() {
     get hostBytes() {
       return surfaceOf.size * 16
     },
-  }
+  })
 }

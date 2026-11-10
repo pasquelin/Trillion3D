@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { GeometryBlock } from '../../rows/page/pageRowMaterial.ts'
 import {
   BUFFERS,
@@ -47,7 +48,7 @@ export function createVertexPool(
     ...{ device, coloured, secondUv, tailFloats, grown, blocks },
     ...{ used: 0, size, floats, stores },
   }
-  return {
+  return joined({
     /** The positions, then the deformation block. */
     get concatPos() {
       return p.stores.concatPos
@@ -88,7 +89,7 @@ export function createVertexPool(
     /** Writes `count` vertices from `from` of list `name` of placed `attributes` in place. */
     write: (attributes: Geometry['attributes'], name: PoolList, from: number, count: number) =>
       writeBlock(p, attributes, name, from, count),
-  }
+  })
 }
 
 /** Places each geometry of `sourced`, dynamic or not, and uploads the buffers whole. */

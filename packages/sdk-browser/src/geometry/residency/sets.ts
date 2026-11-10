@@ -6,7 +6,7 @@ import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { createCoverHolders } from './coverHolders.ts'
 import { createStreamedPages } from './streamedPages.ts'
 import type { WebgpuPageTracking } from '../rows/page/pageTracking.ts'
-import { joinMembers } from '../members.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
 
 export type WebgpuResidencySets = ReturnType<typeof createWebgpuResidencySets>
@@ -215,5 +215,5 @@ type SetsOptions = {
  */
 export function createWebgpuResidencySets(options: SetsOptions) {
   const s = createSetsState(options)
-  return joinMembers(setsQueries(s), setsMoves(s))
+  return joined(setsQueries(s), setsMoves(s))
 }

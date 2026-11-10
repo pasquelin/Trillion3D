@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { PageRec } from '../../selection/types.ts'
 import type { DenseKeySet } from './denseKeys.ts'
 import { createSparseInts } from '../sparseInts.ts'
@@ -24,7 +25,7 @@ export function createKeyUnion(options: {
   const refs = createSparseInts()
   let coveredCount = 0
   if (covered) for (let key = 0; key < keyCount; key++) if (covered[key]) coveredCount++
-  return {
+  return joined({
     members,
     /** Keys the union holds, the covered cover included. */
     get size() {
@@ -58,5 +59,5 @@ export function createKeyUnion(options: {
         onListed?.(key, page)
       }
     },
-  }
+  })
 }

@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { READBACKS } from './encoder.ts'
 import { QUERY_SET_SIZE } from './querySetSize.ts'
 import { createTimedEncoder, dropActive, readsInFlight } from './admission.ts'
@@ -34,7 +35,7 @@ function timingStats(state: TimingState) {
 
 export function createGpuTiming(device: GPUDevice, options: TimingOptions) {
   const state = createTimingState(device, options)
-  const timing = {
+  const timing = joined({
     get supported() {
       return state.enabled && !state.disposed
     },
@@ -83,7 +84,7 @@ export function createGpuTiming(device: GPUDevice, options: TimingOptions) {
       state.active = undefined
       destroyTimingResources(state)
     },
-  }
+  })
   return timing
 }
 

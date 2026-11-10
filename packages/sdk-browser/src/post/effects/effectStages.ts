@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { EffectKind, EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { countKinds } from './targets.ts'
 import { effectPassTargets, effectTargetBytes } from './effectChainBytes.ts'
@@ -43,7 +44,7 @@ function createEffectTargets(
     resizeKinds(0, 0, false)
     width = height = 0
   }
-  return {
+  return joined({
     views,
     release,
     /** Bytes of the pass targets. */
@@ -60,7 +61,7 @@ function createEffectTargets(
       for (let at = 0; at < count; at++) views[at] = images[at].view(w, h)
       resizeKinds(w, h, true)
     },
-  }
+  })
 }
 
 /** What the last `resolve` of a stage left: the passes it encoded, the half-size image the last
@@ -130,7 +131,7 @@ export function createResolveStage(kinds: MadeKinds, settings: KindSettings, at:
   const stage = createStage()
   const stageKinds = kindsAt(at)
   const state: ResolveState = { passes: 0, holds: false, half: undefined }
-  return {
+  return joined({
     /** The render and compute passes the last `resolve` encoded. */
     get passes() {
       return state.passes
@@ -153,7 +154,7 @@ export function createResolveStage(kinds: MadeKinds, settings: KindSettings, at:
       input: GPUTextureView,
       frame: ResolveFrame,
     ) => resolveChain(kinds, settings, stage, stageKinds, state, encoder, chain, input, frame),
-  }
+  })
 }
 
 /** What the passes before tone mapping drew: the render passes encoded and the blend the last left

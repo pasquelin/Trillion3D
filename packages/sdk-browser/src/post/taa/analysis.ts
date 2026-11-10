@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { FULL_ANALYSIS, type AnalysisWork } from './levels.ts'
 import type { TaaInputs } from './inputs.ts'
@@ -364,7 +365,7 @@ export async function createTaaAnalysis(
     groups.clear()
     measures.clear()
   })
-  return {
+  return joined({
     get bytes() {
       return targets.bytes
     },
@@ -399,5 +400,5 @@ export async function createTaaAnalysis(
     release: targets.release,
     /** Gives back what the analysis holds past its targets (`release`): the measures' uniform. */
     dispose: measures.destroy,
-  }
+  })
 }

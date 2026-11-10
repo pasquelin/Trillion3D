@@ -17,6 +17,7 @@
  * What holds back work that a later submit must follow arms the handle's queue (`armQueue`): armed,
  * it goes ahead of every submit and every wait of the session; with nothing armed, one test.
  */
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { noteCreated } from './pipelineCache.ts'
 
 const TAG = /@t3d:(\d+)/g
@@ -154,7 +155,7 @@ export function sendHeldWork(device: GPUDevice) {
  *  while one is set, after what is armed: the hook hears the buffers in the queue's order. */
 function sessionQueue(device: GPUDevice, isReleased: () => boolean, door: Door): Queue {
   let submits = 0
-  return {
+  return joined({
     get submits() {
       return submits
     },
@@ -178,7 +179,7 @@ function sessionQueue(device: GPUDevice, isReleased: () => boolean, door: Door):
       if (!isReleased()) sendArmed(door)
       return device.queue.onSubmittedWorkDone()
     },
-  }
+  })
 }
 
 /** `handle`'s door (`Door`): its encoders go through it, the hook's while one is set, one test

@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import { updateTransformTree } from '../../../../../sdk-core/src/world/transform/pass.ts'
@@ -77,7 +78,7 @@ export function createWorldPoses() {
   const state = newPoseState()
   const touchRange = (owner: RowsOwner, from: number, to: number) =>
     touchRows(state, owner, from, to)
-  return {
+  return joined({
     touch: (batch: Batch, row: number) => touchRange(batch, row, row),
     /** Every row of `model`'s meshes written from the model as it stands, outside a frame's walk
      *  (`writeModel` with no composer): the CPU's, whole; a link the session holds for them is let
@@ -131,7 +132,7 @@ export function createWorldPoses() {
       state.ranges.clear()
       for (const mesh of [...state.instances.keys()]) dropInstanceMarks(state, mesh)
     },
-  }
+  })
 }
 
 /** Writes the rows of `node`'s subtree. A composed parent sends its world instead

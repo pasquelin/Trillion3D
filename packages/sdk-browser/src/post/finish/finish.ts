@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { standInTexture } from '../../gpu/core/standIns.ts'
 import { sequentialEntries } from '../../gpu/core/computeBindings.ts'
@@ -84,7 +85,7 @@ function createFinishGroups(device: GPUDevice, uniform: GPUBuffer) {
     })
   const identity = createWebgpuBindIdentity(4),
     groups: GPUBindGroup[] = []
-  return {
+  return joined({
     bare: build({}),
     /** The view of the grain's texture, made at the first ask. */
     grain: grain.view,
@@ -105,7 +106,7 @@ function createFinishGroups(device: GPUDevice, uniform: GPUBuffer) {
       volume.destroy()
       grain.dispose()
     },
-  }
+  })
 }
 
 /**
@@ -130,7 +131,7 @@ export function createFinish(device: GPUDevice) {
   const used = {} as ExposureValues,
     usedFilm = {} as FilmValues,
     images: GroupImages = {}
-  return {
+  return joined({
     scene,
     local,
     uniform,
@@ -172,5 +173,5 @@ export function createFinish(device: GPUDevice) {
       uniform.destroy()
       groups.dispose()
     },
-  }
+  })
 }

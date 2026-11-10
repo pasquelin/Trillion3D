@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createCutReadiness, type CutReadiness } from '../cut/readiness.ts'
 import type { ResidencyChanges } from '../../gpu/core/selection.ts'
 import type { CullingLinks } from '../cut/links.ts'
@@ -66,7 +67,7 @@ export function createDagReadiness(packed: PackedDag, heldSlots = 0) {
   const { worlds, pageIndex } = r
   // Nothing is resident yet: each placement reads its nodes' own counts, the DAG's.
   for (const links of packed.cutLinks) worlds.push(blankOf(r, links))
-  return {
+  return joined({
     /** The packed pages of placement `w` that are ready with nothing resident, and those whose
      *  children are: the same for every placement of a primitive, found once per shared state. */
     blankPages(w: number) {
@@ -102,7 +103,7 @@ export function createDagReadiness(packed: PackedDag, heldSlots = 0) {
     /** Reads `resident` at the pages `changes` names — every page when there is none —,
      *  and settles: what is handed over is what moved from the state with nothing resident. */
     apply: (resident: PageResidency, changes?: ResidencyChanges) => apply(r, resident, changes),
-  }
+  })
 }
 
 type Readiness = {
@@ -175,8 +176,8 @@ function settle(r: Readiness) {
     const world = worlds[(r.w = touched)]
     r.hostBytes += world.settle(r.onPage, r.onNode)
     // Its last page left: it reads the shared state again, which holds the same values.
-    if (world.holdsNothing) {
-      r.hostBytes -= world.hostBytes
+    if (world.holdsNothing()) {
+      r.hostBytes -= world.hostBytes()
       worlds[touched] = blankOf(r, r.packed.cutLinks[touched])
       r.held[touched] = 0
       r.heldCount--

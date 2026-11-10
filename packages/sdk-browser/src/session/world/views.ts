@@ -368,7 +368,7 @@ const viewsState = (world: WorldOfViews): ViewsState => ({
 export function createWorldViews(world: WorldOfViews) {
   const state = viewsState(world)
   const { records, drawn, drawnRecords } = state
-  return {
+  return joined({
     addView: (options: ViewOptions) => addView(state, options),
     /** The page's views, in the order they were added. */
     get list() {
@@ -417,7 +417,7 @@ export function createWorldViews(world: WorldOfViews) {
     dispose() {
       for (const record of [...records]) record.view!.dispose()
     },
-  }
+  })
 }
 
 /** A view of the world (`world.addView`): its own camera, canvas or rectangle, render scale,

@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { ResidentPage } from './types.ts'
 
 /** An eviction order a GPU pool publishes (`../../../gpu/sort/sortWgsl.ts`), its keys read one at a
@@ -107,7 +108,7 @@ export function createEviction<K = string, V extends Held = ResidentPage>(
     held: [],
   }
   const { pins } = s
-  return {
+  return joined({
     victim: (accept: Accept<V> = () => true): V | NoVictim => nextVictim(s, accept),
     /** How many victims the order may still give an arrival: an upper bound, read before a page
      *  is read for nothing. */
@@ -146,7 +147,7 @@ export function createEviction<K = string, V extends Held = ResidentPage>(
       s.order = undefined
       forgetOrder(s)
     },
-  }
+  })
 }
 
 export type Eviction<K = string, V extends Held = ResidentPage> = ReturnType<

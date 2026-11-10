@@ -100,7 +100,9 @@ function endOf(list: IndexList) {
 /** What the tables write of one kind of record: the section it goes to, its words, and how it fills
  *  its words for the index it is told. */
 interface Section {
-  readonly at: number
+  /** Where its section begins: a function, never an accessor, which would make the section a
+   *  dictionary. */
+  at(): number
   readonly words: number
   fill(scratch: CardWords, offset: number, index: number): void
 }
@@ -116,30 +118,31 @@ const sortedOf = (list: IndexList) =>
  *  tables and how many words it is (`runs`: pairs). */
 function createUpload() {
   let words: CardWords = { f32: new Float32Array(0), u32: new Uint32Array(0) }
-  let used = 0
   const runs: number[] = []
-  return {
+  // Data fields kept up to date, never an accessor: one would make the upload a dictionary.
+  const upload = {
     runs,
-    get used() {
-      return used
-    },
-    get words() {
-      return words.u32
-    },
+    /** Words written so far. */
+    used: 0,
+    words: words.u32,
     clear() {
-      used = 0
+      upload.used = 0
       runs.length = 0
     },
     /** The words of a run of `count` words that goes to word `to` of the tables, and where it starts in them. */
     add(to: number, count: number) {
-      const u32 = resized(words.u32, used + count)
-      if (u32 !== words.u32) words = { f32: new Float32Array(u32.buffer), u32 }
+      const at = upload.used
+      const u32 = resized(words.u32, at + count)
+      if (u32 !== words.u32) {
+        words = { f32: new Float32Array(u32.buffer), u32 }
+        upload.words = u32
+      }
       runs.push(to, count)
-      const at = used
-      used += count
+      upload.used = at + count
       return { words, at }
     },
   }
+  return upload
 }
 
 type Upload = ReturnType<typeof createUpload>
@@ -152,7 +155,7 @@ function writeRuns(upload: Upload, section: Section, indices: ArrayLike<number>)
     while (to < indices.length && indices[to] === indices[to - 1] + 1) to++
     const count = to - from
     const { words, at } = upload.add(
-      section.at + indices[from] * section.words,
+      section.at() + indices[from] * section.words,
       count * section.words,
     )
     for (let k = 0; k < count; k++) section.fill(words, at + k * section.words, indices[from + k])
@@ -178,9 +181,7 @@ interface TableSource {
 function sectionsOf(source: TableSource) {
   return {
     meshCards: {
-      get at() {
-        return source.where.meshCardsAt
-      },
+      at: () => source.where.meshCardsAt,
       words: MESH_CARDS_WORDS,
       fill: (w: CardWords, at: number, index: number) => {
         const { meshCards } = source.cache
@@ -188,9 +189,7 @@ function sectionsOf(source: TableSource) {
       },
     },
     cards: {
-      get at() {
-        return source.where.cardsAt
-      },
+      at: () => source.where.cardsAt,
       words: CARD_WORDS,
       fill: (w: CardWords, at: number, index: number) => {
         const { cards, meshCards } = source.cache
@@ -199,9 +198,7 @@ function sectionsOf(source: TableSource) {
       },
     },
     pageTable: {
-      get at() {
-        return source.where.pageTableAt
-      },
+      at: () => source.where.pageTableAt,
       words: PAGE_TABLE_WORDS,
       fill: (w: CardWords, at: number, index: number) => {
         const { pages } = source.cache
@@ -209,9 +206,7 @@ function sectionsOf(source: TableSource) {
       },
     },
     cardPages: {
-      get at() {
-        return source.where.cardPagesAt
-      },
+      at: () => source.where.cardPagesAt,
       words: CARD_PAGE_WORDS,
       fill: (w: CardWords, at: number, index: number) => {
         const { pages, cards } = source.cache
@@ -221,9 +216,7 @@ function sectionsOf(source: TableSource) {
       },
     },
     placements: {
-      get at() {
-        return source.where.placementsAt
-      },
+      at: () => source.where.placementsAt,
       words: 1,
       fill: (w: CardWords, at: number, index: number) => {
         const meshCards = source.cache.placements.get(index)?.meshCards ?? -1
@@ -449,19 +442,15 @@ export function createSurfaceTables(device: GPUDevice) {
     stagedAt: 0,
   }
 
-  return {
+  // The buffer, its generation and the bytes held in data fields, written again by the two calls
+  // that move them, never an accessor: one would make the tables a dictionary.
+  const tables = {
     /** The buffer the reads bind, none before the first `update`. */
-    get buffer() {
-      return state.buffer
-    },
+    buffer: state.buffer,
     /** How many times the buffer was made: a bind group made over it is made again when it moves. */
-    get generation() {
-      return state.generation
-    },
+    generation: state.generation,
     /** The bytes held: the tables and their upload staging. */
-    get bytes() {
-      return (state.buffer?.size ?? 0) + (state.staging?.size ?? 0)
-    },
+    bytes: 0,
     /**
      * Brings the buffer level with `cache`, as a step of `encoder`: the records its passes changed are
      * copied in and its header, the buffer made again where a section's capacity is passed — the one it
@@ -470,20 +459,33 @@ export function createSurfaceTables(device: GPUDevice) {
      * number the light is kept multiplied by, `colorBoost` the boost of the diffuse colour. True when the
      * buffer is another.
      */
-    update: (
+    update(
       cache: SurfaceCache,
       preExposure: number,
       colorBoost: number,
       encoder: GPUCommandEncoder,
-    ): boolean => updateTables(state, cache, preExposure, colorBoost, encoder),
+    ): boolean {
+      try {
+        return updateTables(state, cache, preExposure, colorBoost, encoder)
+      } finally {
+        shown()
+      }
+    },
     dispose() {
       state.buffer?.destroy()
       state.buffer = undefined
       state.staging?.destroy()
       state.staging = state.stagedFor = undefined
       source.cache = undefined as unknown as SurfaceCache
+      shown()
     },
   }
+  const shown = () => {
+    tables.buffer = state.buffer
+    tables.generation = state.generation
+    tables.bytes = (state.buffer?.size ?? 0) + (state.staging?.size ?? 0)
+  }
+  return tables
 }
 
 /** The tables of a surface cache (`createSurfaceTables`). */

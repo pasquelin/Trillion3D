@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import {
   LIST_DISPATCH,
@@ -173,7 +174,7 @@ function rasterEncoders(
 /** The members of the raster `r` (`createGpuRaster`). */
 function rasterApi(r: Raster, { width, height, rasters, clipping, hardware }: RasterShape) {
   const { work, bindings } = r
-  return {
+  return joined({
     width,
     height,
     /** The clusters its lists hold room for. */
@@ -214,7 +215,7 @@ function rasterApi(r: Raster, { width, height, rasters, clipping, hardware }: Ra
       r.lists.destroy()
       hardware?.texture.destroy()
     },
-  }
+  })
 }
 
 const MAIN_ONLY = [RASTER_PASS_MAIN] as const,

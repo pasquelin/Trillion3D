@@ -6,7 +6,7 @@ import { createGuideSet, type Guides } from '../../guides/guideSet.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
 import type { RenderScale } from '../../frame/scale/renderScaleOption.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
-import type { UnionToIntersection } from '../../../../sdk-core/src/runtime/joined.ts'
+import { joined, type UnionToIntersection } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createWorldSettings, type WorldSettings } from './settings.ts'
 import { createWorldQuality, renderScaleOf } from './quality.ts'
 import { QUALITY_LEVELS } from '../../../../sdk-core/src/runtime/qualityLevels.ts'
@@ -122,12 +122,10 @@ function applyHeld(
   if (held.maxFrameRate !== given.maxFrameRate) opened.setMaxFrameRate(held.maxFrameRate)
 }
 
-/** `base` with the accessors of `parts` defined on it, as written: a getter stays a getter, so
- *  the object reads and writes its sources at every call, never a copy. */
-function composed<T extends object, P extends object[]>(base: T, ...parts: P) {
-  for (const part of parts) Object.defineProperties(base, Object.getOwnPropertyDescriptors(part))
-  return base as T & UnionToIntersection<P[number]>
-}
+/** `base` with the accessors of `parts`, as written (`joined`): a getter stays a getter, so the
+ *  object reads and writes its sources at every call, never a copy. */
+const composed = <T extends object, P extends object[]>(base: T, ...parts: P) =>
+  joined(base, ...parts) as T & UnionToIntersection<P[number]>
 
 /** The switches with a setting of the registry of their own: bounced light, temporal antialiasing
  *  (and the scene's level) and the cut's screen error, written at the page's priority. */

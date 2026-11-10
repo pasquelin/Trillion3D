@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { autoKernel } from '../../../gpu/core/computeStages.ts'
 import { bufferEntries } from '../../../gpu/core/computeBindings.ts'
 import { heldGroup } from '../../../gpu/bind/bindIdentity.ts'
@@ -65,7 +66,7 @@ export function createClusterMeasure(device: GPUDevice) {
   })
   const held = heldGroup()
   const words = new Uint32Array(4)
-  return {
+  return joined({
     /** Asks the kernel off the thread: the frame waits for it. */
     ask: () => measureKernel(device).ask(),
     /** The first `n` of `records` listed to be measured at the next `encode`. */
@@ -104,6 +105,6 @@ export function createClusterMeasure(device: GPUDevice) {
       buffer?.destroy()
       count.destroy()
     },
-  }
+  })
 }
 export type ClusterMeasure = ReturnType<typeof createClusterMeasure>

@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import {
   STREAMING_RULES,
   type StreamingOptions,
@@ -28,14 +29,15 @@ export type RequestBounds = { readonly min: number; readonly max: number }
 /** The bounds `options` name, read afresh each time they are asked — a session writes its
  *  settings in place, and the next readback follows —, each by its one resolver, its default when
  *  absent, the most never under the least. */
-export const requestBounds = (options: StreamingOptions = {}): RequestBounds => ({
-  get min() {
-    return readSetting(STREAMING_RULES, options, 'streamingMinRequests')
-  },
-  get max() {
-    return Math.max(this.min, readSetting(STREAMING_RULES, options, 'streamingMaxRequests'))
-  },
-})
+export const requestBounds = (options: StreamingOptions = {}): RequestBounds =>
+  joined({
+    get min() {
+      return readSetting(STREAMING_RULES, options, 'streamingMinRequests')
+    },
+    get max() {
+      return Math.max(this.min, readSetting(STREAMING_RULES, options, 'streamingMaxRequests'))
+    },
+  })
 
 /** Readbacks over what the size holds before it grows, and under half of it before it shrinks. */
 const OVER_READBACKS = 2,
@@ -50,7 +52,7 @@ export function createRequestSize(bounds: RequestBounds) {
   const held = { size: bounds.min, ranks: roundUpToSignificantBits(bounds.min, 2) }
   let over = 0,
     under = 0
-  return {
+  return joined({
     /** The bounds the size is held within. */
     bounds,
     /** The ranks the readout holds now, by the last update. */
@@ -71,5 +73,5 @@ export function createRequestSize(bounds: RequestBounds) {
       held.ranks = ranks
       return moved
     },
-  }
+  })
 }

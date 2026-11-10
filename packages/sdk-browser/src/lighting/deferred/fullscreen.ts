@@ -100,111 +100,127 @@ export type PreparedPipeline<P> = {
 const refusedWith = (wait: ReturnType<typeof createDeferred<void>>, error: unknown) => () =>
   wait.reject(error)
 
-function prepared<D, P>(
+/**
+ * A pipeline compiled off the frame, once (`PreparedPipeline`). A class: its state in its fields,
+ * its reads on its prototype — an object literal holding a getter is a dictionary, every read of it
+ * a lookup by name —, its calls bound to it as they were.
+ */
+class Prepared<D, P> implements PreparedPipeline<P> {
+  #made: P | undefined
+  #compiling: Promise<void> | undefined
+  #refused = false
+  #refusals = 0
+  #final = false
+  #refusal: unknown
+  /** Whether a refusal that is not final is still within its wait (its retry is scheduled, `retryAfter`; the wait is the backoff's, `backoffMs`); no compile starts meanwhile. */
+  #waiting = false
+  /** What a `prepare` asked within the wait of a refused compile holds: the settling of the retry that is scheduled, made with the refusal. It is not followed in the ledger: preparation goes on with the stand-in meanwhile (`pipelinesSettled`), only the caller waits. */
+  #retryWait: ReturnType<typeof createDeferred<void>> | undefined
+  readonly #device: GPUDevice
+  readonly #descriptor: D
+  readonly #build: (d: D) => Promise<P>
+  readonly #label: string
+  constructor(device: GPUDevice, descriptor: D, build: (d: D) => Promise<P>) {
+    this.#device = device
+    this.#descriptor = descriptor
+    this.#build = build
+    this.#label = pipelineLabel(descriptor as object)
+  }
+  /** Whether the compile is refused for good: by its error, or because its device was lost (read at each use, as the loss may be heard after the refusal). */
+  #isFinal = () =>
+    (this.#final ||= this.#refused && this.#made === undefined && deviceLost(this.#device))
+  /** A refused compile tried again off the thread, no frame waiting for it, once its wait is over; never one the device refused for good. Called by the retry's timer: reading `ready` starts nothing. */
+  #retryRefused = () => {
+    this.#waiting = false
+    if (!this.#refused || this.#compiling || this.#made !== undefined) return
+    if (this.#isFinal()) {
+      this.#retryWait?.reject(this.#refusal)
+      this.#retryWait = undefined
+    } else this.prepare().catch(() => undefined)
+  }
+  // One compile in flight, every asker sharing it; a build that throws at once — a device
+  // without the stage — is a compile refused like a rejected one (`refusedForGood`).
+  prepare = (): Promise<void> => {
+    if (this.#made !== undefined) return Promise.resolve()
+    // Refused for good: no build, the refusal again. Within the wait of a refusal that may pass: no build either, and no stale refusal — the asker waits for the retry scheduled by the timer, which lands or is refused anew.
+    if (this.#isFinal()) return Promise.reject(this.#refusal)
+    if (!this.#compiling && this.#waiting) {
+      // Not held, nor followed in the ledger: the frames wait for no retry, and preparation does not wait for it; the caller does.
+      return this.#retryWait!.promise
+    }
+    if (!this.#compiling) {
+      const device = this.#device
+      let building: Promise<P>
+      try {
+        building = this.#build(this.#descriptor)
+      } catch (error) {
+        building = Promise.reject(error)
+      }
+      this.#compiling = building.then(
+        (built) => {
+          this.#made ??= built
+          // A pipeline that landed after a refusal: the view lent a stand-in meanwhile and may be at rest.
+          if (this.#refused) retryLanded(device)
+        },
+        (error: unknown) => {
+          this.#compiling = undefined
+          // Said once: a retry that is refused again is the same refusal.
+          if (!this.#refused) refuse(device, this.#label)
+          this.#refused = true
+          this.#refusals++
+          this.#refusal = error
+          if (refusedForGood(error) || deviceLost(device)) this.#final = true
+          else {
+            this.#waiting = true
+            const wait = (this.#retryWait = createDeferred<void>())
+            // The asker handles it; a settling nobody holds is no unhandled rejection.
+            wait.promise.catch(() => undefined)
+            retryAfter(this.#retryRefused, backoffMs(this.#refusals), refusedWith(wait, error))
+          }
+          throw error
+        },
+      )
+      track(device, this.#compiling, false, this.#label)
+      if (this.#retryWait) {
+        this.#compiling.then(this.#retryWait.resolve, this.#retryWait.reject)
+        this.#retryWait = undefined
+      }
+    }
+    return this.#compiling
+  }
+  start = (): PreparedPipeline<P> => {
+    if (this.#made === undefined && this.#compiling === undefined && !this.#refused)
+      this.prepare().catch(() => undefined)
+    return this
+  }
+  ask = (): PreparedPipeline<P> => {
+    if (this.#made === undefined && !this.#refused)
+      track(this.#device, this.prepare(), true, this.#label)
+    return this
+  }
+  get ready() {
+    return this.#made !== undefined
+  }
+  get pending() {
+    return this.#made === undefined && this.#compiling !== undefined
+  }
+  get refused() {
+    return this.#refused && this.#made === undefined
+  }
+  get unavailable() {
+    return this.#isFinal()
+  }
+  get = (): P | undefined => {
+    if (this.#made !== undefined) return this.#made
+    this.ask()
+  }
+}
+
+const prepared = <D, P>(
   device: GPUDevice,
   descriptor: D,
   build: (d: D) => Promise<P>,
-): PreparedPipeline<P> {
-  let made: P | undefined,
-    compiling: Promise<void> | undefined,
-    refused = false,
-    refusals = 0,
-    final = false,
-    refusal: unknown,
-    /** Whether a refusal that is not final is still within its wait (its retry is scheduled, `retryAfter`; the wait is the backoff's, `backoffMs`); no compile starts meanwhile. */
-    waiting = false,
-    /** What a `prepare` asked within the wait of a refused compile holds: the settling of the retry that is scheduled, made with the refusal. It is not followed in the ledger: preparation goes on with the stand-in meanwhile (`pipelinesSettled`), only the caller waits. */
-    retryWait: ReturnType<typeof createDeferred<void>> | undefined
-  const label = pipelineLabel(descriptor as object)
-  /** Whether the compile is refused for good: by its error, or because its device was lost (read at each use, as the loss may be heard after the refusal). */
-  const isFinal = () => (final ||= refused && made === undefined && deviceLost(device))
-  /** A refused compile tried again off the thread, no frame waiting for it, once its wait is over; never one the device refused for good. Called by the retry's timer: reading `ready` starts nothing. */
-  const retryRefused = () => {
-    waiting = false
-    if (!refused || compiling || made !== undefined) return
-    if (isFinal()) {
-      retryWait?.reject(refusal)
-      retryWait = undefined
-    } else pipeline.prepare().catch(() => undefined)
-  }
-  const pipeline: PreparedPipeline<P> = {
-    // One compile in flight, every asker sharing it; a build that throws at once — a device
-    // without the stage — is a compile refused like a rejected one (`refusedForGood`).
-    prepare() {
-      if (made !== undefined) return Promise.resolve()
-      // Refused for good: no build, the refusal again. Within the wait of a refusal that may pass: no build either, and no stale refusal — the asker waits for the retry scheduled by the timer, which lands or is refused anew.
-      if (isFinal()) return Promise.reject(refusal)
-      if (!compiling && waiting) {
-        // Not held, nor followed in the ledger: the frames wait for no retry, and preparation does not wait for it; the caller does.
-        return retryWait!.promise
-      }
-      if (!compiling) {
-        let building: Promise<P>
-        try {
-          building = build(descriptor)
-        } catch (error) {
-          building = Promise.reject(error)
-        }
-        compiling = building.then(
-          (built) => {
-            made ??= built
-            // A pipeline that landed after a refusal: the view lent a stand-in meanwhile and may be at rest.
-            if (refused) retryLanded(device)
-          },
-          (error: unknown) => {
-            compiling = undefined
-            // Said once: a retry that is refused again is the same refusal.
-            if (!refused) refuse(device, label)
-            refused = true
-            refusals++
-            refusal = error
-            if (refusedForGood(error) || deviceLost(device)) final = true
-            else {
-              waiting = true
-              retryWait = createDeferred<void>()
-              // The asker handles it; a settling nobody holds is no unhandled rejection.
-              retryWait.promise.catch(() => undefined)
-              retryAfter(retryRefused, backoffMs(refusals), refusedWith(retryWait, error))
-            }
-            throw error
-          },
-        )
-        track(device, compiling, false, label)
-        if (retryWait) {
-          compiling.then(retryWait.resolve, retryWait.reject)
-          retryWait = undefined
-        }
-      }
-      return compiling
-    },
-    start() {
-      if (made === undefined && compiling === undefined && !refused)
-        pipeline.prepare().catch(() => undefined)
-      return pipeline
-    },
-    ask() {
-      if (made === undefined && !refused) track(device, pipeline.prepare(), true, label)
-      return pipeline
-    },
-    get ready() {
-      return made !== undefined
-    },
-    get pending() {
-      return made === undefined && compiling !== undefined
-    },
-    get refused() {
-      return refused && made === undefined
-    },
-    get unavailable() {
-      return isFinal()
-    },
-    get() {
-      if (made !== undefined) return made
-      pipeline.ask()
-    },
-  }
-  return pipeline
-}
+): PreparedPipeline<P> => new Prepared(device, descriptor, build)
 
 /** A render pipeline prepared off the frame (`prepared`), kept by its device for `owner` where
  *  one is named (`releasePipelines`). */

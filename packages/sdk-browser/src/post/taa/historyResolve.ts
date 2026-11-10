@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import {
   TAA_RESOLVE_HISTORY_PASS,
   TAA_RESOLVE_LAYERS_PASS,
@@ -158,7 +159,7 @@ function createColourResolve(device: GPUDevice, uniform: GPUBuffer) {
   /** The groups by the history frame's colour. */
   const groups = new Map<GPUTextureView, GPUBindGroup>()
   const pass = { label: TAA_RESOLVE_HISTORY_PASS }
-  return {
+  return joined({
     /** The display's size the targets are made at. */
     size,
     /** Bytes of the targets as allocated. */
@@ -198,7 +199,7 @@ function createColourResolve(device: GPUDevice, uniform: GPUBuffer) {
       dispatchResolve(steps, pass, colour.stages[half ? 1 : 0].get(), group, size)
       return color
     },
-  }
+  })
 }
 
 /**
@@ -278,7 +279,7 @@ export function createHistoryResolve(device: GPUDevice, uniform: GPUBuffer) {
   const colour = createColourResolve(device, uniform)
   const layers = createLayersResolve(device)
   const resolved = {} as AccumulatedImage
-  const resolve = {
+  const resolve = joined({
     /** Bytes of the targets as allocated. */
     get bytes() {
       return colour.bytes + layers.bytes(colour.size)
@@ -334,7 +335,7 @@ export function createHistoryResolve(device: GPUDevice, uniform: GPUBuffer) {
     dispose() {
       resolve.drop()
     },
-  }
+  })
   return resolve
 }
 

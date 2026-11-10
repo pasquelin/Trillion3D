@@ -22,7 +22,9 @@ export function createGaussianTargets(device: GPUDevice, format: GPUTextureForma
     sizedImage(device, label, format, GPUTextureUsage.RENDER_ATTACHMENT),
   )
   const views: GPUTextureView[] = []
-  return {
+  // Its bytes a data field written by the two calls that move them, never an accessor: one would
+  // make the targets a dictionary.
+  const targets = {
     /** The format both images are made in: the blur's programs draw in it. */
     format,
     /** The label the images, the uniforms and the draws carry. */
@@ -30,19 +32,20 @@ export function createGaussianTargets(device: GPUDevice, format: GPUTextureForma
     /** The first pass's image, then the blur's; none before the first `resize`. */
     views,
     /** Bytes of both. */
-    get bytes() {
-      return images[0].bytes + images[1].bytes
-    },
+    bytes: 0,
     /** Sizes both for an image of `width × height` texels, made again only when the size moves. */
     resize(width: number, height: number) {
       views[0] = images[0].view(width, height)
       views[1] = images[1].view(width, height)
+      targets.bytes = images[0].bytes + images[1].bytes
     },
     dispose() {
       for (const image of images) image.release()
       views.length = 0
+      targets.bytes = 0
     },
   }
+  return targets
 }
 
 /** A blur stage's settings: how it takes a read past the image's edge (`BLUR_EDGES`), and the
@@ -117,41 +120,50 @@ function createBlurPasses(device: GPUDevice, targets: GaussianTargets) {
  * bilinearly: a cheaper pass of a blur a little softer along x. The stage keeps its uniforms and bind
  * groups while the size, the settings and the images it reads hold; a frame allocates none.
  */
-export function createGaussianStage(device: GPUDevice, { edge, targets }: GaussianStageOptions) {
-  const uniforms = createBlurUniforms(device, edge, targets.label)
-  const passes = createBlurPasses(device, targets)
-  return {
-    /** The image the second pass writes: the blur, at the size of the image blurred. */
-    get view() {
-      return targets.views[1]
-    },
-    /**
-     * Sizes the stage for an image of `width × height` texels blurred over `percent` of its width,
-     * as the blur settings `look` say, its reads weighted by `tint` in the
-     * second pass, which adds an image to its sum when `adds`; its targets follow. The uniforms are
-     * written again only when the size, the percent, the tint, `adds` or `cross` change, the second
-     * pass's alone when the tint or `adds` did. `cross` gives the centre texel of the first and the
-     * second pass a share of their weight (`gaussianKernel`).
-     */
-    resize(
-      width: number,
-      height: number,
-      percent: number,
-      look: GaussianBlurValues,
-      tint: ArrayLike<number> = WHITE,
-      adds = false,
-      cross: readonly number[] = NO_CROSS,
-    ) {
-      targets.resize(width, height)
-      uniforms.resize(width, height, percent, look, tint, adds, cross)
-    },
-    /** Draws both passes over `filter`, adding `extra` to the second's sum when the stage adds. */
-    encode(encoder: GPUCommandEncoder, filter: GPUTextureView, extra?: GPUTextureView) {
-      passes.encode(encoder, filter, extra, uniforms.buffers, uniforms.corner)
-    },
-    dispose() {
-      uniforms.release()
-      passes.release()
-    },
+export const createGaussianStage = (device: GPUDevice, options: GaussianStageOptions) =>
+  new GaussianStage(device, options)
+
+/** A blur made by `createGaussianStage`. A class: its read of the blur on its prototype — an
+ *  object literal holding a getter is a dictionary, every call on it a lookup by name. */
+class GaussianStage {
+  readonly #targets: GaussianTargets
+  readonly #uniforms: ReturnType<typeof createBlurUniforms>
+  readonly #passes: ReturnType<typeof createBlurPasses>
+  constructor(device: GPUDevice, { edge, targets }: GaussianStageOptions) {
+    this.#targets = targets
+    this.#uniforms = createBlurUniforms(device, edge, targets.label)
+    this.#passes = createBlurPasses(device, targets)
+  }
+  /** The image the second pass writes: the blur, at the size of the image blurred. */
+  get view() {
+    return this.#targets.views[1]
+  }
+  /**
+   * Sizes the stage for an image of `width × height` texels blurred over `percent` of its width,
+   * as the blur settings `look` say, its reads weighted by `tint` in the
+   * second pass, which adds an image to its sum when `adds`; its targets follow. The uniforms are
+   * written again only when the size, the percent, the tint, `adds` or `cross` change, the second
+   * pass's alone when the tint or `adds` did. `cross` gives the centre texel of the first and the
+   * second pass a share of their weight (`gaussianKernel`).
+   */
+  resize = (
+    width: number,
+    height: number,
+    percent: number,
+    look: GaussianBlurValues,
+    tint: ArrayLike<number> = WHITE,
+    adds = false,
+    cross: readonly number[] = NO_CROSS,
+  ) => {
+    this.#targets.resize(width, height)
+    this.#uniforms.resize(width, height, percent, look, tint, adds, cross)
+  }
+  /** Draws both passes over `filter`, adding `extra` to the second's sum when the stage adds. */
+  encode = (encoder: GPUCommandEncoder, filter: GPUTextureView, extra?: GPUTextureView) => {
+    this.#passes.encode(encoder, filter, extra, this.#uniforms.buffers, this.#uniforms.corner)
+  }
+  dispose = () => {
+    this.#uniforms.release()
+    this.#passes.release()
   }
 }

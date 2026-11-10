@@ -9,6 +9,7 @@ import {
   buildComputePipeline,
   preparedComputePipeline,
   started,
+  type PreparedPipeline,
 } from '../../lighting/deferred/fullscreen.ts'
 import { madeChecked } from './errorScope.ts'
 import { oncePerDevice } from './oncePerDevice.ts'
@@ -193,7 +194,7 @@ export function startedComputeStages<E extends string>(
   module: GPUShaderModule,
   entryPoints: readonly E[],
   constants?: Record<string, number>,
-) {
+): ComputeStages<E> {
   const stages = new Map(
     entryPoints.map((entryPoint) => [
       entryPoint,
@@ -209,23 +210,41 @@ export function startedComputeStages<E extends string>(
       ),
     ]),
   )
-  // A compiled stage never stops being one: once all are, the answer is kept.
-  let all = false
-  return {
-    /** The compiled pipeline of `stage`: read once every stage is `ready`. */
-    pipelineOf: (stage: E) => stages.get(stage)!.get()!,
-    /** Whether every stage is compiled: a pure read, it starts nothing — a stage refused is tried again by a timer (`retryAfter`). */
-    get ready() {
-      if (all) return true
-      for (const stage of stages.values()) if (!stage.ready) return false
-      return (all = true)
-    },
-    /** Whether a stage's compile is in flight. */
-    get pending() {
-      if (all) return false
-      for (const stage of stages.values()) if (stage.pending) return true
-      return false
-    },
+  return new StartedStages(stages)
+}
+
+/** Compute stages started together (`startedComputeStages`). */
+export interface ComputeStages<E extends string> {
+  /** The compiled pipeline of `stage`: read once every stage is `ready`. */
+  readonly pipelineOf: (stage: E) => GPUComputePipeline
+  /** Whether every stage is compiled: a pure read, it starts nothing. */
+  readonly ready: boolean
+  /** Whether a stage's compile is in flight. */
+  readonly pending: boolean
+}
+
+/** The stages `startedComputeStages` makes. A class: its reads on its prototype — an object
+ *  literal holding a getter is a dictionary, every read of it a lookup by name. */
+class StartedStages<E extends string> implements ComputeStages<E> {
+  readonly #stages: ReadonlyMap<E, PreparedPipeline<GPUComputePipeline>>
+  /** A compiled stage never stops being one: once all are, the answer is kept. */
+  #all = false
+  constructor(stages: ReadonlyMap<E, PreparedPipeline<GPUComputePipeline>>) {
+    this.#stages = stages
+  }
+  /** The compiled pipeline of `stage`: read once every stage is `ready`. */
+  pipelineOf = (stage: E) => this.#stages.get(stage)!.get()!
+  /** Whether every stage is compiled: a pure read, it starts nothing — a stage refused is tried again by a timer (`retryAfter`). */
+  get ready() {
+    if (this.#all) return true
+    for (const stage of this.#stages.values()) if (!stage.ready) return false
+    return (this.#all = true)
+  }
+  /** Whether a stage's compile is in flight. */
+  get pending() {
+    if (this.#all) return false
+    for (const stage of this.#stages.values()) if (stage.pending) return true
+    return false
   }
 }
 

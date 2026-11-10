@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { WEBGPU_ENGINE_ID, type EngineFactory } from '../../session/engine/factory.ts'
 import { createWebgpuPagesRuntime } from './runtime.ts'
 import { renderWebgpuPages } from '../render/render.ts'
@@ -53,7 +54,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     renderCustomDepth(rt, camera, persistentViews)
     renderWebgpuPages(rt, camera)
   }
-  const backend: ReturnType<EngineFactory> = {
+  const backend: ReturnType<EngineFactory> = joined({
     id: WEBGPU_ENGINE_ID,
     capabilities: rt.capabilities,
     signal: rt.signal,
@@ -95,7 +96,7 @@ export const webgpuPagesEngine = ((context, rt = createWebgpuPagesRuntime(contex
     ...backendTiming(rt),
     ...webgpuAudits(rt),
     dispose: () => disposeSession(rt, session),
-  }
+  })
   // The engine draws the scene aside for the reflection captures too (`captureHdrViews`).
   reflectionCaptureHosts.set(rt, backend)
   return backend

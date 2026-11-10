@@ -123,7 +123,7 @@ function budgetTotals(
   physics: PhysicsBudget,
   redraw: (gpu: number, canvas?: BudgetCanvas) => void,
 ) {
-  return {
+  return joined({
     /** The physics envelopes (bodies, decorative bodies, memory), read once when the physics
      *  starts; exceeding one raises `PHYSICS_BUDGET`. */
     physics,
@@ -167,7 +167,7 @@ function budgetTotals(
       pools.cpu = bytes
       pools.pageCache.resize(pageCache)
     },
-  }
+  })
 }
 
 /** The pools of `world.budget` and their ceilings: a write is clamped to its ceiling and to what

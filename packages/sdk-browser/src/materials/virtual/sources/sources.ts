@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { TilePlace } from '../../texture/tiles.ts'
 import { atlasKeyOf } from '../ids.ts'
 import type { PoolEncoding } from '../../texture/blockFormats.ts'
@@ -168,7 +169,7 @@ export function createTileSources(options: SourcesOptions) {
   const { onPictureSize } = options
   const sources: Sources = { device, encoding, failed, build, scratches, onPictureSize }
   const counts = heldCounts(levels, stores)
-  return {
+  return joined({
     release: (atlas: WebgpuTileAtlas, slot: number) => scratches.release(scratchId(atlas, slot)),
     /** The level reads of every cache held, counted together; none before one is. */
     get levels() {
@@ -216,5 +217,5 @@ export function createTileSources(options: SourcesOptions) {
       return Promise.all(waits).then(() => undefined)
     },
     destroy: () => scratches.destroy(),
-  }
+  })
 }

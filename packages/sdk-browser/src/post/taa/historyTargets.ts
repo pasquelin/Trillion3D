@@ -66,6 +66,8 @@ function makeHistoryFrames(device: GPUDevice, textures: GPUTexture[], shape: His
  *  the colour: none until `allocate`. */
 export function createTaaHistoryTargets(device: GPUDevice) {
   const textures: GPUTexture[] = []
+  // Its size and bytes data fields written by the two calls that move them, never an accessor: one
+  // would make the targets a dictionary.
   const targets = {
     /** What the frames were made as, none before `allocate`. */
     shape: undefined as HistoryShape | undefined,
@@ -75,20 +77,10 @@ export function createTaaHistoryTargets(device: GPUDevice) {
      *  reads it; none before `allocate`. */
     half: undefined as GPUTextureView | undefined,
     /** The history's size, 0 × 0 before `allocate`. */
-    get width() {
-      return targets.shape?.width ?? 0
-    },
-    get height() {
-      return targets.shape?.height ?? 0
-    },
+    width: 0,
+    height: 0,
     /** Bytes of the targets as allocated. */
-    get bytes() {
-      const { shape } = targets
-      return shape && textures.length
-        ? shape.width * shape.height * historyBytesPerPixel(shape) +
-            halfImageBytes(shape.displayWidth, shape.displayHeight, shape.formats.color)
-        : 0
-    },
+    bytes: 0,
     drop() {
       // This image's commands may still name them: retired, destroyed after the frame's submit.
       for (const texture of textures) retire(device, texture)
@@ -96,6 +88,7 @@ export function createTaaHistoryTargets(device: GPUDevice) {
       targets.frames.length = 0
       targets.half = undefined
       targets.shape = undefined
+      targets.width = targets.height = targets.bytes = 0
     },
     /** Makes the frames of `shape`, the former ones dropped (`drop`). */
     allocate(shape: HistoryShape) {
@@ -104,6 +97,12 @@ export function createTaaHistoryTargets(device: GPUDevice) {
       const { frames, half } = makeHistoryFrames(device, textures, shape)
       targets.frames.push(...frames)
       targets.half = half
+      targets.width = shape.width
+      targets.height = shape.height
+      targets.bytes = textures.length
+        ? shape.width * shape.height * historyBytesPerPixel(shape) +
+          halfImageBytes(shape.displayWidth, shape.displayHeight, shape.formats.color)
+        : 0
     },
   }
   return targets

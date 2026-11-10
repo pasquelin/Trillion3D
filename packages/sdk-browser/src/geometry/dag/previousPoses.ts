@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { isEmpty, movedList, noteMovedRank, takeMoved } from '../../placement/roots/rootMoves.ts'
 import { joinedRanges, joinedSpans } from './runWrites.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
@@ -126,7 +127,7 @@ export function createPreviousPoses(
     if (n > 0) submitCopies(device, (encoder) => copyPoses(encoder, worlds, table, first, n))
   }
   born(0, count)
-  return {
+  return joined({
     /** The record table the cut's group binds (`shader/bindings.ts`, `previous`). */
     table,
     /** The placements it holds a pose of. */
@@ -157,5 +158,5 @@ export function createPreviousPoses(
       const taken = takeMoved(moved)
       submitCopies(device, (encoder) => copyMoved(encoder, worlds, table, taken, count))
     },
-  }
+  })
 }

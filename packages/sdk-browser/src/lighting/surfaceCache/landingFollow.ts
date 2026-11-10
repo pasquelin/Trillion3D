@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 /** The images of a view that holds still without anything new landing before the stream counts as stopped, and the longest the cards wait for that. */
 const QUIET_IMAGES = 30
 const LONGEST_WAIT = 1800
@@ -20,7 +21,7 @@ export function createLandingFollow() {
     waited = 0,
     follows = 0,
     skipped = false
-  return {
+  return joined({
     /** Whether things landed that the cards have not followed yet: an image is still owed to them. */
     get waiting() {
       return seen !== followed
@@ -46,5 +47,5 @@ export function createLandingFollow() {
       skipped = ++follows > FOLLOWS_OF_A_STILL_VIEW
       return !skipped
     },
-  }
+  })
 }

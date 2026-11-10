@@ -178,7 +178,8 @@ function appendEntry(rt: WebgpuPagesRuntime, texture: Texture, a: Append) {
   const { vis, run, diag } = rt
   const { kind, slots, pools, streamer, entry, atlas } = a
   const started = cpuNow(),
-    before = { ...streamer.counters }
+    { tally } = streamer.residency,
+    before = { ...tally }
   let slot: number
   try {
     slot = streamer.append(kind, entry)
@@ -194,9 +195,9 @@ function appendEntry(rt: WebgpuPagesRuntime, texture: Texture, a: Append) {
   diag.engineDiagnostic('material-texture-appended', 'A texture joined the atlas', {
     kind,
     slot,
-    uploadedBytes: streamer.counters.uploadedBytes - before.uploadedBytes,
+    uploadedBytes: tally.uploadedBytes - before.uploadedBytes,
     uploadMs: msSince(started),
-    scratchBuilds: streamer.counters.scratches - before.scratches,
+    scratchBuilds: tally.scratches - before.scratches,
     catalogue: catalogueReport(atlas.textures),
     pageTables: pageTablesReport(streamer),
     pool: { layers: pools.pool.layers, bytes: pools.pool.allocatedBytes },

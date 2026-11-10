@@ -1,7 +1,7 @@
 import { MIB } from '../../../../math/src/constants.ts'
 import { createRangedReads } from '../cluster/ranged.ts'
 import { createCacheEntries } from './cacheEntries.ts'
-import { joinMembers } from '../members.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { TextureLevel } from '../../materials/texture/levelReader.ts'
 
 /** The CPU total by default. Streaming bundles are far larger than a single cluster page, so a
@@ -270,12 +270,7 @@ export function createPageCache(cpuBytes = DEFAULT_CACHED_BYTES) {
   }
   const totals = cacheTotals(c)
   const fit = () => evictToFit(c, totals)
-  const cache = joinMembers(
-    totals,
-    cacheItems(c, totals, fit),
-    cacheLevels(c, fit),
-    cacheKeeps(c, fit),
-  )
+  const cache = joined(totals, cacheItems(c, totals, fit), cacheLevels(c, fit), cacheKeeps(c, fit))
   return Object.assign(cache, {
     /** Bytes `[offset, offset + length)` of the file at `url`, by an HTTP Range, for every load and
      *  session that reads through this cache: a file its server answers whole is read once and kept

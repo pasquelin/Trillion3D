@@ -1,3 +1,4 @@
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { createKinds } from './effectKinds.ts'
 import { createKindSettings, type KindSettings } from './kindSettings.ts'
 import { createHdrStage, createOverlayStage, createResolveStage } from './effectStages.ts'
@@ -45,7 +46,7 @@ export function createWebgpuEffects(
   const hdr = createHdrStage(device, kinds, settings)
   const overlays = createOverlayStage(kinds)
   const materials = createPostMaterials(device)
-  return {
+  return joined({
     /** True while programs compile: the image drawn meanwhile lacks the chain. */
     get loading() {
       return kinds.loading
@@ -79,7 +80,7 @@ export function createWebgpuEffects(
       materials.dispose()
       kinds.dispose()
     },
-  }
+  })
 }
 
 export type WebgpuEffects = ReturnType<typeof createWebgpuEffects>

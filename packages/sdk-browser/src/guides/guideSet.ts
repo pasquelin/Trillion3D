@@ -1,3 +1,4 @@
+import { joined } from '../../../sdk-core/src/runtime/joined.ts'
 import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { IDENTITY_MATRIX4 } from '../../../math/src/matrix/matrix4.ts'
 import type { ColorInput } from '../../../sdk-core/src/world/math/color.ts'
@@ -363,7 +364,7 @@ function createGuideStore(onChange: () => void) {
 export function createGuideSet(onChange: () => void = () => {}) {
   const store = createGuideStore(onChange)
   const { open, openShape } = store
-  return {
+  return joined({
     ceiling: GUIDE_VERTEX_CEILING,
     get vertexCount() {
       return store.vertices()
@@ -390,7 +391,7 @@ export function createGuideSet(onChange: () => void = () => {}) {
      *  guides and that camera's: zero when nothing is shown, and then no pass runs. */
     visibleInstances: (camera?: object) => store.drawn(false, camera) + store.drawn(true, camera),
     pack: store.pack,
-  }
+  })
 }
 
 /** The guides of one world with what its passes read: the packing and its revision. */

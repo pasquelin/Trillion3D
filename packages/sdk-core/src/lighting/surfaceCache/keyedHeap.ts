@@ -37,13 +37,14 @@ export function createKeyedHeap() {
     if (!entry) return
     heap.take(entry.at)
     entries.delete(id)
+    held.size = entries.size
   }
 
-  return {
+  // Its size a data field kept by the calls that move it, never an accessor: one would make the
+  // heap a dictionary.
+  const held = {
     /** The ids held. */
-    get size() {
-      return entries.size
-    },
+    size: 0,
     has: (id: number) => entries.has(id),
     /** The key of `id`, which must be held. */
     keyOf: (id: number) => entries.get(id)!.key,
@@ -54,6 +55,7 @@ export function createKeyedHeap() {
       if (entries.has(id)) return update(key, id)
       const entry: Entry = { key, id, at: -1 }
       entries.set(id, entry)
+      held.size = entries.size
       heap.push(entry)
     },
     update,
@@ -63,9 +65,11 @@ export function createKeyedHeap() {
     /** Lets every id go. */
     clear() {
       entries.clear()
+      held.size = 0
       heap.clear()
     },
   }
+  return held
 }
 
 /** A heap of ids by a key. */

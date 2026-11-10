@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { DrawnTriangles } from '../../../../../sdk-core/src/world/geometry/drawn.ts'
 import type { AlphaChange } from '../../../placement/engineSceneUpdates.ts'
@@ -106,7 +107,7 @@ export function createWorldMaterials(
     domainNotDrawn,
   }
   const { entries, sources, repainted } = state
-  return {
+  return joined({
     counts: state.counts,
     entryOf: (material: Material): MaterialEntry => entryOf(state, material),
     /** Writes the values of `material`'s graph into its entry in place, when they alone moved
@@ -150,7 +151,7 @@ export function createWorldMaterials(
       release(entries.values())
       entries.clear()
     },
-  }
+  })
 }
 
 /** What a world's material table holds (`createWorldMaterials`). */

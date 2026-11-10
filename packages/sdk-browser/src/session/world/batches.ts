@@ -8,6 +8,7 @@
  * the same rule and drops the ones no mesh wears any more. `touched` hears every run of rows taken
  * or parked.
  */
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { growPlacementRows } from '../../placement/rows/rows.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
@@ -95,7 +96,7 @@ export function createWorldBatches(
 ) {
   const state = newBatchState(touched, wear, ranks, refused)
   const { seats } = state
-  return {
+  return joined({
     seats,
     unseat: (mesh: Mesh) => unseat(state, mesh),
     seat: (mesh: Mesh, cut: Cut, entry: MaterialEntry) =>
@@ -137,7 +138,7 @@ export function createWorldBatches(
       }
       return allBatches(state).sort((a, b) => a.order - b.order)
     },
-  }
+  })
 }
 
 /** The batch of `cut` worn with `entry` the way `mesh` wears it, made at its first wearer. */
@@ -148,36 +149,56 @@ function batchOf(state: BatchState, cut: Cut, entry: MaterialEntry, mesh: Mesh) 
   let ways = state.batches.get(cut)
   if (!ways) state.batches.set(cut, (ways = new Map()))
   let batch = ways.get(way)
-  if (!batch)
-    ways.set(
-      way,
-      (batch = {
-        ...{ key, cut, way, entry, twoSided, surface: state.wear(entry, cut, twoSided) },
-        ...{ order: state.made++, rows: null, owners: [], free: [], wearers: new Set<Mesh>() },
-        get geometry() {
-          return cut.geometry
-        },
-        get attributes() {
-          return cut.geometry.attributes
-        },
-        get dynamic() {
-          return !!cut.dynamic
-        },
-        get declaration() {
-          return this.surface
-        },
-        wear(surface: PageSurface) {
-          this.surface = surface
-        },
-        // Casts as a shadow caster casts by default; each row's owner writes its own (`rows.casting`).
-        casting: 0,
-        get mesh() {
-          return state.ranks.cut(cut)
-        },
-        primitives: 0,
-      }),
-    )
+  if (!batch) ways.set(way, (batch = new WorldBatch(state, { key, cut, way, entry, twoSided })))
   return batch
+}
+
+/** A batch made by `batchOf`. A class: its reads of its resource on its prototype — an object
+ *  literal holding a getter is a dictionary, every read of its rows a lookup by name. */
+class WorldBatch implements Batch {
+  readonly key: string
+  readonly cut: Cut
+  readonly way: string
+  readonly entry: MaterialEntry
+  readonly twoSided: boolean
+  surface: PageSurface
+  readonly order: number
+  rows: Batch['rows'] = null
+  readonly owners: (Mesh | null)[] = []
+  readonly free: number[] = []
+  readonly wearers = new Set<Mesh>()
+  // Casts as a shadow caster casts by default; each row's owner writes its own (`rows.casting`).
+  casting = 0
+  primitives = 0
+  readonly #ranks: WorldRanks
+  constructor(state: BatchState, made: Pick<Batch, 'key' | 'cut' | 'way' | 'entry' | 'twoSided'>) {
+    this.key = made.key
+    this.cut = made.cut
+    this.way = made.way
+    this.entry = made.entry
+    this.twoSided = made.twoSided
+    this.surface = state.wear(made.entry, made.cut, made.twoSided)
+    this.order = state.made++
+    this.#ranks = state.ranks
+  }
+  get geometry() {
+    return this.cut.geometry
+  }
+  get attributes() {
+    return this.cut.geometry.attributes
+  }
+  get dynamic() {
+    return !!this.cut.dynamic
+  }
+  get declaration() {
+    return this.surface
+  }
+  wear = (surface: PageSurface) => {
+    this.surface = surface
+  }
+  get mesh() {
+    return this.#ranks.cut(this.cut)
+  }
 }
 
 /** Every batch of the table. */

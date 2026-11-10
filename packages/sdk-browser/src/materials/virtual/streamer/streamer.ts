@@ -1,3 +1,4 @@
+import { joined } from '../../../../../sdk-core/src/runtime/joined.ts'
 import { createWebgpuTileFeedback } from '../feedback.ts'
 import { createTilePublish } from '../publish.ts'
 import { createTileCounters } from '../counters.ts'
@@ -15,24 +16,6 @@ export type SeatOptions = Pick<
   'device' | 'budgetBytes' | 'budgetMs' | 'clock'
 > &
   SeatHooks
-
-/** The counts every seat reads alike: the working textures built and their bytes, and the tiles
- *  served into the pages — what landed, whichever seat's pass landed it, is what a view's cards
- *  and light follow (`../../../lighting/surfaceCache/frame.ts`, `cardsChanged`). */
-const SHARED_COUNTS = ['uploadedBytes', 'scratches', 'served'] as const
-
-/** The seat's counters: its passes' own — what its views asked, left pending, deferred —, and the
- *  residency's tally of the counts every seat shares (`SHARED_COUNTS`). */
-function seatCounters(residency: TileResidency) {
-  const counters = createTileCounters()
-  const { tally } = residency
-  for (const name of SHARED_COUNTS)
-    Object.defineProperty(counters, name, {
-      get: () => tally[name],
-      set: (value: number) => (tally[name] = value),
-    })
-  return counters
-}
 
 /**
  * A session's seat on the texture pages of its device (`residency.ts`): its own image feedback —
@@ -61,7 +44,10 @@ export function seatOn(residency: TileResidency, options: SeatOptions, opened = 
   const { device } = options
   const { color, data, sources, atlases } = residency
   const feedback = createWebgpuTileFeedback(device, color.pages.entries + data.pages.entries)
-  const counters = seatCounters(residency)
+  // The seat's own counters — what its views asked, left pending, deferred —, plain data fields:
+  // the counts every seat shares (the working textures built and their bytes, the tiles served) are
+  // the residency's tally, written and read there (`TileResidency.tally`).
+  const counters = createTileCounters()
   const requests = createTileRequests({ feedback, color, data, counters })
   const published = createTilePublish(device, feedback, atlases, residency.stamp)
   const seat: Seat = {
@@ -79,13 +65,14 @@ export function seatOn(residency: TileResidency, options: SeatOptions, opened = 
     sources,
     requests,
     counters,
+    tally: residency.tally,
     residency: { follow: () => residency.bias.follow(residency.coverageOf) },
     flushAll: residency.flushAll,
     // A tile landed in the pages every seat reads: each is told.
     onColorChanged: residency.colorChanged,
     seat,
   })
-  return {
+  return joined({
     color,
     data,
     feedback,
@@ -112,7 +99,7 @@ export function seatOn(residency: TileResidency, options: SeatOptions, opened = 
     stack: residency.stack,
     /** Lane pools whose layers change are replaced, tiles kept; returns the evicted tiles. */
     resize: (layers: AtlasLanes) => residency.resize(layers),
-    metrics: () => counters.metrics(atlases, sources, residency.encoding.name),
+    metrics: () => counters.metrics(atlases, sources, residency.encoding.name, residency.tally),
     /** True while a level is read or a working texture built: a missing tile can still come. */
     get reading() {
       return sources.reading
@@ -128,7 +115,7 @@ export function seatOn(residency: TileResidency, options: SeatOptions, opened = 
       feedback.destroy()
       residency.leave(seat)
     },
-  }
+  })
 }
 
 /** A streamer of its own: a residency no other session sits on, opened with the catalogue of
