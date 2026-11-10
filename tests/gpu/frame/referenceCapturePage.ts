@@ -4,17 +4,16 @@ import { capture } from '../../../packages/sdk-browser/src/api/capture/index.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
 import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
-import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
 import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import {
   card,
-  DISTANCE,
+  covered,
   emitter,
   flat,
-  FOV,
   held,
   openWorld,
+  pixelOf,
   SIZE,
   wall,
 } from './referenceWorld.ts'
@@ -23,14 +22,15 @@ import type { ProofWorld } from './referenceWorld.ts'
 const { width: W, height: H } = SIZE
 /** The image of a world, top row first, as the object API's capture gives it. */
 const image = async ({ world }: ProofWorld) => (await capture.buffer(world, SIZE)).data
-/** The image the world shows, top row first: the engine's own capture, bottom row first, turned. */
-async function shown({ world }: ProofWorld) {
-  const bottomUp = await sessionOf(world).capture()
+/** An image read back bottom row first, top row first. */
+function turned(bottomUp: Uint8Array) {
   const out = new Uint8Array(bottomUp.length)
   for (let row = 0; row < H; row++)
     out.set(bottomUp.subarray((H - 1 - row) * W * 4, (H - row) * W * 4), row * W * 4)
   return out
 }
+/** The image the world shows, top row first: the engine's own capture. */
+const shown = async ({ world }: ProofWorld) => turned(await sessionOf(world).capture())
 const luma = (rgba: Uint8Array, at: number) =>
   (rgba[at * 4]! + rgba[at * 4 + 1]! + rgba[at * 4 + 2]!) / 3
 /** The pixels of a rectangle of the image, top-left `x0, y0` to `x1, y1` excluded. */
@@ -64,11 +64,15 @@ async function reading<T>(point: (open: typeof openWorld) => Promise<T>) {
 /** (1) Two captures of one still lit view: the pixels apart, and the hold. */
 const twice = (open: typeof openWorld) =>
   (async () => {
-    const lit = await open({ factor: 4 }, wall())
-    const [first, second] = [await image(lit), await image(lit)]
+    // Two worlds of one scene, each opened afresh as a truth's play opens its page; then the first's
+    // second capture, its histories having taken the first's samples in.
+    const [lit, again] = [await open({ factor: 4 }, wall()), await open({ factor: 4 }, wall())]
+    const [first, other] = [await image(lit), await image(again)]
+    const second = await image(lit)
     return {
-      held: lit.held,
-      apart: compareImages(first, second).differentPixels,
+      held: [lit.held, again.held],
+      apart: compareImages(first, other).differentPixels,
+      sameWorldApart: compareImages(first, second).differentPixels,
       last: lit.world.reference?.last,
     }
   })()
@@ -91,8 +95,10 @@ const samples = (open: typeof openWorld) =>
   (async () => {
     const soft = await open({ factor: 4 }, wall(3), { shadowRayCountDirectional: 1 })
     const one = await shown(soft)
-    const before = soft.frames.length
+    const [before, read] = [soft.frames.length, soft.reads.length]
     const reference = await image(soft)
+    // Each sample's own image, top row first, as the capture read it.
+    const taken = soft.reads.slice(read).map((bottomUp) => turned(bottomUp))
     const lent = soft.frames.slice(before).filter((f) => f.lent)
     const drawn = lent.filter((f) => ['drawn', 'noiseFinal', 'swapped'].includes(f.verdict!))
     const still = soft.frames[before - 1]!
@@ -114,7 +120,19 @@ const samples = (open: typeof openWorld) =>
       cameraMoved: drawn.some((f) => f.camera.some((v, i) => !Object.is(v, still.camera[i]))),
       motion: drawn.map((f) => f.motion),
       band: band.length,
-      roughness: { one: roughness(one, band), reference: roughness(reference, band) },
+      roughness: {
+        one: roughness(one, band),
+        samples: mean(taken.map((sample) => roughness(sample, band))),
+        reference: roughness(reference, band),
+      },
+      // How far each pixel of the band moves from sample to sample: the noise each sample draws anew.
+      spread: mean(
+        band.map(
+          (p) =>
+            Math.max(...taken.map((t) => luma(t, p))) - Math.min(...taken.map((t) => luma(t, p))),
+        ),
+      ),
+      reads: taken.length,
     }
   })()
 
@@ -156,44 +174,6 @@ const bloom = (open: typeof openWorld) =>
       ringOne: mean(ring.map((p) => luma(one, p))),
     }
   })()
-
-/** Where the plane's point `(x, y)` at depth `z` lands, in pixels from the image's top-left corner. */
-function pixelOf(x: number, y: number, z: number) {
-  const half = (DISTANCE - z) * perspectiveSlope(FOV)
-  return [((x / (half * (W / H)) + 1) / 2) * W, (1 - (y / half + 1) / 2) * H] as const
-}
-
-/** The area of the pixel `(px, py)` inside the convex polygon `corners` (pixels). */
-function covered(corners: (readonly [number, number])[], px: number, py: number) {
-  let poly: number[][] = [
-    [px, py],
-    [px + 1, py],
-    [px + 1, py + 1],
-    [px, py + 1],
-  ]
-  for (let i = 0; i < corners.length; i++) {
-    const [a, b] = [corners[i]!, corners[(i + 1) % corners.length]!]
-    const side = (p: number[]) => (b[0] - a[0]) * (p[1]! - a[1]) - (b[1] - a[1]) * (p[0]! - a[0])
-    const sign = Math.sign(side(corners[(i + 2) % corners.length]! as unknown as number[]))
-    const next: number[][] = []
-    for (let k = 0; k < poly.length; k++) {
-      const [p, q] = [poly[k]!, poly[(k + 1) % poly.length]!]
-      const [sp, sq] = [side(p) * sign, side(q) * sign]
-      if (sp >= 0) next.push(p)
-      if (sp >= 0 !== sq >= 0) next.push(p.map((v, c) => v + (sp / (sp - sq)) * (q[c]! - v)))
-    }
-    poly = next
-  }
-  return (
-    Math.abs(
-      poly.reduce(
-        (s, p, k) =>
-          s + p[0]! * poly[(k + 1) % poly.length]![1]! - poly[(k + 1) % poly.length]![0]! * p[1]!,
-        0,
-      ),
-    ) / 2
-  )
-}
 
 /** (5) A white card's edges, straight and turned: the light each edge pixel holds against the share
  *  of it the card covers. */
@@ -241,6 +221,9 @@ const edges = (open: typeof openWorld) =>
     return out
   })()
 
+/** Past the idle hold of every held buffer (`HOLD_IDLE_MS`, `heldBuffers.ts`), with a margin. */
+const RING_IDLE_MS = 1500
+
 /** The counts and the ledger of the last image a world drew before it held. */
 const lastDrawn = ({ frames }: ProofWorld) => {
   const drawn = frames.filter((f) => f.verdict === 'drawn' || f.verdict === 'noiseFinal').at(-1)!
@@ -265,6 +248,9 @@ const off = (open: typeof openWorld) =>
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
       await (asked ? image(made) : sessionOf(made.world).capture())
+      // Past the idle hold of the device's capture ring, which any capture's read takes and keeps a
+      // second after its last (`heldReadback.ts`): what is left then is the capture's own.
+      await new Promise((done) => setTimeout(done, RING_IDLE_MS))
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
       const { allocated, ...counts } = lastDrawn(made)
