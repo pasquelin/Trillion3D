@@ -19,6 +19,7 @@ import {
 } from './constants.ts'
 import { alignUp, ceilDiv, floorPow2, mipSize } from '../../../../../math/src/scalar/integers.ts'
 import type { VsmFrameBuffers } from './resources.ts'
+import { VSM_EDGE_PAGE_BYTES } from './edgeBoundsWgsl.ts'
 import type { VsmLayout } from './layout.ts'
 import {
   VSM_FILTER_ARGS_WORDS,
@@ -63,7 +64,13 @@ export function frameBufferSizes(layout: VsmLayout): Record<keyof VsmFrameBuffer
 /** The buffers made once for both frames and sized by the pool: their names and the bytes asked
  *  for each. */
 type VsmSetBuffer =
-  'poolPageInfo' | 'rasterMarks' | 'stats' | 'feedback' | 'pagesToClear' | 'clearArgs'
+  | 'poolPageInfo'
+  | 'rasterMarks'
+  | 'stats'
+  | 'feedback'
+  | 'pagesToClear'
+  | 'clearArgs'
+  | 'edgeBounds'
 
 export function setBufferSizes(layout: VsmLayout): Record<VsmSetBuffer, number> {
   const maxPages = layout.poolPages
@@ -73,7 +80,10 @@ export function setBufferSizes(layout: VsmLayout): Record<VsmSetBuffer, number> 
     stats: VSM_STATS_WORDS * 4,
     feedback: FEEDBACK_MESSAGE_BYTES,
     pagesToClear: (2 * maxPages + 1) * 4,
-    clearArgs: 16,
+    // Two indirect sets: the clears' and the merge's, then the edge bounds' build (`VSM_EDGE_ARGS_WORD`).
+    clearArgs: 32,
+    // None for classic maps: no filtered read reads them.
+    edgeBounds: layout.classic ? 0 : maxPages * VSM_EDGE_PAGE_BYTES,
   }
 }
 

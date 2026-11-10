@@ -64,8 +64,10 @@ export const SLOT_APPEND_EMPTY = 1
 export const SLOT_APPEND_AVAILABLE = 2
 export const SLOT_ADDRESSES = 3
 const SLOT_COUNT = 4
-/** Cleared indirect arguments: one 4-word set (`VSM_CLEAR_ARGS_EMPTY`). */
-const ARGS_INIT_BYTES = 16
+/** Cleared indirect arguments: two 4-word sets (`VSM_CLEAR_ARGS_EMPTY`), the clears' and the merge's, then
+ *  the edge bounds' build's (`VSM_EDGE_ARGS_WORD`). */
+const ARGS_INIT = new Uint32Array([...VSM_CLEAR_ARGS_EMPTY, ...VSM_CLEAR_ARGS_EMPTY])
+export const ARGS_INIT_BYTES = ARGS_INIT.byteLength
 
 /** Every kernel of `layout`, the prefiltered distant shadow's only where the set holds it. */
 const kernelsOf = (layout: VsmLayout, stats: boolean) => ({
@@ -170,13 +172,13 @@ export function vsmPageManagementContext(
     layout: paramsLayout,
     entries: sequentialEntries([{ buffer: params, offset: 0, size: VSM_PM_PARAMS_BYTES }]),
   })
-  // Cleared indirect args: the clears' (`VSM_CLEAR_ARGS_EMPTY`).
+  // Cleared indirect args: the clears' and the merge's, the edge bounds' build's.
   const argsInit = device.createBuffer({
     label: 'vsm.pm.argsInit',
     size: ARGS_INIT_BYTES,
     usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
   })
-  device.queue.writeBuffer(argsInit, 0, new Uint32Array(VSM_CLEAR_ARGS_EMPTY))
+  device.queue.writeBuffer(argsInit, 0, ARGS_INIT)
 
   const pipes = {} as Record<KernelName, Pipe>
   for (const [name, made] of Object.entries(vsmPageManagementPipes(device, res.layout, stats)))
