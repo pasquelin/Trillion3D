@@ -105,6 +105,8 @@ bool add(const uint32_t *w) {
   slot.engine = engine;
   slot.flags = flags;
   slot.used = true;
+  // A height field keeps its samples a side and its scale: its writes are read in them.
+  if (w[4] == HEIGHT_FIELD) slot.fieldSamples = w[ADD_WORDS], slot.fieldScale = Float3(f32(w + 13), f32(w + 14), f32(w + 15));
   world.engineOf[body->GetID().GetIndex()] = engine;
   return true;
 }
