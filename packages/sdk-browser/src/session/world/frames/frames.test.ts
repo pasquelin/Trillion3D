@@ -156,11 +156,17 @@ test('a frame sets the physics’ time before the controller moves, and runs the
     time: (seconds: number) => void order.push(`time ${seconds}`),
     frame: () => (order.push('physics'), false),
   }
+  // A camera a page's hook follows a body with (a chase camera) reads the body where this frame
+  // draws it: between its two steps, after the physics drew it, never the frame before's pose.
+  frames.before(() => void order.push('before'))
   frames.step(controls, new Object3D(), physics)
   now = 1016
   frames.step(controls, new Object3D(), physics)
   // The character the controller moves is drawn at the time the bodies then are.
-  assert.deepEqual(order, ['time 0', 'controls', 'physics', 'time 0.016', 'controls', 'physics'])
+  assert.deepEqual(order, [
+    ...['time 0', 'controls', 'physics', 'before'],
+    ...['time 0.016', 'controls', 'physics', 'before'],
+  ])
 })
 
 test('the GPU frame time the engine measured reaches the page hook; an unmeasured one reads null', () => {
