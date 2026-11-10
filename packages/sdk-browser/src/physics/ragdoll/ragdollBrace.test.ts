@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { bareTerrain } from '../../terrain/terrainFrame.fixture.ts'
 import { ragdollWorld } from './ragdoll.fixture.ts'
 import { contactsOver, heard, NO_REFLEXES, shove } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
@@ -61,4 +62,27 @@ test('a head-first fall keeps the head from striking first when protectHead is o
   )
   // The arms guard the head; the brace, off, never reaches for the ground.
   assert.ok(!guarded.braced, 'guarding its head alone, it braces not')
+})
+
+test('falling through a terrain hole, it braces for the ground below, not for the hole', async () => {
+  const world = await ragdollWorld()
+  // A terrain 32 m a side at 4 m, an 8 m hole in its middle over the ground at 0.
+  const { terrain, frame } = bareTerrain({ components: [2, 2], grain: 16 })
+  terrain.position.set(-16, 4, -16)
+  terrain.writeHoles({ x: 12, z: 12, width: 8, depth: 8 }, new Array(64).fill(1))
+  frame([16, 50, 16])
+  world.scene.add(terrain)
+  const { ragdoll, model } = world.place()
+  model.position.y = 4
+  const told = heard(ragdoll)
+  world.run(2)
+  ragdoll.fall()
+  let bracedAt = Infinity
+  for (let f = 0; f < 120; f++) {
+    world.run(1)
+    if (bracedAt === Infinity && told.includes('braced')) bracedAt = ragdoll.parts[0].position.y
+  }
+  const pelvis = ragdoll.parts[0].position.y
+  assert.ok(pelvis < 1, `it fell through the hole (its pelvis at ${pelvis.toFixed(2)} m)`)
+  assert.ok(bracedAt < 1.5, `it braced for the ground, not the hole (its pelvis at ${bracedAt} m)`)
 })
