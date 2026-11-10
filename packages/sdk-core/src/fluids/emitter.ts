@@ -205,6 +205,8 @@ const READ_EACH_IMAGE: ReadonlySet<string> = new Set([
   'blend',
   'translucencyPass',
   'sortPriority',
+  'sortOrderHint',
+  'emitterOrder',
   'origin',
   'orientation',
 ])

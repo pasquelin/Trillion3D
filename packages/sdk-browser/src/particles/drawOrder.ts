@@ -1,6 +1,8 @@
 // The pools an image draws and their order (`gpu/webgpuParticleDraw.ts`): by their sort priority, the
 // lower behind, then far to near from the eye by origin, one emitter's smoke over the one behind it,
-// nothing sorted within a pool (a sorted pool sorts itself, `gpu/poolSort.ts`).
+// the pools of one place — one effect's — by their sort order hint then their emitter's order, as
+// Niagara draws a system's renderers; nothing sorted within a pool (a sorted pool sorts itself,
+// `gpu/poolSort.ts`).
 import { distanceSqVector3 } from '../../../math/src/vector/vector.ts'
 import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { translucencyPassBit } from '../blend/translucencyPasses.ts'
@@ -60,9 +62,22 @@ function sortInPlace(into: ParticlePool[], n: number) {
   for (let k = 0; sorted !== into && k < n; k++) into[k] = sorted[k]
 }
 
+/** Sorts the first `n` of `into` by `key`, the lowest first, those of one key kept in their order
+ *  (`sortInPlace`). */
+function sortLowestFirst(into: ParticlePool[], n: number, key: (pool: ParticlePool) => number) {
+  for (let k = 0; k < n; k++) keys[k] = -key(into[k])
+  sortInPlace(into, n)
+}
+
+const emitterOrderOf = (pool: ParticlePool) => pool.spawn.emitterOrder ?? 0,
+  sortOrderHintOf = (pool: ParticlePool) => pool.spawn.sortOrderHint ?? 0,
+  sortPriorityOf = (pool: ParticlePool) => pool.spawn.sortPriority ?? 0
+
 /** The pools that draw (`drawsPool`), in `into`, by their sort priority — the lower behind —, then
- *  far to near from `eye` by origin: one emitter's smoke over the one behind it, nothing sorted
- *  within a pool, nothing allocated. */
+ *  far to near from `eye` by origin: one emitter's smoke over the one behind it; those of one place
+ *  — one effect's — by their sort order hint, then their emitter's order, the lower first, then in
+ *  the order they came. Each key a stable sort of its own, the least first, each of the three but
+ *  the distance taken only where a pool sets it: nothing sorted within a pool, nothing allocated. */
 export function drawOrder(
   pools: readonly ParticlePool[],
   eye: Vec,
@@ -70,21 +85,25 @@ export function drawOrder(
   passes?: number,
 ) {
   let n = 0,
-    prioritized = false
+    prioritized = false,
+    ordered = false
   for (const pool of pools) {
     if (!drawsPool(pool, passes)) continue
-    keys[n] = distanceSqVector3(pool.origin, eye)
-    if (pool.spawn.sortPriority) prioritized = true
+    const { sortPriority, sortOrderHint, emitterOrder } = pool.spawn
+    if (sortPriority) prioritized = true
+    if (sortOrderHint || emitterOrder) ordered = true
     into[n++] = pool
   }
   into.length = n
+  if (ordered) {
+    sortLowestFirst(into, n, emitterOrderOf)
+    sortLowestFirst(into, n, sortOrderHintOf)
+  }
+  for (let k = 0; k < n; k++) keys[k] = distanceSqVector3(into[k].origin, eye)
   sortInPlace(into, n)
   // Sorted again, stably, by their priorities, the lowest first, where one is not 0: those of one
   // priority stay far to near. An image of none pays nothing for them.
-  if (prioritized) {
-    for (let k = 0; k < n; k++) keys[k] = -(into[k].spawn.sortPriority ?? 0)
-    sortInPlace(into, n)
-  }
+  if (prioritized) sortLowestFirst(into, n, sortPriorityOf)
   // The spare list lets go of the pools it held, its length kept.
   ;(spare as unknown[]).fill(undefined, 0, n)
   return into
