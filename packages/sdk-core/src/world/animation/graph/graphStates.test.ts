@@ -175,6 +175,27 @@ test('a state entered beside one of its sync group starts where that one stands'
   close(b.position.x, 0.5 * 0.45, 'the jog in step')
 })
 
+test('a state entered beside one of its sync group lines up on the markers both clips hold', () => {
+  const { b, mixer } = rig()
+  const marked = (...feet: [number, string][]) => ({
+    markers: feet.map(([time, name]) => ({ time, name })),
+  })
+  const graph = createGraph(mixer, {
+    states: {
+      walk: { clip: lap('a', 1, marked([0, 'L'], [0.2, 'M'], [0.5, 'R'])), syncGroup: 'feet' },
+      jog: { clip: lap('b', 1.25, marked([0, 'L'], [0.25, 'X'], [1, 'R'])), syncGroup: 'feet' },
+    },
+    parameters: { fast: false },
+    transitions: [{ from: 'walk', to: 'jog', when: [{ param: 'fast', op: '==', value: true }] }],
+  })
+  mixer.update(0.25)
+  graph.set('fast', true)
+  mixer.update(0.1)
+  // The walk half way from L to R; the jog half way between its own L and R: 0.5 s, then 0.1 s on,
+  // half blended in. The walk's M and the jog's X, markers the other holds none of, count for none.
+  close(b.position.x, (0.5 * 0.6) / 1.25, 'the jog in step on L and R')
+})
+
 test('a graph faded out to nothing and back enters its state again, from its start', () => {
   const { a, mixer } = rig()
   const graph = createGraph(mixer, { states: { walk: { clip: lap('a', 1) } } })
