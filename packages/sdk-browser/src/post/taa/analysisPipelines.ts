@@ -196,6 +196,13 @@ async function compileDispatches(
     module: Promise<GPUShaderModule> | undefined,
     entryPoint: string,
   ) => module && stage(layout, module, entryPoint).catch(() => undefined)
+  // The anti-aliaser, in 16 bits where `half`.
+  const antiAliasModule = (half: boolean) =>
+    createCheckedShaderModule(
+      device,
+      spatialAntiAliasingShader(antiAliasFormat, half, luma),
+      half ? 'TAA_SPATIAL_AA_F16' : 'TAA_SPATIAL_AA',
+    )
   const familyStages = async (
     layout: GPUBindGroupLayout,
     modules: Family<Promise<GPUShaderModule>>,
@@ -220,25 +227,11 @@ async function compileDispatches(
       ),
       // The shading rejection in its twins: run by an execution that asks them (`variantOf`).
       familyStages(layouts.rejectShading, modules.reject, 'rejectShading'),
-      stage(
-        layouts.antiAlias,
-        createCheckedShaderModule(
-          device,
-          spatialAntiAliasingShader(antiAliasFormat, false, luma),
-          'TAA_SPATIAL_AA',
-        ),
-        'spatialAntiAliasing',
-      ),
+      stage(layouts.antiAlias, antiAliasModule(false), 'spatialAntiAliasing'),
       // The anti-aliaser in 16 bits: run by an execution that asks it (`TaaExecution.half`).
       optionalStage(
         layouts.antiAlias,
-        halfFloats
-          ? createCheckedShaderModule(
-              device,
-              spatialAntiAliasingShader(antiAliasFormat, true, luma),
-              'TAA_SPATIAL_AA_F16',
-            )
-          : undefined,
+        halfFloats ? antiAliasModule(true) : undefined,
         'spatialAntiAliasing',
       ),
       stage(
@@ -328,6 +321,9 @@ async function twinStages(device: GPUDevice, layouts: AnalysisLayouts, modules: 
   return { resurrected, fine: fineStagesOf(device, layouts.rejectShading, reject) }
 }
 
+/** The dispatches that read the translucency, made again for layers drawn smaller (`lazyStagesOf`). */
+type ReducedDispatch = 'reject' | 'relaxation'
+
 /**
  * The programs made at the first ask, off the frame, each held under its key in one map: the nearest velocity that also flattens the
  * motion of a blur of a variant (`fused`, its own module), and the two steps that read the translucency the image was composed with, for
@@ -369,12 +365,7 @@ function lazyStagesOf(
         () => velocityShader(variant),
         'nearestVelocity',
       ),
-    reduced: (
-      name: 'reject' | 'relaxation',
-      resurrects: boolean,
-      variant: number,
-      step: AnalysisStep,
-    ) => {
+    reduced: (name: ReducedDispatch, resurrects: boolean, variant: number, step: AnalysisStep) => {
       if (name === 'relaxation')
         return lazily(
           'reduced relaxation',

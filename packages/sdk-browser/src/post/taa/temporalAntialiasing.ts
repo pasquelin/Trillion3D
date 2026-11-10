@@ -18,7 +18,6 @@ import { createStandIns } from './frameStandIns.ts'
 import { chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { defaultExecution, type TaaExecution } from './waveOps.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
-import type { ShadingGridTerms } from './view.ts'
 
 /** The view's uniform and the sampler every group of the pass names. */
 function createViewResources(device: GPUDevice) {
@@ -105,8 +104,6 @@ async function createTargets(
   })
   /** The size the render-resolution targets are allocated at, the uniform's analysis grid. */
   const analysisSize = [0, 0]
-  /** The grid the shading analysis runs on, the uniform's (`writeTaaView`). */
-  const shading: { grid: number[]; step: AnalysisStep } = { grid: [0, 0], step: 2 }
   const drop = () => {
     history.drop()
     update.drop()
@@ -126,15 +123,6 @@ async function createTargets(
       analysisSize[0] = analysis.width
       analysisSize[1] = analysis.height
       return analysisSize
-    },
-    /** The grid the shading analysis runs on: its targets' size and its step, those it was last made
-     *  for (`resize`), the step 2 before. */
-    get shading(): ShadingGridTerms {
-      const { width, height } = analysis.grid
-      shading.grid[0] = width
-      shading.grid[1] = height
-      shading.step = analysis.shape?.step ?? shading.step
-      return shading
     },
     /** Bytes of the targets as allocated: what a capture must count beside its own. */
     get bytes() {
@@ -283,7 +271,7 @@ export async function createTemporalAntialiasing(
       return targets.analysisSize
     },
     get shading() {
-      return targets.shading
+      return targets.analysis.shading
     },
     get historyBytes() {
       return targets.bytes
