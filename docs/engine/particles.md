@@ -28,7 +28,10 @@ Before its steps a pool is culled against the image's main view, as Niagara's sc
 system (`particles/gpu/poolCull.ts`): past its `cull.distance` from the eye, or its sphere of
 `cull.radius` out of the frustum's planes for `cull.outsideView` seconds of the world's clock.
 Culled, its rate spawns nothing (the ring's share), and its reaction clears it, lets its particles
-live out, or holds its clock. A pool the page counts (`handle.alive`) is counted after the image's
+live out, or holds its clock; else it spawns its share of the rate at the world's effects quality
+(`particles/gpu/qualityShare.ts`, Niagara's spawn count scale by quality level), the level the world
+writes on each pool at its frames (`ParticlePool.effects`), the shares checked at the image so the
+core adds nothing for them. A pool the page counts (`handle.alive`) is counted after the image's
 rounds, one dispatch over its live window adding into its word of one counts buffer
 (`particles/gpu/poolCount.ts`), cleared ahead of the pass and copied after it into a staging buffer
 of the engine's readback ring, mapped once the image is submitted: no image waits, and a count

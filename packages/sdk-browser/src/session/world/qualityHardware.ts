@@ -23,6 +23,16 @@ export const NO_BENCHMARK: QualityBenchmark = {
 /** The most the world's opening waits for the benchmark (a run is a few seconds of the device's work): past it the default level draws. */
 const BENCHMARK_LIMIT_MS = 60_000
 
+/** `resultLevels`, worked out once a result: the groups' levels are read at every frame
+ *  (`ParticlePool.effects`), allocating nothing. */
+function levelsOnce() {
+  let worked: { of: HardwareBenchmarkResult; levels: ReturnType<typeof resultLevels> } | undefined
+  return (result: HardwareBenchmarkResult) => {
+    if (worked?.of !== result) worked = { of: result, levels: resultLevels(result) }
+    return worked.levels
+  }
+}
+
 /**
  * The world quality's hold on the hardware benchmark `benchmark`: the result it knows, read from
  * what is kept once `auto` is asked (`look`) or found by a run the page asks, or by the one run
@@ -35,14 +45,13 @@ export function qualityHardware(benchmark: QualityBenchmark, found: () => void) 
   let result: HardwareBenchmarkResult | null = null,
     looked: Promise<void> | undefined,
     looking = false
-  const view = (): QualityHardware | null => {
-    if (!result) return null
-    const given = resultLevels(result)
-    return { ...result, groups: given?.groups ?? null }
-  }
+  const levelsOf = levelsOnce()
+  /** The levels the known result gives, `null` without one. */
+  const levels = () => (result ? levelsOf(result) : null)
+  const view = (): QualityHardware | null =>
+    result && { ...result, groups: levels()?.groups ?? null }
   return {
-    /** The levels the known result gives, `null` without one. */
-    levels: () => (result ? resultLevels(result) : null),
+    levels,
     /** Reads the result kept for the world's adapter; where none is kept, runs the benchmark,
      *  never in a frame, and keeps it for the adapter. One attempt at a time, none once a result is
      *  known: `'auto'` asked again while one runs waits for it. */

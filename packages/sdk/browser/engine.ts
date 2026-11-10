@@ -164,6 +164,7 @@ export type {
   ParticleMeshShape,
   ParticleOverLife,
   ParticlePointShape,
+  ParticleQualityShare,
   ParticleRange,
   ParticleRibbon,
   ParticleShape,
