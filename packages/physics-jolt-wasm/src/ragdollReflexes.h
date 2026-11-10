@@ -48,7 +48,8 @@
 //    from its rest pose (up across the hips' right), turned below the horizon.
 // 5. GET UP is the page's (`ragdollGetUp.ts`): rested, it is put on the matching get-up clip's
 //    first frame where it lies, or stood where it lies, through `recover`.
-// 6. STAGGER (`ragdollReflexes.cpp`): a hit (an impulse on a part) makes the part and those hanging
+// 6. STAGGER (`ragdollReflexes.cpp`): a hit — an impulse on a part, or a moving body striking one
+//    with a blow J past m·`STRIKE_SPEED` (`contacts.cpp`) — makes the part and those hanging
 //    from it yield, y = stagger·min(1, |J| / (m·`YIELD_SPEED`)) of their muscle and hold, fading
 //    over `YIELD_TIME`; its momentum moves the centre of mass, and the balance steps to catch it or
 //    loses it, a hard hit only.

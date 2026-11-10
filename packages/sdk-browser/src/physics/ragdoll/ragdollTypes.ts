@@ -40,7 +40,8 @@ export interface RagdollReflexes {
   balance: number
   /** Falling: reaches its hands for where it will strike, elbows soft. @defaultValue 1 */
   brace: number
-  /** Falling head first, or hit on the head: arms beside the head, chin down. @defaultValue 1 */
+  /** Falling head first, or hit on the head — by `hit`, or by a moving body striking it —: arms
+   *  beside the head, chin down. @defaultValue 1 */
   protectHead: number
   /** Lying after its fall: weak motion about where it fell for up to three seconds, then it
    *  relaxes. @defaultValue 0.5 */
@@ -49,7 +50,8 @@ export interface RagdollReflexes {
    *  `getUpClips`, else in place, and is `'active'` again. @defaultValue 1 */
   getUp: number
   /** A hit makes the part struck and those hanging from it yield, and the balance steps to catch
-   *  the push; a hard hit alone fells it. @defaultValue 1 */
+   *  the push; a hard hit alone fells it. A moving body or vehicle striking a part is a hit too,
+   *  once its blow would move what it struck at 0.5 m/s. @defaultValue 1 */
   stagger: number
 }
 
