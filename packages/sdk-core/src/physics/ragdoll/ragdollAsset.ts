@@ -10,10 +10,16 @@
  * turn in the model at rest without its scale, in metres at model scale 1; the model's own scale
  * applies on top. The contract the compiler writes and the physics reads: both sides change it
  * together.
+ *
+ * Its types are JSON's, as a file holds them — a role a string, a side a number, a vector a list of
+ * numbers —, so an asset read from a file or copied through JSON (`JSON.parse(JSON.stringify(asset))`)
+ * is one as it stands: the engine checks every value before it makes or swaps a ragdoll
+ * (`checkRagdollAsset`, `ragdoll.check`), never the type system, as Unreal's Physics Asset editor
+ * validates the bodies it loads.
  */
 
 /** Three numbers: a point or a direction. */
-export type RagdollVector = readonly [number, number, number]
+export type RagdollVector = readonly number[]
 
 /** What a part is in a body: the reflexes find the pelvis, the head, the hands and the feet by it.
  *  `'other'` for a part no role names (a tail, a cape): simulated, read by no reflex. */
@@ -59,14 +65,15 @@ export interface RagdollPart {
   readonly boneName?: string
   /** The part it hangs from, by its rank in `parts`, always before it; -1 for the root. */
   readonly parent: number
-  readonly role: RagdollRole
+  /** What it is in a body: a `RagdollRole`'s name. */
+  readonly role: string
   /** -1 on the body's left, 1 on its right, 0 on its middle. */
-  readonly side: -1 | 0 | 1
+  readonly side: number
   /** The capsule's centre, in the bone's frame at rest. */
   readonly center: RagdollVector
   /** The capsule's turn in the bone's frame at rest, a unit quaternion (x, y, z, w): its axis is
    *  the turned y. */
-  readonly rotation: readonly [number, number, number, number]
+  readonly rotation: readonly number[]
   readonly radius: number
   /** Half the length of the capsule's cylinder, its caps excluded; 0 makes a sphere. */
   readonly halfHeight: number

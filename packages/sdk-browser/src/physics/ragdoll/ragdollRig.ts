@@ -10,7 +10,10 @@ import {
   multiplyQuaternion,
   rotateByQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
-import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import type {
+  RagdollAsset,
+  RagdollRole,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import {
   PART_POSE_WORDS,
   RAGDOLL_PART_AT,
@@ -88,7 +91,7 @@ function writePart(
   f.set([...joint.twistAxis, ...joint.planeAxis], o + A.jointOnPart + 3)
   f.set([joint.normalHalfCone, joint.planeHalfCone, joint.twistMin, joint.twistMax], o + A.limits)
   f.set([...self.p, ...self.q], o + A.rest)
-  words[o + A.role] = RAGDOLL_ROLE[part.role]
+  words[o + A.role] = RAGDOLL_ROLE[part.role as RagdollRole] // a role the asset's check took
   f[o + A.side] = part.side
   f.set(now.subarray(k * PART_POSE_WORDS, (k + 1) * PART_POSE_WORDS), o + A.now)
 }

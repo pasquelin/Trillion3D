@@ -37,10 +37,14 @@ export class PartControl implements RagdollPartControl {
    *  ragdoll's last asset gave no part has no frame until it is shown. */
   _framed = false
   private readonly owner: PartOwner
+  /** A part of an asset its check took (`checkRagdollAsset`): its role one of the roles, its side
+   *  one of the three. */
   constructor(owner: PartOwner, index: number, part: RagdollPart) {
     this.owner = owner
     this.index = index
-    ;[this.bone, this.role, this.side] = [part.bone, part.role, part.side]
+    this.bone = part.bone
+    this.role = part.role as RagdollRole
+    this.side = part.side as -1 | 0 | 1
   }
   get strength() {
     return this.owner._strengths[this.index]
