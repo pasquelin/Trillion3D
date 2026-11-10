@@ -35,7 +35,7 @@ import {
   type SceneTrace,
   type SceneTraceWords,
 } from '../../rays/sceneTrace/sceneTraceResources.ts'
-import { imageSceneTrace } from '../../rays/sceneTrace/sceneTraceImage.ts'
+import { imageSceneTrace, maskHoldReport } from '../../rays/sceneTrace/sceneTraceImage.ts'
 import type { SurfaceHitResources } from '../hitWgsl.ts'
 import type { SurfaceAtlases } from '../atlases.ts'
 import type { SurfaceTables } from '../tables.ts'
@@ -484,10 +484,7 @@ function tracedNeeds(
   const wanted = sceneMaskProgramsOf(rt.vis.rasters)
   // Settled once an image, before the kernels ask the hold for the set it holds.
   const { maskHold } = state
-  state.holdReport ??= (pass) =>
-    rt.diag.engineDiagnostic('scene-mask-hold', 'A pass failed to compile for the graph masks', {
-      pass,
-    })
+  state.holdReport ??= maskHoldReport(rt)
   maskHold.settle(wanted, rt.run.frame, state.holdReport)
   const traced = {
     shadows: shadowsFit

@@ -11,7 +11,7 @@ import { screenProbeSettingsOf } from '../bounce/screen/settingsOf.ts'
 import { askRayTracing, rayTracingOf } from '../rays/sceneTrace/runtimeRays.ts'
 import { createMaskHold, type MaskHold } from '../rays/sceneTrace/sceneMaskHold.ts'
 import { sceneMaskProgramsOf } from '../rays/sceneTrace/sceneMaskPrograms.ts'
-import { imageSceneTrace } from '../rays/sceneTrace/sceneTraceImage.ts'
+import { imageSceneTrace, maskHoldReport } from '../rays/sceneTrace/sceneTraceImage.ts'
 import { sceneTraceWords, type SceneTrace } from '../rays/sceneTrace/sceneTraceResources.ts'
 import { sceneTraceFits } from '../surfaceCache/lighting/params.ts'
 import { sceneRaysOver } from '../surfaceCache/lighting/surfaceLighting.ts'
@@ -34,14 +34,7 @@ function ownOf(rt: WebgpuPagesRuntime) {
       (own = {
         maskHold: createMaskHold(),
         settings: settingsRecord(SURFACE_CACHE_RULES),
-        report: (pass) =>
-          rt.diag.engineDiagnostic(
-            'scene-mask-hold',
-            'A pass failed to compile for the graph masks',
-            {
-              pass,
-            },
-          ),
+        report: maskHoldReport(rt),
       }),
     )
   return own
