@@ -4,7 +4,10 @@
 // twice, once with every reprojection word kept and once with one texel's disoccluded. The pixels
 // whose colour or validity differs between the two are the four of that texel, the other three
 // texels of its grid texel's quad untouched. A mutant that reads the word at the quad's first texel,
-// as a pooled analysis would, moves them: the proof sees it.
+// as a pooled analysis would, moves them: the proof sees it. On the grid of 2×2, a quad the
+// analysis resurrects sends to the frame it is resurrected from the one texel whose word restarts
+// it, its three kept texels keeping the last image's history; the mutant that resurrects the whole
+// quad moves them.
 //
 //   node bench/dawn/proofs.ts tests/gpu/taa/analysis-grid-restart.gpu.ts
 import test from 'node:test'
@@ -23,6 +26,7 @@ import {
   TAA_LEVEL_KNOBS,
   type AnalysisStep,
 } from '../../../packages/sdk-browser/src/post/taa/levels.ts'
+import { REJECTION_BITS } from '../../../packages/sdk-browser/src/post/taa/rejectionBits.ts'
 import { postSamplers } from '../../../packages/sdk-browser/src/gpu/core/postSamplers.ts'
 import { TEMPORAL_DEFAULTS } from '../../../packages/sdk-core/src/contracts/temporalOptions.ts'
 import type { EngineCamera } from '../../../packages/sdk-browser/src/camera/engineCamera.ts'
@@ -96,10 +100,17 @@ function uniformOf(device: GPUDevice, step: AnalysisStep) {
   return uniform
 }
 
-/** The update's colour and validity bytes, each pixel's twelve, over a history of a colour and a
- *  scene colour each the same everywhere, the reprojection words `words`, on a grid of `step`, the
- *  update's text `code`. */
-async function update(device: GPUDevice, code: string, step: AnalysisStep, words: Uint32Array) {
+/** The update's colour and validity bytes, each pixel's twelve, over a history of a colour, a frame
+ *  to resurrect from of another and a scene colour, each the same everywhere, the reprojection words
+ *  `words`, on a grid of `step` whose texel `resurrect` (its index) has the frame to resurrect from
+ *  holding the history better, the update's text `code`. */
+async function update(
+  device: GPUDevice,
+  code: string,
+  step: AnalysisStep,
+  words: Uint32Array,
+  resurrect = -1,
+) {
   const grid = Math.ceil(RENDER / step)
   const halves = (r: number, g: number, b: number, a: number) =>
     new Uint32Array([r | (g << 16), b | (a << 16)])
@@ -126,15 +137,19 @@ async function update(device: GPUDevice, code: string, step: AnalysisStep, words
     bytes(filled(HISTORY * HISTORY, 0xffffffff)),
     4,
   )
-  // Every grid texel keeps its history: rejection and lift one, no validity drop, no bit.
-  const rejection = filledTexture(
+  const past = filledTexture(
     device,
-    'rgba8unorm',
-    grid,
-    grid,
-    bytes(filled(grid * grid, 0x0000ffff)),
-    4,
+    'rgba16float',
+    HISTORY,
+    HISTORY,
+    bytes(filled(HISTORY * HISTORY * 2, 0x3c003c00)),
+    8,
   )
+  // Every grid texel keeps its history: rejection and lift one, no validity drop, no bit but the
+  // resurrected one's.
+  const kept = filled(grid * grid, 0x0000ffff)
+  if (resurrect >= 0) kept[resurrect] |= REJECTION_BITS.resurrected << 24
+  const rejection = filledTexture(device, 'rgba8unorm', grid, grid, bytes(kept), 4)
   const render = (value: number, format: GPUTextureFormat = 'r32uint') =>
     filledTexture(
       device,
@@ -167,7 +182,7 @@ async function update(device: GPUDevice, code: string, step: AnalysisStep, words
     antiAliasing: render(0, 'rgba8uint'),
     view: { buffer: uniformOf(device, step) },
     validityHistory: validity.createView(),
-    historyResurrected: history.createView(),
+    historyResurrected: past.createView(),
     validityResurrected: validity.createView(),
     jacobian: render(0),
     boundary: render(0),
@@ -197,10 +212,14 @@ async function restarted(device: GPUDevice, code: string, step: AnalysisStep) {
   const kept = filled(RENDER * RENDER, 0)
   const disoccluded = kept.slice()
   disoccluded[DISOCCLUDED[0] + RENDER * DISOCCLUDED[1]] = DISOCCLUDED_WORD
-  const [a, b] = [
+  return differing(
     await update(device, code, step, kept),
     await update(device, code, step, disoccluded),
-  ]
+  )
+}
+
+/** The history pixels whose colour or validity differs between the updates `a` and `b`. */
+function differing(a: Awaited<ReturnType<typeof update>>, b: Awaited<ReturnType<typeof update>>) {
   const pixels: string[] = []
   for (let p = 0; p < HISTORY * HISTORY; p++) {
     const differs = (x: Uint8Array, y: Uint8Array, n: number) =>
@@ -211,6 +230,16 @@ async function restarted(device: GPUDevice, code: string, step: AnalysisStep) {
   return pixels
 }
 
+/** The history pixels whose colour or validity differs, on the grid of 2×2 with `DISOCCLUDED`
+ *  disoccluded, between the update whose quad holding it the analysis resurrects and the one where
+ *  it does not, the update's text `code`. */
+async function resurrected(device: GPUDevice, code: string) {
+  const words = filled(RENDER * RENDER, 0)
+  words[DISOCCLUDED[0] + RENDER * DISOCCLUDED[1]] = DISOCCLUDED_WORD
+  const quad = (DISOCCLUDED[0] >> 1) + (RENDER / 2) * (DISOCCLUDED[1] >> 1)
+  return differing(await update(device, code, 2, words), await update(device, code, 2, words, quad))
+}
+
 test('a disoccluded render texel restarts its own pixels and no other, on either grid', async () => {
   const shipped = taaResolveShader(false, 'rgba16float', { validity: 'rgba8unorm' })
   const from = 'let word=textureLoad(reprojected,dilatedAt,0).r;'
@@ -219,15 +248,31 @@ test('a disoccluded render texel restarts its own pixels and no other, on either
     from,
     'let word=textureLoad(reprojected,analysisCell(dilatedAt)*2,0).r;',
   )
+  const perTexel = `let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u&&(view.shadingStep.x==1.0||isRestarted(word));`
+  assert.ok(shipped.includes(perTexel), 'the update no longer resurrects a texel by its own word')
+  const quadWide = shipped.replace(
+    perTexel,
+    `let resurrected=(bits&${REJECTION_BITS.resurrected}u)!=0u;`,
+  )
   const result = (await runOnDawn(
     () =>
       runOnDevice(async (device, _events, out: Record<string, unknown>) => {
         out.grid = await restarted(device, shipped, 2)
         out.fine = await restarted(device, shipped, 1)
         out.mutant = await restarted(device, mutant, 2)
+        out.resurrected = await resurrected(device, shipped)
+        out.quadWide = await resurrected(device, quadWide)
       }),
     undefined,
-  )) as { grid: string[]; fine: string[]; mutant: string[]; error?: string; errors?: string[] }
+  )) as {
+    grid: string[]
+    fine: string[]
+    mutant: string[]
+    resurrected: string[]
+    quadWide: string[]
+    error?: string
+    errors?: string[]
+  }
   assert.equal(result.error ?? null, null, String(result.error))
   assert.deepEqual(result.errors, [])
   // The texel (1, 2) covers the history pixels (2, 4) to (3, 5).
@@ -236,4 +281,9 @@ test('a disoccluded render texel restarts its own pixels and no other, on either
   assert.deepEqual(result.fine, own, 'on the render texels')
   assert.notDeepEqual(result.mutant, own, 'the mutant that pools the word passes')
   console.log('restart: the pixels the mutant restarts', result.mutant)
+  // Resurrected: the disoccluded texel's pixels read the frame to resurrect from, its quad's three
+  // kept texels' (the history pixels (0, 4) to (3, 7) but its own) the last image's history.
+  assert.deepEqual(result.resurrected, own, 'a resurrected quad: its restarted texel alone')
+  assert.notDeepEqual(result.quadWide, own, 'the mutant that resurrects the whole quad passes')
+  console.log('resurrection: the pixels the quad-wide mutant moves', result.quadWide)
 })
