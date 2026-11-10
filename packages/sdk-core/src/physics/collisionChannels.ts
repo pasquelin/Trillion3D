@@ -191,13 +191,15 @@ export const defaultProfile = (
 ): CollisionProfileName => (sensor ? 'OverlapAllDynamic' : MOTION_PROFILES[type])
 
 /** The profile of a body that is not a sensor, by its motion. */
-const MOTION_PROFILES = {
+export const MOTION_PROFILES = {
   static: 'BlockAll',
   dynamic: 'PhysicsActor',
   kinematic: 'BlockAllDynamic',
 } as const satisfies Record<'static' | 'dynamic' | 'kinematic', CollisionProfileName>
 
-const ENABLED = {
+/** What each `CollisionEnabled` name turns on of a body's two natures: the names a body's `enabled`
+ *  takes, which the LLM kit publishes (`STRUCTURED_FIELDS_SCHEMA.body.collision`). */
+export const COLLISION_ENABLED = {
   noCollision: { query: false, physics: false },
   queryOnly: { query: true, physics: false },
   physicsOnly: { query: false, physics: true },
@@ -267,7 +269,7 @@ export function resolveCollision(
       })),
     )
   const { block, overlap } = overridden(options?.responses, own)
-  const { query, physics } = ENABLED[options?.enabled ?? profile.enabled]
+  const { query, physics } = COLLISION_ENABLED[options?.enabled ?? profile.enabled]
   return {
     objectType: channelIndex(options?.objectType ?? profile.objectType),
     block,

@@ -67,6 +67,12 @@ export type {
   SavedWaterBody,
 } from '../../sdk-browser/src/session/saved/format.ts'
 export type {
+  SettingField,
+  SettingFieldOption,
+  SettingFieldValue,
+  WorldSettingsByName,
+} from '../../sdk-browser/src/session/world/settingsByName.ts'
+export type {
   ViewFrameInfo,
   ViewOptions,
   ViewRect,

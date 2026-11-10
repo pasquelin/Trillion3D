@@ -11,22 +11,34 @@
 //   packages/sdk-core/src/world/object/audioVolume.ts
 //   packages/sdk-browser/src/audio/listener.ts
 //   packages/sdk-browser/src/audio/mix.ts
+//   packages/sdk-core/src/collision/characterSettings.ts
+//   packages/sdk-browser/src/camera/controls/look.ts
+//   packages/sdk-browser/src/camera/controls/characterArm.ts
+//   packages/sdk-core/src/world/material/materialParameters.ts
 //   scripts/build/shared-rules/objectDefaults.ts
+//   scripts/build/shared-rules/objectFieldSchemas.ts
 //   scripts/build/shared-rules/objectMakers.ts
 // Edit the source, then run `pnpm run generate:shared-rules`.
 import type { ObjectDefaultsSchema } from './types.ts'
 
+// A printed table: a light and a mesh each list a node's fields, rows of their own read off one
+// declaration, never code copied.
+// jscpd:ignore-start
 /**
- * The default of every field a form draws of the engine's objects — a material, a light, a camera,
- * a mesh, a spline mesh, a physics body's options, the physics world's, a sound and its settings,
- * an audio volume, the listener and a sound class's mix —, per kind: what a fresh object of each kind
+ * The default and the schema of every field a form draws of the engine's objects — a material, a
+ * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, a sound and
+ * its settings, an audio volume, the listener, a sound class's mix, a character's body, head and
+ * spring arm (`world.controls` of kind `character`) —, per kind: what a fresh object of each kind
  * holds, as Unreal's class default objects hold it, read off the objects the engine's own
  * factories make (`material[kind]()`, `light[kind]()`, a mesh of each primitive). A row without
  * a kind is the plain kind's (`types`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's `ior`) are rows of that kind alone. A colour is
  * its linear `[r, g, b]` (`format`); `null` is a field the fresh object leaves unset, whose
  * value the engine derives as its description says, and `resolved` is that value where the fresh
- * object alone determines it, read off the function the engine resolves it with.
+ * object alone determines it, read off the function the engine resolves it with. `fields` gives
+ * each field's kind, names, bounds and meaning, read from its declaration as Unreal's reflection
+ * reads a property's: what the fields by name read and write, loaded once (`await fields()`),
+ * then at the call (`set(target, name, value)`, `get(target, name)`), the last write winning.
  */
 export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
   types: {
@@ -74,6 +86,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     AudioVolume: { plain: null, kinds: [] },
     WorldListener: { plain: null, kinds: [] },
     SoundClassMix: { plain: null, kinds: [] },
+    CharacterSettings: { plain: null, kinds: [] },
+    HeadSettings: { plain: null, kinds: [] },
+    CharacterArmSettings: { plain: null, kinds: [] },
   },
   defaults: [
     { type: 'Material', field: 'color', default: [1, 1, 1], format: 'color' },
@@ -98,6 +113,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Material', field: 'translucentSelfShadowSecondDensityScale', default: 10 },
     { type: 'Material', field: 'translucentSelfShadowSecondOpacity', default: 0 },
     { type: 'Material', field: 'translucentBackscatteringExponent', default: 30 },
+    {
+      type: 'Material',
+      field: 'translucentMultipleScatteringExtinction',
+      default: [1, 0.833, 0.588],
+    },
     { type: 'Material', field: 'twoSidedPasses', default: false },
     { type: 'Material', field: 'normalCurvatureToRoughness', default: false },
     { type: 'Material', field: 'maxWorldPositionOffset', default: 0 },
@@ -207,7 +227,6 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Light', field: 'useIesBrightness', default: false },
     { type: 'Light', field: 'iesBrightnessScale', default: 1 },
     { type: 'Light', field: 'iesBrightness', default: 0 },
-    { type: 'Light', field: 'type', default: 'pointLight' },
     { type: 'Light', field: 'mobility', default: 'stationary' },
     { type: 'Light', field: 'atmosphereSun', default: true },
     { type: 'Light', field: 'castTranslucentShadows', default: true },
@@ -284,17 +303,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Light', field: 'editorHelper', default: false },
     { type: 'Light', field: 'name', default: '' },
     { type: 'Light', kind: 'ambient', field: 'intensity', default: 1 },
-    { type: 'Light', kind: 'ambient', field: 'type', default: 'ambientLight' },
     { type: 'Light', kind: 'directional', field: 'intensity', default: 10 },
     { type: 'Light', kind: 'directional', field: 'angularRadius', default: 0.004674864401466811 },
-    { type: 'Light', kind: 'directional', field: 'type', default: 'directionalLight' },
     { type: 'Light', kind: 'directional', field: 'shadowsFog', default: true },
-    { type: 'Light', kind: 'spot', field: 'type', default: 'spotLight' },
     { type: 'Light', kind: 'hemisphere', field: 'intensity', default: 1 },
-    { type: 'Light', kind: 'hemisphere', field: 'type', default: 'hemisphereLight' },
-    { type: 'Light', kind: 'rectArea', field: 'type', default: 'rectAreaLight' },
     { type: 'Light', kind: 'probe', field: 'intensity', default: 1 },
-    { type: 'Light', kind: 'probe', field: 'type', default: 'probeLight' },
     { type: 'Camera', field: 'fov', default: 50 },
     { type: 'Camera', field: 'near', default: 0.1 },
     { type: 'Camera', field: 'far', default: 2000 },
@@ -343,7 +356,6 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Camera', kind: 'orthographic', field: 'type', default: 'OrthographicCamera' },
     { type: 'Camera', kind: 'orthographic', field: 'projection', default: 'orthographic' },
     { type: 'Mesh', field: 'castShadow', default: true },
-    { type: 'Mesh', field: 'type', default: 'Mesh' },
     { type: 'Mesh', field: 'renderOrder', default: 0 },
     { type: 'Mesh', field: 'visible', default: true },
     { type: 'Mesh', field: 'castsShadowMaps', default: true },
@@ -373,11 +385,6 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Mesh', field: 'maxDrawDistance', default: 0 },
     { type: 'Mesh', field: 'editorHelper', default: false },
     { type: 'Mesh', field: 'name', default: '' },
-    { type: 'Mesh', kind: 'points', field: 'type', default: 'points' },
-    { type: 'Mesh', kind: 'lineStrip', field: 'type', default: 'lineStrip' },
-    { type: 'Mesh', kind: 'lineSegments', field: 'type', default: 'lineSegments' },
-    { type: 'Mesh', kind: 'lineLoop', field: 'type', default: 'lineLoop' },
-    { type: 'Mesh', kind: 'sprite', field: 'type', default: 'sprite' },
     { type: 'SplineMesh', field: 'type', default: 'SplineMesh' },
     { type: 'SplineMesh', field: 'forwardAxis', default: 'x' },
     { type: 'SplineMesh', field: 'upAxis', default: 'y' },
@@ -423,6 +430,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'PhysicsBodyOptions', field: 'friction', default: null },
     { type: 'PhysicsBodyOptions', field: 'restitution', default: null },
     { type: 'PhysicsBodyOptions', field: 'maxAngularVelocity', default: 62.83185307179586 },
+    { type: 'PhysicsBodyOptions', field: 'centerOfMassOffset', default: [0, 0, 0] },
+    { type: 'PhysicsBodyOptions', field: 'inertiaScale', default: [1, 1, 1] },
     { type: 'PhysicsBodyOptions', field: 'startAwake', default: true },
     { type: 'WorldPhysicsOptions', field: 'simulationRange', default: null },
     { type: 'WorldPhysicsOptions', field: 'step', default: 0.016666666666666666 },
@@ -476,6 +485,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'SoundAttenuation', field: 'shape', default: 'sphere' },
     { type: 'SoundAttenuation', field: 'radius', default: 4 },
     { type: 'SoundAttenuation', field: 'halfHeight', default: 4 },
+    { type: 'SoundAttenuation', field: 'extent', default: [4, 4, 4] },
     { type: 'SoundAttenuation', field: 'coneAngle', default: 30 },
     { type: 'SoundAttenuation', field: 'coneFalloffAngle', default: 30 },
     { type: 'SoundAttenuation', field: 'coneOffset', default: 0 },
@@ -577,5 +587,2709 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'SoundClassMix', field: 'volume', default: 1 },
     { type: 'SoundClassMix', field: 'pitch', default: 1 },
     { type: 'SoundClassMix', field: 'fadeTime', default: 0 },
+    { type: 'CharacterSettings', field: 'walkSpeed', default: 6 },
+    { type: 'CharacterSettings', field: 'jumpSpeed', default: 4.2 },
+    { type: 'CharacterSettings', field: 'gravityScale', default: 1 },
+    { type: 'CharacterSettings', field: 'airControl', default: 0.05 },
+    { type: 'CharacterSettings', field: 'capsuleRadius', default: 0.34 },
+    { type: 'CharacterSettings', field: 'capsuleHeight', default: 1.76 },
+    { type: 'CharacterSettings', field: 'eyeHeight', default: 1.52 },
+    { type: 'CharacterSettings', field: 'stepHeight', default: 0.45 },
+    { type: 'CharacterSettings', field: 'maxSlope', default: 0.7812981174487247 },
+    { type: 'CharacterSettings', field: 'headBob', default: 0.035 },
+    { type: 'CharacterSettings', field: 'landingDip', default: 0.06 },
+    { type: 'CharacterSettings', field: 'mass', default: 100 },
+    { type: 'CharacterSettings', field: 'pushStrength', default: 250 },
+    { type: 'CharacterSettings', field: 'canCrouch', default: false },
+    { type: 'CharacterSettings', field: 'crouchedHeight', default: 0.8 },
+    { type: 'CharacterSettings', field: 'crouchedSpeed', default: 3 },
+    { type: 'CharacterSettings', field: 'crouchKeepsBase', default: false },
+    { type: 'CharacterSettings', field: 'canSwim', default: true },
+    { type: 'CharacterSettings', field: 'swimSpeed', default: 3 },
+    { type: 'CharacterSettings', field: 'flySpeed', default: 6 },
+    { type: 'CharacterSettings', field: 'flying', default: false },
+    { type: 'CharacterSettings', field: 'buoyancy', default: 1 },
+    { type: 'CharacterSettings', field: 'fluidFriction', default: 0.3 },
+    { type: 'CharacterSettings', field: 'maxAcceleration', default: 20.48 },
+    { type: 'CharacterSettings', field: 'swimBraking', default: 0 },
+    { type: 'CharacterSettings', field: 'flyBraking', default: 0 },
+    { type: 'CharacterSettings', field: 'groundFriction', default: 8 },
+    { type: 'CharacterSettings', field: 'brakingDecelerationWalking', default: 20.48 },
+    { type: 'CharacterSettings', field: 'brakingDecelerationFalling', default: 0 },
+    { type: 'CharacterSettings', field: 'fallingLateralFriction', default: 0 },
+    { type: 'CharacterSettings', field: 'brakingFrictionFactor', default: 2 },
+    { type: 'CharacterSettings', field: 'brakingSubStepTime', default: 0.030303030303030304 },
+    { type: 'CharacterSettings', field: 'airControlBoostMultiplier', default: 2 },
+    { type: 'CharacterSettings', field: 'airControlBoostVelocityThreshold', default: 0.25 },
+    { type: 'CharacterSettings', field: 'terminalVelocity', default: 40 },
+    { type: 'CharacterSettings', field: 'maxSimulationTimeStep', default: 0.05 },
+    { type: 'CharacterSettings', field: 'maxSimulationIterations', default: 8 },
+    { type: 'CharacterSettings', field: 'maxJumpApexAttemptsPerSimulation', default: 2 },
+    { type: 'CharacterSettings', field: 'minAnalogWalkSpeed', default: 0 },
+    { type: 'CharacterSettings', field: 'jumpMaxCount', default: 1 },
+    { type: 'CharacterSettings', field: 'jumpMaxHoldTime', default: 0 },
+    { type: 'CharacterSettings', field: 'applyGravityWhileJumping', default: true },
+    { type: 'CharacterSettings', field: 'dontFallBelowJumpZVelocityDuringJump', default: true },
+    { type: 'HeadSettings', field: 'lookSpeed', default: null },
+    { type: 'HeadSettings', field: 'minPitch', default: -1.5707953267948966 },
+    { type: 'HeadSettings', field: 'maxPitch', default: 1.5707953267948966 },
+    { type: 'CharacterArmSettings', field: 'armLength', default: 0 },
+    { type: 'CharacterArmSettings', field: 'armOffset', default: [0, 0, 0] },
+    { type: 'CharacterArmSettings', field: 'armPitch', default: null },
+    { type: 'CharacterArmSettings', field: 'armCollision', default: true },
+    { type: 'CharacterArmSettings', field: 'armProbeRadius', default: 0.12 },
+    { type: 'CharacterArmSettings', field: 'armLagSpeed', default: 0 },
+    { type: 'CharacterArmSettings', field: 'armLagMaxDistance', default: 0 },
   ],
+  fields: {
+    Material: {
+      color: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'color',
+        description: 'The base colour, white by default; change it in place with `set`.',
+      },
+      emissive: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'color',
+        description: 'The colour the surface gives off by itself, black by default.',
+      },
+      emissiveIntensity: { type: 'number', description: 'How strongly the surface glows.' },
+      subsurfaceColor: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'color',
+        description:
+          'Diffuse transmission tint of thin double-sided matter; black, the default, disables it.',
+      },
+      metalness: { type: 'number', description: 'How much the surface is metal, 0 to 1.' },
+      roughness: {
+        type: 'number',
+        description: 'How rough the surface is, 0 (mirror) to 1 (matte).',
+      },
+      opacity: { type: 'number', description: 'How opaque the surface is, 0 to 1.' },
+      transparent: {
+        type: 'boolean',
+        description:
+          'Whether `opacity` lets what is behind show through; a sprite, a decal and a shadow material start with it on.',
+      },
+      side: {
+        type: 'string',
+        enum: ['front', 'back', 'double'],
+        description: "Which faces are drawn: `'front'`, `'back'` or `'double'`.",
+      },
+      blending: {
+        type: 'string',
+        enum: ['normal', 'additive', 'subtractive', 'multiply', 'alphaComposite', 'alphaHoldout'],
+        description: 'How the surface mixes with what is behind it.',
+      },
+      alphaTest: { type: 'number', description: 'Pixels less opaque than this are dropped.' },
+      vertexColors: {
+        type: 'boolean',
+        description: "Whether the geometry's per-vertex colours tint the surface.",
+      },
+      allowNegativeEmissive: {
+        type: 'boolean',
+        description:
+          "Whether the `emissive` output of the material's graph may be negative: held at zero unless it is.",
+      },
+      opacityMaskClipValue: {
+        type: 'number',
+        nullable: true,
+        description:
+          "The value the `opacityMask` output of the material's graph must reach for a pixel to be drawn: unset, the `alphaTest` where above 0, else 0.3333.",
+      },
+      ditherOpacityMask: {
+        type: 'boolean',
+        description:
+          "Whether the `opacityMask` output of the material's graph cuts by a dither of the output instead of a hard threshold.",
+      },
+      transparentShadow: {
+        type: 'boolean',
+        description:
+          'Whether a see-through (`transparent`, normal blending) surface casts a shadow as dark as it is opaque: opacity 0.5 casts half a shadow, grey.',
+      },
+      translucentShadowDensityScale: {
+        type: 'number',
+        minimum: 0,
+        nullable: true,
+        description:
+          'The scale on the opacity of the shadow the surface casts when its object casts a volumetric translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity says, below 1 lighter; 0.5 by default; none (`undefined`) is drawn at the default.',
+      },
+      translucentShadowStartOffset: {
+        type: 'number',
+        minimum: 0,
+        nullable: true,
+        description:
+          'Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres; 100 by default; none (`undefined`) is drawn at the default.',
+      },
+      translucentSelfShadowDensityScale: {
+        type: 'number',
+        minimum: 0,
+        nullable: true,
+        description:
+          "The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucency volume; 2 by default; none (`undefined`) is drawn at the default.",
+      },
+      translucentSelfShadowSecondDensityScale: {
+        type: 'number',
+        minimum: 0,
+        nullable: true,
+        description:
+          'The scale of the second gradient laid in the shadowed part of its self shadow; 10 by default; none (`undefined`) is drawn at the default.',
+      },
+      translucentSelfShadowSecondOpacity: {
+        type: 'number',
+        minimum: 0,
+        nullable: true,
+        description:
+          'The weight of that second gradient, 0 to 1; 0 by default; none (`undefined`) is drawn at the default.',
+      },
+      translucentBackscatteringExponent: {
+        type: 'number',
+        minimum: 0,
+        nullable: true,
+        description:
+          'The exponent of the lobe a subsurface surface scatters the sun back by, tighter and brighter as it grows; 30 by default; none (`undefined`) is drawn at the default.',
+      },
+      translucentMultipleScatteringExtinction: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          'The extinction, per channel, the density its self shadow crosses is divided by; (1, 0.833, 0.588) by default.',
+      },
+      twoSidedPasses: {
+        type: 'boolean',
+        description:
+          'Whether a double-sided see-through surface is drawn in two passes, its back faces then its front faces.',
+      },
+      normalCurvatureToRoughness: {
+        type: 'boolean',
+        description:
+          'Whether the roughness is raised to at least the one the change of the vertex normal across the pixel gives it.',
+      },
+      maxWorldPositionOffset: {
+        type: 'number',
+        description:
+          "The greatest distance in metres along each axis the `worldPositionOffset` output may move a vertex, which also grows the bounds of the surface's clusters; 0 holds nothing and grows nothing.",
+      },
+      alwaysEvaluateWorldPositionOffset: {
+        type: 'boolean',
+        description:
+          "Whether the `worldPositionOffset` output is evaluated whatever the object's switch (`Object3D.evaluateWorldPositionOffset`) and its distance (`worldPositionOffsetDisableDistance`) say.",
+      },
+      displacementMagnitude: {
+        type: 'number',
+        description:
+          "How far, in metres, the height of the surface — its graph's `displacement` output, or its `displacementMap` — moves it along its normal where it is 1 above where it is `displacementCenter`: the displaced height is `(height - displacementCenter) * displacementMagnitude`.",
+      },
+      displacementCenter: {
+        type: 'number',
+        description:
+          'The height (`displacement` output or `displacementMap`) that leaves the surface where it is, from 0 to 1.',
+      },
+      displacementFadeStart: {
+        type: 'number',
+        nullable: true,
+        description:
+          'Where the displacement of the surface fades out with distance, as the on-screen size in pixels of its largest displacement: whole above `displacementFadeStart`, gone below `displacementFadeEnd` (which is the smaller). Both unset, it never fades.',
+      },
+      displacementFadeEnd: {
+        type: 'number',
+        nullable: true,
+        description: 'See `displacementFadeStart`; unset, the displacement never fades.',
+      },
+      sky: {
+        type: 'boolean',
+        description:
+          "Whether the surface is a sky, the dome a picture or a video is shown on: drawn after the opaque surfaces and before the atmosphere, the fog and the clouds, which lie over it, as its base colour and its map whatever its kind (no light reaches it, and it casts no shadow), and shown by the sky light's real-time capture.",
+      },
+      cloudFog: {
+        type: 'boolean',
+        description:
+          'Whether a see-through surface receives the clouds in front of it as part of its fog: a rough approximation that can help where it lies behind a cloud. It needs the fog (`fog`).',
+      },
+      computeFogPerPixel: {
+        type: 'boolean',
+        description:
+          "Whether the fog of a see-through surface is worked out for each pixel instead of each vertex and interpolated: the exact fog, at the cost of a fog computed in every pixel of the surface. A surface of a large triangle, or one close enough to the fog's start to show its steps, wants it.",
+      },
+      contactShadows: {
+        type: 'boolean',
+        description:
+          "Whether the lights cast contact shadows on a see-through surface lit with `translucencyLighting: 'forward'` or a transmissive one: a short ray from each pixel toward each light through the opaque scene's depth (never a water's), a ray a light in every pixel.",
+      },
+      translucencyLighting: {
+        type: 'string',
+        enum: ['forward', 'volume', 'volumetric', 'volumetricNonDirectional'],
+        description:
+          "How the lights light a see-through surface: `'volumetricNonDirectional'` (the default), read from the translucency lighting volume (`translucencyVolume`, a field of the light around the camera) as a medium with no direction; `'volumetric'`, as a medium; `'volume'`, as a surface; `'forward'`, each light evaluated for the pixel. A material imported from a scene file is given `'volume'`, or `'forward'` where it transmits.",
+      },
+      translucencyPass: {
+        type: 'string',
+        enum: ['beforeDepthOfField', 'afterDepthOfField', 'afterMotionBlur'],
+        description:
+          "The pass of the image a see-through surface is drawn in: `'afterDepthOfField'` (the default), apart from the scene and laid over the image once the depth of field has read it, so that no blur reaches it; `'beforeDepthOfField'`, into the scene, blurred with it; `'afterMotionBlur'`, laid over the image after the temporal anti-aliasing and the motion blur, so neither smears it.",
+      },
+      translucentLocalLightShadow: {
+        type: 'boolean',
+        description:
+          'Whether the shadow of a point, spot or rectangle light reaches a see-through surface even where the project switch `shadowTranslucentLocalLights` is off. It is read as `translucentLocalLightShadowQuality` says.',
+      },
+      translucentLocalLightShadowQuality: {
+        type: 'number',
+        description:
+          "How a see-through surface reads the shadow of the local lights that reach it, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the light's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Needs `translucentLocalLightShadow`, or the project switch `shadowTranslucentLocalLights`, for the lights to be shadowed at all.",
+      },
+      translucentDirectionalLightShadowQuality: {
+        type: 'number',
+        nullable: true,
+        description:
+          "How a see-through surface reads the sun's shadow, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the sun's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Left unset, a transmissive surface takes the trace, a blended one the sample.",
+      },
+      physics: {
+        type: 'string',
+        enum: ['wood', 'metal', 'rubber', 'ice', 'stone', 'glass'],
+        nullable: true,
+        description:
+          'Physics matter preset of the bodies wearing it; unset, the default matter: 1000 kg/m³, friction 0.7, restitution 0.3.',
+      },
+      density: {
+        type: 'number',
+        nullable: true,
+        description: "kg/m³, for a body's mass; unset, the preset's, else 1000.",
+      },
+      friction: {
+        type: 'number',
+        nullable: true,
+        description: "Physics friction; unset, the preset's, else 0.7.",
+      },
+      restitution: {
+        type: 'number',
+        nullable: true,
+        description: "Physics restitution; unset, the preset's, else 0.3.",
+      },
+      domain: {
+        type: 'string',
+        enum: ['surface', 'volume', 'lightFunction', 'postProcess', 'deferredDecal'],
+        readOnly: true,
+        description:
+          "The domain the material is authored in: a volume material (`material.volume`) is voxelised into the fog's volume where its mesh stands and draws no surface, a decal material (`material.deferredDecal`) is projected from its mesh's box onto the surfaces it holds. A volume, light function, post-process or decal material is of its own; every other kind of `'surface'`.",
+      },
+      albedo: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'color',
+        nullable: true,
+        description:
+          "A volume material's albedo: the share of the light each channel scatters (`material.volume`).",
+      },
+      extinction: {
+        type: 'number',
+        nullable: true,
+        description:
+          "A volume material's extinction: the fraction of light a metre of it takes away.",
+      },
+      emissiveOnly: {
+        type: 'boolean',
+        nullable: true,
+        description: 'A volume material that gives only its emissive light, no scattering.',
+      },
+      blendableLocation: {
+        type: 'string',
+        enum: [
+          'sceneColorBeforeDof',
+          'sceneColorAfterDof',
+          'translucencyAfterDof',
+          'ssrInput',
+          'sceneColorBeforeBloom',
+          'replacingTonemapper',
+          'sceneColorAfterTonemapping',
+        ],
+        nullable: true,
+        description:
+          "A post-process material's place in the image (`material.postProcess`): ahead of or after the depth of field, on the translucency after it, on the reflections' input, before the bloom, in the place of the tone mapper, or after it.",
+      },
+      blendablePriority: {
+        type: 'number',
+        nullable: true,
+        description:
+          'The order of the post-process materials that share a location: the lower runs first, equal ones in the order they were added.',
+      },
+      blendableOutputAlpha: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          "Whether a post-process material writes its `opacity` output as the pixel's alpha (and blends by it), the pixel's alpha kept otherwise.",
+      },
+      isBlendable: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Whether the parameters of a post-process material are blended by the weights when it is added twice; off, each add is a node of its own, drawn as it is.',
+      },
+      disablePreExposureScale: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Whether a post-process material reads its image inputs and writes its colour as they are, without the exposure the image is held at.',
+      },
+      enableStencilTest: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Whether a post-process material draws only the pixels whose custom stencil passes `stencilCompare` against `stencilRefValue` (it needs `customDepth` 3).',
+      },
+      stencilCompare: {
+        type: 'string',
+        enum: [
+          'less',
+          'lessEqual',
+          'greater',
+          'greaterEqual',
+          'equal',
+          'notEqual',
+          'never',
+          'always',
+        ],
+        nullable: true,
+        description:
+          'The comparison of the stencil test: the pixel stays where `stencilRefValue` compared so to its custom stencil holds.',
+      },
+      stencilRefValue: {
+        type: 'number',
+        nullable: true,
+        description: 'The value the custom stencil is compared to, 0 to 255.',
+      },
+      shininess: {
+        type: 'number',
+        nullable: true,
+        description: 'How small and bright the shiny spot is.',
+      },
+      shadingModel: {
+        type: 'string',
+        enum: [
+          'unlit',
+          'defaultLit',
+          'subsurface',
+          'preintegratedSkin',
+          'clearCoat',
+          'subsurfaceProfile',
+          'twoSidedFoliage',
+          'hair',
+          'cloth',
+          'eye',
+          'singleLayerWater',
+          'thinTranslucent',
+          'toon',
+          'fromMaterialExpression',
+        ],
+        nullable: true,
+        description:
+          "The shading model of the surface: `defaultLit` (the default), `unlit`, `subsurface`, `preintegratedSkin`, `clearCoat`, `subsurfaceProfile`, `twoSidedFoliage`, `hair`, `cloth`, `eye`, `singleLayerWater`, `thinTranslucent`, `toon` (`material.meshToon`'s, no graph), or `fromMaterialExpression`, where the `shadingModel` output of the material's graph decides each pixel's. Without a graph, `preintegratedSkin` (lit by `subsurfaceColor` and `subsurfaceOpacity`), `subsurfaceProfile` (`subsurfaceProfile`, `subsurfaceOpacity`) and `eye` (`irisMask`) light their pixels as the model; `clearCoat` and `cloth` are the `clearcoat` and `sheen` parameters, `subsurface` and `twoSidedFoliage` the `subsurfaceColor` of a double-sided surface. A graph that wires the `shadingModel` output decides for its material as `fromMaterialExpression` does.",
+      },
+      subsurfaceOpacity: {
+        type: 'number',
+        nullable: true,
+        description:
+          "How opaque the subsurface of a `preintegratedSkin` or `subsurfaceProfile` surface is, 0 to 1 (the profile's scattering needs it above 0.1).",
+      },
+      irisMask: {
+        type: 'number',
+        nullable: true,
+        description: 'The share of an `eye` surface that is iris, 0 (sclera) to 1.',
+      },
+      irisDistance: {
+        type: 'number',
+        nullable: true,
+        description:
+          "How far the iris is from the sclera of an `eye` surface, 0 to 1: the caustic's concavity (the reference's iris distance pin).",
+      },
+      transmission: {
+        type: 'number',
+        nullable: true,
+        description: 'How much light passes through, like glass: 0 to 1.',
+      },
+      ior: {
+        type: 'number',
+        nullable: true,
+        description: 'How much light bends going in: 1.5 for glass, 1.33 for water.',
+      },
+      thickness: {
+        type: 'number',
+        nullable: true,
+        description:
+          "How thick a see-through surface is, in the mesh's own units: a scaled placement scales it.",
+      },
+      anisotropy: {
+        type: 'number',
+        nullable: true,
+        description:
+          "How far a physical surface's highlight stretches along its tangent (an anisotropic GGX lobe), 0 to 1, times the blue channel of `anisotropyMap`.",
+      },
+      anisotropyRotation: {
+        type: 'number',
+        nullable: true,
+        description:
+          'The direction of the anisotropy, in radians from the tangent toward the bitangent; the red and green of `anisotropyMap` turn it further.',
+      },
+      clearcoat: { type: 'number', nullable: true, description: 'A clear varnish on top: 0 to 1.' },
+      clearcoatRoughness: {
+        type: 'number',
+        nullable: true,
+        description: 'How rough the varnish is.',
+      },
+      sheen: {
+        type: 'number',
+        nullable: true,
+        description:
+          'Switches the cloth shading model on above 0, like velvet or woven fabric: the specular lobe turns toward a soft fuzz (`sheenColor`) by the cloth amount (`sheenRoughness`), and the fuzz joins the diffuse colour of the indirect light. A clear coat or a transmission takes the surface first and leaves no cloth; the cloth model has no anisotropy.',
+      },
+      sheenColor: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'color',
+        nullable: true,
+        description: "The colour of the cloth's fuzz, black by default.",
+      },
+      sheenRoughness: {
+        type: 'number',
+        nullable: true,
+        description:
+          'The cloth amount, 0 (the standard specular lobe) to 1 (the fuzz lobe alone): the cloth model needs it above 0 to show.',
+      },
+      specularIntensity: {
+        type: 'number',
+        nullable: true,
+        description:
+          "The specular input of the surface's dielectric, 0 to 1: its reflectance at normal incidence is 0.08 of it, so 0.5 (the value of a surface that declares none) gives the usual 4%, 1 gives 8% and 0 no highlight. A glTF material's `KHR_materials_specular` factor is written as it is declared. Metal ignores it.",
+      },
+      iridescence: {
+        type: 'number',
+        nullable: true,
+        description:
+          'Declared rainbow colours that change with the angle, like a soap bubble, kept for a glTF export; not drawn, the engine has no thin-film model. A world that draws a surface holding it above 0 says so once, by name (`material-not-drawn`), as for `specularColor`, `dispersion`, `bumpMap`, `alphaMap`, and the iridescence, specular colour, transmission and thickness maps.',
+      },
+      aoMapIntensity: {
+        type: 'number',
+        nullable: true,
+        description:
+          'How strongly the occlusion map (`aoMap`, its red channel) darkens the indirect light, 0 to 1. Read by the lit kinds.',
+      },
+      wireframe: {
+        type: 'boolean',
+        nullable: true,
+        description: 'Draws only the edges of the triangles.',
+      },
+      flatShading: {
+        type: 'boolean',
+        nullable: true,
+        description: 'Gives each triangle one flat shade, showing its facets.',
+      },
+      size: {
+        type: 'number',
+        nullable: true,
+        description: 'Size of a dot, for the points material.',
+      },
+      sizeAttenuation: {
+        type: 'boolean',
+        nullable: true,
+        description: 'Whether dots and sprites get smaller with distance.',
+      },
+      rotation: {
+        type: 'number',
+        nullable: true,
+        description:
+          "How far a sprite's picture is turned in the image, in radians, counter-clockwise.",
+      },
+      linewidth: {
+        type: 'number',
+        nullable: true,
+        description: 'Width of a line in CSS pixels, the same at every distance.',
+      },
+      dashSize: {
+        type: 'number',
+        nullable: true,
+        description: 'Length of a dash, in world units along the line.',
+      },
+      gapSize: {
+        type: 'number',
+        nullable: true,
+        description: 'Length of the gap between two dashes, in world units along the line.',
+      },
+      scale: {
+        type: 'number',
+        nullable: true,
+        description:
+          'How much the distance along a dashed line is stretched: 2 draws dashes and gaps half as long.',
+      },
+    },
+    Light: {
+      castShadow: {
+        type: 'boolean',
+        description: 'Whether the light casts shadows: on unless set `false`.',
+      },
+      color: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'color',
+        description:
+          "The light's colour, white by default; change it in place with `set`, or announce channels written straight with `needsUpdate = true`.",
+      },
+      groundColor: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'color',
+        description: "A hemisphere light's colour from below, black by default.",
+      },
+      intensity: {
+        type: 'number',
+        description:
+          'How strong the light is, a write reaching the world at once: lux for a directional light, a number in `intensityUnits` for a point, spot or rectangle light. Absent from the parameters, 10 lux for a directional light, 5000 unitless for a lamp, the light of 8 candelas written in its unit (`defaultIntensityOf`: an EV of 3, 8 candelas over its area in nits), 1 for the others.',
+      },
+      intensityUnits: {
+        type: 'string',
+        enum: ['unitless', 'candelas', 'lumens', 'nits', 'ev'],
+        description:
+          "The unit a point, spot or rectangle light's `intensity` is written in (`LIGHT_UNITS`): `'unitless'` by default; any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once and keeps the number: the light's strength changes with it.",
+      },
+      distance: {
+        type: 'number',
+        description: 'How far a point or spot light reaches; 0, the default, means no limit.',
+      },
+      innerConeAngle: {
+        type: 'number',
+        description:
+          "Half the opening of a spot light's inner cone, in radians, where the light is whole; 0 by default, the light fades across the whole cone. Held a milliradian short of the outer cone.",
+      },
+      outerConeAngle: {
+        type: 'number',
+        description:
+          "Half the opening of a spot light's outer cone, in radians, where the light fades to nothing; 44° by default.",
+      },
+      width: {
+        type: 'number',
+        description: 'Width of a rectangle light, in metres; 0.64 by default.',
+      },
+      height: {
+        type: 'number',
+        description: 'Height of a rectangle light, in metres; 0.64 by default.',
+      },
+      radius: {
+        type: 'number',
+        description:
+          "Radius of the emitting sphere, 0 by default, a point; `emitterRadius` in the engine's store.",
+      },
+      tubeLength: {
+        type: 'number',
+        description:
+          "Length of the tube along the light's local y, in metres, 0 by default, a sphere or a point; `emitterLength` in the store.",
+      },
+      softRadius: {
+        type: 'number',
+        description:
+          'Soft radius of the source, in metres, none by default; `emitterSoftRadius` in the store.',
+      },
+      radialExponent: {
+        type: 'number',
+        description:
+          "The exponent of a point or spot light's fall-off where `inverseSquared` is off; 8.",
+      },
+      diffuseShare: {
+        type: 'number',
+        description: 'The share of its diffuse light the light gives, from 0 to 1; 1.',
+      },
+      specularShare: {
+        type: 'number',
+        description: 'The share of its specular light the light gives, from 0 to 1; 1.',
+      },
+      inverseExposureBlend: {
+        type: 'number',
+        description:
+          "Point, spot and rect only: how much the light's strength is divided by the image's exposure, from 0 to 1; 0, the light keeps its strength whatever the exposure (`SceneLight.inverseExposureBlend`).",
+      },
+      maxDrawDistance: {
+        type: 'number',
+        description:
+          'Point, spot and rect only: the distance from a perspective view, in metres, past which the light is left out of the image, its lighting and its shadow (`SceneLight.maxDrawDistance`); 0, the default, no limit.',
+      },
+      inverseSquared: {
+        type: 'boolean',
+        description:
+          'Whether a point or spot light falls off as the inverse square of the distance, windowed by its `distance`; `true` by default. A write reaches the world at once.',
+      },
+      angularRadius: {
+        type: 'number',
+        description:
+          "Angular radius of a directional light's disk, in radians: its soft shadow's size; 0 gives hard shadows. A sun defaults to the solar disk, 0.5357° across (`LIGHT_SETTINGS.sunAngularRadius`), every other kind to 0.",
+      },
+      softAngle: {
+        type: 'number',
+        description:
+          "Directional only: the soft angle of the source's disk, in degrees from 0 up to 180 (`SceneLight.softAngle`); 0 by default.",
+      },
+      hairDeepShadowLayerDistribution: {
+        type: 'number',
+        description:
+          "How the four layers of the light's hair deep shadow are spread, from 0 (evenly) to 1 (near the front) (`SceneLight.hairDeepShadowLayerDistribution`); 0.5 by default.",
+      },
+      fogScattering: {
+        type: 'number',
+        description:
+          'How much of the light the volumetric fog and the clouds scatter: 0 leaves it out of both; 1.',
+      },
+      shadowResolutionScale: {
+        type: 'number',
+        description:
+          "The factor on the resolution a point, spot or rectangle light's shadow is given (`SceneLight.shadowResolutionScale`); 1 by default, 0 takes the shadow away.",
+      },
+      temperatureKelvin: {
+        type: 'number',
+        description:
+          "The temperature, in kelvin, of the black body the light's colour follows when `useTemperature` is on (`SceneLight.temperatureKelvin`); 6500, white, by default.",
+      },
+      forwardShadingPriority: {
+        type: 'number',
+        description:
+          "Directional only: the light's priority for the one directional light the forward readers take — the translucent surfaces' cloud shade, the volumetric fog (`SceneLight.forwardShadingPriority`): a whole number of at least 0, the highest chosen, equals going to the brightest; 0 by default. A write reaches the world at once; any other value is refused (`INVALID_SCENE_LIGHT`).",
+      },
+      useTemperature: {
+        type: 'boolean',
+        description:
+          "Whether the light's colour is multiplied by the colour of a black body at `temperatureKelvin`; off by default. A write reaches the world at once.",
+      },
+      shadowsAir: {
+        type: 'boolean',
+        description:
+          "Directional only: whether the light's shadow also shades the air, the haze and the sky's march reading it along their rays (`SceneLight.shadowsAir`); off by default.",
+      },
+      transmittancePerPixel: {
+        type: 'boolean',
+        description:
+          "Directional only: whether the air's transmittance toward the light is read for each surface point (`SceneLight.transmittancePerPixel`); off by default.",
+      },
+      transmission: {
+        type: 'boolean',
+        description:
+          'Whether the light shines through the subsurface-profile surfaces it shadows (`SceneLight.transmission`); off by default, and acting on a movable light that casts a shadow alone.',
+      },
+      castHairDeepShadow: {
+        type: 'boolean',
+        description:
+          'Whether the light draws a deep shadow of the hair strands it reaches (`SceneLight.castHairDeepShadow`); off by default.',
+      },
+      shadowBias: {
+        type: 'number',
+        description:
+          "The factor on the constant depth bias of the light's classic shadow (`shadowVirtualEnable` off), from 0 to 4 (`SceneLight.shadowBias`): more pushes the shadow off its casters, against a surface shadowing itself; the virtual shadow maps place their own. A write reaches the world at once.",
+      },
+      shadowSlopeBias: {
+        type: 'number',
+        description:
+          "The factor on the slope depth bias of the light's classic shadow, from 0 to 4 (`SceneLight.shadowSlopeBias`): the bias a surface grazing the light takes.",
+      },
+      shadowSharpen: {
+        type: 'number',
+        description:
+          "How much the filter of the light's classic shadow is sharpened, from 0 to 1 (`SceneLight.shadowSharpen`): its penumbra is narrowed around its middle, eight times at 1; 0 leaves it as filtered.",
+      },
+      barnDoorAngle: {
+        type: 'number',
+        description:
+          "Rect only: the angle, in degrees from 0 to 90, its four barn doors open away from the face's normal (`SceneLight.barnDoorAngle`): the doors shade the face from the points they stand between it and, 0 narrowing the beam the most; from 88 up they lie flat and shade nothing.",
+      },
+      barnDoorLength: {
+        type: 'number',
+        description:
+          'Rect only: the length of each barn door, in metres, at least 0 (`SceneLight.barnDoorLength`); 0 shades nothing.',
+      },
+      maxDistanceFadeRange: {
+        type: 'number',
+        description:
+          'Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before it over which the light and its shadow fade out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance.',
+      },
+      iesProfile: {
+        type: 'string',
+        nullable: true,
+        description:
+          "Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile read's own (`LightProfile.id`). A read profile's id written to any lamp makes it wear that profile, which the lamp then holds as Unreal's light holds its texture; `null` for none.",
+      },
+      useIesBrightness: {
+        type: 'boolean',
+        description:
+          "Beside an `iesProfile`: whether the light's intensity is its profile's brightness (`iesBrightness`) times `iesBrightnessScale`, in its unit, in place of `intensity` (`SceneLight.useIesBrightness`).",
+      },
+      iesBrightnessScale: {
+        type: 'number',
+        description:
+          "Beside an `iesProfile` and `useIesBrightness`: the factor on the profile's brightness, at least 0.",
+      },
+      iesBrightness: {
+        type: 'number',
+        description:
+          "Beside an `iesProfile` id: the profile's brightness, its greatest candela, as its cache's lights carry it; 0 for none, the light then keeps its `intensity`. A profile read carries its own (`LightProfile.brightness`).",
+      },
+      mobility: {
+        type: 'string',
+        enum: ['static', 'stationary', 'movable'],
+        description:
+          "How the light is meant to move and be lit: `'static'` (baked, it casts no dynamic shadow), `'stationary'` (it does not move; its colour and intensity may change) or `'movable'` (fully dynamic); `'stationary'` by default, every kind's. Any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once.",
+      },
+      atmosphereSun: {
+        type: 'boolean',
+        description:
+          "Whether a directional light may be the sun of the sky module's atmosphere (`scene.sky`): of the lights that may, the brightest is; `true` by default. A write reaches the world at once.",
+      },
+      castTranslucentShadows: {
+        type: 'boolean',
+        description:
+          "Whether translucent objects that cast a volumetric translucent shadow (`Object3D.castVolumetricTranslucentShadow`) cast it into this light's classic shadow maps (`shadowVirtualEnable` off, `translucentObjectShadows` on); `true` by default. A write reaches the world at once.",
+      },
+      atmosphereSunIndex: {
+        type: 'number',
+        description:
+          "Which of the atmosphere's two lights this directional light may be, 0 or 1 (a sun and a moon, or two suns): of the lights that may be one, the brightest is held for each index; 0 by default. Any other value is refused (`INVALID_SCENE_LIGHT`). A write reaches the world at once.",
+      },
+      sunDiskTint: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'color',
+        description:
+          "Directional only: the colour the sun's disk in the sky is multiplied by, linear; white by default. Change it in place with `set`.",
+      },
+      shadowsFog: {
+        type: 'boolean',
+        description:
+          "Whether the light's shadow also shadows the volumetric fog; a directional light's does by default, the other kinds' do not.",
+      },
+      lightFunctionFadeDistance: {
+        type: 'number',
+        description:
+          'The distance in metres from the eye past which the light function has faded over a fifth of it to `lightFunctionDisabledBrightness`; 1000.',
+      },
+      lightFunctionDisabledBrightness: {
+        type: 'number',
+        description: 'The brightness of the light where its light function is faded out; 0.5.',
+      },
+      lightFunctionConeAngle: {
+        type: 'number',
+        description:
+          "A rectangle's light function cone, its half-angle in degrees, at most 89; 0, the default, lays it flat on the face's plane.",
+      },
+      shaftOcclusion: {
+        type: 'boolean',
+        description:
+          "Directional only: whether the light darkens the fog's inscattering where the scene hides it; off by default. A write reaches the world at once.",
+      },
+      shaftOcclusionDarkness: {
+        type: 'number',
+        description: 'Directional only: what an occlusion of 0 maps to, 1 darkening nothing; 0.05.',
+      },
+      shaftOcclusionDepthRange: {
+        type: 'number',
+        description:
+          'Directional only: everything closer to the eye than this distance, in metres, occludes the shafts; 1000.',
+      },
+      shaftBloom: {
+        type: 'boolean',
+        description: 'Whether the light adds a bloom around itself; off by default.',
+      },
+      shaftBloomScale: {
+        type: 'number',
+        description: 'The factor on the colour the bloom adds; 0.2.',
+      },
+      shaftBloomThreshold: {
+        type: 'number',
+        description: 'The brightness the image must pass, after exposure, to bloom; 0.',
+      },
+      shaftBloomMaxBrightness: {
+        type: 'number',
+        description: 'A brightness above it, after exposure, is brought down to it; 100.',
+      },
+      shaftBloomTint: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'color',
+        description:
+          "The factor on the bloom's colour, linear; white. Change it in place with `set`.",
+      },
+      shadowsClouds: {
+        type: 'boolean',
+        description:
+          "Whether the cloud march reads the light's opaque shadow map; off by default. A write reaches the world at once.",
+      },
+      castCloudShadows: {
+        type: 'boolean',
+        description: 'Whether the light has a cloud shadow map; off by default.',
+      },
+      cloudShadowStrength: {
+        type: 'number',
+        description: "The weight of the map's extinction and optical depth, from 0; 1.",
+      },
+      cloudShadowOnAtmosphereStrength: {
+        type: 'number',
+        description: "How much of the clouds' shade the air takes, from 0; 1.",
+      },
+      cloudShadowOnSurfaceStrength: {
+        type: 'number',
+        description: "How much of the clouds' shade the surfaces take, from 0; 1.",
+      },
+      cloudShadowDepthBiasKm: {
+        type: 'number',
+        description: 'Added to the depth where the cloud begins, in kilometres; 0.',
+      },
+      cloudShadowExtentKm: {
+        type: 'number',
+        description: 'The radius round the camera the map covers, in kilometres, from 1; 150.',
+      },
+      cloudShadowResolutionScale: {
+        type: 'number',
+        description: "The factor on the map's 512 texels a side, from 0.25; 1.",
+      },
+      cloudShadowRaySamplesScale: {
+        type: 'number',
+        description: 'The factor on the 16 samples a ray of the map takes, from 0.25; 1.',
+      },
+      cloudScatteredLuminanceScale: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        format: 'linear-rgb',
+        description:
+          "The factor on the light inside the clouds, linear per channel and from 0: a scale, not a colour picked (`format: 'linear-rgb'`); 1 on each channel by default. Change it in place with `set`.",
+      },
+      shadowDistance: {
+        type: 'number',
+        description:
+          "Directional only: how far from the eye, in metres, its shadow maps are asked to reach, scaled by the view's `shadowDistanceScale`: a classic shadow (`shadowVirtualEnable` off) draws its cascades that far. The edge of its near levels lies a little farther (427.0 at the defaults), where the distance-field cascade begins. A write reaches the world at once, and makes the light's shadows again.",
+      },
+      shadowCascades: {
+        type: 'number',
+        description:
+          "Directional only: the near levels its shadows are cut into, at most the view's `shadowNearLevels`, a classic shadow's cascades at most `shadowCsmMaxCascades`.",
+      },
+      shadowCascadeExponent: {
+        type: 'number',
+        description:
+          'Directional only: how many times the span of the one before each near level takes, from 1.',
+      },
+      shadowCascadeTransition: {
+        type: 'number',
+        description:
+          "Directional only: the share of its span a near level overlaps into the next, a classic cascade's fade into the next, 0 to 1.",
+      },
+      distanceFieldShadows: {
+        type: 'boolean',
+        description:
+          'Directional only: whether the cascade of the distance fields follows its near levels, where the scene has distance fields.',
+      },
+      distanceFieldShadowDistance: {
+        type: 'number',
+        description:
+          "Directional only: where that cascade ends, in metres, scaled by the view's `distanceFieldDistanceScale`.",
+      },
+      distanceFieldShadowTraceDistance: {
+        type: 'number',
+        description:
+          'Directional only: how far, in metres, a ray of that cascade goes toward the light.',
+      },
+      distanceFieldShadowRayStartOffsetDepthScale: {
+        type: 'number',
+        description:
+          "Directional only: the share of a pixel's depth a ray of that cascade starts off the surface by, over a fixed 2 cm.",
+      },
+      shadowDistanceFadeoutFraction: {
+        type: 'number',
+        description:
+          "Directional only: the share, 0 to 1, of the distance its classic shadow (`shadowVirtualEnable` off) reaches — its cascades', or its distance-field cascade's where it draws one — over the end of which that shadow fades out to the light unshadowed; 0 cuts it at its end.",
+      },
+      contactShadowLength: {
+        type: 'number',
+        description:
+          'See `LIGHT_CONTACT_SHADOW_RULES`: a write is checked by its rule and reaches the world at once; 0, the default, casts none.',
+      },
+      contactShadowLengthInWorldSpace: {
+        type: 'boolean',
+        description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+      },
+      contactShadowCastingIntensity: {
+        type: 'number',
+        description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+      },
+      contactShadowNonCastingIntensity: {
+        type: 'number',
+        description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+      },
+      indirectLightingIntensity: {
+        type: 'number',
+        description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+      },
+      castRayTracedShadow: {
+        type: 'string',
+        enum: ['disabled', 'useProjectSetting', 'enabled'],
+        description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+      },
+      rayTracedShadowSamplesPerPixel: {
+        type: 'number',
+        description: 'See `LIGHT_CONTACT_SHADOW_RULES`.',
+      },
+      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
+      castsShadowMaps: {
+        type: 'boolean',
+        description:
+          "Whether the node's surface is drawn into the lights' shadow maps: `true` by default, on every node. A mesh is one primitive of its model, one material: set `false`, that primitive leaves the shadow maps and, while another primitive of its model casts into them, nothing else — the distance fields, the global illumination, the contact shadows and the views still hold it. A model none of whose primitives casts into the maps (a model of one primitive set `false` is one) casts nothing at all, the distance fields' shadows included, as one mesh does. A node that casts none at all says `castShadow = false`, which gates first: `castsShadowMaps = true` never makes a node with `castShadow = false` cast. A thin opaque trim that costs shadow pages for a shadow nobody reads wants it off.",
+      },
+      farField: {
+        type: 'boolean',
+        description:
+          "Whether the node is a far-field object: one the primed depth pyramid draws (`hizPrime`, `hizPrimeFarFieldOnly`), a coarse, small draw of the flagged objects that the cut's main pass tests against when the view has no pyramid of the image before; `false` by default, on every node. It changes nothing of the image drawn. A compiled object takes the job's `farField` of its object settings.",
+      },
+      evaluateWorldPositionOffset: {
+        type: 'boolean',
+        description:
+          "Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default.",
+      },
+      worldPositionOffsetDisableDistance: {
+        type: 'number',
+        description:
+          "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+      },
+      worldPositionOffsetWritesVelocity: {
+        type: 'boolean',
+        description:
+          'Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default.',
+      },
+      shadowCacheInvalidation: {
+        type: 'string',
+        enum: ['auto', 'always', 'rigid', 'static'],
+        description:
+          'How its shadows are kept while its offset moves it: `auto`, `always`, `rigid` or `static`.',
+      },
+      firstPerson: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn as a first-person one (the hands and the weapon of a player): it casts no dynamic shadow of its own, and its pixels wear the first-person mark the shadows treat apart; `false` by default, and never with `firstPersonWorldSpaceRepresentation`.',
+      },
+      firstPersonWorldSpaceRepresentation: {
+        type: 'boolean',
+        description:
+          "Whether the object stands, in the world, for a first-person one (the body of the player): the owner's view does not see it, and it casts its shadow into the first-person clipmap of the suns (`shadowFirstPersonClipmap`), apart from the regular maps, and the view that owns it (the main camera's) does not draw it; `false` by default, and never with `firstPerson`.",
+      },
+      castHiddenShadow: {
+        type: 'boolean',
+        description:
+          'Whether the object goes on casting its shadows while it is hidden (`visible = false`, or under a hidden node): no view draws it, the shadow maps do; `false` by default, and read only for an object that casts shadows and is no `firstPersonWorldSpaceRepresentation`.',
+      },
+      holdout: {
+        type: 'boolean',
+        description:
+          "Whether the object is held out of the image's alpha: with the alpha holdout in effect (`primitiveAlphaHoldout`, `propagateAlpha`) its pixels draw black, lit by nothing, and punch a hole in it; `false` by default.",
+      },
+      castContactShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object stops the contact shadow rays the lights cast from the pixels around it (`contactShadows`, a light's `contactShadowLength`): `true` by default; `false` lets the rays through the object's pixels, which then cast no contact shadow, whatever its material.",
+      },
+      affectDistanceFieldLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+      },
+      castCapsuleDirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castVolumetricTranslucentShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object casts a volumetric translucent shadow, a shadow of its translucent surfaces' opacity into the classic shadow maps of the lights that let translucent surfaces cast (`translucentObjectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castCapsuleIndirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+      },
+      capsuleIndirectShadowMinVisibility: {
+        type: 'number',
+        description:
+          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+      },
+      ownerNoSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is hidden from the views that belong to its owner (a camera whose `owner` is this object or a node above it), still drawn for every other view; `false` by default.',
+      },
+      onlyOwnerSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
+      },
+      renderCustomDepth: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+      },
+      customDepthStencilValue: {
+        type: 'number',
+        description:
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+      },
+      visibleInReflections: {
+        type: 'boolean',
+        description:
+          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+      },
+      visibleInRayTracing: {
+        type: 'boolean',
+        description:
+          "Whether the rays traced through the scene's triangles meet the object (the mirror reflections' walk); `true` by default. `false` leaves it to the distance fields alone.",
+      },
+      affectIndirectLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+      },
+      editorHelper: {
+        type: 'boolean',
+        description:
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+      },
+      name: { type: 'string', description: 'A name to find the node by.' },
+    },
+    Camera: {
+      fov: {
+        type: 'number',
+        description: 'Field of view top to bottom, in degrees; a write of another redraws.',
+      },
+      near: { type: 'number', description: 'Nearest distance drawn.' },
+      far: {
+        type: 'number',
+        description:
+          'Farthest distance an orthographic camera draws; a perspective one draws to infinity (see `CameraParameters.far`).',
+      },
+      aspect: {
+        type: 'number',
+        description:
+          'Width over height of the picture: the shape a camera that keeps its own draws at (`constrainAspectRatio`).',
+      },
+      zoom: { type: 'number', description: 'Magnification of the view.' },
+      left: { type: 'number', description: 'Left edge of the orthographic box.' },
+      right: { type: 'number', description: 'Right edge of the orthographic box.' },
+      top: { type: 'number', description: 'Top edge of the orthographic box.' },
+      bottom: { type: 'number', description: 'Bottom edge of the orthographic box.' },
+      overscan: {
+        type: 'number',
+        description:
+          "How much wider than its field and its box the camera draws, from 0 to 1 (the reference's camera overscan): each half side of the picture grows by that share, a perspective's field as an orthographic box, so the view shows more around the same centre at the same size; its rays and its projection follow. A write of another redraws.",
+      },
+      type: {
+        type: 'string',
+        description:
+          "The kind of node, by its projection: `'PerspectiveCamera'` or `'OrthographicCamera'`.",
+      },
+      projection: {
+        type: 'string',
+        enum: ['perspective', 'orthographic'],
+        description:
+          "`'perspective'` makes far things small; `'orthographic'` keeps every size, its box the camera's `left`, `right`, `top` and `bottom` (the reference's camera Projection Mode). A write switches it on the camera as it stands: its `type`, its projection matrix and its rays, and from the next image the views drawn through it — their culling, shadows, guides and picking —, each view's temporal history broken once, as the reference cuts a view whose projection switched. Any other value is refused by name; a write of the one it holds costs nothing.",
+      },
+      fitAspect: {
+        type: 'boolean',
+        description:
+          "An orthographic box as high as declared and as wide as the picture's shape makes it.",
+      },
+      constrainAspectRatio: {
+        type: 'boolean',
+        description:
+          "Whether the picture keeps the camera's own shape, its `aspect`: drawn at that shape inside the canvas, or the view's rectangle, centred, the rest black bars (the reference's Constrain Aspect Ratio); a ray through a canvas point (`canvasRay`, `world.raycast`) and the transform control read the picture there. Off, the picture takes the shape it is drawn over. A write of the other value redraws.",
+      },
+      postProcessBlendWeight: {
+        type: 'number',
+        description:
+          "How much of its post-process settings the view takes (the reference's Post Process Blend Weight): a number is taken that share of the way from the world's to the camera's, the rest wholly once above 0; 0 or less takes none, 1 or more the camera's whole. A write of another weight redraws; of the one it holds, nothing.",
+      },
+      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
+      castShadow: {
+        type: 'boolean',
+        description:
+          'Whether the node casts shadows: a mesh and a light do unless set `false` (their own `castShadow`), a bare node or a group only when set `true`. A mesh set `false` still receives the shadows of others.',
+      },
+      castsShadowMaps: {
+        type: 'boolean',
+        description:
+          "Whether the node's surface is drawn into the lights' shadow maps: `true` by default, on every node. A mesh is one primitive of its model, one material: set `false`, that primitive leaves the shadow maps and, while another primitive of its model casts into them, nothing else — the distance fields, the global illumination, the contact shadows and the views still hold it. A model none of whose primitives casts into the maps (a model of one primitive set `false` is one) casts nothing at all, the distance fields' shadows included, as one mesh does. A node that casts none at all says `castShadow = false`, which gates first: `castsShadowMaps = true` never makes a node with `castShadow = false` cast. A thin opaque trim that costs shadow pages for a shadow nobody reads wants it off.",
+      },
+      farField: {
+        type: 'boolean',
+        description:
+          "Whether the node is a far-field object: one the primed depth pyramid draws (`hizPrime`, `hizPrimeFarFieldOnly`), a coarse, small draw of the flagged objects that the cut's main pass tests against when the view has no pyramid of the image before; `false` by default, on every node. It changes nothing of the image drawn. A compiled object takes the job's `farField` of its object settings.",
+      },
+      evaluateWorldPositionOffset: {
+        type: 'boolean',
+        description:
+          "Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default.",
+      },
+      worldPositionOffsetDisableDistance: {
+        type: 'number',
+        description:
+          "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+      },
+      worldPositionOffsetWritesVelocity: {
+        type: 'boolean',
+        description:
+          'Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default.',
+      },
+      shadowCacheInvalidation: {
+        type: 'string',
+        enum: ['auto', 'always', 'rigid', 'static'],
+        description:
+          'How its shadows are kept while its offset moves it: `auto`, `always`, `rigid` or `static`.',
+      },
+      mobility: {
+        type: 'string',
+        enum: ['static', 'stationary', 'movable'],
+        nullable: true,
+        description:
+          "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+      },
+      firstPerson: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn as a first-person one (the hands and the weapon of a player): it casts no dynamic shadow of its own, and its pixels wear the first-person mark the shadows treat apart; `false` by default, and never with `firstPersonWorldSpaceRepresentation`.',
+      },
+      firstPersonWorldSpaceRepresentation: {
+        type: 'boolean',
+        description:
+          "Whether the object stands, in the world, for a first-person one (the body of the player): the owner's view does not see it, and it casts its shadow into the first-person clipmap of the suns (`shadowFirstPersonClipmap`), apart from the regular maps, and the view that owns it (the main camera's) does not draw it; `false` by default, and never with `firstPerson`.",
+      },
+      castHiddenShadow: {
+        type: 'boolean',
+        description:
+          'Whether the object goes on casting its shadows while it is hidden (`visible = false`, or under a hidden node): no view draws it, the shadow maps do; `false` by default, and read only for an object that casts shadows and is no `firstPersonWorldSpaceRepresentation`.',
+      },
+      holdout: {
+        type: 'boolean',
+        description:
+          "Whether the object is held out of the image's alpha: with the alpha holdout in effect (`primitiveAlphaHoldout`, `propagateAlpha`) its pixels draw black, lit by nothing, and punch a hole in it; `false` by default.",
+      },
+      castContactShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object stops the contact shadow rays the lights cast from the pixels around it (`contactShadows`, a light's `contactShadowLength`): `true` by default; `false` lets the rays through the object's pixels, which then cast no contact shadow, whatever its material.",
+      },
+      affectDistanceFieldLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+      },
+      castCapsuleDirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castVolumetricTranslucentShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object casts a volumetric translucent shadow, a shadow of its translucent surfaces' opacity into the classic shadow maps of the lights that let translucent surfaces cast (`translucentObjectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castCapsuleIndirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+      },
+      capsuleIndirectShadowMinVisibility: {
+        type: 'number',
+        description:
+          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+      },
+      ownerNoSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is hidden from the views that belong to its owner (a camera whose `owner` is this object or a node above it), still drawn for every other view; `false` by default.',
+      },
+      onlyOwnerSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
+      },
+      renderCustomDepth: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+      },
+      customDepthStencilValue: {
+        type: 'number',
+        description:
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+      },
+      visibleInReflections: {
+        type: 'boolean',
+        description:
+          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+      },
+      visibleInRayTracing: {
+        type: 'boolean',
+        description:
+          "Whether the rays traced through the scene's triangles meet the object (the mirror reflections' walk); `true` by default. `false` leaves it to the distance fields alone.",
+      },
+      affectIndirectLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+      },
+      maxDrawDistance: {
+        type: 'number',
+        description:
+          "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+      },
+      editorHelper: {
+        type: 'boolean',
+        description:
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+      },
+      name: { type: 'string', description: 'A name to find the node by.' },
+    },
+    Mesh: {
+      castShadow: {
+        type: 'boolean',
+        description:
+          'Whether the mesh casts shadows: on unless set `false`; set `false`, it still receives the shadows of others.',
+      },
+      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
+      castsShadowMaps: {
+        type: 'boolean',
+        description:
+          "Whether the node's surface is drawn into the lights' shadow maps: `true` by default, on every node. A mesh is one primitive of its model, one material: set `false`, that primitive leaves the shadow maps and, while another primitive of its model casts into them, nothing else — the distance fields, the global illumination, the contact shadows and the views still hold it. A model none of whose primitives casts into the maps (a model of one primitive set `false` is one) casts nothing at all, the distance fields' shadows included, as one mesh does. A node that casts none at all says `castShadow = false`, which gates first: `castsShadowMaps = true` never makes a node with `castShadow = false` cast. A thin opaque trim that costs shadow pages for a shadow nobody reads wants it off.",
+      },
+      farField: {
+        type: 'boolean',
+        description:
+          "Whether the node is a far-field object: one the primed depth pyramid draws (`hizPrime`, `hizPrimeFarFieldOnly`), a coarse, small draw of the flagged objects that the cut's main pass tests against when the view has no pyramid of the image before; `false` by default, on every node. It changes nothing of the image drawn. A compiled object takes the job's `farField` of its object settings.",
+      },
+      evaluateWorldPositionOffset: {
+        type: 'boolean',
+        description:
+          "Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default.",
+      },
+      worldPositionOffsetDisableDistance: {
+        type: 'number',
+        description:
+          "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+      },
+      worldPositionOffsetWritesVelocity: {
+        type: 'boolean',
+        description:
+          'Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default.',
+      },
+      shadowCacheInvalidation: {
+        type: 'string',
+        enum: ['auto', 'always', 'rigid', 'static'],
+        description:
+          'How its shadows are kept while its offset moves it: `auto`, `always`, `rigid` or `static`.',
+      },
+      mobility: {
+        type: 'string',
+        enum: ['static', 'stationary', 'movable'],
+        nullable: true,
+        description:
+          "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+      },
+      firstPerson: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn as a first-person one (the hands and the weapon of a player): it casts no dynamic shadow of its own, and its pixels wear the first-person mark the shadows treat apart; `false` by default, and never with `firstPersonWorldSpaceRepresentation`.',
+      },
+      firstPersonWorldSpaceRepresentation: {
+        type: 'boolean',
+        description:
+          "Whether the object stands, in the world, for a first-person one (the body of the player): the owner's view does not see it, and it casts its shadow into the first-person clipmap of the suns (`shadowFirstPersonClipmap`), apart from the regular maps, and the view that owns it (the main camera's) does not draw it; `false` by default, and never with `firstPerson`.",
+      },
+      castHiddenShadow: {
+        type: 'boolean',
+        description:
+          'Whether the object goes on casting its shadows while it is hidden (`visible = false`, or under a hidden node): no view draws it, the shadow maps do; `false` by default, and read only for an object that casts shadows and is no `firstPersonWorldSpaceRepresentation`.',
+      },
+      holdout: {
+        type: 'boolean',
+        description:
+          "Whether the object is held out of the image's alpha: with the alpha holdout in effect (`primitiveAlphaHoldout`, `propagateAlpha`) its pixels draw black, lit by nothing, and punch a hole in it; `false` by default.",
+      },
+      castContactShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object stops the contact shadow rays the lights cast from the pixels around it (`contactShadows`, a light's `contactShadowLength`): `true` by default; `false` lets the rays through the object's pixels, which then cast no contact shadow, whatever its material.",
+      },
+      affectDistanceFieldLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+      },
+      castCapsuleDirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castVolumetricTranslucentShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object casts a volumetric translucent shadow, a shadow of its translucent surfaces' opacity into the classic shadow maps of the lights that let translucent surfaces cast (`translucentObjectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castCapsuleIndirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+      },
+      capsuleIndirectShadowMinVisibility: {
+        type: 'number',
+        description:
+          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+      },
+      ownerNoSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is hidden from the views that belong to its owner (a camera whose `owner` is this object or a node above it), still drawn for every other view; `false` by default.',
+      },
+      onlyOwnerSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
+      },
+      renderCustomDepth: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+      },
+      customDepthStencilValue: {
+        type: 'number',
+        description:
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+      },
+      visibleInReflections: {
+        type: 'boolean',
+        description:
+          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+      },
+      visibleInRayTracing: {
+        type: 'boolean',
+        description:
+          "Whether the rays traced through the scene's triangles meet the object (the mirror reflections' walk); `true` by default. `false` leaves it to the distance fields alone.",
+      },
+      affectIndirectLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+      },
+      maxDrawDistance: {
+        type: 'number',
+        description:
+          "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+      },
+      editorHelper: {
+        type: 'boolean',
+        description:
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+      },
+      name: { type: 'string', description: 'A name to find the node by.' },
+    },
+    SplineMesh: {
+      type: { type: 'string', description: "The kind of node, `'SplineMesh'`." },
+      forwardAxis: {
+        type: 'string',
+        enum: ['x', 'y', 'z'],
+        description: "The source's axis laid along the curve, Unreal's `ForwardAxis`.",
+      },
+      upAxis: {
+        type: 'string',
+        enum: ['x', 'y', 'z'],
+        description:
+          "The source's axis kept up, towards the spline's own `+y` turned by the roll; the third is its side, centred on the curve.",
+      },
+      tile: {
+        type: 'boolean',
+        description:
+          "Copies of the source laid end to end along each segment, as many as its length holds — 20 at most, Unreal's landscape spline's —, each stretched a little to fit; `false`, one copy stretched over each segment, as Unreal's spline mesh component lays it.",
+      },
+      scaleHeight: {
+        type: 'boolean',
+        description:
+          "Whether a point's width scales the source's height with its width and length; `false` keeps its height, Unreal's `No Z Scaling`.",
+      },
+      collision: {
+        type: 'boolean',
+        description:
+          'Whether each segment is a static body of its own triangles, made again with them when an edit bakes it; `false`, the spline is drawn and met by rays alone.',
+      },
+      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
+      castShadow: {
+        type: 'boolean',
+        description:
+          'Whether the node casts shadows: a mesh and a light do unless set `false` (their own `castShadow`), a bare node or a group only when set `true`. A mesh set `false` still receives the shadows of others.',
+      },
+      castsShadowMaps: {
+        type: 'boolean',
+        description:
+          "Whether the node's surface is drawn into the lights' shadow maps: `true` by default, on every node. A mesh is one primitive of its model, one material: set `false`, that primitive leaves the shadow maps and, while another primitive of its model casts into them, nothing else — the distance fields, the global illumination, the contact shadows and the views still hold it. A model none of whose primitives casts into the maps (a model of one primitive set `false` is one) casts nothing at all, the distance fields' shadows included, as one mesh does. A node that casts none at all says `castShadow = false`, which gates first: `castsShadowMaps = true` never makes a node with `castShadow = false` cast. A thin opaque trim that costs shadow pages for a shadow nobody reads wants it off.",
+      },
+      farField: {
+        type: 'boolean',
+        description:
+          "Whether the node is a far-field object: one the primed depth pyramid draws (`hizPrime`, `hizPrimeFarFieldOnly`), a coarse, small draw of the flagged objects that the cut's main pass tests against when the view has no pyramid of the image before; `false` by default, on every node. It changes nothing of the image drawn. A compiled object takes the job's `farField` of its object settings.",
+      },
+      evaluateWorldPositionOffset: {
+        type: 'boolean',
+        description:
+          "Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default.",
+      },
+      worldPositionOffsetDisableDistance: {
+        type: 'number',
+        description:
+          "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+      },
+      worldPositionOffsetWritesVelocity: {
+        type: 'boolean',
+        description:
+          'Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default.',
+      },
+      shadowCacheInvalidation: {
+        type: 'string',
+        enum: ['auto', 'always', 'rigid', 'static'],
+        description:
+          'How its shadows are kept while its offset moves it: `auto`, `always`, `rigid` or `static`.',
+      },
+      mobility: {
+        type: 'string',
+        enum: ['static', 'stationary', 'movable'],
+        nullable: true,
+        description:
+          "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+      },
+      firstPerson: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn as a first-person one (the hands and the weapon of a player): it casts no dynamic shadow of its own, and its pixels wear the first-person mark the shadows treat apart; `false` by default, and never with `firstPersonWorldSpaceRepresentation`.',
+      },
+      firstPersonWorldSpaceRepresentation: {
+        type: 'boolean',
+        description:
+          "Whether the object stands, in the world, for a first-person one (the body of the player): the owner's view does not see it, and it casts its shadow into the first-person clipmap of the suns (`shadowFirstPersonClipmap`), apart from the regular maps, and the view that owns it (the main camera's) does not draw it; `false` by default, and never with `firstPerson`.",
+      },
+      castHiddenShadow: {
+        type: 'boolean',
+        description:
+          'Whether the object goes on casting its shadows while it is hidden (`visible = false`, or under a hidden node): no view draws it, the shadow maps do; `false` by default, and read only for an object that casts shadows and is no `firstPersonWorldSpaceRepresentation`.',
+      },
+      holdout: {
+        type: 'boolean',
+        description:
+          "Whether the object is held out of the image's alpha: with the alpha holdout in effect (`primitiveAlphaHoldout`, `propagateAlpha`) its pixels draw black, lit by nothing, and punch a hole in it; `false` by default.",
+      },
+      castContactShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object stops the contact shadow rays the lights cast from the pixels around it (`contactShadows`, a light's `contactShadowLength`): `true` by default; `false` lets the rays through the object's pixels, which then cast no contact shadow, whatever its material.",
+      },
+      affectDistanceFieldLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+      },
+      castCapsuleDirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castVolumetricTranslucentShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object casts a volumetric translucent shadow, a shadow of its translucent surfaces' opacity into the classic shadow maps of the lights that let translucent surfaces cast (`translucentObjectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castCapsuleIndirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+      },
+      capsuleIndirectShadowMinVisibility: {
+        type: 'number',
+        description:
+          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+      },
+      ownerNoSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is hidden from the views that belong to its owner (a camera whose `owner` is this object or a node above it), still drawn for every other view; `false` by default.',
+      },
+      onlyOwnerSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
+      },
+      renderCustomDepth: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+      },
+      customDepthStencilValue: {
+        type: 'number',
+        description:
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+      },
+      visibleInReflections: {
+        type: 'boolean',
+        description:
+          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+      },
+      visibleInRayTracing: {
+        type: 'boolean',
+        description:
+          "Whether the rays traced through the scene's triangles meet the object (the mirror reflections' walk); `true` by default. `false` leaves it to the distance fields alone.",
+      },
+      affectIndirectLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+      },
+      maxDrawDistance: {
+        type: 'number',
+        description:
+          "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+      },
+      editorHelper: {
+        type: 'boolean',
+        description:
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+      },
+      name: { type: 'string', description: 'A name to find the node by.' },
+    },
+    PhysicsBodyOptions: {
+      type: {
+        type: 'string',
+        enum: ['static', 'dynamic', 'kinematic'],
+        nullable: true,
+        description: 'How the body moves.',
+      },
+      mass: {
+        type: 'number',
+        nullable: true,
+        description: "Mass in kilograms; unset, the material's density times the shape's volume.",
+      },
+      gravityScale: {
+        type: 'number',
+        nullable: true,
+        description: "Multiplies the world's gravity for this body; 0 floats.",
+      },
+      sensor: {
+        type: 'boolean',
+        nullable: true,
+        description: 'Reports contacts without colliding: a trigger volume.',
+      },
+      ccd: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Continuous collision, for fast small bodies that would pass through thin walls.',
+      },
+      decorative: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Debris: meets the static world only, and is simulated only in range and in view. Capped by `budget.physics.decorative`.',
+      },
+      friction: {
+        type: 'number',
+        nullable: true,
+        description:
+          "Overrides the material's friction, 0 and up; unset, the material's, else 0.7.",
+      },
+      restitution: {
+        type: 'number',
+        nullable: true,
+        description:
+          "Overrides the material's restitution (bounciness), 0 to 1; unset, the material's, else 0.3.",
+      },
+      maxAngularVelocity: {
+        type: 'number',
+        nullable: true,
+        description:
+          "Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the body is made. 20π by default, ten turns a second (Unreal's 3,600°/s).",
+      },
+      centerOfMassOffset: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        nullable: true,
+        description:
+          "A dynamic body's centre of mass moved off its shape's by this offset, `[x, y, z]` metres in the object's own frame before its scale (as the shape's sizes): a boat's ballast, a car's low engine. The body turns about it, its inertia taken there by the parallel-axis theorem (Unreal's `COMNudge`). Set when the body is made.",
+      },
+      inertiaScale: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        nullable: true,
+        description:
+          "A dynamic body's inertia as if its shape were stretched by `[x, y, z]` along the object's axes at the same mass (Unreal's `InertiaTensorScale`): above 1 the body is harder to turn about the other two axes, below 1 easier; each above 0. Set when the body is made.",
+      },
+      startAwake: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Whether a dynamic body is simulated from the start; `false` makes it asleep, still in the air until a body touches it, a push or a spin reaches it or `wake()` is called. Set when the body is first made: made again for a new scale, mass or parent, it is awake.',
+      },
+    },
+    WorldPhysicsOptions: {
+      simulationRange: {
+        type: 'number',
+        nullable: true,
+        description:
+          'Metres around the camera within which bodies are simulated (`world.physics.simulationRange`); `null` follows `camera.far`.',
+      },
+      step: {
+        type: 'number',
+        nullable: true,
+        description:
+          "Seconds of one fixed step: the simulation's clock, whatever the display's rate. Read once, when the physics starts. 1/60 by default (`PHYSICS_STEP`).",
+      },
+      restitutionThreshold: {
+        type: 'number',
+        nullable: true,
+        description:
+          'The acceleration below which a contact does not bounce, m/s²: a landing slower than it times the step rebounds not at all. Read once, when the physics starts. 10 by default (`DEFAULT_RESTITUTION_THRESHOLD`).',
+      },
+    },
+    Sound: {
+      type: { type: 'string', description: "The kind of node, `'Sound'`." },
+      autoplay: {
+        type: 'boolean',
+        description:
+          "Whether it starts as soon as it enters a world, as an `AudioComponent`'s auto activation.",
+      },
+      loop: {
+        type: 'boolean',
+        description: 'Whether it plays again from its start once at its end.',
+      },
+      volume: {
+        type: 'number',
+        description: "Its level's multiplier, a finite number of 0 or more.",
+      },
+      pitch: {
+        type: 'number',
+        description:
+          "Its speed's and pitch's multiplier, a finite number of 0 or more, heard between 0.125 and 4.",
+      },
+      paused: {
+        type: 'boolean',
+        description:
+          'Whether it is held where it stands in its buffer, to go on from there once set back.',
+      },
+      ui: {
+        type: 'boolean',
+        description:
+          "Whether it plays through the world's pause and at the world's pace whatever its `timeScale` (`world.listener`): a menu's click.",
+      },
+      priority: {
+        type: 'number',
+        description:
+          "How much it matters when more sounds play than the world's voices: the quietest of the lowest priority are the ones held silent (`world.listener.maxVoices`), 0 to 100.",
+      },
+      doppler: {
+        type: 'number',
+        description:
+          "How strongly its pitch follows its speed and the listener's along the line between them (the Doppler effect), 0 or more: 0 not at all, 1 as the air does.",
+      },
+      soundClass: {
+        type: 'string',
+        description:
+          "The class its level and pitch are mixed by (`world.listener.mixClass`), '' none of its own.",
+      },
+      occlusionInterval: {
+        type: 'number',
+        description:
+          'Seconds between two checks of what blocks its line to the listener, while its attenuation asks for occlusion, 0 or more.',
+      },
+      playing: {
+        type: 'boolean',
+        readOnly: true,
+        description:
+          'Whether it plays now, or will once its world can: a start asked counts. Read only; `false` until it enters a world (`autoplay`) or is played.',
+      },
+      time: {
+        type: 'number',
+        readOnly: true,
+        description:
+          "Seconds into its buffer now, a loop's wrapped; where it would start while none plays it. Read only.",
+      },
+      clock: {
+        type: 'number',
+        readOnly: true,
+        description:
+          "The sound clock of the world it stands in now, in seconds (`world.listener.time`): what a sequencer's track measures its drift on, at the clock's pace whatever its pitch; 0 out of every world. Read only.",
+      },
+      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
+      castShadow: {
+        type: 'boolean',
+        description:
+          'Whether the node casts shadows: a mesh and a light do unless set `false` (their own `castShadow`), a bare node or a group only when set `true`. A mesh set `false` still receives the shadows of others.',
+      },
+      castsShadowMaps: {
+        type: 'boolean',
+        description:
+          "Whether the node's surface is drawn into the lights' shadow maps: `true` by default, on every node. A mesh is one primitive of its model, one material: set `false`, that primitive leaves the shadow maps and, while another primitive of its model casts into them, nothing else — the distance fields, the global illumination, the contact shadows and the views still hold it. A model none of whose primitives casts into the maps (a model of one primitive set `false` is one) casts nothing at all, the distance fields' shadows included, as one mesh does. A node that casts none at all says `castShadow = false`, which gates first: `castsShadowMaps = true` never makes a node with `castShadow = false` cast. A thin opaque trim that costs shadow pages for a shadow nobody reads wants it off.",
+      },
+      farField: {
+        type: 'boolean',
+        description:
+          "Whether the node is a far-field object: one the primed depth pyramid draws (`hizPrime`, `hizPrimeFarFieldOnly`), a coarse, small draw of the flagged objects that the cut's main pass tests against when the view has no pyramid of the image before; `false` by default, on every node. It changes nothing of the image drawn. A compiled object takes the job's `farField` of its object settings.",
+      },
+      evaluateWorldPositionOffset: {
+        type: 'boolean',
+        description:
+          "Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default.",
+      },
+      worldPositionOffsetDisableDistance: {
+        type: 'number',
+        description:
+          "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+      },
+      worldPositionOffsetWritesVelocity: {
+        type: 'boolean',
+        description:
+          'Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default.',
+      },
+      shadowCacheInvalidation: {
+        type: 'string',
+        enum: ['auto', 'always', 'rigid', 'static'],
+        description:
+          'How its shadows are kept while its offset moves it: `auto`, `always`, `rigid` or `static`.',
+      },
+      mobility: {
+        type: 'string',
+        enum: ['static', 'stationary', 'movable'],
+        nullable: true,
+        description:
+          "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+      },
+      firstPerson: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn as a first-person one (the hands and the weapon of a player): it casts no dynamic shadow of its own, and its pixels wear the first-person mark the shadows treat apart; `false` by default, and never with `firstPersonWorldSpaceRepresentation`.',
+      },
+      firstPersonWorldSpaceRepresentation: {
+        type: 'boolean',
+        description:
+          "Whether the object stands, in the world, for a first-person one (the body of the player): the owner's view does not see it, and it casts its shadow into the first-person clipmap of the suns (`shadowFirstPersonClipmap`), apart from the regular maps, and the view that owns it (the main camera's) does not draw it; `false` by default, and never with `firstPerson`.",
+      },
+      castHiddenShadow: {
+        type: 'boolean',
+        description:
+          'Whether the object goes on casting its shadows while it is hidden (`visible = false`, or under a hidden node): no view draws it, the shadow maps do; `false` by default, and read only for an object that casts shadows and is no `firstPersonWorldSpaceRepresentation`.',
+      },
+      holdout: {
+        type: 'boolean',
+        description:
+          "Whether the object is held out of the image's alpha: with the alpha holdout in effect (`primitiveAlphaHoldout`, `propagateAlpha`) its pixels draw black, lit by nothing, and punch a hole in it; `false` by default.",
+      },
+      castContactShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object stops the contact shadow rays the lights cast from the pixels around it (`contactShadows`, a light's `contactShadowLength`): `true` by default; `false` lets the rays through the object's pixels, which then cast no contact shadow, whatever its material.",
+      },
+      affectDistanceFieldLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+      },
+      castCapsuleDirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castVolumetricTranslucentShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object casts a volumetric translucent shadow, a shadow of its translucent surfaces' opacity into the classic shadow maps of the lights that let translucent surfaces cast (`translucentObjectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castCapsuleIndirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+      },
+      capsuleIndirectShadowMinVisibility: {
+        type: 'number',
+        description:
+          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+      },
+      ownerNoSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is hidden from the views that belong to its owner (a camera whose `owner` is this object or a node above it), still drawn for every other view; `false` by default.',
+      },
+      onlyOwnerSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
+      },
+      renderCustomDepth: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+      },
+      customDepthStencilValue: {
+        type: 'number',
+        description:
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+      },
+      visibleInReflections: {
+        type: 'boolean',
+        description:
+          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+      },
+      visibleInRayTracing: {
+        type: 'boolean',
+        description:
+          "Whether the rays traced through the scene's triangles meet the object (the mirror reflections' walk); `true` by default. `false` leaves it to the distance fields alone.",
+      },
+      affectIndirectLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+      },
+      maxDrawDistance: {
+        type: 'number',
+        description:
+          "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+      },
+      editorHelper: {
+        type: 'boolean',
+        description:
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+      },
+      name: { type: 'string', description: 'A name to find the node by.' },
+    },
+    SoundAttenuation: {
+      attenuate: {
+        type: 'boolean',
+        nullable: true,
+        description: 'Whether the level falls with the distance, along `curve`.',
+      },
+      spatialize: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Whether the sound is heard from its side of the listener (a panner places it); `false` hears it in the middle, wherever it stands.',
+      },
+      shape: {
+        type: 'string',
+        enum: ['sphere', 'capsule', 'box', 'cone'],
+        nullable: true,
+        description: 'The volume heard at full level.',
+      },
+      radius: {
+        type: 'number',
+        nullable: true,
+        description: "Metres at full level: the sphere's radius, the capsule's, the cone's length.",
+      },
+      halfHeight: {
+        type: 'number',
+        nullable: true,
+        description:
+          "A capsule's metres from its centre to each end, along the node's up (`+y`); a capsule no taller than its radius is a sphere.",
+      },
+      extent: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        nullable: true,
+        description: "A box's half sizes in metres along the node's axes, at full level.",
+      },
+      coneAngle: {
+        type: 'number',
+        nullable: true,
+        description:
+          "A cone's degrees off the node's forward (`-z`, as a light aims) heard at full level.",
+      },
+      coneFalloffAngle: {
+        type: 'number',
+        nullable: true,
+        description: "A cone's degrees past `coneAngle` over which it fades out.",
+      },
+      coneOffset: {
+        type: 'number',
+        nullable: true,
+        description: 'Metres behind the node, along its forward, the cone starts from.',
+      },
+      coneSphereRadius: {
+        type: 'number',
+        nullable: true,
+        description:
+          "A cone's sphere of its own round its apex, heard whatever the angle: its radius in metres, 0 for none.",
+      },
+      coneSphereFalloff: {
+        type: 'number',
+        nullable: true,
+        description: "Metres over which the cone's sphere fades out.",
+      },
+      falloffDistance: {
+        type: 'number',
+        nullable: true,
+        description: 'Metres past the shape over which the level falls to silence (`curve`).',
+      },
+      curve: {
+        type: 'string',
+        enum: ['linear', 'logarithmic', 'inverse', 'logReverse', 'naturalSound', 'custom'],
+        nullable: true,
+        description: 'How the level falls over `falloffDistance`.',
+      },
+      dbAtMax: {
+        type: 'number',
+        nullable: true,
+        description: "The `naturalSound` curve's decibels at the end of the falloff, -60 to 0.",
+      },
+      falloffMode: {
+        type: 'string',
+        enum: ['continues', 'silent', 'hold'],
+        nullable: true,
+        description:
+          'What the `naturalSound` curve does past the falloff; a box is silent there whatever this says.',
+      },
+      airAbsorption: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          "Whether a low-pass filter closes with the distance (the air's absorption): inaudible until `lpfFrequencyAtMin` or `lpfFrequencyAtMax` is lowered.",
+      },
+      lpfDistanceMin: {
+        type: 'number',
+        nullable: true,
+        description: "Metres past the shape's first extent where the air's filter starts closing.",
+      },
+      lpfDistanceMax: {
+        type: 'number',
+        nullable: true,
+        description: "Metres past the shape's first extent where it reaches `lpfFrequencyAtMax`.",
+      },
+      lpfFrequencyAtMin: {
+        type: 'number',
+        nullable: true,
+        description: "The air's cutoff in hertz at `lpfDistanceMin`, 20 to 20000.",
+      },
+      lpfFrequencyAtMax: {
+        type: 'number',
+        nullable: true,
+        description: "The air's cutoff in hertz at `lpfDistanceMax`, 20 to 20000.",
+      },
+      logFrequencyScaling: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          "Whether the cutoff moves along the frequencies' log scale between the two distances, as the ear hears it, rather than in a straight line.",
+      },
+      occlusion: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Whether the sound is muffled and lowered while something blocks the line to the listener (`world.listener.trace`, asked every `sound.occlusionInterval` seconds): inaudible until `occlusionVolume` or `occlusionLowPass` is lowered.',
+      },
+      occlusionLowPass: {
+        type: 'number',
+        nullable: true,
+        description: 'The cutoff in hertz while occluded, 20 to 20000.',
+      },
+      occlusionVolume: {
+        type: 'number',
+        nullable: true,
+        description: "The level's multiplier while occluded, 0 to 1.",
+      },
+      occlusionInterpolation: {
+        type: 'number',
+        nullable: true,
+        description: 'Seconds the sound takes to go into or out of its occlusion.',
+      },
+      reverbSend: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Whether the sound is heard through the reverb of the audio volume the listener stands in.',
+      },
+      reverbWetLevelMin: {
+        type: 'number',
+        nullable: true,
+        description: "The reverb's share of the sound at `reverbDistanceMin` and nearer, 0 to 1.",
+      },
+      reverbWetLevelMax: {
+        type: 'number',
+        nullable: true,
+        description: "The reverb's share at `reverbDistanceMax` and farther, 0 to 1.",
+      },
+      reverbDistanceMin: {
+        type: 'number',
+        nullable: true,
+        description:
+          "Metres from the listener where the reverb's share starts growing; left out, `radius`.",
+      },
+      reverbDistanceMax: {
+        type: 'number',
+        nullable: true,
+        description:
+          'Metres from the listener where it reaches `reverbWetLevelMax`; left out, `radius` plus `falloffDistance`.',
+      },
+      focus: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          "Whether the sound is louder, nearer and of higher priority while the listener faces it: in focus within `focusAzimuth` degrees of the listener's forward, out of it past `nonFocusAzimuth`, between the two in part.",
+      },
+      focusAzimuth: {
+        type: 'number',
+        nullable: true,
+        description: "Degrees off the listener's forward within which the sound is in focus.",
+      },
+      nonFocusAzimuth: {
+        type: 'number',
+        nullable: true,
+        description: "Degrees off the listener's forward past which it is out of focus.",
+      },
+      focusDistanceScale: {
+        type: 'number',
+        nullable: true,
+        description: "The distance's multiplier in focus: under 1 heard as nearer.",
+      },
+      nonFocusDistanceScale: {
+        type: 'number',
+        nullable: true,
+        description: "The distance's multiplier out of focus.",
+      },
+      focusVolume: {
+        type: 'number',
+        nullable: true,
+        description: "The level's multiplier in focus.",
+      },
+      nonFocusVolume: {
+        type: 'number',
+        nullable: true,
+        description: "The level's multiplier out of focus.",
+      },
+      focusPriorityScale: {
+        type: 'number',
+        nullable: true,
+        description: "The priority's multiplier in focus (`sound.priority`).",
+      },
+      nonFocusPriorityScale: {
+        type: 'number',
+        nullable: true,
+        description: "The priority's multiplier out of focus.",
+      },
+    },
+    SoundConcurrency: {
+      maxCount: {
+        type: 'number',
+        nullable: true,
+        description: "How many of the group's sounds play at once.",
+      },
+      rule: {
+        type: 'string',
+        enum: [
+          'preventNew',
+          'stopOldest',
+          'stopFarthestThenPreventNew',
+          'stopFarthestThenOldest',
+          'stopLowestPriority',
+          'stopQuietest',
+          'stopLowestPriorityThenPreventNew',
+        ],
+        nullable: true,
+        description: 'Which sound gives way when a new one would pass `maxCount`.',
+      },
+      limitToOwner: {
+        type: 'boolean',
+        nullable: true,
+        description:
+          'Whether the count is kept per node the sounds hang on, rather than for the whole group.',
+      },
+      retriggerTime: {
+        type: 'number',
+        nullable: true,
+        description:
+          'Seconds after a start of the group during which another start of it is refused, 0 never.',
+      },
+    },
+    SoundReverb: {
+      apply: {
+        type: 'boolean',
+        nullable: true,
+        description: 'Whether the volume puts a reverb on the listener standing in it.',
+      },
+      volume: { type: 'number', nullable: true, description: "The reverb's level, 0 to 1." },
+      fadeTime: {
+        type: 'number',
+        nullable: true,
+        description:
+          "Seconds the reverb takes to come in or go out as the listener crosses the volume's edge.",
+      },
+      reflectionsDelay: {
+        type: 'number',
+        nullable: true,
+        description: 'Seconds between the direct sound and the first reflection, 0 to 0.3.',
+      },
+      reflectionsGain: {
+        type: 'number',
+        nullable: true,
+        description: "The early reflections' level, 0 to 3.16.",
+      },
+      gainHF: {
+        type: 'number',
+        nullable: true,
+        description: 'How much the reflections keep of the trebles, 0 to 1.',
+      },
+      lateDelay: {
+        type: 'number',
+        nullable: true,
+        description: 'Seconds between the first reflections and the late tail, 0 to 0.1.',
+      },
+      decayTime: {
+        type: 'number',
+        nullable: true,
+        description: 'Seconds the tail takes to fall by 60 decibels, 0.1 to 20.',
+      },
+      decayHFRatio: {
+        type: 'number',
+        nullable: true,
+        description: 'How long the trebles last against the bass, 0.1 to 2: under 1, a soft room.',
+      },
+      density: {
+        type: 'number',
+        nullable: true,
+        description: 'How thick the tail is, 0 to 1: lower is grainier.',
+      },
+      diffusion: {
+        type: 'number',
+        nullable: true,
+        description: 'How smooth the tail is, 0 to 1: lower is grainier.',
+      },
+      lateGain: { type: 'number', nullable: true, description: "The tail's level, 0 to 10." },
+      gain: { type: 'number', nullable: true, description: "The reverb's overall level, 0 to 1." },
+      airAbsorptionGainHF: {
+        type: 'number',
+        nullable: true,
+        description: 'How much of the trebles the air keeps through the tail, 0 to 1.',
+      },
+    },
+    SoundAmbientZone: {
+      exteriorVolume: {
+        type: 'number',
+        nullable: true,
+        description: 'Inside: the level of the sounds outside, 0 to 1.',
+      },
+      exteriorTime: { type: 'number', nullable: true, description: 'Seconds to reach it.' },
+      exteriorLPF: {
+        type: 'number',
+        nullable: true,
+        description: 'Inside: the cutoff in hertz on the sounds outside.',
+      },
+      exteriorLPFTime: { type: 'number', nullable: true, description: 'Seconds to reach it.' },
+      interiorVolume: {
+        type: 'number',
+        nullable: true,
+        description: 'Outside: the level of the sounds inside, 0 to 1.',
+      },
+      interiorTime: { type: 'number', nullable: true, description: 'Seconds to reach it.' },
+      interiorLPF: {
+        type: 'number',
+        nullable: true,
+        description: 'Outside: the cutoff in hertz on the sounds inside.',
+      },
+      interiorLPFTime: { type: 'number', nullable: true, description: 'Seconds to reach it.' },
+    },
+    AudioVolume: {
+      type: { type: 'string', description: "The kind of node, `'AudioVolume'`." },
+      priority: {
+        type: 'number',
+        description: 'Which volume holds a point where several overlap: the highest.',
+      },
+      enabled: {
+        type: 'boolean',
+        description: 'Whether it acts at all: off, the world hears as if it were not there.',
+      },
+      renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
+      visible: { type: 'boolean', description: 'Whether the node and its children are drawn.' },
+      castShadow: {
+        type: 'boolean',
+        description:
+          'Whether the node casts shadows: a mesh and a light do unless set `false` (their own `castShadow`), a bare node or a group only when set `true`. A mesh set `false` still receives the shadows of others.',
+      },
+      castsShadowMaps: {
+        type: 'boolean',
+        description:
+          "Whether the node's surface is drawn into the lights' shadow maps: `true` by default, on every node. A mesh is one primitive of its model, one material: set `false`, that primitive leaves the shadow maps and, while another primitive of its model casts into them, nothing else — the distance fields, the global illumination, the contact shadows and the views still hold it. A model none of whose primitives casts into the maps (a model of one primitive set `false` is one) casts nothing at all, the distance fields' shadows included, as one mesh does. A node that casts none at all says `castShadow = false`, which gates first: `castsShadowMaps = true` never makes a node with `castShadow = false` cast. A thin opaque trim that costs shadow pages for a shadow nobody reads wants it off.",
+      },
+      farField: {
+        type: 'boolean',
+        description:
+          "Whether the node is a far-field object: one the primed depth pyramid draws (`hizPrime`, `hizPrimeFarFieldOnly`), a coarse, small draw of the flagged objects that the cut's main pass tests against when the view has no pyramid of the image before; `false` by default, on every node. It changes nothing of the image drawn. A compiled object takes the job's `farField` of its object settings.",
+      },
+      evaluateWorldPositionOffset: {
+        type: 'boolean',
+        description:
+          "Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default.",
+      },
+      worldPositionOffsetDisableDistance: {
+        type: 'number',
+        description:
+          "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+      },
+      worldPositionOffsetWritesVelocity: {
+        type: 'boolean',
+        description:
+          'Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default.',
+      },
+      shadowCacheInvalidation: {
+        type: 'string',
+        enum: ['auto', 'always', 'rigid', 'static'],
+        description:
+          'How its shadows are kept while its offset moves it: `auto`, `always`, `rigid` or `static`.',
+      },
+      mobility: {
+        type: 'string',
+        enum: ['static', 'stationary', 'movable'],
+        nullable: true,
+        description:
+          "Whether the object is often moving: `movable` has its shadows cached in the dynamic layer from the frame it joins the scene, `static` and `stationary` in the static layer until it first moves; each goes back to the static layer once still for `shadowCacheFramesStaticThreshold` frames, and a node a page moves (an editor's drag) has no motion for the antialiasing from the frame after its last move. Its geometry rewritten on consecutive frames is drawn dynamic and cut static again once unchanged for half a second to a second, unless it declares `usage: 'dynamic'`. `undefined` (the default) is `movable` for an object a skin or a morph deforms, `static` for any other.",
+      },
+      firstPerson: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn as a first-person one (the hands and the weapon of a player): it casts no dynamic shadow of its own, and its pixels wear the first-person mark the shadows treat apart; `false` by default, and never with `firstPersonWorldSpaceRepresentation`.',
+      },
+      firstPersonWorldSpaceRepresentation: {
+        type: 'boolean',
+        description:
+          "Whether the object stands, in the world, for a first-person one (the body of the player): the owner's view does not see it, and it casts its shadow into the first-person clipmap of the suns (`shadowFirstPersonClipmap`), apart from the regular maps, and the view that owns it (the main camera's) does not draw it; `false` by default, and never with `firstPerson`.",
+      },
+      castHiddenShadow: {
+        type: 'boolean',
+        description:
+          'Whether the object goes on casting its shadows while it is hidden (`visible = false`, or under a hidden node): no view draws it, the shadow maps do; `false` by default, and read only for an object that casts shadows and is no `firstPersonWorldSpaceRepresentation`.',
+      },
+      holdout: {
+        type: 'boolean',
+        description:
+          "Whether the object is held out of the image's alpha: with the alpha holdout in effect (`primitiveAlphaHoldout`, `propagateAlpha`) its pixels draw black, lit by nothing, and punch a hole in it; `false` by default.",
+      },
+      castContactShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object stops the contact shadow rays the lights cast from the pixels around it (`contactShadows`, a light's `contactShadowLength`): `true` by default; `false` lets the rays through the object's pixels, which then cast no contact shadow, whatever its material.",
+      },
+      affectDistanceFieldLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object enters the scene of the distance fields (the global field, the distance-field shadows): `true` by default; `false` leaves it out of both, whatever its mesh holds. It also needs a dynamic shadow (`castShadow`) and a distance field of its mesh to be traced.',
+      },
+      castCapsuleDirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the scene from the lights (`capsuleDirectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castVolumetricTranslucentShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object casts a volumetric translucent shadow, a shadow of its translucent surfaces' opacity into the classic shadow maps of the lights that let translucent surfaces cast (`translucentObjectShadows`); `false` by default. Needs a dynamic shadow.",
+      },
+      castCapsuleIndirectShadow: {
+        type: 'boolean',
+        description:
+          "Whether the object's `shadowCapsules` cast a soft shadow on the sky and the indirect light (`capsuleIndirectShadows`); `false` by default.",
+      },
+      capsuleIndirectShadowMinVisibility: {
+        type: 'number',
+        description:
+          "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+      },
+      ownerNoSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is hidden from the views that belong to its owner (a camera whose `owner` is this object or a node above it), still drawn for every other view; `false` by default.',
+      },
+      onlyOwnerSee: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn for the views that belong to its owner alone, hidden from every other view, those of cameras that name no owner included; `false` by default.',
+      },
+      renderCustomDepth: {
+        type: 'boolean',
+        description:
+          'Whether the object is drawn into the custom depth of the view (`customDepth`), whatever stands in front of it, for an outline or a post-process material to read; `false` by default.',
+      },
+      customDepthStencilValue: {
+        type: 'number',
+        description:
+          "The value, from 0 to 255, the object's pixels write into the custom stencil (the `customDepth` mode that writes it, 3); 0 by default.",
+      },
+      visibleInReflections: {
+        type: 'boolean',
+        description:
+          "Whether the captures of the scene that lights it draw the object: the reflection captures and the sky light's captured scene; `true` by default. `false` leaves it out of them, the views still drawing it.",
+      },
+      visibleInRayTracing: {
+        type: 'boolean',
+        description:
+          "Whether the rays traced through the scene's triangles meet the object (the mirror reflections' walk); `true` by default. `false` leaves it to the distance fields alone.",
+      },
+      affectIndirectLighting: {
+        type: 'boolean',
+        description:
+          'Whether the object gives the indirect light: its cards in the surface cache, through which it bounces light and shows in what the rays read of the scene; `true` by default. `false` gives it none: a ray that meets it there reads it dark.',
+      },
+      maxDrawDistance: {
+        type: 'number',
+        description:
+          "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+      },
+      editorHelper: {
+        type: 'boolean',
+        description:
+          "Whether the node is an editor's helper — a lamp's or a camera's body, a marker the scene is worked with, never its content —, as Unreal's visualization components are: written `true`, it and its subtree cast no shadow and give no indirect light, and the captures of the scene that light it, the rays traced through it and the distance fields leave them out (`castShadow`, `affectIndirectLighting`, `visibleInReflections`, `visibleInRayTracing`, `affectDistanceFieldLighting`, each written `false`); written `false`, each back to its default. A light among them keeps its own shadows: its `castShadow` is the light's, never a body's, as Unreal's light keeps its own beside its visualization. Read, whether the node holds them all so. The views still draw it, and `world.raycast` meets it.",
+      },
+      name: { type: 'string', description: 'A name to find the node by.' },
+    },
+    WorldListener: {
+      volume: {
+        type: 'number',
+        description: 'The level of everything the world plays, 0 or more.',
+      },
+      paused: {
+        type: 'boolean',
+        description:
+          "Whether every sound of the world is held where it stands in its buffer, to go on from there once set back, the sounds marked `ui` excepted: a game's pause.",
+      },
+      timeScale: {
+        type: 'number',
+        description:
+          'The pace of every sound of the world but the `ui` ones, its pitch with it: 0.5 is a slow motion an octave down, 0 stands still like `paused`.',
+      },
+      maxVoices: {
+        type: 'number',
+        description:
+          'How many sounds the world plays at once: past it, the quietest of the lowest priority are held silent, their time running on, and come back where they would be once they rank again.',
+      },
+      occlusionTraces: {
+        type: 'number',
+        description:
+          'How many occlusion traces the world asks a frame at most, the sounds due taken in turn.',
+      },
+      hrtf: {
+        type: 'boolean',
+        description:
+          'Whether the sounds are placed round the head by its response (HRTF), finer and dearer, rather than by equal power.',
+      },
+    },
+    SoundClassMix: {
+      volume: {
+        type: 'number',
+        nullable: true,
+        description: "The level's multiplier of every sound of the class, 0 or more.",
+      },
+      pitch: {
+        type: 'number',
+        nullable: true,
+        description: "The pitch's and speed's multiplier of every sound of the class, 0.125 to 4.",
+      },
+      fadeTime: {
+        type: 'number',
+        nullable: true,
+        description: 'Seconds the level eases over to its new value.',
+      },
+    },
+    CharacterSettings: {
+      walkSpeed: {
+        type: 'number',
+        description: 'Character only: metres per second on foot; 6 by default.',
+      },
+      jumpSpeed: {
+        type: 'number',
+        description:
+          'Character only: upward speed a jump starts with, m/s; 4.2 by default (a 0.9 m apex on Earth).',
+      },
+      gravityScale: {
+        type: 'number',
+        description:
+          "Character only: the share of the world's gravity (`world.physics.gravity`) the body feels; 1 by default, 0 is weightless.",
+      },
+      airControl: {
+        type: 'number',
+        description:
+          "Character only: the share of the keys' push a body in the air has; 0.05 by default, 0 is ballistic.",
+      },
+      capsuleRadius: {
+        type: 'number',
+        description: 'Character only: radius of the body, metres; 0.34 by default.',
+      },
+      capsuleHeight: {
+        type: 'number',
+        description: 'Character only: height of the body, metres; 1.76 by default.',
+      },
+      eyeHeight: {
+        type: 'number',
+        description:
+          'Character only: height of the camera above the feet, metres; 1.52 by default.',
+      },
+      stepHeight: {
+        type: 'number',
+        description:
+          'Character only: highest ledge climbed without a jump, metres; 0.45 by default.',
+      },
+      maxSlope: {
+        type: 'number',
+        description:
+          'Character only: steepest floor stood on, radians from level; acos(0.71), 44.765°, by default.',
+      },
+      headBob: {
+        type: 'number',
+        description:
+          'Character only: metres the eye rises and falls each step at a jog; 0.035 by default, 0 keeps it level.',
+      },
+      landingDip: {
+        type: 'number',
+        description:
+          "Character only: seconds from touch-down to the lowest point of the eye's landing dip, as deep as the impact is fast; 0.06 by default, 0 turns it off.",
+      },
+      mass: {
+        type: 'number',
+        description:
+          'Character only, with physics: kilograms the body presses on what it stands on; 100 by default.',
+      },
+      pushStrength: {
+        type: 'number',
+        description:
+          "Character only, with physics: newtons the body pushes bodies with; 250 by default, an adult's sustained push.",
+      },
+      canCrouch: {
+        type: 'boolean',
+        description:
+          'Character only, with physics: whether the crouch key shrinks the body; false by default.',
+      },
+      crouchedHeight: {
+        type: 'number',
+        description:
+          "Character only: total height of the body crouched, metres; 0.8 by default (a half height of 0.4 m). It never goes under the body's width.",
+      },
+      crouchedSpeed: {
+        type: 'number',
+        description:
+          'Character only: metres per second on foot crouched; half the walk speed by default.',
+      },
+      crouchKeepsBase: {
+        type: 'boolean',
+        description:
+          "Character only: whether a crouch keeps the body's base where it was (else its centre, and the feet rise); false by default.",
+      },
+      canSwim: {
+        type: 'boolean',
+        description:
+          'Character only: whether water carries the body, which then swims; true by default.',
+      },
+      swimSpeed: {
+        type: 'number',
+        description: 'Character only: top speed swimming, metres per second; 3 by default.',
+      },
+      flySpeed: {
+        type: 'number',
+        description: 'Character only: top speed flying, metres per second; 6 by default.',
+      },
+      flying: {
+        type: 'boolean',
+        description:
+          'Character only: whether the body flies, free of gravity; false by default. Setting it false again lets the body fall.',
+      },
+      buoyancy: {
+        type: 'number',
+        description:
+          'Character only: the share of its weight the water lifts a fully submerged body by; 1 by default, a body that floats in place.',
+      },
+      fluidFriction: {
+        type: 'number',
+        description:
+          'Character only: the friction of the fluid a body swims or flies through, per second; 0.3 by default.',
+      },
+      maxAcceleration: {
+        type: 'number',
+        description:
+          'Character only: metres per second squared the body gathers speed by on a floor, in the air, swimming and flying; 20.48 by default.',
+      },
+      swimBraking: {
+        type: 'number',
+        description:
+          "Character only: metres per second squared the body brakes by swimming with no key held, on top of the water's friction; 0 by default.",
+      },
+      flyBraking: { type: 'number', description: 'Character only: the same flying; 0 by default.' },
+      groundFriction: {
+        type: 'number',
+        description:
+          'Character only: per second, how fast the velocity turns toward the wish on a floor, and how much of the speed braking takes with no key held; 8 by default.',
+      },
+      brakingDecelerationWalking: {
+        type: 'number',
+        description:
+          'Character only: metres per second squared a body on a floor brakes by with no key held, on top of the ground friction; 20.48 by default (the whole `maxAcceleration`).',
+      },
+      brakingDecelerationFalling: {
+        type: 'number',
+        description: 'Character only: the same in the air; 0 by default.',
+      },
+      fallingLateralFriction: {
+        type: 'number',
+        description:
+          "Character only: the friction turning and braking a body's sideways velocity in the air, per second; 0 by default, a body keeps its momentum.",
+      },
+      brakingFrictionFactor: {
+        type: 'number',
+        description: 'Character only: the factor on a friction while braking; 2 by default.',
+      },
+      brakingSubStepTime: {
+        type: 'number',
+        description:
+          'Character only: seconds braking is cut into at most, so a slow frame brakes as a quick one does; a thirty-third of a second by default, kept between 1/75 and 1/20.',
+      },
+      airControlBoostMultiplier: {
+        type: 'number',
+        description:
+          'Character only: the factor on `airControl` while the sideways speed is under `airControlBoostVelocityThreshold`, the control never over 1; 2 by default, 0 turns it off.',
+      },
+      airControlBoostVelocityThreshold: {
+        type: 'number',
+        description:
+          'Character only: metres per second of sideways speed under which `airControl` is boosted; 0.25 by default.',
+      },
+      terminalVelocity: {
+        type: 'number',
+        description: 'Character only: the fastest a body falls, metres per second; 40 by default.',
+      },
+      maxSimulationTimeStep: {
+        type: 'number',
+        description: 'Character only: seconds a step is cut into at most; 0.05 by default.',
+      },
+      maxSimulationIterations: {
+        type: 'number',
+        description: 'Character only: the sub-steps a tick is cut into at most; 8 by default.',
+      },
+      maxJumpApexAttemptsPerSimulation: {
+        type: 'number',
+        description:
+          'Character only: the times a tick is cut short to end exactly on the apex of a jump; 2 by default.',
+      },
+      minAnalogWalkSpeed: {
+        type: 'number',
+        description:
+          'Character only: the speed on foot the weakest key push reaches, metres per second; 0 by default.',
+      },
+      jumpMaxCount: {
+        type: 'number',
+        description:
+          'Character only: the jumps a body makes before it lands again; 1 by default, 2 allows a double jump.',
+      },
+      jumpMaxHoldTime: {
+        type: 'number',
+        description:
+          'Character only: seconds a jump keeps its speed while the key is held; 0 by default, a press is one jump.',
+      },
+      applyGravityWhileJumping: {
+        type: 'boolean',
+        description:
+          'Character only: whether gravity pulls while the key holds a jump; true by default.',
+      },
+      dontFallBelowJumpZVelocityDuringJump: {
+        type: 'boolean',
+        description:
+          'Character only: whether a held jump keeps the jump speed as the least vertical speed; true by default.',
+      },
+    },
+    HeadSettings: {
+      lookSpeed: {
+        type: 'number',
+        nullable: true,
+        description:
+          'Radians turned per pixel of pointer motion; `null` (the default) is half a turn per surface height (`trackLook`).',
+      },
+      minPitch: {
+        type: 'number',
+        description:
+          'Lowest the head looks, in radians below the horizon counted negative (0 is the horizon); by default just short of straight down. Raise it so a walker never looks into its own body.',
+      },
+      maxPitch: {
+        type: 'number',
+        description:
+          'Highest the head looks, in radians above the horizon; by default just short of the zenith.',
+      },
+    },
+    CharacterArmSettings: {
+      armLength: {
+        type: 'number',
+        description:
+          'Character only: metres the camera stands behind the eye, on an arm along the view; 0 (the default) is the eye itself, first person.',
+      },
+      armOffset: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          "Character only: the camera moved off the arm's end in the arm's frame, `[right, up, back]` metres (Unreal's `SocketOffset`): `[0.5, 0, 0]` looks over the right shoulder; none by default.",
+      },
+      armPitch: {
+        type: 'number',
+        nullable: true,
+        description:
+          "Character only: the arm's pitch, radians, negative looking down; `null` (the default) is the head's, a number holds it: `-Math.PI / 3` is a top view the head turns about the vertical.",
+      },
+      armCollision: {
+        type: 'boolean',
+        description:
+          'Character only, with physics: whether the arm shortens so that the camera stops short of what blocks the camera channel; true by default.',
+      },
+      armProbeRadius: {
+        type: 'number',
+        description:
+          "Character only: radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default (Unreal's `ProbeSize`).",
+      },
+      armLagSpeed: {
+        type: 'number',
+        description:
+          "Character only: how fast the arm's pivot catches up with the eye, per second; 0 (the default) follows at once, 10 is Unreal's camera lag.",
+      },
+      armLagMaxDistance: {
+        type: 'number',
+        description:
+          'Character only: farthest the pivot lags behind the eye, metres; 0 (the default) holds none.',
+      },
+    },
+  },
 }
+// jscpd:ignore-end

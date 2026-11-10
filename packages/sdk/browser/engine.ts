@@ -86,6 +86,8 @@ export type {
 } from '../../sdk-core/src/physics/options.ts'
 export { detectCapabilities } from '../../sdk-browser/src/api/capability/capabilities.ts'
 export type { GpuCapabilities } from '../../sdk-browser/src/api/capability/capabilities.ts'
+export { fields } from '../../sdk-browser/src/api/fieldsFamily.ts'
+export type { Fields } from '../../sdk-browser/src/api/fieldsFamily.ts'
 export type { FirstPersonCameraControls } from '../../sdk-browser/src/camera/controls/firstPersonControls.ts'
 export type { FlyCameraControls } from '../../sdk-browser/src/camera/controls/flyControls.ts'
 export { framingFromBounds } from '../../sdk-browser/src/camera/framing.ts'
@@ -147,6 +149,11 @@ export type { OverlapShape } from '../../sdk-browser/src/physics/raycast.ts'
 export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/controls/panZoomControls.ts'
 export type { ParticleHandle } from '../../sdk-browser/src/particles/emitterSet.ts'
 export type { PathRun } from '../../sdk-browser/src/camera/path.ts'
+export type {
+  PhysicsByName,
+  PhysicsFieldInput,
+  PhysicsFieldValue,
+} from '../../sdk-browser/src/physics/physicsByName.ts'
 export type { PhysicsStats } from '../../sdk-browser/src/physics/protocol.ts'
 export { texture } from '../../sdk-browser/src/materials/live/index.ts'
 export type { PixelImage } from '../../sdk-browser/src/materials/live/index.ts'

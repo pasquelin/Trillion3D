@@ -46,6 +46,17 @@ interface NotInCore {
  */
 const NOT_IN_CORE: readonly NotInCore[] = [
   { name: 'measurement', under: ['sdk-browser/src/measurement/'], held: [] },
+  // A page fetches the fields' reflection data and checks with its first field by name
+  // (`fields` family): the core names them as types alone.
+  {
+    name: 'the fields by name',
+    under: [
+      'sdk-core/src/world/fields/',
+      'sdk-browser/src/session/world/settingsByNameCode',
+      'sdk-browser/src/physics/physicsByNameCode',
+    ],
+    held: [],
+  },
   // A page fetches the spline meshes with its first `object.splineMesh` (`splineMesh` family).
   { name: 'the spline meshes', under: ['sdk-core/src/world/spline/'], held: [] },
   {

@@ -1,9 +1,14 @@
 // The fields a form draws of the engine's objects — a material, a light, a camera, a mesh, a spline
-// mesh, a physics body, the physics world, a sound and its settings, an audio volume, the listener
-// and a sound class's mix —, read from their declarations as the editor's schema reads them: a
-// colour (`Color`), or a writable switch, number or word. Each comes with its `@defaultValue` text. The
-// table of the objects' defaults (`../build/shared-rules/objectDefaults.ts`) publishes a default for
-// each, and its test (`object-defaults.test.ts`) holds every one to it.
+// mesh, a physics body, the physics world, a sound and its settings, an audio volume, the listener,
+// a sound class's mix, and a character's body, head and spring arm —, read from their declarations
+// as Unreal's header tool reads a class's properties: a colour (`Color`, or `ColorInput` where a
+// parameter takes one), or a writable switch, number, word or fixed list of numbers. Each comes
+// with its kind, the names a word takes where its type lists them, a list's length, whether it may
+// be unset, whether it is only read, its documentation and its `@defaultValue` text. The table of
+// the objects' defaults (`../build/shared-rules/objectDefaults.ts`) publishes a default and a
+// schema for each, and its test (`object-defaults.test.ts`) holds every one to it; the fields a
+// material, a light and a mesh take by name (`../build/shared-rules/fieldTables.ts`) are the same,
+// a material's its own and its parameters' (`MATERIAL_PARAMETERS`).
 import { join } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
@@ -25,27 +30,116 @@ export const OBJECT_DECLARATIONS = {
   AudioVolume: 'packages/sdk-core/src/world/object/audioVolume.ts',
   WorldListener: 'packages/sdk-browser/src/audio/listener.ts',
   SoundClassMix: 'packages/sdk-browser/src/audio/mix.ts',
+  CharacterSettings: 'packages/sdk-core/src/collision/characterSettings.ts',
+  HeadSettings: 'packages/sdk-browser/src/camera/controls/look.ts',
+  CharacterArmSettings: 'packages/sdk-browser/src/camera/controls/characterArm.ts',
 } as const
 /** A type whose drawn fields the table holds. */
 export type ObjectType = keyof typeof OBJECT_DECLARATIONS
+/** What a page passes to a material member: its kinds' own parameters (a physical one's `ior`)
+ *  beside the material's fields. */
+export const MATERIAL_PARAMETERS = {
+  file: 'packages/sdk-core/src/world/material/materialParameters.ts',
+  name: 'MaterialParameters',
+} as const
 
-/** A field a form draws: its name, and its `@defaultValue` text ('' where it has none). */
+/** What a drawn field holds: a colour, a switch, a number, a word or a fixed list of numbers (a
+ *  camera arm's offset, `[right, up, back]`). */
+type FieldKind = 'color' | 'boolean' | 'number' | 'string' | 'numbers'
+
+/** A field a form draws: its name, kind, the names a word takes where its type lists them, a list's
+ *  length, whether it may be unset, whether it is only read, its documentation on one line, and its
+ *  `@defaultValue` text ('' where it has none). */
 export interface DrawnField {
   readonly name: string
+  readonly kind: FieldKind
+  readonly choices?: readonly string[]
+  readonly length?: number
+  readonly optional: boolean
+  readonly readOnly: boolean
+  readonly description: string
   readonly defaultText: string
 }
 
-/** Whether a field's type is one a form draws: a colour, or a writable switch, number or word. */
-function drawn(checker: ts.TypeChecker, type: ts.Type, writable: boolean) {
-  if (checker.typeToString(type) === 'Color') return true
-  if (!writable) return false
+/** `field`'s kind as the table of the fields by name holds it (`fieldTables.ts`): the names a word
+ *  takes, so many numbers, or its kind. */
+export const tableKind = ({ kind, choices, length }: DrawnField) =>
+  choices ?? (kind === 'numbers' ? { numbers: length! } : kind)
+
+/** The type `node` declares its field of, where it writes one. */
+const typeNodeOf = (node: ts.Declaration): ts.TypeNode | undefined =>
+  ts.isPropertySignature(node) || ts.isPropertyDeclaration(node) || ts.isGetAccessor(node)
+    ? node.type
+    : undefined
+
+/** The names a word declared of type `node` takes, in the order its declaration writes them: a
+ *  union of string literals, through the aliases it names and a constant's members
+ *  (`(typeof LIST)[number]`, `(typeof TABLE)[keyof typeof TABLE]`) and keys (`keyof typeof
+ *  TABLE`); `undefined` where it is none of those. `null` and `undefined` name
+ *  none. The type checker's own order of a union is the order it met its members in, which
+ *  differs between two readings. */
+function namesOf(checker: ts.TypeChecker, node: ts.TypeNode): string[] | undefined {
+  if (ts.isParenthesizedTypeNode(node)) return namesOf(checker, node.type)
+  if (node.kind === ts.SyntaxKind.UndefinedKeyword) return []
+  if (ts.isLiteralTypeNode(node))
+    return ts.isStringLiteral(node.literal)
+      ? [node.literal.text]
+      : node.literal.kind === ts.SyntaxKind.NullKeyword
+        ? []
+        : undefined
+  if (ts.isUnionTypeNode(node)) {
+    const parts = node.types.map((part) => namesOf(checker, part))
+    return parts.every((part) => part !== undefined) ? parts.flat() : undefined
+  }
+  if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.KeyOfKeyword)
+    return checker
+      .getTypeAtLocation(node.type)
+      .getProperties()
+      .map(({ name }) => name)
+  if (ts.isIndexedAccessTypeNode(node)) {
+    const held = checker.getTypeAtLocation(node.objectType)
+    const members = checker.isTupleType(held)
+      ? checker.getTypeArguments(held as ts.TypeReference)
+      : held.getProperties().map((member) => checker.getTypeOfSymbol(member))
+    const names = members.flatMap((t) => (t.isStringLiteral() ? [t.value] : []))
+    return names.length === members.length ? [...new Set(names)] : undefined
+  }
+  if (!ts.isTypeReferenceNode(node)) return undefined
+  let symbol = checker.getSymbolAtLocation(node.typeName)
+  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
+  const alias = symbol?.declarations?.find(ts.isTypeAliasDeclaration)
+  return alias ? namesOf(checker, alias.type) : undefined
+}
+
+/** The kind a form draws a field of `type`, declared by `node`, as: a colour, or a writable switch,
+ *  number, word or tuple of numbers; `null` for any other. */
+function drawn(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  node: ts.Declaration,
+  writable: boolean,
+): Pick<DrawnField, 'kind' | 'choices' | 'length'> | null {
+  const declared = typeNodeOf(node)
+  if (checker.typeToString(type) === 'Color' || declared?.getText() === 'ColorInput')
+    return { kind: 'color' }
+  if (!writable) return null
   const parts = type.isUnion()
     ? type.types.filter((t) => !(t.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)))
     : [type]
   const all = (flag: ts.TypeFlags) => parts.every((t) => t.flags & flag)
-  return (
-    all(ts.TypeFlags.BooleanLike) || all(ts.TypeFlags.NumberLike) || all(ts.TypeFlags.StringLike)
-  )
+  if (parts.length === 1 && checker.isTupleType(parts[0]!)) {
+    const items = checker.getTypeArguments(parts[0] as ts.TypeReference)
+    const numbers = items.every((t) => t.flags & ts.TypeFlags.NumberLike)
+    return numbers ? { kind: 'numbers', length: items.length } : null
+  }
+  if (all(ts.TypeFlags.BooleanLike)) return { kind: 'boolean' }
+  if (all(ts.TypeFlags.NumberLike)) return { kind: 'number' }
+  if (!all(ts.TypeFlags.StringLike)) return null
+  if (!parts.every((t) => t.isStringLiteral())) return { kind: 'string' }
+  const names = declared && namesOf(checker, declared)
+  if (names?.length !== parts.length)
+    throw new Error(`${node.getText()}: its names are not read in the order it writes them`)
+  return { kind: 'string', choices: names }
 }
 
 /** The `Object3D` fields that are the scene graph's bookkeeping, never a parameter of an object. */
@@ -88,27 +182,49 @@ function declared(source: ts.SourceFile, name: string) {
   return found.name
 }
 
+/** Modifiers that close a field to a page's writes. */
+const CLOSED = [
+  ts.SyntaxKind.ReadonlyKeyword,
+  ts.SyntaxKind.PrivateKeyword,
+  ts.SyntaxKind.ProtectedKeyword,
+]
+
+/** The field `symbol` declares, where a form draws it. */
+function drawnField(checker: ts.TypeChecker, symbol: ts.Symbol): DrawnField | null {
+  const declaration = symbol.valueDeclaration ?? symbol.declarations?.[0]
+  if (!declaration || /^[_#]/.test(symbol.name)) return null
+  if (OBJECT3D_BOOKKEEPING.has(symbol.name) || holdsNothing(symbol)) return null
+  const type = checker.getTypeOfSymbolAtLocation(symbol, declaration)
+  // A type's mark (`isMaterial`, always `true`) tells it apart; a switch named so is a field.
+  if (/^is[A-Z]/.test(symbol.name) && checker.typeToString(type) === 'true') return null
+  const modifiers = ts.canHaveModifiers(declaration) ? (ts.getModifiers(declaration) ?? []) : []
+  const kind = drawn(checker, type, declaration, !modifiers.some((m) => CLOSED.includes(m.kind)))
+  if (!kind) return null
+  const tag = symbol.getJsDocTags(checker).find((t) => t.name === 'defaultValue')
+  // A field its declaration lets hold nothing — `| null` or `| undefined` — may be unset.
+  const unset = ts.TypeFlags.Null | ts.TypeFlags.Undefined
+  const nullable = type.isUnion() && type.types.some((t) => t.flags & unset)
+  // A getter alone gives a value only read, but a colour it holds, set in place (`color.set`), is
+  // written as a readonly colour field is (`light.sunDiskTint`, `light.color`).
+  const getter = symbol.flags & ts.SymbolFlags.GetAccessor && kind.kind !== 'color'
+  return {
+    name: symbol.name,
+    ...kind,
+    optional: !!(symbol.flags & ts.SymbolFlags.Optional) || nullable,
+    readOnly: !!getter && !(symbol.flags & ts.SymbolFlags.SetAccessor),
+    description: ts
+      .displayPartsToString(symbol.getDocumentationComment(checker))
+      .replace(/\s+/g, ' ')
+      .trim(),
+    defaultText: ts.displayPartsToString(tag?.text).trim(),
+  }
+}
+
 /** The fields of `name` a form draws, in the order its type lists them. */
 function drawnFields(program: ts.Program, file: string, name: string): DrawnField[] {
   const checker = program.getTypeChecker()
-  const fields: DrawnField[] = []
   const type = checker.getTypeAtLocation(declared(program.getSourceFile(file)!, name))
-  for (const symbol of type.getProperties()) {
-    const declaration = symbol.valueDeclaration ?? symbol.declarations?.[0]
-    if (!declaration || /^[_#]|^is[A-Z]/.test(symbol.name)) continue
-    if (OBJECT3D_BOOKKEEPING.has(symbol.name) || holdsNothing(symbol)) continue
-    const modifiers = ts.canHaveModifiers(declaration) ? (ts.getModifiers(declaration) ?? []) : []
-    const closed = [
-      ts.SyntaxKind.ReadonlyKeyword,
-      ts.SyntaxKind.PrivateKeyword,
-      ts.SyntaxKind.ProtectedKeyword,
-    ]
-    const writable = !modifiers.some((m) => closed.includes(m.kind))
-    if (!drawn(checker, checker.getTypeOfSymbolAtLocation(symbol, declaration), writable)) continue
-    const tag = symbol.getJsDocTags(checker).find((t) => t.name === 'defaultValue')
-    fields.push({ name: symbol.name, defaultText: ts.displayPartsToString(tag?.text).trim() })
-  }
-  return fields
+  return type.getProperties().flatMap((symbol) => drawnField(checker, symbol) ?? [])
 }
 
 /** The program of the declarations, made once: some seconds of the type checker. */
@@ -118,6 +234,8 @@ const programOf = () =>
     Object.values(OBJECT_DECLARATIONS).map((file) => join(REPOSITORY_ROOT, file)),
     {
       allowImportingTsExtensions: true,
+      // A field's `null` is read as its declaration writes it: a `number | null` may be unset.
+      strictNullChecks: true,
       noEmit: true,
       skipLibCheck: true,
       target: ts.ScriptTarget.ESNext,
@@ -135,6 +253,14 @@ export function objectFields(): Record<ObjectType, DrawnField[]> {
     ]),
   ) as Record<ObjectType, DrawnField[]>
 }
+
+/** The fields a page passes to a material member it draws (`MATERIAL_PARAMETERS`). */
+export const materialParameterFields = () =>
+  drawnFields(
+    programOf(),
+    join(REPOSITORY_ROOT, MATERIAL_PARAMETERS.file),
+    MATERIAL_PARAMETERS.name,
+  )
 
 /** The string literals of the union type alias `name` declared beside `type` — a mesh's primitives
  *  —, or of its `property` — a camera's projections. */

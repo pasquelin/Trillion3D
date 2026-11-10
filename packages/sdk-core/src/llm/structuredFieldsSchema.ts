@@ -2,6 +2,7 @@ import { ANGULAR_DAMPING, LINEAR_DAMPING } from '../physics/layout.ts'
 import { BODY_INSTANCE_DEFAULTS } from '../physics/bodyInstance.ts'
 import { DEFAULT_LIGHTING_CHANNELS } from '../contracts/lightingChannelsAbi.ts'
 import { CUSTOM_DEPTH_STENCIL_WRITE_MASKS } from '../contracts/customDepthAbi.ts'
+import { collisionProperty, shapeProperty } from './bodyCollisionSchema.ts'
 import { lightingChannelsProperty } from './lightingChannelsMeanings.ts'
 import { num, numberTuple } from './schemaParts.ts'
 import type { JsonSchemaProperty } from './types.ts'
@@ -9,11 +10,14 @@ import type { JsonSchemaProperty } from './types.ts'
 /** One axis of a vector in metres. */
 const METRES = 'One axis, metres.'
 
-/** A body's structured options (`PhysicsBodyOptions`): its damping, its centre of mass, its inertia. */
+/** A body's structured options (`PhysicsBodyOptions`): its damping, its centre of mass, its
+ *  inertia, its collision and its shape. */
 const bodyFields = (): Record<
-  'damping' | 'centerOfMassOffset' | 'inertiaScale',
+  'damping' | 'centerOfMassOffset' | 'inertiaScale' | 'collision' | 'shape',
   JsonSchemaProperty
 > => ({
+  collision: collisionProperty(),
+  shape: shapeProperty(),
   damping: {
     type: 'object',
     description:

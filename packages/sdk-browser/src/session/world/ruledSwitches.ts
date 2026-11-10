@@ -29,8 +29,8 @@ type Field<R extends Rules> = keyof R & string
  *   setter of a session) and asks for a frame;
  * - `apply` writes into the session just opened each setting the page changed since it was given
  *   its options;
- * - `set` writes the page's settings `options` name: one `null` gives the setting back to the
- *   preset, one left out stays as it is.
+ * - `setOne` writes the page's `option` of one field, `null` or `undefined` giving it back to the
+ *   preset; `set` each the `options` name, one left out staying as it is.
  * The registry is typed over every family at once; a family names its own fields alone.
  */
 function ruledSwitches<R extends Rules>(
@@ -48,6 +48,8 @@ function ruledSwitches<R extends Rules>(
   /** The page's `option` of `field`, as its one resolver reads it (a level also takes a switch). */
   const pageSet = (field: Field<R>, option: SettingOptions<R>[Field<R>]) =>
     registry.set(field, resolveSetting(rules[field], option as never), 'page')
+  const setOne = (field: Field<R>, option: SettingOptions<R>[Field<R>]) =>
+    option == null ? registry.clear(field, 'page') : pageSet(field, option)
   return {
     page(options: SettingOptions<R>) {
       for (const field of fields) if (options[field] != null) pageSet(field, options[field]!)
@@ -67,13 +69,9 @@ function ruledSwitches<R extends Rules>(
       for (const field of fields)
         if (registry.get(field) !== given[field]) write(opened, field, registry.get(field) as never)
     },
+    setOne,
     set(options: SettingOptions<R>) {
-      for (const field of fields) {
-        if (!(field in options)) continue
-        const option = options[field]
-        if (option == null) registry.clear(field, 'page')
-        else pageSet(field, option)
-      }
+      for (const field of fields) if (field in options) setOne(field, options[field])
     },
   }
 }

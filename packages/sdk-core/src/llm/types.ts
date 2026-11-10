@@ -122,6 +122,9 @@ export type ObjectDefaultsType =
   | 'AudioVolume'
   | 'WorldListener'
   | 'SoundClassMix'
+  | 'CharacterSettings'
+  | 'HeadSettings'
+  | 'CharacterArmSettings'
 
 /** One default of `OBJECT_DEFAULTS_SCHEMA`: what `field` of a fresh `type` of `kind` holds. */
 export interface ObjectDefault {
@@ -154,7 +157,18 @@ export interface ObjectDefault {
   readonly format?: 'color' | 'linear-rgb'
 }
 
-/** The defaults of the fields a form draws of the engine's objects, per kind
+/** One field of a type of `OBJECT_DEFAULTS_SCHEMA` as a form draws it, read from its declaration
+ *  as Unreal's reflection reads a property: its kind, the names a word takes, a colour's three
+ *  linear channels, the bounds its rule holds it to where it has one, and its meaning. */
+export interface ObjectFieldSchema extends JsonSchemaProperty {
+  /** The object may hold none, `null` in its defaults: the engine then works its value out as the
+   *  description says (`ObjectDefault.resolved`). */
+  readonly nullable?: true
+  /** Read, never written: a value the object works out itself (a material's `domain`). */
+  readonly readOnly?: true
+}
+
+/** The defaults of the fields a form draws of the engine's objects, per kind, and their schema
  *  (`OBJECT_DEFAULTS_SCHEMA`). */
 export interface ObjectDefaultsSchema {
   /** Each type's kinds, as a fresh object of it names its own (`material.kind`, `light.kind`, a
@@ -166,4 +180,8 @@ export interface ObjectDefaultsSchema {
   /** Every field's default for the plain kind, then each kind's that differ from it and each
    *  kind's own fields. */
   readonly defaults: readonly ObjectDefault[]
+  /** Each type's fields by name, in the order its declaration lists them: every field a row of
+   *  `defaults` names, and a material's every parameter (`MaterialParameters`) — what the fields
+   *  by name read and write (`fields()`). */
+  readonly fields: Readonly<Record<ObjectDefaultsType, Readonly<Record<string, ObjectFieldSchema>>>>
 }

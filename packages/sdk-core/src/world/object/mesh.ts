@@ -38,7 +38,7 @@ export class Mesh<M extends object = Material> extends Object3D {
   }
   /** The kind of node: `'Mesh'`, or the primitive it reads its geometry as (`'points'`,
    *  `'lineStrip'`…). @defaultValue "Mesh" */
-  declare type: string
+  declare readonly type: string
   // Written only when a morph exists or a body is set: a mesh holds its shape and matter alone.
   /** The weight of each morph target, when the geometry declares any. */
   declare morphTargetInfluences?: number[]

@@ -30,8 +30,11 @@ export const metalRoughFamily = (family: SurfaceFamily) =>
 export const litFamily = (family: SurfaceFamily) =>
   family === 'lambert' || metalRoughFamily(family) || family === 'phong' || family === 'shadow'
 
-/** The maps a surface's model may leave unread, as a material or a declaration holds them. */
-export type DeclaredMaps = { gradientMap?: unknown; map?: unknown; normalMap?: unknown }
+/** The maps a surface's model may leave unread, by name. */
+export const DECLARED_MAPS = ['gradientMap', 'map', 'normalMap'] as const
+/** The maps a surface's model may leave unread (`DECLARED_MAPS`), as a material or a declaration
+ *  holds them. */
+export type DeclaredMaps = { [M in (typeof DECLARED_MAPS)[number]]?: unknown }
 
 /**
  * Why a surface of `family` names a map its model never reads, or `undefined`: a tone ramp, which no

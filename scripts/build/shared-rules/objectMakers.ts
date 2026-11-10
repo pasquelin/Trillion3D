@@ -2,7 +2,8 @@
 // own code, as Unreal's class default objects are: its kinds, a fresh object of each, and how a field
 // is read off it where the object names it its own way. A settings object no class holds — a
 // sound's attenuation, a volume's reverb — is read through the engine's own reading of `{}`
-// (`audio/defaults.ts`), the one its sounds go through.
+// (`audio/defaults.ts`), the one its sounds go through; a character's body, head and arm off the
+// tables its controller is made of (`createCharacterCameraControls`).
 import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { MATERIAL_BOOKKEEPING } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -25,6 +26,10 @@ import { SUN_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/sunP
 import { LIGHT_SHAFT_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/lightShafts.ts'
 import { CLOUD_SHADOW_LIGHT_RULES } from '../../../packages/sdk-core/src/modules/sky/cloudShadow.ts'
 import type { SettingRule } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
+import { FIELD_RANGES } from '../../../packages/sdk-core/src/world/fields/fieldRanges.ts'
+import { HUMAN_BODY } from '../../../packages/sdk-core/src/collision/characterSettings.ts'
+import { HEAD_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/look.ts'
+import { ARM_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/characterArm.ts'
 import { declaredLiterals, type ObjectType } from '../../sdkApi/object-fields.ts'
 
 /** A fresh object of a kind, and what gives it back. */
@@ -50,6 +55,9 @@ export interface Maker {
   extras?(object: object, plain: object): string[]
   /** The rules a colour field may be declared by, which say what its three numbers are. */
   readonly rules?: readonly Readonly<Record<string, SettingRule>>[]
+  /** The rules the object's own code holds a number field to (`FIELD_RANGES`): the bounds its schema
+   *  publishes and its `set` by name refuses past. */
+  readonly ranges?: readonly Readonly<Record<string, SettingRule>>[]
 }
 
 /** A material's own fields that are its parameters, never its bookkeeping. */
@@ -106,6 +114,13 @@ const settings = <T extends object>(
   read: (object, field) => audio.read(object as T, defaults, field as keyof T),
 })
 
+/** The settings a controller spreads into itself as it is made, read as they stand. */
+const spread = (defaults: object): Maker => ({
+  plain: null,
+  kinds: () => [],
+  make: () => ({ object: defaults, release() {} }),
+})
+
 /** The physics world's options, read off its state: the state names them its own way. */
 const WORLD_READS: Readonly<Record<string, (s: ReturnType<typeof physicsState>) => unknown>> = {
   simulationRange: (s) => s.range,
@@ -122,6 +137,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
       return { object: made, release: () => made.dispose() }
     },
     extras: (object, plain) => parameters(object).filter((key) => !parameters(plain).includes(key)),
+    ranges: FIELD_RANGES.Material,
   },
   Light: {
     plain: 'point',
@@ -194,4 +210,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
     make: () => ({ object: new WorldListener({} as never), release() {} }),
   },
   SoundClassMix: settings(audio.MIX),
+  CharacterSettings: spread(HUMAN_BODY),
+  HeadSettings: spread(HEAD_DEFAULTS),
+  CharacterArmSettings: spread(ARM_DEFAULTS),
 }

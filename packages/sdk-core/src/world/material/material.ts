@@ -32,7 +32,7 @@ import { MaterialGraph } from './graph/api.ts'
 import type { GraphData } from './graph/graph.ts'
 import { graphError } from './graph/valueType.ts'
 import { EngineError } from '../../contracts/cache.ts'
-import { KIND_FAMILIES, unreadMapRefusal } from './surfaceFamily.ts'
+import { DECLARED_MAPS, KIND_FAMILIES, unreadMapRefusal } from './surfaceFamily.ts'
 
 /** The family a kind is drawn as, for the maps it reads: a kind outside `KIND_FAMILIES` is a standard
  *  or physical surface, both read every map. */
@@ -50,6 +50,10 @@ export const MATERIAL_COLOURS: ReadonlySet<string> = new Set([
   'attenuationColor',
   'subsurfaceColor',
 ])
+/** The colours a material may leave unset (`UNSET_FIELDS.Material`'s, a test holding the two to one
+ *  another): `null` releases one. Any other colour is never unset: `null` refused as `Color`
+ *  refuses it, the colour kept. */
+const UNSET_COLOURS: ReadonlySet<string> = new Set(['albedo', 'sheenColor'])
 /** The texture fields that hold a colour: the only ones whose sRGB image is decoded. The others
  *  hold data — a direction, a roughness, an occlusion — read as stored whatever the image
  *  declares, as the WebGPU path reads them. */
@@ -115,19 +119,25 @@ export class Material {
   /** The value the `opacityMask` output of the material's graph must reach for a pixel to be drawn: unset, the `alphaTest` where above 0, else 0.3333. @defaultValue null */ declare opacityMaskClipValue?: number
   /** Whether the `opacityMask` output of the material's graph cuts by a dither of the output instead of a hard threshold. @defaultValue false */ ditherOpacityMask = false
   /** Whether a see-through (`transparent`, normal blending) surface casts a shadow as dark as it is opaque: opacity 0.5 casts half a shadow, grey. @defaultValue false */ transparentShadow = false
-  /** The scale on the opacity of the shadow the surface casts when its object casts a volumetric translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity says, below 1 lighter; 0.5 by default. @defaultValue 0.5 */ translucentShadowDensityScale =
-    MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentShadowDensityScale.default as number
-  /** Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres; 100 by default. @defaultValue 100 */ translucentShadowStartOffset =
-    MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentShadowStartOffset.default as number
-  /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucency volume; 2 by default. @defaultValue 2 */ translucentSelfShadowDensityScale =
-    MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentSelfShadowDensityScale.default as number
-  /** The scale of the second gradient laid in the shadowed part of its self shadow; 10 by default. @defaultValue 10 */ translucentSelfShadowSecondDensityScale =
-    MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentSelfShadowSecondDensityScale.default as number
-  /** The weight of that second gradient, 0 to 1; 0 by default. @defaultValue 0 */ translucentSelfShadowSecondOpacity =
-    MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentSelfShadowSecondOpacity.default as number
-  /** The exponent of the lobe a subsurface surface scatters the sun back by, tighter and brighter as it grows; 30 by default. @defaultValue 30 */ translucentBackscatteringExponent =
-    MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentBackscatteringExponent.default as number
-  /** The extinction, per channel, the density its self shadow crosses is divided by; (1, 0.833, 0.588) by default. */ translucentMultipleScatteringExtinction: readonly [
+  /** The scale on the opacity of the shadow the surface casts when its object casts a volumetric translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity says, below 1 lighter; 0.5 by default; none (`undefined`) is drawn at the default. @defaultValue 0.5 */ translucentShadowDensityScale:
+    number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentShadowDensityScale
+    .default as number
+  /** Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres; 100 by default; none (`undefined`) is drawn at the default. @defaultValue 100 */ translucentShadowStartOffset:
+    number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentShadowStartOffset
+    .default as number
+  /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucency volume; 2 by default; none (`undefined`) is drawn at the default. @defaultValue 2 */ translucentSelfShadowDensityScale:
+    number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentSelfShadowDensityScale
+    .default as number
+  /** The scale of the second gradient laid in the shadowed part of its self shadow; 10 by default; none (`undefined`) is drawn at the default. @defaultValue 10 */ translucentSelfShadowSecondDensityScale:
+    number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentSelfShadowSecondDensityScale
+    .default as number
+  /** The weight of that second gradient, 0 to 1; 0 by default; none (`undefined`) is drawn at the default. @defaultValue 0 */ translucentSelfShadowSecondOpacity:
+    number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentSelfShadowSecondOpacity
+    .default as number
+  /** The exponent of the lobe a subsurface surface scatters the sun back by, tighter and brighter as it grows; 30 by default; none (`undefined`) is drawn at the default. @defaultValue 30 */ translucentBackscatteringExponent:
+    number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentBackscatteringExponent
+    .default as number
+  /** The extinction, per channel, the density its self shadow crosses is divided by; (1, 0.833, 0.588) by default. @defaultValue [1, 0.833, 0.588] */ translucentMultipleScatteringExtinction: readonly [
     number,
     number,
     number,
@@ -205,13 +215,21 @@ export class Material {
   private assign(key: string, value: unknown) {
     if (key === 'graph') return this.assignGraph(value)
     // A map the kind's surface never reads is refused here, the material unchanged: never by the
-    // world that would draw it.
-    const unread = value ? unreadMapRefusal(familyOfKind(this.kind), { [key]: value }) : undefined
+    // world that would draw it. Any other field is no map: nothing asked of it.
+    const unread =
+      value && (DECLARED_MAPS as readonly string[]).includes(key)
+        ? unreadMapRefusal(familyOfKind(this.kind), { [key]: value })
+        : undefined
     if (unread)
       throw new EngineError('INVALID_MATERIAL', unread, { kind: this.kind, parameter: key })
     const current = this[key]
-    if (MATERIAL_COLOURS.has(key) && !(value instanceof Color)) {
-      // A colour written as a value: into the held `Color`, or a new one heard like the others.
+    if (
+      MATERIAL_COLOURS.has(key) &&
+      !(value instanceof Color) &&
+      (value != null || !UNSET_COLOURS.has(key))
+    ) {
+      // A colour written as a value: into the held `Color`, or a new one heard like the others;
+      // none clears one that may be unset, the held one released below.
       if (current instanceof Color) current.set(value as ColorInput)
       else listen((this[key] = new Color(value as ColorInput)), this.heard)
       return

@@ -5,16 +5,28 @@
 // package's tests read it here.
 import { setFlagsFromString } from 'node:v8'
 
-// Set before the probe is compiled, and left set: the probe is parsed again at its first call.
+// Set before the probes are compiled, and left set: a probe is parsed again at its first call. A
+// proxy (a material, whose writes its trap hears) is probed through the object it holds.
 setFlagsFromString('--allow-natives-syntax')
-const probe = new Function('o', 'return %HasFastProperties(o)') as (o: object) => boolean
+const held = new Function('o', 'return %IsJSProxy(o) ? %JSProxyGetTarget(o) : o') as (
+  o: object,
+) => object
+const fast = new Function('o', 'return %HasFastProperties(o)') as (o: object) => boolean
+const oneMap = new Function('a', 'b', 'return %HaveSameMap(a, b)') as (
+  a: object,
+  b: object,
+) => boolean
 
 /** The names of `objects` that do not hold their members in V8's fast mode: none when every one
  *  does. */
 export const dictionaries = (objects: Readonly<Record<string, object>>) =>
   Object.entries(objects)
-    .filter(([, object]) => !probe(object))
+    .filter(([, object]) => !fast(held(object)))
     .map(([name]) => name)
+
+/** Whether `a` and `b` hold their members on one V8 map: the same members, given in the same order,
+ *  each of the same kind of slot — no member more, no accessor of their own, on either. */
+export const sameMap = (a: object, b: object) => oneMap(held(a), held(b))
 
 /** Gives 2000 empty objects one member each, each of its own name: the empty literal's shape then
  *  holds as many transitions as a whole engine's does, past which V8 makes an object given its

@@ -3,27 +3,40 @@
 // (`objectMakers.ts`) — every member of `material` that makes a material, every member of `light`,
 // a camera of each projection, a mesh of each primitive, a spline mesh of a box, a sound, an audio
 // volume, a listener, a body of `{}`, the physics world's state of `{}`, the sound settings as the
-// audio reads `{}` — and each field the declarations draw (`../../sdkApi/object-fields.ts`) read
-// off it, printed into the LLM kit's table
-// (`packages/sdk-core/src/llm/objectDefaultsSchema.ts`). No value is written twice: a default
-// changed in its constructor is a table printed from an older source, which the check of the
-// printed files and the table's test (`../../sdkApi/object-defaults.test.ts`) refuse.
+// audio reads `{}`, a character's body, head and arm as its controller is made —, and each field
+// the declarations draw (`../../sdkApi/object-fields.ts`) read off it, printed into the LLM kit's
+// table (`packages/sdk-core/src/llm/objectDefaultsSchema.ts`) with each field's schema read from its
+// declaration (`objectFieldSchemas.ts`) — a material's parameters' too, the fields `fields()` reads
+// and writes by name (`fieldTables.ts`). No value is written twice: a default changed in its constructor is a
+// table printed from an older source, which the check of the printed files and the table's test
+// (`../../sdkApi/object-defaults.test.ts`) refuse.
 import { MATERIAL_BOOKKEEPING } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { Color } from '../../../packages/sdk-core/src/world/math/color.ts'
 import type {
   JsonValue,
   ObjectDefault,
   ObjectDefaultsSchema,
+  ObjectFieldSchema,
 } from '../../../packages/sdk-core/src/llm/types.ts'
-import { OBJECT_DECLARATIONS, objectFields, type ObjectType } from '../../sdkApi/object-fields.ts'
+import {
+  MATERIAL_PARAMETERS,
+  OBJECT_DECLARATIONS,
+  objectFields,
+  type DrawnField,
+  type ObjectType,
+} from '../../sdkApi/object-fields.ts'
+import { materialDrawn } from './fieldTables.ts'
+import { fieldSchema } from './objectFieldSchemas.ts'
 import { MAKERS, type Maker } from './objectMakers.ts'
 import { header } from './statements.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
-/** `value` as JSON, `where` naming it: a colour its linear `[r, g, b]`, unset `null`. */
+/** `value` as JSON, `where` naming it: a colour its linear `[r, g, b]`, a list of numbers as it
+ *  stands, unset `null`. */
 function json(value: unknown, where: string): JsonValue {
   if (value === undefined || value === null) return null
   if (value instanceof Color) return value.toArray() as [number, number, number]
+  if (Array.isArray(value) && value.every(Number.isFinite)) return [...(value as number[])]
   if (typeof value === 'boolean' || typeof value === 'string') return value
   if (typeof value === 'number' && Number.isFinite(value)) return value
   throw new Error(`${where} holds ${String(value)}, which no JSON default writes`)
@@ -42,7 +55,7 @@ function row(
   kind?: string,
 ): ObjectDefault {
   const value = maker.read ? maker.read(object, field) : (object as Record<string, unknown>)[field]
-  const rule = maker.rules?.find((rules) => rules[field])?.[field]
+  const rule = ruleOf(maker.rules, field)
   const format =
     value instanceof Color ? (rule?.kind === 'vector' && rule.format) || 'color' : undefined
   const where = `${type}${kind ? ` of kind ${kind}` : ''}.${field}`
@@ -58,14 +71,34 @@ function row(
   }
 }
 
-/** The table: each type's kinds, and the defaults of the fields its declarations draw. */
+/** The rule of `field` among `rules`, where one declares it. */
+const ruleOf = (rules: Maker['rules'], field: string) =>
+  rules?.find((table) => table[field])?.[field]
+
+/** The schema of each field of `drawn`, by name. */
+const schemasOf = (maker: Maker, drawn: readonly DrawnField[]) =>
+  Object.fromEntries(
+    drawn.map((field): [string, ObjectFieldSchema] => [
+      field.name,
+      fieldSchema(field, ruleOf(maker.rules, field.name), ruleOf(maker.ranges, field.name)),
+    ]),
+  )
+
+/** The table: each type's kinds, the defaults of the fields its declarations draw, and their
+ *  schema. */
 export function objectDefaults(): ObjectDefaultsSchema {
-  const fields = objectFields()
+  const declared = objectFields()
   const types = {} as Record<ObjectType, { plain: string | null; kinds: string[] }>
+  const fields = {} as Record<ObjectType, Record<string, ObjectFieldSchema>>
   const defaults: ObjectDefault[] = []
   for (const type of Object.keys(MAKERS) as ObjectType[]) {
     const maker = MAKERS[type]
-    const names = fields[type]
+    // A material's every parameter after its own fields, as a write by name takes them.
+    fields[type] = schemasOf(
+      maker,
+      type === 'Material' ? materialDrawn(declared[type]) : declared[type],
+    )
+    const names = declared[type]
       .map(({ name }) => name)
       .filter((name) => type !== 'Material' || !MATERIAL_BOOKKEEPING.has(name))
     const kinds = maker.kinds()
@@ -85,37 +118,55 @@ export function objectDefaults(): ObjectDefaultsSchema {
     }
     plain.release()
   }
-  return { types, defaults }
+  return { types, defaults, fields }
 }
 
 /** The module of the table, the LLM kit's `OBJECT_DEFAULTS_SCHEMA`. */
 export function objectDefaultsTs() {
-  const { types, defaults } = objectDefaults()
-  // One row a line, which a reader scans and a diff names.
+  const { types, defaults, fields } = objectDefaults()
+  // One row a line, one field a line, which a reader scans and a diff names.
   const rows = defaults.map((row) => `    ${JSON.stringify(row)},`).join('\n')
-  const table = `{\n  types: ${JSON.stringify(types)},\n  defaults: [\n${rows}\n  ],\n}`
+  const schemas = Object.entries(fields)
+    .map(([type, own]) => {
+      const lines = Object.entries(own).map(
+        ([name, schema]) => `      ${name}: ${JSON.stringify(schema)},`,
+      )
+      return `    ${type}: {\n${lines.join('\n')}\n    },`
+    })
+    .join('\n')
+  const table = `{\n  types: ${JSON.stringify(types)},\n  defaults: [\n${rows}\n  ],\n  fields: {\n${schemas}\n  },\n}`
   return `${header(
     [
       ...new Set(Object.values(OBJECT_DECLARATIONS)),
+      MATERIAL_PARAMETERS.file,
       'scripts/build/shared-rules/objectDefaults.ts',
+      'scripts/build/shared-rules/objectFieldSchemas.ts',
       'scripts/build/shared-rules/objectMakers.ts',
     ],
     '//',
   )}
 import type { ObjectDefaultsSchema } from './types.ts'
 
+// A printed table: a light and a mesh each list a node's fields, rows of their own read off one
+// declaration, never code copied.
+// jscpd:ignore-start
 /**
- * The default of every field a form draws of the engine's objects — a material, a light, a camera,
- * a mesh, a spline mesh, a physics body's options, the physics world's, a sound and its settings,
- * an audio volume, the listener and a sound class's mix —, per kind: what a fresh object of each kind
+ * The default and the schema of every field a form draws of the engine's objects — a material, a
+ * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, a sound and
+ * its settings, an audio volume, the listener, a sound class's mix, a character's body, head and
+ * spring arm (\`world.controls\` of kind \`character\`) —, per kind: what a fresh object of each kind
  * holds, as Unreal's class default objects hold it, read off the objects the engine's own
  * factories make (\`material[kind]()\`, \`light[kind]()\`, a mesh of each primitive). A row without
  * a kind is the plain kind's (\`types\`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's \`ior\`) are rows of that kind alone. A colour is
  * its linear \`[r, g, b]\` (\`format\`); \`null\` is a field the fresh object leaves unset, whose
  * value the engine derives as its description says, and \`resolved\` is that value where the fresh
- * object alone determines it, read off the function the engine resolves it with.
+ * object alone determines it, read off the function the engine resolves it with. \`fields\` gives
+ * each field's kind, names, bounds and meaning, read from its declaration as Unreal's reflection
+ * reads a property's: what the fields by name read and write, loaded once (\`await fields()\`),
+ * then at the call (\`set(target, name, value)\`, \`get(target, name)\`), the last write winning.
  */
 export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = ${table}
+// jscpd:ignore-end
 `
 }

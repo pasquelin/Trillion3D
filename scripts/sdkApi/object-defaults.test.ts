@@ -88,6 +88,18 @@ test('every field a form draws says its plain kind’s default as JSON, the tabl
   assert.deepEqual(wrong, [])
 })
 
+test('a field whose default is null may be unset: its schema says so', () => {
+  const fields: Record<
+    string,
+    Record<string, { nullable?: boolean }>
+  > = OBJECT_DEFAULTS_SCHEMA.fields
+  const unsettable = OBJECT_DEFAULTS_SCHEMA.defaults
+    .filter((row) => row.default === null)
+    .filter((row) => !fields[row.type]?.[row.field]?.nullable)
+    .map((row) => `${row.type}${row.kind ? ` of kind ${row.kind}` : ''}.${row.field}`)
+  assert.deepEqual(unsettable, [], 'a null default on a field never unset')
+})
+
 test('a kind keeps a row of its own where anything but its kind differs from the plain row', () => {
   const plain = { type: 'Light', field: 'angle', default: 1, resolved: 2 } as const
   assert.equal(sameRow({ ...plain, kind: 'spot' }, plain), true)
