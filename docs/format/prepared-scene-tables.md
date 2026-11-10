@@ -22,6 +22,7 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
 - `ragdoll` ([Ragdoll](../compiler/ragdoll.md#ragdoll)): the ragdoll fitted to the model's skin,
   `null` for none; `{ "parts": [...] }`, parents first, the root first of all, each part as
   `RagdollPart` (`core/physics/ragdoll/ragdollAsset.ts`): `bone` (node rank of the published scene),
+  `boneName` (that node's name, which binds the part on any skeleton; left out for an unnamed node),
   `parent` (part rank, -1 for the root), `role`, `side` (-1 left, 1 right, 0 middle), `center`,
   `rotation` (`x, y, z, w`, the capsule's axis the turned `+Y`), `radius`, `halfHeight`, `mass`, and
   `joint` `{ "position", "twistAxis", "planeAxis", "normalHalfCone", "planeHalfCone", "twistMin",

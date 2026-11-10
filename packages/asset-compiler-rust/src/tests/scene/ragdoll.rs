@@ -169,3 +169,35 @@ fn a_model_with_no_skin_or_no_body_or_asking_none_has_no_ragdoll() {
         "no skin"
     );
 }
+
+#[test]
+fn each_part_names_its_bone_as_its_node_is_named_and_an_unnamed_one_by_its_rank_alone() {
+    let mut body = humanoid(Rig::Mannequin);
+    let named = ragdoll_of(&body, &RagdollSettings::default());
+    for part in named["parts"].as_array().expect("parts") {
+        let node = part["bone"].as_u64().expect("a bone") as usize;
+        let name = &body.gltf["nodes"][node]["name"];
+        assert!(
+            name.as_str().is_some_and(|n| !n.is_empty()),
+            "node {node} named"
+        );
+        assert_eq!(&part["boneName"], name, "the part on node {node}");
+    }
+    // Its head left unnamed: its part is bound by its rank alone, the others by their names.
+    let head = body.nodes["head"];
+    body.gltf["nodes"][head]
+        .as_object_mut()
+        .expect("a node")
+        .remove("name");
+    let unnamed = ragdoll_of(&body, &RagdollSettings::default());
+    let parts = unnamed["parts"].as_array().expect("parts");
+    let part = (parts.iter())
+        .find(|p| p["bone"] == json!(head))
+        .expect("the head's part");
+    assert!(part.get("boneName").is_none(), "no name written");
+    let mut others = parts.iter().filter(|p| p["bone"] != json!(head));
+    assert!(
+        others.all(|p| p["boneName"].is_string()),
+        "the others named"
+    );
+}

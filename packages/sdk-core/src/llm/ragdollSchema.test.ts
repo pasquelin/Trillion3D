@@ -12,32 +12,14 @@ import {
   RAGDOLL_REFLEXES,
 } from '../physics/ragdoll/ragdollSpec.ts'
 import { checkRagdollAsset } from '../physics/ragdoll/ragdollCheck.ts'
+import { part } from '../physics/ragdoll/ragdollAsset.fixture.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
 
 /** A skeleton of one bone, the root. */
 const ROOT = (rank: number) => rank === 0
 
 /** A part of every field: the contract's whole shape. */
-const PART: RagdollPart = {
-  bone: 0,
-  parent: -1,
-  role: 'pelvis',
-  side: 0,
-  center: [0, 0.1, 0],
-  rotation: [0, 0, 0, 1],
-  radius: 0.1,
-  halfHeight: 0.05,
-  mass: 10,
-  joint: {
-    position: [0, 0, 0],
-    twistAxis: [0, 1, 0],
-    planeAxis: [1, 0, 0],
-    normalHalfCone: 0.5,
-    planeHalfCone: 0.5,
-    twistMin: -0.2,
-    twistMax: 0.2,
-  },
-}
+const PART: RagdollPart = part(0, -1, { role: 'pelvis', boneName: 'pelvis' })
 
 test('the ragdoll schema names every field of a part and of its joint', () => {
   assert.deepEqual(Object.keys(RAGDOLL_SCHEMA.part).sort(), Object.keys(PART).sort())
@@ -70,8 +52,8 @@ test('the schema gives the bounds the runtime refuses past, and the defaults it 
           ? bound.exclusiveMinimum
           : bound.minimum - 1
     const joint = name in PART.joint ? { ...PART.joint, [name]: past } : PART.joint
-    const part = { ...PART, ...(name in PART.joint ? {} : { [name]: past }), joint }
-    const [first] = checkRagdollAsset({ parts: [part] }, ROOT)
+    const beyond = { ...PART, ...(name in PART.joint ? {} : { [name]: past }), joint }
+    const [first] = checkRagdollAsset({ parts: [beyond] }, ROOT)
     assert.equal(first?.field, name in PART.joint ? `joint.${name}` : name, name)
   }
   assert.deepEqual(checkRagdollAsset({ parts: [PART] }, ROOT), [])
