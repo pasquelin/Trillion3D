@@ -143,6 +143,11 @@ export const directionVector = (index: number): Vec3 => DIRECTIONS[index]
 /** Whether `card` is in the atlas: it has a mip made. */
 export const cardIsAllocated = (card: Card) => card.minResLevel <= card.maxResLevel
 
+/** Whether a finer page of `card` at `resLevel` is one the update serves: a card the view keeps, a level above its coarsest made — the reference's
+ *  hi-res pages to map (lines 1059-1062 of its scene rendering file). Any other is dropped there, and asks nothing of a still view. */
+export const servesFinePage = (card: Card, resLevel: number) =>
+  card.visible && resLevel > card.minResLevel
+
 /** The mip of `card` at `resLevel`, from 3 to 11. */
 export const mipOf = (card: Card, resLevel: number) => card.mips[resLevel - MIN_RES_LEVEL]
 

@@ -2,7 +2,7 @@ import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
 import { MIN_RES_LEVEL, PAGE_SIZE } from './cardResolution.ts'
-import { cardIsAllocated, cardMipDesc, mipOf, type Card } from './cardTypes.ts'
+import { cardIsAllocated, cardMipDesc, mipOf, servesFinePage, type Card } from './cardTypes.ts'
 import { feedbackTileSize } from './feedback.ts'
 import { maxTileCapturesPerFrame } from './requests.ts'
 import { updateFrameFrozen } from './lightingMath.ts'
@@ -331,7 +331,7 @@ export function processRequests(
     if (isLockedMip(request)) serveCoarse(c, request)
     else if (cache.cards.has(request.card)) {
       const card = cache.cards.at(request.card)
-      if (card.visible && request.resLevel > card.minResLevel)
+      if (servesFinePage(card, request.resLevel))
         fine.push({ card: request.card, resLevel: request.resLevel, localPage: request.localPage })
     }
     if (c.work.pages.length + fine.length >= budget) break
