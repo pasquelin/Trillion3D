@@ -96,24 +96,69 @@ test('a new display size is drawn in the frame that asks it: its targets made th
   }
 })
 
-test('a new size whose funding moves the pools holds the frame until they moved, then draws it', async () => {
-  // A total the page set, which shrinks the geometry pool once the canvas grew: the split moves it
-  // before the targets are made, never beside them.
-  let grown = false
+/** A total the page set, which shrinks the geometry pool once the canvas grew (`grown.is`): the
+ *  split moves it before the targets are made, never beside them. */
+function poolsMovedOnGrowth() {
+  const grown = { is: false }
   const admitGpuMemory: AdmitGpuMemory = (active) => ({
-    geometryPoolBytes: active.geometryMinimum + (grown ? 1 : 2) * 2 ** 20,
+    geometryPoolBytes: active.geometryMinimum + (grown.is ? 1 : 2) * 2 ** 20,
     texturePoolBytes: active.textureMinimum + 2 ** 26,
   })
+  return { grown, admitGpuMemory }
+}
+
+/** Frames of `s` until it draws into targets `width` wide, each said: its verdict and the widths
+ *  drawn into. Between two, the device answers and a task runs (the pools' funding settles). */
+async function framesUntil(s: Awaited<ReturnType<typeof resized>>, width: number) {
+  const seen: { verdict: unknown; widths: number[] }[] = []
+  for (let k = 0; k < 20 && seen.at(-1)?.widths[0] !== width; k++) {
+    s.backend.render(s.cam)
+    seen.push({ verdict: s.backend.metrics().frameVerdict, widths: s.widths(COLOR) })
+    await s.backend.pendingFrame()
+    await new Promise((settle) => setTimeout(settle))
+  }
+  return seen
+}
+
+test('a new size whose funding moves the pools is drawn in the targets in place until they moved, never held (#1576)', async () => {
+  const { grown, admitGpuMemory } = poolsMovedOnGrowth()
   const s = await resized(() => {}, COLOR, { admitGpuMemory })
   try {
-    grown = true
-    s.backend.render(s.cam)
-    assert.equal(s.backend.metrics().frameVerdict, 'heldOnAnswer', 'held while the pools move')
-    assert.deepEqual(s.widths(COLOR), [32], 'nothing made before they moved')
-    await s.backend.pendingFrame()
-    s.backend.render(s.cam)
-    assert.equal(s.backend.metrics().frameVerdict, 'drawn')
-    assert.deepEqual(s.widths(COLOR), [48], 'then drawn at the new size')
+    grown.is = true
+    const seen = await framesUntil(s, 48)
+    assert.deepEqual(seen[0], { verdict: 'drawn', widths: [32] }, 'drawn in those in place')
+    assert.ok(seen.length > 1, 'nothing made before the pools moved')
+    assert.ok(
+      seen.every(({ verdict }) => verdict === 'drawn'),
+      `no frame held: ${seen.map(({ verdict }) => verdict)}`,
+    )
+    assert.deepEqual(seen.at(-1)!.widths, [48], 'then drawn at the new size')
+  } finally {
+    s.dispose()
+  }
+})
+
+test('a funding refused while the targets in place hold keeps them: said, never held, never released (#1576)', async () => {
+  const { grown, admitGpuMemory } = poolsMovedOnGrowth()
+  const s = await resized(() => {}, COLOR, {
+    admitGpuMemory: (active) => {
+      if (grown.is) throw new Error('GPU_BUDGET_EXCEEDED: the frame targets')
+      return admitGpuMemory(active)
+    },
+  })
+  try {
+    grown.is = true
+    const seen: unknown[] = []
+    for (let k = 0; k < 4; k++) {
+      s.backend.render(s.cam)
+      seen.push(s.backend.metrics().frameVerdict)
+      await s.backend.pendingFrame()
+    }
+    assert.deepEqual(seen, ['drawn', 'drawn', 'drawn', 'drawn'], 'no frame held')
+    assert.deepEqual(s.widths(COLOR), [32], 'those in place stay')
+    const [refused] = s.said('frame-targets-refused')
+    assert.deepEqual([refused?.context.width, refused?.context.height], [48, 48], 'said')
+    assert.equal(s.said('frame-targets-refused').length, 1, 'asked again after its wait alone')
   } finally {
     s.dispose()
   }

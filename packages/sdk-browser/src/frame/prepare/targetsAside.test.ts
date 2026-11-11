@@ -14,11 +14,13 @@ import { disposeWebgpuPages } from '../io/metrics.ts'
 import { renderAllocation } from '../scale/renderScaleOption.ts'
 import { refusing } from './refusing.fixture.ts'
 import { frameTargetsAwaited } from './targetGrant.ts'
+import { startGrant } from '../../gpu/core/errorScope.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { appendWebgpuTexture } from '../io/appendTexture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
+import type { EngineDiagnostic } from '../../diagnostic/events/types.ts'
 
 installGpuGlobals()
 const HDR = 'Trillion3D HDR lighting',
@@ -42,6 +44,7 @@ async function session(refusals = 0) {
   const box = { limit: 1e12 },
     ledger = installGpuDeviceLedger(gpu.device, { limit: () => box.limit })
   const scene = quadScene()
+  const events: EngineDiagnostic[] = []
   const rt = createWebgpuPagesRuntime({
     textureCaches: createTextureCaches(createPageCache()),
     ...scene,
@@ -50,6 +53,8 @@ async function session(refusals = 0) {
     maxResidentPages: 2,
     viewport: [...DISPLAY],
     renderScale: { max: 1 },
+    onDiagnostic: (event) => events.push(event),
+    diagnosticDetail: 'summary',
   })
   const frames = async (count: number, seen: (asked: boolean) => void = () => {}) => {
     for (let k = 0; k < count; k++) {
@@ -68,7 +73,8 @@ async function session(refusals = 0) {
   }
   await prepareWebgpuBackend(rt, gpu.device)
   await frames(2)
-  return { rt, gpu, box, ledger, frames, live, dispose }
+  const said = (phase: string) => events.filter((event) => event.phase === phase)
+  return { rt, gpu, box, ledger, frames, live, said, dispose }
 }
 
 test('a scale change with targets in place is made aside: never held, old ones freed at the swap', async () => {
@@ -111,15 +117,28 @@ test('a scale change with targets in place is made aside: never held, old ones f
   }
 })
 
-test('targets refused aside fall back to the held grant, then drawn at the size asked', async () => {
+test('targets refused aside keep those in place: said, drawn in, the size stepped down and swapped in, none held (#1576)', async () => {
   const s = await session(1)
   try {
     s.rt.views.main.scale.set({ min: 0.5, max: 0.75 })
-    const asked: boolean[] = []
-    await s.frames(5, (held) => asked.push(held))
-    assert.equal(asked[0], false, 'asked aside first')
-    assert.ok(asked.includes(true), `refused there, the frame is held for the grant: ${asked}`)
-    assert.equal(s.rt.gpu.allocatedSize[0], ASKED)
+    const held: boolean[] = [],
+      drawnIn: number[] = []
+    await s.frames(6, (asked) => {
+      held.push(asked || s.rt.run.heldEmpty)
+      drawnIn.push(s.rt.gpu.allocatedSize[0])
+    })
+    assert.deepEqual(held, [false, false, false, false, false, false], 'no frame held')
+    const refused = s.said('frame-targets-refused')
+    assert.equal(refused.length, 1, 'the refusal said, once')
+    assert.equal(refused[0]?.context.renderWidth, ASKED)
+    assert.equal(s.said('render-scale-capped').length, 1, 'the scale steps down')
+    const stepped = renderAllocation(DISPLAY[0], 0.625)
+    assert.equal(drawnIn[0], DISPLAY[0], 'drawn in those in place while asked')
+    assert.deepEqual(
+      [...new Set(drawnIn)],
+      [DISPLAY[0], stepped],
+      'in those in place till the size stepped down is swapped in',
+    )
     assert.equal(s.live(HDR).length, 2, 'the two lit images of one set')
   } finally {
     await s.dispose()
@@ -143,6 +162,36 @@ test('targets that do not fit beside those in place are made in the frame, those
     assert.equal(asked[0], false, 'drawn at once: nothing is made aside, nothing held')
     assert.equal(s.rt.gpu.allocatedSize[0], ASKED)
     assert.equal(s.ledger.refusal, undefined)
+  } finally {
+    await s.dispose()
+  }
+})
+
+// The pools' funding in flight when the scale steps (`poolFundingPending`): the grant comes late.
+// The frames go on at the old scale in the targets in place, then the new size is drawn from one
+// frame on, never a frame held for it.
+test('a scale step whose grant comes late draws every frame at the old scale, then swaps once (#1576)', async () => {
+  const s = await session()
+  try {
+    // No room for a second set (`asksAside`): the targets are funded beside the frames, then made.
+    s.box.limit = s.ledger.bytes + Math.floor(s.ledger.bytes / 8)
+    let fund = () => {}
+    s.rt.run.funding.refreshing = startGrant(new Promise<void>((settle) => (fund = settle)))
+    s.rt.views.main.scale.set({ min: 0.5, max: 0.75 })
+    const held: boolean[] = [],
+      drawnIn: number[] = []
+    const seen = (asked: boolean) => {
+      held.push(asked || s.rt.run.heldEmpty)
+      drawnIn.push(s.rt.gpu.allocatedSize[0])
+    }
+    await s.frames(4, seen)
+    assert.deepEqual(drawnIn, [DISPLAY[0], DISPLAY[0], DISPLAY[0], DISPLAY[0]], 'the old scale')
+    fund()
+    await s.frames(3, seen)
+    assert.deepEqual(held, Array(7).fill(false), 'no frame held')
+    assert.equal(drawnIn.at(-1), ASKED, 'then the new scale')
+    const swaps = drawnIn.filter((width, k) => k > 0 && width !== drawnIn[k - 1]).length
+    assert.equal(swaps, 1, `swapped once: ${drawnIn}`)
   } finally {
     await s.dispose()
   }
