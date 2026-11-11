@@ -38,8 +38,9 @@ export function benchPasses(frames: readonly FrameRecord[]) {
   timed.forEach((frame, at) => {
     const { passes } = frame.gpu!
     const overlaps = overlapsOf(passes)
+    const names = passes.map((pass) => passKey(pass.label))
     passes.forEach((pass, k) => {
-      const name = passKey(pass.label)
+      const name = names[k]
       if (!kinds.has(name))
         kinds.set(name, { kind: pass.kind, stage: stageOfLabel(pass.label), label: pass.label })
       let c = by.get(name)
@@ -63,8 +64,7 @@ export function benchPasses(frames: readonly FrameRecord[]) {
       c.time.shared[at] += overlaps[k].sharedMs
       for (const [j, ms] of overlaps[k].withMs) {
         // A batch beside another of its own pass is no other pass.
-        const other = passKey(passes[j].label)
-        if (other !== name) c.met.set(other, (c.met.get(other) ?? 0) + ms)
+        if (names[j] !== name) c.met.set(names[j], (c.met.get(names[j]) ?? 0) + ms)
       }
       for (const key of WORK_KEYS) c.encoded[key][at] += pass.work?.[key] ?? 0
       if (pass.state === 'lost') c.lost++
