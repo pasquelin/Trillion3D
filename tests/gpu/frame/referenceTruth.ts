@@ -132,6 +132,8 @@ export const edge = (open: typeof openWorld) =>
       card(EDGE.x, 0, EDGE.width, EDGE.height, EDGE.light)(world)
       card(patchLeft, 0, patchRight - patchLeft, EDGE.height, EDGE.light * seen)(world)
       world.bounce = false
+      // No dither: a row's edge pixel is the one display of its light, not one draw of the dither.
+      world.film = { quantizationDitheringBits: 32 }
     })
     flat(lit.world, true)
     lit.held = await held(lit.world)
