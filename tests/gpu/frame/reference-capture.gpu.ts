@@ -3,7 +3,8 @@
 // close as the views they hold; each sample is a new image of the still view, its noise one index
 // on, the camera and the view's revision those of the held view; one ray a soft shadow is smoother
 // in the reference than in the held frame; a flat wall is the same at one sample and at sixteen; with no
-// random term the reference is one plain frame, the bloom's halo too; a hard edge's pixel is the
+// random term the reference is one plain frame, the bloom's halo too; with the bounce on, its mean
+// light is that of as many plain frames, each its own noise; a hard edge's pixel is the
 // display of the light its samples see; a noisy wall's mean does not drift with the samples' count;
 // an edge is drawn at its coverage; the mode off, a frame's draws, dispatches and targets are a
 // world's that never had the option, and a capture leaves none behind; a planar mirror in view is
@@ -90,6 +91,19 @@ test('with no random term the reference is one plain frame, on the far wall and 
         at.largest <= 1,
         `${display}, ${region}: a pixel ${at.largest} steps from the plain frame, the mean ${at.mean}`,
       )
+})
+
+test('a reference sample is drawn as a plain frame: the bounce on, the mean light of sixteen samples is that of sixteen plain frames, a noise index each', async () => {
+  const { held, frames, noises, apart, heldApart } = await point('plainMean')
+  assert.equal(held, true)
+  assert.deepEqual([frames, noises], [16, 16], 'sixteen plain frames, a noise index each')
+  // The frame the view holds is one draw of the bounce's noise, on its final phase: told, not bound.
+  console.log(`the held frame minus the plain frames' mean, steps: ${JSON.stringify(heldApart)}`)
+  for (const [region, steps] of Object.entries(apart as Record<string, number>))
+    assert.ok(
+      Math.abs(steps) <= 0.25,
+      `${region}: the reference ${steps} steps from the plain frames`,
+    )
 })
 
 test('a hard edge’s pixel is the display of the light its samples see, not the mean of the displayed images', async () => {
