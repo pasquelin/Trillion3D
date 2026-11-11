@@ -224,7 +224,7 @@ test('WebGPU: the pools step once a frame, on the main view; another view draws 
       views,
     }
   const { device } = fakeDevice()
-  const encode = () => encodeParticles(rt as never, device, device.createCommandEncoder())
+  const encode = () => encodeParticles(rt as never, device.createCommandEncoder())
   encode()
   assert.equal(steps, 0, 'another view steps nothing')
   views.active = main

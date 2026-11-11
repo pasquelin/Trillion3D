@@ -459,7 +459,6 @@ function batchFrameOf(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
-  cam: EngineCamera,
   ready: NonNullable<ReturnType<typeof hairLightingReady>>,
   set: HairLighting,
   traced: readonly Tracing[],
@@ -550,7 +549,7 @@ export function encodeHairLighting(
 
   writeSlotTable(device, set, traced)
 
-  const frame = batchFrameOf(rt, device, encoder, cam, ready, set, traced, sizes, voxelized)
+  const frame = batchFrameOf(rt, device, encoder, ready, set, traced, sizes, voxelized)
   if (!frame || !skyGroup) return
   // Where no probe lit the strands from the cache, the integrations that trace the voxels gather the sky light.
   encodeHairEnvironment(rt, device, encoder, view)
