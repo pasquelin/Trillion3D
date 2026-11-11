@@ -20,12 +20,7 @@ import {
   type SkyCubes,
 } from './skyCubemaps.ts'
 import { applySkyModule } from './skyModuleGate.ts'
-import {
-  followSkyBackdrop,
-  releaseSkyBackdrop,
-  skyBackdropPending,
-  skyOfLight,
-} from './skyBackdrop.ts'
+import { followSkyBackdrop, releaseSkyBackdrop, skyBackdropPending } from './skyBackdrop.ts'
 import type { SkyLightBackdrop } from '../../modules/sky/skyLight/captureInputs.ts'
 import { skyLightInScene } from './skyModuleSources.ts'
 import { holdSkyLight } from './skyLightHeld.ts'
@@ -68,10 +63,6 @@ interface SkyState {
   cubes?: SkyCubes
   /** What the sky light was last handed of the backdrop (`followSkyBackdrop`). */
   backdrop?: SkyLightBackdrop
-  /** The sky the sources were last set with (`skyOfLight`), and the one made of `sky` where the
-   *  backdrop hands the light no picture. */
-  applied?: ResolvedSky
-  unpictured?: { readonly from: ResolvedSky; readonly sky: ResolvedSky }
 }
 
 const states = new WeakMap<WebgpuPagesRuntime, SkyState>()
@@ -100,7 +91,7 @@ function dropSky(rt: WebgpuPagesRuntime, state: SkyState) {
   dropMaterial(state)
   releaseSkyCubemaps(rt.gpu.device, state.cubemaps)
   releaseSkyBackdrop(rt)
-  state.cubes = state.backdrop = state.applied = state.unpictured = undefined
+  state.cubes = state.backdrop = undefined
 }
 
 /** Gives back what the sky module holds in `rt`. Nothing where it holds nothing. */
@@ -218,8 +209,8 @@ function followClouds(
 /**
  * Follows the sky word at the start of an image: the clouds' material made and written, the sky
  * light's cubes made of its pictures, the backdrop's picture held and followed (`followSkyBackdrop`),
- * the sources set where the word, the material's textures, the backdrop's light, its absence
- * (`skyOfLight`) or the cubes changed since the last image. Does nothing,
+ * the sources set where the word, the material's textures, what the backdrop hands the light or the
+ * cubes changed since the last image. Does nothing,
  * allocates nothing, while no sky word was given or the module is off.
  */
 export function followSkyModule(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -234,16 +225,14 @@ export function followSkyModule(rt: WebgpuPagesRuntime, device: GPUDevice) {
   else if (state.material) dropMaterial(state)
   const entries = state.material?.entries
   const backdrop = followSkyBackdrop(rt, device, sky.backdrop)
-  const lit = skyOfLight(state, sky, backdrop)
-  const cubes = followSkyCubemaps(device, state.cubemaps, lit.skyLight)
-  const same = state.entries === entries && state.backdrop === backdrop && state.applied === lit
+  const cubes = followSkyCubemaps(device, state.cubemaps, sky.skyLight)
+  const same = state.entries === entries && state.backdrop === backdrop
   if (!state.dirty && same && sameSkyCubes(state.cubes, cubes)) return
   state.dirty = false
   state.entries = entries
   state.cubes = cubes
   state.backdrop = backdrop
-  state.applied = lit
-  applySkyModule(rt, lit, {
+  applySkyModule(rt, sky, {
     position: ORIGIN,
     cubemap: cubes.cubemap,
     cubemapScale: cubes.cubemapScale,

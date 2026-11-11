@@ -38,28 +38,34 @@ colour and volumetric scattering.
 **The backdrop** (`modules/sky/backdrop.ts`), Unreal's HDRI Backdrop without its mesh: its picture is
 held whole on the device by the path a page's picture takes (`createTileScratch`,
 `modules/sky/backdrop/picture.ts`), under its own label (`gpuAllocatedByLabel`), and drawn first in
-the sky pass, one triangle at the far plane tested against the scene's depth (`encodeBackdrop`), its
-ray the air's (`ndcRayStart`, `ndcRayDir`): the sky surfaces lie over it, the atmosphere skips its
-pixels (`skyDrawn`), the fog and the clouds lie over it. Its bytes are colours decoded from sRGB, its
-floats linear, as the colour atlas reads a colour map. A picture of another texture, size or storage
-is built beside the one shown, which shows and lights until it is built (`frame/render/skyBackdrop.ts`);
-`visible` off keeps it held and does nothing else; a disposed texture is let go (`textureDisposals`).
-Where it shows a picture, a real-time sky light and a specified cubemap given no cube read it
-(`skyLightSource` is `'backdrop'`); where it hands none, the light keeps its own source
-(`skyOfLight`). The picture is copied into the light's cube where the view reads it
-(`copyPanoramaFaceMain`, `BACKDROP_READ_WGSL`), then filtered as a specified cubemap is
-(`captureBackdrop.ts`): a picture or a cube side the light has not lit with is made whole in a frame
-and lands (`skyEpoch`, the rays start again); the same picture written or turned is made over the
-real-time capture's slices into the other filtered cube and read once whole, the rays reconverging,
-nothing landed; its intensity makes no cube — the cube holds the picture at 1 and the light's colour
-carries the intensity from the frame it moves in (`effectiveSkyLightColor`, as Unreal's
-`GetEffectiveLightColor` scales an HDRI with no recapture), read alike by the programs, the fog, the
-rays' restart and the bounce's big change of the lighting —; nothing at rest. A captured scene draws
-it in its faces and is captured again for another picture alone, not as it turns, scales or plays
-(`captureSceneSchedule.ts`), as Unreal dirties a capture by the light's own setters only. A part
-holds its texture by its identity (`partsKey`, `Texture.id`): its writes reach the frame by its
-version, and the world hears them for a frame while the sky runs, the sky's start, update and stop
-owning the hearing (`createWorldModules`'s `pictured`), heard among the texture records' writes
-(`textureJournals.hear`), which a disposal leaves heard. A picture barred — refused, or disposed —
-holds nothing and owes no image (`skyBackdropPending`) until it is written again. Without a backdrop
-nothing is held and nothing drawn.
+the sky pass — its first draw, in the pass itself, the feedback target written none; in a pass of its
+own only in an image with no sky surface to draw (`encodeSkyPass.ts`) —, one triangle at the far
+plane tested against the scene's depth (`backdropDrawOf`), its ray the air's (`ndcRayStart`,
+`ndcRayDir`): the sky surfaces lie over it, the atmosphere skips its pixels (`skyDrawn`), the fog and
+the clouds lie over it. Its bytes are colours decoded from sRGB, its floats linear, as the colour atlas
+reads a colour map. A picture of another texture, size or storage is built beside the one shown, which
+shows and lights until it is built (`frame/render/skyBackdrop.ts`); a picture that loads asks no image
+drawn, its write as it lands waking the view (a video's first frame, a picture element's `load`,
+`materials/live/liveVideo.ts`); `visible` off keeps it held and does nothing else; a disposed texture is
+let go (`textureDisposals`). The backdrop is no source of the sky light (`skyLightSource` keeps its
+three): the frame hands its picture, once built (`SkyLightInputs.backdrop`), to whichever source reads
+it, and Unreal's choices follow. A real-time capture draws it as the sky of its faces in the place of
+the atmosphere, as a sky material's mesh is drawn (`backdropFaceMain`, `captureFaces.ts`), at its
+intensity, the distant fog and the clouds laid over it as the view lays them, on the capture's own
+slices — one state machine, `schedule.ts` —; a picture handed, written, turned, scaled or taken back
+owes the view the cube that shows it (`oweCubes`), and another picture restarts the rays. A specified
+cubemap given no cube copies it in its place (`copyPanoramaFaceMain`, `captureCubemap.ts`), as the HDRI
+Backdrop gives its light its cubemap: whole in a frame for another picture, turn or write, at 1, the
+intensity carried by the light's colour from the frame it moves in (`skyLightColorScale`, as Unreal's
+`GetEffectiveLightColor` reads the light's intensity), read alike by the programs, the fog, the rays'
+restart and the bounce's big change of the lighting; another picture or turn lands (`skyEpoch`), a
+write of it does not. A captured scene draws it in its faces and is captured again for another picture
+alone, not as it turns, scales or plays (`captureSceneSchedule.ts`), as Unreal dirties a capture by the
+light's own setters only. Each program is asked where it is wanted and not before (`backdropSky`,
+`createCubemapPipelines`' copies): a world that sets a backdrop asks its light's as soon as the part
+appears (`prepareBackdrop`). A part holds its texture by its identity (`partsKey`, `Texture.id`): its
+writes reach the frame by its version, and the world hears that texture's writes alone for a frame
+while the sky runs, the sky's start, update and stop owning the hearing (`createWorldModules`'s
+`pictured`, `textureJournals.hear`), which a disposal leaves heard. A picture barred — refused, or
+disposed — holds nothing and owes no image (`skyBackdropPending`) until it is written again. Without a
+backdrop nothing is held, nothing compiled and nothing drawn.

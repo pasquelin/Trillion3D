@@ -6,9 +6,11 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
 import { createSkyLightCapture } from './capture.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
+import type { SkyLightBackdrop } from './captureInputs.ts'
 
 function capturing(sourceType: string) {
-  const { device } = fakeDevice()
+  const gpu = fakeDevice()
+  const { device } = gpu
   let landed = 0
   const capture = createSkyLightCapture(
     device,
@@ -37,7 +39,7 @@ function capturing(sourceType: string) {
       quality: { ...base.part.quality, skyLightCaptureSupersample: 1, skyLightCloudDivider: 2 },
     },
   } as typeof base
-  return { device, capture, input, landings: () => landed }
+  return { gpu, device, capture, input, landings: () => landed }
 }
 
 test('a scene captured says it landed once its faces are in the cube, and at each capture after', async () => {
@@ -93,5 +95,36 @@ test('a captured scene is captured again for another backdrop picture alone, nev
   await frame(at(41, {} as GPUTextureView))
   assert.equal(drawn, 2, 'another picture is captured')
   assert.equal(landings(), 2)
+  capture.dispose()
+})
+
+test('a specified cubemap given no cube takes the backdrop’s picture: copied once, again for a write without landing, landed for another turn; its copy alone compiled', async () => {
+  const { gpu, device, capture, input, landings } = capturing('specifiedCubemap')
+  const view = device
+    .createTexture({
+      size: { width: 8, height: 4 },
+      format: 'rgba16float',
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    })
+    .createView()
+  const shown: SkyLightBackdrop = { view, version: 1, turn: [0, 1], scale: 2 }
+  const copies = () => gpu.draws.filter((draw) => draw.fragment === 'copyPanoramaFaceMain').length
+  const frame = async (backdrop: SkyLightBackdrop) => {
+    capture.encode(device.createCommandEncoder(), { ...input, backdrop })
+    await new Promise((done) => setImmediate(done))
+  }
+  for (let tries = 0; !landings() && tries < 20; tries++) await frame(shown)
+  assert.equal(landings(), 1, 'its cube made once its copy is compiled')
+  assert.equal(copies(), 6)
+  for (let n = 0; n < 3; n++) await frame(shown)
+  assert.equal(copies(), 6, 'at rest: nothing')
+  await frame({ ...shown, version: 2 })
+  assert.equal(copies(), 12, 'a write: copied again')
+  assert.equal(landings(), 1, 'the same light: the rays not restarted')
+  await frame({ ...shown, version: 2, turn: [1, 0] })
+  assert.equal(landings(), 2, 'a turn is another light')
+  const labels = gpu.renderPipelines.map((pipeline) => pipeline.label)
+  assert.ok(!labels.includes('Trillion3D sky light cubemap copy'), 'no cube copy compiled')
+  assert.ok(!labels.includes('Trillion3D sky light scene copy'), 'no scene copy compiled')
   capture.dispose()
 })

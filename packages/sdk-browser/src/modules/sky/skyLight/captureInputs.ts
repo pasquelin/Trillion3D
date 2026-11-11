@@ -12,11 +12,14 @@ import type { CloudTraceImage } from '../clouds/traceLayout.ts'
 import type { SkyLightReadSet } from './read.ts'
 import type { SkyMeshes } from './skyMeshes.ts'
 
-/** What the light reads of the sky module's backdrop (`'backdrop'`, `skyLightSource`): its
- *  picture's whole chain, read in linear light, the version of the picture, the sine and the cosine
- *  of its turn about the up axis, and the scale of its light (its intensity) — handed at a bounded
- *  rate (`followSkyBackdrop`). The cube is made again when the picture, its version or its turn
- *  moves; the scale is carried by the light's colour (`readCaptured`). */
+/** What the light reads of the sky module's backdrop, once its picture is built
+ *  (`followSkyBackdrop`, a new object only when what it shows moved): the picture's whole chain,
+ *  read in linear light, its version, the sine and the cosine of its turn about the up axis, and the
+ *  scale of its light (its intensity). A real-time capture draws it as the sky of its faces, the fog
+ *  and the clouds over it, at its intensity, and follows its moves on its slices
+ *  (`captureFaces.ts`); a specified cubemap given no cube copies it (`captureCubemap.ts`), the
+ *  intensity carried by the light's colour (`skyLightColorScale`); a captured scene draws the image's
+ *  own (`encodeSkyPass.ts`). */
 export interface SkyLightBackdrop {
   readonly view: GPUTextureView
   readonly version: number
@@ -26,7 +29,7 @@ export interface SkyLightBackdrop {
 
 /** What a frame tells the capture. */
 export interface SkyLightInputs {
-  /** The backdrop the light's sky is, where its source is one (`SkyLightBackdrop`). */
+  /** The sky module's backdrop, where it shows a picture built (`SkyLightBackdrop`). */
   readonly backdrop?: SkyLightBackdrop
   readonly part: SkyLightPart
   /** The cube's side (`skyLightCubeWidth`). */

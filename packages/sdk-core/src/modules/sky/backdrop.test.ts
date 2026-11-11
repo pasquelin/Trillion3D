@@ -1,6 +1,6 @@
 // The sky module's backdrop: a part that shows nothing without a picture, its settings the HDRI
-// Backdrop's, refused by name; and the sky light's sky where it shows one — a real-time capture's,
-// a specified cubemap's given no cube —, the other sources kept.
+// Backdrop's, refused by name; no source of the sky light, whose part it leaves as it is — the frame
+// hands the picture to whichever source reads it, a specified cubemap given none taking a cube from it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Texture } from '../../world/texture/texture.ts'
@@ -35,30 +35,32 @@ test('a field the backdrop has not, a value it does not take, a map that is no p
 const skyOf = (parts: Record<string, unknown>) =>
   resolveSky({ skyLight: {}, backdrop: {}, ...parts } as never, DEFAULT_SKY_QUALITY)
 
-test('a backdrop is the sky of a real-time sky light and of a specified cubemap given none', () => {
+test('a backdrop is no source of the sky light: the frame hands its picture, a specified cubemap given none gets a cube from it', () => {
   const backdrop = { map: picture() }
   const realTime = skyOf({ backdrop }).skyLight!
-  assert.equal(skyLightSource(realTime), 'backdrop')
+  assert.equal(skyLightSource(realTime), 'realTime')
   assert.equal(skyLightGetsCube(realTime), true)
   const specified = { realTimeCapture: false, sourceType: 'specifiedCubemap' }
-  assert.equal(skyLightSource(skyOf({ backdrop, skyLight: specified }).skyLight!), 'backdrop')
+  const bare = skyOf({ backdrop, skyLight: specified }).skyLight!
+  assert.equal(skyLightSource(bare), 'specifiedCubemap')
+  assert.equal(skyLightGetsCube(bare), false, 'no cube, no picture handed')
+  assert.equal(skyLightGetsCube(bare, true), true, 'the picture handed in its place')
   const cubemap = { size: 1, texels: new Float32Array(18) }
   const given = skyOf({ backdrop, skyLight: { ...specified, cubemap } }).skyLight!
-  assert.equal(skyLightSource(given), 'specifiedCubemap', 'a cube given is its own sky')
+  assert.equal(skyLightGetsCube(given), true, 'a cube given is its own sky')
   const scene = { realTimeCapture: false, sourceType: 'capturedScene' }
   assert.equal(skyLightSource(skyOf({ backdrop, skyLight: scene }).skyLight!), 'capturedScene')
-  // No picture, no backdrop: the light's own source.
+  // The part resolves alike with no picture: none held.
   assert.equal(skyOf({}).backdrop, undefined)
-  assert.equal(skyLightSource(skyOf({}).skyLight!), 'realTime')
-  assert.equal(skyLightSource(skyOf({ backdrop: false }).skyLight!), 'realTime')
+  assert.equal(skyOf({ backdrop: false }).backdrop, undefined)
+  assert.deepEqual(skyOf({ backdrop }).skyLight, skyOf({}).skyLight, 'the light reads no flag')
 })
 
-test('a hidden backdrop keeps its picture and leaves the sky light its own sky', () => {
+test('a hidden backdrop keeps its picture and is not shown', () => {
   const backdrop = { map: picture(), visible: false }
   const sky = skyOf({ backdrop })
   assert.ok(sky.backdrop, 'the part and its picture are held')
   assert.equal(backdropShown(sky.backdrop), false)
-  assert.equal(skyLightSource(sky.skyLight!), 'realTime')
   assert.equal(backdropShown(skyOf({ backdrop: { ...backdrop, visible: true } }).backdrop), true)
   assert.throws(() => resolveBackdrop({ map: picture(), visible: 1 }), /visible/)
 })

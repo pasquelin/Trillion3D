@@ -103,7 +103,7 @@ function copyFace(
   if (h.block?.for !== t)
     h.block = { for: t, group: copyBlockGroup(h.device, made.layouts.block, t) }
   copyFacePass(h.device, h.words, encoder, t, part.light, face, {
-    pipeline: made.pipelines.copyScene.get(),
+    pipeline: made.copyScene.ask().get(),
     source: h.device.createBindGroup({
       layout: made.layouts.scene,
       entries: [
@@ -197,7 +197,8 @@ export function createSceneCapture(
   }
   return {
     /** Looks at this frame's light: whether a capture is due now. */
-    due: (input: SkyLightInputs) => lookAtScene(h.state, input) && pipelines().sceneReady(),
+    due: (input: SkyLightInputs) =>
+      lookAtScene(h.state, input) && pipelines().copyScene.ask().ready,
     run: (host: SceneCaptureHost, input: SkyLightInputs) => drawScene(h, host, input),
     recapture: () => recaptureScene(h.state),
     forget: () => forgetScene(h.state),

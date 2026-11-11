@@ -1,9 +1,12 @@
-// The sky pass opens no pass without prepared transparents nor without a sky surface in the plan.
+// The sky pass opens no pass without prepared transparents nor without a sky surface in the plan; what
+// goes first in it (the sky module's backdrop) is drawn in the pass itself, ahead of its runs, told
+// whether its texture-feedback target is bound — no pass of its own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWebgpuBlendState } from '../../blend/state.ts'
 import { SKY_VIEW } from '../../blend/expand/expansionViews.ts'
 import { encodeSkyPass } from './encodeSkyPass.ts'
+import { skyPass } from '../../blend/skyDraw.ts'
 import { skyDrawn } from './skyRoots.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
@@ -36,4 +39,39 @@ test('the sky pass drew nothing in an image that opened no pass', () => {
   assert.equal(skyDrawn(rt), false)
   encodeSkyPass(rt, {} as GPUDevice, encoder, CAM, [], false)
   assert.equal(skyDrawn(rt), false)
+})
+
+test('what goes first in the sky pass is drawn in it, ahead of its runs, told whether its feedback target is bound', () => {
+  const commands: string[] = []
+  const pass = { setViewport: () => commands.push('viewport'), end: () => commands.push('end') }
+  const opening = {
+    beginRenderPass: (descriptor: GPURenderPassDescriptor) => {
+      const [, feedback] = [...descriptor.colorAttachments]
+      commands.push(feedback ? 'begin with feedback' : 'begin')
+      return pass
+    },
+  } as unknown as GPUCommandEncoder
+  const draw = skyPass('sky', { view: {} } as never, { view: {} } as never)
+  for (const writesFeedback of [false, true]) {
+    const rt = {
+      vis: { writesFeedback },
+      gpu: { targetSize: [4, 4], feedbackView: {} },
+      run: { gpuDrawCalls: 0, blendDrawCalls: 0, feedbackWritten: false },
+      blendState: { argsBuffer: {} },
+    } as unknown as WebgpuPagesRuntime
+    // No view of the plan kept: the runs draw nothing, the pass is still the one it is drawn in.
+    draw(rt, {} as GPUDevice, opening, {} as never, -1, (_pass, feedback) =>
+      commands.push(`first ${feedback}`),
+    )
+  }
+  assert.deepEqual(commands, [
+    'begin',
+    'viewport',
+    'first false',
+    'end',
+    'begin with feedback',
+    'viewport',
+    'first true',
+    'end',
+  ])
 })

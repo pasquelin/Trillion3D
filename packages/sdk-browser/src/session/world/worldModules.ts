@@ -39,11 +39,11 @@ const skyRun = (parts: ModuleState['parts']): SkyRun => {
   return { resolved, lights: skyLights(resolved) }
 }
 
-/** Hears the backdrop's picture while the sky runs, `pictured` told at each of its writes, heard
- *  among the texture records' (`textureJournals.hear`): a disposal, which forgets the texture's own
- *  hearers, leaves it heard, so a picture written after it is shown again (`skyBackdrop.ts`).
- *  `follow` moves to the picture of the sky as it runs now, `stop` hears none. Owned by the sky's
- *  start, update and stop. */
+/** Hears the backdrop's picture while the sky runs, `pictured` told at each of its writes, heard as
+ *  a texture record's (`textureJournals.hear`, that record's writes alone): a disposal, which forgets
+ *  the texture's own hearers, leaves it heard, so a picture written after it is shown again
+ *  (`skyBackdrop.ts`). `follow` moves to the picture of the sky as it runs now, `stop` hears none.
+ *  Owned by the sky's start, update and stop. */
 function pictureHearing(pictured: (() => void) | undefined) {
   let heard: { map: Texture; stop: () => void } | undefined
   const stop = () => {
@@ -56,10 +56,7 @@ function pictureHearing(pictured: (() => void) | undefined) {
       if (heard?.map === map) return
       stop()
       if (!map || !pictured) return
-      const written = (record: unknown) => {
-        if (record === map) pictured()
-      }
-      heard = { map, stop: textureJournals.hear(written) }
+      heard = { map, stop: textureJournals.hear(map, pictured) }
     },
     stop,
   }

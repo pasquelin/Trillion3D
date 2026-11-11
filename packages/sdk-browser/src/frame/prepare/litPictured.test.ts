@@ -1,0 +1,29 @@
+// A specified cubemap given no cube, handed the sky module's backdrop's picture in its place, lights
+// the world as one given its cube does: the bounce has a light to rig its probes with, and has none
+// again once the picture is taken back.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { holdSkyLight } from '../render/skyLightHeld.ts'
+import { bounceHasLight } from './lit.ts'
+import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+
+test('a specified cubemap handed the backdrop’s picture in place of its cube lights the world', () => {
+  const rt = {
+    bounce: {},
+    views: { active: { overrides: { skyLighting: true } } },
+    lights: { store: { count: 0, simple: { count: 0 } } },
+    vis: {},
+  } as unknown as WebgpuPagesRuntime
+  const bare = resolveSkyLight(
+    { realTimeCapture: false, sourceType: 'specifiedCubemap' },
+    DEFAULT_SKY_QUALITY,
+  )
+  holdSkyLight(rt, bare)
+  assert.equal(bounceHasLight(rt), false, 'no cube, no picture: no light')
+  holdSkyLight(rt, bare, true)
+  assert.equal(bounceHasLight(rt), true, 'its cube made of the picture')
+  holdSkyLight(rt, bare)
+  assert.equal(bounceHasLight(rt), false, 'the picture taken back')
+})

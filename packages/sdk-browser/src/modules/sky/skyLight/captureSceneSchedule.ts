@@ -36,7 +36,7 @@ export const newSceneCaptureState = (): SceneCaptureState => ({
 /** What a change of asks a capture: whether the light captures a scene, its real-time flag, its
  *  cube and the angle of its cube (`SetCubemap`, `SetSourceCubemapAngle`), the colour and coverage
  *  of its lower hemisphere, and the picture of the sky module's backdrop, which the scene is drawn
- *  with (`encodeBackdrop`): another picture alone, not its turn, its intensity or a write of it,
+ *  with (`encodeSkyPass.ts`): another picture alone, not its turn, its intensity or a write of it,
  *  which would capture the scene again every frame a film plays or a slider moves. */
 const keyOf = (input: SkyLightInputs): Held => [
   capturesScene(input.part),

@@ -1,27 +1,19 @@
 // The backdrop in the frame: shown once its chain is built, a written picture or a turn shown at once —
 // the image and the sky light read the same, the light at its capture's pace —; another picture built
 // beside the one shown, which shows and lights until it is built (a swap: never dark, never a freed
-// view); a refused picture said once, drawn nothing; a disposed texture let go until written again; a
-// hidden backdrop keeping its picture; its program asked as it appears; nothing allocated at rest;
-// without a backdrop nothing held.
+// view); a picture that loads asks no image drawn, its write as it lands waking the view; a refused
+// picture said once, drawn nothing; a disposed texture let go until written again; a hidden backdrop
+// keeping its picture; its program asked as it appears; nothing allocated at rest; without a backdrop
+// nothing held.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getHeapStatistics, setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
 import { texture } from '../../materials/live/index.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { resolveBackdrop } from '../../../../sdk-core/src/modules/sky/backdrop.ts'
-import { resolveSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
-import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
-import { skyLightSource } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
-import {
-  followSkyBackdrop,
-  releaseSkyBackdrop,
-  skyBackdropPending,
-  skyOfLight,
-} from './skyBackdrop.ts'
+import { followSkyBackdrop, releaseSkyBackdrop, skyBackdropPending } from './skyBackdrop.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** A runtime of what the backdrop reads: the frame's number, its device, what is said. */
@@ -77,7 +69,7 @@ test('another picture is built beside the one shown, which shows and lights unti
   const next = texture.image(image as never)
   for (let frame = 0; frame < 3; frame++)
     assert.equal(follow({ map: next }), shown, 'the picture before, while the next loads')
-  assert.equal(skyBackdropPending(rt), true, 'drawn on meanwhile')
+  assert.equal(skyBackdropPending(rt), false, 'no image owed: its write as it lands asks one')
   Object.assign(image, { complete: true, naturalWidth: 4 })
   assert.equal(follow({ map: next }), shown, 'and while its programs compile')
   await land()
@@ -95,17 +87,30 @@ test('another picture is built beside the one shown, which shows and lights unti
   releaseSkyBackdrop(rt)
 })
 
-test('with nothing shown before it, a picture not built yet leaves the light its own sky', () => {
-  const { follow } = runtime()
+test('with nothing shown before it, a picture not built yet hands the light nothing', () => {
+  const { rt, follow } = runtime()
   const map = texture.image(loadingImage() as never)
   for (let frame = 0; frame < 3; frame++) assert.equal(follow({ map }), undefined)
-  const sky = resolveSky({ skyLight: {}, backdrop: { map } } as never, DEFAULT_SKY_QUALITY)
-  assert.equal(skyLightSource(sky.skyLight!), 'backdrop', 'the module asks the picture')
-  const held = {}
-  const lit = skyOfLight(held, sky, undefined)
-  assert.equal(skyLightSource(lit.skyLight!), 'realTime', 'none handed: the light captures the air')
-  assert.equal(skyOfLight(held, sky, undefined), lit, 'one object a sky')
-  assert.equal(skyOfLight(held, sky, {} as never), sky, 'a picture handed: its own')
+  assert.equal(skyBackdropPending(rt), false, 'nor keeps a still view drawn')
+})
+
+test('a video with no frame yet keeps no still view drawn: its first frame wakes it', () => {
+  const { rt, follow } = runtime()
+  const video = { readyState: 0, videoWidth: 0, videoHeight: 0, paused: true, ended: false }
+  const listeners: Record<string, () => void> = {}
+  Object.assign(video, {
+    addEventListener: (name: string, heard: () => void) => void (listeners[name] = heard),
+  })
+  const map = texture.video(video as never)
+  for (let frame = 0; frame < 3; frame++) assert.equal(follow({ map }), undefined)
+  assert.equal(skyBackdropPending(rt), false, 'a paused video not loaded: nothing to draw for')
+  const before = map.version
+  Object.assign(video, { readyState: 2, videoWidth: 4, videoHeight: 2 })
+  listeners.loadeddata!()
+  assert.ok(map.version > before, 'its first frame is a write, which asks the image')
+  follow({ map })
+  assert.equal(skyBackdropPending(rt), true, 'then drawn on while its picture is built')
+  releaseSkyBackdrop(rt)
 })
 
 test('a refused picture is said once and gives no light; no backdrop holds nothing', async () => {
@@ -140,7 +145,7 @@ test('a disposed texture is let go, shown nothing, until it is written again', a
   releaseSkyBackdrop(rt)
 })
 
-test('a picture disposed while it loads asks no view drawn on: nothing shows, nothing is owed', async () => {
+test('a picture disposed while it loads shows nothing, owes nothing', async () => {
   const { rt, device, follow, land, destroyed } = runtime()
   const map = texture.image({ ...loadingImage(), complete: true, naturalWidth: 4 } as never)
   follow({ map })
@@ -149,7 +154,7 @@ test('a picture disposed while it loads asks no view drawn on: nothing shows, no
   map.image = loadingImage()
   map.needsUpdate = true
   assert.ok(follow({ map }), 'the picture before, while the new one loads')
-  assert.equal(skyBackdropPending(rt), true, 'drawn on while it loads')
+  assert.equal(skyBackdropPending(rt), false, 'its load asks the image, not each image')
   const before = destroyed.length
   map.dispose()
   for (let frame = 0; frame < 3; frame++) assert.equal(follow({ map }), undefined)
@@ -196,10 +201,10 @@ test('a hidden backdrop keeps its picture on the device, and shows it again send
   releaseSkyBackdrop(rt)
 })
 
-test('its program is asked as the backdrop appears, compiled while its picture loads', () => {
+test('its programs are asked as the backdrop appears, compiled while its picture loads', () => {
   const { follow, compiled } = runtime()
   follow({ map: texture.image(loadingImage() as never) })
-  assert.equal(compiled.async, 1, 'the image behind the surfaces, before any picture went up')
+  assert.equal(compiled.async, 2, 'the image behind the surfaces, alone and in the sky pass')
 })
 
 test('a backdrop at rest allocates nothing an image', async () => {
@@ -209,16 +214,7 @@ test('a backdrop at rest allocates nothing an image', async () => {
   follow({ map })
   await land()
   assert.ok(followSkyBackdrop(rt, device, part))
-  setFlagsFromString('--expose-gc')
-  const gc = runInNewContext('gc') as () => void
-  let least = Infinity
-  for (let round = 0; round < 5; round++) {
-    for (let i = 0; i < 20_000; i++) followSkyBackdrop(rt, device, part)
-    gc()
-    const before = getHeapStatistics().used_heap_size
-    for (let i = 0; i < 10_000; i++) followSkyBackdrop(rt, device, part)
-    least = Math.min(least, getHeapStatistics().used_heap_size - before)
-  }
+  const least = leastHeapGrowth(() => followSkyBackdrop(rt, device, part))
   assert.ok(least < 50_000, `${least} bytes over ten thousand images`)
   releaseSkyBackdrop(rt)
 })

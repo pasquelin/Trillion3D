@@ -57,6 +57,4 @@ test('a capture owed draws on the view that makes it alone: a face drawn for it 
   capture.capturing = false
   owed.owed = false
   assert.equal(skyCaptureOwed(rt), false)
-  Object.assign(owed, { backdropOwed: true })
-  assert.equal(skyCaptureOwed(rt), true, 'a backdrop’s cube made over the frames')
 })

@@ -162,8 +162,8 @@ export function encodeSkyCapture(
     const state = skyLightStateOf(rt)
     const input = inputsOf(rt, state)
     const capture = input && captureOf(rt, state, device)
-    // A backdrop's copy compiles while its picture goes up, not once it is built.
-    if (capture && skyBackdropWanted(rt)) capture.prepareBackdrop()
+    // The program the light reads a backdrop with compiles while its picture goes up, not once it is built.
+    if (capture && skyBackdropWanted(rt)) capture.prepareBackdrop(input.part)
     if (input && capture?.ready) {
       const owed = capture.owed
       capture.encode(encoder, input)
