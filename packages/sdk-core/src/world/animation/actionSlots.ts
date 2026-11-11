@@ -1,9 +1,12 @@
 // What an action's tracks write, bound once: each track's target, the blend of that property and
-// whether it is a node's pose value. Read by the mixer's two writes — the plain one (`mixer.ts`)
-// and the one of layers, masks and root motion (`mixerRich.ts`).
+// whether it is a node's pose value; and their sample into the blends of the base pose
+// (`sampleTracks`). Read by the mixer's two writes — the plain one (`mixer.ts`) and the one of
+// layers, masks and root motion (`mixerRich.ts`).
 import type { Blend, Blends } from './blend.ts'
 import type { Track, TrackBinding } from './clip.ts'
 import type { Action } from './mixer.ts'
+import type { RootTake } from './rootTake.ts'
+import { difference, sample } from './sample.ts'
 import type { Object3D } from '../object/object3d.ts'
 
 /** A track of an action bound once: what it writes and the node that holds it, the blend of that
@@ -95,4 +98,33 @@ export function aloneOf(bound: Bound, tracks: readonly Track[]) {
 function allBound(bound: Bound, tracks: readonly Track[]) {
   for (let t = 0; t < tracks.length; t++) if (bound.slots[t]?.track !== tracks[t]) return false
   return true
+}
+
+/**
+ * Samples `action`'s clip at clip time `time` into `blends`, each track bound weighed `weight`; an
+ * additive action adds its motion from its first key. The root bone's tracks of `take` stay at
+ * their first key, Unreal's root lock (`Action.rootMotion`). One sample of an action of the base
+ * pose with no mask for every write that lays one — the plain update, the core's while the rich
+ * update is on its way and that update (`mixerRich.ts`) —, so each writes the same pose.
+ */
+export function sampleTracks(
+  action: Action,
+  blends: Blends,
+  time: number,
+  weight: number,
+  take: RootTake | null,
+) {
+  const additive = action.blendMode === 'additive',
+    tracks = action.clip.tracks,
+    bound = boundFor(action)
+  for (let t = 0; t < tracks.length; t++) {
+    const slot = slotOf(action, bound, t, blends)
+    if (!slot) continue
+    const { binding, blend } = slot,
+      locked = take !== null && (t === take.position || t === take.quaternion),
+      value = locked ? binding.reference! : sample(tracks[t], time, binding)
+    if (additive)
+      blends.addDifference(blend, difference(tracks[t], value, binding.reference!), weight)
+    else blends.add(blend, value, weight)
+  }
 }

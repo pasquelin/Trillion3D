@@ -14,6 +14,7 @@ import {
 import type { TrackBinding } from './clip.ts'
 import { sample } from './sample.ts'
 import type { Action } from './mixer.ts'
+import { rootTakeOf, type RootTake } from './rootTake.ts'
 import type { Object3D } from '../object/object3d.ts'
 
 /** The updates of the rich kind (`mixerRich.ts`), counted across the mixers: the update a root
@@ -28,13 +29,9 @@ export function stillMove(): Move {
   return { all, turn: all.subarray(3) }
 }
 
-/** What an action taking root motion keeps of its clip's root bone, found once a bone name. */
-export type RootTake = {
-  /** The bone it was found for (`Mixer.rootBone`). */ bone: string
-  /** The clip's track of the bone's position and of its quaternion, by rank; -1, none. */
-  position: number
-  quaternion: number
-  /** One sample of each, read by a stretch without moving the pose's own bindings. */
+/** What a take keeps of its bone's move (`RootTake.stretch`), made on its clock's first move. */
+type Stretch = {
+  /** One sample of each track, read without moving the pose's own bindings. */
   scratch: [TrackBinding, TrackBinding]
   /** The bone's rotation at the clip's first key: the lock the pose keeps. */ lock: Float64Array
   /** The bone at both ends of a stretch. */ at: Move
@@ -51,41 +48,37 @@ const scratchOf = (size: number): TrackBinding => ({
   value: new Float64Array(size),
 })
 
-/** `action`'s take of its mixer's root bone, found again when the bone's name changed; `null`
- *  while the mixer names none or the clip moves it by no track. */
-export function rootTakeOf(action: Action): RootTake | null {
-  const bone = action.mixer.rootBone
-  if (bone === null) return null
-  let take = action._root as RootTake | undefined
-  if (!take || take.bone !== bone) {
-    const tracks = action.clip.tracks,
-      find = (field: string) => tracks.findIndex((tr) => tr.name === `${bone}.${field}`)
-    const found: RootTake = {
-      bone,
-      position: find('position'),
-      quaternion: find('quaternion'),
-      scratch: [scratchOf(3), scratchOf(4)],
-      lock: new Float64Array([0, 0, 0, 1]),
-      at: stillMove(),
-      to: stillMove(),
-      move: stillMove(),
-      frame: -1,
-    }
-    if (found.quaternion >= 0) {
-      const tr = tracks[found.quaternion]
-      found.lock.set(sample(tr, tr.times[0] ?? 0, found.scratch[1]))
-    }
-    action._root = take = found
+/** `take`'s stretch state, made once for `action`'s clip. */
+function stretchOf(take: RootTake, action: Action): Stretch {
+  if (take.stretch) return take.stretch as Stretch
+  const made: Stretch = {
+    scratch: [scratchOf(3), scratchOf(4)],
+    lock: new Float64Array([0, 0, 0, 1]),
+    at: stillMove(),
+    to: stillMove(),
+    move: stillMove(),
+    frame: -1,
   }
-  return take.position < 0 && take.quaternion < 0 ? null : take
+  if (take.quaternion >= 0) {
+    const tr = action.clip.tracks[take.quaternion]
+    made.lock.set(sample(tr, tr.times[0] ?? 0, made.scratch[1]))
+  }
+  take.stretch = made
+  return made
+}
+
+/** `take`'s move of this update (`richClock`); `null` when its clock stood still. */
+export function moveOf(take: RootTake): Move | null {
+  const stretch = take.stretch as Stretch | undefined
+  return stretch?.frame === richClock.frame ? stretch.move : null
 }
 
 /** The bone's pose at clip time `t` into `out`: a missing track stands still. */
-function boneAt(take: RootTake, action: Action, t: number, out: Move) {
+function boneAt(take: RootTake, { scratch }: Stretch, action: Action, t: number, out: Move) {
   const tracks = action.clip.tracks
-  if (take.position >= 0) out.all.set(sample(tracks[take.position], t, take.scratch[0]))
+  if (take.position >= 0) out.all.set(sample(tracks[take.position], t, scratch[0]))
   else out.all.fill(0, 0, 3)
-  if (take.quaternion >= 0) out.turn.set(sample(tracks[take.quaternion], t, take.scratch[1]))
+  if (take.quaternion >= 0) out.turn.set(sample(tracks[take.quaternion], t, scratch[1]))
   else out.turn.set(STILL_TURN)
 }
 const STILL_TURN = [0, 0, 0, 1]
@@ -103,26 +96,35 @@ const qa = new Float64Array(4),
 export function takeStretch(action: Action, a: number, b: number) {
   const take = rootTakeOf(action)
   if (!take) return
-  const { move, at, to, lock } = take,
+  const stretch = stretchOf(take, action),
+    { move, at, to, lock } = stretch,
     frame = richClock.frame
-  if (take.frame !== frame) {
+  if (stretch.frame !== frame) {
     move.all.set(STILL)
-    take.frame = frame
+    stretch.frame = frame
   }
-  boneAt(take, action, a, at)
-  boneAt(take, action, b, to)
+  boneAt(take, stretch, action, a, at)
+  boneAt(take, stretch, action, b, to)
   multiplyQuaternion(qb, lock, conjugateQuaternion(qa, at.turn))
   rotateByQuaternion(step, qb, to.all[0] - at.all[0], to.all[1] - at.all[1], to.all[2] - at.all[2])
   multiplyQuaternion(qa, qb, to.turn)
   multiplyQuaternion(qb, qa, conjugateQuaternion(qc, lock))
-  // After the stretches before it: the step turned by their turn, the turns composed.
-  rotateByQuaternion(step, move.turn, step[0], step[1], step[2])
-  move.all[0] += step[0]
-  move.all[1] += step[1]
-  move.all[2] += step[2]
-  move.turn.set(normalizeQuaternion(multiplyQuaternion(qa, move.turn, qb)))
+  composeMove(move, step, qb)
 }
 const STILL = [0, 0, 0, 0, 0, 0, 1]
+
+/** Composes the move of position `all` and turn `turn` after the moves `into` holds, as one: the
+ *  step turned by their turn and added, the turns multiplied — a stretch after the stretches
+ *  before it (`takeStretch`), an update's root motion after the updates before it. */
+export function composeMove(into: Move, all: ArrayLike<number>, turn: ArrayLike<number>) {
+  rotateByQuaternion(shifted, into.turn, all[0], all[1], all[2])
+  into.all[0] += shifted[0]
+  into.all[1] += shifted[1]
+  into.all[2] += shifted[2]
+  into.turn.set(normalizeQuaternion(multiplyQuaternion(composed, into.turn, turn)))
+}
+const shifted = new Float64Array(3),
+  composed = new Float64Array(4)
 
 /**
  * `move`, in the frame of `bone`'s parent, seen from `root`'s own frame instead: through each node

@@ -23,6 +23,9 @@ test('the first call that will need the rich update fetches it, before any updat
     ['a fade', (action) => action.fadeIn(0.5)],
     ['a play of an action with bones', (action) => ((action.bones = ['arm']), action.play())],
     ['a montage', () => mixer.playMontage(still)],
+    ['root motion taken, nothing played', (action) => (action.rootMotion = true)],
+    ['a mask of bones, nothing played', (action) => (action.bones = ['arm'])],
+    ['a mask of tracks, nothing played', (action) => (action.trackWeights = [1])],
   ]
   for (const [what, ask] of asks) {
     richUpdate.asked = false
@@ -146,4 +149,30 @@ test('each seek kept is posed again with the actions it posed alone', () => {
   installRich()
   mixer.update(0)
   assert.equal(root.renderOrder, 105, 'the last seek alone, not its layer shared with the first')
+})
+
+test('a move owed outlives what asked for the update: a fade in ended, the clock goes on with the move owed, which that update alone plays', () => {
+  const play = (late: boolean) => {
+    if (late) richUpdate.write = null
+    else installRich()
+    const root = new Object3D(),
+      node = Object.assign(new Object3D(), { name: 'a' }),
+      mixer = new Mixer(root)
+    root.add(node)
+    const ramp = animation.clip('ramp', 1, [animation.numberTrack('a.position.x', [0, 1], [0, 1])])
+    mixer.clipAction(ramp).fadeIn(0.25)
+    const xs: number[] = []
+    for (let f = 0; f < 8; f++) {
+      // The fade in ends on frame 4; the update arrives ahead of frame 7.
+      if (late && f === 7) installRich()
+      mixer.update(0.05)
+      xs.push(node.position.x)
+    }
+    return xs
+  }
+  const late = play(true),
+    loaded = play(false)
+  close(late[4], 0.25, 'in whole at 0.25 s')
+  close(late[5], 0.3, 'on with the move owed, not from the time it stands at')
+  late.forEach((x, f) => close(x, loaded[f], `frame ${f}`))
 })
