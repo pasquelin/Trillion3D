@@ -33,13 +33,14 @@ const drawnJitter = new Float64Array(2)
 /** The drawn view, as the pass reads it, rewritten each image. */
 const viewer: GuideViewer = { camera: undefined, key: {} }
 
-/** The guide pass, made by the frame entry that first finds a guide shown, its code arrived — a
- *  world that shows none fetches none — and its pipeline asked there, the frame held on it
+/** The guide pass, made by the first ask — prepare's, or a frame entry's — that finds the world
+ *  holding a guide, shown or not, of any camera, its code arrived (a world that holds none fetches
+ *  none, `frameFamilies`): its pipeline compiled before a camera or a show draws one
  *  (`../loop/framePipelines.ts`). A growth of its buffers the memory budget refuses is said by
  *  name (`onContentRefused`, `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
-  if (gpu.guides || !context.guides?.visibleInstances(viewerCamera(rt))) return
+  if (gpu.guides || !context.guides?.vertexCount) return
   // Their code, which a frame that shows one waits for (`../../session/host/families.ts`).
   gpu.guides = families.guides
     .get()

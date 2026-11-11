@@ -37,20 +37,22 @@ const color = { color: true } as unknown as GPUTextureView,
   depth = { depth: true } as unknown as GPUTextureView,
   hdr = { hdr: true } as unknown as GPUTextureView
 
-test('a world that shows no guide makes no pass, and a pass encodes nothing without one', async () => {
+test('a world that holds no guide makes no pass; a hidden one has it compiled before it shows, and it encodes nothing', async () => {
   const { device, encoder, renderPipelines, buffers, writes, passDescriptors } = recorder()
   const guides = createGuideSet()
   const rt = { context: { guides }, gpu: {}, run: {} } as never as Parameters<
     typeof askGuidePass
   >[0]
   askGuidePass(rt, device)
-  guides.lines({ positions: [0, 0, 0, 1, 0, 0] }).setVisible(false)
-  askGuidePass(rt, device)
-  assert.equal(rt.gpu.guides, undefined, 'none shown: no pass, no pipeline')
+  assert.equal(rt.gpu.guides, undefined, 'none held: no pass, no pipeline')
   for (const made of [renderPipelines, buffers, writes, passDescriptors])
     assert.equal(made.length, 0)
-  const pass = createWebgpuGuidePass(device)
+  guides.lines({ positions: [0, 0, 0, 1, 0, 0] }).setVisible(false)
+  askGuidePass(rt, device)
+  const pass = rt.gpu.guides!
+  assert.ok(pass, 'a guide held, hidden: the pass is made')
   await pipelinesSettled(device)
+  assert.equal(renderPipelines.length, 1, 'its pipeline compiled before a guide is shown')
   assert.equal(
     pass.encode(encoder, guides, color, depth, { viewProjection: unjittered }, [8, 4], 1, [0, 0]),
     false,
