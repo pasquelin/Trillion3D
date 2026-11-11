@@ -1,8 +1,41 @@
 use super::declarations::{declarations, Kind};
 use super::manifest::dependency_paths;
-use super::{normal, path_dependencies, production_sources, rust_files};
+use super::{listed, normal, path_dependencies, production_sources, rust_files};
 use std::fs;
 use std::path::{Path, PathBuf};
+
+// Behaviour: a path enters the hash and the list with `/` between its parts on every host: one
+// spelled with `\`, as Windows joins them, is the same path spelled with `/`.
+#[test]
+fn a_path_is_hashed_with_slashes_on_every_host() {
+    let slashed = "../page-codec-wasm/src/wasm.rs";
+    assert_eq!(listed(Path::new(slashed)), slashed);
+    assert_eq!(
+        listed(Path::new(r"..\page-codec-wasm\src\wasm.rs")),
+        slashed
+    );
+    let joined = Path::new("..").join("page-codec-wasm").join("src");
+    assert_eq!(listed(&joined.join("wasm.rs")), slashed);
+}
+
+// Behaviour: every text file the build hashed is checked out with LF line ends on this host, as
+// `.gitattributes` pins them: a CR LF checkout (Windows' `core.autocrlf`) would hash other bytes
+// for the same tree. A file that is no UTF-8 text, an embedded binary, is hashed as it is.
+#[test]
+fn no_hashed_text_input_holds_a_crlf() {
+    let inputs: Vec<&str> = include_str!(concat!(env!("OUT_DIR"), "/implementation_inputs.txt"))
+        .lines()
+        .collect();
+    for input in ["src/lib.rs", "../sdk-node/src/messages/messages.json"] {
+        assert!(inputs.contains(&input), "{input} is not hashed");
+    }
+    for input in inputs {
+        let bytes = fs::read(input).unwrap();
+        if let Ok(text) = std::str::from_utf8(&bytes) {
+            assert!(!text.contains("\r\n"), "{input} holds a CR LF");
+        }
+    }
+}
 
 // Behaviour: a path dependency is found however the manifest writes it — inline at any spacing,
 // an inline table over several lines, a dotted key, a table of its own, a target's —, and a

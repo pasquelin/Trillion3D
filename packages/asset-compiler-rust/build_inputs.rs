@@ -40,6 +40,12 @@ fn normal(path: &Path) -> PathBuf {
     out.iter().collect()
 }
 
+/// `path` as the hash and the list name it: `/` between its parts on every host, so a build on
+/// Windows, which joins them with `\`, hashes the same bytes for the same tree.
+pub fn listed(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
 /// The path dependencies of the manifest in `crate_dir` that link into the build, resolved from
 /// `crate_dir`.
 fn manifest_paths(crate_dir: &Path) -> io::Result<Vec<PathBuf>> {

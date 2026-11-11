@@ -23,7 +23,7 @@ fn the_binary_prints_the_inputs_its_build_hashed() {
         sources.push(linked.join("Cargo.toml"));
     }
     for source in sources {
-        let source = source.display().to_string();
+        let source = build_inputs::listed(&source);
         assert!(
             printed.contains(&source.as_str()),
             "{source} is not printed"
