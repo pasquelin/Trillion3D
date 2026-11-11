@@ -147,6 +147,23 @@ test('destroy invalidates handles for the whole detached subtree', () => {
   )
 })
 
+test('a node destroyed again is refused before any node of it is told', () => {
+  const told: Object3D[] = []
+  class Holder extends Object3D {
+    protected override _destroying() {
+      told.push(this)
+    }
+  }
+  const branch = new Holder(),
+    leaf = new Holder()
+  branch.add(leaf)
+  branch.destroy()
+  sameNodes(told, [branch, leaf])
+  for (const gone of [branch, leaf])
+    assert.throws(() => gone.destroy(), { code: 'STALE_SCENE_NODE' })
+  sameNodes(told, [branch, leaf])
+})
+
 test('an add refused part way still tells the world what it changed, and names entering nodes', () => {
   const scene = new Object3D(),
     group = new Object3D(),
