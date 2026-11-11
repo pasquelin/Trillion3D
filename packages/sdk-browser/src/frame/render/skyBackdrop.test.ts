@@ -8,37 +8,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { texture } from '../../materials/live/index.ts'
-import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
-import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
-import { resolveBackdrop } from '../../../../sdk-core/src/modules/sky/backdrop.ts'
 import { destroyAllRetired } from '../../gpu/core/frameRetire.ts'
+import { resolveBackdrop } from '../../../../sdk-core/src/modules/sky/backdrop.ts'
 import { followSkyBackdrop, releaseSkyBackdrop, skyBackdropPending } from './skyBackdrop.ts'
-import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-
-/** A runtime of what the backdrop reads: the frame's number, its device, what is said. */
-function runtime() {
-  const gpu = gatedDevice(BACKEND)
-  const said: string[] = []
-  const run = { frame: 0 }
-  const rt = {
-    run,
-    gpu: { device: gpu.device },
-    diag: { diagnosticFailure: (code: string) => said.push(code) },
-  } as unknown as WebgpuPagesRuntime
-  /** One image's look at the part of `fields`, or at none. */
-  const follow = (fields: Record<string, unknown> | undefined) => {
-    run.frame++
-    return followSkyBackdrop(rt, gpu.device, fields && resolveBackdrop(fields))
-  }
-  return { rt, said, follow, ...gpu }
-}
+import { backdropRuntime as runtime, loadingImage } from './skyBackdrop.fixture.ts'
 
 const floats = (width = 4, height = 2) =>
   texture.data(new Float32Array(width * height * 4), width, height, 'rgba32f')
-
-/** A picture element, loading until `complete` is set. */
-const loadingImage = () => ({ complete: false, naturalWidth: 0, width: 4, height: 2 })
 
 test('a written picture or a turn shows at once, and the light reads what the image shows', async () => {
   const { rt, follow, land } = runtime()

@@ -25,7 +25,7 @@ import type { SkyLightBackdrop } from '../../modules/sky/skyLight/captureInputs.
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { litImageShown } from '../prepare/contractLight.ts'
-import { pictureState } from '../../materials/texture/imageExtent.ts'
+import { hearPictureLoad, pictureState } from '../../materials/texture/imageExtent.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /**
@@ -144,8 +144,8 @@ function swapTo(device: GPUDevice, state: BackdropState, map: Texture) {
 /** The picture shown of `map`, or none: the one held while the next loads or builds, a quiet one
  *  looked no further at; none where `map` is barred — refused (said once, by name: a picture
  *  absent or failed for good, texels of another storage, a side past the device's) or disposed —,
- *  any picture held let go. A picture that loads is marked (`loading`): looked at again at the image
- *  its write as it lands asks. */
+ *  any picture held let go. A picture that loads is heard (`hearPictureLoad`) and marked
+ *  (`loading`): looked at again at the image its landing asks, however the texture came by it. */
 function pictureOf(rt: WebgpuPagesRuntime, device: GPUDevice, state: BackdropState, map: Texture) {
   state.loading = undefined
   if (marks(state.barred, map)) return void dropPictures(device, state)
@@ -154,6 +154,8 @@ function pictureOf(rt: WebgpuPagesRuntime, device: GPUDevice, state: BackdropSta
   // Raw texels are read by their own gate where they go up; a picture, by where it stands.
   const stands = map.layout === 'data' ? 'decoded' : pictureState(map.image)
   if (stands === 'loading') {
+    // Its landing — loaded or failed — writes it, and asks the image that shows it or says it.
+    hearPictureLoad(map)
     state.loading = map
     return held
   }

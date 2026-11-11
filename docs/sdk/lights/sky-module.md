@@ -56,8 +56,10 @@ as it turns, scales or plays (a film, `writeRows`): those show at the next captu
 where only the light's own setters dirty it. The atmosphere's sky is not drawn behind it; the fog
 and the clouds lie over it. `needsUpdate`, `writeRows` and a video's frames show at the next image.
 Another picture is shown, and lights, once it is built: the one before stays until then; a picture
-still loading asks no image, its load does. A picture refused, or a `map` disposed, shows nothing
-and leaves the sky light its own sky, until the picture is written again. A saved scene stores no
+still loading asks no image, its load does, however its texture came by it (`texture.image`, a
+picture given later, a clone); one that fails is said by name as it fails. A picture refused, or a
+`map` disposed, shows nothing and leaves the sky light its own sky, until the picture is written
+again. A saved scene stores no
 texture: saving one whose backdrop has a `map` is refused (`SCENE_NOT_SAVABLE`), as for a
 material's.
 

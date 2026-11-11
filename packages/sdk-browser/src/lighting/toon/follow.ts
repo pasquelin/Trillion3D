@@ -9,16 +9,16 @@ import {
   toonPatternsAt,
 } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
+import { hearPictureLoad } from '../../materials/texture/imageExtent.ts'
 import { bakeToonPatterns, imageState, type ImageState, type ToonBakeSource } from './bake.ts'
 import { toonTablesOf, type Held } from './buffer.ts'
 import { registeredToonProfiles, toonImagesOf } from './registry.ts'
 
-/** What a toon buffer holds of the toon profiles: the collection it was written for, the pattern slots its rows name, the stamp of the images baked, whether an image still loads, and the images with the version and the state of each that was seen. */
+/** What a toon buffer holds of the toon profiles: the collection it was written for, the pattern slots its rows name, the stamp of the images baked, and the images with the version and the state of each that was seen. */
 interface Written {
   revision: number
   slots: string
   baked: string
-  loading: boolean
   images: readonly Texture[]
   versions: readonly number[]
   states: readonly ImageState[]
@@ -37,12 +37,6 @@ const reportFailedImage = (texture: { id: string }) => {
 const DEFAULT_PROFILE = /* @__PURE__ */ resolveToonProfile({})
 
 const imagesOf = (s: ToonBakeSource) => [s.diffuseOffset, s.specularOffset, s.hatching]
-
-/** Whether an image of the profile is still loading (a failed one is settled for good, an absent one has nothing to wait for). */
-const imagesLoading = (profile: ToonProfile) => {
-  const source = toonImagesOf(profile)
-  return !!source && imagesOf(source).some((t) => t && imageState(t) === 'loading')
-}
 
 /** The profile as the lights wear it: its images dropped while one of them is still loading or has failed to, so that it is lit plainly (a failed image is reported once). */
 const wornProfile = (profile: ToonProfile): ToonProfile => {
@@ -94,7 +88,6 @@ function writeProfiles(device: GPUDevice, { buffer, rows: rowCapacity, texels }:
   if (
     state &&
     state.revision === revision &&
-    !state.loading &&
     state.images.every(
       (t, i) => t.version === state.versions[i] && imageState(t) === state.states[i],
     )
@@ -105,7 +98,6 @@ function writeProfiles(device: GPUDevice, { buffer, rows: rowCapacity, texels }:
     revision: -1,
     slots: '',
     baked: '',
-    loading: false,
     images: [],
     versions: [],
     states: [],
@@ -149,7 +141,6 @@ function writeProfiles(device: GPUDevice, { buffer, rows: rowCapacity, texels }:
     kept.revision = revision
     kept.slots = slots
   }
-  kept.loading = profiles.some((p) => p && imagesLoading(p))
   const images = sources.flatMap(imagesOf).filter((t) => t !== null)
   // An image not decoded is tracked too (failed, absent, or loading), at the version it had: a picture set on it later is seen and the profile worn again.
   const undecoded = profiles
@@ -158,6 +149,8 @@ function writeProfiles(device: GPUDevice, { buffer, rows: rowCapacity, texels }:
       return source ? imagesOf(source) : []
     })
     .filter((t): t is NonNullable<typeof t> => t !== null && imageState(t) !== 'decoded')
+  // One still loading is heard: its landing writes it, and the profile is worn again at its new version.
+  for (const t of undecoded) hearPictureLoad(t)
   kept.images = [...images, ...undecoded]
   // The state too: a source given to a picture element that had none (absent) or that failed changes its state without a new version.
   kept.states = kept.images.map(imageState)

@@ -71,3 +71,54 @@ export function pictureState(image: unknown): PictureState {
   // A bitmap or a canvas is made: it holds a frame when it has a size.
   return (picture.width ?? 0) > 0 ? 'decoded' : 'failed'
 }
+
+/** What the loading of a picture element tells: `load` for a picture, `loadeddata` for a video's
+ *  first frame, `error` for one that failed. */
+const LANDINGS = ['load', 'loadeddata', 'error'] as const
+
+/** A picture element that tells as it lands (`HTMLImageElement`, `HTMLVideoElement`). */
+type Telling = {
+  addEventListener?(
+    type: (typeof LANDINGS)[number],
+    listener: () => void,
+    options: { signal: AbortSignal },
+  ): void
+}
+
+/** A texture as a picture's landing writes it: its picture, and its `needsUpdate` where it is the
+ *  world's (`Texture`). */
+type Shown = { readonly image: unknown; needsUpdate?: boolean }
+
+/** The textures each loading element is heard for, held weakly: one hearing an element. */
+const hearings = new WeakMap<object, Set<WeakRef<Shown>>>()
+
+/**
+ * Hears the picture of `texture` while it loads, where its loading is seen: its landing — loaded,
+ * a video's first frame, or failed — is a write of every texture heard showing it (`needsUpdate`),
+ * so whatever draws it — a material, the sky module's backdrop, a toon profile — shows it, or says
+ * it failed, as it lands, and no view is drawn meanwhile to look whether it has. One hearing an
+ * element however many textures show it and however often it is asked — a picture given later
+ * (`texture.image = …`), a clone, a texture made by hand —, gone once it lands. A picture not
+ * loading asks nothing. The textures are held weakly.
+ */
+export function hearPictureLoad(texture: Shown) {
+  const element = texture.image as (Telling & object) | null
+  if (pictureState(element) !== 'loading' || typeof element?.addEventListener !== 'function') return
+  let heard = hearings.get(element)
+  if (!heard) {
+    const textures = new Set<WeakRef<Shown>>()
+    hearings.set(element, (heard = textures))
+    const done = new AbortController()
+    const landed = () => {
+      done.abort()
+      hearings.delete(element)
+      for (const held of textures) {
+        const live = held.deref()
+        if (live) live.needsUpdate = true
+      }
+    }
+    for (const type of LANDINGS) element.addEventListener(type, landed, { signal: done.signal })
+  }
+  for (const held of heard) if (held.deref() === texture) return
+  heard.add(new WeakRef(texture))
+}
