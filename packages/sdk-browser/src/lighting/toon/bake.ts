@@ -11,7 +11,7 @@ import {
 import { TOON_PROFILE_BAKE_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import { holdsFloats, textureRgba } from '../../materials/texture/rawTexels.ts'
 import { sourceSize } from '../../materials/texture/pictureSize.ts'
-import { videoWithoutFrame } from '../../materials/texture/imageExtent.ts'
+import { pictureState, type PictureState } from '../../materials/texture/imageExtent.ts'
 import { writeTexels } from '../../materials/virtual/write.ts'
 import type { ToonLayout } from '../../../../sdk-core/src/lighting/toonProfile/rows.ts'
 import { TOON_BAKE_WGSL } from './bakeWgsl.ts'
@@ -78,32 +78,13 @@ function pictureOf(device: GPUDevice, texture: Texture) {
   return picture.createView()
 }
 
-/** Where the image of `texture` stands: none given (`absent`), still loading, decoded (raw texels in memory, a picture that has loaded, a bitmap or a canvas with a size, a video with a frame), or failed for good. */
-export type ImageState = 'absent' | 'loading' | 'decoded' | 'failed'
+/** Where the image of `texture` stands (`PictureState`): raw texels of bytes in memory are decoded,
+ *  half floats or floats failed — a pattern is a picture of bytes, they bake none. */
+export type ImageState = PictureState
 
 export function imageState(texture: Texture): ImageState {
   if (textureRgba(texture)) return 'decoded'
-  // A pattern is a picture of bytes: half floats or floats bake none, said as a failed image.
-  if (holdsFloats(texture)) return 'failed'
-  const picture = texture.image as {
-    complete?: boolean
-    currentSrc?: string
-    naturalWidth?: number
-    src?: string
-    readyState?: number
-    width?: number
-  } | null
-  if (!picture) return 'absent'
-  // A video holds a frame once it has data for the current position.
-  if (picture.readyState !== undefined) return videoWithoutFrame(picture) ? 'loading' : 'decoded'
-  // A picture element completes with a width, or with none when it failed; one that has no source yet is complete with none too, and has nothing to wait for.
-  if (picture.complete !== undefined) {
-    if (!picture.complete) return 'loading'
-    if ((picture.naturalWidth ?? 0) > 0) return 'decoded'
-    return picture.src || picture.currentSrc ? 'failed' : 'absent'
-  }
-  // A bitmap or a canvas is made: it holds a frame when it has a size.
-  return (picture.width ?? 0) > 0 ? 'decoded' : 'failed'
+  return holdsFloats(texture) ? 'failed' : pictureState(texture.image)
 }
 
 /** What one slot of the patterns is baked from: the profile's offset images and hatching image. */

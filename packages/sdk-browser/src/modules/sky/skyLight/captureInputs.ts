@@ -1,5 +1,8 @@
 import type { ResolvedAtmosphere } from '../../../../../sdk-core/src/scene/core/atmosphere.ts'
-import type { SkyLightPart } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
+import type {
+  SkyLightPart,
+  SkyLightSettings,
+} from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import type { CloudPart } from '../../../../../sdk-core/src/modules/sky/clouds.ts'
 import type { AirShadowMaps } from '../../../lighting/atmosphere/bindings.ts'
 import type { CloudShadowSet } from '../../../lighting/atmosphere/cloudShadowRead.ts'
@@ -9,8 +12,22 @@ import type { CloudTraceImage } from '../clouds/traceLayout.ts'
 import type { SkyLightReadSet } from './read.ts'
 import type { SkyMeshes } from './skyMeshes.ts'
 
+/** What the light reads of the sky module's backdrop (`'backdrop'`, `skyLightSource`): its
+ *  picture's whole chain, read in linear light, the version of the picture, the sine and the cosine
+ *  of its turn about the up axis, and the scale of its light (its intensity) — handed at a bounded
+ *  rate (`followSkyBackdrop`). The cube is made again when the picture, its version or its turn
+ *  moves; the scale is carried by the light's colour (`readCaptured`). */
+export interface SkyLightBackdrop {
+  readonly view: GPUTextureView
+  readonly version: number
+  readonly turn: readonly [number, number]
+  readonly scale: number
+}
+
 /** What a frame tells the capture. */
 export interface SkyLightInputs {
+  /** The backdrop the light's sky is, where its source is one (`SkyLightBackdrop`). */
+  readonly backdrop?: SkyLightBackdrop
   readonly part: SkyLightPart
   /** The cube's side (`skyLightCubeWidth`). */
   readonly width: number
@@ -97,3 +114,14 @@ export const writeBlock = (
   at: number,
   data: ArrayBufferView,
 ) => device.queue.writeBuffer(buffer, at, data.buffer, data.byteOffset, data.byteLength)
+
+/** The lower hemisphere's colour and its coverage as the fourth lane (`lowerHemisphereOf`) written
+ *  into `floats` at `at`, nothing allocated: what the copy's and the faces' blocks mix the
+ *  directions under the horizon with. */
+export function writeLowerHemisphere(floats: Float32Array, at: number, light: SkyLightSettings) {
+  const lower = light.lowerHemisphereColor
+  floats[at] = lower[0]
+  floats[at + 1] = lower[1]
+  floats[at + 2] = lower[2]
+  floats[at + 3] = light.lowerHemisphereCoverage
+}

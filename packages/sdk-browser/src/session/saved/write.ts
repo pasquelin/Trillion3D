@@ -1,3 +1,4 @@
+import { isTexture } from '../../../../sdk-core/src/texture/contract.ts'
 import { offsetSwitchesSet } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { jsonCopy } from '../../../../sdk-core/src/runtime/jsonCopy.ts'
 import { DEFAULT_LIGHT_UNITS } from '../../../../sdk-core/src/scene/light/lightUnits.ts'
@@ -49,13 +50,22 @@ const rgb = (c: Color): Triple => [c.r, c.g, c.b]
 const plain = <T>(value: T): T => (value === undefined ? value : jsonCopy(value))
 
 /** The sky word as plain data: the numbers of a typed array (a cubemap's texels, the fog's or the
- *  sky light's) are saved as an array of them, which reads back as the picture they are. */
-const plainSky = (sky: unknown) =>
-  JSON.parse(
-    JSON.stringify(sky, (_key, value) =>
-      ArrayBuffer.isView(value) ? Array.from(value as unknown as ArrayLike<number>) : value,
-    ),
+ *  sky light's) are saved as an array of them, which reads back as the picture they are; a texture
+ *  (a backdrop's picture), however deep, cannot be stored, as a material's cannot: refused, named
+ *  by its path in the word (`backdrop.map`). */
+function plainSky(sky: unknown) {
+  const paths = new Map<unknown, string>()
+  return JSON.parse(
+    JSON.stringify(sky, function (this: unknown, key: string, value: unknown) {
+      const above = paths.get(this),
+        path = above ? `${above}.${key}` : key
+      if (isTexture(value)) notSavable('a texture', { sky: path })
+      if (ArrayBuffer.isView(value)) return Array.from(value as unknown as ArrayLike<number>)
+      if (value && typeof value === 'object') paths.set(value, path)
+      return value
+    }),
   )
+}
 
 /** The shape: its family call while it still holds, its vertices otherwise. */
 function saveGeometry(g: Geometry): SavedGeometry {
@@ -83,7 +93,7 @@ function saveMaterial(m: Material): SavedMaterial {
   for (const [name, value] of Object.entries(m)) {
     if (name === 'kind' || MATERIAL_BOOKKEEPING.has(name)) continue
     const shaped = value as { isColor?: boolean; isTexture?: boolean } | null
-    if (shaped?.isTexture) notSavable('a texture', { parameter: name })
+    if (isTexture(shaped)) notSavable('a texture', { parameter: name })
     parameters[name] = shaped?.isColor ? rgb(value as Color) : plain(value)
   }
   return { kind: m.kind, parameters }

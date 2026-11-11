@@ -31,6 +31,8 @@ export interface SkyLightSource {
   readonly cubemapScale?: number
   /** The cube it blends to and the share of it (`SkyLightInputs.blend`, `SetCubemapBlend`). */
   readonly blend?: SkyLightInputs['blend']
+  /** The backdrop the light reads, where the sky module shows one (`SkyLightInputs.backdrop`). */
+  readonly backdrop?: SkyLightInputs['backdrop']
   /** The clouds the capture draws, where the scene has them (`SkyLightInputs.clouds`). */
   readonly clouds?: SkyLightInputs['clouds']
   /** What draws the scene aside for a captured scene: the engine (`SceneCaptureHost`). */
@@ -55,12 +57,29 @@ export interface SkyLightState {
 export const skyLightStateOf = (rt: WebgpuPagesRuntime) =>
   (rt.skyLight ??= { uniform: new Float32Array(SKY_LIGHT_READ_WORDS) })
 
+/** The scale the light's colour carries past its part (Unreal's `SpecifiedCubemapColorScale`): the
+ *  backdrop's intensity where the light's sky is one (its cube held at 1), the rescale a specified
+ *  cubemap was written to fit the half float with, 1 for the rest. */
+export const skyLightColorScale = (source: SkyLightSource) =>
+  skyLightSource(source.part) === 'backdrop'
+    ? (source.backdrop?.scale ?? 1)
+    : (source.cubemapScale ?? 1)
+
+/** The colour the light of `source` gives (`skyLightColor`) with the scale its colour carries
+ *  (`skyLightColorScale`), as Unreal's `GetEffectiveLightColor`: what the programs read, and what tells
+ *  the rays (`setSkyLightSource`) and the probes (`followGlobalLighting`) the light moved. */
+export const effectiveSkyLightColor = (
+  source: SkyLightSource,
+  skyLighting: boolean,
+  capturePreExposure = 1,
+) => skyLightColor(source.part, skyLighting, skyLightColorScale(source), capturePreExposure)
+
 /** What the rays read of `source`, as a word, none for no light: its colour, where its cube comes from and whether it has one, its lower
  *  hemisphere and its clouds, the share of the cube it blends to. A cube made again says so as it lands (`createSkyLightCapture`). */
 const lightOf = (source: SkyLightSource | undefined) =>
   source
     ? [
-        ...skyLightColor(source.part, true),
+        ...effectiveSkyLightColor(source, true),
         skyLightSource(source.part),
         !source.cubemap,
         ...lowerHemisphereOf(source.part.light),
@@ -91,9 +110,12 @@ export const makesCapture = (rt: WebgpuPagesRuntime) =>
   rt.views.active === rt.views.main && !rt.capture.capturing
 
 /** Whether the view that makes the sky light's capture (`makesCapture`) draws on for it to show what it
- *  reads: the sky meshes moved (`oweCubes`). No other view advances it, nor waits on it. */
-export const skyCaptureOwed = (rt: WebgpuPagesRuntime) =>
-  makesCapture(rt) && skyLightStateOf(rt).capture?.owed === true
+ *  reads: the sky meshes moved (`oweCubes`), or the backdrop's cube is being made (`backdropOwed`). No
+ *  other view advances it, nor waits on it. */
+export function skyCaptureOwed(rt: WebgpuPagesRuntime) {
+  const capture = makesCapture(rt) ? skyLightStateOf(rt).capture : undefined
+  return capture?.owed === true || capture?.backdropOwed === true
+}
 
 /**
  * Whether the bounce probes must wait for the sky: the scene has a sky light that captures in real time and no

@@ -10,6 +10,8 @@ import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/qualit
 import { STATS_MODULE, statsParts } from '../../../../sdk-core/src/modules/stats/descriptor.ts'
 import type { RenderSettingSource } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import type { Light } from '../../../../sdk-core/src/world/light/light.ts'
+import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
+import { textureJournals } from '../../../../sdk-core/src/texture/writes.ts'
 import { startStats, type StatsHandle, type StatsSource } from '../../modules/stats/index.ts'
 import { skyLights } from './skyLights.ts'
 
@@ -37,19 +39,60 @@ const skyRun = (parts: ModuleState['parts']): SkyRun => {
   return { resolved, lights: skyLights(resolved) }
 }
 
+/** Hears the backdrop's picture while the sky runs, `pictured` told at each of its writes, heard
+ *  among the texture records' (`textureJournals.hear`): a disposal, which forgets the texture's own
+ *  hearers, leaves it heard, so a picture written after it is shown again (`skyBackdrop.ts`).
+ *  `follow` moves to the picture of the sky as it runs now, `stop` hears none. Owned by the sky's
+ *  start, update and stop. */
+function pictureHearing(pictured: (() => void) | undefined) {
+  let heard: { map: Texture; stop: () => void } | undefined
+  const stop = () => {
+    heard?.stop()
+    heard = undefined
+  }
+  return {
+    follow(sky: SkyRun) {
+      const map = sky.resolved.backdrop?.map as Texture | undefined
+      if (heard?.map === map) return
+      stop()
+      if (!map || !pictured) return
+      const written = (record: unknown) => {
+        if (record === map) pictured()
+      }
+      heard = { map, stop: textureJournals.hear(written) }
+    },
+    stop,
+  }
+}
+
 /**
  * The modules of one world: the sky and the stats, their layered options (the scene's, the page's)
  * and what runs. A module that is off holds nothing: the sky has no lights and no parts, the stats
  * no collector. A change is applied at once and asks the lights to be written again.
  */
-export function createWorldModules(host: { canvas: HTMLCanvasElement; changed: () => void }) {
+export function createWorldModules(host: {
+  canvas: HTMLCanvasElement
+  changed: () => void
+  /** The backdrop's picture was written (`needsUpdate`, a video's frame): one more frame to draw. */
+  pictured?: () => void
+}) {
   let sky: SkyRun | undefined
   const context: Context = { world: undefined, panel: undefined }
+  const hearing = pictureHearing(host.pictured)
   const manager = createModuleManager<ModuleName, Context, Run>([SKY_MODULE, STATS_MODULE], {
     sky: {
-      start: (_, parts) => (sky = skyRun(parts)),
-      stop: () => void (sky = undefined),
-      update: (run, parts) => void Object.assign(run, skyRun(parts)),
+      start(_, parts) {
+        sky = skyRun(parts)
+        hearing.follow(sky)
+        return sky
+      },
+      stop() {
+        hearing.stop()
+        sky = undefined
+      },
+      update(run, parts) {
+        hearing.follow(Object.assign(run as SkyRun, skyRun(parts)))
+      },
     },
     stats: {
       start: ({ world, panel }, parts) =>

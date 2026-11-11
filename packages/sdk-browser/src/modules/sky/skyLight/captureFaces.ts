@@ -1,5 +1,4 @@
 import { workgroupCount } from '../../../../../math/src/scalar/integers.ts'
-import { lowerHemisphereOf } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { FRAME_FLOATS, writeAirFrame } from '../../../lighting/atmosphere/frame.ts'
 import {
   CLOUD_TRACE_LAYOUT,
@@ -12,7 +11,7 @@ import { cloudSizes } from '../clouds/reconstructLayout.ts'
 import { CLOUD_TRACE_GROUP_SIZE } from '../clouds/traceWgsl.ts'
 import { capturedClouds, type CapturedClouds } from './captureClouds.ts'
 import { groupsFor, type FaceHolds } from './captureGroups.ts'
-import { writeBlock, type SkyLightInputs } from './captureInputs.ts'
+import { writeBlock, writeLowerHemisphere, type SkyLightInputs } from './captureInputs.ts'
 import { FACE_LAYOUT } from './faceWgsl.ts'
 import { faceCamera } from './faces.ts'
 import { BLOCK_STRIDE } from './layout.ts'
@@ -56,7 +55,7 @@ function writeFace(
   faceUints.set([face, light.lowerHemisphereIsSolidColor ? 1 : 0, withClouds ? 1 : 0, 0], at.face)
   faceFloats.set([...input.position, SKY_MESH_NEAR], at.eye)
   faceFloats.set([t.width, 1 / t.width, t.cloudSide, input.preExposure], at.size)
-  faceFloats.set(lowerHemisphereOf(light), at.lower)
+  writeLowerHemisphere(faceFloats, at.lower, light)
   writeBlock(device, t.blocks.face, face * BLOCK_STRIDE, faceFloats)
 }
 

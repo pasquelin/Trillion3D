@@ -17,7 +17,13 @@ import { sceneShownFog } from './fogSettings.ts'
 import { reflectionCapturesSubmitted } from './encodeReflectionCapture.ts'
 import { skyMeshesOf } from './encodeSkyMeshes.ts'
 import { capturePreExposure } from './skyLightFog.ts'
-import { makesCapture, skyLightStateOf, type SkyLightState } from './skyLightState.ts'
+import {
+  makesCapture,
+  skyLightColorScale,
+  skyLightStateOf,
+  type SkyLightState,
+} from './skyLightState.ts'
+import { skyBackdropWanted } from './skyBackdrop.ts'
 
 /**
  * THE SKY LIGHT IN THE FRAME: the capture made over the air's tables that the sky module's light
@@ -110,6 +116,7 @@ function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs 
     cubemap: source.cubemap,
     cubemapScale: source.cubemapScale,
     blend: source.blend,
+    backdrop: source.backdrop,
     atmosphere: around?.atmosphere ?? false,
     fog: around?.fog,
     fogShown: !!sceneShownFog(rt)?.inSkyCapture,
@@ -155,6 +162,8 @@ export function encodeSkyCapture(
     const state = skyLightStateOf(rt)
     const input = inputsOf(rt, state)
     const capture = input && captureOf(rt, state, device)
+    // A backdrop's copy compiles while its picture goes up, not once it is built.
+    if (capture && skyBackdropWanted(rt)) capture.prepareBackdrop()
     if (input && capture?.ready) {
       const owed = capture.owed
       capture.encode(encoder, input)
@@ -204,7 +213,7 @@ export function writeSkyLightParams(rt: WebgpuPagesRuntime, device: GPUDevice) {
     state.source.part,
     ready.mips,
     skyLighting,
-    ready.colorScale,
+    skyLightColorScale(state.source),
     skyOcclusionUse(rt),
     { layer: ready.layer, blend: ready.blend },
     capturePreExposure(rt),

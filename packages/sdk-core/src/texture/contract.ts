@@ -40,6 +40,11 @@ export function rowsSince(texture: Texture, sent: number, out: [number, number])
   return out
 }
 
+/** Whether `value` is a texture (`Texture.isTexture`, the world's record): what a field that takes
+ *  a picture, a key or a save tells one apart by. */
+export const isTexture = (value: unknown): value is Texture =>
+  !!(value as { isTexture?: unknown } | null | undefined)?.isTexture
+
 /** One imported texture, held by identity: an atlas layer, a preview rank or a wrap nibble is
  *  addressed by the record itself, so one source texture is one record for the session. */
 export interface Texture {
