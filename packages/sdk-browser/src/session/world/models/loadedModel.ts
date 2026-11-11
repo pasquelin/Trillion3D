@@ -311,8 +311,8 @@ export class LoadedModel extends Object3D {
   }
   /**
    * Whether the node of its file of rank `node` — a `skeleton.bones` entry's `index` — or the
-   * first by rank named `node` collides on its own: `false` once `setNodeCollision` set it aside.
-   * Its model's `collision` false lets go of all its cook, whatever each node's. @defaultValue true
+   * first by rank named `node` collides on its own: `true` until `setNodeCollision` sets it aside.
+   * Its model's `collision` false lets go of all its cook, whatever each node's.
    * @throws RangeError for a rank that is no whole number from 0, or a name no node of its file
    *   bears.
    */
