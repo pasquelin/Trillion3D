@@ -40,6 +40,11 @@ export type FrameRecord = {
   sample: GpuPassTimings | null
   /** The watched engine counters at the frame's image (`../page/watched.ts`). */
   counters: Record<string, number>
+  /** The answer the frame was held empty on (`FrameMetrics.heldOn`): it drew nothing, the image
+   *  before it left on screen; `null` for a frame drawn or held still. */
+  heldOn: string | null
+  /** The labels of the programs (pipelines) the engine asked the device in the frame's window. */
+  programs: string[]
 }
 
 /** The frames of a `runFrames` call, and the engine's frame time window over them: `null` when
@@ -168,6 +173,9 @@ export const FED = Boolean(process.env.BENCH_FED)
 const IN_FLIGHT_FRAMES = 2
 
 const turn = () => new Promise((done) => setImmediate(done))
+/** Waits until the wall clock reads `at` (`performance.now()`), ms. */
+const until = (at: number) =>
+  new Promise((done) => setTimeout(done, Math.max(0, at - performance.now())))
 
 /** Draws `count` frames, `before(i)` playing the scenario's input ahead of the `i`-th. Yields to the
  *  event loop between frames, so the engine's readbacks and workers answer as in a page. The
@@ -189,6 +197,7 @@ export async function runFrames(
     frame: null as number | null,
     sample: null as GpuPassTimings | null,
     counters: {} as Record<string, number>,
+    heldOn: null as string | null,
   }
   // The engine's frame time, read at the end: the GPU is timed for a reader alone.
   const own = time ? null : await rig.world.diagnostic.time.open({ every: READER_EVERY })
@@ -199,6 +208,7 @@ export async function runFrames(
     image.frame = imageNumber(metrics)
     image.sample = metrics.gpuPassMs ?? null
     image.counters = watchedOf(metrics as unknown as Record<string, unknown>)
+    image.heldOn = metrics.heldOn ?? null
   })
   const device = rig.gpu.held.device!
   let open: { record: FrameRecord; start: number; elu: EventLoopUtilization } | null = null
@@ -210,6 +220,7 @@ export async function runFrames(
     const { record, start, elu } = open
     open = null
     record.counts = rig.gpu.take()
+    record.programs = rig.gpu.takeAsked()
     if (FED) {
       // The main thread's time is the frame's own, read now; the GPU's and the timer's come when its work is done, while the next frame encodes.
       record.cpuMs = loop.eventLoopUtilization(elu).active
@@ -229,7 +240,9 @@ export async function runFrames(
   }
   try {
     await device.queue.onSubmittedWorkDone()
-    rig.gpu.take() // what came before the first frame is no frame's
+    // What came before the first frame is no frame's.
+    rig.gpu.take()
+    rig.gpu.takeAsked()
     for (let i = 0; i < count; i++) {
       // A fed run waits only when its frames in flight are all outstanding; the frame just encoded was closed at the end of its turn.
       if (FED) while (flying.length >= IN_FLIGHT_FRAMES) await flying.shift()
@@ -249,6 +262,8 @@ export async function runFrames(
         engineGpuMs: null,
         sample: null,
         counters: {},
+        heldOn: null,
+        programs: [],
       }
       rig.gpu.timer.open(device)
       const start = performance.now()
@@ -264,7 +279,12 @@ export async function runFrames(
       record.loopMs = (image.drew ? image.at : performance.now()) - start
       record.sample = image.sample
       record.counters = image.drew ? image.counters : {}
+      record.heldOn = image.drew ? image.heldOn : null
       records.push(record)
+      // A frame held empty drew nothing and waits for the device: a browser calls the next frame a
+      // display period after this one began, never at once, so a short wait holds a few frames, not
+      // a whole segment.
+      if (record.heldOn !== null) await until(start + clock.step)
       tickClock(clock)
       await turn()
       if (FED) await close()

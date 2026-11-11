@@ -172,5 +172,18 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
     hitches,
     /** The frame after which the segment drew nothing more — a still image held — or null. */
     heldFrom: lastDrawn < frames.length - 1 ? lastDrawn + 1 : null,
+    /** The frames held empty, by the answer each was held on (`FrameRecord.heldOn`): a segment
+     *  with any is no timing to read. */
+    heldEmpty: heldEmptyOf(frames),
+    /** The labels of the programs the engine asked during the segment, in the order asked. */
+    programsAsked: frames.flatMap((frame) => frame.programs),
   }
+}
+
+/** The frames of `frames` held empty, counted by the answer each was held on. */
+export function heldEmptyOf(frames: readonly FrameRecord[]) {
+  const byAnswer: Record<string, number> = {}
+  for (const { heldOn } of frames)
+    if (heldOn !== null) byAnswer[heldOn] = (byAnswer[heldOn] ?? 0) + 1
+  return byAnswer
 }
