@@ -138,10 +138,16 @@ function runCut(): Pick<
 
 /** No image held empty yet, no program asked before a first image: what a session opens with
  *  (`noteHeldEmpty`, `followFirstImage`); the empty table, never written, is replaced. */
-export const newHeldCensus = (): Pick<
+export const newHeldCensus = (): HeldCensus => ({
+  imagesHeldEmpty: 0,
+  heldEmptyByAnswer: NONE_HELD,
+  heldEmptyOn: -1,
+  programsAskedBefore: 0,
+})
+type HeldCensus = Pick<
   WebgpuRunState,
   'imagesHeldEmpty' | 'heldEmptyByAnswer' | 'heldEmptyOn' | 'programsAskedBefore'
-> => ({ imagesHeldEmpty: 0, heldEmptyByAnswer: NONE_HELD, heldEmptyOn: -1, programsAskedBefore: 0 })
+>
 const NONE_HELD = Object.freeze({})
 
 /** The frame gate, the first image's hold, the GPU frames in flight and the world upload. */
@@ -155,10 +161,6 @@ function runLoop(
   | 'shading'
   | 'frameHeld'
   | 'heldEmpty'
-  | 'imagesHeldEmpty'
-  | 'heldEmptyByAnswer'
-  | 'heldEmptyOn'
-  | 'programsAskedBefore'
   | 'stillImage'
   | 'heldOn'
   | 'frameVerdict'
@@ -174,7 +176,8 @@ function runLoop(
   | 'worldUploadRevision'
   | 'movedWorlds'
   | 'funding'
-> {
+> &
+  HeldCensus {
   return {
     ranksHeld: { epoch: -1, cut: -1, limited: false },
     gate: createFrameGateCore(HOLD_SIGNATURE_VALUES, why),
