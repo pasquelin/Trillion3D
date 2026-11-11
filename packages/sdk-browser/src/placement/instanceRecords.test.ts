@@ -53,9 +53,10 @@ test('a row whose copy’s data changed marks its record and draws the image aga
 })
 
 /** A runtime drawing copies or not (`drawsCopies`) whose records the tables follow, its view
- *  distance's scale `context`'s; what each flush made whole. */
+ *  distance's scale `context`'s; what each flush made whole, and the records named to its cut. */
 function tablesRuntime(drawsCopies: boolean) {
-  const wholes: boolean[] = []
+  const wholes: boolean[] = [],
+    named: unknown[] = []
   const placementInfo = {
     ensure() {},
     capacity: 1,
@@ -66,7 +67,7 @@ function tablesRuntime(drawsCopies: boolean) {
   const context = { cutViewDistanceScale: 1 }
   const rt = {
     vis: { drawsCopies },
-    run: { gpuSelection: {} },
+    run: { gpuSelection: { drawCopies: (records: unknown) => void named.push(records) } },
     layout: { selectionRoots: [], clusters: { placementInfo } },
     context,
   } as unknown as WebgpuPagesRuntime
@@ -81,26 +82,29 @@ function tablesRuntime(drawsCopies: boolean) {
       uploadPlacementTables(rt, device)
     }
   }
-  return { rt, wholes, sent, frames }
+  return { rt, wholes, sent, named, frames }
 }
 
 test('a new scale of the view’s distances sends the fade groups again and makes no record again', async () => {
   globalThis.GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 } as never
   await families.modelCopies.load()
   fadeGroupOf({ instanceStartCullDistance: 10, maxDrawDistance: 20 } as ModelInstances)
-  const { wholes, sent, frames } = tablesRuntime(true)
+  const { rt, wholes, sent, named, frames } = tablesRuntime(true)
   frames()
   assert.deepEqual(wholes, [true, false, false, false], 'whole once, at the first image')
   assert.equal(sent.length, 2, 'the fade groups sent at the first image and at the new scale')
+  // The cut culls a copy at its whole copy's centre from the records, named at each image.
+  assert.deepEqual(named, Array(4).fill(rt.vis.placementGpu!.buffer))
 })
 
 test('a session that draws no copy holds no table of fade groups and sends none, whatever another holds', async () => {
   globalThis.GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 } as never
   await families.modelCopies.load()
   fadeGroupOf({ instanceStartCullDistance: 10, maxDrawDistance: 20 } as ModelInstances)
-  const { rt, sent, frames } = tablesRuntime(false)
+  const { rt, sent, named, frames } = tablesRuntime(false)
   frames()
   assert.deepEqual([sent.length, rt.vis.placementGpu!.fades], [0, undefined])
+  assert.deepEqual(named, [], 'its cut named no records: it culls as before copies')
   assert.equal(copyFadesOf(rt), undefined, 'its table none, though the copies’ code arrived')
 })
 
