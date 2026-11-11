@@ -144,6 +144,13 @@ export type ViewReadbacks = {
   readonly first: GpuCut | null
 }
 
+/** `cuts` written into `into` from `at`, `into` cut to them: the same list, its store kept — a
+ *  list of readbacks held from one update to the next, never made in one. */
+export function writeCuts(into: GpuCut[], cuts: readonly GpuCut[], at: number) {
+  for (let k = 0; k < cuts.length; k++) into[at + k] = cuts[k]
+  into.length = at + cuts.length
+}
+
 /** What the update plans from: the requests, the limits, the pressure and the readbacks read. */
 function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitParents>) {
   const { tracking, sets } = o
@@ -153,9 +160,11 @@ function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitPar
     /** The pool the streaming holds pages of: another one lets them all go (`reset`). */
     cache: undefined as GpuPageCache | undefined,
     /** The readbacks the last requests were read from: an update reads them again only once one
-     *  of them is another. */
+     *  of them is another. Held lists, written in place: the capture's then the views', and those
+     *  with the capture's first (`freshCuts`). */
     readFirst: null as GpuCut | null,
-    readCuts: [] as readonly GpuCut[],
+    readCuts: [] as GpuCut[],
+    readAll: [] as GpuCut[],
     requests: createPageRequests({
       packedPages: o.packedPages,
       keyOf: tracking.keyOf,
