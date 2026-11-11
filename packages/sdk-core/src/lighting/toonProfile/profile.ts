@@ -1,5 +1,6 @@
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { Texture } from '../../world/texture/texture.ts'
+import { isTexture } from '../../texture/contract.ts'
 
 /** A key of a ramp: the position along it, in [0, 1], and the value there — a number for a grey, three numbers for a colour. */
 export type ToonColourKey = readonly [
@@ -112,9 +113,6 @@ const RANGES = {
   specularIndirectScale: [0, Infinity],
   specularIndirectRampRepetition: [0, Infinity],
 } as const satisfies Partial<Record<keyof ToonProfile, readonly [number, number]>>
-
-const isTexture = (value: unknown): value is Texture =>
-  typeof value === 'object' && value !== null && (value as Texture).isTexture === true
 
 const isKey = (key: unknown, colour: boolean): key is ToonColourKey =>
   Array.isArray(key) &&
