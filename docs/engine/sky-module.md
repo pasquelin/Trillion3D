@@ -59,7 +59,8 @@ slices — one state machine, `schedule.ts` —, each filtered cube keeping the 
 drawn at, its light carried to the intensity of now where it is read (`readCaptured`'s `scale`: a drag
 same-frame, exact at rest, as Unreal's `SkyLight` intensity is applied where the cube is read); a
 picture handed, written, turned, scaled or taken back
-owes the view the cube that shows it (`oweCubes`), and another picture restarts the rays; what its faces
+owes the view the cube that shows it (`oweCubes`), another picture restarting the rays once, as that
+cube lands; what its faces
 read over it — the light's part and place, the pre-exposure, the scene's lights (`LightStore.epoch`:
 the sun, the fog, the atmosphere), the fog, the clouds and their time, the sky meshes' image — is held
 from frame to frame (`captureLook.ts`), its move owing the cubes too, and a capture whose look holds,
