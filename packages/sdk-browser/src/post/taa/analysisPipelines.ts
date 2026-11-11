@@ -339,12 +339,11 @@ const shapeStagesOf =
     resurrected: Awaited<ReturnType<typeof twinStages>>['resurrected'],
     fine: ReturnType<typeof fineStagesOf>,
   ) =>
-  ({ sequence, step }: Pick<AnalysisShape, 'sequence' | 'step'>) => {
-    const resurrects = sequence.storage > 1
-    const stages: (PreparedStage | undefined)[] = resurrects ? [resurrected.reproject] : []
-    if (step === 1) stages.push(...fine.all(false), ...(resurrects ? fine.all(true) : []))
-    else if (resurrects) stages.push(...Object.values(resurrected.reject))
-    return stages
+  ({ sequence, step }: Pick<AnalysisShape, 'sequence' | 'step'>): (PreparedStage | undefined)[] => {
+    if (sequence.storage === 1) return step === 1 ? fine.all(false) : []
+    return step === 1
+      ? [resurrected.reproject, ...fine.all(false), ...fine.all(true)]
+      : [resurrected.reproject, ...Object.values(resurrected.reject)]
   }
 
 /** The dispatches that read the translucency, made again for layers drawn smaller (`lazyStagesOf`). */

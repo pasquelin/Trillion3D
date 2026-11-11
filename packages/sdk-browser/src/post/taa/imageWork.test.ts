@@ -90,7 +90,10 @@ async function afterThinTurnedOn({ reduced, waves, refuses }: Device = {}) {
   ensureTaaTargets(rt, size)
   // The images before: their programs made, the translucency's smaller ones of a history that
   // resurrects included (at its first frames to resurrect from).
-  for (let i = 0; i < 8; i++) (frame(true), await turns(5))
+  for (let i = 0; i < 8; i++) {
+    frame(true)
+    await turns(5)
+  }
   let encoded = 0
   const encode = temporal.encode
   temporal.encode = (...args) => (encoded++, encode(...args))
