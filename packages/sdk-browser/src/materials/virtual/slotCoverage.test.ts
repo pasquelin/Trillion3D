@@ -41,7 +41,8 @@ test('a feedback after another names the slots the map named, in its order, each
     coverageBefore(before, slots, weights)
     coverage.begin()
     for (let i = 0; i < hits; i++) coverage.add(slots[i], weights[i])
-    const now = [...coverage.slots.subarray(0, coverage.count)].map((s) => [s, coverage.pixels[s]])
+    const { list, count } = coverage.named
+    const now = [...list.subarray(0, count)].map((s) => [s, coverage.pixels[s]])
     assert.deepEqual(now, [...before], `${hits} hits over ${range} slots`)
   }
 })
@@ -55,6 +56,6 @@ test('ten thousand feedbacks of a view create no object', () => {
   }
   read()
   const bytes = grown(read, [coverage.begin, coverage.add])
-  assert.ok(coverage.count > 0)
+  assert.ok(coverage.named.count > 0)
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} feedbacks`)
 })

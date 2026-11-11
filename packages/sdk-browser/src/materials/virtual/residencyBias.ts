@@ -48,8 +48,9 @@ export function createResidencyBias(atlases: readonly WebgpuTileAtlas[]) {
             ),
           )
         const coverage = coverageOf(atlas)
-        for (let i = 0; i < coverage.count; i++) {
-          const slot = coverage.slots[i]
+        const { named } = coverage
+        for (let i = 0; i < named.count; i++) {
+          const slot = named.list[i]
           if (atlas.textures[slot]?.retired) continue
           const pool = atlas.poolOf(slot)
           if (!pressures.get(pool)) continue

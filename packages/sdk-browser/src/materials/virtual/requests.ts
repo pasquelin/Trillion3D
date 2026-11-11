@@ -133,8 +133,7 @@ function createFeedbackReader(
   data: WebgpuTileAtlas,
   counters: TileCounters,
   book: ReturnType<typeof createRequestBook>,
-  colorCoverage: ReturnType<typeof createSlotCoverage>,
-  dataCoverage: ReturnType<typeof createSlotCoverage>,
+  coverageOf: (atlas: WebgpuTileAtlas) => ReturnType<typeof createSlotCoverage>,
 ) {
   /** For the tile `key` the pool serves at level `served`, three levels coarser or more, the tile
    *  two levels finer than the one it serves, asked with the same `pixels`: a level that loads
@@ -160,8 +159,8 @@ function createFeedbackReader(
       atLevel = 0,
       gap = 0
     book.begin()
-    colorCoverage.begin()
-    dataCoverage.begin()
+    coverageOf(color).begin()
+    coverageOf(data).begin()
     for (let i = 0; i < hits.count; i++) {
       const index = hits.index[i]
       const atlas = index < color.pages.entries ? color : data
@@ -169,8 +168,7 @@ function createFeedbackReader(
         { key } = request
       atlas.pages.tileOf(index, key)
       if (atlas.textures[key.slot].retired) continue
-      const covered = atlas === color ? colorCoverage : dataCoverage
-      covered.add(key.slot, hits.weight[i])
+      coverageOf(atlas).add(key.slot, hits.weight[i])
       requested++
       const served = atlas.servedLevel(key)
       if (served === key.level) atLevel++
@@ -217,14 +215,8 @@ export function createTileRequests(options: {
   /** The pixels each texture of an atlas filled in the last feedback, by slot: how much the view looks at it. */
   const colorCoverage = createSlotCoverage(),
     dataCoverage = createSlotCoverage()
-  const fromFeedback = createFeedbackReader(
-    color,
-    data,
-    counters,
-    book,
-    colorCoverage,
-    dataCoverage,
-  )
+  const coverageOf = (atlas: WebgpuTileAtlas) => (atlas === color ? colorCoverage : dataCoverage)
+  const fromFeedback = createFeedbackReader(color, data, counters, book, coverageOf)
   const beside = createAskedTiles(color)
   return joined({
     reset: () => {
@@ -232,8 +224,7 @@ export function createTileRequests(options: {
     },
     ask: beside.ask,
     /** The pixels each texture of `atlas` filled in the last feedback, by slot. */
-    coverageOf: (atlas: WebgpuTileAtlas): SlotCoverage =>
-      atlas === color ? colorCoverage : dataCoverage,
+    coverageOf: (atlas: WebgpuTileAtlas): SlotCoverage => coverageOf(atlas),
     get askedCount() {
       return beside.askedCount
     },
