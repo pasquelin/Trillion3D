@@ -161,31 +161,32 @@ function createFeedbackReader(
     if (into.tx < across[ahead] && into.ty < down[ahead] && !atlas.resides(into))
       book.enlist(atlas, next, pixels)
   }
-  /** Tiles the last image feedback names that do not reside, each with its step toward a finer
-   *  level (`enlistAhead`). */
-  const fromFeedback = (hits: FeedbackHits) => {
+  /** Tiles the image feedbacks that came back name that do not reside, each with its step toward a
+   *  finer level (`enlistAhead`): one list, a tile two images name one request with both counts. */
+  const fromFeedback = (heard: readonly FeedbackHits[]) => {
     let requested = 0,
       atLevel = 0,
       gap = 0
     book.begin()
     for (const covered of coverage.values()) covered.clear()
-    for (let i = 0; i < hits.count; i++) {
-      const index = hits.index[i]
-      const atlas = index < color.pages.entries ? color : data
-      const request = book.spareRecord(),
-        { key } = request
-      atlas.pages.tileOf(index, key)
-      if (atlas.textures[key.slot].retired) continue
-      const covered = coverage.get(atlas)!
-      covered.set(key.slot, (covered.get(key.slot) ?? 0) + hits.weight[i])
-      requested++
-      const served = atlas.servedLevel(key)
-      if (served === key.level) atLevel++
-      gap += served - key.level
-      if (atlas.resides(key)) continue
-      if (book.enlist(atlas, request, hits.weight[i]))
-        enlistAhead(atlas, key, served, hits.weight[i])
-    }
+    for (const hits of heard)
+      for (let i = 0; i < hits.count; i++) {
+        const index = hits.index[i]
+        const atlas = index < color.pages.entries ? color : data
+        const request = book.spareRecord(),
+          { key } = request
+        atlas.pages.tileOf(index, key)
+        if (atlas.textures[key.slot].retired) continue
+        const covered = coverage.get(atlas)!
+        covered.set(key.slot, (covered.get(key.slot) ?? 0) + hits.weight[i])
+        requested++
+        const served = atlas.servedLevel(key)
+        if (served === key.level) atLevel++
+        gap += served - key.level
+        if (atlas.resides(key)) continue
+        if (book.enlist(atlas, request, hits.weight[i]))
+          enlistAhead(atlas, key, served, hits.weight[i])
+      }
     book.release()
     counters.requested = requested
     counters.atLevel = atLevel
@@ -196,8 +197,9 @@ function createFeedbackReader(
 }
 
 /**
- * What a pass has to serve: the tiles the last image feedback named, most looked-at first, or —
- * when no feedback has come back since — what the previous pass left unserved under its budget.
+ * What a pass has to serve: the tiles the image feedbacks that came back since the last pass named
+ * (every one, `createHeardLists`), most looked-at first, or — when none has come back since — what
+ * the previous pass left unserved under its budget.
  *
  * A budget defers tiles, it never drops them: the remainder of a pass is kept in weight order and
  * offered again to the next pass, until fresh feedback replaces it. Fresh feedback always wins,
@@ -242,10 +244,10 @@ export function createTileRequests(options: {
     clearAsked: beside.clearAsked,
     /** The requests a pass serves, in weight order; none when nothing is named or deferred. */
     take(frame: number): TileWanted {
-      const hits = feedback.take()
-      if (hits) {
+      const heard = feedback.take()
+      if (heard.length) {
         named = frame
-        fromFeedback(hits)
+        fromFeedback(heard)
         beside.dropListed(book.listed)
       }
       return wanted
