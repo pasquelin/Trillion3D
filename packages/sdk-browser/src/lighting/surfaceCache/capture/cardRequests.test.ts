@@ -121,3 +121,19 @@ test('a landing reads into the lists of the landing before last: a new cut each 
   assert.deepEqual(countedRequests(landed[4].result.requests), [[42], [3], [7]])
   releaseCardRequests(session)
 })
+
+test('the readbacks with the cards’ cut behind them are one list the cards hold, written at each landing', async () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  const session = { frame: 0 }
+  const views = { cuts: [{ result: {} } as GpuCut], first: null }
+  const asking = askingOut(device)
+  await capture(session, device, asking)
+  const merged = cardRequestCuts(session, views)
+  for (let copy = 0; copy < 3; copy++) {
+    await capture(session, device, asking)
+    const again = cardRequestCuts(session, views)
+    assert.equal(again, merged, `landing ${copy}: the same list`)
+    assert.deepEqual([again.cuts.length, again.cuts[0]], [2, views.cuts[0]])
+  }
+  releaseCardRequests(session)
+})

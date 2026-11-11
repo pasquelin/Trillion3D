@@ -2,14 +2,14 @@
  * A DESCENT'S REQUESTS, TO THE ENGINE'S ONE REQUEST PATH: a descent besides the camera's writes what it asks in its readout,
  * laid as the camera cut's (`../dag/readoutWords.ts`), and an owner's copy of it goes into a buffer of a readback ring
  * (`../../gpu/core/ownedReadback.ts`). It lands a few frames later, never waited on, read by the cut's own reader
- * (`parseDagOutput`), and the streaming takes it beside the views' readbacks (`./queue.ts`, `queueCuts`, `withRequests`).
+ * (`parseDagOutput`), and the streaming takes it beside the views' readbacks (`./queue.ts`, `queueCuts`, `behind`).
  */
 import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import { createSelectionUniforms, type GpuCut } from '../../gpu/core/selection.ts'
 import { OUT_COUNT, stagedOutputBytes } from '../dag/layout.ts'
 import { countWord, listWords, PEAK_NODES, priorityWord } from '../dag/readoutWords.ts'
 import { createDagOutputScratch, parseDagOutput, type DagOutputScratch } from '../dag/uniforms.ts'
-import type { ViewReadbacks } from './queueState.ts'
+import { writeCuts, type ViewReadbacks } from './queueState.ts'
 
 /** Copies in flight at most: one a frame, each read a few frames late. */
 export const REQUESTS_IN_FLIGHT = 3
@@ -47,6 +47,8 @@ type Landed = {
   /** The two scratches the landings are read into, in turn, and the one the next takes. */
   scratches: readonly [DagOutputScratch, DagOutputScratch]
   turn: number
+  /** The views' readbacks with the owner's cut behind them, written in place (`behind`). */
+  readbacks: { cuts: GpuCut[]; first: GpuCut | null }
 }
 
 /** What a copy is tagged with: the ranks of its readout and the image it was taken at. */
@@ -66,6 +68,7 @@ export function descentRequests(label: string, holdImages = 0) {
       followed: 0,
       scratches: [createDagOutputScratch(), createDagOutputScratch()] as const,
       turn: 0,
+      readbacks: { cuts: [], first: null },
     }),
     (own, mapped, { listCap, frame }) => {
       own.peak = Math.max(own.peak, new Uint32Array(mapped)[listWords(listCap) + PEAK_NODES] ?? 0)
@@ -75,6 +78,9 @@ export function descentRequests(label: string, holdImages = 0) {
       own.at = frame
     },
   )
+  /** The cut `own` asks for at image `frame`. */
+  const landedOf = (own: Landed | undefined, frame: number) =>
+    own?.cut && (!holdImages || frame - own.at <= holdImages) ? own.cut : undefined
   return {
     /** The copy of the owner's readout `out` of `listCap` ranks at image `frame`, on `device`: another device, a new ring. */
     encode(
@@ -107,14 +113,19 @@ export function descentRequests(label: string, holdImages = 0) {
       return { from, to: own.peak }
     },
     /** The cut the owner asks for at image `frame`, as the streaming reads a cut's. */
-    landed(owner: object, frame = 0) {
-      const own = rings.peek(owner)
-      return own?.cut && (!holdImages || frame - own.at <= holdImages) ? own.cut : undefined
+    landed: (owner: object, frame = 0) => landedOf(rings.peek(owner), frame),
+    /** The views' readbacks `handed` with the cut the owner asks for at image `frame` behind them, written into the list the
+     *  owner holds: the streaming compares the cuts of a list, never the list (`freshCuts`, `./queue.ts`), and reads them within
+     *  the update. */
+    behind(owner: object, handed: ViewReadbacks, frame = 0): ViewReadbacks {
+      const own = rings.peek(owner),
+        cut = landedOf(own, frame)
+      if (!own || !cut) return handed
+      const { readbacks } = own
+      writeCuts(readbacks.cuts, handed.cuts, 0)
+      readbacks.cuts.push(cut)
+      readbacks.first = handed.first
+      return readbacks
     },
   }
 }
-
-/** The views' readbacks `handed` with a descent's cut behind them. The streaming compares the cuts of a list, never the list
- *  (`freshCuts`, `./queue.ts`): a list made anew each update with the same cuts asks it nothing new. */
-export const withRequests = (handed: ViewReadbacks, cut: GpuCut | undefined): ViewReadbacks =>
-  cut ? { cuts: [...handed.cuts, cut], first: handed.first } : handed

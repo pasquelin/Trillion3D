@@ -11,11 +11,7 @@
  * (`createWebgpuPagesRuntime` spreads the runtime it hands on).
  */
 import { stagedOutputBytes } from '../../../geometry/dag/layout.ts'
-import {
-  descentRequests,
-  REQUESTS_IN_FLIGHT,
-  withRequests,
-} from '../../../geometry/residency/descentRequests.ts'
+import { descentRequests, REQUESTS_IN_FLIGHT } from '../../../geometry/residency/descentRequests.ts'
 import type { ViewReadbacks } from '../../../geometry/residency/queueState.ts'
 import { cardRowCountDropped, cardRowCountSubmitted } from './cardRowCount.ts'
 
@@ -62,4 +58,4 @@ export const cardsAsking = (run: Run) => requests.flying(run) || !!requests.land
 
 /** The views' readbacks `handed` with what the cards last asked behind them. */
 export const cardRequestCuts = (run: Run, handed: ViewReadbacks): ViewReadbacks =>
-  withRequests(handed, requests.landed(run, run.frame))
+  requests.behind(run, handed, run.frame)
