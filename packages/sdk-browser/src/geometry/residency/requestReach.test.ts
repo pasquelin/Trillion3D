@@ -46,21 +46,24 @@ function world(leaves: number) {
   return { records, tracking, options, read }
 }
 
-/** The median of fifteen batches' mean ms of `run`, `times` runs a batch: a collection the world's
- *  making left to do lands in one batch, not in the figure. */
-function meanMs(run: () => void, times: number) {
-  const batches: number[] = []
-  for (let batch = 0; batch < 15; batch++) {
-    const start = performance.now()
-    for (let i = 0; i < times; i++) run()
-    batches.push((performance.now() - start) / times)
-  }
-  return batches.sort((x, y) => x - y)[7]
+/** The fastest of fifteen batches' mean ms of each of `runs`, `times` runs a batch, the runs'
+ *  batches taken in turn: a machine's load or a collection the world's making left to do only
+ *  slows the batches it lands in, so the fastest is the work's own time, and each run meets the
+ *  same load. */
+function fastestMs(runs: readonly (() => void)[], times: number) {
+  const fastest = runs.map(() => Infinity)
+  for (let batch = 0; batch < 15; batch++)
+    runs.forEach((run, at) => {
+      const start = performance.now()
+      for (let i = 0; i < times; i++) run()
+      fastest[at] = Math.min(fastest[at], (performance.now() - start) / times)
+    })
+  return fastest
 }
 
 /** One leaf group in `spread` asked, across the whole DAG; missing, a streaming page of the coarsest
- *  level of 64 pages, a few of the leaves under it: the keys
- *  `prioritize` reads, its time and the time of the table rebuilt from the whole cut. */
+ *  level of 64 pages, a few of the leaves under it: the keys `prioritize` reads, and `times()` its
+ *  time and the time of the table rebuilt from the whole cut. */
 function reach(leaves: number, spread: number) {
   const w = world(leaves),
     requests = createPageRequests(w.options())
@@ -100,8 +103,13 @@ function reach(leaves: number, spread: number) {
     walked,
     asked: asked.length,
     requested: requests.count,
-    ms: meanMs(() => requests.prioritize(missing), 20),
-    rebuildMs: meanMs(() => rebuilt.take([cut]), 20),
+    times: () => {
+      const [ms, rebuildMs] = fastestMs(
+        [() => requests.prioritize(missing), () => rebuilt.take([cut])],
+        20,
+      )
+      return { ms, rebuildMs }
+    },
   }
 }
 
@@ -118,8 +126,9 @@ test('a missing coarse streaming page is reached through the requests’ closure
     perPage(large) <= perPage(small) * 1.5,
     `keys read: ${small.reads} for ${small.requested} streaming pages → ${large.reads} for ${large.requested}`,
   )
+  const { ms, rebuildMs } = large.times()
   assert.ok(
-    large.ms <= large.rebuildMs,
-    `prioritize ${large.ms.toFixed(4)} ms, the rebuild ${large.rebuildMs.toFixed(4)} ms`,
+    ms <= rebuildMs,
+    `prioritize ${ms.toFixed(4)} ms, the rebuild ${rebuildMs.toFixed(4)} ms`,
   )
 })
