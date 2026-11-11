@@ -3,7 +3,9 @@
 // drawn until then and given back; the picture given again at its size is copied in place; given
 // back, it reads its chain from a new slot again, its live slot and working texture let go. Each
 // new slot, and each copy in place, moves the scene in place, as a material written: a path traced
-// image starts over, whoever wrote the picture.
+// image starts over, whoever wrote the picture. A model's image given a page's canvas through
+// `setImage` takes the same path, its canvas copied by the device's image copy.
+import '../../wasm/sdkWasm.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -22,6 +24,8 @@ import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { TexturePreview } from '../../../../sdk-core/src/texture/previewContracts.ts'
+import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { LoadedModel } from '../../session/world/models/loadedModel.ts'
 
 /** The chain the cook baked for the quad's map: 4 × 4, whole in the sidecar. */
 const chain: TexturePreview = {
@@ -30,10 +34,11 @@ const chain: TexturePreview = {
   ...previewLevels(4, 4, 9),
 }
 
-/** A session of the quad wearing `map`, whose cache holds `chain` for it. */
+/** A session of the quad wearing `map`, whose cache holds `chain` for it, and the pictures its
+ *  device copied (`copyExternalImageToTexture`). */
 async function session(map: Texture) {
   installGpuGlobals()
-  const { device } = fakeDevice(BACKEND)
+  const { device, imageCopies } = fakeDevice(BACKEND)
   const scene = quadScene()
   Object.assign(scene.material as PageSurface, { map })
   const textureCaches = createTextureCaches(createPageCache())
@@ -55,7 +60,7 @@ async function session(map: Texture) {
     scene.geometry.dispose()
     scene.material.dispose()
   }
-  return { rt, refused, close }
+  return { rt, refused, close, imageCopies }
 }
 
 /** The frame's follow of the texture records, and every slot it asked taken or refused. */
@@ -166,4 +171,39 @@ test('a session closed while a picture is live lets its working texture go', asy
     liveImages.delete(map)
   }
   assert.equal(sources.liveBytes, 0, 'the world disposed: let go with its pages')
+})
+
+test("a model's image given a canvas through setImage takes a slot of it, the canvas copied by the device", async () => {
+  const map = G.dataTexture(new Uint8Array(4), 1, 1)
+  const { rt, refused, close, imageCopies } = await session(map)
+  // The model whose scene built the quad's map over its image 0, as a compile's load files it.
+  const model = new LoadedModel({
+    base: 'file:///cache/',
+    manifestUrl: 'file:///cache/manifest.json',
+    metadataUrl: 'file:///cache/clusters.json',
+    metadata: { primitives: [], texturePreviews: [chain] } as never,
+    scene: {
+      source: new Group(),
+      partitions: [],
+      textureCaches: [{ ranks: new Map([[map, 0]]), shown: new Map([[map, 0]]) }],
+    } as never,
+  })
+  let asked = 0
+  model._link = { image: () => void asked++ } as never
+  try {
+    const cooked = held(rt, map),
+      copies = imageCopies.length
+    await model.setImage(0, { width: 8, height: 8 } as unknown as OffscreenCanvas)
+    assert.equal(asked, 1, 'its world asked a frame')
+    await follow(rt)
+    const live = held(rt, map)
+    assert.notEqual(live.slot, cooked.slot, 'a slot of its own')
+    assert.deepEqual(live.source, { kind: 'host', map, cooked: true })
+    assert.ok(imageCopies.length > copies, "the canvas copied by the device's image copy")
+    assert.ok(live.scene > cooked.scene, 'the scene moved in place')
+    assert.deepEqual(refused, [])
+  } finally {
+    model.destroy()
+    await close()
+  }
 })
