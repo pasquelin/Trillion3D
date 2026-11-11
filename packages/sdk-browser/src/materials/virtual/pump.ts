@@ -66,6 +66,62 @@ function leavePending(
   }
 }
 
+/**
+ * The tiles a pass left waiting for their bytes, asked again beside the next pass's feedback (`requests.ask`) until they land or are refused: a
+ * read launched for a tile the sparse feedback named once lands within its latency, where waiting for the feedback to name it again took a round
+ * of the speaking pixels — 200 images on a still view of long-district —, each such tile landing late restarting the verification of a view that
+ * would else hold. The records are kept from pass to pass; what the asks cannot take (`TILES_ASKED`) waits for the feedback, as before.
+ */
+function createWaitingTiles() {
+  const kept: { atlas: TileRequest['atlas']; key: TileRequest['key'] }[] = []
+  let count = 0
+  return {
+    keep(atlas: TileRequest['atlas'], key: TileRequest['key']) {
+      if (count === kept.length) kept.push({ atlas, key: { slot: 0, level: 0, tx: 0, ty: 0 } })
+      const held = kept[count++]!
+      held.atlas = atlas
+      held.key.slot = key.slot
+      held.key.level = key.level
+      held.key.tx = key.tx
+      held.key.ty = key.ty
+    },
+    /** Each kept tile asked for the next pass, while the asks take one; none kept after. */
+    ask(requests: Pick<PumpParts['requests'], 'ask'>) {
+      for (let i = 0; i < count && requests.ask(kept[i]!.atlas, kept[i]!.key); i++);
+      count = 0
+    },
+  }
+}
+
+/**
+ * What closes a pass: its copies submitted on the session's own queue — what it holds back goes ahead (`armQueue`) —, the sources' pass ended,
+ * the tables flushed, what the list did not reach from `index` offered to the next pass, and the counts. A quiet pass is one that heard a
+ * feedback — its list came from a feedback newer than `heardAt`, the last one heard, whose frame it returns — or that waits for none, and served
+ * nothing, left nothing pending: one that heard none while one is on its way back says nothing of the image, and a readback a few images late
+ * would else let the verification end before the images it waits for are heard (`verifyImages`).
+ */
+function closePass(
+  p: PumpParts,
+  encoder: GPUCommandEncoder | undefined,
+  at: number,
+  index: number,
+  served: number,
+  bytes: number,
+  heardAt: number,
+) {
+  const { requests, counters } = p
+  if (encoder) p.device.queue.submit([encoder.finish()])
+  p.sources.endPass(undefined, at, p.seat)
+  p.flushAll()
+  requests.defer(index)
+  p.tally.served += served
+  const heard = at !== heardAt || !requests.awaiting
+  counters.quiet = served || counters.pending ? 0 : counters.quiet + (heard ? 1 : 0)
+  counters.deferred = requests.deferred
+  counters.bytesLastFrame = bytes
+  return at
+}
+
 /** A tile of `texture`'s colour landed: counted on it (`TileTexture.landed`). */
 const countLanded = (texture: TileTexture) => {
   texture.landed = (texture.landed ?? 0) + 1
@@ -81,10 +137,11 @@ const countLanded = (texture: TileTexture) => {
  * pending — waiting for its bytes, or deferred to the next pass; a pool refusal is neither — nothing will
  * come, the coarse level holds — and is counted.
  */
-export const createTilePump =
-  (p: PumpParts) =>
-  (frame: number, unbounded = false) => {
-    const { clock, sources, requests, counters } = p
+export const createTilePump = (p: PumpParts) => {
+  const waiting = createWaitingTiles()
+  let heardAt = 0
+  return (frame: number, unbounded = false) => {
+    const { clock, requests, counters } = p
     clock.stage(p.budgetMs)
     if (!unbounded) p.residency.follow(requests.coverageOf)
     let served = 0,
@@ -108,8 +165,10 @@ export const createTilePump =
       // landed: the colour that follows it is told all the same.
       if (atlas === p.color && (atlas.evictions !== evicted || atlas.resides(key)))
         colorLanded = countLanded(atlas.textures[key.slot]!)
-      if (verdict === 'waiting') counters.leave(atlas.kind, key.slot, atCoarsestLevel(atlas, key))
-      else if (verdict === 'served') {
+      if (verdict === 'waiting') {
+        counters.leave(atlas.kind, key.slot, atCoarsestLevel(atlas, key))
+        waiting.keep(atlas, key)
+      } else if (verdict === 'served') {
         served++
         bytes += request.atlas.poolOf(request.key.slot).tileBytes
         clock.spend()
@@ -129,18 +188,12 @@ export const createTilePump =
     const index = serveFrom(wanted.list, wanted.from, wanted.to)
     serveFrom(requests.asked, 0, requests.askedCount)
     requests.clearAsked()
-    // Submitted on the session's own queue: what it holds back goes ahead (`armQueue`).
-    if (encoder) p.device.queue.submit([encoder.finish()])
-    sources.endPass(undefined, at, p.seat)
-    p.flushAll()
-    requests.defer(index)
-    p.tally.served += served
-    counters.quiet = served || counters.pending ? 0 : counters.quiet + 1
-    counters.deferred = requests.deferred
-    counters.bytesLastFrame = bytes
+    waiting.ask(requests)
+    heardAt = closePass(p, encoder, at, index, served, bytes, heardAt)
     // What follows the landed colour tiles is the pass's cost too: timed before the clock stops.
     if (colorLanded) p.onColorChanged()
     counters.pass(clock.stageMs(), unbounded)
     clock.pause()
     return { served, pending: counters.pending }
   }
+}
