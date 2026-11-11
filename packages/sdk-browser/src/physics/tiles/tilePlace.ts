@@ -1,3 +1,4 @@
+import type { ModelCollides } from '../../session/world/models/loadedModel.ts'
 import type {
   CookedInstance,
   CookedPhysics,
@@ -18,11 +19,6 @@ import { length3 } from '../../../../math/src/vector/vector.ts'
 import { selectByKey } from '../../../../math/src/select.ts'
 import { keepRadius } from '../../geometry/partition/reach.ts'
 
-/** What of a compiled model collides (`LoadedModel._collides`): how many times the set of source
- *  nodes that do moved, and whether source node `node` does — the cells that draw the model hold
- *  it (no cell draws it, or a placed cell does) and the page did not set it aside
- *  (`setNodeCollision`). A body or a collider lives while its node is held. */
-type ModelCollides = { readonly changes: number; holds(node: number): boolean }
 /** A compiled model as the streamer reads it (`LoadedModel`): whether it collides, where its files
  *  are, the graph node of a source node (`_graphNodeAt`), its scene node, the nodes below it and
  *  its radius (`_nodeAt`), where it numbers them, and which of its nodes collide now (`_collides`,
