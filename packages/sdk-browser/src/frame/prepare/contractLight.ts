@@ -266,9 +266,15 @@ export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
  *  finds it made, and `askLobedPrograms` holds none. */
 export function startLobedProgram(rt: WebgpuPagesRuntime) {
   const { deferred } = rt.gpu
-  if (deferred && rt.vis.shadeCensus?.lobed && wantsContractLighting(rt))
-    void deferred.awaited(FULL_CONTRACT)
+  if (!deferred || lobedSettled.has(deferred)) return
+  if (!rt.vis.shadeCensus?.lobed || !wantsContractLighting(rt)) return
+  // Its key is the whole contract, the same at every entry: once nothing is left to wait for
+  // (landed, lent by a ready one or refused), the entries ask it no more.
+  if (!deferred.awaited(FULL_CONTRACT)) lobedSettled.add(deferred)
 }
+
+/** The lightings whose lobed lit program a frame entry found settled (`startLobedProgram`). */
+const lobedSettled = new WeakSet<object>()
 
 const contractResources: DirectLightResources = {}
 

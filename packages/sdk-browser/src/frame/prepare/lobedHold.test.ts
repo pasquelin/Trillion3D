@@ -63,7 +63,7 @@ test('a cluster that wears a lobe holds the frame until the lobed resolve lands,
   lighting.dispose()
 })
 
-test('a lobed surface the scene holds and no resident row wears has its lobed resolve started after the asks the first image waits for, no frame held, before a row wears it', async () => {
+test('a lobed surface the scene holds and no resident row wears has its lobed resolve started after the asks the first image waits for, no frame held, before a row wears it, and asked no more once landed', async () => {
   const { device, lighting, labels, draw } = await lobelessLighting()
   const census = { lobed: true }
   // The lit programs the lighting is asked for, by key.
@@ -80,6 +80,11 @@ test('a lobed surface the scene holds and no resident row wears has its lobed re
   assert.deepEqual(asked, [FULL_CONTRACT], 'started ahead (`startProgramsAhead`)')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   await lighting.settle()
+  // Landed: the entry that finds it so is the last to ask it, the next ones ask nothing.
+  startLobedProgram(runtime({ deferred, census }))
+  const told = asked.length
+  startLobedProgram(runtime({ deferred, census }))
+  assert.equal(asked.length, told, 'landed, a frame entry asks it no more')
   // The move that streams the lobed row in finds it compiled: nothing held.
   askLobedPrograms(runtime({ deferred, clusters: clustersOf(true), census }), device)
   assert.equal(pipelinesCompiling(device), false, 'the row that wears it holds no frame')
