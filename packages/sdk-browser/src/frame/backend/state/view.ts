@@ -226,6 +226,7 @@ export interface WebgpuViews {
    *  budget every view's GPU time is fitted to. */
   main: WebgpuView & { scale: ScaleControl }
   active: WebgpuView
+  /** Each made as it joins the list: none twice, and never `main`. */
   persistent: WebgpuView[]
   /** The main view's images so far: the clock a persistent view's share is counted on. */
   mainImages: number
