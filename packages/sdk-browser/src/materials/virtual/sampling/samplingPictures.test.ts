@@ -1,7 +1,9 @@
 // The follow hands `copies` every slot whose record's picture moved, a cooked chain's included —
 // whose record may have gone live (`LoadedModel.setImage`) —, once a version, and nothing else: a
 // live image left as it is, its records' samplings written image after image, is handed no more,
-// and a cooked model whose pictures never move is handed nothing, as before live images.
+// and a cooked model whose pictures never move is handed nothing, as before live images. A visit
+// that writes headers alone — a growth's, under a moved filtering — hands none and marks none
+// followed: the next follow hands it.
 import { MAX_ANISOTROPY } from '../../texture/maxAnisotropy.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -23,18 +25,26 @@ function atlas(records: Texture[], host: Texture) {
   return { textures, pages } as unknown as WebgpuTileAtlas
 }
 
-/** A follow over 1000 cooked records and a host one, the slots it hands `copies`. */
-function follow() {
+/** A follow over 1000 cooked records and a host one under `filtering`, the slots it hands
+ *  `copies`; `force` the visit a growth asks, which writes headers and copies nothing. */
+function follow(filtering: () => typeof FILTERING = () => FILTERING) {
   const cooked = Array.from({ length: 1000 }, () => new Texture(null)),
     host = new Texture(null)
   const colour = atlas(cooked, host),
     data = atlas([], new Texture(null))
   const journal = textureJournals.open()
-  const headers = samplingHeaders(colour, data, journal, () => FILTERING)
+  const headers = samplingHeaders(colour, data, journal, filtering)
   const handed: number[] = []
   const copies = { refresh: (_: WebgpuTileAtlas, slot: number) => (handed.push(slot), false) }
   headers(true)
-  return { cooked, host, handed, run: () => headers(false, copies), journal }
+  return {
+    cooked,
+    host,
+    handed,
+    run: () => headers(false, copies),
+    force: () => headers(true),
+    journal,
+  }
 }
 
 test('120 images of a live image left as it is, its records visited at each, hand its slot once, a cooked model none', () => {
@@ -63,5 +73,22 @@ test("a cooked record's picture moved hands its slot once, a sampling write none
   host.needsUpdate = true
   run()
   assert.deepEqual(handed, [501, 1001], 'a host picture as before')
+  textureJournals.close(journal)
+})
+
+test("a picture moved before a growth's visit under a moved filtering is still handed by the next follow", () => {
+  let filtering = FILTERING
+  const { cooked, host, handed, run, force, journal } = follow(() => filtering)
+  cooked[7].image = { data: new Uint8Array(4), width: 1, height: 1 }
+  host.needsUpdate = true
+  // A growth lays the tables out again (`../growth.ts`) as the filtering moved: every header is
+  // written again under it, nothing copied.
+  filtering = { ...FILTERING, taps: false }
+  force()
+  assert.deepEqual(handed, [], 'a visit that writes headers copies nothing')
+  run()
+  assert.deepEqual(handed, [8, 1001], 'the next follow hands both moved pictures, once')
+  run()
+  assert.deepEqual(handed, [8, 1001])
   textureJournals.close(journal)
 })

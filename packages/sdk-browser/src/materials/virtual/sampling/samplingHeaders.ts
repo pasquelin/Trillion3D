@@ -84,10 +84,12 @@ function atlasHeaders(
       pictures[slot] = texture.version
       seen[slot] = -1
     }
-    // A picture moved: a host one copied again, a cooked chain's gone live given a new slot.
-    if (pictures[slot] !== texture.version) {
+    // A picture moved: a host one copied again, a cooked chain's gone live given a new slot — by
+    // the follow that copies (`copies`) alone: a visit that writes headers only (a growth's, a
+    // moved filtering's) leaves the move to it, never marks it followed uncopied.
+    if (copies && pictures[slot] !== texture.version) {
       pictures[slot] = texture.version
-      if (copies?.refresh(atlas, slot)) result |= HEADERS_WRITTEN
+      if (copies.refresh(atlas, slot)) result |= HEADERS_WRITTEN
     }
     const revision = texture.sampling + texture.placement
     if (!force && seen[slot] === revision) return result
