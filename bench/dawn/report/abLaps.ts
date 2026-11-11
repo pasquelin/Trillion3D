@@ -19,8 +19,15 @@ export type LapSegment = {
   passes: Record<string, number>
 }
 
-/** One timed lap: its side, the machine's 1-minute load at its start and end, its segments. */
-export type Lap = { side: Side; loads: [number, number]; segments: LapSegment[] }
+/** One timed lap: its side, the machine's 1-minute load and the calibration's copy (ms) at its start
+ *  and end, the tries it took to run on a GPU as fast as at the play's opening, its segments. */
+export type Lap = {
+  side: Side
+  loads: [number, number]
+  units: [number, number]
+  tries: number
+  segments: LapSegment[]
+}
 
 /** The sides of the timed laps, in order: A B B A, `rounds` times. */
 export const lapOrder = (rounds: number): Side[] =>
@@ -162,9 +169,22 @@ export function abPlayText(header: AbHeader, laps: readonly Lap[], images: reado
   return [
     `# A/B in one play — ${page}, scenario ${scenario}, ${setting}`,
     '',
-    `Engine at ${commit}. A: ${setting} = ${JSON.stringify(values[0])}; B: ${JSON.stringify(values[1])}. One load (ready after ${ms(header.readySeconds, 1)} s), one untimed lap a side, then ${rounds} round(s) of timed laps A B B A over the moving segments (${segments.join(', ')}), each after the engine said the view settled on its side; ${ms(header.seconds, 0)} s in all. Calibration copy ${ms(header.calibrationMs, 3)} ms.`,
+    `Engine at ${commit}. A: ${setting} = ${JSON.stringify(values[0])}; B: ${JSON.stringify(values[1])}. One load (ready after ${ms(header.readySeconds, 1)} s), one untimed lap a side, then ${rounds} round(s) of timed laps A B B A over the moving segments (${segments.join(', ')}), each after the engine said the view settled on its side; ${ms(header.seconds, 0)} s in all.`,
     '',
-    `Machine's 1-minute load, each lap's start → end: ${laps.map((lap) => `${lap.side} ${ms(lap.loads[0])}→${ms(lap.loads[1])}`).join(', ')}.`,
+    '## Laps',
+    '',
+    `Each timed lap: the machine's 1-minute load and the calibration's copy at its start → end; a lap whose copy is more than 10 % off the play's opening (${ms(header.calibrationMs, 3)} ms) is played again, three tries at most.`,
+    '',
+    table(
+      ['lap', 'side', 'load', 'calibration ms', 'tries'],
+      laps.map((lap, i) => [
+        i + 1,
+        lap.side,
+        `${ms(lap.loads[0])} → ${ms(lap.loads[1])}`,
+        `${ms(lap.units[0], 3)} → ${ms(lap.units[1], 3)}`,
+        lap.tries,
+      ]),
+    ),
     '',
     '## Each side, the mean of its laps',
     '',
