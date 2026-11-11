@@ -203,6 +203,21 @@ function park(p: CellPlacements, placements: readonly Placement[]) {
   }
 }
 
+/** Parks the rows of `cell`, their tracks, sources and distances cleared. */
+function leaveCell(p: CellPlacements, cell: number) {
+  park(p, p.held.get(cell)!)
+  p.held.delete(cell)
+  p.draws.leave(cell)
+}
+
+/** Parks the rows of HLOD cell `cell`'s actor, if placed. */
+function leaveActor(p: CellPlacements, cell: number) {
+  const placements = p.actors.get(cell)
+  if (!placements) return
+  park(p, placements)
+  p.actors.delete(cell)
+}
+
 /** Places `cell`, whose file is `url` and whose HLOD 0 cell is `hlod`, from its decoded rows;
  *  false when a mesh is short. */
 function placeCell(
@@ -311,12 +326,7 @@ export function createCellPlacements(
         return { cell: -1, node, instance: instance(), hlod: cell, proxy: true, actor: level }
       }),
     /** Parks the rows of HLOD cell `cell`'s actor, if placed. */
-    leaveActor(cell: number) {
-      const placements = actors.get(cell)
-      if (!placements) return
-      park(p, placements)
-      actors.delete(cell)
-    },
+    leaveActor: (cell: number) => leaveActor(p, cell),
     /** The rows of `cell` draw as its HLOD 0 actor — `proxy`, its cell past the main grid's
      *  range — or as the source meshes (an instanced HLOD 0 is the same meshes, nothing rebuilt):
      *  rewritten only when that changed. */
@@ -329,11 +339,7 @@ export function createCellPlacements(
       return placement?.row === row ? placement.parent : undefined
     },
     /** Parks the rows of `cell`, their tracks, sources and distances cleared. */
-    leave(cell: number) {
-      park(p, held.get(cell)!)
-      held.delete(cell)
-      draws.leave(cell)
-    },
+    leave: (cell: number) => leaveCell(p, cell),
     /** Rewrites the rows under every parent whose world moved since they were written, and those
      *  of a mesh whose host meshes' `castShadow` changed or one of whose source meshes was shown
      *  or hidden (`follow.ts`). */
