@@ -26,12 +26,14 @@ const ended = () =>
 const unheard = () => {}
 
 /** The query `query` posted to the worker as a `type` message, its hits given to `answer`; handed
- *  over (`transfer`), or copied, which leaves `query` to its owner. It reads the bodies of the last
- *  step the worker took and sends nothing else: the commands written since wait for the frame's
- *  flush, sent with the steps they are for, however many queries a frame asks. One the session
- *  ends before answering is told `refuse` instead, never left waiting — but for a session opened
- *  again in its place (`next`): one asked of the worker is answered by it as it hands its world on
- *  (`awaitCarry`), one still waiting for it, or asked after, is asked of the new session. */
+ *  over (`transfer`: kept, the worker sent a copy), or copied, which leaves `query` to its owner.
+ *  It reads the bodies of the last step the worker took and sends nothing else: the commands
+ *  written since wait for the frame's flush, sent with the steps they are for, however many queries
+ *  a frame asks. One the session ends before answering is told `refuse` instead, never left
+ *  waiting — but for a session opened again in its place (`next`): one asked of the worker is
+ *  answered by it as it hands its world on (`awaitCarry`), or, handed over, asked of the new
+ *  session should that worker end unanswered; one still waiting for it, or asked after, is asked
+ *  of the new session. */
 function ask(
   c: SessionParts,
   type: 'cast' | 'overlap',
@@ -49,8 +51,13 @@ function ask(
     )
   }
   const id = ++c.s.asked
-  c.casts.set(id, { answer, refuse })
-  c.worker.postMessage({ type, id, query }, transfer ? [query.buffer] : NO_TRANSFER)
+  // A query handed over stays whole here: its worker ending unanswered, it is asked again of the
+  // session opened in its place, refused only when none runs (`askNext`).
+  const again = transfer
+    ? (error: EngineError) => askNext(c, error, type, query, transfer, answer, refuse)
+    : refuse
+  c.casts.set(id, { answer, refuse: again })
+  c.worker.postMessage({ type, id, query }, NO_TRANSFER)
 }
 
 /** The scene queries a session answers against its last step, and what a body's id names. */
