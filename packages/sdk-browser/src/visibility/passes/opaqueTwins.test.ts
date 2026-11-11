@@ -3,8 +3,8 @@
 // preparation; none under a diagnostic variant of the raster stage. On a device without the 64-bit
 // word, the slots of coplanar layer 0 have twins of their own, the stage that writes no depth
 // (`tests/gpu/visibility/own-depth.gpu.ts`: the same identifiers, the depth within one unit in the
-// last place): the opaque one, and the cutout one where no surface of the module moves its depth. `drawVis` draws each half's opaque slots with the
-// twin, then its cutout slots with the pipeline that cuts — both halves and every coplanar layer
+// last place): the opaque one, and the cutout one where no surface of the module moves its depth.
+// `drawVis` draws each half's opaque slots with the twin, then its cutout slots with the pipeline that cuts — both halves and every coplanar layer
 // with the same pipelines, layer 0 with its own-depth twins —, and its voxel slots only on a frame
 // whose table holds a voxel cluster. Their modules cut at a view's clip plane only where the project
 // switch is on.

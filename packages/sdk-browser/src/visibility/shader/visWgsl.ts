@@ -225,10 +225,11 @@ ${VIS_OWN_DEPTH_STAGE}`
  * the fixed function's interpolation, not the fragment's `position.z` — on Apple's GPU the two
  * differ by one unit in the last place on 0.4–1.9 % of the pixels, the rasterizer's the farther,
  * whatever the pipeline (`tests/gpu/visibility/own-depth.gpu.ts`: the identifiers the same on every
- * pixel, the depth within that unit). A stage that writes no depth lets the GPU test a fragment
- * before it runs: a hidden opaque fragment never runs (a tile-based GPU's hidden-surface removal), a
- * hidden cutout one never samples its alpha. The cut of `vis_hiz_fs` (`visCut`), the identifier
- * alone written (`../passes/pipelines.ts`, its twins).
+ * pixel but where two surfaces of one plane with no layer between them fight, as they did before,
+ * their winner unspecified; the depth within that unit). A stage that writes no depth lets the GPU
+ * test a fragment before it runs: a hidden opaque fragment never runs (a tile-based GPU's
+ * hidden-surface removal), a hidden cutout one never samples its alpha. The cut of `vis_hiz_fs`
+ * (`visCut`), the identifier alone written (`../passes/pipelines.ts`, its twins).
  */
 const VIS_OWN_DEPTH_STAGE = `@fragment fn ${VIS_OWN_DEPTH_FRAGMENT}(in:VSOut)->@location(0) u32{
  if(!visCut(in).kept){return visLeftId();}
