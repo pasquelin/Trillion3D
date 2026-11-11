@@ -57,9 +57,16 @@ fn closures(pages: &[Page], capacity: usize) -> Closures {
     c
 }
 
+/// What the walk on records does in a pass: the ranks it marks, in order, and whether it walked
+/// each rank's bundles.
+pub(super) struct Walk {
+    pub(super) marked: Vec<i32>,
+    pub(super) closed: Vec<bool>,
+}
+
 /// THE REFERENCE: the host's walk on records (`hostRanks.ts`: `markList`, `closeTabled`,
 /// `closeRecord`), a set cleared each pass for the marks and one for the closed ranks.
-pub(super) fn reference(pages: &[Page], c: &Closures, lists: [&[u32]; 3]) -> Vec<i32> {
+pub(super) fn reference(pages: &[Page], c: &Closures, lists: [&[u32]; 3]) -> Walk {
     let capacity = c.tabled.len();
     let in_table = |rank: i32| (0..capacity as i32).contains(&rank);
     let (mut marked, mut seen, mut closed) =
@@ -99,7 +106,7 @@ pub(super) fn reference(pages: &[Page], c: &Closures, lists: [&[u32]; 3]) -> Vec
             }
         }
     }
-    marked
+    Walk { marked, closed }
 }
 
 /// The kernel's side, as the host keeps it: the tables of a catalogue, made again when it grows,
@@ -150,16 +157,20 @@ impl Host {
         self.marked = vec![-1; capacity];
     }
 
-    /// One pass: the next stamp — past `u32::MAX` the stamps zeroed and 1 again — and its marks.
-    pub(super) fn run(&mut self, lists: [&[u32]; 3]) -> Vec<i32> {
+    /// The next pass's stamp: after `0xffff_fffe` the stamps zeroed and 1 again.
+    pub(super) fn advance(&mut self) {
         self.pass = match self.pass {
-            u32::MAX => {
+            0xffff_fffe => {
                 self.passes.fill(0);
                 self.closed.fill(0);
                 1
             }
             pass => pass + 1,
         };
+    }
+
+    /// The kernel's marks of the pass `advance` opened.
+    pub(super) fn mark(&mut self, lists: [&[u32]; 3]) -> Vec<i32> {
         let tables = RankTables {
             rank_of: &self.rank_of,
             starts: &self.closures.starts,
