@@ -82,6 +82,8 @@ async function stepsAfterThinTurnedOn(reduced: boolean) {
     assert.equal(encoded, image + 1, `image ${image} drawn`)
     assert.equal(pipelinesCompiling(device), false, `image ${image}: no frame waits for a program`)
     steps.push(temporal.shading.step)
+    // The view draws on while the swap is to come (`taaConverging`), at rest as well.
+    assert.equal(temporal.frame.swapPending, temporal.shading.step === 2, `image ${image}: pending`)
     if (image % 2) await turns(1)
   }
   temporal.dispose()
