@@ -12,7 +12,10 @@ import { SKY_LIGHT_FORMAT, SKY_OPEN_FORMAT, SKY_PARAM_WORDS } from './skyLightTr
 /** What a view keeps of its ray-traced sky light, made for one size, one upscale and one ray count, made again where one moved. */
 export interface SkyLightTracedView {
   readonly device: GPUDevice
-  readonly key: string
+  /** The full-resolution target it was made for, and the rays a pixel of the decoupled generation (0 where each pixel draws its own). */
+  readonly width: number
+  readonly height: number
+  readonly raySamples: number
   /** The grid the rays are cast over, one cell for `upscale` pixels a side. */
   readonly cells: readonly [number, number]
   readonly upscale: number
@@ -22,9 +25,9 @@ export interface SkyLightTracedView {
   readonly openView: GPUTextureView
   /** The directions of the decoupled generation (256 by 256 pixels, `samples` each), or the one record that stands in for them. */
   readonly rays: GPUBuffer
-  /** The sky's table, made again at the cube's size, and the key of the cube it was last built from. */
+  /** The sky's table, made again at the cube's size, and the light's words it was last built from, none before its first build. */
   table?: SkyTable
-  tableKey: string
+  tableWords?: Float32Array
   /** The full-resolution texture the denoiser writes the sky light's mean colour to, made at the first image that denoises (its history lives with the shadow denoiser's, under the view). */
   denoised?: { texture: GPUTexture; view: GPUTextureView }
   /** Whether the last image's light accumulates over the images, and the weight an image adds to a pixel's sample: how long a quiet view is drawn again (`skyLightTracedSettling`). */
@@ -50,9 +53,16 @@ export function skyLightTracedViewOf(
   samples: number,
   decoupled: boolean,
 ) {
-  const key = [width, height, upscale, decoupled ? samples : 0].join('x')
+  const raySamples = decoupled ? samples : 0
   const held = views.get(viewKey(rt.gpu))
-  if (held?.device === device && held.key === key) return held
+  if (
+    held?.device === device &&
+    held.width === width &&
+    held.height === height &&
+    held.upscale === upscale &&
+    held.raySamples === raySamples
+  )
+    return held
   if (held) releaseSkyLightTraced(rt.gpu, held.device !== device)
   const cells = [ceilDiv(width, upscale), ceilDiv(height, upscale)] as const
   const texture = (label: string, format: GPUTextureFormat) =>
@@ -68,7 +78,9 @@ export function skyLightTracedViewOf(
   const records = decoupled ? SKY_RAYS_SIDE * SKY_RAYS_SIDE * samples : 1
   const made: SkyLightTracedView = {
     device,
-    key,
+    width,
+    height,
+    raySamples,
     cells,
     upscale,
     light,
@@ -80,7 +92,6 @@ export function skyLightTracedViewOf(
       size: records * SKY_RAY_FLOATS * 4,
       usage: GPUBufferUsage.STORAGE,
     }),
-    tableKey: '',
     accumulates: false,
     imageWeight: samples,
   }
