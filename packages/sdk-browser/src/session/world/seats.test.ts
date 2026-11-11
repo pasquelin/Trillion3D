@@ -186,17 +186,18 @@ test('a mesh drawn from no row yet is seated at once', () => {
   assert.equal(batches.moving, false)
 })
 
-test('a mesh is drawn as far as it will be once its row draws with every page resident, or once its batch is refused', async () => {
+test('a mesh comes while its batch joins, draws once it joined, and draws whole once its row draws with every page resident, or once its batch is refused', async () => {
   for (const refusal of [undefined, 'the device refused the size of the page pool']) {
     const { batches, grow, drawn, handed } = joining(refusal)
     const late = mesh()
-    assert.equal(batches.settled(late, grow.sourceResident), false, 'seated nowhere')
+    assert.equal(batches.arrival(late, grow.sourceResident), 'coming', 'seated nowhere')
     batches.seat(late, cutOf('late'), entryOf(0))
     batches.join(() => {}, grow)
+    assert.equal(batches.arrival(late, grow.sourceResident), 'coming', 'its batch joining')
     await new Promise((resolve) => setTimeout(resolve))
     const what = refusal ? 'refused, it never draws' : 'its pages not resident yet'
-    assert.equal(batches.settled(late, grow.sourceResident), !!refusal, what)
+    assert.equal(batches.arrival(late, grow.sourceResident), refusal ? 'whole' : 'drawn', what)
     drawn.add(handed[0].rows!)
-    assert.equal(batches.settled(late, grow.sourceResident), true, 'drawn')
+    assert.equal(batches.arrival(late, grow.sourceResident), 'whole', 'drawn whole')
   }
 })

@@ -7,7 +7,7 @@ import type {
 } from '../../../../sdk-core/src/physics/collisionChannels.ts'
 import { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import type { Engine } from '../engine/types.ts'
-import type { EngineHit, Intersection } from '../../api/query/types.ts'
+import type { EngineHit, Intersection, RootTarget } from '../../api/query/types.ts'
 import {
   placedNodeOf,
   placementIndex,
@@ -199,6 +199,9 @@ export const createWorldRaycast = (
   /** The rectangle of the canvas the main view is drawn over (`world.viewport`), none for the
    *  whole: a canvas point is read in it. */
   viewport: () => ViewRect | undefined = () => undefined,
+  /** What the world draws still though its scene lost it, which no ray meets
+   *  (`contents.leftBehind`). */
+  leftBehind: () => readonly RootTarget[] | undefined = () => undefined,
 ) =>
   (async (at: CanvasPoint | Ray, options: RaycastOptions | PhysicsRaycastOptions = {}) => {
     const ray = worldRay(camera(), canvas, at, viewport())
@@ -218,7 +221,12 @@ export const createWorldRaycast = (
     if (!engine() && !(await opened())) return null
     // The helper marks are a list of their own (`helperRoots`), read as the ray is cast: the page's
     // `skip` joins it. The engine names a loaded model of them as the world lends it.
-    const filter = { objects, skip: helpers ? skip : helperRoots().concat(skip) }
+    const skipped = helpers ? skip : helperRoots().concat(skip),
+      left = leftBehind()
+    const filter = {
+      objects,
+      skip: left ? (skipped as readonly RootTarget[]).concat(left) : skipped,
+    }
     const lineReach = lineThreshold + cone.reach
     const hit = await engine()?.castRay(ray, filter, { reach, lineReach, lineSlope: cone.slope })
     return hit ? placedHit(models(), hit) : null

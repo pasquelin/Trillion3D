@@ -32,6 +32,7 @@ import { cutAhead } from '../growth/grownCutStart.ts'
 import { shut } from '../growth/growthOf.ts'
 import { rootRankOfRow } from '../update.ts'
 import type { PlacementRows } from '../rows/rows.ts'
+import type { SourcePages } from '../engineSceneUpdates.ts'
 import { primitivePages } from '../../scene/manifestPageIndex.ts'
 import { awaitsPageBytes } from '../../geometry/rows/page/pageSlots.ts'
 import { objectClassesCompiled } from './classGate.ts'
@@ -176,30 +177,48 @@ export function foreseeWebgpuManifest(
 const asked = new WeakMap<object, { readonly left: number }>()
 
 /** Whether row `row` of `rows` draws with all its pages in the image that follows
- *  (`PlacementGrowth.sourceResident`): the root that reads it in the cut (`rootRankOfRow`, the
- *  rows' index the follow keeps), and every page of its primitive in its pool slot with its bytes —
- *  what that image's residency pass flags resident, its record written in the same pass
- *  (`../../geometry/clusters/clusterResidency.ts`): a root that joined the cut with its cover loaded
- *  draws whole in the image of its join. The pages
- *  missing are asked for (`prefetch`), seen or not: the finest levels of a cell's merged mesh lie
- *  inside the placements it merges, whose depth hides them from the cut's requests
- *  (`../../geometry/dag/request/request.ts`), and the coarser ones would stand in for them beside
- *  those placements for good. */
-export function webgpuSourceResident(rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) {
+ *  (`PlacementGrowth.sourceResident`, `webgpuSourcePages`). */
+export const webgpuSourceResident = (rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) =>
+  pagesOf(rt, rows, row, false) === 'resident'
+
+/** How row `row` of `rows` draws in the image that follows (`PlacementGrowth.sourcePages`), in one
+ *  walk of its pages: resident, every page given up for good, or missing (`pagesOf`). */
+export const webgpuSourcePages = (rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) =>
+  pagesOf(rt, rows, row, true)
+
+/** How row `row` of `rows` draws in the image that follows: `'resident'` — the root that reads it in
+ *  the cut (`rootRankOfRow`, the rows' index the follow keeps), and every page of its primitive in
+ *  its pool slot with its bytes: what that image's residency pass flags resident, its record written
+ *  in the same pass (`../../geometry/clusters/clusterResidency.ts`): a root that joined the cut with
+ *  its cover loaded draws whole in the image of its join —; where `given` asks, `'given-up'` — every
+ *  page it misses given up for good, its bytes failed or the opening could not read it (`refused`):
+ *  no wait for it ever ends with it whole —; else `'missing'`. The pages missing are asked for
+ *  (`prefetch`), seen or not: the finest levels of a cell's merged mesh lie inside the placements it
+ *  merges, whose depth hides them from the cut's requests (`../../geometry/dag/request/request.ts`),
+ *  and the coarser ones would stand in for them beside those placements for good. */
+function pagesOf(
+  rt: WebgpuPagesRuntime,
+  rows: PlacementRows,
+  row: number,
+  given: boolean,
+): SourcePages {
   const { selectionRoots, clusters } = rt.layout
   const root = selectionRoots[rootRankOfRow(selectionRoots, rows, row)]
   const base = root?.packedBase
-  if (!root || base === undefined || shut(rt)) return false
-  // While its last ask is still to be read, a page missing answers.
+  if (!root || base === undefined || shut(rt)) return 'missing'
+  // While its last ask is still to be read, a page missing that may land answers.
   const waiting = (asked.get(root)?.left ?? 0) > 0
+  const { residency } = rt.services
   const missing: number[] = []
+  let awaited = false
   for (let page = 0; page < root.pages.length; page++)
     if (clusters.offsetOf(base + page) < 0 || awaitsPageBytes(root.pages[page])) {
-      if (waiting) return false
+      awaited ||= !given || !residency.refused(root.pages[page])
+      if (waiting && awaited) return 'missing'
       missing.push(base + page)
     }
-  if (!missing.length) return true
+  if (!missing.length) return 'resident'
   // Below every view's requests: its placements draw meanwhile.
-  asked.set(root, rt.services.residency.prefetch(missing, 1, REQUEST_PRIORITY_MIN))
-  return false
+  if (!waiting) asked.set(root, residency.prefetch(missing, 1, REQUEST_PRIORITY_MIN))
+  return awaited ? 'missing' : 'given-up'
 }

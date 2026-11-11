@@ -84,10 +84,11 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     sky: inputs.modules.scene,
     notices: inputs.diagnostic.notices,
   })
-  // What the world draws each mesh from now (`drawnFrom.ts`), beside what it reads of its runtime.
+  // What the world draws each mesh from now (`drawnFrom.ts`), and what it draws still though its
+  // scene lost it (`contents.ts`), beside what it reads of its runtime.
   const drawn = (mesh: Mesh) => drawnFrom(contents.seats, mesh)
   const handle = runtimeHandle(parts, reopens, frame, { relight, unwatch })
-  return Object.assign(handle, { drawnFrom: drawn })
+  return Object.assign(handle, { drawnFrom: drawn, leftBehind: contents.leftBehind })
 }
 
 /** A scene holding something that has drawn nothing says why, once (`openWatch.ts`); a headless

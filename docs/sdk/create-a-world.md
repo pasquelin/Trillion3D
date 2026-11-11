@@ -28,10 +28,22 @@ its scene is read (a light added), a particle effect is added or changed (`world
 frame is asked (`world.invalidate()`, `world.render()`) or its image is waited for
 (`world.awaitPages()`, `capture`): particles alone are drawn; what the scene gains later joins it. A frame
 the world asks itself (a camera move) opens nothing: a model loaded right after would join it.
-A mesh removed in the same change as others are added keeps its place until they draw, and leaves
-in the image that draws them: a mesh replaced by its rebuilt copy is never missing from an image,
-nor drawn beside it. A value written into a mesh's material is drawn at the next frame, whatever
-other materials held the same fields.
+A mesh or a loaded model removed in the same frame as others are added keeps its place until they
+draw, what came hidden till then, and leaves in the image that draws them: a mesh replaced by its
+rebuilt copy, or a model by its reload, its rebuilt file or another file, is never missing from an
+image, nor drawn beside it, even destroyed right after (`model.destroy()`), and no ray meets it
+meanwhile. What came draws once it joined the session, the pages that cover it loaded: swapped in
+at once where every page of each mesh it draws as itself is resident, else after five frames at
+most — Unreal's HLOD warm-up — drawn coarse first and refined as its pages land, its missing pages
+asked meanwhile. A mesh moved to another parent in that frame is neither, and one brought back while
+it leaves is drawn throughout. A copy the session refuses, whose join fails, whose pages failed for
+good or whose geometry cannot be read — said refused by name (`content-refused`), nothing of it
+drawn — ends the wait, and no wait outlasts 30 seconds of frames, whatever never lands. To swap a
+model, remove the old one once the new one's load resolves, before the next frame — `scene.load`
+adds it to the scene:
+`const next = await world.scene.load(url); old.parent?.add(next); old.removeFromParent()`.
+A value written into a mesh's material is drawn at the next frame, whatever other materials held
+the same fields.
 `scene.load` takes a real `manifestUrl` (no default) and the `slice` scope unless told
 `{ scope: 'full' }`; another scope's pointer or manifest is rejected with `SCOPE_MISMATCH`.
 

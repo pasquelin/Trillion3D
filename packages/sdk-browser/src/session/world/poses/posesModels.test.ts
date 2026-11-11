@@ -2,7 +2,8 @@
 // moves it writes its rows whole and links them to the model's world, each at its mesh's own in
 // the placement's pose; the next moves of the model send its world alone, no row written. A node
 // of it that moves, or the model shown or hidden, writes the rows whole again; a model written
-// outside a walk is unlinked and linked anew at the next.
+// outside a walk is unlinked and linked anew at the next; one its world keeps drawn out of the
+// scene keeps its link.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
@@ -13,14 +14,15 @@ import type { PoseComposer } from './poseState.ts'
 import { loadedModel } from '../models/models.fixture.ts'
 import { eachRun } from './rowRuns.fixture.ts'
 
-function rig() {
+/** A model of two meshes in a scene, its world keeping drawn as they leave the models `keeps` names. */
+function rig(keeps?: (model: object) => boolean) {
   const models = createWorldModels(createWorldRanks()),
     { loaded, drawn } = loadedModel([{ meshes: 0 }, { meshes: 1 }])
   const scene = new Object3D()
   scene.add(loaded)
   scene.updateMatrixWorld(true)
   const draws = models.drawsOf(loaded)
-  const poses = createWorldPoses(),
+  const poses = createWorldPoses({ keeps }),
     sent: unknown[][] = [],
     links: { links: number; whole: boolean; world: number[]; locals: number[][] }[] = []
   const composer: PoseComposer = {
@@ -128,6 +130,20 @@ test('a model written outside a walk is written whole at the next, its rows link
     'linked again, whole: the link it held stands no more',
   )
   assert.ok(sent.length > before, 'its rows were sent')
+})
+
+test('a model its world keeps drawn out of the scene keeps its link and its rows through a seating', () => {
+  // Drawn as it stood while what replaced it joins, till its world lets it go (`../leaving.ts`).
+  const { loaded, draws, poses, sent, links, frame, composer } = rig(() => true)
+  loaded.position.set(1, 0, 0)
+  poses.moved(loaded)
+  frame()
+  const before = sent.length
+  loaded.removeFromParent()
+  composer.epoch++
+  frame()
+  assert.deepEqual([links.length, sent.length], [1, before], 'neither unlinked nor written')
+  assert.deepEqual([draws.rowed[0].rows.live[0], draws.rowed[1].rows.live[0]], [1, 1])
 })
 
 test('a model placed under another moves alone: the one above is not written again', () => {
