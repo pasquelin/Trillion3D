@@ -36,7 +36,8 @@ export function tiledGround(tiles: number, spacing = 2) {
   const none = () => {}
   const start = performance.now()
   for (let r = 0; r <= sheetRank; r++) layers.place(r)
-  layers.flush(none)
+  // A flush looks at so many faces (`FACES_A_FLUSH`): the others wait for the next.
+  while (layers.pending) layers.flush(none)
   const laidMs = performance.now() - start
   /** The tile in the middle of the ground. */
   const mover = 1 + (ROW / 2) * ROW + ROW / 2
