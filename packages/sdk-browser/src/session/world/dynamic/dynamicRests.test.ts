@@ -12,7 +12,7 @@ import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import type { Batch } from '../batches.ts'
 import { QUIET_MS } from '../quietWindow.ts'
-import { worldNoticeListeners } from '../../../diagnostic/world/worldNotices.ts'
+import { heardOn } from '../../../diagnostic/world/worldNotices.fixture.ts'
 import { dynamicWorld } from './dynamic.fixture.ts'
 
 /** The resource a joined source draws. */
@@ -34,10 +34,7 @@ async function framesUntil(world: ReturnType<typeof dynamicWorld>, done: () => b
 test('a stroke rested: its mesh draws a static resource with its levels and its tree, cut once; the next stroke is dynamic at its first rewrite', async () => {
   const world = dynamicWorld()
   // Each turn is said (`geometry-dynamic`): the turn is the world's, never written on the geometry.
-  const turns: unknown[] = []
-  const stop = worldNoticeListeners.subscribe(
-    (n) => void (n.phase === 'geometry-dynamic' && turns.push(n.context)),
-  )
+  const { heard: turns, stop } = heardOn('geometry-dynamic')
   const sheet = geometry.plane(4, 4, 30, 30)
   world.scene.add(object.mesh(sheet, material.meshStandard({})))
   await world.frame()

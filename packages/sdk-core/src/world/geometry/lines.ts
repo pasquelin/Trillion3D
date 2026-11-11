@@ -3,15 +3,14 @@ import { triangleCross } from '../../../../math/src/geometry/triangle.ts'
 import { BufferAttribute } from '../buffer/attribute.ts'
 import { Geometry } from './geometry.ts'
 import { pointAt } from './bounds.ts'
+import { ALL_CORNERS, refusedGroups } from './corners.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 
 /** Every triangle edge of `geometry` once, as `[a, b]` corner pairs and, when `faceNormals` is set,
- *  the unit normals of the faces it borders; of the triangles `corners` make when given (a
- *  wireframe's drawn range). */
-export function edgesOf(geometry: Geometry, corners?: ArrayLike<number>, faceNormals = true) {
+ *  the unit normals of the faces it borders; of the triangles `corners` make, three a triangle. */
+export function edgesOf(geometry: Geometry, corners: ArrayLike<number>, faceNormals: boolean) {
   const position = geometry.attributes.position
   const count = position?.count ?? 0
-  corners ??= geometry.index?.array ?? Array.from({ length: count }, (_, i) => i)
   // Corners that share a position share an edge, whatever their other attributes: each corner
   // is welded to the first one at its position, once, and an edge is its two welded corners.
   const byPosition = new Map<string, number>()
@@ -56,10 +55,12 @@ export function edgesOf(geometry: Geometry, corners?: ArrayLike<number>, faceNor
 }
 
 /** Line-segment geometry of the chosen edges: two positions per segment; every edge when `keep` is
- *  left out (the face normals `keep` reads are then not made). */
+ *  left out (the face normals `keep` reads are then not made); of every whole triangle, refused
+ *  where one names a vertex the positions do not hold (`refusedGroups`). */
 function segments(geometry: Geometry, keep?: (normals: number[][]) => boolean) {
+  const corners = refusedGroups(geometry, 'triangles', ALL_CORNERS, 'A geometry read as its edges')
   const position = geometry.attributes.position
-  const picked = [...edgesOf(geometry, undefined, !!keep).values()].filter(
+  const picked = [...edgesOf(geometry, corners, !!keep).values()].filter(
     ({ normals }) => !keep || keep(normals),
   )
   const out = new Float32Array(picked.length * 6)
@@ -76,6 +77,7 @@ function segments(geometry: Geometry, keep?: (normals: number[][]) => boolean) {
  * The edges where the surface folds by more than `thresholdAngle` degrees, and its borders.
  * @param geometry - The shape whose edges are drawn.
  * @param thresholdAngle - Least angle between two faces, in degrees, for their shared edge to show.
+ * @throws TypeError where a whole triangle of its index names a vertex its positions do not hold.
  */
 export function edges(geometry: Geometry, thresholdAngle = 1) {
   const limit = Math.cos(thresholdAngle * DEG2RAD)
@@ -88,6 +90,7 @@ export function edges(geometry: Geometry, thresholdAngle = 1) {
 /**
  * Every edge of every triangle, once.
  * @param geometry - The shape whose triangle edges are drawn.
+ * @throws TypeError where a whole triangle of its index names a vertex its positions do not hold.
  */
 export function wireframe(geometry: Geometry) {
   return segments(geometry)

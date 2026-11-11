@@ -9,7 +9,11 @@ import type { PageCutPayload } from '../../../../../sdk-core/src/page/taskContra
 import { packDrawn } from '../../../geometry/runtime/runtimePack.ts'
 import { servePrimitive, type HeldBox } from '../../../geometry/runtime/runtimePrimitive.ts'
 import { cutPagesOffThread, work } from '../../../geometry/work/host.ts'
-import type { WorldNotices } from '../../../diagnostic/world/worldNotices.ts'
+import {
+  noticeMissingVertices,
+  noticeName,
+  type WorldNotices,
+} from '../../../diagnostic/world/worldNotices.ts'
 import { changedRanges, copyRanges, LISTS, type VertexUploads } from './dynamicRanges.ts'
 import { createPageMotion, type PageMotion } from '../pageMotion.ts'
 import { fits, heldBox, readInPlace, readingOf, type Reading } from './dynamicRead.ts'
@@ -179,7 +183,7 @@ function wants(state: DynamicState, mesh: Mesh) {
       (code) => code.settle(state, geometry),
       () => {},
     )
-  const name = mesh.name || `(unnamed ${mesh.type})`
+  const name = noticeName(mesh)
   state.notices?.say(
     'geometry-dynamic',
     `Mesh "${name}" ${declared ? 'declares' : 'rewrites every frame'} its geometry: its vertices are uploaded in place`,
@@ -239,6 +243,7 @@ async function dynamicRead(state: DynamicState, mesh: Mesh, way: string, read: R
   // Its corners and lists kept, a rewrite is read into the resource's own lists, then uploaded.
   if (before && readInPlace(geometry, mesh.primitive, options, dynamicOf(before)))
     return pend(state, before, geometry.version)
+  if (state.notices) noticeMissingVertices(state.notices, mesh)
   const drawn = drawnTriangles(geometry, mesh.primitive, options)
   if (!drawn) return null
   if (before && fits(before.drawn, drawn, dynamicOf(before).box)) {

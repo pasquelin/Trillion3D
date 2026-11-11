@@ -13,6 +13,8 @@ import { SOFT_VERTEX_WORDS, SOFT_WORDS } from '../../../../sdk-core/src/physics/
 import { type SoftBodyOptions, SOFT_DAMPING } from '../../../../sdk-core/src/physics/soft/soft.ts'
 
 import { plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { pastTheLast } from '../../../../sdk-core/src/world/geometry/corners.fixture.ts'
+import { BufferAttribute } from '../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -55,26 +57,26 @@ test('soft-body vertices past their budget are refused with PHYSICS_BUDGET, and 
   assert.equal(bodies.count.softVertices, 0)
 })
 
-/** A cloth in slot 3 under engine id 7, its three geometry vertices mapped to simulated vertices
- *  1, 0, 0; the soft vertices drawn of its records (`createSoftVertices`). */
-function drawnCloth() {
-  const mesh = new Mesh(plane(), new Material('meshStandard'))
+/** A cloth of `geometry` in slot 3 under engine id 7, its geometry vertices mapped to the simulated
+ *  vertices `map` names; the soft vertices drawn of its records (`createSoftVertices`). */
+function drawnCloth(geometry = plane(), map = Uint32Array.of(1, 0, 0)) {
+  const mesh = new Mesh(geometry, new Material('meshStandard'))
   const physics = new ObjectPhysics({ type: 'cloth' })
   physics._index = 3
   mesh.physics = physics
   const bodies = {
     slots: createBodySlots(10),
     meshOf: (id: number) => (id === 7 ? (mesh as Bodied) : null),
-    softMap: (index: number) => (index === 3 ? Uint32Array.of(1, 0, 0) : null),
+    softMap: (index: number) => (index === 3 ? map : null),
   }
   return { physics, soft: createSoftVertices(bodies, 10) }
 }
 
-/** Records of body 9 (one vertex, gone) and body 7 (two vertices at `places`). */
+/** Records of body 9 (one vertex, gone) and body 7 (its vertices at `places`, three numbers each). */
 function softRecords(places: number[]) {
-  const words = new Uint32Array(2 + 3 + 2 + 6)
+  const words = new Uint32Array(2 + 3 + 2 + places.length)
   words.set([9, 1], 0)
-  words.set([7, 2], 5)
+  words.set([7, places.length / 3], 5)
   new Float32Array(words.buffer).set(places, 7)
   return words
 }
@@ -86,6 +88,17 @@ test('a tick’s soft records reach physics.vertices, each geometry vertex from 
   assert.equal(soft.apply(1, false), false, 'drawn on its newest state')
   assert.deepEqual([...physics.vertices!], [4, 5, 6, 1, 2, 3, 1, 2, 3])
   assert.equal(soft.receive(null, 1), 0)
+})
+
+// Drawn where the simulation leaves it, a soft body's normals are made again from every triangle
+// that names a vertex.
+test('a soft body’s normals leave out a triangle naming a vertex past its positions', () => {
+  const geometry = pastTheLast()
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(12), 3))
+  const { soft } = drawnCloth(geometry, Uint32Array.of(0, 1, 2, 3))
+  soft.receive({ words: softRecords([1, 1, 1, 4, 1, 1, 4, 5, 1, 9, 9, 9]), befores: null }, 1)
+  soft.apply(1, false)
+  assert.deepEqual([...geometry.attributes.normal.array], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0])
 })
 
 test('a soft body is drawn at the bodies’ time, between its states of the two steps that bracket it', () => {

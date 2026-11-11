@@ -14,6 +14,7 @@ import { objectPieces } from './guideObject.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { BufferAttribute } from '../../../sdk-core/src/world/buffer/attribute.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
+import { pastTheLast } from '../../../sdk-core/src/world/geometry/corners.fixture.ts'
 import { object } from '../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../sdk-core/src/world/geometry/index.ts'
 import { families } from '../session/host/families.ts'
@@ -228,4 +229,30 @@ test('a guide of the foreground that follows its node repacks its layer alone: t
   assert.equal(guides.pack().stamp, grid, 'the scene’s layer not packed again')
   assert.notEqual(guides.pack(true).stamp, front)
   assert.deepEqual([...guides.pack(true).anchor], [3, 0, 0], 'the foreground at its own anchor')
+})
+
+/** The vertices of the guide of `g` read as `primitive`, its faces asked; every end a number. */
+function guideVertices(g: Geometry, primitive: 'triangles' | 'points' | 'lineSegments') {
+  const mesh = new Mesh(g, undefined, primitive)
+  mesh.updateMatrixWorld()
+  const [read] = objectPieces(mesh, 1, 1, true)
+  assert.ok(read.ends.every(Number.isFinite), `${primitive}: no NaN end`)
+  return read.vertices
+}
+
+// A host's index may name a vertex past the positions: a guide, and a pick on its faces, read the
+// triangles, points and segments that exist, as the drawing does.
+test('a guide leaves out a triangle, a point or a segment naming a vertex past the positions', () => {
+  const g = pastTheLast()
+  assert.equal(guideVertices(g, 'triangles'), 3, 'the first triangle')
+  assert.equal(guideVertices(g, 'points'), 5 * 2, 'the five corners that exist')
+  assert.equal(guideVertices(g, 'lineSegments'), 2 * 2, 'segments 0-1 and 2-2')
+})
+
+// The pick on a mesh's faces reads the triangles its guide draws (`meshTriangles`).
+test('a guide reads the corners its draw range draws, as the drawing does', () => {
+  const g = geometry.box(1, 1, 1).setDrawRange(6, 4)
+  assert.equal(guideVertices(g, 'triangles'), 3, 'the third triangle alone')
+  assert.equal(guideVertices(g, 'points'), 4 * 2, 'four corners')
+  assert.equal(guideVertices(g, 'lineSegments'), 2 * 2, 'two segments')
 })

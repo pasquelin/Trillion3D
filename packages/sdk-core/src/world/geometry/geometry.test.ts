@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Geometry } from './geometry.ts'
 import { withRecipe } from './builder.ts'
 import { drawnTriangles } from './drawn.ts'
+import { pastTheLast } from './corners.fixture.ts'
 import { edges, wireframe } from './lines.ts'
 import {
   BufferAttribute,
@@ -195,4 +196,46 @@ test('a relative morph target is bounded vertex by vertex, never box on box', ()
   geometry.computeBoundingSphere()
   assert.deepEqual(box(geometry), [0, 0, 0, 10, 0, 0])
   assert.equal(geometry.boundingSphere!.radius, 5)
+})
+
+// A host's index may name a vertex past the positions: the triangle naming one adds nothing to the
+// normals, as the drawing leaves it out.
+test('a triangle naming a vertex past the positions adds nothing to the normals', () => {
+  const normals = pastTheLast().computeVertexNormals().getAttribute('normal')!.array
+  assert.deepEqual([...normals], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0])
+})
+
+// A wireframe, an edge set or an unindexed copy is a new geometry read once from its source: one
+// whose groups read name a vertex its positions do not hold is refused, not made without a word —
+// the copy's every corner, the wireframe's and the edges' every whole triangle.
+test('the wireframe, the edges and the unindexed copy of an index naming a missing vertex are refused', () => {
+  const refused: [string, (g: Geometry) => unknown, string][] = [
+    ['wireframe', wireframe, '2 triangles'],
+    ['edges', edges, '2 triangles'],
+    ['unindexed copy', (g) => g.toNonIndexed(), '6 corners'],
+  ]
+  for (const [name, read, of] of refused) {
+    const message = new RegExp(`names no vertex of its 4 positions in 1 of its ${of}`)
+    assert.throws(() => read(pastTheLast()), { name: 'TypeError', message }, name)
+  }
+})
+
+// The wireframe and the edges read whole triangles: a corner past the last of them is read by
+// neither, and refuses neither.
+test('a corner naming a missing vertex past the last whole triangle refuses neither the wireframe nor the edges', () => {
+  for (const lines of [wireframe, edges]) {
+    const drawn = lines(pastTheLast().setIndex([0, 1, 2, 4])).getAttribute('position')!
+    assert.equal(drawn.count, 6, `${lines.name}: the one triangle's three edges`)
+  }
+})
+
+// A geometry does not know its primitive: its unindexed copy holds every corner of its index in
+// order, a line's or a point's as a triangle's, and its draw range as it is.
+test('the unindexed copy holds every corner of the index, in whole triangles or not', () => {
+  const at = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0])
+  const g = new Geometry().setAttribute('position', new BufferAttribute(at, 3))
+  const copy = g.setIndex([3, 1, 2, 0, 1]).setDrawRange(1, 2).toNonIndexed()
+  const corners = [...copy.getAttribute('position')!.array]
+  assert.deepEqual(corners, [0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0])
+  assert.deepEqual(copy.drawRange, { start: 1, count: 2 })
 })

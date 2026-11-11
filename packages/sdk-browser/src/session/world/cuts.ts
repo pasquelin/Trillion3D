@@ -20,6 +20,7 @@ import { createWorldDynamic, type DynamicHeld } from './dynamic/dynamic.ts'
 import { behind } from '../../gpu/core/behind.ts'
 import { served } from '../../geometry/streaming/served.ts'
 import { noticeRefused, type WorldNotices } from '../../diagnostic/world/worldNotices.ts'
+import { noticeMissingVertices } from '../../diagnostic/world/worldNotices.ts'
 
 /**
  * A geometry resource: triangles cut into pages once, whatever number of geometry objects carry
@@ -356,9 +357,11 @@ async function cutOf(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
   return state.disposed ? null : wear(state, mesh, cut)
 }
 
-/** The resource `mesh`'s geometry, read as it reads it, is cut into now (`cutOf`). */
+/** The resource `mesh`'s geometry, read as it reads it, is cut into now (`cutOf`); where its
+ *  corners are read, an index naming a vertex the geometry does not hold is told
+ *  (`noticeMissingVertices`). */
 async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
-  const { dynamic, readings } = state
+  const { dynamic, readings, notices } = state
   const { key: way, options, blended, doubleSided, carried } = readingOf(mesh)
   if (dynamic.wants(mesh)) return dynamic.of(mesh, way, options, blended, made)
   const ways = readings.get(mesh.geometry) ?? new Map<string, Reading>()
@@ -366,6 +369,7 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
   let reading = ways.get(way)
   const fresh = !reading || reading.version !== mesh.geometry.version
   if (fresh) {
+    if (notices) noticeMissingVertices(notices, mesh)
     const drawn = drawnTriangles(mesh.geometry, mesh.primitive, options)
     const read = drawn ? readContent(drawn, blended, doubleSided, carried) : Promise.resolve(null)
     reading = { version: mesh.geometry.version, read }

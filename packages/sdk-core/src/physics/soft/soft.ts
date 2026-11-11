@@ -2,6 +2,7 @@ import { EngineError } from '../../contracts/cache.ts'
 import type { XYZLike } from '../../world/math/likes.ts'
 import type { Geometry } from '../../world/geometry/geometry.ts'
 import { readPoints } from '../../world/geometry/bounds.ts'
+import { everyTriangle } from '../../world/geometry/corners.ts'
 import { GRAVITY_PRESETS, PHYSICS_STEP } from '../options.ts'
 import type { PhysicsBodyOptions, PhysicsOption } from '../options.ts'
 import { SOFT_VERTEX_WORDS } from './softLayout.ts'
@@ -164,9 +165,10 @@ function weldedTriangles(corners: ArrayLike<number>, map: Uint32Array) {
 
 /**
  * The simulated vertices of `geometry`: those at one position welded into one (a sphere's seam
- * and poles would otherwise tear), their triangles (none for a rope: its vertices in order), and
- * their masses from the scaled area — a rope's length — each holds, or `settings.mass` spread so,
- * and a volume's pressure, what its skin holds reckoned at `step`, the page's fixed step.
+ * and poles would otherwise tear), their triangles (none for a rope: its vertices in order;
+ * `everyTriangle` otherwise), and their masses from the scaled area — a rope's length — each holds,
+ * or `settings.mass` spread so, and a volume's pressure, what its skin holds reckoned at `step`, the
+ * page's fixed step.
  */
 export function softBodyOf(
   geometry: Geometry,
@@ -177,8 +179,7 @@ export function softBodyOf(
   const source = Float32Array.from(readPoints(geometry.getAttribute('position')))
   const count = source.length / 3
   const { map, kept } = weldVertices(source, count)
-  const corners = geometry.index ? geometry.index.array : Uint32Array.from(map.keys())
-  const indices = settings.type === 'rope' ? [] : weldedTriangles(corners, map)
+  const indices = settings.type === 'rope' ? [] : weldedTriangles(everyTriangle(geometry), map)
   if (settings.type === 'rope' ? kept.length < 2 : !indices.length)
     throw new EngineError('PHYSICS_FAILED', `A soft ${settings.type} needs more vertices.`)
   const vertices = new Float32Array(kept.length * SOFT_VERTEX_WORDS)

@@ -2,6 +2,7 @@ import { EngineError } from '../contracts/cache.ts'
 import type { XYZLike } from '../world/math/likes.ts'
 import type { Geometry } from '../world/geometry/geometry.ts'
 import { readPoints } from '../world/geometry/bounds.ts'
+import { everyTriangle } from '../world/geometry/corners.ts'
 import type { CompoundPart } from './bodyRecord.ts'
 import { SHAPE } from './layout.ts'
 import type { PhysicsPart, PhysicsPrimitive, PhysicsShape, PhysicsType } from './options.ts'
@@ -35,11 +36,16 @@ function scaledVertices(geometry: Geometry, scale: XYZLike) {
   return vertices
 }
 
-/** The geometry's triangles, as indices into its vertices. */
-function triangleIndices(geometry: Geometry, vertexCount: number) {
-  return geometry.index
-    ? Uint32Array.from(geometry.index.array)
-    : Uint32Array.from({ length: vertexCount - (vertexCount % 3) }, (_, i) => i)
+/** The geometry's triangles (`everyTriangle`), as indices into its vertices; a body with none to
+ *  collide with is refused, the mesh `name`d. */
+function triangleIndices(geometry: Geometry, name: string) {
+  const indices = new Uint32Array(everyTriangle(geometry))
+  if (indices.length) return indices
+  throw new EngineError(
+    'PHYSICS_FAILED',
+    `The body "${name}" collides as its triangles, and its geometry has none.`,
+    { name },
+  )
 }
 
 /** A primitive the declared or inferred shape names exactly, or `null` when the scale bends it. */
@@ -145,7 +151,7 @@ export function resolveShape(
   const triangles = wanted?.type === 'triangles' || (wanted?.type !== 'hull' && type === 'static')
   const vertices = scaledVertices(geometry, scale)
   if (!triangles) return { shape: SHAPE.hull, size: [0, 0, 0], vertices, triangles: 0 }
-  const indices = triangleIndices(geometry, vertices.length / 3)
+  const indices = triangleIndices(geometry, name)
   return {
     shape: SHAPE.triangles,
     size: [0, 0, 0],

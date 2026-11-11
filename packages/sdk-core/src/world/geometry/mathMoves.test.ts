@@ -12,6 +12,7 @@ import {
 } from '../../../../math/src/sequence/sweep.fixture.ts'
 import { geometry } from './index.ts'
 import { edgesOf } from './lines.ts'
+import { everyTriangle } from './corners.ts'
 
 /** The fold test of `edges`, with the limit it is given. */
 const folds = (normals: number[][], limit: number) =>
@@ -35,7 +36,9 @@ test('edges keeps the same edges with the limit cos(angle · DEG2RAD)', () => {
       2,
     ),
   ]
-  const normals = shapes.flatMap((shape) => [...edgesOf(shape).values()].map((e) => e.normals))
+  const normals = shapes.flatMap((shape) =>
+    [...edgesOf(shape, everyTriangle(shape), true).values()].map((e) => e.normals),
+  )
   const angles = [
     ...Array.from({ length: 1801 }, (_, i) => i / 10),
     ...Array.from({ length: HALTON_SWEEP }, (_, i) => haltonSpan(i + 1, 2, 0, 180)),

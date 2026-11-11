@@ -4,6 +4,9 @@ import { geometry } from './index.ts'
 import { drawnTriangles, readList } from './drawn.ts'
 import { BufferAttribute, pendingAttribute } from '../buffer/attribute.ts'
 import { Geometry } from './geometry.ts'
+import { namingNoVertex, pastTheLast } from './corners.fixture.ts'
+import type { Primitive } from '../object/mesh.ts'
+import { cornerSpan, drawnGroups, drawnLength, leftOutGroups, missingVertices } from './corners.ts'
 
 /** The corners of a drawn quad, four per segment: `a` twice, then `b` twice. */
 function corners(drawn: NonNullable<ReturnType<typeof drawnTriangles>>, quad: number) {
@@ -117,6 +120,91 @@ test('drawn triangles preserve attributes, pad alpha and omit incomplete triangl
     drawnTriangles(new Geometry().setAttribute('position', attr([], 3)), 'triangles'),
     null,
   )
+})
+
+// An index a host builds may name a vertex the positions do not hold: past the last, before the
+// first in signed integers, between two in floats. What exists is drawn: the triangle naming one is
+// left out of the triangles and of the wireframe, as the point and the line segment are.
+test('a triangle, a point or a segment naming a vertex no position holds is left out', () => {
+  for (const [name, g] of Object.entries(namingNoVertex())) {
+    const smooth = drawnTriangles(g, 'triangles')!
+    assert.deepEqual([...smooth.indices], [0, 1, 2], `${name}, triangles: the first alone`)
+    const wire = drawnTriangles(g, 'triangles', { wireframe: true })!
+    assert.equal(wire.indices.length / 6, 3, `${name}, wireframe: the first triangle’s edges`)
+    const dots = drawnTriangles(g, 'points')!
+    assert.equal(dots.indices.length / 24, 5, `${name}, points: the five corners that exist`)
+    const pairs = drawnTriangles(g, 'lineSegments')!
+    assert.equal(pairs.indices.length / 6, 1, `${name}: segment 0-1 alone`)
+  }
+})
+
+// A loop with a segment left out is a strip: its dashes end where its last segment drawn does,
+// never back at its first vertex.
+test('a loop with a segment naming a vertex past the positions draws open', () => {
+  const loop = drawnTriangles(pastTheLast(), 'lineLoop', { dashed: true })!
+  assert.deepEqual(
+    Array.from(loop.uvs!).filter((_, i) => i % 2 === 0),
+    [0, 0, 3, 3, 3, 3, 7, 7, 7, 7, 11, 11],
+    '0-1, 1-2 and 2-1 drawn, 1-4 and 4-0 left out',
+  )
+})
+
+// What is read of an index follows it: once it is rewritten in place and declared so, or read with
+// fewer positions, a triangle naming a vertex past them is left out.
+test('the corners read follow an index rewritten in place and positions replaced', () => {
+  const rewrites = {
+    'an index rewritten in place': (g: Geometry) => {
+      g.index!.array[5] = 4
+      g.index!.needsUpdate = true
+    },
+    'three positions': (g: Geometry) =>
+      g.setAttribute('position', attr([1, 1, 1, 4, 1, 1, 4, 5, 1], 3)),
+  }
+  for (const [name, rewrite] of Object.entries(rewrites)) {
+    const g = pastTheLast().setIndex([0, 1, 2, 2, 1, 3])
+    drawnTriangles(g, 'triangles')
+    rewrite(g)
+    assert.deepEqual([...drawnTriangles(g, 'triangles')!.indices], [0, 1, 2], name)
+  }
+})
+
+// The gate's own answers: the corners a range covers, as the drawing reads them, and how many a
+// reading draws, read from the range alone where every corner names a vertex.
+test('the corners a range covers, and how many a reading draws of them', () => {
+  const g = pastTheLast()
+  assert.deepEqual(cornerSpan(g, { start: 1.5, count: 2.7 }), { from: 1, to: 3 })
+  const whole = pastTheLast().setIndex([0, 1, 2, 2, 1, 3, 0])
+  assert.equal(drawnTriangles(whole.setDrawRange(Number.NaN, 3), 'triangles'), null, 'NaN start')
+  const readings = ['points', 'lineSegments', 'lineStrip', 'lineLoop', 'triangles', 'sprite']
+  for (const geometry of [whole, pastTheLast().setIndex(null), g])
+    for (const start of [0, 1, 2])
+      for (const read of readings as Primitive[]) {
+        const range = geometry.setDrawRange(start, Infinity).drawRange
+        const length = drawnLength(geometry, read, range)
+        assert.equal(length, drawnGroups(geometry, read).length, `${read} from ${start}`)
+      }
+  assert.equal(leftOutGroups(g, 'sprite'), leftOutGroups(g, 'triangles'), 'a sprite, its triangles')
+})
+
+// A geometry whose index names a vertex no position holds keeps one verdict while it does, written
+// again, replaced, or read with other positions — the world tells it once —, and another after
+// every corner named a vertex, or after it held no index: told again.
+test('one verdict on an index naming a missing vertex while it does, another after', () => {
+  const g = pastTheLast(),
+    verdict = missingVertices(g)
+  const three = pastTheLast().setIndex([0, 4, 2, 5, 1, 4]).setDrawRange(0, 3)
+  assert.equal(missingVertices(three)?.missing, 3, 'corners naming none, whatever the range')
+  g.index!.needsUpdate = true
+  assert.equal(missingVertices(g), verdict, 'the index written again')
+  g.setIndex([0, 1, 2, 3, 1, 5])
+  assert.equal(missingVertices(g), verdict, 'another index')
+  g.setAttribute('position', position([1, 1, 1, 4, 1, 1, 4, 5, 1]))
+  assert.equal(missingVertices(g), verdict, 'fewer positions')
+  assert.equal(missingVertices(g.setIndex([0, 1, 2])), undefined, 'every corner names a vertex')
+  const again = missingVertices(g.setIndex([0, 1, 4]))
+  assert.ok(again && again !== verdict, 'another spell')
+  const after = missingVertices(g.setIndex(null).setIndex([0, 1, 4]))
+  assert.ok(after && after !== again, 'another spell after no index')
 })
 
 test('point solids preserve source deformation per original point and material size', () => {

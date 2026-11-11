@@ -140,6 +140,15 @@ test('welding drops every triangle it folds, never a whole neighbour', () => {
   failed(() => of({ type: 'cloth' }, one, positions([0, 0, 0, 1, 0, 0, 2, 0, 0])), '')
 })
 
+test('a triangle naming a vertex past the positions is left out of the cloth', () => {
+  const past = positions([0, 0, 0, 2, 0, 0, 0, 3, 0], [0, 1, 3, 0, 1, 2])
+  const cloth = of({ type: 'cloth', mass: 9 }, one, past)
+  assert.deepEqual(
+    { indices: [...cloth.indices], masses: [...masses(cloth.vertices)] },
+    { indices: [0, 1, 2], masses: [3, 3, 3] },
+  )
+})
+
 test('a pin names a whole vertex of the geometry, or is refused naming it', () => {
   const flat = positions([0, 0, 0, 2, 0, 0, 0, 3, 0])
   for (const pin of [-1, 0.5, NaN, 3])
