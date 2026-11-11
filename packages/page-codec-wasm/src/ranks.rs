@@ -38,9 +38,9 @@ pub struct RankPass<'a> {
     pub closed: &'a mut [u32],
     /// The ranks the pass marks, in marking order: room for every rank of the table.
     pub marked: &'a mut [i32],
-    /// This pass's stamp: never 0, which a fresh slot holds, nor one `passes` or `closed` holds
-    /// from another pass — the host counts passes from 1 and, past `u32::MAX`, zeroes both and
-    /// starts again at 1.
+    /// This pass's stamp: any stamp but 0, which a fresh slot holds, and those `passes` and
+    /// `closed` hold from earlier passes — the host counts passes from 1 and, after pass
+    /// `0xffff_fffe`, zeroes both and starts again at 1.
     pub pass: u32,
 }
 
@@ -72,13 +72,16 @@ impl Marks<'_> {
         }
     }
 
-    /// Closes `slot`: true unless the pass closed it already.
+    /// Whether the pass closed `slot` already.
     #[inline(always)]
-    fn close(&mut self, slot: usize) -> bool {
-        let stamp = &mut self.pass.closed[slot];
-        let open = *stamp != self.pass.pass;
-        *stamp = self.pass.pass;
-        open
+    fn closed(&self, slot: usize) -> bool {
+        self.pass.closed[slot] == self.pass.pass
+    }
+
+    /// Closes `slot` in the pass.
+    #[inline(always)]
+    fn close(&mut self, slot: usize) {
+        self.pass.closed[slot] = self.pass.pass;
     }
 }
 
@@ -87,6 +90,9 @@ impl Marks<'_> {
 /// rank table, the others from the page's own. A rank with no bundle is not closed, and the closed
 /// check comes before a rank's bundles are walked, as the host's walk on records did. Writes the
 /// marked ranks into `pass.marked` and returns their count.
+///
+/// A rank the pass closed is passed over before its entry is read: it was closed from bundles, so
+/// the walk on records would pass it over too, whatever this page's entry holds.
 pub fn mark_ranks(tables: &RankTables, lists: [&[u32]; 3], pass: RankPass) -> usize {
     let mut marks = Marks { pass, count: 0 };
     for list in lists {
@@ -97,12 +103,18 @@ pub fn mark_ranks(tables: &RankTables, lists: [&[u32]; 3], pass: RankPass) -> us
     for &page in lists[2] {
         let page = page as usize;
         let slot = marks.slot(tables.rank_of[page]);
+        if slot.is_some_and(|slot| marks.closed(slot)) {
+            continue;
+        }
         let bundles = match slot {
             Some(slot) if tables.tabled[slot] != 0 => entry(tables.starts, tables.ranks, slot),
             _ => entry(tables.page_starts, tables.page_ranks, page),
         };
-        if bundles.is_empty() || slot.is_some_and(|slot| !marks.close(slot)) {
+        if bundles.is_empty() {
             continue;
+        }
+        if let Some(slot) = slot {
+            marks.close(slot);
         }
         for &rank in bundles {
             marks.mark(rank);
