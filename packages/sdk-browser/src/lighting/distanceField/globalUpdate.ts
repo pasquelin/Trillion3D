@@ -1,11 +1,13 @@
-import { splitDouble } from '../../../../math/src/float/splitDouble.ts'
+import { writeSplitDouble } from '../../../../math/src/float/splitDouble.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 import {
   clipmapMipResolution,
   GLOBAL_DISTANCE_FIELD_MAX_CLIPMAPS as MAX,
   GLOBAL_DISTANCE_FIELD_MIP_PROPAGATION_STEPS as MIP_STEPS,
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { wordsOf } from '../../gpu/core/wordViews.ts'
 import { dispatchCubes, dispatchRows, WORKGROUP_THREADS } from '../../gpu/dispatch/grid.ts'
 import { ALLOCATE_ENTRIES } from './allocateWgsl.ts'
 import { ARGS_WORDS, CLIP_BLOCK, CLIP_BLOCK_BYTES, CONTROL } from './clipmapBlock.ts'
@@ -66,15 +68,27 @@ export interface UpdateContext {
 const blockOffset = (cache: number, rank: number) => (cache * MAX + rank) * CLIP_BLOCK_BYTES
 const stage = (ctx: UpdateContext, key: StageKey, entry: string) => ctx.pipelines.stage(key, entry)
 
-/** Writes everything one cache's passes read, for its active clipmaps. */
+// The words of a clipmap's block and of its regions, of a cache's culling records, of its culling
+// block and of a mip block, each written then sent within one call: `writeBuffer` copies what it is
+// given.
+const block = new Float32Array(CLIP_BLOCK.words)
+const blockInts = wordsOf(block)
+let regions = new Float32Array(0)
+const packed = new Float32Array(MAX * 12)
+const packedInts = wordsOf(packed)
+const cullWords = new Float32Array(CULL_BLOCK.words)
+const cullInts = wordsOf(cullWords)
+const mipWords = new Float32Array(MIP_BLOCK.words)
+const mipInts = wordsOf(mipWords)
+
+/** Writes everything one cache's passes read, for its active clipmaps. A block's every word and a
+ *  region's are written for each clipmap; the records past the active clipmaps' are zero. */
 function writeInputs(ctx: UpdateContext, cache: number, active: readonly ClipmapPlan[]) {
   const { device, res, settings } = ctx
-  const block = new Float32Array(CLIP_BLOCK.words)
-  const blockInts = new Uint32Array(block.buffer)
-  const packed = new Float32Array(MAX * 12)
-  const packedInts = new Uint32Array(packed.buffer)
-  const separately = settings.globalDistanceFieldCacheMostlyStaticSeparately
-  active.forEach((plan, rank) => {
+  packed.fill(0, active.length * 12)
+  const parent = settings.globalDistanceFieldCacheMostlyStaticSeparately && cache === CACHE_FULL
+  for (let rank = 0; rank < active.length; rank++) {
+    const plan = active[rank]
     const boundsBase = (cache * MAX + rank) * UPDATE_BOUND_CAPACITY
     writeClipmapBlock(block, blockInts, 0, {
       settings,
@@ -83,34 +97,30 @@ function writeInputs(ctx: UpdateContext, cache: number, active: readonly Clipmap
       maxPages: res.maxPages,
       objectStride: res.objectStride,
       boundsBase,
-      parent: separately && cache === CACHE_FULL,
+      parent,
     })
     device.queue.writeBuffer(res.blocks, blockOffset(cache, rank), block)
-    const regions = new Float32Array(plan.updates.length * 8)
+    const regionWords = plan.updates.length * 8
+    regions = resized(regions, regionWords)
     writeUpdateBounds(regions, plan)
-    device.queue.writeBuffer(res.bounds, boundsBase * 32, regions)
+    device.queue.writeBuffer(res.bounds, boundsBase * 32, regions, 0, regionWords)
     writePackedClipmap(packed, packedInts, rank * 12, settings, plan, ctx.origin)
-  })
+  }
   device.queue.writeBuffer(res.packed, cache * MAX * 48, packed)
   writeCullBlock(ctx, cache, active.length)
 }
 
 /** The block of the culling of the placements to a cache's clipmaps. */
 function writeCullBlock(ctx: UpdateContext, cache: number, clipmaps: number) {
-  const words = new Float32Array(CULL_BLOCK.words)
-  const ints = new Uint32Array(words.buffer)
   const at = CULL_BLOCK.at
   const separately = ctx.settings.globalDistanceFieldCacheMostlyStaticSeparately
-  ints[at.acceptMobility] = !separately ? 2 : cache === CACHE_FULL ? 1 : 0
-  ints[at.clipmaps] = clipmaps
-  ints[at.objectStride] = ctx.res.objectStride
-  ints[at.packedBase] = cache * MAX
-  ctx.origin.forEach((c, k) => {
-    const [high, low] = splitDouble(-c)
-    words[at.translationHigh + k] = high
-    words[at.translationLow + k] = low
-  })
-  ctx.device.queue.writeBuffer(ctx.res.cullBlocks, cache * CLIP_BLOCK_BYTES, words)
+  cullInts[at.acceptMobility] = !separately ? 2 : cache === CACHE_FULL ? 1 : 0
+  cullInts[at.clipmaps] = clipmaps
+  cullInts[at.objectStride] = ctx.res.objectStride
+  cullInts[at.packedBase] = cache * MAX
+  for (let k = 0; k < 3; k++)
+    writeSplitDouble(cullWords, at.translationHigh + k, at.translationLow + k, -ctx.origin[k])
+  ctx.device.queue.writeBuffer(ctx.res.cullBlocks, cache * CLIP_BLOCK_BYTES, cullWords)
 }
 
 /** The clears a cache's passes start from: the counters, the list of culled placements, the grids' headers. */
@@ -230,24 +240,23 @@ function encodeMips(
   const { settings, res, groups } = ctx
   const size = clipmapMipResolution(settings)
   const factor = settings.globalDistanceFieldMipFactor
-  const words = new Float32Array(MIP_BLOCK.words)
-  const ints = new Uint32Array(words.buffer)
   const at = MIP_BLOCK.at
+  // The words every block of the call shares, then each block's own.
+  mipInts[at.resolution] = size
+  mipInts[at.pagesAlong] = res.pages
+  mipWords[at.invResolution] = 1 / size
+  mipWords[at.scale] = 1 / factor
+  mipWords[at.bias] = 0.5 - 0.5 / factor
   for (const plan of active)
-    for (const readPages of [0, 1]) {
-      ints[at.resolution] = size
-      ints[at.clipmap] = plan.index
-      ints[at.offsetZ] = plan.index * size
-      ints[at.pagesAlong] = res.pages
-      plan.scroll.forEach((s, k) => (words[at.scroll + k] = s / (2 * plan.extent)))
-      words[at.invResolution] = 1 / size
-      ints[at.readPages] = readPages
-      words[at.scale] = 1 / factor
-      words[at.bias] = 0.5 - 0.5 / factor
+    for (let readPages = 0; readPages < 2; readPages++) {
+      mipInts[at.clipmap] = plan.index
+      mipInts[at.offsetZ] = plan.index * size
+      for (let k = 0; k < 3; k++) mipWords[at.scroll + k] = plan.scroll[k] / (2 * plan.extent)
+      mipInts[at.readPages] = readPages
       ctx.device.queue.writeBuffer(
         res.mipBlocks,
         (plan.index * 2 + readPages) * MIP_BLOCK_BYTES,
-        words,
+        mipWords,
       )
     }
   pass.setPipeline(stage(ctx, 'mip', MIP_ENTRIES.propagate))
@@ -261,22 +270,33 @@ function encodeMips(
   }
 }
 
+/** The caches in the order their passes run: the static meshes first where they are kept apart. */
+const CACHES_APART = [CACHE_STATIC, CACHE_FULL]
+const CACHES_TOGETHER = [CACHE_FULL]
+
+/** Whether a clipmap has regions to composite. */
+const updated = (plan: ClipmapPlan) => plan.updates.length > 0
+
+/** The first of `caches` with a clipmap to composite; -1 for none. */
+function firstUpdated(plan: RegionPlan, caches: readonly number[]) {
+  for (const cache of caches) if (plan.caches[cache].some(updated)) return cache
+  return -1
+}
+
 /**
  * Encodes the frame's update on `encoder`: the passes of the caches that have regions to composite.
  * Returns whether any pass was encoded.
  */
 export function encodeGlobalUpdate(encoder: GPUCommandEncoder, ctx: UpdateContext) {
   const separately = ctx.settings.globalDistanceFieldCacheMostlyStaticSeparately
-  const caches = (separately ? [CACHE_STATIC, CACHE_FULL] : [CACHE_FULL]).map((cache) => ({
-    cache,
-    active: ctx.plan.caches[cache].filter((plan) => plan.updates.length > 0),
-  }))
+  const caches = separately ? CACHES_APART : CACHES_TOGETHER
   // The pages the caches composite this image are added up in one word, from nothing, whether or not any cache has regions.
   encoder.clearBuffer(ctx.res.control, CONTROL.updated * 4, 4)
-  const first = caches.find(({ active }) => active.length > 0)
-  if (!first) return false
-  if (ctx.plan.reset) encodeReset(encoder, ctx, blockOffset(first.cache, 0))
-  for (const { cache, active } of caches) {
+  const first = firstUpdated(ctx.plan, caches)
+  if (first < 0) return false
+  if (ctx.plan.reset) encodeReset(encoder, ctx, blockOffset(first, 0))
+  for (const cache of caches) {
+    const active = ctx.plan.caches[cache].filter(updated)
     if (!active.length) continue
     writeInputs(ctx, cache, active)
     clearCache(encoder, ctx, active.length)
