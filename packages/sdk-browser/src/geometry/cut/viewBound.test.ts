@@ -14,7 +14,7 @@ import { uploadResidency } from '../dag/readiness.fixture.ts'
 import { createCutDelta } from './adoption/delta.ts'
 import { createCutPending } from './adoption/pending.ts'
 import { createWebgpuPageTracking } from '../rows/page/pageTracking.ts'
-import { createWebgpuResidencySets } from '../residency/sets.ts'
+import { setsOver } from '../residency/sets.fixture.ts'
 import { postPackedBases } from '../selection/placements.ts'
 import type { ClusterRoot, PageRec } from '../selection/types.ts'
 
@@ -65,11 +65,7 @@ function tables(copies: number) {
   const closure = createGroupClosure(roots, placement, packed)
   closure.apply(cutDelta)
   const tracking = createWebgpuPageTracking(packed)
-  const sets = createWebgpuResidencySets({
-    tracking,
-    bootstrapKey: new Uint8Array(tracking.keyCount),
-    packedPages: packed,
-  })
+  const sets = setsOver(tracking, new Uint8Array(tracking.keyCount), packed)
   sets.applyCut(closure.delta)
   sets.applyDrawn(drawnDelta)
   const pending = createCutPending(
