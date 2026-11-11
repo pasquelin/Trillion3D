@@ -79,7 +79,7 @@ export type {
   ViewRect,
   WorldView,
 } from '../../sdk-browser/src/session/world/views.ts'
-export { WorldClock } from '../../sdk-browser/src/session/world/frames/worldClock.ts'
+export type { WorldClock } from '../../sdk-browser/src/session/world/frames/worldClock.ts'
 export type { WorldControls } from '../../sdk-browser/src/session/world/camera.ts'
 export type { WorldImageSettings } from '../../sdk-browser/src/session/world/worldImageTypes.ts'
 export type { WorldOptions } from '../../sdk-browser/src/session/world/options.ts'

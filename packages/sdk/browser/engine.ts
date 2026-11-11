@@ -161,7 +161,7 @@ export type {
   ReferenceMode,
   ReferenceOptions,
 } from '../../sdk-browser/src/frame/reference/referenceMode.ts'
-export { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
+export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
 export {
   SOFT_AREAL_DENSITY,
@@ -226,7 +226,7 @@ export type {
 } from '../../sdk-core/src/physics/vehicle/vehicle.ts'
 export { VEHICLE_SPECS } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 export type { VehicleSpec, VehicleSpecs } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-export { WorldListener } from '../../sdk-browser/src/audio/listener.ts'
+export type { WorldListener } from '../../sdk-browser/src/audio/listener.ts'
 export type { WorldPhysics } from '../../sdk-browser/src/physics/worldPhysics.ts'
 export {
   createEngineCamera,
