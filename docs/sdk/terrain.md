@@ -14,8 +14,19 @@ land.writeHeights({ x: 1000, z: 900, width: 21, depth: 21 }, brush) // the verti
 land.writeHoles({ x: 400, z: 380, width: 4, depth: 3 }, new Uint8Array(12).fill(1)) // a cave's mouth
 land.setComponent(3, 5, false) // an absent component: neither drawn nor solid
 land.loadingRange = 1500 // components past 1.5 km of the eye, seen from above, let go
-land.streamingSources.push(player.position) // and those near the player held
+const partition = await world.partition()
+partition.addSource({ object: player }) // and those near the player held, as a partition's cells
 ```
+
+A terrain streams by the world's streaming sources, as its partitioned models do
+([A partitioned scene](../engine/a-partitioned-scene.md#streaming-sources)): the eye of every view
+it is drawn in while the camera is a source (`worldStreamingCameraSource`, on by default), and the
+shapes of each source the page added (`world.partition()`, `addSource`) that streams and asks the
+cells activated, read at each frame: each shape where it stands (its node when it names none) — a
+terrain has no component loaded and not drawn, so a source that only loads builds none. A view's
+eye reaches the terrain's own `loadingRange`; a shape reaches that range times its `rangeScale`, or
+its own `radius` when it takes no grid's range. A shape's sector and a source's target grids shape a
+partition's cells alone.
 
 ## Options
 
@@ -26,7 +37,7 @@ land.streamingSources.push(player.position) // and those near the player held
 | `quad`             | `1`                 | Metres between two neighbouring samples.                                                                                     |
 | `heights`          | flat at 0           | `components[0] · grain + 1` by `components[1] · grain + 1` heights in metres, row by row along x, copied.                    |
 | `material`         | grey `meshStandard` | What every component wears.                                                                                                  |
-| `loadingRange`     | `Infinity`          | Metres from a streaming source past which a component is let go.                                                             |
+| `loadingRange`     | `Infinity`          | Metres from a streaming source (a view's eye, a source's shape scaled) past which a component is let go.                     |
 | `layers`           | `[]`                | Painted layers, at most 16 ([Painted layers](#painted-layers)).                                                              |
 | `physicalMaterial` | the world's         | What a quad no layer dominates is made of.                                                                                   |
 | `collision`        | `true`              | Whether its components are solid ([Collision](#collision)).                                                                  |
@@ -41,7 +52,6 @@ turn or scale it as any node.
 | `grid`                                                                | `componentsX`, `componentsZ`, `grain`, `quad`, `levels` (`log2(grain) + 1`), `samplesX`, `samplesZ`.  |
 | `material`                                                            | Read and set: every component wears it.                                                               |
 | `loadingRange`                                                        | Read and set, above 0 (`INVALID_TERRAIN` otherwise).                                                  |
-| `streamingSources`                                                    | World points besides the views' eyes that hold the components within range (a player), read each frame. |
 | `writeHeights(region, heights)`                                       | Heights over the samples of `region` (`{ x, z, width, depth }`), row by row along x.                  |
 | `readHeights(region, out?)`                                           | The heights of `region`, into `out` when given.                                                       |
 | `writeOffsets(region, offsets)`                                       | Each sample's horizontal offset, x then z, in metres (the reference's retopology).                    |

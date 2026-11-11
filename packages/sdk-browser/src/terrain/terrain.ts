@@ -5,7 +5,6 @@ import {
   DEFAULT_TERRAIN_GRAIN,
   DEFAULT_TERRAIN_QUAD,
 } from '../../../sdk-core/src/contracts/terrainOptions.ts'
-import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import {
   checkedFinite,
   checkedRegion,
@@ -49,8 +48,11 @@ export type TerrainOptions = {
   heights?: ArrayLike<number>
   /** What every component wears. Left out, a grey `meshStandard`. */
   material?: Material
-  /** Metres from a streaming source — every view's eye, `streamingSources` — past which a
-   *  component is let go, seen from above; `Infinity` holds them all. Left out, `Infinity`. */
+  /** Metres from a streaming source — every view's eye while the camera is one
+   *  (`worldStreamingCameraSource`), each shape of each source the page added that asks the cells
+   *  activated (`world.partition()`, `addSource`), times its `rangeScale` or its own `radius` —
+   *  past which a component is let go, seen from above; `Infinity` holds them all. Left out,
+   *  `Infinity`. */
   loadingRange?: number
   /** Its painted layers, at most 16: a weight a sample each, unpainted at first. @defaultValue [] */
   layers?: readonly TerrainLayer[]
@@ -82,9 +84,6 @@ export class Terrain extends Group {
   /** Its grid: components, quads a side (`grain`), metres a quad (`quad`), levels a component
    *  draws at, samples along x and z. */
   readonly grid: TerrainGrid
-  /** World points besides the views' eyes that hold the components within `loadingRange` of them
-   *  (a player): read at each frame. @defaultValue [] */
-  readonly streamingSources: Vector3[] = []
   constructor(options: TerrainOptions, drawnFrom: (mesh: Mesh) => object | undefined) {
     super()
     this.type = 'Terrain'

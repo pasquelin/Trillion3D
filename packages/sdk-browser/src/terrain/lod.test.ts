@@ -88,11 +88,14 @@ test('the coarsest level whose error shows under a pixel; a coarser one past the
 
 test('a component is held within the range of a source seen from above, let go past its margin', () => {
   const box = [0, -50, 0, 10, 50, 10]
-  const sources = [20, 5, -100, -100]
-  assert.equal(holdsAt(box, 0, sources, 2, 10, false), true, 'at 10 m from the first')
-  assert.equal(holdsAt(box, 0, sources, 2, 9.99, false), false)
-  assert.equal(holdsAt(box, 0, sources, 2, 9.99, true), true, 'held: past the range by the margin')
-  assert.equal(holdsAt(box, 0, sources, 2, 10 / 1.1 - 0.01, true), false)
-  assert.equal(holdsAt(box, 0, sources, 1, Infinity, false), true)
-  assert.equal(holdsAt(box, 0, [5, 5], 1, 0.5, false), true, 'a source over it')
+  const within = (reach: number) => [20, 5, reach, -100, -100, reach]
+  assert.equal(holdsAt(box, 0, within(10), 2, 10, false), true, 'at 10 m from the first')
+  assert.equal(holdsAt(box, 0, within(9.99), 2, 9.99, false), false)
+  const held = within(9.99)
+  assert.equal(holdsAt(box, 0, held, 2, 9.99, true), true, 'held: past the range by the margin')
+  assert.equal(holdsAt(box, 0, within(10 / 1.1 - 0.01), 2, 10, true), false)
+  assert.equal(holdsAt(box, 0, within(1), 1, Infinity, false), true)
+  assert.equal(holdsAt(box, 0, [5, 5, 0.5], 1, 0.5, false), true, 'a source over it')
+  // Each source reaches its own way: the far one with a reach of its own.
+  assert.equal(holdsAt(box, 0, [20, 5, 1, -100, -100, 200], 2, 10, false), true)
 })
