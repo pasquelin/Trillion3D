@@ -182,10 +182,15 @@ test("a graph whose cutout or offset the session's rasters lack joins them befor
   }
 })
 
-test('a frame gap nothing ends — no work settles, no compile asked between frames held — fails, naming what it waits on, rather than hang the run', async (t) => {
-  const compiles = compilingDevice(t, { gpu: { device: fakeDevice().device } } as never)
-  await assert.rejects(
-    compiles.gap(new Promise<void>(() => undefined), 50),
-    /a frame gap ends never/,
-  )
-})
+test(
+  'a frame gap nothing ends — no work settles, no compile asked between frames held — fails, naming what it waits on, rather than hang the run',
+  // A ceiling dropped fails here, not at the run's outer bound.
+  { timeout: 10_000 },
+  async (t) => {
+    const compiles = compilingDevice(t, { gpu: { device: fakeDevice().device } } as never)
+    await assert.rejects(
+      compiles.gap(new Promise<void>(() => undefined), 50),
+      /a frame gap ends never/,
+    )
+  },
+)
