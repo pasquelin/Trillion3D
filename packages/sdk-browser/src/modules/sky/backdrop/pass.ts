@@ -46,13 +46,16 @@ const backdropPipeline = oncePerDeviceKey((device: GPUDevice, feedback: boolean)
   }).ask()
 })
 
-/** The pass's programs asked on `device` — alone and within the sky pass, with its feedback target
- *  or without —: compiled off the frame, before the first image draws, as soon as a backdrop
- *  appears, while its picture goes up. */
-export function prepareBackdropPass(device: GPUDevice) {
-  backdropPipeline(device, false)
-  backdropPipeline(device, true)
-}
+/** The pass's program asked on `device`, alone or within a sky pass with no feedback target:
+ *  compiled off the frame, before the first image draws, as soon as a backdrop appears, while its
+ *  picture goes up. The one within a sky pass whose feedback target is bound is asked where one is
+ *  first drawn (`backdropInPass`). */
+export const prepareBackdropPass = (device: GPUDevice) => void backdropPipeline(device, false)
+
+/** Whether the backdrop's program within a sky pass of `feedback` is compiled, asked where it is
+ *  not: until it is, the backdrop is drawn in a pass of its own ahead of it (`encodeSkyPass.ts`). */
+export const backdropInPass = (device: GPUDevice, feedback: boolean) =>
+  !!backdropPipeline(device, feedback).get()
 
 /** What one image of the pass is drawn with: the view's inverse matrix and eye, the picture and
  *  how it is shown, the size of the image. Its holder fills one again for each draw. */
@@ -136,6 +139,18 @@ export function drawBackdrop(
 ) {
   const pipeline = backdropPipeline(device, feedback).get()
   if (!pipeline) return false
+  drawWith(device, holds, pass, draw, pipeline)
+  return true
+}
+
+/** The backdrop of `draw` drawn into `pass` by `pipeline`, its block written in a slot of its own. */
+function drawWith(
+  device: GPUDevice,
+  holds: BackdropHolds,
+  pass: GPURenderPassEncoder,
+  draw: BackdropDraw,
+  pipeline: GPURenderPipeline,
+) {
   const offset = nextSlot(device, holds, draw.frame),
     buffer = holds.buffer!
   writeBackdropBlock(holds.words, draw)
@@ -156,7 +171,6 @@ export function drawBackdrop(
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, holds.group.group, offset)
   pass.draw(3)
-  return true
 }
 
 const descriptor: GPURenderPassDescriptor & {
@@ -183,12 +197,13 @@ export function encodeBackdropPass(
   hdr: GPUTextureView,
   depth: GPUTextureView,
 ) {
-  if (!backdropPipeline(device, false).get()) return false
+  const pipeline = backdropPipeline(device, false).get()
+  if (!pipeline) return false
   descriptor.colorAttachments[0]!.view = hdr
   descriptor.depthStencilAttachment.view = depth
   const pass = encoder.beginRenderPass(descriptor)
   pass.setViewport(0, 0, draw.size[0], draw.size[1], 0, 1)
-  drawBackdrop(device, holds, pass, draw, false)
+  drawWith(device, holds, pass, draw, pipeline)
   pass.end()
   return true
 }

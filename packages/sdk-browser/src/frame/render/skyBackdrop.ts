@@ -270,29 +270,26 @@ export function backdropDrawOf(
   return draw
 }
 
-/** The backdrop of `draw` drawn first into the sky pass `pass`, its feedback target bound or not.
- *  Whether it was drawn. */
-export const drawSkyBackdrop = (
+/** The backdrop of this image (`backdropDrawOf`) drawn first into the sky pass `pass`, its feedback
+ *  target bound or not (`skyPass`'s `first`). Whether it was drawn. */
+export function drawSkyBackdrop(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   pass: GPURenderPassEncoder,
-  draw: BackdropDraw,
   feedback: boolean,
-) => drawBackdrop(device, states.get(rt)!.pass, pass, draw, feedback)
+) {
+  const state = states.get(rt)!
+  return drawBackdrop(device, state.pass, pass, state.draw, feedback)
+}
 
-/** The backdrop of `draw` in a pass of its own, an image that draws no sky pass. Whether it was
- *  drawn. */
-export const encodeSkyBackdrop = (
+/** The backdrop of this image (`backdropDrawOf`) in a pass of its own: an image with no sky pass, or
+ *  whose sky pass's program of it compiles (`backdropInPass`). Whether it was drawn. */
+export function encodeSkyBackdrop(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
-  draw: BackdropDraw,
-) =>
-  encodeBackdropPass(
-    device,
-    states.get(rt)!.pass,
-    encoder,
-    draw,
-    rt.gpu.hdrView!,
-    rt.gpu.depthView!,
-  )
+) {
+  const state = states.get(rt)!,
+    { hdrView, depthView } = rt.gpu
+  return encodeBackdropPass(device, state.pass, encoder, state.draw, hdrView!, depthView!)
+}
