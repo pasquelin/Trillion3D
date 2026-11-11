@@ -28,13 +28,9 @@ function setUp() {
   const kit = fakeDevice()
   const { device } = kit
   const made = createSkyLightPipelines(device, () => {}, DEFAULT_AIR_SHAPE)
-  const view = () =>
+  const view = (usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT) =>
     device
-      .createTexture({
-        size: { width: 8, height: 4 },
-        format: 'rgba16float',
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-      })
+      .createTexture({ size: { width: 8, height: 4 }, format: 'rgba16float', usage })
       .createView()
   const UNIFORM = GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
   const face = device.createBuffer({ size: BLOCK_STRIDE * CUBE_FACES, usage: UNIFORM })
@@ -42,8 +38,9 @@ function setUp() {
     width: 4,
     cloudSide: 2,
     blocks: { face, skyFrame: device.createBuffer({ size: BLOCK_STRIDE, usage: UNIFORM }) },
-    skyViewView: view(),
-    faceTargets: Array.from({ length: CUBE_FACES }, view),
+    // The sky table is written by its builder, then read by the faces, as the capture's own (`createSkyView`).
+    skyViewView: view(GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING),
+    faceTargets: Array.from({ length: CUBE_FACES }, () => view()),
     groups: { clouds: {} },
   } as unknown as SkyLightTargets
   const base = skyLightInput(device, {})
