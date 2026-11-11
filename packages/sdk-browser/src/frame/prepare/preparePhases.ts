@@ -140,6 +140,9 @@ export async function finishPreparation(
   ])
   // Last, the lit program of the first step; one that failed is said, and lets the unlit view by.
   await gpu.deferred?.litReady
+  // What the first frame binds of the lit program once it landed — the compositions that finish its
+  // image —, asked as a frame entry asks it, compiled beside what is still in flight.
+  askFramePipelines(rt)
   // And the compiles the first frame binds, those asked (`held`): it compiles none, nor is held.
   // A candidate only started (`started`) holds neither prepare nor a frame: it compiles on behind
   // the first images, and the pass that binds it draws once it landed.
