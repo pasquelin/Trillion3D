@@ -96,17 +96,19 @@ export function overlapsOf(
   keys: readonly string[],
 ) {
   const endOf = (i: number) => passes[i].beginMs + passes[i].spanMs
-  const ran = new Map<string, { own: [number, number][]; met: Map<string, [number, number][]> }>()
-  const of = (key: string) => {
-    let held = ran.get(key)
-    if (!held) ran.set(key, (held = { own: [], met: new Map() }))
-    return held
-  }
-  const meet = (key: string, other: string, stretch: [number, number]) => {
-    const { met } = of(key)
-    const all = met.get(other)
+  type Stretch = [from: number, to: number]
+  /** By key, the stretches its passes ran; and, for a key that met another, by that key. */
+  const own = new Map<string, Stretch[]>()
+  const met = new Map<string, Map<string, Stretch[]>>()
+  const add = <K>(map: Map<K, Stretch[]>, key: K, stretch: Stretch) => {
+    const all = map.get(key)
     if (all) all.push(stretch)
-    else met.set(other, [stretch])
+    else map.set(key, [stretch])
+  }
+  const meet = (key: string, other: string, stretch: Stretch) => {
+    let byOther = met.get(key)
+    if (!byOther) met.set(key, (byOther = new Map()))
+    add(byOther, other, stretch)
   }
   let running: number[] = []
   const began = passes.flatMap(({ beginMs }, i) => (Number.isFinite(beginMs) ? [i] : []))
@@ -117,21 +119,26 @@ export function overlapsOf(
     // Each pass still running began no later: they share from this one's begin.
     for (const j of running) {
       if (keys[j] === keys[i]) continue
-      const stretch: [number, number] = [begin, Math.min(endOf(i), endOf(j))]
+      const stretch: Stretch = [begin, Math.min(endOf(i), endOf(j))]
       meet(keys[i], keys[j], stretch)
       meet(keys[j], keys[i], stretch)
     }
     running.push(i)
-    of(keys[i]).own.push([begin, endOf(i)])
+    add(own, keys[i], [begin, endOf(i)])
   }
   return new Map(
-    [...ran].map(([key, { own, met }]) => [
-      key,
-      {
-        spanMs: coveredMs(own),
-        sharedMs: coveredMs([...met.values()].flat()),
-        withMs: [...met].map(([other, shared]) => [other, coveredMs(shared)] as const),
-      },
-    ]),
+    [...own].map(([key, spans]) => {
+      const byOther = met.get(key)
+      return [
+        key,
+        {
+          spanMs: coveredMs(spans),
+          sharedMs: byOther ? coveredMs([...byOther.values()].flat()) : 0,
+          withMs: byOther
+            ? [...byOther].map(([other, shared]) => [other, coveredMs(shared)] as const)
+            : [],
+        },
+      ] as const
+    }),
   )
 }
