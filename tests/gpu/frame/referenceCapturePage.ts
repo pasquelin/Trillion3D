@@ -165,15 +165,42 @@ const edges = (open: typeof openWorld) =>
 /** Past the idle hold of every held buffer (`HOLD_IDLE_MS`, `heldBuffers.ts`), with a margin. */
 const RING_IDLE_MS = 1500
 
-/** The counts and the ledger of the last image a world drew before it held. */
+/** The counts and the engine's ledger of the last image a world drew before it held. The bench's
+ *  canvases are the harness's, one a world, never released: not the engine's. A stand-in a world
+ *  binds while a map it reads is not made yet (`standIns.ts`, a few bytes) is there or not by when its
+ *  first frames came, whatever the mode. So is the GPU timer's resolve and readbacks, made at the
+ *  first image it samples and kept (`admission.ts` `startImage`): at a fixed render scale it samples
+ *  only while the frame pace wants GPU costs (`frame/prepare/timing.ts` `controllerEvery`,
+ *  `framePace.ts` `wantsCosts`), which the wall clock decides. */
 const lastDrawn = ({ frames }: ProofWorld) => {
   const drawn = frames.filter((f) => f.verdict === 'drawn' || f.verdict === 'noiseFinal').at(-1)!
-  return { drawCalls: drawn.drawCalls, dispatches: drawn.dispatches, allocated: drawn.allocated }
+  const owned = Object.entries(drawn.allocated ?? {}).filter(
+    ([label]) =>
+      label !== 'bench canvas' &&
+      !label.startsWith('Trillion3D empty ') &&
+      !label.startsWith('Trillion3D timestamp '),
+  )
+  return { drawCalls: drawn.drawCalls, dispatches: drawn.dispatches, owned }
+}
+
+/** A readback ring's staging buffers: a ring keeps what its takes made (`readbackRing.ts`), as many
+ *  as reads were in flight at once while the world loaded — when the device answered decides it,
+ *  whatever the mode —, so they are weighed within a world, before and after, never across worlds. */
+const isRing = (label: string) => /readback/i.test(label)
+
+/** The labels whose bytes differ between two ledgers, with both counts. */
+const changed = (before: [string, number][], after: [string, number][]) => {
+  const was = new Map(before),
+    now = new Map(after)
+  const labels = [...new Set([...was.keys(), ...now.keys()])]
+  return Object.fromEntries(
+    labels.filter((l) => was.get(l) !== now.get(l)).map((l) => [l, [was.get(l), now.get(l)]]),
+  )
 }
 
 /** (6) The mode off, and a world never given it: a frame's draws, dispatches and target ledger, each
  *  world's image taken once and its view drawn again; and a world in reference mode after its
- *  capture, for what the capture leaves. */
+ *  capture, for what the capture leaves: within each world, its ledger after against before. */
 const off = (open: typeof openWorld) =>
   (async () => {
     const out: Record<string, unknown> = {}
@@ -188,10 +215,11 @@ const off = (open: typeof openWorld) =>
       // A new image, then its capture, which reads it back: the engine's own, or the reference.
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
+      const before = lastDrawn(made).owned
       // Every world draws the frames a reference of two samples a side draws — the frame the capture
       // asks, the hold's, then four, the last read back —, each with its reads landed: a capture's
-      // samples, drawn back to back, grow the readback rings, which its release takes back to what
-      // they held when it was taken (`watchRingGrowth`).
+      // samples, drawn back to back, may grow the readback rings, which its release takes back to
+      // what they held when it was taken (`watchRingGrowth`).
       const { engine } = sessionOf(made.world)
       if (asked) await image(made)
       else
@@ -208,21 +236,10 @@ const off = (open: typeof openWorld) =>
       await new Promise((done) => setTimeout(done, RING_IDLE_MS))
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
-      const { allocated, ...counts } = lastDrawn(made)
-      // The bench's canvases are the harness's, one a world, never released: not the engine's. A
-      // stand-in a world binds while a map it reads is not made yet (`standIns.ts`, a few bytes) is
-      // there or not by when its first frames came, whatever the mode. So is the GPU timer's resolve
-      // and readbacks, made at the first image it samples and kept (`admission.ts` `startImage`): at
-      // a fixed render scale it samples only while the frame pace wants GPU costs
-      // (`frame/prepare/timing.ts` `controllerEvery`, `framePace.ts` `wantsCosts`), which the wall
-      // clock decides — one world's slow frame makes them, another's none.
-      const owned = Object.entries(allocated ?? {}).filter(
-        ([label]) =>
-          label !== 'bench canvas' &&
-          !label.startsWith('Trillion3D empty ') &&
-          !label.startsWith('Trillion3D timestamp '),
-      )
-      out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(owned) }
+      const { owned, ...counts } = lastDrawn(made)
+      const kept = owned.filter(([label]) => !isRing(label))
+      out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(kept) }
+      out[`${name}Left`] = changed(before, owned)
     }
     return out
   })()
