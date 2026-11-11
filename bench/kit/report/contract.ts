@@ -1,12 +1,12 @@
 import type { Report } from './types.ts'
 
-/** Shared browser/export validation. Unknown versions fail rather than silently changing meaning. */
+/** The report's validation. Unknown versions fail rather than silently changing meaning. */
 export const REPORT_VERSION = 1
 const RUN_STATUSES = ['complete', 'failed', 'missing'] as const
 export type RunStatus = (typeof RUN_STATUSES)[number]
 
 /** Where raw JSON is inspected, a type predicate narrows it: no interface carries an index signature. */
-export function isObject(value: unknown): value is Record<string, unknown> {
+function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
@@ -21,14 +21,6 @@ function assetPath(value: unknown): boolean {
     /^[a-zA-Z0-9][a-zA-Z0-9_./-]*$/.test(value) &&
     !value.split('/').some((part) => part === '..' || part === '.' || !part)
   )
-}
-
-/** Dynamic dotted paths (the metric and diagnostic tables) traverse `unknown` rather than widening
- * the record data into a de facto index signature. */
-export function readPath(data: unknown, path: string): unknown {
-  return path
-    .split('.')
-    .reduce<unknown>((value, part) => (isObject(value) ? value[part] : undefined), data)
 }
 
 /** Throws on the first check a report fails; the checks are the contract, not the interface. */

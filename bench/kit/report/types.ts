@@ -30,19 +30,7 @@ interface ReportCanvas {
   dpr?: number
 }
 
-interface CutRow {
-  name: string | number
-  triangles: number
-}
-
-interface CutAnalysis {
-  total: number
-  unknown: number | string
-  byPrimitive: CutRow[]
-  byLevel: CutRow[]
-}
-
-export interface TimingStat {
+interface TimingStat {
   p50: number
   p95: number
   mean?: number
@@ -50,37 +38,15 @@ export interface TimingStat {
   max?: number
 }
 
-interface StageTiming {
-  stage: string
-  label?: string
-  cpuMs: TimingStat | null
-  gpuMs: TimingStat | null
-  counts?: Record<string, number>
-}
-
-interface GpuPassTiming {
-  name: string
-  bloc?: string
-  gpuMs: TimingStat | null
-}
-
-/** Every field a static path reads by name; dynamic dotted paths (METRICS, DIAGNOSTICS) read
- * the rest through an `unknown` traversal instead of widening this interface. */
+/** What a record's data may hold: the measure's own fields, copied as they are (`publicData`,
+ *  `../../runner/report/export.ts`); those named here are typed. */
 interface ReportRecordData {
   gpuFrameMs?: TimingStat
   cpuFrameMs?: TimingStat
   imageSyncMs?: TimingStat | null
-  frameHeld?: boolean
-  stageProfile?: {
-    gpuMethod?: string
-    gpuImageMs?: TimingStat
-    stages?: StageTiming[]
-  }
-  passesGpu?: { passes?: GpuPassTiming[] }
-  cutAnalysis?: CutAnalysis
 }
 
-export interface ReportRecord {
+interface ReportRecord {
   id: string
   runId: string
   scene: string

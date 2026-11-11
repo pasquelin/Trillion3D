@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { exportReport } from './export.ts'
 import { assertReport } from '../../kit/report/contract.ts'
-import { metricValue } from '../../kit/report/metrics.ts'
 
 test('export preserves source numbers and original pixels without inventing provenance', () => {
   const root = mkdtempSync(join(tmpdir(), 'trillion3d-report-'))
@@ -35,9 +34,9 @@ test('export preserves source numbers and original pixels without inventing prov
     const report = exportReport(source, out, 'campaign')
     assert.equal(report.records.length, 1)
     const r = report.records[0]
-    assert.equal(metricValue(r, 'cpu'), 0)
-    assert.equal(metricValue(r, 'gpu'), null)
-    assert.equal(metricValue(r, 'sync'), 9)
+    assert.equal(r.data.cpuFrameMs?.p50, 0)
+    assert.equal(r.data.gpuFrameMs, undefined)
+    assert.equal(r.data.imageSyncMs?.p50, 9)
     assert.equal(r.provenance, null)
     if (!r.image) throw new Error('expected an image')
     assert.equal(readFileSync(join(out, r.image), 'utf8'), 'original-pixels')
