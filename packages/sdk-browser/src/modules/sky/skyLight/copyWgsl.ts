@@ -70,9 +70,7 @@ fn lowerHemisphere(rgb:vec3f,d:vec3f)->vec3f{
 @group(0) @binding(5) var panoramaSampler:sampler;
 @fragment fn copyPanoramaFaceMain(@builtin(position) pixel:vec4f)->@location(0) vec4f{
  let d=faceDirection(pixel.xy*copy.rotation.z*2.0-1.0,copy.face.x);
- let read=backdropTurned(normalize(cubeToScene(d)),copy.rotation.xy);
- let lod=max(log2(f32(textureDimensions(panorama).x)*copy.rotation.z*0.25),0.0);
- let seen=textureSampleLevel(panorama,panoramaSampler,backdropUv(read),lod).rgb;
+ let seen=backdropCubeRead(panorama,panoramaSampler,cubeToScene(d),copy.rotation.xy,copy.rotation.z);
  return vec4f(lowerHemisphere(clamp(seen,vec3f(0.0),vec3f(HALF_MAX)),d),1.0);
 }`,
   [SKY_CUBE_WGSL, BACKDROP_READ_WGSL, FULLSCREEN_VERTEX, HALF_MAX],

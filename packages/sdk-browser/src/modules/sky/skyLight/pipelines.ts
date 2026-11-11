@@ -73,12 +73,9 @@ function skyLightLayouts(device: GPUDevice, shape: AirShape) {
         FRAGMENT,
       ),
     ]),
-    clouds: layout([
-      computeTextureEntry(0, 'float', '2d', FRAGMENT),
-      computeSamplerEntry(1, 'filtering', FRAGMENT),
-    ]),
-    /** The sky module's backdrop's picture, read trilinearly (`backdropSampler`). */
-    panorama: layout([
+    /** A picture and its filtering sampler: a face's traced clouds, the sky module's backdrop's
+     *  picture (`backdropSampler`). */
+    picture: layout([
       computeTextureEntry(0, 'float', '2d', FRAGMENT),
       computeSamplerEntry(1, 'filtering', FRAGMENT),
     ]),
@@ -113,7 +110,7 @@ function faceDraws(
     ),
     compose: draw(
       module('Trillion3D sky light compose', COMPOSE_FACE_CODE),
-      [layouts.clouds, layouts.face],
+      [layouts.picture, layouts.face],
       FACE_ENTRIES.compose,
       OVER,
       'Trillion3D sky light compose',
@@ -183,7 +180,7 @@ export function createSkyLightPipelines(
     backdropSky: lazily(() =>
       draw(
         module('Trillion3D sky light backdrop', BACKDROP_FACE_CODE),
-        [layouts.panorama, layouts.face],
+        [layouts.picture, layouts.face],
         FACE_ENTRIES.backdrop,
         REPLACE,
         'Trillion3D sky light backdrop',

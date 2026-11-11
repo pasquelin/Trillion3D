@@ -139,9 +139,7 @@ export const BACKDROP_FACE_CODE = wgslProgram(
 @group(0) @binding(0) var panorama:texture_2d<f32>;
 @group(0) @binding(1) var panoramaSampler:sampler;
 @fragment fn backdropFaceMain(@builtin(position) pixel:vec4f)->@location(0) vec4f{
- let read=backdropTurned(cubeToScene(pixelDirection(pixel)),face.backdrop.xy);
- let lod=max(log2(f32(textureDimensions(panorama).x)*face.size.y*0.25),0.0);
- let radiance=textureSampleLevel(panorama,panoramaSampler,backdropUv(read),lod).rgb*face.backdrop.z;
+ let radiance=backdropCubeRead(panorama,panoramaSampler,cubeToScene(pixelDirection(pixel)),face.backdrop.xy,face.size.y)*face.backdrop.z;
  return vec4f(min(preExposed(max(radiance,vec3f(0.0))),vec3f(${SKY_MAX_RADIANCE}.0)),1.0);
 }`,
   [SKY_CUBE_WGSL, BACKDROP_READ_WGSL, FACE_PRE_EXPOSED, FULLSCREEN_VERTEX],

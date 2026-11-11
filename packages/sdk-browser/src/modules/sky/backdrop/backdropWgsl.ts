@@ -12,6 +12,10 @@ import { SKY_MAX_RADIANCE } from '../../../lighting/atmosphere/layout.ts'
  * (`copyPanoramaFaceMain`, `../skyLight/copyWgsl.ts`) share, so the light is the picture shown.
  * - `backdropTurned(d, turn)`: the scene direction `d` turned back by the picture's turn about the
  *   up axis (its sine and cosine): where a picture turned counter-clockwise, seen from above, is read;
+ * - `backdropCubeRead(picture, pictureSampler, d, turn, inverseSide)`: the picture's light along the
+ *   scene direction `d`, read turned, at the mip whose texels span a cube's of `1 / inverseSide`
+ *   texels a side (a quarter of the picture's width a face side): what the sky light's faces and its
+ *   copy of a specified cubemap read (`backdropFaceMain`, `copyPanoramaFaceMain`);
  * - `backdropUv(d)`: the place of the unit scene direction `d` in an equirectangular picture, its
  *   centre (u 0.5) facing -z — where a camera not turned looks —, u growing toward +x, to the right
  *   of a view looking at its centre, v 1 straight up: Unreal's long-lat mapping
@@ -24,7 +28,11 @@ export const BACKDROP_READ_WGSL = wgslBlock(
   [INVERSE_PI, INVERSE_TWO_PI],
   `
 fn backdropTurned(d:vec3f,turn:vec2f)->vec3f{return vec3f(d.x*turn.y-d.z*turn.x,d.y,d.x*turn.x+d.z*turn.y);}
-fn backdropUv(d:vec3f)->vec2f{return vec2f(atan2(d.x,-d.z)*INVERSE_TWO_PI+0.5,asin(clamp(d.y,-1.0,1.0))*INVERSE_PI+0.5);}`,
+fn backdropUv(d:vec3f)->vec2f{return vec2f(atan2(d.x,-d.z)*INVERSE_TWO_PI+0.5,asin(clamp(d.y,-1.0,1.0))*INVERSE_PI+0.5);}
+fn backdropCubeRead(picture:texture_2d<f32>,pictureSampler:sampler,d:vec3f,turn:vec2f,inverseSide:f32)->vec3f{
+ let lod=max(log2(f32(textureDimensions(picture).x)*inverseSide*0.25),0.0);
+ return textureSampleLevel(picture,pictureSampler,backdropUv(backdropTurned(normalize(d),turn)),lod).rgb;
+}`,
 )
 
 /** The pass's block: the view's inverse matrix, its eye (`w`: the projection's clip-w weight, 1 for

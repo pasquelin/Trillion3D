@@ -143,7 +143,7 @@ function createGroups(device: GPUDevice, pipelines: SkyLightPipelines, over: Gro
   return {
     /** The clouds of a face, read bilinearly by the composition. */
     clouds: device.createBindGroup({
-      layout: layouts.clouds,
+      layout: layouts.picture,
       entries: [
         { binding: 0, resource: over.clouds },
         { binding: 1, resource: bilinear },

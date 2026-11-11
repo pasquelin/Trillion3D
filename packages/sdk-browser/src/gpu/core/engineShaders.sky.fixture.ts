@@ -16,6 +16,7 @@ import { PROFILE_CODE } from '../../modules/sky/clouds/profileWgsl.ts'
 import { COPY_CODE } from '../../modules/sky/skyLight/copyWgsl.ts'
 import { BACKDROP_CODE } from '../../modules/sky/backdrop/backdropWgsl.ts'
 import {
+  BACKDROP_FACE_CODE,
   COMPOSE_FACE_CODE,
   fogFaceProgram,
   skyFaceProgram,
@@ -167,6 +168,8 @@ export const SKY_SHADERS: Record<string, string> = {
   SKY_LIGHT_SKY_FACE_CODE: skyFaceProgram(DEFAULT_AIR_SHAPE).code,
   SKY_LIGHT_FOG_FACE_CODE: fogFaceProgram(DEFAULT_AIR_SHAPE).code,
   SKY_LIGHT_FOG_FACE_DEPTH_CODE: fogFaceProgram(DEFAULT_AIR_SHAPE, true).code,
+  // The backdrop as the sky of the light's faces (`../../modules/sky/skyLight/faceWgsl.ts`).
+  SKY_LIGHT_BACKDROP_FACE_CODE: BACKDROP_FACE_CODE,
   COMPOSE_FACE_CODE,
   SKY_MESH_CODE,
   // The backdrop drawn behind the surfaces (`../../modules/sky/backdrop/`).
