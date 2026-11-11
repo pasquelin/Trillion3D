@@ -3,16 +3,7 @@
 // declared oracles.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ESLint } from 'eslint'
-import { REPOSITORY_ROOT } from '../git/repository-files.ts'
-
-const eslint = new ESLint({ cwd: REPOSITORY_ROOT })
-
-/** The maths findings of `code` linted as the file `path`. */
-async function findings(code: string, path: string) {
-  const [result] = await eslint.lintText(code, { filePath: path })
-  return (result?.messages ?? []).filter((message) => message.ruleId === 'no-restricted-syntax')
-}
+import { findings } from './lintText.fixture.ts'
 
 /** One planted module per form, each a declaration the lint has nothing else to say about. */
 const FORMS: Record<string, string> = {
