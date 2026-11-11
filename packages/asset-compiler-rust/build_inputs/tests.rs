@@ -1,6 +1,6 @@
 use super::declarations::{declarations, Declaration};
 use super::manifest::dependency_paths;
-use super::{path_dependencies, production_sources};
+use super::{path_dependencies, production_sources, rust_files};
 use std::path::{Path, PathBuf};
 
 // Behaviour: a path dependency is found however the manifest writes it — inline at any spacing,
@@ -166,6 +166,54 @@ fn a_test_gate_holds_for_the_inline_modules_inside() {
             (PathBuf::from("src/outer/plain"), false, false),
         ]
     );
+}
+
+// Behaviour: a module no build of the compiler compiles is no input — under `test`, the browser's
+// target in either order and at any spacing, `any` of both, `all` with `test`, a gate split over two
+// attributes neither of which is enough alone —; one a build may compile is — no gate, WebAssembly
+// alone, the browser's target negated, an unknown feature or system, a gate not read.
+#[test]
+fn a_module_no_compiler_build_compiles_is_no_input() {
+    let unbuilt = |attributes: &str| read("src/lib.rs", &format!("{attributes}\nmod m;"))[0].2;
+    for gate in [
+        "#[cfg(test)]",
+        "#[cfg(all(target_arch = \"wasm32\", target_os = \"unknown\"))]",
+        "#[cfg( all( target_os=\"unknown\" ,target_arch = \"wasm32\", ) )]",
+        "#[cfg(any(test, all(target_arch = \"wasm32\", target_os = \"unknown\")))]",
+        "#[cfg(all(feature = \"golden\", test))]",
+        "#[cfg(target_arch = \"wasm32\")]\n#[cfg(not(target_os = \"wasi\"))]",
+    ] {
+        assert!(unbuilt(gate), "{gate}");
+    }
+    for gate in [
+        "",
+        "#[cfg(target_arch = \"wasm32\")]",
+        "#[cfg(not(target_os = \"wasi\"))]",
+        "#[cfg(not(all(target_arch = \"wasm32\", target_os = \"unknown\")))]",
+        "#[cfg(any(test, feature = \"golden\"))]",
+        "#[cfg(target_os = \"linux\")]",
+        "#[cfg(all(target_arch = \"wasm32\" target_os = \"unknown\"))]",
+    ] {
+        assert!(!unbuilt(gate), "{gate}");
+    }
+}
+
+// Behaviour: the browser's kernels' ABI, the page codec's and the cluster hierarchy's `wasm` module
+// gated to `wasm32-unknown-unknown`, is no input of the compiler; the code beside it is.
+#[test]
+fn the_browsers_abi_is_no_compiler_input() {
+    for crate_dir in ["../page-codec-wasm", "../geometry-rust"] {
+        let src = Path::new(crate_dir).join("src");
+        let mut sources = Vec::new();
+        production_sources(Path::new(crate_dir), &mut sources).unwrap();
+        assert!(sources.contains(&src.join("lib.rs")), "{crate_dir}");
+        let mut abi = vec![src.join("wasm.rs")];
+        rust_files(&src.join("wasm"), &mut abi).unwrap();
+        assert!(abi.len() > 1, "{crate_dir}");
+        for file in abi {
+            assert!(!sources.contains(&file), "{}", file.display());
+        }
+    }
 }
 
 // Behaviour: the compiler links the cluster hierarchy, the page codec and the maths, each once, the
