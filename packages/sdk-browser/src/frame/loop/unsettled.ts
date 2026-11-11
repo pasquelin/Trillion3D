@@ -10,9 +10,9 @@ import { drawsNoLight } from '../backend/state/viewOverrides.ts'
 import { translucencyVolumeSettling } from '../../lighting/translucency/frame.ts'
 import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
 import { texturesVerifying } from '../../materials/virtual/imageWord.ts'
-import { exposureAdapting, exposureChanged } from '../../post/exposure/frame.ts'
+import { exposureChanged, exposureMoving } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
-import { UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
+import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
 
@@ -94,10 +94,13 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
-  // The automatic exposure still adapting toward what the image asks (`exposureAdapting`); the
-  // exposure's or the finishing's settings or composition not yet shown (`finishMoving`).
-  if (exposureAdapting(rt)) mask |= BIT.exposure
-  if (exposureChanged(rt) || finishMoving(rt)) mask |= BIT.finishing
+  // The automatic exposure still moving toward what the image asks (`exposureMoving`), or the
+  // finishing's settings or composition not yet shown (`finishMoving`). While the world's clock
+  // stands (a reference's hold), which never moves the adaptation on, only the exposure's or the
+  // finishing's settings not yet shown (`exposureChanged`): a reason of its own, `finishing`.
+  if (run.gate.hold.asks === ALL_ASKS) {
+    if (exposureMoving(rt) || finishMoving(rt)) mask |= BIT.exposure
+  } else if (exposureChanged(rt) || finishMoving(rt)) mask |= BIT.finishing
   return mask
 }
 /** The temporal histories still advancing: bounce probes, deformation, the fog's volume, the screen probes' and the occlusion's. */
@@ -127,7 +130,8 @@ function historyMask(rt: WebgpuPagesRuntime, frame: number | undefined) {
   return mask
 }
 /**
- * Pending work that can change the frame. Read without allocation by hold and the barrier; the
+ * Pending work that can change the frame. Read by hold and the barrier without allocation, but for
+ * the exposure's change test, whose curves are listed anew (`exposureCurvesOf`); the
  * hold names the `frame` it is about to draw, whose update then reuses what was read. The
  * reflections hold no state of their own to settle — they trace and accumulate every image
  * drawn —: their bit says only that the view holds no lit image of itself yet

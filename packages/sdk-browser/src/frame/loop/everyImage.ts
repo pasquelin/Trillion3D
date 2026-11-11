@@ -26,7 +26,7 @@ import { taaConverged, taaForgettingImages, taaHistoryImages } from '../../post/
 import { noteProgress } from '../../diagnostic/why/image.ts'
 import { imagesSinceChange } from '../render/noiseFrame.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
-import { EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnostic/why/names.ts'
+import { ALL_ASKS, EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnostic/why/names.ts'
 
 /**
  * The terms that draw a quiet view again all the same (`holdWebgpuFrame`), each by its name: guides
@@ -113,16 +113,24 @@ function taaConverging(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * The index in `EVERY_IMAGE_TERMS` of the first term the hold asks (`HoldAsks.terms`: every one,
- * those not owed to a clock alone while the world's clock stands) that draws a quiet view again all
- * the same (a temporal pass that runs until its history is whole, the frame-difference view, which
- * compares each image with the one before, and the rest), -1 none. The hold reads it every frame,
- * so it allocates nothing.
+ * The index in `EVERY_IMAGE_TERMS` of the first term that draws a quiet view again all the same (a
+ * temporal pass that runs until its history is whole, the frame-difference view, which compares
+ * each image with the one before, and the rest), -1 none; while the world's clock stands, of the
+ * first the hold asks (`standingTerm`). The hold reads it every frame, so it allocates nothing.
  */
 export function drawsEveryImage(rt: WebgpuPagesRuntime) {
   const own = ownTerm(rt.views.active.overrides)
   if (own >= 0) return TERMS[own]!(rt) ? own : -1
-  for (const at of rt.run.gate.hold.asks.terms) if (TERMS[at]!(rt)) return at
+  const { asks } = rt.run.gate.hold
+  if (asks !== ALL_ASKS) return standingTerm(rt, asks.terms)
+  for (let at = 0; at < TERMS.length; at++) if (TERMS[at]!(rt)) return at
+  return -1
+}
+
+/** The index of the first term among `terms`, those the hold asks while the world's clock stands
+ *  (`STANDING_ASKS`, a reference capture's), that draws a quiet view again, -1 none. */
+function standingTerm(rt: WebgpuPagesRuntime, terms: readonly number[]) {
+  for (let k = 0; k < terms.length; k++) if (TERMS[terms[k]!]!(rt)) return terms[k]!
   return -1
 }
 

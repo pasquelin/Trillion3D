@@ -278,3 +278,17 @@ test('while the world’s clock stands, an established view is held through a te
     assert.equal(rt.run.drawnBecause, name)
   }
 })
+
+test('in a play, the exposure’s change test runs on no frame its adaptation already draws, as ever', () => {
+  let tested = 0
+  const { rt, device } = establishedRt((made) => {
+    made.run.diagnostic = 'beauty'
+    made.gpu.exposure = { moving: true, changed: () => (tested++, false) } as never
+    made.run.gate.hold.asks = STANDING_ASKS
+  })
+  rt.run.gate.hold.asks = ALL_ASKS
+  tested = 0
+  assert.equal(holdWebgpuFrame(rt, device), false)
+  assert.equal(rt.run.drawnBecause, 'exposure')
+  assert.equal(tested, 0, 'the settings never compared while the meter adapts')
+})
