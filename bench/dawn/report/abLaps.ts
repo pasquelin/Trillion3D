@@ -7,6 +7,7 @@
 // side: its lap is played again, and the segment left out where it stays so.
 import { ms } from './reportText.ts'
 import { spread } from './summary.ts'
+import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { table } from '../../core/table.ts'
 
 export type Side = 'A' | 'B'
@@ -61,7 +62,7 @@ export function segmentSlowness(
 
 /** A lap's slowness: its slowest segment's. */
 export const lapSlowness = (lap: Lap, fastest: ReadonlyMap<string, number>) =>
-  Math.max(...lap.segments.map((segment) => segmentSlowness(segment, fastest)))
+  maxOf(lap.segments.map((segment) => segmentSlowness(segment, fastest)))
 
 /** The laps with only the segments the GPU ran steady (`UNSTEADY`), against the fastest any of
  *  `laps` ran each pass; a lap left with none is left out. */
