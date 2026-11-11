@@ -45,8 +45,9 @@ plane tested against the scene's depth (`backdropDrawOf`), its ray the air's (`n
 the clouds lie over it. Its bytes are colours decoded from sRGB, its floats linear, as the colour atlas
 reads a colour map. A picture of another texture, size or storage is built beside the one shown, which
 shows and lights until it is built (`frame/render/skyBackdrop.ts`); a picture that loads asks no image
-drawn, its write as it lands waking the view (a video's first frame, a picture element's `load`,
-`materials/live/liveVideo.ts`); `visible` off keeps it held and does nothing else; a disposed texture is
+drawn, its landing a write that wakes the view (a video's first frame, a picture element's `load` or
+`error`, heard where its loading is seen, one hearing an element: `hearPictureLoad`,
+`materials/texture/imageExtent.ts`); `visible` off keeps it held and does nothing else; a disposed texture is
 let go (`textureDisposals`). The backdrop is no source of the sky light (`skyLightSource` keeps its
 three): the frame hands its picture, once built (`SkyLightInputs.backdrop`), to whichever source reads
 it, and Unreal's choices follow. A real-time capture draws it as the sky of its faces in the place of

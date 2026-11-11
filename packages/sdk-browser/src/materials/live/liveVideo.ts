@@ -46,27 +46,3 @@ export function followVideoFrames(
   })
   watch()
 }
-
-/** What a picture element tells as it loads (`HTMLImageElement`). */
-type LoadingPicture = {
-  readonly complete?: boolean
-  addEventListener?(type: 'load', listener: () => void, options: { once: true }): void
-}
-
-/**
- * A picture element given while it still loads: its `load` is a write of the texture
- * (`needsUpdate`), as a video's first frame is (`followVideoFrames`), so whatever draws it — a
- * material, the sky module's backdrop — is told when it can, and no view is drawn again meanwhile
- * to look whether it has. A picture already loaded, a bitmap or a canvas asks nothing. The texture
- * is held weakly.
- */
-export function followPictureLoad(texture: Texture, picture: unknown) {
-  const element = picture as LoadingPicture | null
-  if (element?.complete !== false || typeof element.addEventListener !== 'function') return
-  const held = new WeakRef(texture)
-  const loaded = () => {
-    const live = held.deref()
-    if (live) live.needsUpdate = true
-  }
-  element.addEventListener('load', loaded, { once: true })
-}

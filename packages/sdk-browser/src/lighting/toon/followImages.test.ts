@@ -104,3 +104,27 @@ test('an image is classified by what its source is: absent, loading, decoded or 
   assert.equal(of({ width: 32, height: 32 }), 'decoded')
   assert.equal(of({ width: 0, height: 0 }), 'failed')
 })
+
+test('a profile whose image loads hears it once: its landing writes it, with no per-frame work meanwhile', () => {
+  const heard: string[] = []
+  const element = {
+    complete: false,
+    naturalWidth: 0,
+    src: 'ramp.png',
+    addEventListener: (type: string) => void heard.push(type),
+  }
+  const loading = { isTexture: true, id: 'ramp', version: 0, image: element }
+  const owner = { released: new Set<() => void>() }
+  holdToonProfile(owner, { shadowHatchingPatternTexture: loading as never }, true)
+  try {
+    const { device, rows } = recorder()
+    for (let frame = 0; frame < 3; frame++) {
+      run.frame++
+      followToonProfiles(device, TOON_PROFILE_RESOLUTION, run)
+    }
+    assert.deepEqual(heard, ['load', 'loadeddata', 'error'], 'heard once, however often it is seen')
+    assert.equal(rows().length, 1, 'rows written once while it loads')
+  } finally {
+    holdToonProfile(owner, null, false)
+  }
+})
