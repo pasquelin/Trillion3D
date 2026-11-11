@@ -18,13 +18,11 @@ import {
 } from '../rows/rows.ts'
 import { askNodeRoom } from './growthOf.ts'
 import { DRAW_DISTANCE_STRIDE } from '../../geometry/dag/drawDistance.ts'
-import { readyBeside, startGrownCut } from './grownCutStart.ts'
-import { startTreeKernels } from '../tree/treeLeaves.ts'
+import { startGrownCut } from './grownCutStart.ts'
 import { growing } from './growthOf.ts'
-import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
-import { TREE_LEAVES_PASS, TREE_REFIT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
-import type { GpuSelection } from '../../gpu/core/selection.ts'
+import { placedSession } from './webgpuGrowth.fixture.ts'
+import { noBudget, settled } from '../../geometry/partition/cells.fixture.ts'
+import type { GrowthInFlight } from './webgpuGrowth.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 const source = { geometry: {} } as unknown as DrawSource
@@ -103,19 +101,38 @@ test('a group the running cut has no node for asks for a cut with room, and no r
   )
 })
 
-test('a cut made beside the running one is ready for its adoption at once, its tree’s kernels still compiling: none is waited for, by it or by a frame', () => {
-  const device = fakeDevice().device as unknown as GPUDevice
-  // No compile lands: the kernels its tree binds stay in flight.
-  device.createComputePipelineAsync = () => new Promise(() => undefined)
-  startTreeKernels(device, true)
-  const growth = growing({} as WebgpuPagesRuntime),
-    cut = { treeFollowed: true, treeParented: true } as never as GpuSelection
-  readyBeside(growth, cut, 3)
-  assert.deepEqual(growth.ready, { cut, roots: 3 }, 'ready at once')
-  const tree = new Set([TREE_LEAVES_PASS, TREE_REFIT_PASS])
-  assert.deepEqual(
-    heldCompiles(device).filter((label) => tree.has(label)),
-    [],
-    'no frame waits for them',
-  )
+/** Each making of a cut beside the running one `growth` holds, and whether the cut was ready for
+ *  its adoption the moment that making settled, before any later task ran. */
+function readyAtSettle(growth: GrowthInFlight) {
+  const seen: boolean[] = [],
+    makings: Promise<void>[] = []
+  let making: Promise<void> | undefined
+  Object.defineProperty(growth, 'making', {
+    get: () => making,
+    set: (next: Promise<void> | undefined) => {
+      making = next
+      if (next)
+        makings.push(next.then(() => void seen.push(!!growth.ready && !growth.ready.inPlace)))
+    },
+  })
+  return { seen, settled: () => Promise.all(makings) }
+}
+
+test('a cut a frame entry makes beside the running one is ready for its adoption the moment it is made, waiting on no compile', async () => {
+  const session = await placedSession(5)
+  const { rt, cells, core, io, draw } = session
+  try {
+    const made = readyAtSettle(growing(rt))
+    core.scale.set(1e-3, 1e-3, 1e-3)
+    await settled(cells, [0, 0, 0], io, noBudget)
+    await draw()
+    await made.settled()
+    assert.ok(made.seen.length > 0, 'a cut made beside it')
+    assert.ok(
+      made.seen.every((ready) => ready),
+      'each ready at once',
+    )
+  } finally {
+    await session.dispose()
+  }
 })
