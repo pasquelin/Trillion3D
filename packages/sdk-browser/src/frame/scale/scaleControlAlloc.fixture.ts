@@ -4,12 +4,12 @@ import { summaryOf } from '../../../../math/src/scalar/quantile.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
 /**
- * Bytes a run of the render-scale control allocates, as the optimiser compiles it — the measure
- * of the `scaleControlAlloc*.test.ts` files. Each imports it
- * first, in its own process, one kind of control a file: a control's code optimised for one
- * path (GPU times, frame intervals), then run on another,
- * is reoptimised, and the second shows that code's boxes under a loaded machine, not its own
- * path's — a page runs one kind of control.
+ * Bytes a run of a frame's code allocates, as the optimiser compiles it — the engine's measure of
+ * a frame that makes no garbage, first the render-scale control's (`scaleControlAlloc*.test.ts`),
+ * then every site a frame runs (`docs/engine/rules-across-files.md`). A test file imports it
+ * first, in its own process, one kind of path a file: code optimised for one path (GPU times,
+ * frame intervals), then run on another, is reoptimised, and the second shows that code's boxes
+ * under a loaded machine, not its own path's.
  */
 // What the code creates, not what the optimiser may remove: escape analysis off, so an object
 // made and dropped within a step is still made. The code the engine settles on, the optimiser's:
