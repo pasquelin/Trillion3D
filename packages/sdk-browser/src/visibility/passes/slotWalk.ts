@@ -94,6 +94,9 @@ export function walkSlots(
         walk.complete = false
         continue
       }
+      // Layer 0 holds only rows of no coplanar units, which need no depth of their own: `slotOf`
+      // caps a row's layer at the session's last, and a source's layers are granted before its
+      // pages draw (`grantDepthLayers`).
       if (pipelineOf) encoder.setPipeline(pipelineOf(pipeline, binKind(bin), layer === 0))
       encoder.setBindGroup(0, group)
       encoder.drawIndirect(indirect, s * 16)
