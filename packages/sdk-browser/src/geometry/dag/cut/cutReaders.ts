@@ -5,6 +5,7 @@ import type { DagReadTables } from '../shader/bindings.ts'
 import type { DagResources } from '../resources.ts'
 import { levelsDispatched, liveBlocks } from '../encode.ts'
 import { instanceEntries, liveQueueZeroEntries } from '../flagSections.ts'
+import type { PlacementTree } from '../placement/placementTree.ts'
 
 /**
  * What a pass beside the cut reads of its tables where they lie (`../../../lighting/rays/rayQuery.ts`):
@@ -41,9 +42,11 @@ export type CutTables = {
    *  `liveQueueZeroEntries`, `instanceEntries`), the blocks of its pages' masks
    *  (`../shader/blendMaskWgsl.ts`) and those of its live pages, a prepare's threads
    *  (`../encode.ts`, `liveBlocks`), the ranks its readout holds and the caps its lists hold
-   *  (`cutMaxNodes`, ...). */
+   *  (`cutMaxNodes`, ...), and the placement tree's nodes, its cells — every level above its groups,
+   *  laid first — and its groups (`../placement/placementTree.ts`), none without a tree. */
   descent: {
     block: Uint32Array
+    tree?: { cells: number; groups: number }
     levels: number
     rootSlots: number
     entries: number
@@ -52,6 +55,12 @@ export type CutTables = {
     listCap: number
     caps: CutListCaps
   }
+}
+
+/** The cells and the groups of `tree` (`CutTables.descent.tree`). */
+function treeShape(tree?: PlacementTree) {
+  const groups = tree?.levels.at(-1)
+  return groups && { cells: groups.base, groups: groups.count }
 }
 
 /** The tables of `resources` as a pass beside the cut reads them (`CutTables`), as they stand now:
@@ -77,6 +86,7 @@ const cutTablesOf = (resources: DagResources): CutTables => {
     infoCount: packed.infoCount,
     descent: {
       block: new Uint32Array(resources.uniformData.buffer),
+      tree: treeShape(packed.placementTree),
       levels: levelsDispatched(resources),
       rootSlots: liveQueueZeroEntries(packed),
       entries: instanceEntries(packed),

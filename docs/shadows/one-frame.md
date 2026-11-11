@@ -47,7 +47,11 @@ lighting pass (`lighting/shadows/vsm/frame/engineVsm.ts`, `vsmEncode.ts`), in th
      (node's oriented box; dynamic depth range in the dynamic layer; a local light's range on its
      sphere doubled; pages to draw under the cube about it, over a receiver of the map's cover
      where kept and the layer is not static), the subtree's error at the view's mip, and the
-     map's pyramid (below) while kept.
+     map's pyramid (below) while kept. A cell of the placement tree asks the pages to draw of
+     each layer one of its members may draw into, over any receiver, by its class (static,
+     turned this frame, dynamic, its casters' lighting channels), made each frame before the
+     levels (`vsmDescentGroupClasses`): a cell of still members over cached static pages is
+     not opened, as the reference culls its static chunks.
    - A kept leaf requests its pages per view (`requestPage`, `traversal/requests.ts`, below the
      camera's category) and lists resident ones. Node room: a view's for each view within a
      fixed room, a light's at least, then twice the peak it reads back, its pages drawn again;

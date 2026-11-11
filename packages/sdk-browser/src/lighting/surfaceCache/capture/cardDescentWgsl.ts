@@ -106,7 +106,7 @@ export const CARD_DESCENT_SHAPE: DescentShape = {
   subtreeNeeded: 'cardNeeded(node,w)',
   cameraSubtree: false,
   floor: 'none',
-  cellOutside: 'cardCellOutside',
+  cellOutside: 'cardCellOutside(lo,hi)',
   priority: 'cardPriority(node,w)',
   asks: '!cardLeafWhole(first,node.pageCount)',
   resets: '',
