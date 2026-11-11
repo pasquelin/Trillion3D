@@ -1,5 +1,5 @@
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
+import type { EngineSceneUpdates, PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
 import type { PartitionCells } from '../../../geometry/partition/cells.ts'
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { primitiveFinder } from '../../../scene/primitiveLookup.ts'
@@ -14,9 +14,11 @@ import { refusalOf } from '../../../placement/engineSceneUpdates.ts'
 import type { Arrival } from '../leaving.ts'
 import type { Walks } from './modelArrivalCode.ts'
 
-/** What a running session lends the models joining it: the engine's growth, and the partitions it
- *  follows (`api/sceneApi.ts`). */
+/** What a running session lends the models joining it: the engine's growth, how a joined source's
+ *  pages draw, and the partitions it follows (`api/sceneApi.ts`). */
 export type ModelSession = PlacementGrowth & {
+  /** How a joined source's row draws (`EngineSceneUpdates.sourcePages`): the engine's own. */
+  sourcePages?: EngineSceneUpdates['sourcePages']
   /** `placedAgain`: the cells of a model placed again, whose rows the session reads already. */
   preparePartitions?(
     cells: readonly PartitionCells[],
