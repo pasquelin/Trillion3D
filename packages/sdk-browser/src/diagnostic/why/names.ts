@@ -215,7 +215,7 @@ const asksOf = (standing: boolean): HoldAsks => ({
   ),
 })
 
-/** Whether the world's clock stands for a reference capture (\`STANDING_ASKS\`): a term of work that
+/** Whether the world's clock stands for a reference capture (`STANDING_ASKS`): a term of work that
  *  also draws for a clock — a decal's, a light function's or the fog sun's graph that reads the time,
  *  clouds drifting or flashing — leaves that clock out of it then, read only where the term animates,
  *  so the hold waits for its work alone and a play reads nothing more. */
@@ -223,7 +223,7 @@ export const clockStands = (rt: { run: { gate?: { hold?: { asks: HoldAsks } } } 
   rt.run.gate?.hold?.asks === STANDING_ASKS
 
 /** Everything the hold asks, and what it asks while the world's clock stands (a reference
- *  capture's, \`../../frame/reference/referenceStand.ts\`). */
+ *  capture's, `../../frame/reference/referenceStand.ts`). */
 export const ALL_ASKS = asksOf(false)
 export const STANDING_ASKS = asksOf(true)
 
