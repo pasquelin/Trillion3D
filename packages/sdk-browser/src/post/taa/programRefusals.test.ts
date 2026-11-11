@@ -14,22 +14,14 @@ import { reprojectShader } from './reprojectWgsl.ts'
 import { analysisBytesPerPixel } from './analysisTargets.ts'
 import { createAnalysisLayouts } from './analysisLayouts.ts'
 import { GUARANTEED_STORAGE_TEXTURES, type StorageForm } from './storageForms.ts'
-import { grantSubgroups, resolveLabelsOf } from './programVariants.fixture.ts'
+import { grantSubgroups, refusePipelines, resolveLabelsOf } from './programVariants.fixture.ts'
 import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 
 /** A device of subgroups whose driver refuses every pipeline of a wave program, made at once or off the thread. */
 function refusingWaves() {
   const made = fakeDevice({ features: ['subgroups'] })
-  const { device } = made
-  grantSubgroups(device)
-  const refuse =
-    (create: (d: GPUComputePipelineDescriptor) => unknown) => (d: GPUComputePipelineDescriptor) => {
-      if (d.label?.includes('wave')) throw new Error('refused')
-      return create(d)
-    }
-  const raw = device as unknown as Record<string, (d: GPUComputePipelineDescriptor) => unknown>
-  raw.createComputePipeline = refuse(raw.createComputePipeline.bind(device))
-  raw.createComputePipelineAsync = async (d) => refuse(raw.createComputePipeline)(d)
+  grantSubgroups(made.device)
+  refusePipelines(made.device, (d) => !!d.label?.includes('wave'))
   return made
 }
 

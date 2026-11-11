@@ -13,7 +13,7 @@ import { ensureTaaTargets } from './prepare.ts'
 import type { FrameSize } from '../../frame/backend/state/renderScale.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { measureBeforeTranslucency } from './frame.ts'
-import { grantSubgroups } from './programVariants.fixture.ts'
+import { grantSubgroups, refusePipelines } from './programVariants.fixture.ts'
 
 const turns = async (count: number) => {
   for (let i = 0; i < count; i++) await new Promise((done) => setImmediate(done))
@@ -58,17 +58,6 @@ interface Device {
   refuses?: (descriptor: GPUComputePipelineDescriptor) => boolean
 }
 
-/** `device`'s compute pipelines refused where `refuses` says, made at once or off the thread. */
-function refusing(device: GPUDevice, refuses: (d: GPUComputePipelineDescriptor) => boolean) {
-  const raw = device as unknown as Record<string, (d: GPUComputePipelineDescriptor) => unknown>
-  const create = raw.createComputePipeline.bind(device)
-  raw.createComputePipeline = (d) => {
-    if (refuses(d)) throw new Error('refused')
-    return create(d)
-  }
-  raw.createComputePipelineAsync = async (d) => raw.createComputePipeline(d)
-}
-
 /** The step of the targets of each image a pass draws after the thin geometry detection is turned
  *  on at run time — a compile landing between two of them —, and whether the swap was still to come
  *  (`swapPending`); each image is drawn, none waiting for a program, its measures taken before the
@@ -76,7 +65,7 @@ function refusing(device: GPUDevice, refuses: (d: GPUComputePipelineDescriptor) 
 async function afterThinTurnedOn({ reduced, waves, refuses }: Device = {}) {
   const { rt, device, frame } = runtime(waves ? { features: ['subgroups'] } : undefined)
   if (waves) grantSubgroups(device)
-  if (refuses) refusing(device, refuses)
+  if (refuses) refusePipelines(device, refuses)
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
   rt.gpu.temporal = temporal as never
   if (reduced)
