@@ -30,17 +30,14 @@ fn add_pages(
             4..=6 => Some(capacity + below(state, 3)),
             _ => Some(ranks.start + below(state, ranks.len())),
         };
-        let rank = rank.map(|rank| rank as u32);
         pages.push(Page {
-            rank,
+            rank: rank.map(|rank| rank as u32),
             deps: Vec::new(),
         });
     }
     for at in first..pages.len() {
         let rank = pages[at].rank;
-        let shared = pages[..at]
-            .iter()
-            .find(|page| rank.is_some() && page.rank == rank);
+        let shared = rank.and_then(|rank| pages[..at].iter().find(|page| page.rank == Some(rank)));
         pages[at].deps = match shared.map(|page| page.deps.clone()) {
             Some(deps) if below(state, 5) != 0 => deps,
             _ => {
