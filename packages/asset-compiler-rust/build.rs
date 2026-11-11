@@ -175,6 +175,7 @@ fn main() -> std::io::Result<()> {
         PathBuf::from("Cargo.lock"),
         PathBuf::from("build.rs"),
         PathBuf::from("build_inputs.rs"),
+        PathBuf::from("build_inputs/cfg.rs"),
         PathBuf::from("build_inputs/code.rs"),
         PathBuf::from("build_inputs/declarations.rs"),
         PathBuf::from("build_inputs/manifest.rs"),

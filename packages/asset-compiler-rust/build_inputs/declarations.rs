@@ -1,16 +1,17 @@
 //! The `mod name;` declarations of a Rust source, read past its comments and its strings.
 
+use super::cfg::{gate, Cfg};
 use super::code::{blanked, word};
 use super::normal;
 use std::path::{Path, PathBuf};
 
 /// A `mod name;` of a source: the module it names — a file under `#[path]`, else the path of
-/// `name.rs` and `name/` without extension — and whether `#[cfg(test)]` gates it or an inline
-/// module around it.
+/// `name.rs` and `name/` without extension — and whether no build of the compiler compiles it, by
+/// its `#[cfg]` gates or those of an inline module around it.
 pub struct Declaration {
     pub module: PathBuf,
     pub exact: bool,
-    pub test: bool,
+    pub unbuilt: bool,
 }
 
 impl Declaration {
@@ -22,14 +23,14 @@ impl Declaration {
     }
 }
 
-/// What the attributes in `head` say: the `#[path]` string, if any, and whether `#[cfg(test)]` is
-/// among them, whatever their spacing.
+/// What the attributes in `head` say: the `#[path]` string, if any, and whether no build of the
+/// compiler meets their `#[cfg]` gates together (`cfg.rs`), whatever their spacing.
 fn attributes(
     code: &[char],
     head: std::ops::Range<usize>,
     strings: &[(usize, String)],
 ) -> (Option<String>, bool) {
-    let (mut path, mut test) = (None, false);
+    let (mut path, mut gates) = (None, Vec::new());
     let mut at = head.start;
     while at + 1 < head.end {
         if code[at] != '#' || code[at + 1] != '[' {
@@ -50,7 +51,7 @@ fn attributes(
             .iter()
             .filter(|c| !c.is_whitespace())
             .collect();
-        test |= inside == "cfg(test)";
+        gates.extend(gate(code, at + 2..end, strings));
         if inside.starts_with("path=\"") {
             let quote = (at + 2..end).find(|&i| code[i] == '"');
             path = quote
@@ -59,18 +60,19 @@ fn attributes(
         }
         at = end;
     }
-    (path, test)
+    (path, Cfg::All(gates).unbuilt())
 }
 
-/// An inline module being read: where its children's files are, and whether test code it is.
+/// An inline module being read: where its children's files are, and whether no build of the
+/// compiler compiles it.
 struct Scope {
     dir: PathBuf,
-    test: bool,
+    unbuilt: bool,
 }
 
 /// The `mod name;` declarations of `file`, inline `mod a { … }` followed into: `mod x;` inside it
-/// is `a/x`, and a `#[cfg(test)]` on it holds for what it declares. The attributes read are those
-/// between the declaration and the item before it.
+/// is `a/x`, and the gates on it hold for what it declares. The attributes read are those between
+/// the declaration and the item before it.
 pub fn declarations(file: &Path, text: &str) -> Vec<Declaration> {
     let here = file.parent().unwrap_or(Path::new(""));
     let stem = file
@@ -105,7 +107,7 @@ pub fn declarations(file: &Path, text: &str) -> Vec<Declaration> {
                 let name: String = code[start..end].iter().collect();
                 let (path, gated) = attributes(&code, item..at, &strings);
                 let inner = scopes.iter().rev().find_map(Option::as_ref);
-                let test = gated || inner.is_some_and(|scope| scope.test);
+                let unbuilt = gated || inner.is_some_and(|scope| scope.unbuilt);
                 let base = inner.map_or(dir.as_path(), |scope| scope.dir.as_path());
                 let open = match then.map(|i| code[i]) {
                     Some(c @ (';' | '{')) if end > start => c == '{',
@@ -120,12 +122,15 @@ pub fn declarations(file: &Path, text: &str) -> Vec<Declaration> {
                 let from = |path: &str| normal(&inner.map_or(here, |_| base).join(path));
                 let module = path.as_deref().map_or_else(|| base.join(&name), from);
                 if open {
-                    scopes.push(Some(Scope { dir: module, test }));
+                    scopes.push(Some(Scope {
+                        dir: module,
+                        unbuilt,
+                    }));
                 } else {
                     out.push(Declaration {
                         module,
                         exact: path.is_some(),
-                        test,
+                        unbuilt,
                     });
                 }
                 at = then.map_or(code.len(), |i| i + 1);

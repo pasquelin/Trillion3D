@@ -1,8 +1,11 @@
 //! The compiler's Rust inputs: its own sources and those of every crate it links from the
-//! repository, test code left out. The build hashes this list and the binary prints it
-//! (`trillion3d-compiler --build-inputs`): a launch calls a binary stale when a file of it is newer
+//! repository, the code no build of the compiler compiles left out — tests, the browser's kernels'
+//! ABI. The build hashes this list and the binary prints it (`trillion3d-compiler --build-inputs`):
+//! a launch calls a binary stale when a file of it is newer
 //! (`packages/sdk-node/src/compiler/freshness.mts`), exactly when its hash would move.
 
+#[path = "build_inputs/cfg.rs"]
+mod cfg;
 #[path = "build_inputs/code.rs"]
 mod code;
 #[path = "build_inputs/declarations.rs"]
@@ -86,9 +89,12 @@ fn rust_files(directory: &Path, into: &mut Vec<PathBuf>) -> io::Result<()> {
     Ok(())
 }
 
-/// The production sources of the crate in `crate_dir`: the `.rs` files of its `src` folder but the
-/// test code — those named as tests, the modules a `#[cfg(test)]` declares, and every module a
-/// test file declares, to the last.
+/// The production sources of the crate in `crate_dir`: the `.rs` files of its `src` folder but
+/// those no build of the compiler compiles — those named as tests, the modules declared under a
+/// `#[cfg]` no compiler build meets (`#[cfg(test)]`, the browser's target
+/// `all(target_arch = "wasm32", target_os = "unknown")`, `any` of both), and every module such a
+/// file declares, to the last. A gate is what makes leaving a module out sound: a compiler build
+/// cannot name a module its gate takes away.
 pub fn production_sources(crate_dir: &Path, into: &mut Vec<PathBuf>) -> io::Result<()> {
     let src = normal(&crate_dir.join("src"));
     let mut files = Vec::new();
@@ -103,7 +109,7 @@ pub fn production_sources(crate_dir: &Path, into: &mut Vec<PathBuf>) -> io::Resu
                 .map(|module| (by, module)),
         );
     }
-    let mut test: Vec<bool> = files
+    let mut unbuilt: Vec<bool> = files
         .iter()
         .map(|file| {
             let inside = file.strip_prefix(&src).unwrap_or(file);
@@ -114,23 +120,23 @@ pub fn production_sources(crate_dir: &Path, into: &mut Vec<PathBuf>) -> io::Resu
         .collect();
     loop {
         let grown: Vec<usize> = (0..files.len())
-            .filter(|&at| !test[at])
+            .filter(|&at| !unbuilt[at])
             .filter(|&at| {
-                declared
-                    .iter()
-                    .any(|(by, module)| (module.test || test[*by]) && module.covers(&files[at]))
+                declared.iter().any(|(by, module)| {
+                    (module.unbuilt || unbuilt[*by]) && module.covers(&files[at])
+                })
             })
             .collect();
         if grown.is_empty() {
             break;
         }
-        grown.into_iter().for_each(|at| test[at] = true);
+        grown.into_iter().for_each(|at| unbuilt[at] = true);
     }
     into.extend(
         files
             .into_iter()
-            .zip(test)
-            .filter(|(_, test)| !test)
+            .zip(unbuilt)
+            .filter(|(_, unbuilt)| !unbuilt)
             .map(|(file, _)| file),
     );
     Ok(())
