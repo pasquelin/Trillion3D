@@ -55,13 +55,15 @@ export const renderPixelRatio = (rt: WebgpuPagesRuntime) =>
 export const renderMipBias = (rt: WebgpuPagesRuntime) =>
   upscaleMipBias(rt.gpu.targetSize[0], rt.gpu.displaySize[0], taaRuns(rt))
 
-/** A frame's sizes: the display's, the one its render targets are made at, and whether the display
- *  colour is a target apart, which the resolve reconstructs a frame drawn below the display into. */
+/** A frame's sizes: the display's, the one its render targets are made at and the scale they are made
+ *  at (`renderAllocation` of it), and whether the display colour is a target apart, which the resolve
+ *  reconstructs a frame drawn below the display into. */
 export interface FrameSize {
   width: number
   height: number
   renderWidth: number
   renderHeight: number
+  scale: number
   apart: boolean
 }
 
@@ -99,6 +101,7 @@ export function frameSizeOf(rt: WebgpuPagesRuntime, into: FrameSize, full = fals
   into.height = Math.max(1, h)
   into.renderWidth = renderAllocation(into.width, scale)
   into.renderHeight = renderAllocation(into.height, scale)
+  into.scale = scale
   into.apart = !!bounds
   return into
 }
@@ -115,14 +118,22 @@ export const sameFrameSize = (a: FrameSize, b: FrameSize) =>
 export const displayApart = (gpu: WebgpuPagesRuntime['gpu']) =>
   !!gpu.displayTexture && gpu.displayTexture !== gpu.colorTexture
 
-/** The size an image drawn at `scale` takes in the targets, written into `out`: what `drawFrameAt` sets as `gpu.targetSize`. */
+/**
+ * The size an image asked at `scale` takes in the targets, written into `out` — what `drawFrameAt` sets as `gpu.targetSize` —, and
+ * the scale it is drawn at: `scale` where the targets hold its extent (`renderExtent`), else the scale they were made at
+ * (`allocatedScale`), the image they drew before a larger size was asked, never their whole size, which no scale gives where an
+ * axis was rounded up (#1576). Where the display colour is not apart, the targets' whole size, at 1.
+ */
 export function renderedSize(rt: WebgpuPagesRuntime, scale: number, out: number[]) {
-  const { allocatedSize, displaySize } = rt.gpu,
-    apart = displayApart(rt.gpu)
-  for (let i = 0; i < 2; i++)
-    out[i] = apart
-      ? Math.min(allocatedSize[i], renderExtent(displaySize[i], scale))
-      : allocatedSize[i]!
+  const { allocatedSize, allocatedScale, displaySize } = rt.gpu
+  if (!displayApart(rt.gpu)) {
+    out[0] = allocatedSize[0]
+    out[1] = allocatedSize[1]
+    return 1
+  }
+  const drawn = Math.min(scale, allocatedScale)
+  for (let i = 0; i < 2; i++) out[i] = renderExtent(displaySize[i]!, drawn)
+  return drawn
 }
 
 const drawnSize = [0, 0]
@@ -134,25 +145,17 @@ const drawnSize = [0, 0]
  * targets' whole size. The Hi-Z pyramid is built over it (`GpuHiz.extent`); the last image's still
  * stands for the cut's next main pass, read in that image's pixels through the levels it was built
  * with (`../../render/cutPyramid.ts`). `views.active.scale.drawn`
- * reads back the size drawn: `scale` where the targets hold its extent (`renderExtent`), else the
- * share of the display they hold — an image of another size than the controller's, which it does
- * not measure; `steered`, an image the controller measures (`ScaleControl.drew`).
+ * reads back the scale drawn (`renderedSize`): `scale` where the targets hold its extent, else the
+ * scale they were made at — an image of another size than the controller's, which it does not
+ * measure; `steered`, an image the controller measures (`ScaleControl.drew`).
  */
 export function drawFrameAt(rt: WebgpuPagesRuntime, scale: number, steered = false) {
-  const { gpu } = rt,
-    { displaySize, targetSize } = gpu,
-    apart = displayApart(gpu)
-  renderedSize(rt, scale, drawnSize)
-  const [width, height] = drawnSize as [number, number]
-  targetSize[0] = width
-  targetSize[1] = height
-  rt.vis.gpuHiz?.extent(width, height)
-  const drawn = !apart
-    ? 1
-    : width === renderExtent(displaySize[0], scale)
-      ? scale
-      : width / displaySize[0]
-  rt.views.active.scale.drew(drawn, apart && steered && drawn === scale)
+  const { targetSize } = rt.gpu,
+    drawn = renderedSize(rt, scale, drawnSize)
+  targetSize[0] = drawnSize[0]!
+  targetSize[1] = drawnSize[1]!
+  rt.vis.gpuHiz?.extent(targetSize[0], targetSize[1])
+  rt.views.active.scale.drew(drawn, displayApart(rt.gpu) && steered && drawn === scale)
 }
 
 /** The scale and steering the drawn view's next image takes (`drawFrameAt`): `bypass` where its temporal pass does not run (no pass, or

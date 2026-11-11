@@ -116,6 +116,9 @@ export function requestFrameTargets(rt: WebgpuPagesRuntime, device: GPUDevice, h
   const fit = targetsFit(rt, size),
     hiz = rt.vis.gpuHiz,
     aside = asideTargets(rt)
+  // Targets of this size's allocation hold its scale's extent, whichever scale made them: an image is
+  // drawn at it from now (`renderedSize`).
+  if (fit) gpu.allocatedScale = size.scale
   // Targets made aside are swapped in at a frame's entry (`swapAsideTargets`); they go once those
   // in place fit or the display moved. Refused, those in place stay drawn into while they are a
   // previous state (`keepsPrevious`), the size refused asked again, aside, after its wait; else the
@@ -365,6 +368,7 @@ const sizesOf = ({
   height,
   renderWidth,
   renderHeight,
+  scale,
   apart,
   requestedBytes,
 }: AskedTargets): AskedTargets => ({
@@ -372,6 +376,7 @@ const sizesOf = ({
   height,
   renderWidth,
   renderHeight,
+  scale,
   apart,
   requestedBytes,
 })
