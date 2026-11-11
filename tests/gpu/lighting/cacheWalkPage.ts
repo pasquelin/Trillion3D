@@ -52,6 +52,11 @@ const decisionOf = (m: SurfaceCacheFrameMetrics | null | undefined) =>
     m.desiredTexels,
   ])
 
+/** What the geometry held in an image, which the device's answers land: its pages resident and loaded so far, and the
+ *  triangles its cut selected. */
+const streamOf = (last: ReturnType<typeof lastFrameOf>) =>
+  JSON.stringify([last?.residentPages, last?.pageLoads, last?.selectedTriangles])
+
 /** The eye at frame `frame`: from (-30, 2.5, 3) to (30, 2.5, 3) over `CROSS` frames. */
 function eyeAt(frame: number): [number, number, number] {
   const x = -30 + (60 * Math.min(frame, CROSS)) / CROSS
@@ -127,13 +132,17 @@ async function script(full: boolean) {
     world.diagnostic.mode = 'beauty'
     const settled = !!(await settleBy(device, () => (world.render(), lastFrameOf(world)), 8))
     const decided: string[] = []
+    const streamed: string[] = []
     const images: Image[] = []
     const atlases: string[] = []
-    /** A frame drawn and what the cache decided in it, under limits of its own where the cache walks everything. */
+    /** A frame drawn and what the cache decided in it, under limits of its own where the cache walks everything; beside
+     *  it, what the geometry's streaming and cut held (`streamOf`). */
     const frameOf = async (frame: number) => {
       if (full) world.surfaceCache = { surfaceCacheCardCaptureMargin: marginOf(frame) }
       await draw(world, device)
-      decided.push(decisionOf(lastFrameOf(world)?.surfaceCache) ?? 'none')
+      const last = lastFrameOf(world)
+      decided.push(decisionOf(last?.surfaceCache) ?? 'none')
+      streamed.push(streamOf(last))
     }
     for (let frame = 0; frame < END; frame++) {
       if (frame === MOVE) boxes[40].position.x += 1.5
@@ -151,7 +160,7 @@ async function script(full: boolean) {
       const { body } = await imageOf(world)
       atlases.push(createHash('sha256').update(body).digest('hex'))
     }
-    return { decided, images, atlases, settled }
+    return { decided, streamed, images, atlases, settled }
   } finally {
     close()
   }
@@ -160,12 +169,21 @@ async function script(full: boolean) {
 type Run = Awaited<ReturnType<typeof script>>
 
 /** Where `b` parts from `a`: the first frame whose decisions differ and the first view of the atlas that differs (-1
- *  for none), and at each checked frame how far its image lies from `a`'s (`apartOfImages`). */
-const apart = (a: Run, b: Run) => ({
-  decided: a.decided.findIndex((line, at) => line !== b.decided[at]),
-  atlas: a.atlases.findIndex((digest, at) => digest !== b.atlases[at]),
-  images: a.images.map((image, at) => apartOfImages(b.images[at], image)),
-})
+ *  for none), and at each checked frame how far its image lies from `a`'s (`apartOfImages`); what parts at the first
+ *  such frame, how many frames part, and the first frame whose streaming parts (`streamOf`) with what parts there. */
+function apart(a: Run, b: Run) {
+  const decided = a.decided.findIndex((line, at) => line !== b.decided[at])
+  const streamed = a.streamed.findIndex((line, at) => line !== b.streamed[at])
+  return {
+    decided,
+    parted: a.decided.filter((line, at) => line !== b.decided[at]).length,
+    decisions: decided < 0 ? null : [a.decided[decided], b.decided[decided]],
+    streamed,
+    streams: streamed < 0 ? null : [a.streamed[streamed], b.streamed[streamed]],
+    atlas: a.atlases.findIndex((digest, at) => digest !== b.atlases[at]),
+    images: a.images.map((image, at) => apartOfImages(b.images[at], image)),
+  }
+}
 
 /** The script as the cache runs, again (the witness that it decides one history and draws one atlas), and walking
  *  everything at each image: how far the second and the third lie from the first, the frames' decisions and the
