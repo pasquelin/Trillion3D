@@ -3,6 +3,7 @@ import type { Material } from '../../../../../sdk-core/src/world/material/materi
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import type { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import type { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
+import type { skinStreams } from '../../../../../sdk-core/src/world/geometry/skin.ts'
 import type { GltfNode, GltfWriter } from './document.ts'
 
 /**
@@ -12,6 +13,8 @@ import type { GltfNode, GltfWriter } from './document.ts'
  *   the page placed under it is written as any child;
  * - `sprite`: a sprite, which glTF cannot draw; its node is written without it;
  * - `empty-geometry`: a mesh whose geometry has no position or no triangle to draw;
+ * - `missing-vertices`: a geometry whose index names a vertex it does not hold: the points,
+ *   segments or triangles naming one are left out, as the engine draws it, the others written;
  * - `morph-targets`: a geometry's morphed list not written whole (`field` names it): one the
  *   engine does not morph (a UV set, the colours, the tangents, a skin, a list of the page's own:
  *   it draws the positions' targets and their normals alone), one whose rest list is not written,
@@ -44,6 +47,7 @@ export type GltfSkipReason =
   | 'loaded-model'
   | 'sprite'
   | 'empty-geometry'
+  | 'missing-vertices'
   | 'morph-targets'
   | 'skin-outside'
   | 'light-kind'
@@ -86,6 +90,13 @@ export interface Wearer {
   readonly tangents: boolean
 }
 
+/** A geometry's skin as the meshes its bones bend write it: the skin its lists make (`pairedSkin`)
+ *  and, once written (`skinAccessors`), its sets, `JOINTS_n` and `WEIGHTS_n`. */
+export type HeldSkin = {
+  readonly skin: ReturnType<typeof skinStreams>
+  sets?: Record<string, number>
+}
+
 /** What one export holds while it walks: the writer, what each item became, what it skipped. */
 export interface ExportContext {
   readonly writer: GltfWriter
@@ -110,8 +121,9 @@ export interface ExportContext {
   readonly attributes: Map<Geometry, Record<string, number>>
   /** Each geometry's written UV sets (`Wearer.sets`). */
   readonly uvSets: Map<Geometry, readonly number[]>
-  /** Each geometry's skin sets, `JOINTS_n` and `WEIGHTS_n`, written once a bent mesh wears it. */
-  readonly skinSets: Map<Geometry, Record<string, number>>
+  /** Each geometry's skin (`HeldSkin`), its lists paired once however many bent meshes wear it,
+   *  `null` where they do not pair. */
+  readonly geometrySkins: Map<Geometry, HeldSkin | null>
   /** Each geometry's morph targets, written once however many wear it. */
   readonly morphs: Map<Geometry, GltfMorphs>
   readonly ranks: Map<object, number>
@@ -140,7 +152,7 @@ export const exportContext = (
     meshes: new Map(),
     attributes: new Map(),
     uvSets: new Map(),
-    skinSets: new Map(),
+    geometrySkins: new Map(),
     morphs: new Map(),
     ranks: new Map(),
     told: new Set(),

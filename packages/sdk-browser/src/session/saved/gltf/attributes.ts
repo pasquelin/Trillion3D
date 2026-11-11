@@ -17,7 +17,7 @@ import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { normalizeVector3 } from '../../../../../math/src/vector/vector.ts'
 import { SEMANTIC_NAMES } from '../../../scene/host/prepared/geometry.ts'
 import { ARRAY_BUFFER } from './document.ts'
-import type { ExportContext } from './context.ts'
+import type { ExportContext, HeldSkin } from './context.ts'
 
 /** A skin list, joints or weights, which the skin sets write. */
 const SKIN = /^skin(?:Index|Weight)\d*$/
@@ -58,19 +58,25 @@ function written(attribute: VertexAttribute, semantic: string, width: number) {
   return values
 }
 
-/** The joints and weights of `geometry`'s skin, four influences a set, written once: what a mesh
- *  its bones bend reads. None when its lists do not pair. */
-export function skinAccessors(context: ExportContext, geometry: Geometry) {
-  const known = context.skinSets.get(geometry)
-  if (known) return known
-  const out: Record<string, number> = {}
-  context.skinSets.set(geometry, out)
-  let skin: ReturnType<typeof skinStreams>
+/** `geometry`'s skin as `context.geometrySkins` holds it: the skin its lists make (`skinStreams`)
+ *  where they pair and hold an influence; `null` otherwise: its bones bend nothing. */
+export function pairedSkin(geometry: Geometry): HeldSkin | null {
   try {
-    skin = skinStreams(geometry)
+    const skin = skinStreams(geometry)
+    return skin.width > 0 ? { skin } : null
   } catch {
-    return out
+    return null
   }
+}
+
+/** The joints and weights of `skin`, `geometry`'s (`pairedSkin`), four influences a set: what a
+ *  mesh its bones bend reads. */
+export function skinAccessors(
+  context: ExportContext,
+  geometry: Geometry,
+  skin: ReturnType<typeof skinStreams>,
+) {
+  const out: Record<string, number> = {}
   const count = geometry.attributes.position.count
   for (let set = 0; set < ceilDiv(skin.width, 4); set++) {
     const joints = new Uint16Array(count * 4),
