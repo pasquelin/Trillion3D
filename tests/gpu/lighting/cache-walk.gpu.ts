@@ -3,10 +3,11 @@
 // levels to turn, placements and cards waiting for room, a box moved, the sun changed, then a still eye — drawn as
 // the cache runs, holding its answers while the eyes travel within them, and walking everything at each image
 // (`cacheWalkPage.ts`). A second run as the cache runs is the witness: it decides one history and leaves one atlas,
-// to the pixel, which the full walk must decide and leave too; the scene's images are not one history run to run while
-// the eye moves — the screen's light is traced from the image before —, so where the witness's lies within the
-// house's bounds of that noise (`assertApart`), the full walk's must too, the still frames among them. The order and the
-// identity of each decision are the unit oracle's (`cacheWalk.test.ts`): code both walks share is proved there.
+// to the pixel, which the full walk must decide and leave too. The scene's images are no one history run to run while
+// the eye moves — the screen's light is traced from the image before, and the witness's own lie past the house's
+// bounds there —: they are held to those bounds (`assertApart`) where the eye stands still, the witness's and the full
+// walk's alike. The order and the identity of each decision are the unit oracle's (`cacheWalk.test.ts`): code both
+// walks share is proved there.
 //
 //   node bench/dawn/proofs.ts tests/gpu/lighting/cache-walk.gpu.ts
 import test from 'node:test'
@@ -19,16 +20,6 @@ import {
 } from '../../kit/device/enginePageProof.ts'
 import { assertApart, type Apart } from '../world/appendCases.ts'
 import type { run } from './cacheWalkPage.ts'
-
-/** Whether `apart` lies within the house's bounds of the noise (`assertApart`). */
-function within(apart: Apart) {
-  try {
-    assertApart(apart)
-    return true
-  } catch {
-    return false
-  }
-}
 
 test('the held answers of the surface cache draw what the walk of every card draws, at every frame', async () => {
   const result = (await runPageProof(
@@ -59,14 +50,10 @@ test('the held answers of the surface cache draw what the walk of every card dra
   assert.deepEqual(settled, [true, true, true], 'each run settles before the script')
   assert.equal(again.atlas, -1, 'the witness leaves the atlas of the held answers, to the pixel')
   assert.equal(full.atlas, -1, 'the full walk leaves it too')
-  let compared = 0
-  for (let at = 0; at < checked; at++) {
-    if (at >= still) assertApart(again.images[at])
-    if (!within(again.images[at])) continue
-    compared++
+  for (let at = still; at < checked; at++) {
+    assertApart(again.images[at])
     assertApart(full.images[at])
   }
-  assert.ok(compared >= checked - still, `${compared} images within the witness's spread`)
   assert.equal(again.decided, -1, 'the script decides one history: two runs of it decide the same')
   assert.equal(
     full.decided,
