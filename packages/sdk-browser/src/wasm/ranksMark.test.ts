@@ -141,3 +141,22 @@ test('a block at address 0, past the memory, over a written one or under a table
     list.freed()
   }
 })
+
+test('a list one byte off whose misread word is a page, or `passes` whose end passes 2^32, traps before any mark', () => {
+  const c = catalogue()
+  // Two zero words: read one byte off, the first still names page 0, whose rank would be marked.
+  const zeros = listOf([0, 0]),
+    // Page 4's rank, 4, has no bundle: its stamp is `passes`' fifth word, 16 bytes in.
+    four = listOf([4])
+  try {
+    const traps = (offsets: number[], moved: { [at: number]: number } = {}) =>
+      assert.throws(() => mark(c, 1, offsets, [0, 0, 1], moved), WebAssembly.RuntimeError)
+    traps([0, 0, at(zeros) + 1])
+    // `passes` 16 bytes below 2^32: its end counted in 32 bits wraps to 8, inside the memory, and
+    // rank 4's stamp to address 0 — no access past the memory would trap.
+    traps([0, 0, at(four)], { [ARG.passes]: 0xfffffff0 })
+    assert.deepEqual(mark(c, 2, [0, 0, at(zeros)], [0, 0, 1]), [0], 'the module still marks')
+  } finally {
+    for (const arena of [c, zeros, four]) arena.freed()
+  }
+})
