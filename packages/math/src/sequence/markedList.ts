@@ -4,7 +4,8 @@ import { resized } from './resized.ts'
  * Indices listed each once in the order they came, a byte marking each up to the largest listed:
  * the changed list (`../../../sdk-browser/src/geometry/residency/ranges.ts`), the row claims
  * (`../../../sdk-browser/src/geometry/rows/claims.ts`), the distance fields' records to write
- * (`../../../sdk-browser/src/lighting/distanceField/objectTable.ts`). Data fields kept up to date,
+ * (`../../../sdk-browser/src/lighting/distanceField/objectTable.ts`), the request ranks an image
+ * keeps (`../../../sdk-browser/src/geometry/streaming/hostRanks.ts`). Data fields kept up to date,
  * never an accessor: one would make the object a dictionary, each call a lookup by name.
  */
 export function createMarkedList() {
