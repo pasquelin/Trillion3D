@@ -62,7 +62,7 @@ export function growCatalogue(rt: WebgpuPagesRuntime, brought: Brought) {
   for (const page of allPages)
     if (page.requestIndex === urls.length) urls.push(pageRequestUrl(page))
   setup.requestStamps.grow(urls.length)
-  setup.hostRanks.grow(urls.length)
+  setup.hostRanks.grow(urls.length, allPages)
   // The residency keys, and the table of the cover over them.
   const { tracking } = setup
   tracking.append(allPages)
