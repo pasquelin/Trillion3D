@@ -5,6 +5,7 @@ import {
   type ExposureValues,
 } from '../../../../sdk-core/src/contracts/exposureOptions.ts'
 import { readingDiffers } from '../../../../sdk-core/src/contracts/settingRules.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import type { SceneChain } from '../filters/sceneChain.ts'
 import { METER_PARAMS, SCALES_AT, SHOWN_AT } from './meterLayout.ts'
 import { writeMeterParams, type MeterUniform } from './meterParams.ts'
@@ -127,9 +128,9 @@ export function writeHeld(
   preExposure: number,
   run: MeterRun,
 ) {
-  next.set([held.exposure, held.exposure, held.mean, held.compensation])
-  next.set([held.exposure / preExposure, 1, held.grey, 0], SHOWN_AT / 4)
-  next.set([held.scales[0], held.scales[1], 0, 0], SCALES_AT / 4)
+  putVec4(next, 0, held.exposure, held.exposure, held.mean, held.compensation)
+  putVec4(next, SHOWN_AT / 4, held.exposure / preExposure, 1, held.grey)
+  putVec4(next, SCALES_AT / 4, held.scales[0], held.scales[1])
   let first = HELD_WORDS,
     last = -1
   for (let k = 0; k < HELD_WORDS; k++)
