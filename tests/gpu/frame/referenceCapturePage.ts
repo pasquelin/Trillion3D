@@ -7,7 +7,7 @@ import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { apart, box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
 import { exposure, mirror } from './referenceLight.ts'
-import { count, direct, edge } from './referenceTruth.ts'
+import { count, direct, edge, plainMean } from './referenceTruth.ts'
 import { card, covered, flat, held, openWorld, pixelOf, wall } from './referenceWorld.ts'
 import type { ProofWorld } from './referenceWorld.ts'
 
@@ -251,6 +251,7 @@ export async function run() {
     samples: await reading(samples),
     flatWall: await reading(flatWall),
     direct: await reading(direct),
+    plainMean: await reading(plainMean),
     edge: await reading(edge),
     count: await reading(count),
     edges: await reading(edges),
