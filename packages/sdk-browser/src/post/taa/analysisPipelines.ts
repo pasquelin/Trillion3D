@@ -273,11 +273,16 @@ const rejectionConstants = (resurrects: boolean, step: AnalysisStep) =>
     ? { ...(resurrects && { RESURRECTION: 1 }), ...(step === 1 && { STEP: 1 }) }
     : undefined
 
+/** The variant that does what each does with less (`variants`): the plain one for the 16-bit and the
+ *  wave ones, the 16-bit one for the wave in 16 bits. */
+const LESSER = [0, 0, 0, 1] as const
+
 /** The shading rejection on the render texels (`STEP` 1, `analysisStepOf`), made off the frame from
  *  the family's `modules`, by whether the history resurrects, one program a module: `of` the one the
- *  variant an execution runs reads (`variantOf`: a variant left out runs the one that does what it
- *  does with less), `ask` those of every module, asked where the analysis is made on the render
- *  texels, as the grid's are made with the pass. */
+ *  variant an execution runs reads (`variantOf`: a variant left out, or whose pipeline a driver
+ *  refused, runs the one that does what it does with less, as the grid's family does), `ask` those of
+ *  every module, asked where the analysis is made on the render texels, as the grid's are made with
+ *  the pass. */
 function fineStagesOf(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
@@ -293,8 +298,12 @@ function fineStagesOf(
       const constants = rejectionConstants(resurrects, 1)
       return preparedOn(device, layout, module, 'rejectShading', constants, module.label)
     })
+  const of = (resurrects: boolean, variant: number): PreparedStage => {
+    const stage = stageOf(resurrects, members[variant])
+    return variant && stage.refused ? of(resurrects, LESSER[variant]!) : stage
+  }
   return {
-    of: (resurrects: boolean, variant: number) => stageOf(resurrects, members[variant]),
+    of,
     ask(resurrects: boolean) {
       for (const module of new Set(members)) stageOf(resurrects, module).ask()
     },

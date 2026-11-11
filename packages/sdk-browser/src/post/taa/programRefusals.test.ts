@@ -15,11 +15,12 @@ import { analysisBytesPerPixel } from './analysisTargets.ts'
 import { createAnalysisLayouts } from './analysisLayouts.ts'
 import { GUARANTEED_STORAGE_TEXTURES, type StorageForm } from './storageForms.ts'
 import { grantSubgroups, resolveLabelsOf } from './programVariants.fixture.ts'
+import { commandArgs } from '../../../../../tests/kit/fakeDevice/fakeRenderPass.ts'
 
-// A program a driver refuses must not take the pass with it: the wave programs refused, the plain
-// ones run, and the pass is made all the same.
-test('a device that refuses the wave programs runs the plain ones', async () => {
-  const { device, computePasses } = fakeDevice({ features: ['subgroups'] })
+/** A device of subgroups whose driver refuses every pipeline of a wave program, made at once or off the thread. */
+function refusingWaves() {
+  const made = fakeDevice({ features: ['subgroups'] })
+  const { device } = made
   grantSubgroups(device)
   const refuse =
     (create: (d: GPUComputePipelineDescriptor) => unknown) => (d: GPUComputePipelineDescriptor) => {
@@ -29,19 +30,63 @@ test('a device that refuses the wave programs runs the plain ones', async () => 
   const raw = device as unknown as Record<string, (d: GPUComputePipelineDescriptor) => unknown>
   raw.createComputePipeline = refuse(raw.createComputePipeline.bind(device))
   raw.createComputePipelineAsync = async (d) => refuse(raw.createComputePipeline)(d)
-  const temporal = await createTemporalAntialiasing(device, createVelocity(device))
-  temporal.resize(taaShape(8, 4, 'high'), 8, 4, 2)
-  // An image asks the programs it skips; the next one runs them.
+  return made
+}
+
+/** Images encoded by `encode` until none asks a program it skips: the next one runs them. */
+async function untilAsked(device: GPUDevice, encode: () => void) {
   for (let asked = true; asked;) {
-    temporal.encode(device.createCommandEncoder(), taaInputs(), [8, 4], taaSlices())
+    encode()
     const settled = pipelinesSettled(device)
     asked = !!settled
     await settled
   }
+}
+
+// A program a driver refuses must not take the pass with it: the wave programs refused, the plain
+// ones run, and the pass is made all the same.
+test('a device that refuses the wave programs runs the plain ones', async () => {
+  const { device, computePasses } = refusingWaves()
+  const temporal = await createTemporalAntialiasing(device, createVelocity(device))
+  temporal.resize(taaShape(8, 4, 'high'), 8, 4, 2)
+  const encode = () =>
+    temporal.encode(device.createCommandEncoder(), taaInputs(), [8, 4], taaSlices())
+  await untilAsked(device, encode)
   computePasses.length = 0
-  temporal.encode(device.createCommandEncoder(), taaInputs(), [8, 4], taaSlices())
+  encode()
   const updates = resolveLabelsOf(computePasses)
   assert.deepEqual(updates, ['TAA_UPDATE false false plain'])
+  temporal.dispose()
+})
+
+// The same on the render texels (the step 1, `fine`): its wave pipeline refused, the shading
+// rejection runs the plain one, the pass's chain whole — it never stops waiting for the one refused.
+test('on the render texels too, a refused wave rejection runs the plain one', async () => {
+  const { device, computePasses } = refusingWaves()
+  const temporal = await createTemporalAntialiasing(device, createVelocity(device))
+  const shape = taaShape(8, 4, 'high'),
+    work = TAA_LEVEL_KNOBS.high.thinWork
+  temporal.resize(shape, 8, 4, 1)
+  const encode = () =>
+    temporal.encode(
+      device.createCommandEncoder(),
+      taaInputs(),
+      [8, 4],
+      taaSlices(shape),
+      false,
+      work,
+    )
+  await untilAsked(device, encode)
+  assert.ok(temporal.ready(taaInputs(), taaSlices(shape), work, false), 'the chain runs')
+  computePasses.length = 0
+  encode()
+  const rejections = computePasses.flatMap(({ commands }) =>
+    commandArgs(commands, 'setPipeline')
+      .map(([pipeline]) => pipeline as { constants?: { STEP?: number }; module: { label: string } })
+      .filter(({ module }) => module.label.startsWith('TAA_REJECT_SHADING'))
+      .map(({ module, constants }) => `${module.label} ${constants?.STEP}`),
+  )
+  assert.deepEqual(rejections, ['TAA_REJECT_SHADING 1'])
   temporal.dispose()
 })
 
