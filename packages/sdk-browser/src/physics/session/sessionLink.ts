@@ -52,7 +52,6 @@ export function createWorkerLink(
   worker: ReturnType<typeof startPhysicsWorker>,
   writer: CommandWriter,
   clock: ReturnType<typeof createStepClock>,
-  step: number,
 ) {
   const wake = () => {
     // Woken from rest, the simulation stands where the frames' clock does: nothing moved since.
@@ -82,7 +81,7 @@ export function createWorkerLink(
       s.revision++
     },
     /** The fraction of a step the frame's time stands at (`along`), as everything is drawn. */
-    at: () => along(clock.drawn, s.reached, step, s.live),
+    at: () => along(clock.drawn, s.reached, clock.fixedStep, s.live),
     /** The steps of the frame's time `steps` (none: the clock stands still), its clock now at
      *  `clock.steps`. */
     advance(steps: number) {

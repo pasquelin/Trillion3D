@@ -1,4 +1,5 @@
 import { HALF_PI } from '../../../../math/src/constants.ts'
+import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { box, cylinder } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
@@ -78,9 +79,9 @@ export function placeVehicle(
   return { body, wheels, machine, vehicle: driven }
 }
 
-/** A rig on flat stone 2 km wide, its top at 0. */
-export async function flatRig() {
-  const rig = await jointRig()
+/** A rig on flat stone 2 km wide, its top at 0, stepped in fixed steps of `step` seconds. */
+export async function flatRig(step = PHYSICS_STEP) {
+  const rig = await jointRig(undefined, step)
   const ground = new Mesh(box(2000, 1, 2000), new Material('meshStandard', { physics: 'stone' }))
   ground.position.set(0, -0.5, 0)
   ground.physics = 'static'

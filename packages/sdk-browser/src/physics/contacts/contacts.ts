@@ -3,35 +3,66 @@ import type { ContactEventName } from '../../../../sdk-core/src/physics/objectPh
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 
+/** The pairs each listening body touches, by the engine id of the other side: those its handlers
+ *  heard `enter` of and no `leave` yet, each told `leave` when its session ends (`leaveAll`). A
+ *  body none listens to is never listed. */
+export type Touching = Map<Bodied, Set<number>>
+
+/** Lists `self`'s pair with `other` as `name` opens or closes it. */
+function track(touching: Touching, self: Bodied, other: number, name: ContactEventName) {
+  const pairs = touching.get(self)
+  if (name === 'enter') {
+    if (pairs) pairs.add(other)
+    else touching.set(self, new Set([other]))
+  } else if (pairs?.delete(other) && !pairs.size) touching.delete(self)
+}
+
 /** Hands the event to `self`'s handlers, built only when it has one: the other side named by
- *  `objectOf` from its engine id `other`. */
+ *  `objectOf` from its engine id `other`; its pair listed open or closed (`touching`). */
 const emit = (
   self: Bodied | null,
   other: number,
-  objectOf: (id: number) => Object3D | null,
+  c: Pick<ContactParts, 'objectOf' | 'touching'>,
   name: ContactEventName,
   floats: Float32Array,
   at: number,
 ) => {
   if (!self?.physics.listens) return
+  if (name !== 'contact') track(c.touching, self, other, name)
   const point = { x: floats[at + 4], y: floats[at + 5], z: floats[at + 6] }
-  self.physics._emit(name, { other: objectOf(other), impulse: floats[at + 3], point })
+  self.physics._emit(name, { other: c.objectOf(other), impulse: floats[at + 3], point })
+}
+
+/** What a session's contacts are told through: `meshOf` names the mesh of an engine id, whose
+ *  handlers hear it; `objectOf` what the other side is told; `touching` the pairs open. */
+type ContactParts = {
+  meshOf: (id: number) => Bodied | null
+  objectOf: (id: number) => Object3D | null
+  touching: Touching
+}
+
+/** Every pair still open told `leave` — at rest, no impulse, as the module's own leave —, before
+ *  its session ends: a session opened again on new envelopes tells `enter` again of each pair it
+ *  finds, so the handlers hear each pair open and close in turn, never twice open. */
+export function leaveAll({ objectOf, touching }: Pick<ContactParts, 'objectOf' | 'touching'>) {
+  for (const [self, others] of touching)
+    for (const other of others)
+      self.physics._emit('leave', {
+        other: objectOf(other),
+        impulse: 0,
+        point: { x: 0, y: 0, z: 0 },
+      })
+  touching.clear()
 }
 
 /**
- * Hands a tick's `count` contact records, from word `first` of `words`, to both bodies' listeners:
- * `meshOf` names the mesh of an engine id, whose handlers hear it; `objectOf` what the other side
- * is told, as a scene query names it — the model of a cooked or a ragdoll's body, as Unreal's hit
+ * Hands a tick's `count` contact records, from word `first` of `words`, to both bodies' listeners
+ * (`ContactParts`): `objectOf` names what the other side is told, as a scene query names it — the model of a cooked or a ragdoll's body, as Unreal's hit
  * names the skeletal mesh component a physics asset's body is of, the camera the character carries
  * for its inner capsule —; either `null` once that body left.
  */
-export function emitContacts(
-  words: Uint32Array,
-  first: number,
-  count: number,
-  meshOf: (id: number) => Bodied | null,
-  objectOf: (id: number) => Object3D | null,
-) {
+export function emitContacts(words: Uint32Array, first: number, count: number, c: ContactParts) {
+  const { meshOf } = c
   const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
   for (let r = 0; r < count; r++) {
     const at = first + r * EVENT_WORDS
@@ -42,10 +73,10 @@ export function emitContacts(
     const name: ContactEventName = words[at] === EVENT.begin ? 'enter' : 'leave'
     // `contact` joins `enter` when the two touch for real: a sensor only reports presence.
     const solid = name === 'enter' && !a?.physics.sensor && !b?.physics.sensor
-    emit(a, ib, objectOf, name, floats, at)
-    emit(b, ia, objectOf, name, floats, at)
+    emit(a, ib, c, name, floats, at)
+    emit(b, ia, c, name, floats, at)
     if (!solid) continue
-    emit(a, ib, objectOf, 'contact', floats, at)
-    emit(b, ia, objectOf, 'contact', floats, at)
+    emit(a, ib, c, 'contact', floats, at)
+    emit(b, ia, c, 'contact', floats, at)
   }
 }

@@ -141,7 +141,11 @@ function handle(message: ToPhysics) {
   else if (message.type === 'ignore') jolt!.ignoreSet(message.set, message.ids)
   else if (message.type === 'water') water.set(message.water, message.at)
   else if (message.type === 'restitution') jolt!.restitution(message.threshold)
-  else {
+  else if (message.type === 'fixedStep') {
+    jolt!.restep(message.step)
+    water.restep(message.at, step, message.step)
+    step = message.step
+  } else {
     heard++
     if (message.type === 'commands') {
       queued.push(message.words)

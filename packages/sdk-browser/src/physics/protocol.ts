@@ -37,6 +37,11 @@ export type ToPhysics =
   /** The acceleration below which a contact does not bounce, m/s², from the next step on
    *  (`jolt_restitution`): the world's `restitutionThreshold` written live. */
   | { type: 'restitution'; threshold: number }
+  /** The fixed step, s, from the next step on (`jolt_fixed_step`): the world's `fixedStep` written
+   *  live, the steps of the advances sent before it taken at the last one. `at` is the page's
+   *  step the worker stands at when it reads this, the water's waves re-reckoned there so that
+   *  they run on unbroken. */
+  | { type: 'fixedStep'; step: number; at: number }
   /** Scene queries (`CAST_WORDS` each), answered against the last step by a `cast` reply. */
   | { type: 'cast'; id: number; query: Uint32Array }
   /** Ignore set `set` written (`jolt_ignore_set`): the engine ids, sorted, the queries after it

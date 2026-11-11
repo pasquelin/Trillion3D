@@ -22,17 +22,22 @@ import { createPhysicsVehicles } from '../vehicles/vehicles.ts'
 
 /** A scene, its bodies, joints and vehicles as a session keeps them, stepped on the committed
  *  module in place of the worker: commands, poses, broken joints, wheels drawn at each step. */
-export async function jointRig(gravity: [number, number, number] = [0, -9.81, 0]) {
+export async function jointRig(
+  gravity: [number, number, number] = [0, -9.81, 0],
+  step = PHYSICS_STEP,
+) {
   const scene = new Group()
   // Linked as a world's scene is, so a body taken out of it leaves the simulation.
   scene._link = physicsLink(null, { pose() {}, structure() {}, content() {} })
   const writer = new CommandWriter()
   const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 64 }
   const state = createPhysicsPoses(budget.bodies, scene).state
-  const bodies = createPhysicsBodies(writer, budget, {} as PhysicsHost, scene, state, PHYSICS_STEP)
+  const bodies = createPhysicsBodies(writer, budget, {} as PhysicsHost, scene, state, {
+    fixedStep: step,
+  })
   const joints = createPhysicsJoints(writer, bodies, () => {})
   const vehicles = createPhysicsVehicles(writer, bodies, () => {})
-  const jolt = await startModule(budget)
+  const jolt = await startModule(budget, null, step)
   const wanted = new Set<Joint>()
   const driven = new Set<Vehicle>()
   /** Each body's last pose, by slot: `px, py, pz, qx, qy, qz, qw`. */
@@ -54,7 +59,7 @@ export async function jointRig(gravity: [number, number, number] = [0, -9.81, 0]
     },
     /** The vehicles as the session keeps them: their wheels drawn at a frame's time (`apply`). */
     vehicles,
-    /** Reconciles the bodies and joints, then steps `steps` times at 60 Hz, the wheels drawn on
+    /** Reconciles the bodies and joints, then takes `steps` fixed steps, the wheels drawn on
      *  each step's state; `live`: the page then waits for the next tick, as a live worker's does,
      *  and the wheels stay on their way (`../step/twoSteps.ts`). */
     run(steps: number, live = false) {
@@ -91,6 +96,8 @@ export async function jointRig(gravity: [number, number, number] = [0, -9.81, 0]
     turn: (mesh: Mesh) => poses.get(mesh.physics!._index)!.slice(3, 7),
     /** The joints the gear linking, the path carry and the breaking have visited: cost, not time. */
     visits: jolt.visits,
+    /** The module itself, for a test that writes to it between the rig's steps. */
+    jolt,
     /** A body's turn about y after the last step, radians. */
     yaw(mesh: Mesh) {
       const pose = poses.get(mesh.physics!._index)!

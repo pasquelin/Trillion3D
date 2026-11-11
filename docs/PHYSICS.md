@@ -22,26 +22,34 @@ Physics off: nothing fetched. First enable loads module and worker; earlier bodi
 `createWorld(canvas, { physics: { gravity, budget, simulationRange, step, restitutionThreshold } })`;
 each is also a live `world.physics` property, `step` as `fixedStep`.
 
-| `world.physics.` | Type | Default | Refusal |
-| - | - | - | - |
-| `enabled` | boolean | `createWorld`'s `physics` | — |
-| `gravity` | live vector, or `'earth'`, `'moon'`, `'mars'`, `'none'` | `'earth'` | — |
-| `paused` | boolean | `false` | — |
-| `step(steps)` | stands it still, then the next frames take `steps` fixed steps (1 by default), a frame's catch-up at most each: Unreal's frame advance; a world at rest takes none | — | not a whole number from 1: `RangeError` |
-| `timeScale` | number: 0.25 slow motion, 0 still | 1 | negative/infinite: `RangeError` |
-| `simulationRange` | metres around camera where bodies simulate | `null`: follows `camera.far` | not `null` or finite > 0: `RangeError` |
-| `fixedStep` | seconds of one fixed step (the option `step`); a write that differs opens the session again (below) | 1/60 | not finite > 0: `RangeError` |
-| `restitutionThreshold` | m/s²: a landing slower than it × the step does not bounce; the next step reads it (`jolt_restitution`, Jolt's `mMinVelocityForRestitution`), no body made again | 10 | negative/infinite: `RangeError` |
-| `budget` | the envelopes, live (`world.budget.physics`, [Budgets](#budgets)); written whole, the keys given over the defaults | `DEFAULT_PHYSICS_BUDGET` | not an object: `TypeError`; key: see Budgets |
-| `water` | `{ level, waves, density, linearDrag, angularDrag, current }` or `null` | `null` | wave out of range: `RangeError` |
-| `stats`, `error` | read only | — | — |
+| `world.physics.`       | Type                                                                                                                                                               | Default                      | Refusal                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
+| `enabled`              | boolean                                                                                                                                                            | `createWorld`'s `physics`    | —                                                   |
+| `gravity`              | live vector, or `'earth'`, `'moon'`, `'mars'`, `'none'`                                                                                                            | `'earth'`                    | —                                                   |
+| `paused`               | boolean                                                                                                                                                            | `false`                      | —                                                   |
+| `step(steps)`          | stands it still, then the next frames take `steps` fixed steps (1 by default), a frame's catch-up at most each: Unreal's frame advance; a world at rest takes none | —                            | not a whole number from 1: `RangeError`             |
+| `timeScale`            | number: 0.25 slow motion, 0 still                                                                                                                                  | 1                            | negative/infinite: `RangeError`                     |
+| `simulationRange`      | metres around camera where bodies simulate                                                                                                                         | `null`: follows `camera.far` | not `null` or finite > 0: `RangeError`              |
+| `fixedStep`            | seconds of one fixed step (the option `step`); the next step takes it, in place (below)                                                                            | 1/60                         | not finite > 0: `RangeError`                        |
+| `restitutionThreshold` | m/s²: a landing slower than it × the step does not bounce; the next step reads it (`jolt_restitution`, Jolt's `mMinVelocityForRestitution`), no body made again    | 10                           | negative/infinite: `RangeError`                     |
+| `budget`               | the envelopes, live (`world.budget.physics`, [Budgets](#budgets)); written whole, the keys given over the current ones, one session opened                         | `DEFAULT_PHYSICS_BUDGET`     | not an object: `TypeError`; key, value: see Budgets |
+| `water`                | `{ level, waves, density, linearDrag, angularDrag, current }` or `null`                                                                                            | `null`                       | wave out of range: `RangeError`                     |
+| `stats`, `error`       | read only                                                                                                                                                          | —                            | —                                                   |
 
-**Options a session starts with, live.** As Unreal reads `UPhysicsSettings` again, a running
-world takes `fixedStep` and `budget` by opening its session again — the worker ended, a new one
-started on them, every body, joint, vehicle and the water kept, each body made again where its last
-step left it, moving as it moved; writes in a row open it once (`liveOptions.test.ts`) — and
-`restitutionThreshold` at the next step, in order, the session kept (`restitutionLive.test.ts`,
-`restitutionThreshold.test.ts`). Off, they wait for the next session.
+**Options a session starts with, live.** As Unreal's solver takes a new step and restitution
+threshold live (`FPhysicsSolverBase::SetAsyncDeltaTime`, `SetRestitutionThreshold`), never making
+its scene again, a running world takes `fixedStep` and `restitutionThreshold` at the next step, in
+order, the session kept (`jolt_fixed_step`, `jolt_restitution`): what was made with the step — the
+restitution speed, the soft bodies' bend floors and held pressure, the vehicles' anti-roll bars —
+is set again for it in place, every body, wheel, engine and gear moving on as it moved; the page's
+clock owes its next steps in it and the water's waves run on unbroken (`liveOptions.test.ts`,
+`restitutionLive.test.ts`, `fixedStepLive.test.ts`). `budget` sizes the module, which no running
+simulation can resize: a write that differs ends the session and opens a new one on it at once —
+queries asked meanwhile answered by it —, the world carried over: each body made again where its
+last step left it, moving as it moved, those taken out kept out, each soft body in its page's rest
+shape, every contact pair its handlers heard `enter` of told `leave` first (the new session tells
+`enter` again of each it finds), the steps asked of a paused world and the water's time handed on
+(`budgetReopen.test.ts`). Off, they wait for the next session.
 
 **By name.** `enabled`, `paused`, `timeScale`, `simulationRange`, `fixedStep`,
 `restitutionThreshold` and `budget` (whole; read back a copy) are read and written by name
@@ -56,7 +64,10 @@ water wakes every dynamic body. `world.physics.waterSurface`: `height(x, z)`, `p
 unlinks.
 
 ```js
-world.physics.water = { level: 0, waves: [{ direction: [1, 0.25], wavelength: 44, amplitude: 0.55, steepness: 0.3 }] }
+world.physics.water = {
+  level: 0,
+  waves: [{ direction: [1, 0.25], wavelength: 44, amplitude: 0.55, steepness: 0.3 }],
+}
 sea.waves = world.physics.waterSurface
 ```
 
@@ -65,12 +76,13 @@ sea.waves = world.physics.waterSurface
 `mesh.physics = 'static' | 'dynamic' | 'kinematic'` or options `{ type, mass, shape, gravityScale,
 sensor, ccd, decorative, friction, restitution, damping, collision, maxAngularVelocity,
 centerOfMassOffset, inertiaScale, startAwake }`.
+
 - **Shape** from geometry: box, sphere, capsule, cylinder = primitive (scaled); other mesh =
   triangles if static, convex hull if moving. Dynamic `{ type: 'triangles' }` refused. `{ type:
-  'compound', parts }`: primitives with `position`, `quaternion`, one positive scale on all axes.
+'compound', parts }`: primitives with `position`, `quaternion`, one positive scale on all axes.
   `{ type: 'cylinder', halfHeight, radius, radiusBottom }` tapers from `radius` to `radiusBottom`,
   as `geometry.cylinder(radiusTop, radiusBottom, height)`. `{ type: 'heightField', sampleCount,
-  quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static alone): `sampleCount²`
+quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static alone): `sampleCount²`
   heights (3 a side at least, finite, `FLOAT32_MAX` no ground) `quad` metres apart from the
   object's origin, row by row along x; each quad of one of `materials` (`{ friction?, restitution? }`,
   at most 254, a value left out the body's) by its rank in `quadMaterials`, 255
@@ -85,7 +97,7 @@ centerOfMassOffset, inertiaScale, startAwake }`.
 - **Place.** Dynamic body = direct scene child (`PHYSICS_NESTED`). `position.set` teleports dynamic,
   drives kinematic there, pushing what it meets.
 - **Mass, matter.** `mass` in kg, else material density × shape volume. Material `physics: 'wood' |
-  'metal' | 'rubber' | 'ice' | 'stone' | 'glass'`, own `density`, `friction`, `restitution`; body
+'metal' | 'rubber' | 'ice' | 'stone' | 'glass'`, own `density`, `friction`, `restitution`; body
   `friction`, `restitution` override. `damping: { linear, angular }` = share
   of speed lost per second (`dv/dt = −c·v`; 0.05 default, 0 keeps all; negative: `RangeError`),
   set at creation. `mesh.physics.ccd = true` set later: motion quality changes at the next step.
@@ -173,15 +185,15 @@ const anyCrate =
 `joint.fixed | point | hinge | slider | distance | cone(a, b, options)` joins two bodies, or body
 and world (`b` `null`); `world.physics.add(j)` / `remove(j)`.
 
-| Option | Meaning |
-| - | - |
-| `anchor`, `anchorB` | connection points (distance: `anchor` end on `a`, `anchorB` on `b`); world point read at creation |
-| `axis` | hinge pin, slider rail, cone middle |
-| `limits: { min, max }` | radians for hinge (−π to π), metres for slider/distance (default: its length), half angle `max` for cone |
-| `spring: { frequency, damping }` | softens stop of hinge, slider, distance |
-| `motor: { mode: 'velocity' \| 'position', target, maxForce }` | drives hinge/slider, position measured from creation; `j.motor` changes it any time |
-| `breakForce` | pull (N) past which joint breaks: `j.broken`, `j.on('break', fn)` |
-| `breakTorque` | torque (N·m) past which it breaks (not on point, distance, pulley, gear, rack) |
+| Option                                                        | Meaning                                                                                                  |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `anchor`, `anchorB`                                           | connection points (distance: `anchor` end on `a`, `anchorB` on `b`); world point read at creation        |
+| `axis`                                                        | hinge pin, slider rail, cone middle                                                                      |
+| `limits: { min, max }`                                        | radians for hinge (−π to π), metres for slider/distance (default: its length), half angle `max` for cone |
+| `spring: { frequency, damping }`                              | softens stop of hinge, slider, distance                                                                  |
+| `motor: { mode: 'velocity' \| 'position', target, maxForce }` | drives hinge/slider, position measured from creation; `j.motor` changes it any time                      |
+| `breakForce`                                                  | pull (N) past which joint breaks: `j.broken`, `j.on('break', fn)`                                        |
+| `breakTorque`                                                 | torque (N·m) past which it breaks (not on point, distance, pulley, gear, rack)                           |
 
 Tuning a kind lacks (motor on fixed joint): `RangeError`.
 
@@ -283,23 +295,23 @@ man.hit(chest, { x: 0, y: 0, z: -60 }) // steps to catch it; harder, it falls
 man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stagger: 0 } // plain
 ```
 
-| `ragdoll.` | Meaning | Default | Refusal |
-| - | - | - | - |
-| `mode` | `'animated'`: kinematic, follows the clip, pushes what it meets; `'active'`: muscles and hold drive it toward the clip, it reacts to hits; `'limp'`: plain ragdoll. `'animated'` set from another is back on the clip at once, bodies put there still, a paused world's too: the editor's simulation stop | `'animated'` | other: `RangeError` |
-| `strength` | every part's muscle at once (Unreal's strength multiplier) | 1 | outside 0–4: `RangeError` |
-| `hold` | in `'active'`, how firmly parts are held at the clip's place in the world (1 stands as animated; 0 muscles alone: it keeps its shape, not its balance) | 1 | outside 0–1 |
-| `parts[i].strength` / `.blend` | a part's muscle (1 holds its limb out against three times its weight) / how much of its body is drawn (0 the clip exactly; in `'active'` a part of blend 0 is kinematic and holds its children, which alone react) | 1 / 1 | outside 0–4 / 0–1 |
-| `parts[i].position`, `.quaternion` | where the part's body stands now (the clip's place when `'animated'`) | — | read only |
-| `part(i)`, `part(role, side?)`, `below(part)` | a part, the parts hanging from it | — | none: `RangeError` |
-| `hit(point, impulse)` | pushes the part nearest `point` (N·s, world); returns it; an `'animated'` part takes none | — | — |
-| `fall()` / `recover(seconds)` | `'limp'` (its fall's reflexes on unless set to 0; it stays down) / back to `'animated'`, the drawn pose blended into the clip's, eased, exactly the clip's at the end; where the model stands (move it to `parts[0].position` to get up where it lies) | — / 0.5 s | `seconds` outside 0–60 |
-| `reflexes` | `{ balance, brace, protectHead, writhe, getUp, stagger }`, live; set whole, the fields given replace theirs | 1, 1, 1, 0.5, 1, 1 | outside 0–1, a name none: `RangeError` |
-| `getUpClips` | `{ faceUp?, faceDown? }`: the clips `getUp` plays, from their first frame, lying as the body does; none: up in place | `null` | — |
-| `fallen`, `settled` | root dropped below half its standing height under its target (until back within a quarter, or `'animated'`); every part at rest (asleep, or rested after its fall) | — | — |
-| `on(event, fn)` | `'stumbled'` (a step to catch its balance, once a stagger), `'lostBalance'`, `'braced'` (a hand down in the fall), `'fallen'`, `'settled'`, `'gotUp'` | — | other: `RangeError` |
-| `demoted` | let go by the level of detail | — | — |
-| `setAsset(asset)` | the editor's live edit, one call an undoable edit: the whole asset swapped, bodies and joints made again where it stands; a part on a bone a part moved keeps its frame, strength and blend, one on another bone hangs from the part above it as the clip holds it | — | as `ragdoll.make`, the ragdoll left as it was |
-| `dispose()` | out of the physics, bones back to the clip | — | — |
+| `ragdoll.`                                    | Meaning                                                                                                                                                                                                                                                                                                   | Default            | Refusal                                       |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------------------------------------------- |
+| `mode`                                        | `'animated'`: kinematic, follows the clip, pushes what it meets; `'active'`: muscles and hold drive it toward the clip, it reacts to hits; `'limp'`: plain ragdoll. `'animated'` set from another is back on the clip at once, bodies put there still, a paused world's too: the editor's simulation stop | `'animated'`       | other: `RangeError`                           |
+| `strength`                                    | every part's muscle at once (Unreal's strength multiplier)                                                                                                                                                                                                                                                | 1                  | outside 0–4: `RangeError`                     |
+| `hold`                                        | in `'active'`, how firmly parts are held at the clip's place in the world (1 stands as animated; 0 muscles alone: it keeps its shape, not its balance)                                                                                                                                                    | 1                  | outside 0–1                                   |
+| `parts[i].strength` / `.blend`                | a part's muscle (1 holds its limb out against three times its weight) / how much of its body is drawn (0 the clip exactly; in `'active'` a part of blend 0 is kinematic and holds its children, which alone react)                                                                                        | 1 / 1              | outside 0–4 / 0–1                             |
+| `parts[i].position`, `.quaternion`            | where the part's body stands now (the clip's place when `'animated'`)                                                                                                                                                                                                                                     | —                  | read only                                     |
+| `part(i)`, `part(role, side?)`, `below(part)` | a part, the parts hanging from it                                                                                                                                                                                                                                                                         | —                  | none: `RangeError`                            |
+| `hit(point, impulse)`                         | pushes the part nearest `point` (N·s, world); returns it; an `'animated'` part takes none                                                                                                                                                                                                                 | —                  | —                                             |
+| `fall()` / `recover(seconds)`                 | `'limp'` (its fall's reflexes on unless set to 0; it stays down) / back to `'animated'`, the drawn pose blended into the clip's, eased, exactly the clip's at the end; where the model stands (move it to `parts[0].position` to get up where it lies)                                                    | — / 0.5 s          | `seconds` outside 0–60                        |
+| `reflexes`                                    | `{ balance, brace, protectHead, writhe, getUp, stagger }`, live; set whole, the fields given replace theirs                                                                                                                                                                                               | 1, 1, 1, 0.5, 1, 1 | outside 0–1, a name none: `RangeError`        |
+| `getUpClips`                                  | `{ faceUp?, faceDown? }`: the clips `getUp` plays, from their first frame, lying as the body does; none: up in place                                                                                                                                                                                      | `null`             | —                                             |
+| `fallen`, `settled`                           | root dropped below half its standing height under its target (until back within a quarter, or `'animated'`); every part at rest (asleep, or rested after its fall)                                                                                                                                        | —                  | —                                             |
+| `on(event, fn)`                               | `'stumbled'` (a step to catch its balance, once a stagger), `'lostBalance'`, `'braced'` (a hand down in the fall), `'fallen'`, `'settled'`, `'gotUp'`                                                                                                                                                     | —                  | other: `RangeError`                           |
+| `demoted`                                     | let go by the level of detail                                                                                                                                                                                                                                                                             | —                  | —                                             |
+| `setAsset(asset)`                             | the editor's live edit, one call an undoable edit: the whole asset swapped, bodies and joints made again where it stands; a part on a bone a part moved keeps its frame, strength and blend, one on another bone hangs from the part above it as the clip holds it                                        | —                  | as `ragdoll.make`, the ragdoll left as it was |
+| `dispose()`                                   | out of the physics, bones back to the clip                                                                                                                                                                                                                                                                | —                  | —                                             |
 
 - **Pose.** Bones are posed through their own nodes — a model's (`model.bone`), or the joints of a
   root's skinned meshes —, as a clip poses them, and told to the world once per frame: GPU skinning
@@ -317,24 +329,24 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
 - **Reflexes** (`ragdollReflexes.h`, each control law written there; Euphoria's behaviours, which
   Unreal lacks). The module's controller of the rig runs them each step, before the bodies move,
   deterministic and allocating nothing; all at 0, the pose follower runs alone, bit for bit and at
-  the cost it had. *Balance* (an `'active'` ragdoll on simulated legs): the linear inverted pendulum
+  the cost it had. _Balance_ (an `'active'` ragdoll on simulated legs): the linear inverted pendulum
   over the planted feet — the centre of pressure at the capture point plus its error to the
   animation's centre, held in the feet's polygon and the hips' reach —, the pose held about the
-  centre of mass, the legs on their ankles by two-bone IK; a *step* lands an ankle at the capture
+  centre of mass, the legs on their ankles by two-bone IK; a _step_ lands an ankle at the capture
   point, from a foot on the ground; past a step's reach, four steps, no foot down (a step on its
   way or not: no step in the air, no push from a ground it is off), a trunk tilted 60° or a pelvis
   dropped a third of a leg, the holds let go: `'lostBalance'`, a fall. Fallen with its balance off
-  or on legs the animation moves, its fall begins all the same, and its reflexes after. *Brace*: the chest's ballistic path is
+  or on legs the animation moves, its fall begins all the same, and its reflexes after. _Brace_: the chest's ballistic path is
   cast through the scene; the hands reach the impact beside the shoulders, elbows giving as it
   comes; once one touches, each is pressed onto the ground where it stands, never reaching on for an
-  impact re-predicted ahead of the chest: down when the chest lands. *Protect head*: the head's
-  impact first, or a hit on it (a body striking it too): hands beside the head, chin down. *Writhe*:
+  impact re-predicted ahead of the chest: down when the chest lands. _Protect head_: the head's
+  impact first, or a hit on it (a body striking it too): hands beside the head, chin down. _Writhe_:
   lying, a fading swing about the pose it fell in, then relaxed; at rest it is `settled`, face up or
-  down. *Get up* (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at rest is turned and moved
+  down. _Get up_ (the page's, `ragdollGetUp.ts`): an `'active'` ragdoll at rest is turned and moved
   so that `getUpClips`' clip of its side, else its animation, lies where its body does, blended in
   as `recover` does — a bone the clip turns and the model's animation does not blends back to the
   animation's value, never to the pose the ragdoll drew it lying in, as Unreal's anim graph tops up
-  from the reference pose —; then `'active'` again, `'gotUp'`. *Stagger*: a hit makes the struck
+  from the reference pose —; then `'active'` again, `'gotUp'`. _Stagger_: a hit makes the struck
   part and those below it yield, the balance stepping to catch the push; a moving body or vehicle
   striking a part is one once its blow would move what it struck at 0.5 m/s, a quarter of a full
   yield (as Unreal's physical animation answers any impact; the static scene a
@@ -355,7 +367,7 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
   `hover(pick | null)` light one each (Unreal's selection blue, the hovered handle's yellow), the
   selection over the hover.
 - **Check.** `await ragdoll.check(asset, root?)`: every problem of an asset, `{ part, field,
-  message }` each (`part` -1 for the asset itself), the check going on past each, bound to `root`'s
+message }` each (`part` -1 for the asset itself), the check going on past each, bound to `root`'s
   skeleton: no part, a parent not a part before it, a bone name its skeleton binds none by, a
   bone none of its skeleton's or two parts on one, a role or side none of the contract's, a number
   past its bound (`RAGDOLL_SCHEMA`), a turn or axis not unit, a plane axis not normal to the twist
@@ -363,7 +375,7 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
   synchronous. `ragdoll.make` and `setAsset` refuse an asset by its first.
 - **Fit at run time.** `await ragdoll.refit(root, { source, ragdoll })`: the asset the compile fits
   with the job's `ragdoll` settings, its bones bound to `root`'s skeleton; `await
-  ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a rank, or the name
+ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a rank, or the name
   one bone bears) made a part (Unreal's Add Body), its `parent` ranked in `asset` (a model's own by
   default, none on another root). The compiler itself runs it in the page on the root's sources
   ([Ragdoll](compiler/ragdoll.md#fit-at-run-time)): the same rules, never a second fit; a root
@@ -391,7 +403,7 @@ man.reflexes = { balance: 0, brace: 0, protectHead: 0, writhe: 0, getUp: 0, stag
 - **Pressure.** Default `SOFT_FOOTPRINT` (a quarter of mean cross-section), or the most its skin
   holds if less. Pressure past what skin holds within a tenth of rest volume throws `RangeError`.
   Compiled model volume reckoned at `PHYSICS_STEP`. Module bound (`soft.cpp`, `heldPressure`: `p ≤ v
-  / (step · max(w · A / 3))`, `w` vertex inverse mass, `A` face area).
+/ (step · max(w · A / 3))`, `w` vertex inverse mass, `A` face area).
 - **Options.** `friction`, `restitution`, `gravityScale`, `damping: { linear }` per vertex; `shape`,
   `sensor`, `ccd`, `decorative`, angular damping throw `RangeError`. No velocity, impulse, joint.
 - **Damping.** None declared: `SOFT_DAMPING`, 0.603/s (`−ln(0.99)·60`); falls at most at
@@ -428,27 +440,30 @@ as Unreal moves every simulated body's component (`unseenBodies.test.ts`).
 
 `world.budget.physics` (`world.physics.budget`, the same object), live: a key written that differs
 opens the session again, sized by it ([World](#world)); a key that is no budget: `TypeError`
-(sealed), `PHYSICS_BUDGET` from `createWorld`; a value that is no number: `TypeError`. Defaults
+(sealed, or written whole), `PHYSICS_BUDGET` from `createWorld`; a value that is no number:
+`TypeError`, one past its bounds (`PHYSICS_BUDGET_RULES`): `RangeError` — each refused at the write,
+by member, whole, by name or at `createWorld`, before any session reads it. Defaults
 `DEFAULT_PHYSICS_BUDGET`.
 
-| Key | Default | Bounds |
-| - | - | - |
-| `bodies` | 16384 | bodies |
-| `decorative` | 1024 | decorative bodies |
-| `ragdolls` | 8 | ragdolls simulated at once, nearest the eye; the others let go ([Ragdolls](#ragdolls)) |
-| `memoryBytes` | 128 MiB | module memory; half holds static collision; static mesh past it refused naming `memoryBytes` |
-| `bodyPairs` | 65536 | body pairs per step |
-| `contactConstraints` | 32768 | contacts per step |
-| `contactEvents` | 4096 | contact events per step |
-| `threads` | 8 | module thread pool incl. worker, on cross-origin isolated page (1 elsewhere), ≤ logical cores minus page's own |
-| `softVertices` | 16384 (four 64 × 64 cloths) | all soft bodies' vertices at once |
+| Key                  | Default                     | Bounds                                                                                                         | Takes                                       |
+| -------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `bodies`             | 16384                       | bodies                                                                                                         | whole, 1 to 16777215 (an engine id's slots) |
+| `decorative`         | 1024                        | decorative bodies                                                                                              | whole, from 0                               |
+| `ragdolls`           | 8                           | ragdolls simulated at once, nearest the eye; the others let go ([Ragdolls](#ragdolls))                         | whole, from 0                               |
+| `memoryBytes`        | 128 MiB                     | module memory; half holds static collision; static mesh past it refused naming `memoryBytes`                   | whole bytes, 0 to 4 GiB                     |
+| `bodyPairs`          | 65536                       | body pairs per step                                                                                            | whole, from 1                               |
+| `contactConstraints` | 32768                       | contacts per step                                                                                              | whole, from 1                               |
+| `contactEvents`      | 4096                        | contact events per step                                                                                        | whole, from 1                               |
+| `threads`            | 8                           | module thread pool incl. worker, on cross-origin isolated page (1 elsewhere), ≤ logical cores minus page's own | whole, from 1                               |
+| `softVertices`       | 16384 (four 64 × 64 cloths) | all soft bodies' vertices at once                                                                              | whole, from 0                               |
 
-| Case | Refusal |
-| - | - |
-| key not a budget | `PHYSICS_BUDGET` from `createWorld`; `TypeError` when added to `world.budget.physics` |
-| request past one, or step finding more pairs/contacts than budgeted | `PHYSICS_BUDGET` on `world.physics.error` |
-| soft body past `softVertices` | `PHYSICS_BUDGET` naming `softVertices` |
-| `enter` past events budget | `stats.droppedEvents`; its `leave` never sent |
+| Case                                                                | Refusal                                                                                                |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| key not a budget                                                    | `PHYSICS_BUDGET` from `createWorld`; `TypeError` when added to `world.budget.physics` or written whole |
+| value past its bounds                                               | `RangeError` at the write, nothing opened                                                              |
+| request past one, or step finding more pairs/contacts than budgeted | `PHYSICS_BUDGET` on `world.physics.error`                                                              |
+| soft body past `softVertices`                                       | `PHYSICS_BUDGET` naming `softVertices`                                                                 |
+| `enter` past events budget                                          | `stats.droppedEvents`; its `leave` never sent                                                          |
 
 **Cost.** `stats.mainMs` = page's share; worker step = `stats.stepMs` (mean), `stats.stepMaxMs`.
 
