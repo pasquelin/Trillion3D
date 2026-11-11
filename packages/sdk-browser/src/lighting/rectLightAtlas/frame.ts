@@ -177,7 +177,7 @@ export function encodeRectLightAtlas(rt: Rt, device: GPUDevice, encoder: GPUComm
     frame.epoch = store.rectAtlasEpoch
     frame.imagesVersion = version
   }
-  for (const image of images?.takeRefreshed() ?? []) frame.manager.refresh(image)
+  if (images) for (const image of images.takeRefreshed()) frame.manager.refresh(image)
   const update = frame.manager.update(config)
   if (update) encodeUpdate(device, encoder, frame, update, config)
   if (synced || update) assignLanes(frame, store)

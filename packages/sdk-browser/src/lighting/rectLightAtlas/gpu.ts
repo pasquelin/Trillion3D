@@ -173,7 +173,7 @@ export const rectAtlasProgramsReady = (
     p.copy,
     p.filter,
     pictureProgram(device),
-    ...(debugClear && format === 'rgba16float' ? [clearProgram(device).pipeline] : []),
+    debugClear && format === 'rgba16float' ? clearProgram(device).pipeline : undefined,
   )
 }
 
