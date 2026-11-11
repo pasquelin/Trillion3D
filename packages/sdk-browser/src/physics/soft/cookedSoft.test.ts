@@ -1,3 +1,5 @@
+// The byte measure first: it sets the optimiser's flags before any step is compiled.
+import { grown, SAMPLES } from '../../frame/scale/scaleControlAlloc.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -136,6 +138,30 @@ test('a model moved frame after frame carries its cooked cloth along, never made
   assert.equal(tiles.modelOf(id), model, 'the same body')
   assert.equal(bodies.count.softVertices, 9)
   assert.equal(fetched.filter((f) => f === 'cloth.bin').length, 1, 'its settings fetched once')
+})
+
+test('a model moved every frame carries its cooked cloth making nothing', async () => {
+  const { model, writer, tiles } = await opened()
+  writer.take()
+  model.position.set(1, 0, 0)
+  model.updateMatrixWorld(true)
+  tiles.moved(model)
+  const words = writer.take()
+  assert.deepEqual([words[0], words[9]], [OP.teleport, OP.flags], 'carried, its flags written')
+  // Its writer's flush of the same words taken off: a copy in a buffer of their own a frame.
+  const index = words[1],
+    at = Float64Array.from(new Float32Array(words.buffer, 8, 3)),
+    turn = Float64Array.from(new Float32Array(words.buffer, 20, 4))
+  const flush = grown(() => {
+    writer.teleport(index, at, turn)
+    writer.flags(index, 0)
+    writer.take()
+  })
+  const moved = grown(() => {
+    tiles.moved(model)
+    writer.take()
+  })
+  assert.ok(moved - flush < SAMPLES, `a move: ${moved - flush} bytes over ${SAMPLES} moves`)
 })
 
 test('a model rescaled has its cooked cloth released and refused by name, once; made again once back at its scale', async () => {
