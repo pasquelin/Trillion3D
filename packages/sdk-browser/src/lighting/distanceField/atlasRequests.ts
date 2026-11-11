@@ -41,9 +41,12 @@ function processRemoves(state: AtlasState, records: AssetMip[]) {
   state.removed.clear()
 }
 
-/** Whether a read of `asset` is in flight. */
-const outstanding = (state: AtlasState, asset: number) =>
-  state.requests.some((request) => request.asset === asset)
+/** The assets a read is in flight for. */
+function inFlightAssets(requests: readonly ReadRequest[]) {
+  const assets = new Set<number>()
+  for (const { asset } of requests) assets.add(asset)
+  return assets
+}
 
 /**
  * The GPU's answer — the count, then an asset and the mips it wants for each — read: a mesh that
@@ -63,6 +66,8 @@ function processAnswer(
     state.blocks.used * budget.blockBricks +
     state.requests.reduce((sum, r) => sum + mipOf(r.field, r.reversed).brickCount, 0)
   const count = Math.min(answer[0], MAX_STREAMING_REQUESTS)
+  // Gathered at the first asset that asks for a mip: the requests stand while the answer is read.
+  let inFlight: Set<number> | undefined
   for (const first of [true, false]) {
     for (let k = 0; k < count; k++) {
       const id = answer[1 + 2 * k]
@@ -78,7 +83,7 @@ function processAnswer(
         const pass =
           (first && reversed < DISTANCE_FIELD_MIPS - 1) ||
           (!first && reversed === DISTANCE_FIELD_MIPS - 1)
-        if (bricks <= room && pass && !outstanding(state, id)) {
+        if (bricks <= room && pass && !(inFlight ??= inFlightAssets(state.requests)).has(id)) {
           fresh.push({ asset: id, reversed, field: asset.field })
           bricks += mipOf(asset.field, reversed).brickCount
         }
