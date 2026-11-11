@@ -206,7 +206,7 @@ test('the physics world’s published bounds are the ones its options and its ru
     })
   assert.deepEqual(
     bounded('PhysicsFields').map(([field]) => field),
-    ['timeScale', 'simulationRange'],
+    ['timeScale', 'simulationRange', 'fixedStep', 'restitutionThreshold'],
   )
   assert.deepEqual(wrongProbes('PhysicsFields', running), [])
 })
