@@ -257,8 +257,9 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
 - Image feedback: one pixel per 16 × 16 square, every square pixel once in 256 images. Named tiles
   served by priority: pixels that named a tile times (its level + 1), coarser first. A tile served
   three or more levels coarser also asks the tile two levels finer. For a jitter round of feedbacks
-  heard after a tile served or left pending, those pixels name what is missing (a pass that heard no
-  feedback while one is on its way back is no quiet one); a barrier asks every pixel, and so does
+  heard after a tile served or left pending, those pixels name what is missing (a pass hears every
+  copy of the feedback that came back since the last, in order, and one that heard none while one is
+  on its way back is no quiet one); a barrier asks every pixel, and so does
   a still view (scene and view unchanged) on the two images after a pass that landed tiles with none
   left on their way, or after the pool grew (`hearsEveryPixel`): a pixel names one missing pick at a
   time, and its next one is named at once, not a round of the rows (512 images) later. A tile left

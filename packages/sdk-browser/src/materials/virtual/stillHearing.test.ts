@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTileCounters } from './counters.ts'
 import { hearsEveryPixel, verifyImages } from './convergeRules.ts'
-import { FEEDBACK_EVERY, createWebgpuTileFeedback } from './feedback.ts'
+import { FEEDBACK_EVERY, createHeardLists, createWebgpuTileFeedback } from './feedback.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 
 /** The model view's squares of `FEEDBACK_EVERY` pixels, a row of them, its pixels, and the picks each misses: what the pool lacks at first. */
@@ -122,4 +122,104 @@ test('an image of a still view that hears every pixel speaks so in every pass th
     true,
     'a barrier hears every pixel whatever the view',
   )
+})
+
+/** A seeded generator of numbers in [0, 1). */
+const seeded = (seed: number) => () => (seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32
+
+/** The list an image's copy carries: its count, then `PIXELS` tiles — pixel and pick, `(MISSING + 1) * pixel + pick` —, then their weights. */
+const copyOf = (named: readonly number[]) => {
+  const view = new Uint32Array(1 + 2 * PIXELS)
+  view[0] = named.length
+  view.set(named, 1)
+  view.fill(1, 1 + PIXELS, 1 + PIXELS + named.length)
+  return view
+}
+
+/** The pass of a model view: every list heard lands the tile it names if the pixel still misses that pick; how many landed. */
+function serveHeard(
+  heard: ReturnType<ReturnType<typeof createHeardLists>['take']>,
+  missing: Uint8Array,
+) {
+  let served = 0
+  for (const hits of heard)
+    for (let i = 0; i < hits.count; i++) {
+      const pixel = Math.floor(hits.index[i]! / (MISSING + 1)),
+        pick = hits.index[i]! % (MISSING + 1)
+      if (missing[pixel]! > 0 && MISSING - missing[pixel]! === pick) {
+        missing[pixel]!--
+        served++
+      }
+    }
+  return served
+}
+
+/**
+ * The model view of `settle` with the feedback's copies on their way: image `image`'s copy lands before the pass of image `image + lag()`, the
+ * GPU answering in order (never before an earlier copy), and each pass hears what landed since the last (`createHeardLists`), counting as quiet
+ * only if it heard a copy or none is on its way (`closePass`). Pixels miss `missing(pixel)` picks. Returns the image the view holds at and the
+ * picks still missing then.
+ */
+function settleLate(lag: () => number, missingOf: (pixel: number) => number, bound = 4096) {
+  const missing = new Uint8Array(PIXELS).map((_, pixel) => missingOf(pixel))
+  const counters = createTileCounters()
+  const lists = createHeardLists(PIXELS)
+  const onTheirWay = new Map<number, Uint32Array[]>()
+  let inFlight = 0,
+    last = 0
+  for (let image = 0; image < bound; image++) {
+    for (const copy of onTheirWay.get(image) ?? []) lists.land(copy)
+    inFlight -= onTheirWay.get(image)?.length ?? 0
+    onTheirWay.delete(image)
+    const heard = lists.take()
+    const served = serveHeard(heard, missing)
+    counters.quiet =
+      served || counters.pending ? 0 : counters.quiet + (heard.length || !inFlight ? 1 : 0)
+    if (!counters.pending && !counters.verifying(verifyImages(1)))
+      return { image, short: missing.reduce((sum, picks) => sum + picks, 0) }
+    const every = hearsEveryPixel(true, counters),
+      round = Math.floor(image / FEEDBACK_EVERY),
+      named: number[] = []
+    for (let p = 0; p < PIXELS; p++) {
+      if (!every && p % FEEDBACK_EVERY !== image % FEEDBACK_EVERY) continue
+      if ((Math.floor(p / FEEDBACK_EVERY / ROW) + (every ? image : round)) % 2 !== 0) continue
+      if (missing[p]! > 0) named.push((MISSING + 1) * p + MISSING - missing[p]!)
+    }
+    last = Math.max(last, image + lag())
+    onTheirWay.set(last, [...(onTheirWay.get(last) ?? []), copyOf(named)])
+    inFlight++
+  }
+  return { image: bound, short: -1 }
+}
+
+test('two copies of the feedback landing before one pass are both heard, in order, and the lists handed are read until the next take', () => {
+  const lists = createHeardLists(4)
+  lists.land(Uint32Array.of(2, 7, 8, 0, 0, 3, 5, 0, 0))
+  lists.land(Uint32Array.of(1, 9, 0, 0, 0, 4, 0, 0, 0))
+  const heard = lists.take()
+  assert.deepEqual(
+    heard.map((hits) => [...hits.index.subarray(0, hits.count)]),
+    [[7, 8], [9]],
+    'the earlier image heard too, before the later',
+  )
+  assert.deepEqual([...heard[0]!.weight.subarray(0, 2)], [3, 5], 'with its weights')
+  assert.equal(lists.take().length, 0, 'each copy heard once')
+})
+
+test('a still view whose feedback comes back one to three images late, the lag varying, holds with nothing short: every copy that landed is heard', () => {
+  for (const longest of [2, 3])
+    for (let seed = 1; seed <= 40; seed++) {
+      const lag = seeded(seed),
+        sparse = seeded(seed * 7)
+      // A pose nearly settled: a few pixels miss up to four picks, most none.
+      const held = settleLate(
+        () => 1 + Math.floor(lag() * longest),
+        () => (sparse() < 0.02 ? Math.floor(sparse() * (MISSING + 1)) : 0),
+      )
+      assert.equal(
+        held.short,
+        0,
+        `lag 1 to ${longest}, seed ${seed}: held at image ${held.image}, ${held.short} picks short`,
+      )
+    }
 })
