@@ -2,7 +2,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { disposeOit, oitBuffersAwaited, oitBuffersOf, type OitBuffers } from './oitResources.ts'
+import {
+  askOitBuffers,
+  disposeOit,
+  oitBuffersAwaited,
+  oitBuffersOf,
+  type OitBuffers,
+} from './oitResources.ts'
 import { PIXELS, SAMPLES, headsOf, session, settle, started } from './oitResources.fixture.ts'
 
 test('the first buffers are waited for by the frame while they are asked, and not once granted or refused', async () => {
@@ -105,6 +111,24 @@ test('samples lowered after a refusal are asked again once the refusal lifts', a
     let now: OitBuffers | undefined
     for (let frame = 0; frame < 6 && now?.samples !== SAMPLES; frame++) now = await s.image()
     assert.equal(now?.samples, SAMPLES)
+  } finally {
+    s.finish()
+  }
+})
+
+// #1576: the first buffers are asked once the scene holds a layer, ahead of the image that sorts: no frame waits for them meanwhile.
+test('the first buffers asked ahead hold no frame; an image that sorts before they land waits for them, and none once they did', async () => {
+  const s = session(Infinity)
+  try {
+    askOitBuffers(s.gpu.device, s.owner, PIXELS, SAMPLES, s.diagnose, false)
+    assert.equal(oitBuffersAwaited(s.owner), undefined, 'asked ahead: no frame waits')
+    askOitBuffers(s.gpu.device, s.owner, PIXELS, SAMPLES, s.diagnose, true)
+    const pending = oitBuffersAwaited(s.owner)
+    assert.ok(pending, 'the image sorts: it waits for the buffers in flight, never drawn unsorted')
+    await pending
+    askOitBuffers(s.gpu.device, s.owner, PIXELS, SAMPLES, s.diagnose, true)
+    assert.equal(oitBuffersAwaited(s.owner), undefined, 'granted: none waits')
+    assert.ok(await s.image(), 'adopted by the next image')
   } finally {
     s.finish()
   }
