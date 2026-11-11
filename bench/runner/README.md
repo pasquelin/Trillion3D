@@ -10,7 +10,6 @@ Two benches, one per question:
   the engine's image proofs, the screen error of what is drawn, and the published reports. It reads no
   time.
 
-How the acceptance session uses them, batch by batch: [the recette skill](../../skills/t3d-recette/SKILL.md).
 The measurement rules (same input and budgets, `null` for the unmeasured, CPU and GPU never added):
 [CONTRIBUTING.md](../../CONTRIBUTING.md#measure-before-optimising). The CPU benchmarks of
 `bench/perf/` (`pnpm run perf:all`): [docs/TESTS.md](../../docs/TESTS.md#performance-benchmarks).

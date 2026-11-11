@@ -87,7 +87,7 @@ export const driveAtRest = (drive: CharacterDrive, input: CharacterInput) =>
   drive.velocity[0] === 0 &&
   drive.velocity[2] === 0
 
-/** The wish and the velocity before a sub-step, kept between ticks: no tick allocates. */
+/** The wish and the velocity before a sub-step, kept between ticks. */
 const WISH: [number, number, number] = [0, 0, 0]
 const BEFORE = new Float64Array(3)
 /** Under which a vertical acceleration counts as none. */

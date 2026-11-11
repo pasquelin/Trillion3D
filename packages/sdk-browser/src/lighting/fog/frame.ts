@@ -257,7 +257,7 @@ function writeMedium(out: Float32Array, image: FogVolumeImage) {
  * Writes the image into the frame (`FOG_VOLUME_FRAME`, `FOG_VOLUME_FRAME_WORDS` words): the matrices,
  * the eye and its forward, the grid and the depth numbers, how the history is blended — the weight
  * is zero where there is no history or reprojection is off —, the samples and their jitter, the
- * tuning, the medium. Nothing is allocated.
+ * tuning, the medium.
  */
 export function writeFogVolumeFrame(out: Float32Array, image: FogVolumeImage) {
   const at = FOG_VOLUME_FRAME_AT

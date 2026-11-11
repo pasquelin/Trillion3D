@@ -108,7 +108,7 @@ The rules of #483, for every change to geometry, streaming, memory or shadows:
 
 **Labels.** Priority `🔴 critical` … `🟢 low`; `in progress` (claimed); `in review` (pushed);
 after the merge `to audit`, `to measure` (unless the diff cannot move the frame cost: docs, tests,
-scripts, `.github/`, `skills/`), `measuring`, then the recette's `audited` / `audit ko`
+scripts, `.github/`), `measuring`, then the recette's `audited` / `audit ko`
 and `measure ok` / `measure ko`. On merge, remove `in progress`, `in review`, the assignee and old
 verdicts. A ko reopens its issue (`🔴 critical` for frame cost, `🟠 high` otherwise), its comment
 starting with the cause (promise, tests, paperwork or design).

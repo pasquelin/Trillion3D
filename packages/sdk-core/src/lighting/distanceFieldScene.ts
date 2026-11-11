@@ -23,7 +23,7 @@ const DIVISOR_FLOOR = 1e-20
 
 const f = Math.fround
 
-// Scalars over flat arrays, no allocation in a query: a field asks for millions.
+// Scalars over flat arrays.
 
 /** The tree the queries walk, as flat arrays: the triangles' corners in leaf order (nine numbers each), and per node its two children
  *  (-1 for a leaf) and the range of slots a leaf holds. The GPU is sent the same tree (`distanceFieldGpu.ts`). */

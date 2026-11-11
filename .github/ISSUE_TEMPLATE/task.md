@@ -1,6 +1,6 @@
 ---
 name: Task
-about: One bounded piece of work with its proof — written as skills/t3d-writer/SKILL.md shows
+about: One bounded piece of work with its proof
 title: ''
 labels: ''
 ---

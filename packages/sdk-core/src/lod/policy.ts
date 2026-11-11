@@ -29,7 +29,7 @@ export const LOD_QUALITY = {
 } as const
 /** The name of a detail preset. */
 export type LodQualityId = keyof typeof LOD_QUALITY
-/** The detail preset named `id`, or the balanced one. */
+/** The detail preset named `id`; an unknown name throws. */
 export function lodQuality(id: string) {
   const value = LOD_QUALITY[id as LodQualityId]
   if (!value) throw new Error(`Unknown LOD quality: ${id}`)
