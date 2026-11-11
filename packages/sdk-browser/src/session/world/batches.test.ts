@@ -7,6 +7,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { createWorldBatches } from './batches.ts'
 import { createWorldRanks } from './ranks.ts'
 import { cutOf, entry, wear } from './batches.fixture.ts'
+import { SESSION_CLOSED } from '../../placement/engineSceneUpdates.ts'
 
 const mesh = () => ({}) as Mesh
 
@@ -126,6 +127,48 @@ test('a batch the session refuses is said by name, once, and no opening is asked
   assert.deepEqual(said, [['the batch of b/0/0/0/0', 'an address of two pages']])
   batches.join(() => {}, grow)
   assert.equal(said.length, 1, 'said once')
+})
+
+/** How a join ends: what the session answers or throws, and whether it stopped meanwhile. */
+const ENDS: [string, () => Promise<string | undefined>, boolean, boolean][] = [
+  ['answered closed', () => Promise.resolve(SESSION_CLOSED), false, false],
+  ['thrown by a lost device', () => Promise.reject(new Error('WEBGPU_LOST')), true, false],
+  [
+    'aborted by a close',
+    () => Promise.reject(new DOMException('aborted', 'AbortError')),
+    true,
+    false,
+  ],
+  [
+    'aborted, the session live',
+    () => Promise.reject(new DOMException('', 'AbortError')),
+    false,
+    true,
+  ],
+]
+
+test('a batch whose join a closing session ended is said by no one, the next opening taking it; a throw under a live session is a refusal', async () => {
+  for (const [what, ends, stopped, refused] of ENDS) {
+    const said: string[][] = []
+    const grow = {
+      growsInPlace: () => true,
+      growPlacements() {},
+      addPlacements: ends,
+      stopped: () => stopped,
+    }
+    const batches = createWorldBatches(
+      () => {},
+      wear,
+      createWorldRanks(),
+      (where, reason) => said.push([where, reason]),
+    )
+    batches.seat(mesh(), cutOf('a'), entry)
+    batches.reopen()
+    batches.seat(mesh(), cutOf('b'), entry)
+    batches.join(() => {}, grow)
+    await new Promise((resolve) => setTimeout(resolve))
+    assert.equal(said.length, refused ? 1 : 0, what)
+  }
 })
 
 test('rows a session does not grow are said by name, once, and their meshes wait', () => {
