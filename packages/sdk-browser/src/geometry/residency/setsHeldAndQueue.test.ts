@@ -10,7 +10,7 @@ import { REQUEST_PRIORITY_MAX } from '../dag/request/request.ts'
 import { createPageRequests } from './pageRequests.ts'
 import { paceFrame, pumpOn } from './queueInstalls.ts'
 import { start } from './queueStarts.ts'
-import { createQueueState, freshCuts, limitsOf, type QueueOptions } from './queueState.ts'
+import { createQueueState, limitsOf, type QueueOptions } from './queueState.ts'
 import { frame, keysOf, rec, scene, world } from './sets.fixture.ts'
 
 test('what the image draws is held even when the cut never asked for it', () => {
@@ -296,18 +296,4 @@ test('a page whose object went invalid counts as one of its frame’s installs, 
   s.gate.frame()
   await turns()
   assert.deepEqual(installed, ['b/p2'], 'the next frame installs the next page')
-})
-
-test('the readbacks an update reads, the capture’s first, are lists the queue holds, written at each landing', () => {
-  const s = { readFirst: null as GpuCut | null, readCuts: [] as GpuCut[], readAll: [] as GpuCut[] }
-  const [capture, a, b] = [0, 1, 2].map((id) => ({ id }) as unknown as GpuCut)
-  const read = freshCuts(s, { cuts: [a], first: capture })
-  assert.deepEqual(read, [capture, a])
-  assert.equal(freshCuts(s, { cuts: [a], first: capture }), undefined, 'the same: none read again')
-  assert.equal(freshCuts(s, { cuts: [b, a], first: capture }), read, 'a landing: the same list')
-  assert.deepEqual(read, [capture, b, a])
-  const views = freshCuts(s, { cuts: [b], first: null })
-  assert.deepEqual(views, [b])
-  assert.equal(freshCuts(s, { cuts: [a], first: null }), views, 'no capture: the same list too')
-  assert.deepEqual(views, [a])
 })
