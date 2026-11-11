@@ -40,14 +40,18 @@ action also has, as Unreal's animation system has them:
   hears each window it opened close (Unreal's `NotifyBegin` and `NotifyEnd`): once a move or a seek
   leaves the clock outside it — a window a repeat's seam passes through, or a seek lands in, stays
   open, as Unreal's `SetPosition` sets the time alone —, or as the action stops, fades out, is
-  scrubbed (`mixer.evaluate`), falls to a weight that counts for nothing or stops leading its
+  paused (`playingNow` false: by its mixer's next update, as Unreal ends a paused montage's notify
+  states), is scrubbed (`mixer.evaluate`), falls to a weight that counts for nothing or stops leading its
   graph's state; a window held open as its listeners leave closes, told to nobody, so one heard
   again opens with its begin. Each stretch of a move (a lap) tells in Unreal's order
   (`TriggerAnimNotifies`): its instants in the clock's order — backward from the latest down —, then
   the closings of the windows open it no longer meets, then the openings, in the order the clock
   enters them (forward at their start, backward at their end); the move done, the windows it left
-  close. A listener that stops its action closes what it held open and ends what the move tells, as
-  a montage Unreal stops gathers no more notifies. An action whose weight by its fade is below 1e-5
+  close. A listener that stops its action closes what it held open and ends the move — no lap told
+  after it, no root motion taken past the stretch it stopped in —, as Unreal's
+  `FAnimMontageInstance::Advance` steps a montage while it plays alone; a `'once'` action its
+  listener plays again or seeks back at its end plays on, told no end. A move's laps are those its
+  pose reads (`clipTime`), whichever side of a seam a clock's time rounds to. An action whose weight by its fade is below 1e-5
   tells nothing (Unreal's `ZERO_ANIMWEIGHT_THRESH`, a notify told at it and above). Only an action
   whose clip has a window keeps a list of the open ones. `action.onLoop(action)` hears each lap,
   `action.onFinished(action)` a `'once'` action's end or a fade out's. A clock standing still tells

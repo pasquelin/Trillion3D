@@ -1,5 +1,5 @@
-// A clip's events as an action tells them, for the windows' tests (`mixerEventWindows.test.ts`,
-// `mixerEventOverlap.test.ts`).
+// A clip's events as an action tells them, for the events' tests (`mixerEvents.test.ts`) and the
+// windows' (`mixerEventWindows.test.ts`, `mixerEventOverlap.test.ts`, `mixerEventMoves.test.ts`).
 import assert from 'node:assert/strict'
 import { animation } from './family.ts'
 import { Mixer } from './mixer.ts'
@@ -13,18 +13,22 @@ export const clip = (events: ClipEvent[], name = 'swing') =>
 /** A window from 0.25 s to 0.75 s. */
 export const SWING: ClipEvent[] = [{ name: 'swing', time: 0.25, duration: 0.5 }]
 
-/** An action of `events`' clip on a fresh root, and what it told: an opening or an instant by its
- *  name, a close as `/name`, a lap and an end. */
+/** An action of `events`' clip on a fresh root, and what it told, each listener handed the action:
+ *  an opening or an instant by its name, a close as `/name`, a lap and an end. */
 export function heard(events: ClipEvent[] = SWING) {
-  const mixer = new Mixer(new Object3D()),
+  const root = new Object3D(),
+    mixer = new Mixer(root),
     action = mixer.clipAction(clip(events)),
     told: string[] = []
-  action.onEvent = (name) => told.push(name)
+  action.onEvent = (name, from) => {
+    assert.equal(from, action)
+    told.push(name)
+  }
   action.onEventEnd = (name, from) => {
     assert.equal(from, action)
     told.push(`/${name}`)
   }
   action.onLoop = () => told.push('loop')
   action.onFinished = () => told.push('end')
-  return { mixer, action, told }
+  return { root, mixer, action, told }
 }
