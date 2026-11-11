@@ -42,7 +42,8 @@ export function canvasOf(device: GPUDevice) {
  * built at the call): `opening` hears the source of each opening before the session opens on it;
  * `heard`, where given, the engine's diagnostics (`onDiagnostic`); `clock`, the world's clock of a
  * world on a fixed time step (`WorldRuntimeInputs.clock`), else the wall clock; `given`, options the
- * session opens with beside the page's own. `said` keeps every content the session left out
+ * session opens with beside the page's own; `camera`, the page's camera, a perspective one at the origin
+ * where none is given. `said` keeps every content the session left out
  * (`content-refused`) and every failure; `seatOf` is the row a mesh is drawn from, and `draws`
  * whether it draws now: its row live, with every page of it resident (`sourceResident`).
  */
@@ -54,10 +55,12 @@ export function engineWorld(
     heard,
     clock,
     given = {},
+    camera = new Camera('perspective'),
   }: {
     heard?: (diagnostic: EngineDiagnostic) => void
     clock?: () => number
     given?: Partial<MeasuredWorldOptions>
+    camera?: Camera
   } = {},
 ) {
   t.mock.method(console, 'error', () => {})
@@ -83,7 +86,7 @@ export function engineWorld(
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
   const runtime = createWorldRuntime({
     ...{ canvas, scene, open, ready: () => Promise.resolve() },
-    camera: () => new Camera('perspective'),
+    camera: () => camera,
     clock,
     viewport: () => undefined,
     options: () => ({ manifestUrl: '', interactive: false, ...given }),
