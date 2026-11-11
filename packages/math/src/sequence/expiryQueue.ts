@@ -185,6 +185,3 @@ export function createExpiryQueue() {
     clear: (base: number) => clear(held, base),
   }
 }
-
-/** A monotone expiry queue (`createExpiryQueue`). */
-export type ExpiryQueue = ReturnType<typeof createExpiryQueue>
