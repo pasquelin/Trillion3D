@@ -11,7 +11,7 @@ import type { Ranked } from './rankClosures.ts'
 import { createCutDelta } from '../cut/adoption/delta.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { countedList as read } from '../../gpu/core/selection.fixture.ts'
-import { closedPass, countBundleReads } from './hostRanks.fixture.ts'
+import { closedPass, countBundleReads, typedArraysMade } from './hostRanks.fixture.ts'
 
 type Lists = { bootstrap: readonly Ranked[]; shown: readonly Ranked[]; cut: readonly Ranked[] }
 type Listed = { entered: number[]; exited: number[]; held: number[] }
@@ -196,17 +196,17 @@ test('a rank closed in one frame, left out of the next, then cut again brings it
   assert.deepEqual(held, [[2, 3, 0, 1], [3], [2, 3, 0, 1], [1, 2, 0]])
 })
 
-test('a frame of the marks makes no list: the marked list is one store, grown to the longest pass', () => {
+test('a frame of the marks makes no list: its lists are grown to the longest pass, then kept', () => {
   const next = lcgRandom(3)
   const byRank: Ranked[][] = []
   const records = bundles(next, 0, 50, byRank)
   const delta = createHostRankDelta(50, [], records)
   const bootstrap = records.slice(0, 5)
   flatFrame(delta, { bootstrap, shown: records, cut: records })
-  const store = delta.marked
   for (let frame = 0; frame < 50; frame++) {
-    flatFrame(delta, frameLists(next, records, bootstrap))
-    assert.equal(delta.marked, store, `frame ${frame}: the same list`)
+    const lists = frameLists(next, records, bootstrap)
+    const made = typedArraysMade(() => flatFrame(delta, lists))
+    assert.equal(made, 0, `frame ${frame}`)
   }
 })
 
@@ -240,12 +240,18 @@ test('a growth that adds no rank still checks the ranks held', () => {
 })
 
 test('a rank placed many times walks its bundles once a pass', () => {
-  const root = { requestIndex: 0 },
+  // No record tabled: each walk reads its bundles' ranks off the records, the root's once a list.
+  let reads = 0
+  const root = {
+      get requestIndex() {
+        return (reads++, 0)
+      },
+    },
     mid = { requestIndex: 1, dependencies: [root] },
     leaf = { requestIndex: 2, dependencies: [root, mid] }
-  const delta = createHostRankDelta(3, [], [root, mid, leaf])
+  const delta = createHostRankDelta(3, [], [])
   closedPass(delta, [leaf, mid, leaf, leaf, mid])
-  assert.equal(delta.walked, 3, "each rank's bundles once")
+  assert.equal(reads, 2, "the leaf's bundles once, the mid's once")
 })
 
 test('a fractional or NaN rank names no address: neither marked, nor tabled as another rank', () => {
