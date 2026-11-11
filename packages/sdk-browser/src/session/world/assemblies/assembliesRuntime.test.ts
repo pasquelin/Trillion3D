@@ -10,15 +10,11 @@ import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Scene } from '../scene.ts'
 import { runtimeOf, sessionStandIn, type Open } from '../runtime.fixture.ts'
-import { QUIET_MS } from '../quietWindow.ts'
-
-/** Past a quiet window: the timer it sets has fired. */
-const quiet = () => new Promise((settle) => setTimeout(settle, QUIET_MS + 100))
 
 test('a world’s assemblies ask its session a frame once quiet, and leave out what it names', async () => {
   const { session } = sessionStandIn()
-  const asked = { frames: 0 }
-  session.invalidate = () => void asked.frames++
+  let asked = () => {}
+  session.invalidate = () => asked()
   let names: Object3D[] = []
   const scene = new Scene(() => Promise.reject(new Error('no loader')))
   const runtime = runtimeOf(
@@ -35,20 +31,21 @@ test('a world’s assemblies ask its session a frame once quiet, and leave out w
   scene.add(placed)
   await frame()
   await frame()
-  const frames = () => asked.frames
-  let before = frames()
-  await quiet()
-  assert.ok(frames() > before, 'its placement, quiet, asks a frame')
+  /** The next frame the world asks its session: what a quiet window's timer asks once it fired,
+   *  waited for itself — the placement joins its group after the frame that seats it settled, so a
+   *  margin past the window misses it on a loaded machine. None asked, the test's timeout fails it. */
+  const askedOnceQuiet = () => new Promise<void>((settle) => (asked = settle))
+  // Its placement, quiet, asks a frame.
+  await askedOnceQuiet()
   // Placed in its cell, which asks a frame once quiet: then nothing waits.
   await frame()
-  await quiet()
-  // Named, it leaves its cell and its group; no longer named, it joins it again, quiet once more.
+  await askedOnceQuiet()
+  // Named, it leaves its cell and its group; no longer named, it joins it again and, quiet once
+  // more, asks a frame.
   names = [placed]
   await frame()
   names = []
   await frame()
-  before = frames()
-  await quiet()
-  assert.ok(frames() > before, 'back in its group, quiet again, it asks a frame')
+  await askedOnceQuiet()
   runtime.dispose()
 })
