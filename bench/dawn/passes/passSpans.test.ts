@@ -283,7 +283,7 @@ test('a report made from a run file older than own spans reads, its rows in the 
 test('ranked by own span, the tables keep every row the booked time ranked in their first rows', () => {
   // Forty passes booked little that ran long beside others, and one booked more that ran alone:
   // the booked ranking printed it, the own spans' first forty (twenty-five in the ranking) do not hold it.
-  const overlapped = Array.from({ length: 40 }, (_, k) => passRow(`overlapped ${k}x`, 0.02, 1))
+  const overlapped = Array.from({ length: 40 }, (_, k) => passRow(`overlapped ${k}`, 0.02, 1))
   const { table, ranking } = reports([passRow('alone', 0.5), ...overlapped])
   const inTable = namesIn(table, 'pass (bench timer, every pass)')
   assert.equal(inTable.length, 41)
