@@ -31,7 +31,10 @@ exposure settled — with the world's clock standing, then draws `factor²` new 
 each with a sub-pixel jitter of the Hammersley set and its own noise, and sums their light in 32-bit
 floats before any display pass; the last sample's frame draws the display — the exposure fixed when
 the samples began, the bloom, the tone curve — once, on the mean, and that image is the reference. So
-a pixel an edge crosses is the display of the mean light its samples see. The sums take 20 bytes a
+a pixel an edge crosses is the display of the mean light its samples see. A truth averages the bounce too:
+the screen probes' gather (`world.bounce`) traces each image's own rays, so where they meet a small
+bright emitter one frame shows that noise and the reference its mean — on a wall before a lamp of 60,
+up to 8 steps on a pixel and 0.65 step on average from the frame the view holds. The sums take 20 bytes a
 pixel while the samples draw (189 MB at 4112 × 2294), refused by name where the device cannot make
 them (`REFERENCE_TOO_LARGE`). A world with a planar mirror in view is refused by name
 (`REFERENCE_PLANAR_MIRROR`), at the capture's start or as soon as one comes into view: the device

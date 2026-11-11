@@ -33,14 +33,28 @@ function shadowBox(margin: number) {
   }
 }
 
-/** The emitter's world with no random term: a fixed exposure, its light direct alone (no bounce, no
- *  traced reflection nor screen indirect light, no ambient occlusion), no dither. */
-const unrandom = (world: World) => {
+/** The emitter's world at a fixed exposure, no traced reflection nor screen indirect light, no ambient
+ *  occlusion, no dither, the bounce as `bounce` says. Off, no random term is left, its light direct
+ *  alone; on, the screen probes' gather is the one, its rays meeting the bright lamp a few at a time,
+ *  each image its own. */
+const lampWorld = (bounce: boolean) => (world: World) => {
   emitter(world)
+  world.bounce = bounce
   world.exposure = 1.8
   world.screenSpaceTracing = { reflectionMethod: 'off', globalIlluminationMethod: 'off' }
   world.ambientOcclusion = { ambientOcclusion: false }
   world.film = { quantizationDitheringBits: 32 }
+}
+
+/** The wall's regions away from any edge, the lamp's and its shadow's: the bloom's halo and the far
+ *  wall. */
+function wallRegions() {
+  const away = (p: number) => length2((p % W) + 0.5 - W / 2, Math.floor(p / W) + 0.5 - H / 2)
+  const shadowed = shadowBox(2)
+  return {
+    halo: box(0, 0, W, H).filter((p) => away(p) > 5 && away(p) < 12 && !shadowed(p)),
+    far: box(0, 0, W, H).filter((p) => away(p) > 24),
+  }
 }
 
 /** The displays the direct point reads, each set over the one before: the whole display (the bloom,
@@ -59,7 +73,7 @@ const DISPLAYS: [string, (world: World) => void][] = [
   ['flat', (world) => flat(world)],
 ]
 
-/** (4) The emitter with no random term (`unrandom`), its lamp's edges on pixel boundaries: on the wall
+/** (4) The emitter with no random term (`lampWorld`, the bounce off), its lamp's edges on pixel boundaries: on the wall
  *  far from the lamp and in its halo away from any edge — the lamp's, its shadow's — a pixel's samples
  *  see the same light whatever their offset, so the reference is one plain frame: the one the view
  *  holds in reference mode, no temporal antialiasing, no dither (`truth`, the largest step and the
@@ -67,14 +81,9 @@ const DISPLAYS: [string, (world: World) => void][] = [
  *  mean apart): what the antialiasing itself changes. Each over the displays of `DISPLAYS`. */
 export const direct = (open: typeof openWorld) =>
   (async () => {
-    const lit = await open({ factor: 4 }, unrandom, { bounce: false })
-    const taa = await open(undefined, unrandom, { bounce: false, temporalAntialiasing: true })
-    const away = (p: number) => length2((p % W) + 0.5 - W / 2, Math.floor(p / W) + 0.5 - H / 2)
-    const shadowed = shadowBox(2)
-    const regions = {
-      halo: box(0, 0, W, H).filter((p) => away(p) > 5 && away(p) < 12 && !shadowed(p)),
-      far: box(0, 0, W, H).filter((p) => away(p) > 24),
-    }
+    const lit = await open({ factor: 4 }, lampWorld(false))
+    const taa = await open(undefined, lampWorld(false), { temporalAntialiasing: true })
+    const regions = wallRegions()
     const truth: Record<string, unknown> = {},
       accumulated: Record<string, unknown> = {},
       light: Record<string, number> = {}
@@ -119,14 +128,11 @@ export const edge = (open: typeof openWorld) =>
     const seen =
       sampleOffsets(FACTOR).filter(({ x }) => column + 0.5 + x >= edgeX).length / FACTOR ** 2
     const [patchLeft, patchRight] = [-2.5, -1.5]
-    const lit = await open(
-      { factor: FACTOR },
-      (world: World) => {
-        card(EDGE.x, 0, EDGE.width, EDGE.height, EDGE.light)(world)
-        card(patchLeft, 0, patchRight - patchLeft, EDGE.height, EDGE.light * seen)(world)
-      },
-      { bounce: false },
-    )
+    const lit = await open({ factor: FACTOR }, (world: World) => {
+      card(EDGE.x, 0, EDGE.width, EDGE.height, EDGE.light)(world)
+      card(patchLeft, 0, patchRight - patchLeft, EDGE.height, EDGE.light * seen)(world)
+      world.bounce = false
+    })
     flat(lit.world, true)
     lit.held = await held(lit.world)
     const reference = await image(lit)
