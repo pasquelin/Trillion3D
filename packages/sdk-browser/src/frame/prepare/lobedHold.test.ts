@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
 import { surfaceOf } from '../../geometry/pages/surface.ts'
 import { createResidentSurfaces } from '../../geometry/clusters/surfaces.ts'
-import { askLobedPrograms } from './contractLight.ts'
+import { askLobedPrograms, startLobedProgram } from './contractLight.ts'
 import { lobelessLighting } from '../../lighting/deferred/recorder.fixture.ts'
 import { createForwardVariants } from '../../lighting/deferred/forwardVariants.ts'
 import { FULL_CONTRACT, variantLabel } from '../../lighting/deferred/contractCuts.ts'
@@ -63,14 +63,25 @@ test('a cluster that wears a lobe holds the frame until the lobed resolve lands,
   lighting.dispose()
 })
 
-test('a lobed surface the scene holds and no resident row wears has its lobed resolve started, no frame held, before a row wears it', async () => {
+test('a lobed surface the scene holds and no resident row wears has its lobed resolve started after the asks the first image waits for, no frame held, before a row wears it', async () => {
   const { device, lighting, labels, draw } = await lobelessLighting()
   const census = { lobed: true }
-  askLobedPrograms(runtime({ deferred: lighting, census }), device)
+  // The lit programs the lighting is asked for, by key.
+  const asked: unknown[] = []
+  const deferred = new Proxy(lighting, {
+    get: (target, key) =>
+      key === 'awaited'
+        ? (direct: typeof FULL_CONTRACT) => (asked.push(direct), target.awaited(direct))
+        : Reflect.get(target, key),
+  })
+  askLobedPrograms(runtime({ deferred, census }), device)
+  assert.deepEqual(asked, [], 'not among the asks the first image waits for')
+  startLobedProgram(runtime({ deferred, census }))
+  assert.deepEqual(asked, [FULL_CONTRACT], 'started ahead (`startProgramsAhead`)')
   assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
   await lighting.settle()
   // The move that streams the lobed row in finds it compiled: nothing held.
-  askLobedPrograms(runtime({ deferred: lighting, clusters: clustersOf(true), census }), device)
+  askLobedPrograms(runtime({ deferred, clusters: clustersOf(true), census }), device)
   assert.equal(pipelinesCompiling(device), false, 'the row that wears it holds no frame')
   assert.equal(draw({ lobeless: false }), true, 'and is lit with its lobes')
   assert.deepEqual(labels(), ['DIRECT_LOBELESS', 'DIRECT'])

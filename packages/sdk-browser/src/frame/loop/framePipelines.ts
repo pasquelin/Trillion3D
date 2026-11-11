@@ -13,7 +13,7 @@ import { startObjectShadowStage } from '../../blend/objectShadow/objectShadowDra
 import { askOit } from '../../blend/oit/oitPass.ts'
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
-import { askLobedPrograms, planLitTables } from '../prepare/contractLight.ts'
+import { askLobedPrograms, planLitTables, startLobedProgram } from '../prepare/contractLight.ts'
 import { askPerLightLights } from '../../lighting/shadows/vsm/frame/vsmAskProjection.ts'
 import { wantsContractLighting } from '../prepare/lit.ts'
 import { askBounce } from '../prepare/bounce.ts'
@@ -48,6 +48,11 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 /** The class set each census last asked its classes of. */
 const asked = new WeakMap<ShadeCensus, ShadeClasses>()
 
+/** Whether the frames switch to the set writing the emission layer (`withEmissiveAo`): the image
+ *  needs the layer and the set in place does not write it. */
+const layerOwed = (rt: WebgpuPagesRuntime) =>
+  (wantsEmissiveAo(rt) || rt.vis.emissiveAoShown) && !rt.vis.writesEmissiveAo
+
 /**
  * The census's classes, asked of the set in place once taken anew or once the set was replaced (a
  * feedback variant installed). Once the image needs the layer (`wantsEmissiveAo`: a surface of the census can emit or
@@ -71,7 +76,7 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
     // A graph that joined the session joins the set its modules hold before its classes are asked.
     followGraphRasters(rt, device, census)
   }
-  if ((wantsEmissiveAo(rt) || vis.emissiveAoShown) && !vis.writesEmissiveAo) {
+  if (layerOwed(rt)) {
     const layered = classes.withEmissiveAo()
     let ready = true
     for (const key of census.keys) ready = layered.of(key).ask().ready && ready
@@ -104,8 +109,7 @@ function startCardClasses(rt: WebgpuPagesRuntime) {
     census = vis.shadeCensus,
     classes = vis.shadeClasses
   if (rt.surfaceCache || !rt.bounce.wanted || !census || !classes || !sceneHoldsCards(rt)) return
-  const layered = (wantsEmissiveAo(rt) || vis.emissiveAoShown) && !vis.writesEmissiveAo
-  const cards = (layered ? classes.withEmissiveAo() : classes).cards()
+  const cards = (layerOwed(rt) ? classes.withEmissiveAo() : classes).cards()
   for (const key of census.keys) cards.of(key).start()
 }
 
@@ -273,8 +277,9 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
 /**
  * The programs no frame waits for that the options and the scene's content reach — the classes the
  * surface cache's capture shades with, the displaced classes of the scene's displaced surfaces, the
- * front stages of its transparents and the depth stage of their object shadows, the temporal pass's
- * steps over smaller translucency, the water's subgroup tile list —, started after every program a
+ * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
+ * of their object shadows, the temporal pass's steps over smaller translucency, the water's subgroup
+ * tile list —, started after every program a
  * frame binds was asked: by each frame entry, and by prepare once those the first image binds landed
  * (`finishPreparation`), so they never delay it; the image that first needs one finds it made.
  */
@@ -283,6 +288,7 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   if (!device || rt.run.lost) return
   startCardClasses(rt)
   startDisplacedClasses(rt)
+  startLobedProgram(rt)
   startFrontStages(rt)
   startObjectShadowStage(rt)
   startTaaReach(rt, device)
