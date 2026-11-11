@@ -8,7 +8,7 @@ import { length3 } from '../../../../math/src/vector/vector.ts'
 import { keepRadius } from '../../geometry/partition/reach.ts'
 import { wantedNear, type Placed } from './tilePlace.ts'
 import { scheduled } from './tileSchedule.fixture.ts'
-import { repeated } from './tileShapes.fixture.ts'
+import { cooked, place, tile } from './tiles.fixture.ts'
 
 /** The former rule, the reference: how near tile `p` is wanted, `Infinity` for not wanted, each
  *  reach through a function the tile chose. */
@@ -91,7 +91,13 @@ test('the nearness of a thousand placements a frame boxes no number', () => {
 })
 
 test('an update lists the placements it wants, their tiles sorted, making nothing', () => {
-  const { schedule, opening, model } = scheduled(repeated(3))
+  // Four tiles, each placed thrice: the update sorts them.
+  const tiles = { kind: 'mesh', tiles: [tile(0), tile(3), tile(6), tile(9)] }
+  const file = cooked(
+    [tiles],
+    [0, 1, 2].map((i) => place(i, { collider: 0 })),
+  )
+  const { schedule, opening, model } = scheduled(file)
   const openings = new Map([[model, opening]]),
     eye = [0, 0, 0]
   schedule.want(openings, eye, 100)

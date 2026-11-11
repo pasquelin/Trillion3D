@@ -31,6 +31,35 @@ function ask(
   c.worker.postMessage({ type, id, query }, transfer ? [query.buffer] : NO_TRANSFER)
 }
 
+/** The scene queries a session answers against its last step, and what a body's id names. */
+function sessionQueries(c: SessionParts) {
+  const { s, bodies, tiles } = c
+  return {
+    /** Scene queries (`CAST_WORDS` each), answered against the last step: hits in order. */
+    cast: (queries: Uint32Array) =>
+      new Promise<Uint32Array>((resolve) => ask(c, 'cast', queries, true, resolve)),
+    /** One scene query (`CAST_WORDS`) like `cast`, posted copied — the caller may write it again —
+     *  and answered to `answer`, with no promise made: for the query asked again and again. */
+    castTo: (query: Uint32Array, answer: (hits: Uint32Array) => void) =>
+      ask(c, 'cast', query, false, answer),
+    /** An overlap query (`OVERLAP_WORDS`), answered against the last step: the bodies it meets. */
+    overlap: (query: Uint32Array) =>
+      new Promise<Uint32Array>((resolve) => ask(c, 'overlap', query, true, resolve)),
+    /** The world's revision: it moves when what a scene query tells could (`SessionState.revision`). */
+    revision: () => s.revision,
+    /** The node an engine id names (`SessionParts.objectOf`). */
+    objectOf: c.objectOf,
+    /** The engine id of `node`'s body, the character's inner capsule for the camera it carries; -1
+     *  while it is not simulated. */
+    engineIdOf(node: Object3D) {
+      const id = engineIdOf(bodies, node)
+      return id < 0 && node === c.touched.eye && c.character.hear ? c.touched.id : id
+    },
+    /** The glTF material of a tile body's triangles, `-1` for any other body. */
+    materialOf: tiles.materialOf,
+  }
+}
+
 /** What the world asks of a session between its frames: its clock, its water, the scene's changes,
  *  its queries and its end. */
 export function createSessionControls(c: SessionParts) {
@@ -76,28 +105,7 @@ export function createSessionControls(c: SessionParts) {
     /** The page moved or hid a node: its bodies go where the page put them; hidden, no pose. The
      *  walk made once (`createNodeFollower`). */
     pose: createNodeFollower(bodies, writer, tiles, c.poses.follow, c.failed),
-    /** Scene queries (`CAST_WORDS` each), answered against the last step: hits in order. */
-    cast: (queries: Uint32Array) =>
-      new Promise<Uint32Array>((resolve) => ask(c, 'cast', queries, true, resolve)),
-    /** One scene query (`CAST_WORDS`) like `cast`, posted copied — the caller may write it again —
-     *  and answered to `answer`, with no promise made: for the query asked again and again. */
-    castTo: (query: Uint32Array, answer: (hits: Uint32Array) => void) =>
-      ask(c, 'cast', query, false, answer),
-    /** An overlap query (`OVERLAP_WORDS`), answered against the last step: the bodies it meets. */
-    overlap: (query: Uint32Array) =>
-      new Promise<Uint32Array>((resolve) => ask(c, 'overlap', query, true, resolve)),
-    /** The world's revision: it moves when what a scene query tells could (`SessionState.revision`). */
-    revision: () => s.revision,
-    /** The node an engine id names (`SessionParts.objectOf`). */
-    objectOf: c.objectOf,
-    /** The engine id of `node`'s body, the character's inner capsule for the camera it carries; -1
-     *  while it is not simulated. */
-    engineIdOf(node: Object3D) {
-      const id = engineIdOf(bodies, node)
-      return id < 0 && node === c.touched.eye && c.character.hear ? c.touched.id : id
-    },
-    /** The glTF material of a tile body's triangles, `-1` for any other body. */
-    materialOf: tiles.materialOf,
+    ...sessionQueries(c),
     dispose: () => dispose(c),
   }
 }

@@ -31,15 +31,13 @@ const newRecord = (atlas: WebgpuTileAtlas): TileRequest => ({
  *  twice, and the list the pass serves. */
 function createRequestBook(color: WebgpuTileAtlas) {
   /** The requests of the last feedback and the records spare for a longer one; what the pass
-   *  serves, sorted. */
+   *  serves, sorted through `sorting`, kept from feedback to feedback (`sortStable`). */
   const fed: TileRequest[] = [],
     spare: TileRequest[] = [],
     list: TileRequest[] = [],
-    /** The merges of the sort of `list` (`sortStable`), kept from feedback to feedback. */
     sorting: TileRequest[] = []
   const wanted: TileWanted = { list, from: 0, to: 0 }
-  /** The tiles of the last feedback by tile id: a tile asked twice — by pixels, and as the step
-   *  toward a finer one — is one request with both counts. */
+  /** The last feedback's tiles by id: one asked twice (its pixels, a finer one's step) is one. */
   const listed = new Map<number, TileRequest>()
   /** Requests listed in `fed` by the feedback being read. */
   let count = 0
