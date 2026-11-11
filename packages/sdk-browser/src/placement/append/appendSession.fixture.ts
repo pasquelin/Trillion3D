@@ -51,8 +51,9 @@ function rowsOf(count: number) {
 }
 
 /** A session over a world of `placements` of one primitive on a mocked device, and what one source
- *  of `count` placements costs it to join: the bytes written. */
-export async function session(placements: number) {
+ *  of `count` placements costs it to join: the bytes written. `before` sets its device up ahead of
+ *  the open. */
+export async function session(placements: number, before?: (device: GPUDevice) => void) {
   installGpuGlobals()
   const surface = G.basicSurface({ color: 0xff0000, side: G.DOUBLE_SIDE })
   const geometry = triangleGeometry()
@@ -69,6 +70,8 @@ export async function session(placements: number) {
     ...BACKEND,
     limits: { maxBufferSize: 1 << 30, maxStorageBufferBindingSize: 1 << 30 },
   })
+  // What a test sets on the device before the session opens on it.
+  before?.(gpu.device as unknown as GPUDevice)
   const rt = createWebgpuPagesRuntime({
     textureCaches: createTextureCaches(createPageCache()),
     ...{ source, metadata, indices, associations, gpuDevice: gpu.device },
