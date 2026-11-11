@@ -198,6 +198,14 @@ const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
+    // The page install's passes and the batches that run them, fetched with the pageInstall family
+    // by the first pool's installer and awaited before its first page is staged.
+    name: 'the page install',
+    under: ['sdk-browser/src/geometry/pages/install/'],
+    // The installer's shell: a page's magic read, and the family asked (`lazyInstaller`).
+    held: ['sdk-browser/src/geometry/pages/install/installer.js'],
+  },
+  {
     // The rest of a geometry its rewrites turned dynamic, fetched with the pageWork family, whose
     // tasks cut it, by the first one turned (`session/world/dynamic/dynamic.ts`, `wants`).
     name: 'the rest of dynamic geometry',

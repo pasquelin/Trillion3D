@@ -55,7 +55,8 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   the page stores. Pass 2 (a level of pages per dispatch) copies vertices a page names from the
   clusters holding them (`dependencies`: one page of each streaming page of the closed list in the
   page's bundle, installed before it). Files: `geometry/residency/queueInstalls.ts`,
-  `geometry/pages/install/installer.ts`, `installPasses.ts`, `transcodeWgsl.ts`,
+  `geometry/pages/install/installer.ts` (the shell the CDN core holds), and the `pageInstall` family
+  it fetches (`installCode.ts`): `installBatch.ts`, `installPasses.ts`, `transcodeWgsl.ts`;
   `pages/pool/commit.ts`. Space taken = resident bytes (`geometry.residentBytes`); a page wider than
   its room is left unwritten (version word zeroed); the source refuses one the manifest does not
   size (`frame/backend/readPage.ts`).

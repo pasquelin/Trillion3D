@@ -124,11 +124,10 @@ export const families = {
    *  `fields()`, which loads it once (`../../api/fieldsFamily.ts`), as Unreal keeps a property's
    *  editor metadata out of a shipping build. */
   fields: family('fields', () => import('../../api/fieldsCode.ts')),
-  /** The geometry page install passes' WGSL (`../../geometry/pages/install/installPasses.ts`), fetched with the page cache and awaited before its first page is staged. */
-  pageInstall: family(
-    'page install',
-    () => import('../../geometry/pages/install/transcodeWgsl.ts'),
-  ),
+  /** The geometry page install passes, their WGSL and the batches that run them
+   *  (`../../geometry/pages/install/installCode.ts`), fetched with the page cache and awaited before
+   *  its first page is staged. */
+  pageInstall: family('page install', () => import('../../geometry/pages/install/installCode.ts')),
 }
 export type FamilyName = keyof typeof families
 

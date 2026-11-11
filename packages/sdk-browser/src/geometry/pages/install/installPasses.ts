@@ -2,7 +2,7 @@ import { computeBufferEntry, computeUniformEntry } from '../../../gpu/core/compu
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { uniformStride } from '../../../session/memory/pools.ts'
 import { PAGE_INSTALL_LEVELS, PAGE_JOB_WORDS, PAGE_JOBS_HEADER_WORDS } from './installLayout.ts'
-import type * as InstallCode from './transcodeWgsl.ts'
+import { PAGE_LINK_WGSL, PAGE_TRANSCODE_WGSL } from './transcodeWgsl.ts'
 
 /** The bytes of the staging buffer: the pages on disk waiting for their pass. */
 export const INSTALL_STAGING_BYTES = 4 << 20
@@ -69,10 +69,10 @@ function installLevels(pages: readonly Staged[]) {
 export const INSTALL_LABEL = 'Trillion3D page install'
 
 /** The bind group layout of both passes and the passes themselves — the transcode and the link —,
- *  asked off the frame as soon as their code (`code`, the `pageInstall` family) has arrived
+ *  asked off the frame as soon as their code (the `pageInstall` family) has arrived
  *  (`preparedComputeStage`): a refusal of the device is one rejection of `prepare`, said by name
  *  where the pool is granted, never a throw in the load of a page. */
-export function installStages(device: GPUDevice, code: typeof InstallCode) {
+export function installStages(device: GPUDevice) {
   const layout = device.createBindGroupLayout({
     entries: [
       computeBufferEntry(0, 'read-only-storage'),
@@ -93,11 +93,11 @@ export function installStages(device: GPUDevice, code: typeof InstallCode) {
       `${INSTALL_LABEL} ${entryPoint}`,
     ).ask()
   const transcode = stage(
-    device.createShaderModule({ label: INSTALL_LABEL, code: code.PAGE_TRANSCODE_WGSL }),
+    device.createShaderModule({ label: INSTALL_LABEL, code: PAGE_TRANSCODE_WGSL }),
     'transcode',
   )
   const link = stage(
-    device.createShaderModule({ label: INSTALL_LABEL, code: code.PAGE_LINK_WGSL }),
+    device.createShaderModule({ label: INSTALL_LABEL, code: PAGE_LINK_WGSL }),
     'link',
   )
   return {
