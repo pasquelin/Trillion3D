@@ -52,6 +52,7 @@ import { wantsContractLighting } from '../frame/prepare/lit.ts'
 import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
 import { variantKey, type BlendVariant } from './variant.ts'
 import { CAUSE } from '../diagnostic/why/names.ts'
+import { stageVariant } from '../diagnostic/experiments/gpuVariant.ts'
 
 /** Why the transparent pass cannot take a surface where the session stands, said by name; none
  *  when it can. */
@@ -272,7 +273,11 @@ async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy
   const program = blendPipelines.lit(key, lobed)
   const items = itemsOf(rt, copies)
   if (program) {
-    const widened = reachedBy(items, !!activeResponsive(rt), rt.context.diagnosticGpuVariant)
+    const widened = reachedBy(
+      items,
+      !!activeResponsive(rt),
+      stageVariant(rt.context.diagnosticGpuVariant),
+    )
     await program.prepare(widened)
   }
 }

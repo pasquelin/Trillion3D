@@ -5,8 +5,10 @@ import {
   composesOffscreen,
   countsBlendOverdraw,
   DIAGNOSTIC_BLEND_WGSL,
+  replacesStages,
   resolveDiagnosticGpuVariant,
   selectionRepeat,
+  stageVariant,
 } from './gpuVariant.ts'
 import type { DiagnosticGpuVariant } from './gpuVariant.ts'
 import { DIAGNOSTIC_GPU_VARIANTS } from './gpuVariants.ts'
@@ -61,6 +63,16 @@ test('counting and off-screen presentation are turned on only by their variant',
   const offscreen = DIAGNOSTIC_GPU_VARIANTS.filter(composesOffscreen)
   assert.deepEqual(comptant, ['blend-overdraw'])
   assert.deepEqual(offscreen, ['present-offscreen'])
+})
+
+test('every variant replaces a stage but the class-less descent, which the stages never see', () => {
+  assert.equal(replacesStages(undefined), false)
+  assert.equal(stageVariant(undefined), undefined)
+  for (const variant of DIAGNOSTIC_GPU_VARIANTS) {
+    const production = variant === 'descent-cells-untested'
+    assert.equal(replacesStages(variant), !production, variant)
+    assert.equal(stageVariant(variant), production ? undefined : variant, variant)
+  }
 })
 
 test('only the two cut variants re-encode it, and each its share', () => {
