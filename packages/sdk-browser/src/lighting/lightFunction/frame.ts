@@ -11,6 +11,7 @@ import { createLightFunctionAtlas, type LightFunctionAtlas } from './atlas.ts'
 import type { AtlasFormat } from './renderWgsl.ts'
 import { mapsOf } from './maps.ts'
 import { graphSlotOf } from './graphSlot.ts'
+import { clockMoves } from '../../materials/graph/clocks.ts'
 import {
   lightsWearing,
   planLightFunctions,
@@ -118,11 +119,13 @@ export function askLightFunctionPrograms(rt: Rt, device: GPUDevice) {
   }
 }
 
-/** Whether a map of a material a light wears is not yet read at the detail its slot shows: such an
- *  image is drawn again, never held. */
+/** Whether a map of a material a light wears is not yet read at the detail its slot shows, or a
+ *  slot's graph reads a clock that moved since the view's last image (`clockMoves`: not a paused
+ *  world's, nor while a reference stands them): such an image is drawn again, never held. */
 export function lightFunctionsWaiting(rt: Rt) {
+  const live = rt.lights.lightFunction
   return (
-    (!!rt.lights.lightFunction?.active && rt.lights.lightFunction.atlas.waiting) ||
+    (!!live?.active && (live.atlas.waiting || clockMoves(rt, live.atlas.animated))) ||
     standalonePending.has(rt)
   )
 }

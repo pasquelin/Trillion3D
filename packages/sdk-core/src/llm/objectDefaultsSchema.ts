@@ -12,6 +12,7 @@
 //   packages/sdk-core/src/world/object/soundSettings.ts
 //   packages/sdk-core/src/world/object/audioVolume.ts
 //   packages/sdk-browser/src/audio/listener.ts
+//   packages/sdk-browser/src/session/world/frames/worldClock.ts
 //   packages/sdk-browser/src/audio/mix.ts
 //   packages/sdk-core/src/collision/characterSettings.ts
 //   packages/sdk-browser/src/camera/controls/look.ts
@@ -34,7 +35,8 @@ import type { ObjectDefaultsSchema } from './types.ts'
  * The default and the schema of every field a form draws of the engine's objects — a material, a
  * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, the running
  * physics' fields by name (`PhysicsFields`, `Fields.physics`: the options read once are not),
- * a sound and its settings, an audio volume, the listener, a sound class's mix, a character's body,
+ * a sound and its settings, an audio volume, the listener, a sound class's mix, the world's clock
+ * (`world.clock`), a character's body,
  * head and spring arm (`world.controls` of kind `character`), each effect pass
  * (`world.effects`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
  * objects hold it, read off the objects the engine's own factories make (`material[kind]()`,
@@ -95,6 +97,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     SoundAmbientZone: { plain: null, kinds: [] },
     AudioVolume: { plain: null, kinds: [] },
     WorldListener: { plain: null, kinds: [] },
+    WorldClock: { plain: null, kinds: [] },
     SoundClassMix: { plain: null, kinds: [] },
     CharacterSettings: { plain: null, kinds: [] },
     HeadSettings: { plain: null, kinds: [] },
@@ -636,6 +639,9 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'WorldListener', field: 'maxVoices', default: 32 },
     { type: 'WorldListener', field: 'occlusionTraces', default: 8 },
     { type: 'WorldListener', field: 'hrtf', default: false },
+    { type: 'WorldClock', field: 'time', default: 0 },
+    { type: 'WorldClock', field: 'paused', default: false },
+    { type: 'WorldClock', field: 'timeDilation', default: 1 },
     { type: 'SoundClassMix', field: 'volume', default: 1 },
     { type: 'SoundClassMix', field: 'pitch', default: 1 },
     { type: 'SoundClassMix', field: 'fadeTime', default: 0 },
@@ -3299,31 +3305,55 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       volume: {
         type: 'number',
         description: 'The level of everything the world plays, 0 or more.',
+        minimum: 0,
       },
       paused: {
         type: 'boolean',
         description:
-          "Whether every sound of the world is held where it stands in its buffer, to go on from there once set back, the sounds marked `ui` excepted: a game's pause.",
+          "Whether every sound of the world is held where it stands in its buffer, to go on from there once set back, the sounds marked `ui` excepted: the sounds alone. The game's pause is the world's clock's (`world.clock.paused`), which holds them as well.",
       },
       timeScale: {
         type: 'number',
         description:
-          'The pace of every sound of the world but the `ui` ones, its pitch with it: 0.5 is a slow motion an octave down, 0 stands still like `paused`.',
+          "The pace of every sound of the world but the `ui` ones, its pitch with it, times the world's clock's dilation (`world.clock.timeDilation`): 0.5 is a slow motion an octave down, 0 stands still like `paused`.",
+        minimum: 0,
       },
       maxVoices: {
         type: 'number',
         description:
           'How many sounds the world plays at once: past it, the quietest of the lowest priority are held silent, their time running on, and come back where they would be once they rank again.',
+        minimum: 0,
       },
       occlusionTraces: {
         type: 'number',
         description:
           'How many occlusion traces the world asks a frame at most, the sounds due taken in turn.',
+        minimum: 0,
       },
       hrtf: {
         type: 'boolean',
         description:
           'Whether the sounds are placed round the head by its response (HRTF), finer and dearer, rather than by equal power.',
+      },
+    },
+    WorldClock: {
+      time: {
+        type: 'number',
+        description:
+          "The world's time, in seconds, at its last frame: what its frames lived since it began, each real second counted `timeDilation` times, none while `paused`. Read only; 0 before the first frame.",
+        readOnly: true,
+      },
+      paused: {
+        type: 'boolean',
+        description:
+          "Whether the world's time stands still (Unreal's `SetGamePaused`): no material graph's `time`, clip, sequence, particle, physics step, pawn's controller step or sound of the world moves — a sound marked `ui` plays on —; the world is still drawn, its camera moved.",
+      },
+      timeDilation: {
+        type: 'number',
+        description:
+          "World seconds a real second lives (`AWorldSettings::TimeDilation`): 0.25 is a slow motion, every clocked part of the world slowed with it — a sound's pitch too —, 2 twice as fast; a finite number from 0.0001 to 20, Unreal's global bounds.",
+        minimum: 0.0001,
+        maximum: 20,
       },
     },
     SoundClassMix: {

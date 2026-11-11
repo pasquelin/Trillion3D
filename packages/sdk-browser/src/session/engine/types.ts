@@ -311,6 +311,9 @@ export interface EngineContext extends SettingOptions {
    *  automatic exposure adapts on, the difference between two images, and what the `time` of a
    *  material graph reads (`materials/graph/clocks.ts`). Absent, the image clock. */
   worldClock?: () => number
+  /** The real seconds the world's frames lived (`MeasuredWorldOptions.realClock`): the image's own
+   *  clock where it is the world's (`worldImageClock`), running on while the world is paused. */
+  realClock?: () => number
   /** The world's record of why each image was drawn or held (`MeasuredWorldOptions.why`), written
    *  by the hold only while a reader is open (`../../diagnostic/why/image.ts`). */
   why?: WhyRecord
@@ -395,7 +398,7 @@ export interface EngineContext extends SettingOptions {
   bounce?: boolean
   /** The noise's image index and the temporal antialiasing's sample held where they are (`noiseFrame`, `beginTaaFrame`); off by default, set by tests. */
   freezeTemporalSequences?: boolean
-  /** Whether the image's own clock is the world's (`worldClock`, `imageTimeMs`), decided once when the session opens: for a world on a
+  /** Whether the image's own clock is the world's real one (`realClock`, `imageTimeMs`), decided once when the session opens: for a world on a
    *  fixed time step (`MeasuredWorldOptions.fixedTimeStep`, set by tests), which lives the step each frame whatever the wall clock, and in
    *  reference mode (`MeasuredWorldOptions.reference`), where it stands while a capture draws; else the wall clock. */
   worldImageClock?: boolean

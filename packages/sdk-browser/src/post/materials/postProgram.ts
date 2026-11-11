@@ -10,7 +10,7 @@ import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { POST_BINDINGS as B, POST_GIVEN } from './postLayout.ts'
 import { POST_MATERIAL_ENTRY, POST_SCENE_WGSL } from './postWgsl.ts'
 
-/** A post-process material compiled: the text of its program, the layout of the values its graph reads, and whether it follows the clock. */
+/** A post-process material compiled: the text of its program and the layout of the values its graph reads — what it reads with them, the clocks among them (`timeReadOf`). */
 export interface PostProgram {
   /** Tells one program from another: the module's text. */
   readonly key: string
@@ -19,8 +19,6 @@ export interface PostProgram {
   readonly graph: CompiledGraph | undefined
   /** The bytes of the material's uniform (`POST_GIVEN`, then the graph's values). */
   readonly bytes: number
-  /** Whether the graph reads the time: the image is drawn again at each frame. */
-  readonly animated: boolean
 }
 
 /** What the fragment stage computes for a pixel, from the material's colour and opacity: the graph's outputs, or the plain ones. */
@@ -75,7 +73,7 @@ function moduleOf(graph: CompiledGraph | undefined) {
 /** The program of a material with no graph: one for all of them. */
 const PLAIN: PostProgram = (() => {
   const wgsl = moduleOf(undefined)
-  return { key: wgsl, wgsl, graph: undefined, bytes: POST_GIVEN.words * 4, animated: false }
+  return { key: wgsl, wgsl, graph: undefined, bytes: POST_GIVEN.words * 4 }
 })()
 
 /** The program of `graph`, refused (naming the node or the read) where a pass of the image cannot evaluate it: a graph that reads a
@@ -94,7 +92,6 @@ function programOfGraph(graph: MaterialGraph): PostProgram {
     wgsl,
     graph: compiled,
     bytes: POST_GIVEN.words * 4 + compiled.slots.bytes,
-    animated: compiled.uses.time,
   }
 }
 

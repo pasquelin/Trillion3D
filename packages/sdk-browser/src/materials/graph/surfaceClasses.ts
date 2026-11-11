@@ -3,6 +3,7 @@ import { refuseGraph } from './kept.ts'
 import { releasePipelines } from '../../gpu/core/pipelineCache.ts'
 import type { SurfaceProgram } from './surfaceProgram.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { clocksReadBy } from './clocks.ts'
 
 /**
  * THE RESOLVE CLASSES OF THE GRAPHS: a surface that wears a graph is shaded by the resolve of its
@@ -164,7 +165,9 @@ export function forgetGraphClassWearer(wearer: object) {
   if (wornBy.delete(wearer)) takeCensus()
 }
 
-/** Whether a class among `keys` runs a program that reads the time: its pixels change from one image
- *  to the next with nothing else moving, so the image is never held. */
-export const readsTime = (keys: readonly number[]) =>
-  keys.some((key) => graphClassOf(key)?.program.compiled.uses.time)
+/** What the program of the class `key` reads, none where no class is. */
+const usesOfClass = (key: number) => graphClassOf(key)?.program.compiled.uses
+
+/** The clocks the programs of the classes among `keys` read (`timeReadOf`), 0 for none: their pixels
+ *  change from one image to the next where one moved (`clockMoves`). */
+export const readsTime = (keys: readonly number[]) => clocksReadBy(keys, usesOfClass)

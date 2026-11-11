@@ -1,5 +1,6 @@
-// A sound's time is kept on the audio clock: the world's pause holds it where it stands and its
-// pace scales it, the `ui` sounds aside; a seek lands on the exact offset; a fade out stops it; a
+// A sound's time is kept on the audio clock: the world's pause — the listener's or its clock's —
+// holds it where it stands and its pace — the listener's times the clock's dilation — scales it, the
+// `ui` sounds aside; a seek lands on the exact offset; a fade out stops it; a
 // sound reads its world's clock, what a sequencer's track measures a drift on.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -115,6 +116,39 @@ test('a loop turned off while it plays goes on from where it stands to its end',
   const [resumed] = live(context, sound)
   close(resumed.started![1], 0.5, 'resumed where it stood')
   assert.equal(resumed.loop, false)
+})
+
+test("the world clock's pause holds the sounds and the sound clock, the ui ones playing on", async () => {
+  const music = object.sound(seconds(10), { attenuation: null })
+  const click = object.sound(seconds(10), { attenuation: null, ui: true })
+  const { world, context, start } = await playing(music, click)
+  context.currentTime = start + 1.5
+  const clock = world.listener.time
+  world.clock.paused = true
+  assert.equal(live(context, music).length, 0, 'the music is held')
+  assert.equal(live(context, click).length, 1, 'the click plays on')
+  context.currentTime = start + 4
+  close(music.time, 1.5, 'held where it stood')
+  close(world.listener.time, clock, 'the sound clock stands')
+  assert.equal(world.listener.paused, false, 'the listener’s own pause untouched')
+  world.clock.paused = false
+  const [resumed] = live(context, music)
+  assert.deepEqual(resumed.started, [start + 4, 1.5], 'resumed on the sample it left')
+})
+
+test("the world clock's dilation paces the sounds, their pitch and the clock, times the listener's", async () => {
+  const music = object.sound(seconds(10), { attenuation: null })
+  const click = object.sound(seconds(10), { attenuation: null, ui: true })
+  const { world, context, start } = await playing(music, click)
+  const clock = world.listener.time
+  world.clock.timeDilation = 0.5
+  assert.equal(live(context, music)[0].playbackRate.value, 0.5)
+  assert.equal(live(context, click)[0].playbackRate.value, 1, 'a ui sound at its own pace')
+  world.listener.timeScale = 0.5
+  assert.equal(live(context, music)[0].playbackRate.value, 0.25, 'the two paces multiplied')
+  context.currentTime = start + 4
+  close(music.time, 1, 'a quarter of the time lived')
+  close(world.listener.time - clock, 1, 'the clock at a quarter of its pace')
 })
 
 test("the world's clock holds a pause and a pace set before its first sound", async () => {

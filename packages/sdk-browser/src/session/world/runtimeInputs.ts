@@ -62,7 +62,8 @@ export type WorldRuntimeInputs = {
   /** A headless world's parts (`worldParts`): it opens no session and prepares nothing of its scene
    *  for one; a wait asked of it finds none, at once, and a frame is lived by them (`lived`). */
   headless?: HeadlessParts
-  /** The world's clock, in milliseconds, for a world on a fixed time step (`WorldOptions.fixedTimeStep`,
-   *  `frames/frames.ts`): what its cells wait on (`assemblies/`); unset, the wall clock. */
+  /** The real milliseconds its frames lived, for a world on a fixed time step
+   *  (`WorldOptions.fixedTimeStep`, `frames/frames.ts`), its clock's pause and dilation aside: what its
+   *  cells wait on (`assemblies/`); unset, the wall clock. */
   clock?: () => number
 }

@@ -38,6 +38,9 @@ export type PhysicsState = {
   session: PhysicsSession | null
   wanted: boolean
   paused: boolean
+  /** Whether the world's clock is paused (`world.clock.paused`): the simulation stands as
+   *  `paused` makes it, its own pause kept. */
+  held: boolean
   /** Whole steps asked of the paused simulation (`step`) no session took yet. */
   stepping: number
   timeScale: number
@@ -73,6 +76,7 @@ export function physicsState(
     session: null,
     wanted: false,
     paused: false,
+    held: false,
     stepping: 0,
     timeScale: 1,
     range: simulationRangeOf(settings.simulationRange ?? null),
@@ -95,9 +99,13 @@ export function physicsState(
 export const clocked = (s: PhysicsState) =>
   s.water ? s.surface!.setTime(s.session?.waterTime() ?? 0) : null
 
-/** The clock the handle set — and the steps asked of it — handed to the session, if one runs. */
+/** Whether the simulation's time stands: its own pause, or the world's (`held`). */
+export const stands = (s: PhysicsState) => s.paused || s.held
+
+/** The clock the handle set — and the steps asked of it — standing while the world's does, handed
+ *  to the session, if one runs. */
 export function clock(s: PhysicsState) {
-  s.session?.setClock(s.paused, s.timeScale)
+  s.session?.setClock(stands(s), s.timeScale)
   if (s.session && s.stepping) s.session.step(s.stepping)
   if (s.session) s.stepping = 0
   s.invalidate()

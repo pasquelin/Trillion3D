@@ -15,6 +15,7 @@ import { anyDrawn } from './drawOrder.ts'
 import { anyMoving } from './gpu/poolStates.ts'
 import { createParticleSet } from './emitterSet.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import { WorldClock } from '../session/world/frames/worldClock.ts'
 
 /** A stepper on the fake device, its pipelines landed; `frame` steps `pools`, returning the
  *  dispatches, the buffers the queue wrote by label, and the pass's log. */
@@ -114,6 +115,7 @@ test('the doc’s follow-an-actor line places the emitter at its actor: a vector
   const pools: ParticlePool[] = []
   const set = createParticleSet(pools, {
     quality: { get: () => 'max' },
+    clock: new WorldClock(() => 0),
     beforeFrame: () => () => {},
     onFrame: () => () => {},
     invalidate: () => {},
@@ -145,6 +147,7 @@ test('the handle’s advance and restart ask the next image; a second dispose do
   let asked = 0
   const set = createParticleSet(pools, {
     quality: { get: () => 'max' },
+    clock: new WorldClock(() => 0),
     beforeFrame: () => () => {},
     onFrame: () => () => {},
     invalidate: () => asked++,

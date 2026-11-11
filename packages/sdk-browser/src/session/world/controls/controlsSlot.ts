@@ -21,6 +21,9 @@ import type { Guides } from '../../../guides/guideSet.ts'
 export interface ControlsLoop {
   /** `world.controls.autoUpdate`: whether the world's loop steps the controls. */
   autoUpdate: boolean
+  /** Whether the world's loop steps them by the real seconds (`world.controls.realTime`,
+   *  `stepsRealTime`), else the world's. */
+  readonly realTime: boolean
   update(delta: number): void
   place: (() => void) | undefined
   /** The eyes of the pawn in hand — the character's included —, which the physics streams around

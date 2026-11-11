@@ -113,14 +113,14 @@ test('the image takes its clocks once from the world’s: a paused world freezes
   assert.deepEqual({ ...clocks }, { time: 12, realTime: 12 })
 })
 
-test('the image’s own clock is the wall clock, or a world’s on a fixed time step', (t) => {
+test('the image’s own clock is the wall clock, or a world’s real seconds on a fixed time step', (t) => {
   t.mock.method(performance, 'now', () => 123_456)
   let world = 2.5
-  const worldClock = () => world
-  assert.equal(imageTimeMs({ context: { worldClock } }), 123_456)
-  assert.equal(imageTimeMs({ context: { worldClock, worldImageClock: true } }), 2500)
+  const realClock = () => world
+  assert.equal(imageTimeMs({ context: { realClock } }), 123_456)
+  assert.equal(imageTimeMs({ context: { realClock, worldImageClock: true } }), 2500)
   world = 2.75
-  assert.equal(imageTimeMs({ context: { worldClock, worldImageClock: true } }), 2750)
+  assert.equal(imageTimeMs({ context: { realClock, worldImageClock: true } }), 2750)
   // No world, no clock to follow: the wall clock still.
   assert.equal(imageTimeMs({ context: { worldImageClock: true } }), 123_456)
 })

@@ -7,6 +7,7 @@ import type { BeforeFrameInfo } from './frames/frames.ts'
 import type { World } from './world.ts'
 import { ParticleEmitter } from '../../../../sdk-core/src/fluids/emitter.ts'
 import type { ParticlePool } from '../../../../sdk-core/src/fluids/particles.ts'
+import { WorldClock } from './frames/worldClock.ts'
 
 test('world.awaitPages says the view opens, waits for it, then for pages alone, never an image', async () => {
   const steps: unknown[] = []
@@ -30,6 +31,7 @@ test('attachParticles gives the pool to every session and the frames the world d
   const add = (hook: Hook) => (hooks.add(hook), () => hooks.delete(hook))
   const world = {
     quality: { get: () => 'smooth' },
+    clock: new WorldClock(() => 0),
     beforeFrame: add,
     onFrame: add,
     invalidate: () => asked++,
@@ -41,7 +43,7 @@ test('attachParticles gives the pool to every session and the frames the world d
   assert.deepEqual([held.particles, asked], [[pool], 1], 'held, and a frame asked')
   for (const again of [world, {} as World])
     assert.throws(() => attachParticles(again, pool), /^Error: PARTICLES_ATTACH/)
-  const frame = () => hooks.forEach((hook) => hook({ delta: 0.02, time: 0.02 }))
+  const frame = () => hooks.forEach((hook) => hook({ delta: 0.02, realDelta: 0.02, time: 0.02 }))
   frame()
   assert.equal(asked, 1, 'an idle pool asks for no frame')
   pool.birth(1)

@@ -13,7 +13,7 @@ installRich()
 
 test('a frame moves the sequences under its scene by its step, before the clips pose', (t) => {
   t.mock.method(performance, 'now', () => 1000)
-  const frames = createWorldFrames(undefined, 1000, 100)
+  const frames = createWorldFrames(undefined, 100)
   const scene = new Object3D(),
     arm = new Object3D()
   arm.name = 'arm'

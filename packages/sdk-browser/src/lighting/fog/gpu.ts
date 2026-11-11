@@ -10,7 +10,8 @@ import type { FogRead } from './read.ts'
 import { createFogVolumeResources, type FogVolumeResources } from './resources.ts'
 import { createVoxelBuffers, type VoxelBuffers, type VoxelGraphMaps } from './voxelGpu.ts'
 import type { SceneFogVolumeStore } from '../../../../sdk-core/src/scene/volume/store.ts'
-import type { GraphClocks } from '../../materials/graph/clocks.ts'
+import { clocksReadBy, type GraphClocks } from '../../materials/graph/clocks.ts'
+import type { VolumeProgram } from './voxelGraph.ts'
 
 /** What one image gives the volume's passes: the image — its camera, the medium, the run's settings,
  *  the sun's rank, the light grid's columns and rows, the image's number (`FogVolumeImage`), minus
@@ -292,6 +293,9 @@ const newHistory = (): History => ({
   view: { ...NO_GRID },
 })
 
+/** What the program of an object's graph reads. */
+const usesOfProgram = (program: VolumeProgram) => program.compiled.uses
+
 /**
  * THE FOG VOLUME'S GPU WORK, made once a scene turns the volume on and kept while it does: the
  * passes (`FOG_PROGRAMS`), the textures of the grid, and what it remembers of the image before —
@@ -323,10 +327,10 @@ export function createFogVolumeGpu(
     get settling() {
       return history.known && history.frames < history.horizon
     },
-    /** Whether the objects the last image voxelised wear a graph that reads the time: the volume
-     *  changes from one image to the next with nothing else moving, so the image is never held. */
+    /** The clocks the graphs of the objects the last image voxelised read (`timeReadOf`), 0 for
+     *  none: the volume changes from one image to the next where one moved (`clockMoves`). */
     get animated() {
-      return !!parts.voxel.graphs?.programs.some((program) => program.compiled.uses.time)
+      return clocksReadBy(parts.voxel.graphs?.programs, usesOfProgram)
     },
     /** Whether every pipeline is compiled: until then the image builds no volume. */
     get ready() {

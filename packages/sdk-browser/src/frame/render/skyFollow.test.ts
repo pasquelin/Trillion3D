@@ -14,8 +14,6 @@ import { skyLightColor, skyLightSource } from '../../../../sdk-core/src/modules/
 import { capturedClouds } from '../../modules/sky/skyLight/captureClouds.ts'
 import type { SkyLightInputs } from '../../modules/sky/skyLight/captureInputs.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { cloudsMoved } from './encodeClouds.ts'
-import { STANDING_ASKS } from '../../diagnostic/why/names.ts'
 import { applySkyToRuntime, followSkyModule, skyStateOf } from './encodeCloudsSky.ts'
 import { captureCloudsOf } from './captureCloudsState.ts'
 import { encodeSkyCapture, writeSkyLightParams } from './encodeSkyLight.ts'
@@ -254,23 +252,6 @@ test('the light’s read uniform follows the view’s sky lighting override: a v
   assert.deepEqual(colours, [Math.fround(lit[0]), 0, Math.fround(lit[0])])
 })
 
-test('the clouds drift by the world’s clock: a paused world with wind reaches a held frame, a running one is drawn on', () => {
-  const rt = runtime({})
-  applySkyToRuntime(rt, word({ clouds: true }), SCENE)
-  skyStateOf(rt)!.sky = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY)
-  // The last image drawn at the world's time 5, long since settled.
-  Object.assign(rt.gpu, { clouds: { last: { drawn: true, images: 99, time: 5 } } })
-  const clock = rt.run.graphClocks as { time: number }
-  clock.time = 5
-  assert.equal(cloudsMoved(rt), false, 'the world is paused: the wind drifts nothing')
-  clock.time = 5.5
-  assert.equal(cloudsMoved(rt), true, 'the clock moved: the clouds drifted')
-  // A cut leaves the rebuilding unfinished whatever the clock.
-  clock.time = 5
-  rt.gpu.clouds!.last.images = 3
-  assert.equal(cloudsMoved(rt), true)
-})
-
 test('the capture’s clouds read the maps of the image where the capture asks, and hold none of their own', () => {
   installGpuGlobals()
   const { device } = fakeDevice()
@@ -286,15 +267,4 @@ test('the capture’s clouds read the maps of the image where the capture asks, 
   assert.equal(capture.blueNoise, noise)
   // The property is read, not stored: nothing to fill after the maps are built, nothing stale.
   assert.equal(typeof Object.getOwnPropertyDescriptor(capture, 'cloudShadow')!.get, 'function')
-})
-
-test('while a reference stands the world’s clock, the clouds’ drift leaves the view held, their rebuilding after a cut does not', () => {
-  const rt = runtime({})
-  applySkyToRuntime(rt, word({ clouds: true }), SCENE)
-  skyStateOf(rt)!.sky = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY)
-  Object.assign(rt.gpu, { clouds: { last: { drawn: true, images: 99, time: 5 } } })
-  Object.assign(rt.run, { graphClocks: { time: 5.5 }, gate: { hold: { asks: STANDING_ASKS } } })
-  assert.equal(cloudsMoved(rt), false, 'the drift is the clock’s alone')
-  rt.gpu.clouds!.last.images = 3
-  assert.equal(cloudsMoved(rt), true, 'a cut’s rebuilding is work')
 })

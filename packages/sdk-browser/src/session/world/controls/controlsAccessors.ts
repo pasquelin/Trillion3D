@@ -73,6 +73,20 @@ export interface ControlSettings {
    *  flight, `world.raycast`), and the press takes the last answer — a GPU ray is never answered at once. Off by default: no ray is
    *  cast. */
   pivotAtPointer: Settings['pivotAtPointer']
+  /** Whether the controller steps by the real seconds rather than the world's: it moves while the
+   *  world's clock is paused (`world.clock.paused`) and at the real pace whatever its dilation, as
+   *  Unreal's debug camera ticks even when paused and ignores the time dilation
+   *  (`bTickEvenWhenPaused`, `bIgnoreTimeDilation`). `null`, the default, is its kind's: true for a
+   *  camera's controller (`'orbit'`, `'fly'`, `'firstPerson'`, `'trackball'`, `'panZoom'`), false for a
+   *  pawn's (`'character'`, `'vehicle'`, a possessed `'pawn'`), which stands and slows with its world.
+   *  @defaultValue null */
+  realTime: Settings['realTime']
+}
+
+/** Checks `realTime`: true, false or `null`, its kind's. */
+function checkRealTime(value: unknown, refuse: Refuse) {
+  if (value !== null && typeof value !== 'boolean')
+    refuse(`realTime must be true, false or null, got ${String(value)}`)
 }
 
 /** Checks `pivot` as the orbit's pivot where it is not `null` or left out — the target: a point of finite `x`, `y` and `z`, which a
@@ -89,6 +103,7 @@ function checkPivot(pivot: unknown, refuse: Refuse) {
 const CHECKED: Partial<Record<ControlSetting, (value: unknown, refuse: Refuse) => void>> = {
   gestures: checkGestures,
   pivot: checkPivot,
+  realTime: checkRealTime,
   ...ARM_CHECKS,
 }
 const refuse = refusal('world.controls')

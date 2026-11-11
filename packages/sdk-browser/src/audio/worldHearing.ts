@@ -2,6 +2,7 @@ import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Sound, SoundPlayer } from '../../../sdk-core/src/world/object/sound.ts'
 import type { AudioVolume } from '../../../sdk-core/src/world/object/audioVolume.ts'
 import type { FrameInfo } from '../session/world/frames/frames.ts'
+import type { WorldClock } from '../session/world/frames/worldClock.ts'
 import { createMix } from './mix.ts'
 import { Rooms } from './rooms.ts'
 import type { Tracer } from './trace.ts'
@@ -25,14 +26,16 @@ export type ListenerState = {
 }
 
 /** What a world's audio is made with: the page's context, the listener's state, the world's audio
- *  volumes, its camera and frames, its line-of-sight queries and its player — a sound filed with
- *  another world's since it asked plays there, never here. */
+ *  volumes, its camera, frames and clock, its line-of-sight queries and its player — a sound filed
+ *  with another world's since it asked plays there, never here. */
 export type AudioNeeds = {
   context: BaseAudioContext
   state: ListenerState
   volumes: readonly AudioVolume[]
   camera: () => Object3D
   frames: { add(hook: (frame: FrameInfo) => void): () => void }
+  /** The world's clock (`world.clock`): its pause holds the world's sounds, its dilation paces them. */
+  clock: Pick<WorldClock, 'paused' | 'timeDilation' | 'onChange'>
   tracer: Tracer
   player: SoundPlayer
 }
@@ -68,6 +71,7 @@ export class WorldHearing {
   private rankAsked = false
   /** Every voice back at its own pitch once no frame came for a while after a Doppler shift. */
   protected readonly rest = quietAfter(DOPPLER_REST, () => this.stillDoppler())
+  /** Stops the frames' pass and the hearing of the world's clock. */
   protected readonly stopFrames: () => void
   protected readonly needs: AudioNeeds
   constructor(needs: AudioNeeds) {
@@ -81,17 +85,38 @@ export class WorldHearing {
     this.tracer = needs.tracer
     this.clock = createClock(this.context)
     // A pause or a pace the page set before the world's first sound holds from its start.
-    this.clock.set(this.state.paused || this.state.timeScale === 0, this.state.timeScale)
-    this.stopFrames = needs.frames.add((frame) => this.heardFrame(frame))
+    this.clock.set(this.held(), this.pace())
+    const stopFrames = needs.frames.add((frame) => this.heardFrame(frame))
+    // The world's clock changed: its pause and pace taken as the listener's are.
+    const stopClock = needs.clock.onChange(() => this.paced())
+    this.stopFrames = () => (stopFrames(), stopClock())
+  }
+  /** Whether the world's sounds stand: the listener's pause or pace of 0, or the world's clock
+   *  paused. */
+  protected held() {
+    const { paused, timeScale } = this.state
+    return paused || timeScale === 0 || this.needs.clock.paused
+  }
+  /** The pace of the world's sounds: the listener's, times the world's clock's dilation. */
+  protected pace() {
+    return this.state.timeScale * this.needs.clock.timeDilation
+  }
+  /** The pause or the pace changed — the listener's or the world clock's —: the sound clock and
+   *  every voice taken it. */
+  protected paced() {
+    this.clock.set(this.held(), this.pace())
+    for (const voice of this.voices) {
+      voice.hold(HOLD.world, this.worldHolds(voice.sound) !== 0)
+      voice.setRate(this.rateOf(voice))
+    }
   }
   protected worldHolds(sound: Sound) {
-    const { paused, timeScale } = this.state
-    return !sound.ui && (paused || timeScale === 0) ? HOLD.world : 0
+    return !sound.ui && this.held() ? HOLD.world : 0
   }
   protected rateOf(voice: Voice) {
     const sound = voice.sound
     const pitch = clamp(sound.pitch, 0.125, 4) * this.mix.pitchOf(sound.soundClass)
-    return pitch * (sound.ui ? 1 : this.state.timeScale) * voice.doppler
+    return pitch * (sound.ui ? 1 : this.pace()) * voice.doppler
   }
   /** Reads the listener outside a frame: a move it finds is kept for the next frame's pass, which
    *  then hears every voice again, not only the one heard now. */

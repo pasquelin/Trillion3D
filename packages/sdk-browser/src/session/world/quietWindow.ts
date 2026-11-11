@@ -1,8 +1,8 @@
 /**
  * THE WORLD'S QUIET WINDOW: how long what a world draws stays unchanged before the world takes it as
  * still and draws it the static way — a cell of placements merged (`assemblies/`), a geometry its
- * rewrites turned dynamic cut static again (`dynamic/dynamicSettle.ts`) —, read on the world's clock,
- * and the one timer each of them is stepped by once a wait passed (`later`).
+ * rewrites turned dynamic cut static again (`dynamic/dynamicSettle.ts`) —, read on the real seconds
+ * its frames lived, and the one timer each of them is stepped by once a wait passed (`later`).
  */
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 
@@ -10,9 +10,10 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 export const QUIET_MS = 500
 
 /** The time `held`'s waits read, in milliseconds: the wall clock, or, for a world on a fixed time
- *  step (`WorldOptions.fixedTimeStep`), the world's clock its frames advance (`parts.clock`) — the
- *  reference's `-FixedTimeStep`: two runs of one sequence of frames then take the same things as
- *  still at the same frames (a merge lands when its worker answers). */
+ *  step (`WorldOptions.fixedTimeStep`), the real seconds its frames lived (`parts.clock`), whatever
+ *  its clock's pause and dilation — the reference's `-FixedTimeStep`: two runs of one sequence of
+ *  frames then take the same things as still at the same frames (a merge lands when its worker
+ *  answers), a paused world's included. */
 export const quietNow = (held: Pick<QuietTimer, 'parts'>) => held.parts.clock?.() ?? cpuNow()
 
 /** What a quiet timer steps: its one timer and when it fires, what it reads of the world — the clock

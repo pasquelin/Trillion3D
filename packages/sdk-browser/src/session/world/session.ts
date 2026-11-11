@@ -6,6 +6,7 @@ import type { QualityLevel } from '../../../../sdk-core/src/runtime/qualityLevel
 import type { World } from './world.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { BeforeFrameInfo } from './frames/frames.ts'
+import type { WorldClock } from './frames/worldClock.ts'
 import type { ViewRect, ViewSight } from './views.ts'
 import { families } from '../host/families.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
@@ -73,6 +74,8 @@ export async function readySessionOf(world: object) {
 export interface PoolHooks {
   /** The world's quality, whose effects level a pool's rate spawns its share at. */
   quality: { get(group: 'effects'): QualityLevel }
+  /** The world's clock, whose pause stands the pool's (`ParticlePool.held`). */
+  clock: Pick<WorldClock, 'paused' | 'onChange'>
   beforeFrame(hook: (frame: BeforeFrameInfo) => void): () => void
   onFrame(hook: () => void): () => void
   invalidate(): void
@@ -93,7 +96,11 @@ export function attachPool(
   pools.push(pool)
   // Started now: the next frame, which draws the pool, waits for it.
   if (!headless) families.particles.get()
+  const { clock } = world
+  pool.held = clock.paused
   const stops = [
+    // Paused or resumed, the world's clock stands the pool's or starts it again: no frame pays it.
+    clock.onChange(() => void (pool.held = clock.paused)),
     world.beforeFrame(({ delta }) => {
       // Read only where the pool spawns a share of its rate by it.
       if (pool.spawn.qualityShare) pool.effects = world.quality.get('effects')

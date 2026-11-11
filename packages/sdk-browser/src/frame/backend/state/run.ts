@@ -123,6 +123,11 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  opaque resolve, the transparent pass, the fog's voxelisation, the light functions' atlas and
    *  the exposure of one image read one value. */
   graphClocks: GraphClocks
+  /** The world's time the view's last image was drawn at (`graphClocks.time`), NaN before it drew
+   *  one, stamped once that image is submitted (`../../render/gpuCut.ts`), never by a frame that
+   *  drew none: what a term that moves by the world's time — in the hold, or in a pass of the next
+   *  image — compares the time with (`worldTimeMoved`). */
+  drawnTime: number
   /** The shading settings this image reads, once (`readShading`, `SHADING`,
    *  `../../../materials/surface/pixelModel.ts`): the normal curvature's curve and the models' switches
    *  (`irisNormal`, `clearCoatNormal`). Read at the image's start (`followModelSwitches`,

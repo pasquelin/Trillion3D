@@ -164,6 +164,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         // The session's own loop runs the world's frame: its prologue and epilogue, as `render`.
         beforeFrame: () => runtime.beforeFrame(parts.step),
         worldClock: frames.clock,
+        realClock: frames.real,
         // Why each image was drawn or held: every session the world opens records into it.
         why: parts.diagnostic.why,
         // The frame's time: every session the world opens files into it while it is read.
@@ -187,7 +188,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
       if (state.animating) parts.invalidate()
     },
     drawn: () => frames.last !== null,
-    clock: options.fixedTimeStep === undefined ? undefined : () => frames.clock() * 1000,
+    clock: frames.quietClock,
     named: worldNamed(parts),
     display: () => worldDisplay(state, modules),
     modules,

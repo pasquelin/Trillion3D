@@ -45,7 +45,7 @@ import {
 import { sunFogRenderWgsl } from './renderWgsl.ts'
 import { SUN_FOG_VIEW_BINDING } from './viewWgsl.ts'
 import { viewState } from '../../../frame/backend/state/viewState.ts'
-import { clockStands } from '../../../diagnostic/why/names.ts'
+import { clockMoves } from '../../../materials/graph/clocks.ts'
 
 /**
  * THE SUN'S LIGHT FUNCTION FOR THE VOLUMETRIC FOG, drawn into a texture of the fog's own where the atlas does not hold it (the setting
@@ -54,8 +54,8 @@ import { clockStands } from '../../../diagnostic/why/names.ts'
  * (`SUN_FOG_FORMAT`), its side and the sphere it covers made by `plan.ts`, its texels drawn by the material's own program
  * (`renderWgsl.ts`). The volume's scatter reads it with the view block (`sunFogResources`, `readWgsl.ts`); an image that draws none
  * gives it the stand-in texture and a block that says it is not drawn. A material whose program is compiling or whose maps are not
- * in the colour atlas yet leaves the sun plain for that image, which is then drawn again, as is one whose graph reads the time
- * (`sunFogWaiting`).
+ * in the colour atlas yet leaves the sun plain for that image, which is then drawn again, as is one whose graph reads a clock that moved
+ * since the view's last image (`sunFogWaiting`).
  */
 
 /** The format of the texture: one 8-bit channel, filtered. */
@@ -90,9 +90,13 @@ interface SunFog {
   /** The bind group of the last draw and the resources it was made of. */
   group?: GPUBindGroup
   groupOf: unknown[]
-  /** The image the texture was last drawn for (`WebgpuRunState.frame`), −1 for none: an image the pass did not run reads the stand-in, never a texture of an earlier one. And whether the last image left the sun plain or animated: such an image is drawn again. */
+  /** The image the texture was last drawn for (`WebgpuRunState.frame`), −1 for none: an image the pass did not run reads the stand-in, never a texture of an earlier one. And whether the last image left the sun's function not ready —
+   *  its program or its maps —: such an image is drawn again. */
   drawn: number
   waiting: boolean
+  /** The clocks the graph of the function the last image drew reads (`timeReadOf`), 0 for none: the next hold asks whether one moved since
+   *  the view's last image (`sunFogWaiting`). */
+  animated: number
 }
 
 /** What each view keeps, made at the first image of a view whose sun wears a light function; let go of with the view. */
@@ -133,6 +137,7 @@ function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
       groupOf: [],
       drawn: -1,
       waiting: false,
+      animated: 0,
     }
     states.set(rt.gpu, state)
   }
@@ -288,6 +293,7 @@ export function encodeSunFogFunction(
   const wasWaiting = state.waiting
   state.drawn = -1
   state.waiting = false
+  state.animated = 0
   if (!sun) return release(state)
   const { material, light } = sun
   const camera = cameraOf(cam)
@@ -325,8 +331,9 @@ export function encodeSunFogFunction(
   const textureMade = !state.texture || state.side !== side
   drawSunFog(state, encoder, ready, fitTexture(state, side), textureMade || wasWaiting)
   state.drawn = rt.run.frame
-  // A graph that reads the time draws the view again, but while a reference stands the world's clock (`clockStands`).
-  state.waiting = !ready.warm || (!!ready.program.graph?.animated && !clockStands(rt))
+  state.waiting = !ready.warm
+  // The clocks its graph reads, which the next hold asks whether they moved (`sunFogWaiting`).
+  state.animated = ready.program.graph?.animated ?? 0
 }
 
 /** Draws the texture of the function `ready` into `view` from the block and the view `state.next` holds, where the last draw was made of
@@ -376,7 +383,10 @@ export function sunFogResources(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return { view: none.view, block: none.block }
 }
 
-/** Whether the last image left the sun's light function for the volume plain, its maps not yet read at the detail it shows, or moving with the time: such an image is drawn again, never held. */
-export const sunFogWaiting = (rt: WebgpuPagesRuntime) => {
-  return !!states.get(rt.gpu)?.waiting
+/** Whether the last image left the sun's light function for the volume not ready, its maps not yet read at the detail it shows, or drew one
+ *  whose graph reads a clock that moved since the view's last image (`clockMoves`: not a paused world's, nor while a reference stands them),
+ *  asked by the hold itself: such an image is drawn again, never held. */
+export function sunFogWaiting(rt: WebgpuPagesRuntime) {
+  const state = states.get(rt.gpu)
+  return !!state && (state.waiting || clockMoves(rt, state.animated))
 }
