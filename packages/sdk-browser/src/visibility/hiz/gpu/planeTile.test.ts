@@ -42,5 +42,8 @@ test('the tile reaches one texel further behind than the planes’ reach, for th
   const start = 2 * HIZ_BUILD_SIDE - 1
   assert.equal(hizSquareStart(HIZ_BUILD_SIDE, size, true), start)
   const [low] = tileAxis(1)
-  assert.ok(start - HIZ_PLANE_REACH >= low, `the plane of pixel ${start} reads pixel ${start - HIZ_PLANE_REACH}`)
+  assert.ok(
+    start - HIZ_PLANE_REACH >= low,
+    `the plane of pixel ${start} reads pixel ${start - HIZ_PLANE_REACH}`,
+  )
 })

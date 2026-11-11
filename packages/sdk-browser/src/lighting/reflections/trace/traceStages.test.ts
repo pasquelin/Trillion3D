@@ -10,7 +10,12 @@ test('every kernel of a surface is compiled for its layer: the opaque one and th
   const { device, computePipelines } = fakeDevice()
   const layouts = new Proxy({}, { get: () => ({}) }) as TraceLayouts
   const module = {} as GPUShaderModule
-  const stages = await createTraceStages(device, { trace: module }, {} as GPUBindGroupLayout, layouts)
+  const stages = await createTraceStages(
+    device,
+    { trace: module },
+    {} as GPUBindGroupLayout,
+    layouts,
+  )
   const layers = new Map<string, unknown[]>()
   for (const { compute } of computePipelines) {
     const asked = layers.get(compute.entryPoint!) ?? []

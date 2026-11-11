@@ -16,8 +16,12 @@ test('the map trace of the samples casts one ray for a local light and keeps the
 test('the trace of every other caller reads the view’s count of rays, floored at the unfiltered count (a fragment’s own trace is never denoised)', () => {
   const trace = { view: VSM_TRACE_BINDING.view, noise: VSM_TRACE_BINDING.noise }
   const code = wgslModule(vsmFragmentTraceWgsl(VSM_TRACE_BINDING.pool, trace, 3))
-  assert.ok(code.includes('let viewRays=select(vsmView.traceRays.y,vsmView.traceRays.x,directional);'))
-  assert.ok(code.includes(`let rays=select(viewRays,max(viewRays,${VSM_UNFILTERED_RAYS}u),viewRays>0u);`))
+  assert.ok(
+    code.includes('let viewRays=select(vsmView.traceRays.y,vsmView.traceRays.x,directional);'),
+  )
+  assert.ok(
+    code.includes(`let rays=select(viewRays,max(viewRays,${VSM_UNFILTERED_RAYS}u),viewRays>0u);`),
+  )
 })
 
 test('the map trace of several closures offsets its rays along the normal of the closure the pixel is lit as; one closure keeps the text', () => {

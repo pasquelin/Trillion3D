@@ -176,7 +176,10 @@ test('a fragment of no opacity lights nothing, where its opacity weighs what it 
     assert.deepEqual(runBlendFragment(0, LIT, 0, [0, 0], { cutoff: 0, mode }).counts, clear)
   // The modes that do not weigh by it still lay the fragment, and a sky surface is opaque whatever its base alpha.
   const kept = { color: 1, data: 3, lights: 4, discarded: 0 }
-  assert.deepEqual(runBlendFragment(0, LIT, 0, [0, 0], { cutoff: 0, mode: 'multiply' }).counts, kept)
+  assert.deepEqual(
+    runBlendFragment(0, LIT, 0, [0, 0], { cutoff: 0, mode: 'multiply' }).counts,
+    kept,
+  )
   const sky = MATERIAL_FLAG.sky << TRI_MATERIAL_SHIFT
   assert.deepEqual(runBlendFragment(0, LIT, 0, [0, 0], { cutoff: 0, tri: sky }).counts, kept)
 })

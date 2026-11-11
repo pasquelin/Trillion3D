@@ -21,10 +21,7 @@ test('a refusal waits for every step, and the first of the list is said, whichev
     throw new Error('first of the list')
   })
   await assert.rejects(
-    sideBySide([
-      () => slow,
-      () => Promise.reject(new Error('came first')),
-    ]),
+    sideBySide([() => slow, () => Promise.reject(new Error('came first'))]),
     /first of the list/,
   )
   assert.equal(finished, true)
@@ -32,7 +29,9 @@ test('a refusal waits for every step, and the first of the list is said, whichev
 
 test('a step that throws at once leaves the steps already started waited for', async () => {
   let finished = false
-  const running = new Promise<void>((resolve) => setTimeout(() => ((finished = true), resolve()), 5))
+  const running = new Promise<void>((resolve) =>
+    setTimeout(() => ((finished = true), resolve()), 5),
+  )
   await assert.rejects(
     sideBySide([
       () => running,

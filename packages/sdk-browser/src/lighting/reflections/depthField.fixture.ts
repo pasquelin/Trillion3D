@@ -3,7 +3,12 @@
 // the Hi-Z oracle's reductions.
 import { f32Bits } from '../../../../math/src/float/bits.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
-import { HIZ_DEPTH_TILE, HIZ_SHADER, HIZ_UNIFORM_VAR, HIZ_WITH_TRACE } from '../../visibility/hiz/gpu/shader.ts'
+import {
+  HIZ_DEPTH_TILE,
+  HIZ_SHADER,
+  HIZ_UNIFORM_VAR,
+  HIZ_WITH_TRACE,
+} from '../../visibility/hiz/gpu/shader.ts'
 import { pyramidBytes } from '../../visibility/hiz/gpu/oracle.ts'
 import { HIZ_BUILD_SIDE, HIZ_MAX_LEVELS } from '../../visibility/hiz/gpu/uniforms.ts'
 import {

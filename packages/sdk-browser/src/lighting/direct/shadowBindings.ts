@@ -24,8 +24,7 @@ export interface VsmTraceBindings {
    *  (`blueNoiseWgsl`). */
   loadOnly?: boolean
 }
-export const vsmTraceBindingsLabel = (t: VsmTraceBindings) =>
-  `${t.view} ${t.noise} ${!!t.loadOnly}`
+export const vsmTraceBindingsLabel = (t: VsmTraceBindings) => `${t.view} ${t.noise} ${!!t.loadOnly}`
 
 /** The pool's first slice at `binding` of group `group`, read as the VSM passes read it
  *  (`vsmPoolLoadOf`): the same words, compiled for the layout every pool shares
