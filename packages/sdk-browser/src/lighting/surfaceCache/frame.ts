@@ -191,19 +191,20 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
     screenProbeSettingsOf(rt).level,
     settingsRecord(SURFACE_CACHE_RULES),
   )
+  const cache = createSurfaceCache(settings)
   return {
     raster: createCardRaster(
       rt,
       device,
       (placement) => rt.surfaceCache?.placements.ranksOf(placement, cacheRootsOf(rt)) ?? [],
     ),
-    cache: createSurfaceCache(settings),
+    cache,
     placements: createCardPlacements(rt.context.meshCards ?? []),
     source: { meshCards: rt.context.meshCards },
     settings,
     tables: createSurfaceTables(device),
     landings: createLandingFollow(),
-    reads: createPageReads(),
+    reads: createPageReads(cache),
     viewAt: -1,
     feedback: createSurfaceFeedback(device),
     hit: createHitCards(device),
@@ -532,7 +533,7 @@ function release(state: SurfaceCacheFrameState) {
   state.gpuDriven = undefined
   state.viewer = state.kernels = state.shading = state.atlases = undefined
   state.cache = createSurfaceCache(state.settings)
-  state.reads = createPageReads()
+  state.reads = createPageReads(state.cache)
   state.placements.dispose()
   state.placements = createCardPlacements(state.source.meshCards ?? [])
   state.busy = false
@@ -708,7 +709,7 @@ function cardsChanged(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   state.viewAt = view
   takeCardAsks(rt.run, state.reads.asked)
   if (state.landings.settled(landed, moving))
-    state.reads.owe(state.cache, (placement) => tilesLandedOf(rt, state, placement))
+    state.reads.owe((placement) => tilesLandedOf(rt, state, placement))
   const short = takeCardRowsShort(rt.run)
   if (short) state.cardsOwedAt = state.cache.frame
   return short
@@ -733,7 +734,7 @@ function readsCaptured(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   landedByPlacement.clear()
   for (const { page, placement, copyCard } of drawnPages) {
     if (copyCard >= 0) {
-      state.reads.copied(state.cache, page)
+      state.reads.copied(page)
       continue
     }
     let landed = landedByPlacement.get(placement)

@@ -14,15 +14,28 @@ import {
  * reference's captures ask the streaming for nothing (`LumenSceneRendering.cpp`, `bUpdateStreaming` off) and its refresh draws every
  * page again for ever; here the cards of a still view cost nothing once what they read stands.
  */
-export function createPageReads() {
+export function createPageReads(cache: SurfaceCache) {
   /** By page, the tiles landed of its placement's textures when it was last captured. */
   const tiles: number[] = []
+  /** By page, how many times what landed was followed (`owe`) before its last capture. */
+  const follows: number[] = []
   /** The pages whose last capture asked the streaming. */
   const asking = new Set<number>()
+  let followed = 0
+  /** The page `index` if it may be captured again: in the atlas, not on its way back, captured. */
+  const owable = (index: number) => {
+    const page = cache.pages.at(index)
+    return isMapped(page) && !page.pending && tiles[index] !== undefined ? page : undefined
+  }
+  /** The page `index` asked to be captured again, keeping its place if it already is. */
+  const oweOne = (index: number) => {
+    if (!cache.recapture.has(index)) cache.recapture.add(cache.frame, index)
+  }
   return joined({
     /** The page `page` was captured reading `landed` tiles of its textures: what an earlier capture of it asked is behind it. */
     captured(page: number, landed: number) {
       tiles[page] = landed
+      follows[page] = followed
       asking.delete(page)
     },
     /**
@@ -31,30 +44,36 @@ export function createPageReads() {
      * downsample's source pages are freed by the copy, and a landing its source read may have been followed already —, so it is asked to
      * be captured on its own at once, once: the copy shows until then, and its own capture's reads stand for it after.
      */
-    copied(cache: SurfaceCache, page: number) {
+    copied(page: number) {
       asking.delete(page)
-      if (!cache.recapture.has(page)) cache.recapture.add(cache.frame, page)
-    },
-    /** The capture of the pages `pages` asked the streaming for clusters it lacked. */
-    asked(pages: readonly number[]) {
-      for (const page of pages) asking.add(page)
+      oweOne(page)
     },
     /**
-     * What landed settled: each page of `cache` captured and not on its way that read it — its capture asked, or the textures of its
+     * The capture of the pages `pages` asked the streaming for clusters it lacked. Its asks map images after it: one that maps after what
+     * landed was followed since that capture — the follow that did not wait for a quiet stream (`landingFollow.ts`) — is owed at once, the
+     * next follow being for a landing that may never come; one whose clusters had not landed asks them again, once.
+     */
+    asked(pages: readonly number[]) {
+      for (const page of pages)
+        if (follows[page] === followed) asking.add(page)
+        else if (owable(page)) oweOne(page)
+    },
+    /**
+     * What landed settled: each page of the cache captured and not on its way that read it — its capture asked, or the textures of its
      * placement (`landedOf`, by placement) took tiles since — is asked to be captured again, keeping its place if it already is.
      */
-    owe(cache: SurfaceCache, landedOf: (placement: number) => number) {
+    owe(landedOf: (placement: number) => number) {
       const landed = new Map<number, number>()
       for (let index = 0; index < cache.pages.length; index++) {
-        const page = cache.pages.at(index)
-        if (!isMapped(page) || page.pending || tiles[index] === undefined) continue
+        const page = owable(index)
+        if (!page) continue
         const placement = cache.meshCards.at(cache.cards.at(page.card).meshCards).placement
         let now = landed.get(placement)
         if (now === undefined) landed.set(placement, (now = landedOf(placement)))
-        if ((asking.has(index) || now !== tiles[index]) && !cache.recapture.has(index))
-          cache.recapture.add(cache.frame, index)
+        if (asking.has(index) || now !== tiles[index]) oweOne(index)
       }
       asking.clear()
+      followed++
     },
   })
 }
