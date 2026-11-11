@@ -8,8 +8,7 @@ import { quadScene } from '../backend/testScenes.fixture.ts'
 import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
 import { createPageCache } from '../../geometry/streaming/pageCache.ts'
-import { countBundleReads, packedList } from '../../geometry/streaming/hostRanks.fixture.ts'
-import { arenaInts } from '../../wasm/arenaInts.ts'
+import { arenaList, countBundleReads } from '../../geometry/streaming/hostRanks.fixture.ts'
 
 installGpuGlobals()
 
@@ -26,7 +25,7 @@ test('the records of the catalogue a session opens are tabled: a moved frame rea
   const reads = countBundleReads(records)
   // A moved frame keeping every packed page.
   const pages = Array.from({ length: rt.layout.packedPages.length }, (_, packed) => packed)
-  const cut = packedList({ ints: arenaInts(), count: 0 }, pages)
+  const cut = arenaList(pages)
   const { heldCount } = rt.setup.hostRanks.retain(cut, cut)
   assert.ok(heldCount > 0, 'the frame keeps ranks')
   assert.equal(reads.count, 0)

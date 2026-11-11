@@ -7,8 +7,7 @@ import { grown, SAMPLES } from '../../frame/scale/scaleControlAlloc.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Ranked } from './rankClosures.ts'
-import { kernelRanks, packedList } from './hostRanks.fixture.ts'
-import { arenaInts } from '../../wasm/arenaInts.ts'
+import { arenaList, kernelRanks } from './hostRanks.fixture.ts'
 
 test('a moved frame of the kernel reserves no block and makes no list', () => {
   // 256 packed pages over 64 ranks, each rank installed after two lower ones; one page of rank 9
@@ -21,11 +20,10 @@ test('a moved frame of the kernel reserves no block and makes no list', () => {
   const kernel = kernelRanks(64, records, records.slice(0, 8))
   // Two moved frames, written once into lists of the arena and taken in turn: each frame's cut is
   // another than the last, so the difference moves every frame.
-  const list = (pages: number[]) => packedList({ ints: arenaInts(), count: 0 }, pages)
   const span = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i)
   const frames = [
-    { shown: list(span(0, 90)), cut: list(span(20, 160)) },
-    { shown: list(span(60, 120)), cut: list(span(100, 256)) },
+    { shown: arenaList(span(0, 90)), cut: arenaList(span(20, 160)) },
+    { shown: arenaList(span(60, 120)), cut: arenaList(span(100, 256)) },
   ]
   const frame = (i: number) => {
     const { shown, cut } = frames[i & 1]

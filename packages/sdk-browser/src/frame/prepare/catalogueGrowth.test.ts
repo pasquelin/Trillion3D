@@ -7,8 +7,7 @@ import { createWebgpuPageTracking } from '../../geometry/rows/page/pageTracking.
 import { describePageSlots } from '../../geometry/rows/page/pageSlots.ts'
 import { indexPageRequests, RequestStamps } from '../../geometry/selection/requests.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
-import { countBundleReads, packedList } from '../../geometry/streaming/hostRanks.fixture.ts'
-import { arenaInts } from '../../wasm/arenaInts.ts'
+import { arenaList, countBundleReads } from '../../geometry/streaming/hostRanks.fixture.ts'
 import { rootCoverOf, rootRegionOf } from './rootCover.ts'
 import { catalogueRefusal, growCatalogue } from './catalogueGrowth.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -140,8 +139,7 @@ test('the records a growth brings are tabled: a moved frame reads none of their 
   setup.hostRanks.layOut()
   const reads = countBundleReads(pages)
   const added = pages.map((page) => setup.allPages.indexOf(page))
-  const cut = packedList({ ints: arenaInts(), count: 0 }, added)
-  const { heldCount } = setup.hostRanks.retain(packedList({ ints: arenaInts(), count: 0 }, []), cut)
+  const { heldCount } = setup.hostRanks.retain(arenaList([]), arenaList(added))
   assert.ok(heldCount >= pages.length, 'the frame keeps the ranks added')
   assert.equal(reads.count, 0)
 })

@@ -119,6 +119,10 @@ export function packedList<L extends PackedList>(list: L, pages: readonly number
   return list
 }
 
+/** `pages` in a list of their own in the arena. */
+export const arenaList = (pages: readonly number[]) =>
+  packedList({ ints: arenaInts(), count: 0 }, pages)
+
 /**
  * The kernel's delta over a catalogue whose packed pages are `records` themselves, the cover's
  * records `bootstrap`: a frame's lists are packed pages, written into lists of the arena.
@@ -131,8 +135,8 @@ export function kernelRanks(
 ) {
   const delta = createHostRankDelta(count, urls, records)
   delta.place(records, (packed) => records[packed], bootstrap)
-  const shown = { ints: arenaInts(), count: 0 },
-    cut = { ints: arenaInts(), count: 0 }
+  const shown = arenaList([]),
+    cut = arenaList([])
   return {
     delta,
     /** The lists the frames are written into, in the arena. */
