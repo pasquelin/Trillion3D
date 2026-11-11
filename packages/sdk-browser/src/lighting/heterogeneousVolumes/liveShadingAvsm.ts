@@ -13,7 +13,9 @@ import {
 } from './volumetricShadow/volumetricShadowEncode.ts'
 import { volumetricShadowPassesOf } from './volumetricShadow/volumetricShadowPasses.ts'
 import { VG_PARAMS_STRIDE } from './voxelGrid/gridPasses.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { wordViews } from '../../gpu/core/wordViews.ts'
+import { writeChanged } from '../../gpu/core/writeChanged.ts'
+import { alignUp, ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
 type Settings = (field: HeterogeneousVolumeField) => number
@@ -29,9 +31,8 @@ export const avsmSettingsOf = (settings: Settings) => ({
   relativeError: settings('heterogeneousVolumesShadowsRelativeErrorThreshold'),
 })
 
-/** The words before the first block of the pack: the count of slices and the offset of each, padded to the alignment. */
-const headerWordsOf = (lights: readonly ShadowLight[]) =>
-  ceilDiv(2 + Math.max(maxOf(lights.map((l) => l.slice)), 0), AVSM_BLOCK_ALIGN) * AVSM_BLOCK_ALIGN
+/** The words before the first block of the pack, `top` the highest slice: the count of slices and the offset of each, padded to the alignment. */
+const headerWordsOf = (top: number) => alignUp(2 + Math.max(top, 0), AVSM_BLOCK_ALIGN)
 
 type Scene = {
   held: State
@@ -47,16 +48,28 @@ type Scene = {
 const STORAGE = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
 const UNIFORM = () => GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
 
+/** The words of the parameters (`HvAvsmParams`) the lights' builds bind, filled from the settings at each build. */
+const avsmParams = wordViews(new ArrayBuffer(HV_AVSM_PARAMS_BYTES))
+
+/** The keys in `held` of the buffers of the light of rank `rank` — its three lists, its combine's and its compress's uniforms —, made once a rank. */
+const LIGHT_KEYS: { lists: readonly string[]; combine: string; compress: string }[] = []
+const keysOf = (rank: number) =>
+  (LIGHT_KEYS[rank] ??= {
+    lists: [`avsm ${rank} list 0`, `avsm ${rank} list 1`, `avsm ${rank} list 2`],
+    combine: `avsm ${rank} combine`,
+    compress: `avsm ${rank} compress`,
+  })
+
 /** The list `k` of a light's map (the volumes' so far in 0 or 1, the one just rendered in 2), `bytes` long. */
 const listOf = (c: Scene, rank: number, k: number, bytes: number) =>
-  bufferOf(c.held, c.device, `avsm ${rank} list ${k}`, bytes, STORAGE())
+  bufferOf(c.held, c.device, keysOf(rank).lists[k], bytes, STORAGE())
 
 /**
  * One volume's turn at the adaptive map of every light (RenderVolumetricShadowMapForLightWithLiveShadingCS, then CombineVolumetricShadowMap,
- * `HeterogeneousVolumesLiveShadingPipeline.cpp:2940-2990`): the allocator of each light is set to one sample a texel (`:2258`; the build's kernel
- * does not read it), the volume's lists are rendered, and, past the first volume, combined with the lists of the volumes before it. Three lists
- * alternate for a light: the volumes' so far, the one just rendered, the combination. `bindFor` gives the group of the render pass for the lists
- * and the parameters, and the light's uniform.
+ * `HeterogeneousVolumesLiveShadingPipeline.cpp:2940-2990`): the volume's lists are rendered, and, past the first volume, combined with the lists
+ * of the volumes before it. Three lists alternate for a light: the volumes' so far, the one just rendered, the combination. The lights bind one
+ * buffer of the parameters, sent where its words changed (`writeChanged`). `bindFor` gives the group of the render pass for the lists and the
+ * parameters, and the light's uniform.
  */
 export function encodeAvsmBuild(
   c: Scene & {
@@ -67,29 +80,21 @@ export function encodeAvsmBuild(
 ) {
   const { held, device, encoder, resolution } = c
   const settings = avsmSettingsOf(c.settings)
+  // The passes are asked at every build, with a light or none (the first of a device makes them);
+  // a build without a light writes nothing.
   const passes = volumetricShadowPassesOf(device, 'rgba16float')
+  if (!c.lights.length) return
+  avsmParams.i[0] = settings.maxSampleCount
+  avsmParams.i[1] = settings.compress ? 1 : 0
+  avsmParams.f[2] = settings.absoluteError
+  avsmParams.f[3] = settings.relativeError
+  const params = bufferOf(held, device, 'avsm parameters', HV_AVSM_PARAMS_BYTES, UNIFORM())
+  writeChanged(device, params, avsmParams.u, 0, avsmParams.u.length)
   for (const light of c.lights) {
     const bytes = avsmListBytes(resolution, light.faces, settings.maxSampleCount)
-    const lists = [0, 1, 2].map((k) => listOf(c, light.rank, k, bytes))
-    const params = bufferOf(
-      held,
-      device,
-      `avsm ${light.rank} parameters`,
-      HV_AVSM_PARAMS_BYTES,
-      UNIFORM(),
-    )
-    const allocator = bufferOf(held, device, `avsm ${light.rank} allocator`, 4, STORAGE())
-    device.queue.writeBuffer(allocator, 0, new Uint32Array([resolution * resolution]))
-    device.queue.writeBuffer(
-      params,
-      0,
-      new Int32Array([settings.maxSampleCount, settings.compress ? 1 : 0]),
-    )
-    device.queue.writeBuffer(
-      params,
-      8,
-      new Float32Array([settings.absoluteError, settings.relativeError]),
-    )
+    const first = listOf(c, light.rank, 0, bytes),
+      second = listOf(c, light.rank, 1, bytes),
+      rendered = listOf(c, light.rank, 2, bytes)
     const done = c.built.get(light.rank) ?? 0
     const pass = encoder.beginComputePass({
       label: 'Trillion3D heterogeneous volume adaptive shadow map',
@@ -97,7 +102,7 @@ export function encodeAvsmBuild(
     pass.setPipeline(c.pipeline)
     pass.setBindGroup(
       0,
-      c.bindFor({ list: lists[done === 0 ? 0 : 2], params }, c.uniformOf(light.rank)),
+      c.bindFor({ list: done === 0 ? first : rendered, params }, c.uniformOf(light.rank)),
     )
     pass.dispatchWorkgroups(ceilDiv(resolution, 8), ceilDiv(resolution, 8), light.faces)
     pass.end()
@@ -109,10 +114,10 @@ export function encodeAvsmBuild(
         resolution: [resolution, resolution],
         faces: light.faces,
         ...settings,
-        listA: lists[(done - 1) % 2],
-        listB: lists[2],
-        combined: lists[done % 2],
-        uniform: bufferOf(held, device, `avsm ${light.rank} combine`, VG_PARAMS_STRIDE, UNIFORM()),
+        listA: done % 2 ? first : second,
+        listB: rendered,
+        combined: done % 2 ? second : first,
+        uniform: bufferOf(held, device, keysOf(light.rank).combine, VG_PARAMS_STRIDE, UNIFORM()),
       })
     c.built.set(light.rank, done + 1)
   }
@@ -129,8 +134,9 @@ export function packAvsmMaps(c: Scene & { uniformOf(rank: number): GPUBuffer }) 
   if (!lights.length) return undefined
   const settings = avsmSettingsOf(c.settings)
   const passes = volumetricShadowPassesOf(device, 'rgba16float')
-  const header = new Uint32Array(headerWordsOf(lights))
-  header[0] = maxOf(lights.map((l) => l.slice)) + 1
+  const top = maxOf(lights.map((l) => l.slice))
+  const header = new Uint32Array(headerWordsOf(top))
+  header[0] = top + 1
   let at = header.length
   const placed = lights.map((light) => {
     const layout = avsmBlockLayout(resolution, light.faces, settings.maxSampleCount)
@@ -159,7 +165,7 @@ export function packAvsmMaps(c: Scene & { uniformOf(rank: number): GPUBuffer }) 
       allocator,
       indirection: { buffer: packed, offset: (block + 64) * 4, size: layout.indirectionBytes },
       atlas: { buffer: packed, offset: (block + layout.atlasStart) * 4, size: layout.atlasBytes },
-      uniform: bufferOf(held, device, `avsm ${light.rank} compress`, VG_PARAMS_STRIDE, UNIFORM()),
+      uniform: bufferOf(held, device, keysOf(light.rank).compress, VG_PARAMS_STRIDE, UNIFORM()),
     })
   }
   return packed
