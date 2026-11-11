@@ -8,16 +8,16 @@ import { followBody, type Following } from './cooked/cookedMoved.ts'
 import { followMove } from './nodePose.ts'
 
 /**
- * The page moved or hid `node`: THE ONE WALK every body under it follows by. A page's body follows
+ * The page moved or hid a node: THE ONE WALK every body under it follows by. A page's body follows
  * by the one rescale rule (`followBody`): placed where the page put it — a kinematic one driven
  * there over a step, any other teleported, a soft one with its vertices and its simulation kept
  * —, hidden, its flags sent again (`flagsOf`); off the scale it was made at, made again at the new one (`bodies.remake`,
  * a refusal handed to `failed`). A compiled model met on the way carries its tiles and declared
  * bodies (`tiles.moved`, `followModel`), and each compiled node a body moves is put where it now
- * stands (`followMove`).
+ * stands (`followMove`). Made once a session, the walk and what it hands `followBody` with it: a
+ * node posed every frame makes no closure.
  */
-export function followNode(
-  node: Object3D,
+export function createNodeFollower(
   bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake' | 'nested'>,
   writer: CommandWriter,
   tiles: { moved(node: Object3D): void },
@@ -47,12 +47,15 @@ export function followNode(
       writer.flags(physics._index, flagsOf(mesh))
     },
   }
-  node.traverse((child) => {
+  const visit = (child: Object3D) => {
     tiles.moved(child)
     if (!hasBody(child)) return
     const owner = bodies.slots.at(child.physics._index)
     if (owner && 'mesh' in owner && owner.mesh === child)
       followBody(child, worldPoseOf(child), page)
-  })
-  followMove(node, bodies.nested, writer, follow)
+  }
+  return (node: Object3D) => {
+    node.traverse(visit)
+    followMove(node, bodies.nested, writer, follow)
+  }
 }

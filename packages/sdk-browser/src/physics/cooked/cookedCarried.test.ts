@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FILTER_WORDS, OP, SHAPE } from '../../../../sdk-core/src/physics/layout.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { followNode } from '../followNode.ts'
+import { createNodeFollower } from '../followNode.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import {
   cooked,
@@ -69,14 +69,13 @@ test('a kinematic body inside a dynamic body’s subtree follows its moving pare
   // Its model moved by the page: the lid goes where its node is drawn, not where the model puts it.
   model.position.set(3, 0, 0)
   model.updateMatrixWorld(true)
-  followNode(
-    model,
+  createNodeFollower(
     bodies,
     writer,
     tiles,
     () => {},
     () => {},
-  )
+  )(model)
   // The model's own bodies first (`followModel`), then the nodes bodies move (`followMove`).
   const moved = writer.take()
   const [lidOp, , ...lidAt] = pose(moved)
