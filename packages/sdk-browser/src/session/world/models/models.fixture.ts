@@ -15,11 +15,16 @@ export const noModels = () => createWorldModels(createWorldRanks())
 export const meshLinks = (count: number) => Array.from({ length: count }, (_, i) => ({ meshes: i }))
 
 /** A model whose graph holds a mesh for each of `links` — its association —, the one shape of a
- *  loaded one a world reads: its manifest's primitives, its graph, its `partitions` and its texture
- *  caches (none: it draws no texture), nothing of its pages. */
+ *  loaded one a world reads: its manifest's primitives and `texturePreviews`, its graph, its
+ *  `partitions` and its `textureCaches` (none by default: it draws no texture), nothing of its
+ *  pages. */
 export function loadedModel(
   links: readonly { meshes: number; placements?: ReturnType<typeof createPlacementRows> }[],
-  { partitions = [] }: { partitions?: object[] } = {},
+  {
+    partitions = [],
+    textureCaches = [],
+    texturePreviews,
+  }: { partitions?: object[]; textureCaches?: object[]; texturePreviews?: object[] } = {},
 ) {
   const source = new Group(),
     drawn = links.map(() => new Mesh(new Geometry(), new Material('meshStandard')))
@@ -30,8 +35,8 @@ export function loadedModel(
     base: 'file:///cache/',
     manifestUrl: 'file:///cache/manifest.json',
     metadataUrl: 'file:///cache/clusters.json',
-    metadata: { primitives } as never,
-    scene: { source, associations, partitions, textureCaches: [] } as never,
+    metadata: { primitives, texturePreviews } as never,
+    scene: { source, associations, partitions, textureCaches } as never,
   })
   return { loaded, drawn, source }
 }
