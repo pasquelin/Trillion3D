@@ -1,11 +1,14 @@
 // The engine side of the shadow descent's cell proof (`descent-pages.gpu.ts`): a lit wall and, before
-// it, a field of small casters and one that moves, under a shadowed sun — some three hundred
-// placements, so the placement tree takes cells and groups. The same play runs on two engines, each
-// on a device of its own: one as it ships, whose shadow views visit a cell only where a page they
-// draw can need what it holds (`traversalWgsl.ts`, `vsmDescentCellDraws`), and one whose classes are
-// never made — its shader module's word that says them made is never written, every cell untested,
-// the descent of before. After each step both read their pages back by their virtual address: what
-// the pool holds under each mapped page of the table, both layers, to the bit, and the image.
+// it, a field of small casters, one that moves and one at a lamp, under two shadowed suns of two
+// lighting channels and a shadowed point lamp — some four thousand four hundred placements, so the
+// placement tree takes several cells above its groups. The same play runs on two engines, each on a
+// device of its own: one as it ships, whose shadow views visit a cell only where a page they draw can
+// need what it holds (`traversalWgsl.ts`, `vsmDescentCellDraws`), and one whose classes are never
+// made — its shader module's word that says them made is never written, every cell untested, the
+// descent of before —, the suns' clipmaps cached, then holding the prefiltered distant shadow. After
+// each step both read their pages back by their virtual address: what the pool holds under each
+// mapped page of the table, both layers, to the bit, the image, and the cells their shadow views
+// rejected (the descent's rejection count, its placements' and nodes' left out on both engines).
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
@@ -15,6 +18,7 @@ import {
   VSM_PAGE_TEXELS,
   VSM_POOL_SLICES,
 } from '../../../packages/sdk-browser/src/lighting/shadows/vsm/constants.ts'
+import { OUT_FRUSTUM_REJECTED } from '../../../packages/sdk-browser/src/geometry/dag/layout.ts'
 import { createHash } from 'node:crypto'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
@@ -25,36 +29,72 @@ import * as K from '../../kit/device/sharedSceneProof.ts'
 /** The statement of the descent's classes kernel that says this frame made them: the engine without
  *  it judges every cell untested. */
 export const CLASSES_MADE = 'atomicStore(&work[classBase()],1u);'
+/** The descent's count of what it rejects, and its test of a cell (`placementTreeWgsl.ts`): both
+ *  engines count the cells alone. */
+const COUNTED = 'atomicAdd(&out.frustumRejected,1u);',
+  CELL_TEST = 'if(vsmDescentCellOutside(t,lo,hi)){'
 
 const VIEWPORT: [number, number] = [256, 256]
-/** The casters' grid: `SIDE` × `SIDE` squares of half-side `HALF`, `GAP` apart, `LIFT` before the wall. */
-const SIDE = 17,
-  HALF = 0.06,
-  GAP = 0.36,
+/** The casters' grid: `SIDE` × `SIDE` squares of half-side `HALF`, `GAP` apart, `LIFT` before the
+ *  wall — more than a cell's groups' placements (`TREE_SPAN`²). */
+const SIDE = 66,
+  HALF = 0.03,
+  GAP = 0.094,
   LIFT = 0.3
-/** The mover's frames, and its step a frame along x. */
+/** The mover's frames, its step a frame along x, and the frames read once it stops (its cache state
+ *  turns among them). */
 const MOVES = 8,
-  STEP = 0.07
+  STEP = 0.07,
+  STILL = 4
+/** The point lamp, and the caster at it (its box across the lamp's near plane). */
+const LAMP: [number, number, number] = [0.6, -0.4, 1.1]
+/** The lighting channels: the first alone (the default), the second alone, both. */
+const FIRST = { channel0: true, channel1: false, channel2: false },
+  SECOND = { channel0: false, channel1: true, channel2: false },
+  BOTH = { channel0: true, channel1: true, channel2: false }
 
 /** The words of a pool page, and the bits of a table entry (`pageTableWgsl.ts`). */
 const PAGE_WORDS = VSM_PAGE_TEXELS * VSM_PAGE_TEXELS,
   ENTRY_MAPPED = 1 << 31,
   ENTRY_COARSER = 0x3f << 20
 
-/** The scene: the wall, the casters, the mover (named). */
+/** The scene: the wall (both channels), the casters — a third in each channel, a third in both —,
+ *  the mover (named) and the caster at the lamp. */
 function scene() {
   const builder = K.batisseur()
-  builder.place(G.standardSurface({ color: 0xbbbbbb, roughness: 0.8 }), 'exact-clusters', 4)
-  const paint = () => G.standardSurface({ color: 0x8090a0, roughness: 0.7 })
+  const wall = builder.place(
+    G.standardSurface({ color: 0xbbbbbb, roughness: 0.8 }),
+    'exact-clusters',
+    4,
+  )
+  wall.lightingChannels = BOTH
+  const paint = G.standardSurface({ color: 0x8090a0, roughness: 0.7 })
+  const channels = [FIRST, SECOND, BOTH]
   for (let i = 0; i < SIDE; i++)
     for (let j = 0; j < SIDE; j++)
-      builder.place(paint(), 'exact-clusters', HALF, [
+      builder.place(paint, 'exact-clusters', HALF, [
         (i - (SIDE - 1) / 2) * GAP,
         (j - (SIDE - 1) / 2) * GAP,
         LIFT,
-      ])
-  builder.place(paint(), 'exact-clusters', 0.2, [-0.3, 0.1, 0.6]).name = 'mover'
+      ]).lightingChannels = channels[(i + j) % 3]!
+  builder.place(paint, 'exact-clusters', 0.2, [-0.3, 0.1, 0.6]).name = 'mover'
+  builder.place(paint, 'exact-clusters', 0.1, [LAMP[0] + 0.05, LAMP[1], LAMP[2]])
   return builder.fini()
+}
+
+/** The words of `buffer`, copied back. */
+async function readWords(device: GPUDevice, buffer: GPUBuffer) {
+  const staging = device.createBuffer({
+    size: buffer.size,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  })
+  const encoder = device.createCommandEncoder()
+  encoder.copyBufferToBuffer(buffer, 0, staging, 0, buffer.size)
+  device.queue.submit([encoder.finish()])
+  await staging.mapAsync(GPUMapMode.READ)
+  const words = new Uint32Array(staging.getMappedRange().slice(0))
+  staging.destroy()
+  return words
 }
 
 /** The digest of what `runtime`'s pool holds under each page its table maps, by the page's place in
@@ -62,19 +102,7 @@ function scene() {
 async function pagesDigest(device: GPUDevice, runtime: WebgpuPagesRuntime | undefined) {
   const res = runtime?.lights.vsm?.res
   if (!res) return 'none'
-  const read = async (buffer: GPUBuffer) => {
-    const staging = device.createBuffer({
-      size: buffer.size,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-    })
-    const encoder = device.createCommandEncoder()
-    encoder.copyBufferToBuffer(buffer, 0, staging, 0, buffer.size)
-    device.queue.submit([encoder.finish()])
-    await staging.mapAsync(GPUMapMode.READ)
-    const words = new Uint32Array(staging.getMappedRange().slice(0))
-    staging.destroy()
-    return words
-  }
+  const read = (buffer: GPUBuffer) => readWords(device, buffer)
   const table = await read(res.current.pageTable)
   const slices = []
   for (let s = 0; s < VSM_POOL_SLICES; s++) slices.push(await read(res.pagePool[s]!))
@@ -94,26 +122,60 @@ async function pagesDigest(device: GPUDevice, runtime: WebgpuPagesRuntime | unde
   return `${mapped}:${hash.digest('hex').slice(0, 16)}`
 }
 
-/** What a step left: its pages' digest and its image's. */
-type Step = { pages: string; image: string }
+/** What a step left: its pages' digest, its image's, and the cells its shadow views rejected. */
+type Step = { pages: string; image: string; cells: number }
 
-/** One play on `device`: the view held, a slide that asks pages beside the cached ones, the mover's
- *  frames, the view held again. `classes` false: the engine whose classes are never made. */
-async function play(device: GPUDevice, events: unknown[], classes: boolean) {
-  let patched = 0
-  if (!classes) {
-    const create = device.createShaderModule.bind(device)
-    device.createShaderModule = (descriptor) => {
-      if (!descriptor.code.includes(CLASSES_MADE)) return create(descriptor)
-      patched++
-      return create({ ...descriptor, code: descriptor.code.replace(CLASSES_MADE, '') })
+/** A device's engine: the descent modules it patched, those whose classes it never makes, and its
+ *  descent's latest readout (`vsm.descent.out`). */
+type DescentEngine = { patched: number; unmade: number; out?: GPUBuffer }
+
+/** `device` made an engine's: its descent's modules count the cells alone (`COUNTED`), and, where
+ *  `classes` is false, never make the classes; its descent's readout kept as it is made. */
+function patchDevice(device: GPUDevice, classes: boolean): DescentEngine {
+  const engine: DescentEngine = { patched: 0, unmade: 0 }
+  const create = device.createShaderModule.bind(device)
+  device.createShaderModule = (descriptor) => {
+    if (!descriptor.code.includes(CELL_TEST)) return create(descriptor)
+    engine.patched++
+    let code = descriptor.code.replaceAll(COUNTED, '').replace(CELL_TEST, CELL_TEST + COUNTED)
+    if (!classes && code.includes(CLASSES_MADE)) {
+      engine.unmade++
+      code = code.replace(CLASSES_MADE, '')
     }
+    return create({ ...descriptor, code })
   }
+  const buffer = device.createBuffer.bind(device)
+  device.createBuffer = (descriptor) => {
+    const made = buffer(descriptor)
+    if (descriptor.label === 'vsm.descent.out') engine.out = made
+    return made
+  }
+  return engine
+}
+
+/** One play on `device` (`engine`): the view held, a slide that asks pages beside the cached ones,
+ *  the mover's frames and those after it stops, the view held again; the suns' clipmaps cached, or
+ *  holding the prefiltered distant shadow (`prefiltered`). */
+async function play(
+  device: GPUDevice,
+  events: unknown[],
+  engine: DescentEngine,
+  prefiltered: boolean,
+) {
+  engine.out = undefined
   const prepared = scene()
   const sceneLights = createSceneLightStore()
   sceneLights.add({
     ...{ id: 'sun', kind: 'directional', direction: [-0.35, 0.25, -1], color: [1, 1, 1] },
     ...{ intensity: 3, angularRadius: 0.01, castsShadow: true },
+  })
+  sceneLights.add({
+    ...{ id: 'sun2', kind: 'directional', direction: [0.3, -0.2, -1], color: [0.6, 0.7, 1] },
+    ...{ intensity: 1.5, angularRadius: 0.01, castsShadow: true, lightingChannels: SECOND },
+  })
+  sceneLights.add({
+    ...{ id: 'lamp', kind: 'point', position: LAMP, color: [1, 0.9, 0.8] },
+    ...{ intensity: 6, range: 3, castsShadow: true },
   })
   const { factory, runtime } = runtimeKeepingEngine()
   const { backend, canvas } = K.engine(
@@ -125,7 +187,8 @@ async function play(device: GPUDevice, events: unknown[], classes: boolean) {
       pixelError: 1,
       maxResidentPages: 100000,
       viewport: [...VIEWPORT],
-      shadowMaxPhysicalPages: 512,
+      shadowMaxPhysicalPages: 2048,
+      shadowPrefilteredDistant: prefiltered,
     } as Parameters<typeof K.engine>[3],
     factory,
   )
@@ -135,6 +198,7 @@ async function play(device: GPUDevice, events: unknown[], classes: boolean) {
     steps[name] = {
       pages: await pagesDigest(device, runtime()),
       image: createHash('sha256').update(Uint8Array.from(pixels)).digest('hex').slice(0, 16),
+      cells: engine.out ? (await readWords(device, engine.out))[OUT_FRUSTUM_REJECTED]! : -1,
     }
   }
   const held = async (name: string) => {
@@ -153,8 +217,9 @@ async function play(device: GPUDevice, events: unknown[], classes: boolean) {
     await frame('slid')
     await held('slid, held')
     await moveFrames(backend, frame)
+    for (let k = 1; k <= STILL; k++) await frame(`still ${k}`)
     await held('stopped, held')
-    return { steps, patched }
+    return { steps, patched: engine.patched, unmade: engine.unmade }
   } finally {
     await K.release(backend, canvas, prepared)
   }
@@ -172,20 +237,31 @@ async function moveFrames(backend: Engine, frame: (name: string) => Promise<void
   }
 }
 
+/** A play's steps and its descent modules: patched to count cells, and those whose classes were
+ *  never made. */
+export type DescentPlay = { steps: Record<string, Step>; patched: number; unmade: number }
 export type DescentPagesProof = {
-  /** The engine as it ships, and the one whose classes are never made. */
-  cells: { steps: Record<string, Step>; patched: number }
-  untested: { steps: Record<string, Step>; patched: number }
+  /** The engine as it ships, and the one whose classes are never made: the suns' clipmaps cached,
+   *  then holding the prefiltered distant shadow. */
+  cells: DescentPlay
+  untested: DescentPlay
+  cellsPrefiltered: DescentPlay
+  untestedPrefiltered: DescentPlay
 }
 
-/** Both plays, each on a device of its own: a compiled kernel is the device's. */
+/** Both engines, each on a device of its own (a compiled kernel is the device's), each playing
+ *  both configurations. */
 export const run = () =>
   runOnDevice<DescentPagesProof>(async (device, events, result) => {
-    result.cells = await play(device, events, true)
+    const shipped = patchDevice(device, true)
     const other = await openGpuDevice()
     if (!other) throw new Error('no second device')
     try {
-      result.untested = await play(other.device, events, false)
+      const untested = patchDevice(other.device, false)
+      result.cells = await play(device, events, shipped, false)
+      result.untested = await play(other.device, events, untested, false)
+      result.cellsPrefiltered = await play(device, events, shipped, true)
+      result.untestedPrefiltered = await play(other.device, events, untested, true)
     } finally {
       await other.fermer()
     }
