@@ -39,7 +39,9 @@ colour and volumetric scattering.
 held whole on the device by the path a page's picture takes (`createTileScratch`,
 `modules/sky/backdrop/picture.ts`), under its own label (`gpuAllocatedByLabel`), and drawn first in
 the sky pass — its first draw, in the pass itself, the feedback target written none; in a pass of its
-own only in an image with no sky surface to draw (`encodeSkyPass.ts`) —, one triangle at the far
+own ahead of it only in an image with no sky surface to draw, or while its program for the pass's
+targets compiles (`backdropInPass`, the one with a feedback target asked where it is first wanted)
+(`encodeSkyPass.ts`) —, one triangle at the far
 plane tested against the scene's depth (`backdropDrawOf`), its ray the air's (`ndcRayStart`,
 `ndcRayDir`): the sky surfaces lie over it, the atmosphere skips its pixels (`skyDrawn`), the fog and
 the clouds lie over it. Its bytes are colours decoded from sRGB, its floats linear, as the colour atlas

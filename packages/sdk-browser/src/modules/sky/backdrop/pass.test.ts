@@ -14,6 +14,7 @@ import {
   drawBackdrop,
   encodeBackdropPass,
   prepareBackdropPass,
+  backdropInPass,
   type BackdropDraw,
 } from './pass.ts'
 import { BACKDROP_LAYOUT } from './backdropWgsl.ts'
@@ -95,6 +96,16 @@ test('within the sky pass it is drawn by the program of its targets, the feedbac
   const [inSky, alone] = set.map((pipeline) => [...pipeline.fragment!.targets])
   assert.deepEqual(inSky![1], { format: FEEDBACK_FORMAT, writeMask: 0 })
   assert.equal(alone!.length, 1, 'alone: the lit image only')
+})
+
+test('the program within a sky pass whose feedback target is bound is asked where one first draws it, the one alone at prepare', async () => {
+  const { device, land } = gatedDevice(BACKEND)
+  prepareBackdropPass(device)
+  await land()
+  assert.equal(backdropInPass(device, false), true, 'alone, or in a sky pass with no feedback')
+  assert.equal(backdropInPass(device, true), false, 'with feedback: asked now, compiling')
+  await land()
+  assert.equal(backdropInPass(device, true), true)
 })
 
 test('a draw of the backdrop allocates nothing', async () => {

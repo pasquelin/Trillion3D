@@ -9,11 +9,12 @@ import { bindSkySurfaces } from './encodeBlend.ts'
 import { setSkyDrawn } from './skyRoots.ts'
 import { backdropDrawOf, drawSkyBackdrop, encodeSkyBackdrop } from './skyBackdrop.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import type { BackdropDraw } from '../../modules/sky/backdrop/pass.ts'
+import { backdropInPass } from '../../modules/sky/backdrop/pass.ts'
 
 /**
  * THE SKY PASS: the sky module's backdrop where no surface is (`backdropDrawOf`), then the surfaces whose material is a sky material
- * (`MATERIAL_FLAG.sky`) over it, in one pass — the backdrop its first draw; in a pass of its own only in an image with no sky surface to draw —, drawn into the lit image right after the opaque surfaces are lit and before the atmosphere, the fog and the
+ * (`MATERIAL_FLAG.sky`) over it, in one pass — the backdrop its first draw; in a pass of its own ahead of it only in an image with no sky
+ * surface to draw, or while its program for the pass's targets compiles (`backdropInPass`), never an image without it —, drawn into the lit image right after the opaque surfaces are lit and before the atmosphere, the fog and the
  * clouds are laid over the image (`encodeSkyAndClouds`) — the sky pass of
  * the base pass, ahead of the atmosphere, the clouds and the fog. They show their colour and emission as they are (an unlit surface),
  * at an alpha of one — a cutout keeps its mask —, tested against the depth of the opaque scene and writing none, so the dome lies behind
@@ -30,18 +31,6 @@ const colour: GPURenderPassColorAttachment = {
 }
 const drawPass = skyPass(SKY_SURFACES_PASS, colour, blendDepth)
 
-/** The backdrop drawn first in the sky pass: what it is drawn with this image, set before the pass
- *  opens, and whether it was drawn. One a module, as the pass's attachments: nothing is allocated an
- *  image. */
-const ahead: {
-  rt?: WebgpuPagesRuntime
-  device?: GPUDevice
-  draw?: BackdropDraw
-  drawn: boolean
-} = { drawn: false }
-const drawAhead = (pass: GPURenderPassEncoder, feedback: boolean) => {
-  ahead.drawn = drawSkyBackdrop(ahead.rt!, ahead.device!, pass, ahead.draw!, feedback)
-}
 export function encodeSkyPass(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -50,7 +39,7 @@ export function encodeSkyPass(
   inverseViewProj: ArrayLike<number>,
   prepared: boolean,
 ) {
-  const backdrop = backdropDrawOf(rt, cam, inverseViewProj)
+  const backdrop = !!backdropDrawOf(rt, cam, inverseViewProj)
   const { gpu, blendState } = rt
   const view = skyViewOf(blendState)
   const runs =
@@ -59,18 +48,15 @@ export function encodeSkyPass(
   const pipelines =
     runs && gpu.depthView ? litBlendPipelines(rt, device, heldDirectLightResources()) : undefined
   if (!pipelines) {
-    setSkyDrawn(rt, !!backdrop && encodeSkyBackdrop(rt, device, encoder, backdrop))
+    setSkyDrawn(rt, backdrop && encodeSkyBackdrop(rt, device, encoder))
     return
   }
+  const inPass = backdrop && backdropInPass(device, !!rt.vis.writesFeedback)
+  const before = backdrop && !inPass && encodeSkyBackdrop(rt, device, encoder)
   bindSkySurfaces(rt, device, true)
   colour.view = gpu.hdrView!
   blendDepth.view = gpu.depthView!
-  ahead.rt = rt
-  ahead.device = device
-  ahead.draw = backdrop
-  ahead.drawn = false
   // The atmosphere skips the pixels of the dome only when every sky run of the view was drawn: a run waiting for its program is drawn at a later image.
-  const { encoded, waiting } = drawPass(rt, device, encoder, pipelines, view, backdrop && drawAhead)
-  setSkyDrawn(rt, ahead.drawn || (encoded > 0 && waiting === 0))
-  ahead.rt = ahead.device = ahead.draw = undefined
+  const drawn = drawPass(rt, device, encoder, pipelines, view, inPass ? drawSkyBackdrop : undefined)
+  setSkyDrawn(rt, drawn.first || before || (drawn.encoded > 0 && drawn.waiting === 0))
 }

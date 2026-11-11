@@ -1,6 +1,6 @@
 // The sky pass opens no pass without prepared transparents nor without a sky surface in the plan; what
 // goes first in it (the sky module's backdrop) is drawn in the pass itself, ahead of its runs, told
-// whether its texture-feedback target is bound — no pass of its own.
+// whether its texture-feedback target is bound — no pass of its own —, the pass saying whether it drew.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWebgpuBlendState } from '../../blend/state.ts'
@@ -52,6 +52,7 @@ test('what goes first in the sky pass is drawn in it, ahead of its runs, told wh
     },
   } as unknown as GPUCommandEncoder
   const draw = skyPass('sky', { view: {} } as never, { view: {} } as never)
+  const firsts: boolean[] = []
   for (const writesFeedback of [false, true]) {
     const rt = {
       vis: { writesFeedback },
@@ -60,10 +61,20 @@ test('what goes first in the sky pass is drawn in it, ahead of its runs, told wh
       blendState: { argsBuffer: {} },
     } as unknown as WebgpuPagesRuntime
     // No view of the plan kept: the runs draw nothing, the pass is still the one it is drawn in.
-    draw(rt, {} as GPUDevice, opening, {} as never, -1, (_pass, feedback) =>
-      commands.push(`first ${feedback}`),
+    const drawn = draw(
+      rt,
+      {} as GPUDevice,
+      opening,
+      {} as never,
+      -1,
+      (_rt, _device, _pass, feedback) => {
+        commands.push(`first ${feedback}`)
+        return feedback
+      },
     )
+    firsts.push(drawn.first)
   }
+  assert.deepEqual(firsts, [false, true], 'whether what went first drew')
   assert.deepEqual(commands, [
     'begin',
     'viewport',
