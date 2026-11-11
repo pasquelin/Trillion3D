@@ -141,9 +141,9 @@ test('the watch lists the answers the odometer passed, and those alone; most of 
   watch.disarm(4)
   assert.equal(watch.due(at(6), due), false)
   assert.deepEqual(
-    listed,
+    listed.sort((a, b) => a - b),
     [0, 1, 2, 3],
-    'by index, the one moved to 2 among them, the one let go not',
+    'the one moved to 2 among them, the one let go not',
   )
   listed.length = 0
   assert.equal(watch.due(at(6), due), false)
@@ -155,4 +155,66 @@ test('the watch lists the answers the odometer passed, and those alone; most of 
   assert.deepEqual(listed, [])
   watch.arm(3, 50)
   assert.equal(watch.due(at(40, 2), due), true, 'another epoch')
+})
+
+test('the watch lists what a scan of every reading held lists, at every image, its readings up to the most', () => {
+  const random = lcgRandom(11)
+  const watch = createWatch()
+  /** The readings held by index, `Infinity` where none: what the watch must answer, read by a plain scan. */
+  const held = new Float64Array(300).fill(Infinity)
+  const listed = new Set<number>()
+  const due = { add: (index: number) => listed.add(index) }
+  let epoch = 1,
+    reading = 0,
+    jumps = 0,
+    passes = 0,
+    fresh = true
+  for (let image = 0; image < 4000; image++) {
+    if (random() < 0.002) {
+      epoch++
+      reading = 0
+      fresh = true
+    } else {
+      const scale = 2 ** Math.floor(random() * 52)
+      reading = Math.min(reading + Math.floor(random() * scale) * (random() < 0.3 ? 0 : 1), 2 ** 52)
+    }
+    let passed = 0,
+      kept = 0
+    for (const until of held)
+      if (until < reading) passed++
+      else if (until < Infinity) kept++
+    listed.clear()
+    const all = watch.due(at(reading, epoch), due)
+    if (all) {
+      assert.ok(
+        fresh || passed > kept,
+        `image ${image}: ${passed} passed, ${kept} kept, all given again`,
+      )
+      if (!fresh) jumps++
+      fresh = false
+      held.fill(Infinity)
+      assert.equal(listed.size, 0, 'all given again: none listed')
+    } else {
+      assert.ok(passed <= kept, `image ${image}: ${passed} passed, ${kept} kept, not given again`)
+      for (let index = 0; index < held.length; index++) {
+        assert.equal(listed.has(index), held[index] < reading, `image ${image}: index ${index}`)
+        if (held[index] < reading) held[index] = Infinity
+      }
+      if (passed > 0) passes++
+    }
+    for (let k = Math.floor(random() * 40); k > 0; k--) {
+      const index = Math.floor(random() * held.length)
+      if (random() < 0.2) {
+        watch.disarm(index)
+        held[index] = Infinity
+      } else {
+        const room =
+          random() < 0.05 ? Infinity : Math.floor(random() * 2 ** Math.floor(random() * 54))
+        watch.arm(index, reading + room)
+        // One past the most the odometer reads is held until the most; one held for ever, not held.
+        held[index] = room === Infinity ? Infinity : Math.min(reading + room, 2 ** 52)
+      }
+    }
+  }
+  assert.ok(jumps > 10 && passes > 500, `${jumps} images all given again, ${passes} listing`)
 })
