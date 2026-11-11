@@ -24,9 +24,11 @@ HLOD builder skips an HLOD actor whose hash did not change
   - each object of an HLOD 0 cell, in the cell's order: the fingerprint of its source mesh's
     geometry as the builds read it — positions, attributes, triangles and the LODs a merged layer
     takes —, its world matrix, its material — its rank, its document, each texture it names with
-    its sampler and the bytes of its image, its class among equivalent materials and whether it
-    is a sky material —, whether it stands as itself, its track and fallback, and its resolved
-    assignment (its layer, a rule it overruled, `hlodInstance`);
+    its sampler and the bytes of its image, its class among equivalent materials, whether it is a
+    sky material and, where the job draws it by a graph and the cell's layer bakes its materials,
+    the graph's translation as the job wrote it and the bytes of each image it reads ([Graph
+    materials](graph-materials.md#graph-materials)) —, whether it stands as itself, its track and
+    fallback, and its resolved assignment (its layer, a rule it overruled, `hlodInstance`);
   - for a cell above, the content of each cell below it, and which of them each of its objects
     lies under;
   - for every object, the rank of its node, its mesh and its source mesh among the cell's:
@@ -37,14 +39,19 @@ how much memory the cells are built, never what they are.
 
 ## What rebuilds
 
-- An object moved, added, removed, or its mesh, material, texture or settings changed: its HLOD 0
-  cell's job and every job above it, through the content each cell takes from the cells below. No
-  other cell rebuilds.
+- An object moved, added, removed, or its mesh, material, texture or settings changed — the graph
+  its material is drawn by too, or an image that graph reads, for a layer baking its materials —:
+  its HLOD 0 cell's job and every job above it, through the content each cell takes from the cells
+  below. No other cell rebuilds.
 - A layer's option changed: that layer's jobs alone; a change to its grid regroups its cells, so
   the cells above it, whose cells below changed, rebuild too.
 - A job setting every cell reads changed (the block families, the HLOD distance field or cards, a
   layer starting to bake the occlusion or anisotropy maps), or another compiler: every cell.
 - A kept job whose cooked images' level files left the texture store is built again.
+- A job of a layer baking its materials that wears a graph its device left out
+  ([Graph materials](graph-materials.md#graph-materials)) was never kept: it is built again, the
+  graph compiled on the device again. A layer keeping its materials, or a voxel layer, reads no
+  graph: its jobs are kept whatever the device.
 
 Whatever a compile reads or builds, its products are the bytes a compile from an empty cache
 writes. The GPU an atlas is baked on is no part of a key, as it is no part of the job's own key:
@@ -61,8 +68,13 @@ ends a compile keeps the jobs a surviving manifest names and removes the others
 (`removedHlodCells` on the `prune` event).
 
 Each cell's `hlod` progress event says whether its job was kept (`kept`); the job's metrics count
-the jobs built and kept (`hlodCellsBuilt`, `hlodCellsKept`), which the manifest's head leaves to the
-run's result. A compile whose every cell is kept decodes no texture of the scene.
+the jobs built and kept (`hlodCellsBuilt`, `hlodCellsKept`) and the material graphs read and
+compiled on the device (`hlodGraphsRead`, `hlodGraphsChecked`), which the manifest's head leaves to
+the run's result: `hlodGraphsChecked` counts the graphs compiled on the device, refused or not, a
+graph known to compile from an earlier compile of the process counting none. A compile whose every
+cell is kept decodes no texture of the scene and reads no graph. A compile whose HLOD left out a
+graph its device does not compile names its materials in its manifest (`worldRoots.graphsLeftOut`)
+and is never reused whole: the same job built again builds the cells wearing that graph again.
 
 ## One unwrap a mesh in a compile
 

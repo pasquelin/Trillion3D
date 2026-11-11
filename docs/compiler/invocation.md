@@ -4,6 +4,7 @@
 trillion3d-compiler source cache slice|full triangleBudget resourceBaseUrl
 trillion3d-compiler source cache slice|full triangleBudget threads ramBudgetMb resourceBaseUrl
 trillion3d-compiler source cache slice|full triangleBudget threads ramBudgetMb resourceBaseUrl simplification
+trillion3d-compiler --args FILE
 trillion3d-compiler --jobs FILE|-
 trillion3d-compiler --list-nodes source cache slice|full triangleBudget resourceBaseUrl …
 trillion3d-compiler --fit-ragdoll[=[ranks]] source cache slice|full triangleBudget resourceBaseUrl …
@@ -16,7 +17,12 @@ trillion3d-compiler --build-inputs
 (`packages/sdk-core/src/contracts/compilerAbi.ts`, printed into `shared_math/abi.rs`;
 `meshBuildAbi.ts`, `objectAbi.ts` into `shared_math/abi/meshes.rs`). Invalid JSON or an out-of-range
 value: `INVALID_OPTIONS` naming the field (`compiler/validate.rs`). Another argument count: usage,
-`INVALID_ARGS`, exit 2. `--list-nodes` before a job's arguments lists its source's nodes rather
+`INVALID_ARGS`, exit 2. `--args FILE` reads the command line — any form above but `--args`
+itself — from `FILE`, a JSON array of strings: a job's options grow with what they name (a material
+graph's translation carries its code) past what a system lets a command line hold (32,767
+characters on Windows), so Node's `prepare` and `listNodes` always hand a job over in a file
+(`ARGUMENTS_FILE_OPTION`, `sdk-node/src/compiler/process.mts`); a file that does not read as such
+an array: `INVALID_ARGS` naming it, exit 2. `--list-nodes` before a job's arguments lists its source's nodes rather
 than compiling it: the scene the compile would publish — converted by its driver, its instances,
 splines and assemblies laid out —, printed on the output as
 `{ "status": "ready", "nodes": [{ "index", "name", "parent", "mesh", "meshName", "materials",
@@ -46,7 +52,7 @@ JSON. `--build-inputs` prints the files hashed into the implementation hash (`bu
 | `--hlod=` | HLOD layers and assignment rules, JSON, simple form `{ "levels", "default", "assign" }` or expert form ([HLOD](hlod.md#hlod)) | none |
 | `--temporal-antialiasing=` | `off`, `low`, `medium`, `high`, `max`, `true` / `false` ([Temporal anti-aliasing](temporal-anti-aliasing.md#temporal-anti-aliasing)) | none |
 | `--responsive=` | Objects with responsive materials, JSON: exact node name, `{ "regex", "flags" }`, or a match | none |
-| `--materials=` | By material name, JSON `{ "name": { "responsive": "medium", "sky": true } }` ([A sky material](a-sky-material.md#a-sky-material)) | none |
+| `--materials=` | By material name, JSON `{ "name": { "responsive": "medium", "sky": true, "graph": … } }` ([A sky material](a-sky-material.md#a-sky-material); `graph`, a graph's translation by the job's host, [Graph materials](hlod/graph-materials.md#graph-materials)) | none |
 | `--voxelize=` | Objects voxelized far away, same forms as `--responsive=` ([Voxels far away](voxels-far-away.md#voxels-far-away)) | none |
 | `--partition-scheme=` | `hashSet`, `spatialHash` or `true` ([The partition's grids](the-partitions-grids.md#the-partitions-grids)) | `hashSet` |
 | `--partition-grid=` | Main grid, JSON: `{ "cellSize", "loadingRange", "priority", "origin" }` and scheme settings; `true` defaults, `false` streaming off | 128 m cells loaded within 256 m, priority 0, centred on origin |
