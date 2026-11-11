@@ -170,7 +170,8 @@ export function createExpiryQueue() {
       const top = bucketOf(now, held.base)
       const all = held.held,
         walked = held.sizes[top]
-      let passed = takeBelow(held, top)
+      const below = takeBelow(held, top)
+      let passed = below
       if (passed + passed <= all) passed += splitTop(held, now, top)
       if (passed + passed > all) {
         clear(held, now)
@@ -178,7 +179,7 @@ export function createExpiryQueue() {
       }
       for (let bucket = 0; bucket < top; bucket++) listFrom(held, held.taken[bucket], due)
       listFrom(held, held.passed, due)
-      return walked + passed
+      return below + walked
     },
     /** Lets every index go, the counter read at `base`, from which it grows again. */
     clear: (base: number) => clear(held, base),
