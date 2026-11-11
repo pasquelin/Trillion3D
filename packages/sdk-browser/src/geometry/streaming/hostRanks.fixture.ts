@@ -37,6 +37,32 @@ export function typedArraysMade(run: () => void) {
   return made
 }
 
+/** What `make` returns, each `Int32Array` it makes — the rank table among them, and the lists grown
+ *  from one (`resized` makes them from its `constructor`) — counting from then on each entry read
+ *  in `reads.count`: the table is the delta's own, so its reads are counted where it is made. */
+export function countInt32Reads<T>(make: () => T) {
+  const reads = { count: 0 }
+  const kept = globalThis.Int32Array
+  const counted: Int32ArrayConstructor = new Proxy(kept, {
+    construct: (target, args) =>
+      new Proxy(Reflect.construct(target, args) as Int32Array, {
+        get(array, key) {
+          if (key === 'constructor') return counted
+          if (typeof key === 'string' && /^\d+$/.test(key)) reads.count++
+          const value: unknown = Reflect.get(array, key)
+          return typeof value === 'function' ? value.bind(array) : value
+        },
+        set: (array, key, value) => Reflect.set(array, key, value),
+      }),
+  })
+  globalThis.Int32Array = counted
+  try {
+    return { made: make(), reads }
+  } finally {
+    globalThis.Int32Array = kept
+  }
+}
+
 /** A pass of `delta` that keeps `cut` and the bundles it is installed after, as a moved frame's. */
 export function closedPass(delta: ReturnType<typeof createHostRankDelta>, cut: readonly Ranked[]) {
   delta.begin()
