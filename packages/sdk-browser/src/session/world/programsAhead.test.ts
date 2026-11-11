@@ -121,6 +121,13 @@ test('a world drawn, moved, shown a transparent and stepped in scale asks no pro
   for (const scale of [0.5, 1])
     for (let step = 0; step < 8; step++) await frame(() => session.setRenderScale(scale))
   assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
+  // What no frame waits for queues behind what the first image binds: the chain's kinds after its lit programs.
+  const order = (pattern: RegExp) =>
+    asked.flatMap(({ frame: asked, name }, at) => (asked < 0 && pattern.test(name) ? [at] : []))
+  const lit = order(/^(DIRECT|BOUNCE)_/),
+    blur = order(/^Trillion3D motion blur /)
+  assert.ok(lit.length && blur.length, 'both asked at prepare')
+  assert.ok(Math.min(...blur) > Math.max(...lit), 'the first image’s programs are asked first')
   const after = asked
     .filter(({ frame: asked, name }) => asked > first && !BEHIND.test(name))
     .map(({ name }) => name)

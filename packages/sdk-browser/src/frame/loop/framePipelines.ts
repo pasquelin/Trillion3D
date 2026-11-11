@@ -29,6 +29,7 @@ import { askFinish } from '../../post/finish/frame.ts'
 import { askEffectPrograms } from '../../post/effects/stagePlan.ts'
 import { startEffectChain } from '../render/effectsFrame.ts'
 import { askVelocity, startTaaReach } from '../../post/taa/velocityFrame.ts'
+import { startFusedVelocity } from '../../post/effects/motionBlur/fusedAsk.ts'
 import { askDisplacedClasses, displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
@@ -108,18 +109,18 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * (`askTranslucencyVolume`), the screen probes' kernels once the level casts them (`askScreenProbes`), the blue noise the shadows and the probes read (`askBlueNoise`), the automatic exposure's measure once an image
  * lit by declared lamps asks it (`askExposure`), the local exposure's passes once its settings
  * ask them and the compositions that finish the image (`askFinish`), the programs an effect pass that
- * draws needs — the bloom's convolution, the motion blur's fused velocity (`askEffectPrograms`) — and
- * the kinds of the chain (`startEffectChain`), the front stages the scene's transparents reach
- * (`startFrontStages`), the velocity stage's program once a pass reads the motion
+ * draws needs — the bloom's convolution (`askEffectPrograms`) —, the velocity stage's program once a pass reads the motion
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
  * each compiled off the thread (`PreparedPipeline.ask`): the frame is held while one compiles
  * (`deviceAnswering`), showing the previous image, never compiling one itself; one that a stand-in
- * draws the same image without, or that only a later image binds, is started, no frame held. Every
- * ask is keyed by the options and what the scene holds, never by what is in view: prepare asks them
- * the same way before the first frame, and a frame after the first image finds them asked
- * (`../../session/world/programsAhead.test.ts`). A session lost, or not prepared, asks nothing.
+ * draws the same image without, or that only a later image binds, is started last, no frame held
+ * (`startAhead`; prepare's first asks leave them out, `ahead` false, so they queue behind every program
+ * the first image binds). Every ask is keyed by the options and what the scene holds, never by what is
+ * in view: prepare asks them the same way before the first frame, and a frame after the first image
+ * finds them asked (`../../session/world/programsAhead.test.ts`). A session lost, or not prepared,
+ * asks nothing.
  */
-export function askFramePipelines(rt: WebgpuPagesRuntime) {
+export function askFramePipelines(rt: WebgpuPagesRuntime, ahead = true) {
   if (rt.gpu.device) {
     const refused = takeRefusals(rt.gpu.device)
     if (refused) {
@@ -134,7 +135,7 @@ export function askFramePipelines(rt: WebgpuPagesRuntime) {
   stampAsked(rt)
   // The lit program's tables are decided here, once for the frame, before any ask reads them.
   planLitTables(rt)
-  askAll(rt)
+  askAll(rt, ahead)
 }
 
 /** What the last ask saw: the image and cut it was asked at, the three revisions, and what the asks
@@ -201,7 +202,7 @@ export function askFramePipelinesMoved(rt: WebgpuPagesRuntime) {
   askFramePipelines(rt)
 }
 
-function askAll(rt: WebgpuPagesRuntime) {
+function askAll(rt: WebgpuPagesRuntime, ahead: boolean) {
   const device = rt.gpu.device
   if (!device || rt.run.lost) return
   for (const reason of takeGraphRefusals())
@@ -225,7 +226,6 @@ function askAll(rt: WebgpuPagesRuntime) {
   askLobedPrograms(rt, device)
   askBounce(rt, device)
   askBlendReach(rt)
-  startFrontStages(rt)
   askOit(rt, device)
   askAtmosphere(rt, device)
   askFogVolume(rt, device)
@@ -236,10 +236,22 @@ function askAll(rt: WebgpuPagesRuntime) {
   askExposure(rt, device)
   askFinish(rt, device)
   askEffectPrograms(rt, device)
-  startEffectChain(rt, device)
   askVelocity(rt, device)
-  startTaaReach(rt, device)
   if (rt.gpu.depthView) ensureGpuRaster(rt, device)
   // The primed pyramid's targets and kernel, once a view asks one (`hizPrime`).
   askPrimeHiz(rt)
+  if (ahead) startAhead(rt, device)
+}
+
+/**
+ * The programs no frame waits for that the options and the scene's content reach — the effect chain's
+ * kinds, the front stages of its transparents, the motion blur's fused velocity, the temporal pass's
+ * steps over smaller translucency —, started after every program a frame binds was asked: queued behind
+ * them, they never delay the first image, and the image that first needs one finds it made.
+ */
+function startAhead(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  startEffectChain(rt, device)
+  startFrontStages(rt)
+  startFusedVelocity(rt)
+  startTaaReach(rt, device)
 }
