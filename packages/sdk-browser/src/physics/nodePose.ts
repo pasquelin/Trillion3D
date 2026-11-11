@@ -95,8 +95,7 @@ export function createNestedNodes(
     position.set(pose.position, index * 3)
     quaternion.set(pose.quaternion, index * 4)
   }
-  /** The moved ancestor and the hold of the walk `follow` runs: its step made once, as
-   *  `createMoveFollower`'s. */
+  /** The walk `follow` runs, its ancestor and its hold: its step made once (`createMoveFollower`). */
   let ancestor: Object3D | null = null,
     holding: ((index: number) => void) | null = null
   const followOne = (node: Object3D, index: number) => {
