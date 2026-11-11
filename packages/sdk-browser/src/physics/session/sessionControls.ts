@@ -2,7 +2,7 @@ import type { WaterSpec } from '../../../../sdk-core/src/fluids/buoyancy.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { hasBody } from '../bodies/bodied.ts'
-import { followNode } from '../followNode.ts'
+import { createNodeFollower } from '../followNode.ts'
 import type { SessionParts } from './sessionParts.ts'
 import { engineIdOf } from '../simulatedIds.ts'
 import { drawnBySoft } from '../soft/softVertices.ts'
@@ -35,6 +35,7 @@ function ask(
  *  its queries and its end. */
 export function createSessionControls(c: SessionParts) {
   const { s, clock, worker, writer, bodies, tiles } = c
+  const followNode = createNodeFollower(bodies, writer, tiles, c.poses.follow, c.failed)
   return {
     /** Pauses or scales the simulation's time; a scale of 0 stands still, like a pause. */
     setClock(paused: boolean, timeScale: number) {
@@ -75,7 +76,7 @@ export function createSessionControls(c: SessionParts) {
     },
     /** The page moved or hid a node: its bodies go where the page put them; hidden, no pose. */
     pose(node: Object3D) {
-      followNode(node, bodies, writer, tiles, c.poses.follow, c.failed)
+      followNode(node)
     },
     /** Scene queries (`CAST_WORDS` each), answered against the last step: hits in order. */
     cast: (queries: Uint32Array) =>

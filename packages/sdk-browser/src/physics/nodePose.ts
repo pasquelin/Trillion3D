@@ -125,7 +125,9 @@ export function createNestedNodes(
      *  now, and `hold` keeps it there until its body's next tick, not back where its last tick was
      *  simulated before the move. */
     follow(ancestor: Object3D, hold: (index: number) => void) {
-      for (const [index, node] of nodes) {
+      // By its keys, as `followMove`: no pair made a step.
+      for (const index of nodes.keys()) {
+        const node = nodes.get(index)!
         if (!under(node, ancestor)) continue
         read(index, node)
         hold(index)
@@ -145,7 +147,9 @@ export function followMove(
   writer: Pick<CommandWriter, 'teleport'>,
   follow: (node: Object3D) => void,
 ) {
-  for (const [slot, { node }] of nested) {
+  // By its keys: a Map's entries are pairs made at each step, and a node is posed every frame.
+  for (const slot of nested.keys()) {
+    const { node } = nested.get(slot)!
     if (!under(node, moved)) continue
     const now = worldPoseOf(node)
     writer.teleport(slot, now.position, now.quaternion)
