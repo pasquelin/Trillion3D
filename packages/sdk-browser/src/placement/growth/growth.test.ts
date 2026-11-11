@@ -137,7 +137,7 @@ async function madeBeside(session: Awaited<ReturnType<typeof placedSession>>) {
 }
 
 /** The labels of the tree's kernels, its leaves' and its refit's (`startTreeKernels`). */
-const TREE_KERNELS = [TREE_LEAVES_PASS, TREE_REFIT_PASS]
+const TREE_KERNELS = new Set([TREE_LEAVES_PASS, TREE_REFIT_PASS])
 
 test('a cut a frame entry makes beside the running one is ready for its adoption the moment it is made, waiting on no compile', async () => {
   const session = await placedSession(5)
@@ -159,7 +159,7 @@ test('a cut made beside the running one whose tree’s kernels never land is mad
   const session = await placedSession(5, undefined, (device) => {
     const compile = device.createComputePipelineAsync.bind(device)
     device.createComputePipelineAsync = (descriptor) =>
-      TREE_KERNELS.some((label) => descriptor.label?.startsWith(label))
+      TREE_KERNELS.has(descriptor.label ?? '')
         ? new Promise(() => undefined)
         : compile(descriptor)
   })
@@ -188,9 +188,8 @@ test('the kernels of the tree a cut made beside the running one follows are star
     [true, true],
     'its leaves’ and its refit’s, started before its adoption',
   )
-  const tree = new Set([TREE_LEAVES_PASS, TREE_REFIT_PASS])
   assert.deepEqual(
-    heldCompiles(device).filter((label) => tree.has(label)),
+    heldCompiles(device).filter((label) => TREE_KERNELS.has(label)),
     [],
     'no frame waits for them',
   )
