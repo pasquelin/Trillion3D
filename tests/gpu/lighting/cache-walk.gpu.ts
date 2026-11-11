@@ -32,7 +32,7 @@ test('the held answers of the surface cache draw what the walk of every card dra
   const { again, full } = result
   const shown = (apart: Apart[]) =>
     apart.map(({ diff, window }) =>
-      'pixels' in diff
+      diff && 'pixels' in diff
         ? [diff.pixels, diff.maxChannel, diff.p999Channel, +window.shift.toFixed(2)]
         : diff,
     )
