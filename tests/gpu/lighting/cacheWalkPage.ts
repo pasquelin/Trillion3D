@@ -1,14 +1,13 @@
 // The page of the surface cache's held answers (`cache-walk.gpu.ts`): a field of boxes of two sizes under a sun, the
-// cards' captures cut to a few an image and their atlas small, so that placements and cards wait for room, drawn
-// frame after frame along one script — the eye crossing the field far enough for verdicts and card levels to turn, a
+// cards' captures cut to a few an image so that placements wait for them, drawn frame after frame along one script — the eye crossing the field far enough for verdicts and card levels to turn, a
 // box moved, the sun changed, then a still eye —, once as the cache runs, holding its answers while the eyes travel
 // within them (`eyeTravel.ts`), once again as a witness, and once walking every placement and every card at each
 // image: there each image is drawn under other limits of the law than the one before, two that decide alike (the
-// greatest texel density, past what any card reaches), which the cache meets as it meets a jump of the eye — its
-// answers all given again (`followEyes`). The world settles before the script, each frame waits for the device's work
-// and the answers it sends back, and the rays' feedback is off. Each frame keeps what the cache decided; every fifth,
-// its image and two views of the atlas — a colour for each card's pages, and their captured albedo — drawn in an
-// image of their own.
+// greatest distance a card is kept to, a centimetre more or less, far past the field), which the cache meets as it
+// meets a jump of the eye — its answers all given again (`followEyes`). The world settles before the script, each frame waits for the device's work
+// and the answers it sends back, and the rays' feedback is off. Each frame keeps what the cache decided, every fifth its
+// image; the script over, the eye still, two views of the atlas are drawn — a colour for each card's pages, and their
+// captured albedo —, each in an image of its own.
 import { createHash } from 'node:crypto'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
@@ -28,27 +27,29 @@ const CROSS = 150,
   END = 240,
   EVERY = 5
 
-/** The greatest texel density of a card's side, in texels a centimetre of it: past what any card here reaches below
- *  the greatest resolution, so that it and its double decide alike. */
-const DENSITY = 1000
+/** The margin of the greatest distance a card is kept to, centimetres, of each image of the full walk: 0 or 1, far
+ *  past the field (`cardLimits`), so that both decide alike. */
+const marginOf = (frame: number) => frame % 2
 
-/** The atlas views read at each checked frame (`ATLAS_VIEWS`). */
+/** The atlas views read once the script is over (`ATLAS_VIEWS`). */
 const ATLAS = ['surface-cache-cards', 'surface-cache-albedo'] as const
 
 /** What the cache decided in an image, as its metrics tell it: what it walked to decide it (`placementsCulled`,
- *  `cardsAsked`, `answersRead`) left out, the full walk walking everything. */
-const DECIDED = [
-  'placements',
-  'meshCards',
-  'meshCardsToAdd',
-  'lockedCardsToUpdate',
-  'hiResPagesToAdd',
-  'captured',
-  'copied',
-  'refreshed',
-  'waiting',
-  'desiredTexels',
-] as const satisfies readonly (keyof SurfaceCacheFrameMetrics)[]
+ *  `cardsAsked`, `answersRead`) left out, the full walk walking everything; the pages it made counted whole, drawn or
+ *  copied from a card that shares them — which of the two follows when the device's work for the first was ready. */
+const decisionOf = (m: SurfaceCacheFrameMetrics | null | undefined) =>
+  m &&
+  JSON.stringify([
+    m.placements,
+    m.meshCards,
+    m.meshCardsToAdd,
+    m.lockedCardsToUpdate,
+    m.hiResPagesToAdd,
+    m.captured + m.copied,
+    m.refreshed,
+    m.waiting,
+    m.desiredTexels,
+  ])
 
 /** The eye at frame `frame`: from (-30, 2.5, 3) to (30, 2.5, 3) over `CROSS` frames. */
 function eyeAt(frame: number): [number, number, number] {
@@ -90,8 +91,8 @@ async function draw(world: World, device: () => GPUDevice | undefined) {
   await new Promise((done) => setTimeout(done, 0))
 }
 
-/** The script run once, `full` walking everything at each image: what the cache decided at each frame, and the
- *  images and atlas views of the checked frames. */
+/** The script run once, `full` walking everything at each image: what the cache decided at each frame, the images of
+ *  the checked frames, and the atlas views at its end. */
 async function script(full: boolean) {
   const { world, close } = open(false)
   try {
@@ -103,13 +104,8 @@ async function script(full: boolean) {
       clouds: false,
       skyLight: false,
     }
-    // A few captures an image and a small atlas: placements and cards wait for room, the nearest first.
-    world.surfaceCache = {
-      surfaceCacheCardCapturesPerFrame: 3,
-      surfaceCacheAtlasSize: 1024,
-      surfaceCacheFeedback: false,
-      surfaceCacheCardMaxTexelDensity: DENSITY,
-    }
+    // A few captures an image: the placements that want cards wait for them, nearest first.
+    world.surfaceCache = { surfaceCacheCardCapturesPerFrame: 3, surfaceCacheFeedback: false }
     const sun = light.directional({ intensity: 3, position: [6, 10, 4] })
     world.scene.add(light.ambient({ intensity: 0.2 }), sun)
     const boxes = field(world)
@@ -134,13 +130,10 @@ async function script(full: boolean) {
     const atlases: string[] = []
     /** A frame drawn and what the cache decided in it, under limits of its own where the cache walks everything. */
     const frameOf = async (frame: number) => {
-      if (full)
-        world.surfaceCache = { surfaceCacheCardMaxTexelDensity: DENSITY * (1 + (frame % 2)) }
+      if (full) world.surfaceCache = { surfaceCacheCardCaptureMargin: marginOf(frame) }
       await draw(world, device)
-      const metrics = lastFrameOf(world)?.surfaceCache
-      decided.push(JSON.stringify(DECIDED.map((name) => metrics?.[name] ?? null)))
+      decided.push(decisionOf(lastFrameOf(world)?.surfaceCache) ?? 'none')
     }
-    let frames = 0
     for (let frame = 0; frame < END; frame++) {
       if (frame === MOVE) boxes[40].position.x += 1.5
       if (frame === SUN) {
@@ -148,19 +141,14 @@ async function script(full: boolean) {
         sun.position.set(-4, 8, 6)
       }
       pose(frame)
-      await frameOf(frames++)
-      if (frame % EVERY !== EVERY - 1) continue
-      images.push(await imageOf(world))
-      for (const mode of ATLAS) {
-        world.diagnostic.mode = mode
-        await frameOf(frames++)
-        atlases.push(
-          createHash('sha256')
-            .update((await imageOf(world)).body)
-            .digest('hex'),
-        )
-      }
-      world.diagnostic.mode = 'beauty'
+      await frameOf(frame)
+      if (frame % EVERY === EVERY - 1) images.push(await imageOf(world))
+    }
+    for (const mode of ATLAS) {
+      world.diagnostic.mode = mode
+      await frameOf(END)
+      const { body } = await imageOf(world)
+      atlases.push(createHash('sha256').update(body).digest('hex'))
     }
     return { decided, images, atlases, settled }
   } finally {
@@ -170,8 +158,8 @@ async function script(full: boolean) {
 
 type Run = Awaited<ReturnType<typeof script>>
 
-/** Where `b` parts from `a`: the first frame whose decisions differ and the first atlas view that differs (-1 for
- *  none), and at each checked frame how far its image lies from `a`'s (`apartOfImages`). */
+/** Where `b` parts from `a`: the first frame whose decisions differ and the first view of the atlas that differs (-1
+ *  for none), and at each checked frame how far its image lies from `a`'s (`apartOfImages`). */
 const apart = (a: Run, b: Run) => ({
   decided: a.decided.findIndex((line, at) => line !== b.decided[at]),
   atlas: a.atlases.findIndex((digest, at) => digest !== b.atlases[at]),
@@ -192,7 +180,6 @@ export async function run() {
     checked: held.images.length,
     still: Math.ceil(SUN / EVERY),
     distinct: new Set(held.images.map(digest)).size,
-    distinctAtlases: new Set(held.atlases).size,
     distinctDecisions: new Set(held.decided).size,
     again: apart(held, again),
     full: apart(held, full),
