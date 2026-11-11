@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placementField } from '../placement/placementTree.fixture.ts'
 import { packDagSelection } from '../pack/pack.ts'
-import { createTreeRefit } from './treeRefit.ts'
+import { createTreeRefit, treeRefitKernel } from './treeRefit.ts'
 import { createTreeTable } from './treeTable.ts'
 import { createRecordTexture } from '../../../gpu/core/recordTexture.ts'
 import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
@@ -30,7 +30,9 @@ test('the refit binds the tree’s and the frame words’ record tables, then it
       GPUTextureUsage.TEXTURE_BINDING,
     )
   const refit = createTreeRefit(device, packed, tree, { tree: table.view, frames: frames.view })
-  await pipelinesSettled(device) // the kernel, asked as the refit is made
+  // Its kernel, started by the frame entries (`startTreeKernels`), never at the refit's making.
+  treeRefitKernel(device, refit.parented).start()
+  await pipelinesSettled(device)
   const encoder = device.createCommandEncoder()
   refit.run(encoder, [0, 1])
   device.queue.submit([encoder.finish()])
