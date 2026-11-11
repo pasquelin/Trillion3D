@@ -40,7 +40,7 @@ frames drawn without offset, as the probes' bounce is darker under any sub-pixel
 change the indirect light's level are judged after it. The sums take 20 bytes a
 pixel while the samples draw (189 MB at 4112 × 2294), refused by name where the device cannot make
 them (`REFERENCE_TOO_LARGE`). A world with a planar mirror in view is refused by name
-(`REFERENCE_PLANAR_MIRROR`), at the capture's start or as soon as one comes into view: the device
+(`REFERENCE_PLANAR_MIRROR`), at the capture's start or as soon as one is in a sample's image: the device
 proof's mirror world draws no reflection yet, and the capture's hold does not wait for the mirror's
 own; #1565 lifts the refusal. `world.reference` says what it
 draws and what the last capture took (`last`). It is refused by name: `REFERENCE_NOT_HELD` (the view
@@ -48,7 +48,9 @@ not held within `holdFrames` and `holdSeconds`, with the reason it was still dra
 image withheld from the screen, a load blocking),
 `REFERENCE_SHADOWS_REDUCED`, `REFERENCE_PLANAR_MIRROR`, `REFERENCE_SAMPLE_NOT_DRAWN` (a sample that draws no image, or the samples
 past `samplesSeconds`), `REFERENCE_CANVAS_RESIZED`, and
-`REFERENCE_CAPTURE_BUSY` for a capture asked while one draws. A reference repeats as well as the held
+`REFERENCE_CAPTURE_BUSY` for a capture asked while one draws; an option outside its range — a `factor`
+not a power of two, a count below 1, seconds not above 0 — is refused when the world opens
+(`INVALID_REFERENCE`). A reference repeats as well as the held
 view it starts from, no better: two worlds that took different frames to hold one view may differ by
 a display step on some pixels, and so may their references; the bench's `--truth-from` prints the
 spread between its plays, the A/A spread a difference must pass.
