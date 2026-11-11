@@ -68,13 +68,16 @@ export function skyLightColorScale(source: SkyLightSource) {
 }
 
 /** The colour the light of `source` gives (`skyLightColor`) with the scale its colour carries
- *  (`skyLightColorScale`), as Unreal's `GetEffectiveLightColor`: what the programs read, and what tells
- *  the rays (`setSkyLightSource`) and the probes (`followGlobalLighting`) the light moved. */
+ *  (`skyLightColorScale`) — and, where given, what carries the ready cube's light to now (`carried`,
+ *  the capture's `read().scale`) —, as Unreal's `GetEffectiveLightColor`: what the programs read, and
+ *  what tells the rays (`setSkyLightSource`) and the probes (`followGlobalLighting`) the light moved. */
 export const effectiveSkyLightColor = (
   source: SkyLightSource,
   skyLighting: boolean,
   capturePreExposure = 1,
-) => skyLightColor(source.part, skyLighting, skyLightColorScale(source), capturePreExposure)
+  carried = 1,
+) =>
+  skyLightColor(source.part, skyLighting, skyLightColorScale(source) * carried, capturePreExposure)
 
 /** The words a backdrop's picture is told the rays by: one a picture view, held weakly, and the
  *  last given. */

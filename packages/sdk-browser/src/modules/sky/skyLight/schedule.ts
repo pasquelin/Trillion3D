@@ -50,6 +50,9 @@ export interface CaptureState {
   ready: 0 | 1
   /** The cubes still to complete before the ready one shows what the capture reads: `oweCubes`. */
   owed: number
+  /** The intensity of the sky module's backdrop the faces of each filtered cube were drawn at, 0
+   *  where none was: the ready cube's light carried to the intensity of now (`readCaptured`). */
+  scales: [number, number]
 }
 
 export const newCaptureState = (): CaptureState => ({
@@ -59,6 +62,7 @@ export const newCaptureState = (): CaptureState => ({
   subStep: 0,
   ready: 0,
   owed: 0,
+  scales: [0, 0],
 })
 
 /** What the capture reads moved: the cube under way was begun before it, and the next one holds it
