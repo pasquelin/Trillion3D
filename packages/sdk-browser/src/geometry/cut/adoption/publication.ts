@@ -1,5 +1,6 @@
 import type { PageRec } from '../../selection/types.ts'
 import { createCutDelta } from './delta.ts'
+import { arenaInts } from '../../../wasm/arenaInts.ts'
 import { createCutPending } from './pending.ts'
 import { createWebgpuCutAdopter } from './adoption.ts'
 import type { GroupClosure } from '../groupClosure.ts'
@@ -45,8 +46,8 @@ export function createWebgpuCutPublication(
     adoptAsideCut(
       p,
       (views.active.cut ??= {
-        asked: createCutDelta(rt.layout.packedPages, run.desired, run.desiredPacked),
-        drawn: createCutDelta(rt.layout.packedPages, run.shown, run.shownPacked),
+        asked: createCutDelta(rt.layout.packedPages, run.desired, run.desiredPacked, arenaInts),
+        drawn: createCutDelta(rt.layout.packedPages, run.shown, run.shownPacked, arenaInts),
       }),
     )
   return {
@@ -64,6 +65,8 @@ export function createWebgpuCutPublication(
     releaseView(view: WebgpuView) {
       if (view === views.main || !view.cut) return
       adoptView(p, view.cut, NO_IDS, 0, NO_IDS)
+      view.cut.asked.release()
+      view.cut.drawn.release()
       view.cut = undefined
     },
   }
@@ -77,7 +80,8 @@ function publicationOf(
 ): Publication {
   const { run, views } = rt,
     { clusters, packedPages } = rt.layout
-  const cutDelta = createCutDelta(packedPages, run.desired, run.desiredPacked)
+  // The asked cut's ids live in the arena: the retained ranks' kernel reads them in place.
+  const cutDelta = createCutDelta(packedPages, run.desired, run.desiredPacked, arenaInts)
   // The drawable cut writes its records itself; `run.shown` is only a copy of it, when adopted.
   const drawnPages: PageRec[] = []
   const drawnDelta = createCutDelta(packedPages, drawnPages)

@@ -134,12 +134,13 @@ export async function captureImage(rt: WebgpuPagesRuntime, draw: (camera: ViewCa
 function drawnOpaquePages(rt: WebgpuPagesRuntime) {
   const pages: VisPage[] = [],
     packed: number[] = []
-  const { shown, shownPacked } = rt.run
+  const { shown } = rt.run,
+    shownPacked = rt.run.shownPacked.ids
   for (let i = 0; i < shown.length; i++) {
     const rec = shown[i]
     if (rec.array && !rec.transparent) {
       pages.push({ ...rec, array: rec.array })
-      packed.push(shownPacked.ids[i])
+      packed.push(shownPacked[i])
     }
   }
   return { pages, packed }

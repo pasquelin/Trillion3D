@@ -1,5 +1,6 @@
 import { createSelectionUniforms } from '../../../gpu/core/selection.ts'
 import { createRankList } from '../../../geometry/cut/adoption/copyRanks.ts'
+import { arenaInts } from '../../../wasm/arenaInts.ts'
 import { createFrameGateCore } from '../../gate/gateCore.ts'
 import type { WhyRecord } from '../../../diagnostic/why/record.ts'
 import { HOLD_SIGNATURE_VALUES } from '../../loop/signature.ts'
@@ -99,11 +100,13 @@ function runDraws(): Pick<
   }
 }
 
-/** The pages the cut shows and wants, and the scratch lists beside them. */
+/** The pages the cut shows and wants, and the scratch lists beside them. The shown pages' packed
+ *  ranks are copied into the arena, where the retained ranks' kernel reads them; the desired ones
+ *  name the asked difference's own list, in the arena too (`../../../geometry/cut/adoption/publication.ts`). */
 function runPages(): Pick<WebgpuRunState, 'shown' | 'shownPacked' | 'desired' | 'desiredPacked'> {
   return {
     shown: [],
-    shownPacked: createRankList(),
+    shownPacked: createRankList(arenaInts()),
     desired: [],
     desiredPacked: createRankList(),
   }
