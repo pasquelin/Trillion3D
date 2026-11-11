@@ -116,10 +116,10 @@ export function createOpenings<E extends { node: number }, O extends OpeningShap
     forget,
     /** Whether `opening` is still `model`'s: forgotten or opened again meanwhile, it is not. */
     current: (model: Model, opening: O) => held.get(model) === opening,
-    /** Brings `model`'s opening in line with what its cells draw, the first time it is asked and
-     *  each time they drew something else since: the bodies of its nodes the cells hold (`ModelCells.holds`)
-     *  are started, those they no longer hold stopped — all of them started for a model no cell
-     *  draws. */
+    /** Brings `model`'s opening in line with what of it collides, the first time it is asked and
+     *  each time that moved since — its cells drew something else, the page set a node aside or
+     *  back —: the bodies of its nodes held (`Model._collides`) are started, those no longer held
+     *  stopped — all of them started for a model of no cell and no node set aside. */
     stream(
       model: Model,
       start: (model: Model, opening: O, entry: E) => void,
@@ -128,12 +128,12 @@ export function createOpenings<E extends { node: number }, O extends OpeningShap
     ) {
       const opening = held.get(model)
       if (!opening) return
-      const cells = model._cells?.() ?? null
-      const changes = cells?.changes ?? 0
+      const collides = model._collides?.() ?? null
+      const changes = collides?.changes ?? 0
       if (seen.get(opening) === changes) return
       seen.set(opening, changes)
       for (const entry of opening.declared) {
-        const wanted = !cells || cells.holds(entry.node)
+        const wanted = !collides || collides.holds(entry.node)
         if (opening.starts.isOut(entry) || wanted === opening.starts.has(entry)) continue
         if (wanted) start(model, opening, entry)
         else if (opening.starts.end(entry)) stop(model, opening, entry, unrefused)

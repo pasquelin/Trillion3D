@@ -150,7 +150,7 @@ test('the cells of a model hold a node while no cell draws it, or one has placed
   }
   const alone = compiledModel().model
   ;(alone.record.scene as unknown as { partitions: object[] }).partitions = []
-  assert.equal(alone._cells(), null, 'no cell draws a model with no partition')
+  assert.equal(alone._collides(), null, 'no cell draws a model with no partition')
   // The partition draws source node 1 from the rotor the core keeps for its row (`streams`), and
   // node 2, the crane, in the core's stead: no core node.
   let moves = 0
@@ -167,8 +167,8 @@ test('the cells of a model hold a node while no cell draws it, or one has placed
   assert.equal(model._graphNodeAt(0), turbine)
   assert.equal(model._graphNodeAt(1), rotor)
   assert.equal(model._graphNodeAt(2), null, 'a node a cell places has no graph node')
-  const cells = model._cells()!
-  assert.equal(model._cells(), cells, 'one reading')
+  const cells = model._collides()!
+  assert.equal(model._collides(), cells, 'one reading')
   const held = () => [0, 1, 2, 9].map(cells.holds)
   assert.deepEqual(held(), [true, false, false, false], 'node 0, the core’s, is held')
   placed.add(1)

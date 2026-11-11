@@ -279,7 +279,9 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
     } else if (saved.model) {
       const load = scene.load(saved.model.url, { collision: saved.model.collision })
       loads.push(load)
-      o = await load
+      const model = await load
+      for (const rank of saved.model.noCollision ?? []) model.setNodeCollision(rank, false)
+      o = model
     } else if (saved.waterExclusion) {
       o = new WaterExclusionVolume()
       ;(o as WaterExclusionVolume).mode = saved.waterExclusion.mode

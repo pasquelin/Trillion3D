@@ -9,7 +9,15 @@ import { readScene } from '../../session/saved/read.ts'
 import { castDown, startModule } from '../module.fixture.ts'
 import { createWorldPhysics } from '../worldPhysics.ts'
 import { fakeWorkers, loaded } from '../worker.fixture.ts'
-import { cooked, fixture, landed, modelStreamer, place, stubFetch } from './tiles.fixture.ts'
+import {
+  cooked,
+  declared,
+  fixture,
+  landed,
+  modelStreamer,
+  place,
+  stubFetch,
+} from './tiles.fixture.ts'
 
 /** A model placing the cook's golden ramp (rising from 0 to 1 along x over 2 m), its files
  *  served, beside a started module: the streamer, the module and the files fetched. */
@@ -111,5 +119,67 @@ test('scene.load(url, { collision: false }) adds a model that does not collide; 
   assert.deepEqual(
     again.children.map((model) => (model as typeof decoration).collision),
     [false, true],
+  )
+})
+
+/** A loaded model placing the golden ramp twice — node 0's from x = 0 to 2, node 1's from x = 10
+ *  to 12 — and declaring a kinematic box on node 2 at x = 20, beside a started module: the
+ *  streamer over it, the model in its place. */
+async function rampsAndBox() {
+  const bytes = new Uint8Array(await fixture('ramp-tile.bin'))
+  const tile = { url: 'ramp.bin', sha256: 'a'.repeat(64), bytes: bytes.length, triangles: 2 }
+  const collider = { kind: 'mesh', tiles: [{ ...tile, bounds: [0, 0, -1, 2, 1, 1] }] }
+  const box = declared(
+    2,
+    [20, 1, 0],
+    { isKinematic: true },
+    { type: 'box', box: { size: [1, 1, 1] } },
+  )
+  stubFetch({ ...cooked([collider, collider], [place(0), place(1)]), bodies: [box] }, bytes)
+  const rig = { ...modelStreamer({ bodies: 16 }), jolt: await startModule() }
+  const model = loadedModel([]).loaded
+  rig.scene.remove(rig.model)
+  rig.scene.add(model)
+  return { ...rig, model }
+}
+
+/** What a ray down meets at x = 1, 11 and 20 once the streamer looked at its scene and stepped:
+ *  whether each hits. */
+async function hitsAfterUpdate(rig: Awaited<ReturnType<typeof rampsAndBox>>) {
+  rig.tiles.scan(rig.scene)
+  for (let look = 0; look < 3; look++) {
+    await landed()
+    rig.tiles.update([10, 5, 0], 100)
+  }
+  await landed()
+  rig.jolt.step(rig.writer.length ? rig.writer.take() : null, 0)
+  return [1, 11, 20].map((x) => castDown(rig.jolt, x)[0] !== 0xffffffff)
+}
+
+test('a node set to collide with nothing lets go of its ground and of the body its file declares on it, the others kept; set back, they are made again', async () => {
+  const rig = await rampsAndBox()
+  assert.deepEqual(await hitsAfterUpdate(rig), [true, true, true], 'two grounds and a box')
+  rig.model.setNodeCollision(1, false).setNodeCollision(2, false)
+  assert.deepEqual(await hitsAfterUpdate(rig), [true, false, false], 'node 0 alone collides')
+  rig.model.setNodeCollision(1, true).setNodeCollision(2, true)
+  assert.deepEqual(await hitsAfterUpdate(rig), [true, true, true], 'made again')
+  assert.deepEqual(rig.errors, [])
+})
+
+test('a saved scene keeps the nodes a model set aside, and reads them back', async () => {
+  const url = 'file:///cache/manifest.json'
+  const scene = new Scene(async () => loadedModel([]).loaded)
+  const model = await scene.load(url)
+  model.setNodeCollision(3, false).setNodeCollision(1, false)
+  const saved = scene.toJSON()
+  assert.deepEqual(saved.children[0]!.model, { url, noCollision: [3, 1] })
+  model.setNodeCollision(3, true).setNodeCollision(1, true)
+  assert.deepEqual(scene.toJSON().children[0]!.model, { url }, 'none set aside, none written')
+  const again = new Scene(async () => loadedModel([]).loaded)
+  await readScene(again, saved)
+  const read = again.children[0] as typeof model
+  assert.deepEqual(
+    [0, 1, 2, 3].map((node) => read.nodeCollision(node)),
+    [true, false, true, false],
   )
 })

@@ -76,7 +76,8 @@ export class TileSchedule {
   }
   /** Lists the placements of `openings` wanted around `eye` within `range` and the moving bodies
    *  (`wantedNear`), and their tiles nearest first; one unwanted, of a refused tile, whose node a
-   *  declared body holds, or whose node's cells are not placed, is evicted. */
+   *  declared body holds, or whose node does not collide — its cells not placed, or set aside —,
+   *  is evicted. */
   want(openings: ReadonlyMap<Model, { placed: Placed[] }>, eye: ArrayLike<number>, range: number) {
     const bodies = this.parts.bodies
     this.moving = moversOf(bodies.slots, bodies.state.velocity, this.movers)
@@ -160,8 +161,8 @@ export class TileSchedule {
   }
   /** Lists the placements of `opening`, `model`'s, wanted around `eye` within `range`, and their
    *  tiles, each with its nearest; evicts the others, and takes those out for good out of
-   *  `opening`. A placement lives with the cells that draw its node: while none of them is placed
-   *  it is no one's. */
+   *  `opening`. A placement lives with what holds its node (`Model._collides`): while its cells are
+   *  not placed, or the page set it aside, it is no one's. */
   private collect(
     model: Model,
     opening: { placed: Placed[] },
@@ -170,7 +171,7 @@ export class TileSchedule {
   ) {
     const placed = opening.placed,
       parts = this.parts,
-      cells = model._cells?.()
+      collides = model._collides?.()
     let kept = 0
     for (let i = 0; i < placed.length; i++) {
       const p = placed[i],
@@ -180,7 +181,7 @@ export class TileSchedule {
       if (p.out) continue
       placed[kept++] = p
       if (
-        (cells && !cells.holds(p.instance.node)) ||
+        (collides && !collides.holds(p.instance.node)) ||
         !wantedNear(p, eye, range, this.movers, this.moving, this.near) ||
         parts.declared.holds(p.model, p.instance.node)
       ) {

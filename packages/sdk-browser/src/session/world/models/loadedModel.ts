@@ -12,7 +12,13 @@ import type { SceneLight } from '../../../../../sdk-core/src/scene/light/contrac
 import type { WorldRootsHold } from '../../../geometry/hlod/worldRoots.ts'
 import { graphSubtree, modelNode } from './modelNodes.ts'
 import { findNode } from '../../../scene/host/world/nameIndex.ts'
-import { boneRank, drawsThroughSkin, modelSkeleton, type ModelSkeleton } from './modelSkeleton.ts'
+import {
+  boneRank,
+  drawsThroughSkin,
+  modelSkeleton,
+  nodeRank,
+  type ModelSkeleton,
+} from './modelSkeleton.ts'
 import {
   PlacementMaterials,
   recordSlots,
@@ -30,6 +36,10 @@ import type { ModelCell } from './modelCellRead.ts'
  *  opened, which the model keeps to itself for its world's sessions, nor the ragdoll its tables
  *  carry, which its record holds (`ModelRecord.ragdoll`). */
 export type ModelScene = Omit<ExplorerScene, 'worldRoots' | 'ragdoll'>
+
+/** What of a model collides, as the physics reads it (`LoadedModel._collides`): how many times it
+ *  moved, and whether source node `node` collides. */
+type ModelCollides = { readonly changes: number; holds(node: number): boolean }
 
 /** A compiled model as the world holds it: its manifest, and the graph its loader built. */
 export type ModelRecord = {
@@ -111,6 +121,10 @@ export let placementMaterials: (model: LoadedModel) => PlacementMaterials
 /** How many models of `record` stand — made, not yet destroyed —: none, and its images are its
  *  cooked chains (`setImage`). */
 export let modelsStanding: (record: ModelRecord) => number
+/** The ranks of the nodes of `model`'s file set to collide with nothing (`setNodeCollision`), in
+ *  the order they were: what a saved scene keeps (`../../saved/write.ts`); none for a model this
+ *  class did not make. */
+export let nodesWithoutCollision: (model: LoadedModel) => number[]
 /** The scene node `model` built for each graph node a page, a clip or a body looked up, and for
  *  their ancestors, by graph node (`nodeOf`): the placement's own state of those nodes — their
  *  pose (`placementPose.ts`), visibility (`nodeRows.ts`), flags, switches and weights
@@ -255,8 +269,14 @@ export class LoadedModel extends Object3D {
   #worldRoots: readonly WorldRootsHold[] = []
   /** Its partitions' placements, for a model placed again (`modelPartitions`). */
   #partitions: Readonly<ExplorerScene['partitions']> | undefined
-  /** What its cells draw (`_cells`), made on first ask. */
-  #cells: { readonly changes: number; holds(node: number): boolean } | null | undefined
+  /** What its cells draw (`drawnCells`), made on first ask. */
+  #cells: ModelCollides | null | undefined
+  /** The ranks of its file's nodes set to collide with nothing (`setNodeCollision`): none until
+   *  one is; and how many times they changed. */
+  #aside: Set<number> | undefined
+  #asideChanges = 0
+  /** What of it collides (`_collides`), made on first ask once a node is set aside. */
+  #collides: ModelCollides | undefined
   /** The model its record was read for, if it was placed from it (`placeModel`). */
   #first: LoadedModel | undefined
   /** The lights its source file carried, as read: each placement makes its own nodes of them. */
@@ -289,12 +309,50 @@ export class LoadedModel extends Object3D {
     this.#collision = on
     this._link?.collision?.(this)
   }
+  /**
+   * Whether the node of its file of rank `node` — a `skeleton.bones` entry's `index` — or the
+   * first by rank named `node` collides on its own: `false` once `setNodeCollision` set it aside.
+   * Its model's `collision` false lets go of all its cook, whatever each node's. @defaultValue true
+   * @throws RangeError for a rank that is no whole number from 0, or a name no node of its file
+   *   bears.
+   */
+  nodeCollision(node: number | string): boolean {
+    const rank = nodeRank(this.record, node)
+    return !this.#aside?.has(rank)
+  }
+  /**
+   * Sets the node of its file of rank `node` — a `skeleton.bones` entry's `index`, any node a cell
+   * of its partition places included — or the first by rank named `node` to collide or not, from
+   * its world's next frame, as Unreal's per-component collision
+   * (`SetCollisionEnabled(ECollisionEnabled::NoCollision)`): `false` makes that node decoration —
+   * the ground its cook made of it, and the body or the cloth its file declares on it, let go of,
+   * a dynamic body's whole subtree's ground with it —, `true` makes them again. The other nodes, the
+   * other placements of its file and its ragdoll keep theirs; its `collision` false lets go of
+   * all its cook, whatever each node's. `scene.toJSON()` keeps it.
+   * @throws TypeError for `on` that is no boolean; RangeError for a rank that is no whole number
+   *   from 0, or a name no node of its file bears.
+   * @example model.setNodeCollision('Foliage', false)
+   */
+  setNodeCollision(node: number | string, on: boolean): this {
+    if (typeof on !== 'boolean')
+      throw new TypeError(`setNodeCollision takes true or false, not ${String(on)}.`)
+    const rank = nodeRank(this.record, node)
+    if (on === !this.#aside?.has(rank)) return this
+    if (on) this.#aside!.delete(rank)
+    else (this.#aside ??= new Set()).add(rank)
+    this.#asideChanges++
+    this._link?.collision?.(this)
+    return this
+  }
   /** What it wears in its slots (`setMaterial`), told to its world as the content of a node. */
   #dress = new PlacementMaterials(() => this._link?.content(this))
   static {
     placementMaterials = (model) => model.#dress
     modelsStanding = (record) => standing.get(record) ?? 0
     placedNodes = (model) => model.looked
+    // A loaded model is told by its mark (`isLoadedModel`), whatever object bears it: one this
+    // class did not make sets none aside.
+    nodesWithoutCollision = (model) => (#aside in model ? [...(model.#aside ?? [])] : [])
     modelWorldRoots = (model) => model.#worldRoots
     keepWorldRoots = (model, roots) => {
       model.#worldRoots = roots
@@ -397,12 +455,28 @@ export class LoadedModel extends Object3D {
   _skinned(index: number) {
     return drawsThroughSkin(this.record.scene.nodes ?? [], index)
   }
-  /** What the cells that draw this model draw now, as the physics reads it: how many times the set
-   *  of source nodes they draw moved (`changes`), and whether they hold source node `node`
-   *  (`holds`) — no cell draws it, the core does or it draws nothing, or a placed cell draws it as
-   *  itself. A body or a collider is made with the cell that draws its node and let go of with it.
-   *  `null` for a model no cell draws. */
-  _cells() {
+  /** What of this model collides now, as the physics reads it: whether source node `node` does
+   *  (`holds`) — the cells that draw this model hold it (`drawnCells`) and no `setNodeCollision`
+   *  set it aside —, and how many times that moved (`changes`). A body or a collider is made with
+   *  what holds its node and let go of with it. `null` for a model no cell draws and none of whose
+   *  nodes was ever set aside: every node collides, nothing read per node. */
+  _collides(): { readonly changes: number; holds(node: number): boolean } | null {
+    const cells = this.drawnCells(),
+      aside = this.#aside
+    if (!aside) return cells
+    const asideChanges = () => this.#asideChanges
+    return (this.#collides ??= {
+      get changes() {
+        return (cells?.changes ?? 0) + asideChanges()
+      },
+      holds: (node: number) => !aside.has(node) && (cells?.holds(node) ?? true),
+    })
+  }
+  /** What the cells that draw this model draw now: how many times the set of source nodes they
+   *  draw moved (`changes`), and whether they hold source node `node` (`holds`) — no cell draws
+   *  it, the core does or it draws nothing, or a placed cell draws it as itself. `null` for a model
+   *  no cell draws. */
+  private drawnCells(): ModelCollides | null {
     if (this.#cells !== undefined) return this.#cells
     const partitions = modelPartitions(this)
     if (!partitions.length) return (this.#cells = null)

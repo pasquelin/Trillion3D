@@ -208,8 +208,9 @@ export interface SavedNode extends SavedPose, OffsetSwitchValues {
     }
   }
   /** A compiled model, by the manifest address it was loaded from: never inlined; `collision`
-   *  false when it is decoration (`LoadedModel.collision`). */
-  model?: { url: string; collision?: false }
+   *  false when it is decoration (`LoadedModel.collision`), `noCollision` the ranks of its file's
+   *  nodes set to collide with nothing (`LoadedModel.setNodeCollision`), where there are any. */
+  model?: { url: string; collision?: false; noCollision?: number[] }
   /** A mesh's body, as `mesh.physics` declares it. */
   physics?: PhysicsOption
   /** A terrain, as what makes it again. */

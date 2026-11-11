@@ -467,6 +467,16 @@ the model is drawn alone, its cook not read, its ground, declared bodies and clo
 not its cook: it runs by its own `mode` while the world's physics does, whatever `collision` says,
 as Unreal's physics asset simulates apart from a component's collision preset
 (`ragdollCollision.test.ts`).
+One node alone, as Unreal's per-component `SetCollisionEnabled(NoCollision)`:
+`model.setNodeCollision(node, false)` — `node` a rank of its file (`skeleton.bones` `index`, a
+cell's node too) or the first by rank of a name — lets go of that node's ground, and of the body or
+cloth its file declares on it (a dynamic body's subtree's ground with it), from the next frame; the
+other nodes and placements keep theirs, `true` makes them again, `model.nodeCollision(node)` reads
+it. No recompile: the cook places each node's colliders apart (`physics.json` `instances`), and the
+physics reads what collides through the model (`LoadedModel._collides`, cells and nodes set aside
+together), nothing per node until one is set aside. `scene.toJSON()` keeps them (`noCollision`).
+Unknown name or a rank that is no whole number from 0: `RangeError`; `on` no boolean: `TypeError`
+(`nodeCollision.test.ts`, `modelCollision.test.ts`).
 
 **A skinned model collides by its ragdoll.** As an Unreal skeletal mesh, whose collision is its
 physics asset alone: a node drawing its mesh through a skin is no static ground, and a mesh only such

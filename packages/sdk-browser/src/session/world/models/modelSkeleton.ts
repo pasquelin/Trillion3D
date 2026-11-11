@@ -162,3 +162,16 @@ export function boneRank(record: ModelRecord, name: string) {
   }
   return ranks.get(name) ?? -1
 }
+
+/** The rank of the node of `record`'s file `node` names: `node` itself, a whole number from 0 —
+ *  any node its compile numbered, a cell's included —, or the first by rank named `node`
+ *  (`boneRank`). Throws `RangeError` for any other. */
+export function nodeRank(record: ModelRecord, node: number | string) {
+  const rank = typeof node === 'string' ? boneRank(record, node) : node
+  if (Number.isInteger(rank) && rank >= 0) return rank
+  throw new RangeError(
+    typeof node === 'string'
+      ? `A model: no node of its file is named "${node}".`
+      : `A model's node is a whole number from 0, or a name: not ${String(node)}.`,
+  )
+}
