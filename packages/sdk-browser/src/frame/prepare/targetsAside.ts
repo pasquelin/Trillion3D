@@ -27,8 +27,9 @@ import { CAUSE } from '../../diagnostic/why/names.ts'
  * those in place (#831): the frames go on drawing in the old ones — no frame held for the device's
  * answer, no history restarted — and the next frame's entry swaps them in (`swapAsideTargets`),
  * the old ones freed then. Both live at once, which the device's ledger counts: a set that does not
- * fit beside the one in place is refused, and the targets are asked the held way
- * (`requestFrameTargets`). The way `setWebgpuMemoryBudgets` rebuilds the pools while the old live.
+ * fit beside the one in place is refused, said, and those in place stay drawn into while they hold
+ * all but the size (`requestFrameTargets`, #1576), else the targets are asked the held way. The way
+ * `setWebgpuMemoryBudgets` rebuilds the pools while the old live.
  */
 
 /** The drawn view's targets made aside, while it has some: its grant, asked aside. */
@@ -64,15 +65,27 @@ export function asksAside(rt: WebgpuPagesRuntime, asked: AskedTargets) {
 
 /** Asks the device for the targets `asked` beside those in place, the view's grant
  *  (`gpu.targetGrant`) meanwhile; their answer is read at the next frame's entry
- *  (`swapAsideTargets`), or by `requestFrameTargets` when refused. */
-export function makeTargetsAside(rt: WebgpuPagesRuntime, device: GPUDevice, asked: AskedTargets) {
+ *  (`swapAsideTargets`), or by `requestFrameTargets` when refused. A refusal — the device's, a
+ *  throw — of a set no release dropped meanwhile is told to `refused` with the throw. */
+export function makeTargetsAside(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  asked: AskedTargets,
+  refused: (aside: AsideTargets, error?: unknown) => void,
+) {
   const aside: AsideTargets = { ...asked, mode: 'aside', granted: false, dropped: false },
     view = rt.views.active
   const make = () =>
     ledgerTentative(device, () => onView(rt, view, () => buildAside(rt, device, aside)))
   const done = deviceMade(device, make).then(
-    (made) => void (aside.granted = !!made && !aside.dropped),
-    () => destroyAside(aside),
+    (made) => {
+      aside.granted = !!made && !aside.dropped
+      if (!made && !aside.dropped) refused(aside)
+    },
+    (error: unknown) => {
+      destroyAside(aside)
+      if (!aside.dropped) refused(aside, error)
+    },
   )
   const grant: TargetGrant = startGrant(done, aside)
   rt.gpu.targetGrant = grant

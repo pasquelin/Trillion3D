@@ -75,13 +75,15 @@ export type HeldTargets = AskedTargets & { mode: 'held'; retryAt?: number }
 
 /** Targets asked beside those in place (`targetsAside.ts`): the set and the Hi-Z pyramid made —
  *  none where the render size stays —, whether the device granted them, and whether a release
- *  dropped them meanwhile. */
+ *  dropped them meanwhile. Refused while those in place stay (`targetGrant.ts`, `refusedBeside`),
+ *  `retryAt` is the time (`refusalNow`) this size may be asked again at. */
 export type AsideTargets = AskedTargets & {
   mode: 'aside'
   set?: TargetSet
   hiz?: HizPyramid
   granted: boolean
   dropped: boolean
+  retryAt?: number
 }
 
 /** Targets made in the frame that asked them (`targetDevice.ts`, `makeTargetsNow`), drawn into at
