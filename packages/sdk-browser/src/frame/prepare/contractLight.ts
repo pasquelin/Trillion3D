@@ -419,7 +419,7 @@ export const heldDirectLightResources = () => contractResources
  * Contract resources the deferred pass binds, or nothing when they do not exist. Each is returned as
  * it is held elsewhere, never copied or rebuilt: the pass compares what it is given to what it has
  * bound, and rebuilds its bind group only if that has changed. The object itself is reused from one
- * image to the next: the pass allocates nothing.
+ * image to the next, never made again.
  */
 export function directLightResources(rt: WebgpuPagesRuntime) {
   const { lights } = rt,
