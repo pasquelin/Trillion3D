@@ -36,6 +36,5 @@ export type {
 export type { ParticlePoolSpec, ParticleSpace } from '../../sdk-core/src/fluids/poolShape.ts'
 export type { WaterBodyOptions } from '../../sdk-core/src/fluids/waterBody.ts'
 export type { WaterSpec } from '../../sdk-core/src/fluids/buoyancy.ts'
-export { WaterSurface } from '../../sdk-core/src/fluids/waterSurface.ts'
-export { Waves } from '../../sdk-core/src/fluids/waves.ts'
-export type { WaveSpec } from '../../sdk-core/src/fluids/waves.ts'
+export type { WaterSurface } from '../../sdk-core/src/fluids/waterSurface.ts'
+export type { Waves, WaveSpec } from '../../sdk-core/src/fluids/waves.ts'
