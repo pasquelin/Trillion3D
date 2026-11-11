@@ -35,12 +35,20 @@ test('a job naming streaming grids writes them as the compiler reads them and re
     `--partition-grids=${JSON.stringify(wire)}`,
   ])
   assert.deepEqual(jobOptionFields({}), {}, 'a job naming none names none')
+  const square = {
+    partitionScheme: 'spatialHash' as const,
+    partitionGrids: [{}, { name: 'MainPartition' }],
+  }
+  assert.equal(jobOptionFields(square).partitionGrids?.length, 2, "another scheme's name")
   const refused: [object, RegExp][] = [
     [{ partitionGrid: true, partitionGrids: [{}] }, /name them once/],
     [{ partitionGrids: [] }, /one grid or more/],
     [{ partitionGrids: [{}, {}] }, /partitionGrids\[1\]: name is required/],
     [{ partitionGrids: [{}, { name: 'a:b' }] }, /none of :\./],
     [{ partitionGrids: [{ name: 'A' }, { name: 'a' }] }, /names a grid already/],
+    // The first grid left unnamed is the default grid of its scheme, as the reference names it.
+    [{ partitionGrids: [{}, { name: 'mainpartition' }] }, /names a grid already/],
+    [{ partitionScheme: 'spatialHash', partitionGrids: [{}, { name: 'MainGrid' }] }, /already/],
     [
       { partitionScheme: 'spatialHash', partitionGrids: [{}, { name: 'x', nestedLevels: false }] },
       /nestedLevels is the whole partition's/,

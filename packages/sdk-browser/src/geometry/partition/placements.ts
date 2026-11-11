@@ -121,6 +121,9 @@ interface CellPlacements {
   /** The placed cells whose rows draw as their HLOD 0 actor, and the source nodes the others draw
    *  as themselves (`cellDraws.ts`). */
   draws: ReturnType<typeof createCellDraws>
+  /** The cells whose rows rest as the last plan left them: a cell placed among them draws
+   *  nothing (`PlacedMesh.resting`). */
+  resting: Set<number>
 }
 
 /** The row of node `node` of `decoded` taken on its mesh, placed under its parent, written and
@@ -152,6 +155,7 @@ function seatNode(
   // One record for the row in every link: none is changed in place (`proxyCell` writes a copy).
   const cell = at(node)
   for (const link of mesh.links) setRowCell(link.placements!, row, cell)
+  if (cell.cell >= 0 && p.resting.has(cell.cell)) (mesh.resting ??= new Set()).add(row)
   p.write(placement)
   return placement
 }
@@ -255,6 +259,20 @@ function proxyCell(
     }
 }
 
+/** The rows of `cell` drawn (`on`), or resting — drawing nothing, their place kept
+ *  (`PlacedMesh.resting`) —: rewritten only when that changed. */
+function activateCell(p: CellPlacements, cell: number, on: boolean) {
+  const placements = p.held.get(cell)
+  const first = placements?.[0]
+  if (!first || !first.mesh.resting?.has(first.row) === on) return
+  for (const placement of placements) {
+    const { mesh, row } = placement
+    if (on) mesh.resting?.delete(row)
+    else (mesh.resting ??= new Set()).add(row)
+    p.write(placement, false)
+  }
+}
+
 /** The state of the cells' rows: none held, the writers of the rows bound to `frame`. */
 function createCellState(
   root: Object3D,
@@ -287,6 +305,7 @@ function createCellState(
     close,
     composed,
     draws: createCellDraws(),
+    resting: new Set<number>(),
   }
 }
 
@@ -329,6 +348,12 @@ export function createCellPlacements(
      *  range — or as the source meshes (an instanced HLOD 0 is the same meshes, nothing rebuilt):
      *  rewritten only when that changed. */
     proxy: (cell: number, proxy: boolean) => proxyCell(p, draws, cell, proxy),
+    /** The cells whose rows rest — only loaded, no HLOD 0 actor of theirs drawn —, as the plan
+     *  says: a cell placed among them draws nothing (`activate`). */
+    resting: p.resting,
+    /** The rows of `cell` drawn (`on`), or resting — drawing nothing, their place kept —:
+     *  rewritten only when that changed. */
+    activate: (cell: number, on: boolean) => activateCell(p, cell, on),
     /** The node row `row`, lying at `at` (`rowCell`), hangs under: the core node its cell hangs
      *  it under, the scene root for a node at the top of the file or an HLOD actor's; none for a
      *  row these cells do not hold now. O(1). */

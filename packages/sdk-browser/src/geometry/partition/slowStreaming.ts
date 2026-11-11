@@ -3,7 +3,9 @@
  * grid compiled to wait for it (`PartitionGrid.blocks`, the job's `blockOnSlowStreaming`).
  *
  * Once the session's first image is shown — the initial load withholds every image anyway — and
- * while the setting is on (`worldStreamingBlockOnSlowStreaming`), each cell file whose main grid
+ * while the setting is on (`worldStreamingBlockOnSlowStreaming`) and the camera streams
+ * (`worldStreamingCameraSource`) — the one source that blocks: a page's own blocks no load, as
+ * the reference's streaming source component asks none (`sourceSet.ts`) —, each cell file whose main grid
  * cell is wished and not yet shown (`WorldCells.fileShown`; placed, without a world DAG), not
  * refused for good, on a main grid that blocks, is weighed by a ratio over the view's radius for
  * the grid its cell lies on (`TableCell.main`)
@@ -67,7 +69,8 @@ export function createSlowStreaming(
      *  the `initial` load, nor while nothing blocks. */
     weigh(eye: ArrayLike<number>, main: ReadonlyMap<number, ArrayLike<number>>, initial: boolean) {
       waits.clear()
-      if (initial || !blocking || !streaming.blockOnSlowStreaming) return waits
+      if (initial || !blocking || !streaming.blockOnSlowStreaming || !streaming.cameraSource)
+        return waits
       for (const [cell, bounds] of main) {
         const grid = grids[files.mainOf(cell)]
         if (!grid.blocks || files.shown(cell)) continue

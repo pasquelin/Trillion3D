@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Group, Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createCellBoxes } from './boxes.ts'
 import { createCellIndex } from './cellIndex.ts'
-import { boxDistance } from './reach.ts'
+import { sourcesDistance } from './reach.ts'
 import { createPartitionCells } from './cells.ts'
 import { opened } from './cells.fixture.ts'
 import { grid } from './cellGrid.fixture.ts'
@@ -129,8 +129,8 @@ test('the index finds every cell a whole walk finds, under a parent moved and tu
               box: new Float64Array(6),
               written: -1,
             })
-          const leaf = hlod ? boxDistance(around(hlod[1]), eye) : Infinity
-          return Math.min(boxDistance(around(bounds), eye), leaf) <= radius
+          const leaf = hlod ? sourcesDistance(around(hlod[1]), eye) : Infinity
+          return Math.min(sourcesDistance(around(bounds), eye), leaf) <= radius
         })
         .map((cell) => whole.cell(cell).url)
       const urls = found.map((cell) => index.cell(cell).url)

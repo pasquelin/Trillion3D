@@ -60,13 +60,15 @@ export async function primeFirstView(
 ) {
   const { options, scope, signal, diagnose } = session
   if (!scene.partitions.length) return
+  // The world's own sources stream the first frame's cells beside the camera.
+  const { partition } = options
   const bytes = await primePartitions(
     scene.partitions,
     camera,
     streamer,
     !!options.onPartitionOutgrown,
     signal,
-    { streaming, running },
+    { streaming, running, partition },
   )
   diagnose('partition', 'Pages and cells read before the first frame', {
     kind: 'preparation',

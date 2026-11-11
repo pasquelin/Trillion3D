@@ -12,6 +12,7 @@ import { pageHidden, watchPageLeave } from './pageLeave.ts'
 import { WorldListener } from '../../audio/listener.ts'
 import { playSoundsThrough } from '../../../../sdk-core/src/world/object/sound.ts'
 import { trackPointerPivot } from './controls/pointerPivot.ts'
+import { worldPartition } from '../../api/partitionFamily.ts'
 
 /** The world's listener (`world.listener`), made idle — nothing of the sound runs before a sound
  *  plays —, and filed under its scene's link, the runtime's: the sounds and audio volumes entering
@@ -63,6 +64,10 @@ export function worldMethods(parts: WorldParts) {
     particles: worldParticles(parts),
     /** Lines, points and helpers drawn over the image (`Guides`). */ guides: switches.guides,
     /** The world's ears and its sounds' clock and mix (`WorldListener`). */ listener,
+    /** The world's partition (`WorldPartition`): streaming sources beside the camera, each grid's
+     *  loading range, each cell's events, the streaming's completion; the same at every call, its
+     *  code fetched by the first. @example const partition = await world.partition() */
+    partition: () => worldPartition(parts),
     ...worldMaterialMethods(live, invalidate, parts.headless),
     /** The object a canvas point or a world ray meets, and a node reached by its name
      *  (`worldSceneMethods`): the world's methods over the nodes of its scene. */

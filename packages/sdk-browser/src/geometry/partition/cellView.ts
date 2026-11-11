@@ -5,10 +5,12 @@
  * world's units (`aimOf`) and in the cells' frame, and how fast it moves there: its average
  * velocity is measured in the world, on its eye and the session's clock, and carried to the cells'
  * frame as a vector, its length stretched as the root stretches it. `moves` counts what made a plan
- * stale though the camera stood: the scene root's world or a core parent's frame moved.
+ * stale though the camera stood: the scene root's world or a core parent's frame moved. Whether the
+ * root stands where the last frame read it is asked apart, nothing kept (`stands`).
  */
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
 import { keepNumbers } from '../../../../math/src/vector/vector.ts'
+import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import type { TablePartition } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
@@ -49,9 +51,14 @@ export function createCellView(
   /** The camera at `eye` looking along the unit `axis`, its up vector `up`, at `time` seconds, all
    *  in the world's frame: where it stands in the cells' frame (`eye`, `axis`, `heading` — the way
    *  it heads on the ground — and `velocity`, metres per second), the reach of its grids there,
-   *  the rung its view asks, the way it heads in the world's frame (`aim`) and the `moves` that
-   *  made the last plan stale. */
-  return (eye: ArrayLike<number>, axis?: ArrayLike<number>, up?: ArrayLike<number>, time = 0) => {
+   *  the rung its view asks, the way it heads in the world's frame (`aim`), the `moves` that
+   *  made the last plan stale, and the root's `world` the cells' frame is read through. */
+  const view = (
+    eye: ArrayLike<number>,
+    axis?: ArrayLike<number>,
+    up?: ArrayLike<number>,
+    time = 0,
+  ) => {
     const world = rootWorld()
     if (!keepNumbers(stood, world)) worldMoves++
     const aim = aimOf(axis ?? NO_AXIS, up, aiming)
@@ -65,6 +72,10 @@ export function createCellView(
       heading: directionInCellFrame(world, aim, heading),
       velocity: vectorInCellFrame(world, velocity.update(eye, time), moving),
       moves: worldMoves + boxes.moves,
+      world,
     }
   }
+  /** Whether the scene root's world is the one the last frame read: what a query of the
+   *  streaming's completion asks between frames. */
+  return Object.assign(view, { stands: () => sameValues(stood, rootWorld()) })
 }

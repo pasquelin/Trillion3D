@@ -71,21 +71,21 @@ await prepare(source, cache, 'full', 150000, {
 Command line: `trillion3d-compile --partition-scheme=spatialHash '--partition-grid={"cellSize":64,"loadingRange":192}'`,
 or `'--partition-grid=false'` for a scene loaded whole.
 
-| Field | Meaning | Default |
-| - | - | - |
-| `cellSize` | Finest cell side, metres, above 0 | `128` |
-| `loadingRange` | Distance from view, metres, above 0, within which a cell loads | `256` |
-| `priority` | Load priority among grids, whole 0 to 4294967295, lower sooner | `0` |
-| `origin` | Metres: `[x, z]`; `hashSet`: `[x, y, z]` | `[0, 0]` |
-| `blockOnSlowStreaming` | A wished, near, unshown cell holds images back, while `worldStreamingBlockOnSlowStreaming` is on; HLOD grids never | `false` |
-| `streamBounds` | `hashSet`: finest cell's streamed bounds, `"content"`, `"cell"` or `"clipped"` (content box clipped to cell's) | `"clipped"` |
-| `flat` | `hashSet`: flat on ground; `false`: cut height too, test in 3D | `true` |
-| `hlodGrids` | `hashSet`: per HLOD level from 0, `{ "cellSize", "loadingRange" }` or `null` (omitted: the layer's own, else `2 << level` times main grid's) | none |
-| `hlodLayers` | `hashSet`: names of the HLOD layers with grids on this main grid | every layer |
-| `hlodLayerGrids` | `hashSet`: grids of layers' own, `[{ "layers": [names], "cellSize", "loadingRange" }]`, each layer in one entry at most, each size omitted its level's, else the layer's own | none |
-| `nestedLevels` | `spatialHash`: each level's cells nest in next's | `false` |
-| `pullCoarser` | `spatialHash`: wished cell pulls in overlapping coarser cells, levels not nested | `false` |
-| `smallByCentre` | `spatialHash`: batch no larger than a finest cell goes to the one under its centre | `true` |
+| Field                  | Meaning                                                                                                                                                                      | Default     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `cellSize`             | Finest cell side, metres, above 0                                                                                                                                            | `128`       |
+| `loadingRange`         | Distance from view, metres, above 0, within which a cell loads                                                                                                               | `256`       |
+| `priority`             | Load priority among grids, whole 0 to 4294967295, lower sooner                                                                                                               | `0`         |
+| `origin`               | Metres: `[x, z]`; `hashSet`: `[x, y, z]`                                                                                                                                     | `[0, 0]`    |
+| `blockOnSlowStreaming` | A wished, near, unshown cell holds images back, while `worldStreamingBlockOnSlowStreaming` is on; HLOD grids never                                                           | `false`     |
+| `streamBounds`         | `hashSet`: finest cell's streamed bounds, `"content"`, `"cell"` or `"clipped"` (content box clipped to cell's)                                                               | `"clipped"` |
+| `flat`                 | `hashSet`: flat on ground; `false`: cut height too, test in 3D                                                                                                               | `true`      |
+| `hlodGrids`            | `hashSet`: per HLOD level from 0, `{ "cellSize", "loadingRange" }` or `null` (omitted: the layer's own, else `2 << level` times main grid's)                                 | none        |
+| `hlodLayers`           | `hashSet`: names of the HLOD layers with grids on this main grid                                                                                                             | every layer |
+| `hlodLayerGrids`       | `hashSet`: grids of layers' own, `[{ "layers": [names], "cellSize", "loadingRange" }]`, each layer in one entry at most, each size omitted its level's, else the layer's own | none        |
+| `nestedLevels`         | `spatialHash`: each level's cells nest in next's                                                                                                                             | `false`     |
+| `pullCoarser`          | `spatialHash`: wished cell pulls in overlapping coarser cells, levels not nested                                                                                             | `false`     |
+| `smallByCentre`        | `spatialHash`: batch no larger than a finest cell goes to the one under its centre                                                                                           | `true`      |
 
 A loose grid off the ground with separately sized HLOD grids:
 
@@ -96,7 +96,9 @@ partitionGrid: { flat: false, origin: [0, -50, 0], streamBounds: 'clipped', hlod
 a loose grid whose foliage layers stream on a grid of their own, seen from farther:
 
 ```ts
-partitionGrid: { hlodLayerGrids: [{ layers: ['trees', 'rocks'], cellSize: 256, loadingRange: 2048 }] }
+partitionGrid: {
+  hlodLayerGrids: [{ layers: ['trees', 'rocks'], cellSize: 256, loadingRange: 2048 }]
+}
 ```
 
 and a square grid with nested levels, big objects placed by bounds alone:
@@ -130,7 +132,7 @@ topmost object's grid.
 await prepare(source, cache, 'full', 150000, {
   resourceBaseUrl: '/assets/city/',
   partitionGrids: [
-    { cellSize: 128, loadingRange: 256 }, // the default grid, named MainPartition
+    { cellSize: 128, loadingRange: 256 }, // the default grid, named MainPartition (hashSet)
     { name: 'towers', cellSize: 1024, loadingRange: 4096, priority: 1 },
   ],
   objectSettings: { objects: [{ match: /^tower/, runtimeGrid: 'towers' }] },
@@ -140,10 +142,10 @@ await prepare(source, cache, 'full', 150000, {
 Command line:
 `trillion3d-compile '--partition-grids=[{},{"name":"towers","cellSize":1024,"loadingRange":4096}]' '--object-settings={"objects":[{"match":{"regex":"^tower"},"runtimeGrid":"towers"}]}'`.
 
-| Entry field | Meaning | Default |
-| - | - | - |
-| `name` | Non-empty text, no `:` or `.`, case-insensitive; required except first grid | `"MainPartition"` (first grid) |
-| every `partitionGrid` setting | `cellSize`, `loadingRange`, `priority`, `origin`, `blockOnSlowStreaming`, each scheme's own | as `partitionGrid` |
+| Entry field                   | Meaning                                                                                     | Default                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `name`                        | Non-empty text, no `:` or `.`, case-insensitive; required except first grid                 | first grid: `"MainPartition"` under `hashSet`, `"MainGrid"` under `spatialHash` (the reference's default grids) |
+| every `partitionGrid` setting | `cellSize`, `loadingRange`, `priority`, `origin`, `blockOnSlowStreaming`, each scheme's own | as `partitionGrid`                                                                                              |
 
 Each grid has own cells, range, priority, flatness and, under `hashSet`, own HLOD grid chain (level =
 grid's `hlodGrids`, else the layer's own sizes, else its cell and range times `2 << i`), built only
@@ -178,27 +180,27 @@ await prepare(source, cache, 'full', 150000, {
 Command line: `trillion3d-compile '--object-settings={"skinnedInstance":true}'`. glTF node:
 `"extras": { "spatiallyLoaded": false }` or `"extras": { "skinnedInstance": { "playRate": 0.5 } }`.
 
-| Setting | Meaning | Default |
-| - | - | - |
-| `spatiallyLoaded` | `true`: streams on its main grid; `false`: loaded with scene, always drawn | `true` |
-| `skinnedInstance` | Skinned object plays a clip from the [animation banks](#animation-banks): `true` defaults, `false` none, or settings below | `false` |
-| `drawDistance` | Scene units from eye: `false` none, or `{ min, max, perInstance }`, each finite, at least 0 (0 = none of that end). Skips the object while its bounds' sphere is wholly nearer than `min` or wholly farther than `max`. `perInstance: true` (object is one instance of an `EXT_mesh_gpu_instancing` mesh): tests bounds' centre; drawn at every distance without `max`; lone `min` is none | `false` |
-| `runtimeGrid` | Streaming grid name ([Several streaming grids](#several-streaming-grids-partitiongrids)): text without `:` or `.`; none or unknown: first grid | first grid |
-| `farField` | Whether a view's primed depth draws the object (`hizPrime`): `true`/`false` | `false` |
-| `hlodInclude` | `false`: the object enters no HLOD layer, whatever a mark, a rule or the default gives it ([Assignment and marks](hlod/assignment-and-marks.md)) | `true` |
-| `hlodInstance` | `true`: the object stands as itself in every HLOD actor its chain builds | `false` |
+| Setting           | Meaning                                                                                                                                                                                                                                                                                                                                                                                    | Default    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| `spatiallyLoaded` | `true`: streams on its main grid; `false`: loaded with scene, always drawn                                                                                                                                                                                                                                                                                                                 | `true`     |
+| `skinnedInstance` | Skinned object plays a clip from the [animation banks](#animation-banks): `true` defaults, `false` none, or settings below                                                                                                                                                                                                                                                                 | `false`    |
+| `drawDistance`    | Scene units from eye: `false` none, or `{ min, max, perInstance }`, each finite, at least 0 (0 = none of that end). Skips the object while its bounds' sphere is wholly nearer than `min` or wholly farther than `max`. `perInstance: true` (object is one instance of an `EXT_mesh_gpu_instancing` mesh): tests bounds' centre; drawn at every distance without `max`; lone `min` is none | `false`    |
+| `runtimeGrid`     | Streaming grid name ([Several streaming grids](#several-streaming-grids-partitiongrids)): text without `:` or `.`; none or unknown: first grid                                                                                                                                                                                                                                             | first grid |
+| `farField`        | Whether a view's primed depth draws the object (`hizPrime`): `true`/`false`                                                                                                                                                                                                                                                                                                                | `false`    |
+| `hlodInclude`     | `false`: the object enters no HLOD layer, whatever a mark, a rule or the default gives it ([Assignment and marks](hlod/assignment-and-marks.md))                                                                                                                                                                                                                                           | `true`     |
+| `hlodInstance`    | `true`: the object stands as itself in every HLOD actor its chain builds                                                                                                                                                                                                                                                                                                                   | `false`    |
 
 Instanced skinned object settings:
 
-| Setting | Meaning | Default |
-| - | - | - |
-| `clip` | Animation played: document rank, or name: the first so named that moves its skin — a joint, or a node between its joints and their frame — (two rigs each hold their own `Walk`). One that moves none of them would play a frozen pose: the object stays a plain skinned one, told | first animation moving its skin |
-| `looping` | Track wraps at end; `false`: holds last pose | `true` |
-| `playRate` | Clip seconds per second | `1` |
-| `position` | Start second, held within clip | `0` |
-| `boundsScale` | Scale of sampled bounds about their centre, above 0 | `1` |
-| `animationMinScreenSize` | Screen size (bounds' diameter over view height) below which it draws in rest pose; 0: run-time `animationMinScreenSize` (0.1, [ENGINE.md](../engine/animation-banks.md#animation-banks)); negative: never | `0` |
-| `mobility` | `static` or `stationary`: its cell's HLOD 0 actor plays it past main range; `movable`: no HLOD | `movable` |
+| Setting                  | Meaning                                                                                                                                                                                                                                                                            | Default                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `clip`                   | Animation played: document rank, or name: the first so named that moves its skin — a joint, or a node between its joints and their frame — (two rigs each hold their own `Walk`). One that moves none of them would play a frozen pose: the object stays a plain skinned one, told | first animation moving its skin |
+| `looping`                | Track wraps at end; `false`: holds last pose                                                                                                                                                                                                                                       | `true`                          |
+| `playRate`               | Clip seconds per second                                                                                                                                                                                                                                                            | `1`                             |
+| `position`               | Start second, held within clip                                                                                                                                                                                                                                                     | `0`                             |
+| `boundsScale`            | Scale of sampled bounds about their centre, above 0                                                                                                                                                                                                                                | `1`                             |
+| `animationMinScreenSize` | Screen size (bounds' diameter over view height) below which it draws in rest pose; 0: run-time `animationMinScreenSize` (0.1, [ENGINE.md](../engine/animation-banks.md#animation-banks)); negative: never                                                                          | `0`                             |
+| `mobility`               | `static` or `stationary`: its cell's HLOD 0 actor plays it past main range; `movable`: no HLOD                                                                                                                                                                                     | `movable`                       |
 
 Run-time settings `cutDrawDistanceCulling`, `cutDistanceCullToSphereEdge`, `cutViewDistanceScale`
 and the field-of-view scales ([ENGINE.md](../engine/webgpu-page-raster.md#webgpu-page-raster)) switch

@@ -244,3 +244,40 @@ fn a_layer_no_job_layer_bears_or_a_square_scheme_refuses_the_list() {
     assert!(read(square).expect_err("refused").contains("hashSet alone"));
     assert!(read(json!({"partitionGrid": {"hlodLayers": [3]}})).is_err());
 }
+
+// Behaviour: each grid has the name a streaming source targets it by, as the reference names its
+// runtime grids: a main grid the job's; under `hashSet` an HLOD grid its main grid's and its first
+// layer's (`main:layer`); under `spatialHash` `HLOD<level>_<cell side>m_<loading range>m`.
+#[test]
+fn each_grid_is_named_as_the_reference_names_its_runtime_grid() {
+    let chain = json!({"layers": [
+        {"name": "near", "builder": "instanced", "parent": "far"},
+        {"name": "trees", "builder": "instanced", "parent": "far"},
+        {"name": "rocks", "builder": "instanced", "parent": "far"},
+        {"name": "far", "builder": "approximate"},
+    ], "default": "near"});
+    let hlod = Hlod::read(Some(&chain)).expect("the chain reads");
+    let levels = hlod.levels([0, 1, 2]);
+    let job = json!({"partitionGrid": {"cellSize": 100, "loadingRange": 200,
+        "hlodLayerGrids": [{"layers": ["trees", "rocks"], "loadingRange": 900}]}});
+    let grid = read(job).expect("reads");
+    let grids = Grids::of((&hlod, &levels, &grid), &[0.0; 6], [0].into_iter());
+    let loose = [
+        "MainPartition",
+        "MainPartition:near",
+        "MainPartition:trees",
+        "MainPartition:far",
+    ];
+    assert_eq!(grids.names, loose);
+    let square = json!({"partitionScheme": "spatialHash", "partitionGrids": [{"name": "City"}]});
+    let grid = read(square).expect("reads");
+    let grids = Grids::of((&hlod, &levels, &grid), &[0.0; 6], [0].into_iter());
+    assert_eq!(grids.names.len(), grids.list.len());
+    assert_eq!(grids.names[0], "City");
+    let named = |at: usize| {
+        let g = &grids.list[at];
+        format!("HLOD{}_{}m_{}m", g.level, g.grid.cell(), g.range)
+    };
+    assert!((1..grids.list.len()).all(|at| grids.names[at] == named(at)));
+    assert!(grids.list.len() > 1, "the layers have square grids");
+}

@@ -1,6 +1,7 @@
 import {
   DEFAULT_PARTITION_CELL_SIZE,
   DEFAULT_PARTITION_GRID_NAME,
+  DEFAULT_SPATIAL_HASH_GRID_NAME,
   DEFAULT_PARTITION_LOADING_RANGE,
   DEFAULT_PARTITION_PRIORITY,
   MAX_PARTITION_PRIORITY,
@@ -138,7 +139,7 @@ export const partitionGrids: JsonSchemaProperty = /* @__PURE__ */ (() => ({
     properties: {
       name: {
         type: 'string',
-        description: `The grid's name, not empty, with none of ${PARTITION_GRID_NAME_FORBIDDEN}, told from another's without regard to case; required but of the first grid, whose default is ${DEFAULT_PARTITION_GRID_NAME}.`,
+        description: `The grid's name, not empty, with none of ${PARTITION_GRID_NAME_FORBIDDEN}, told from another's without regard to case; required but of the first grid, whose default is ${DEFAULT_PARTITION_GRID_NAME} under hashSet, ${DEFAULT_SPATIAL_HASH_GRID_NAME} under spatialHash.`,
       },
       ...partitionGridSettings,
     },

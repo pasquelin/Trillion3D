@@ -1,0 +1,62 @@
+/**
+ * WHAT A WORLD HANDS ITS SESSIONS OF ITS STREAMING SOURCES AND LISTENERS (`PartitionFeed`): one
+ * object a world holds from its making (`session/world/worldParts.ts`), empty until a page asks its
+ * partition (`world.partition()`, `api/partitionCode.ts`), which fills it; every session the world
+ * opens reads it at each frame (`scene/drive/partitionFrame.ts`). Types alone: the core holds the
+ * empty object, never the code that fills or reads it.
+ */
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type {
+  StreamingSourceShapeValues,
+  StreamingSourceTarget,
+} from '../../../../sdk-core/src/contracts/streamingSourceOptions.ts'
+import type { StreamingCellEvent } from './cellEvents.ts'
+
+/** A source as a frame reads it, the page's `StreamingSource` handle: the node it stands at, and
+ *  its settings as they stand, each checked as it was written. */
+export type SourceRecord = {
+  readonly object: Object3D
+  readonly enabled: boolean
+  readonly priority: number
+  readonly targetState: StreamingSourceTarget
+  readonly targetGrids: readonly string[]
+  readonly targetBehavior: 'include' | 'exclude'
+  /** Its shapes, each resolved; none for one sphere of each grid's loading range. */
+  readonly shapes: readonly StreamingSourceShapeValues[]
+}
+
+/** A cell event as a frame tells it: the event, and the partition placement whose cell it is — the
+ *  world names the model from it. */
+export type CellTold = (event: Omit<StreamingCellEvent, 'model'>, placement: object) => void
+
+/** Where the camera stands now in the world, where it looks, unit, and its up, unit — where a view
+ *  looking straight down heads —: what a query of the streaming's completion tests the camera's
+ *  moves since the frame by. */
+export type SourceView = {
+  eye: ArrayLike<number>
+  axis: ArrayLike<number>
+  up?: ArrayLike<number>
+}
+
+/**
+ * What a world hands its sessions (`MeasuredWorldOptions.partition`): the page's sources and what
+ * hears the cells, filled by the world's partition (`world.partition()`) — absent members cost a
+ * frame nothing —, and the word the session that draws gives back.
+ */
+export type PartitionFeed = {
+  /** The page's sources, in the order they were added; none before the first. */
+  sources?: readonly SourceRecord[]
+  /** Moves at every write that changes what the sources wish — a source added or removed, one of
+   *  its settings written — and at every grid's loading range written: each partition wishes its
+   *  cells again at its next frame. */
+  revision: number
+  /** Told each cell's state change while a listener hears them; absent while none does. */
+  tell?: CellTold
+  /** Whether the session that draws streamed what `sources` wish — every source the frames read,
+   *  the camera among them, when none are given —, set by its frames (`partitionFrame.ts`);
+   *  `undefined` once that session is gone. */
+  complete?: (sources?: readonly SourceRecord[]) => boolean | undefined
+  /** What the session that draws told of its cells said again to `tell` alone, set by its frames;
+   *  nothing once that session is gone. */
+  replay?: (tell: CellTold) => void
+}

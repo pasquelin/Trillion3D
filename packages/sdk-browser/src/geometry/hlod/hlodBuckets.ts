@@ -2,10 +2,11 @@
  * THE HLOD CELLS ABOVE HLOD 0 FILED ON THE GROUND, so that a frame finds the cells within each
  * grid's reach of the eye without walking the chain (`hlodCells.ts`): per grid, buckets as wide as
  * the view's reach on that grid, each cell in every bucket its streaming bounds meet — the cells
- * within that reach of an eye lie in the 3 × 3 buckets around it at most.
+ * within that reach of an eye lie in the 3 × 3 buckets around it at most, around each eye of the
+ * page's sources too (`StreamingSource.others`), a cell met from two eyes told once.
  */
 import type { WorldRootsHold } from './worldRoots.ts'
-import type { StreamingSource } from '../partition/source.ts'
+import type { SourceEyes, StreamingSource } from '../partition/source.ts'
 import { NO_CELLS } from '../partition/coarser.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
@@ -46,30 +47,44 @@ export function createGridBuckets(
         appendTo(buckets, bucketKey(ix, iz), cell)
       }
   }
-  /** The frame each cell was last met at by `near`: a cell filed in several buckets once. */
+  /** The frame each cell was last met at by `near`: a cell filed in several buckets, or met from
+   *  several eyes, once. */
   const metAt = new Uint32Array(count)
   let frame = 0
+  /** Each cell of `grid`, grid `at`, filed in the 3 × 3 buckets around `(x, z)` and not yet met
+   *  this frame, that the sources' shapes meet, told to `visit`. */
+  const around = (
+    { side, buckets }: { side: number; buckets: Map<number, number[]> },
+    at: number,
+    x: number,
+    z: number,
+    visit: (cell: number) => void,
+  ) => {
+    const shape = grids[at]
+    for (let ix = Math.floor((x - side) / side); ix <= Math.floor((x + side) / side); ix++)
+      for (let iz = Math.floor((z - side) / side); iz <= Math.floor((z + side) / side); iz++) {
+        for (const cell of buckets.get(bucketKey(ix, iz)) ?? NO_CELLS) {
+          if (metAt[cell] === frame) continue
+          metAt[cell] = frame
+          if (source.meets(bounds, BOX_VALUES * cell, shape)) visit(cell)
+        }
+      }
+  }
   return {
     /** Whether the view's reach on a grid moved since they were filed. */
     stale: () => grids.some((grid, at) => reaches[at] !== source.radius(grid)),
     /** The grids that hold cells above HLOD 0. */
     grids: () => filed.keys(),
-    /** Each cell of grid `at` the view's shape for that grid meets from `(x, z)` on the ground
-     *  (`StreamingSource.meets`), told to `visit` once. */
-    near(at: number, x: number, z: number, visit: (cell: number) => void) {
+    /** Each cell of grid `at` the sources' shapes for that grid meet (`StreamingSource.meets`)
+     *  found around `(x, z)` on the ground — the camera's eye, unless `others` says it does not
+     *  count — and around each of `others`' eyes, told to `visit` once. */
+    near(at: number, x: number, z: number, visit: (cell: number) => void, others?: SourceEyes) {
       const grid = filed.get(at)
       if (!grid) return
       frame++
-      const { side, buckets } = grid,
-        shape = grids[at]
-      for (let ix = Math.floor((x - side) / side); ix <= Math.floor((x + side) / side); ix++)
-        for (let iz = Math.floor((z - side) / side); iz <= Math.floor((z + side) / side); iz++) {
-          for (const cell of buckets.get(bucketKey(ix, iz)) ?? NO_CELLS) {
-            if (metAt[cell] === frame) continue
-            metAt[cell] = frame
-            if (source.meets(bounds, BOX_VALUES * cell, shape)) visit(cell)
-          }
-        }
+      if (!others || others.view) around(grid, at, x, z, visit)
+      for (let k = 0; k < (others?.count ?? 0); k++)
+        around(grid, at, others!.eyes[3 * k], others!.eyes[3 * k + 2], visit)
     },
   }
 }

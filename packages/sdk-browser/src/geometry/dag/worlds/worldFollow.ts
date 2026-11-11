@@ -30,7 +30,9 @@
  * (`activated`), none is shown — each cell and file stays loaded, wished and counted as it is, its
  * word zero —, so an actor draws wherever its cell is not shown, and the actors always loaded,
  * which no cell holds, over every cell, wished or not; those held in a cell draw as that cell,
- * which is not shown, says.
+ * which is not shown, says. One cell only loaded while others are activated — told so
+ * (`CELL_TOLD.dormant`) — is the same alone: it switches as ever, is not shown, and the actors in it
+ * do not draw; its own actor draws where its parent is shown.
  *
  * What draws is then: a cell's actor as above; a visible HLOD 0 cell's placements — its HLOD 0
  * actor, the source meshes instanced —; and the placements of a cell file shown as its main cell,

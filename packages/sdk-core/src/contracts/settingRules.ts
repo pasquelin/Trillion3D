@@ -312,15 +312,19 @@ export function settingFits(rule: SettingRule, value: unknown) {
   if (rule.kind === 'flag') return typeof value === 'boolean'
   if (rule.kind === 'choice') return typeof value === 'string' && rule.choices.includes(value)
   if (rule.kind === 'text') return typeof value === 'string'
+  // The bounds read by index: a destructuring walks an iterator, made at each check.
   if (rule.kind === 'vector') {
-    const [low, high] = rule.range ?? ANY_NUMBER
+    const range = rule.range ?? ANY_NUMBER,
+      low = range[0],
+      high = range[1]
     return (
       Array.isArray(value) &&
       value.length === rule.default.length &&
       value.every((n) => isFiniteNumber(n) && n >= low && n <= high)
     )
   }
-  const [low, high] = rule.range
+  const low = rule.range[0],
+    high = rule.range[1]
   return (
     isFiniteNumber(value) &&
     (rule.kind === 'float' || Number.isInteger(value)) &&

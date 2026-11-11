@@ -2,7 +2,8 @@
 // links its objects to its own instance, each instance's HLOD 0 cells switched by their own states.
 // On a generated world — three HLOD 0 cells of one object each — placed near the strip camera and
 // 1 000 units past it: the near instance's cells draw their placements, the far one's their HLOD 1,
-// each object of each drawn exactly once, and one instance's states never switch the other's.
+// each object of each drawn exactly once, and one instance's states never switch the other's. One
+// cell only loaded draws nothing of its own (`CELL_TOLD.dormant`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { worldDag } from '../../hlod/worldHlod.fixture.ts'
@@ -12,6 +13,7 @@ import { packedWorldsToRenderOrigin } from '../pack/pack.fixture.ts'
 import { followedScene, objectPlacements, translated } from './worldScene.fixture.ts'
 import type { DagRoot } from '../types.ts'
 import { CELL_DRAW, setLink } from './worldLinks.ts'
+import { CELL_TOLD } from './worldFollow.ts'
 import { ruleResidency } from '../readiness.fixture.ts'
 import { evaluateDagSelectionKernel } from '../oracle/oracle.fixture.ts'
 import { cameraSelectionUniforms } from '../../../gpu/core/selection.ts'
@@ -148,4 +150,27 @@ test('a world only loaded stays placed and switched as ever: its cells and files
     ],
     'drawn again as they were',
   )
+})
+
+test('one cell only loaded while others are activated: it switches as ever, draws nothing of its own, nor the actors in it', () => {
+  // The first cell wished and placed, its actor always loaded; the last one's actor held by it.
+  const { placed: world, follower, ...s } = followedScene()
+  const leaves = s.world.leaves
+  const drawn = () => [[...world.states.slice(0, leaves)], [...world.files.slice(0, leaves)]]
+  const { placements, hlod } = CELL_DRAW
+  const word = CELL_TOLD.wished | CELL_TOLD.placed
+  follower.show(0, 0, word | CELL_TOLD.dormant)
+  assert.equal(follower.sync(), true, 'the words moved')
+  assert.deepEqual(
+    drawn(),
+    [
+      [hlod, hlod, 0],
+      [1, 1, 1],
+    ],
+    'its actor draws for it, the actor in it none; its files as their own main cells say',
+  )
+  assert.equal(follower.visible(0, 0), true, 'it switched as ever')
+  follower.show(0, 0, word)
+  follower.sync()
+  assert.deepEqual(drawn()[0], [placements, hlod, hlod], 'activated again: as it was')
 })

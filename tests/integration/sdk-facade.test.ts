@@ -253,7 +253,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // FieldTarget, WorldSettingsByName, SettingField, SettingFieldOption, SettingFieldValue,
   // PhysicsByName, PhysicsFieldInput, PhysicsFieldValue, FieldOwner, FieldOwnerOf, FieldName,
   // FieldInput, FieldValue). The reference mode (ReferenceMode, ReferenceOptions). headless, Headless.
-  assert.equal(inventory.exports.length, 1206) // + the reference mode (2), Pawn*, SpringArmSettings, SPRING_ARM_SCHEMA, the headless worlds' loader (2), ModelImage
+  assert.equal(inventory.exports.length, 1227) // + the reference mode (2), Pawn*, SpringArmSettings, SPRING_ARM_SCHEMA, the headless worlds' loader (2), a world's partition (21: WorldPartition, PartitionSource*, StreamingGrid, StreamingSource*, PartitionGrid*, StreamingCell*, PartitionFeed, SourceRecord, SourceView, CellTold), ModelImage
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

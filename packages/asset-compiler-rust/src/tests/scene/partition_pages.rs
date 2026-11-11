@@ -86,11 +86,11 @@ fn the_root_has_one_size_whatever_the_world_and_every_page_its_limit() {
         fs::remove_dir_all(options.source.parent().expect("root")).expect("cleanup");
     }
     // Sixteen times the area at the same density: the whole tables keep their bytes, the root's
-    // lists with them: 1 994 bytes, one mesh placed under the scene and no HLOD named — the
-    // scheme's name, the main grid and the box of the content alone (FORMAT.md).
+    // lists with them: 2 020 bytes, one mesh placed under the scene and no HLOD named — the
+    // scheme's name, the main grid and its name, the box of the content alone (FORMAT.md).
     let (small, large) = (size(&worlds[0].1), size(&worlds[1].1));
     assert_eq!(small, large, "the core does not grow with the world");
-    assert_eq!(size(&worlds[0].1["partition"]), 1_994, "the grids' root");
+    assert_eq!(size(&worlds[0].1["partition"]), 2_020, "the grids' root");
 }
 
 #[test]
@@ -106,7 +106,7 @@ fn index_pages_list_at_most_the_fan_out_and_give_every_record_back_in_order() {
     // The root names every page by its fingerprint: the cell index's pages, each naming its
     // mesh pages, byte for byte.
     let named = hash(&serde_json::to_vec(&root).expect("json"));
-    let pages = "7684b9d59c32a34d1c66ce8bc1de14001f065ed09a227409734326eae677bd86";
+    let pages = "7de0cad49ec639c3ddf1cc6df60ea4709b9f39a6d33400bcd42bfdc9d71a9129";
     assert_eq!(
         named, pages,
         "the index and region pages of the partition's version"

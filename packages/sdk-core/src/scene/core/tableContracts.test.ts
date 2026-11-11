@@ -236,16 +236,45 @@ test('a root counts its main grids and says which grid lies flat unlike the firs
       hasCode('INVALID_SCENE_TABLES'),
       JSON.stringify(shape),
     )
-  // Several main grids are pages of version 14, which this runtime reads beside 13 and no other.
+  // Several main grids are pages of the next version: 14 beside 13, 16 beside 15, which names the
+  // grids; this runtime reads those four and no other.
+  const names = ['MainPartition', 'MainPartition:near', 'HLOD1_256m_512m']
   const grid1 = { ...root, hlod: { ...HLOD, mains: 2 } }
-  assert.equal(
-    assertSceneTables({ ...tables(), partition: { ...grid1, version: 14 } }).partition?.version,
-    14,
-  )
+  for (const version of [14, 15, 16]) {
+    const hlod = version < 15 ? grid1.hlod : { ...grid1.hlod, names }
+    const partition = { ...grid1, hlod, version }
+    assert.equal(assertSceneTables({ ...tables(), partition }).partition?.version, version)
+  }
   assert.throws(
-    () => assertSceneTables({ ...tables(), partition: { ...grid1, version: 15 } }),
-    hasCode('UNSUPPORTED_SCENE_TABLES', 'version 15'),
+    () => assertSceneTables({ ...tables(), partition: { ...grid1, version: 17 } }),
+    hasCode('UNSUPPORTED_SCENE_TABLES', 'version 17'),
   )
+  // Each grid's name, from 15 on: one a grid, a text, never left out; a root before names none.
+  assert.deepEqual(
+    grids({ names }).map(({ name }) => name),
+    names,
+  )
+  assert.deepEqual(
+    grids({}).map(({ name }) => name),
+    [undefined, undefined, undefined],
+  )
+  const shapes = [
+    [15, {}],
+    [15, { names: ['a'] }],
+    [15, { names: [1, 2, 3] }],
+    [15, { names: 'abc' }],
+    [13, { names }],
+  ] as const
+  for (const [version, shape] of shapes)
+    assert.throws(
+      () =>
+        assertSceneTables({
+          ...tables(),
+          partition: { ...root, version, hlod: { ...HLOD, ...shape } },
+        }),
+      hasCode('INVALID_SCENE_TABLES'),
+      `${version} ${JSON.stringify(shape)}`,
+    )
   const [m, n] = [slot('e', [0, 0, 0, 0, 0, 0]), slot('f', [0, 0, 0, 0, 0, 0])]
   const read = (main: unknown) =>
     readCellPage(

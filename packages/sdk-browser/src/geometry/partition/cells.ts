@@ -1,10 +1,11 @@
 /**
  * THE CELLS OF A PARTITIONED SCENE, STREAMED BY THEIR GRID'S LOADING RANGE (#404).
  *
- * Before each frame (`frame`), the view is the partition's streaming source (`source.ts`): the
- * plan (`plan.ts`) reads the grids' loading ranges around it — the pages of the cell index within
- * them, the HLOD 0 cells and the cells of no layer wished —, made again once the view moved or
- * turned enough, or while work is left (`streamingUpdate.ts`), the chain of HLOD cells its own
+ * Before each frame (`frame`), the view and the world's own sources (`io.partition`) are the
+ * partition's streaming sources (`source.ts`, `sourceSet.ts`): the plan (`plan.ts`) reads the
+ * grids' loading ranges around them — the pages of the cell index within them, the HLOD 0 cells
+ * and the cells of no layer wished —, made again once a source moved or turned enough, the sources
+ * changed, or while work is left (`streamingUpdate.ts`), the chain of HLOD cells its own
  * (`../hlod/hlodCells.ts`), and the cells wished and not loaded take their turn in one load order,
  * so many loading at once at most, none held back during the initial load (`LoadSlots`). The cell
  * files of each cell loading are asked of the session's page streamer by the priority of its turn,
@@ -25,7 +26,9 @@
  * before the first frame, sizes the rows for the placed cells' reach (`sizing.ts`; every node when
  * no owner can reopen the session), then runs the frame to completion (#575). A parent shrunk or
  * stretched unevenly, or the HLOD actors loaded finding a mesh short, grows them in place, else
- * tells the owner (`outgrown`) and the cells past the rows wait.
+ * tells the owner (`outgrown`) and the cells past the rows wait. While a listener hears, each
+ * cell loaded, shown, hidden or let go is told it (`cellEvents.ts`); whether the last frame
+ * streamed what the sources wish is answered on demand (`streamed`, `cellsStreamed.ts`).
  *
  * A model placed again in a world (`session/world/models/loadedModel.ts`, `placeModel`) places its cells
  * again through a placement of its partition (`placement`): the same tables, meshes and world
@@ -49,10 +52,14 @@ import { createCoarserPulls } from './coarser.ts'
 import { createHlodPulls } from '../hlod/hlodPulls.ts'
 import { createLoadSlots } from './loadSlots.ts'
 import { createStreamingSource } from './source.ts'
+import { createSourceSet } from './sourceSet.ts'
+import { createCellEvents, type CellStates } from './cellEvents.ts'
+import { cellsStreamed, fileShows } from './cellsStreamed.ts'
+import type { CellTold, SourceRecord, SourceView } from './sourceFeed.ts'
 import { createFramePlanning } from './framePlanning.ts'
 import {
-  activatesCells,
   resolveWorldStreaming,
+  type WorldStreaming,
 } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import { capacityOf, type PlacedMesh, type StreamedMeshes } from './rows.ts'
 import { createRowSizing } from './sizing.ts'
@@ -81,18 +88,34 @@ type Inputs = {
     Partial<Pick<WorldRootsHold, 'table' | 'bytesOf'>>
 }
 
-/** How the view streams the cells and takes their turns: the session's settings as they stand at
- *  the frame (`CellFrameIo.streaming`) — every default till one says otherwise —, the view as the
- *  source, the load slots, and per grid the coarser cells its wished ones pull in, if it asks it;
- *  the chain's so pulled. */
+/** How the sources stream the cells and take their turns: the session's settings as they stand at
+ *  the frame (`CellFrameIo.streaming`) — every default till one says otherwise —, and as a query
+ *  reads them between frames (`queried`), the view and the page's own as the sources
+ *  (`sourceSet.ts`), the load slots, and per grid the coarser cells its wished ones pull in, if it
+ *  asks it; the chain's so pulled. */
 function streamingParts(partition: TablePartition, world: Inputs['world']) {
-  const streaming = resolveWorldStreaming()
-  const source = createStreamingSource(streaming, partition),
+  const streaming = resolveWorldStreaming(),
+    queried = resolveWorldStreaming()
+  const source = createSourceSet(createStreamingSource(streaming, partition), streaming, partition),
     slots = createLoadSlots(streaming, partition.scheme)
   const grids = partition.hlod.grids
   const pulls = createCoarserPulls(partition.hlod),
     pulled = createHlodPulls(world?.table?.chain, grids, pulls, source)
-  return { streaming, source, slots, grids, pulls, pulled }
+  return { streaming, queried, source, slots, grids, pulls, pulled }
+}
+
+/** The settings a frame streams by, into `into`: the session's `settings` as they stand — none,
+ *  those `into` holds —, an HLOD level forced only where the cut `cut` draws this partition's
+ *  stand-ins with the HLOD actors on: one whose chain no cut draws — another model's chain drawn,
+ *  or none —, or whose HLOD actors are off, keeps its objects where they would stand. */
+function frameSettings(
+  into: WorldStreaming,
+  settings: WorldStreaming | undefined,
+  cut: WorldCells | undefined,
+) {
+  if (settings) Object.assign(into, settings)
+  if (!cut || !into.hlod) into.forcedLevel = -1
+  return into
 }
 
 /** What a partition's cells keep: the index, the plan, the rows, the HLOD cells and what the last
@@ -141,6 +164,10 @@ interface CellsState extends ReturnType<typeof streamingParts> {
   planning: ReturnType<typeof createFramePlanning>
   /** The identity this placement holds in what the placements share. */
   self: object
+  /** What it told a listener of its cells (`cellEvents.ts`): made with the placement, and what
+   *  they read of it, made once (`cellStatesOf`). */
+  events: ReturnType<typeof createCellEvents>
+  cellStates: CellStates
   /** What the frame asks of the pages and files it takes, made once. */
   takes: {
     pageUrl: (page: IndexPage) => string
@@ -205,7 +232,7 @@ function createState(inputs: Inputs, share: PartitionShare, self: object): Cells
     actors,
     hlod,
     plan,
-    slow: createSlowStreaming(streaming, partition.scheme, grids, source, {
+    slow: createSlowStreaming(streaming, partition.scheme, grids, source.camera, {
       shown: (cell) =>
         failed(cellUrl(s, cell)) ||
         (s.cells ? s.cells.fileShown(s.instance, cell) : rows.held.has(cell)),
@@ -222,15 +249,18 @@ function createState(inputs: Inputs, share: PartitionShare, self: object): Cells
     closed: false,
     at,
     self,
+    events: undefined as unknown as CellsState['events'],
+    cellStates: undefined as unknown as CellStates,
     takes: undefined as unknown as CellsState['takes'],
     planned: undefined as unknown as CellsState['planned'],
     waits: new Set<number>(),
     planning: createFramePlanning({
-      ...{ streaming, scheme: partition.scheme, source, plan, pulled, hlod, rows, held: rows.held },
-      ...{ grids, failed },
+      ...{ streaming, scheme: partition.scheme, source, index, plan, pulled, hlod, rows },
+      ...{ held: rows.held, grids, failed },
     }),
   }
   s.takes = takesOf(s)
+  s.cellStates = cellStatesOf(s)
   return s
 }
 
@@ -250,31 +280,31 @@ function planFrame(
   axis?: ArrayLike<number>,
   up?: ArrayLike<number>,
 ) {
-  const { at, frame, streaming, planning, slow, slots, hlod } = s
+  const { at, frame, streaming, planning, slow, slots, hlod, source } = s
   lend(s, io, budget)
   // Framed, it holds what it places again: a close lets that go.
   s.closed = false
   if (s.relist) at.catalogue.admit(s.index.listed())
   s.relist = false
   // Read once: the host resolves its settings at each read.
-  const settings = io.streaming
-  if (settings) Object.assign(streaming, settings)
-  // An HLOD level is forced only where the cut draws this partition's stand-ins: one whose chain no
-  // cut draws — another model's chain drawn, or none —, or whose HLOD actors are off, keeps its
-  // objects where they would stand.
-  if (!s.cells || !streaming.hlod) streaming.forcedLevel = -1
-  // A scene with no world DAG parks its rows while the view only loads; a world's words hide the rest.
-  // A hidden placement parks them whatever the view.
-  frame.hidden = (!activatesCells(streaming) && !s.cells) || !s.shown
+  frameSettings(streaming, io.streaming, s.cells)
+  // The page's sources, made again once the world's moved; what they ask of the cells, activated
+  // while one of them asks it.
+  source.adopt(io.partition)
+  const activating = source.weigh()
+  // A scene with no world DAG parks its rows while no source activates; a world's words hide the
+  // rest. A hidden placement parks them whatever the sources.
+  frame.hidden = (!activating && !s.cells) || !s.shown
   s.rows.follow()
   const local = s.view(eye, axis, up, io.time)
-  s.sizing.frame(local.rung, io)
+  source.pose(local.world)
+  s.sizing.frame(local.rung, io, source.views)
   // The cell the view shows alone or over the rest, told before the HLOD cells follow the frame.
   hlod.solo(io.hlodCell)
   // The ranges are read in the cells' frame, the world DAG's at this placement's pose.
   const planned = planning.run(local, eye, axis, s.cells, s.instance, !!io.initialLoad)
   const { hlodOn } = planning
-  const waits = slow.weigh(planning.stood, planning.activated(planned.main), !!io.initialLoad)
+  const waits = slow.weigh(planning.stood, planning.activated(planned.activated), !!io.initialLoad)
   tellBlocking(s, waits)
   // The cells wished and not loaded take their turn: so many load at once at most, none held
   // back during the initial load nor while a load blocks.
@@ -337,6 +367,27 @@ function takeFrame(s: CellsState) {
   return later
 }
 
+/** Each cell's change since the last frame told to the world's listener, while one hears
+ *  (`cellEvents.ts`); what was told forgotten once none does. */
+function tellCells(s: CellsState, io: CellFrameIo) {
+  const tell = io.partition?.tell
+  if (tell) s.events.frame(tell, s.cellStates)
+  else if (s.events.told) s.events.clear()
+}
+
+/** What the cell events read of `s` (`CellStates`), made once: its placed files, their records and
+ *  whether each shows (`fileShows`) as the cut the frame lends draws it, its HLOD actors loaded,
+ *  read and drawn. */
+const cellStatesOf = (s: CellsState): CellStates => ({
+  held: s.rows.held,
+  record: (cell) => s.index.cell(cell),
+  shown: (cell) => fileShows(s, s.cells, cell),
+  actors: s.hlod.actors,
+  landed: s.hlod.landed,
+  draws: s.hlod.draws,
+  chain: s.hlod.chain,
+})
+
 /** The partition is let go: see `PartitionCells.close`. Never inside a frame of its own: a frame
  *  that lets it go closes it once its walk is over (`partitionFrame.ts`). */
 function closeCells(s: CellsState, io: CellFrameIo) {
@@ -349,6 +400,9 @@ function closeCells(s: CellsState, io: CellFrameIo) {
     s.frame.compose = io.compose
     s.frame.composed = io.compose && s.rows.composed(io.compose, false)
     const { slow, slots, rows } = s
+    const tell = io.partition?.tell
+    if (tell) s.events.close(tell)
+    else s.events.clear()
     s.hlod.close()
     s.planning.reset()
     slow.clear()
@@ -413,7 +467,9 @@ function cellsFlow(s: CellsState) {
   ) => {
     try {
       planFrame(s, eye, io, budget, axis, up)
-      return takeFrame(s)
+      const later = takeFrame(s)
+      tellCells(s, io)
+      return later
     } finally {
       unlend(s)
     }
@@ -431,7 +487,8 @@ function cellsFlow(s: CellsState) {
      *  (every node unless `owned`), then runs `frame` to completion (`primeFrames`), each frame
      *  telling the running session the rows it wrote; the bytes read. */
     async prime(eye: ArrayLike<number>, io: CellPrimeIo, owned: boolean) {
-      s.sizing.prime(s.view(eye).rung, owned, io.running?.grow)
+      s.source.adopt(io.partition)
+      s.sizing.prime(s.view(eye).rung, owned, io.running?.grow, s.source.views)
       const bytes: number = await primeFrames(eye, io, frame, () => decodesAsked(s))
       s.rows.touched.clear()
       return bytes
@@ -497,6 +554,9 @@ export function createPartitionCells(
     placement() {
       return createPartitionCells(inputs, share)
     },
+    /** Its grids, the main ones first (`TablePartition.hlod.grids`): each one's loading range is
+     *  read at each frame, written at run time by the world's partition (`world.partition()`). */
+    grids: inputs.partition.hlod.grids,
     /** The files the streamer's catalogue holds at a session's open: every one the index names now
      *  (`cellIndex.ts`, `named`). */
     get pages() {
@@ -522,7 +582,30 @@ export function createPartitionCells(
     reads: s.holds.reads,
     /** The decodes asked since the last call: a still camera is drawn again once one lands. */
     decodes: () => decodesAsked(s),
+    /** Whether its last frame streamed what the page's sources `records` wish — every source the
+     *  frame read, the camera's among them standing at `view`, when none are given —, the world's
+     *  sources standing at `revision` and the session's settings at `settings` — none, as the
+     *  last frame read them — then, a file whose read is refused for good (`failed`) waiting for
+     *  nothing (`cellsStreamed.ts`). */
+    streamed: (
+      revision: number,
+      records: readonly SourceRecord[] | undefined,
+      failed: (url: string) => boolean,
+      view?: SourceView,
+      settings?: WorldStreaming,
+    ) => {
+      const now = frameSettings(
+        Object.assign(s.queried, s.streaming),
+        settings,
+        s.blockedIn?.deref(),
+      )
+      return cellsStreamed(s, revision, records, failed, view, now)
+    },
+    /** What it told of its cells, said again to `tell` alone: each cell loaded, and shown if it is
+     *  — a listener added hears the cells as they stand (`cellEvents.ts`, `replay`). */
+    replay: (tell: CellTold) => s.events.replay(tell),
   }
+  s.events = createCellEvents(partitionCells)
   // The copies of its one cell, if a model's instances make any, place it on the same meshes and
   // share (`cellCopyKit.ts`).
   lendCopyParts(partitionCells, { inputs, share })

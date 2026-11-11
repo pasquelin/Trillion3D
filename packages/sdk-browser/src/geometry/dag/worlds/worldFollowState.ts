@@ -18,8 +18,17 @@ import { alongside, NO_SOLO, soloWord, type HlodSolo } from '../../hlod/hlodSolo
 
 /** What the partition tells of a cell (`show`), bit by bit: wished, every cell file of an HLOD 0
  *  cell placed, its actor's hold failed for good — it stands for nothing —, a file of it refused
- *  for good — never placed whole: nothing waits for its content (`shown`) —, its rows placed. */
-export const CELL_TOLD = { wished: 1, placed: 2, failed: 4, lost: 8, rows: 16 } as const
+ *  for good — never placed whole: nothing waits for its content (`shown`) —, its rows placed, and
+ *  only loaded — its sources ask it loaded, none activated (`../../hlod/hlodCells.ts`): it switches
+ *  as ever, and nothing in it is drawn, neither its content nor its children's actors. */
+export const CELL_TOLD = {
+  wished: 1,
+  placed: 2,
+  failed: 4,
+  lost: 8,
+  rows: 16,
+  dormant: 32,
+} as const
 
 /** The words of each table the follower sends up. */
 type FollowWords = { link: RangeSource; state: RangeSource; file: RangeSource }
@@ -159,6 +168,11 @@ function nextVisible(s: Follow, at: number, wished: boolean) {
   return was
 }
 
+/** Whether cell slot `slot` draws what lies in it: visible, and not only loaded
+ *  (`CELL_TOLD.dormant`). */
+const drawsIn = (s: Follow, slot: number) =>
+  s.visible[slot] === 1 && (s.told[slot] & CELL_TOLD.dormant) === 0
+
 /** Cell slot `at`'s draw word written — the distance rule's, the cell shown drawing its stand-in
  *  (`soloWord`) —, its pages told to move, if it moved. */
 function writeState(s: Follow, at: number) {
@@ -167,11 +181,15 @@ function writeState(s: Follow, at: number) {
     base = at - cell,
     up = parent[cell]
   // The HLOD actors off, no cell draws its actor, nor its placements as its HLOD 0 actor. The
-  // cells only loaded, none is shown: the actors always loaded (`up < 0`) draw over every cell,
-  // and one a cell holds has no cell shown to be drawn in.
+  // cells only loaded — all of them, or this one or its parent alone (`CELL_TOLD.dormant`) —, it is
+  // not shown: the actors always loaded (`up < 0`) draw over it, and one a cell holds has no cell
+  // shown to be drawn in. A cell only loaded whose child is activated — an activating source whose
+  // grids leave out the parent's, or a parent's range below its child's — draws its actor over the
+  // child's content, as the reference shows an HLOD object while its own cell is not shown
+  // (`UWorldPartitionHLODRuntimeSubsystem::OnCellShown`).
   const held = s.warmth.drawn,
-    shown = s.visible[at] === 1 && held,
-    within = up < 0 || (s.visible[base + up] === 1 && held),
+    shown = held && drawsIn(s, at),
+    within = up < 0 || (held && drawsIn(s, base + up)),
     on = s.warmth.hlodOn
   const stands = on && !shown && within ? CELL_DRAW.hlod : 0
   const own = on && layer[cell] === 0 && shown ? CELL_DRAW.placements : 0
@@ -222,11 +240,16 @@ export function settleAll(s: Follow, heldBack: (key: number) => boolean) {
   return s.placed.movedLinks.count + s.movedStates.count + s.files.moved.count > 0
 }
 
-/** Cell slot `at` of the world told `word` (`CELL_TOLD`), its readiness and its parent's marked. */
+/** Cell slot `at` of the world told `word` (`CELL_TOLD`), its readiness and its parent's marked,
+ *  its children's too once it is activated or only loaded: their actors draw in it or not. */
 export function tell(s: Follow, at: number, word: number) {
+  const moved = s.told[at] ^ word
   // Its actor's rows placed or parked count in its readiness (`worldPlacements.ts`).
-  if ((s.told[at] ^ word) & CELL_TOLD.rows) s.placed.missing[at] += word & CELL_TOLD.rows ? -1 : 1
+  if (moved & CELL_TOLD.rows) s.placed.missing[at] += word & CELL_TOLD.rows ? -1 : 1
   s.told[at] = word
   // Its parent's load counts its actor, whose hold may have failed.
   markWithParent(s.marks, s.world, at)
+  if (!(moved & CELL_TOLD.dormant)) return
+  const cell = at % s.world.cells
+  for (const child of s.below[cell]) s.marks.mark(at - cell + child)
 }

@@ -120,4 +120,10 @@ export type {
 } from '../../sdk-core/src/contracts/settingRules.ts'
 export { SHADOW_RULES } from '../../sdk-core/src/contracts/shadowOptions.ts'
 export type { ShadowOptions } from '../../sdk-core/src/contracts/shadowOptions.ts'
+export type {
+  StreamingSourceOptions,
+  StreamingSourceShape,
+  StreamingSourceShapeValues,
+  StreamingSourceTarget,
+} from '../../sdk-core/src/contracts/streamingSourceOptions.ts'
 export type { VoxelizeOption } from '../../sdk-core/src/contracts/voxelizeOptions.ts'

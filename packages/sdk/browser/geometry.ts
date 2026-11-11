@@ -20,6 +20,12 @@ export type {
   CellPrimeIo,
 } from '../../sdk-browser/src/geometry/partition/cellsPrime.ts'
 export type { CellRows } from '../../sdk-browser/src/geometry/partition/cellDecode.ts'
+export type {
+  CellTold,
+  PartitionFeed,
+  SourceRecord,
+  SourceView,
+} from '../../sdk-browser/src/geometry/partition/sourceFeed.ts'
 export { createGpuPageCache } from '../../sdk-browser/src/geometry/pages/pool/pages.ts'
 export type { GpuPageCacheOptions } from '../../sdk-browser/src/geometry/pages/pool/pages.ts'
 export { createPageStreamer } from '../../sdk-browser/src/geometry/streaming/pageStreamer.ts'
@@ -46,6 +52,10 @@ export type { PageSurface, SurfaceFacts } from '../../sdk-browser/src/geometry/p
 export type { RangeAsk, ReadRange } from '../../sdk-browser/src/geometry/cluster/ranged.ts'
 export type { ResidentPage } from '../../sdk-browser/src/geometry/pages/pool/types.ts'
 export type { RootSlots } from '../../sdk-browser/src/geometry/pages/pool/placement.ts'
+export type {
+  StreamingCellEvent,
+  StreamingCellState,
+} from '../../sdk-browser/src/geometry/partition/cellEvents.ts'
 export type {
   SurfaceColour,
   SurfaceDeclaration,

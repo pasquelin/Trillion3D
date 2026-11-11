@@ -64,7 +64,8 @@ const browserOnly = rows.filter(
   (row) => row.entries.includes('browser') && !row.entries.includes('core'),
 )
 // The browser facade is split like the common one, by area — the session's page words, the
-// diagnostics, the geometry's and the world's classes, the fluids' (the particles' and the water's
+// diagnostics, the geometry's and the world's classes, the families a page loads on first use
+// (`api/`: their handles' types), the fluids' (the particles' and the water's
 // specs and modules), and the core's contracts (the compile job's
 // options, events and result `prepareInBrowser` takes and gives, the settings' options) apart from
 // the engine's other browser exports — so no generated file outgrows the line limit. A page word
@@ -73,6 +74,7 @@ const browserOnly = rows.filter(
 // explicit one wins.
 const AREAS: readonly (readonly [string, RegExp])[] = [
   ['session', /\/sdk-browser\/src\/session\//],
+  ['api', /\/sdk-browser\/src\/api\//],
   ['diagnostic', /\/diagnostic\//],
   ['geometry', /\/sdk-browser\/src\/geometry\//],
   ['world', /\/sdk-core\/src\/world\//],
@@ -82,7 +84,14 @@ const AREAS: readonly (readonly [string, RegExp])[] = [
 const browserArea = (row: ExportRow) =>
   AREAS.find(([, pattern]) => pattern.test(row.module))?.[0] ?? 'engine'
 const commonNames = new Set(common.map((row) => row.name))
-const browserAreas = [...new Set(browserOnly.map(browserArea))].sort()
+// By name, but the families' handles (`api`) just before the engine's other exports, where they
+// stood while the engine's area held them: the bundle then reads its modules in the order it read
+// them, which esbuild's minified names and gzip's window follow — exported first, they moved most
+// of the core's modules and grew it by 0.4 kB with no file changed (#1286).
+const named = [...new Set(browserOnly.map(browserArea))].sort()
+const browserAreas = named.flatMap((name) =>
+  name === 'api' ? [] : name === 'engine' && named.includes('api') ? ['api', name] : [name],
+)
 for (const name of browserAreas)
   await writeGenerated(
     `packages/sdk/browser/${name}.ts`,

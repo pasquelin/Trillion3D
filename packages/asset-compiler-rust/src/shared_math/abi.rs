@@ -187,12 +187,14 @@ pub const DEFAULT_PARTITION_PRIORITY: u32 = 0;
 pub const MAX_PARTITION_PRIORITY: u32 = 4294967295;
 pub const DEFAULT_PARTITION_BLOCK_ON_SLOW_STREAMING: bool = false;
 /// The job field naming several streaming grids, the command line's flag holding it as JSON, the
-/// key of a grid's name, the characters it may not hold, and the first grid's default name.
+/// key of a grid's name, the characters it may not hold, and the first grid's default name under
+/// hashSet, then under spatialHash.
 pub const PARTITION_GRIDS_FIELD: &str = "partitionGrids";
 pub const PARTITION_GRIDS_OPTION: &str = "--partition-grids=";
 pub const PARTITION_GRID_NAME_KEY: &str = "name";
 pub const PARTITION_GRID_NAME_FORBIDDEN: &str = ":.";
 pub const DEFAULT_PARTITION_GRID_NAME: &str = "MainPartition";
+pub const DEFAULT_SPATIAL_HASH_GRID_NAME: &str = "MainGrid";
 /// The job field naming the world partition's scheme, the command line's flag holding it, a bare
 /// name, the schemes and the default one, the reference's.
 pub const PARTITION_SCHEME_FIELD: &str = "partitionScheme";

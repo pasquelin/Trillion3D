@@ -15,6 +15,8 @@
  * of sides (`partition/pages/rows.rs`); the rows take the rung of the widest cube the parents ask.
  * A reach past it, or a parent scaled down or stretched more unevenly, asks a wider rung: the rows
  * grow in place where the engine takes it, else the owner is told and the cells past them wait (`cells.ts`).
+ * Each of the page's streaming sources (`sourceSet.ts`) holds its own cube beside the camera's:
+ * the rows hold the rung's nodes once per eye, every node at most, and grow once more eyes stream.
  * Beside them, at any rung, the rows of the HLOD actors read — the objects standing as themselves
  * in them (`../hlod/hlodRows.ts`) —: an actor loads with its grid's range, never with the view's
  * cube, and a mesh its rows find short grows for the actors loaded then (`createRowSizing`).
@@ -54,13 +56,19 @@ export function rungOf(side: number, cube: number) {
   return Math.min(rung, RUNGS)
 }
 
-/** The rows of each mesh at `rung`: every node the partition places past the ladder; and beside
- *  them, at any rung, the rows of the HLOD actors read (`actors`, `../hlod/hlodRows.ts`). */
-const rowsAt = (partition: TablePartition, rung: number, actors: ReadonlyMap<number, number>) =>
+/** The rows of each mesh at `rung` for `views` eyes — the sources', each its own cube
+ *  (`sourceSet.ts`) —: every node the partition places past the ladder; and beside them, at any
+ *  rung, the rows of the HLOD actors read (`actors`, `../hlod/hlodRows.ts`). */
+const rowsAt = (
+  partition: TablePartition,
+  rung: number,
+  actors: ReadonlyMap<number, number>,
+  views = 1,
+) =>
   new Map(
     [...partition.totals].map(([mesh, total]) => [
       mesh,
-      (rung < RUNGS ? Math.min(total, partition.rows.get(mesh)![rung]) : total) +
+      (rung < RUNGS ? Math.min(total, partition.rows.get(mesh)![rung] * views) : total) +
         (actors.get(mesh) ?? 0),
     ]),
   )
@@ -80,7 +88,8 @@ const holdsEvery = (
   })
 
 /** What a placement's sizing holds: what it sizes, the rung its rows are sized for (`RUNGS`:
- *  all), the widest a view asked, the actors' shortage they were last sized at, and the last
+ *  all) and the eyes they hold that rung for, the widest a view asked, the actors' shortage they
+ *  were last sized at, and the last
  *  growth refused, until it is granted, and the session's growth that refused it — held weakly:
  *  gone with its session, the next session asks at once. */
 type Sizing = {
@@ -90,18 +99,20 @@ type Sizing = {
   self: object
   actors: { readonly loaded: ReadonlyMap<number, number>; readonly shortage: number }
   sized: number
+  views: number
   wanted: number
   short: number
   refused?: Refusal
   refusedBy?: WeakRef<PlacementGrowth>
 }
 
-/** Sizes the rows for `rung`, in place under `grow`; false, unsized, if refused. */
-function resize(z: Sizing, rung: number, grow?: PlacementGrowth) {
+/** Sizes the rows for `rung` around `views` eyes, in place under `grow`; false, unsized, if
+ *  refused. */
+function resize(z: Sizing, rung: number, grow?: PlacementGrowth, views = z.views) {
   const { share, self, partition, actors, meshes } = z
   const before = share.needs.get(self)
   z.short = actors.shortage
-  share.needs.set(self, rowsAt(partition, rung, actors.loaded))
+  share.needs.set(self, rowsAt(partition, rung, actors.loaded, views))
   if (!sizeRows(meshes, summedNeeds(share), grow)) {
     if (before) share.needs.set(self, before)
     else share.needs.delete(self)
@@ -116,20 +127,27 @@ function resize(z: Sizing, rung: number, grow?: PlacementGrowth) {
     copied,
   )
   z.sized = every ? RUNGS : Math.max(z.sized, rung)
+  z.views = views
   return true
 }
 
-/** Before a frame whose view asks `rung`: the rows grown under `io` for it, or for the actors'
- *  rows found short since. */
-function frameSizing(z: Sizing, rung: number, io: Pick<CellFrameIo, 'grow' | 'outgrown'>) {
+/** Before a frame whose view asks `rung` around `views` eyes: the rows grown under `io` for it, for
+ *  more eyes than they hold, or for the actors' rows found short since. */
+function frameSizing(
+  z: Sizing,
+  rung: number,
+  io: Pick<CellFrameIo, 'grow' | 'outgrown'>,
+  views: number,
+) {
   // A refusal is the growth's that refused it: another session's asks at once.
   const ours = io.grow && z.refusedBy?.deref() === io.grow ? z.refused : undefined
   if (ours && refusalNow() < retryAt(ours)) return
-  const wider = rung > Math.max(z.sized, z.wanted)
-  if (!wider && z.actors.shortage === z.short) return
+  const wider = rung > Math.max(z.sized, z.wanted),
+    more = views > z.views && z.sized < RUNGS
+  if (!wider && !more && z.actors.shortage === z.short) return
   if (wider) z.wanted = rung
   const next = wider ? clamp(z.sized + 2, rung, RUNGS) : Math.max(z.sized, 0)
-  if (io.grow && resize(z, next, io.grow)) {
+  if (io.grow && resize(z, next, io.grow, Math.max(views, z.views))) {
     z.refused = undefined
     return
   }
@@ -161,17 +179,24 @@ export function createRowSizing(
   [share, self]: readonly [PartitionShare, object],
   actors: Sizing['actors'],
 ) {
-  const z: Sizing = { partition, meshes, share, self, actors, sized: -1, wanted: -1, short: 0 }
+  const z: Sizing = {
+    ...{ partition, meshes, share, self, actors },
+    ...{ sized: -1, views: 1, wanted: -1, short: 0 },
+  }
   return {
-    frame: (rung: number, io: Pick<CellFrameIo, 'grow' | 'outgrown'>) => frameSizing(z, rung, io),
-    /** Before the engines read the rows, or under `grow` once they do (`createRowSizing`). */
-    prime(rung: number, owned: boolean, grow?: PlacementGrowth) {
-      if (z.sized < RUNGS) resize(z, owned ? Math.max(rung, z.wanted) : RUNGS, grow)
+    frame: (rung: number, io: Pick<CellFrameIo, 'grow' | 'outgrown'>, views = 1) =>
+      frameSizing(z, rung, io, views),
+    /** Before the engines read the rows, or under `grow` once they do (`createRowSizing`), around
+     *  `views` eyes. */
+    prime(rung: number, owned: boolean, grow?: PlacementGrowth, views = 1) {
+      if (z.sized < RUNGS)
+        resize(z, owned ? Math.max(rung, z.wanted) : RUNGS, grow, Math.max(views, z.views))
     },
     /** Its rows given back, its view asks none: the other placements size for theirs alone. */
     clear() {
       share.needs.delete(self)
       z.sized = z.wanted = -1
+      z.views = 1
       z.refused = undefined
     },
   }

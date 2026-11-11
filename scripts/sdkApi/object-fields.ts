@@ -1,15 +1,13 @@
 // The fields a form draws of the engine's objects — a material, a light, a camera, a mesh, a spline
-// mesh, a physics body, the physics world, a sound and its settings, an audio volume, the listener,
-// a sound class's mix, a character's body, head and spring arm, and each effect pass —, read from
-// their declarations as Unreal's header tool reads a class's properties: a colour (`Color`, or
-// `ColorInput` a parameter takes), or a writable switch, number, word, fixed list of numbers or set
-// of switches (`lightingChannels`). Each comes with its kind, the names a word takes where its type
-// lists them, a list's length, a set's switches, whether it may be unset, whether it is only read,
-// its documentation and its `@defaultValue` text. The table of the objects' defaults
-// (`../build/shared-rules/objectDefaults.ts`) publishes a default and a schema for each, and its
-// test (`object-defaults.test.ts`) holds every one to it; the fields a material, a light, a mesh and
-// an effect pass take by name (`../build/shared-rules/fieldTables.ts`) are the same, a material's
-// its own and its parameters' (`MATERIAL_PARAMETERS`).
+// mesh, a physics body, the physics world, a page's streaming source, a sound and its settings, an
+// audio volume, the listener, a sound class's mix, a character's body, head and arm, each effect
+// pass —, read from their declarations as Unreal's header tool reads a class's properties: a colour
+// (`Color`, `ColorInput`), or a writable switch, number, word, fixed list of numbers or set of
+// switches (`lightingChannels`), each with its kind, a word's names, a list's length, a set's
+// switches, whether it may be unset or is only read, its documentation and `@defaultValue` text.
+// The objects' defaults (`../build/shared-rules/objectDefaults.ts`) publish a default and a schema
+// for each, held by `object-defaults.test.ts`; the fields a material, a light, a mesh and an effect
+// pass take by name (`../build/shared-rules/fieldTables.ts`) are the same (`MATERIAL_PARAMETERS`).
 import { join } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
@@ -24,6 +22,7 @@ export const OBJECT_DECLARATIONS = {
   PhysicsBodyOptions: 'packages/sdk-core/src/physics/options.ts',
   WorldPhysicsOptions: 'packages/sdk-browser/src/physics/worldPhysicsOptions.ts',
   PhysicsFields: 'packages/sdk-browser/src/physics/physicsByName.ts',
+  PartitionSourceFields: 'packages/sdk-browser/src/api/sourceByName.ts',
   Sound: 'packages/sdk-core/src/world/object/sound.ts',
   SoundAttenuation: 'packages/sdk-core/src/world/object/soundSettings.ts',
   SoundConcurrency: 'packages/sdk-core/src/world/object/soundSettings.ts',
