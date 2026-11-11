@@ -1,8 +1,9 @@
 // The sky module's backdrop is the sky of the real-time capture's faces where the frame hands its
 // picture, as a sky material's mesh is Unreal's: drawn in the place of the atmosphere, its turn and
 // intensity in each face's block, the lower hemisphere and the clouds laid over it in the same pass;
-// the air where none is handed; the capture waits for its program rather than draw the air in its
-// place; and a picture handed, moved or taken back owes the view the cube that shows it.
+// the air where none is handed; the scene's sky meshes laid over it, as the image's sky pass draws
+// them over it; the capture waits for its program rather than draw the air in its place; and a
+// picture handed, moved or taken back owes the view the cube that shows it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -13,6 +14,9 @@ import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { FACE_LAYOUT } from './faceWgsl.ts'
 import { BLOCK_STRIDE, CUBE_FACES } from './layout.ts'
 import { createSkyLightPipelines } from './pipelines.ts'
+import { createSkyMeshes } from './skyMeshes.ts'
+import { commitSubmitted } from '../../../gpu/core/frameRetire.ts'
+import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
 import { skyLightInput } from './skyLightInput.fixture.ts'
 import type { SkyLightTargets } from './targets.ts'
 
@@ -57,7 +61,7 @@ function setUp() {
     turn: [1, 0],
     scale,
   })
-  return { kit, made, t, input, picture, faces: createFaceDrawer(device, made), face }
+  return { kit, made, t, input, picture, view, faces: createFaceDrawer(device, made), face }
 }
 
 test('a backdrop handed is the sky of every face, its turn and intensity in the block, the lower hemisphere laid over it', async () => {
@@ -84,6 +88,60 @@ test('a backdrop handed is the sky of every face, its turn and intensity in the 
   kit.draws.length = 0
   faces.draw(encoder(), t, 0, CUBE_FACES, true, true, input())
   assert.ok(!kit.draws.some((draw) => draw.fragment === 'backdropFaceMain'))
+})
+
+test('the sky meshes are laid over the backdrop in each face, letting through what they leave uncovered, as the image draws them over it', async () => {
+  const { kit, made, t, input, picture, view, faces } = setUp()
+  const { device } = kit
+  const meshes = createSkyMeshes(device, 4, false)
+  const lit = view()
+  for (let tries = 0; tries < 20 && !meshes.ready; tries++) {
+    const encoder = device.createCommandEncoder()
+    for (let face = 0; face < CUBE_FACES; face++) meshes.copyIn(encoder, face, lit, [4, 4], [4, 4])
+    commitSubmitted(encoder)
+    await settle()
+  }
+  assert.equal(meshes.ready, true, 'every face held, its draw compiled')
+  const shown = picture(3)
+  const meshed = (backdrop?: SkyLightBackdrop) =>
+    ({ ...input(backdrop), skyMeshes: meshes }) as unknown as SkyLightInputs
+  for (let tries = 0; tries < 20 && !skyCompiled(made, meshed(shown)); tries++) await settle()
+  /** Each face's pass: its load and the programs it draws, in order. */
+  const facePasses = (backdrop?: SkyLightBackdrop) => {
+    kit.draws.length = 0
+    const first = kit.passes.length
+    faces.draw(device.createCommandEncoder(), t, 0, CUBE_FACES, true, true, meshed(backdrop))
+    return kit.passes.slice(first).filter((pass) => pass.label === 'Trillion3D sky light face')
+  }
+  const passes = facePasses(shown)
+  assert.equal(passes.length, CUBE_FACES, 'one pass a face: the meshes in it, no pass of their own')
+  const byPass = new Map<number, string[]>()
+  for (const draw of kit.draws)
+    byPass.set(draw.pass, [...(byPass.get(draw.pass) ?? []), draw.fragment ?? ''])
+  const drawn = [...byPass.values()].filter((list) => list.includes('skyMeshMain'))
+  assert.equal(drawn.length, CUBE_FACES)
+  for (const list of drawn)
+    assert.deepEqual(
+      list.slice(0, 2),
+      ['backdropFaceMain', 'skyMeshMain'],
+      'the backdrop first, the meshes over it',
+    )
+  const laid = kit.draws.find((draw) => draw.fragment === 'skyMeshMain')!
+  assert.deepEqual(
+    laid.blend,
+    { color: LIGHT_THROUGH, alpha: KEEP_ALPHA },
+    'what they let through of it',
+  )
+  assert.ok(
+    passes.every((pass) => pass.colors[0]!.loadOp === 'load'),
+    'the backdrop writes every pixel',
+  )
+  // No backdrop: the meshes over a clear black, as before.
+  const bare = facePasses()
+  assert.ok(bare.every((pass) => pass.colors[0]!.loadOp === 'clear'))
+  assert.ok(!kit.draws.some((draw) => draw.fragment === 'backdropFaceMain'))
+  assert.equal(kit.draws.filter((draw) => draw.fragment === 'skyMeshMain').length, CUBE_FACES)
+  meshes.dispose()
 })
 
 test('a world that shows no backdrop compiles no program of it', () => {

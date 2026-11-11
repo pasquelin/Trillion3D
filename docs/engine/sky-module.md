@@ -51,7 +51,9 @@ let go (`textureDisposals`). The backdrop is no source of the sky light (`skyLig
 three): the frame hands its picture, once built (`SkyLightInputs.backdrop`), to whichever source reads
 it, and Unreal's choices follow. A real-time capture draws it as the sky of its faces in the place of
 the atmosphere, as a sky material's mesh is drawn (`backdropFaceMain`, `captureFaces.ts`), at its
-intensity, the distant fog and the clouds laid over it as the view lays them, on the capture's own
+intensity, the scene's sky meshes laid over it as the image's sky pass draws them over it — their image
+letting through what they leave uncovered, the alpha of the meshes' cube (`SkyMeshes.drawFace`) —, the
+distant fog and the clouds laid over it as the view lays them, on the capture's own
 slices — one state machine, `schedule.ts` —; a picture handed, written, turned, scaled or taken back
 owes the view the cube that shows it (`oweCubes`), and another picture restarts the rays. A specified
 cubemap given no cube copies it in its place (`copyPanoramaFaceMain`, `captureCubemap.ts`), as the HDRI
