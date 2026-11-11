@@ -42,6 +42,7 @@ test('a root taken in place has its leaf written on the frame the cut takes it',
     nodes: view(),
     frames: view(),
     parented: false,
+    copies: false,
   }
   // The leaves kernel, compiled off the frame before the frame encodes.
   leafKernel(false)(device).ask()

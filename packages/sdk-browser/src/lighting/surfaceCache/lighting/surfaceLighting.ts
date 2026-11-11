@@ -790,7 +790,7 @@ function lightStep(step: LightingStep) {
   state.rays = rays
   // The placements the rays of this image can meet, and their boxes, are chosen once, before any ray is cast, even in an image that waits below.
   const placed = traced || scene || rays
-  if (placed) placed.sceneTrace.cullPlacements(encoder, placed.views)
+  if (placed) placed.sceneTrace.cullPlacements(encoder, placed.views, rt.vis.fadesCopies)
   const field = fieldShadowsOf(
     state,
     rt,

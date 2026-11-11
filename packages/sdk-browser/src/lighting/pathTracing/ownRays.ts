@@ -75,7 +75,7 @@ export function pathTracingRays(
     })
   own.said = why
   if (!sceneTrace) return undefined
-  sceneTrace.cullPlacements(encoder, cut.views)
+  sceneTrace.cullPlacements(encoder, cut.views, rt.vis.fadesCopies)
   return sceneRaysOver(sceneTrace, cut.views, own.settings, rt.run.frame, false)
 }
 

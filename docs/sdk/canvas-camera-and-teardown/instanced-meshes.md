@@ -83,7 +83,7 @@ again at a new view distance scale alone. A page that places no copy downloads n
 **A world that draws no copy runs the programs, records and bindings it ran before copies**,
 chosen per world (`WebgpuVisState.drawsCopies`, from the first record of a copy made): the decode of
 seven buffers, the path tracer's 96-byte hits, the scene trace's parameters and table, a translucent
-item's 28 words, every graph's context, the cut's, the casters' and the scene trace's culls by the
+item's 28 words, every graph's context, the cut's, the tree leaves', the casters' and the scene trace's culls by the
 draw distances (their texts and layouts those of before copies, byte for byte). The only text that moved is the name two words of padding
 take in the drawn cluster's and the placement's record structs (`PageInfo.random`, `fade`;
 `PlacementInfo.random`): no byte more, no instruction more. Once a world draws a copy:
@@ -91,13 +91,18 @@ take in the drawn cluster's and the placement's record structs (`PageInfo.random
 - the decode binds an eighth buffer, the fade groups' table, and reads a copy's number, group word
   and centre for a record that names a number or a group alone; its variant compiles as soon as the
   copies' code arrives, and until it is ready the copies draw with neither, never a frame held;
-- the camera's cut binds the placements' records (a fifteenth binding) and the sun's casters'
-  candidates likewise (a ninth), and both measure a copy that fades to its whole copy's centre for
-  its draw distance, as the scene trace's culling does from its copy words; each variant compiles
-  off the frame at the first image that draws a copy, the culls as before until it is ready, never
-  a frame held. A group of the placement tree is then no longer culled for standing past its
-  placements' farthest distance — a copy's centre may lie outside its group's box by up to the
-  copy's own size —: its placements are tested one by one;
+- once a copy that fades is drawn (`fadesCopies`: a copy whose `maxDrawDistance` names an end), the
+  camera's cut binds the placements' records (a fifteenth binding), the placement tree's leaves
+  likewise (a seventh) and the sun's casters' candidates too (a ninth), and each measures such a copy
+  to its whole copy's centre for its draw distance, as the scene trace's culling does from its copy
+  words. A leaf of such a copy holds that centre in its box, so a group of the tree holds every
+  point its placements are measured to, as the reference's chunk holds its instances' bounds, and
+  the groups are culled by their farthest distance as before copies: a world of copies tests the
+  placements a world of none does. Each variant compiles off the frame, the culls as before until it
+  is ready, never a frame held; the cut takes its own once every leaf holds those centres. A device
+  that grants a shader stage eight storage buffers, WebGPU's guarantee, keeps the casters' candidates
+  of before copies, a mesh's shadow measured at its own point. A world whose copies fade none runs
+  the culls of before copies;
 - the scene trace's table holds five words a placement past its materials (number, group word,
   centre), written for the ranks a copy moved or a root came, an accumulation restarting only where
   a word changed; a ray's mask reads them only for a mask whose graph reads a copy

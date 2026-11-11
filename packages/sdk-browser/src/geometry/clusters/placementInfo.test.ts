@@ -101,6 +101,7 @@ test('a placement more in the room the records hold is sent at the next flush', 
     row: () => undefined,
     centre: () => {},
     drawsCopy: () => {},
+    cullMoved: () => {},
   })
   const writes: [number, number][] = []
   const device = {

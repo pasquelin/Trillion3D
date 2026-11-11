@@ -78,17 +78,17 @@ export const DRAW_SPHERE_RADIUS_WGSL = wgslFn(
 }`,
 )
 
-/** The centre a copy that fades is culled at in the cut, its whole copy's (`copyCullPoint`); any
+/** The centre a copy that fades is culled at in the cut, its whole copy's (`copyCullCentre`); any
  *  other placement's its root's box's. */
-const COPY_CENTRE = ` let copy=copyCullPoint(w);
- let centre=(pose*vec4f(select(0.5*(node.minimum+node.maximum),copy.xyz,copy.w!=0.0),1.0)).xyz;
+const COPY_CENTRE = ` let centre=copyCullCentre(w,pose,(pose*vec4f(0.5*(node.minimum+node.maximum),1.0)).xyz);
 `
 
 /** The draw distance's tests of the camera's cut, as a session that draws no copy of a model's
- *  instances runs them, or (`copies`) one that draws some: there, a copy that fades is measured to
- *  the centre of its whole copy (`copyCullPoint`, `copyCullWgsl.ts`), its fade's point, and a group
- *  of the placement tree is never culled for being too far — the centre of a copy may stand outside
- *  its group's box by up to the copy's own size, which no group holds. */
+ *  instances that fades runs them, or (`copies`) one that draws some: there, a copy that fades is
+ *  measured to the centre of its whole copy (`copyCullCentre`, `copyCullWgsl.ts`), its fade's point.
+ *  A group of the placement tree is tested as it was in both: its leaves hold that point in their
+ *  boxes (`../../../placement/tree/treeLeavesWgsl.ts`'s `copies`), so its box holds every point its
+ *  placements are measured to — the variant runs only once they do (`../cutCopies.ts`). */
 const drawDistanceBlock = (copies: boolean) =>
   wgslBlock(
     copies ? 'DAG_DRAW_DISTANCE_COPIES_WGSL' : 'DAG_DRAW_DISTANCE_WGSL',
@@ -124,11 +124,11 @@ fn outsideGroupDrawDistance(t:u32,low:vec3f,high:vec3f)->bool{
  if(near>=far){return false;}
  let scales=vec2f(cutView.viewDistanceScale,cutView.primitiveDistanceScale);
  let centre=length(0.5*(low+high));let slack=length(high-low);
- return ${copies ? '' : 'outsideDrawDistances(centre,slack,0.0,far,max(scales.x,scales.y))||'}outsideDrawDistances(centre,slack,near,0.0,min(scales.x,scales.y));
+ return outsideDrawDistances(centre,slack,0.0,far,max(scales.x,scales.y))||outsideDrawDistances(centre,slack,near,0.0,min(scales.x,scales.y));
 }
 `,
   )
 
 export const DAG_DRAW_DISTANCE_WGSL = drawDistanceBlock(false)
-/** The same tests in the programs of a session that draws copies (`drawDistanceBlock`). */
+/** The same tests in the programs of a session that draws copies that fade (`drawDistanceBlock`). */
 export const DAG_DRAW_DISTANCE_COPIES_WGSL = drawDistanceBlock(true)

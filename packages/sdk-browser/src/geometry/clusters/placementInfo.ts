@@ -40,8 +40,13 @@ export type PlacementInfoSource = {
    *  same point. */
   centre(rank: number, into: Float64Array): void
   /** Told at each record made of a copy of a model's instances (one that carries a random number or
-   *  a fade group): the session draws copies from then on (`WebgpuVisState.drawsCopies`). */
-  drawsCopy(): void
+   *  a fade group): the session draws copies from then on (`WebgpuVisState.drawsCopies`), and copies
+   *  that fade where this one does (`fades`, `WebgpuVisState.fadesCopies`). */
+  drawsCopy(fades: boolean): void
+  /** Told when placement `rank`'s record moves the point it is culled at by its draw distance: a
+   *  copy that took or left its fade group, or whose copy's centre moved — the tree's leaf that
+   *  holds that point is written again (`GpuSelection.cullPointMoved`). */
+  cullMoved(rank: number): void
 }
 
 /** What the tables hold: the records' words and floats, the results, and what is to be sent. */
@@ -97,7 +102,8 @@ const make = (s: InfoTables, rank: number) => {
   const row = source.row(rank),
     group = rowFadeGroup(row),
     random = rowRandom(row)
-  if (random || group) source.drawsCopy()
+  if (random || group) source.drawsCopy(group !== 0)
+  const faded = words[base + at.customDepth] >>> PLACEMENT_FADE_SHIFT !== 0
   words[base + at.switches] =
     (evaluate ? PLACEMENT_EVALUATE : 0) |
     (velocity ? PLACEMENT_VELOCITY : 0) |
@@ -111,8 +117,14 @@ const make = (s: InfoTables, rank: number) => {
   floats[base + at.random] = random
   words[base + at.customDepth] = (object?.customDepth ?? 0) | (group << PLACEMENT_FADE_SHIFT)
   if (group) source.centre(rank, centre)
-  for (let a = 0; a < 3; a++)
-    floats[base + at.wpoCentre + a] = group ? centre[a] : (object?.centre[a] ?? 0)
+  // A copy that fades took or left its group, or its centre moved: the point it is culled at did.
+  let moved = faded !== (group !== 0)
+  for (let a = 0; a < 3; a++) {
+    const value = Math.fround(group ? centre[a] : (object?.centre[a] ?? 0))
+    moved ||= group !== 0 && floats[base + at.wpoCentre + a] !== value
+    floats[base + at.wpoCentre + a] = value
+  }
+  if (moved) source.cullMoved(rank)
 }
 
 /** Scratch: a copy's centre. */

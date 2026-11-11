@@ -208,6 +208,7 @@ type PlacementsFace = JoinedObject &
     | 'rootParentWorld'
     | 'drawDistances'
     | 'drawCopies'
+    | 'cullPointMoved'
     | 'holdFilter'
   >
 
@@ -241,7 +242,10 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     get drawDistances() {
       return !!resources.packed.drawDistance
     },
-    drawCopies: (records) => void (live() && followCutCopies(resources, records)),
+    // The variant runs once the tree's groups hold the copies' cull points (`holdsCopyPoints`).
+    drawCopies: (records) =>
+      void (live() && followCutCopies(resources, records, () => run.tree?.holdsCopyPoints ?? true)),
+    cullPointMoved: (w) => void (live() && run.tree?.touch(w)),
     holdFilter: (bits) => (live() ? holdViewFilter(resources, bits) : undefined),
   })
 }

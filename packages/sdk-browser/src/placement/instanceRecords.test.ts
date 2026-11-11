@@ -52,9 +52,10 @@ test('a row whose copy’s data changed marks its record and draws the image aga
   assert.deepEqual(marked, [0, 0], 'a new fade group: made again')
 })
 
-/** A runtime drawing copies or not (`drawsCopies`) whose records the tables follow, its view
- *  distance's scale `context`'s; what each flush made whole, and the records named to its cut. */
-function tablesRuntime(drawsCopies: boolean) {
+/** A runtime drawing copies or not (`drawsCopies`), copies that fade or not (`fadesCopies`), whose
+ *  records the tables follow, its view distance's scale `context`'s; what each flush made whole, and
+ *  the records named to its cut. */
+function tablesRuntime(drawsCopies: boolean, fadesCopies = drawsCopies) {
   const wholes: boolean[] = [],
     named: unknown[] = []
   const placementInfo = {
@@ -66,7 +67,7 @@ function tablesRuntime(drawsCopies: boolean) {
   }
   const context = { cutViewDistanceScale: 1 }
   const rt = {
-    vis: { drawsCopies },
+    vis: { drawsCopies, fadesCopies },
     run: { gpuSelection: { drawCopies: (records: unknown) => void named.push(records) } },
     layout: { selectionRoots: [], clusters: { placementInfo } },
     context,
@@ -95,6 +96,16 @@ test('a new scale of the view’s distances sends the fade groups again and make
   assert.equal(sent.length, 2, 'the fade groups sent at the first image and at the new scale')
   // The cut culls a copy at its whole copy's centre from the records, named at each image.
   assert.deepEqual(named, Array(4).fill(rt.vis.placementGpu!.buffer))
+})
+
+test('a session whose copies fade none sends the fade groups and names its cut no records: it culls as before copies', async () => {
+  globalThis.GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 } as never
+  await families.modelCopies.load()
+  fadeGroupOf({ instanceStartCullDistance: 10, maxDrawDistance: 20 } as ModelInstances)
+  const { named, sent, frames } = tablesRuntime(true, false)
+  frames()
+  assert.equal(sent.length, 2, 'its copies read their numbers: the fade groups sent')
+  assert.deepEqual(named, [], 'its cut, its leaves, its casters and its rays cull as before copies')
 })
 
 test('a session that draws no copy holds no table of fade groups and sends none, whatever another holds', async () => {

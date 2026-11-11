@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { lcgRandom } from '../../../../../math/src/sequence/random.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
 import { DRAW_DISTANCE_MARK } from '../frameTable.ts'
+import { TREE_SPAN } from '../placement/placementTree.ts'
 import { SCENE_CULL_UNDRAWN } from '../../../lighting/rays/sceneTrace/sceneTraceWgsl.ts'
 import { dagBindEntries, DAG_COPIES_BINDING } from './bindings.ts'
 import { drawKernel, placement } from './drawDistance.fixture.ts'
@@ -118,15 +119,32 @@ test('a copy whose record names no fade group is culled at its own box; one past
   )
 })
 
-test('a group of the placement tree is never culled for being too far in a session that draws copies: a copy’s centre may stand past its box', () => {
-  const view: CullView = { poses: [], records: [], far: 60, scale: 1 }
+test('a group of the placement tree past its farthest distance is culled in a session that draws copies that fade as before copies: the placements a cut tests are develop’s', () => {
+  // 100 000 grass instances drawn within 50 m, laid 2 km ahead in groups of the tree, in a session
+  // that draws one tree copy that fades: its leaves hold the copies' cull points
+  // (`treeLeavesWgsl.ts`), so the groups' test is the one of before copies.
+  const view: CullView = { poses: [], records: [], far: 50, scale: 1 }
   const plain = cutOut(false, view).kernel,
     copies = cutOut(true, view).kernel
-  const low = [-1, -1, -500],
-    high = [1, 1, -498]
+  const low = [-1, -1, -1000],
+    high = [1, 1, -998]
   assert.equal(plain.outsideGroupDrawDistance(5, low, high), true, 'before copies: far, culled')
-  assert.equal(copies.outsideGroupDrawDistance(5, low, high), false)
+  assert.equal(copies.outsideGroupDrawDistance(5, low, high), true, 'with copies: culled too')
   assert.equal(copies.outsideGroupDrawDistance(5, [-1, -1, -50], [1, 1, -48]), false, 'near')
+  const instances = 100_000,
+    groups = Math.ceil(instances / TREE_SPAN)
+  const tested = (kernel: typeof plain) => {
+    let count = 0
+    for (let g = 0; g < groups; g++) {
+      const z = (-2000 * g) / groups
+      if (!kernel.outsideGroupDrawDistance(5, [-1, -1, z - 1], [1, 1, z + 1]))
+        count += Math.min(TREE_SPAN, instances - g * TREE_SPAN)
+    }
+    return count
+  }
+  const kept = tested(plain)
+  assert.equal(tested(copies), kept, 'the placements tested: develop’s')
+  assert.ok(kept < instances / 20, `${kept} of ${instances} tested past the groups`)
 })
 
 test('the copies’ variants bind the placements’ records past every binding, and theirs alone', () => {

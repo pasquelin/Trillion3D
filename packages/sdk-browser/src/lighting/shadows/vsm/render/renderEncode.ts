@@ -167,9 +167,10 @@ export interface RenderListGroups {
   rootWords: GPUBuffer
   sorted: GPUBuffer
   cand: GPUBindGroup
-  /** The candidates' group 0 over the placements' records too, in a session that draws copies of
-   *  models' instances (`VsmRenderScene.copies`, `vsmRenderCandidatesCopiesPipe`); none otherwise. */
-  candCopies?: GPUBindGroup
+  /** The candidates' pipe of a session that draws copies of models' instances that fade
+   *  (`VsmRenderScene.copies`, `vsmRenderCandidatesCopiesPipe`), and its group 0 over the
+   *  placements' records too; none otherwise. */
+  candCopies?: { pipe: VsmComputePipe; group: GPUBindGroup }
   /** The casters' closing kernels' group 0, over the stats buffer they flag an overflow in. */
   done: GPUBindGroup
   views1: GPUBindGroup
@@ -242,7 +243,7 @@ function listGroups(
     // A cut that names no edges hands the candidates a word of none: every cluster hardware's.
     scene.edges ?? noFilter(ctx.device),
   ]
-  const copies = scene.copies && vsmRenderCandidatesCopiesPipe(ctx.device)
+  const pipe = scene.copies && vsmRenderCandidatesCopiesPipe(ctx.device)
   return {
     params,
     lights,
@@ -250,7 +251,7 @@ function listGroups(
     rootWords: scene.rootWords,
     sorted,
     cand: group(ctx.candidates.groups[0], cand),
-    candCopies: copies && group(copies.groups[0], [...cand, scene.copies!]),
+    candCopies: pipe && { pipe, group: group(pipe.groups[0], [...cand, scene.copies!]) },
     done: group(ctx.candidatesDone.groups[0], [params, scene.casters, counts, stats]),
     views1: group(ctx.views.groups[1], [params, views, counts, lights]),
     cull1: group(ctx.cull.groups[1], [params, views, candidates, counts, records]),
@@ -398,13 +399,14 @@ function encodeCasters(
 ) {
   // A session that draws copies measures a copy that fades to its whole copy's centre once that
   // variant is compiled, off the frame; until then, as a session of no copy does.
-  const copies = lists.candCopies && vsmRenderCandidatesCopiesPipe(ctx.device).prepared.start()
-  const ready = !!copies?.ready
-  const candidates = ready ? copies.get() : ctx.candidates.pipeline
+  const copies = lists.candCopies,
+    prepared = copies?.pipe.prepared.start()
+  const ready = !!prepared?.ready
+  const candidates = ready ? prepared.get() : ctx.candidates.pipeline
   const closing = done.pipeline
   if (!candidates || !closing) return
   pass.setPipeline(candidates)
-  pass.setBindGroup(0, ready ? lists.candCopies! : lists.cand, VSM_RENDER_FIRST_SLOT)
+  pass.setBindGroup(0, ready ? copies!.group : lists.cand, VSM_RENDER_FIRST_SLOT)
   pass.setBindGroup(VSM_RENDER_WORLD_GROUP, world)
   pass.dispatchWorkgroupsIndirect(descent.args, VSM_DESCENT_LISTED_ARGS)
   pass.setPipeline(closing)

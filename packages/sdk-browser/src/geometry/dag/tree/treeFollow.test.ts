@@ -21,13 +21,14 @@ import { heldCompiles, pipelinesSettled } from '../../../lighting/deferred/compi
 import { hostStretches } from '../hostStretches.fixture.ts'
 import { armed } from '../../../frame/loop/framePipelines.fixture.ts'
 import { startProgramsAhead } from '../../../frame/loop/framePipelines.ts'
+import { DAG_COPIES_BINDING } from '../shader/bindings.ts'
 
 /** A field of `side`² placements cut on a mock device, its tree followed by the run itself
  *  (`createDagRuntime`) over a writer of leaves that records what each fit names — `ready` once
  *  the worlds are on the GPU — one of them an instance of an assembly, in a packing with room, when
- *  `wide`: its leaves hold the balls of the groups above instances' roots —; what the run sent and
- *  encoded, and `cut`. */
-async function followed(side = 40, ready = { now: true }, wide = false) {
+ *  `wide`: its leaves hold the balls of the groups above instances' roots —, its leaves holding the
+ *  copies' cull points while `copies` says so; what the run sent and encoded, and `cut`. */
+async function followed(side = 40, ready = { now: true }, wide = false, copies = { now: false }) {
   installGpuGlobals()
   const roots = placementField(side, 6)
   if (wide) roots[0].rootParent = { error: 2, sphere: [0, 0, 0, 4] }
@@ -40,13 +41,18 @@ async function followed(side = 40, ready = { now: true }, wide = false) {
       packed,
       limits: { maxBufferSize: 2 ** 30, maxStorageBufferBindingSize: 2 ** 28 },
     })
-  const named: { ranks: number[]; whole: boolean }[] = []
+  const named: { ranks: number[]; whole: boolean; copies: boolean }[] = []
   const onGpu: RootsOnGpu = {
     roots: hostStretches(packed).roots,
     leaves: {
       ready: () => ready.now,
-      encode: (_encoder, _tables, { ranks, count, whole }) =>
-        void named.push({ ranks: Array.from(ranks.subarray(0, count)), whole }),
+      copies: () => copies.now,
+      encode: (_encoder, tables, { ranks, count, whole }) =>
+        void named.push({
+          ranks: Array.from(ranks.subarray(0, count)),
+          whole,
+          copies: tables.copies,
+        }),
     },
   }
   const resources = (await createDagResources(gpu.device, packed))!
@@ -74,7 +80,7 @@ async function followed(side = 40, ready = { now: true }, wide = false) {
     next[w * 16 + 12] += 1000
     return next
   }
-  return { packed, selection, state, cut, moved, named, heldAtFirst }
+  return { packed, selection, state, cut, moved, named, heldAtFirst, gpu }
 }
 
 test('no change, no refit: a cut over a still tree sends and encodes nothing', async () => {
@@ -221,4 +227,29 @@ test('a tree has its refit compiled once `startProgramsAhead` ran, never at its 
     !seated.heldAtFirst.includes(TREE_REFIT_PASS),
     "no frame waits for a followed tree's refit",
   )
+})
+
+test('leaves that come to hold the copies’ cull points are all written again in one fit, and the cut takes its variant for copies only once they are', async () => {
+  const copies = { now: false }
+  const { selection, cut, named, gpu } = await followed(8, { now: true }, false, copies)
+  const records = { label: 'records' } as unknown as GPUBuffer
+  const bound = () =>
+    gpu.bindGroups.some(({ entries }) =>
+      [...entries].some(({ binding }) => binding === DAG_COPIES_BINDING),
+    )
+  selection.drawCopies(records)
+  for (let k = 0; k < 50; k++) await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(bound(), false, 'made, held: the groups hold no copy’s cull point yet')
+  copies.now = true
+  cut()
+  assert.deepEqual(
+    [named.at(-1)!.whole, named.at(-1)!.copies],
+    [true, true],
+    'every leaf written again, with the cull points',
+  )
+  selection.drawCopies(records)
+  assert.equal(bound(), true, 'the variant runs from the next image')
+  const fits = named.length
+  cut()
+  assert.equal(named.length, fits, 'one whole fit, then none while nothing moves')
 })
