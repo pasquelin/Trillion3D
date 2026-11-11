@@ -3,7 +3,7 @@
 // (`Action.onFinished`), and the stretches of the clip its root motion is read over
 // (`rootMotion.ts`). Only an action that listens or takes root motion walks its stretches: the
 // others move their time alone, as the mixer always did.
-import type { Action } from './mixer.ts'
+import { endsAt, finish, type Action } from './mixer.ts'
 import { takeStretch } from './rootMotion.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -20,12 +20,18 @@ export function moveAction(action: Action, to: number, ends = true) {
   const from = action.time
   if (to === from) return
   action.time = to
+  walkStretch(action, from, to)
+  if (!ends || !endsAt(action, from, to)) return
+  finish(action)
+  action.onFinished?.(action)
+}
+
+/** Walks what `action`'s clock passed from its time `from` to `to`, its events and root motion,
+ *  without moving it: a clock's move (`moveAction`), or one an update made while the rich update
+ *  was on its way logged for it (`Mixer._log`). Only an action that listens or takes root motion
+ *  walks. */
+export function walkStretch(action: Action, from: number, to: number) {
   if (action.onEvent || action.onLoop || action.rootMotion) walkClip(action, from, to)
-  if (ends && action.loop === 'once' && to > from && to >= action.clip.duration) {
-    action.playingNow = false
-    action._endFade()
-    action.onFinished?.(action)
-  }
 }
 
 /** Walks the stretches of `action`'s clip from its time `from` to `to`, by its loop mode. */

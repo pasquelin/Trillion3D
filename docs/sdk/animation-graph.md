@@ -4,9 +4,9 @@ A mixer ([GPU deformation](gpu-deformation.md#gpu-deformation)) blends its actio
 action also has, as Unreal's animation system has them:
 
 - **Fades**: `action.fadeIn(seconds)` starts a stopped action and counts it from nothing to all of
-  it, linearly; `action.fadeOut(seconds)` counts it down, then stops it; `from.crossFadeTo(to,
-  seconds)` does both. A fade of no seconds is done by the next update, as Unreal's montage stopped
-  with no blend.
+  it, linearly; `action.fadeOut(seconds)` counts it down, then stops it;
+  `from.crossFadeTo(to, seconds)` does both. A fade of no seconds is done by the next update, as
+  Unreal's montage stopped with no blend.
 - **Layers**: `action.layer` (0, the base pose) puts an action over the layers under it. A layer
   replaces them by its weight, property by property — `under · (1 − W) + Σ wᵢ · poseᵢ`, `W` its
   actions' weights summed, their mean from 1 up —, as Unreal's slot lays a montage over its source
@@ -35,23 +35,38 @@ action also has, as Unreal's animation system has them:
   feet, Unreal's root bone). An action with `rootMotion` has that bone held at its clip's first key,
   and its move — each stretch its clock passes, read from where the bone stood, so a turn turns the
   moves after it — blended by weight and layer into `mixer.rootMotion` (`position`, `quaternion`, in
-  the root's frame, still when none). `mixer.applyRootMotion` moves and turns the root by it.
+  the root's frame, still when none). `mixer.applyRootMotion` moves and turns the root by it. A
+  seek or an evaluate holds the bone the same way and takes no move, as Unreal's `SetPosition`.
 - **Several actions of a clip**: `mixer.clipAction(clip, { instance })` gives another action per
   instance key — two sections of one clip at once.
-- **No clock**: `mixer.evaluate(time)` poses every playing action at `(time − startTime) ·
-  timeScale` and writes now: no fade moves, no event is told.
+- **No clock**: `mixer.evaluate(time)` poses every playing action at
+  `(time − startTime) · timeScale` and writes now: no fade moves, no event is told.
 
 These are fields and methods of the mixer and its actions, read by each update. The update that
 plays them is not in the CDN core: it comes with the graph's family. A mixer whose playing actions
 ask none of them keeps the update it always had, at the cost of a few comparisons a frame. The
-first call that will need it — a fade, a montage, a layer above the base, a play of an action with
-a mask, root motion or a listener, `animation.graph` — fetches that family at once, and the
+first call that will need it — a fade, a montage, a layer above the base, a mask or root motion
+set, a play of an action with a listener, `animation.graph` — fetches that family at once, and the
 world's next frame waits for it, as for the particles': no frame is drawn with its pose unwritten.
-An update that runs before it arrived — a host's own, a seek — writes nothing and loses nothing:
-it keeps each clock's move (from its last time written or its stop), moves the fades, keeps the
-seeks; the first update once it arrived poses the seeks again in order, then plays the moves kept
-with their events and root motion, so the pose lands where a world that had it all along stands.
-Meanwhile an action's `time` reads the clock without the move kept.
+
+Before it arrived, nothing is lost and a seek still poses now:
+
+- While no playing action lays a layer above the base or a mask, the core writes the same pose as
+  that update, by the same sample: a seek, an evaluate or a host's update poses the clips — root
+  motion's bone held at its first key, a fade weighed, an additive clip added — at once; an action
+  stopped meanwhile keeps the pose it stood in, a `'once'` action its clock takes onto its end
+  stops there and is posed no more. A clip baked from seeks (a retargeting) reads true poses.
+- While one does, a seek or an update writes nothing yet: the seeks are kept, in order, each with
+  the clocks of the actions it posed, and posed once it arrived, even if every action was stopped
+  meanwhile (`stopAll`).
+- Either way the clocks and the fades move, a montage's blend out starting on time, and each
+  update logs what its clocks passed: the stretch of each action that listens or takes root
+  motion, with its weight, and the ends it reached (a `'once'` action's, a fade out's). The first
+  update once it arrived walks them update by update — their events, then the ends
+  (`onFinished`), and each one's root motion blended by the weights it had, the moves summed, as
+  Unreal takes each tick's root motion and notifies in that tick —, so the pose and the root land
+  where a world that had it all along stands, and `mixer.rootMotion` holds the moves missed with
+  its own. A write of an action's `time`, a seek or a stop drops none of it.
 
 A mixer whose clocks all stand still asks no frame: an action held (`timeScale` 0), a sequence
 paused, a graph on a held pose, a montage held. A write that changes an action's `time`, `weight`,

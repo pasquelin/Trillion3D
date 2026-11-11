@@ -3,7 +3,9 @@
 Imported glTF and FBX clips are `model.animations`. `animation.createMixer(root)` binds clips to
 names below `root` (a loaded model: its tracks and morph weights); `mixer.clipAction(clip)` has
 `play()`, `stop()`, `seek(seconds)` (the pose now, playing or not, kept by a stopped action until a
-playing one writes over it), `weight`, `timeScale` and `blendMode`;
+playing one writes over it; root motion's bone held, see
+[Animation graph](animation-graph.md#animation-graph-fades-montages-and-root-motion)), `weight`,
+`timeScale` and `blendMode`;
 `animation.weightsTrack(path, times, values)` holds all morph weights at each key;
 `animation.skeleton(bones, inverseBindMatrices?, ranks?)` without matrices uses the current bind
 pose; `ranks` gives each bone's rank in its file (a glTF skin's `joints`), what a ragdoll's asset
