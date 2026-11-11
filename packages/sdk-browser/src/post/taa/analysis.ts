@@ -309,6 +309,32 @@ function createAnalysisEncoding(
   }
 }
 
+/** The analysis's `askFused`, which keeps what was asked ahead: the programs are found by a string
+ *  key (`lazily`), so a frame entry that asks again reads this instead, and allocates nothing. */
+function createFusedAsk(device: GPUDevice, programs: Pipelines) {
+  const askedFused = new Set<BlurVariant>()
+  return (variant: BlurVariant) => {
+    if (askedFused.has(variant)) return
+    askedFused.add(variant)
+    if (fusedVelocityFits(device.limits, variant)) programs.fused(variant).ask()
+  }
+}
+
+/** The analysis's `startReduced`, which keeps what was started ahead, one bit an execution and
+ *  whether its history resurrects, as `createFusedAsk` does. */
+function createReducedStart(programs: Pipelines) {
+  let startedReduced = 0
+  return (run: TaaExecution, resurrects: boolean) => {
+    const variant = variantOf(run),
+      asked = 1 << (2 * variant + Number(resurrects))
+    if (startedReduced & asked) return
+    startedReduced |= asked
+    programs.reduced('relaxation', false, variant).start()
+    programs.reduced('reject', false, variant).start()
+    if (resurrects) programs.reduced('reject', true, variant).start()
+  }
+}
+
 /** The encoding of the measures taken before the translucency is composed onto an image: false, none
  *  encoded, before the targets are made. */
 function createMeasureEncoding(
@@ -367,10 +393,6 @@ export async function createTaaAnalysis(
     groups.clear()
     measures.clear()
   })
-  // What was asked ahead (`askFused`, `startReduced`): the programs are found by a string key
-  // (`lazily`), so a frame entry that asks again reads these instead, and allocates nothing.
-  const askedFused = new Set<BlurVariant>()
-  let startedReduced = 0
   return joined({
     get bytes() {
       return targets.bytes
@@ -398,23 +420,11 @@ export async function createTaaAnalysis(
     },
     /** Asks the nearest velocity that also flattens the motion of a blur of `variant`, where the
      *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
-    askFused(variant: BlurVariant) {
-      if (askedFused.has(variant)) return
-      askedFused.add(variant)
-      if (fusedVelocityFits(device.limits, variant)) programs.fused(variant).ask()
-    },
+    askFused: createFusedAsk(device, programs),
     /** Starts the compile of the steps that read translucency drawn smaller than the image
      *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`: what the
      *  first image of a scene whose layers are drawn apart binds, compiled ahead of it. */
-    startReduced(run: TaaExecution, resurrects: boolean) {
-      const variant = variantOf(run),
-        asked = 1 << (2 * variant + Number(resurrects))
-      if (startedReduced & asked) return
-      startedReduced |= asked
-      programs.reduced('relaxation', false, variant).start()
-      programs.reduced('reject', false, variant).start()
-      if (resurrects) programs.reduced('reject', true, variant).start()
-    },
+    startReduced: createReducedStart(programs),
     /** The programs the analysis of `work` runs for an image (`stagesOf`): the chain's, each step
      *  reading what the one before wrote. */
     stages: (work: AnalysisWork, resurrects: boolean, run: TaaExecution, reduced: boolean) =>
