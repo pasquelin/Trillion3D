@@ -287,8 +287,8 @@ export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   if (!device || rt.run.lost) return
   // The tree's kernels, once the cut its roots' passes run beside is adopted or made for the first
-  // roots, as their asks (`askAll`).
-  if (rt.run.gpuSelection || rt.growth?.spare) startRootPasses(rt, device)
+  // roots (`startRootPasses` reads that cut).
+  startRootPasses(rt, device)
   startCardClasses(rt)
   startDisplacedClasses(rt)
   startLobedProgram(rt)
