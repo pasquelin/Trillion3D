@@ -22,6 +22,7 @@ import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
+import { VIS_TRIANGLE_BITS } from '../../../packages/sdk-browser/src/visibility/visWords.ts'
 import {
   VIS_FRAGMENT,
   VIS_OWN_DEPTH_FRAGMENT,
@@ -271,11 +272,13 @@ async function readTargets(
   }
 }
 
-/** One world of `kind`, held, its targets read. */
-export async function shot({ scene, kept }: OwnDepthCase): Promise<OwnDepthReading> {
-  const before = { ...made },
-    errors = raised.length,
-    address = location.search
+/** A world opened on a device without the 64-bit word, drawn as before the stage (`kept`) or with it, on a black background, handed
+ *  to `body`, then disposed. */
+async function inWorld<T>(
+  kept: boolean,
+  body: (world: ReturnType<typeof createWorld>) => Promise<T>,
+) {
+  const address = location.search
   keeping = kept
   location.search = WITHOUT_WIDE_ATOMICS
   // The bench's display size.
@@ -290,59 +293,74 @@ export async function shot({ scene, kept }: OwnDepthCase): Promise<OwnDepthReadi
   try {
     await world.ready
     world.scene.background = math.color('#000000')
-    populate(world, scene)
-    let opened = false
-    for (let i = 0; i < OPENING_FRAMES && !opened; i++) {
-      await animationFrame()
-      world.render()
-      try {
-        sessionOf(world)
-        opened = true
-      } catch {
-        /* not drawing yet */
-      }
-    }
-    if (!opened) throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
-    await world.awaitPages()
-    const device = sessionOf(world).gpuDevice
-    if (!device) throw new Error('the world holds no device')
-    const held = await settleBy(
-      device,
-      () => {
-        world.render()
-        return lastFrameOf(world)
-      },
-      3,
-    )
-    if (!held) throw new Error('the world did not hold')
-    await device.queue.onSubmittedWorkDone()
-    const target = (label: string) => {
-      // A label carries its session's mark (`@t3d:n`): the newest session's comes last.
-      const texture = [...textures].findLast(([name]) => name.split(' @')[0] === label)?.[1]
-      if (!texture)
-        throw new Error(
-          `no ${label} target (64-bit word ${device.features.has(FEATURE.wideAtomics)}; made: ${[...textures.keys()].join(', ')})`,
-        )
-      return texture
-    }
-    const read = await readTargets(
-      device,
-      target('Trillion3D hardware raster identifiers'),
-      target('Trillion3D opaque depth'),
-      target('Trillion3D visibility'),
-    )
-    return {
-      ...read,
-      ownDepth: { opaque: made.opaque - before.opaque, cutout: made.cutout - before.cutout },
-      wide: device.features.has(FEATURE.wideAtomics),
-      errors: raised.slice(errors),
-    }
+    return await body(world)
   } finally {
     keeping = false
     location.search = address
     world.dispose()
     canvas.remove()
   }
+}
+
+/** `world` drawn until it opens and holds, its targets read, and its device. */
+async function heldTargets(world: ReturnType<typeof createWorld>) {
+  let opened = false
+  for (let i = 0; i < OPENING_FRAMES && !opened; i++) {
+    await animationFrame()
+    world.render()
+    try {
+      sessionOf(world)
+      opened = true
+    } catch {
+      /* not drawing yet */
+    }
+  }
+  if (!opened) throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
+  await world.awaitPages()
+  const device = sessionOf(world).gpuDevice
+  if (!device) throw new Error('the world holds no device')
+  const held = await settleBy(
+    device,
+    () => {
+      world.render()
+      return lastFrameOf(world)
+    },
+    3,
+  )
+  if (!held) throw new Error('the world did not hold')
+  await device.queue.onSubmittedWorkDone()
+  const target = (label: string) => {
+    // A label carries its session's mark (`@t3d:n`): the newest session's comes last.
+    const texture = [...textures].findLast(([name]) => name.split(' @')[0] === label)?.[1]
+    if (!texture)
+      throw new Error(
+        `no ${label} target (64-bit word ${device.features.has(FEATURE.wideAtomics)}; made: ${[...textures.keys()].join(', ')})`,
+      )
+    return texture
+  }
+  const read = await readTargets(
+    device,
+    target('Trillion3D hardware raster identifiers'),
+    target('Trillion3D opaque depth'),
+    target('Trillion3D visibility'),
+  )
+  return { ...read, device }
+}
+
+/** One world of `scene`, held, its targets read. */
+export async function shot({ scene, kept }: OwnDepthCase): Promise<OwnDepthReading> {
+  const before = { ...made },
+    errors = raised.length
+  return inWorld(kept, async (world) => {
+    populate(world, scene)
+    const { device, ...read } = await heldTargets(world)
+    return {
+      ...read,
+      ownDepth: { opaque: made.opaque - before.opaque, cutout: made.cutout - before.cutout },
+      wide: device.features.has(FEATURE.wideAtomics),
+      errors: raised.slice(errors),
+    }
+  })
 }
 
 /** Every case of `cases`, one world after the other. */
@@ -365,21 +383,8 @@ const PIXEL_METRES = 0.0071
 /** Over the pixels both sheets cover at a jitter — each drawn alone over the wall, its pixels those whose row is not the wall's —, the
  *  sheet that wins when both are drawn: 1 the earlier slot's (the one-sided sheet, `BIN_BACK`), 2 the later's (two-sided,
  *  `BIN_NONE`), 0 elsewhere; one array a jitter. */
-export async function coplanar({ tilt, kept }: CoplanarCase) {
-  const address = location.search
-  keeping = kept
-  location.search = WITHOUT_WIDE_ATOMICS
-  const canvas = document.createElement('canvas')
-  document.body.append(canvas)
-  const world = createWorld(canvas, {
-    interactive: false,
-    pixelRatio: 1,
-    temporalAntialiasing: false,
-    renderScale: 1,
-  })
-  try {
-    await world.ready
-    world.scene.background = math.color('#000000')
+export function coplanar({ tilt, kept }: CoplanarCase) {
+  return inWorld(kept, async (world) => {
     place(world, geometry.plane(9, 7), surface('#8090a0'), [0, 0, -3])
     const rotation: [number, number, number] = [tilt[0], tilt[1], 0]
     const earlier = place(
@@ -413,54 +418,21 @@ export async function coplanar({ tilt, kept }: CoplanarCase) {
       }
       const [onlyEarlier, onlyLater, both] = ids
       // The wall covers the image's corner: a row other than its, in the same image, is a sheet's (rows are numbered per image).
+      const row = (word: number) => word >>> VIS_TRIANGLE_BITS
       const covers = (words: Uint32Array, i: number) =>
-        words[i] !== 0 && words[i] >>> 8 !== words[0] >>> 8
+        words[i] !== 0 && row(words[i]) !== row(words[0])
       // The earlier sheet's row in the image of both: the row of a pixel it alone covers.
       let earlierRow = -1
       for (let i = 0; i < both.length && earlierRow < 0; i++)
-        if (covers(onlyEarlier, i) && !covers(onlyLater, i)) earlierRow = both[i] >>> 8
+        if (covers(onlyEarlier, i) && !covers(onlyLater, i)) earlierRow = row(both[i])
       winners.push(
         both.map((w, i) =>
-          covers(onlyEarlier, i) && covers(onlyLater, i) ? (w >>> 8 === earlierRow ? 1 : 2) : 0,
+          covers(onlyEarlier, i) && covers(onlyLater, i) ? (row(w) === earlierRow ? 1 : 2) : 0,
         ),
       )
     }
     return winners
-  } finally {
-    keeping = false
-    location.search = address
-    world.dispose()
-    canvas.remove()
-  }
-}
-
-/** `world` drawn until it opens and holds, its targets read. */
-async function heldTargets(world: ReturnType<typeof createWorld>) {
-  let opened = false
-  for (let i = 0; i < OPENING_FRAMES && !opened; i++) {
-    await animationFrame()
-    world.render()
-    try {
-      sessionOf(world)
-      opened = true
-    } catch {
-      /* not drawing yet */
-    }
-  }
-  if (!opened) throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
-  await world.awaitPages()
-  const device = sessionOf(world).gpuDevice!
-  const held = await settleBy(device, () => (world.render(), lastFrameOf(world)), 3)
-  if (!held) throw new Error('the world did not hold')
-  await device.queue.onSubmittedWorkDone()
-  const target = (label: string) =>
-    [...textures].findLast(([name]) => name.split(' @')[0] === label)![1]
-  return readTargets(
-    device,
-    target('Trillion3D hardware raster identifiers'),
-    target('Trillion3D opaque depth'),
-    target('Trillion3D visibility'),
-  )
+  })
 }
 
 /** Every case of `cases`, one world after the other. */
