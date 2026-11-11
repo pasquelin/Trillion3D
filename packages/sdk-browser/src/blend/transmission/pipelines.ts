@@ -14,6 +14,7 @@ import { HOLDOUT_TARGET } from '../holdout.ts'
 import { ADD_ONE, KEEP } from '../equations.ts'
 import { DISTORTION_FORMAT, FEEDBACK_FORMAT, HDR_FORMAT } from '../../scene/targetFormats.ts'
 import { distortionApply, distortionLayout, emptyGroup } from './distortionGroups.ts'
+import { madeOnce as lazy } from '../../gpu/core/madeOnce.ts'
 
 /** The dual blend on the translucency target, of a layer whose transmittance differs by channel
  *  (`chromaRank`): the first source added, the destination multiplied by the second; the
@@ -57,12 +58,6 @@ interface TransmitStages {
   responsiveOf: () => Culls
   holdoutOf: () => Culls
   distortionOf: () => Culls
-}
-
-/** `make`, run at the first call and its result kept. */
-function lazy<T>(make: () => T): () => T {
-  let made: T | undefined
-  return () => (made ??= make())
 }
 
 /** The stages' cull sets of the blend program on `module`, each compiled at its first use. */
