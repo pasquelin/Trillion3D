@@ -44,24 +44,35 @@ restitution speed, the soft bodies' bend floors and held pressure, the vehicles'
 is set again for it in place, every body, wheel, engine and gear moving on as it moved; the page's
 clock owes its next steps in it and the water's waves run on unbroken (`liveOptions.test.ts`,
 `restitutionLive.test.ts`, `fixedStepLive.test.ts`). `budget` sizes the module, which no running
-simulation can resize: a write that differs ends the session and opens a new one on it at once —
-queries asked meanwhile answered by it —, the world carried over: each body made again where its
-last step left it, moving as it moved, those taken out kept out, each soft body made in its page's
-rest shape; then what the page holds no state of is read out of the module that ends, after the
-steps sent to it, and into the new one after the commands that make the same things and before
-its first step, by Jolt's own `SaveState` and `RestoreState` as it rolls a system back
-(`jolt_carry_save`, `jolt_carry_load`, `sessionCarry.ts`): each soft body's vertices with their
-velocities, each ragdoll part's place, turn and velocities, each vehicle's engine rpm, gear,
-clutch and shift timers, wheel spin, angle and suspension and the hand on its wheel, the
-character's drive — its velocity in the air, its jump held, its floor —; the new session sends
-nothing until they are in. Every contact pair its handlers heard `enter` of is told `leave` first
-(the new session tells `enter` again of each it finds), the steps asked of a paused world and the
-water's time handed on (`budgetReopen.test.ts`, `budgetCarry.test.ts`, `carryModule.test.ts`).
-Not carried: what Jolt warm-starts a step from — each contact's and joint's impulses of the last
-step, so the first step after solves them afresh —, a ragdoll's reflexes, balance and get-up, a
-frozen body's velocities kept beyond the simulation range, and a body not made yet when the new
-session takes the carry in (still loading, or past the budget: it starts as made). Off, they wait
-for the next session.
+simulation can resize: a write that differs ends the session and opens a new one on it at once,
+the world carried over from one step of the old simulation. Each body is made again from the page,
+those taken out kept out, each soft body made in its page's rest shape; then the state of every
+dynamic body — a page's mesh, a model's body that moves its node, a ragdoll's part, a vehicle's
+chassis: its place, turn, velocities and sleep —, each soft body's vertices with their velocities,
+each vehicle's engine rpm, gear, clutch and shift timers, wheel spin, angle and suspension and the
+hand on its wheel, and the character's drive — its velocity in the air, its jump held, its floor —
+is read out of the module that ends, after the steps sent to it, and into the new one after the
+commands that make the same things and before its first step, by Jolt's own `SaveState` and
+`RestoreState` as it rolls a system back (`jolt_carry_save`, `jolt_carry_load`,
+`sessionCarry.ts`); a body carried asleep is told asleep, and the page draws every body where the
+new module's first step puts it. The new session sends nothing until the world is in; written again
+before its first step answered (an editor's slider writing the budget every frame), it hands the
+same carry on whole. The ended worker is kept until it answers, at most `CARRY_WAIT_MS` (2 s): past
+it, or when the world turns off meanwhile, it is let go and the new session goes on without the
+carry, said by name (`PHYSICS_FAILED`, non-fatal). Every contact pair its handlers heard `enter` of
+is told `leave` first — the session already gone from the world, so a handler that writes the budget
+there opens no second one; the new session tells `enter` again of each it finds —, the steps asked
+of a paused world and the water's time handed on. A scene query asked of the old session is answered
+by its worker before it hands its world on; one still waiting for it, or asked of it after, is asked
+of the new session — `PHYSICS_OFF` only when the physics is turned off, or the ended worker fails or
+is let go first (`budgetReopen.test.ts`, `budgetCarry.test.ts`, `carryHandOn.test.ts`,
+`queriesEnded.test.ts`, `carryModule.test.ts`). Not carried: what Jolt warm-starts a step from —
+each contact's and joint's impulses of the last step, so the first step after solves them afresh
+—, a ragdoll's reflexes, balance and get-up, a body frozen beyond the simulation range (made again
+as the page last saw it), a soft body made at another scale since its session listed it, and a body
+not made yet when the new session takes the carry in (still loading, or past the budget: it starts
+as made). Off, they wait for the next session. `memoryBytes` is bounded from the module's own
+32 MiB (`PHYSICS_MODULE_BYTES`): a write under it throws `RangeError`, nothing reopened.
 
 **By name.** `enabled`, `paused`, `timeScale`, `simulationRange`, `fixedStep`,
 `restitutionThreshold` and `budget` (whole; read back a copy) are read and written by name
@@ -466,7 +477,7 @@ by member, whole, by name or at `createWorld`, before any session reads it. Defa
 | `bodies`             | 16384                       | bodies                                                                                                         | whole, 1 to 16777215 (an engine id's slots) |
 | `decorative`         | 1024                        | decorative bodies                                                                                              | whole, from 0                               |
 | `ragdolls`           | 8                           | ragdolls simulated at once, nearest the eye; the others let go ([Ragdolls](#ragdolls))                         | whole, from 0                               |
-| `memoryBytes`        | 128 MiB                     | module memory; half holds static collision; static mesh past it refused naming `memoryBytes`                   | whole bytes, 0 to 4 GiB                     |
+| `memoryBytes`        | 128 MiB                     | module memory; half holds static collision; static mesh past it refused naming `memoryBytes`                   | whole bytes, 32 MiB (the module's) to 4 GiB |
 | `bodyPairs`          | 65536                       | body pairs per step                                                                                            | whole, from 1                               |
 | `contactConstraints` | 32768                       | contacts per step                                                                                              | whole, from 1                               |
 | `contactEvents`      | 4096                        | contact events per step                                                                                        | whole, from 1                               |

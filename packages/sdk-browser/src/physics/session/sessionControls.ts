@@ -4,18 +4,19 @@ import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts
 import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { hasBody } from '../bodies/bodied.ts'
 import { createNodeFollower } from '../followNode.ts'
-import type { SessionParts } from './sessionParts.ts'
+import type { AskQuery, SessionParts } from './sessionParts.ts'
 import { engineIdOf } from '../simulatedIds.ts'
 import { drawnBySoft } from '../soft/softVertices.ts'
 import { leaveAll } from '../contacts/contacts.ts'
 import { awaitCarry, carryOut } from './sessionCarry.ts'
+import { wavesFrom } from '../water/water.ts'
 
 /** What a query posted as a copy hands over: nothing, one frozen list for every query — none made
  *  per sweep. */
 const NO_TRANSFER = Object.freeze([]) as unknown as Transferable[]
 
 /** What a query the session ended before answering is refused with: the physics it asked runs no
- *  more — turned off, or opened again on new envelopes (`reopen`). */
+ *  more — turned off, or its worker let go unanswered as the session opened again (`awaitCarry`). */
 const ended = () =>
   new EngineError(
     'PHYSICS_OFF',
@@ -28,8 +29,9 @@ const unheard = () => {}
  *  over (`transfer`), or copied, which leaves `query` to its owner. It reads the bodies of the last
  *  step the worker took and sends nothing else: the commands written since wait for the frame's
  *  flush, sent with the steps they are for, however many queries a frame asks. One the session
- *  ends before answering — waiting for its worker, or asked of it — is told `refuse` instead,
- *  never left waiting. */
+ *  ends before answering is told `refuse` instead, never left waiting — but for a session opened
+ *  again in its place (`next`): one asked of the worker is answered by it as it hands its world on
+ *  (`awaitCarry`), one still waiting for it, or asked after, is asked of the new session. */
 function ask(
   c: SessionParts,
   type: 'cast' | 'overlap',
@@ -38,10 +40,13 @@ function ask(
   answer: (hits: Uint32Array) => void,
   refuse: (error: EngineError) => void = unheard,
 ) {
-  if (c.s.ended) return refuse(ended())
+  if (c.s.ended) return askNext(c, ended(), type, query, transfer, answer, refuse)
   if (!c.s.ready) {
     const held = transfer ? query : query.slice()
-    return void c.started.then(() => ask(c, type, held, transfer, answer, refuse), refuse)
+    return void c.started.then(
+      () => ask(c, type, held, transfer, answer, refuse),
+      (error: EngineError) => askNext(c, error, type, held, transfer, answer, refuse),
+    )
   }
   const id = ++c.s.asked
   c.casts.set(id, { answer, refuse })
@@ -79,6 +84,14 @@ function sessionQueries(c: SessionParts) {
   }
 }
 
+/** `query`, asked of an ended session, asked of the one opened in its place (`next`), or refused
+ *  `error` when it ended for good. */
+function askNext(c: SessionParts, error: EngineError, ...query: Parameters<AskQuery>) {
+  const next = c.next?.()
+  if (next) next.ask(...query)
+  else query[4]?.(error)
+}
+
 /** The session's time and water as the world sets them: its clock, the steps asked of it, its
  *  fixed step and restitution threshold written live, its water and the time its waves ran. */
 function createClockControls(c: SessionParts) {
@@ -114,7 +127,7 @@ function createClockControls(c: SessionParts) {
      *  the water's waves, re-reckoned at the step the worker stands at, run on unbroken. */
     setStep(seconds: number) {
       const at = clock.steps - s.owed
-      s.waterAt = at - ((at - s.waterAt) * clock.pace.fixedStep) / seconds
+      s.waterAt = wavesFrom(at, s.waterAt, clock.pace.fixedStep, seconds)
       clock.pace.restep(seconds, at)
       worker.postMessage({ type: 'fixedStep', step: seconds, at })
     },
@@ -155,22 +168,32 @@ export function createSessionControls(c: SessionParts) {
      *  walk made once (`createNodeFollower`). */
     pose: createNodeFollower(bodies, writer, tiles, c.poses.follow, c.failed),
     ...sessionQueries(c),
+    /** A scene query of either kind (`ask`): what the session ended before it hands on. */
+    ask: (...query: Parameters<AskQuery>) => ask(c, ...query),
     /** What the session opened in this one's place takes on (`carryOut`), asked of the worker
      *  as this one ends — before `dispose` —; null when there is nothing to ask. */
     carry: () => carryOut(c),
-    dispose: () => dispose(c),
+    /** Ends the session; `next`, when given, names the one opened in its place, which its
+     *  queries go on with (`ask`). */
+    dispose: (next?: SessionParts['next']) => dispose(c, next),
   }
 }
 
-/** The session's end: every query not answered yet refused (`ended`), every pair its contacts
- *  opened left (`leaveAll`), every kind of body let go —
- *  the ragdolls' before the bodies whose slots their parts hold —, the commands written dropped
- *  and the worker stopped, once it answered the carry asked of it if any (`awaitCarry`). */
-function dispose(c: SessionParts) {
+/** The session's end: every query not answered yet refused (`ended`) — but for one opened again
+ *  in its place (`next`), which its queries go on with —, every pair its contacts opened left
+ *  (`leaveAll`), every kind of body let go — the ragdolls' before the bodies whose slots their
+ *  parts hold —, the commands written dropped and the worker stopped, once it answered the carry
+ *  asked of it and the queries asked of it if any (`awaitCarry`); the carry it waited for, if not
+ *  handed on, let go. */
+function dispose(c: SessionParts, next: SessionParts['next'] = null) {
   const error = ended()
-  c.s.ended = true
-  for (const { refuse } of c.casts.values()) refuse(error)
-  c.casts.clear()
+  ;[c.s.ended, c.next] = [true, next]
+  const handed = c.kept !== null && c.kept === c.carried
+  if (c.carried && !handed) c.carried.release()
+  if (!next) {
+    for (const { refuse } of c.casts.values()) refuse(error)
+    c.casts.clear()
+  }
   c.onEnded(error)
   leaveAll(c)
   c.tiles.clear()
@@ -180,6 +203,7 @@ function dispose(c: SessionParts) {
   c.bodies.clear()
   c.poses.clear()
   c.writer.take()
-  if (c.kept) awaitCarry(c, c.kept)
+  const carry = handed ? null : c.kept
+  if (carry || c.casts.size) awaitCarry(c, carry, ended)
   else c.worker.terminate()
 }
