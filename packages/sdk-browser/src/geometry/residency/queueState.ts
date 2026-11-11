@@ -151,6 +151,24 @@ export function writeCuts(into: GpuCut[], cuts: readonly GpuCut[], at: number) {
   into.length = at + cuts.length
 }
 
+/** The readbacks to read the requests of — the capture's first —, when one of them is new: written
+ *  into the lists the state holds, so no update makes one (`./queue.ts`). */
+export function freshCuts(
+  s: Pick<QueueState, 'readFirst' | 'readCuts' | 'readAll'>,
+  { cuts, first }: ViewReadbacks,
+) {
+  const { readCuts, readAll } = s
+  let held = first === s.readFirst && cuts.length === readCuts.length
+  for (let at = 0; held && at < cuts.length; at++) held = cuts[at] === readCuts[at]
+  if (held) return undefined
+  s.readFirst = first
+  writeCuts(readCuts, cuts, 0)
+  if (!first) return readCuts
+  readAll[0] = first
+  writeCuts(readAll, cuts, 1)
+  return readAll
+}
+
 /** What the update plans from: the requests, the limits, the pressure and the readbacks read. */
 function planningState(o: QueueOptions, parents: ReturnType<typeof createUnitParents>) {
   const { tracking, sets } = o

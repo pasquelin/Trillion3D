@@ -128,7 +128,7 @@ export function descentRequests(label: string, holdImages = 0) {
     /** The cut the owner asks for at image `frame`, as the streaming reads a cut's. */
     landed: (owner: object, frame = 0) => landedOf(rings.peek(owner), frame, holdImages),
     /** The views' readbacks `handed` with the cut the owner asks for at image `frame` behind them, written into the list the
-     *  owner holds: the streaming compares the cuts of a list, never the list (`freshCuts`, `./queue.ts`), and reads them within
+     *  owner holds: the streaming compares the cuts of a list, never the list (`freshCuts`, `./queueState.ts`), and reads them within
      *  the update. */
     behind(owner: object, handed: ViewReadbacks, frame = 0): ViewReadbacks {
       const own = rings.peek(owner),
