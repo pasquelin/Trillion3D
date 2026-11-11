@@ -47,7 +47,7 @@ export function joinLandedRoots(rt: WebgpuPagesRuntime) {
 export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   const growth = rt.growth,
     ready = growth?.ready
-  const { layout, setup, run } = rt,
+  const { layout, run } = rt,
     { selectionRoots, packedPages, clusters } = layout
   if (!growth || !ready || selectionRoots.length + growth.roots.length !== ready.roots) return false
   // A refracting copy joins over the distortion's targets, asked of the frame.
@@ -65,16 +65,7 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   const added = growth.roots.splice(0),
     first = packedPages.length,
     firstRank = selectionRoots.length
-  for (const root of added) {
-    selectionRoots.push(root)
-    setup.roots.push(root)
-  }
-  forgetRowRoots(selectionRoots)
-  // The new clusters read their primitive's own shared records (#1235); the placement tables are
-  // rewritten in place, and the pool's copies follow the instances (`clusters.addPages`).
-  postPackedBases(selectionRoots, layout.placement) // in place: readers hold this object
-  // The retained ranks read the new packed pages by their rank.
-  setup.hostRanks.layOut()
+  joinRoots(rt, added)
   for (const root of added) layout.blendedPageCount += blendedPagesOf(root)
   clusters.addPages(first)
   // Their records join the deformation's, before the blended items name them; the pool lays its
@@ -105,6 +96,20 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   replayRewrites(rt, added)
   announceGrowth(rt, added, firstRank)
   return true
+}
+
+/** `added` join the roots behind the others: the placement tables are rewritten in place for them
+ *  — the new clusters read their primitive's own shared records (#1235), and the pool's copies
+ *  follow the instances (`clusters.addPages`) —, and the retained ranks read their packed pages. */
+function joinRoots(rt: WebgpuPagesRuntime, added: readonly ClusterRoot<PageRec>[]) {
+  const { layout, setup } = rt
+  for (const root of added) {
+    layout.selectionRoots.push(root)
+    setup.roots.push(root)
+  }
+  forgetRowRoots(layout.selectionRoots)
+  postPackedBases(layout.selectionRoots, layout.placement) // in place: readers hold this object
+  setup.hostRanks.layOut()
 }
 
 /** The blended `copies` join the transparent pass; one the device refuses is said once. */
