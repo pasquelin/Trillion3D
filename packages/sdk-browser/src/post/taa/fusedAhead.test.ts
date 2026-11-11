@@ -1,6 +1,7 @@
 // The nearest velocity that flattens the motion blur's motion too (`fusedDispatch`) is a program no
 // frame waits for: the blur flattens its own motion until it lands, the same motion. It is started
-// ahead, wherever the chain holds a blur that draws (`askFusedVelocity`), never first asked by a move.
+// ahead, wherever the chain holds a blur that draws (`askFusedVelocity`), never first asked by a move;
+// so are the steps that read translucency drawn smaller than the image (`startTaaReach`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
@@ -18,6 +19,9 @@ import { askFusedVelocity } from '../effects/motionBlur/fusedAsk.ts'
 import { createKindSettings } from '../effects/kindSettings.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { startTaaReach } from './velocityFrame.ts'
+import { executionOf } from './waveOps.ts'
+import { FULL_ANALYSIS } from './levels.ts'
 
 /** Room for the storage textures the fused velocity writes beside the plain one's. */
 const ROOMY = { limits: { maxStorageTexturesPerShaderStage: 8 } }
@@ -91,5 +95,27 @@ test('a chain that holds a blur starts the fused velocity ahead: both forms befo
   rt.run.lastCamera = {} as never
   askFusedVelocity(effect.motionBlur(), gpu.device, rt)
   assert.equal(started(), before + 3, 'the camera’s form alone')
+  temporal.dispose()
+})
+
+test('the steps that read translucency drawn smaller than the image are started ahead: the first image that binds them holds no frame', async () => {
+  const { gpu, temporal } = await landedPass()
+  const before = gpu.compiled.async
+  const rt = {
+    gpu: { temporal, translucency: { reduced: {} } },
+    blendState: { blendGpu: [] as unknown[] },
+    context: {},
+  } as unknown as WebgpuPagesRuntime
+  startTaaReach(rt, gpu.device)
+  assert.equal(gpu.compiled.async, before, 'a scene without a transparent asks none')
+  rt.blendState.blendGpu.push({})
+  startTaaReach(rt, gpu.device)
+  assert.equal(gpu.compiled.async, before + 3, 'the relaxation and the rejection, resurrecting too')
+  assert.equal(pipelinesCompiling(gpu.device), false, 'started, never held')
+  await gpu.land()
+  const run = executionOf(rt, gpu.device)
+  const inputs = taaInputs({ reducedTranslucency: true })
+  assert.equal(temporal.ready(inputs, taaSlices(), FULL_ANALYSIS, false, run), true)
+  assert.equal(pipelinesCompiling(gpu.device), false, 'the image that binds them finds them made')
   temporal.dispose()
 })

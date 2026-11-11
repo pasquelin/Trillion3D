@@ -16,6 +16,7 @@ import { dropTaaHistory } from './landing.ts'
 import type { TaaFrameState } from './frameState.ts'
 import type { VelocityInputs } from './inputs.ts'
 import { askVelocityProgram, createVelocity } from './velocity.ts'
+import { executionOf } from './waveOps.ts'
 import { writeTaaView } from './view.ts'
 import type { WpoSet } from '../../materials/graph/wpoProgram.ts'
 
@@ -46,6 +47,19 @@ export const velocityOf = (
 export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.gpu.temporal || readsVelocity(rt))
     askVelocityProgram(device, tessellationWanted(rt), velocityWpo(rt.vis.rasters))
+}
+
+/**
+ * At prepare and each frame's entry: the temporal pass's steps that read translucency drawn smaller
+ * than the image (`TaaAnalysis.startReduced`), started where the scene holds a transparent and its
+ * layers are made smaller than the image (`TranslucencyTargets.reduced`), as the settings execute
+ * them, of a history that resurrects where its frames do — never first by the image whose share
+ * falls below the whole. No frame waits for them here; one that binds them still compiling waits.
+ */
+export function startTaaReach(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const { temporal, translucency } = rt.gpu
+  if (!temporal || !translucency?.reduced || !rt.blendState.blendGpu.length) return
+  temporal.startReduced(executionOf(rt, device), (temporal.shape?.sequence.storage ?? 1) > 1)
 }
 
 /**
