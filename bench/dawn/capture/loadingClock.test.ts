@@ -1,5 +1,6 @@
 // A play starts from the same instant: the clock stands still while the pages arrive, and the loading is over when its counters have been quiet;
-// the engine's frame time is read by one reader across the loading, one per segment, never one a frame, each frame's image matched by its number.
+// the engine's frame time is read by one reader across the loading, one per segment, never one a frame, each frame's image matched by its number;
+// a frame held empty paces the next at the clock's step.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -12,11 +13,12 @@ import {
   type FrameRig,
 } from './frames.ts'
 
-/** A rig whose world draws a quiet image at each frame, and the calls its readers of the frame
- *  time heard, in order. */
-function quietRig() {
+/** A rig whose world draws a quiet image at each frame — the k-th held empty on `heldOn[k]` when
+ *  given —, the calls its readers of the frame time heard, in order, and when each frame began. */
+function quietRig(heldOn: (string | null)[] = []) {
   const heard: string[] = []
-  const listeners = new Set<(frame: { metrics: Record<string, number> }) => void>()
+  const began: number[] = []
+  const listeners = new Set<(frame: { metrics: Record<string, unknown> }) => void>()
   const metrics = { pageLoads: 1, textureTilesServed: 1, pagesLoading: 0 }
   const reader = {
     read: () => (heard.push('read'), null),
@@ -24,7 +26,7 @@ function quietRig() {
     close: () => void heard.push('close'),
   }
   const world = {
-    onFrame: (listener: (frame: { metrics: Record<string, number> }) => void) => (
+    onFrame: (listener: (frame: { metrics: Record<string, unknown> }) => void) => (
       listeners.add(listener),
       () => listeners.delete(listener)
     ),
@@ -37,8 +39,14 @@ function quietRig() {
     takeAsked: () => [],
     timer: { open() {}, close: async () => null },
   }
-  const browser = { frame: () => listeners.forEach((listener) => listener({ metrics })) }
-  return { rig: { browser, gpu, world } as unknown as FrameRig, heard }
+  const browser = {
+    frame: () => {
+      began.push(performance.now())
+      const shown = { ...metrics, heldOn: heldOn[began.length - 1] ?? null }
+      listeners.forEach((listener) => listener({ metrics: shown }))
+    },
+  }
+  return { rig: { browser, gpu, world } as unknown as FrameRig, heard, began }
 }
 
 test('a frozen clock gives the page the same time at every frame; a thawed one moves a refresh', () => {
@@ -99,6 +107,17 @@ test('a segment reads its frame time once, after its samples landed', async () =
   const { rig, heard } = quietRig()
   await runFrames(rig, createClock(), 3)
   assert.deepEqual(heard, ['open', 'flush', 'read', 'close'])
+})
+
+test('a frame held empty lets the next begin a clock step after its own start, as a browser calls frames; a drawn one waits for none', async () => {
+  const { rig, began } = quietRig(['pipelines', null, null])
+  const clock = createClock()
+  clock.step = 100
+  await runFrames(rig, clock, 3)
+  const [held, drawn] = [began[1] - began[0], began[2] - began[1]]
+  // A timer may fire a millisecond early: its clock counts whole milliseconds.
+  assert.ok(held >= clock.step - 5, `the frame after a held one began ${held} ms after it`)
+  assert.ok(drawn < clock.step / 2, `the frame after a drawn one began ${drawn} ms after it`)
 })
 
 test("a segment's frames take their images' numbers by number, a held frame inside it left out, never by position", async () => {
