@@ -181,7 +181,11 @@ test('a hidden backdrop keeps its picture on the device, and shows it again send
 test('its programs are asked as the backdrop appears, compiled while its picture loads', () => {
   const { follow, compiled } = runtime()
   follow({ map: texture.image(loadingImage() as never) })
-  assert.equal(compiled.async, 2, 'the image behind the surfaces, alone and in the sky pass')
+  assert.equal(
+    compiled.async,
+    1,
+    'the image behind the surfaces, alone or in a sky pass with no feedback; the one with feedback where a sky pass first draws it',
+  )
 })
 
 test('a backdrop at rest allocates nothing an image', async () => {
