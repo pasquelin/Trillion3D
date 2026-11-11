@@ -1,5 +1,4 @@
 import { wgslFn } from '../../../../math/src/wgsl/decl.ts'
-import { unorm8Byte } from '../../../../math/src/wgsl/color.ts'
 import { GRAPH_SHADING_MODELS } from '../../../../sdk-core/src/world/material/graph/outputs.ts'
 import {
   normalCurvatureClamped,
@@ -108,19 +107,6 @@ const SHADING_MODEL_OF_NAME: ReadonlyMap<string | undefined, number> = new Map([
  *  pixel models and the unlit —, none for the others (they are its parameters or its graph's). */
 export const shadingModelOfName = (name: string | undefined): number | undefined =>
   SHADING_MODEL_OF_NAME.get(name)
-
-/** A value held to [0, 1] as an 8-bit unsigned normalised channel holds it: its byte (`unorm8Byte`, the library's
- *  rounding) over 255 — how the reference's surface buffer keeps the eye's iris and the clear coat's bottom normal. */
-export const quantise8 = wgslFn(
-  'quantise8',
-  [unorm8Byte],
-  'fn quantise8(v:f32)->f32{return f32(unorm8Byte(saturate(v)))/255.0;}',
-)
-export const quantise8x2 = wgslFn(
-  'quantise8x2',
-  [quantise8],
-  'fn quantise8x2(v:vec2f)->vec2f{return vec2f(quantise8(v.x),quantise8(v.y));}',
-)
 
 /** The shading models' switches as the bits the passes read them by: an eye's iris with a normal of its own (`irisNormal`), a clear
  *  coat with a bottom normal (`clearCoatNormal`), the rough diffuse (`shadingRoughDiffuse`), the exact visibility of the specular lobes (`shadingAccurate`), the toon diffuse applied once to the sum of the lights (`toonUnifiedDiffuse`), the toon reflections quantised by the profile's ramp (`toonReflectionQuantization`), and the two the subsurface scattering sets (`subsurfaceSwitches`): whether it runs

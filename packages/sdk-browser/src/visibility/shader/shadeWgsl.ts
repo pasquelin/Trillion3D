@@ -37,12 +37,8 @@ import {
   NORMAL_VIEW_COLOR_WGSL,
 } from '../../materials/surface/surfaceModel.ts'
 import { SUBSURFACE_FLAG } from '../../materials/surface/subsurface.ts'
-import {
-  PIXEL_MODEL,
-  pixelModelFlag,
-  quantise8,
-  quantise8x2,
-} from '../../materials/surface/pixelModel.ts'
+import { PIXEL_MODEL, pixelModelFlag } from '../../materials/surface/pixelModel.ts'
+import { quantise8, quantise8x2 } from '../../materials/surface/quantiseWgsl.ts'
 import { LAYER_COVER_WGSL, specularFlag } from '../../materials/surface/surfaceSpecular.ts'
 import { materialModelStatements } from './materialModelWgsl.ts'
 import { octDecode, octEncode } from '../../../../math/src/wgsl/octahedral.ts'
