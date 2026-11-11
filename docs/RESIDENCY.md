@@ -79,7 +79,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 | Cluster records; visible list | `geometry/clusters/clusterResidency.ts`, `geometry/clusters/infoWrite.ts`,
 `geometry/dag/visible/visibleGrowth.ts`, `geometry/dag/visible/layout.ts` |
 | Root cover pins | `geometry/residency/pinUpdater.ts`, `pages/pool/eviction.ts` |
-| What the host keeps, by request rank | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts` |
+| What the host keeps, by request rank | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts`, `wasm/arenaInts.ts` |
 
 - A view asks for a LEAF of the culling tree (clusters of one group; consecutive packed pages) in one
   three-word request: first page, page count, priority. Readout holds one request per leaf; its two
@@ -165,18 +165,21 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   list: 12 bytes a cluster.
 - What the host's page cache keeps after an image — the root cover, the drawn list, the cut and the
   bundles each cut record is installed after — is a set of request ranks published as a delta
-  (`frame/io/hostLists.ts`, `retainedRanks`). It reads flat tables made when the catalogue opens and
-  grown with it: a rank's bundles as request ranks, offsets and ranks by rank (`rankClosures.ts`; 5
-  bytes a rank — its offset and the byte saying it is tabled — and 4 a bundle of a rank); a pass
-  marks into two of the engine's marked lists (`math/src/sequence/markedList.ts`) — the ranks it
-  keeps, and those whose bundles it walked —, a byte a rank and 4 a rank listed each, grown to the
-  longest pass and never cut. A moved frame reads the rank of each list record — a cut record's
-  twice, to close it in the cut's order — and each cut rank's bundles once, as integers, and makes
-  no list; a rank whose records name different bundles is closed from its records. A held cut walks
-  nothing. A readback's request lists, and a shadow or card descent's, are lists read by a count,
-  grown to the longest read and never cut (`dag/uniforms.ts`, `residency/descentRequests.ts`); the
-  readbacks the streaming reads are written into lists it holds (`residency/queueState.ts`,
-  `freshCuts`).
+  (`frame/io/hostLists.ts`, `retainedRanks`). The SDK module's kernel marks it (`ranks_mark`,
+  `page-codec-wasm/src/ranks.rs`, through `geometry/streaming/hostRanks.ts`) on integer tables in
+  its arena, made when the catalogue opens, grows or its cover changes and never in a frame: a rank's
+  bundles as request ranks, offsets, ranks and a tabled word by rank (`rankClosures.ts`), each
+  packed page's rank and a row a root-cover record, the bundles of the pages whose rank's records
+  disagree, and the pass's stamps (`passes`, `closed`) and marks (4 bytes a rank for each of five
+  tables, 4 a bundle of a rank, 8 a packed page). The three lists are read where the engine holds
+  them, by offset: the cover's rows, the shown pages' packed ranks (copied into the arena when the
+  shown list changes), the asked cut's held list (`createCutDelta`'s lists, in the arena) or past
+  the page budget the wanted records' packed pages (`residency/sets.ts`). A moved frame copies no
+  list, reads no record and makes nothing; the engine's difference names what entered and left from
+  the marked list. A held cut walks nothing. A readback's request lists, and a
+  shadow or card descent's, are lists read by a count, grown to the longest read and never cut
+  (`dag/uniforms.ts`, `residency/descentRequests.ts`); the readbacks the streaming reads are
+  written into lists it holds (`residency/queueState.ts`, `freshCuts`).
 - The nine settings are world, session and render options; `explorer.setStreaming` changes them
   from the next update.
 

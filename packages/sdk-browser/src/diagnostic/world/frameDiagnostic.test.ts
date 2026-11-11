@@ -13,6 +13,7 @@ import { emitExplorerFrameDiagnostic } from './frameDiagnostic.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
+import { kernelRanks, packedList } from '../../geometry/streaming/hostRanks.fixture.ts'
 
 test('emitExplorerFrameDiagnostic: the published camera is the world pose, under a rig the host does not walk', () => {
   const rig = new Object3D()
@@ -30,7 +31,7 @@ test('emitExplorerFrameDiagnostic: the published camera is the world pose, under
     id: 'test-backend',
     metrics: () => ({}) as ReturnType<Engine['metrics']>,
     pendingUrls: () => [],
-    retainedRanks: () => createHostRankDelta(0, [], []).finish(),
+    retainedRanks: () => createHostRankDelta(0, [], []).hold(),
     drawnCamera: () => drawn,
   } as unknown as Engine
 
@@ -65,7 +66,7 @@ test('emitExplorerFrameDiagnostic: no camera is published before the first image
     diagnosticChannel: { enabled: true, detail: 'trace' } as never,
     engine: {
       pendingUrls: () => [],
-      retainedRanks: () => createHostRankDelta(0, [], []).finish(),
+      retainedRanks: () => createHostRankDelta(0, [], []).hold(),
       drawnCamera: () => null,
     } as unknown as Engine,
     lookAtTarget: { x: 0, y: 0, z: 0 },
@@ -81,11 +82,8 @@ test('emitExplorerFrameDiagnostic: no camera is published before the first image
 })
 
 test('frame diagnostic includes retained rank pages beside pending pages', () => {
-  const ranks = createHostRankDelta(2, ['root', 'detail'], [])
-  ranks.begin()
-  ranks.markRank(0)
-  ranks.markRank(1)
-  const delta = ranks.finish()
+  const ranks = kernelRanks(2, [{ requestIndex: 0 }, { requestIndex: 1 }], [], ['root', 'detail'])
+  const delta = ranks.delta.retain(packedList(ranks.shown, []), packedList(ranks.cut, [0, 1]))
   const events: Array<Record<string, unknown>> = []
   let retained = 0
   const active = {

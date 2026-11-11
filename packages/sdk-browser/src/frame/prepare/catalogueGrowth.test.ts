@@ -7,7 +7,8 @@ import { createWebgpuPageTracking } from '../../geometry/rows/page/pageTracking.
 import { describePageSlots } from '../../geometry/rows/page/pageSlots.ts'
 import { indexPageRequests, RequestStamps } from '../../geometry/selection/requests.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
-import { closedPass, countBundleReads } from '../../geometry/streaming/hostRanks.fixture.ts'
+import { countBundleReads, packedList } from '../../geometry/streaming/hostRanks.fixture.ts'
+import { arenaInts } from '../../wasm/arenaInts.ts'
 import { rootCoverOf, rootRegionOf } from './rootCover.ts'
 import { catalogueRefusal, growCatalogue } from './catalogueGrowth.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -50,11 +51,14 @@ function session(held: number) {
   const tracking = createWebgpuPageTracking(allPages)
   const census = describePageSlots(allPages)
   const cover = rootCoverOf(roots, tracking)
+  const hostRanks = createHostRankDelta(requestUrls.length, requestUrls, allPages)
+  // The packed pages are the records themselves, in catalogue order.
+  hostRanks.place(allPages, (packed) => allPages[packed], cover.bootstrap)
   const setup = {
     ...{ allPages, requests, requestUrls, tracking, census },
     ...cover,
     requestStamps: new RequestStamps(requestUrls.length),
-    hostRanks: createHostRankDelta(requestUrls.length, requestUrls, allPages),
+    hostRanks,
     byUrl: new Map<string, PageRec[]>(),
     sourceBytes: new Map<string, Uint8Array>(),
     pageBytes: census.pageBytes,
@@ -132,7 +136,12 @@ test('the records a growth brings are tabled: a moved frame reads none of their 
   const { setup, rt } = session(2)
   const pages = primitive(10)
   growCatalogue(rt, { allPages: pages, roots: [rootOf(pages)] })
+  // The grown cut's adoption lays the new packed pages out (`adoptGrownCut`).
+  setup.hostRanks.layOut()
   const reads = countBundleReads(pages)
-  closedPass(setup.hostRanks, pages)
+  const added = pages.map((page) => setup.allPages.indexOf(page))
+  const cut = packedList({ ints: arenaInts(), count: 0 }, added)
+  const { heldCount } = setup.hostRanks.retain(packedList({ ints: arenaInts(), count: 0 }, []), cut)
+  assert.ok(heldCount >= pages.length, 'the frame keeps the ranks added')
   assert.equal(reads.count, 0)
 })

@@ -1,12 +1,13 @@
 import { collectPendingUrls } from '../../geometry/selection/requests.ts'
-import type { PageRec } from '../../geometry/selection/types.ts'
 import { awaitedPages } from '../../geometry/rows/page/pageSlots.ts'
+import type { PackedList } from '../../geometry/streaming/hostRanks.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
-/** The cut the host keeps: the requested one, or past the page budget the part the pool accepted —
- *  the rest is drawn by its nearest resident ancestor and never fetched. */
-const retainedCut = (rt: WebgpuPagesRuntime): readonly PageRec[] =>
-  rt.run.coverageBudgetLimited ? rt.services.residencySets.wantedPages : rt.run.desired
+/** The cut the host keeps, as packed pages in its order: the requested one, or past the page budget
+ *  the part the pool accepted — the rest is drawn by its nearest resident ancestor and never
+ *  fetched. */
+const retainedCut = (rt: WebgpuPagesRuntime): PackedList =>
+  rt.run.coverageBudgetLimited ? rt.services.residencySets.wantedPacked : rt.run.desiredPacked
 
 /** Whether `held`, the key of a list derived from the cut, still names the cut `run` holds;
  *  when not, it is keyed by that cut now. */
@@ -55,18 +56,25 @@ export function pendingUrls(rt: WebgpuPagesRuntime) {
  * Addresses the host pins after the render — bootstrap coverage, what the image draws and what the
  * cut asks — stated as a rank delta: what entered and what left since the previous image. The
  * request-key rank is posted once and for all by the catalogue: two pages that share a request
- * share their rank. No string, no key set, no allocation — three lists walked as integers, and the
- * cache then touches only what moved. An image that reread the sample already held does not even walk these
- * lists: it returns the empty delta.
+ * share their rank. No string, no key set, no allocation — the module's kernel reads the three
+ * lists where they live, as packed pages (`../../geometry/streaming/hostRanks.ts`), and the cache
+ * then touches only what moved. An image that reread the sample already held does not even walk
+ * these lists: it returns the empty delta.
  */
 export function retainedRanks(rt: WebgpuPagesRuntime) {
   const { run } = rt,
     ranks = rt.setup.hostRanks,
     held = run.ranksHeld
   if (heldMatches(run, held)) return ranks.hold()
-  ranks.begin()
-  ranks.mark(rt.setup.bootstrap)
-  ranks.mark(run.shown)
-  ranks.markClosed(retainedCut(rt))
-  return ranks.finish()
+  return ranks.retain(run.shownPacked, retainedCut(rt))
+}
+
+/** The lists and tables the retained ranks read in the arena given back, the main view's: the
+ *  session is gone (a view aside gives its own back when it goes, `releaseView`). */
+export function releaseHostLists({ setup, views, run, services }: WebgpuPagesRuntime) {
+  setup.hostRanks.release()
+  views.main.cut?.asked.release()
+  views.main.cut?.drawn.release()
+  run.shownPacked.ints.release()
+  services.residencySets.wantedPacked.ints.release()
 }

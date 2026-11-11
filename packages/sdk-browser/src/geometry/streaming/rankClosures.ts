@@ -1,4 +1,4 @@
-import { resized } from '../../../../math/src/sequence/resized.ts'
+import { heapInts, type Ints } from '../../wasm/arenaInts.ts'
 
 /** What the retained ranks read from a record: its request rank, and the records of the bundles it
  *  is installed after (`PageRec.dependencies`). */
@@ -15,13 +15,19 @@ export type Ranked = { requestIndex?: number; dependencies?: readonly Ranked[] }
  * every rank of a compiled catalogue is. A rank the records do not agree on, or that no record
  * handed here names, is closed from its records, as each record names them: what the closure
  * marks is the same either way, in the same order.
+ *
+ * The tables are lists of words (`../../wasm/arenaInts.ts`), `tabled` 1 or 0 a rank: the arena's
+ * for the retained ranks' kernel, which reads them in place (`./hostRanks.ts`).
  */
 export type RankClosures = {
-  starts: Int32Array
-  ranks: Int32Array
-  tabled: Uint8Array
+  starts: Ints
+  ranks: Ints
+  tabled: Ints
   /** Ranks the table holds an entry for: those of the records it was handed. */
   count: number
+  /** Advanced each time a rank held loses its entry: the pages of that rank, closed from their
+   *  own bundles from then on, are laid out again (`./hostRanks.ts`). */
+  untabled: number
 }
 
 /** Whether `rank` is a request rank: a whole number from 0 up — not a missing, negative, fractional
@@ -29,9 +35,10 @@ export type RankClosures = {
 export const isRank = (rank: number | undefined): rank is number =>
   rank !== undefined && rank >>> 0 === rank
 
-/** A bundle's request rank, `-1` when it has none. */
-const rankOf = (dependency: Ranked) => {
-  const rank = dependency.requestIndex
+/** A record's request rank as the tables hold it: `-1` when it has none — never `undefined` or
+ *  NaN, which a list of words would hold as rank 0. */
+export const rankWord = (rec: Ranked) => {
+  const rank = rec.requestIndex
   return isRank(rank) ? rank : -1
 }
 
@@ -40,7 +47,7 @@ function namesSame(rec: Ranked, ranks: Int32Array, from: number, to: number) {
   const dependencies = rec.dependencies
   const length = dependencies?.length ?? 0
   if (length !== to - from) return false
-  for (let k = 0; k < length; k++) if (rankOf(dependencies![k]) !== ranks[from + k]) return false
+  for (let k = 0; k < length; k++) if (rankWord(dependencies![k]) !== ranks[from + k]) return false
   return true
 }
 
@@ -49,16 +56,18 @@ function agree(a: readonly Ranked[] | undefined, b: readonly Ranked[] | undefine
   if (a === b) return true
   const length = a?.length ?? 0
   if (length !== (b?.length ?? 0)) return false
-  for (let k = 0; k < length; k++) if (rankOf(a![k]) !== rankOf(b![k])) return false
+  for (let k = 0; k < length; k++) if (rankWord(a![k]) !== rankWord(b![k])) return false
   return true
 }
 
-/** The table of no rank: every record is closed from its own list until one is handed. */
-export const createRankClosures = (): RankClosures => ({
-  starts: new Int32Array(1),
-  ranks: new Int32Array(0),
-  tabled: new Uint8Array(0),
+/** The table of no rank, its lists `lists()`'s: every record is closed from its own list until
+ *  one is handed. */
+export const createRankClosures = (lists: () => Ints = heapInts): RankClosures => ({
+  starts: lists(),
+  ranks: lists(),
+  tabled: lists(),
   count: 0,
+  untabled: 0,
 })
 
 /**
@@ -90,10 +99,15 @@ export function tableClosures(c: RankClosures, records: readonly Ranked[], count
 
 /** A held rank whose record among `records` names other bundles than its entry loses the entry. */
 function checkHeld(c: RankClosures, records: readonly Ranked[]) {
+  const starts = c.starts.view,
+    ranks = c.ranks.view,
+    tabled = c.tabled.view
   for (let i = 0; i < records.length; i++) {
     const rank = records[i].requestIndex
-    if (!isRank(rank) || rank >= c.count || !c.tabled[rank]) continue
-    if (!namesSame(records[i], c.ranks, c.starts[rank], c.starts[rank + 1])) c.tabled[rank] = 0
+    if (!isRank(rank) || rank >= c.count || !tabled[rank]) continue
+    if (namesSame(records[i], ranks, starts[rank], starts[rank + 1])) continue
+    tabled[rank] = 0
+    c.untabled++
   }
 }
 
@@ -104,19 +118,23 @@ function appendRanks(
   disagree: Uint8Array,
   count: number,
 ) {
-  const held = c.count
-  let total = c.starts[held]
+  const held = c.count,
+    base = held ? c.starts.view[held] : 0
+  let total = base
   for (let at = 0; at < lists.length; at++) if (!disagree[at]) total += lists[at]?.length ?? 0
-  c.starts = resized(c.starts, count + 1)
-  c.ranks = resized(c.ranks, total)
-  c.tabled = resized(c.tabled, count)
-  let end = c.starts[held]
+  c.starts.fit(count + 1, held + 1)
+  c.ranks.fit(total, base)
+  c.tabled.fit(count, held)
+  // Read once every list holds its room: a list given room in the arena may move the others' views.
+  const starts = c.starts.view,
+    ranks = c.ranks.view,
+    tabled = c.tabled.view
+  let end = (starts[held] = base)
   for (let at = 0; at < lists.length; at++) {
     const list = lists[at]
-    c.tabled[held + at] = list !== undefined && !disagree[at] ? 1 : 0
-    if (c.tabled[held + at])
-      for (let k = 0; k < list!.length; k++) c.ranks[end++] = rankOf(list![k])
-    c.starts[held + at + 1] = end
+    tabled[held + at] = list !== undefined && !disagree[at] ? 1 : 0
+    if (tabled[held + at]) for (let k = 0; k < list!.length; k++) ranks[end++] = rankWord(list![k])
+    starts[held + at + 1] = end
   }
   c.count = count
 }

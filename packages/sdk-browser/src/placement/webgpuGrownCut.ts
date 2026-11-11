@@ -73,6 +73,8 @@ export function adoptGrownCut(rt: WebgpuPagesRuntime) {
   // The new clusters read their primitive's own shared records (#1235); the placement tables are
   // rewritten in place, and the pool's copies follow the instances (`clusters.addPages`).
   postPackedBases(selectionRoots, layout.placement) // in place: readers hold this object
+  // The retained ranks read the new packed pages by their rank.
+  setup.hostRanks.layOut()
   for (const root of added) layout.blendedPageCount += blendedPagesOf(root)
   clusters.addPages(first)
   // Their records join the deformation's, before the blended items name them; the pool lays its

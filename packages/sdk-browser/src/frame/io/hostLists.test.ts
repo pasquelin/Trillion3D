@@ -8,6 +8,9 @@ import type { PageRec } from '../../geometry/selection/types.ts'
 import { createCutDelta } from '../../geometry/cut/adoption/delta.ts'
 import { createCutPending } from '../../geometry/cut/adoption/pending.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
+import { packedList } from '../../geometry/streaming/hostRanks.fixture.ts'
+import { createRankList } from '../../geometry/cut/adoption/copyRanks.ts'
+import { arenaInts } from '../../wasm/arenaInts.ts'
 import { pendingUrls, retainedRanks } from './hostLists.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
@@ -30,9 +33,15 @@ function banc() {
   const rankOf = (rec: PageRec) => packedPages.indexOf(rec),
     shown = [packedPages[0], packedPages[1]],
     desired: PageRec[] = []
-  const delta = createCutDelta(packedPages, desired)
+  // The lists the retained ranks read, packed pages in the arena as the engine holds them.
+  const shownPacked = packedList(createRankList(arenaInts()), [0, 1]),
+    desiredPacked = createRankList()
+  const delta = createCutDelta(packedPages, desired, desiredPacked, arenaInts)
   // Past the page budget the pool accepts only 'c', already loaded: 'd' to 'f' are refused.
-  const wantedPages = [packedPages[2]]
+  const wantedPages = [packedPages[2]],
+    wantedPacked = packedList({ ints: arenaInts(), count: 0 }, [2])
+  const hostRanks = createHostRankDelta(6, ['a', 'b', 'c', 'd', 'e', 'f'], [])
+  hostRanks.place(packedPages, (packed) => packedPages[packed], bootstrap)
   const cutPending = createCutPending(
     packedPages,
     delta,
@@ -43,6 +52,8 @@ function banc() {
   const run = {
     desired,
     shown,
+    desiredPacked,
+    shownPacked,
     pendingScratch: [] as string[],
     hostPendingScratch: [] as string[],
     awaitedScratch: [] as PageRec[],
@@ -59,9 +70,13 @@ function banc() {
     setup: {
       bootstrap,
       requestStamps: new RequestStamps(6),
-      hostRanks: createHostRankDelta(6, ['a', 'b', 'c', 'd', 'e', 'f'], []),
+      hostRanks,
     },
-    services: { bootstrapState: { ready: true }, cutPending, residencySets: { wantedPages } },
+    services: {
+      bootstrapState: { ready: true },
+      cutPending,
+      residencySets: { wantedPages, wantedPacked },
+    },
   } as unknown as WebgpuPagesRuntime
   /** A cut published as the engine publishes it: by its delta, readers included. */
   const publie = (ids: number[]) => {

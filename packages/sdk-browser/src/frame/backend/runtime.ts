@@ -147,6 +147,8 @@ export function createWebgpuPagesRuntime(context: EngineContext): WebgpuPagesRun
   const gpu = createWebgpuGpuState(setup.viewport)
   // A page's slot is read on the cache, the truth, never mirrored (`../../geometry/clusters/pageState.ts`).
   const layout = createWebgpuPagesLayout(setup, (address) => gpu.cache?.slotWords(address) ?? -1)
+  // The retained ranks' tables by page: the packed pages, then the root cover's records.
+  setup.hostRanks.place(layout.packedPages, layout.recordOf, setup.bootstrap)
   const vis = createWebgpuVisState()
   const run = createWebgpuRunState(context.clearColor, context.why)
   const blendState = createWebgpuBlendState(context)
