@@ -301,11 +301,12 @@ const planned = new WeakMap<WebgpuPagesRuntime, { sky: boolean; capsule: boolean
  * or as it stands at the draw: the program the frame is held for is the program it binds.
  */
 export function planLitTables(rt: WebgpuPagesRuntime) {
-  const at = planned.get(rt) ?? { sky: false, capsule: false },
+  const held = planned.get(rt),
+    at = held ?? { sky: false, capsule: false },
     active = wantsContractLighting(rt)
   at.sky = active && skyOcclusionPlanned(rt)
   at.capsule = active && capsuleIndirectPlanned(rt)
-  planned.set(rt, at)
+  if (!held) planned.set(rt, at)
 }
 
 /** The tables planned for the frame (`planLitTables`), the one source of the lit program's tables for the pick, the wait, the asks and the bind alike (`DirectLightResources.skyPlanned`), whatever the encoding then
