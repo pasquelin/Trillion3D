@@ -1,8 +1,9 @@
 // What the surface cache's walks (`cullPlacements`, `planRequests`) cost, counted, on a world whose atlas is too
 // small for its cards: the image a jump of the eye starts judges every placement and asks every card once, in one
-// walk — no answer taken out of its watch one by one —; a walking eye judges and asks a share of them; a still image
-// reads nothing, not even the watches' numbers, and makes nothing, though thousands of cards wait for room. Counts,
-// not clocks: the same on a machine at rest or under load.
+// walk — no answer taken out of its watch one by one —; a walking eye judges and asks a share of them, its watches
+// reading about as many answers they keep as answers that expire, never every one they hold; a still image reads
+// nothing, not even the watches' numbers, and makes nothing, though thousands of cards wait for room. Counts, not
+// clocks: the same on a machine at rest or under load.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
@@ -51,11 +52,12 @@ function cardsHeld(cache: SurfaceCache) {
 }
 
 /** What an image of `cache` at the eye `eye` walked: the placements judged and held, the cards asked and held, and
- *  each watch's passes over its numbers and answers listed one by one. */
+ *  the watches' passes over their numbers, answers listed one by one and answers read and kept. */
 function image(cache: SurfaceCache, eye: Vec3) {
   const { culling, law } = cache
   const before = [culling.watch.counts.scans, culling.watch.counts.listed, law.watch.counts.scans]
   const listedBefore = law.watch.counts.listed
+  const keptBefore = culling.watch.counts.kept + law.watch.counts.kept
   updateSurfaceCache(cache, settings, { origins: [eye], orthographic: false, reach: 60000 })
   return {
     culled: cache.stats.placementsCulled,
@@ -64,6 +66,7 @@ function image(cache: SurfaceCache, eye: Vec3) {
     cards: cardsHeld(cache),
     scans: culling.watch.counts.scans - before[0] + law.watch.counts.scans - before[2],
     listed: culling.watch.counts.listed - before[1] + law.watch.counts.listed - listedBefore,
+    kept: culling.watch.counts.kept + law.watch.counts.kept - keptBefore,
   }
 }
 
@@ -83,12 +86,22 @@ test('a jump walks everything once, in one walk; a walk a share of it; a still i
     assert.equal(jump.asked, jump.cards, 'and asks every card once')
     assert.equal(jump.listed, 0, 'in one walk: no answer taken out one by one')
     assert.ok(jump.scans <= 4, `and each watch reads its numbers twice at most: ${jump.scans}`)
+    let listed = 0,
+      kept = 0
     for (let i = 1; i <= 10; i++) {
       const walk = image(cache, [x + i * 30, y, z])
       assert.ok(walk.culled <= walk.placements / 2, `a walk judges ${walk.culled} placements`)
       assert.ok(walk.asked <= walk.cards / 2, `a walk asks ${walk.asked} cards`)
-      assert.ok(walk.scans <= 4, `a walk reads each watch's numbers twice at most: ${walk.scans}`)
+      assert.equal(walk.scans, 0, 'a walk reads no watch through')
+      listed += walk.listed
+      kept += walk.kept
     }
+    // An answer moves down at most once a bucket: a few reads for each that expires, far fewer than are held.
+    const held = cache.placements.size + cache.meshCards.length
+    assert.ok(
+      kept <= 8 * listed && kept < held,
+      `a walk's watches read ${kept} answers they keep, for ${listed} expired and ${held} held`,
+    )
     for (let i = 0; i < 3; i++) image(cache, [x + 300, y, z])
     assert.deepEqual(
       ((still) => [still.culled, still.asked, still.scans, still.listed])(
