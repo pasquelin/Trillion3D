@@ -68,9 +68,10 @@ struct Soft {
   float rest = 0;
   /** The gauge pressure its page asks of its gas, Pa, the volume its faces enclose at rest, m³, and
    *  the largest inverse mass times a third of the area of the faces meeting at a vertex, at rest
-   *  (`pressurePush`); then its skin's mean vertex mass, kg, area, m², and stretch compliance, m/N,
-   *  as its command gave them (0 area: no hold, a cooked body's): what its held pressure is
-   *  reckoned from at any fixed step (`heldPressure`). */
+   *  (`pressurePush`); then, for a gas, its skin's free vertices' mean mass, kg, its faces' area,
+   *  m², and its edges' mean compliance, m/N, read off its settings, a cooked body's as one made
+   *  from the page's vertices (`readSkin`; 0 area: no gas, no hold): what its held pressure is
+   *  reckoned from at any fixed step (`skinHolds`). */
   float pressure = 0, volume = 0, push = 0;
   float vertexMass = 0, area = 0, stretch = 0;
   /** Counts its placements: a support judged at an older one is out of date. */
@@ -136,10 +137,35 @@ float pressurePush(const SoftBodySharedSettings &shared) {
   return push;
 }
 
+/// Reads off `shared` what the skin of `soft`, a gas, holds it by at any fixed step (`skinHolds`),
+/// as the page reckons it for a volume it makes (soft.ts `heldPressure`): its faces' area, m², a
+/// free vertex's mean mass, kg (a pin weighs nothing to the solver), and its edges' mean
+/// compliance, m/N — none, `FLT_MAX`, for a skin of no edge, which holds no gas. A cooked body's
+/// settings hold its own, read alike.
+void readSkin(Soft &soft, const SoftBodySharedSettings &shared) {
+  double area = 0, mass = 0, stretch = 0;
+  uint32_t count = 0;
+  for (const SoftBodySharedSettings::Face &f : shared.mFaces) {
+    const Vec3 a(shared.mVertices[f.mVertex[0]].mPosition), b(shared.mVertices[f.mVertex[1]].mPosition),
+        c(shared.mVertices[f.mVertex[2]].mPosition);
+    area += (b - a).Cross(c - a).Length() / 2;
+  }
+  for (const SoftBodySharedSettings::Vertex &v : shared.mVertices) {
+    if (v.mInvMass <= 0) continue;
+    mass += 1.0 / v.mInvMass;
+    ++count;
+  }
+  for (const SoftBodySharedSettings::Edge &e : shared.mEdgeConstraints) stretch += e.mCompliance;
+  const size_t edges = shared.mEdgeConstraints.size();
+  soft.area = float(area);
+  soft.vertexMass = count > 0 ? float(mass / count) : 0;
+  soft.stretch = edges > 0 ? float(stretch / double(edges)) : FLT_MAX;
+}
+
 /// The most gauge pressure, Pa, `soft`'s skin holds within `SOFT_MAX_SWELL` of its rest volume in
-/// fixed steps of `step` s: the page's `heldPressure` (soft.ts), reckoned here from what its
-/// command gave, so that a step written live reckons it again as a fresh make at that step would.
-/// Without an area (a cooked body), no hold: its pressure as given.
+/// fixed steps of `step` s: the page's `heldPressure` (soft.ts), reckoned here from its settings
+/// (`readSkin`), so that a step written live reckons it again as a fresh make at that step would.
+/// Without an area or a free vertex — no gas —, no hold: its pressure as given.
 float skinHolds(const Soft &soft, float step) {
   if (soft.area <= 0 || soft.vertexMass <= 0) return soft.pressure;
   const float dt = step / float(SOFT_SUBSTEPS), radius = std::sqrt(soft.area / (4 * JPH_PI));
@@ -293,11 +319,9 @@ bool addSoft(const uint32_t *w) {
   // Its size, pull and damping bound its speed, and its speed its gas (`hold`).
   soft.rest = rest;
   soft.pressure = f32(w + 18);
-  soft.vertexMass = f32(w + 24);
-  soft.area = f32(w + 25);
-  soft.stretch = f32(w + 16);
   soft.volume = volume;
   soft.push = soft.pressure > 0 && volume > 0 ? pressurePush(*shared) : 0;
+  if (soft.push > 0) readSkin(soft, *shared);
   soft.shared = shared;
   soft.bends = std::move(bends);
   // A page's soft body made again at another scale goes on from the one it replaces, still in its

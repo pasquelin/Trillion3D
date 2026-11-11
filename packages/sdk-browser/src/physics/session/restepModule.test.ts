@@ -52,3 +52,9 @@ test('a volume set to a coarser step is held to what its skin holds there, as on
   const made = await driven(1 / 30)
   assert.deepEqual(await driven(1 / 60, 1 / 30), made)
 })
+
+test('a volume set to a finer step holds the pressure it asks again, as one made at it', async () => {
+  // Made at 1/30 its skin held it near 9 Pa; at 1/60 it holds the 31 asked.
+  const made = await driven(1 / 60)
+  assert.deepEqual(await driven(1 / 30, 1 / 60), made)
+})
