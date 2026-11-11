@@ -74,10 +74,28 @@ fn an_actor_of_a_sky_material_wears_the_sky_flag_and_equivalent_materials_keep_t
     // Two materials of one definition share a class unless one is a sky material.
     let scene = json!({"materials": [{"name": "a"}, {"name": "b"}]});
     let both = [Some(0), Some(1)].into_iter().collect();
-    let same = crate::hlod::flatten::merge::classes(&scene, &both, &[false, false]);
+    let same = crate::hlod::flatten::merge::classes(&scene, &both, (&[false, false], &[]));
     assert_eq!(same[&Some(1)], Some(0));
-    let split = crate::hlod::flatten::merge::classes(&scene, &both, &[false, true]);
+    let split = crate::hlod::flatten::merge::classes(&scene, &both, (&[false, true], &[]));
     assert_eq!(split[&Some(1)], Some(1));
+}
+
+/// Two materials of one definition share a class unless the job names a graph for one of them:
+/// the merged mesh keeps the graph's section apart, which its bake reads.
+#[test]
+fn a_material_a_graph_draws_is_never_equivalent_to_a_plain_one() {
+    let scene = json!({"materials": [{"name": "a"}, {"name": "b"}]});
+    let both = [Some(0), Some(1)].into_iter().collect();
+    let graph = crate::tests::graphs::wire("clock");
+    let named = json!({"b": {"graph": graph}});
+    let options = crate::compiler::args::MaterialOptions::parse(None, None, Some(&named))
+        .expect("the job's materials read");
+    let graphs = options.graph_marks(&scene);
+    assert!(graphs[0].is_null() && graphs[1] == named["b"]["graph"]);
+    let split = crate::hlod::flatten::merge::classes(&scene, &both, (&[], &graphs));
+    assert_eq!(split[&Some(1)], Some(1), "b keeps its own class");
+    let same = crate::hlod::flatten::merge::classes(&scene, &both, (&[], &[]));
+    assert_eq!(same[&Some(1)], Some(0));
 }
 
 #[test]

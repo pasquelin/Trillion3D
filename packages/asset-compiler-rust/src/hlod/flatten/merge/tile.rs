@@ -35,6 +35,10 @@ use trillion3d_math::vector::vecn::{add, scale, sub};
 use trillion3d_page_codec::proxy::bvh::Node;
 mod behind;
 mod frame;
+#[cfg(test)]
+mod graphs;
+#[cfg(test)]
+mod sets;
 mod targets;
 #[cfg(test)]
 mod tests;

@@ -30,10 +30,12 @@ const TILE_SLACK: f32 = 1e-4;
 
 /// Whether `part`'s look in its material needs its own mesh to bake: a texture set of it leaving
 /// the unit square — its texture repeats across the mesh, which one tile cannot hold —, a vertex
-/// colour tinting it, or a texture of a map the atlas bakes (`maps`: the base colour always, the
+/// colour tinting it, a texture of a map the atlas bakes (`maps`: the base colour always, the
 /// normal map, the metal-roughness map, the specular, the emission, the occlusion and the
 /// anisotropy maps) reading a second texture set, which a quad does not carry apart from the
-/// first.
+/// first, or a graph drawing it that reads its place, a normal, a vertex colour or a texture set
+/// past the first (`GraphSurface::mesh`), as Unreal bakes on its mesh a material reading vertex
+/// data (`MeshMergeUtilities.cpp`, `bUseVertexDataForBakingMaterial`).
 pub(super) fn reads_mesh(part: &Part, library: &Library, maps: Maps) -> bool {
     let outside = ([FLAG_UV, FLAG_UV1].into_iter())
         .filter_map(|flag| part.carried(flag))
@@ -67,7 +69,8 @@ pub(super) fn reads_mesh(part: &Part, library: &Library, maps: Maps) -> bool {
     let second_set = read
         .iter()
         .any(|&(read, slot)| read && surface.sets[slot] >= 1);
-    outside || part.carried(FLAG_COLOR).is_some() || second_set
+    let graph = library.graph(part.material).is_some_and(|graph| graph.mesh);
+    outside || part.carried(FLAG_COLOR).is_some() || second_set || graph
 }
 
 /// Whether the look of a part wearing `material` is what lies behind it seen through it: the

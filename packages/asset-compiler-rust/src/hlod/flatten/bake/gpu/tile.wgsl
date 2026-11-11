@@ -3,10 +3,11 @@
 // images bake it, by the one program a capture reads its sources with (`shade`): each texture
 // filtered over the footprint one texel carries onto the triangle (`Laid`). It writes the texel's
 // words (`tiles.rs`'s `Tile`): the base colour with its alpha, the normal in the frame the engine
-// rebuilds from the entry's texture coordinates, the metal-roughness bytes, the occlusion, the
-// anisotropy and the emission. A translucent texel of an entry seen through is its own layer laid
-// over what the ray from it inward along its normal meets among the sources, front to back until
-// an opaque surface (`seen_behind`, `../seen.rs`), its alpha then one.
+// rebuilds from the entry's texture coordinates, the metal-roughness bytes, the occlusion — a
+// graph's own output where a graph draws the surface —, the anisotropy and the emission. A
+// translucent texel of an entry seen through is its own layer laid over what the ray from it
+// inward along its normal meets among the sources, front to back until an opaque surface
+// (`seen_behind`, `../seen.rs`), its alpha then one.
 
 // What a tile bakes beside what every texel reads, one of the `MAP_` bits of the head's last word.
 fn bakes(map: u32) -> bool {
@@ -187,8 +188,11 @@ fn tile(@builtin(global_invocation_id) id: vec3u) {
         unit_byte(rough_metal.y), 255u));
     var occlusion_word = 0u;
     if bakes(MAP_OCCLUSION) {
-        let occlusion = unit_byte(occlusion_of(t, at, s, laid.steps));
-        occlusion_word = pack4xU8(vec4u(occlusion, 0u, 0u, 255u));
+        var occlusion = own.occlusion;
+        if !is_graph(s) {
+            occlusion = occlusion_of(t, at, s, laid.steps);
+        }
+        occlusion_word = pack4xU8(vec4u(unit_byte(occlusion), 0u, 0u, 255u));
     }
     var anisotropy_word = 0u;
     if bakes(MAP_ANISOTROPY) {

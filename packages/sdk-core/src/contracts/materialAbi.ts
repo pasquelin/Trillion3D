@@ -4,6 +4,8 @@
  * a glTF carries them under, printed into the compiler's Rust like the rest of `compilerAbi.ts`.
  */
 
+import type { GraphBakeWire } from './graphBakeAbi.ts'
+
 /** The job field turning the temporal anti-aliasing to a quality level for the whole scene
  *  (`resolveTemporalAntialiasing`): one of `TEMPORAL_AA_LEVELS`, `true` the default level and
  *  `false` off. The compiler writes the level at the top of the manifest only when the job names
@@ -70,11 +72,19 @@ export const RESPONSIVE_EXTRA = 'responsive'
  *  it as its colour alone (no light reaches it), draws it as the sky after the opaque surfaces, and
  *  captures it in place of the atmosphere in the sky light's real-time capture. */
 export const SKY_EXTRA = 'sky'
-/** The settings a material may name in `materials`: `responsive`, `sky`. */
-export const MATERIAL_SETTINGS = ['responsive', SKY_EXTRA] as const
+/** The setting of `materials` naming the graph a material is drawn by (`GraphMaterial`), which the
+ *  host translates for the compiler (`GraphBakeWire`): its HLOD bakes the graph, its own objects
+ *  keep drawing it live. */
+export const GRAPH_SETTING = 'graph'
+/** The settings a material may name in `materials`: `responsive`, `sky`, `graph`. */
+export const MATERIAL_SETTINGS = ['responsive', SKY_EXTRA, GRAPH_SETTING] as const
 /** One material's settings as the compiler reads them: the responsive level as its name, the sky
- *  property as a boolean. */
-export type MaterialSettingsWire = { responsive?: ResponsiveLevel; sky?: boolean }
+ *  property as a boolean, the graph as its translation. */
+export type MaterialSettingsWire = {
+  responsive?: ResponsiveLevel
+  sky?: boolean
+  graph?: GraphBakeWire
+}
 
 /** The key of a glTF material's `extras` naming its displacement — `"extras": { "displacement":
  *  { "texture": { "index": 3 }, "tessellation": true } }` —, the only source of it: glTF has no

@@ -181,7 +181,14 @@ pub(super) fn read_images(
         crate::texture::collect::drop_blank_occlusion(o, g, (bin, image_root), &used_materials)?;
         crate::texture::cutouts::cut_blended_cutouts(o, g, (bin, image_root), &used_materials)
     })?;
-    let shas = pool.install(|| ImageShas::of(g, bin, image_root, &used_materials));
+    let graphs = o
+        .materials
+        .as_ref()
+        .map(|m| m.graph_images())
+        .unwrap_or_default();
+    let shas = pool.install(|| {
+        ImageShas::of(g, bin, image_root, &used_materials).with_graph_images(&graphs, image_root)
+    });
     Ok(Images {
         used_materials,
         shas,

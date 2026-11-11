@@ -2,9 +2,10 @@
 //! bakes the materials of the objects it stands for:
 //!
 //! - a material whose look the mesh decides — a texture in a map the layer bakes (the base colour
-//!   always, the normal, metal-roughness, specular and emission maps as its maps say), a vertex
-//!   colour on a source wearing it, or a translucent material the layer sees through
-//!   (`translucency`) — is baked once per object (a node, all its primitives) wearing it, on that
+//!   always, the normal, metal-roughness, specular and emission maps as its maps say), a graph
+//!   drawing it (its look may change across the mesh, as a texture's does), a vertex colour on a
+//!   source wearing it, or a translucent material the layer sees through (`translucency`) — is
+//!   baked once per object (a node, all its primitives) wearing it, on that
 //!   object's triangles laid at the texture set the object's meshes have at their lightmap index
 //!   where the layer reuses it and every primitive has one (`reuseLightmapUVs`,
 //!   `merge::lightmapped`), else at texture coordinates generated once for the whole object
@@ -55,7 +56,8 @@ fn on_mesh(worn: &[&Part], library: &Library, maps: Maps) -> bool {
         || (maps.specular && surface.specular_map.is_some())
         || (maps.emissive && surface.emission_map.is_some());
     let tinted = worn.iter().any(|p| p.carried(FLAG_COLOR).is_some());
-    textured || tinted || seen_through(worn[0].material, library, maps)
+    let graph = library.graph(worn[0].material).is_some();
+    textured || graph || tinted || seen_through(worn[0].material, library, maps)
 }
 
 /// The texture coordinates the object made of the primitives `parts` is baked at: the texture set
@@ -223,3 +225,6 @@ pub(super) fn flattened(
         laid,
     })
 }
+
+#[cfg(test)]
+mod tests;

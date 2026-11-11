@@ -66,6 +66,10 @@ pub(crate) struct Cooked {
     pub report: Value,
     /// The world's trees for ray tracing (`traced.rs`), none when no actor holds a triangle.
     pub ray_tracing: Option<crate::ray_tracing::WorldTrees>,
+    /// The materials, by glTF rank, whose graph does not compile on the device, left out of the
+    /// bakes the cook ran, each with the device's reason (`Library::graphs_told`): none where no
+    /// cell was built.
+    pub graphs_left_out: BTreeMap<u64, String>,
 }
 
 /// The world's HLOD layers of `instances` over the chain of HLOD cells `tree`, built by `builder`,
@@ -129,5 +133,11 @@ pub(crate) fn cook(
         )
         .collect::<Vec<_>>());
     cooked.report["metrics"] = measures.metrics(builder.library.lays.counts());
+    // The graphs the cook read, and those of them it compiled on the device, refused or not — one
+    // known from an earlier compile costing none —: none where no cell is built nor a layer bakes.
+    let (left_out, [read, checked]) = builder.library.graphs_told();
+    cooked.report["metrics"]["hlodGraphsRead"] = json!(read);
+    cooked.report["metrics"]["hlodGraphsChecked"] = json!(checked);
+    cooked.graphs_left_out = left_out;
     Ok((cooked, actors))
 }

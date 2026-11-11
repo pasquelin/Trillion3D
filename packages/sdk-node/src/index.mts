@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runCompiler } from './compiler/process.mts'
+import { runCompilerWithFile } from './compiler/process.mts'
 export { CANCEL_GRACE_MS } from '../../sdk-core/src/runtime/compilerRun.ts'
 import {
   compilationResult,
@@ -49,11 +49,13 @@ export type {
 } from '../../sdk-core/src/contracts/compilerJob.ts'
 export type * from '../../sdk-core/src/contracts/prepareTypes.ts'
 import {
+  ARGUMENTS_FILE_OPTION,
   DEFAULT_RAM_BUDGET_MB,
   DEFAULT_TRIANGLE_BUDGET,
 } from '../../sdk-core/src/contracts/compilerAbi.ts'
 import { resolveHlod } from '../../sdk-core/src/contracts/hlodOptions.ts'
 import { jobOptionFields } from '../../sdk-core/src/contracts/jobOptions.ts'
+import { withBakedGraphs } from '../../sdk-browser/src/materials/graph/bake/bakedMaterials.ts'
 export { resolveVoxelize } from '../../sdk-core/src/contracts/voxelizeOptions.ts'
 export {
   resolvePartitionGrid,
@@ -99,11 +101,11 @@ export async function prepare(
 ): Promise<CompilationResult> {
   const args = prepareArguments(
     { source: input, cache: output, scope, budget, ramBudgetMb: DEFAULT_RAM_BUDGET_MB },
-    options,
+    withBakedGraphs(options),
     catalogueError,
   )
-  const answer = await runCompiler<CompilationPointer | CompilerRefusal>(
-    args,
+  const answer = await runCompilerWithFile<CompilationPointer | CompilerRefusal>(
+    [ARGUMENTS_FILE_OPTION, args],
     options ?? {},
     options?.onProgress,
   )
@@ -144,8 +146,8 @@ export async function listNodes(
       budget: DEFAULT_TRIANGLE_BUDGET,
       ramBudgetMb: DEFAULT_RAM_BUDGET_MB,
     }
-    const answer = await runCompiler<CompiledNodeList | CompilerRefusal>(
-      listArguments(job, options, catalogueError),
+    const answer = await runCompilerWithFile<CompiledNodeList | CompilerRefusal>(
+      [ARGUMENTS_FILE_OPTION, listArguments(job, options, catalogueError)],
       options,
       options.onProgress,
     )
@@ -183,7 +185,7 @@ export async function prepareMany(
           ...job,
           id,
           ...(job.hlod == null ? {} : { hlod: resolveHlod(job.hlod) }),
-          ...jobOptionFields(job),
+          ...jobOptionFields(withBakedGraphs(job)),
         },
       ]
     } catch (error) {
@@ -209,29 +211,20 @@ export async function prepareMany(
 
 /** Runs the batch of `jobs`, each in the compiler's form, in one compiler process. */
 async function runBatch(jobs: object[], options: BatchOptions): Promise<BatchSummary> {
-  const directory = await mkdtemp(join(tmpdir(), 'trillion3d-batch-'))
-  try {
-    const file = join(directory, 'jobs.json')
-    await writeFile(
-      file,
-      JSON.stringify({
-        workers: options.workers ?? 1,
-        ramBudgetMb: options.ramBudgetMb,
-        threads: options.threads,
-        jobs,
-      }),
-    )
-    const summary = await runCompiler<BatchSummary | CompilerRefusal>(
-      ['--jobs', file],
-      options,
-      options.onEvent,
-    )
-    if (summary.status === 'error')
-      throw compilerError(summary.code ?? 'INVALID_BATCH', summary.message)
-    return summary
-  } finally {
-    await rm(directory, { recursive: true, force: true })
+  const batch = {
+    workers: options.workers ?? 1,
+    ramBudgetMb: options.ramBudgetMb,
+    threads: options.threads,
+    jobs,
   }
+  const summary = await runCompilerWithFile<BatchSummary | CompilerRefusal>(
+    ['--jobs', batch],
+    options,
+    options.onEvent,
+  )
+  if (summary.status === 'error')
+    throw compilerError(summary.code ?? 'INVALID_BATCH', summary.message)
+  return summary
 }
 /** Host-visible job lifecycle; abort forwards to the native subprocess. */
 export async function createCompilationJob(

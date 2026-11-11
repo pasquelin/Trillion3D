@@ -5,14 +5,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { listNodes, prepare, prepareMany, createCompilationJob } from './index.mts'
 import { COMPILER_LINE_LIMIT } from '../../sdk-core/src/runtime/compilerLines.ts'
+import { ARGUMENTS_FILE_OPTION } from '../../sdk-core/src/contracts/compilerAbi.ts'
 import type { BatchSummary, CompiledNodeList } from '../../sdk-core/src/contracts/compilerJob.ts'
 import { manifest } from '../../../tests/fixtures/manifest/manifestBinary.ts'
 import { writePagedManifest } from '../../../tests/fixtures/manifest/pagedManifest.ts'
 
-/** A stand-in compiler that speaks the event protocol: events on stderr, a pointer on stdout, manifest on disk. */
+/** A stand-in compiler that speaks the event protocol: events on stderr, a pointer on stdout,
+ *  manifest on disk; its command line read as the compiler reads it, from the file the arguments
+ *  file option names where it is handed one (`runCompilerWithFile`). */
 async function fakeCompiler(root: string, body: string): Promise<string> {
   const executable = join(root, 'compiler')
-  await writeFile(executable, `#!/usr/bin/env node\n${body}`)
+  const expand = `if (process.argv[2] === ${JSON.stringify(ARGUMENTS_FILE_OPTION)}) process.argv = [...process.argv.slice(0, 2), ...JSON.parse(require('node:fs').readFileSync(process.argv[3], 'utf8'))];`
+  await writeFile(executable, `#!/usr/bin/env node\n${expand}\n${body}`)
   await chmod(executable, 0o755)
   return executable
 }

@@ -22,6 +22,9 @@
  * sky light's real-time capture — is a boolean resolved the same way, the first source naming it
  * winning: `materials[name].sky`, then the material's own `extras.sky` (`SKY_EXTRA`), then `false`.
  *
+ * `materials[name].graph` names the graph a material is drawn by (`GraphMaterial`): the HLOD bakes
+ * it where it bakes the material, the host translating it first (`graphBakeAbi.ts`).
+ *
  * A job naming none of them compiles as before. A value left out or `null` names nothing, as the
  * compiler reads it.
  */
@@ -42,6 +45,7 @@ import {
   type ResponsiveLevel,
   type TemporalAntialiasingLevel,
 } from './materialAbi.ts'
+import type { GraphBakeWire, GraphMaterial } from './graphBakeAbi.ts'
 import {
   fieldsOf,
   isRecord,
@@ -62,10 +66,12 @@ export type ResponsiveOption = NamePattern | NameMatch
 export type ResponsiveSetting = ResponsiveLevel | boolean
 
 /** One material's settings: `responsive`, its temporal responsiveness; `sky`, whether it is a sky
- *  material (a boolean, `false` by default). */
+ *  material (a boolean, `false` by default); `graph`, the graph it is drawn by, which its HLOD
+ *  bakes. */
 export type MaterialSettings = {
   responsive?: ResponsiveSetting
   sky?: boolean
+  graph?: GraphMaterial
 }
 
 /** The settings of materials, by their exact names in the glTF. */
@@ -139,7 +145,9 @@ export const resolveResponsive = matchResolver<ResponsiveOption>('responsive')
 
 /**
  * The material settings the compiler reads for `option`: none when left out; each entry holding
- * only `MATERIAL_SETTINGS`, `responsive` as the name of its level and `sky` as a boolean.
+ * only `MATERIAL_SETTINGS`, `responsive` as the name of its level, `sky` as a boolean and `graph`
+ * as its host's translation (`GraphBakeWire`), which the compiler checks (`compiler/args/graphs.rs`,
+ * refusing a graph its host did not translate).
  * @param option - The settings by material name, or none.
  * @returns The compiler's form, `undefined` for none.
  * @throws TypeError naming what the host wrote wrong.
@@ -161,6 +169,7 @@ export function resolveMaterials(
         if (typeof fields.sky !== 'boolean') refuse(`${what}.${SKY_EXTRA} must be true or false`)
         wire.sky = fields.sky
       }
+      if (fields.graph != null) wire.graph = fields.graph as GraphBakeWire
       return [name, wire]
     }),
   )

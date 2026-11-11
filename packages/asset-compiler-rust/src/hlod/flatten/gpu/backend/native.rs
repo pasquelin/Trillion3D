@@ -106,10 +106,12 @@ impl Gpu {
         })
     }
 
-    /// `source` compiled within a validation scope, or why it did not compile.
+    /// `source` compiled within the out-of-memory, internal and validation scopes (`scopes`), or
+    /// why it did not compile: a pipeline the backend fails to make is an internal error, caught
+    /// here, never the device's uncaptured error, which would end the process.
     pub(crate) fn compile(&self, source: Source) -> Result<Passes, String> {
         let device = &self.device;
-        let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let scopes = self.scopes();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(source.label),
             source: wgpu::ShaderSource::Wgsl(source.wgsl.into()),
@@ -143,7 +145,7 @@ impl Gpu {
                 })
             })
             .collect();
-        if let Some(error) = pollster::block_on(scope.pop()) {
+        if let Some(error) = scopes.pop() {
             let label = source.label;
             return Err(format!("the {label} shader did not compile ({error})"));
         }

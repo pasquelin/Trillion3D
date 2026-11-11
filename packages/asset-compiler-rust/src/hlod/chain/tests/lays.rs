@@ -44,7 +44,7 @@ fn laid(shared: bool) -> (Vec<Vec<u8>>, (usize, usize)) {
         if !shared {
             library.lays = Lays::new(0);
         }
-        let classes = crate::hlod::flatten::merge::classes(source.0, &materials, &[]);
+        let classes = crate::hlod::flatten::merge::classes(source.0, &materials, (&[], &[]));
         let building = builder((&library, &classes), (&o, &hlod), None);
         let (cooked, actors) = cooked_by(&instances, &chain, &building)?;
         let mut bytes = vec![cooked.payload, cooked.table, cooked.dag];

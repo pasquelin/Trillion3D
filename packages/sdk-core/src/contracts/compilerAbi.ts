@@ -6,7 +6,8 @@
  * is in the modules this one re-exports, so that one path names every part of the ABI:
  * - `hlodAbi.ts`, `hlodApproximationAbi.ts` and `hlodLayerAbi.ts`: the HLOD;
  * - `materialAbi.ts`: the temporal anti-aliasing, the responsive and voxelized objects, the
- *   materials by name;
+ *   materials by name; `graphBakeAbi.ts`: a material's graph as the job names it and as its host
+ *   translates it;
  * - `partitionAbi.ts`: the partition's main grid;
  * - `meshBuildAbi.ts`: how each mesh is built;
  * - `objectAbi.ts`: each object's settings.
@@ -16,6 +17,7 @@ export * from './hlodAbi.ts'
 export * from './hlodApproximationAbi.ts'
 export * from './hlodLayerAbi.ts'
 export * from './materialAbi.ts'
+export * from './graphBakeAbi.ts'
 export * from './distanceFieldAbi.ts'
 export * from './meshBuildAbi.ts'
 export * from './meshCardsAbi.ts'
@@ -23,6 +25,12 @@ export * from './objectAbi.ts'
 export * from './partitionAbi.ts'
 export * from './rayTracingAbi.ts'
 
+/** The flag naming the file that holds a job's command line, a JSON array of its arguments, in
+ *  place of the command line itself: a job's options grow with what they name — a material graph's
+ *  translation carries its WGSL — past what a system lets a command line hold (32,767 characters
+ *  on Windows, 128 KiB an argument on Linux), so a host hands them over in a file, as a batch's
+ *  jobs are (`--jobs`). */
+export const ARGUMENTS_FILE_OPTION = '--args'
 /** The flag before a job's command line that lists its source's nodes rather than compiling it:
  *  the scene the compile would publish, each node's rank, name, parent, whether it draws a mesh,
  *  its mesh's and materials' names, its `extras` and the settings the job gives it (`listNodes`,

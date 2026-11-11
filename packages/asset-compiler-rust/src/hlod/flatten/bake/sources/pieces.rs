@@ -1,10 +1,11 @@
 //! The bakes' sources as pieces of the cell's original objects in world space (`Piece`), traced
 //! in their materials (`traceable`), and what a bake reads of them beside that: how each surface's
 //! samplers wrap its maps and whether it draws both faces (`Sources`).
-use super::Library;
+use super::{GraphSurface, Library};
 use crate::trace::surface::mesh::{Channel, Corners};
 use crate::trace::surface::Traceable;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use trillion3d_page_codec::encode::Attribute;
 use trillion3d_page_codec::{FLAG_COLOR, FLAG_NORMAL, FLAG_UV, FLAG_UV1};
 
@@ -34,9 +35,10 @@ pub(crate) fn traceable(pieces: &[Piece], library: &Library) -> Traceable {
             surfaces.push(library.surface(piece.material));
             (surfaces.len() - 1) as u32
         });
-        // Each attribute the bake reads, found once per piece.
+        // Each attribute the bake reads, found once per piece; the second texture set the first
+        // where the piece carries one alone, as the engine reads a set its mesh lacks.
         let find = |flag: u32| piece.carried.iter().find(|a| a.flag == flag);
-        let uvs = [FLAG_UV, FLAG_UV1].map(find);
+        let uvs = [find(FLAG_UV), find(FLAG_UV1).or_else(|| find(FLAG_UV))];
         let (normals, colours) = (find(FLAG_NORMAL), find(FLAG_COLOR));
         for triangle in piece.indices.as_chunks::<3>().0 {
             for &v in triangle {
@@ -59,12 +61,13 @@ pub(crate) fn traceable(pieces: &[Piece], library: &Library) -> Traceable {
 }
 
 /// What a bake reads: its sources traced in world space (`traceable`), and per surface, in its
-/// rank, how the samplers of the maps it reads wrap them (`wraps_word`) and whether it draws both
-/// faces.
+/// rank, how the samplers of the maps it reads wrap them (`wraps_word`), whether it draws both
+/// faces and the graph it is drawn by (`Library::graph`).
 pub(crate) struct Sources {
     pub mesh: Traceable,
     pub wraps: Vec<u32>,
     pub double_sided: Vec<bool>,
+    pub graphs: Vec<Option<Arc<GraphSurface>>>,
 }
 
 impl Sources {
@@ -74,18 +77,19 @@ impl Sources {
         // Each material once, in the order the pieces first name it: the surfaces' ranks
         // (`traceable`).
         let mut named = BTreeSet::new();
-        let (wraps, double_sided) = (pieces.iter())
-            .map(|piece| piece.material)
-            .filter(|&material| named.insert(material))
-            .map(|material| {
-                let drawn = library.drawn(material);
-                (drawn.wraps, drawn.double_sided)
-            })
-            .unzip();
+        let (mut wraps, mut double_sided, mut graphs) = (Vec::new(), Vec::new(), Vec::new());
+        let materials = pieces.iter().map(|piece| piece.material);
+        for material in materials.filter(|&material| named.insert(material)) {
+            let drawn = library.drawn(material);
+            wraps.push(drawn.wraps);
+            double_sided.push(drawn.double_sided);
+            graphs.push(library.graph(material));
+        }
         Self {
             mesh: traceable(pieces, library),
             wraps,
             double_sided,
+            graphs,
         }
     }
 }
