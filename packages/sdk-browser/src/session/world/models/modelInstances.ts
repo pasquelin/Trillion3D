@@ -25,7 +25,7 @@ function distance(name: string, value: number) {
  *  is no whole number, or when its partition streams it by cells (`copiesRefused`), before anything
  *  is made. A model whose one cell is still to read, or did not read before, is copied: its cell is
  *  read, and its rows join once it has (`readCell`, `retryCell`). */
-function sourceRecord(source: LoadedModel, capacity: number): ModelRecord {
+export function sourceRecord(source: LoadedModel, capacity: number): ModelRecord {
   if (!Number.isInteger(capacity) || capacity < 0)
     throw invalidInstances(OWNER, 'capacity is a whole number of copies', { capacity })
   const { record } = source
