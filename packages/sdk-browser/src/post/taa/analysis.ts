@@ -368,6 +368,10 @@ export async function createTaaAnalysis(
     groups.clear()
     measures.clear()
   })
+  // What was started ahead (`startFused`, `startReduced`): a frame entry that asks again reads a set, and
+  // allocates nothing.
+  const startedFused = new Set<BlurVariant>()
+  let startedReduced = 0
   return joined({
     get bytes() {
       return targets.bytes
@@ -397,13 +401,18 @@ export async function createTaaAnalysis(
      *  `variant`, where the device binds what it writes: no frame waits for it, the blur flattening
      *  its own motion meanwhile (`fusedDispatch`). */
     startFused(variant: BlurVariant) {
+      if (startedFused.has(variant)) return
+      startedFused.add(variant)
       if (fusedVelocityFits(device.limits, variant)) programs.fused(variant).start()
     },
     /** Starts the compile of the steps that read translucency drawn smaller than the image
      *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`: what the
      *  first image of a scene whose layers are drawn apart binds, compiled ahead of it. */
     startReduced(run: TaaExecution, resurrects: boolean) {
-      const variant = variantOf(run)
+      const variant = variantOf(run),
+        asked = 1 << (2 * variant + Number(resurrects))
+      if (startedReduced & asked) return
+      startedReduced |= asked
       programs.reduced('relaxation', false, variant).start()
       programs.reduced('reject', false, variant).start()
       if (resurrects) programs.reduced('reject', true, variant).start()
