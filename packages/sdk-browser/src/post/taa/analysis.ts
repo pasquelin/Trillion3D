@@ -362,17 +362,17 @@ function createFusedAsk(device: GPUDevice, programs: Pipelines) {
 }
 
 /** The analysis's `startReduced`, which keeps what was started ahead, one bit an execution, whether
- *  the thin geometry detection runs and whether its history resurrects, as `createFusedAsk` does. */
+ *  its history resurrects and the grid's step, as `createFusedAsk` does. */
 function createReducedStart(programs: Pipelines) {
   let startedReduced = 0
-  return (run: TaaExecution, resurrects: boolean, thin: boolean) => {
+  return (run: TaaExecution, resurrects: boolean, step: AnalysisStep) => {
     const variant = variantOf(run),
-      asked = 1 << (4 * variant + 2 * Number(thin) + Number(resurrects))
+      asked = 1 << (4 * variant + 2 * Number(resurrects) + step - 1)
     if (startedReduced & asked) return
     startedReduced |= asked
-    if (thin) programs.reduced('relaxation', false, variant).start()
-    programs.reduced('reject', false, variant).start()
-    if (resurrects) programs.reduced('reject', true, variant).start()
+    if (step === 1) programs.reduced('relaxation', false, variant, step).start()
+    programs.reduced('reject', false, variant, step).start()
+    if (resurrects) programs.reduced('reject', true, variant, step).start()
   }
 }
 
@@ -471,9 +471,11 @@ export async function createTaaAnalysis(
      *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
     askFused: createFusedAsk(device, programs),
     /** Starts the compile of the steps that read translucency drawn smaller than the image
-     *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`, the thin
-     *  geometry's relaxation where its detection runs (`thin`, `stagesOf`): what the first image of a
-     *  scene whose layers are drawn apart binds, compiled ahead of it, and nothing it does not. */
+     *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`, on the
+     *  grid of `step`: what the first image of a scene whose layers are drawn apart binds, compiled
+     *  ahead of it under the very key that image asks (`stagesOf`), and nothing it does not — the
+     *  relaxation where the thin geometry detection runs, on the render texels alone
+     *  (`analysisStepOf`). */
     startReduced: createReducedStart(programs),
     /** The programs an analysis of `shape` runs beyond the pass's own, asked where its targets are
      *  made (`allocate`). */
