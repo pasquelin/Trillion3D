@@ -40,11 +40,27 @@ const yawed = (k: number, a: number, x: number, y: number, z: number) => [
   ...[x, y, z, 1],
 ]
 
-/** Placement `id` of a world, at `(x, y, z)` scaled by `k`, every seventh turned by `id` radians: boxes and plates,
- *  a lamp now and then, glass now and then, some that may copy one another. */
+/** The matrix of a placement scaled by `k` at `(x, y, z)` metres, its x axis leaning half its length toward y: sheared,
+ *  no frame its cards can follow (`cardScene.ts`). */
+const sheared = (k: number, x: number, y: number, z: number) => [
+  ...[k, k / 2, 0, 0],
+  ...[0, k, 0, 0],
+  ...[0, 0, k, 0],
+  ...[x, y, z, 1],
+]
+
+/** The matrix of placement `id` scaled by `k` at `(x, y, z)` metres: every nineteenth sheared, every seventh turned by
+ *  `id` radians. */
+function matrixOf(id: number, k: number, x: number, y: number, z: number) {
+  if (id % 19 === 0) return sheared(k, x, y, z)
+  return id % 7 === 0 ? yawed(k, id, x, y, z) : matrix(k, x, y, z)
+}
+
+/** Placement `id` of a world, at `(x, y, z)` scaled by `k` (`matrixOf`): boxes and plates, a lamp now and then, glass
+ *  now and then, some that may copy one another, some whose cards are refused. */
 function place(cache: SurfaceCache, id: number, k: number, x: number, y: number, z: number) {
   setPlacement(cache, id, {
-    world: id % 7 === 0 ? yawed(k, id, x, y, z) : matrix(k, x, y, z),
+    world: matrixOf(id, k, x, y, z),
     cards: id % 5 === 0 ? PLATE : BOX,
     emissive: id % 17 === 0,
     opaqueOrMasked: id % 23 !== 0,
