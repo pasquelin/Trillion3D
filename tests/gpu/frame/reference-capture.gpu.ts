@@ -116,9 +116,11 @@ test('an edge is drawn at its coverage: within 1/N parallel to a side, within 1/
 })
 
 test('the mode off draws and holds what a world never given it does; a capture leaves nothing behind', async () => {
-  const { never, off, after } = await point('off')
+  const { never, off, after, neverLeft, offLeft, afterLeft } = await point('off')
   assert.deepEqual(off, never)
   assert.deepEqual(after, never)
+  // Within each world, its ledger after the capture is the one before: the readback rings too.
+  assert.deepEqual([neverLeft, offLeft, afterLeft], [{}, {}, {}])
 })
 
 test('a capture with a planar mirror in view is refused by name, the view held before it', async () => {
