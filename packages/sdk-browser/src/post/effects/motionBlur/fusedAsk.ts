@@ -21,9 +21,10 @@ export function askFusedVelocity(rt: WebgpuPagesRuntime) {
   const { temporal, kindSettings } = rt.gpu
   if (!temporal || !motionWanted(rt)) return
   const directions = kindSettings.peek('motionBlur', rt.context).motionBlurDirections
+  // The frame's own reading of the projection (`describeImage`), which keys the variant it binds.
   const perspective =
     rt.run.lastCamera !== undefined
-      ? rt.run.gate.cam.perspective !== 0
+      ? rt.run.gate.cam.perspective > 0.5
       : !rt.context.orthographicView
   temporal.askFused(VARIANTS[directions > 1 ? 1 : 0][perspective ? 0 : 1])
 }
