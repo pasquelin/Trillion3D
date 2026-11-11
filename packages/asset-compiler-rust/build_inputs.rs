@@ -152,9 +152,16 @@ pub fn production_sources(crate_dir: &Path, into: &mut Vec<PathBuf>) -> io::Resu
         if named.kind == Kind::Module || named.unbuilt || unbuilt[*by] {
             continue;
         }
+        let (source, line) = (files[*by].display(), named.line);
         if named.kind == Kind::Unread {
-            let file = files[*by].display();
-            let message = format!("{file} embeds a file by a path that is no literal");
+            let message = format!("{source}:{line} embeds a file by a path that is no literal");
+            return Err(io::Error::other(message));
+        }
+        // A literal that names no file, as an `include_…!` of another crate whose argument is no
+        // path may hold: the build stops at the macro that wrote it.
+        if !named.module.is_file() {
+            let embedded = named.module.display();
+            let message = format!("{source}:{line} embeds {embedded}, which is no file");
             return Err(io::Error::other(message));
         }
         into.push(named.module.clone());

@@ -2,7 +2,9 @@ use super::declarations::{declarations, Kind};
 use super::manifest::dependency_paths;
 use super::{listed, normal, path_dependencies, production_sources, rust_files};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 // Behaviour: a path enters the hash and the list with `/` between its parts on every host: one
 // spelled with `\`, as Windows joins them, is the same path spelled with `/`.
@@ -18,23 +20,67 @@ fn a_path_is_hashed_with_slashes_on_every_host() {
     assert_eq!(listed(&joined.join("wasm.rs")), slashed);
 }
 
-// Behaviour: every text file the build hashed is checked out with LF line ends on this host, as
-// `.gitattributes` pins them: a CR LF checkout (Windows' `core.autocrlf`) would hash other bytes
-// for the same tree. A file that is no UTF-8 text, an embedded binary, is hashed as it is.
+// Behaviour: every text file the build hashed is pinned to LF line ends by `.gitattributes`, as git
+// reads it (`git check-attr eol`), and holds none but LF on this host: a CR LF checkout (Windows'
+// `core.autocrlf`) would hash other bytes for the same tree. A file that is no UTF-8 text, an
+// embedded binary, is hashed as it is.
 #[test]
-fn no_hashed_text_input_holds_a_crlf() {
+fn every_hashed_text_input_is_pinned_to_lf() {
     let inputs: Vec<&str> = include_str!(concat!(env!("OUT_DIR"), "/implementation_inputs.txt"))
         .lines()
         .collect();
     for input in ["src/lib.rs", "../sdk-node/src/messages/messages.json"] {
         assert!(inputs.contains(&input), "{input} is not hashed");
     }
+    let mut text = Vec::new();
     for input in inputs {
         let bytes = fs::read(input).unwrap();
-        if let Ok(text) = std::str::from_utf8(&bytes) {
-            assert!(!text.contains("\r\n"), "{input} holds a CR LF");
+        if let Ok(content) = std::str::from_utf8(&bytes) {
+            assert!(!content.contains("\r\n"), "{input} holds a CR LF");
+            text.push(input);
         }
     }
+    // One call for every path, read from its input, fed beside its answer so that neither fills.
+    let mut git = Command::new("git")
+        .args(["check-attr", "--stdin", "eol"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut asked = git.stdin.take().unwrap();
+    let list = text.join("\n") + "\n";
+    let feed = std::thread::spawn(move || asked.write_all(list.as_bytes()));
+    let answer = git.wait_with_output().unwrap();
+    feed.join().unwrap().unwrap();
+    assert!(answer.status.success());
+    let answer = String::from_utf8(answer.stdout).unwrap();
+    assert_eq!(answer.lines().count(), text.len());
+    for (input, said) in text.iter().zip(answer.lines()) {
+        assert_eq!(
+            said,
+            format!("{input}: eol: lf"),
+            "{input} is not pinned to LF"
+        );
+    }
+}
+
+// Behaviour: an embed whose literal names no file, as another crate's `include_…!` whose argument
+// is no path may write, stops the build with the source and the line of the macro, and the path.
+#[test]
+fn an_embed_of_no_file_names_its_source_line() {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("build_inputs_embed_of_no_file");
+    fs::create_dir_all(root.join("src")).unwrap();
+    let lib = "// The schema.\nconst A: &str = include_proto!(\"pkg\");\n";
+    fs::write(root.join("src/lib.rs"), lib).unwrap();
+    let error = production_sources(&root, &mut Vec::new()).unwrap_err();
+    fs::remove_dir_all(&root).unwrap();
+    let message = error.to_string();
+    let source = listed(&root.join("src/lib.rs"));
+    assert!(
+        listed(Path::new(&message)).contains(&format!("{source}:2 ")),
+        "{message}"
+    );
+    assert!(message.contains("pkg, which is no file"), "{message}");
 }
 
 // Behaviour: a path dependency is found however the manifest writes it — inline at any spacing,
@@ -104,7 +150,8 @@ fn read(file: &str, text: &str) -> Vec<(PathBuf, bool, bool)> {
 }
 
 // Behaviour: an `include!`, `include_str!` or `include_bytes!`, or another crate's `include_…!`
-// that wraps them (`wgpu::include_wgsl!`), names the file it embeds from the folder of its source, whatever its spacing, path, delimiter or literal, plain or raw; inside an
+// that wraps them (`wgpu::include_wgsl!`), names the file it embeds from the folder of its source,
+// whatever its spacing, path, delimiter (`(`, `[`, `{`) or literal, plain or raw; inside an
 // unbuilt module it is unbuilt; the build's own output (`OUT_DIR`) is none; a path that is no
 // literal is read as such; a comment, a string or a function of the same name embeds nothing.
 #[test]
@@ -115,6 +162,7 @@ const B: &[u8] = include_bytes! ( r#"../b.bin"# );
 const C: &str = std::include_str!["c.json",];
 include!("d.rs");
 const H: ShaderModuleDescriptor = wgpu::include_wgsl!("h.wgsl");
+const I: &str = include_str!{ "i.txt" };
 // include_str!("comment.txt")
 const D: &str = "include_str!(\"string.txt\")";
 const E: &str = include_str!(concat!(env!("OUT_DIR"), "/built.txt"));
@@ -137,6 +185,7 @@ mod tests { const G: &str = include_str!("g.txt"); }
             embed("src/x/c.json", false),
             embed("src/x/d.rs", false),
             embed("src/x/h.wgsl", false),
+            embed("src/x/i.txt", false),
             (PathBuf::new(), false, Kind::Unread),
             embed("src/x/g.txt", true),
         ]
