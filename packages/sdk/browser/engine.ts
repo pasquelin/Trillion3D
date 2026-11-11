@@ -49,6 +49,7 @@ export { controls } from '../../sdk-browser/src/guides/transform/index.ts'
 export {
   DEFAULT_PHYSICS_BUDGET,
   GRAVITY_PRESETS,
+  PHYSICS_BUDGET_RULES,
   PHYSICS_MATERIALS,
 } from '../../sdk-core/src/physics/options.ts'
 export type {
