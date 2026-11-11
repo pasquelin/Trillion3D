@@ -24,6 +24,10 @@ export function createScaleFollow(
     forgetHistory(w)
   }
   return {
+    /** The scale the page asked last (`set`), none for the default. */
+    get asked() {
+      return asked
+    },
     /** Another scale asked: the bounds it gives. */
     set(next: RenderScale | undefined) {
       asked = next

@@ -68,6 +68,7 @@ function session(
           offset = next
           offsets.push(next)
         },
+        sampleDrawn() {},
         release: () => void ((sampling = false), (offset = null), log.push('release')),
       }
     ),
@@ -251,4 +252,20 @@ test('samples that run past their bound refuse the capture by name before the ne
   })
   assert.ok(!slow.log.includes('read'), 'no image read')
   assert.equal(slow.log.at(-1), 'release')
+})
+
+test('a planar mirror in the last sample’s own image refuses the capture, no image read', async () => {
+  const { inputs, log } = session()
+  const stand = inputs.stand
+  let drawn = 0
+  inputs.stand = () => {
+    const stood = stand()
+    stood.sampleDrawn = () => {
+      if (++drawn === 4) throw new Error('REFERENCE_PLANAR_MIRROR')
+    }
+    return stood
+  }
+  await assert.rejects(referenceCapture(modeOf(), inputs)(), /REFERENCE_PLANAR_MIRROR/)
+  assert.equal(drawn, 4, 'each sample’s frame checked, the last one’s too')
+  assert.ok(!log.includes('read'), 'no image read')
 })

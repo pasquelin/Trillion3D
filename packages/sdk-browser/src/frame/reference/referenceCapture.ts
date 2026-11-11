@@ -164,6 +164,7 @@ async function drawSamples(
     if (seconds >= mode.samplesSeconds) throw samplesSlow(sample, seconds, mode.samplesSeconds)
     stand.sample(offset)
     const metrics = await drawSample(mode, inputs, sample)
+    stand.sampleDrawn()
     if (metrics.shadowResolutionBias) throw shadowsReduced(metrics.shadowResolutionBias)
     const [sampleWidth, sampleHeight] = sizeOf(metrics)
     if (sampleWidth !== width || sampleHeight !== height)
