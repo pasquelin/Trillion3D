@@ -8,17 +8,18 @@ import type { TileRequest } from './requests.ts'
 
 /** A pump over `count` requests that every serve lands, or, under `serving`, serves as it says: the
  *  tiles it landed, by their order, how many times it said a colour tile landed and the atlas's
- *  evictions. */
+ *  evictions. The requests are of the colour atlas, or with `kind` of the data atlas. */
 export function pumpOf(
   count: number,
   serving?: (tx: number, atlas: { evictions: number }, landed: Set<number>) => string,
   level = 2,
+  kind: 'color' | 'data' = 'color',
 ) {
   const landed = new Set<number>(),
     failed: string[] = [],
     said = { colour: 0 }
   const atlas = {
-    kind: 'color' as const,
+    kind,
     // Texture 1 has three tile levels below its tail: level 2 is its coarsest.
     textures: { 1: { layout: { tail: 3 } } },
     evictions: 0,
@@ -71,7 +72,7 @@ export function pumpOf(
     clock: createFrameBudget(Infinity, { now: () => 0 }),
     budgetMs: 1e6,
     budgetBytes: Number.MAX_SAFE_INTEGER,
-    color: atlas,
+    color: kind === 'color' ? atlas : {},
     sources,
     requests,
     counters,

@@ -30,7 +30,8 @@ export type TileTexture = {
   tap: number
   source: TileSource
   texture?: Texture
-  /** The tiles of its colour that landed in the pool: what a view that draws it alone follows (`skyTilesLanded`). */
+  /** Its tiles that landed in the pool, or whose place was given up: what a view that draws it alone follows (`skyTilesLanded`), and the
+   *  cards that wear it (`texturesLanded`). */
   landed?: number
   /** The slots of its siblings (`page/pageTable.ts`): the maps of a material read at its coordinates and of its size, in the colour
    *  atlas by slot or in the data atlas by slot plus `SIBLING_DATA`. */
