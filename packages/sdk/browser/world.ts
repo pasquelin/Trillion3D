@@ -212,6 +212,8 @@ export { Texture } from '../../sdk-core/src/world/texture/texture.ts'
 export { TransformNode } from '../../sdk-core/src/world/object/transformNode.ts'
 export { Vector3 } from '../../sdk-core/src/world/math/vector3.ts'
 export type { ViewSet } from '../../sdk-core/src/world/camera/viewSet.ts'
-export { WaterExclusionVolume } from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
-export type { WaterExclusionMode } from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
+export type {
+  WaterExclusionMode,
+  WaterExclusionVolume,
+} from '../../sdk-core/src/world/object/waterExclusionVolume.ts'
 export type { WindOptions } from '../../sdk-core/src/world/animation/wind.ts'

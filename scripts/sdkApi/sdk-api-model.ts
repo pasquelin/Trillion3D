@@ -31,8 +31,21 @@ export interface ExportRow {
   consumers?: string[]
 }
 
+/** Whether `symbol` reaches its entry through a type-only export (`export type { … }`) somewhere
+ *  along its chain of re-exports: a class there is a type alone, its value never exported. */
+function typeOnly(symbol: ts.Symbol, checker: ts.TypeChecker) {
+  for (let at: ts.Symbol | undefined = symbol; at && at.flags & ts.SymbolFlags.Alias;) {
+    if (at.declarations?.some((declaration) => ts.isTypeOnlyExportDeclaration(declaration)))
+      return true
+    const next = checker.getImmediateAliasedSymbol(at)
+    at = next === at ? undefined : next
+  }
+  return false
+}
+
 function exportKind(symbol: ts.Symbol, checker: ts.TypeChecker): ExportKind {
   const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+  if (typeOnly(symbol, checker)) return 'type'
   const value = Boolean(target.flags & ts.SymbolFlags.Value)
   const type = Boolean(target.flags & ts.SymbolFlags.Type)
   return value && type ? 'both' : value ? 'value' : 'type'
