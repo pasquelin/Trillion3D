@@ -92,11 +92,13 @@ function radixSorted(run: Uint32Array, n: number) {
 }
 
 /** The buffer that holds the first `n` ranks of `run` in increasing order in its first `n` words:
- *  `run` sorted in place by the native sort, or the radix sort's result. */
+ *  `run` itself under two ranks; `run` sorted in place by the native sort when it holds `n` ranks
+ *  exactly and the native sort is the faster; else the radix sort's result — the native sort of a
+ *  part of `run` would need a view of it, a new object. */
 function sortedRun(run: Uint32Array, n: number) {
-  if (n >= RADIX_FROM) return radixSorted(run, n)
-  if (n > 1) (n === run.length ? run : run.subarray(0, n)).sort()
-  return run
+  if (n < 2) return run
+  if (n < RADIX_FROM && n === run.length) return run.sort()
+  return radixSorted(run, n)
 }
 
 /** `run` sorted as integers, copied into `into`, cut to its length. */
