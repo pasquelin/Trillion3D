@@ -1,7 +1,12 @@
 import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
-import { seatMaxDrawDistance, writePlacementRow } from '../../../placement/rows/rows.ts'
+import {
+  clearInstanceData,
+  seatInstanceData,
+  seatMaxDrawDistance,
+  writePlacementRow,
+} from '../../../placement/rows/rows.ts'
 import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import { SHADOWLESS_ROOT } from '../../../visibility/shader/castingMark.ts'
 import { placementIndex, placementRows } from './loadedModel.ts'
@@ -22,8 +27,10 @@ import { families } from '../../host/families.ts'
  * among the `count` drawn, each row drawing the object the instances draw of the mesh
  * (`placedRowOf`: its switches the object's where the mesh leaves one at its default); casting as
  * that object says, none while the object's `castShadow` is `false`; drawn within the object's
- * `maxDrawDistance`, else the mesh's own, tested per copy. The world DAG's pose row of the copy is
- * the object's world times the copy's matrix.
+ * `maxDrawDistance`, else the mesh's own, tested per copy; carrying the copy's random number and
+ * its fade, from the object's `instanceStartCullDistance` to that distance
+ * (`PlacementRows.instanceData`). The world DAG's pose row of the copy is the object's world times
+ * the copy's matrix.
  *
  * A model its compile partitioned whole into one cell draws that cell at every copy, each node of
  * it a row of its mesh the copy took, written with the copy's own by the copies' family, fetched
@@ -61,6 +68,7 @@ function sourceRows(
 ) {
   const { object, local, shown: meshShown, casting, distance } = source.copied(model, hides)
   const own = model.maxDrawDistance
+  const max = own > 0 ? own : distance
   return {
     source,
     object,
@@ -68,7 +76,8 @@ function sourceRows(
     local,
     live: shown && live && meshShown,
     casting: model.castShadow ? casting : casting | SHADOWLESS_ROOT,
-    max: own > 0 ? own : distance,
+    max,
+    start: model.instanceStartCullDistance,
   }
 }
 
@@ -102,7 +111,8 @@ export function instanceRowsWriter(
     sourceRows(source, model, hides, shown, shows(source)),
   )
   const cell = families.modelCopies.get()?.cellRowsWriter(model, hides, shown, links)
-  const pose = draws.world
+  const pose = draws.world,
+    randoms = model.instanceRandoms
   return (asked: number, to: number) => {
     const end = drawnEnds.get(model) ?? 0,
       from = Math.max(0, asked),
@@ -124,8 +134,9 @@ export function instanceRowsWriter(
         source.source.draw(row, source.object)
         writePlacementRow(source.rows, row, matrix, source.live && drawn, source.casting)
         seatMaxDrawDistance(source.rows, row, source.max, true)
+        seatInstanceData(source.rows, row, randoms[at], source.start, source.max)
       }
-      if (cell) held = cell.write(at, copy, world, drawn, block, held)
+      if (cell) held = cell.write(at, copy, world, drawn, block, held, randoms[at])
       if (!pose) continue
       const own = matrices.subarray(at * MATRIX_VALUES, (at + 1) * MATRIX_VALUES)
       if (links) links.push({ rows: pose.rows, index: row, local: own })
@@ -141,8 +152,16 @@ export function instanceRowsWriter(
 export function parkInstanceRows(draws: InstanceDraws, model: ModelInstances) {
   const first = placementIndex(model),
     end = first + placementRows(model)
-  for (const source of draws.rowed) source.forget(first, end)
+  for (const source of draws.rowed) {
+    source.forget(first, end)
+    clearInstanceData(source.rows, first, end)
+  }
   draws.world?.rows.live.fill(0, first, end)
-  families.modelCopies.get()?.giveCellRows(model)
+  const copies = families.modelCopies.get()
+  // The rows it took of its model's one cell carry no copy's data for their next owner.
+  copies?.eachCellRow(model, 0, end - first - 1, ({ rows }, at) =>
+    clearInstanceData(rows, at, at + 1),
+  )
+  copies?.giveCellRows(model)
   drawnEnds.delete(model)
 }

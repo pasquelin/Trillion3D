@@ -7,11 +7,27 @@ import {
   type InstancePlacements,
 } from '../../../../../sdk-core/src/world/object/instancePlacements.ts'
 import { modelInstancing } from '../../../../../sdk-core/src/world/object/instances.ts'
-import { LoadedModel, placeRun, type ModelRecord } from './loadedModel.ts'
+import { lcgFractions } from '../../../../../math/src/sequence/random.ts'
+import { fnv1a } from '../../../../../math/src/scalar/textHash.ts'
+import { GOLDEN_U32 } from '../../../../../math/src/constants.ts'
+import { LoadedModel, placementIndex, placeRun, type ModelRecord } from './loadedModel.ts'
 import { copiesRefused, readCell, retryCell } from './modelCellRead.ts'
 
 /** Who a refusal names (`invalidInstances`). */
 const OWNER = "A model's instances'"
+
+/** The seed a model's instances draw their copies' random numbers from when the page gives none:
+ *  its model's address and its rank among its record's placements mixed, the same in every world
+ *  built alike, never 0 — the reference seeds a component from its path, 42 for a hash of 0. */
+const seedOf = (record: ModelRecord, rank: number) =>
+  (fnv1a(record.manifestUrl) ^ Math.imul(rank, GOLDEN_U32)) | 0 || 42
+
+/** `value`, refused by name unless it is a distance in metres, 0 or more. */
+function distance(name: string, value: number) {
+  if (!(value >= 0) || !Number.isFinite(value))
+    throw invalidInstances(OWNER, `${name} is a distance in metres, 0 or more`, { [name]: value })
+  return value
+}
 
 /** `source`'s record, for instances of `capacity` copies of it: refused by name when the capacity
  *  is no whole number, or when its partition streams it by cells (`copiesRefused`), before anything
@@ -40,9 +56,12 @@ function sourceRecord(source: LoadedModel, capacity: number): ModelRecord {
  *
  * Every copy is culled and its detail chosen on its own; `maxDrawDistance` (0, none) is tested per
  * copy, at its centre, as the reference's `InstanceEndCullDistance`, and stands in for the
- * distance each mesh of the file names; `visible`, `castShadow` (true, the file's meshes casting as
- * they say) and a material set in a slot (`setMaterial`) are one for all. The copies are
- * decoration: `collision` is `false`.
+ * distance each mesh of the file names; `instanceStartCullDistance` (0) is where its fade begins,
+ * which a graph reads (`perInstanceFadeAmount`); `visible`, `castShadow` (true, the file's meshes
+ * casting as they say) and a material set in a slot (`setMaterial`) are one for all. Each copy
+ * draws a random number of its own, the `index`-th of the sequence `instancingRandomSeed` starts
+ * (the reference's `FRandomStream` of `InstancingRandomSeed`), which a graph reads
+ * (`perInstanceRandom`). The copies are decoration: `collision` is `false`.
  *
  * Costs, `S` the meshes of the model, its one cell's nodes among them: per frame, none on the CPU
  * while nothing is written — the rows are read in place, each copy `S` roots of the cut —; per
@@ -62,11 +81,15 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
   /** @internal Its copies, held as an instanced mesh holds its placements, each run written told
    *  to its world (`SceneLink.instances`). */
   private readonly _placements: InstanceMatrices
+  #seed: number
+  #randoms: Float32Array | undefined
+  #startCull = 0
   constructor(source: LoadedModel, capacity: number) {
     super(sourceRecord(source, capacity))
     placeRun(source, this, capacity)
     const told = (from: number, to: number) => this._link?.instances?.(this, from, to)
     this._placements = new InstanceMatrices(capacity, OWNER, told)
+    this.#seed = seedOf(this.record, placementIndex(this))
     this.castShadow = true
     // The first copies of a model that is one cell read it; once read, its world places its rows.
     void readCell(this.record)?.then(() => this._link?.content(this))
@@ -82,6 +105,54 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
   /** Sets the matrices of copies `start` onward from `matrices`, sixteen numbers each, column
    *  after column: a run written at once. */
   declare setMatrices: (matrices: ArrayLike<number>, start?: number) => void
+  /** The seed of the copies' random numbers, a whole number other than 0 (the reference's
+   *  `InstancingRandomSeed`): copy `i` draws the `i`-th number in `[0, 1)` of the sequence it starts,
+   *  read by a graph's `perInstanceRandom`. By default its model's address and its rank among the
+   *  model's placements mixed, the same in every world built alike. */
+  get instancingRandomSeed() {
+    return this.#seed
+  }
+  set instancingRandomSeed(seed: number) {
+    if (!Number.isInteger(seed) || seed === 0 || seed !== (seed | 0))
+      throw invalidInstances(OWNER, 'seed is a whole 32-bit number other than 0', { seed })
+    if (seed === this.#seed) return
+    this.#seed = seed
+    this.#randoms = undefined
+    this.#rewrite()
+  }
+  /** @internal The random number of each copy, made once a seed (`instancingRandomSeed`): copy
+   *  `i`'s at `i`. */
+  get instanceRandoms(): Float32Array {
+    if (this.#randoms) return this.#randoms
+    const next = lcgFractions(this.#seed),
+      randoms = new Float32Array(this.instanceMatrix.count)
+    for (let i = 0; i < randoms.length; i++) randoms[i] = next()
+    return (this.#randoms = randoms)
+  }
+  /** Metres from the eye at which each copy's fade begins (the reference's
+   *  `InstanceStartCullDistance`), down to nothing left at `maxDrawDistance`: what a graph's
+   *  `perInstanceFadeAmount` reads, both at the view's distance scale; 0, the default, none. */
+  get instanceStartCullDistance() {
+    return this.#startCull
+  }
+  set instanceStartCullDistance(metres: number) {
+    distance('instanceStartCullDistance', metres)
+    if (metres === this.#startCull) return
+    this.#startCull = metres
+    this.#rewrite()
+  }
+  /** The distances a copy fades from and is culled at, as the reference's `SetCullDistances`:
+   *  `instanceStartCullDistance` and `maxDrawDistance`, each in metres, 0 for none. */
+  setCullDistances(start: number, end: number) {
+    distance('start', start)
+    distance('end', end)
+    this.instanceStartCullDistance = start
+    this.maxDrawDistance = end
+  }
+  /** Every copy that may be drawn is written again before the next frame. */
+  #rewrite() {
+    if (this.count > 0) this._link?.instances?.(this, 0, this.count - 1)
+  }
   /** Always `false`: the copies are decoration, no ground nor body of the model's cook is made for
    *  them. A `true` is refused by name (`INVALID_INSTANCES`). */
   override get collision() {

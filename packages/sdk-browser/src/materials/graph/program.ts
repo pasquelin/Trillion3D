@@ -31,7 +31,7 @@ import { constantOf, forceCast, wgslType } from './value.ts'
 export const GRAPH_CONTEXT = wgslStruct(
   'MgContext',
   [],
-  'struct MgContext{uvs:array<vec2f,8>,world:vec3f,eye:vec3f,origin:vec3f,vertexNormal:vec3f,pixelNormal:vec3f,vertexColor:vec4f,viewForward:vec3f,time:f32,realTime:f32,}',
+  'struct MgContext{uvs:array<vec2f,8>,world:vec3f,eye:vec3f,origin:vec3f,vertexNormal:vec3f,pixelNormal:vec3f,vertexColor:vec4f,viewForward:vec3f,time:f32,realTime:f32,instanceRandom:f32,instanceFadeOut:f32,}',
 )
 
 /**
@@ -52,6 +52,28 @@ export const VIEW_FORWARD_WGSL = wgslFn(
  return axis*(select(-1.0,1.0,dot(axis,world-eye)>=0.0)*inverseSqrt(length2));
 }`,
 )
+
+/**
+ * The share of a copy of a model's instances its fade takes away at `eye`
+ * (`MgContext.instanceFadeOut`, one less the reference's `PerInstanceFadeAmount`), from the drawn
+ * cluster's record (`PageInfo.fade`), measured to the copy's origin `at`:
+ * `saturate((d − start) · scale)`, the fade's start and scale the two half floats of `fade`, both
+ * zero for none, which takes nothing away. The copy's random number is the record's `random`.
+ */
+export const INSTANCE_FADE_WGSL = wgslFn(
+  'mgInstanceFadeOut',
+  [],
+  `fn mgInstanceFadeOut(fade:u32,at:vec3f,eye:vec3f)->f32{
+ let f=unpack2x16float(fade);
+ return saturate((length(at-eye)-f.x)*f.y);
+}`,
+)
+
+/** The statements that give the context `ctx` of a graph that reads a copy's (`Uses.instance`) its
+ *  random number and fade from the record `page`, the copy at `at` and the eye at `eye`. */
+export const instanceContext = (ctx: string, page: string, at: string, eye: string) =>
+  ` ${ctx}.instanceRandom=${page}.random;${ctx}.instanceFadeOut=mgInstanceFadeOut(${page}.fade,${at},${eye});
+`
 
 /** The contexts a footprint's neighbours are read in (`NEIGHBOURS`): the point a pixel to the right
  *  and the point a pixel below, which the host fills before it calls an output. */

@@ -172,6 +172,8 @@ const DECODE_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn decod
  page.wpoCentre=select(vec3f(0.0),p.wpoCentre,moves);
  page.wpoDisableSq=select(0.0,p.wpoDisableSq,moves);
  page.wpoMost=select(0.0,max(p.wpoMost,c.wpoMost),moves);
+ page.random=p.random;
+ page.fade=pack2x16float(vec2f(p.fadeStart,p.fadeScale));
  pages[v]=page;
  if(page.deformOutput!=0u&&page.deformCount!=0u&&page.indexCount!=0u){
   let k=atomicAdd(&work[DEFORM_COUNT],1u);
@@ -191,7 +193,8 @@ const DECODE_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn decod
  * geometry, its surface — what no placement decides), its placement's world, which the GPU holds in
  * doubles and the record takes in single precision (`toF32`), and its placement's record
  * (`PlacementInfo`: its deformation, the switches of its object's offset, the HLOD level it draws
- * as, the deformed results of its pages). The offset's words are the surface's with the object's, as
+ * as, the deformed results of its pages, a copy's random number and fade, the fade's two floats
+ * packed as half floats). The offset's words are the surface's with the object's, as
  * the object says: zero when the object does not evaluate the surface's offset, unless the surface
  * always does. A blended cluster has no record here, the blend pass draws it from its own: its slot is left empty (`leaveEmpty`). A cluster
  * whose vertices a deformation moves is listed for the deformation, which runs between the decode

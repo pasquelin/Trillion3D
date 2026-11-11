@@ -38,6 +38,9 @@ export interface Uses {
   textures: boolean
   /** Whether a sparse volume texture is read, which the host binds the volumes of. */
   sparseVolumes: boolean
+  /** Whether what the placement gives a copy of a model's instances is read (`perInstanceRandom`,
+   *  `perInstanceFadeAmount`): a pass that knows the drawn cluster's record has it. */
+  instance: boolean
   sets: number
 }
 
@@ -70,6 +73,7 @@ export const noUses = (): Uses => ({
   vectorNoise: false,
   textures: false,
   sparseVolumes: false,
+  instance: false,
   sets: 0,
 })
 
@@ -84,6 +88,7 @@ export function mergeUses(into: Uses, from: Uses) {
   into.vectorNoise ||= from.vectorNoise
   into.textures ||= from.textures
   into.sparseVolumes ||= from.sparseVolumes
+  into.instance ||= from.instance
   into.sets |= from.sets
 }
 

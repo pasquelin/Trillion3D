@@ -70,7 +70,7 @@ export interface RasterProgram {
 
 /** What a kind of raster output accepts: the passes whose programs it evaluates, how its
  *  declarations are named, and what it refuses, in this order — a reader that sees no world position,
- *  camera, normal or vertex colour (`blind` names it and its verb: `the rasters, which have`), what
+ *  camera, normal, vertex colour or instance (`blind` names it and its verb: `the rasters, which have`), what
  *  `accept` throws on (naming why), an output that names more than one texture set, and one that
  *  names another set than the outputs `sameSetAs` lists, which a row carries one set for
  *  (`message` says it). The texture set it reads is the result. */
@@ -93,9 +93,9 @@ function acceptedSet(
   uses: Uses,
   textures: boolean,
 ) {
-  if (rules.blind && (uses.position || uses.normal || uses.colour))
+  if (rules.blind && (uses.position || uses.normal || uses.colour || uses.instance))
     throw graphError(
-      `the ${output} output is read by ${rules.blind} no world position, camera, normal or vertex colour`,
+      `the ${output} output is read by ${rules.blind} no world position, camera, normal, vertex colour or instance`,
     )
   rules.accept?.(program, uses, textures)
   const set = singleSetOf(uses.sets, `${output} output`)

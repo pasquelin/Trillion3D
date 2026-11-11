@@ -94,10 +94,19 @@ export type PlacementRows = {
    *  the radius 0 for none: a column of its own, absent until a cell places an instance; kept by a
    *  growth, cleared where a row is parked. */
   rootParent?: Float32Array
+  /** Per row, what a copy of a model's instances carries to its surfaces' graphs
+   *  (`INSTANCE_DATA_STRIDE`): its random number in `[0, 1)` (`perInstanceRandom`), and the
+   *  distances its fade starts and ends at (`perInstanceFadeAmount`), unscaled, 0 for none — all
+   *  0 for a row of any other placement: a column of its own, absent until a copy is written;
+   *  kept by a growth, cleared where a copy is parked. */
+  instanceData?: Float32Array
 }
 
 /** The values a row of the `rootParent` column takes: the error and the ball of a group. */
 const ROOT_PARENT_STRIDE = 5
+/** The values a row of the `instanceData` column takes: the copy's random number, and the start
+ *  and the end of its fade. */
+export const INSTANCE_DATA_STRIDE = 3
 
 /** The optional columns of `PlacementRows`, one definition each: the values a row takes, `stride`,
  *  and how a column of `length` values — `stride` for each row — is made, every row unset: -1 for a
@@ -112,6 +121,10 @@ const ROW_COLUMN_KINDS = {
   },
   farField: { stride: 1, make: (length: number) => new Uint8Array(length) },
   rootParent: { stride: ROOT_PARENT_STRIDE, make: (length: number) => new Float32Array(length) },
+  instanceData: {
+    stride: INSTANCE_DATA_STRIDE,
+    make: (length: number) => new Float32Array(length),
+  },
 } as const
 const ROW_COLUMNS = Object.keys(ROW_COLUMN_KINDS) as (keyof typeof ROW_COLUMN_KINDS)[]
 type RowColumnName = keyof typeof ROW_COLUMN_KINDS
@@ -273,3 +286,26 @@ export function seatFarField(rows: PlacementRows, row: number, farField: boolean
 /** Whether `placement`'s row is a far-field row. */
 export const rowFarField = (placement: PlacementOf | undefined) =>
   !!placement && placement.rows.farField?.[placement.index] === 1
+
+/** Row `row` of `rows` is a copy whose random number is `random` and whose fade runs from `start`
+ *  to `end` metres from now on (`PlacementRows.instanceData`); the column is made by the first row
+ *  that names any, the rows of every other placement reading 0. */
+export function seatInstanceData(
+  rows: PlacementRows,
+  row: number,
+  random: number,
+  start: number,
+  end: number,
+) {
+  const column = random || start || end ? rowColumn(rows, 'instanceData') : rows.instanceData
+  if (!column) return
+  const at = INSTANCE_DATA_STRIDE * row
+  column[at] = random
+  column[at + 1] = start
+  column[at + 2] = end
+}
+
+/** Rows `from` up to `to`, excluded, carry no copy's data. */
+export function clearInstanceData(rows: PlacementRows, from: number, to: number) {
+  rows.instanceData?.fill(0, INSTANCE_DATA_STRIDE * from, INSTANCE_DATA_STRIDE * to)
+}

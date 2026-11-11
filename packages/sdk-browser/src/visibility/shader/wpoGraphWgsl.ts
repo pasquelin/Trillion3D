@@ -18,6 +18,7 @@ import { tileDeclarations } from '../../materials/virtual/wgsl.ts'
 import { GRAPH_HEADER } from '../../materials/table/materialLayout.ts'
 import { FLAG_HAS_COLOR, WPO_ROW_ALWAYS } from '../types.ts'
 import { graphFrameWgsl } from './graphFrameWgsl.ts'
+import { INSTANCE_FADE_WGSL, instanceContext } from '../../materials/graph/program.ts'
 import { PAGE_GEOMETRY_WGSL, PAGE_NORMAL_WGSL, QUANTIZED } from './pageGeometryWgsl.ts'
 import { PAGE_UV_OR_FIRST_WGSL } from './pageUvSetWgsl.ts'
 import { normalAtlasWgsl } from './pageWgsl.ts'
@@ -66,7 +67,7 @@ ${header} let mtx=invTranspose3Prep(worldMatrix3(world));
  ctx.world=(world*vec4f(local,1.0)).xyz;ctx.eye=eye;ctx.origin=world[3].xyz;
  ctx.vertexNormal=${normal};ctx.pixelNormal=ctx.vertexNormal;ctx.vertexColor=${colour};
  ctx.time=time;ctx.realTime=realTime;
-${neighbours} var offset=mgWorldPositionOffset${suffix}(ctx,mgLoad${suffix}(first));
+${uses.instance ? instanceContext('ctx', 'page', 'ctx.origin', 'eye') : ''}${neighbours} var offset=mgWorldPositionOffset${suffix}(ctx,mgLoad${suffix}(first));
  if(page.wpoMost>0.0){offset=clamp(offset,vec3f(-page.wpoMost),vec3f(page.wpoMost));}
  return select(vec3f(0.0),mtx.scale*(offset*mtx.adj),mtx.regular);
 }`
@@ -151,6 +152,7 @@ export function wpoGraphWgsl(wpo: WpoSet): WgslDecl {
       ...(textured && wpo.atlas ? [wpoAtlasWgsl(wpo.atlas)] : []),
       WPO_ALLOWED_WGSL,
       WPO_PREVIOUS_WORLD_WGSL,
+      ...(wpo.programs.some((program) => program.uses.instance) ? [INSTANCE_FADE_WGSL] : []),
       invTranspose3Prep,
       invTranspose3Apply,
       worldMatrix3,

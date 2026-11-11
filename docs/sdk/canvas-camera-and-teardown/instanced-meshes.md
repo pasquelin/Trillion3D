@@ -50,6 +50,23 @@ says) and a material set in a slot (`setMaterial`) are one for all. A ray that m
 the object and the copy's rank as `instanceId`; an outline or a ray filter naming the object names
 every copy.
 
+What each copy carries to its surfaces' graphs, as the reference's instanced static mesh:
+
+- `instancingRandomSeed` (a whole 32-bit number but 0; `InstancingRandomSeed`): copy `i` draws the
+  `i`-th number in `[0, 1)` of the sequence it starts (`FRandomStream.GetFraction`), which a graph
+  reads as `perInstanceRandom()`. By default the model's address and the object's rank among its
+  placements mixed: the same in every world built alike. Written, every copy is written again.
+- `instanceStartCullDistance` (0, none) and `setCullDistances(start, end)` (`SetCullDistances`, `end`
+  written to `maxDrawDistance`): a graph reads `perInstanceFadeAmount()`, 1 nearer than the start, 0
+  at the end, both at the view distance's scale — an offset shrinking a copy by it, or its colour,
+  fades it out before it is culled. Any other value than a distance of 0 m or more is refused
+  (`INVALID_INSTANCES`).
+
+Cost: each copy's number and fade, three floats a row (`PlacementRows.instanceData`) and three words
+of its placement's record, made again with its rows' writes; a world with no copies makes no column.
+The drawn cluster's record holds them in words it already padded. A pixel reads them only where its
+graph does.
+
 | What                                 | Cost, `S` the meshes of the model, its one cell's nodes among them                |
 | ------------------------------------ | --------------------------------------------------------------------------------- |
 | a frame where nothing is written     | none on the CPU: the rows are read in place, each copy `S` roots of the cut       |
@@ -82,4 +99,7 @@ ferns.setMatrices(placed) // sixteen numbers per copy, in the object's frame
 ferns.count = placed.length / 16
 ferns.maxDrawDistance = 120 // each copy past 120 m is not drawn
 world.scene.add(ferns)
+ferns.setCullDistances(90, 120) // its graph's perInstanceFadeAmount falls from 1 at 90 m to 0 at 120
+const g = material.graph('surface')
+g.output('baseColor', g.lerp(green, yellow, g.perInstanceRandom())) // each copy its own tint
 ```

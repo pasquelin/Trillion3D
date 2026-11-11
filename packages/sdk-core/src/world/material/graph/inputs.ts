@@ -139,6 +139,17 @@ export class InputGraph extends MathGraph {
   objectPosition(cameraRelative = false) {
     return this.addNode('objectPosition', { cameraRelative })
   }
+  /** The random number in `[0, 1)` of the copy of a model's instances drawn, each copy its own and
+   *  the same at every image (the reference's `PerInstanceRandom`); 0 on any other object. */
+  perInstanceRandom() {
+    return this.addNode('perInstanceRandom')
+  }
+  /** How much of the copy of a model's instances drawn is left by its fade: 1 nearer than its
+   *  start cull distance, falling to 0 at its end (the reference's `PerInstanceFadeAmount`); 1 on
+   *  any other object. */
+  perInstanceFadeAmount() {
+    return this.addNode('perInstanceFadeAmount')
+  }
   /** The normal of the vertex, in the world. */
   vertexNormal() {
     return this.addNode('vertexNormal')

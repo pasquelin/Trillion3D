@@ -5,6 +5,7 @@ import { rowWrittenAs } from '../prepare/worldRoot.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
+import { viewDistanceFactor } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 
 /**
  * What the placements' records are made from (`../../geometry/clusters/placementInfo.ts`), read
@@ -25,6 +26,8 @@ export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
     pageBase: (rank) => layout.placement.baseOfRoot[rank] ?? 0,
     outputs: (rank) => layout.selectionRoots[rank]?.deformationOutputs,
     pageCount: (rank) => layout.selectionRoots[rank]?.pages.length ?? 0,
+    row: (rank) => layout.selectionRoots[rank]?.placement,
+    instanceDistanceScale: () => viewDistanceFactor(rt),
   }
 }
 
@@ -65,12 +68,16 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
     whole = true
   }
   const gpu = vis.placementGpu!
-  // A cut made again names its pages by other indices: every record is made again for it.
-  whole ||= cutHeld.get(gpu) !== run.gpuSelection
+  // A cut made again names its pages by other indices: every record is made again for it. So is
+  // every record at a new scale of the instances' distances, which a copy's fade is held at.
+  const scale = viewDistanceFactor(rt)
+  whole ||= cutHeld.get(gpu) !== run.gpuSelection || scaleHeld.get(gpu) !== scale
   cutHeld.set(gpu, run.gpuSelection)
+  scaleHeld.set(gpu, scale)
   host.flush(device, gpu.buffer, gpu.outputs, whole)
   return true
 }
 
-/** The cut each table of records was last made for. */
-const cutHeld = new WeakMap<object, object>()
+/** The cut each table of records was last made for, and the instances' distance scale. */
+const cutHeld = new WeakMap<object, object>(),
+  scaleHeld = new WeakMap<object, number>()

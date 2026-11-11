@@ -150,6 +150,20 @@ const vertexColor: Handler = (s, n) => {
   return { type: 'f4', code: `${s.context}.vertexColor` }
 }
 
+/** What the placement gives a copy of a model's instances, `field` of the context: in a surface
+ *  alone, which a copy draws, `absent` in any other domain. The fade is held as the share it
+ *  took away (`instanceFadeOut`), so a context that names no copy, zero, leaves all of it. */
+const perInstance =
+  (field: 'instanceRandom' | 'instanceFadeOut', absent: number): Handler =>
+  (s) => {
+    if (s.domain !== 'surface') return flex(absent)
+    s.uses.instance = true
+    const value = `${s.context}.${field}`
+    return field === 'instanceRandom'
+      ? { type: 'flex', code: value }
+      : s.e.local('flex', `(1.0-${value})`)
+  }
+
 /** The nodes that bring a value in, by kind. */
 export const INPUT_HANDLERS: Partial<Record<NodeKind, Handler>> = {
   constant: (s, n) => {
@@ -165,6 +179,8 @@ export const INPUT_HANDLERS: Partial<Record<NodeKind, Handler>> = {
   worldPosition,
   cameraPosition,
   objectPosition: world('origin', 'objectPosition', false),
+  perInstanceRandom: perInstance('instanceRandom', 0),
+  perInstanceFadeAmount: perInstance('instanceFadeOut', 1),
   vertexNormal: world('vertexNormal', 'vertexNormal', true),
   pixelNormal,
   vertexColor,
