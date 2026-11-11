@@ -3,13 +3,11 @@
 // audio volume, the listener, a sound class's mix, the world's clock, a character's body, head and
 // spring arm, each effect pass —, read from their declarations as Unreal's header tool reads a
 // class's properties: a colour (`Color`, or `ColorInput` a parameter takes), or a writable switch,
-// number, word, fixed list of numbers or set of switches (`lightingChannels`). Each has its kind,
-// the names a word takes where its type lists them, a list's length, a set's switches, whether it
-// may be unset or is only read, its documentation and its `@defaultValue` text. Its defaults table
-// (`objectDefaults.ts` under `../build/shared-rules/`) publishes a default and a schema for each,
-// held by its test (`object-defaults.test.ts`); the fields a material, a light, a mesh and an
-// effect pass take by name (`../build/shared-rules/fieldTables.ts`) are the same, a material's its
-// own and its parameters'.
+// number, word, fixed list of numbers or set of switches (`lightingChannels`), each as `DrawnField`
+// holds it. The objects' defaults (`../build/shared-rules/objectDefaults.ts`) publish a default and
+// a schema for each, held by `object-defaults.test.ts`; the fields a material, a light, a mesh and
+// an effect pass take by name (`../build/shared-rules/fieldTables.ts`) are the same, a material's
+// its own and its parameters' (`MATERIAL_PARAMETERS`).
 import { join } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
