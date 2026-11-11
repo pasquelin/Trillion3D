@@ -13,9 +13,9 @@ import assert from 'node:assert/strict'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { PlacementRows } from '../../placement/rows/rows.ts'
-import { LoadedModel, placementIndex } from './models/loadedModel.ts'
+import { placementIndex } from './models/loadedModel.ts'
 import { ModelMeshSource } from './models/modelMeshSource.ts'
-import { compiledModel } from './models/compiledModel.fixture.ts'
+import { modelOfSources } from './models/compiledModel.fixture.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { heldThroughout, ledFrames, running, type World } from './restyle.fixture.ts'
 
@@ -24,21 +24,6 @@ const FRAMES = 8
 /** The slot dressed: the material its file gives most of the garden's rings. */
 const SLOT = 0
 
-/** The garden's record as a model whose meshes its record draws, each a source with a row per
- *  placement: no partition places them, and no HLOD actor stands for them — a placement made of a
- *  record holds the world roots its load kept (`keepWorldRoots`), none. */
-async function gardenOfSources(t: Parameters<typeof compiledModel>[0]) {
-  const { record } = await compiledModel(t, 'kinetic-garden')
-  const links = [...record.scene.associations].map(([mesh, { meshes, primitives }]) => [
-    mesh,
-    { meshes, primitives },
-  ])
-  return new LoadedModel({
-    ...record,
-    scene: { ...record.scene, partitions: [], associations: new Map(links as never) },
-  })
-}
-
 /** Whether `rows` draws `row`: live, every page resident. */
 const drawsRow = (world: World, rows: PlacementRows | undefined, row: number) =>
   rows?.live[row] === 1 && !!world.runtime.explorer?.sourceResident?.(rows, row)
@@ -46,7 +31,7 @@ const drawsRow = (world: World, rows: PlacementRows | undefined, row: number) =>
 test('a placement of a model dressed in another material wears it in the image of the next frame, never an image without it', async (t) => {
   let opened: readonly DrawSource[] = []
   const world = engineWorld(t, (source) => (opened = source.scene.draws ?? []))
-  const model = await gardenOfSources(t)
+  const model = await modelOfSources(t, 'kinetic-garden')
   world.scene.add(model)
   const row = () => placementIndex(model)
   const bases = () =>

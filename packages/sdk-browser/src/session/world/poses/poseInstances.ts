@@ -5,10 +5,17 @@ import type { PageInstancedMesh } from '../../../geometry/pages/pageMesh.ts'
 import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { isInstancedNode } from '../../../scene/host/graph/kinds.ts'
-import { rootedUnder } from '../../../scene/host/world/rooted.ts'
+import { shownUnder } from '../../../scene/host/world/rooted.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
-import { dropInstanceMarks, dropLink, NONE, type PoseFrame, type PoseState } from './poseState.ts'
+import {
+  drawnAs,
+  dropInstanceMarks,
+  dropLink,
+  NONE,
+  type PoseFrame,
+  type PoseState,
+} from './poseState.ts'
 import { writeInstances } from './poseSeat.ts'
 import { isModelInstances, type ModelInstances } from '../models/modelInstances.ts'
 import { modelRowsWritten, writeModel } from './poseLinks.ts'
@@ -64,18 +71,20 @@ function writeWhole(
 }
 
 /**
- * A moved instanced mesh: linked under the session's composition, drawn, casting and drawn within a
- * distance as it was, its world sent alone, no row written; otherwise written whole (`writeWhole`).
+ * A moved instanced mesh, drawn as its chain says unless held (`drawnAs`): linked under the
+ * session's composition, drawn, casting and drawn within a distance as it was, its world sent
+ * alone, no row written; otherwise written whole (`writeWhole`).
  */
 export function writeInstanced(
   state: PoseState,
   frame: PoseFrame,
   mesh: PageInstancedMesh,
   seat: Seat,
-  shown: boolean,
+  chain: boolean,
 ) {
   // Rows not held yet — a batch the session has not taken —: nothing to write or link.
   if (!seat.batch.rows || seat.row < 0) return
+  const shown = drawnAs(state, mesh as Object3D, chain)
   const { composer } = frame
   const switches = offsetSwitchesOf(mesh)
   const still =
@@ -152,17 +161,16 @@ function writeRuns(
 }
 
 /** Writes the placements marked in every instanced mesh or model's instances no move wrote this
- *  frame, each shown as the object is; a mesh no longer seated, a model's instances destroyed,
- *  write none. */
+ *  frame, each shown as the object is; a mesh no longer seated, a model's instances destroyed, and
+ *  an object out of the scene — its world lets it go (`../leaving.ts`) — write none. */
 export function writeInstanceRuns(state: PoseState, scene: Object3D, frame: PoseFrame) {
   for (const mesh of [...state.instances.keys()]) {
-    if (isModelInstances(mesh) && mesh._alive) {
-      writeCopies(state, frame, mesh, rootedUnder(mesh, scene, true))
-      continue
-    }
+    const chain = mesh._alive ? shownUnder(mesh, scene) : undefined
     const seat = frame.seats.get(mesh as Mesh)
-    if (seat?.batch.rows && seat.row >= 0 && mesh._alive && isInstancedNode(mesh))
-      writeRuns(state, frame, mesh, seat, rootedUnder(mesh, scene, true))
+    if (chain === undefined) dropInstanceMarks(state, mesh)
+    else if (isModelInstances(mesh)) writeCopies(state, frame, mesh, drawnAs(state, mesh, chain))
+    else if (seat?.batch.rows && seat.row >= 0 && isInstancedNode(mesh))
+      writeRuns(state, frame, mesh, seat, drawnAs(state, mesh, chain))
     else dropInstanceMarks(state, mesh)
   }
 }

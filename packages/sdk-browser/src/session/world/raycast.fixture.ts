@@ -2,7 +2,7 @@ import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Ray } from '../../../../sdk-core/src/world/math/volumes.ts'
 import { createWorldRaycast } from './raycast.ts'
 import type { Engine } from '../engine/types.ts'
-import type { EngineHit, RayFilter, RayReach } from '../../api/query/types.ts'
+import type { EngineHit, RayFilter, RayReach, RootTarget } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 
 /** A world's raycast over an engine that records what it is asked and answers `answer` (none by
@@ -16,6 +16,7 @@ export function recordedRaycast({
   viewport,
   orthographic = false,
   overscan = 0,
+  leftBehind,
 }: {
   engine?: boolean
   answer?: EngineHit | null
@@ -24,6 +25,8 @@ export function recordedRaycast({
   /** An orthographic camera, its box 4 units high, in place of the 50° one. */
   orthographic?: boolean
   overscan?: number
+  /** What the world draws still though its scene lost it (`contents.leftBehind`). */
+  leftBehind?: RootTarget[]
 } = {}) {
   const asked: Array<{ ray: Ray; filter?: RayFilter; bounds?: RayReach }> = []
   const castRay = (ray: Ray, filter?: RayFilter, bounds?: RayReach) => (
@@ -43,6 +46,7 @@ export function recordedRaycast({
     () => models,
     async () => engine,
     () => viewport,
+    () => leftBehind,
   )
   return { raycast, asked }
 }

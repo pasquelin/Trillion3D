@@ -89,8 +89,8 @@ export let placeModel: (model: LoadedModel) => LoadedModel
  *  for keeps rank 0. */
 export let releasePlacement: (model: LoadedModel) => void
 /** A world draws `model`: told `gone(model)` when it, or a node above it, is destroyed, the world
- *  then owing it the release of its rank (`releasePlacement`) — unless `gone` answers `false`: a
- *  world disposed owes nothing. */
+ *  then owing it the release of its rank (`releasePlacement`) and the hiding of the cells it drew
+ *  (`ModelJoins.told`) — unless `gone` answers `false`: a world disposed owes nothing. */
 export let watchPlacement: (model: LoadedModel, gone: (model: LoadedModel) => boolean) => void
 /** The world `model` stands at, its cells' (`models.ts`): its own, or — destroyed — the one it
  *  stood at then, no node read. */
@@ -431,20 +431,23 @@ export class LoadedModel extends Object3D {
     record.scene.banks?.clock.own(this)
     standing.set(record, modelsStanding(record) + 1)
   }
-  /** It, or a node above it, is destroyed: its cells stand hidden at the world it stood at, and
-   *  every world that draws it is told; none did, its rank is given back at once. The last of its
-   *  record's models to stand gives its images back to their cooked chains (`resetImage`). */
+  /** It, or a node above it, is destroyed: it stands at the world it stood at, and every world
+   *  that draws it is told — each lets it go once what its change list brought draws, its cells
+   *  hidden then (`ModelJoins.told`) —; none did, its cells stand hidden now and its rank is given
+   *  back at once. The last of its record's models to stand gives its images back to their cooked
+   *  chains (`resetImage`). */
   protected override _destroying() {
     const left = modelsStanding(this.record) - 1
     standing.set(this.record, left)
     if (!left && families.modelImages.arrived) families.modelImages.get()!.releaseModelImages(this)
     this.#frozen = Float64Array.from(resolveCameraWorld(this).worldMatrix)
-    for (const cells of modelPartitions(this)) cells.show(false)
     this.#owed = 0
     for (const gone of this.#watchers) if (gone(this)) this.#owed++
     // Told once: it holds no world's call any more.
     this.#watchers.clear()
-    if (!this.#owed) releasePlacement(this)
+    if (this.#owed) return
+    for (const cells of modelPartitions(this)) cells.show(false)
+    releasePlacement(this)
   }
   /** The materials it wears are heard while it is in a world. */
   protected override linked(inWorld: boolean) {

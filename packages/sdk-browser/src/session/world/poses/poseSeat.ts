@@ -1,7 +1,7 @@
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Seat } from '../batches.ts'
 import { hypot3 } from '../../../../../math/src/float/hypot.ts'
-import { dropInstanceMarks, touchRows, type PoseState } from './poseState.ts'
+import { drawnAs, dropInstanceMarks, touchRows, type PoseState } from './poseState.ts'
 import { seatMaxDrawDistance, writePlacementRow } from '../../../placement/rows/rows.ts'
 import { nodeCasting } from '../../../visibility/shader/castingMark.ts'
 import { copyMatrix4, multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
@@ -83,7 +83,8 @@ export function writeInstances(
 /** Writes one seated mesh's world matrix — a sprite's row (`spriteRow`), an instanced mesh's
  *  placements (`writeInstances`) — and flags into its row: whether it is shown, how it casts
  *  (`nodeCasting`) and the distance it is drawn within (`seatMaxDrawDistance`). */
-export function writeSeat(state: PoseState, mesh: Mesh, seat: Seat, shown: boolean) {
+export function writeSeat(state: PoseState, mesh: Mesh, seat: Seat, chain: boolean) {
+  const shown = drawnAs(state, mesh, chain)
   if (isInstancedNode(mesh)) {
     // Every placement written: the runs written since are no longer to write.
     dropInstanceMarks(state, mesh)

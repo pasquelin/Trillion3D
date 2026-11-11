@@ -10,6 +10,17 @@ function heldBy(listed: ReadonlySet<Object3D>, node: Object3D) {
   return false
 }
 
+/** `model` as the engine's filters name it: its graph at its placement, a model's instances at
+ *  their run of ranks (`placements`). */
+export const modelTarget = (model: LoadedModel): Extract<RootTarget, { graph: object }> => {
+  const placements = placementRows(model)
+  return {
+    graph: model.record.scene.source,
+    placement: placementIndex(model),
+    ...(placements === 1 ? {} : { placements }),
+  }
+}
+
 /** @internal `nodes` as the engine's filters and selections name them (`RootTarget`): each as it
  *  is; each loaded model of `models` one of them is or holds as that model's graph at its
  *  placement — the graph its placements share holds no node of the page's —, a model's instances
@@ -25,20 +36,13 @@ export function placedTargets(
   if (!nodes.length) return nodes
   const listed = new Set(nodes)
   let targets: RootTarget[] | undefined
-  const named = (model: LoadedModel) => {
-    const placements = placementRows(model)
-    return {
-      graph: model.record.scene.source,
-      placement: placementIndex(model),
-      ...(placements === 1 ? {} : { placements }),
-    }
-  }
-  for (const model of models) if (heldBy(listed, model)) (targets ??= [...nodes]).push(named(model))
+  for (const model of models)
+    if (heldBy(listed, model)) (targets ??= [...nodes]).push(modelTarget(model))
   for (const node of nodes) {
     const model = modelAbove(node)
     if (!model || heldBy(listed, model)) continue
     const keeps = nodeRows(model, node)
-    if (keeps) (targets ??= [...nodes]).push({ ...named(model), keeps })
+    if (keeps) (targets ??= [...nodes]).push({ ...modelTarget(model), keeps })
   }
   return targets ?? nodes
 }

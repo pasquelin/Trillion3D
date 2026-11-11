@@ -271,3 +271,10 @@ test('a ray cast before the world holds a session waits for its opening: cast on
   await raycast(true)(down)
   assert.deepEqual([asked.length, waits], [2, 2])
 })
+
+test('a ray meets nothing its world draws still though its scene lost it, as none meets a primitive pending its delete', async () => {
+  const left = { graph: new Group(), placement: 1 }
+  const { raycast, asked } = recordedRaycast({ leftBehind: [left] })
+  await raycast({ x: 200, y: 200 })
+  assert.ok(asked[0]!.filter!.skip!.includes(left), 'skipped')
+})
