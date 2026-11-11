@@ -249,6 +249,27 @@ function initJolt(
   return { commands, poses, events }
 }
 
+/** The settings a running module takes from its next step on, nothing made again: the
+ *  restitution threshold and the fixed step, each checked by the page first, so one the module
+ *  refuses is a fault. */
+const liveSettings = (jolt: JoltExports) => ({
+  /** The restitution threshold, m/s², from the next step on (`jolt_restitution`); the page checks
+   *  it first (`restitutionThresholdOf`), so one the module refuses is a fault. */
+  restitution(threshold: number) {
+    if (jolt.jolt_restitution(threshold) !== 0)
+      throw new EngineError(
+        'PHYSICS_FAILED',
+        `Physics: restitution threshold ${threshold} refused.`,
+      )
+  },
+  /** The fixed step, s, from the next step on (`jolt_fixed_step`), every body moving on as it
+   *  moved; the page checks it first (`physicsStepOf`), so one the module refuses is a fault. */
+  restep(seconds: number) {
+    if (jolt.jolt_fixed_step(seconds) !== 0)
+      throw new EngineError('PHYSICS_FAILED', `Physics: fixed step ${seconds} refused.`)
+  },
+})
+
 /**
  * Starts an opened module for a budget's bodies, pairs and contacts, stepped by `threads` threads
  * (those it was opened with) in fixed steps of `step` seconds, the page's (`start.step`): what a
@@ -305,21 +326,7 @@ export function startJolt(
     active: () => jolt.jolt_active_count(),
     /** Bounds the jobs a step splits its work into (`createThreadTuner`); returns the bound. */
     concurrency: (count: number) => jolt.jolt_concurrency(count),
-    /** The restitution threshold, m/s², from the next step on (`jolt_restitution`); the page checks
-     *  it first (`restitutionThresholdOf`), so one the module refuses is a fault. */
-    restitution(threshold: number) {
-      if (jolt.jolt_restitution(threshold) !== 0)
-        throw new EngineError(
-          'PHYSICS_FAILED',
-          `Physics: restitution threshold ${threshold} refused.`,
-        )
-    },
-    /** The fixed step, s, from the next step on (`jolt_fixed_step`), every body moving on as it
-     *  moved; the page checks it first (`physicsStepOf`), so one the module refuses is a fault. */
-    restep(seconds: number) {
-      if (jolt.jolt_fixed_step(seconds) !== 0)
-        throw new EngineError('PHYSICS_FAILED', `Physics: fixed step ${seconds} refused.`)
-    },
+    ...liveSettings(jolt),
     ...queries,
     /** Leaves a full event buffer held back: the next step sends them first. */
     owedLeaves: () => jolt.jolt_owed_leaves(),

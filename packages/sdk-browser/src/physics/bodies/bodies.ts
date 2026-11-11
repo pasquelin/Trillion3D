@@ -259,8 +259,11 @@ function reconcileBodies(
 
 /**
  * The bodies of a world, by slot: which mesh holds each, and what they count against the budget,
- * simulated in fixed steps of `pace.fixedStep` seconds, the step a soft body is made at read as it is. Adding and removing write commands; nothing reaches
- * the worker before the frame's flush.
+ * simulated in fixed steps of `pace.fixedStep` seconds, the step a soft body is made at read as it
+ * is. `retired` holds the bodies taken out — asleep decorative or refused ones, their mesh left
+ * where it came to rest — until their `physics` is set again: the world's, kept by the session
+ * opened after. Adding and removing write commands; nothing reaches the worker before the frame's
+ * flush.
  */
 export function createPhysicsBodies(
   writer: CommandWriter,
@@ -269,15 +272,11 @@ export function createPhysicsBodies(
   root: Object3D,
   state: NonNullable<ObjectPhysics['_state']>,
   pace: Pace,
-  /** Bodies taken out: asleep decorative or refused ones, their mesh left where it came to rest,
-   *  until their `physics` is set again — the world's, kept by the session opened after. */
   retired = new WeakSet<Bodied['physics']>(),
 ) {
   const slots = createBodySlots(budget.bodies)
-  const { meshes } = slots
   /** What the bodies count against the budget (`bodyLedger.ts`); a soft body's vertex map. */
   const ledger = createBodyLedger(budget)
-  const { count } = ledger
   const softMaps: (Uint32Array | null)[] = []
   /** Meshes in the scene whose body was refused, tried again at each reconcile, as they came. */
   const waiting = new Set<Object3D>()
@@ -286,13 +285,13 @@ export function createPhysicsBodies(
   const add = createBodyAdder(writer, root, pace, { ledger, softMaps, claims })
   const edit = { removeAt, add }
   return {
-    meshes,
+    meshes: slots.meshes,
     /** By slot: the compiled nodes bodies move (`createBodySlots`), their last step (`state`). */
     ...{ nested: slots.nested, state },
     generation: slots.generation,
     /** What the bodies, and the shapes they share, count against the budget. */
     ledger,
-    count,
+    count: ledger.count,
     add,
     removeAt,
     /** The mesh an engine id names, or `null` once that body left its slot. */
@@ -305,7 +304,7 @@ export function createPhysicsBodies(
     claim,
     release,
     /** The body in slot `index` made again at its new scale (`remakeBody`). */
-    remake: (index: number) => remakeBody(slots, count, index, release, add),
+    remake: (index: number) => remakeBody(slots, ledger.count, index, release, add),
     /** A body asleep decorative or refused: out of the simulation and budget until its `physics`
      *  is set again. */
     retire(index: number) {
@@ -322,7 +321,7 @@ export function createPhysicsBodies(
     ) => reconcileBodies(root, slots, { retired, waiting }, edit, { stale, arrived }, refused),
     /** Every body the world holds, removed (physics turned off or the world disposed). */
     clear() {
-      for (let i = 0; i < meshes.length; i++) removeAt(i)
+      for (let i = 0; i < slots.meshes.length; i++) removeAt(i)
     },
   }
 }
