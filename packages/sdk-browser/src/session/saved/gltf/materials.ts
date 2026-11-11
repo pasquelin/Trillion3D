@@ -15,7 +15,7 @@ import {
   KIND_FAMILIES,
   metalRoughFamily,
 } from '../../../../../sdk-core/src/world/material/surfaceFamily.ts'
-import { shininessRoughness } from '../../../materials/surface/surfaceModel.ts'
+import { shininessRoughness } from '../../../materials/surface/surfaceFamilyModel.ts'
 import type { SurfaceFamily } from '../../../geometry/pages/surface.ts'
 import { reliefOf } from '../../world/materials/relief.ts'
 import { skip, type ExportContext, type Wearer } from './context.ts'
