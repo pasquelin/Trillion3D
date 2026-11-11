@@ -38,7 +38,8 @@ export interface DescentShape {
    *  its ball's largest edge scale (`floorWgsl.ts`): by the camera's rule (`camera`, `floorPrunes`), by
    *  the program's own `viewFloor(node,w)` (`views`), or never (`none`). */
   readonly floor: 'camera' | 'views' | 'none'
-  /** The test a cell of the placement tree is out of the view by, from its render-frame box. */
+  /** The expression a cell of the placement tree is out of the view by, from its render-frame box
+   *  `lo`..`hi` and, for a views descent that judges it by what it holds, the cell `t`. */
   readonly cellOutside: string
   /** The expression of a kept leaf's request priority word, from `node` and its placement `w`. */
   readonly priority: string
@@ -56,7 +57,7 @@ export const CAMERA_DESCENT: DescentShape = {
   subtreeNeeded: 'subtreeNeeded(node,sphereEdges(node.sphere,e).x)',
   cameraSubtree: true,
   floor: 'camera',
-  cellOutside: 'outsideView',
+  cellOutside: 'outsideView(lo,hi)',
   priority: 'leafPriority(node,viewWorld(w))',
   resets: '\n resetVisible();',
 }

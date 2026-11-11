@@ -23,8 +23,12 @@
  *   the node's oriented box, whose clip depths hold its clusters'); then on a page to draw of the
  *   layer, looked for under the node's box (`vsmStalePixels`, the cull's own), and, in a map that
  *   keeps a receiver cover, over a receiver of it where the layer is not the static one
- *   (`vsmCasterUsesCover`, `vsmTouchesMappedPixels`, the cull's own); a cell of the tree is not
- *   tested, its placements are;
+ *   (`vsmCasterUsesCover`, `vsmTouchesMappedPixels`, the cull's own). A cell of the tree takes the
+ *   same test in each layer one of its members may draw into (`vsmDescentCellDraws`), the cover
+ *   left out, as the reference tests a chunk of its instance hierarchy against the uncached pages
+ *   of the view, its static chunks apart: a cell whose members draw into the static layer alone
+ *   asks for its stale pages alone. What its members may draw into is its class, rebuilt each frame
+ *   before the levels (`vsmDescentGroupClasses`, `vsmDescentCellClasses`);
  * - its subtree needed at the view's mip (`vsmDescentNeeded`): the error its clusters replace
  *   (`maxParentError`) shown at the edge scale of the node's ball (`vsmRenderEdgeScale`), multiplied
  *   out as the cull's own comparison is (`vsmRenderErrorShows`). A scale that only grows as the ball
@@ -69,6 +73,12 @@
 import { PEAK_NODES } from '../../../../geometry/dag/readoutWords.ts'
 import { wgslProgram } from '../../../../../../math/src/wgsl/assemble.ts'
 import { FLOAT32_MAX } from '../../../../../../math/src/wgsl/constants.ts'
+import { wgslConsts } from '../../../../../../math/src/wgsl/consts.ts'
+import {
+  NODE_CHILD_COUNT,
+  NODE_FIRST_CHILD,
+  NODE_KIND,
+} from '../../../../geometry/dag/nodeLayout.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../../../gpu/dispatch/grid.ts'
 import { CLUSTER_LAYOUT } from '../../../../geometry/dag/layout.ts'
 import { CLUSTER_INFO } from '../../../../geometry/dag/info/clusterInfoLayout.ts'
@@ -137,7 +147,7 @@ export const VSM_DESCENT_SHAPE: DescentShape = {
   subtreeNeeded: 'vsmDescentNeeded(node,w)',
   cameraSubtree: false,
   floor: 'views',
-  cellOutside: 'vsmDescentCellOutside',
+  cellOutside: 'vsmDescentCellOutside(t,lo,hi)',
   priority: 'vsmDescentPriority(node,w)',
   resets: '',
 }
@@ -160,10 +170,26 @@ const VSM_REQUEST_CATEGORY = ASIDE_REQUEST_CATEGORY
 const VIEW_MIP_SHIFT = 16
 const VIEW_CHANNELS_SHIFT = VIEW_MIP_SHIFT + 3
 
+/** The bits of a class of the placement tree's nodes (`vsmDescentMemberClass`): the layers a member
+ *  may draw into in a view — the static one, the static one where its cache state turned in the view,
+ *  the dynamic one —, a member the levels keep whatever the pages, and, from `CELL_CHANNELS_SHIFT`,
+ *  the lighting channels of the members that cast. A node's class is the union of its members'. */
+const CELL_CLASS_BITS = {
+  CELL_STATIC: 1,
+  CELL_TURNED: 2,
+  CELL_DYNAMIC: 4,
+  CELL_UNTESTED: 8,
+  CELL_CHANNELS_SHIFT: 4,
+}
+/** The most levels a walk down the placement tree takes before its groups: past any tree's depth. */
+const TREE_MAX_LEVELS = 8
+
 /** The kernels' entry points, by role. */
 export const VSM_DESCENT_ENTRY = {
   views: 'vsmDescentViews',
   prepare: 'vsmDescentPrepare',
+  classes: 'vsmDescentGroupClasses',
+  cellClasses: 'vsmDescentCellClasses',
   levels: ['dagLevel0', 'dagLevel1', 'dagLevel2'],
   postPrepare: 'dagPostPrepare',
   postNodes: 'dagPostNodes',
@@ -188,11 +214,13 @@ ${DAG_PRIMITIVE_READS}
  *  \`params.viewCap\` of them —; the frame's lights,
  *  \`VSM_LIGHT_WORDS\` words each, the raster's table of them (\`descentLight\`); then the pages'
  *  mask, a bit a packed page, which lists a page once (\`candAppend\`), a block of
- *  \`BLOCK_MASK_WORDS\` words a workgroup's pages. */
+ *  \`BLOCK_MASK_WORDS\` words a workgroup's pages; then the placement tree's classes: a word that
+ *  says this frame made them, then a word a node of the tree (\`vsmDescentCellClass\`). */
 fn counterBase()->u32{return 0u;}
 fn viewBase()->u32{return ${FRAME_COUNTERS}u;}
 fn lightBase()->u32{return viewBase()+1u+params.viewCap;}
 fn drawMaskBase()->u32{return lightBase()+${VSM_LIGHT_WORDS}u*params.lightCount;}
+fn classBase()->u32{return drawMaskBase()+BLOCK_MASK_WORDS*blockCount();}
 fn descentViews()->u32{return min(atomicLoad(&work[viewBase()]),params.viewCap);}
 /** View \`view\`: the map in the low half of its word, its mip in the three bits above, the lighting
  *  channels of the map's light, as a mask, in the three above those. */
@@ -234,13 +262,8 @@ fn vsmDescentBox(pd:VsmProjectionData,high:vec4f,low:vec3f,axes:array<vec3f,3>)-
  box.cull=vsmCasterBoxInView(box.center,axes[0],axes[1],axes[2],box.shiftedToClip,viewToClip,isOrtho,nearClip);
  return box;
 }
-/** Whether map \`pd\` holds the box of shifted world centre \`high\` + \`low\` and half axes \`axes\`: a
- *  local light's range on the box, then the map's box cull, the cull's own (\`vsmRenderCullCandidate\`,
- *  \`vsmRenderCullViews\`), on the box. */
-fn vsmDescentInMap(pd:VsmProjectionData,high:vec4f,low:vec3f,axes:array<vec3f,3>)->bool{
- return vsmDescentBoxInMap(pd,vsmDescentBox(pd,high,low,axes));
-}
-/** Whether map \`pd\` holds a node's box \`box\` (\`vsmDescentInMap\`). */
+/** Whether map \`pd\` holds a node's box \`box\`: a local light's range on the box, then the map's box
+ *  cull, the cull's own (\`vsmRenderCullCandidate\`, \`vsmRenderCullViews\`), on the box. */
 fn vsmDescentBoxInMap(pd:VsmProjectionData,box:VsmDescentBox)->bool{
  if(pd.lightKind!=LIGHT_KIND_DIRECTIONAL&&vsmCasterPastRange(box.center,box.axes[0],box.axes[1],box.axes[2],pd.lightRange)){return false;}
  return box.cull.inMapView;
@@ -316,19 +339,19 @@ fn vsmDescentNotDrawn(w:u32,h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox)-
  if(w>=vsmRootCount()){return false;}
  let roots=vsmRootWords(w);
  let layer=vsmCasterLayer((roots.word&${MOBILITY_MOVING | MOBILITY_DEFORMS}u)!=0u,roots.viewBits,pd);
- if(vsmDescentDraws(h,pd,box,layer)){return false;}
+ if(vsmDescentDraws(h,pd,box,layer,vsmCasterUsesCover(layer,pd))){return false;}
  if(!layer.staticLayer||(roots.word&${MOBILITY_OFFSET_INVALIDATES}u)==0u){return true;}
- return !vsmDescentDraws(h,pd,box,vsmCasterLayer(true,roots.viewBits,pd));
+ let offsets=vsmCasterLayer(true,roots.viewBits,pd);
+ return !vsmDescentDraws(h,pd,box,offsets,vsmCasterUsesCover(offsets,pd));
 }
 /** Whether a caster under the node box \`box\` could be drawn into map \`h\`'s (\`pd\`) mip of the running
  *  entry in layer \`layer\`, as the cull asks a caster's: the dynamic layer within the map's dynamic
- *  depth range, and a page of the layer to draw under the box (its fine pages taken too) over a
- *  receiver of the cover where the map keeps one and the layer is not the static one
- *  (\`vsmRenderCullViews\`'s \`useCover\`). */
-fn vsmDescentDraws(h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox,layer:VsmCasterLayer)->bool{
+ *  depth range, and a page of the layer to draw under the box (its fine pages taken too), over a
+ *  receiver of the cover where \`cover\` asks it (\`vsmRenderCullViews\`'s \`useCover\`). */
+fn vsmDescentDraws(h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox,layer:VsmCasterLayer,cover:bool)->bool{
  if(!vsmCasterInDepthRange(layer,box.cull,pd)){return false;}
  let mip=descentMip();
- return vsmTouchesMappedPixels(h,mip,vsmStalePixels(box.cull,h,mip,layer.staticLayer,layer.transitioned),${prefiltered ? 'vsmCasterMarkMask(layer,box.cull,pd)' : 'layer.markMask'},false,vsmCasterUsesCover(layer,pd));
+ return vsmTouchesMappedPixels(h,mip,vsmStalePixels(box.cull,h,mip,layer.staticLayer,layer.transitioned),${prefiltered ? 'vsmCasterMarkMask(layer,box.cull,pd)' : 'layer.markMask'},false,cover);
 }`
 
 /** The scales of a node's ball and whether its error shows. */
@@ -391,12 +414,34 @@ fn vsmDescentPriority(node:CullNode,w:u32)->u32{
  return ${requestPriorityOf(VSM_REQUEST_CATEGORY, 'reach')};
 }`
 
-/** A cell of the placement tree against the running entry's map. */
-const descentCellText = `/** Whether the running entry's map does not hold a cell of the placement tree, its render-frame box
- *  \`lo\`..\`hi\` (the main view's eye taken off its world box, \`cellLow\`): its box and its sphere
- *  carried to the map's shifted space by the eye. */
-fn vsmDescentCellOutside(lo:vec3f,hi:vec3f)->bool{
- return !vsmDescentInMap(vsmProjectionOf(vsmHandleFromId(descentMap())),vsmDescentCellBall(lo,hi),vec3f(0.0),vsmDescentCellAxes(lo,hi));
+/** A cell of the placement tree against the running entry's map and the pages it draws. */
+const descentCellText = `/** Whether the running entry's view does not need cell \`t\` of the placement tree, its render-frame
+ *  box \`lo\`..\`hi\` (the main view's eye taken off its world box, \`cellLow\`), its box and its sphere
+ *  carried to the map's shifted space by the eye: its map does not hold the box, or no caster of its
+ *  class could be drawn under it (\`vsmDescentCellDraws\`). */
+fn vsmDescentCellOutside(t:u32,lo:vec3f,hi:vec3f)->bool{
+ let h=vsmHandleFromId(descentMap());
+ let pd=vsmProjectionOf(h);
+ let box=vsmDescentBox(pd,vsmDescentCellBall(lo,hi),vec3f(0.0),vsmDescentCellAxes(lo,hi));
+ return !vsmDescentBoxInMap(pd,box)||!vsmDescentCellDraws(h,pd,box,vsmDescentCellClass(t));
+}
+/** Whether a member of a cell of class \`held\` (\`vsmDescentMemberClass\`) could be drawn under the
+ *  cell's box \`box\` into the running entry's map \`h\` (\`pd\`): one of the light's channels held, and a
+ *  page to draw under the box in a layer one of them may draw into (\`vsmDescentDraws\`) — the
+ *  static layer's, the layer of one whose cache state turned in the map's view (every wanted page
+ *  of either layer), the dynamic layer's —, each the layer \`vsmCasterLayer\` gives such a member,
+ *  over any receiver: the cell leaves the cover out, as the reference's chunk cull does in a cached
+ *  view. A member's box lies in the cell's, so its clip depths reach no farther and its pixels cover
+ *  no page the cell's miss: a cell this rejects holds no member the levels would keep. A class
+ *  untested keeps it. */
+fn vsmDescentCellDraws(h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox,held:u32)->bool{
+ if((held&CELL_UNTESTED)!=0u){return true;}
+ if(((held>>CELL_CHANNELS_SHIFT)&descentChannels())==0u){return false;}
+ if((held&CELL_STATIC)!=0u&&vsmDescentDraws(h,pd,box,vsmCasterLayer(false,0u,pd),false)){return true;}
+ // The state of a member whose cache state turned in the map's view (\`castInstanceState\`).
+ let turned=1u<<(16u+pd.viewSlot);
+ if((held&CELL_TURNED)!=0u&&vsmDescentDraws(h,pd,box,vsmCasterLayer(false,turned,pd),false)){return true;}
+ return (held&CELL_DYNAMIC)!=0u&&vsmDescentDraws(h,pd,box,vsmCasterLayer(true,0u,pd),false);
 }
 /** The half axes of a cell's render-frame box: its half extents on the world's axes. */
 fn vsmDescentCellAxes(lo:vec3f,hi:vec3f)->array<vec3f,3>{
@@ -417,6 +462,59 @@ fn vsmDescentCellBall(lo:vec3f,hi:vec3f)->vec4f{
 
 const descentBallText = (prefiltered: boolean) =>
   /* wgsl */ `${descentGrowthText}\n${descentViewText(prefiltered)}\n${descentScalesText}\n${descentClosedText}\n${descentCellText}`
+
+/** The classes of the placement tree's nodes, made each frame the descent runs, before its levels. */
+const descentClassesText = /* wgsl */ `
+${wgslConsts({ ...CELL_CLASS_BITS, TREE_MAX_LEVELS })}
+/** What member \`k\` of the tree's order may draw into, as the levels judge it (\`testMember\`, then
+ *  \`outsideFrustum\`): nothing where its group's level never tests it or it casts no shadow into the
+ *  maps (\`MOBILITY_SHADOWLESS\`); untested where the placements' words do not hold it, which the
+ *  levels keep whatever the pages (\`vsmDescentNotDrawn\`); else its lighting channels and the layers
+ *  it may draw into in some view (\`vsmCasterLayer\`): the static one, still; the static one with every
+ *  wanted page, still and turned in a view; the dynamic one, moving or deforming, wearing an offset
+ *  that invalidates, or cached as dynamic in a view. */
+fn vsmDescentMemberClass(k:u32)->u32{
+ let w=treeMember(k);
+ if(w==NO_INDEX||!opensRoot(w)||drawnAlways(w)){return 0u;}
+ if(w>=vsmRootCount()){return CELL_UNTESTED;}
+ let roots=vsmRootWords(w);
+ if((roots.word&${MOBILITY_SHADOWLESS}u)!=0u){return 0u;}
+ let moves=(roots.word&${MOBILITY_MOVING | MOBILITY_DEFORMS}u)!=0u;
+ var held=vsmRootChannels(roots.word)<<CELL_CHANNELS_SHIFT;
+ if(!moves){held|=CELL_STATIC;}
+ if(!moves&&(roots.viewBits>>16u)!=0u){held|=CELL_TURNED;}
+ if(moves||(roots.word&${MOBILITY_OFFSET_INVALIDATES}u)!=0u||(roots.viewBits&0xFFFFu)!=0u){held|=CELL_DYNAMIC;}
+ return held;
+}
+/** The word of node \`t\` of the tree's classes, in the descent's \`work\` behind the word that says
+ *  this frame made them. */
+fn classWord(t:u32)->u32{return classBase()+1u+t;}
+/** The class of node \`t\` of the tree: the union of its members' (\`vsmDescentMemberClass\`), untested
+ *  where this frame made none. */
+fn vsmDescentCellClass(t:u32)->u32{
+ if(atomicLoad(&work[classBase()])==0u){return CELL_UNTESTED;}
+ return atomicLoad(&work[classWord(t)]);
+}
+/** The tree's groups, its last level, under its nodes \`first\` to \`last\` of one level: walked down along
+ *  the first child of the first and the last child of the last, as \`openCell\` reads a cell's
+ *  children — the first group's node and the one past the last. */
+fn vsmTreeGroupsUnder(first:u32,last:u32)->vec2u{
+ var low=first;var high=last;
+ for(var level=0u;level<TREE_MAX_LEVELS&&treeWord(low,${NODE_KIND}u)!=TREE_GROUP;level++){
+  low=treeWord(low,${NODE_FIRST_CHILD}u);
+  high=treeWord(high,${NODE_FIRST_CHILD}u)+treeWord(high,${NODE_CHILD_COUNT}u)-1u;
+ }
+ return vec2u(low,high+1u);
+}
+/** The tree's groups (\`vsmTreeGroupsUnder\` its top), none where its classes would pass the end of
+ *  the descent's \`work\`. */
+fn vsmTreeGroups()->vec2u{
+ let groups=vsmTreeGroupsUnder(0u,cutView.treeTop-1u);
+ if(classWord(groups.y-1u)>=arrayLength(&work)){return vec2u(0u);}
+ return groups;
+}
+var<workgroup> classHeld:atomic<u32>;
+`
 
 const descentHiddenText = /* wgsl */ `
 fn vsmDescentHidden(h:VsmHandle,pd:VsmProjectionData,box:VsmDescentBox,prev:vec3f,prevAxes:array<vec3f,3>)->bool{
@@ -498,6 +596,8 @@ const descentKernelsText = () => /* wgsl */ `
   atomicStore(&out.count,0u);atomicStore(&out.overflow,0u);atomicStore(&out.occluded,0u);atomicStore(&out.postHidden,0u);
   atomicStore(&out.frustumRejected,0u);atomicStore(&out.lodLevel,0u);resetCounters();
   out.pages[cutView.listCap+${PEAK_NODES}u]=0u;
+  // The tree's classes unmade until this frame's kernels make them: a cell is judged untested meanwhile.
+  atomicStore(&work[classBase()],0u);
  }
  if(i<blockCount()){for(var k=0u;k<BLOCK_MASK_WORDS;k++){atomicStore(&work[drawMaskBase()+BLOCK_MASK_WORDS*i+k],0u);}}
  let slots=rootSlots();
@@ -506,6 +606,32 @@ const descentKernelsText = () => /* wgsl */ `
  let r=i%slots;
  if(hasTree()){prepareTreeRoots(r);return;}
  openRoot(r,r);
+}
+/** A workgroup a group of the placement tree, a thread a member \`openCell\` deposits: the group's
+ *  class, the union of its members' (\`vsmDescentMemberClass\`). The first group's first thread says
+ *  the classes are made, once the walk down the tree reached its groups and their words fit. */
+@compute @workgroup_size(WORKGROUP_THREADS) fn ${VSM_DESCENT_ENTRY.classes}(@builtin(workgroup_id) at:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lane:u32){
+ if(!hasTree()){return;}
+ let groups=vsmTreeGroups();
+ let t=groups.x+at.x+at.y*n.x;
+ let live=t<groups.y;
+ if(live&&lane<treeWord(t,${NODE_CHILD_COUNT}u)){atomicOr(&classHeld,vsmDescentMemberClass(treeWord(t,${NODE_FIRST_CHILD}u)+lane));}
+ workgroupBarrier();
+ if(lane!=0u||!live){return;}
+ atomicStore(&work[classWord(t)],atomicLoad(&classHeld));
+ if(t==groups.x&&treeWord(t,${NODE_KIND}u)==TREE_GROUP){atomicStore(&work[classBase()],1u);}
+}
+/** Once the groups' classes are made, a workgroup a cell of the tree — every node before its groups
+ *  —: the union of the classes of the groups under it, its class. */
+@compute @workgroup_size(WORKGROUP_THREADS) fn ${VSM_DESCENT_ENTRY.cellClasses}(@builtin(workgroup_id) at:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lane:u32){
+ if(!hasTree()){return;}
+ let t=at.x+at.y*n.x;
+ let live=t<vsmTreeGroups().x;
+ var under=vec2u(0u);
+ if(live){under=vsmTreeGroupsUnder(t,t);}
+ for(var g=under.x+lane;g<under.y;g+=WORKGROUP_THREADS){atomicOr(&classHeld,atomicLoad(&work[classWord(g)]));}
+ workgroupBarrier();
+ if(lane==0u&&live){atomicStore(&work[classWord(t)],atomicLoad(&classHeld));}
 }
 /** Once a pass of the descent ran, the main pass or the post pass: the pages it listed (held to the
  *  room) for the casters' kernel, from the first this pass listed, and the casters found so far. */
@@ -524,7 +650,7 @@ const descentKernelsText = () => /* wgsl */ `
 export const vsmDescentWgsl = (layout: VsmLayout) =>
   wgslProgram(
     /* wgsl */ `
-${descentDeclarationsText()}${descentViewsText}${descentBallText(layout.prefilteredDistant)}${descentHiddenText}${descentGateStubsText}${descentKernelsText()}
+${descentDeclarationsText()}${descentViewsText}${descentBallText(layout.prefilteredDistant)}${descentClassesText}${descentHiddenText}${descentGateStubsText}${descentKernelsText()}
 `,
     [
       DAG_ACCESS_WGSL,

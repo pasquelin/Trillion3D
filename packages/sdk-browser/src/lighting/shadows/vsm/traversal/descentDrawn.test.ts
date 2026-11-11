@@ -101,7 +101,8 @@ test('each kernel of the descent binds eight storage buffers at most, the receiv
   const pipes = vsmDescentPipes(fake.device, LAYOUT)
   const entries = (groups: GPUBindGroupLayout[]) =>
     groups.flatMap((g) => [...((g as unknown as GPUBindGroupLayoutDescriptor).entries ?? [])])
-  for (const pipe of [pipes.views, pipes.prepare, ...pipes.levels, pipes.postNodes, pipes.close]) {
+  const kernels = [pipes.views, pipes.prepare, pipes.classes, pipes.cellClasses, ...pipes.levels]
+  for (const pipe of [...kernels, pipes.postNodes, pipes.close]) {
     assert.equal(storageBufferCount({ bindGroupLayouts: pipe.groups }), 8)
   }
   const cover = entries(pipes.prepare.groups).find((e) => e.binding === 3 && e.buffer)
