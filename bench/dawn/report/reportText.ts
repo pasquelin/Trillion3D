@@ -40,9 +40,19 @@ export function heldText(byAnswer: Readonly<Record<string, number>>) {
   return total ? `${total} (${answers.map(([answer, n]) => `${answer} ${n}`).join(', ')})` : '0'
 }
 
+/** Each play's frames held empty, by answer; a run file older than them, or a play of one merged,
+ *  holds none (#1574). */
+export const heldOf = (segment: Segment) =>
+  (segment.heldEmpty ?? []).map((byAnswer) => byAnswer ?? {})
+
+/** Each play's programs asked, by label; a run file older than them, or a play of one merged,
+ *  holds none (#1574). */
+export const programsOf = (segment: Segment) =>
+  (segment.programsAsked ?? []).map((labels) => labels ?? [])
+
 /** Whether any play of a segment held a frame empty: its times are not to be read. */
 export const heldEmpty = (segment: Segment) =>
-  segment.heldEmpty.some((byAnswer) => Object.keys(byAnswer).length > 0)
+  heldOf(segment).some((byAnswer) => Object.keys(byAnswer).length > 0)
 
 /** The times of `segment`, struck through when it held a frame empty (`heldEmpty`). */
 const timeCells = (segment: Segment, texts: string[]) =>
@@ -106,8 +116,10 @@ export function reportText(report: BenchReport, insights?: Insights) {
         sameImages(s),
         s.drawn.join(' · ') +
           (s.heldFrom.some((at) => at !== null) ? `, held from ${s.heldFrom.join(' · ')}` : ''),
-        s.heldEmpty.map(heldText).join(' · '),
-        s.programsAsked.map((labels) => labels.length).join(' · '),
+        heldOf(s).map(heldText).join(' · '),
+        programsOf(s)
+          .map((labels) => labels.length)
+          .join(' · '),
       ]),
     ),
     '',
