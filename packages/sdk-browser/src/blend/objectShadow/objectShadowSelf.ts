@@ -141,12 +141,15 @@ interface Kit {
   packedRows: number
   /** Whether the table was made to be written by a pass (`STORAGE_BINDING`, the folded depth), and the rows (and usage) the device refused to make one for: not tried again until fewer are asked. */
   packedStorage: boolean
-  /** The rows of the table the device refused to make (the size asked, margin included), and the usage: not tried again at that many rows or more; fewer are asked exactly, before any margin. */
+  /** The rows of the table the device refused to make (the size asked), and the usage: not tried again at that many rows or more; fewer are asked exactly. */
   refused: number
   refusedStorage: boolean
   /** The table being made aside (one at a time), adopted at the start of an image once the device granted it; the frame where the adoption was last looked at. */
   pending: PendingTable | undefined
   adopted: number
+  /** The rows the last image's table held, and the most rows one image's records brought since the view's first (#1576). */
+  lastRows: number
+  arrivals: number
   /** What the image's layout holds that no record changes (the profiles' and the depth's rows), worked out once for the image. */
   shape: Shape | undefined
   /** The row the atlas rectangles were last copied to in this table (none while 0 or the table is new). */
@@ -205,6 +208,8 @@ function kitOf(rt: WebgpuPagesRuntime, device: GPUDevice): Kit {
         refusedStorage: false,
         pending: undefined,
         adopted: -1,
+        lastRows: 0,
+        arrivals: 0,
         shape: undefined,
         sentAt: -1,
         copyAt: -1,
@@ -284,9 +289,9 @@ export function objectShadowReadResources(
 
 /**
  * The view's first table made ahead (#1576), once the scene holds a caster of the translucent surfaces' own shadow and the view holds no
- * table nor asks one: the header, the item table of the image's items, the profiles' and the sorted depth's rows and a row of records,
- * with room for a third more, so that the first image with records waits for nothing. What the depth pass alone knows — more records, the
- * rectangles the packed read copies — grows it then, and only an image whose records it cannot hold waits.
+ * table nor asks one: the header, the item table of the image's items, the profiles' and the sorted depth's rows and a row of records, so
+ * that a first image whose records fit a row waits for nothing. What the depth pass alone knows — more records, the rectangles the packed
+ * read copies — grows it then, and only an image whose records it cannot hold waits.
  */
 function askFirstTable(rt: WebgpuPagesRuntime, device: GPUDevice, read: ObjectShadowAtlasRead) {
   const held = kits.get(viewKey(rt.gpu))
@@ -538,15 +543,12 @@ async function granted<R extends { destroy(): void }>(device: GPUDevice, make: (
   }
 }
 
-/** The share of a table the rows may fill before its successor is asked (#1576): a table is made
- *  with room for a third more than the rows asked. */
-const GROW_AHEAD = 0.75
-
 /**
- * Asks the device, aside from the frame, for a packed table of `rows` rows and room for a third more (grown by half again over `held` rows at least, whole layers past one), under an out-of-memory
- * scope and tentatively on the memory budget; `ahead`, asked before the rows need it (`growsAhead`, `askFirstTable`), no image waiting for it. The table is adopted at the start of an image once granted (`adoptTable`), never used before, and the one the view had is retired only then: a table the layers cannot hold, or the device
- * refuses, leaves the one the view had. One is asked at a time. A refusal records the size that failed, is told once a device as a `gpu-out-of-memory` diagnostic, and is not asked again at that many rows
- * or more; fewer rows are asked exactly, before any margin.
+ * Asks the device, aside from the frame, for a packed table of `rows` rows (grown by half again over `held` rows at least, whole layers past one, and no more: no room stands beyond what a growth
+ * asks, #1576), under an out-of-memory scope and tentatively on the memory budget; `ahead`, asked before the rows need it (`growsAhead`, `askFirstTable`), no image waiting for it. The table is adopted
+ * at the start of an image once granted (`adoptTable`), never used before, and the one the view had is retired only then: a table the layers cannot hold, or the device refuses, leaves the one the view
+ * had. One is asked at a time. A refusal records the size that failed and is not asked again at that many rows or more; fewer rows are asked exactly. It is told once a device as a `gpu-out-of-memory`
+ * diagnostic: a table asked ahead says the one in place serves on; a table the records need, refused or not asked again past a refusal, says the surfaces take no shadow of their own.
  */
 function askTable(
   rt: WebgpuPagesRuntime,
@@ -559,21 +561,26 @@ function askTable(
 ) {
   if (kit.pending) return
   const retry = kit.refused > 0 && kit.refusedStorage === storage
-  if (retry && rows >= kit.refused) return
-  // Past a refusal, the exact rows; else room for a third more, the share it grows ahead at.
-  const room = retry ? rows : Math.ceil(rows / GROW_AHEAD)
-  const made = packedTableSize(room, retry ? 0 : held, device.limits.maxTextureArrayLayers)
-  const refuse = (why: string, failed: number) => {
-    kit.refused = failed
-    kit.refusedStorage = storage
+  // Grown ahead, the table in place serves on: said, and a table the records need is said again.
+  const say = (why: string, failed: number) => {
     if (refusals.has(device)) return
-    // Grown ahead, the table in place serves on: said, and a refusal of a table the records need is said too.
     if (!ahead) refusals.add(device)
     rt.diag.engineDiagnostic(
       'gpu-out-of-memory',
-      `Translucent object shadows: ${why}, ${ahead ? 'asked before the records need it, and asked again when they do' : 'the surfaces take no shadow of their own'}`,
+      `Translucent object shadows: ${why}, ${ahead ? 'asked before the records need it: the table in place serves on' : 'the surfaces take no shadow of their own'}`,
       outOfMemoryContext('shadow', failed * ROW_BYTES),
     )
+  }
+  if (retry && rows >= kit.refused) {
+    if (!ahead) say(`the packed table needs ${rows} rows, the device refused ${kit.refused}`, rows)
+    return
+  }
+  // Past a refusal, the exact rows.
+  const made = packedTableSize(rows, retry ? 0 : held, device.limits.maxTextureArrayLayers)
+  const refuse = (why: string, failed: number) => {
+    kit.refused = failed
+    kit.refusedStorage = storage
+    say(why, failed)
   }
   // A table smaller than the rows asked would be written out of its bounds.
   if (made.rows < rows) {
@@ -618,17 +625,18 @@ function askTable(
 }
 
 /**
- * Whether the table in place, which holds the image's `rows`, is grown ahead of need: past
- * `GROW_AHEAD` of its rows, while no refusal stands for its usage, and where the device holds a
- * larger one (`packedTableSize`). Made aside at half again its rows, it serves the images till the
- * successor is adopted, so the records outrun it only if they grow by a third within the device's
- * answer; then, and only then, the images wait (`needed`).
+ * Whether the table in place, which holds the image's `rows`, is grown ahead of need (#1576): its
+ * free rows fall under what one image's records brought at most (`kit.arrivals`), no refusal stands
+ * for its usage, and the device holds a larger one (`packedTableSize`). Made aside for those rows
+ * and the next image's, it serves the images till the successor is adopted: the records outrun it
+ * only if they grow by more within the device's answer; then, and only then, the images wait
+ * (`needed`).
  */
 function growsAhead(device: GPUDevice, kit: Kit, rows: number, storage: boolean) {
-  if (rows <= kit.packedRows * GROW_AHEAD) return false
+  if (kit.packedRows - rows >= kit.arrivals) return false
   if (kit.refused > 0 && kit.refusedStorage === storage) return false
   const layers = device.limits.maxTextureArrayLayers
-  return packedTableSize(Math.ceil(rows / GROW_AHEAD), kit.packedRows, layers).rows > kit.packedRows
+  return packedTableSize(rows + kit.arrivals, kit.packedRows, layers).rows > kit.packedRows
 }
 
 /**
@@ -697,6 +705,9 @@ function uploadTable(
       words[recordsAt + r * OBJECT_SHADOW_RECORD_WORDS + 44] += atlasRow
   // A table in place serves whatever its usage allows: a table that can be written by a pass serves the read that does not write it too.
   const sized = !!kit.packed && kit.packedRows >= rows
+  // The most rows one image's records brought: the room a table keeps free before its successor is asked (`growsAhead`).
+  if (kit.lastRows > 0) kit.arrivals = Math.max(kit.arrivals, rows - kit.lastRows)
+  kit.lastRows = rows
   // Made aside, at the rows asked and half again, or, for a usage alone, at the size held; the table in place is kept (and serves the rows it holds) meanwhile.
   if (upgrade) {
     const full = rows + shape.depthRows
@@ -709,7 +720,7 @@ function uploadTable(
       full > kit.packedRows ? kit.packedRows : 0,
     )
   } else if (!sized || growsAhead(device, kit, rows, storage))
-    askTable(rt, device, kit, rows, storage, kit.packedRows, sized)
+    askTable(rt, device, kit, sized ? rows + kit.arrivals : rows, storage, kit.packedRows, sized)
   if (!sized) {
     // The records do not fit the table in place: the images wait for the new one (the device answer), never drawn without them.
     if (kit.pending) kit.pending.needed = true
