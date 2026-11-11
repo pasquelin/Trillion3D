@@ -24,6 +24,14 @@ test('a plain frame draws with no family; pools, passes and guides name theirs',
   assert.ok(!frameFamilies(held).includes('guides'), 'a hidden guide draws nothing')
 })
 
+test('while a world’s controls wait for what the player drives, its frames wait for the pawn family, no other world’s', () => {
+  const pawns = { waiting: true }
+  assert.deepEqual(frameFamilies({ pawns }), ['pawn'])
+  assert.deepEqual(frameFamilies({}), [], 'another world waits for nothing')
+  pawns.waiting = false
+  assert.deepEqual(frameFamilies({ pawns }), [], 'no longer waiting: no frame does')
+})
+
 test("a session's own loop: the frame waits for its pools' code, neither stepped nor drawn", async () => {
   const held = { particles: [new ParticleEmitter({ capacity: 4 }).pool] }
   const frames = frameQueue(),

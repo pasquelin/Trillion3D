@@ -149,6 +149,8 @@ export type { OverlapShape } from '../../sdk-browser/src/physics/raycast.ts'
 export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/controls/panZoomControls.ts'
 export type { ParticleHandle } from '../../sdk-browser/src/particles/emitterSet.ts'
 export type { PathRun } from '../../sdk-browser/src/camera/path.ts'
+export type { Pawn, PawnInput, PawnTarget } from '../../sdk-browser/src/camera/pawn/pawn.ts'
+export type { PawnCameraControls } from '../../sdk-browser/src/camera/pawn/pawnControls.ts'
 export type {
   PhysicsByName,
   PhysicsFieldInput,
@@ -210,6 +212,7 @@ export type {
 } from '../../sdk-core/src/physics/soft/soft.ts'
 export type { SoundClassMix } from '../../sdk-browser/src/audio/mix.ts'
 export type { SoundTraceHit, TracePoint } from '../../sdk-browser/src/audio/trace.ts'
+export type { SpringArmSettings } from '../../sdk-core/src/collision/springArmSettings.ts'
 export type {
   SurfaceBuffer,
   SurfaceCapture,

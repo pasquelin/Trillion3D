@@ -2,6 +2,7 @@ import { CONTROL_SETTINGS, type ControlSetting } from './controlsSettings.ts'
 import type { CharacterSettings } from '../characterAccessors.ts'
 import { checkGestures } from '../../../camera/controls/gestures.ts'
 import { refusal, type Refuse } from '../../../../../sdk-core/src/contracts/nameMatch.ts'
+import { ARM_CHECKS, keptArmValue } from './armChecks.ts'
 
 type Settings = typeof CONTROL_SETTINGS
 
@@ -84,30 +85,32 @@ function checkPivot(pivot: unknown, refuse: Refuse) {
 }
 
 /** The settings a write is checked for before anything takes it, each refused by name: the controllers read them only at a press, where
- *  a table or a point that is not one would throw far from the write. */
+ *  a table or a point that is not one would throw far from the write — or the spring arm's, read in a frame (`armChecks.ts`). */
 const CHECKED: Partial<Record<ControlSetting, (value: unknown, refuse: Refuse) => void>> = {
   gestures: checkGestures,
   pivot: checkPivot,
+  ...ARM_CHECKS,
 }
 const refuse = refusal('world.controls')
 
 /**
- * The settings of `world.controls`, one accessor each: a read returns what the handle keeps, a
- * write goes through `setting`, which keeps it and hands it to the controller in place — once
- * checked where the setting is (`CHECKED`): refused, nothing changes.
+ * The settings of `world.controls`, one accessor each: a read returns what the handle keeps
+ * (`read`), a write goes through `setting`, which keeps it — an arm's point as a frozen copy
+ * (`keptArmValue`) — and hands it to the controller in place, once checked where the setting is
+ * (`CHECKED`): refused, nothing changes.
  */
 export function controlSettingAccessors(
-  settings: Settings,
+  read: (name: ControlSetting) => unknown,
   setting: <K extends ControlSetting>(name: K, value: Settings[K]) => void,
 ) {
   const accessors = {} as ControlSettings & CharacterSettings
   for (const name of Object.keys(CONTROL_SETTINGS) as ControlSetting[]) {
     const check = CHECKED[name]
     Object.defineProperty(accessors, name, {
-      get: () => settings[name],
+      get: () => read(name),
       set: (value: Settings[typeof name]) => {
         check?.(value, refuse)
-        setting(name, value)
+        setting(name, keptArmValue(name, value) as Settings[typeof name])
       },
       enumerable: true,
       configurable: true,

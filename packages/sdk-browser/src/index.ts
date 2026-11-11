@@ -235,7 +235,10 @@ export type { FirstPersonCameraControls } from './camera/controls/firstPersonCon
 export type { HeadSettings, PersonHead } from './camera/controls/look.ts'
 export type { CharacterCameraControls } from './camera/controls/characterControls.ts'
 export type { CharacterArmSettings } from './camera/controls/characterArm.ts'
+export type { SpringArmSettings } from '../../sdk-core/src/collision/springArmSettings.ts'
 export type { CharacterControlInput } from './camera/controls/characterGiven.ts'
+export type { Pawn, PawnInput, PawnTarget } from './camera/pawn/pawn.ts'
+export type { PawnCameraControls } from './camera/pawn/pawnControls.ts'
 export type { TrackballCameraControls } from './camera/controls/trackballControls.ts'
 export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts'
 

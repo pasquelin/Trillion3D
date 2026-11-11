@@ -440,8 +440,8 @@ as Unreal moves every simulated body's component (`unseenBodies.test.ts`).
 ## Compiled models
 
 A model loaded by `scene.load()` collides with its own triangles (cook: `physics.json`,
-[FORMAT.md](FORMAT.md)); tiles stream in around every moving body and the eye up to simulation
-range, nearest first, within half of `budget.physics.memoryBytes`. Other format or engine-build cook:
+[FORMAT.md](FORMAT.md)); tiles stream in around every moving body and the eye — the pawn in hand's
+(Unreal's view target's eyes), else the camera — up to simulation range, nearest first, within half of `budget.physics.memoryBytes`. Other format or engine-build cook:
 `PHYSICS_FORMAT`; no cook: no collision. Tile or soft-body settings
 the server refuses: `RESOURCE_HTTP_ERROR` on `world.physics.error`
 ([Files over HTTP](sdk/create-a-world.md#files-over-http)).
@@ -486,10 +486,12 @@ triangle's glTF `material`), body on its shape.
 
 **Between steps.** A physics raycast or overlap reads the bodies where the last step left them and
 holds back no step, at any rate: a move written since waits for the frame's step, as the frame
-sends it. **Spring arm**: the `'character'` controls carry one (`world.controls.armLength`,
-[Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#the-character-seen-from-outside));
-a page's own sweeps a sphere back from the pivot each frame, in the camera channel, through the
-character, and stops the camera at the hit:
+sends it. **Spring arm**: the `'character'` controls and a possessed pawn carry one
+(`world.controls.armLength`,
+[Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#the-character-seen-from-outside)),
+its sweep in `armProbeChannel` through the pawn's own body; a page's own sweeps a sphere back from
+the pivot each frame, in the camera channel, through the character, and stops the camera at the
+hit:
 
 ```js
 const hit = await world.raycast(new Ray(pivot, back), {

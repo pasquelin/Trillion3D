@@ -1,5 +1,6 @@
 import { controlSettingAccessors } from './controlsAccessors.ts'
 import { CONTROL_SETTINGS, type ControlSetting } from './controlsSettings.ts'
+import '../../../camera/pawn/pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -222,7 +223,11 @@ test('every kept control setting has its documented accessor, and every accessor
       ? true
       : false
     : false = true
-  const handle = controlSettingAccessors({ ...CONTROL_SETTINGS }, () => {})
+  const kept: Record<string, unknown> = { ...CONTROL_SETTINGS }
+  const handle = controlSettingAccessors(
+    (name) => kept[name],
+    () => {},
+  )
   assert.deepEqual(Object.keys(handle), Object.keys(CONTROL_SETTINGS))
   assert.equal(same, true)
 })

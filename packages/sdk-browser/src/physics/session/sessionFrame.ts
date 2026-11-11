@@ -36,11 +36,16 @@ function drawAtTime(c: SessionParts) {
   ;[s.redraw, s.drawnStep, s.drawnOwed] = [false, drawn.step, drawn.owed]
 }
 
+/** Writes into `out` the eyes of what the player views from — Unreal's view target's
+ *  (`GetActorEyesViewPoint`): the pawn in hand's —; `false` when the camera is the view target. */
+export type ViewTargetEyes = (out: Float64Array) => boolean
+
 /** The frame's time and its physics. */
 export function createSessionFrame(c: SessionParts) {
   const { s, clock, link } = c
-  /** The camera's world position, rewritten each frame. */
-  const eye = new Float64Array(3)
+  /** The camera's world position, and the view target's eyes, rewritten each frame. */
+  const eye = new Float64Array(3),
+    target = new Float64Array(3)
   /** Simulated seconds the frames moved the clock by since the forces were last sent. */
   let pushed = 0
   return {
@@ -54,9 +59,16 @@ export function createSessionFrame(c: SessionParts) {
     },
     /** The frame's physics: bodies reconciled, everything drawn at its time, the view (`range`),
      *  commands sent — the forces applied since the last frame among them —, then the steps it
-     *  owes. Whether a body is still on its way or the worker steps on (and asks for the next
+     *  owes. The tiles stream around the view target's `eyes` where the controls give them — the
+     *  pawn in hand, drawn at this frame's time, as Unreal's streaming source is —, else around the
+     *  camera. Whether a body is still on its way or the worker steps on (and asks for the next
      *  frame). */
-    frame(camera: Camera, range: number | null, drawn?: EngineCamera | null) {
+    frame(
+      camera: Camera,
+      range: number | null,
+      drawn?: EngineCamera | null,
+      eyes?: ViewTargetEyes,
+    ) {
       c.touched.eye = camera
       if (s.dirty) reconcileBodies(c)
       drawAtTime(c)
@@ -64,7 +76,7 @@ export function createSessionFrame(c: SessionParts) {
       const reach = c.view(camera, c.writer, range, drawn)
       const world = viewWorld(camera, drawn)
       for (let i = 0; i < 3; i++) eye[i] = world[12 + i]
-      c.tiles.update(eye, reach)
+      c.tiles.update(eyes?.(target) ? target : eye, reach)
       // The ragdolls' animated targets go with the frame's commands, for the steps it owes.
       const posing =
         c.ragdolls?.frame(link.at(), s.live, Math.max(1, s.owed), pushed, eye, reach) ?? false

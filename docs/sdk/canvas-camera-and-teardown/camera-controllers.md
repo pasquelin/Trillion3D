@@ -19,6 +19,7 @@ the next. `firstPerson` is the character's head without a body.
 | `'firstPerson'` | pointer-locked walk | pointer turns, `W`/`S`/`A`/`D`, `Space`/`Shift` |
 | `'character'` | body that walks, jumps, falls | pointer turns, `W`/`S`/`A`/`D`, `Space` jumps |
 | `'vehicle'` | drives `world.controls.vehicle` | `W` throttle, `S` brake, `A`/`D` steer, `Space` handbrake |
+| `'pawn'` | the pawn `possess` took, its camera on its arm | its vehicle's keys, or `W`/`S`/`A`/`D`, `Space`, `C` to its `drive` |
 | `'trackball'` | free spin, roll | drag spins, secondary drag pans, wheel zooms |
 | `'panZoom'` | planar | drag slides, wheel/pinch zoom, arrows pan |
 | `'none'` (default) | host poses camera | none |
@@ -120,21 +121,44 @@ world.beforeFrame(() => {
 
 ## The character seen from outside
 
-`armLength` above 0 (0, first person, by default) puts the camera on a spring arm behind the eye
-(Unreal's `SpringArm`): the pointer turns it round the body, the keys walk where it looks.
-`armOffset` (`[right, up, back]` m in the arm's frame) looks over a shoulder; `armPitch` (`null`:
-the head's) holds the arm's pitch, a top view (`lookSpeed = 0` holds its yaw too). With physics
-`armCollision` (true) sweeps a sphere of `armProbeRadius` (0.12 m) from the eye to the camera in the
-`camera` channel, through the body, and stops the camera where it is blocked, as the last sweep
-answered between two frames. `armLagSpeed` (0; Unreal's lag is 10) eases the pivot after the eye,
-at most `armLagMaxDistance` (0: no bound) behind. `world.controls.feet` reads where the body is
-drawn; a camera the page moves still puts the body's eye there (`controlsArm.test.ts`).
+The camera stands on the engine's one spring arm (Unreal's `USpringArmComponent`), the character's
+and every pawn's (`SPRING_ARM_SCHEMA`, `trillion3d/llm`, lists each field). `armLength` above 0 (0,
+first person, by default) stands it behind the arm's origin: the pointer turns it round the body,
+the keys walk where it looks. The origin is the eye, or `armPivot` (`[x, y, z]` m in the body's
+frame: its feet turned by the look's yaw alone, so a point before the eyes stays there whatever the
+pitch, lowered on a crouch as the eye is), or a node `armParent` hangs it from (a bone,
+`model.bone('head')`, read where the frame's animation left it; taken out of the world, the arm falls
+back to the body, as Unreal moves a destroyed parent's children up), moved by `armTargetOffset` in
+the world. `armOffset` (Unreal's `SocketOffset`, `[right, up, back]` m in the arm's frame) looks
+over a shoulder, in first person too. A write that is not a setting — a point of other than three
+finite numbers, a parent that is not a node — is refused with a `TypeError`, nothing changed; a
+point is kept as a copy, so the page's own array is its own.
+
+The arm turns as the look (`armFollowsLook`, Unreal's `bUsePawnControlRotation`: the character's
+default) or as its parent, axis by axis: `armInheritPitch`, `armInheritYaw`, `armInheritRoll`
+(true) hold an axis not inherited level, facing −z, upright; `armPitch` (`null`) holds the pitch at
+a number, a top view. With physics `armCollision` (true) sweeps a sphere of `armProbeRadius`
+(0.12 m) from the origin to the camera in `armProbeChannel` (`'camera'`), through the body, and
+stops the camera where it is blocked, as the last sweep answered between two frames; an arm of no
+length sweeps nothing.
+
+`armLag` (false) lags the origin by `armLagSpeed` (10, Unreal's `CameraLagSpeed`, `VInterpTo`), at
+most `armLagMaxDistance` (0: no bound) behind; `armRotationLag` (false) lags the turn by
+`armRotationLagSpeed` (10, `QInterpTo`); both live a long frame in sub-steps of `armLagMaxTimeStep`
+(1/60 s, at least 1/200) while `armLagSubstepping` (true), as Unreal does: each sub-step chases a
+target running from where the lag held it to where it is wanted. Both lag in first person too, as
+Unreal's at a `TargetArmLength` of 0, and a lag turned on starts from where the arm stood the frame
+before. `armDrawLagMarkers` draws the origin (green), the lagged origin (yellow) and the line
+between (red while held) through the world's guides. What a frame of the arm branches on is worked
+out when a setting is written, never in a frame. `world.controls.feet` reads where the body is drawn; a camera the page moves still
+puts the body's eye there (`controlsArm.test.ts`, `springArm.test.ts`, `springArmLag.test.ts`).
 
 ```js
-world.controls = 'character'
+world.controls.kind = 'character'
 world.controls.armLength = 4 // third person
-world.controls.armLagSpeed = 10
+world.controls.armLag = true
 world.controls.armPitch = -Math.PI / 3 // or a top view
+world.controls.armParent = model.bone('head') // or a camera on the head
 ```
 
 ## The character's gravity
@@ -154,5 +178,56 @@ world.controls.gravityScale = 0.5 // and feels half of it
 `'vehicle'` maps keys to a `VehicleInput` (`throttle`, `brake`, `steer`, `handbrake`) for
 `world.controls.vehicle.drive(input)`; any object with `drive` works (`vehicle.car`,
 [PHYSICS.md](../../PHYSICS.md#vehicles)). `kind = 'vehicle'` while `vehicle` is `null` throws
-`NO_VEHICLE`. The camera does not follow: move it in `world.beforeFrame`
-([Loop](../loop.md#loop)), never `onFrame`.
+`NO_VEHICLE`. The camera does not follow: possess the vehicle as a pawn for a camera on its arm
+(below), or move it in `world.beforeFrame` ([Loop](../loop.md#loop)), never `onFrame`.
+
+## Pawns: what the player takes in hand
+
+`world.controls.possess(target)` (Unreal's `APlayerController::Possess`) takes `'character'` or a
+pawn (`Pawn`): a `body` the camera's arm follows where the frame draws it, and what hears the
+player — a `vehicle` (`drive(VehicleInput)`: `W` throttle, `S` brake, `A`/`D` steer, `Space`
+handbrake), or the page's `drive(input, delta)` (`PawnInput`: `forward`, `right`, `up`, `jump`,
+`crouch` from the keys), or neither. `world.controls.input` reaches it in the keys' place (a
+vehicle reads `forward` as throttle and, below 0, brake). Its camera stands on its own arm,
+`pawn.arm` over Unreal's defaults (3 m, turning as the body, no lag), read when first taken; while it
+is in hand `world.controls.arm…` reads and writes it, and its look starts as the body is turned.
+One at a time: taking another lets the first go — its pedals or its move released, then
+`onUnpossessed`, as Unreal's `APawn::UnPossessed` drops the input before its event —, then
+`onPossessed` on the new one; `unpossess()` gives the controls back to the kind in place before the
+first `possess`, a character let go standing where it was (the character in hand is kept as it is).
+A new world camera keeps the character, in hand or let go, where it stood, and a pawn in hand its
+keys, its look and its arm: each places the new camera.
+A `possess`, an `unpossess` or a `kind` written applies at its call and is refused there
+(`INVALID_PAWN`, `NO_VEHICLE`, `NO_PAWN`). Each callback reads what Unreal's `GetPawn()` reads at
+that point: inside `onUnpossessed` the pawn let go is still `world.controls.pawn`, inside
+`onPossessed` the one taken is, and an arm written there is its own. A change asked from a callback
+applies once the change under way and its callbacks are through — refused at its call against the
+hand it will apply to —, so the last asked wins, as Unreal's game mode respawns on its own tick,
+never inside `UnPossessed`: `onUnpossessed = () => world.controls.possess(spawn())` puts the new
+pawn in hand, once per death. Each pawn told `onPossessed` is told `onUnpossessed` once; once
+`world.controls` is disposed — from a callback too — nothing is taken nor told taken. What a page's
+callback the controls call throws — `onPossessed`, `onUnpossessed`, a pawn's or a vehicle's
+`drive`, `onLand`, `onJump` — is reported on `world.diagnostic.error`, never the end of the change,
+the step, the release or the dispose that called it. A pawn whose body leaves the world while in hand is let go as
+`unpossess()` lets it go (Unreal's `DetachFromControllerPendingDestroy`), to `'none'` when the kind
+before cannot be made again (`NO_VEHICLE`).
+The character taken again looks level at its body's turn, as `Possess` sets the control rotation to
+the actor's. A `possess` inside a frame — from a pawn's `drive`, from `onLand`, from a mixer's event
+— takes effect at the next: the camera stands where it stood, place and turn, until the new pawn's
+first step has set it up, the character taken back included. The physics streams its tiles around the pawn in hand (Unreal's streaming source, its
+view target's eyes: the character's eye, a pawn's body), else around the camera; one taken inside
+a frame from its first step, the eyes before held until then — never a character not yet set up. `kind` reads `'pawn'`, `pawn` the one in
+hand; `kind = 'pawn'` with none throws `NO_PAWN`, a target with no node `body` `INVALID_PAWN`. The
+character's and the pawns' controllers are a family of its own, fetched by the first world that
+plays one (`controlsPawn.test.ts`): a `possess` before it has come is taken at the call as after —
+`world.controls.pawn` reads it, an arm written then is that pawn's —, its controller made once the
+family has come, that world's frames — never another world's — waiting for it while it needs it
+(asked again as any family that failed, an idle world asked a frame for it); a world that never
+plays one fetches and steps none of it.
+
+```js
+const car = vehicle.car(chassis, { wheels })
+world.controls.possess({ body: chassis, vehicle: car, arm: { armLength: 6, armLag: true } })
+world.controls.armInheritRoll = false // the car's own arm
+world.controls.unpossess() // back to the controls before
+```

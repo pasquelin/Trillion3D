@@ -146,6 +146,9 @@ export interface MeasuredWorldOptions extends SettingOptions {
   guides?: import('../guides/guideSet.ts').GuideSet
   /** Particle pools, held by the world (`world.particles`). */
   particles?: readonly import('../../../sdk-core/src/fluids/particles.ts').ParticlePool[]
+  /** The world's controls (`world.controls`), read live: while they wait for the pawn family — the
+   *  character or a pawn asked before it came —, the world's frames wait for it too. */
+  pawns?: { readonly waiting: boolean }
   /** Bounced light. On by default; `false` turns it off for the whole session. */
   bounce?: boolean
   /** Test setting: the noise's image index and the temporal antialiasing's sample no longer advance, so every image is drawn on the same phase of the sequences and two views of one pose

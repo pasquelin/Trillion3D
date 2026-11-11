@@ -74,7 +74,8 @@ export function writeShapeExtents(floats: Float32Array, at: number, shape: Overl
 
 /** Writes into the cast query `words` (`CAST_AT` its fields) a ray of `reach` metres from `origin`
  *  along `direction`, or the `shape` swept along it, through the body `ignored`; what stops it
- *  (`CAST_AT.stop`, the channel or the object types) is left to the caller. */
+ *  (`CAST_AT.stop`, the channel or the object types) is left to the caller. `floats` views the
+ *  words as numbers: a query written each frame holds its own (`castFloats`), none made per cast. */
 export function writeCast(
   words: Uint32Array,
   origin: ArrayLike<number>,
@@ -82,8 +83,8 @@ export function writeCast(
   reach: number,
   ignored: number,
   shape?: OverlapShape,
+  floats = castFloats(words),
 ) {
-  const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
   words[CAST_AT.kind] = shape ? CAST[shape.type] : CAST.ray
   for (let axis = 0; axis < 3; axis++) {
     floats[CAST_AT.origin + axis] = origin[axis]
@@ -92,6 +93,10 @@ export function writeCast(
   if (shape) writeShapeExtents(floats, CAST_AT.extents, shape)
   words[CAST_AT.ignored] = ignored
 }
+
+/** The words of a cast query `words` as the float32s its numbers are written as. */
+export const castFloats = (words: Uint32Array) =>
+  new Float32Array(words.buffer, words.byteOffset, words.length)
 
 const hitWord = new Uint32Array(1)
 const hitAsFloat = new Float32Array(hitWord.buffer)

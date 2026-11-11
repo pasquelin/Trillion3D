@@ -1,6 +1,7 @@
 import type { CharacterEvents, CharacterInput } from './characterDrive.ts'
 import { MOVEMENT_DEFAULTS, type CharacterMovementSettings } from './characterMovement.ts'
 import type { CharacterMode } from './characterModes.ts'
+import type { CollisionChannel } from '../physics/collisionChannels.ts'
 
 /**
  * THE BODY A CHARACTER STARTS WITH: the engine's own character, every number its default unless
@@ -195,6 +196,20 @@ export const HUMAN_BODY: Readonly<CharacterSettings> = Object.freeze({
   flyBraking: 0,
 })
 
+/**
+ * Sweeps a sphere of `radius` from `from` to `to`, world points, in `channel` and through the body
+ * of the pawn it belongs to, against the world's bodies where the last step left them: `answer`
+ * hears the share of the way that is clear, 1 for all of it. A camera's spring arm asks it each
+ * frame, one at a time.
+ */
+export type ArmProbe = (
+  from: ArrayLike<number>,
+  to: ArrayLike<number>,
+  radius: number,
+  channel: CollisionChannel,
+  answer: (clear: number) => void,
+) => void
+
 /** What a character's controller drives: the body the world's physics makes to meet the world. */
 export interface CharacterBody {
   /** The lowest point of the capsule, as last moved. */
@@ -209,18 +224,9 @@ export interface CharacterBody {
   place(x: number, y: number, z: number): void
   pressJump(): void
   advance(delta: number, input: CharacterInput, events?: CharacterEvents): Float64Array
-  /**
-   * Sweeps a sphere of `radius` from `from` to `to`, world points, in the camera channel and
-   * through the body's own capsule, against the world's bodies where the last step left them:
-   * `answer` hears the share of the way that is clear, 1 for all of it. A camera's spring arm asks
-   * it each frame; a body with no world to meet has none.
-   */
-  probe?(
-    from: ArrayLike<number>,
-    to: ArrayLike<number>,
-    radius: number,
-    answer: (clear: number) => void,
-  ): void
+  /** The sweep of a camera's spring arm through the body's own capsule (`ArmProbe`); a body with
+   *  no world to meet has none. */
+  probe?: ArmProbe
   /** Releases what the body holds outside the page. */
   dispose?(): void
 }

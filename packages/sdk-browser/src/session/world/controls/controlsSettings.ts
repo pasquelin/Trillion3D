@@ -11,6 +11,7 @@ import { ARM_DEFAULTS } from '../../../camera/controls/characterArm.ts'
 import type { CharacterControlInput } from '../../../camera/controls/characterGiven.ts'
 import type { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
 import type { worldControls } from '../camera.ts'
+import type { ArmControls } from '../../../camera/pawn/armControls.ts'
 
 /** The limits and speeds the handle keeps for its controller, at the controllers' own defaults. */
 export const CONTROL_SETTINGS = {
@@ -30,8 +31,9 @@ export const CONTROL_SETTINGS = {
 export type ControlSetting = keyof typeof CONTROL_SETTINGS
 
 /** A controller as the world drives it: a pivot one carries a `target`, a steered one integrates
- *  over a delta in `update`. */
+ *  over a delta in `update`, one on a spring arm advances and places its camera apart
+ *  (`ArmControls`). */
 export type Controller = NonNullable<ReturnType<typeof worldControls>> & {
   target?: Vector3
   update?: (delta?: number) => boolean
-}
+} & Partial<ArmControls>

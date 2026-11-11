@@ -1,4 +1,5 @@
 // The character seen from outside: the camera on a spring arm behind its eye (`armLength`…).
+import '../../../camera/pawn/pawnFamily.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -11,8 +12,14 @@ import { floorPhysics } from '../characterSource.fixture.ts'
 /** The human's eye height over its feet, metres. */
 const EYE = 1.52
 
-/** A sweep the arm asked: its two ends, its radius, and how to answer it. */
-type Asked = { from: number[]; to: number[]; radius: number; answer(clear: number): void }
+/** A sweep the arm asked: its two ends, its radius, its channel, and how to answer it. */
+type Asked = {
+  from: number[]
+  to: number[]
+  radius: number
+  channel: string
+  answer(clear: number): void
+}
 
 /** A character standing on the floor fixture at the origin, looking down −z, its redraws and its
  *  arm's sweeps counted, and `live(seconds)` at 60 Hz. */
@@ -21,8 +28,8 @@ function standing() {
   camera.position.set(0, 3, 0)
   const surface = fixtureSurface(400)
   const asked: Asked[] = []
-  const probe: CharacterBody['probe'] = (from, to, radius, answer) =>
-    void asked.push({ from: Array.from(from), to: Array.from(to), radius, answer })
+  const probe: CharacterBody['probe'] = (from, to, radius, channel, answer) =>
+    void asked.push({ from: Array.from(from), to: Array.from(to), radius, channel, answer })
   let redraws = 0
   const controls = worldControlsHandle(
     'character',
@@ -89,9 +96,9 @@ test('`armOffset` moves the camera in the arm’s frame; `armPitch` holds the ar
   controls.dispose()
 })
 
-test('the pivot lags the eye by `armLagSpeed`, at most `armLagMaxDistance`, and comes to rest', () => {
+test('with `armLag` the pivot lags the eye by `armLagSpeed`, at most `armLagMaxDistance`, and comes to rest', () => {
   const { camera, surface, controls, live, redraws } = standing()
-  Object.assign(controls, { armCollision: false, armLength: 3, armLagSpeed: 4 })
+  Object.assign(controls, { armCollision: false, armLength: 3, armLag: true, armLagSpeed: 4 })
   live(1 / 60)
   surface.key('keydown', { code: 'KeyW' })
   live(1)
@@ -113,20 +120,46 @@ test('the pivot lags the eye by `armLagSpeed`, at most `armLagMaxDistance`, and 
   controls.dispose()
 })
 
-test('an arm stretched again after the eye lags from the eye, not from where it last stood', () => {
+test('at the eye a lagging arm lags as Unreal’s at no length; stretched, it goes on from where the lag held the origin', () => {
   const { camera, surface, controls, live } = standing()
-  Object.assign(controls, { armCollision: false, armLength: 3, armLagSpeed: 4 })
+  Object.assign(controls, { armCollision: false, armLag: true, armLagSpeed: 4 })
   live(1 / 60)
-  controls.armLength = 0
   surface.key('keydown', { code: 'KeyW' })
   live(1)
-  surface.key('keyup', { code: 'KeyW' })
-  live(1)
-  assert.ok(controls.feet.z < -2, `walked to ${controls.feet.z}`)
+  // Walking down −z at 6 m/s, the camera trails the eye, as Unreal lags a `TargetArmLength` of 0.
+  const trail = camera.position.z - controls.feet.z
+  assert.ok(trail > 1, `the camera trails the eye by ${trail} m`)
+  const held = camera.position.z
   controls.armLength = 3
   live(1 / 60)
+  // One `VInterpTo` of the frame from where the lag held the origin, then 3 m behind it: no snap.
+  const lagged = held + (controls.feet.z - held) * (4 / 60)
+  const behind = camera.position.z - lagged - 3
+  assert.ok(Math.abs(behind) < 1e-9, `the arm's first frame is ${behind} m off the lag`)
+  controls.dispose()
+})
+
+test('the arm’s settings kept while another controller steers are the next character’s from its first frame', () => {
+  const { camera, controls, live } = standing()
+  controls.kind = 'fly'
+  Object.assign(controls, { armLength: 3, armCollision: false })
+  controls.kind = 'character'
+  live(1 / 60)
   const behind = camera.position.z - controls.feet.z - 3
-  assert.ok(Math.abs(behind) < 1e-9, `the arm's first frame lags ${behind} m`)
+  assert.ok(Math.abs(behind) < 1e-9, `${behind} m off the arm`)
+  controls.dispose()
+})
+
+test('a lag turned on at the eye starts from where the eye stood the frame before', () => {
+  const { camera, surface, controls, live } = standing()
+  controls.armCollision = false
+  surface.key('keydown', { code: 'KeyW' })
+  live(1)
+  const eye = camera.position.z
+  Object.assign(controls, { armLag: true, armLagSpeed: 4 })
+  live(1 / 60)
+  const lagged = eye + (controls.feet.z - eye) * (4 / 60)
+  assert.ok(Math.abs(camera.position.z - lagged) < 1e-9, `${camera.position.z} for ${lagged}`)
   controls.dispose()
 })
 
@@ -137,8 +170,8 @@ test('with physics the arm sweeps from the eye to the camera and stops where the
   live(0.1)
   assert.equal(asked.length, 1, 'one sweep at a time')
   assert.deepEqual(
-    [round(asked[0].from), round(asked[0].to), asked[0].radius],
-    [[0, EYE, 0], [0, EYE, 4], 0.3],
+    [round(asked[0].from), round(asked[0].to), asked[0].radius, asked[0].channel],
+    [[0, EYE, 0], [0, EYE, 4], 0.3, 'camera'],
   )
   assert.deepEqual(at(camera), [0, EYE, 4], 'no answer yet: the arm at its length')
   const before = redraws()
@@ -193,6 +226,11 @@ test('in a still world, a setting that moves the camera asks the frame that show
   assert.equal(
     asks(() => (controls.armLagSpeed = 4)),
     1,
+  )
+  assert.equal(
+    asks(() => (controls.armFollowsLook = false)),
+    1,
+    'a new arm field too',
   )
   assert.equal(
     asks(() => (controls.eyeHeight = 1.2)),

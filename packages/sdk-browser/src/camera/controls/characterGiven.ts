@@ -33,7 +33,7 @@ export interface CharacterControlInput {
 }
 
 /** `value` where it is a finite number, else 0. */
-const finite = (value: number | undefined) => (Number.isFinite(value) ? value! : 0)
+export const finite = (value: number | undefined) => (Number.isFinite(value) ? value! : 0)
 
 /** Whether `given` asks the body for anything: a wish, a jump or a crouch. */
 export const givenMoves = (given: CharacterControlInput | null | undefined) =>

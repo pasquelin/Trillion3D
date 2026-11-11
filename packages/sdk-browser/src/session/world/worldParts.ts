@@ -12,7 +12,7 @@ import { createWorldFrames } from './frames/frames.ts'
 import { Scene } from './scene.ts'
 import { worldModelLoader } from './loader.ts'
 import type { WorldOptions } from './options.ts'
-import { worldControlsHandle } from './controls/controlsHandle.ts'
+import { controlsLoop, worldControlsHandle } from './controls/controlsHandle.ts'
 import { worldDiagnostic } from './handles.ts'
 import { worldPools } from './budget.ts'
 import { createWorldPhysics } from '../../physics/worldPhysics.ts'
@@ -44,6 +44,47 @@ const worldViewsOf = (
   camera: () => Camera,
 ) => createWorldViews({ canvas, pixelRatio: options.pixelRatio, invalidate, guides, camera })
 
+/** The world's model loader (`worldModelLoader`), on its device, signal and page cache, a model
+ *  loading while its runtime holds a session. */
+const worldLoaderOf = (
+  device: WorldDevice,
+  options: WorldOptions,
+  pools: ReturnType<typeof worldPools>,
+  runtime: () => ReturnType<typeof worldRuntimeOf>,
+  switches: () => WorldSwitches,
+) =>
+  worldModelLoader(device.ready, options.signal, pools.pageCache, () => runtime().holdsSession, {
+    // A model's manifest naming its scene's temporal anti-aliasing level: the `scene` setting, the
+    // first such model deciding.
+    added: (model) => {
+      const level = model.metadata.temporalAntialiasing
+      if (level !== undefined) switches().sceneTemporalAntialiasing(level)
+    },
+    // A manifest read while a session runs: what the model will draw with is asked of it now.
+    foreseen: (metadata) => runtime().explorer?.foreseeManifest(metadata),
+  })
+
+/** The world's `world.controls` (`worldControlsHandle`) over its camera, its physics' character and
+ *  its guides: a pawn's callback that throws is its `diagnostic.error`, never the end of a change. */
+const worldControlsOf = (
+  options: WorldOptions,
+  state: WorldState,
+  canvas: HTMLCanvasElement,
+  invalidate: () => void,
+  physics: ReturnType<typeof createWorldPhysics>,
+  guides: () => WorldSwitches['guides'],
+  diagnostic: ReturnType<typeof worldDiagnostic>,
+) =>
+  worldControlsHandle(
+    options.controls ?? 'none',
+    () => state.camera,
+    canvas,
+    invalidate,
+    physics.character,
+    guides,
+    diagnostic.report,
+  )
+
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
  *  device of every world, `worldDevice`), scene, session runtime, physics and controls, built
  *  around one state. */
@@ -62,30 +103,16 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
   const pools = worldPools(options)
   const state = startingState()
   const device = worldDevice(options.device, (lostAt) => runtime.renew('device-lost', lostAt))
-  const loader = worldModelLoader(
-    device.ready,
-    options.signal,
-    pools.pageCache,
-    () => runtime.holdsSession,
-    {
-      // A model's manifest naming its scene's temporal anti-aliasing level: the `scene` setting,
-      // the first such model deciding.
-      added: (model) => {
-        const level = model.metadata.temporalAntialiasing
-        if (level !== undefined) switches.sceneTemporalAntialiasing(level)
-      },
-      // A manifest read while a session runs: what the model will draw with is asked of it now.
-      foreseen: (metadata) => runtime.explorer?.foreseeManifest(metadata),
-    },
+  const loader = worldLoaderOf(
+    device,
+    options,
+    pools,
+    () => runtime,
+    () => switches,
   )
   const scene = new Scene(loader)
-  const views = worldViewsOf(
-    canvas,
-    options,
-    invalidate,
-    () => switches.guides,
-    () => state.camera,
-  )
+  const guides = () => switches.guides
+  const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmarkOf(device))
   const modules = createWorldModules({ canvas, changed: () => runtime.displayChanged() })
   const runtime = worldRuntimeOf({
@@ -95,15 +122,16 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     loading: loader.loading,
     flying: loader.flying,
     step: () => ahead(controls),
+    pawns: () => loop,
   })
   const physics = createWorldPhysics(runtime, scene, () => state.camera, options.physics)
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)
-  const kind = options.controls ?? 'none'
-  const camera = () => state.camera
-  const controls = worldControlsHandle(kind, camera, canvas, invalidate, physics.character)
-  const ahead = (by: typeof controls | null) => (state.animating = frames.step(by, scene, physics))
+  const controls = worldControlsOf(options, state, canvas, invalidate, physics, guides, diagnostic)
+  const loop = controlsLoop(controls)
+  const ahead = (by: typeof controls | null) =>
+    (state.animating = frames.step(by && loop, scene, physics))
   const live = () => {
     if (state.disposed) throw new Error('World disposed')
     return runtime.explorer
