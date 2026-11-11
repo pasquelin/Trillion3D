@@ -5,6 +5,20 @@ pub fn word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
+/// In blanked code, the bracket that closes the one at `span.start`, round, square or curly, looked
+/// for before `span.end`.
+pub fn closing(code: &[char], span: std::ops::Range<usize>) -> Option<usize> {
+    let mut depth = 0;
+    span.into_iter().find(|&i| {
+        depth += match code[i] {
+            '(' | '[' | '{' => 1,
+            ')' | ']' | '}' => -1,
+            _ => 0,
+        };
+        depth == 0
+    })
+}
+
 /// `text` with its comments, nested ones too, and the inside of its string and character literals
 /// blanked, line breaks kept; and the strings, by the position of their opening quote.
 pub fn blanked(text: &str) -> (Vec<char>, Vec<(usize, String)>) {

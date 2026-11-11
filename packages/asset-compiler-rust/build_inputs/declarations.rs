@@ -3,9 +3,12 @@
 //! `include_…!` of another crate, which wraps them: `wgpu::include_wgsl!`).
 
 use super::cfg::{gate, Cfg};
-use super::code::{blanked, word};
+use super::code::{blanked, closing, word};
 use super::normal;
 use std::path::{Path, PathBuf};
+
+/// The name of an embedding macro, whole (`include!`) or before `_` (`include_str!`).
+const INCLUDE: [char; 7] = ['i', 'n', 'c', 'l', 'u', 'd', 'e'];
 
 /// What a declaration names.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -57,15 +60,7 @@ fn embed(code: &[char], from: usize, strings: &[(usize, String)]) -> Option<Resu
     if code[bang] != '!' || !matches!(code[open], '(' | '[' | '{') {
         return None;
     }
-    let mut depth = 0;
-    let end = (open..code.len()).find(|&i| {
-        depth += match code[i] {
-            '(' | '[' | '{' => 1,
-            ')' | ']' | '}' => -1,
-            _ => 0,
-        };
-        depth == 0
-    })?;
+    let end = closing(code, open..code.len())?;
     let inside: Vec<&String> = strings
         .iter()
         .filter(|(at, _)| (open..end).contains(at))
@@ -105,16 +100,7 @@ fn attributes(
             at += 1;
             continue;
         }
-        let mut depth = 0;
-        let end = (at + 1..head.end).find(|&i| {
-            depth += match code[i] {
-                '[' => 1,
-                ']' => -1,
-                _ => 0,
-            };
-            depth == 0
-        });
-        let end = end.unwrap_or(head.end);
+        let end = closing(code, at + 1..head.end).unwrap_or(head.end);
         let inside: String = code[at + 2..end]
             .iter()
             .filter(|c| !c.is_whitespace())
@@ -206,17 +192,15 @@ pub fn declarations(file: &Path, text: &str) -> Vec<Declaration> {
                 item = at;
                 continue;
             }
-            // A word, read whole: an `include…!` embeds a file from this file's folder, and so does
+            // A word from `include`, read whole: an `include…!` embeds a file from this file's folder, and so does
             // another crate's `include_…!`, which hands its literal to `include_str!`
             // (`wgpu::include_wgsl!`).
-            'i' if !(at > 0 && word(code[at - 1])) => {
+            'i' if code[at..].starts_with(&INCLUDE) && !(at > 0 && word(code[at - 1])) => {
                 let end = (at..code.len())
                     .find(|&i| !word(code[i]))
                     .unwrap_or(code.len());
-                let name: String = code[at..end].iter().collect();
-                let embedded = (name == "include" || name.starts_with("include_"))
-                    .then(|| embed(&code, end, &strings))
-                    .flatten();
+                let embeds = end == at + INCLUDE.len() || code[at + INCLUDE.len()] == '_';
+                let embedded = embeds.then(|| embed(&code, end, &strings)).flatten();
                 if let Some(path) = embedded {
                     let inner = scopes.iter().rev().find_map(Option::as_ref);
                     out.push(Declaration {
