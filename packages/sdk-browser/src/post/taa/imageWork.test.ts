@@ -13,6 +13,7 @@ import { ensureTaaTargets } from './prepare.ts'
 import type { FrameSize } from '../../frame/backend/state/renderScale.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { measureBeforeTranslucency } from './frame.ts'
+import { grantSubgroups } from './programVariants.fixture.ts'
 
 const turns = async (count: number) => {
   for (let i = 0; i < count; i++) await new Promise((done) => setImmediate(done))
@@ -49,12 +50,33 @@ test('the analysis made at a step has its programs asked with its targets: its f
   }
 })
 
-/** The steps of the targets of the images a pass draws after the thin geometry detection is turned
- *  on at run time — a compile landing between two of them —, translucency drawn smaller where
- *  `reduced`; each image is drawn, none waiting for a program, its measures taken before the
+/** What the device of a pass is made with: its translucency drawn smaller than the image
+ *  (`reduced`), its features and subgroups (`waves`), the pipelines its driver refuses for good. */
+interface Device {
+  reduced?: boolean
+  waves?: boolean
+  refuses?: (descriptor: GPUComputePipelineDescriptor) => boolean
+}
+
+/** `device`'s compute pipelines refused where `refuses` says, made at once or off the thread. */
+function refusing(device: GPUDevice, refuses: (d: GPUComputePipelineDescriptor) => boolean) {
+  const raw = device as unknown as Record<string, (d: GPUComputePipelineDescriptor) => unknown>
+  const create = raw.createComputePipeline.bind(device)
+  raw.createComputePipeline = (d) => {
+    if (refuses(d)) throw new Error('refused')
+    return create(d)
+  }
+  raw.createComputePipelineAsync = async (d) => raw.createComputePipeline(d)
+}
+
+/** The step of the targets of each image a pass draws after the thin geometry detection is turned
+ *  on at run time — a compile landing between two of them —, and whether the swap was still to come
+ *  (`swapPending`); each image is drawn, none waiting for a program, its measures taken before the
  *  translucency on the targets the pass reads. */
-async function stepsAfterThinTurnedOn(reduced: boolean) {
-  const { rt, device, frame } = runtime()
+async function afterThinTurnedOn({ reduced, waves, refuses }: Device = {}) {
+  const { rt, device, frame } = runtime(waves ? { features: ['subgroups'] } : undefined)
+  if (waves) grantSubgroups(device)
+  if (refuses) refusing(device, refuses)
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
   rt.gpu.temporal = temporal as never
   if (reduced)
@@ -73,7 +95,8 @@ async function stepsAfterThinTurnedOn(reduced: boolean) {
   const encode = temporal.encode
   temporal.encode = (...args) => (encoded++, encode(...args))
   Object.assign(rt.context, { temporalThinGeometry: true })
-  const steps: number[] = []
+  const steps: number[] = [],
+    pending: boolean[] = []
   for (let image = 0; image < 8; image++) {
     measureBeforeTranslucency(rt, device.createCommandEncoder(), {} as GPUTextureView)
     const measured = temporal.shading.step
@@ -82,33 +105,55 @@ async function stepsAfterThinTurnedOn(reduced: boolean) {
     assert.equal(encoded, image + 1, `image ${image} drawn`)
     assert.equal(pipelinesCompiling(device), false, `image ${image}: no frame waits for a program`)
     steps.push(temporal.shading.step)
-    // The view draws on while the swap is to come (`taaConverging`), at rest as well.
-    assert.equal(temporal.frame.swapPending, temporal.shading.step === 2, `image ${image}: pending`)
+    pending.push(temporal.frame.swapPending)
     if (image % 2) await turns(1)
   }
   temporal.dispose()
-  return steps
+  return { steps, pending }
 }
 
 /** The steps the targets of the images of `steps` changed to. */
 const swapsOf = (steps: number[]) => steps.filter((step, k) => k > 0 && step !== steps[k - 1])
 
+/** Asserts the images of `run` swapped once to the step 1, the view drawing on (`taaConverging`)
+ *  while the swap was to come. */
+function swappedOnce({ steps, pending }: Awaited<ReturnType<typeof afterThinTurnedOn>>) {
+  assert.equal(steps[0], 2, 'the first image after it draws the step the targets hold')
+  assert.deepEqual(swapsOf(steps), [1], `one swap: ${steps}`)
+  assert.deepEqual(
+    pending,
+    steps.map((step) => step === 2),
+    'pending till the swap',
+  )
+}
+
 // A step asked at run time — the thin geometry detection turned on — holds no image: the images go
 // on with the step the targets hold until the programs of the step asked are compiled, then the
 // targets are made again for it, once.
 test('the thin geometry detection turned on at run time holds no image: the step swaps once, its programs compiled', async () => {
-  const steps = await stepsAfterThinTurnedOn(false)
-  assert.equal(steps[0], 2, 'the first image after it draws the step the targets hold')
-  assert.equal(steps.at(-1), 1, 'the last the step asked')
-  assert.deepEqual(swapsOf(steps), [1], `one swap: ${steps}`)
+  swappedOnce(await afterThinTurnedOn())
 })
 
 // The same with translucency drawn smaller than the image: its own programs of the step asked
 // (`reduced`) are compiled before the swap too.
 test('turned on while translucency is drawn smaller, the swap waits for its programs too', async () => {
-  const steps = await stepsAfterThinTurnedOn(true)
-  assert.equal(steps.at(-1), 1)
-  assert.deepEqual(swapsOf(steps), [1], `one swap: ${steps}`)
+  swappedOnce(await afterThinTurnedOn({ reduced: true }))
+})
+
+// A twin the driver refuses (a wave rejection on the render texels) is no program the image runs
+// (`fineStagesOf`): the swap waits for none.
+test('turned on where the driver refuses the wave rejections, the swap comes all the same', async () => {
+  swappedOnce(await afterThinTurnedOn({ waves: true, refuses: (d) => !!d.label?.includes('wave') }))
+})
+
+// A program of the step asked the device refused for good never lands: the images keep the step the
+// targets hold, a whole image, and the view is free to rest.
+test('turned on where the device refuses the render texels’ rejection, the step stays and the view may rest', async () => {
+  const { steps, pending } = await afterThinTurnedOn({
+    refuses: (d) => d.compute.constants?.STEP === 1,
+  })
+  assert.deepEqual(swapsOf(steps), [], `no swap: ${steps}`)
+  assert.equal(pending.at(-1), false, 'no swap to come')
 })
 
 test("the first eight images at the step 1 are drawn at the pass's first eight jitter samples", async () => {

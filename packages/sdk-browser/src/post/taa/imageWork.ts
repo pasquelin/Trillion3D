@@ -48,10 +48,11 @@ export function workOf(
 
 /**
  * The analysis an image of `temporal` draws of the one `asked`: it, where the pass's targets hold its
- * grid's step (`analysisStepOf`) or are not made, or once every program it runs on that grid is
- * compiled for the history they hold (`TemporalAntialiasing.compiled`: started, no frame waiting for
- * it); else, while those compile, the same analysis on the step the targets hold (`otherStepOf`), a
- * whole image of its own. So a step changed at run time — the thin geometry detection turned on or
+ * grid's step (`analysisStepOf`) or are not made, or once the programs it runs on that grid are
+ * compiled for the history they hold (`TemporalAntialiasing.swapTo`: started, no frame waiting for
+ * them); else the same analysis on the step the targets hold (`otherStepOf`), a whole image of its
+ * own, the swap to come while they compile (`TaaFrameState.swapPending`) — never where the device
+ * refused one for good. So a step changed at run time — the thin geometry detection turned on or
  * off, an analysis view entered or left — holds no image: the targets are made again for it at the
  * image its programs are ready, the history starting again there.
  */
@@ -60,11 +61,14 @@ export function drawnWork(
   temporal: TemporalAntialiasing,
   asked: AnalysisWork,
 ): AnalysisWork {
+  const { frame } = temporal
+  frame.swapPending = false
   if (!temporal.shape || temporal.shading.step === analysisStepOf(asked)) return asked
   const reduced = !!temporal.inputs.reducedTranslucency
-  return temporal.compiled(asked, reduced, executionOf(rt, rt.gpu.device!))
-    ? asked
-    : otherStepOf(asked)
+  const swap = temporal.swapTo(asked, reduced, executionOf(rt, rt.gpu.device!))
+  if (swap === 'compiled') return asked
+  frame.swapPending = swap === 'compiling'
+  return otherStepOf(asked)
 }
 
 /** The settings `analysisStepMade` reads, resolved in place. */

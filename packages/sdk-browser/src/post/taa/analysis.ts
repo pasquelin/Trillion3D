@@ -1,10 +1,16 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
-import { FULL_ANALYSIS, analysisStepOf, type AnalysisWork } from './levels.ts'
+import { FULL_ANALYSIS, analysisStepOf, type AnalysisStep, type AnalysisWork } from './levels.ts'
 import type { TaaInputs } from './inputs.ts'
 import { createAnalysisGroups } from './analysisGroups.ts'
 import { createAnalysisLayouts, fusedVelocityFits } from './analysisLayouts.ts'
-import { DISPATCHES, FUSED_TILE, createAnalysisPipelines, variantOf } from './analysisPipelines.ts'
+import {
+  DISPATCHES,
+  FUSED_TILE,
+  LESSER,
+  createAnalysisPipelines,
+  variantOf,
+} from './analysisPipelines.ts'
 import type { FrameSlices } from './historyFrames.ts'
 import type { TaaExecution } from './waveOps.ts'
 import {
@@ -41,26 +47,44 @@ type FusedDispatch = { pipeline: GPUComputePipeline; group: GPUBindGroup }
  *  the work's step (`analysisStepOf`: `fine` on the render texels); the translucency's steps are those of `reduced` where the layers were
  *  drawn smaller than the image. */
 function* stagesOf(
-  { stages, reduced: reducedStage, fine }: Pipelines,
+  programs: Pipelines,
   work: AnalysisWork,
   resurrects: boolean,
   run: TaaExecution,
   reduced: boolean,
 ) {
-  const variant = variantOf(run)
   const step = analysisStepOf(work)
   for (const [at, dispatch] of DISPATCHES.entries()) {
     const { name } = dispatch
     if ((name === 'thin' || name === 'relaxation') && !work.thin) continue
-    // The steps that read the translucency read the smaller layers through their own programs (`reducedStagesOf`).
-    const stage =
-      reduced && (name === 'reject' || name === 'relaxation')
-        ? reducedStage(name, resurrects, variant, step)
-        : name === 'reject' && step === 1
-          ? fine.of(resurrects, variant)
-          : stages[at][Number(resurrects)][variant]
+    // A twin whose pipeline a driver refused runs the one that does what it does with less, as a
+    // family's twin left out does (`variants`): the chain never waits for one that does not land.
+    let variant = variantOf(run),
+      stage = stageAt(programs, at, resurrects, variant, step, reduced)
+    while (variant && stage.refused)
+      stage = stageAt(programs, at, resurrects, (variant = LESSER[variant]!), step, reduced)
     yield { at, dispatch, stage }
   }
+}
+
+/** The program of the dispatch `at` of `DISPATCHES` (`stagesOf`) of the `variant` for a history that
+ *  `resurrects` or not, the shading rejection's on the grid of `step`: the steps that read the
+ *  translucency read the smaller layers through their own programs where `reduced`
+ *  (`reducedStagesOf`), the shading rejection on the render texels its own (`fine`). */
+function stageAt(
+  { stages, reduced: reducedStage, fine }: Pipelines,
+  at: number,
+  resurrects: boolean,
+  variant: number,
+  step: AnalysisStep,
+  reduced: boolean,
+) {
+  const { name } = DISPATCHES[at]!
+  return reduced && (name === 'reject' || name === 'relaxation')
+    ? reducedStage(name, resurrects, variant, step)
+    : name === 'reject' && step === 1
+      ? fine.of(resurrects, variant)
+      : stages[at]![Number(resurrects)][variant]!
 }
 
 /** The dispatches of the analysis over `render` texels — the shading rejection over its grid's

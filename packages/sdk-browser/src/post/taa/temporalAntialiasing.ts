@@ -15,7 +15,7 @@ import { createFrameRing, type FrameSlices } from './historyFrames.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { createStandIns } from './frameStandIns.ts'
-import { chainCompiled, chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainCompiled, chainPending, chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { defaultExecution, type TaaExecution } from './waveOps.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
@@ -237,19 +237,23 @@ function passMembers(
         ...analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
         ...update.stages(inputs, half, run),
       ),
-    /** Whether every program an image of the analysis `work` asks of the history made is compiled —
-     *  those its targets ask where they are made for its step (`shapeStages`), and those it runs
-     *  (`stages`) as `run` executes it, of a history that resurrects too where this one does, of
-     *  translucency drawn smaller where `reduced` —, each started where it was not and none asked:
-     *  no frame waits for them (`chainCompiled`). The analysis an image swaps to once they are
-     *  (`drawnWork`). */
-    compiled: (work: AnalysisWork, reduced: boolean, run: TaaExecution) => {
+    /** How the programs an image of the analysis `work` asks of the history made stand, each started
+     *  where it was not and none asked, no frame waiting for them: those its targets ask where they
+     *  are made for its step (`shapeStages`) settled — a twin the image never runs may be refused,
+     *  its ask waits for nothing —, those it runs (`stages`) as `run` executes it compiled, of a
+     *  history that resurrects too where this one does, of translucency drawn smaller where
+     *  `reduced` (`chainCompiled`); else one of these the device refused for good, or compiling. The
+     *  analysis an image swaps to once they are (`drawnWork`). */
+    swapTo: (work: AnalysisWork, reduced: boolean, run: TaaExecution) => {
       const { sequence } = history.shape!
-      return chainCompiled(
-        ...analysis.shapeStages({ sequence, step: analysisStepOf(work) }),
+      const shaped = analysis.shapeStages({ sequence, step: analysisStepOf(work) })
+      for (const stage of shaped) stage?.start()
+      const chain = [
         ...analysis.stages(work, false, run, reduced),
         ...(sequence.storage > 1 ? analysis.stages(work, true, run, reduced) : []),
-      )
+      ]
+      if (chainCompiled(...chain) && !chainPending(...shaped)) return 'compiled'
+      return chain.some((stage) => stage?.unavailable) ? 'refused' : 'compiling'
     },
     encode: createTaaEncoding({ analysis, update, history }, execution, standIns),
     /** Releases the targets with the frame targets, history gone, until the next `resize`. */
