@@ -15,7 +15,7 @@ import { shotName } from '../truth/record.ts'
 import { truthEnvironment } from '../truth/settings.ts'
 import { warmUp } from '../capture/warmUp.ts'
 import { gpuBusy } from '../machine/gpuBusy.ts'
-import { sessionFailure } from '../capture/sessionFailure.ts'
+import { sessionFailure, worldFailure } from '../capture/sessionFailure.ts'
 import type { BenchOptions } from './options.ts'
 import { pageAddress, readPage, runPage } from '../page/page.ts'
 import { createPlayer } from './scenario.ts'
@@ -24,29 +24,6 @@ import { runTrack } from './trackFrames.ts'
 import { benchPasses, passTotals } from '../passes/benchPasses.ts'
 import { timerDoubts } from '../report/trust.ts'
 import { countsPerFrame, passTimes, roundNumbers, spread } from '../report/summary.ts'
-
-/** Why the world's session did not open or ended, as the engine names it: its code, its message and the cause beneath it (a device destroyed is the effect, this the reason). */
-export function worldFailure(world: object) {
-  const error = (world as { error?: unknown }).error as
-    | {
-        code?: string
-        message?: string
-        details?: { cause?: unknown }
-        cause?: unknown
-        stack?: string
-      }
-    | null
-    | undefined
-  if (!error) return 'BENCH_WORLD: the world reports no error'
-  const cause = (error.details?.cause ?? error.cause) as
-    { stack?: string; message?: string } | undefined
-  return [
-    `BENCH_WORLD: ${error.code ?? 'ERROR'} ${error.message ?? ''}`.trim(),
-    cause ? `cause: ${(cause.stack ?? cause.message ?? String(cause)).slice(0, 1500)}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n')
-}
 
 /** Plays `options.scenario` once; `stem` names its images. Resolves to the play's numbers. */
 export async function playScenario(options: BenchOptions, stem: string) {

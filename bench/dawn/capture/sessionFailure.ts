@@ -14,3 +14,26 @@ export function sessionFailure(world: World, held: { since?: number }) {
     : null
 }
 const SESSION_FAILED_MS = 15000
+
+/** Why the world's session did not open or ended, as the engine names it: its code, its message and the cause beneath it (a device destroyed is the effect, this the reason). */
+export function worldFailure(world: object) {
+  const error = (world as { error?: unknown }).error as
+    | {
+        code?: string
+        message?: string
+        details?: { cause?: unknown }
+        cause?: unknown
+        stack?: string
+      }
+    | null
+    | undefined
+  if (!error) return 'BENCH_WORLD: the world reports no error'
+  const cause = (error.details?.cause ?? error.cause) as
+    { stack?: string; message?: string } | undefined
+  return [
+    `BENCH_WORLD: ${error.code ?? 'ERROR'} ${error.message ?? ''}`.trim(),
+    cause ? `cause: ${(cause.stack ?? cause.message ?? String(cause)).slice(0, 1500)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
