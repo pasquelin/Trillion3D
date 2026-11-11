@@ -505,7 +505,7 @@ function handOver(state: ContentsState, session?: ModelSession) {
 /** The meshes and models that left with others entering, let go in this write once those draw
  *  whole, or drew `WARMUP_FRAMES` frames — as `session` draws them (`batches.arrival`,
  *  `ModelJoins.arrival`), or nothing to draw (`leaving.ts`) —, or their set waited `LIVE_MS`, this
- *  call a frame `dt` long on the world's clock. True while a set still waits. */
+ *  call a frame `dt` long on its frames' clock. True while a set still waits. */
 function letLeaversGo(state: ContentsState, dt: number, session?: ModelSession) {
   const resident = session?.sourceResident
   const arrival = (node: Object3D, walks: Walks): Arrival =>
