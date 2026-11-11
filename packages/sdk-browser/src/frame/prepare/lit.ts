@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
 import { skyLightGetsCube, skyLightShines } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { heldSkyLight, heldSkyLightPictured } from '../render/skyLightHeld.ts'
+import { heldSkyLight } from '../render/skyLightHeld.ts'
 
 /**
  * True when the image must be lit by the declared lights. False in the only unlit view: `unlit`
@@ -32,14 +32,15 @@ export const litByLamps = (rt: WebgpuPagesRuntime) => lampCount(rt) > 0 && litVi
 const lamplessCapture = (rt: WebgpuPagesRuntime) =>
   rt.views.active.overrides.reflectionCapture && lampCount(rt) === 0
 
-/** Whether a sky light lights this view: it gives light, will have a cube to read, and the view reads it. */
+/** Whether a sky light lights this view: it gives light, will have a cube to read — a specified cubemap given none makes it of the
+ *  backdrop's picture its source is handed (`SkyLightSource.backdrop`) —, and the view reads it. */
 const skyLightLights = (rt: WebgpuPagesRuntime) => {
   const part = heldSkyLight(rt)
   return (
     !!part &&
     rt.views.active.overrides.skyLighting &&
     skyLightShines(part) &&
-    skyLightGetsCube(part, heldSkyLightPictured(rt))
+    skyLightGetsCube(part, !!rt.skyLight?.source?.backdrop)
   )
 }
 

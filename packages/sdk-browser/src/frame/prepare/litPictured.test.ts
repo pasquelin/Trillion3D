@@ -22,8 +22,9 @@ test('a specified cubemap handed the backdrop’s picture in place of its cube l
   )
   holdSkyLight(rt, bare)
   assert.equal(bounceHasLight(rt), false, 'no cube, no picture: no light')
-  holdSkyLight(rt, bare, true)
+  const backdrop = { view: {}, version: 1, turn: [0, 1], scale: 1 }
+  rt.skyLight = { source: { part: bare, position: [0, 0, 0], backdrop } } as never
   assert.equal(bounceHasLight(rt), true, 'its cube made of the picture')
-  holdSkyLight(rt, bare)
+  rt.skyLight = { source: { part: bare, position: [0, 0, 0] } } as never
   assert.equal(bounceHasLight(rt), false, 'the picture taken back')
 })
