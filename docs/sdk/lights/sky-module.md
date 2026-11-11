@@ -47,7 +47,8 @@ first row is its top sets `flipY`. Prefer `'rgba16f'`: the picture is held in ha
 `rotation` turns it about the up axis (degrees, counter-clockwise seen from above), `visible: false`
 hides it and its light while keeping the picture on the device, so showing it again sends nothing.
 The sky light reads it as Unreal's would: a real-time sky light (the default) captures it as its
-sky, the height fog and the clouds over it as the view shows them, and follows its intensity, turns,
+sky, the height fog and the clouds over it as the view shows them, its intensity live from the frame
+it moves in (the fog and the clouds over it caught up as the next cube lands), and follows its turns,
 writes and a video's frames over the frames its capture makes a cube in, the scene's indirect light
 converging on, as under a moving sky; a specified cubemap given no `cubemap` takes it as its cube,
 as Unreal's HDRI Backdrop gives its light its cubemap, the intensity live from the frame it moves

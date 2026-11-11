@@ -6,7 +6,8 @@ import { advanceCapture, workIndex, type CaptureState } from './schedule.ts'
 import type { SkyLightTargets } from './targets.ts'
 
 /** This frame's step of the real-time capture, on the steps `schedule.ts` says: all at once, or one
- *  slice of the sky, the clouds, the mips, the filter or the harmonics. */
+ *  slice of the sky, the clouds, the mips, the filter or the harmonics. The cube whose sky faces are
+ *  drawn keeps the backdrop's intensity they were drawn at (`CaptureState.scales`). */
 export function encodeRealTime(
   stage: FilterStage,
   faces: ReturnType<typeof createFaceDrawer>,
@@ -23,6 +24,7 @@ export function encodeRealTime(
   })
   switch (step.kind) {
     case 'whole':
+      state.scales[state.ready] = input.backdrop?.scale ?? 0
       faces.draw(encoder, t, 0, CUBE_FACES, true, true, input)
       stage.steps.begin(encoder)
       mipChain(stage, t)
@@ -31,6 +33,7 @@ export function encodeRealTime(
       stage.steps.end()
       break
     case 'sky':
+      state.scales[workIndex(state)] = input.backdrop?.scale ?? 0
       faces.draw(encoder, t, step.faceFirst, step.faceEnd, true, false, input)
       break
     case 'clouds':

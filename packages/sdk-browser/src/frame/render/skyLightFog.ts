@@ -38,7 +38,7 @@ export function skyLightFogOf(
     strength,
     roughness,
     mips: ready.mips,
-    colour: effectiveSkyLightColor(state.source!, true, capturePreExposure(rt)),
+    colour: effectiveSkyLightColor(state.source!, true, capturePreExposure(rt), ready.scale),
     cube: ready.cubes[ready.layer],
   }
 }

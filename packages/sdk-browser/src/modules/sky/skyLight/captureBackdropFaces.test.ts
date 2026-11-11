@@ -152,7 +152,7 @@ test('a world that shows no backdrop compiles no program of it', () => {
   assert.ok(!labels.includes('Trillion3D sky light backdrop'), labels.join())
 })
 
-test('a backdrop handed or moved owes the view the cube that shows it; at rest nothing is owed', async () => {
+test('a backdrop handed or moved owes the view the cube that shows it, its intensity carried meanwhile; at rest nothing is owed', async () => {
   const { device } = fakeDevice()
   const capture = createSkyLightCapture(
     device,
@@ -197,5 +197,11 @@ test('a backdrop handed or moved owes the view the cube that shows it; at rest n
   assert.equal(capture.owed, true, 'a write of the picture: the next cube owed')
   await frames(shown, 40)
   assert.equal(capture.owed, false, 'shown, then at rest again')
+  assert.equal(capture.read()!.scale, 1, 'at rest: its light as drawn')
+  const brighter = { ...shown, scale: 2 }
+  await frame(brighter)
+  assert.equal(capture.read()!.scale, 2, 'an intensity dragged: its light in the frame it moves in')
+  await frames(brighter, 40)
+  assert.equal(capture.read()!.scale, 1, 'at rest: the cube drawn at it, exact')
   capture.dispose()
 })

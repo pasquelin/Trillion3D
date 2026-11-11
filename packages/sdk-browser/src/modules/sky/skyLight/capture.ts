@@ -147,7 +147,8 @@ export function createSkyLightCapture(
     /** What the lighting reads: the ready filtered cube with its mips and the harmonics' buffer
      *  (`readCaptured`); none before the first frame, and none while a specified cubemap or a
      *  scene is not captured yet. */
-    read: () => readCaptured(followed.targets, followed.source, state, cubemap, scene),
+    read: () =>
+      readCaptured(followed.targets, followed.source, state, cubemap, scene, pictured?.scale),
     dispose: () => followed.destroy(),
   }
 }

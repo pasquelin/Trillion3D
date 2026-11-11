@@ -43,3 +43,16 @@ test('a capture started again (a cube made again) reads nothing until it is draw
   advanceCapture(restarted, OPTIONS)
   assert.ok(read(restarted))
 })
+
+test('a real-time cube’s light is carried to the backdrop’s intensity of now: in the frame it moves in, exact once a cube drawn at it is ready', () => {
+  const state = newCaptureState()
+  advanceCapture(state, OPTIONS)
+  state.scales[state.ready] = 2
+  const at = (now?: number) =>
+    readCaptured(TARGETS, 'realTime', state, NO_CUBEMAP, NO_SCENE, now)!.scale
+  assert.equal(at(2), 1, 'at rest: exact')
+  assert.equal(at(3), 1.5, 'a drag: carried in the frame it moves in')
+  assert.equal(at(undefined), 1, 'no backdrop handed now')
+  state.scales[state.ready] = 0
+  assert.equal(at(3), 1, 'a cube drawn with none: nothing carried')
+})
