@@ -243,7 +243,7 @@ function createMeasures(device: GPUDevice, layouts: AnalysisLayouts, pipelines: 
 /** The nearest velocity that flattens the motion blur's motion into `inputs.flatten`, marked
  *  written: once its program has compiled and the device binds the textures it writes. Until then
  *  the blur flattens its motion itself, the same motion: the program compiles off the frame, asked
- *  ahead where the chain holds a blur (`askFusedVelocity`), and no frame waits for it. */
+ *  ahead where the chain holds a blur (`startFusedVelocity`), and no frame waits for it. */
 function fusedDispatch(
   device: GPUDevice,
   programs: Pipelines,
