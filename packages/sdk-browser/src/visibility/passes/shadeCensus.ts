@@ -115,6 +115,11 @@ export function createShadeCensus(
     stale = false,
     rewear = false,
     revision = 0
+  /** The classes of the last census, counted at the first read after it. */
+  const count = () => {
+    if (!counted) classKeys(worn, layers, seen, keys, displaced)
+    counted = true
+  }
   return joined({
     /** How many times the census was taken again: what a reader of its surfaces keeps its answer for. */
     get revision() {
@@ -122,15 +127,13 @@ export function createShadeCensus(
     },
     /** The classes of the last census, sorted. */
     get keys(): readonly number[] {
-      if (!counted) classKeys(worn, layers, seen, keys, displaced)
-      counted = true
+      count()
       return keys
     },
     /** The classes of the last census a displaced surface draws under (`FLAG_DISPLACED`): those the
      *  tessellation can take, whichever rows are resident (`startDisplacedClasses`). */
     get displaced(): ReadonlySet<number> {
-      if (!counted) classKeys(worn, layers, seen, keys, displaced)
-      counted = true
+      count()
       return displaced
     },
     /** Whether a surface of the last census can emit or occlude. */
@@ -143,7 +146,7 @@ export function createShadeCensus(
       return (lights ??= emits && someWorn(worn, surfaceEmitsLight))
     },
     /** Whether a surface of the last census carries an anisotropic, clear-coat or cloth lobe: what the scene's
-     *  rows can come to wear, whichever are resident (`askLobedPrograms`), walked at its first read after a census. */
+     *  rows can come to wear, whichever are resident (`startLobedProgram`), walked at its first read after a census. */
     get lobed() {
       return (lobed ??= someWorn(worn, hasLightingLobes))
     },
