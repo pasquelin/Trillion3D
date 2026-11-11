@@ -8,6 +8,7 @@ import type { SessionParts } from './sessionParts.ts'
 import { engineIdOf } from '../simulatedIds.ts'
 import { drawnBySoft } from '../soft/softVertices.ts'
 import { leaveAll } from '../contacts/contacts.ts'
+import { awaitCarry, carryOut } from './sessionCarry.ts'
 
 /** What a query posted as a copy hands over: nothing, one frozen list for every query — none made
  *  per sweep. */
@@ -154,6 +155,9 @@ export function createSessionControls(c: SessionParts) {
      *  walk made once (`createNodeFollower`). */
     pose: createNodeFollower(bodies, writer, tiles, c.poses.follow, c.failed),
     ...sessionQueries(c),
+    /** What the session opened in this one's place takes on (`carryOut`), asked of the worker
+     *  as this one ends — before `dispose` —; null when there is nothing to ask. */
+    carry: () => carryOut(c),
     dispose: () => dispose(c),
   }
 }
@@ -161,7 +165,7 @@ export function createSessionControls(c: SessionParts) {
 /** The session's end: every query not answered yet refused (`ended`), every pair its contacts
  *  opened left (`leaveAll`), every kind of body let go —
  *  the ragdolls' before the bodies whose slots their parts hold —, the commands written dropped
- *  and the worker stopped. */
+ *  and the worker stopped, once it answered the carry asked of it if any (`awaitCarry`). */
 function dispose(c: SessionParts) {
   const error = ended()
   c.s.ended = true
@@ -176,5 +180,6 @@ function dispose(c: SessionParts) {
   c.bodies.clear()
   c.poses.clear()
   c.writer.take()
-  c.worker.terminate()
+  if (c.kept) awaitCarry(c, c.kept)
+  else c.worker.terminate()
 }

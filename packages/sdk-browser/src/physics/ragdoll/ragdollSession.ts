@@ -65,5 +65,6 @@ export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
     clear() {
       while (list.length) drop(list[list.length - 1])
     },
+    made: () => list,
   }
 }

@@ -67,6 +67,10 @@ interface JoltExports {
   jolt_concurrency(count: number): number
   jolt_restitution(restitutionThreshold: number): number
   jolt_fixed_step(step: number): number
+  jolt_carry_ids(bodies: number, vehicles: number): number
+  jolt_carry_save(): number
+  jolt_carry_buffer(words: number): number
+  jolt_carry_load(): void
 }
 
 /** Bytes of the physics module's per-step scratch allocator, taken from the memory budget. */
@@ -270,6 +274,36 @@ const liveSettings = (jolt: JoltExports) => ({
   },
 })
 
+/** What a module hands the one a session opened in its place makes (`carry.cpp`): the run-time
+ *  state Jolt keeps of the things the page lists — bodies by engine id, then vehicles by id —, in
+ *  words the page carries over unread. */
+function createCarry(jolt: JoltExports, memory: WebAssembly.Memory) {
+  const list = (bodies: Uint32Array, vehicles: Uint32Array) => {
+    const at = jolt.jolt_carry_ids(bodies.length, vehicles.length)
+    const ids = new Uint32Array(memory.buffer, at, bodies.length + vehicles.length)
+    ids.set(bodies)
+    ids.set(vehicles, bodies.length)
+  }
+  return {
+    /** The state of `bodies` and `vehicles` as the last step left them, a copy: one gone holds
+     *  none. */
+    carryOut(bodies: Uint32Array, vehicles: Uint32Array) {
+      list(bodies, vehicles)
+      const count = jolt.jolt_carry_save()
+      return new Uint32Array(memory.buffer, jolt.jolt_carry_buffer(count), count).slice()
+    },
+    /** `words` another module's `carryOut` wrote, read into the same things by their ids here,
+     *  in its order (`0xFFFFFFFF`: not made here), after the next step's commands make them and
+     *  before it steps; one made otherwise since — another kind, other vertices or wheels — is left
+     *  as made. */
+    carryIn(words: Uint32Array, bodies: Uint32Array, vehicles: Uint32Array) {
+      list(bodies, vehicles)
+      new Uint32Array(memory.buffer, jolt.jolt_carry_buffer(words.length), words.length).set(words)
+      jolt.jolt_carry_load()
+    },
+  }
+}
+
 /**
  * Starts an opened module for a budget's bodies, pairs and contacts, stepped by `threads` threads
  * (those it was opened with) in fixed steps of `step` seconds, the page's (`start.step`): what a
@@ -327,6 +361,7 @@ export function startJolt(
     /** Bounds the jobs a step splits its work into (`createThreadTuner`); returns the bound. */
     concurrency: (count: number) => jolt.jolt_concurrency(count),
     ...liveSettings(jolt),
+    ...createCarry(jolt, memory),
     ...queries,
     /** Leaves a full event buffer held back: the next step sends them first. */
     owedLeaves: () => jolt.jolt_owed_leaves(),

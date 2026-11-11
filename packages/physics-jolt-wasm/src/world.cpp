@@ -210,6 +210,9 @@ uint32_t jolt_step(uint32_t commandWords, float dt) {
   if (!trillion::runCommands(w.buffers[0], commandWords)) return 0xFFFFFFFFu;
   // A body removed awake was put to sleep by its removal: not a body of this step.
   w.deactivated.clear();
+  // A module made in another's place takes on its state once the commands made its things: one
+  // carried asleep is put to sleep in this step.
+  trillion::loadCarry();
   trillion::moveCharacter(dt);
   trillion::driveVehicles(dt);
   trillion::driveRagdolls(dt);

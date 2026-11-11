@@ -22,6 +22,7 @@ import { families } from '../session/host/families.ts'
 import { createJointList } from './joints/jointList.ts'
 import { createWaterCarry } from './water/waterCarry.ts'
 import type { PhysicsSession } from './session/session.ts'
+import type { Carry } from './session/sessionCarry.ts'
 import {
   physicsStepOf,
   restitutionThresholdOf,
@@ -142,10 +143,16 @@ function failed(s: PhysicsState, cause: EngineError, fatal = false) {
 /** The physics session's code (`../session/host/families.ts`). */
 type PhysicsCode = NonNullable<ReturnType<typeof families.physics.get>>
 
-/** Opens the session on the options as they stand, its water's waves `waterTime` seconds on: any
- *  throw — envelopes the page cannot size — fails the physics by name (`failed`, fatal), never
- *  left unheard with `enabled` true and no session. */
-function open(s: PhysicsState, { createPhysicsSession }: PhysicsCode, waterTime = 0) {
+/** Opens the session on the options as they stand, its water's waves `waterTime` seconds on, the
+ *  world of the session it replaces carried over (`carried`): any throw — envelopes the page
+ *  cannot size — fails the physics by name (`failed`, fatal), never left unheard with `enabled`
+ *  true and no session. */
+function open(
+  s: PhysicsState,
+  { createPhysicsSession }: PhysicsCode,
+  waterTime = 0,
+  carried: Carry | null = null,
+) {
   if (!s.wanted || s.session) return
   try {
     const session = createPhysicsSession(
@@ -157,6 +164,7 @@ function open(s: PhysicsState, { createPhysicsSession }: PhysicsCode, waterTime 
       s.gravity,
       Object.freeze({ ...s.timing }),
       s.retired,
+      carried,
     )
     s.session = session
     session.writer.gravity(s.gravity.elements)
@@ -197,16 +205,20 @@ export function enable(s: PhysicsState, on: boolean) {
 /** The session running ended and opened again at once on the envelopes as they stand now — the
  *  one option a running simulation cannot take, its module sized by them —, the world carried
  *  over: each body made again where its last step left it, moving as it moved (`_detach` keeps
- *  its velocities), those taken out kept out (`retired`), every pair it touched left first, the
- *  steps asked of it and its water's time handed on. None running — off, or starting — there is
- *  nothing to end, and the session to come reads them all. */
+ *  its velocities); what the page holds no state of read out of the module that ends and into the
+ *  new one before its first step (`carry`, `sessionCarry.ts`) — the soft bodies' vertices and
+ *  their velocities, the ragdolls' parts moving as they moved, the vehicles' engines, gearboxes,
+ *  clutches and wheels, the character's drive —; those taken out kept out (`retired`), every pair
+ *  it touched left first, the steps asked of it and its water's time handed on. None running —
+ *  off, or starting — there is nothing to end, and the session to come reads them all. */
 function reopen(s: PhysicsState) {
   const session = s.session
   if (!session) return
   s.stepping += session.asked()
   const waterTime = session.waterRun()
+  const carried = session.carry()
   end(s)
-  open(s, families.physics.get()!, waterTime)
+  open(s, families.physics.get()!, waterTime, carried)
   s.invalidate()
 }
 
