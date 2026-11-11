@@ -4,7 +4,7 @@ import { BODY_INDEX, FILTER_WORDS, MOTION, OP } from '../../../../sdk-core/src/p
 import type { CookedBody } from '../../../../sdk-core/src/physics/cooked.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createCookedBodies } from './cookedBodies.ts'
-import { followNode } from '../followNode.ts'
+import { createNodeFollower } from '../followNode.ts'
 import { followMove } from '../nodePose.ts'
 import { createPosePlacer } from '../placer.ts'
 import { createPhysicsPoses } from '../poses.ts'
@@ -55,14 +55,13 @@ test('a declared dynamic body simulates, and its compiled node is drawn where it
   // Its model moved: the body is put where its node is now drawn.
   model.position.set(1, 0, 0)
   model.updateMatrixWorld(true)
-  followNode(
-    model,
+  createNodeFollower(
     bodies,
     writer,
     tiles,
     () => {},
     () => {},
-  )
+  )(model)
   const moved = writer.take()
   // Commands of 9 words: the kinematic one driven by its model, the dynamic one by its node.
   const at = [0, 9].find((w) => moved[w] === OP.teleport)!
