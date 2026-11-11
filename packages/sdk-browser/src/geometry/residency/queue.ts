@@ -3,11 +3,11 @@ import type { GpuPageCache } from '../pages/pool/pages.ts'
 import type { PageRec } from '../selection/types.ts'
 import {
   createQueueState,
+  freshCuts,
   limitsOf,
   type QueueOptions,
   type QueueState,
   type ViewReadbacks,
-  writeCuts,
 } from './queueState.ts'
 import { followDepartures, loadCover, start, victims } from './queueStarts.ts'
 import { hostPages, paceFrame, pumpOn } from './queueInstalls.ts'
@@ -125,21 +125,6 @@ function update(s: QueueState, readbacks: ViewReadbacks) {
   if (cuts) start(s, cache, victim)
   trace(s, cache)
   pumpOn(s)
-}
-
-/** The readbacks to read the requests of — the capture's first —, when one of them is new: written
- *  into the lists the state holds, so no update makes one. */
-function freshCuts(s: QueueState, { cuts, first }: ViewReadbacks) {
-  const { readCuts, readAll } = s
-  let held = first === s.readFirst && cuts.length === readCuts.length
-  for (let at = 0; held && at < cuts.length; at++) held = cuts[at] === readCuts[at]
-  if (held) return undefined
-  s.readFirst = first
-  writeCuts(readCuts, cuts, 0)
-  if (!first) return readCuts
-  readAll[0] = first
-  writeCuts(readAll, cuts, 1)
-  return readAll
 }
 
 /** Another pool: every streaming page the streaming held belonged to the one it replaces. The
