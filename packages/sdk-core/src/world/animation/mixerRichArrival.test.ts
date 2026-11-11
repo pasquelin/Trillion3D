@@ -131,3 +131,19 @@ test('a seek of an idle world before the update arrived asks a frame, and is pos
   assert.equal(root.renderOrder, 8, 'the seek posed')
   assert.equal(action.playingNow, false)
 })
+
+test('each seek kept is posed again with the actions it posed alone', () => {
+  richUpdate.write = null
+  const root = new Object3D(),
+    mixer = new Mixer(root),
+    ramp = (name: string, from: number) =>
+      animation.clip(name, 1, [animation.numberTrack('.renderOrder', [0, 1], [from, from + 10])])
+  const [low, high] = [ramp('low', 0), ramp('high', 100)].map((clip) =>
+    Object.assign(mixer.clipAction(clip), { layer: 1 }),
+  )
+  low.seek(0.5)
+  high.seek(0.5)
+  installRich()
+  mixer.update(0)
+  assert.equal(root.renderOrder, 105, 'the last seek alone, not its layer shared with the first')
+})
