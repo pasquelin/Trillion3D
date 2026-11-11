@@ -12,6 +12,7 @@ import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts
 import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
+import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 
 type Pose = { position: ArrayLike<number>; quaternion: ArrayLike<number> }
@@ -61,6 +62,21 @@ export function writeSoftBody(
 
 /** The soft body drawn into each geometry. */
 const drawers = new WeakMap<Geometry, Mesh>()
+/** Each geometry's shape at rest, as the page gave it: the positions a soft body draws its
+ *  simulated places into (`drawSoft`) read once, before the first draws over them, so that every
+ *  body made from them again — at another scale, or by the session opened again on new
+ *  envelopes — rests in the page's shape, not in the one it was last drawn bent into. By the
+ *  positions' attribute: a new one the page gives is read anew. */
+const rests = new WeakMap<object, Float32Array>()
+
+/** The rest shape of `geometry`'s positions (`rests`), kept the first time it is asked. */
+function restOf(geometry: Geometry) {
+  const position = geometry.getAttribute('position')
+  if (!position) return undefined
+  let rest = rests.get(position)
+  if (!rest) rests.set(position, (rest = Float32Array.from(readPoints(position))))
+  return rest
+}
 /**
  * Writes the SOFT command of `mesh`, a soft body placed at `pose` and scaled by `size`, simulated
  * in fixed steps of `step` seconds: its slot claimed with its vertices counted against the
@@ -88,7 +104,8 @@ export function addSoftBody(
       { name: mesh.name, shares: other.name },
     )
   drawers.set(mesh.geometry, mesh)
-  const record = softBodyOf(mesh.geometry, size, { ...p.soft!, mass: p.mass }, step)
+  const settings = { ...p.soft!, mass: p.mass }
+  const record = softBodyOf(mesh.geometry, size, settings, step, restOf(mesh.geometry))
   const id = claim(0, record.vertices.length / SOFT_VERTEX_WORDS)
   // Its vertices move every step: uploaded in place, never cut into pages again.
   mesh.geometry.usage = 'dynamic'
