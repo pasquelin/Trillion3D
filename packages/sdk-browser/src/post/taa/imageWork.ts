@@ -73,23 +73,31 @@ export function drawnWork(
 /** The last swap each pass was told of (`TemporalAntialiasing.swapTo`), kept in place. */
 const swaps = new WeakMap<
   TemporalAntialiasing,
-  { work: AnalysisWork; reduced: boolean; frame: number; verdict: Swap }
+  { work: AnalysisWork; reduced: boolean; resurrects: boolean; frame: number; verdict: Swap }
 >()
 type Swap = ReturnType<TemporalAntialiasing['swapTo']>
 
 /** How the swap of `temporal` to the analysis `asked` stands (`swapTo`): told once an image — the
  *  image's measure before translucency and its pass draw the same —, and never again once the
- *  device refused it for good: no image builds its programs' lists twice, nor for ever. */
+ *  device refused it for good: no image builds its programs' lists twice, nor for ever. The
+ *  programs depend on the analysis, the smaller translucency and the history's resurrection: a
+ *  change of any is told again. */
 function swapOf(rt: WebgpuPagesRuntime, temporal: TemporalAntialiasing, asked: AnalysisWork) {
   const reduced = !!temporal.inputs.reducedTranslucency,
+    resurrects = (temporal.shape?.sequence.storage ?? 1) > 1,
     at = rt.run.frame
   let last = swaps.get(temporal)
-  const told = last?.work === asked && last.reduced === reduced
+  const told = last?.work === asked && last.reduced === reduced && last.resurrects === resurrects
   if (told && (last!.frame === at || last!.verdict === 'refused')) return last!.verdict
-  if (!last) swaps.set(temporal, (last = { work: asked, reduced, frame: at, verdict: 'compiling' }))
+  if (!last)
+    swaps.set(
+      temporal,
+      (last = { work: asked, reduced, resurrects, frame: at, verdict: 'compiling' }),
+    )
   last.verdict = temporal.swapTo(asked, reduced, executionOf(rt, rt.gpu.device!))
   last.work = asked
   last.reduced = reduced
+  last.resurrects = resurrects
   last.frame = at
   return last.verdict
 }

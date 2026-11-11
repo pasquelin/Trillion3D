@@ -12,8 +12,10 @@ import type { TemporalAntialiasing } from './temporalAntialiasing.ts'
 test('a pass swapping its grid’s step is told how the swap stands once an image, and never again once refused for good', () => {
   let verdict = 'compiling',
     told = 0
+  // A history that does not resurrect yet.
+  const shape = { sequence: { storage: 1 } }
   const temporal = {
-    shape: {},
+    shape,
     shading: { step: 2 },
     inputs: {},
     frame: { swapPending: false },
@@ -36,4 +38,8 @@ test('a pass swapping its grid’s step is told how the swap stands once an imag
   for (; rt.run.frame < 6; rt.run.frame++) drawnWork(rt, temporal, asked)
   assert.equal(told, 3, 'never again once refused for good')
   assert.equal(temporal.frame.swapPending, false, 'no swap to come')
+  // The history resurrects from now on: other programs, so the refusal is not theirs.
+  shape.sequence.storage = 2
+  drawnWork(rt, temporal, asked)
+  assert.equal(told, 4, 'told again once the resurrection changes')
 })
