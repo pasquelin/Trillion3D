@@ -2,7 +2,8 @@
 // sample's offset reaches the render matrices as the temporal pass's jitter does — a world point
 // moves by the offset, in pixels, right and up — and never the engine camera; the hold asks no term
 // owed to a clock; the exposure jumps then is kept; the samples' draws are forced; the release puts
-// the view back; a planar mirror in view refuses the reference.
+// the view and every value the stand changed back; a planar mirror in view, or in a sample's own image,
+// refuses the reference.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCadence, NEVER } from '../../diagnostic/time/gpu/cadence.ts'
@@ -31,13 +32,18 @@ const meanOf = async () => {
   return mean
 }
 
-/** A runtime of the state the stand reads, its main view drawn `width × height` at `bounds`. */
-function runtime(bounds = { auto: false, min: 1, max: 1 }) {
+/** A runtime of the state the stand reads, its main view drawn `width × height` at `bounds`, the page having asked
+ *  `scale`, its temporal antialiasing at `level`. */
+function runtime(bounds = { auto: false, min: 1, max: 1 }, scale?: unknown, level = 'off') {
   const asked: unknown[] = [],
     jumps: unknown[] = [],
     broken: number[] = []
-  const scale = { bounds, set: (s: unknown) => void asked.push(s) }
-  const main = { scale, overrides: NO_OVERRIDES }
+  const control = {
+    bounds,
+    asked: scale,
+    set: (next: unknown) => void (asked.push(next), (control.asked = next)),
+  }
+  const main = { scale: control, overrides: NO_OVERRIDES }
   const rt = {
     views: { main, active: main },
     run: {
@@ -49,8 +55,9 @@ function runtime(bounds = { auto: false, min: 1, max: 1 }) {
         breakView: (cause: number) => void broken.push(cause),
       },
     },
+    capabilities: { unsupported: [] },
     gpu: {
-      temporalLevel: 'off',
+      temporalLevel: level,
       targetSize: [8, 4],
       exposure: { jumpNext: (...args: unknown[]) => void jumps.push(args) },
     },
@@ -193,7 +200,20 @@ test('a planar mirror in view refuses the reference by name: at the stand before
   assert.equal(later.main.overrides.mean, undefined, 'no mean made')
   mirror = undefined
   await stand.beginSamples()
+  stand.sample({ x: 0.25, y: 0.25 })
   mirror = 'floor'
-  assert.throws(() => stand.sample({ x: 0.25, y: 0.25 }), refused)
+  assert.throws(() => stand.sampleDrawn(), refused, 'the sample’s own image')
   stand.release()
+})
+
+test('the release gives back every value the stand changed: the render scale the page asked, the temporal antialiasing, the terms the hold asks', async () => {
+  const { rt, main } = runtime({ auto: true, min: 0.5, max: 1 }, 'auto', 'max')
+  const values = () => [main.scale.asked, rt.gpu.temporalLevel, rt.run.gate.hold.asks]
+  const before = values()
+  const stand = standReference(rt, meanOf)
+  await stand.beginSamples()
+  stand.sample({ x: 0.25, y: 0.25 })
+  assert.deepEqual(values(), [1, 'off', STANDING_ASKS], 'stood')
+  stand.release()
+  assert.deepEqual(values(), before, 'given back')
 })

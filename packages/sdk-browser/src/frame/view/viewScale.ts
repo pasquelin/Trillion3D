@@ -6,7 +6,7 @@ import type { ScaleControl } from '../scale/scaleControl.ts'
 /**
  * What a drawn view reads of its render scale (`../backend/state/renderScale.ts`,
  * `../../post/taa/frame.ts`): its bounds, the scale it is drawn at, the scale its targets are made at, and
- * what it last drew. The main view's is the world's controller itself (`../scale/scaleControl.ts`); another
+ * what it last drew, and the scale asked. The main view's is the world's controller itself (`../scale/scaleControl.ts`); another
  * view's is `createViewScale`.
  */
 export type ViewScale = Pick<
@@ -21,6 +21,7 @@ export type ViewScale = Pick<
   | 'liftMemoryCap'
   | 'drew'
   | 'fit'
+  | 'asked'
 >
 
 /**
@@ -41,6 +42,10 @@ export function createViewScale(
   const scale = {
     get bounds() {
       return bounds
+    },
+    /** The scale asked last (`set`), none for the default. */
+    get asked() {
+      return asked
     },
     drawn: 1,
     steered: false,
