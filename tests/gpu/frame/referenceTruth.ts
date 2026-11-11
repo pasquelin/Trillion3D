@@ -44,7 +44,7 @@ function shadowBox(margin: number) {
  *  occlusion, no dither, the bounce as `bounce` says. Off, no random term is left, its light direct
  *  alone; on, the screen probes' gather is the one, its rays meeting the bright lamp a few at a time,
  *  each image its own. */
-const lampWorld = (bounce: boolean) => (world: World) => {
+export const lampWorld = (bounce: boolean) => (world: World) => {
   emitter(world)
   world.bounce = bounce
   world.exposure = 1.8
@@ -55,7 +55,7 @@ const lampWorld = (bounce: boolean) => (world: World) => {
 
 /** The wall's regions away from any edge, the lamp's and its shadow's: the bloom's halo and the far
  *  wall. */
-function wallRegions() {
+export function wallRegions() {
   const away = (p: number) => length2((p % W) + 0.5 - W / 2, Math.floor(p / W) + 0.5 - H / 2)
   const shadowed = shadowBox(2)
   return {

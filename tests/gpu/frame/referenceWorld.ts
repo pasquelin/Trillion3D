@@ -47,8 +47,8 @@ type FrameProbe = {
   allocated: Record<string, number> | null
 }
 
-/** The page raster, its runtime kept, each frame's probe filed in `frames` and each image read
- *  back (`Engine.capture`, a reference's sample each) in `reads`, bottom row first. */
+/** The page raster, its runtime kept (`runtime`), each frame's probe filed in `frames` and each
+ *  image read back (`Engine.capture`, a reference's sample each) in `reads`, bottom row first. */
 function probedEngine() {
   const { factory, runtime } = runtimeKeepingEngine()
   const frames: FrameProbe[] = []
@@ -85,7 +85,7 @@ function probedEngine() {
     }
     return engine
   }
-  return { factory: probed, frames, reads }
+  return { factory: probed, runtime, frames, reads }
 }
 
 export type ProofWorld = Awaited<ReturnType<typeof openWorld>>
@@ -111,7 +111,7 @@ export async function held(world: ReturnType<typeof createWorld>) {
  * A world on a canvas of `SIZE`, no temporal pass, at a scale of one, in reference mode where
  * `reference` asks it (none: a world never given the option; `false`: the option off), no sky, `more`
  * its other options; `build` adds its scene; the camera faces the plane `z = 0` from `DISTANCE`, and
- * the world is drawn until it holds. `close` disposes of it.
+ * the world is drawn until it holds. `runtime` reads its engine's runtime; `close` disposes of it.
  */
 export async function openWorld(
   reference: ReferenceOptions | undefined,
@@ -147,7 +147,14 @@ export async function openWorld(
   world.camera.position.set(0, 0, DISTANCE)
   world.camera.lookAt(0, 0, 0)
   world.camera.updateMatrixWorld(true)
-  return { world, frames: probe.frames, reads: probe.reads, held: await held(world), close }
+  return {
+    world,
+    runtime: probe.runtime,
+    frames: probe.frames,
+    reads: probe.reads,
+    held: await held(world),
+    close,
+  }
 }
 
 /** Where the walls' sun stands: upper left, before them. */

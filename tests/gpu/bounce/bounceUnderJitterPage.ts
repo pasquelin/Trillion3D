@@ -1,36 +1,19 @@
-// The page of `bounce-under-jitter.gpu.ts`: the reference proof's emitter world (a small bright lamp before a dim wall), its screen
-// probes in their own reference mode (`screenProbeReferenceMode`: a thousand rays a probe, no importance sampling, every pixel integrated
-// numerically), so that a probe's light is its rays' mean, not the luck of the one ray that meets the lamp. The probes' output (the
-// history the lighting reads, before any antialiasing) is read over 64 drawn frames held steady, then over 64 drawn with the
-// temporal antialiasing's own sub-pixel jitter; the mean light of the far wall and of the halo round the lamp, each.
-import { openWorld, emitter, flat, held } from '../frame/referenceWorld.ts'
-import { box, H, W } from '../frame/referenceReads.ts'
+// The page of `bounce-under-jitter.gpu.ts`: the reference proof's emitter world with its bounce on (`lampWorld`, a small bright lamp
+// before a dim wall), its screen probes in their own reference mode (`screenProbeReferenceMode`: a thousand rays a probe, no importance
+// sampling, every pixel integrated numerically), so that a probe's light is its rays' mean, not the luck of the one ray that meets the
+// lamp. The probes' output (the history the lighting reads, before any antialiasing) is read over 64 drawn frames held steady, then
+// over 64 drawn with the temporal antialiasing's own sub-pixel jitter; the mean light of the far wall and of the halo round the lamp
+// (`wallRegions`), each.
+import { openWorld, flat, held } from '../frame/referenceWorld.ts'
+import { H, W } from '../frame/referenceReads.ts'
+import { lampWorld, wallRegions } from '../frame/referenceTruth.ts'
 import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
-import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import { autoKernel, computeReadback } from '../../kit/device/computeReadback.ts'
 import { unpackLightWord } from '../../../packages/sdk-browser/src/gpu/core/smallFloat.ts'
-import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
-
-type World = Awaited<ReturnType<typeof openWorld>>['world']
 
 /** The frames each run reads, after as many drawn and not read. */
 const FRAMES = 64
-
-const scene = (world: World) => {
-  emitter(world)
-  world.bounce = true
-  world.exposure = 1.8
-  world.screenSpaceTracing = { reflectionMethod: 'off', globalIlluminationMethod: 'off' }
-  world.ambientOcclusion = { ambientOcclusion: false }
-  world.film = { quantizationDitheringBits: 32 }
-}
-
-const away = (p: number) => length2((p % W) + 0.5 - W / 2, Math.floor(p / W) + 0.5 - H / 2)
-const REGIONS = {
-  far: box(0, 0, W, H).filter((p) => away(p) > 24),
-  halo: box(0, 0, W, H).filter((p) => away(p) > 5 && away(p) < 12),
-}
 
 /** Each pixel's history: its light word and whether it holds one. */
 const KERNEL = `@group(0) @binding(0) var history:texture_2d<u32>;
@@ -44,18 +27,18 @@ const KERNEL = `@group(0) @binding(0) var history:texture_2d<u32>;
 }`
 
 export async function run() {
-  const { factory, runtime } = runtimeKeepingEngine()
-  const lit = await openWorld({ factor: 4 }, scene, {
-    engine: factory,
+  const lit = await openWorld({ factor: 4 }, lampWorld(true), {
     screenProbeReferenceMode: true,
   } as never)
   flat(lit.world)
   const steadyHeld = await held(lit.world)
-  const rt = runtime()!
-  const device = sessionOf(lit.world).gpuDevice as GPUDevice
+  const rt = lit.runtime()!
+  const { gpuDevice, engine } = sessionOf(lit.world)
+  const device = gpuDevice as GPUDevice
   const pipeline = device.createComputePipeline(
     autoKernel(device.createShaderModule({ code: KERNEL })),
   )
+  const regions = wallRegions()
   const frames = async (keep: boolean) => {
     const reader = await lit.world.diagnostic.time.open({ drawStill: true })
     const light = { far: [] as number[], halo: [] as number[] }
@@ -63,8 +46,8 @@ export async function run() {
     let drawn = 0
     for (let frame = 0; drawn < FRAMES && frame < 4 * FRAMES; frame++) {
       lit.world.render()
-      await sessionOf(lit.world).engine.flush({ image: false })
-      const verdict = sessionOf(lit.world).engine.metrics().frameVerdict
+      await engine.flush({ image: false })
+      const { verdict } = lit.frames.at(-1)!
       if (verdict !== 'drawn' && verdict !== 'noiseFinal') continue
       drawn++
       if (!keep) continue
@@ -76,11 +59,9 @@ export async function run() {
         inputs: [history],
         words: 'u32',
       })) as number[]
-      for (const [name, pixels] of Object.entries(REGIONS)) {
-        const kept = pixels.filter((p) => words[p * 2 + 1] !== 0)
-        light[name as keyof typeof light].push(
-          mean(kept.map((p) => mean(unpackLightWord(words[p * 2]!)))),
-        )
+      for (const name of ['far', 'halo'] as const) {
+        const kept = regions[name].filter((p) => words[p * 2 + 1] !== 0)
+        light[name].push(mean(kept.map((p) => mean(unpackLightWord(words[p * 2]!)))))
       }
     }
     reader.close()
