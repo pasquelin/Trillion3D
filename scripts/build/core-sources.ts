@@ -72,6 +72,8 @@ const NOT_IN_CORE: readonly NotInCore[] = [
       // The lists' and the dispatch grid's WGSL: the budget reads `listBytes.ts`.
       'sdk-browser/src/gpu/dispatch/list.js',
       'sdk-browser/src/gpu/dispatch/grid.js',
+      // The surface models' WGSL: a surface declared reads `surfaceFamilyModel.ts`.
+      'sdk-browser/src/materials/surface/surfaceModel.js',
     ],
     held: [],
   },
