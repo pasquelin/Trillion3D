@@ -3,16 +3,7 @@
 // the walks that replace it, and a spread into a call of fixed arguments, pass.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ESLint } from 'eslint'
-import { REPOSITORY_ROOT } from '../git/repository-files.ts'
-
-const eslint = new ESLint({ cwd: REPOSITORY_ROOT })
-
-/** The `no-restricted-syntax` findings of `code` linted as the file `path`. */
-async function findings(code: string, path: string) {
-  const [result] = await eslint.lintText(code, { filePath: path })
-  return (result?.messages ?? []).filter((message) => message.ruleId === 'no-restricted-syntax')
-}
+import { findings } from './lintText.fixture.ts'
 
 /** One planted module per spread, each a declaration the lint has nothing else to say about. */
 const SPREADS: Record<string, string> = {
