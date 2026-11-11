@@ -3,7 +3,7 @@ import type { QualityLevel } from '../../../../sdk-core/src/runtime/qualityLevel
 import {
   resultLevels,
   type HardwareBenchmarkResult,
-} from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
+} from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
 import type { HardwareBenchmarkOptions, QualityBenchmark } from './benchmarkSource.ts'
 import { pageShown } from './pageLeave.ts'
 

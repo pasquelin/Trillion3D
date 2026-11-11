@@ -2,7 +2,7 @@ import {
   keptRecord,
   keptResult,
   type HardwareBenchmarkResult,
-} from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
+} from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { families } from '../host/families.ts'
 

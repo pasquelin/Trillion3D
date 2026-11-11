@@ -25,7 +25,9 @@ import { coreSources } from '../build/core-sources.ts'
  *  Raised to 342 000 (3 Nov. 2026) for the world's GPU lifecycle: a lost device given back and asked
  *  again after growing waits, a hidden or left page holding no session (`pageLeave.ts`).
  *  Raised to 346 500 (5 Nov. 2026) for the 2.9 kB of issue 1527: a frame's costs paid in code, each
- *  measured against its bytes, the rows' runs, the marks, a kernel's copies, the metrics by name. */
+ *  measured against its bytes, the rows' runs, the marks, a kernel's copies, the metrics by name.
+ *  Kept at 346 500 (11 Nov. 2026) when issue 1286's core diet took the core from 344 467 bytes to
+ *  326 837: the 19.7 kB of margin is the room of the lots then in review. */
 const CORE_BUDGET_BYTES = 346_500
 
 /** `from"./x.js"` and a bare `import"./x.js"`, as esbuild writes them, never `import("./x.js")`. */

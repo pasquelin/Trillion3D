@@ -231,6 +231,13 @@ const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
+    // A run of the hardware benchmark, its tests, their times and their arithmetic, fetched with the
+    // benchmark family: a world reads its kept result alone (`runtime/benchmarkResult.ts`).
+    name: 'the hardware benchmark run',
+    under: ['sdk-core/src/runtime/hardwareBenchmark.js', 'sdk-core/src/runtime/benchmarkSeries.js'],
+    held: [],
+  },
+  {
     // The rest of a geometry its rewrites turned dynamic, fetched with the pageWork family, whose
     // tasks cut it, by the first one turned (`session/world/dynamic/dynamic.ts`, `wants`).
     name: 'the rest of dynamic geometry',

@@ -1,4 +1,4 @@
-import { adapterKey } from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
+import { adapterKey } from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
 import type { TextureBlockFormat } from '../../../../sdk-core/src/texture/previewFormat.ts'
 import { addressParam } from '../../session/host/addressFlag.ts'
 

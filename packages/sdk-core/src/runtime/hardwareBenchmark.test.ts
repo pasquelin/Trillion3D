@@ -1,19 +1,22 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import {
   CPU_METHODS,
   GPU_METHODS,
-  adapterKey,
   checkBenchmarkOptions,
-  keptRecord,
-  keptResult,
   measuresOf,
-  resultLevels,
   steppedWorkScale,
   timerStep,
   weightedPerfIndex,
-  type HardwareBenchmarkResult,
 } from './hardwareBenchmark.ts'
+import {
+  adapterKey,
+  keptRecord,
+  keptResult,
+  resultLevels,
+  type HardwareBenchmarkResult,
+} from './benchmarkResult.ts'
 import { runCpuMethod } from './benchmarkProcessor.ts'
 import { seriesValue } from './benchmarkSeries.ts'
 
@@ -157,6 +160,18 @@ test('a kept result is read back on its own adapter, at its version, its indices
     null,
   )
   assert.equal(keptResult('garbage', adapter), null)
+})
+
+test('the tests, their times and weights are those the kept result’s version names: a change of them fails until the version is raised', () => {
+  // `BENCHMARK_VERSION` lives with the kept result (`benchmarkResult.ts`), the tests with the run:
+  // a result measured by other tests must not read as this version's.
+  const tests = createHash('sha256').update(JSON.stringify({ CPU_METHODS, GPU_METHODS }))
+  const { version } = keptRecord(benchmarkResult(40, 90), 'adapter')
+  assert.deepEqual(
+    { version, tests: tests.digest('hex').slice(0, 16) },
+    { version: 3, tests: 'b06037b19f84acca' },
+    'the tests changed: raise BENCHMARK_VERSION, then pin the version and this digest here',
+  )
 })
 
 test('the processor tests find what the reference’s own build finds', () => {
