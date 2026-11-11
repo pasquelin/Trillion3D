@@ -77,15 +77,15 @@ frame but a later pass's work sits in an earlier row: the projection books 0.00 
 reads 2 ms and more, and the reflections' row books that time. The `booked` columns are the ones older
 reports printed (`work`); a pass is `misread` when its own span exceeds its booked time by more than
 20 % of it (`span ≠ booked`: an earlier pass holds its time, or none does: it ran in an idle an
-earlier end left) or when more than 20 % of its span ran
-beside other passes (`shared`: its time may hold theirs). Neither number is the pass alone: an own
-span is stretched by whatever shares the GPU, an upper bound. Size a lead on a row that is not
-misread, or on a segment where the pass runs alone, its own span equal to its booked time and nothing
-shared (the bistro's `end` segment for the projection); a misread row's floor, gain and cause are read
-on a time that is not its own. The split modes (`BENCH_SPLIT`, each step of a compute run its own timed
-pass; `BENCH_SPLIT_DISPATCH`, each dispatch its own pass) cut a pass into steps read in the same
-columns, but never stop two passes from overlapping, and each cut adds a pass's launch: they give the
-shares of the steps inside a pass, never its cost. No mode runs the passes one at a time.
+earlier end left) or when more than 20 % of its span ran beside other passes (`shared`: its time may
+hold theirs). Neither number is the pass alone: an own span is stretched by whatever shares the GPU,
+an upper bound. Size a lead on a row that is not misread, or on a segment where the pass runs alone,
+its own span equal to its booked time and nothing shared (on the bistro street no segment does it for
+the projection: even where it is booked its whole span, 97 % of that span is shared); a misread row's
+floor, gain and cause are read on a time that is not its own. The split modes (`BENCH_SPLIT`, each
+step of a compute run its own timed pass; `BENCH_SPLIT_DISPATCH`, each dispatch its own pass) cut a
+pass into steps read in the same columns, but never stop two passes from overlapping, and each cut
+adds a pass's launch: they give the shares of the steps inside a pass, never its cost. No mode runs the passes one at a time.
 
 `--dissect <pass>` takes a pass's shader apart by itself: a shader holds `// @cut <name> keep:
 <statement>` lines (`bench/dawn/passes/shaderCuts.ts`); the bench makes one variant per cut, in
