@@ -35,13 +35,8 @@ import {
   NORMAL_VIEW_COLOR_WGSL,
   SURFACE_MODEL_SHADE_WGSL,
 } from '../../materials/surface/surfaceModel.ts'
-import {
-  PIXEL_MODEL,
-  pixelModelFlag,
-  pixelModelOf,
-  quantise8,
-  quantise8x2,
-} from '../../materials/surface/pixelModel.ts'
+import { PIXEL_MODEL, pixelModelFlag, pixelModelOf } from '../../materials/surface/pixelModel.ts'
+import { quantise8, quantise8x2 } from '../../materials/surface/quantiseWgsl.ts'
 import { specularFlag, specularOfFlags } from '../../materials/surface/surfaceSpecular.ts'
 import { SUBSURFACE_FLAG } from '../../materials/surface/subsurface.ts'
 import { PHYSICAL_SURFACE_FLAG } from '../../materials/surface/physicalLobes.ts'
