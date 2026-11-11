@@ -108,8 +108,8 @@ const schemasOf = (maker: Maker, drawn: readonly DrawnField[]) =>
   )
 
 /** The table: each type's kinds, the defaults of the fields its declarations draw, and their
- *  schema. */
-export function objectDefaults(): ObjectDefaultsSchema {
+ *  schema — what each kind reads is printed apart (`materialReads.ts`) and joined to it by name. */
+export function objectDefaults(): Omit<ObjectDefaultsSchema, 'reads'> {
   const declared = objectFields()
   // Keyed by the declarations' types and returned as the LLM kit's (`ObjectDefaultsType`), whose rows
   // name them too (`row`): a type one names and not the other fails to compile.
@@ -159,7 +159,7 @@ export function objectDefaultsTs() {
       return `    ${type}: {\n${lines.join('\n')}\n    },`
     })
     .join('\n')
-  const table = `{\n  types: ${JSON.stringify(types)},\n  defaults: [\n${rows}\n  ],\n  fields: {\n${schemas}\n  },\n}`
+  const table = `{\n  types: ${JSON.stringify(types)},\n  defaults: [\n${rows}\n  ],\n  fields: {\n${schemas}\n  },\n  reads: { Material: MATERIAL_READS },\n}`
   return `${header(
     [
       ...new Set(Object.values(OBJECT_DECLARATIONS)),
@@ -171,6 +171,7 @@ export function objectDefaultsTs() {
     '//',
   )}
 import type { ObjectDefaultsSchema } from './types.ts'
+import { MATERIAL_READS } from './materialReads.ts'
 
 // A printed table: a light and a mesh each list a node's fields, rows of their own read off one
 // declaration, never code copied.
@@ -193,6 +194,8 @@ import type { ObjectDefaultsSchema } from './types.ts'
  * each field's kind, names, bounds and meaning, read from its declaration as Unreal's reflection
  * reads a property's: what the fields by name read and write, loaded once (\`await fields()\`),
  * then at the call (\`set(target, name, value)\`, \`get(target, name)\`), the last write winning.
+ * \`reads\` gives what each kind of material reads of those fields and of its maps
+ * (\`MATERIAL_READS\`).
  */
 export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = ${table}
 // jscpd:ignore-end

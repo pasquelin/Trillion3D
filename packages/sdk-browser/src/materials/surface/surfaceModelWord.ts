@@ -47,7 +47,7 @@ export const modelFlag = wgslFn(
  *  (the model, a fog opt-out and the clouds laid over the fog), the dithered cutout, how a blended
  *  surface reads the lights' shadow, how it is lit, a thin subsurface's opacity and the subsurface profile. No two overlap
  *  (checked as the module loads). */
-const MODEL_WORD = {
+export const MODEL_WORD = {
   lane: { shift: 0, bits: 5 },
   dither: { shift: 5, bits: 1 },
   translucentShadow: { shift: 6, bits: 3 },

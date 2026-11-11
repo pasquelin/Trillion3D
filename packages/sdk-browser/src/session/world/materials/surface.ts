@@ -10,7 +10,7 @@
  */
 import { MATERIAL_COLOURS, Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import type { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
-import { composesWithBackground } from '../../../materials/surface/materialBlending.ts'
+import { composesWithBackground } from '../../../../../sdk-core/src/world/constants/index.ts'
 import { physicalDeclaration, shadingFields } from './physicalSurface.ts'
 import { TABLE_SLOTS } from '../../../../../sdk-core/src/scene/core/tableSurfaces.ts'
 import { PHYSICAL_MAP_FIELDS } from '../../../visibility/materialType.ts'
@@ -21,8 +21,9 @@ import { declareSurface, redeclareSurface } from '../../../geometry/pages/surfac
 import type { SurfaceDeclaration } from '../../../geometry/pages/surfaceDeclaration.ts'
 
 /** Material fields that hold a texture, by the name both sides give them: a surface holds the
- *  material's texture record itself, so a write of the texture reaches every reader with no copy. */
-const MAPS = [
+ *  material's texture record itself, so a write of the texture reaches every reader with no copy.
+ *  Its relief's height map (`displacementMap`) is declared apart (`relief.ts`). */
+export const WORLD_SURFACE_MAPS: readonly string[] = [
   ...TABLE_SLOTS,
   'alphaMap',
   'matcap',
@@ -118,7 +119,7 @@ function worldDeclaration(
   const declared: Record<string, unknown> = family
     ? familyDeclaration(family, material, vertexColors)
     : physicalDeclaration(material, vertexColors)
-  for (const field of MAPS) {
+  for (const field of WORLD_SURFACE_MAPS) {
     const texture = material[field] as Texture | undefined
     if (texture?.isTexture) declared[field] = texture
   }

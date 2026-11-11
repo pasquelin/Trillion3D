@@ -51,14 +51,6 @@ export function drawnBlending(blending: Blending | undefined, transmissive: bool
   return blending
 }
 
-/** A mode that adds to, takes from, filters or holds out the background: it means nothing drawn
- *  opaque, so a surface declaring one is drawn in the transparent pass. */
-export const composesWithBackground = (blending: Blending) =>
-  blending === 'additive' ||
-  blending === 'subtractive' ||
-  blending === 'multiply' ||
-  blending === 'alphaHoldout'
-
 /** A mode that multiplies the scene behind it, which the modulation target holds: subtractive and
  *  multiply. The others add to the translucency target. */
 export const modulatesScene = (blending: Blending | undefined) =>

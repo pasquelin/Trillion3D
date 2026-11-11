@@ -49,6 +49,7 @@ export type {
 export {
   blending,
   colorSpace,
+  composesWithBackground,
   DEFAULT_TRANSLUCENCY_LIGHTING,
   filter,
   importedTranslucencyLighting,

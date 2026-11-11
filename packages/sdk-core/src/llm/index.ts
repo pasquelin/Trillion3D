@@ -21,6 +21,8 @@ export {
 } from './materialGraphSchema.ts'
 export { STRUCTURED_FIELDS_SCHEMA } from './structuredFieldsSchema.ts'
 export { OBJECT_DEFAULTS_SCHEMA } from './objectDefaultsSchema.ts'
+export { MATERIAL_READS } from './materialReads.ts'
+export { materialBlend, type MaterialBlend, type MaterialBlendState } from './materialBlend.ts'
 export { WORLD_OPTION_PLACES, type WorldOptionPlace } from './worldOptionPlaces.ts'
 export { TRILLION3D_RUNTIME_TOOLS } from './runtimeToolsSchema.ts'
 export {

@@ -20,7 +20,7 @@ const composed = new Float64Array(16)
 
 /** The fields of a decal `worn` gives, where it has no graph its plain ones: its colour, its
  *  opacity, its emission (`emissive` times `emissiveIntensity`) and its blend. */
-function decalFields(worn: Material) {
+export function decalFields(worn: Material) {
   const emissive = worn.emissive.toArray().map((c) => c * worn.emissiveIntensity)
   return {
     color: worn.color.toArray().map((c) => clamp(c, 0, 1)) as [number, number, number],

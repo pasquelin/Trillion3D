@@ -15,8 +15,9 @@
 // documentation of the calls that add them, go into the LLM kit's table of the nodes
 // (`shared-rules/materialNodes.ts`); the defaults of the objects' fields a form draws, read off a
 // fresh object of each kind, and their schema, read from the declarations, into its table of the
-// objects' defaults (`shared-rules/objectDefaults.ts`); a material's, a light's and a mesh's fields
-// by name, read from their declarations, into the table their `set` refuses by
+// objects' defaults (`shared-rules/objectDefaults.ts`) — what each kind of material reads is
+// printed apart, its probe minutes long (`generate-material-reads.ts`); a material's, a light's and
+// a mesh's fields by name, read from their declarations, into the table their `set` refuses by
 // (`shared-rules/fieldTables.ts`).
 // The printer reads the source's own syntax tree and keeps
 // every operation in its order, so each language computes what the source writes, operand for

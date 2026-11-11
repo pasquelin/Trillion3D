@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AGGREGATOR_IMPORTS, domainOf, relatedTests } from './affected-tests.ts'
+import { AGGREGATOR_IMPORTS, domainOf, reachesChanged, relatedTests } from './affected-tests.ts'
 
 test('selects tests through transitive imports and does not select unrelated suites', () => {
   const files = new Map([
@@ -155,4 +155,18 @@ test('a barrel that defines names from what it imports passes a change on to its
   assert.deepEqual(relatedTests(files, new Set(['packages/a/src/x/y/m.ts'])), [
     'packages/b/src/make.test.ts',
   ])
+})
+
+test('an entry reaches a change through every module it imports, a barrel included', () => {
+  const files = new Map([
+    ['scripts/build/print.ts', "import {leaf} from '../../packages/sdk-core/src/index.ts';"],
+    ['packages/sdk-core/src/index.ts', "export {leaf} from './leaf.ts';"],
+    ['packages/sdk-core/src/leaf.ts', "import {deep} from './deep.ts'; export const leaf = deep;"],
+    ['packages/sdk-core/src/deep.ts', 'export const deep = 1;'],
+    ['packages/sdk-core/src/apart.ts', 'export const apart = 2;'],
+  ])
+  const reaches = (file: string) => reachesChanged(files, new Set([file]), 'scripts/build/print.ts')
+  assert.ok(reaches('packages/sdk-core/src/deep.ts'))
+  assert.ok(reaches('scripts/build/print.ts'))
+  assert.ok(!reaches('packages/sdk-core/src/apart.ts'))
 })

@@ -56,6 +56,12 @@ export const blending = Object.freeze({
   alphaHoldout: 'alphaHoldout',
 } as const)
 
+/** Whether `mode` adds to, takes from, filters or holds out what lies behind: it means nothing
+ *  drawn opaque, so a surface declaring one is drawn by the transparent pass, whatever its
+ *  `transparent`. */
+export const composesWithBackground = (mode: Blending) =>
+  mode === 'additive' || mode === 'subtractive' || mode === 'multiply' || mode === 'alphaHoldout'
+
 /** How a see-through surface is lit by the lights that reach it (`Material.translucencyLighting`). */
 export const translucencyLighting = Object.freeze({
   /** Every light is evaluated for the pixel, as it is for an opaque surface: the lights' highlights
