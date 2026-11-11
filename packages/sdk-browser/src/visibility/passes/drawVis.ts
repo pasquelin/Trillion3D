@@ -6,10 +6,12 @@ import type { RecordBundle } from '../../gpu/core/renderBundles.ts'
 import { prepared } from '../../frame/backend/state/prepared.ts'
 import { voxelsPresent, walkSlots, type SlotWalk } from './slotWalk.ts'
 
-/** `pipeline` for a slot of rows of kind `kind`: its twin of that kind (`twinOf`) — the opaque one
- *  neither reads the page nor cuts, `maskKeep` keeping every pixel of such a row; the voxel one
- *  traces the bricks —, or itself. */
-const drawnWith = (pipeline: GPURenderPipeline, kind: BinKind) => twinOf(pipeline, kind) ?? pipeline
+/** `pipeline` for a slot of rows of kind `kind`, of coplanar layer 0 or not (`firstLayer`): its twin
+ *  of that kind (`twinOf`) — the opaque one neither reads the page nor cuts, `maskKeep` keeping
+ *  every pixel of such a row; the voxel one traces the bricks; on layer 0, the one whose depth is the
+ *  rasterizer's own —, or itself. */
+const drawnWith = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer: boolean) =>
+  twinOf(pipeline, kind, firstLayer) ?? pipeline
 
 /** The slot draws' bundle layout on a device with the 64-bit atomic maximum: the visibility raster's
  *  attachment, depth held read-only — its fragments write the visibility buffer (`VIS_DEPTH`). */
@@ -52,7 +54,8 @@ const recordSlots: RecordBundle = (encoder): SlotWalk => {
  *
  * Each half draws its opaque slots, then its cutout ones (bins from `CULL_BINS`), then its voxel
  * ones (bins from twice `CULL_BINS`, walked only while the scene holds a voxel cluster), its opaque
- * clusters with the twin that never reads its page. The call count depends only on the slot count
+ * clusters with the twin that never reads its page, the opaque and cutout slots of coplanar layer 0
+ * with the twins that write no depth (`twinOf`). The call count depends only on the slot count
  * and on whether a voxel cluster is held, never on the clusters or on what the cut decided: each
  * slot's instance count lives in the indirect command the GPU wrote, and a slot nothing fills
  * draws zero instances.

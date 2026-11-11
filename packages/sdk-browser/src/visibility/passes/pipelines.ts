@@ -1,11 +1,11 @@
 import { validationScope } from '../../gpu/core/errorScope.ts'
 import { buildRenderPipeline } from '../../lighting/deferred/fullscreen.ts'
 import { variesVisibility, visVariantFragment } from '../../diagnostic/experiments/gpuGeometry.ts'
-import { VIS_UNMASKED } from '../shader/visWgsl.ts'
+import { VIS_OWN_DEPTH_FRAGMENT, VIS_UNMASKED } from '../shader/visWgsl.ts'
 import type { Clipping } from '../../gpu/core/clipDistances.ts'
 import { NO_WPO, type WpoSet } from '../../materials/graph/wpoProgram.ts'
 import { VIS_VOXEL_FRAGMENT, VIS_VOXEL_VERTEX, visVoxelShader } from '../shader/visVoxelWgsl.ts'
-import { BIN_KIND, type BinKind } from '../bins/contract.ts'
+import { BIN_KIND, BIN_KINDS, type BinKind } from '../bins/contract.ts'
 import type { DiagnosticGpuVariant } from '../../diagnostic/experiments/gpuVariant.ts'
 import { DEPTH_FORMAT } from '../../scene/targetFormats.ts'
 import { hardwareWorkLayout } from '../raster/bindings.ts'
@@ -59,10 +59,20 @@ export const VIS_ID_TARGET: GPUColorTargetState = { format: 'r32uint' }
  *   shows the voxels' own shape, the x-ray view the boxes. Its module is made — cutting at the
  *   view's plane where the project switch is on (`Clipping`) — the first time a frame holds a
  *   voxel row (`askVoxelTwin`): a scene without voxels compiles none.
+ * - on a device without the 64-bit word, an opaque or a cutout slot's of coplanar layer 0 (past the
+ *   kinds, `BIN_KINDS`): the same states, the stage whose depth is the rasterizer's own
+ *   (`VIS_OWN_DEPTH_FRAGMENT`) — a row of layer 0 has no coplanar units (`slotOf`), so its key is the
+ *   fixed function's depth, and a stage that writes none lets the GPU reject a hidden fragment
+ *   before it runs. The cutout one only where no surface of the module moves its depth
+ *   (`maskMovesDepth`): a `pixelDepthOffset` row draws in a cutout slot and writes its own.
  * A slot without its twin draws with the pipeline itself.
  */
 const twins = new WeakMap<GPURenderPipeline, Array<GPURenderPipeline | undefined>>()
-export const twinOf = (pipeline: GPURenderPipeline, kind: BinKind) => twins.get(pipeline)?.[kind]
+/** `pipeline`'s twin of `kind`, on coplanar layer 0 (`firstLayer`) its own-depth one where made. */
+export const twinOf = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer = false) => {
+  const held = twins.get(pipeline)
+  return (firstLayer ? held?.[BIN_KINDS + kind] : undefined) ?? held?.[kind]
+}
 /** Each pipeline's voxel twin still to make, once asked (`askVoxelTwin`). */
 const voxelRecipes = new WeakMap<GPURenderPipeline, () => Promise<GPURenderPipeline>>()
 /** Voxel twins made so far: a slot walk keyed on it draws them once they land (`drawVis`). */
@@ -87,6 +97,15 @@ export function askVoxelTwin(pipeline: GPURenderPipeline) {
   return undefined
 }
 
+/** The kinds with an own-depth twin: the opaque one where a surface of the module moves its depth,
+ *  both where none does. */
+const OWN_DEPTH_OPAQUE: readonly BinKind[] = [BIN_KIND.OPAQUE],
+  OWN_DEPTH_BOTH: readonly BinKind[] = [BIN_KIND.OPAQUE, BIN_KIND.CUTOUT]
+/** @internal Whether the own-depth twins are made: false, every slot writes its depth key, the
+ *  image they must leave the same (`tests/gpu/visibility/own-depth.gpu.ts`). Read when the
+ *  pipelines are made, never in a frame. */
+export const ownDepthStages = { made: true }
+
 /** What every visibility pipeline of one build shares. */
 type VisBuild = {
   device: GPUDevice
@@ -98,6 +117,10 @@ type VisBuild = {
   targets: GPUColorTargetState[]
   depth: GPUDepthStencilState
   twins: boolean
+  /** The kinds whose slots of coplanar layer 0 draw with the stage whose depth is the rasterizer's
+   *  own: the opaque one, and the cutout one where no surface moves its depth; none with the 64-bit
+   *  word, whose stage writes no depth, nor under a diagnostic variant. */
+  ownDepth: readonly BinKind[]
   /** The voxel slots' module, made the first time one is asked; none under the variant that
    *  draws no fragment. */
   voxelModule?: () => GPUShaderModule
@@ -109,6 +132,7 @@ function visBuild(
   variant?: DiagnosticGpuVariant,
   clipping?: Clipping,
   wpo: WpoSet = NO_WPO,
+  depthMoves = false,
 ): VisBuild {
   const twins = !variesVisibility(variant),
     wide = hasWideAtomics(device)
@@ -124,6 +148,8 @@ function visBuild(
     targets: wide ? [] : [VIS_ID_TARGET],
     depth: wide ? VIS_DEPTH : VIS_DEPTH_TESTED,
     twins,
+    ownDepth:
+      !twins || wide || !ownDepthStages.made ? [] : depthMoves ? OWN_DEPTH_OPAQUE : OWN_DEPTH_BOTH,
     voxelModule: visVariantFragment(variant).fragmentless ? undefined : voxelModule,
   }
 }
@@ -143,24 +169,27 @@ function voxelPipeline(build: VisBuild, module: GPUShaderModule, primitive: GPUP
 async function visPipeline(build: VisBuild, [cullMode, frontFace]: [GPUCullMode, GPUFrontFace]) {
   const { device, layout, module } = build
   const primitive: GPUPrimitiveState = { topology: 'triangle-list', cullMode, frontFace }
-  const descriptor = (constants = build.fragment.constants): GPURenderPipelineDescriptor => ({
+  const descriptor = (
+    constants = build.fragment.constants,
+    entryPoint = build.fragment.entryPoint,
+  ): GPURenderPipelineDescriptor => ({
     layout,
     vertex: { module, entryPoint: 'vis_vs' },
-    fragment: {
-      module,
-      entryPoint: build.fragment.entryPoint,
-      targets: build.targets,
-      ...(constants && { constants }),
-    },
+    fragment: { module, entryPoint, targets: build.targets, ...(constants && { constants }) },
     primitive,
     depthStencil: build.depth,
   })
-  const [pipeline, opaque] = await Promise.all([
+  const kindConstants = (kind: BinKind) => (kind === BIN_KIND.OPAQUE ? VIS_UNMASKED : undefined)
+  const [pipeline, opaque, ...ownDepth] = await Promise.all([
     buildRenderPipeline(device, descriptor()),
     build.twins && buildRenderPipeline(device, descriptor(VIS_UNMASKED)),
+    ...build.ownDepth.map((kind) =>
+      buildRenderPipeline(device, descriptor(kindConstants(kind), VIS_OWN_DEPTH_FRAGMENT)),
+    ),
   ])
   const held: Array<GPURenderPipeline | undefined> = []
   if (opaque) held[BIN_KIND.OPAQUE] = opaque
+  build.ownDepth.forEach((kind, i) => (held[BIN_KINDS + kind] = ownDepth[i]))
   twins.set(pipeline, held)
   const voxelModule = cullMode === 'none' ? undefined : build.voxelModule
   if (voxelModule) voxelRecipes.set(pipeline, () => voxelPipeline(build, voxelModule(), primitive))
@@ -170,7 +199,8 @@ async function visPipeline(build: VisBuild, [cullMode, frontFace]: [GPUCullMode,
 /** The visibility raster's pipelines: one per face mode, for both halves and every coplanar
  *  layer — a layer is the row's own depth units in the visibility write
  *  (`page.depthBias`), never a pipeline's. `clipping`, the way `visModule` cuts at a view's plane
- *  (the voxel slots' module cuts the same way, and moves a brick by the offsets `wpo` holds). */
+ *  (the voxel slots' module cuts the same way, and moves a brick by the offsets `wpo` holds);
+ *  `depthMoves`, whether a surface of `visModule` moves its depth (`maskMovesDepth`). */
 export function createWebgpuVisibilityRasterPipelines(
   device: GPUDevice,
   visModule: GPUShaderModule,
@@ -178,9 +208,10 @@ export function createWebgpuVisibilityRasterPipelines(
   variant?: DiagnosticGpuVariant,
   clipping?: Clipping,
   wpo: WpoSet = NO_WPO,
+  depthMoves = false,
 ) {
   return scoped(device, async () => {
-    const build = visBuild(device, visModule, bindGroupLayout, variant, clipping, wpo)
+    const build = visBuild(device, visModule, bindGroupLayout, variant, clipping, wpo, depthMoves)
     const [back, none, front] = await Promise.all(
       LAYER_CULLS.map((cull) => visPipeline(build, cull)),
     )

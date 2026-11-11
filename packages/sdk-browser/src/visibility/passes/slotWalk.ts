@@ -53,10 +53,10 @@ export type SlotWalk = { draws: number; complete: boolean }
 
 /**
  * Walks a half's slots (`rest` false the main pass's half, true the post pass's) into `encoder`:
- * each slot with a pipeline
- * is set its pipeline — `pipelineOf` of its raster pipeline and the kind of rows its bin holds,
- * or the one its caller set for every slot —, binds its group and draws its indirect command; a
- * slot with a pipeline whose group cannot be made yet leaves the walk incomplete. A coplanar layer
+ * each slot with a pipeline is set its pipeline — `pipelineOf` of its raster pipeline, the kind of
+ * rows its bin holds and whether it is of coplanar layer 0, or the one its caller set for every
+ * slot —, binds its group and draws its indirect command; a slot with a pipeline whose group cannot
+ * be made yet leaves the walk incomplete. A coplanar layer
  * is one more set of slots, drawn in the same order with the same pipelines: its clusters carry
  * their layer in their row (`page.depthBias`). The raster's halves (`recordSlots`) and the x-ray
  * pass (`./xray.ts`, `software` true: the software raster's rows too) walk them so.
@@ -66,7 +66,11 @@ export function walkSlots(
   device: GPUDevice,
   encoder: RenderCommands,
   rest: boolean,
-  pipelineOf?: (pipeline: GPURenderPipeline, kind: BinKind) => GPURenderPipeline,
+  pipelineOf?: (
+    pipeline: GPURenderPipeline,
+    kind: BinKind,
+    firstLayer: boolean,
+  ) => GPURenderPipeline,
   software = false,
 ): SlotWalk {
   const { vis } = rt,
@@ -90,7 +94,7 @@ export function walkSlots(
         walk.complete = false
         continue
       }
-      if (pipelineOf) encoder.setPipeline(pipelineOf(pipeline, binKind(bin)))
+      if (pipelineOf) encoder.setPipeline(pipelineOf(pipeline, binKind(bin), layer === 0))
       encoder.setBindGroup(0, group)
       encoder.drawIndirect(indirect, s * 16)
       walk.draws++

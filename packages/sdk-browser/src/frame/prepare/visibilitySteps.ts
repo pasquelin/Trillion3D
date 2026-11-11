@@ -5,6 +5,8 @@ import type { createWebgpuVisibilityShaders } from '../../visibility/passes/shad
 import { createWebgpuVisibilityRasterPipelines } from '../../visibility/passes/pipelines.ts'
 import { createWebgpuShadePipelines } from '../../visibility/passes/shadePipelines.ts'
 import { voxelWpo } from '../../visibility/shader/wpoSets.ts'
+import { cameraMasks } from '../../visibility/shader/maskSets.ts'
+import { maskMovesDepth } from '../../materials/graph/maskProgram.ts'
 import { createShadeBins } from '../../materials/classes/shadeBins.ts'
 import { pageTableBuffer } from '../render/pageTable.ts'
 import { PAGE_INFO_STRIDE } from '../../visibility/types.ts'
@@ -73,6 +75,7 @@ export async function prepareRasterPipelines(
     variant,
     rt.setup.clipping,
     voxelWpo(vis.rasters),
+    maskMovesDepth(cameraMasks(vis.rasters)),
   ).catch((error: unknown) => {
     if (isCancelled(rt.signal)) throw error
     throw new Error(`WEBGPU_MATERIAL_PIPELINE_UNAVAILABLE: ${String(error)}`)
