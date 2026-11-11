@@ -1,8 +1,22 @@
 use crate::partition::order::Draws;
 use oracle::{reference, Host, Page};
+use std::cell::Cell;
 use std::ops::Range;
 
 mod oracle;
+
+thread_local! {
+    /// The bundles this thread's kernel read off the rank table: `table`'s count.
+    static TABLE_READS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// A tabled rank's entry as the kernel reads it in the crate's tests (`super::table`): `entry`'s,
+/// its bundles counted in `TABLE_READS`.
+pub(super) fn table<'a>(starts: &[u32], ranks: &'a [i32], at: usize) -> &'a [i32] {
+    let bundles = super::entry(starts, ranks, at);
+    TABLE_READS.with(|reads| reads.set(reads.get() + bundles.len()));
+    bundles
+}
 
 /// `count` pages added to `pages`, ranked in `ranks` — none one time in six, past `capacity` one
 /// time in eight —, each naming up to five bundles among every page (a page without a rank is a
@@ -139,6 +153,31 @@ fn a_stamp_of_another_pass_hides_no_rank() {
         let [b, s, c] = lists(&mut draws, pages.len(), 40);
         check_pass(&mut host, &pages, [&b, &s, &c], &format!("round {round}"));
     }
+}
+
+#[test]
+fn a_tabled_rank_placed_many_times_reads_its_bundles_off_the_table_once_a_pass() {
+    // Eight roots and a leaf installed after all of them, a page each: every rank is tabled. A
+    // placement more of the leaf finds its rank closed and reads no bundle again, where walking its
+    // entry again would read eight more, which marks and stamps alike would never show.
+    let mut pages: Vec<Page> = (0..8)
+        .map(|rank| Page {
+            rank: Some(rank),
+            deps: Vec::new(),
+        })
+        .collect();
+    pages.push(Page {
+        rank: Some(8),
+        deps: (0..8).collect(),
+    });
+    let mut host = Host::new(&pages, 9, 0);
+    let mut read = |cut: &[u32]| {
+        TABLE_READS.with(|reads| reads.set(0));
+        check_pass(&mut host, &pages, [&[], &[], cut], &format!("cut {cut:?}"));
+        TABLE_READS.with(Cell::get)
+    };
+    assert_eq!(read(&[8]), 8, "one placement reads the leaf's bundles");
+    assert_eq!(read(&[8, 8, 8]), 8, "two placements more read none again");
 }
 
 #[test]

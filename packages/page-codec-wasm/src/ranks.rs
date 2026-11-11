@@ -107,7 +107,7 @@ pub fn mark_ranks(tables: &RankTables, lists: [&[u32]; 3], pass: RankPass) -> us
             continue;
         }
         let bundles = match slot {
-            Some(slot) if tables.tabled[slot] != 0 => entry(tables.starts, tables.ranks, slot),
+            Some(slot) if tables.tabled[slot] != 0 => table(tables.starts, tables.ranks, slot),
             _ => entry(tables.page_starts, tables.page_ranks, page),
         };
         if bundles.is_empty() {
@@ -131,3 +131,11 @@ fn entry<'a>(starts: &[u32], ranks: &'a [i32], at: usize) -> &'a [i32] {
 
 #[cfg(test)]
 mod tests;
+
+// A tabled rank's entry: `entry` itself, its reads counted in the crate's tests (`tests::table`).
+// Declared last, so that no line above moves: the module carries each check's line and column.
+#[cfg(not(test))]
+use self::entry as table;
+
+#[cfg(test)]
+use tests::table;
