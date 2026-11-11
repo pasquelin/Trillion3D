@@ -44,3 +44,19 @@ export function hermiteBasis(out: Float64Array, w: number) {
   out[3] = w3 - w2
   return out
 }
+
+/**
+ * The slopes of the cubic Hermite basis at `w` in `[0, 1]`, into `out[0..4]`: `hermiteBasis`'s
+ * weights differentiated by `w` — of the start value `6w² − 6w`, of the start tangent
+ * `3w² − 4w + 1`, of the end value `6w − 6w²` and of the end tangent `3w² − 2w`. Over a segment of
+ * `span` seconds, the curve's slope per second is the values weighted and divided by `span`, plus
+ * the tangents weighted as they are (glTF's `CUBICSPLINE` tangents, per second already).
+ */
+export function hermiteSlopeBasis(out: Float64Array, w: number) {
+  const w2 = w * w
+  out[0] = 6 * w2 - 6 * w
+  out[1] = 3 * w2 - 4 * w + 1
+  out[2] = 6 * w - 6 * w2
+  out[3] = 3 * w2 - 2 * w
+  return out
+}

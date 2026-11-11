@@ -12,7 +12,14 @@
 // root motion, or the root bone, asks one, as a node's move does.
 import type { Object3D } from '../object/object3d.ts'
 import { Blends } from './blend.ts'
-import { clipTimeOf, trackWidth, type Clip, type Track, type TrackBinding } from './clip.ts'
+import {
+  clipTimeOf,
+  trackWidth,
+  type Clip,
+  type ClipEvent,
+  type Track,
+  type TrackBinding,
+} from './clip.ts'
 import { sample } from './sample.ts'
 import {
   HELD,
@@ -64,12 +71,14 @@ export type RichWrite = (
 /** That update and its arrival: `write`, installed by its module (`mixerRich.ts`), `null` until
  *  then; `fetch`, what fetches that module — the page's family loader (`animationFamily.ts`);
  *  `asked`, whether a call or an update will need it: the world's next frame waits for its
- *  family (`frameFamilies.ts`), whose module installs it. */
+ *  family (`frameFamilies.ts`), whose module installs it; `leave`, its close of the windows an
+ *  action holds open (`actionEvents.ts`'s `leaveWindows`), which it alone opens. */
 export const richUpdate: {
   write: RichWrite | null
   fetch: (() => void) | null
   asked: boolean
-} = { write: null, fetch: null, asked: false }
+  leave: ((action: Action, to: number, back: boolean) => void) | null
+} = { write: null, fetch: null, asked: false, leave: null }
 
 /** A call or an update will need that update: its module is fetched now, the next frame waits
  *  for it. */
@@ -84,15 +93,28 @@ function askRich() {
 export const laysOver = (action: Action) => action.layer || action.bones || action.trackWeights
 
 /** Whether `action`, playing, asks more of its mixer than a weighted blend: a layer, a mask, root
- *  motion, a listener or a blend out. A fade is its mixer's to tell (`Mixer._pending`): a plain
+ *  motion, a listener, a blend out or a window of its clip still open, which its next move closes
+ *  (`walksClip`). A fade is its mixer's to tell (`Mixer._pending`): a plain
  *  update reads none of its fields. */
 const asksRich = (action: Action) =>
   laysOver(action) || walksClip(action) || action.onFinished || action._blendOut >= 0
 
-/** `path` = `node.property[.property…]`; an empty node is the mixer's root. */
-function resolve(root: Object3D, path: string) {
+/** Closes the windows of `action`'s clip it holds open that do not hold its clock at `to` seconds
+ *  of its time, going `back` there or forward — all of them for no time —, told to `onEventEnd`:
+ *  through the rich update (`richUpdate.leave`), which opened them, so an action holding none asks
+ *  nothing of it. */
+function leaveWindows(action: Action, to = NaN, back = false) {
+  if (action._opened) richUpdate.leave!(action, to, back)
+}
+
+/** What a track named `path` writes under a mixer's `root` — `path` = `node.property[.property…]`,
+ *  an empty node the root itself —: the node found by name (`getObjectByName`, or `named`, the
+ *  first node of each name under `root` found once for many tracks), the object whose field it
+ *  writes and that field; `null` where none is found. The one binding of a track, the mixer's and
+ *  the glTF export's (`animationTargets.ts`). */
+export function resolve(root: Object3D, path: string, named?: ReadonlyMap<string, Object3D>) {
   const [node, ...fields] = path.split('.')
-  const target = node ? root.getObjectByName(node) : root
+  const target = !node ? root : named ? named.get(node) : root.getObjectByName(node)
   let owner = target as unknown as Record<string, unknown>
   for (const field of fields.slice(0, -1)) owner = owner?.[field] as Record<string, unknown>
   return owner && target ? { owner, field: fields[fields.length - 1], target } : null
@@ -106,8 +128,19 @@ export class Action {
   /** When it starts on its mixer's timeline, in seconds: `Mixer.evaluate(t)` reads its clip at
    *  `(t − startTime) · timeScale`. */
   startTime = 0
-  /** Told each event of its clip (`Clip.events`) its time passes, forward or back, with its name. */
+  /** Told each event of its clip (`Clip.events`) its time passes, forward or back, with its name;
+   *  a window (`ClipEvent.duration`, Unreal's notify state) as a move of its clock overlaps it
+   *  while it is not open — from either side, from inside after a seek, a play from its middle or
+   *  a fade in —, its close told to `onEventEnd`. An action counting for less than 1e-5 (its weight
+   *  by its fade, below Unreal's `ZERO_ANIMWEIGHT_THRESH`) tells none.
+   *  @defaultValue null */
   onEvent: ((name: string, action: Action) => void) | null = null
+  /** Told each window of its clip `onEvent` opened as it closes, with its name — once a move or a
+   *  seek leaves the clock outside it, or as the action stops, fades out, is scrubbed
+   *  (`Mixer.evaluate`), falls to a weight that counts for nothing or loses its listener in a graph:
+   *  Unreal's `NotifyEnd`.
+   *  @defaultValue null */
+  onEventEnd: ((name: string, action: Action) => void) | null = null
   /** Told each lap its time starts again: a repeat's start, a ping-pong's turn. */
   onLoop: ((action: Action) => void) | null = null
   /** Told when it stops by itself: a `'once'` action reaching its end, or a fade out ending. */
@@ -128,6 +161,13 @@ export class Action {
   /** @internal Its take of its mixer's root bone (`rootTake.ts`'s `RootTake`), typed loosely
    *  as `_mask`; `undefined` until it takes root motion. */
   declare _root: object | undefined
+  /** @internal The windows of its clip open now, its first `_opened`, in the order they opened
+   *  (`actionEvents.ts`): made the first time one opens, so an action whose clip has none never
+   *  makes it, and never shrunk, so neither an opening nor a close makes anything once it holds
+   *  the most open at once. */
+  declare _open: (ClipEvent & { readonly duration: number })[] | undefined
+  /** @internal How many windows of its clip are open: the first of `_open`. */
+  _opened = 0
   #layer = 0
   #weight = 1
   #timeScale = 1
@@ -307,12 +347,14 @@ export class Action {
     if (asksRich(this)) askRich()
     return this
   }
-  /** Stops, and goes back to the start; a fade or a montage's blend out ends with it. */
+  /** Stops, and goes back to the start; a fade, a montage's blend out and the windows of its clip
+   *  it held open (`onEventEnd`) end with it. */
   stop() {
     this.playingNow = false
     // Its pose is kept until a playing action writes over it: nothing to draw, no frame asked.
     this.#time = 0
     this._endFade()
+    leaveWindows(this)
     return this
   }
   /** @internal Ends its fade and a montage's blend out, as a stop does and its clock taking a
@@ -327,8 +369,11 @@ export class Action {
    *  Root motion's bone is held at its clip's first key and moves nothing (`rootMotion`), as
    *  Unreal's `SetPosition`. Only while the update of layers and masks is on its way and a playing
    *  action of the mixer lays a layer above the base or a mask (`layer`, `bones`, `trackWeights`)
-   *  is the pose written once it arrived, the world's next frame waiting for it. */
+   *  is the pose written once it arrived, the world's next frame waiting for it. The windows of its
+   *  clip it held open that do not hold `time` close (`onEventEnd`); one it lands in stays open,
+   *  told nothing. */
   seek(time: number) {
+    leaveWindows(this, time, this.timeScale < 0)
     const was = this.playingNow
     this.time = time
     this.playingNow = true
@@ -530,12 +575,15 @@ export class Mixer {
    * fade moves, no event is told, nothing advances. An action of `timeScale` 0 keeps the time it
    * holds: a pose held, a graph's, whose clocks the graph moves, or a sequence's section, whose
    * track writes its time itself (`animationTrack.ts`) and never calls this. A page's or an
-   * editor's scrub of the mixer's own timeline.
+   * editor's scrub of the mixer's own timeline: the windows an action it moves held open close
+   * (`Action.onEventEnd`).
    */
   evaluate(time: number) {
     for (const action of this.#actions)
-      if (action.playingNow && action.timeScale !== 0)
+      if (action.playingNow && action.timeScale !== 0) {
+        leaveWindows(action)
         action.time = (time - action.startTime) * action.timeScale
+      }
     stepMixer(this, 0, true)
     return this
   }

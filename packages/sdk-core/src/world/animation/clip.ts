@@ -24,12 +24,23 @@ export interface ClipMoment {
   /** Its name. */ readonly name: string
 }
 
+/** An event of a clip, Unreal's `FAnimNotifyEvent`: a named instant its actions tell
+ *  (`Action.onEvent`, a notify), or, with a `duration`, a window from its time (a notify state),
+ *  opened as a move of the clock overlaps it and closed once one leaves the clock outside it
+ *  (`Action.onEventEnd`). A glTF file carries them in its animation's `extras.events`, read by the
+ *  compiler and written by `scene.exportGlb` (docs/compiler/clip-events.md). */
+export interface ClipEvent extends ClipMoment {
+  /** How long the window lasts, in seconds, above 0 (Unreal's notify state `Duration`); none for
+   *  an instant. */
+  readonly duration?: number
+}
+
 /** A named animation: tracks played together. */ export interface Clip {
   /** The clip's name. */ readonly name: string
   /** How long the clip lasts, in seconds. */ readonly duration: number
   /** The tracks it plays. */ readonly tracks: Track[]
   /** Its events, by time: an action tells each one it passes (`Action.onEvent`). */
-  readonly events?: readonly ClipMoment[]
+  readonly events?: readonly ClipEvent[]
   /** Its sync markers, by time: the clips of a blend line up on the names they share, the left
    *  foot of a walk on the left foot of a run (`animation.graph`). */
   readonly markers?: readonly ClipMoment[]
@@ -64,3 +75,13 @@ export function clipTimeOf(clip: Clip, loop: 'once' | 'repeat' | 'pingpong', tim
   const phase = wrap(time, 2 * d)
   return phase > d ? 2 * d - phase : phase
 }
+
+/** Whether `event` is a window (a notify state): it lasts, its `duration` above 0. */
+export const isWindow = (event: ClipEvent): event is ClipEvent & { readonly duration: number } =>
+  (event.duration ?? 0) > 0
+
+/** Where the window `event` (`ClipEvent.duration`) of a clip of `length` seconds ends: at the
+ *  clip's end at most, as Unreal clamps a notify state to its sequence — before its start for one
+ *  opening past that end, which no clock enters. */
+export const windowEnd = (event: ClipEvent & { readonly duration: number }, length: number) =>
+  Math.min(event.time + event.duration, length)

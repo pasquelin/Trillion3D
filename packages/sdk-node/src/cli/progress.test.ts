@@ -186,3 +186,25 @@ test('verbose adds the info codes and every occurrence under a single line per c
   )
   assert.match(text, /ℹ yard T3D-I\d{3} node-hidden ×1: /)
 })
+// Behaviour: the scene tables' warnings (`TablesWarning`) are counted by their code as the DAG's
+// are, each occurrence told by its words: no roots or pages a DAG warning alone carries.
+test("the scene tables' warnings are told by their code and their words", () => {
+  const out = capture()
+  const progress = createTerminalProgress({ label: 'yard', stream: out.stream, verbose: true })
+  const message = 'animation 0 ("walk"): extras.events[1] has no name: left out'
+  progress.event({
+    event: 'progress',
+    job: 'job',
+    phase: 'tables',
+    warnings: [
+      { code: 'ANIMATION_EVENT_IGNORED', animation: 0, message },
+      { code: 'SKY_EXTRA_IGNORED', material: 2, message: 'material 2: extras.sky' },
+    ],
+  })
+  progress.event({ event: 'complete', job: 'job', ratio: 1, pointer: { primitives: 0 } })
+  const text = out.text()
+  assert.match(text, /⚠ yard T3D-W\d{3} ANIMATION_EVENT_IGNORED ×1: /)
+  assert.match(text, /⚠ yard T3D-W\d{3} SKY_EXTRA_IGNORED ×1: /)
+  assert.ok(text.includes(`\n    ANIMATION_EVENT_IGNORED: ${message}\n`), text)
+  assert.doesNotMatch(text, /undefined|Worst/)
+})

@@ -1,4 +1,5 @@
 import type { CompilerEvent } from '../../../sdk-core/src/contracts/compilerJob.ts'
+import type { DagWarning } from '../../../sdk-core/src/contracts/dag.ts'
 import {
   causeOf,
   messageOf,
@@ -24,9 +25,18 @@ const MARK: Record<MessageLevel, string> = { error: '✖', warn: '⚠', info: '�
 
 type Add = (code: string, count: number, occurrence: () => string) => Counted | undefined
 
-/** The DAG warnings of one primitive's event, each counted and the worst of its code kept. */
+/** Whether `warning` is a primitive's DAG warning, which counts roots and pages. */
+const isDag = (warning: NonNullable<CompilerEvent['warnings']>[number]): warning is DagWarning =>
+  warning.code === 'DAG_FLAT' || warning.code === 'DAG_ROOTS'
+
+/** The warnings of one event, each counted: a primitive's DAG warning with the worst of its code
+ *  kept, a scene tables' one by its words. */
 function recordWarnings(event: CompilerEvent, add: Add) {
   for (const warning of event.warnings ?? []) {
+    if (!isDag(warning)) {
+      add(warning.code, 1, () => `${warning.code}: ${warning.message}`)
+      continue
+    }
     const where = `mesh ${event.mesh}/${event.primitive}`
     const cause = warning.cause ? ` (cause ${warning.cause})` : ''
     const row = add(
@@ -65,7 +75,8 @@ function tellLines({ entry, count, worst, occurrences }: Counted, label: string,
 /**
  * The messages of one job, counted while it compiles and told once at its end: one line per code —
  * how many, the worst case, what to do — never one line per primitive. It reads the primitives' DAG
- * warnings, the import report on the `import` event, the lights left out on the `lights` event, and
+ * warnings and the scene tables' (`TablesWarning`), the import report on the `import` event, the
+ * lights left out on the `lights` event, and
  * the pointer's texture reasons and unsupported modes. Keys the catalogue does not know are counts
  * of something else and are left out. `verbose` adds the info codes and keeps every occurrence;
  * otherwise only the counts and the worst case are kept.

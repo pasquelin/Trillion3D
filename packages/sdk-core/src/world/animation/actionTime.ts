@@ -1,14 +1,14 @@
 // An action's clock moved by its mixer or by a graph, and what it passes on the way: the clip's
-// events (`Action.onEvent`, Unreal's notifies), its laps (`Action.onLoop`), its end
-// (`Action.onFinished`), and the stretches of the clip its root motion is read over
-// (`rootMotion.ts`). Only an action that listens or takes root motion walks its stretches: the
-// others move their time alone, as the mixer always did. What the listeners are told is held until
-// the update that passed it ends (`told`), then told — its events and laps, then its ends
+// events (`Action.onEvent`, `Action.onEventEnd`, Unreal's notifies and notify states,
+// `actionEvents.ts`), its laps (`Action.onLoop`), its end (`Action.onFinished`), and the stretches
+// of the clip its root motion is read over (`rootMotion.ts`). Only an action that listens or takes
+// root motion walks its stretches, and one holding a window open, which its move closes: the others
+// move their time alone, as the mixer always did. What the listeners are told is held until the
+// update that passed it ends (`told`), then told — its events and laps, then its ends
 // (`dispatch`) — as Unreal dispatches its notifies, then its montages' ends, once its update ended.
 import type { Action } from './mixer.ts'
 import {
   END,
-  EVENTS,
   LAP,
   LAPS,
   PINGPONG,
@@ -21,6 +21,7 @@ import {
 } from './mixerLog.ts'
 import { takeStretch } from './rootMotion.ts'
 import { rootTakeOf, type RootTake } from './rootTake.ts'
+import { endWindows, leaveWindows, stopped, tellEvents, tellsEvents } from './actionEvents.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
@@ -52,7 +53,10 @@ export const tell = (action: Action, what: string | number) => told.push(action,
  * Walks the stretches of `action`'s clip from its time `from` to `to` without moving its clock, by
  * the loop and the listeners `mode` says it had (`modeOf`), the root motion of `take` taken: a
  * clock's move (`moveAction`), or one an update made while the rich update was on its way logged
- * for it (`Mixer._log`). Only an action that listens or takes root motion walks.
+ * for it (`Mixer._log`); then closes the windows of its clip open that do not hold the clock where
+ * the move leaves it (`leaveWindows`) —; all of them, silently where no listener hears, for a move
+ * that tells nothing (`tellsEvents`), and for an action a listener stopped (`stopped`), as Unreal
+ * ends a stopped montage's notify states: Unreal's diff of a frame's notify states.
  */
 export function walkStretch(
   action: Action,
@@ -62,26 +66,44 @@ export function walkStretch(
   take: RootTake | null,
 ) {
   const d = action.clip.duration
-  if (!(d > 0) || !(take || mode & (EVENTS | LAPS))) return
+  if (!(d > 0)) return
+  const tells = tellsEvents(action)
+  if (!tells && !take && !(mode & LAPS)) return endWindows(action)
+  const was = action.playingNow
   if (!(mode & (REPEAT | PINGPONG))) {
     const a = clamp(from, 0, d),
       b = clamp(to, 0, d)
     // The end is passed when a move reaches it: an event at the end is told then.
-    if (a !== b) stretch(action, a, b, to > from && to >= d, mode, take)
-    return
-  }
+    if (a !== b) stretch(action, a, b, to > from && to >= d, tells, was, take)
+  } else walkLaps(action, from, to, mode, tells, was, take)
+  if (!tells || stopped(action, was)) endWindows(action)
+  else leaveWindows(action, action.time, to < from)
+}
+
+/** Each lap of a repeat or a ping-pong `action`'s clip its time passes from `from` to `to`, walked
+ *  as a stretch (`stretch`) and told as it ends when `mode` listens to its laps. */
+function walkLaps(
+  action: Action,
+  from: number,
+  to: number,
+  mode: number,
+  tells: boolean,
+  was: boolean,
+  take: RootTake | null,
+) {
   // A repeat's lap left through its seam is passed to its end: an event on the seam's side of the
   // lap left is told then, one on the other side as the next lap opens. A ping-pong's turn is the
-  // start of the lap after it.
-  const pingpong = (mode & PINGPONG) !== 0
+  // start of the lap after it, which it walks backward.
+  const d = action.clip.duration,
+    pingpong = (mode & PINGPONG) !== 0
   if (to > from) {
     const first = Math.floor(from / d),
       last = Math.floor(to / d)
     for (let lap = first; lap <= last; lap++) {
       const a = lap === first ? from - lap * d : 0,
         b = lap === last ? to - lap * d : d
-      if (pingpong && lap % 2 !== 0) stretch(action, d - a, d - b, false, mode, take)
-      else stretch(action, a, b, !pingpong && lap < last, mode, take)
+      if (pingpong && lap % 2 !== 0) stretch(action, d - a, d - b, false, tells, was, take)
+      else stretch(action, a, b, !pingpong && lap < last, tells, was, take)
       if (lap < last && mode & LAPS) tell(action, LAP)
     }
     return
@@ -94,41 +116,31 @@ export function walkStretch(
   for (let lap = first; lap >= last; lap--) {
     const a = lap === first ? from - lap * d : d,
       b = lap === last ? to - lap * d : 0
-    if (pingpong && lap % 2 !== 0) stretch(action, d - a, d - b, false, mode, take)
-    else stretch(action, a, b, !pingpong && lap > last, mode, take)
+    if (pingpong && lap % 2 !== 0) stretch(action, d - a, d - b, false, tells, was, take)
+    else stretch(action, a, b, !pingpong && lap > last, tells, was, take)
     if (lap > last && mode & LAPS) tell(action, LAP)
   }
 }
 
 /**
- * One stretch of the clip, from clip time `a` to `b` either way: its events told when `mode`
- * listens to them — forward each at `a ≤ t < b`, backward each at `b < t ≤ a`, an event where the
- * clock starts told and one where it arrives left to the next move, as Unreal triggers a notify
- * just after its frame; `closed` tells one at `b` too (a once action's end, a repeat's seam) — and
- * the root motion of `take` taken.
+ * One stretch of the clip, from clip time `a` to `b` either way: its events told where the move
+ * `tells` them and no listener stopped the action it found playing (`was`, `tellEvents`) — forward
+ * each instant at `a ≤ t < b`, backward each at `b < t ≤ a`, an instant where the clock starts told
+ * and one where it arrives left to the next move, as Unreal triggers a notify just after its frame;
+ * `closed` tells one at `b` too (a once action's end, a repeat's seam); each window it overlaps
+ * opened — and the root motion of `take` taken.
  */
 function stretch(
   action: Action,
   a: number,
   b: number,
   closed: boolean,
-  mode: number,
+  tells: boolean,
+  was: boolean,
   take: RootTake | null,
 ) {
   if (a === b && !closed) return
-  const events = action.clip.events
-  if (mode & EVENTS && events) {
-    if (b >= a) {
-      for (let i = 0; i < events.length; i++) {
-        const t = events[i].time
-        if ((t >= a && t < b) || (closed && t === b)) tell(action, events[i].name)
-      }
-    } else
-      for (let i = events.length - 1; i >= 0; i--) {
-        const t = events[i].time
-        if ((t > b && t <= a) || (closed && t === b)) tell(action, events[i].name)
-      }
-  }
+  if (tells && !stopped(action, was)) tellEvents(action, a, b, closed, was)
   if (take) takeStretch(take, action, a, b)
 }
 

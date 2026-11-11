@@ -6,7 +6,7 @@ use crate::compiler::lights::LIGHTS_EXTENSION as LIGHTS;
 use crate::compiler::source::load::IMPLEMENTED_EXTENSIONS;
 use crate::compiler::source::node_transform::{world_matrices, Mat4};
 use crate::compiler::source::nodes;
-use crate::compiler::tables::channel_node;
+use crate::compiler::tables::{channel_node, driving};
 use crate::support::json::as_usize;
 use crate::texture::cutouts::FACTORS_ANIMATE;
 use std::collections::BTreeSet;
@@ -208,8 +208,9 @@ fn dropped(
             "its nodes carry {extension}, which the world does not place yet"
         ));
     }
+    // A channel holding its clip's length alone moves no node: none told frozen for it.
     let channels: Vec<&Value> = (values(gltf, "animations")?.iter())
-        .map(|clip| values(clip, "channels"))
+        .map(driving)
         .collect::<Result<Vec<_>>>()?
         .into_iter()
         .flatten()

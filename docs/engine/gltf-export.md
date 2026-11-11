@@ -40,8 +40,8 @@ lists are left out of the document, as glTF requires.
   told and left out. `mesh.weights` are the
   `morphTargetInfluences` of the mesh it was first written for, a node's own `weights` where they
   differ; the names the engine gives the targets (`updateMorphTargets`: its first morphed list's)
-  are `mesh.extras.targetNames` when one is named. The export writes no animation, so a clip on
-  the weights is not written: the pose is the one the page holds.
+  are `mesh.extras.targetNames` when one is named; a clip on the weights is written only when it is
+  given (`animations`).
 - **Instances**: an `InstancedMesh`'s drawn placements as `EXT_mesh_gpu_instancing`'s
   `TRANSLATION`, `ROTATION` and `SCALE`.
 - **Materials** (`materials.ts`, `materialExtensions.ts`): metal-rough, a kind written as the
@@ -73,6 +73,27 @@ lists are left out of the document, as glTF requires.
 - **Cameras** (`cameras.ts`): perspective with `yfov` narrowed by `zoom` and no `zfar` (the engine
   draws to infinity), or orthographic; `options.camera`, `world.camera` most often, as a node of
   its own at its world pose.
+- **Animations** (`animationTargets.ts`, `animations.ts`): each clip of `options.animations` one
+  animation, each track a sampler and a channel on the node the mixer that plays it binds it to —
+  `{ clip, root }` under its mixer's root, a clip alone under the exported root — by the mixer's
+  own resolver (`resolve`: `getObjectByName`; no node name, the root itself): `position`,
+  `quaternion`, `scale` and `morphTargetInfluences` as `translation`, `rotation`, `scale` and
+  `weights` (`CHANNEL_PATHS`, the loader's table), the key times as a bounded float input (one
+  accessor for every track of the export holding the same ones), the values as float outputs,
+  `linear`, `step` and `cubic` as `LINEAR`, `STEP` and `CUBICSPLINE` (a cubic key holds the same
+  in-tangent, value, out-tangent). The nodes a channel moves are known before the walk and written
+  by their parts, as glTF animates no matrix: one posed by its matrix by the parts it holds, a top
+  node under a moved parent under a node of that parent's world matrix, a light aimed by a turned
+  child. The clip keeps its `duration`, glTF's length being its last key: a track ending earlier is
+  held to it (a cubic spline's last out-tangent flattened, as the engine holds it), keys past it
+  are cut there (a cubic spline's key there taking the curve's slope, so its last segment bends as
+  it did), and a clip none of whose tracks moves a node's pose holds its root's translation from 0
+  to its end on a channel marked as holding the length alone (`extras.clipLength`), which the
+  compiler makes no track of. A node a clip moves posed by a matrix that shears, which no parts
+  hold, is written by the parts read from it and told (`matrix-shear`); a mirror is a negative
+  scale, kept. The clip's events are the animation's `extras.events`, `{ name, time }` and a
+  window's `duration` ([Clip events](../compiler/clip-events.md#clip-events)), which the compiler
+  reads back into `Clip.events`.
 
 Each mapping is the inverse of the reading the compiler gives glTF
 (`asset-compiler-rust/src/compiler/tables/materials.rs`, `physical.rs`, `compiler/lights.rs`,
@@ -112,8 +133,15 @@ with no glTF slot (`alphaMap`, `matcap`…, by `field`), a back side, a blending
 a metalness map and a roughness map of other sizes or read otherwise (`metal-rough-split`, the
 roughness map packed alone), a normal map's two strengths of different sizes (`normal-scale`, by
 `field`: the first written), a texture turned and stretched unevenly (`texture-transform`), a map
-reading a UV set its geometry does not hold (`uv-set`, by `field`: the slot left empty), and a
-picture that cannot be read here (a video, a cube, floating point texels, no `OffscreenCanvas`).
+reading a UV set its geometry does not hold (`uv-set`, by `field`: the slot left empty), a
+picture that cannot be read here (a video, a cube, floating point texels, no `OffscreenCanvas`), a
+track glTF has no channel for (`animation-track`, by `field`: another field, a node not written, a
+key of another width than the path's or the mesh's written targets, no key, a cubic spline of one
+key, key times not strictly increasing from 0, a second track on a node's path), a track with keys
+past its clip's end (`animation-keys`: cut there), an event the compiler would leave out
+(`animation-event`, by `field`: `events[i]`), a clip with no channel and no node to hold its
+length on (`animation-empty`: an export of no node), and a node a clip moves posed by a shearing
+matrix (`matrix-shear`: the shear lost).
 
 Proof: `session/saved/gltf/*.test.ts` read each file back by the container's rules and hold its
 document to the glTF rules a test reads without the validator (`glb.fixture.ts`: indexed semantics
@@ -121,4 +149,8 @@ without a gap, one count a primitive, unit normals and tangents, a tangent sign 
 set held, bounded positions, one target count a mesh), and decode its pictures with `sdk-node`'s
 PNG reader; `gltfMorphs.test.ts` reads the targets back through the loader
 (`preparedGeometries`), each delta the one the engine draws; `gltfNormals.test.ts` reads each
-normal map back through the material table and the prepared scene, the frame the engine draws.
+normal map back through the material table and the prepared scene, the frame the engine draws;
+`gltfAnimations.test.ts` and `gltfAnimationBinding.test.ts` hold each animation to glTF's rules (a
+channel at least, on a node with no matrix, one a node and path, bounded inputs strictly
+increasing from 0, an output for each key) and `tests/integration/clip-events-round-trip.test.ts`
+compiles an exported clip and plays its events back.

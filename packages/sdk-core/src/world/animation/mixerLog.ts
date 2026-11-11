@@ -9,8 +9,10 @@ import type { Action, Mixer } from './mixer.ts'
 import { rootTakeOf } from './rootTake.ts'
 
 /** Whether `action` walks the stretches its clock passes (`actionTime.ts`): it listens to its
- *  events or laps, or takes root motion. */
-export const walksClip = (action: Action) => action.onEvent || action.onLoop || action.rootMotion
+ *  events, their ends or its laps, takes root motion, or holds a window of its clip open, which its
+ *  next move closes. */
+export const walksClip = (action: Action) =>
+  action.onEvent || action.onEventEnd || action.onLoop || action.rootMotion || action._opened
 
 /** What `action` counts in its mixer's blend: its weight by its fade's factor (`Action._fade`). */
 export const fadedWeight = (action: Action) => action.weight * action._fade

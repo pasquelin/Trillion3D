@@ -12,12 +12,15 @@
  */
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import type { PreparedSceneTables } from '../../../../../sdk-core/src/scene/core/tableContracts.ts'
-import type { TableChannel } from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
+import {
+  CHANNEL_INTERPOLATIONS,
+  CHANNEL_PATHS,
+} from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
 import {
   bankTrack,
   type AnimationBanks,
 } from '../../../../../sdk-core/src/scene/core/animationBanks.ts'
-import type { Clip, Track, TrackKind } from '../../../../../sdk-core/src/world/animation/clip.ts'
+import type { Clip, Track } from '../../../../../sdk-core/src/world/animation/clip.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
 import { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
@@ -114,38 +117,32 @@ export function streamedMeshes(
   return streamed
 }
 
-const KINDS: Record<TableChannel['path'], [string, TrackKind]> = {
-  translation: ['position', 'vector'],
-  rotation: ['quaternion', 'quaternion'],
-  scale: ['scale', 'vector'],
-  weights: ['morphTargetInfluences', 'weights'],
-}
-const INTERPOLATION = { LINEAR: 'linear', STEP: 'step', CUBICSPLINE: 'cubic' } as const
-
-/** The file's clips, each channel a track on the node it moves — a morph channel one track on
- *  each mesh the node draws, since each holds its own weights. */
+/** The file's clips, each channel a track on the node it moves (`CHANNEL_PATHS`) — a morph channel
+ *  one track on each mesh the node draws, since each holds its own weights, all of them reading
+ *  one copy of its keys —, with the events the file gives it (`TableAnimation.events`), as long as
+ *  its last key or the length the tables keep for it (`TableAnimation.length`). */
 export function clipsOf(tables: PreparedSceneTables, nodes: readonly Object3D[]): Clip[] {
   const sourceNodes = new Set(nodes)
   return tables.animations.map((declared, rank) => {
     const tracks: Track[] = []
-    let duration = 0
+    let duration = declared.length ?? 0
     for (const channel of declared.channels) {
       const node = nodes[channel.node]
       if (!node) continue
-      const [field, kind] = KINDS[channel.path]
+      const { field, kind } = CHANNEL_PATHS[channel.path]
       const drawn: Object3D[] = []
       if (channel.path === 'weights') ownedMeshes(node, sourceNodes, (part) => drawn.push(part))
       const targets = channel.path === 'weights' ? drawn : [node]
+      const times = new Float32Array(channel.times),
+        values = new Float32Array(channel.values),
+        interpolation = CHANNEL_INTERPOLATIONS[channel.interpolation]
       for (const target of targets)
-        tracks.push({
-          name: `${target.name}.${field}`,
-          kind,
-          times: new Float32Array(channel.times),
-          values: new Float32Array(channel.values),
-          interpolation: INTERPOLATION[channel.interpolation],
-        })
+        tracks.push({ name: `${target.name}.${field}`, kind, times, values, interpolation })
       duration = Math.max(duration, channel.times[channel.times.length - 1] ?? 0)
     }
-    return { name: declared.name || `animation_${rank}`, duration, tracks }
+    const name = declared.name || `animation_${rank}`
+    return declared.events?.length
+      ? { name, duration, tracks, events: declared.events }
+      : { name, duration, tracks }
   })
 }

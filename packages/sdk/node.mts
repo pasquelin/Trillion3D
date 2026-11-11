@@ -14,10 +14,12 @@ export type {
   CompiledNodeList,
   CompiledNodeSettings,
   CompilerEvent,
+  CompilerWarning,
   PrepareOptions,
   ProgressPointer,
   ProgressStream,
   ReusedFolder,
+  TablesWarning,
   TerminalProgress,
   TerminalProgressOptions,
 } from '../sdk-core/src/contracts/compilerJob.ts'
