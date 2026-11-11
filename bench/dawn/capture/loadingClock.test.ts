@@ -34,6 +34,7 @@ function quietRig() {
     held: { device: { queue: { onSubmittedWorkDone: async () => {} } } },
     counts: {},
     take: () => ({}),
+    takeAsked: () => [],
     timer: { open() {}, close: async () => null },
   }
   const browser = { frame: () => listeners.forEach((listener) => listener({ metrics })) }
