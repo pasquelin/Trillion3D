@@ -75,7 +75,7 @@ test('the fixed step written live opens the session again on it: the worker ende
     const { physics, scene } = world
     const crate = new Mesh(box(1, 1, 1), new Material('meshStandard'))
     crate.physics = { type: 'dynamic', gravityScale: 0 }
-    crate.physics.velocity.set(3, 0, 0)
+    crate.physics!.velocity.set(3, 0, 0)
     scene.add(crate)
     physics.frame()
     assert.equal(world.start(0).step, 1 / 60)
@@ -91,7 +91,7 @@ test('the fixed step written live opens the session again on it: the worker ende
     const [add, velocity] = [writer.add.bind(writer), writer.velocity.bind(writer)]
     writer.add = (body) => (made.push('add'), add(body))
     writer.velocity = (index, linear) => (
-      made.push(`velocity ${[...linear]}`),
+      made.push(`velocity ${Array.from(linear)}`),
       velocity(index, linear)
     )
     physics.frame()

@@ -1,4 +1,5 @@
 import type { KnownName } from '../../../sdk-core/src/runtime/byName.ts'
+import type { PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
 import type { World } from '../session/world/world.ts'
 import type { WorldPhysics } from './worldPhysics.ts'
 
@@ -23,10 +24,13 @@ export type PhysicsField = keyof PhysicsFields
 export type PhysicsFieldValue<N extends string> = N extends PhysicsField
   ? PhysicsFields[N]
   : PhysicsFields[PhysicsField]
-/** What field `N` takes; a value read at run time, checked there, where the name is. */
-export type PhysicsFieldInput<N extends string> = N extends PhysicsField
-  ? PhysicsFields[N]
-  : unknown
+/** What field `N` takes — `budget` whole, its given keys over the defaults, as its member takes
+ *  it —; a value read at run time, checked there, where the name is. */
+export type PhysicsFieldInput<N extends string> = N extends 'budget'
+  ? Partial<PhysicsBudget>
+  : N extends PhysicsField
+    ? PhysicsFields[N]
+    : unknown
 
 /**
  * A world's running physics' fields by name (`Fields.physics`), as a form or a saved file names
