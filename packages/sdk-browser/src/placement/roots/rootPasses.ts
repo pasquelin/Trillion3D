@@ -18,6 +18,7 @@ import { composedRoot } from '../compose/gpuComposeState.ts'
 import { encodeRootBoxes, rootBoxesKernel } from './rootBoxes.ts'
 import { sendRootWorlds } from './rootWorlds.ts'
 import { leafKernel, treeLeaves } from '../tree/treeLeaves.ts'
+import { startTreeRefit } from '../../geometry/dag/tree/treeRefit.ts'
 import { abandonPart, createImagePart, submitPart } from '../../frame/render/encoder.ts'
 
 /**
@@ -81,10 +82,18 @@ export const rootsOnGpu = (rt: WebgpuPagesRuntime): RootsOnGpu => ({
 /** Asks the kernels the roots' passes bind at a frame's entry (`../../frame/loop/framePipelines.ts`):
  *  the root boxes pass once there is a root, or a cut made for the first (`GrowthInFlight.spare`),
  *  the tree's leaves once its cut — that one included — has a tree, or one asleep in its room: the
- *  image whose roots wake it waits on no compile. */
+ *  image whose roots wake it waits on no compile. A tree whose leaves hold no group's ball yet has
+ *  the wide kernels, its leaves' and its refit's, compiled ahead, no frame waiting for them: a
+ *  placement that takes an assembly's group (`writeRootParentWords`) — when the world's quiet window
+ *  merges its cell (`../../session/world/assemblies/`), at whatever frame that falls on — widens the
+ *  leaves from the frame it does, in place or by a cut made that can, and that frame waits on none. */
 export function askRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.layout.selectionRoots.length && !rt.growth?.spare) return
   rootBoxesKernel(device).ask()
   const cut = rt.run.gpuSelection ?? rt.growth?.spare
-  if (cut?.treeFollowed) leafKernel(cut.treeParented)(device).ask()
+  if (!cut?.treeFollowed) return
+  leafKernel(cut.treeParented)(device).ask()
+  if (cut.treeParented) return
+  leafKernel(true)(device).start()
+  startTreeRefit(device, true)
 }
