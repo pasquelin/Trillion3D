@@ -136,9 +136,12 @@ export async function settled(
 
 type PartitionIo = Parameters<PartitionCells['frame']>[1]
 
-/** `partition` opened with rows for every node, its first camera reaching nothing. */
-export async function sizedWhole(partition: ReturnType<typeof world>) {
-  await opened(partition.cells, partition.bytes, false, [1e9, 0, 0])
+/** `partition` opened with rows for every node, its first camera at `eye` — by default reaching nothing. */
+export async function sizedWhole(
+  partition: ReturnType<typeof world>,
+  eye: ArrayLike<number> = [1e9, 0, 0],
+) {
+  await opened(partition.cells, partition.bytes, false, eye)
   return partition
 }
 

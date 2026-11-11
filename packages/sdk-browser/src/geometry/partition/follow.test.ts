@@ -5,26 +5,31 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
-import { between, io, noBudget, opened, world } from './cells.fixture.ts'
+import { between, io, noBudget, opened, sizedWhole, world } from './cells.fixture.ts'
 import { createPlacementWrites, type CellFrame, type Placement } from './follow.ts'
-import { createTouchedRows, placedMesh } from './rows.ts'
+import { createTouchedRows, placedMesh, type RowLink } from './rows.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { holdPrimitiveGroup } from '../../visibility/shader/castingMark.ts'
+import { holdPrimitiveGroup, SHADOWLESS_ROOT } from '../../visibility/shader/castingMark.ts'
 import { CASTING_CASES, castingTitleSuffix } from '../../visibility/shader/castingCases.fixture.ts'
+
+/** Two boxes: the host meshes of the cells' two primitives. */
+const twoBoxes = () => [0, 1].map(() => object.mesh(geometry.box(1, 1, 1)))
+
+/** How the first three rows of each primitive cast (`PlacementRows.casting`). */
+const castingOf = (links: readonly RowLink[]) =>
+  links.map((link) => [...link.placements!.casting.subarray(0, 3)])
 
 for (const { flag, on, bit, grouped } of CASTING_CASES)
   test(`a cell's rows cast as their host mesh says, and follow its ${flag} once changed${castingTitleSuffix(grouped)}`, async () => {
-    const [plain, set] = [0, 1].map(() => object.mesh(geometry.box(1, 1, 1)))
+    const [plain, set] = twoBoxes()
     if (grouped) {
       const model = object.group()
       holdPrimitiveGroup(model)
       model.add(plain, set)
     }
     set[flag] = on
-    const { cells, links, bytes } = world(0, null, [plain, set])
-    await opened(cells, bytes, false, between)
-    const casting = () => links.map((link) => [...link.placements!.casting.subarray(0, 3)])
-    assert.deepEqual(casting(), [
+    const { cells, links, bytes } = await sizedWhole(world(0, null, [plain, set]), between)
+    assert.deepEqual(castingOf(links), [
       [0, 0, 0],
       [bit, bit, bit],
     ])
@@ -33,7 +38,7 @@ for (const { flag, on, bit, grouped } of CASTING_CASES)
     assert.equal(updates.length, 0, 'a still flag writes no row')
     ;[plain[flag], set[flag]] = [on, !on]
     cells.frame(between, port, noBudget)
-    assert.deepEqual(casting(), [
+    assert.deepEqual(castingOf(links), [
       [bit, bit, bit],
       [0, 0, 0],
     ])
@@ -46,6 +51,22 @@ for (const { flag, on, bit, grouped } of CASTING_CASES)
       'both primitives rewrite their rows, sent before the frame',
     )
   })
+
+test('the frame that opens the parents’ slots rewrites the rows of a host mesh whose castShadow changed', async () => {
+  const [plain, set] = twoBoxes()
+  // Placed before any composition: the session's first frame opens a slot a parent.
+  const { cells, links, bytes } = await sizedWhole(world(0, null, [plain, set]), between)
+  set.castShadow = false
+  cells.frame(between, io(bytes).port, noBudget)
+  assert.deepEqual(
+    castingOf(links),
+    [
+      [0, 0, 0],
+      [SHADOWLESS_ROOT, SHADOWLESS_ROOT, SHADOWLESS_ROOT],
+    ],
+    'the second primitive’s rows written shadowless in the frame that made the slots',
+  )
+})
 
 test('the rows under a core parent follow its world on the GPU: the first rows are written and linked whole, each frame sends each parent its world alone, never a row', async () => {
   const { cells, bytes, core } = world(0, null)
@@ -133,12 +154,12 @@ test('a row drawn from a placement’s own object of a streamed mesh is hidden a
     hides: new Set<Object3D>([streamed]),
     objects: { object: () => own, mesh: (drawn) => (drawn === own ? streamed : drawn) },
   }
-  const writes = createPlacementWrites(createTouchedRows(), frame)
+  const writes = createPlacementWrites(createTouchedRows(), frame, () => [])
   const mesh = placedMesh([{}], [host], [[own]])
   writes.write({ mesh, row: 0, parent: object.group(), local: new Float64Array(16) })
   assert.equal(mesh.links[0].placements!.live[0], 0, 'its mesh hidden in that placement: parked')
   frame.hides = new Set()
-  writes.follow([mesh], [])
+  writes.follow([mesh])
   writes.write({ mesh, row: 0, parent: object.group(), local: new Float64Array(16) })
   assert.equal(mesh.links[0].placements!.live[0], 1, 'shown again: drawn')
 })
@@ -151,9 +172,6 @@ test('a frame move reaches every slot even when a row is linked before the next 
     world: () => outer,
     compose: (parent, world) => void sent.set(parent, Array.from(world)),
   }
-  const writes = createPlacementWrites(createTouchedRows(), frame)
-  // Lent with its composition, as a partition's frame lends it (`cells.ts`, `lend`).
-  frame.composed = writes.composed(frame.compose!)
   const [a, b] = [object.group(), object.group()]
   const placement = (parent: Object3D): Placement => ({
     mesh: placedMesh([{}], [host]),
@@ -162,11 +180,14 @@ test('a frame move reaches every slot even when a row is linked before the next 
     local: new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
   })
   const held = [[placement(a)], [placement(b)]]
+  const writes = createPlacementWrites(createTouchedRows(), frame, () => held)
+  // Lent with its composition, as a partition's frame lends it (`cells.ts`, `lend`).
+  frame.composed = writes.composed(frame.compose!)
   for (const [at] of held) {
     writes.write(at)
-    writes.settle(held, [at.parent])
+    writes.settle([at.parent])
   }
-  writes.follow([], held)
+  writes.follow([])
   const slots = [...sent.keys()]
   assert.equal(slots.length, 2, 'a slot a parent')
   // The frame moves, and a row of `a` is linked before the next follow reads the frame.
@@ -174,9 +195,9 @@ test('a frame move reaches every slot even when a row is linked before the next 
   const added = placement(a)
   held.push([added])
   writes.write(added)
-  writes.settle(held, [a])
+  writes.settle([a])
   sent.clear()
-  writes.follow([], held)
+  writes.follow([])
   assert.deepEqual(
     slots.map((slot) => sent.get(slot)?.[12]),
     [40, 40],

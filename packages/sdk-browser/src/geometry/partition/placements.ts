@@ -123,12 +123,6 @@ interface CellPlacements {
   draws: ReturnType<typeof createCellDraws>
 }
 
-/** Every row placed, a cell's or an actor's: what a parent's slot is made with. */
-function* allRows(p: CellPlacements) {
-  yield* p.held.values()
-  yield* p.actors.values()
-}
-
 /** The row of node `node` of `decoded` taken on its mesh, placed under its parent, written and
  *  linked. */
 function seatNode(
@@ -180,10 +174,7 @@ function seat(
     placements.push(seatNode(p, decoded, url, node, instances, at))
   // Held before the parents' slots are made: a slot made now takes every row under it.
   into.set(key, placements)
-  p.settle(
-    allRows(p),
-    placements.map((placement) => placement.parent),
-  )
+  p.settle(placements.map((placement) => placement.parent))
   return true
 }
 
@@ -273,15 +264,22 @@ function createCellState(
   streamed?: StreamedMeshes,
 ): CellPlacements {
   const touched = createTouchedRows()
-  const { write, follow, settle, close, composed } = createPlacementWrites(touched, frame)
+  const held = new Map<number, Placement[]>(),
+    actors = new Map<number, Placement[]>()
+  /** Every row placed, a cell's or an actor's: what a parent's slot is made with. */
+  function* rows() {
+    yield* held.values()
+    yield* actors.values()
+  }
+  const { write, follow, settle, close, composed } = createPlacementWrites(touched, frame, rows)
   return {
     root,
     parents,
     meshes,
     streamed,
     frame,
-    held: new Map<number, Placement[]>(),
-    actors: new Map<number, Placement[]>(),
+    held,
+    actors,
     touched,
     write,
     settle,
@@ -343,7 +341,7 @@ export function createCellPlacements(
     /** Rewrites the rows under every parent whose world moved since they were written, and those
      *  of a mesh whose host meshes' `castShadow` changed or one of whose source meshes was shown
      *  or hidden (`follow.ts`). */
-    follow: () => follow(meshes.values(), allRows(p)),
+    follow: () => follow(meshes.values()),
     /** Every row given back: the composition frees its slots (`createPlacementWrites`, `close`). */
     close,
     /** What a composition holds of the rows (`createPlacementWrites`, `composed`). */

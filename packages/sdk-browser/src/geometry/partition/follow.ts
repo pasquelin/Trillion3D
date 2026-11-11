@@ -143,6 +143,10 @@ const linkOf = (link: RowLink, row: number, local: Float64Array): PlacementLink 
   local,
 })
 
+/** The rows held, asked once a walk: a `follow` that opens a slot walks them, then walks them again
+ *  for the meshes whose flags changed. */
+type HeldRows = () => Iterable<readonly Placement[]>
+
 /** The rows `held` holds under the parents `wanted` names, as links, by parent. */
 function linksByParent(held: Iterable<readonly Placement[]>, wanted: Set<Object3D>) {
   const groups = new Map<Object3D, PlacementLink[]>()
@@ -158,6 +162,9 @@ function linksByParent(held: Iterable<readonly Placement[]>, wanted: Set<Object3
 interface Writes {
   touched: ReturnType<typeof createTouchedRows>
   frame: CellFrame
+  /** Every row placed: what a parent's slot is made with, where a `follow` finds the rows it
+   *  writes again. */
+  held: HeldRows
   /** The core parents in use: the rows hang under them. */
   parents: Set<Object3D>
   /** By composition — a session's, lent by each frame (`CellFrame.compose`) —, what it holds:
@@ -184,9 +191,10 @@ const newLinks = (): PlacementLink[] => []
  *  for a parent holding none, every slot given back. */
 const NO_LINKS: readonly PlacementLink[] = []
 
-/** The slots of the parents of `opened`, each made with every row `held` holds under it. */
-const openSlots = (w: Writes, opened: Set<Object3D>, held: Iterable<readonly Placement[]>) => {
-  const groups = linksByParent(held, opened),
+/** The slots of the parents of `opened`, each made with every row held under it. */
+const openSlots = (w: Writes, opened: Set<Object3D>) => {
+  if (!opened.size) return
+  const groups = linksByParent(w.held(), opened),
     compose = w.frame.compose!
   const { slots } = w.frame.composed!
   for (const parent of opened) {
@@ -227,11 +235,7 @@ const write = (w: Writes, placement: Placement, linking = true) => {
   writeRow(w, placement, null)
 }
 
-const settleWrites = (
-  w: Writes,
-  held: Iterable<readonly Placement[]>,
-  asked: Iterable<Object3D>,
-) => {
+const settleWrites = (w: Writes, asked: Iterable<Object3D>) => {
   const { frame, opening } = w
   if (!frame.compose) return
   const { slots, pending } = frame.composed!
@@ -243,14 +247,10 @@ const settleWrites = (
     else opening.add(parent)
   }
   pending.clear()
-  if (opening.size) openSlots(w, opening, held)
+  openSlots(w, opening)
 }
 
-const followWrites = (
-  w: Writes,
-  meshes: Iterable<PlacedMesh>,
-  held: Iterable<readonly Placement[]>,
-) => {
+const followWrites = (w: Writes, meshes: Iterable<PlacedMesh>) => {
   const { frame, opening, stale } = w
   if (frame.compose) {
     const { slots } = frame.composed!
@@ -260,21 +260,23 @@ const followWrites = (
       if (slot) frame.compose(slot, worldOf(w, parent), NO_LINKS, false)
       else opening.add(parent)
     }
-    if (opening.size) openSlots(w, opening, held)
+    openSlots(w, opening)
   }
   staleMeshes(frame, stale, meshes)
   if (!stale.size) return
-  for (const placements of held)
+  for (const placements of w.held())
     for (const at of placements) if (stale.has(at.mesh)) write(w, at, false)
 }
 
 export function createPlacementWrites(
   touched: ReturnType<typeof createTouchedRows>,
-  frame: CellFrame = {},
+  frame: CellFrame,
+  held: HeldRows,
 ) {
   const w: Writes = {
     touched,
     frame,
+    held,
     parents: new Set<Object3D>(),
     composed: new WeakMap(),
     slotWorld: new Float64Array(MATRIX_VALUES),
@@ -286,15 +288,13 @@ export function createPlacementWrites(
     write: (placement: Placement, linking = true) => write(w, placement, linking),
     /** The rows `write` took since the last `settle` are linked to their parents: a parent with a
      *  slot is given them, one without has its slot made with every row it holds. */
-    settle: (held: Iterable<readonly Placement[]>, asked: Iterable<Object3D>) =>
-      settleWrites(w, held, asked),
+    settle: (asked: Iterable<Object3D>) => settleWrites(w, asked),
     /** Each slot is sent its parent's world as it stands now — the composition alone decides
      *  whether it moved (`settleSlot`) —, a parent in use without a slot (its rows placed before
      *  the session composed) has one made, and the rows of a mesh whose host meshes'
      *  `castShadow` changed, or one of whose source meshes was shown or hidden, or every one once
      *  the frame hid the rows or stopped hiding them, have their flags written again. */
-    follow: (meshes: Iterable<PlacedMesh>, held: Iterable<readonly Placement[]>) =>
-      followWrites(w, meshes, held),
+    follow: (meshes: Iterable<PlacedMesh>) => followWrites(w, meshes),
     /** Every row given back (`leave`): each slot is given back to the composition lent now, which
      *  frees it — whatever world it is handed —; a parent the rows hang under again is given one
      *  anew, with every row it holds, at the next `follow`. */
