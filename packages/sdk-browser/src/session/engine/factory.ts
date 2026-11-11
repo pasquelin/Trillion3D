@@ -12,8 +12,9 @@ export type EngineFactory = (context: EngineContext) => Engine
 
 /**
  * The engine as the core holds it (#1353): its renderer is a family, a chunk the page downloads
- * beside the scene so neither waits for the other (`loadEngine`), and this factory builds through
- * it once it has arrived. A session handed its engine (`MeasuredWorldOptions.engine`) loads none.
+ * beside the scene so neither waits for the other (`loadEngineCode`), and this factory builds
+ * through it once it has arrived. A session handed its engine (`MeasuredWorldOptions.engine`)
+ * loads none.
  */
 export const webgpuEngine: EngineFactory = (context) => {
   const code = families.webgpu.get()
@@ -21,23 +22,16 @@ export const webgpuEngine: EngineFactory = (context) => {
   return code.webgpuPagesEngine(context)
 }
 
-/** Starts the renderer family; rejects as a family refusal does (`FAMILY_LOAD_FAILED`). Awaited
- *  before the engine is built: a session that fails first leaves it unheard. */
-export function loadEngine() {
-  const loading = families.webgpu.load()
-  loading.catch(() => undefined)
-  return loading
-}
-
 /** What the engine is built on, whatever the factory: the SDK module, checked against the
  *  batches' contract (`mathBatchModule`) — the tables of a catalogue of ranks live in its arena
  *  from the engine's making and every growth after (`../../geometry/streaming/hostRanks.ts`), and
  *  nothing else loads it on the main thread for a page whose meshes are cut in the page worker or
  *  recalled from the cut store —, and the renderer family unless the session is handed its
- *  factory (`own`, `MeasuredWorldOptions.engine`). Rejects as either does; awaited before the
- *  engine is built, a session that fails first leaving it unheard. */
+ *  factory (`own`, `MeasuredWorldOptions.engine`). Rejects as either does, the family as its
+ *  refusal (`FAMILY_LOAD_FAILED`); awaited before the engine is built, a session that fails first
+ *  leaving it unheard. */
 export function loadEngineCode(own: EngineFactory | undefined) {
-  const loading = Promise.all([mathBatchModule(), own ? undefined : loadEngine()])
+  const loading = Promise.all([mathBatchModule(), own ? undefined : families.webgpu.load()])
   loading.catch(() => undefined)
   return loading
 }
