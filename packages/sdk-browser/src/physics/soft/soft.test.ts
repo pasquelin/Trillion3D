@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { plane, sphere } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
 import { softBodyOf, type SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft.ts'
+import { heldOf } from '../../../../sdk-core/src/physics/soft/softHeld.fixture.ts'
 import { softSettings } from '../../../../sdk-core/src/physics/soft/softSettings.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { addSoft, at, ropeLine, settle, softWorld, WRITEBACK_BOUND } from './soft.fixture.ts'
@@ -31,7 +32,7 @@ function volumeOf(indices: ArrayLike<number>, v: Float32Array) {
 type Volume = Omit<Extract<SoftBodyOptions, { type: 'volume' }>, 'type'>
 /** A ball (0.5 m unless told) dropped on the floor, after 3 s in steps of `step`: its volume over
  *  its rest volume; `pressure` overrides the one its options give, past what its skin holds too
- *  (no hold sent), `gravityScale` Earth's pull. */
+ *  (the module holds it there), `gravityScale` Earth's pull. */
 async function ball(
   options: Volume,
   shape: Geometry = sphere(0.5, 16, 12),
@@ -46,7 +47,7 @@ async function ball(
   const settings = softSettings({ type: 'volume', ...options })
   const made = softBodyOf(shape, { x: 1, y: 1, z: 1 }, settings, step)
   const record = addSoft(jolt, shape, { type: 'volume', ...options }, [0, 1, 0], {
-    ...{ gravityScale, record: pressure === undefined ? made : { ...made, pressure, area: 0 } },
+    ...{ gravityScale, record: pressure === undefined ? made : { ...made, pressure } },
   })
   return volumeOf(shape.index!.array, settle(jolt, record, 3)) / rest
 }
@@ -97,21 +98,24 @@ test('a volume keeps its volume on the floor, by its gas: without, or too heavy,
   assert.ok((await ball({ pressure: 31, mass: 50 })) < 0.8, 'too heavy for its gas, it slumps')
 })
 
-test('a volume keeps within a tenth of its rest volume at the most pressure its skin holds', async () => {
-  // A light fine skin, and a heavy compliant one, weightless: their default is capped there.
+test('a volume keeps within a tenth of its rest volume at the most pressure its skin holds, and is held there past it', async () => {
+  // A light fine skin, and a heavy compliant one, weightless: their default is past it.
   const cases: [() => Geometry, Volume][] = [
     [() => sphere(0.1, 32, 24), {}],
     [() => sphere(0.5, 16, 12), { stretch: 1e-3, mass: 5 }],
   ]
-  // Reckoned at the page's step: a finer one gives less, and holds more.
+  // Reckoned at the module's step: a finer one gives less, and holds more.
   for (const step of [PHYSICS_STEP, PHYSICS_STEP / 2])
     for (const [shape, options] of cases) {
-      const settings = softSettings({ type: 'volume', ...options })
-      const { held } = softBodyOf(shape(), { x: 1, y: 1, z: 1 }, settings, step)
-      const kept = await ball(options, shape(), { gravityScale: 0, step })
+      const held = heldOf(shape(), options, step)
+      const kept = await ball(options, shape(), { pressure: held, gravityScale: 0, step })
       assert.ok(Math.abs(kept - 1) < 0.1, `${step}: volume ${kept} at ${held} Pa`)
-      const swollen = await ball(options, shape(), { pressure: 2 * held, gravityScale: 0, step })
-      assert.ok(swollen > 1.1, `${step}: volume ${swollen} at ${2 * held} Pa`)
+      // Asked twice as much, the module reads its skin off its settings and holds it there;
+      // asked less, it takes it as asked.
+      const asked = await ball(options, shape(), { pressure: 2 * held, gravityScale: 0, step })
+      assert.ok(Math.abs(asked - kept) < 1e-3, `${step}: volume ${asked} asked ${2 * held} Pa`)
+      const under = await ball(options, shape(), { pressure: 0.8 * held, gravityScale: 0, step })
+      assert.ok(kept - under > 1e-3, `${step}: volume ${under} asked ${0.8 * held} Pa`)
     }
 })
 

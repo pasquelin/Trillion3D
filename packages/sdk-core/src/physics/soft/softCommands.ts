@@ -34,21 +34,13 @@ export interface SoftBodyRecord {
   record: SoftRecord | CookedSoftRecord
 }
 
-/** What a cooked soft body's skin is held by at a new step: nothing, its pressure as cooked. */
-const NO_HOLD: readonly number[] = [0, 0]
-/** No whole word: the vertices' floats follow the hold's. */
-const NO_WORDS: readonly number[] = []
-
 /** Makes a soft body (`softLayout.ts` SOFT). */
 export function writeSoft(writer: CommandWriter, body: SoftBodyRecord) {
   const { settings: s, record } = body
-  const { vertices, indices, cooked, hold } =
+  const { vertices, indices, cooked } =
     'cooked' in record
-      ? { vertices: [], indices: [], cooked: record.cooked, hold: NO_HOLD }
-      : {
-          ...{ vertices: record.vertices, indices: record.indices, cooked: undefined },
-          hold: [record.vertexMass, record.area],
-        }
+      ? { vertices: [], indices: [], cooked: record.cooked }
+      : { vertices: record.vertices, indices: record.indices, cooked: undefined }
   const counts = [
     ...[vertices.length / SOFT_VERTEX_WORDS, indices.length, cooked?.length ?? 0],
     ...[body.carries ?? NO_INDEX, body.filter ?? BUILT_IN_FILTER.moving],
@@ -61,7 +53,6 @@ export function writeSoft(writer: CommandWriter, body: SoftBodyRecord) {
       ...[s.stretch, s.bend, record.pressure],
     ],
   )
-  writer.put(counts, hold)
-  writer.put(NO_WORDS, vertices)
+  writer.put(counts, vertices)
   writer.put(indices, [], cooked)
 }
