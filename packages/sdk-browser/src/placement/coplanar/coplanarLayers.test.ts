@@ -1,19 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
-import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { flatFaces, type FlatFaces } from './flatFaces.ts'
 import { createCoplanarLayers, type CoplanarFlush } from './coplanarLayers.ts'
+import { boxTriangles, quad } from './coplanar.fixture.ts'
 import { objectOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { offsetSwitchEdits } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
-
-/** A quad of the plane y = `y` from (x0, z0) to (x1, z1), facing up (or down, `flip`), as two triangles. */
-function quad(x0: number, z0: number, x1: number, z1: number, y = 0, flip = false) {
-  const points = [x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1]
-  return flatFaces(points, flip ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2])
-}
 
 /** A placement of the tests: its faces, the side it shows, where it stands and its order. */
 type Placed = {
@@ -49,30 +43,8 @@ test('a flat face table keeps one group a plane: a quad one, a box six, each mas
   const one = quad(0, 0, 2, 1)
   assert.equal(one.count, 1)
   assert.ok(one.masks.every((w) => w === 0xffffffff))
-  const box: number[] = [],
-    index: number[] = []
-  for (let axis = 0; axis < 3; axis++)
-    for (const side of [-1, 1]) {
-      const base = box.length / 3
-      const [u, v] = [(axis + 1) % 3, (axis + 2) % 3]
-      for (const [a, b] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        const p = [0, 0, 0]
-        p[axis] = side
-        p[u] = a
-        p[v] = b
-        appendAll(box, p)
-      }
-      appendAll(
-        index,
-        (side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((k) => base + k),
-      )
-    }
-  assert.equal(flatFaces(box, index).count, 6)
+  const box = boxTriangles()
+  assert.equal(flatFaces(box.points, box.index).count, 6)
 })
 
 test('two crossed quads of one plane: the later placed one layer up; an edge-sharing one, one a millimetre above and one facing away stay down', () => {
