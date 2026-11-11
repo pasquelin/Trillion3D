@@ -22,6 +22,7 @@ import {
   copyOitDemand,
   disposeOit,
   askOitBuffers,
+  oitBuffersAhead,
   oitBuffersOf,
   oitCombinePipelines,
   oitCombineCompiled,
@@ -82,6 +83,27 @@ export function askOit(rt: WebgpuPagesRuntime, device: GPUDevice) {
   askOitBuffers(
     device,
     gpu,
+    width * height,
+    oitSampleCount(read(rt, 'oitMaxSampleCount')),
+    rt.diag.engineDiagnostic,
+  )
+}
+
+/**
+ * Whether the sorted translucency's buffers serve the translucency targets `next` about to be swapped in (`swapAsideTargets`): asked ahead
+ * where they do not (`oitBuffersAhead`), the buffers in place serving the targets in place meanwhile (#1576). Always where the image sorts
+ * nothing, or `next` holds no translucency targets.
+ */
+export function oitReadyFor(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  next: { extent: readonly [number, number] } | undefined,
+) {
+  if (!next || !oitAsked(rt) || !rt.vis.blendPipelines?.oit) return true
+  const [width, height] = next.extent
+  return oitBuffersAhead(
+    device,
+    rt.gpu,
     width * height,
     oitSampleCount(read(rt, 'oitMaxSampleCount')),
     rt.diag.engineDiagnostic,

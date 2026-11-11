@@ -155,6 +155,9 @@ interface OitOwn {
   maxSamples: number
   /** What the device granted, adopted at the start of the next image. */
   granted: Grant | undefined
+  /** The extent the targets are about to take whose buffers are asked ahead (`oitBuffersAhead`): its pixels, the image it was last asked
+   *  at (`frame`), and whether the device refused them. */
+  ahead: { pixels: number; at: number; refused: boolean } | undefined
 }
 /** What the device granted: a pool, with the head buffer where the buffers are made whole, for the shape named; no pool where the device grants none larger than the one held (a growth). */
 interface Grant {
@@ -192,6 +195,7 @@ const demands = ownedReadbacks<OitOwn>(
     cap: Infinity,
     maxSamples: Infinity,
     granted: undefined,
+    ahead: undefined,
   }),
   (own, mapped) => {
     own.nodes = new Uint32Array(mapped, 0, 1)[0]!
@@ -420,21 +424,29 @@ export function oitBuffersOf(
     own.refusal = undefined
     own.cap = own.maxSamples = Infinity
   }
-  if (current && (current.pixels !== pixels || current.asked !== asked)) {
-    releaseBuffers(device, owner)
-    current = undefined
-  }
+  // Asked ahead for an extent no image of the last two was about to take: let go.
+  if (first && own.ahead && own.frame - own.ahead.at > 1) own.ahead = undefined
   // Buffers granted since are adopted at the start of an image, never between the passes of one (the demand of the image's passes lies in the head buffer, the pool in use is named by encoded passes).
   const grant = own.granted
   if (grant && first) {
     own.granted = undefined
-    if (grant.pixels !== pixels || grant.asked !== asked) grant.destroy()
-    else if (grant.head && !current) {
+    if (grant.asked !== asked) grant.destroy()
+    // Made ahead for the extent the targets are about to take (`oitBuffersAhead`): kept for it.
+    else if (grant.pixels !== pixels) {
+      if (own.ahead?.pixels === grant.pixels) own.granted = grant
+      else grant.destroy()
+    } else if (grant.head && (!current || current.pixels !== pixels)) {
+      if (current) releaseBuffers(device, owner)
       current = adopted(own, owner, grant)
     } else if (grant.head && current && grant.samples > current.samples) {
       releaseBuffers(device, owner)
       current = adopted(own, owner, grant)
-    } else if (!grant.head && grant.pool && current && grant.samples === current.samples) {
+    } else if (
+      !grant.head &&
+      grant.pool &&
+      current?.pixels === pixels &&
+      grant.samples === current.samples
+    ) {
       retire(device, current.pool)
       current.pool = grant.pool
       current.nodes = grant.nodes
@@ -442,17 +454,87 @@ export function oitBuffersOf(
       own.quiet = 0
     } else grant.destroy()
   }
+  // Buffers of another extent serve the image where they hold its pixels and keep its samples (#1576): the image is the one buffers made for it
+  // give. Those are asked aside meanwhile (`resized`); else the view's buffers go, and the image waits for new ones.
+  if (
+    current &&
+    (current.asked !== asked ||
+      (current.pixels !== pixels && !serves(device, own, current, pixels)))
+  ) {
+    releaseBuffers(device, owner)
+    current = undefined
+  }
   if (!current) {
     askFirstBuffers(device, owner, own, pixels, asked, diagnose)
     return undefined
   }
-  if (first) {
+  if (first && current.pixels !== pixels) resized(device, owner, own, current, pixels, diagnose)
+  else if (first) {
     const quiet = own.nodes * 4 < current.nodes && current.nodes > oitPoolMinimum(pixels)
     own.quiet = quiet ? own.quiet + 1 : 0
     if (!moreSamples(device, owner, own, current, diagnose))
       growth(device, owner, own, current, diagnose)
   }
   return current
+}
+
+/** The samples buffers for `pixels` pixels keep on `device`: the asked ones within what a refusal left (`own.maxSamples`) and the device
+ *  binds (`oitSamplesFitting`). */
+const samplesFor = (device: GPUDevice, own: OwnedOit, pixels: number, asked: number) =>
+  oitSamplesFitting(pixels, Math.min(asked, own.maxSamples), storageBufferCap(device.limits))
+
+/** Whether the buffers `current` serve an image of `pixels` pixels as buffers made for it would: they hold its pixels (laid out for more, an
+ *  image of fewer uses the first, its pitch its own width) and keep as many samples. */
+const serves = (device: GPUDevice, own: OwnedOit, current: OitBuffers, pixels: number) =>
+  current.pixels >= pixels && current.samples >= samplesFor(device, own, pixels, current.asked)
+
+/** Buffers made whole for `pixels` pixels, asked aside while `current`, laid out for another extent, serve the images: adopted at the start of
+ *  an image once granted. */
+function resized(
+  device: GPUDevice,
+  owner: object,
+  own: OwnedOit,
+  current: OitBuffers,
+  pixels: number,
+  diagnose: Diagnose,
+) {
+  // A refusal standing: those in place serve on, rather than buffers of fewer samples.
+  if (asks.has(owner) || own.granted || own.refusal) return
+  const bind = storageBufferCap(device.limits)
+  const samples = samplesFor(device, own, pixels, current.asked)
+  ask(device, owner, own, wholeShape(own, pixels, current.asked, samples, bind, current), diagnose)
+}
+
+/**
+ * Whether the view `owner`'s buffers serve the translucency targets about to be swapped in, of `pixels` pixels (`swapAsideTargets`): none
+ * held (the first are asked as ever), those held serve them (`serves`), the buffers made for them were granted, or refused (the swap then
+ * goes on, and its first image waits for them as for the first buffers). Else they are asked ahead, whole, beside those held, which serve
+ * the images of the targets in place till then: the swap waits for them, never an image (#1576).
+ */
+export function oitBuffersAhead(
+  device: GPUDevice,
+  owner: object,
+  pixels: number,
+  asked: number,
+  diagnose: Diagnose,
+) {
+  const current = held.get(owner)
+  if (!current || current.asked !== asked) return true
+  const own = demands.of(device, owner)
+  if (serves(device, own, current, pixels)) return true
+  const grant = own.granted
+  if (grant?.head && grant.pixels === pixels && grant.asked === asked) return true
+  const ahead = own.ahead?.pixels === pixels ? own.ahead : { pixels, at: 0, refused: false }
+  if (ahead.refused) return true
+  own.ahead = ahead
+  ahead.at = own.frame
+  const samples = samplesFor(device, own, pixels, asked)
+  if (samples === 0) return true
+  if (!asks.has(owner) && !grant) {
+    const bind = storageBufferCap(device.limits)
+    ask(device, owner, own, wholeShape(own, pixels, asked, samples, bind, current), diagnose)
+  }
+  return false
 }
 
 /** Asks the device for the first buffers of `owner`, which holds none: the samples that fit, one ask at a time. */
@@ -631,6 +713,7 @@ function ask(device: GPUDevice, owner: object, own: OwnedOit, shape: Ask, diagno
   asks.set(owner, flight)
   const refuse = (nodes: number | undefined) => {
     own.refusal = { pixels: shape.pixels, frame: own.frame }
+    if (own.ahead?.pixels === shape.pixels) own.ahead.refused = true
     if (shape.current) {
       if (shape.shrinking) own.quiet = 0
       else own.cap = nodes ?? shape.current.nodes
