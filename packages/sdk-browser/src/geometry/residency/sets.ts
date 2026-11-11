@@ -42,15 +42,17 @@ interface Sets {
 const isCoarse = (page: PageRec) => (page.level ?? 0) > 0
 
 /** Taken on by the pool is what makes the image hold a page; let go, the page goes. Its packed
- *  page joins the wanted list's, beside its record. */
+ *  page joins the wanted list's, beside its record: placed and given room first, so a refusal
+ *  leaves both lists as they were. */
 function takeKey(s: Sets, key: number, page?: PageRec) {
   const { wanted } = s.options.tracking
-  if (!wanted.add(key, page)) return
-  const at = wanted.count - 1,
+  if (wanted.has(key)) return
+  const at = wanted.count,
     packed = page && s.options.packedOf(page)
   if (packed === undefined) throw new Error(`RESIDENCY_WANTED_UNPLACED: key ${key}`)
   const { ints } = s.wantedPacked
-  ints.fit(wanted.count, at)
+  ints.fit(at + 1, at)
+  wanted.add(key, page)
   ints.view[at] = packed
   s.wantedPacked.count = wanted.count
   s.acceptedRevision++
