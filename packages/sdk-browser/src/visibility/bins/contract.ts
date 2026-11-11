@@ -47,7 +47,7 @@ export const CULL_BINS = 3
  *  hardware raster walks none of their slots. */
 export const BIN_KIND = { OPAQUE: 0, CUTOUT: 1, VOXEL: 2, SOFTWARE: 3 } as const
 export type BinKind = (typeof BIN_KIND)[keyof typeof BIN_KIND]
-const BIN_KINDS = 4
+export const BIN_KINDS = 4
 /** Slots of one half — the main pass's, or the post pass's — of a coplanar layer: the face modes
  *  of each kind. */
 export const HALF_SLOTS = BIN_KINDS * CULL_BINS
