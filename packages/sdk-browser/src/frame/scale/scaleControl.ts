@@ -57,7 +57,7 @@ const memoryOf = (memory: ReturnType<typeof createScaleMemory>) => ({
  * interactive loop holds the display frame that began, drawing nothing (`hold`); `held`, whether
  * the display frame that began was held, the loop then asks the next at once; `frameIntervalMs`, the interval
  * from the previous display frame `tick` read to the last (null before two); `set`, another scale:
- * the history forgotten; `fit(width, height)`, the view's drawing-buffer size, which the bounds
+ * the history forgotten, `asked` the one asked last; `fit(width, height)`, the view's drawing-buffer size, which the bounds
  * follow (`renderScaleBounds`); `maxFrameRate`, the page's frame cap (`../cadence.ts`); `wanted`, the scale an
  * image is drawn at, the fraction under the targets' upper bound, or the fixed one; `allocated`,
  * `capMemory`, `uncapMemory`, `memoryCapped`, `memoryRefused` and `liftMemoryCap`, the render
@@ -72,6 +72,13 @@ const memoryOf = (memory: ReturnType<typeof createScaleMemory>) => ({
  * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
  * images (`../framePace.ts`), which a fixed scale then samples.
  */
+/** The scale the page asked last (`set`), none for the default, read through the control. */
+const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
+  get asked() {
+    return follow.asked
+  },
+})
+
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
     refresh = createRefreshClock(FALLBACK_REFRESH_MS),
@@ -81,7 +88,7 @@ export function createScaleControl(option: RenderScale | undefined, maxFrameRate
     cap = createFrameCap(maxFrameRate),
     follow = createScaleFollow(w, targets, cap, refresh, option),
     parts = { w, refresh, display, memory, cap }
-  const control = joined({
+  const control = joined(askedOf(follow), {
     get bounds() {
       return w.bounds
     },
