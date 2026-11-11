@@ -91,6 +91,9 @@ function placementUpdates(check: () => void, engine: Engine) {
  *  its world DAG's. */
 function sourceJoins(check: () => void, engine: Engine) {
   return {
+    /** Whether the session takes nothing any more (`Engine.stopped`): asked once a join ended,
+     *  whatever the session's state, never refused. */
+    stopped: () => !!engine.stopped?.(),
     /** A source the session was not opened with draws a primitive it holds (`Engine.addPlacements`). */
     addPlacements: (source: DrawSource, primitive: Primitive) => (
       check(),
