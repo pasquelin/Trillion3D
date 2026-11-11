@@ -6,6 +6,7 @@ import { checkStageLimits } from '../../../../../tests/kit/fakeDevice/limitRules
 import { blendObjectShadowShader } from './objectShadowWgsl.ts'
 import { objectShadowClipMatrix } from './objectShadowClip.ts'
 import { objectShadowDrawLayout } from './objectShadowStage.ts'
+import { startObjectShadowStage } from './objectShadowDraw.ts'
 import { radianceMarkBlendLayout } from '../radianceMarkStage.ts'
 import type { ObjectShadowProjection } from '../../lighting/shadows/perObject/objectShadowSetup.ts'
 
@@ -42,4 +43,21 @@ test("the stage fits the limits with the mark stage's items layout", () => {
     radianceMarkBlendLayout(recording),
     objectShadowDrawLayout(recording),
   ])
+})
+
+test('the depth stage of the object shadows is started ahead where the programs cast them and the scene holds a transparent, never held', async () => {
+  let started = 0
+  const stage = { ready: false, prepare: async () => void started++ }
+  const rt = {
+    vis: { blendPipelines: { world: { objectShadow: false }, objectShadow: stage } },
+    blendState: { blendGpu: [{}] },
+  } as unknown as Parameters<typeof startObjectShadowStage>[0]
+  startObjectShadowStage(rt)
+  assert.equal(started, 0, 'no volumetric caster: none')
+  rt.vis.blendPipelines!.world.objectShadow = true
+  startObjectShadowStage(rt)
+  assert.equal(started, 1, 'started before a subject comes into view')
+  stage.ready = true
+  startObjectShadowStage(rt)
+  assert.equal(started, 1, 'nothing once compiled')
 })
