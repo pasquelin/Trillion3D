@@ -129,6 +129,13 @@ export function skyLightTracedSettling(rt: WebgpuPagesRuntime) {
   return !!view?.accumulates && imagesSinceChange(rt.run) < skyLightSettlingImages(view.imageWeight)
 }
 
+/** Whether two lists of the light's words, of one length, read alike: each word equal (+0 and −0 alike) or NaN in both. */
+function sameWords(held: Float32Array, now: Float32Array) {
+  for (let i = 0; i < held.length; i++)
+    if (held[i] !== now[i] && (held[i] === held[i] || now[i] === now[i])) return false
+  return true
+}
+
 /** The sky's table of the view, made at the cube's size and built from the cube again when the light's words moved (the real-time capture's layer, the colour). False while a pipeline compiles. */
 function skyTableOf(
   rt: WebgpuPagesRuntime,
@@ -142,10 +149,9 @@ function skyTableOf(
   if (view.table?.size !== side) {
     if (view.table) retire(device, view.table)
     view.table = createSkyTable(device, side, 'Trillion3D sky light')
-    view.tableKey = ''
+    view.tableWords = undefined
   }
-  const key = uniform.join(',')
-  if (view.tableKey === key) return view.table
+  if (view.tableWords && sameWords(view.tableWords, uniform)) return view.table
   // The reference builds it with the MIS compensation always on.
   if (
     !encodeSkyTable(
@@ -158,7 +164,7 @@ function skyTableOf(
     )
   )
     return undefined
-  view.tableKey = key
+  ;(view.tableWords ??= new Float32Array(uniform.length)).set(uniform)
   return view.table
 }
 
