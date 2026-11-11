@@ -155,9 +155,12 @@ pub fn gate(code: &[char], span: Range<usize>, strings: &[(usize, String)]) -> O
     let [Token::Word(cfg), Token::Mark('('), ..] = tokens.as_slice() else {
         return None;
     };
+    if cfg != "cfg" {
+        return None;
+    }
     let mut at = 2;
     let mut items = list(&tokens, &mut at)?;
-    if cfg != "cfg" || at != tokens.len() || items.len() != 1 {
+    if at != tokens.len() || items.len() != 1 {
         return None;
     }
     items.pop()
