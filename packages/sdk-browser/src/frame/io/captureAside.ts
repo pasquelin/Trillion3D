@@ -177,10 +177,12 @@ function captureSettled(rt: WebgpuPagesRuntime) {
     { clusters } = rt.layout
   if (!cutRead(rt) || !services.bootstrapState.ready) return false
   if (services.clustersOwed() || services.residency.busy) return false
+  // Read once: the list lives in the arena, its view fetched again at each read.
+  const desiredPacked = run.desiredPacked.ids
   for (let i = 0; i < run.desired.length; i++) {
     const rec = run.desired[i]
     if (!services.residencySets.accepts(rec)) continue
-    if (!services.poolHolds(rec) || !clusters.residentFlag(run.desiredPacked.ids[i])) return false
+    if (!services.poolHolds(rec) || !clusters.residentFlag(desiredPacked[i])) return false
   }
   return true
 }

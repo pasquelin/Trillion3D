@@ -21,9 +21,9 @@ export type HeldList = {
    *  merge needs of the held list (`./mergedDifference.ts`). `undefined` layout: unknown, no merge. */
   sorted: boolean
   layout: unknown
-  ids: Int32Array
+  readonly ids: Int32Array
   count: number
-  next: Int32Array
+  readonly next: Int32Array
   /** The id sequence the last list published, raw — repeats and ids without a record included. */
   published: Int32Array
   publishedCount: number

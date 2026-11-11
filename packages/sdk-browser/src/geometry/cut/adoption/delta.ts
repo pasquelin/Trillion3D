@@ -8,6 +8,7 @@ import type { HeldList } from './heldList.ts'
 import { applyHashed } from './hashedDifference.ts'
 import { applyMerged, isIncreasing } from './mergedDifference.ts'
 import type { RankList } from './copyRanks.ts'
+import { heapInts, type Ints } from '../../../wasm/arenaInts.ts'
 
 /**
  * Published difference, and what can be asked of it.
@@ -52,6 +53,9 @@ export type CutDelta = JoinedObject & {
    * nothing. Nothing is allocated past the first cut.
    */
   adoptRecords(records: readonly PageRec[], rankOf: (rec: PageRec) => number): void
+  /** The held list and its spare given back — an arena's room —: a view's difference, when the
+   *  view goes. */
+  release(): void
 }
 
 /** What a reader of a difference walks: the ids that entered and left, and membership. */
@@ -80,11 +84,17 @@ export type IdDelta = Pick<CutDelta, 'entered' | 'exited' | 'enteredCount' | 'ex
  * `ranks`, when given, is pointed at the held ids at each difference, `pages`' packed ranks rank by
  * rank: both are written by this one writer, so no path can leave one behind the other, and nothing
  * is copied. It names the delta's own buffer: a reader reads it, never writes into it.
+ *
+ * The held ids and the list the next ones are written into are `lists()`'s, on the heap unless
+ * said: the asked cut's are the arena's, which the retained ranks' kernel reads where they live
+ * (`../../streaming/hostRanks.ts`). They are read through `ids` and `next`, fetched again at each
+ * read, and trade places at each difference.
  */
 export function createCutDelta(
   packedPages?: PageList,
   pages?: PageRec[],
   ranks?: RankList,
+  lists: () => Ints = heapInts,
 ): CutDelta {
   /** Page ranks of a record list. Emptied then filled by push, never grown by its length: an array
    *  grown that way stays holed for life, and the engine's hottest loop pays for it. Measured:
@@ -100,9 +110,15 @@ export function createCutDelta(
     sorted: true,
     layout: layoutOf(packedPages),
     layoutOf: () => layoutOf(packedPages),
-    ids: new Int32Array(8),
+    held: lists(),
+    spare: lists(),
+    get ids() {
+      return delta.held.view
+    },
     count: 0,
-    next: new Int32Array(8),
+    get next() {
+      return delta.spare.view
+    },
     published: new Int32Array(8),
     publishedCount: -1,
     entered: new Int32Array(8),
@@ -125,12 +141,22 @@ export function createCutDelta(
       }
       applyDelta(delta, recordIds, recordIds.length)
     },
+    release() {
+      delta.held.release()
+      delta.spare.release()
+    },
   })
   return delta
 }
 
 type HeldDelta = HeldList &
-  CutDelta & { readonly ranks: RankList | undefined; readonly layoutOf: () => unknown }
+  CutDelta & {
+    readonly ranks: RankList | undefined
+    readonly layoutOf: () => unknown
+    /** Where `ids` and `next` live. */
+    held: Ints
+    spare: Ints
+  }
 
 function heldBytes(delta: HeldDelta) {
   return (
@@ -155,7 +181,7 @@ function layoutOf(packedPages: PageList | undefined) {
  *  alike, so the bytes they weigh do not depend on which one ran. */
 function growFor(delta: HeldDelta, count: number) {
   if (delta.published.length < count) delta.published = resized(delta.published, count)
-  if (delta.next.length < count) delta.next = resized(delta.next, count)
+  delta.spare.fit(count)
   if (delta.entered.length < count) delta.entered = resized(delta.entered, count)
   if (delta.exited.length < delta.count) delta.exited = resized(delta.exited, delta.count)
 }
@@ -187,13 +213,13 @@ function applyDelta(delta: HeldDelta, ids: ArrayLike<number>, count: number) {
   delta.layout = layout
   delta.publishedCount = count
   // The next list becomes the held one.
-  const swap = delta.ids
-  delta.ids = delta.next
-  delta.next = swap
+  const swap = delta.held
+  delta.held = delta.spare
+  delta.spare = swap
   delta.count = next
   delta.changed = true
   if (delta.ranks) {
-    delta.ranks.ids = delta.ids
+    delta.ranks.ints = delta.held
     delta.ranks.count = next
   }
 }
