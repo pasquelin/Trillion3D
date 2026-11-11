@@ -178,11 +178,12 @@ const MODES = [
 ]
 
 /** The block being read, as four little-endian words, and the next bit's place: one block at a
- *  time, nothing allocated per block — a tile is a thousand of them. */
+ *  time, nothing allocated per block — a tile is a thousand of them. BC7's here, BC6H's
+ *  (`blockDecodeMore.ts`) too. */
 const words = new Uint32Array(4)
 let bit = 0
 /** The next `count` bits (at most 24) of the block, the first in the lowest. */
-function read(count: number) {
+export function read(count: number) {
   const word = bit >>> 5,
     shift = bit & 31
   let value = words[word] >>> shift
@@ -198,10 +199,11 @@ const endpoints = new Uint8Array(6 * 4),
 /** A `bits`-bit endpoint value widened to a byte by replicating its high bits. */
 const widen = (value: number, bits: number) =>
   ((value << (8 - bits)) | (value >> (2 * bits - 8))) & 255
-const mix = (e0: number, e1: number, w: number) => ((64 - w) * e0 + w * e1 + 32) >> 6
+/** The value at weight `w` (over 64) between the endpoints `e0` and `e1`, rounded. */
+export const mix = (e0: number, e1: number, w: number) => ((64 - w) * e0 + w * e1 + 32) >> 6
 
 /** Loads the sixteen bytes at `offset` into the block words and rewinds the bit reader. */
-function loadBlock(bytes: Uint8Array, offset: number) {
+export function loadBlock(bytes: Uint8Array, offset: number) {
   for (let w = 0; w < 4; w++) {
     const o = offset + 4 * w
     words[w] = bytes[o] | (bytes[o + 1] << 8) | (bytes[o + 2] << 16) | (bytes[o + 3] << 24)
