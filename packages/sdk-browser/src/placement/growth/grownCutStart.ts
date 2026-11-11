@@ -7,6 +7,8 @@ import type { ClusterRoot, PageRec } from '../../geometry/selection/types.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import type { GrowthInFlight } from './webgpuGrowth.ts'
 import { stopped } from '../../frame/io/lost.ts'
+import { treeKernelsLanded } from '../tree/treeLeaves.ts'
+import type { GpuSelection } from '../../gpu/core/selection.ts'
 
 /** THE GROWN CUT STARTED (`webgpuGrowth.ts`), at frame entry: the roots appended in place into a
  *  cut's room — the running one's, or one made beside it for fewer roots —, which join that very
@@ -156,7 +158,22 @@ async function makeCut(rt: WebgpuPagesRuntime, growth: GrowthInFlight): Promise<
       `the device refused the cut over them (${cause})`,
     )
   }
+  return readyOnceLanded(rt, growth, cut, roots.length)
+}
+
+/** `cut`, made beside the running one over `roots` roots, ready for its adoption once the kernels
+ *  its tree binds landed (`treeKernelsLanded`), no frame waiting for them: the running cut draws
+ *  meanwhile, and the image that adopts it waits on no compile — a group that widens the leaves
+ *  of an awake tree included (`askNodeRoom`). */
+export async function readyOnceLanded(
+  rt: WebgpuPagesRuntime,
+  growth: GrowthInFlight,
+  cut: GpuSelection,
+  roots: number,
+) {
+  if (cut.treeFollowed) await treeKernelsLanded(rt.gpu.device!, cut.treeParented)
+  if (stopped(rt)) return cut.dispose()
   // The running cut that took roots in place stays the session's until this one replaces it.
   dropLanded(growth)
-  growth.ready = { cut, roots: roots.length }
+  growth.ready = { cut, roots }
 }

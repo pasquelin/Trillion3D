@@ -13,7 +13,7 @@
  * words in theirs (`../frameTable.ts`). Nothing is ever left unfitted, and no group is held open for
  * want of a binding.
  */
-import { chainReady } from '../../../lighting/deferred/fullscreen.ts'
+import { chainCompiled } from '../../../lighting/deferred/fullscreen.ts'
 import { TREE_REFIT_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { leafStride, treeNodeCount, type PlacementTree } from '../placement/placementTree.ts'
 import { leafKernels } from './treeKernels.ts'
@@ -44,15 +44,17 @@ export function createTreeRefit(
   })
   /** A level's own parameters past its ids (`Params`): what it fits and the level below it. */
   const extra = new Uint32Array(REFIT_PARAM_WORDS - 2)
-  // Compiled off the thread as the tree is followed: the frames wait for it, none compiles it.
-  const kernel = refitKernel(parented)(device).ask()
+  // Compiled off the thread as the tree is followed, no frame waiting for it: a fit waits for it,
+  // the tree keeping meanwhile its open boxes, which no plane rejects.
+  const kernel = refitKernel(parented)(device).start()
   let program: ReturnType<typeof refitProgram> | undefined
   return {
     members,
     /** Whether each leaf holds the ball of its group above an instance's root (`leafStride`). */
     parented,
-    /** Whether the refit kernel is compiled (asked now where not): a fit runs it or takes nothing. */
-    ready: () => chainReady(kernel),
+    /** Whether the refit kernel is compiled (started now where not, no frame waiting for it): a fit
+     *  runs it or takes nothing. */
+    ready: () => chainCompiled(kernel),
     /** The groups `groups` and every node above them fit again, encoded in `encoder`: the leaves
      *  they hold are those `members` holds when it runs. */
     run(encoder: GPUCommandEncoder, groups: Iterable<number>) {
@@ -91,10 +93,9 @@ export function createTreeRefit(
 /** The refit kernel of a device, made once for each width of leaf. */
 const refitKernel = leafKernels(TREE_REFIT_PASS, TREE_REFIT_WGSL)
 
-/** The refit kernel of leaves `parented` compiled ahead on `device`, no frame waiting for it: the one
- *  a tree asleep in its room (`PackedDag.roomTree`) fits by once an append wakes it. */
-export const startTreeRefit = (device: GPUDevice, parented: boolean) =>
-  void refitKernel(parented)(device).start()
+/** The refit kernel of leaves `parented` on `device`: what a tree of such leaves fits by. */
+export const treeRefitKernel = (device: GPUDevice, parented: boolean) =>
+  refitKernel(parented)(device)
 
 /** The pipeline's lists and parameters, made when the first pass runs: the tables' group once, and
  *  one group of the pass's own per level — the tree's depth is fixed. */
