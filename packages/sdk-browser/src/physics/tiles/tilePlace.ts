@@ -188,13 +188,14 @@ export function moversOf(
 }
 
 /**
- * Whether tile `p` is wanted, and how near, written to `p.near` when it is: 0 within reach of a
+ * Whether tile `p` is wanted, and how near, written to `near[0]` when it is: 0 within reach of a
  * moving body of the first `count` values of `movers` (`moversOf`), else its distance to `eye`
  * within `range`; a resident tile as far as the keep sphere of each reach (`keepRadius`), the one
  * rule a streamed cell leaves by, so one at the edge of a reach is not loaded and released every
  * frame. Nothing is boxed at a placement: each reach taken where it is compared — a call through a
  * value of two functions is not inlined and boxes the number it takes and the one it gives —, and
- * the distance written to the placement, where a returned one is boxed.
+ * the distance written to a typed scratch, where a returned one is boxed; the placement's own
+ * `near` is its caller's to write.
  */
 export function wantedNear(
   p: Placed,
@@ -202,6 +203,7 @@ export function wantedNear(
   range: number,
   movers: number[],
   count: number,
+  near: Float64Array,
 ) {
   const kept = p.id >= 0
   for (let m = 0; m < count; m += 4) {
@@ -210,11 +212,11 @@ export function wantedNear(
       boxPointDistance(p.box, 0, movers[m], movers[m + 1], movers[m + 2]) <=
       (kept ? keepRadius(reach) : reach)
     )
-      return ((p.near = 0), true)
+      return ((near[0] = 0), true)
   }
-  const near = boxPointDistance(p.box, 0, eye[0], eye[1], eye[2])
-  // Past the range, or no finite distance (an infinite range or a NaN box): not wanted.
-  if (!(near <= (kept ? keepRadius(range) : range) && near < Infinity)) return false
-  p.near = near
+  const distance = boxPointDistance(p.box, 0, eye[0], eye[1], eye[2])
+  // Past the range, or no finite distance (an infinite or NaN box or eye): not wanted.
+  if (!(distance <= (kept ? keepRadius(range) : range) && distance < Infinity)) return false
+  near[0] = distance
   return true
 }
