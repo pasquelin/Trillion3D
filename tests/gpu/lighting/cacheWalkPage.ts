@@ -9,6 +9,7 @@
 // image; the script over, the eye still, two views of the atlas are drawn — a colour for each card's pages, and their
 // captured albedo —, each in an image of its own.
 import { createHash } from 'node:crypto'
+import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { object } from '../../../packages/sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../packages/sdk-core/src/world/material/index.ts'
@@ -178,7 +179,7 @@ export async function run() {
     settled: [held.settled, again.settled, full.settled],
     frames: held.decided.length,
     checked: held.images.length,
-    still: Math.ceil(SUN / EVERY),
+    still: ceilDiv(SUN, EVERY),
     distinct: new Set(held.images.map(digest)).size,
     distinctDecisions: new Set(held.decided).size,
     again: apart(held, again),
