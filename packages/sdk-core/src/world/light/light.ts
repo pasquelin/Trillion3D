@@ -101,7 +101,7 @@ export class Light extends Object3D {
   declare distance: number
   /** Half the opening of a spot light's inner cone, in radians, where the light is whole; 0 by
    *  default, the light fades across the whole cone. Held a milliradian short of the outer cone.
-   *  @defaultValue 0 */
+   *  @defaultValue 0 @unit radians */
   declare innerConeAngle: number
   /** Half the opening of a spot light's outer cone, in radians, where the light fades to nothing;
    *  44° by default. @defaultValue 0.767944870877505 */

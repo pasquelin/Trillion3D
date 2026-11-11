@@ -6,6 +6,7 @@ import {
   positiveSetting as positive,
   rulesOf,
   type SettingValues,
+  inUnit,
 } from './settingRules.ts'
 
 /**
@@ -40,10 +41,10 @@ export const CAPSULE_SHADOW_RULES = /* @__PURE__ */ (() =>
     flag('capsuleShadowsFullResolution', false),
     positive('capsuleMaxDirectOcclusionDistance', 4),
     positive('capsuleMaxIndirectOcclusionDistance', 2),
-    number('capsuleShadowFadeAngleFromVertical', 60 * DEG2RAD, [0, Math.PI]),
-    positive('capsuleIndirectConeAngle', 22.5 * DEG2RAD),
+    inUnit(number('capsuleShadowFadeAngleFromVertical', 60 * DEG2RAD, [0, Math.PI]), 'radians'),
+    inUnit(positive('capsuleIndirectConeAngle', 22.5 * DEG2RAD), 'radians'),
     nonNegative('capsuleSkyAngleScale', 0.6),
-    positive('capsuleMinSkyAngle', 15),
+    inUnit(positive('capsuleMinSkyAngle', 15), 'degrees'),
     number('capsuleIndirectSelfShadowingIntensity', 0.8, [0, 1]),
   ] as const)()
 

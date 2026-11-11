@@ -1,3 +1,5 @@
+import type { SettingUnit } from '../contracts/settingRules.ts'
+
 /**
  * Standardized format for LLM tool definitions.
  */
@@ -23,6 +25,12 @@ export interface JsonSchemaProperty {
    *  opacity's —, a coefficient or a scale, each within its items' bounds, which a form draws as
    *  numbers and never as a picker. */
   format?: 'color' | 'linear-rgb'
+  /** What the number — or each number of a list — is counted in, as Unreal's `meta=(Units=…)`
+   *  names a property's (`SettingUnit`): an angle's `'radians'` or `'degrees'`, `'metres'`,
+   *  `'seconds'`…, which a form shows beside it and converts for its reader, the value kept in this
+   *  unit. A schema a form reads carries it (`OBJECT_DEFAULTS_SCHEMA`, `SKY_SCHEMA`); a tool's
+   *  parameters, plain JSON Schema, never do. */
+  unit?: SettingUnit
   /** Smallest value. */
   minimum?: number
   /** The value must be above this one. */

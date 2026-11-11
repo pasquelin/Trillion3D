@@ -51,6 +51,7 @@ export type { MaterialBlend, MaterialBlendState } from '../sdk-core/src/llm/mate
 export { OBJECT_DEFAULTS_SCHEMA } from '../sdk-core/src/llm/objectDefaultsSchema.ts'
 export { PARTICLE_EMITTER_SCHEMA } from '../sdk-core/src/llm/particleEmitterSchema.ts'
 export { RAGDOLL_SCHEMA } from '../sdk-core/src/llm/ragdollSchema.ts'
+export type { SettingUnit } from '../sdk-core/src/contracts/settingRules.ts'
 export { SKY_SCHEMA } from '../sdk-core/src/llm/skySchema.ts'
 export { SPRING_ARM_SCHEMA } from '../sdk-core/src/llm/springArmSchema.ts'
 export { STRUCTURED_FIELDS_SCHEMA } from '../sdk-core/src/llm/structuredFieldsSchema.ts'

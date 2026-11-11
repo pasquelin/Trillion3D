@@ -191,10 +191,11 @@ export type {
   RulesByField,
   SettingOptions,
   SettingRange,
+  SettingUnit,
   SettingValues,
 } from '../../sdk-core/src/contracts/settingRules.ts'
-// The sun's shadow settings (`world.shadows`, `WorldOptions`): their rules; and a light's own shadows'
-// (`LightParameters`): the shadow distance it names and its default, the rules and options of the rest.
+// The sun's shadow settings (`world.shadows`, `WorldOptions`): their rules; a light's own shadows'
+// (`LightParameters`): the shadow distance it names and its default, the rules, the other options.
 export { SHADOW_RULES, type ShadowOptions } from '../../sdk-core/src/contracts/shadowOptions.ts'
 export {
   LIGHT_SHADOW_RULES,
@@ -277,7 +278,6 @@ export type {
   GraphNodePreviewOptions,
 } from './materials/graph/preview/previewRun.ts'
 export type * from './api/namedTypes.ts'
-
 /** The model compiler in the page: the native compiler in WebAssembly, `prepare`'s options, events
  *  and result with every type they name, and the node list of a source
  *  (`docs/compiler/in-a-browser.md`). */

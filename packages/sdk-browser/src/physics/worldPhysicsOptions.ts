@@ -5,6 +5,7 @@ import {
   type PhysicsBudget,
 } from '../../../sdk-core/src/physics/options.ts'
 import {
+  inUnit,
   nonNegativeSetting,
   positiveSetting,
   rulesOf,
@@ -35,17 +36,20 @@ export interface WorldPhysicsOptions {
 }
 
 /** The rules of the physics world's numbers whose bounds are fixed, as Unreal declares a
- *  setting's `ClampMin` beside it: a step above 0 seconds, a restitution threshold of at least 0
+ *  setting's `ClampMin` and `Units` beside it: a step above 0 seconds, a restitution threshold of at least 0
  *  m/s², a time scale of at least 0, a simulated range above 0 metres — its default, `null`, follows
  *  the camera's far plane, the rule's number (the camera's own far) never read. Read by their checks
  *  below and published with the options and the running physics' fields
  *  (`OBJECT_DEFAULTS_SCHEMA.fields.WorldPhysicsOptions`, `PhysicsFields`). */
 export const WORLD_PHYSICS_RULES = /* @__PURE__ */ (() =>
   rulesOf([
-    positiveSetting('step', PHYSICS_STEP),
-    nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
+    inUnit(positiveSetting('step', PHYSICS_STEP), 'seconds'),
+    inUnit(
+      nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
+      'metresPerSecondSquared',
+    ),
     nonNegativeSetting('timeScale', 1),
-    positiveSetting('simulationRange', 2000),
+    inUnit(positiveSetting('simulationRange', 2000), 'metres'),
   ]))()
 
 /** `value` as the `name` option, refused where its rule (`WORLD_PHYSICS_RULES`) does not take it. */

@@ -117,7 +117,8 @@ export interface VehicleSpec {
   turnRadius: number
   /** The steered wheels' greatest angle, radians, in (0, π/2): the lock as ADS and Unreal give
    *  it, in place of `turnRadius`, which may not be given beside it; `null` reads the lock from
-   *  `turnRadius` and the wheelbase. Refused on a tracked vehicle. @defaultValue null */
+   *  `turnRadius` and the wheelbase. Refused on a tracked vehicle. @defaultValue null
+   *  @unit radians */
   maxSteerAngle: number | null
   /** Seconds from centre to full lock. */ steerTime: number
   /** The friction the brakes lock the wheels at. */ brakeGrip: number
@@ -128,7 +129,7 @@ export interface VehicleSpec {
    *  standstill it pivots, its inner track reversed, whatever this ratio. Refused on a car or a
    *  motorcycle. */
   trackTurn: number
-  /** A motorcycle's greatest lean, radians; refused on a car or a tracked vehicle. */
+  /** A motorcycle's greatest lean, radians; refused on a car or a tracked vehicle. @unit radians */
   maxLean: number
   /** Engine peak torque, N·m, whatever the body's mass (Unreal's `MaxTorque`), in place of
    *  `torquePerKg`, which may not be given beside it; 0 is no drive, as `torquePerKg: 0`; `null`
