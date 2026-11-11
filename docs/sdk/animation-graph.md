@@ -26,16 +26,37 @@ action also has, as Unreal's animation system has them:
   so the pose never drops to the layers under it.
 - **Events**: `animation.clip(name, duration, tracks, { events, markers })` holds both as given,
   each list by time: a graph refuses a clip whose markers are not (`RangeError`), and the events
-  of one move are told in their order.
+  of one move are told in their order. An event (`ClipEvent`, Unreal's notify) is a name and a time,
+  and, for a window (Unreal's notify state), a `duration`. A model's clips carry the events its file
+  gives them (`extras.events` of its glTF animation, read by the compiler), and
+  `scene.exportGlb(root, { animations })` writes them so
+  ([Clip events](../compiler/clip-events.md#clip-events)).
   `action.onEvent(name, action)` hears each event its clock passes, either way, laps split as
   Unreal splits a notify range — an event where the clock starts is told, one where it arrives waits
-  for the next move —; `action.onLoop(action)` each lap, `action.onFinished(action)` a `'once'`
-  action's end or a fade out's. A clock standing still tells nothing; a `'once'` action standing
-  still at its end keeps playing its last pose. What an update passes is told once it ended — its
-  pose written, its root motion published —: its events and laps in the order it passed them, then
-  its ends (`onFinished`, a fade out's and a `'once'` action's) in theirs, as Unreal's
-  `UAnimInstance::DispatchQueuedAnimEvents` triggers its notifies, then its montages' ends, after
-  its update: a listener that seeks or updates the mixer finds that update whole.
+  for the next move —, and each window (from its time to its time plus its duration, the clip's end
+  at most) a move overlaps while it is not open, as Unreal opens a notify state its frame's range
+  meets: entered from either side, or from inside — after a seek, a play or a fade in from its
+  middle, a weight back above the threshold, a blend's new leader. `action.onEventEnd(name, action)`
+  hears each window it opened close (Unreal's `NotifyBegin` and `NotifyEnd`): once a move or a seek
+  leaves the clock outside it — a window a repeat's seam passes through, or a seek lands in, stays
+  open, as Unreal's `SetPosition` sets the time alone —, or as the action stops, fades out, is
+  scrubbed (`mixer.evaluate`), falls to a weight that counts for nothing or stops leading its
+  graph's state; a window held open as its listeners leave closes, told to nobody, so one heard
+  again opens with its begin. Each stretch of a move (a lap) tells in Unreal's order
+  (`TriggerAnimNotifies`): its instants in the clock's order — backward from the latest down —, then
+  the closings of the windows open it no longer meets, then the openings, in the order the clock
+  enters them (forward at their start, backward at their end); the move done, the windows it left
+  close. A listener that stops its action closes what it held open and ends what the move tells, as
+  a montage Unreal stops gathers no more notifies. An action whose weight by its fade is below 1e-5
+  tells nothing (Unreal's `ZERO_ANIMWEIGHT_THRESH`, a notify told at it and above). Only an action
+  whose clip has a window keeps a list of the open ones. `action.onLoop(action)` hears each lap,
+  `action.onFinished(action)` a `'once'` action's end or a fade out's. A clock standing still tells
+  nothing; a `'once'` action standing still at its end keeps playing its last pose.
+  What an update passes is told once it ended — its pose written, its root motion published —:
+  its events and laps in the order it passed them, then its ends (`onFinished`, a fade out's and a
+  `'once'` action's) in theirs, as Unreal's `UAnimInstance::DispatchQueuedAnimEvents` triggers its
+  notifies, then its montages' ends, after its update: a listener that seeks or updates the mixer
+  finds that update whole.
 - **Root motion**: `mixer.rootBone` names the bone that carries the character's move (best at its
   feet, Unreal's root bone). An action with `rootMotion` has that bone held at its clip's first key,
   and its move — each stretch its clock passes, read from where the bone stood, so a turn turns the
@@ -170,7 +191,9 @@ graph.onEvent = (name, state) => (name === 'foot' ? playStep() : undefined)
 - **The graph**: `layer` and `bones` set its actions' (an upper-body graph over a base one);
   `graph.weight` takes its states' weights; `graph.state`, `graph.stateWeight(name)`,
   `graph.setState(name, seconds)` (a forced state, the ways leading on from it), `graph.onEnter`,
-  `graph.onEvent`, `graph.dispose()` (its clips' actions leave the mixer, as three's
+  `graph.onEvent` and `graph.onEventEnd` (the leading clip's events and windows, at the weight it
+  plays at this update; a clip that stops leading or a state left closes its windows),
+  `graph.dispose()` (its clips' actions leave the mixer, as three's
   `uncacheAction`: an editor making the graph again at each edit leaves the mixer as it found it).
   A name it cannot read is refused by name (`RangeError`).
 

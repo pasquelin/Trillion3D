@@ -1,17 +1,20 @@
 /**
  * A SCENE AS A GLTF 2.0 FILE (`scene.exportGlb`, `scene.exportGltf`): the hierarchy and its poses,
  * each mesh's geometry from the lists the page holds, the materials, their pictures as PNG, the
- * lights and the cameras — what an editor or another engine reads back. A compiled model has no
- * vertices on the CPU: it is listed in `skipped` with everything else the export leaves out or
- * writes otherwise (`GltfSkipReason`), never refused. The walk is `nodes.ts`; the binary
- * container `glb.ts`.
+ * lights, the cameras and the clips it is given, with their events — what an editor or another
+ * engine reads back. A compiled model has no vertices on the CPU: it is listed in `skipped` with
+ * everything else the export leaves out or writes otherwise (`GltfSkipReason`), never refused.
+ * The walk is `nodes.ts`, the clips `animations.ts`; the binary container `glb.ts`.
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
+import type { Clip } from '../../../../../sdk-core/src/world/animation/clip.ts'
 import { GltfWriter, type GltfDocument } from './document.ts'
-import { exportContext, type GltfSkipped } from './context.ts'
+import { exportContext, type GltfBoundClip, type GltfSkipped } from './context.ts'
 import { writeScene } from './nodes.ts'
+import { bindClips } from './animationTargets.ts'
+import { writeAnimations } from './animations.ts'
 import { writtenChildren } from '../write.ts'
 import { packGlb } from './glb.ts'
 
@@ -22,6 +25,13 @@ export interface GltfExportOptions {
   camera?: Camera
   /** The address `exportGltf` names its buffer by, beside the document; `'scene.bin'` unset. */
   bufferUri?: string
+  /** The clips written as the document's animations, each track on the node the mixer that plays
+   *  it binds it to (`node.position`, `.quaternion`, `.scale`, `.morphTargetInfluences`): a clip
+   *  with its mixer's root (`{ clip, root }`), or a clip alone, played by a mixer on the exported
+   *  root. Each keeps its `duration`, and its events are its animation's `extras.events`, which the
+   *  compiler reads back (`Clip.events`). A track glTF has no channel for is listed in `skipped`.
+   *  @defaultValue [] */
+  animations?: readonly (Clip | GltfBoundClip)[]
 }
 
 /** A binary glTF file (`scene.exportGlb`) and what it left out. */
@@ -87,7 +97,10 @@ async function documentOf(root: Object3D, options: GltfExportOptions) {
   const meshes = [...exported].filter((o) => (o as Mesh).isMesh) as Mesh[]
   await Promise.all(meshes.map((mesh) => mesh.geometry.loadVertices()))
   const context = exportContext(new GltfWriter(), exported, children)
+  // The nodes a channel moves are known before the walk: it writes them by their parts.
+  const clips = bindClips(context, root, tops, options.animations ?? [])
   writeScene(context, tops, options.camera)
+  writeAnimations(context, clips)
   return { ...(await context.writer.finish()), skipped: context.skipped }
 }
 

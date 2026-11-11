@@ -4,14 +4,33 @@
 // blended by their weights (Unreal's `GetAnimationLengthFromSampleData`); the clip that counts most
 // leads, the others follow it on their shared sync markers (`syncMarkers.ts`), else on the same
 // fraction of their length. Only the leader tells its events (Unreal's highest weighted
-// animation). An update makes nothing.
+// animation), at the weight it plays at this update; a clip that stops leading, or a state left,
+// ends the windows it held open. An update makes nothing.
 import type { Action, Mixer } from '../mixer.ts'
 import type { Clip } from '../clip.ts'
 import { moveAction } from '../actionTime.ts'
+import { endWindows } from '../actionEvents.ts'
 import { blendSpaceOf, blendWeights, type BlendSpaceRun } from './blendSpace.ts'
 import { markerSync, markersByTime, synced } from './syncMarkers.ts'
 import type { GraphParameters } from './graphParameters.ts'
 import type { GraphBlendSample, GraphDefinition, GraphState } from './graphTypes.ts'
+
+/** Who hears the events of a state's leading clip: each event and window opened, each window
+ *  closed (`Action.onEvent`, `Action.onEventEnd`). */
+export type Hearing = {
+  readonly event: (name: string, action: Action) => void
+  readonly end: (name: string, action: Action) => void
+}
+
+/** Has `action` tell its events to `hears`, none for `null`: a change ends the windows it held open,
+ *  told to the listeners it had (`endWindows`). */
+function listen(action: Action, hears: Hearing | null) {
+  const event = hears?.event ?? null
+  if (action.onEvent === event) return
+  endWindows(action)
+  action.onEvent = event
+  action.onEventEnd = hears?.end ?? null
+}
 
 /** A clip of a state, played by an action of its own on the graph's mixer. */
 type Player = {
@@ -132,27 +151,24 @@ export class StateRun {
     }
     this.active = this.entered = true
   }
-  /** Leaves it: its clips stop where they stand, told nothing more. */
+  /** Leaves it: its clips stop where they stand, the windows they held open closed, told nothing
+   *  more. */
   leave() {
     for (let i = 0; i < this.players.length; i++) {
       const { action } = this.players[i]
       action.playingNow = false
       action.weight = 0
-      if (action.onEvent) action.onEvent = null
+      listen(action, null)
     }
     this.active = false
   }
   /**
    * Moves its clips by `seconds` at its speed and gives each its weight in the graph, by this
    * state's `weight`: a clip by itself; a blend space by the weights at the reading of its
-   * parameters, its leader at the blended pace, the others following it. `tell` hears the
+   * parameters, its leader at the blended pace, the others following it. `hears` hears the
    * leader's events. Whether its leader's clock moved: a pose held asks no frame.
    */
-  update(
-    seconds: number,
-    parameters: GraphParameters,
-    tell: ((name: string, action: Action) => void) | null,
-  ) {
+  update(seconds: number, parameters: GraphParameters, hears: Hearing | null) {
     const weight = this.weight
     const speed = this.speedNow(parameters)
     if (this.space) blendWeights(this.space, parameters.values, this.x, this.y, this.weights)
@@ -161,11 +177,12 @@ export class StateRun {
     for (let i = 1; i < this.players.length; i++)
       if (this.weights[i] > this.weights[leader]) leader = i
     this.leader = leader
-    // The leader alone tells, from this move on: set before any clip moves.
+    // The leader alone tells, from this move on, at the weight it plays at: both set before any
+    // clip moves, or a state just entered would tell nothing of its first move.
     for (let i = 0; i < this.players.length; i++) {
-      const { action } = this.players[i],
-        hears = i === leader ? tell : null
-      if (action.onEvent !== hears) action.onEvent = hears
+      const { action } = this.players[i]
+      listen(action, i === leader ? hears : null)
+      action.weight = weight * this.weights[i]
     }
     const lead = this.players[leader]
     // A leader that did not play last update picks the cycle up where the state stands.
@@ -181,7 +198,6 @@ export class StateRun {
       if (i !== leader && w > 0) this.follow(this.players[i], lead)
       if (w <= 0) action.playingNow = false
       else if (!action.playingNow) action.play()
-      action.weight = weight * w
     }
     return this.phase !== was
   }
