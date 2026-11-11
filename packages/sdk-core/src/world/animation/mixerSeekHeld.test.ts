@@ -14,12 +14,13 @@ import {
   onItsWay,
   pose,
   rig,
+  rootAction,
   walk,
   type Rig,
 } from './mixerSeek.fixture.ts'
 
 /** The action of the walk on `rig`, taking root motion. */
-const walking = ({ mixer }: Rig) => Object.assign(mixer.clipAction(walk), { rootMotion: true })
+const walking = (r: Rig) => rootAction(r, walk)
 
 test('a seek of a stopped root-motion action poses its bones in the same call, its feet held, before the rich update arrived as after', () => {
   const { late, loaded } = lateAndLoaded([
