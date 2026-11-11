@@ -255,6 +255,18 @@ test('a session’s dispose settles its open encoders: their releases run, their
   assert.deepEqual(ran, ['release'])
 })
 
+test('a session’s dispose settles every open encoder though a release throws, and throws the first error', () => {
+  const device = {} as GPUDevice
+  const ran: string[] = []
+  for (const name of ['first', 'second'])
+    onSettled(opened(device), () => {
+      ran.push(name)
+      throw new Error(name)
+    })
+  assert.throws(() => destroyAllRetired(device), /first/)
+  assert.deepEqual(ran, ['first', 'second'])
+})
+
 test('an encoder of a released session holds nothing retired back: its queue will never take it', () => {
   const device = { queue: { submit() {} } } as unknown as GPUDevice
   const gone = sessionHandle(device, 'gone'),

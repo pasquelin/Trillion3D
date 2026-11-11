@@ -160,17 +160,13 @@ export function staleOpenEncoder(device: GPUDevice) {
   return false
 }
 
-/** A session's dispose, after its last submit: its own open encoders settle (their releases run, their commits never do) and everything no other open encoder holds goes; the other sessions of the shared device keep their encoders and what waits for them. */
+/** A session's dispose, after its last submit: its own open encoders are dropped (their releases run, their commits never do), then everything no other open encoder holds goes; the other sessions of the shared device keep their encoders and what waits for them. Every step runs though an earlier one threw; the first error is thrown once all ran. */
 export function destroyAllRetired(device: GPUDevice) {
-  let failed: { error: unknown } | undefined
-  for (const encoder of [...openOf(sharedGpuDevice(device))]) {
-    if (made.get(encoder)?.session !== device) continue
-    afterSubmit.delete(encoder)
-    failed ??= settle(encoder)
-  }
-  const walked = attempt(() => destroyRetired(device))
-  failed ??= walked
-  if (failed) throw failed.error
+  const steps: (() => void)[] = []
+  for (const encoder of openOf(sharedGpuDevice(device)))
+    if (made.get(encoder)?.session === device) steps.push(() => dropSubmitted(encoder))
+  steps.push(() => destroyRetired(device))
+  runAll(steps)
 }
 
 /** What an encoder's passes advanced (a history, a kept surface), run once that encoder is submitted. */
