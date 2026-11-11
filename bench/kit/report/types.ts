@@ -24,18 +24,18 @@ interface ReportProvenance {
   displayCapHz?: number
 }
 
-export interface ReportCanvas {
+interface ReportCanvas {
   width: number
   height: number
   dpr?: number
 }
 
-export interface CutRow {
+interface CutRow {
   name: string | number
   triangles: number
 }
 
-export interface CutAnalysis {
+interface CutAnalysis {
   total: number
   unknown: number | string
   byPrimitive: CutRow[]

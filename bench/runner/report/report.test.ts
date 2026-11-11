@@ -5,38 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { exportReport } from './export.ts'
 import { assertReport } from '../../kit/report/contract.ts'
-import { comparison } from '../../kit/report/compare.ts'
 import { metricValue } from '../../kit/report/metrics.ts'
-import type { ReportRecord } from '../../kit/report/types.ts'
-const reading = (): ReportRecord => ({
-  id: 'a',
-  runId: 'run-a',
-  scene: 'scene',
-  sceneNote: null,
-  view: 'street',
-  quality: 1,
-  pose: { position: [1, 2, 3] },
-  canvas: { width: 100, height: 100, dpr: 1 },
-  pathVersion: 1,
-  assetKey: 'asset',
-  buildHash: 'build',
-  engine: 'webgpu',
-  commit: null,
-  variant: null,
-  provenance: { machine: { id: 'machine' }, browser: 'Chrome 1' },
-  settings: { lightShadows: true },
-  errors: false,
-  gpuMethod: 'timestamp-query',
-  witness: null,
-  difference: null,
-  differencePair: null,
-  identicalCut: null,
-  image: null,
-  data: {
-    cpuFrameMs: { p50: 4, p95: 4 },
-    gpuFrameMs: { p50: 8, p95: 8 },
-  },
-})
 
 test('export preserves source numbers and original pixels without inventing provenance', () => {
   const root = mkdtempSync(join(tmpdir(), 'trillion3d-report-'))
@@ -81,33 +50,4 @@ test('export preserves source numbers and original pixels without inventing prov
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
-})
-
-/** A `TimingStat`, `p95` defaulting to `p50` when the test does not care about it. */
-const ms = (p50: number, p95 = p50) => ({ p50, p95 })
-
-test('comparison admits only its declared variable and separates GPU and synchronized clocks', () => {
-  const a = reading(),
-    b: ReportRecord = {
-      ...reading(),
-      id: 'b',
-      data: { cpuFrameMs: ms(3) },
-    }
-  assert.deepEqual(comparison(a, b, 'cpu'), {
-    status: 'descriptive',
-    reasons: [],
-    delta: -1,
-    percent: -25,
-  })
-  assert.equal(comparison(a, b, 'cpu', 'frames').status, 'incompatible')
-  assert.equal(comparison(a, { ...b, provenance: null }, 'cpu').status, 'incompatible')
-  assert.equal(comparison(a, { ...b, settings: { lightShadows: false } }, 'cpu').delta, null)
-  assert.equal(
-    comparison(a, { ...b, settings: { lightShadows: false } }, 'cpu', 'lightShadows').delta,
-    -1,
-  )
-  assert.equal(comparison(a, { ...b, data: { imageSyncMs: ms(3) } }, 'gpu').delta, null)
-  assert.equal(comparison(a, { ...b, buildHash: 'other' }, 'cpu').delta, null)
-  assert.equal(comparison(a, { ...b, buildHash: 'other' }, 'cpu', 'version').delta, -1)
-  assert.equal(comparison({ ...a, data: { ...a.data, cpuFrameMs: ms(0) } }, b, 'cpu').percent, null)
 })

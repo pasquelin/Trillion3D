@@ -13,8 +13,6 @@ const config: KnipConfig = {
       entry: [
         // Served to a bench page as `../runtime/kit.js` (`bench/dawn/page/page.ts`).
         'bench/kit/index.ts',
-        // The report format the site reads from a pinned engine checkout: a public contract.
-        'bench/kit/report/*.ts',
         // What the site's examples kit imports from the same checkout (`site/examples/kit/*.ts`):
         // the maths it seeds and turns with, and the stats module's corner and source types.
         'packages/math/src/scalar/reals.ts',
@@ -68,7 +66,6 @@ const config: KnipConfig = {
         'bench/runner/lighting/lightingPage.ts',
         'bench/runner/references/referencePage.ts',
         'bench/runner/trajectory/trajectoryPage.ts',
-        'bench/runner/trajectory/poses.ts',
         'bench/runner/harness/measurePage.ts',
         'bench/runner/fluids/fluidsPage.ts',
         // Recette imports these measurement/reference modules by URL (bench/runner/README.md).
