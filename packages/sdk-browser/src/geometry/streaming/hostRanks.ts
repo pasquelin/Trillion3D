@@ -21,8 +21,6 @@ interface RankPass {
   marked: ReturnType<typeof createMarkedList>
   /** The ranks whose bundles the pass marked. */
   closed: ReturnType<typeof createMarkedList>
-  /** The bundles the pass walked, from the table or from records: what its closure cost. */
-  walked: number
   /** The bundles each rank is installed after, as ranks (`./rankClosures.ts`). */
   closures: RankClosures
 }
@@ -71,7 +69,6 @@ function closeTabled(r: RankPass, rank: number) {
     from = starts[rank],
     to = starts[rank + 1]
   if (from === to || !r.closed.add(rank)) return
-  r.walked += to - from
   for (let k = from; k < to; k++) markRank(r, ranks[k])
 }
 
@@ -79,7 +76,6 @@ function closeTabled(r: RankPass, rank: number) {
 function closeRecord(r: RankPass, rec: Ranked, rank: number | undefined) {
   const dependencies = rec.dependencies
   if (!dependencies?.length || (inTable(r, rank) && !r.closed.add(rank))) return
-  r.walked += dependencies.length
   markList(r, dependencies)
 }
 
@@ -127,7 +123,6 @@ export function createHostRankDelta(
     difference: createCutDelta(),
     marked: createMarkedList(),
     closed: createMarkedList(),
-    walked: 0,
     closures: createRankClosures(),
   }
   growPass(r, requestCount, records)
@@ -140,7 +135,6 @@ export function createHostRankDelta(
     begin() {
       r.marked.clear()
       r.closed.clear()
-      r.walked = 0
     },
     /** Marks the ranks of a list, each once a pass: the placements of one primitive share its rank. */
     mark: (list: readonly Ranked[]) => markList(r, list),
@@ -155,14 +149,6 @@ export function createHostRankDelta(
     hold(): HostRetentionDelta {
       r.difference.hold()
       return delta
-    },
-    /** @internal The list a pass marks into: one store, grown to the longest pass. */
-    get marked() {
-      return r.marked.list
-    },
-    /** @internal The bundles the last pass walked: each closed rank's once. */
-    get walked() {
-      return r.walked
     },
   }
 }
