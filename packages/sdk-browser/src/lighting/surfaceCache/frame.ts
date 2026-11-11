@@ -727,10 +727,15 @@ function tilesLandedOf(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState, pl
 /** The tiles landed of each placement an image drew a page of, reused (`readsCaptured`). */
 const landedByPlacement = new Map<number, number>()
 
-/** Each page the image drew read the tiles its placement's textures had landed (`PageReads.captured`). */
+/** Each page the image drew read the tiles its placement's textures had landed (`PageReads.captured`); one it copied is owed a capture of
+ *  its own (`PageReads.copied`). */
 function readsCaptured(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   landedByPlacement.clear()
-  for (const { page, placement } of drawnPages) {
+  for (const { page, placement, copyCard } of drawnPages) {
+    if (copyCard >= 0) {
+      state.reads.copied(state.cache, page)
+      continue
+    }
     let landed = landedByPlacement.get(placement)
     if (landed === undefined)
       landedByPlacement.set(placement, (landed = tilesLandedOf(rt, state, placement)))
