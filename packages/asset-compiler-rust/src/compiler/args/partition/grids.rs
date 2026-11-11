@@ -177,6 +177,11 @@ mod tests {
         let one = read(json!({"partitionGrid": {"cellSize": 64.0}})).expect("reads");
         assert!(one.grids.len() == 1 && one.identity().is_some());
         assert_eq!(one.grids[0].cell_size, 64.0);
+        // The scheme it names kept with the one grid's settings.
+        let square = json!({"partitionScheme": "spatialHash", "partitionGrid": {"cellSize": 64.0}});
+        let square = read(square).expect("reads");
+        assert!(matches!(square.scheme, PartitionScheme::SpatialHash));
+        assert_eq!(square.grids[0].cell_size, 64.0);
     }
 
     #[test]
