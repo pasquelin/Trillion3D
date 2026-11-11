@@ -264,7 +264,7 @@ test('an image grows no list of the cull or the law once they hold the most it l
   const lengths = held.map((list) => list.length)
   const pair = waiting()
   const served = cache.law.served
-  // The finer pages' requests are held objects, written again: none made by an image past the first pass.
+  // The finer pages' requests are held objects, written again: none made by an image of the fourth pass.
   const requests = cache.law.finer.slice()
   let finer = 0
   for (let i = 420; i < 560; i++) {
