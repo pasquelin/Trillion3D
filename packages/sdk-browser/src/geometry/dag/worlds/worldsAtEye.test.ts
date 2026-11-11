@@ -138,11 +138,11 @@ test('a root its parent stops composing takes back the pose the host holds', asy
   selection.composedPlacement(0, true)
   selection.worldsMovedOnGpu([])
   selection.dispatch(uniforms)
-  assert.equal((await selection.flush())?.pageIds.length, 0, 'composed away')
+  assert.equal((await selection.flush())?.pageCount, 0, 'composed away')
   // Unlinked, the host's pose stands again though the host wrote nothing.
   selection.composedPlacement(0, false)
   selection.dispatch(uniforms)
-  assert.equal((await selection.flush())?.pageIds.length, 7, 'back at the pose the host holds')
+  assert.equal((await selection.flush())?.pageCount, 7, 'back at the pose the host holds')
   selection.dispose()
   fixture.geometry.dispose()
 })

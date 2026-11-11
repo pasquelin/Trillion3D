@@ -15,9 +15,10 @@ import {
   PEAK_VISIBLE,
   SELECTION_HEADER_WORDS,
   readSortedList,
-  sortRanks,
+  sortCounted,
 } from './readoutWords.ts'
 import type { SelectionResult, SelectionUniforms } from '../../gpu/core/selection.ts'
+import { resized } from '../../../../math/src/sequence/resized.ts'
 import { wordsOf } from '../../gpu/core/wordViews.ts'
 import { twoPassOf } from './shader/occlusionWgsl.ts'
 import { CULL_NO_DRAW_DISTANCES } from './shader/viewsWgsl.ts'
@@ -39,20 +40,35 @@ export type CutTablesAt = {
   visibleCap?: number
 }
 
+/** A readback's requests as its reader holds them: typed lists read by their count. */
+type HeldRequests = {
+  pages: Uint32Array
+  counts: Uint32Array
+  priorities: Uint32Array
+  count: number
+}
+
 /**
  * Arrays of a readback slot, reused from one read to the next: reallocating them on every
  * readback threw tens of thousands of elements at the garbage collector, to rewrite exactly
- * the same ranks.
+ * the same ranks. The requests and their pages are typed lists read by their count, grown to the
+ * longest read and never cut: a list cut to its length then grown again is a new store each time.
  */
 export type DagOutputScratch = {
-  result: SelectionResult
+  result: SelectionResult & { requests: HeldRequests; pageIds: Uint32Array }
   drawable: number[]
   peaks: ListPeaks
 }
 export const createDagOutputScratch = (): DagOutputScratch => ({
   result: {
-    requests: { pages: [], counts: [], priorities: [] },
-    pageIds: [],
+    requests: {
+      pages: new Uint32Array(0),
+      counts: new Uint32Array(0),
+      priorities: new Uint32Array(0),
+      count: 0,
+    },
+    pageIds: new Uint32Array(0),
+    pageCount: 0,
     frustumRejected: 0,
     lodLevel: 0,
     occluded: 0,
@@ -201,37 +217,47 @@ function writeOcclusion(target: Float32Array, ints: Uint32Array, uniforms: Selec
  *  the counter, which differs from one image to the next though the cut does not, and the host's
  *  lists compare their sequences (`../cut/adoption/delta.ts`).
  *
- *  Arrays written rank after rank, then cut to their length, and never sized ahead: an array whose
- *  length is set before its ranks are written holds holes from then on, and each of the reads that
- *  follow — the cut's difference, its records, its packed ranks, several a frame on a hundred
- *  thousand ranks — pays the hole check, near six times a packed read (#831). A frame reuses the
- *  arrays it grew; a typed-array iterator is never unrolled. */
+ *  Written into the lists the reader holds, read by their counts: a list grows to the longest read,
+ *  and no read makes one. */
 function readRequests(
   ints: Uint32Array,
   head: number,
   held: number,
   at: { priorities: number; counts: number; requestsOnly?: boolean },
-  result: SelectionResult,
+  result: DagOutputScratch['result'],
 ) {
-  const { pageIds, requests } = result
   const count = Math.min(
     ints[OUT_COUNT] ?? 0,
     held,
     Math.max(0, ints.length - at.priorities),
     Math.max(0, ints.length - at.counts),
   )
-  let pages = 0
+  const requests = holdRequests(result.requests, count)
+  let pageIds = result.pageIds,
+    pages = 0
   for (let i = 0; i < count; i++) {
     const first = ints[head + i],
       named = ints[at.counts + i]
     requests.pages[i] = first
     requests.counts[i] = named
     requests.priorities[i] = ints[at.priorities + i]
-    if (!at.requestsOnly) for (let k = 0; k < named; k++) pageIds[pages++] = first + k
+    if (at.requestsOnly) continue
+    if (pageIds.length < pages + named) pageIds = result.pageIds = resized(pageIds, pages + named)
+    for (let k = 0; k < named; k++) pageIds[pages++] = first + k
   }
-  requests.pages.length = requests.counts.length = requests.priorities.length = count
-  pageIds.length = pages
-  sortRanks(pageIds)
+  requests.count = count
+  result.pageCount = pages
+  sortCounted(pageIds, pages)
+}
+
+/** `requests`' lists long enough for `count` requests. */
+function holdRequests(requests: HeldRequests, count: number) {
+  if (requests.pages.length < count) {
+    requests.pages = resized(requests.pages, count)
+    requests.counts = resized(requests.counts, count)
+    requests.priorities = resized(requests.priorities, count)
+  }
+  return requests
 }
 
 /** The cut's counters of a readback into `result`: what the GPU holds describes the cut, not the

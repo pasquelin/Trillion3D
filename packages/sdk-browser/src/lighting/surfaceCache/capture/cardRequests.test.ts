@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { stagedOutputBytes } from '../../../geometry/dag/layout.ts'
 import { askingReadout } from '../../../geometry/residency/descentRequests.fixture.ts'
+import { countedList } from '../../../gpu/core/selection.fixture.ts'
+import type { GpuCut } from '../../../gpu/core/selection.ts'
 import {
   cardRequestCuts,
   cardCaptureSubmitted,
@@ -31,7 +33,11 @@ test('the leaves a card lacks reach the streaming behind the views’ readbacks'
   await capture(session, device, askingOut(device))
   const merged = cardRequestCuts(session, handed)
   assert.equal(merged.cuts.length, 1)
-  assert.deepEqual(merged.cuts[0]!.result.requests, { pages: [42], counts: [3], priorities: [7] })
+  const { pages, counts, priorities, count } = merged.cuts[0]!.result.requests
+  assert.deepEqual(
+    [pages, counts, priorities].map((list) => countedList(list, count)),
+    [[42], [3], [7]],
+  )
   assert.deepEqual(
     cardRequestCuts(session, handed).cuts,
     merged.cuts,
@@ -44,7 +50,7 @@ test('the leaves a card lacks reach the streaming behind the views’ readbacks'
 test('the shadows’ requests stay in the list a card’s join', async () => {
   const device = fakeDevice().device as unknown as GPUDevice
   const session = { frame: 0 }
-  const shadows = { result: { requests: { pages: [1], counts: [1], priorities: [1] } } }
+  const shadows = { result: { requests: { pages: [1], counts: [1], priorities: [1], count: 1 } } }
   const handed = { cuts: [shadows], first: null } as unknown as Parameters<
     typeof cardRequestCuts
   >[1]
@@ -94,5 +100,32 @@ test('the cards ask while their last asking copy stands, and no longer: the surf
   assert.equal(cardsAsking(session), true, 'it stands for sixty images')
   session.frame += 1
   assert.equal(cardsAsking(session), false, 'and goes after them')
+  releaseCardRequests(session)
+})
+
+test('a landing reads into the lists of the landing before last: a new cut each time, no list made', async () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  const session = { frame: 0 }
+  const handed = { cuts: [], first: null }
+  const asking = askingOut(device)
+  const landed: GpuCut[] = []
+  for (let copy = 0; copy < 5; copy++) {
+    await capture(session, device, asking)
+    landed.push(cardRequestCuts(session, handed).cuts[0]!)
+  }
+  const lists = (at: number) => {
+    const { pages, counts, priorities } = landed[at].result.requests
+    return [pages, counts, priorities]
+  }
+  for (let at = 2; at < landed.length; at++) {
+    assert.notEqual(landed[at], landed[at - 1], 'each landing is a new cut')
+    assert.notEqual(lists(at)[0], lists(at - 1)[0], 'the cut before keeps its lists')
+    lists(at).forEach((list, k) => assert.equal(list, lists(at - 2)[k], `landing ${at}, list ${k}`))
+  }
+  const { pages, counts, priorities, count } = landed[4].result.requests
+  assert.deepEqual(
+    [pages, counts, priorities].map((list) => countedList(list, count)),
+    [[42], [3], [7]],
+  )
   releaseCardRequests(session)
 })

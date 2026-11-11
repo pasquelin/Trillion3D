@@ -140,19 +140,24 @@ function stepAsks(world: RequestWorld, random: Random, asks: Ask[], size: number
 }
 
 /** The readback of `asks`, a new object as each landing is: a view's names its pages, increasing
- *  (`pageIds`); a descent's names none (`requestsOnly`). */
+ *  (`pageIds`); a descent's names none (`requestsOnly`). Its lists are read by their counts, as a
+ *  reader's are: past them lies what an earlier read left, here the same requests asked again a
+ *  thousand higher. */
 function readbackOf(asks: readonly Ask[], view: boolean, truncated = false): GpuCut {
   const pageIds = view
     ? asks.flatMap(({ page, count }) => Array.from({ length: count }, (_, k) => page + k))
     : []
+  const stale = asks.concat(asks)
   return {
     result: {
       requests: {
-        pages: asks.map((ask) => ask.page),
-        counts: asks.map((ask) => ask.count),
-        priorities: asks.map((ask) => ask.priority),
+        pages: stale.map((ask) => ask.page),
+        counts: stale.map((ask) => ask.count),
+        priorities: stale.map((ask, at) => ask.priority + (at < asks.length ? 0 : 1000)),
+        count: asks.length,
       },
-      pageIds: pageIds.sort((a, b) => a - b),
+      pageIds: pageIds.sort((a, b) => a - b).concat(pageIds),
+      pageCount: pageIds.length,
       truncated,
     },
   } as unknown as GpuCut
@@ -240,20 +245,26 @@ export function referenceRequests(
       priority.clear()
       keys.length = firsts.length = 0
       for (const { result } of cuts)
-        result.requests.pages.forEach((first, i) => {
-          const named = Math.max(1, result.requests.counts[i] | 0)
+        for (let i = 0; i < result.requests.count; i++) {
+          const first = result.requests.pages[i],
+            named = Math.max(1, result.requests.counts[i] | 0)
           for (let k = 0; k < named; k++) {
             const rec = recordOf(first + k)
             if (rec) note(rec, Math.max(1, result.requests.priorities[i] >>> 0))
           }
-        })
+        }
       for (const ask of prefetches) {
         ask.asked = ask.priority ?? REQUEST_PRIORITY_MAX - ask.left
         ask.left--
         for (const id of ask.pages) if (recordOf(id)) note(recordOf(id)!, ask.asked)
       }
       for (const { result } of cuts)
-        o.closure.closeOver(result.requests.pages, visit, result.requests.priorities)
+        o.closure.closeOver(
+          result.requests.pages,
+          visit,
+          result.requests.priorities,
+          result.requests.count,
+        )
       for (const ask of prefetches)
         o.closure.closeOver(
           ask.pages,

@@ -97,8 +97,8 @@ function followClosure(k: Kept) {
  *  a request names its page and the ones its count takes from there. */
 function listAsked(k: Kept, lists: readonly RequestList[], asking: readonly (readonly number[])[]) {
   let n = 0
-  for (const { pages, counts } of lists) {
-    for (let i = 0; i < pages.length; i++) {
+  for (const { pages, counts, count } of lists) {
+    for (let i = 0; i < count; i++) {
       const named = Math.max(1, counts[i] | 0)
       if (k.list.length < n + named) k.list = resized(k.list, n + named)
       for (let p = 0; p < named; p++) k.list[n++] = pages[i] + p

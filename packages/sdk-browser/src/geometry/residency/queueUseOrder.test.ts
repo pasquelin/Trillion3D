@@ -11,7 +11,10 @@ import { rec, world } from './sets.fixture.ts'
 const readback = (pages: number[]) =>
   ({
     result: {
-      requests: { pages, counts: pages.map(() => 1), priorities: pages.map(() => 1) },
+      requests: {
+        ...{ pages, counts: pages.map(() => 1), priorities: pages.map(() => 1) },
+        count: pages.length,
+      },
     },
   }) as unknown as GpuCut
 

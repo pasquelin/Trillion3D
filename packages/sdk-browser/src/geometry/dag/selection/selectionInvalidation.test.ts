@@ -36,7 +36,7 @@ test("a shared command buffer is the caller's to submit, and abandoning it gives
   const settle = selection.dispatch(uniforms, device.createCommandEncoder())
   assert.equal(typeof settle, 'function')
   settle!(true)
-  assert.equal((await selection.flush())?.pageIds.length, 7)
+  assert.equal((await selection.flush())?.pageCount, 7)
   assert.equal(submits, 0, 'the image submits its own buffer')
   selection.dispose()
   fixture.geometry.dispose()

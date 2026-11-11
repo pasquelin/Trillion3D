@@ -78,6 +78,7 @@ function reach(leaves: number, spread: number) {
         pages: asked.map(([page]) => page),
         counts: asked.map(([, count]) => count),
         priorities: asked.map((_, at) => 1 + (at % 97)),
+        count: asked.length,
       },
     },
   } as unknown as GpuCut

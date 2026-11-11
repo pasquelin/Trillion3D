@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readSortedList, sortRanks, SELECTION_HEADER_WORDS } from './readoutWords.ts'
+import { readSortedList, sortCounted, SELECTION_HEADER_WORDS } from './readoutWords.ts'
 
 function randomOf(seed: number) {
   let s = seed >>> 0
@@ -35,7 +35,10 @@ test('the sorted lists of a readback equal the native sort, around the size wher
       ints.set(ranks, SELECTION_HEADER_WORDS)
       const read = readSortedList(ints, 0, [-1, -2], n)
       assert.deepEqual(read, [...nativeSort(ranks)], `read ${n} ranks, ${name}`)
-      assert.deepEqual(sortRanks(ranks.slice()), [...nativeSort(ranks)], `sort ${n} ranks, ${name}`)
+      // A list read by its count is sorted in place up to it, its tail left as it was.
+      const counted = Uint32Array.from([...ranks, 7, 3])
+      sortCounted(counted, n)
+      assert.deepEqual([...counted], [...nativeSort(ranks), 7, 3], `sort ${n} ranks, ${name}`)
     }
   }
 })

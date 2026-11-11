@@ -8,7 +8,7 @@ import { ownedReadbacks } from '../../gpu/core/ownedReadback.ts'
 import { createSelectionUniforms, type GpuCut } from '../../gpu/core/selection.ts'
 import { OUT_COUNT, stagedOutputBytes } from '../dag/layout.ts'
 import { countWord, listWords, PEAK_NODES, priorityWord } from '../dag/readoutWords.ts'
-import { parseDagOutput } from '../dag/uniforms.ts'
+import { createDagOutputScratch, parseDagOutput, type DagOutputScratch } from '../dag/uniforms.ts'
 import type { ViewReadbacks } from './queueState.ts'
 
 /** Copies in flight at most: one a frame, each read a few frames late. */
@@ -17,16 +17,19 @@ export const REQUESTS_IN_FLIGHT = 3
 /** The uniforms of the readbacks a descent hands the streaming: a block no one writes. */
 const NO_UNIFORMS = createSelectionUniforms()
 
-/** The cut a landed copy of a readout of `listCap` ranks stands for. The reader's scratch is its own here: a new object at
- *  each landing, and arrays no later landing writes. The streaming reads its result's requests alone (`queueCuts`, `take`):
- *  the uniforms are the blank block of a view that drew no image, and the revision the oldest, as a cut that holds none. */
-function landedCut(mapped: ArrayBuffer, listCap: number): GpuCut {
-  const parsed = parseDagOutput(mapped, 0, stagedOutputBytes(listCap), {
+/** The cut a landed copy of a readout of `listCap` ranks stands for, read into `scratch`: a new cut at each landing, its
+ *  lists those of the owner's two scratches the cut it replaces does not hold, so no list is made and the last cut taken
+ *  keeps its lists until the landing after next. The streaming reads its result's requests alone, within the update that
+ *  takes it (`queueCuts`, `take`): the uniforms are the blank block of a view that drew no image, and the revision the
+ *  oldest, as a cut that holds none. */
+function landedCut(mapped: ArrayBuffer, listCap: number, scratch: DagOutputScratch): GpuCut {
+  const at = {
     drawn: 0,
     priorities: priorityWord(listCap),
     counts: countWord(listCap),
     requestsOnly: true,
-  })
+  }
+  const parsed = parseDagOutput(mapped, 0, stagedOutputBytes(listCap), at, scratch)
   return {
     uniforms: NO_UNIFORMS,
     worldRevision: 0,
@@ -36,7 +39,15 @@ function landedCut(mapped: ArrayBuffer, listCap: number): GpuCut {
 
 /** What an owner's descent has brought back: the cut it asks for now, with the image of its copy, and the most nodes it asked past its
  *  budget where it writes them (`PEAK_NODES`), with the mark its owner last followed. */
-type Landed = { cut?: GpuCut; at: number; peak: number; followed: number }
+type Landed = {
+  cut?: GpuCut
+  at: number
+  peak: number
+  followed: number
+  /** The two scratches the landings are read into, in turn, and the one the next takes. */
+  scratches: readonly [DagOutputScratch, DagOutputScratch]
+  turn: number
+}
 
 /** What a copy is tagged with: the ranks of its readout and the image it was taken at. */
 type Copy = { readonly listCap: number; readonly frame: number }
@@ -49,11 +60,18 @@ type Copy = { readonly listCap: number; readonly frame: number }
 export function descentRequests(label: string, holdImages = 0) {
   const rings = ownedReadbacks<Landed, Copy>(
     { label, bytes: 4, count: REQUESTS_IN_FLIGHT },
-    () => ({ at: 0, peak: 0, followed: 0 }),
+    () => ({
+      at: 0,
+      peak: 0,
+      followed: 0,
+      scratches: [createDagOutputScratch(), createDagOutputScratch()] as const,
+      turn: 0,
+    }),
     (own, mapped, { listCap, frame }) => {
       own.peak = Math.max(own.peak, new Uint32Array(mapped)[listWords(listCap) + PEAK_NODES] ?? 0)
       if (holdImages && !new Uint32Array(mapped, 0, 1)[OUT_COUNT]) return
-      own.cut = landedCut(mapped, listCap)
+      own.cut = landedCut(mapped, listCap, own.scratches[own.turn])
+      own.turn ^= 1
       own.at = frame
     },
   )

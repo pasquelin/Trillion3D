@@ -3,13 +3,11 @@ import { rootOfPacked, type PlacementIndex } from '../selection/placements.ts'
 import { createSparseInts } from '../cut/sparseInts.ts'
 import { hasPage } from '../rows/page/pageSlots.ts'
 import type { PageUnits } from './pageUnits.ts'
+import type { CutRequests } from '../../gpu/core/selection.ts'
 
-/** A readback's requests, or a part of them: pages, the pages each names, priorities beside. */
-export type RequestList = {
-  pages: ArrayLike<number>
-  counts: ArrayLike<number>
-  priorities: ArrayLike<number>
-}
+/** A readback's requests, or a part of them: pages, the pages each names, priorities beside, read
+ *  by their count (`../../gpu/core/selection.ts`). */
+export type RequestList = CutRequests
 
 /** What the reach of the requests reads: the placements' structures, the catalogue's streaming
  *  pages, and the lifts' edges. */
@@ -41,9 +39,22 @@ type Reach = {
   epoch: number
   rankedCount: number
   marks: ReturnType<typeof createSparseInts>
-  /** The requests that reach a ranked streaming page, a list per readback. */
-  lists: { pages: number[]; counts: number[]; priorities: number[] }[]
+  /** The requests that reach a ranked streaming page, a list per readback, read by its count:
+   *  rewritten in place, never cut. */
+  lists: { pages: number[]; counts: number[]; priorities: number[]; count: number }[]
   requests: number
+}
+
+/** The requests of `list` that reach a reached record, written over `out`'s first ranks; how many. */
+function keepReaching(r: Reach, list: RequestList, out: Reach['lists'][number]) {
+  let kept = 0
+  for (let at = 0; at < list.count; at++)
+    if (reaches(r, list, at)) {
+      out.pages[kept] = list.pages[at]
+      out.counts[kept] = list.counts[at]
+      out.priorities[kept++] = list.priorities[at]
+    }
+  return kept
 }
 
 /** Whether the lifts go from a streaming page to `parent`: not the cover's, one with a page. */
@@ -214,24 +225,16 @@ export function createRequestReach(o: ReachOptions) {
       r.marks.clear()
       const ranked = markRanked(r, units, count, missing)
       if (ranked === MOST) {
-        for (const list of lists) r.requests += list.pages.length
+        for (const list of lists) r.requests += list.count
         return lists
       }
       const any = ranked === SOME
       if (any)
         for (let at = 0; at < count; at++) if (r.ranked[units[at]] === r.epoch) markUnit(units[at])
       for (let l = 0; l < lists.length; l++) {
-        const list = lists[l],
-          out = (r.lists[l] ??= { pages: [], counts: [], priorities: [] })
-        out.pages.length = out.counts.length = out.priorities.length = 0
-        if (!any) continue
-        for (let at = 0; at < list.pages.length; at++)
-          if (reaches(r, list, at)) {
-            out.pages.push(list.pages[at])
-            out.counts.push(list.counts[at])
-            out.priorities.push(list.priorities[at])
-          }
-        r.requests += out.pages.length
+        const out = (r.lists[l] ??= { pages: [], counts: [], priorities: [], count: 0 })
+        out.count = any ? keepReaching(r, lists[l], out) : 0
+        r.requests += out.count
       }
       r.lists.length = lists.length
       return r.lists

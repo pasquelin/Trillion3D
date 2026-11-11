@@ -29,6 +29,7 @@ import { DEFAULT_STREAMING_MIN_REQUESTS } from '../../../packages/sdk-core/src/c
 import { cutTablesAt } from '../../../packages/sdk-browser/src/geometry/dag/queueGrowth.ts'
 import { DAG_UNIFORM_BYTES } from '../../../packages/sdk-browser/src/geometry/dag/shader/viewsWgsl.ts'
 import { residentAll } from '../../../packages/sdk-browser/src/geometry/dag/residentAll.fixture.ts'
+import { askedPages } from '../../../packages/sdk-browser/src/gpu/core/selection.fixture.ts'
 import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { reporting } from '../../kit/device/reportingDevice.ts'
 import { sceneView } from './cutScene.ts'
@@ -111,7 +112,7 @@ export async function cutWholeAndSplit(pixelErrors: number[]) {
       if (!result) throw new Error('unreadable output')
       cuts.push({
         pixelError,
-        pageIds: [...result.pageIds].sort((a, b) => a - b),
+        pageIds: askedPages(result).sort((a, b) => a - b),
         frustumRejected: result.frustumRejected,
         selectedTriangles: result.selectedTriangles,
       })

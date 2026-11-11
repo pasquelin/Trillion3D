@@ -56,12 +56,14 @@ function applyDeltas(a: Adopter, cut: GpuCut, drawablePageIds: number[]) {
     drawnDelta.hold()
     return
   }
-  const { pageIds, truncated } = cut.result
-  const asked = truncated ? a.askedUnion(pageIds, delta.ids, delta.count) : pageIds,
-    drawnIds = truncated
-      ? a.drawnUnion(drawablePageIds, drawnDelta.ids, drawnDelta.count)
-      : drawablePageIds
-  delta.apply(asked, asked.length)
+  const { pageIds, pageCount, truncated } = cut.result
+  if (truncated) {
+    const asked = a.askedUnion(pageIds, pageCount, delta.ids, delta.count)
+    delta.apply(asked, asked.length)
+  } else delta.apply(pageIds, pageCount)
+  const drawnIds = truncated
+    ? a.drawnUnion(drawablePageIds, drawablePageIds.length, drawnDelta.ids, drawnDelta.count)
+    : drawablePageIds
   drawnDelta.apply(drawnIds, drawnIds.length)
   a.lastCut = cut
 }

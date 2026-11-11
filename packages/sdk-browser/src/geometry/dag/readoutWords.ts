@@ -56,11 +56,10 @@ const PASSES = 3
 let spare = new Uint32Array(0)
 const histograms = new Uint32Array(PASSES * DIGITS)
 
-/** `run` sorted as integers by three passes of eleven bits, least significant first: a pass whose
- *  digit is the same for every rank is skipped. Returns the buffer that holds the result in its
- *  first `run.length` words, `run` or the spare, so no pass copies back. */
-function radixSorted(run: Uint32Array) {
-  const n = run.length
+/** The first `n` ranks of `run` sorted as integers by three passes of eleven bits, least
+ *  significant first: a pass whose digit is the same for every rank is skipped. Returns the buffer
+ *  that holds the result in its first `n` words, `run` or the spare, so no pass copies back. */
+function radixSorted(run: Uint32Array, n = run.length) {
   if (spare.length < n) spare = new Uint32Array(Math.max(n, 2 * spare.length))
   histograms.fill(0)
   for (let i = 0; i < n; i++) {
@@ -101,12 +100,14 @@ function sortedInto(run: Uint32Array, into: number[]) {
   return into
 }
 
-/** `into` rewritten in increasing order, through the buffer the readbacks share: no list is
- *  allocated. */
-export function sortRanks(into: number[]) {
-  const run = sortingRun(into.length)
-  for (let i = 0; i < run.length; i++) run[i] = into[i]
-  return sortedInto(run, into)
+/** The first `count` ranks of `list` rewritten in increasing order, in place: no list is made. */
+export function sortCounted(list: Uint32Array, count: number) {
+  if (count < RADIX_FROM) {
+    list.subarray(0, count).sort()
+    return
+  }
+  const sorted = radixSorted(list, count)
+  if (sorted !== list) for (let i = 0; i < count; i++) list[i] = sorted[i]
 }
 
 /** A list the GPU wrote behind a header at word `at`: its count, bounded by the `ranks` it holds —

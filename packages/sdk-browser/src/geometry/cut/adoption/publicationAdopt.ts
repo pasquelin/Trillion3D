@@ -31,14 +31,15 @@ export function publishCut(p: Publication, cut: CutDelta) {
   p.cutPending.apply()
 }
 
-/** A view publishes `wanted` and `shown`, both as packed ranks. */
+/** A view publishes the first `wantedCount` ranks of `wanted`, and `shown`, both as packed ranks. */
 export function adoptView(
   p: Publication,
   own: ViewCut,
   wanted: ArrayLike<number>,
+  wantedCount: number,
   shown: ArrayLike<number>,
 ) {
-  own.asked.apply(wanted, wanted.length)
+  own.asked.apply(wanted, wantedCount)
   publishCut(p, own.asked)
   own.drawn.apply(shown, shown.length)
   p.residencySets.applyDrawn(own.drawn)
@@ -89,8 +90,8 @@ export function adoptAsideCut(p: Publication, cut: ViewCut) {
   run.cutHeld = held && run.cutPosesHeld
   if (!next || held) return false
   cut.adopted = next
-  const { pageIds, drawablePageIds = NO_IDS } = next.result
-  adoptView(p, cut, pageIds, drawablePageIds)
+  const { pageIds, pageCount, drawablePageIds = NO_IDS } = next.result
+  adoptView(p, cut, pageIds, pageCount, drawablePageIds)
   run.cutEpoch++
   run.pagesEntered = cut.asked.enteredCount
   run.pagesExited = cut.asked.exitedCount

@@ -190,11 +190,16 @@ export function createGroupClosure(
      * its own request's for a request, its group-mates and every group up to the roots, a group
      * walked again only when a request reaches it higher: what the residency's requests read
      * (`../residency/pageRequests.ts`), which raises the streaming pages the requests depend on.
-     * Without them every page is handed 1.
+     * Without them every page is handed 1. A list read by its count is handed `count`.
      */
-    closeOver(ids: ArrayLike<number>, visit: Visitor, priorities?: ArrayLike<number>) {
+    closeOver(
+      ids: ArrayLike<number>,
+      visit: Visitor,
+      priorities?: ArrayLike<number>,
+      count = ids.length,
+    ) {
       w.visitor = visit
-      for (let i = 0; i < ids.length; i++)
+      for (let i = 0; i < count; i++)
         enter(w, ids[i], priorities ? Math.max(1, priorities[i] >>> 0) : 1)
       w.visitor = undefined
       w.walked.clear()

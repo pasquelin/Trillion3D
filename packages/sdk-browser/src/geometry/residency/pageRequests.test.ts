@@ -108,7 +108,7 @@ test('the starts rank the missing streaming pages at the priorities the rebuilt 
       if (random() < (f % 13 === 0 ? 1 : 0.7)) resident.add(kept.keys[at])
     const missing = (unit: number) => !resident.has(unit)
     kept.prioritize(missing)
-    const requests = frame.cuts.reduce((n, cut) => n + cut.result.requests.pages.length, 0)
+    const requests = frame.cuts.reduce((n, cut) => n + cut.result.requests.count, 0)
     const { walkedRequests } = kept.counters
     for (let at = 0; at < kept.count; at++) {
       const unit = kept.keys[at]
@@ -146,8 +146,11 @@ test('a request naming pages of two streaming pages gives the second its priorit
   assert.equal(pages[root + 1].level, top, 'two roots side by side')
   const leaves = pages.flatMap((rec, at) => (rec.level === 0 ? [base + at] : []))
   const asks = [
-    { pages: leaves, counts: leaves.map(() => 1), priorities: leaves.map(() => 10) },
-    { pages: [base + root], counts: [2], priorities: [1000] },
+    {
+      ...{ pages: leaves, counts: leaves.map(() => 1), priorities: leaves.map(() => 10) },
+      count: leaves.length,
+    },
+    { pages: [base + root], counts: [2], priorities: [1000], count: 1 },
   ]
   take({
     cuts: asks.map((requests) => ({ result: { requests } }) as unknown as GpuCut),
@@ -196,7 +199,10 @@ test('a streaming page a source numbers after the table holds its arrays is requ
   const cut = (pages: number[]) =>
     ({
       result: {
-        requests: { pages, counts: pages.map(() => 1), priorities: pages.map((p) => 10 + p) },
+        requests: {
+          ...{ pages, counts: pages.map(() => 1), priorities: pages.map((p) => 10 + p) },
+          count: pages.length,
+        },
       },
     }) as unknown as GpuCut
   requests.take([cut([0, 1])])
@@ -229,7 +235,7 @@ test('a page a source files into a requested streaming page brings what it depen
     closure: createGroupClosure([], placement, packed),
   })
   const cut = {
-    result: { requests: { pages: [0], counts: [1], priorities: [5] } },
+    result: { requests: { pages: [0], counts: [1], priorities: [5], count: 1 } },
   } as unknown as GpuCut
   const unit = (page: PageRec) => tracking.units.of(tracking.keyOf(page))
   requests.take([cut])
