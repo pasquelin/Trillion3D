@@ -54,7 +54,7 @@ export async function setWebgpuMemoryBudgets(
   const geometry =
     budgets.geometryPoolBytes === undefined
       ? { evictedPages: 0, transientBytes: 0 }
-      : await setGeometryBudget(rt, device, budgets.geometryPoolBytes, origin)
+      : await setGeometryBudget(rt, device, budgets.geometryPoolBytes)
   // Origin of the resource change: what the image holds has changed place or size.
   run.gate.resourcesChanged(CAUSE.memoryBudget)
   // Set while prepare runs, a budget is only recorded: the report waits for prepare, and names the
@@ -220,7 +220,6 @@ async function setGeometryBudget(
   rt: WebgpuPagesRuntime,
   device: Device,
   budget: number,
-  origin: 'host' | 'prepare-targets',
   grown?: GrownPages,
 ) {
   const { setup, gpu, run, diag } = rt
@@ -260,7 +259,7 @@ async function setGeometryBudget(
  */
 export function growWebgpuPagePool(rt: WebgpuPagesRuntime, grown: GrownPages) {
   return behind(rt.run.funding, () =>
-    setGeometryBudget(rt, rt.gpu.device, rt.setup.geometryPool.budgetBytes, 'host', grown).then(
+    setGeometryBudget(rt, rt.gpu.device, rt.setup.geometryPool.budgetBytes, grown).then(
       (report) => report.applied,
     ),
   )
@@ -283,7 +282,7 @@ export function growWebgpuRootRegion(rt: WebgpuPagesRuntime, short: number) {
   setup.geometryShape.rootPages = grains
   const budget = setup.geometryPool.budgetBytes
   setup.rootGrowth = behind(rt.run.funding, async () => {
-    await setGeometryBudget(rt, rt.gpu.device, budget, 'host')
+    await setGeometryBudget(rt, rt.gpu.device, budget)
     const granted = setup.geometryPool.roots.slots
     if (granted >= grains) return
     setup.geometryShape.rootPages = granted

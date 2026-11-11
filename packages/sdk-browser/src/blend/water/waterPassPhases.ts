@@ -312,7 +312,7 @@ export function encodeSunShadow(f: WaterFrame) {
     }
   }
   if (f.fieldSun) {
-    const mask = encodeFieldWaterSun(rt, device, encoder, f.fieldSun, f.fieldSunLayer, {
+    const mask = encodeFieldWaterSun(device, encoder, f.fieldSun, f.fieldSunLayer, {
       depth: targets.views.waterDepth,
       tiles: targets.tileList,
       count: targets.tileCount,

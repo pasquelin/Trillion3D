@@ -698,7 +698,6 @@ function nameResources(
   p: LitState,
   surface: SurfaceBuffer,
   depth: GPUTextureView,
-  direct: DirectLightResources,
   lights: GPUBuffer,
   tileList: GPUBuffer,
   r: Resolved,
@@ -772,7 +771,7 @@ function bindLitGroups(
     shadows: { vsmSunMask: r.sunMask, lightFunctionAtlas: r.lightFunction },
   }
   const fallback = vsmFallback(direct.vsm, p.placeholders)
-  nameResources(p, surface, depth, direct, lights, tileList, r, fallback)
+  nameResources(p, surface, depth, lights, tileList, r, fallback)
   return {
     sun: groups.sun.get(named.sun, () => sunEntries(p, shared, r)),
     local: groups.local.get(named.local, () => localEntries(p, shared, r, fallback)),

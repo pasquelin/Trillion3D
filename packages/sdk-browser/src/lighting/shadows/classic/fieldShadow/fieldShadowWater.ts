@@ -101,7 +101,6 @@ function waterMaskOf(held: FieldView, device: GPUDevice, size: [number, number],
  * where nothing was encoded.
  */
 export function encodeFieldWaterSun(
-  rt: WebgpuPagesRuntime,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   sun: ForwardFieldSun,

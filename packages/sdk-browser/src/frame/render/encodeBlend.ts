@@ -313,7 +313,7 @@ export function encodeBlend(
   if (main) forget(main)
   if (main?.late) forget(main.late)
   // Every image reaches this stage: the particles step here.
-  encodeParticles(rt, device, encoder)
+  encodeParticles(rt, encoder)
   const prepared = cpuNow()
   // The draws of the layers (`layerDraws`): each expands and draws the items of its own passes alone.
   const draws = layerDraws(rt)

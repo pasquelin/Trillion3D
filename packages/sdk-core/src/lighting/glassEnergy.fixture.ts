@@ -29,8 +29,8 @@ function visibleHalf(e0: number, e1: number, alpha: number, v: Vec3): Vec3 {
 
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-/** The weight and density of the light reflected to `l` about `h`, without Fresnel. */
-function reflection(l: Vec3, v: Vec3, h: Vec3, alpha: number): number {
+/** The weight and density of the light reflected to `l`, without Fresnel. */
+function reflection(l: Vec3, v: Vec3, alpha: number): number {
   const noL = Math.min(Math.max(l[2], 0), 1)
   const noV = Math.min(Math.max(v[2], 0), 1)
   if (!(noL > 0 && noV > 0)) return 0
@@ -117,7 +117,7 @@ export function glassEnergyTexel(
       [1 / ior, 1],
     ] as const) {
       const { l, refracted } = branch(v, h, eta, f0, e2)
-      const weight = refracted ? refraction(l, v, h, alpha) : reflection(l, v, h, alpha)
+      const weight = refracted ? refraction(l, v, h, alpha) : reflection(l, v, alpha)
       if (side === 0) inside += weight
       else outside += weight
     }

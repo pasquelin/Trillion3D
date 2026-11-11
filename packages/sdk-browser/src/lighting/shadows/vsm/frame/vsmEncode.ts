@@ -198,7 +198,6 @@ function vsmFrameOf(
   cam: EngineCamera,
   vsm: EngineVsm,
   plan: NonNullable<EngineVsm['plan']>,
-  pmFrame: ReturnType<typeof pageManagementFrameOf>,
   strength: number,
 ): VsmFrame {
   const { res } = vsm
@@ -270,9 +269,7 @@ export function encodeVsmFrame(
     rt,
     state.maps.shadows.shadowDynamicResolutionTimeBudgetMs,
   )
-  const frame = drawing
-    ? vsmFrameOf(rt, device, encoder, cam, vsm, plan, pmFrame, strength)
-    : undefined
+  const frame = drawing ? vsmFrameOf(rt, device, encoder, cam, vsm, plan, strength) : undefined
   const steps = frontRun.begin(encoder)
   encodeVsmChanges(rt, device, steps, vsm, plan)
   const views = frame && encodeVsmMarking(steps, frame, scratch, perPage, pmFrame)
