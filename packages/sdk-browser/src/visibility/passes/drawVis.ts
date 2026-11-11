@@ -8,8 +8,8 @@ import { voxelsPresent, walkSlots, type SlotWalk } from './slotWalk.ts'
 
 /** `pipeline` for a slot of rows of kind `kind`, of coplanar layer 0 or not (`firstLayer`): its twin
  *  of that kind (`twinOf`) — the opaque one neither reads the page nor cuts, `maskKeep` keeping
- *  every pixel of such a row; the voxel one traces the bricks; on layer 0, the one whose depth is the
- *  rasterizer's own —, or itself. */
+ *  every pixel of such a row; the voxel one traces the bricks; on layer 0, the one that writes no
+ *  depth —, or itself. */
 const drawnWith = (pipeline: GPURenderPipeline, kind: BinKind, firstLayer: boolean) =>
   twinOf(pipeline, kind, firstLayer) ?? pipeline
 

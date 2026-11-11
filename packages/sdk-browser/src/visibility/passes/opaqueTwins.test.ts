@@ -1,9 +1,9 @@
 // Each occluder pipeline has a twin of the same states but for its fragment stage, the one
 // that neither reads the page nor cuts (`visOpaque.test.ts`: the same image), made with it at
 // preparation; none under a diagnostic variant of the raster stage. On a device without the 64-bit
-// word, the slots of coplanar layer 0 have twins of their own, the stage whose depth is the
-// rasterizer's (`tests/gpu/visibility/own-depth.gpu.ts`: the same image): the opaque one, and the
-// cutout one where no surface moves its depth. `drawVis` draws each half's opaque slots with the
+// word, the slots of coplanar layer 0 have twins of their own, the stage that writes no depth
+// (`tests/gpu/visibility/own-depth.gpu.ts`: the same identifiers, the depth within one unit in the
+// last place): the opaque one, and the cutout one where no surface of the module moves its depth. `drawVis` draws each half's opaque slots with the
 // twin, then its cutout slots with the pipeline that cuts — both halves and every coplanar layer
 // with the same pipelines, layer 0 with its own-depth twins —, and its voxel slots only on a frame
 // whose table holds a voxel cluster. Their modules cut at a view's clip plane only where the project
@@ -54,7 +54,7 @@ test("an occluder's twin is itself but for the opaque fragment stage", async () 
   }
 })
 
-test('a layer-0 slot’s twin is its kind’s but for the stage whose depth is the rasterizer’s own, on a device without the 64-bit word', async () => {
+test('a layer-0 slot’s twin is its kind’s but for the stage that writes no depth, on a device without the 64-bit word', async () => {
   const own = (fragment: GPUFragmentState) => ({ ...fragment, entryPoint: VIS_OWN_DEPTH_FRAGMENT })
   for (const depthMoves of [false, true]) {
     const { all } = await build(undefined, false, depthMoves)
