@@ -108,9 +108,10 @@ export function createWebgpuPagesSetup(context: EngineContext, diag: WebgpuDiagn
     requests,
     // What the host pins, held from one image to the next and published as a rank delta; the
     // bundles each rank is installed after tabled from the catalogue's records, in the module's
-    // arena: the renderer family arrives once the module has (`../../session/host/families.ts`),
-    // whatever made the catalogue's pages — a scene load, a cut in the page worker or the cut
-    // store —, so it is loaded when the setup is made and at every growth after.
+    // arena: the session builds its engine once the module has arrived, whatever the factory
+    // (`../../session/prepare.ts`) and whatever made the catalogue's pages — a scene load, a cut
+    // in the page worker or the cut store —, so it is loaded when the setup is made and at every
+    // growth after.
     hostRanks: createHostRankDelta(requestUrls.length, requestUrls, pages.allPages),
     ...slotFields(slots, context),
     // The two pools as they are held; `setMemoryBudgets` replaces them with another drawn from the

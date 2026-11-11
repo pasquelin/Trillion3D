@@ -2,8 +2,8 @@
 // (`bench/kit/worker.ts`), which loads the SDK module in its own realm — in a process whose main
 // thread never loaded the module, as in a browser: the session opens on its meshes and a mesh added
 // later joins. The catalogue's retained ranks live in the main thread's module (`hostRanks.ts`),
-// which the renderer family waits for (`../host/families.ts`), since nothing else on that thread
-// asks it (#1580).
+// which the session awaits before it builds its engine (`../prepare.ts`), since nothing else on
+// that thread asks it (#1580).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
