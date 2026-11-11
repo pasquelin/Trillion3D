@@ -15,6 +15,7 @@ import { extrapolateAll, interpolateAll, landAll } from './drawnPoses.ts'
 import { createPosePlacer } from './placer.ts'
 import { beforesAt, keptBefore } from './protocol.ts'
 import { createTwoSteps, FROM } from './step/twoSteps.ts'
+import type { Pace } from './step/stepClock.ts'
 
 /** The bodies a tick's records name, by slot: meshes, moved compiled nodes, generations. */
 export interface PosedBodies {
@@ -31,7 +32,7 @@ function copyPose(into: Float32Array, o: number, src: ArrayLike<number>, s: numb
 
 /** The slots' two states and arcs, the last step's state, the slots on their way and the placer
  *  that writes the drawn poses (`createPhysicsPoses`). */
-function createPoseStore(maxBodies: number, root: Object3D, step: number) {
+function createPoseStore(maxBodies: number, root: Object3D, pace: Pace) {
   /** Each slot's state a step before the newest, and its newest (7 numbers a slot), and the arc
    *  between their turns (`slerpArc`, 3 a slot). */
   const from = new Float32Array(maxBodies * 7),
@@ -69,7 +70,7 @@ function createPoseStore(maxBodies: number, root: Object3D, step: number) {
       placer.begin()
       if (t < 1) interpolateAll(moving, count, from, to, arcs, t, position, quaternion)
       else if (t > 1)
-        extrapolateAll(moving, count, to, velocity, (t - 1) * step, position, quaternion)
+        extrapolateAll(moving, count, to, velocity, (t - 1) * pace.fixedStep, position, quaternion)
       else landAll(moving, count, to, position, quaternion)
       placer.commit(moving, count)
       placer.end()
@@ -197,8 +198,12 @@ function receiveRecord(
  * Every write is a flat one (`placer.ts`): the node's position, quaternion and transform tree,
  * and the world matrix straight into the row the renderer reads; no per-body listener runs.
  */
-export function createPhysicsPoses(maxBodies: number, root: Object3D, step = PHYSICS_STEP) {
-  const store = createPoseStore(maxBodies, root, step)
+export function createPhysicsPoses(
+  maxBodies: number,
+  root: Object3D,
+  pace: Pace = { fixedStep: PHYSICS_STEP },
+) {
+  const store = createPoseStore(maxBodies, root, pace)
   const { state, placer, steps2, hold, drawAll } = store
   const { bound, place } = placer
   /** The generations of the frame being drawn (`apply`): a slot whose body left, or went to

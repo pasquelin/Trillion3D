@@ -1,5 +1,5 @@
 // A scene query its session ends before answering — the physics turned off, or opened again on new
-// options (`reopen`) — is refused (`PHYSICS_OFF`), never left waiting: a page that awaits a ray at
+// envelopes (`reopen`) — is refused (`PHYSICS_OFF`), never left waiting: a page that awaits a ray at
 // a scene's change goes on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -61,9 +61,8 @@ test('a query waiting for its worker is refused when its session ends first; one
   const { physics, ready, answer, restore } = await physicsOn()
   try {
     const waiting = physics.session()!.cast(new Uint32Array(CAST_WORDS))
-    physics.handle.fixedStep = 1 / 120
+    physics.handle.budget.bodies = 8
     await refusedNow(waiting)
-    await loaded()
     ready()
     const asked = physics.session()!.cast(new Uint32Array(CAST_WORDS))
     const hits = new Uint32Array(CAST_WORDS)

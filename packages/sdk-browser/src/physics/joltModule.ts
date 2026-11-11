@@ -66,6 +66,7 @@ interface JoltExports {
   jolt_ragdoll_words(): number
   jolt_concurrency(count: number): number
   jolt_restitution(restitutionThreshold: number): number
+  jolt_fixed_step(step: number): number
 }
 
 /** Bytes of the physics module's per-step scratch allocator, taken from the memory budget. */
@@ -312,6 +313,12 @@ export function startJolt(
           'PHYSICS_FAILED',
           `Physics: restitution threshold ${threshold} refused.`,
         )
+    },
+    /** The fixed step, s, from the next step on (`jolt_fixed_step`), every body moving on as it
+     *  moved; the page checks it first (`physicsStepOf`), so one the module refuses is a fault. */
+    restep(seconds: number) {
+      if (jolt.jolt_fixed_step(seconds) !== 0)
+        throw new EngineError('PHYSICS_FAILED', `Physics: fixed step ${seconds} refused.`)
     },
     ...queries,
     /** Leaves a full event buffer held back: the next step sends them first. */

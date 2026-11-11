@@ -86,14 +86,15 @@ const simulationControls = (s: PhysicsState) => ({
 })
 
 /**
- * The handle's options read when a session starts (`WorldPhysicsOptions`), written live as Unreal
- * reads `UPhysicsSettings` again: the restitution threshold from the next step, the fixed step and
- * the envelopes by the session opened again (`reopen`), its bodies kept.
+ * The handle's options read when a session starts (`WorldPhysicsOptions`), written live: the
+ * restitution threshold and the fixed step from the next step, in place, as Unreal's solver takes
+ * them (`SetRestitutionThreshold`, `SetAsyncDeltaTime`); the envelopes, which size the module, by
+ * the session opened again on them (`reopen`), the world carried over.
  */
 const sessionOptions = (s: PhysicsState) => ({
   /** Seconds of one fixed step (`WorldPhysicsOptions.step`, which `step()` advances by): the
-   *  simulation's clock, whatever the display's rate. Written live, a step that differs opens the
-   *  session again, every body made again where its last step left it, moving as it moved.
+   *  simulation's clock, whatever the display's rate. Written live, the next step takes it, in
+   *  place: nothing made again, every body, wheel and engine moving on as it moved.
    *  @defaultValue 0.016666666666666666 @unit seconds */
   get fixedStep() {
     return s.timing.step
@@ -111,10 +112,12 @@ const sessionOptions = (s: PhysicsState) => ({
   set restitutionThreshold(acceleration: number) {
     setRestitutionThreshold(s, acceleration)
   },
-  /** The fixed envelopes, live (`world.budget.physics`, the same object): a key written that
-   *  differs opens the session again, sized by them, every body made again where its last step
-   *  left it. Written whole, the given keys over the defaults, as `createWorld` takes them
-   *  (`WorldPhysicsOptions.budget`).
+  /** The fixed envelopes, live (`world.budget.physics`, the same object), each bounded
+   *  (`PHYSICS_BUDGET_RULES`, a `RangeError` past them): a key written that differs opens the
+   *  session again at once, sized by them, the world carried over — every body made again where
+   *  its last step left it, moving as it moved, every contact pair left first and found again,
+   *  the steps asked and the water's time handed on. Written whole, the given keys over the
+   *  current ones, one session opened for them all.
    *  @defaultValue {"bodies": 16384, "decorative": 1024, "ragdolls": 8, "memoryBytes": 134217728,
    *  "bodyPairs": 65536, "contactConstraints": 32768, "contactEvents": 4096, "threads": 8,
    *  "softVertices": 16384} */

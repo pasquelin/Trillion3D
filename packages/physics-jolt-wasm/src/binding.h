@@ -131,9 +131,9 @@ struct World {
   /** The page's fixed step, s (`jolt_init`), the only step the world advances by; and whether
    *  this run advances by it (`jolt_step`): the seconds it advances, `elapsed`. */
   float fixedStep = 0;
-  /** The approach speed, m/s, below which a contact does not bounce: the page's restitution
-   *  threshold (an acceleration, `jolt_init`) times the fixed step. */
-  float restitutionSpeed = 0;
+  /** The page's restitution threshold, m/s² (`jolt_init`, `jolt_restitution`), and the approach
+   *  speed, m/s, below which a contact does not bounce: that threshold times the fixed step. */
+  float restitutionThreshold = 0, restitutionSpeed = 0;
   bool stepping = false;
   float elapsed() const { return stepping ? fixedStep : 0.0f; }
 };
@@ -227,6 +227,13 @@ void teleportSoft(const Slot &slot, JPH::Vec3 position, JPH::Quat rotation);
 /// gravity, changed.
 void holdSoft(const Slot &slot);
 void holdSofts();
+/// Every soft body made again at the world's fixed step (`jolt_fixed_step`), in place, its
+/// vertices moving on as they moved: its bends floored again from its command's (`floorBends`),
+/// its gas held again (`hold`).
+void restepSofts();
+/// Every vehicle's anti-roll bars made again at the world's fixed step (`vehicles.cpp`): the one
+/// part of a vehicle its step was read into; its wheels, engine and gear keep turning.
+void restepVehicles();
 /// Writes the vertices of the soft bodies the step moved, once the bodies have stepped.
 void writeSoft();
 /// After a collision step, the leaves of the soft pairs a soft body it moved no longer touches.

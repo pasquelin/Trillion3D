@@ -8,6 +8,7 @@ import type { createJointList } from '../joints/jointList.ts'
 import type { createCharacterPort } from '../character/physicsCharacter.ts'
 import type { createPhysicsPoses } from '../poses.ts'
 import type { PhysicsStats } from '../protocol.ts'
+import type { Touching } from '../contacts/contacts.ts'
 import type { SessionState, WorkerLink } from './sessionLink.ts'
 import type { startPhysicsWorker } from '../sessionWorker.ts'
 import type { createSoftVertices } from '../soft/softVertices.ts'
@@ -57,6 +58,8 @@ export interface SessionParts {
   /** The scene queries asked and not answered yet, by id: their answer, and their refusal, told
    *  instead when the session ends first. */
   casts: Map<number, { answer: (hits: Uint32Array) => void; refuse: (error: EngineError) => void }>
+  /** The contact pairs open, by listening body (`emitContacts`), left when the session ends. */
+  touching: Touching
   character: ReturnType<typeof createCharacterPort>
   /** Its ragdolls, once the ragdoll family has loaded and the scene was reconciled since
    *  (`ragdollHook.ts`); `null` in a world that never asked for one. */

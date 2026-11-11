@@ -14,7 +14,11 @@ function receiveResults(c: SessionParts, posed: SessionParts['bodies'], m: Physi
     words = new Uint32Array(m.buffer)
   s.reached = Math.max(s.reached, m.step)
   const moved = c.poses.receive(words, m.poses, posed, m.steps) + c.soft.receive(m.soft, m.steps)
-  emitContacts(words, eventsAt(c.budget), m.events, bodies.meshOf, c.objectOf)
+  emitContacts(words, eventsAt(c.budget), m.events, {
+    meshOf: bodies.meshOf,
+    objectOf: c.objectOf,
+    touching: c.touching,
+  })
   c.character.hear?.(m.character, m.feet, m.steps)
   c.vehicles.receive(m.vehicles, m.steps)
   const ragdolls = c.ragdolls?.receive(m.ragdolls, m.steps) ?? false

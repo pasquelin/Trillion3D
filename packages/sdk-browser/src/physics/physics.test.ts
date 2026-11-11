@@ -66,7 +66,9 @@ test('a body past the bodies budget is refused with PHYSICS_BUDGET', () => {
   const host = {} as PhysicsHost
   const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 1 }
   const state = createPhysicsPoses(1, scene).state
-  const bodies = createPhysicsBodies(new CommandWriter(), budget, host, scene, state, PHYSICS_STEP)
+  const bodies = createPhysicsBodies(new CommandWriter(), budget, host, scene, state, {
+    fixedStep: PHYSICS_STEP,
+  })
   const crates = [0, 1].map(() => {
     const crate = new Mesh(box(), new Material('meshStandard'))
     crate.physics = 'dynamic'

@@ -7,13 +7,14 @@ import { createNodeFollower } from '../followNode.ts'
 import type { SessionParts } from './sessionParts.ts'
 import { engineIdOf } from '../simulatedIds.ts'
 import { drawnBySoft } from '../soft/softVertices.ts'
+import { leaveAll } from '../contacts/contacts.ts'
 
 /** What a query posted as a copy hands over: nothing, one frozen list for every query — none made
  *  per sweep. */
 const NO_TRANSFER = Object.freeze([]) as unknown as Transferable[]
 
 /** What a query the session ended before answering is refused with: the physics it asked runs no
- *  more — turned off, or opened again on new options (`reopen`). */
+ *  more — turned off, or opened again on new envelopes (`reopen`). */
 const ended = () =>
   new EngineError(
     'PHYSICS_OFF',
@@ -88,11 +89,15 @@ export function createSessionControls(c: SessionParts) {
     },
     /** Asks the paused simulation for `count` whole steps, taken by the next frames. */
     step: (count: number) => clock.step(count),
+    /** The whole steps asked of the paused simulation its frames have not taken yet: what a
+     *  session opened in its place takes on. */
+    asked: () => clock.asked,
     /** The water, or none (buoyancy in the worker): each dynamic body woken, to float or fall.
-     *  Its waves start at 0 s at the page's step now. */
-    setWater(water: WaterSpec | null) {
+     *  Its waves start at `elapsed` seconds — 0, or the time they ran in the session this one
+     *  takes over from — at the page's step now. */
+    setWater(water: WaterSpec | null, elapsed = 0) {
       // The step the worker stands at when it reads this: the steps this frame owes come after.
-      s.waterAt = clock.steps - s.owed
+      s.waterAt = clock.steps - s.owed - elapsed / clock.fixedStep
       worker.postMessage({ type: 'water', water, at: s.waterAt })
       for (const mesh of bodies.meshes)
         if (mesh?.physics.type === 'dynamic') writer.wake(mesh.physics._index)
@@ -103,9 +108,21 @@ export function createSessionControls(c: SessionParts) {
     setRestitutionThreshold(threshold: number) {
       worker.postMessage({ type: 'restitution', threshold })
     },
+    /** The fixed step, s, from the worker's next step on, posted in order after the steps sent
+     *  before it (`jolt_fixed_step`), nothing made again: the clock owes the next steps in it, and
+     *  the water's waves, re-reckoned at the step the worker stands at, run on unbroken. */
+    setStep(seconds: number) {
+      const at = clock.steps - s.owed
+      s.waterAt = at - ((at - s.waterAt) * clock.fixedStep) / seconds
+      clock.restep(seconds, at)
+      worker.postMessage({ type: 'fixedStep', step: seconds, at })
+    },
     /** Simulated seconds the water's waves have run at the time the last frame drew: the
      *  waves buoyancy met there. */
     waterTime: () => clock.since(s.waterAt),
+    /** Simulated seconds the water's waves have run at the step the worker stands at: what a
+     *  session opened in its place starts them at (`setWater`), so that they run on unbroken. */
+    waterRun: () => (clock.steps - s.owed - s.waterAt) * clock.fixedStep,
     /** The scene's tree changed, or what joins its bodies: they are reconciled before the next frame. */
     structure: () => void (s.dirty = true),
     /** `node` came into the scene: a mesh with physics or a model is read at the next reconcile. */
@@ -132,7 +149,8 @@ export function createSessionControls(c: SessionParts) {
   }
 }
 
-/** The session's end: every query not answered yet refused (`ended`), every kind of body let go —
+/** The session's end: every query not answered yet refused (`ended`), every pair its contacts
+ *  opened left (`leaveAll`), every kind of body let go —
  *  the ragdolls' before the bodies whose slots their parts hold —, the commands written dropped
  *  and the worker stopped. */
 function dispose(c: SessionParts) {
@@ -141,6 +159,7 @@ function dispose(c: SessionParts) {
   for (const { refuse } of c.casts.values()) refuse(error)
   c.casts.clear()
   c.onEnded(error)
+  leaveAll(c)
   c.tiles.clear()
   c.joints.clear()
   c.vehicles.clear()

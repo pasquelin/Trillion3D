@@ -18,8 +18,9 @@ export type GravityInput = GravityPreset | { x: number; y: number; z: number }
 /** What `createWorld(canvas, { physics })` accepts beyond `true`. */
 export interface WorldPhysicsOptions {
   /** The world's gravity: a preset or a vector. @defaultValue "earth" */ gravity?: GravityInput
-  /** Fixed envelopes, each left out `DEFAULT_PHYSICS_BUDGET`'s; live as `world.physics.budget`
-   *  (`world.budget.physics`), a write that differs opening the session again.
+  /** Fixed envelopes, each left out `DEFAULT_PHYSICS_BUDGET`'s, each within its bounds
+   *  (`PHYSICS_BUDGET_RULES`); live as `world.physics.budget` (`world.budget.physics`), a write
+   *  that differs opening the session again on them, the world carried over.
    *  @defaultValue {"bodies": 16384, "decorative": 1024, "ragdolls": 8, "memoryBytes": 134217728,
    *  "bodyPairs": 65536, "contactConstraints": 32768, "contactEvents": 4096, "threads": 8,
    *  "softVertices": 16384} */
@@ -28,8 +29,8 @@ export interface WorldPhysicsOptions {
    *  `null` follows `camera.far`. @defaultValue null @unit metres */
   simulationRange?: number | null
   /** Seconds of one fixed step: the simulation's clock, whatever the display's rate. Live as
-   *  `world.physics.fixedStep` (`step()` advances by it), a write that differs opening the session
-   *  again. 1/60 by default (`PHYSICS_STEP`). @defaultValue 0.016666666666666666 @unit seconds */
+   *  `world.physics.fixedStep` (`step()` advances by it), taken by the next step in place, nothing
+   *  made again. 1/60 by default (`PHYSICS_STEP`). @defaultValue 0.016666666666666666 @unit seconds */
   step?: number
   /** The acceleration below which a contact does not bounce, m/s²: a landing slower than it times
    *  the step rebounds not at all. Live as `world.physics.restitutionThreshold`, read by the next

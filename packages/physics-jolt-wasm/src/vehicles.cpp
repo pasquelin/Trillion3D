@@ -46,6 +46,8 @@ struct Vehicle {
   float steerRate = 4, trackTurn = 0.6f;
   /** Not driven since it was made or last stood still: it holds its brakes (`applyInput`). */
   bool parked = true;
+  /** Its anti-roll bars' springs, in the constraint's order: made again at a new step. */
+  std::vector<BarSpring> bars;
 };
 
 std::vector<Vehicle> vehicles;
@@ -124,7 +126,7 @@ void add(const uint32_t *w) {
   Vehicle &vehicle = vehicles[index];
   vehicle.shape = lock.GetBody().GetShape();
   lower(lock.GetBody(), w);
-  vehicle.constraint = new VehicleConstraint(lock.GetBody(), settingsOf(w, lock.GetBody()));
+  vehicle.constraint = new VehicleConstraint(lock.GetBody(), settingsOf(w, lock.GetBody(), vehicle.bars));
   if (w[2] == TRACKED) vehicle.constraint->SetVehicleCollisionTester(new WheelRay(lock.GetBody().GetObjectLayer(), UP));
   // A motorcycle's tyre is rounded across (the whole half width as convex radius, as the
   // motorcycle's cast does): leaned, it rolls on its shoulder rather than on an edge.
@@ -271,6 +273,14 @@ void writeVehicles() {
       Quat turn = pose.GetQuaternion();
       for (float value : {at.GetX(), at.GetY(), at.GetZ(), turn.GetX(), turn.GetY(), turn.GetZ(), turn.GetW()}) put(value);
     }
+  }
+}
+
+void restepVehicles() {
+  for (Vehicle &vehicle : vehicles) {
+    if (!vehicle.constraint) continue;
+    VehicleAntiRollBars &bars = vehicle.constraint->GetAntiRollBars();
+    for (size_t i = 0; i < bars.size(); ++i) bars[i].mStiffness = barStiffness(vehicle.bars[i], world().fixedStep);
   }
 }
 

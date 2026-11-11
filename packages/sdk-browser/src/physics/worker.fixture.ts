@@ -17,6 +17,8 @@ interface FakeWorker {
   onmessage(event: { data: unknown }): void
   onerror(event: { message: string; preventDefault(): void }): void
   words: Uint32Array[]
+  /** Whether the page ended it (`terminate`). */
+  ended: boolean
 }
 
 /** Replaces `Worker` with fakes, each listed in `workers` and handing what it is sent to `post`;
@@ -26,6 +28,7 @@ export function fakeWorkers(post: (message: unknown) => void = () => {}) {
   const saved = globalThis.Worker
   globalThis.Worker = class {
     words: Uint32Array[] = []
+    ended = false
     onmessage = (_: { data: unknown }) => {}
     onerror = (_: { message: string; preventDefault(): void }) => {}
     constructor() {
@@ -35,7 +38,9 @@ export function fakeWorkers(post: (message: unknown) => void = () => {}) {
       if (message.words) this.words.push(message.words)
       post(message)
     }
-    terminate() {}
+    terminate() {
+      this.ended = true
+    }
   } as unknown as typeof Worker
   return { workers, restore: () => void (globalThis.Worker = saved) }
 }

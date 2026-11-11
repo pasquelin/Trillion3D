@@ -115,11 +115,14 @@ static void dropDiverged() {
 
 /// Whether `threshold` is a restitution threshold: a finite number of m/s² from 0.
 static bool isThreshold(float threshold) { return threshold >= 0 && std::isfinite(threshold); }
+/// Whether `step` is a fixed step: a finite number of seconds above 0.
+static bool isStep(float step) { return step > 0 && std::isfinite(step); }
 
 /// A contact bounces past `threshold` m/s² times the fixed step of approach: the speed the page's
 /// own contacts read (`contacts.cpp`, `softContacts.cpp`) and Jolt's, which reads
 /// `mMinVelocityForRestitution` at each step's contacts.
 static void setRestitution(float threshold) {
+  instance.restitutionThreshold = threshold;
   instance.restitutionSpeed = threshold * instance.fixedStep;
   PhysicsSettings settings = instance.system->GetPhysicsSettings();
   settings.mMinVelocityForRestitution = instance.restitutionSpeed;
@@ -141,7 +144,7 @@ extern "C" {
 uint32_t jolt_init(uint32_t maxBodies, uint32_t bodyPairs, uint32_t contactConstraints,
                    uint32_t tempBytes, uint32_t threads, float step, float restitutionThreshold) {
   trillion::World &w = world();
-  if (w.system || maxBodies > trillion::INDEX_MASK || !(step > 0 && std::isfinite(step)) ||
+  if (w.system || maxBodies > trillion::INDEX_MASK || !trillion::isStep(step) ||
       !trillion::isThreshold(restitutionThreshold))
     return 1;
   w.fixedStep = step;
@@ -231,6 +234,21 @@ uint32_t jolt_step(uint32_t commandWords, float dt) {
 uint32_t jolt_restitution(float restitutionThreshold) {
   if (!world().system || !trillion::isThreshold(restitutionThreshold)) return 1;
   trillion::setRestitution(restitutionThreshold);
+  return 0;
+}
+
+/// Sets the fixed step, s, from the next step on (the world's `fixedStep` written live), as Unreal
+/// sets its solver's (`FPhysicsSolverBase::SetAsyncDeltaTime`): no body is made again. What reads
+/// the step as it goes reads the new one; what was made with it — the restitution speed, the soft
+/// bodies' bend floors and held pressure, the vehicles' anti-roll bars — is set again for it in
+/// place, every body, wheel and engine moving on as it moved. Returns 0, or 1 before `jolt_init`
+/// or for a step that is not a finite number of seconds above 0, nothing changed.
+uint32_t jolt_fixed_step(float step) {
+  if (!world().system || !trillion::isStep(step)) return 1;
+  world().fixedStep = step;
+  trillion::setRestitution(world().restitutionThreshold);
+  trillion::restepSofts();
+  trillion::restepVehicles();
   return 0;
 }
 

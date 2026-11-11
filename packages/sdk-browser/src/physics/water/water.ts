@@ -34,6 +34,12 @@ export function createWaterStep() {
       cut = water ? sliceLength(water) : 0
       from = at
     },
+    /** The fixed step changed from `was` to `now` seconds at the page's step `index`: the waves'
+     *  start moved so that the time they ran there stands, and runs on at the new step — the
+     *  page's reckoning of the same (`setStep`). */
+    restep(index: number, was: number, now: number) {
+      from = index - ((index - from) * was) / now
+    },
     /** One step of `jolt` by `dt` seconds from the page's step `index`, `queued` being the page's
      *  commands: the pose count. */
     step(jolt: JoltModule, queued: Uint32Array | null, dt: number, index: number) {

@@ -28,7 +28,7 @@ function bodiesOf(capacity: number) {
     {} as PhysicsHost,
     scene,
     poses.state,
-    PHYSICS_STEP,
+    { fixedStep: PHYSICS_STEP },
   )
   return { scene, poses, bodies }
 }

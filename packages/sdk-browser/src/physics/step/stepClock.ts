@@ -19,16 +19,33 @@ import { MAX_CATCH_UP_STEPS } from '../../../../sdk-core/src/physics/options.ts'
  * A paused clock owes nothing but the whole steps a page asks of it (`step`), as Unreal's editor
  * advances a paused world one frame (`UWorld::bDebugFrameStepExecution`): its next frames take
  * them, `MAX_CATCH_UP_STEPS` a frame at most and never past `limit`, then it stands still again.
+ *
+ * Its step is the world's fixed step, written live (`restep`): the steps owed from then on are of
+ * the new one, the time owed short of a step kept, as Unreal's solver takes a new step
+ * (`FPhysicsSolverBase::SetAsyncDeltaTime`).
  */
 export function createStepClock(step: number) {
   let steps = 0,
     owed = 0,
-    asked = 0
+    asked = 0,
+    /** The page's step the last step written took over at (`restep`), and the step before it. */
+    mark = -Infinity,
+    before = step
   /** The time the frame draws: `owed` seconds past the page's step `step`. */
   const drawn = { step: -1, owed: 0 }
   const clock = {
     paused: false,
     timeScale: 1,
+    /** Seconds of one fixed step: what the time owed is cut into, and what the drawing between
+     *  two states reads (`along`). */
+    get fixedStep() {
+      return step
+    },
+    /** The fixed step `seconds` from the page's step `at` on, the one the worker stands at: the
+     *  steps the next frames owe are of it, those before `at` of the last (`since`). */
+    restep(seconds: number, at: number) {
+      ;[mark, before, step] = [at, step, seconds]
+    },
     /** Fixed steps owed since the clock began: the page's step the worker is asked to reach. */
     get steps() {
       return steps
@@ -65,8 +82,15 @@ export function createStepClock(step: number) {
       clock.advanced = taken * step + owed - before
       return taken
     },
-    /** Simulated seconds from the page's step `from` to the time drawn, 0 before it. */
-    since: (from: number) => Math.max(0, (drawn.step - from) * step + drawn.owed),
+    /** Simulated seconds from the page's step `from` to the time drawn, 0 before it: a time drawn
+     *  short of the last step written (`restep`) reckoned in the step before it. */
+    since: (from: number) =>
+      Math.max(
+        0,
+        drawn.step >= mark
+          ? (drawn.step - from) * step + drawn.owed
+          : (drawn.step - mark) * before + (mark - from) * step + drawn.owed,
+      ),
   }
   /** The steps asked of the paused clock a frame takes, the clock never past `limit`. */
   const takeAsked = (limit: number) => {
@@ -78,6 +102,10 @@ export function createStepClock(step: number) {
   }
   return clock
 }
+
+/** What reads the fixed step as it goes, the step clock's (`createStepClock`), so a step written
+ *  live (`restep`) is the one it reads next. */
+export type Pace = { readonly fixedStep: number }
 
 /** The time a frame draws: `owed` simulated seconds past the page's step `step`. */
 export type DrawnTime = Readonly<{ step: number; owed: number }>

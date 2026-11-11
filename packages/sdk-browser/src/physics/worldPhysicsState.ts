@@ -1,9 +1,10 @@
 /**
  * The world's physics state (`worldPhysics.ts`): its scene and envelopes, its gravity, clock and
  * water, and the session's life — fetched on enable, ended on disable or on a fatal error, opened
- * again when an option it was started with changes (`reopen`).
+ * again when the envelopes it was sized by change (`reopen`).
  */
-import type { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
+import type { ObjectPhysics } from '../../../sdk-core/src/physics/objectPhysics.ts'
 import type { WaterSpec } from '../../../sdk-core/src/fluids/buoyancy.ts'
 import type { WaterSurface } from '../../../sdk-core/src/fluids/waterSurface.ts'
 import {
@@ -38,6 +39,13 @@ export type PhysicsState = {
   /** The envelopes, live (`world.budget.physics`): a value written that differs opens the
    *  session again (`liveBudget`). */
   budget: PhysicsBudget
+  /** Bodies taken out — asleep decorative or refused ones —, their mesh left where it came to
+   *  rest until their `physics` is set again: kept by every session, the one a reopen starts
+   *  too (`createPhysicsBodies`). */
+  retired: WeakSet<ObjectPhysics>
+  /** The envelopes are being written whole (`setBudget`): their writes open no session, the one
+   *  reopen follows them all. */
+  writing: boolean
   gravity: Vector3
   carry: ReturnType<typeof createWaterCarry>
   joints: ReturnType<typeof createJointList>
@@ -74,7 +82,9 @@ export function physicsState(
   const state: PhysicsState = {
     root,
     invalidate,
-    budget: liveBudget(() => reopen(state), physicsBudgetOf(settings.budget)),
+    budget: liveBudget(() => state.writing || reopen(state), physicsBudgetOf(settings.budget)),
+    writing: false,
+    retired: new WeakSet(),
     gravity: new Vector3(),
     carry: createWaterCarry(root),
     joints: createJointList(() => {
@@ -129,66 +139,86 @@ function failed(s: PhysicsState, cause: EngineError, fatal = false) {
   if (fatal) enable(s, false)
 }
 
+/** The physics session's code (`../session/host/families.ts`). */
+type PhysicsCode = NonNullable<ReturnType<typeof families.physics.get>>
+
+/** Opens the session on the options as they stand, its water's waves `waterTime` seconds on: any
+ *  throw — envelopes the page cannot size — fails the physics by name (`failed`, fatal), never
+ *  left unheard with `enabled` true and no session. */
+function open(s: PhysicsState, { createPhysicsSession }: PhysicsCode, waterTime = 0) {
+  if (!s.wanted || s.session) return
+  try {
+    const session = createPhysicsSession(
+      s.root,
+      Object.freeze({ ...s.budget }), // sizes the session's arrays for its life
+      s.invalidate,
+      (cause: EngineError, fatal?: boolean) => failed(s, cause, fatal),
+      s.joints,
+      s.gravity,
+      Object.freeze({ ...s.timing }),
+      s.retired,
+    )
+    s.session = session
+    session.writer.gravity(s.gravity.elements)
+    if (s.water) session.setWater(s.water, waterTime)
+    clock(s)
+    s.watcher?.()
+  } catch (cause) {
+    const error =
+      cause instanceof EngineError ? cause : new EngineError('PHYSICS_FAILED', String(cause))
+    failed(s, error, true)
+  }
+}
+
 /** The session's code is a family on demand (`../session/host/families.ts`): a world without physics
  *  loads none of it; one that could not load is `FAMILY_LOAD_FAILED`, asked again next time. */
 const start = (s: PhysicsState) =>
   families.physics.load().then(
-    ({ createPhysicsSession }) => {
-      if (!s.wanted || s.session) return
-      const frozen = Object.freeze({ ...s.budget }) // sizes the session's arrays for its life
-      const session = createPhysicsSession(
-        s.root,
-        frozen,
-        s.invalidate,
-        (cause: EngineError, fatal?: boolean) => failed(s, cause, fatal),
-        s.joints,
-        s.gravity,
-        Object.freeze({ ...s.timing }),
-      )
-      s.session = session
-      session.writer.gravity(s.gravity.elements)
-      if (s.water) session.setWater(s.water)
-      clock(s)
-      s.watcher?.()
-    },
+    (code) => open(s, code),
     (cause: EngineError) => failed(s, cause, true),
   )
+
+/** The running session ended, if any: told to who watches it (the character). */
+function end(s: PhysicsState) {
+  s.session?.dispose()
+  s.session = null
+  s.watcher?.()
+}
 
 export function enable(s: PhysicsState, on: boolean) {
   if (on === s.wanted) return
   s.wanted = on
   if (on) {
     if (s.starts) void start(s)
-  } else {
-    s.session?.dispose()
-    s.session = null
-    s.watcher?.()
-  }
+  } else end(s)
   s.invalidate()
 }
 
-/** The session running ended and started again on the options as they stand now — the world's
- *  bodies, joints, vehicles and water kept, each made again where its last step left it, moving as
- *  it moved (`_detach` keeps its velocities) —, as Unreal reads `UPhysicsSettings` again: what one
- *  step a session was opened at cannot change in it. None running — off, or starting — there is
+/** The session running ended and opened again at once on the envelopes as they stand now — the
+ *  one option a running simulation cannot take, its module sized by them —, the world carried
+ *  over: each body made again where its last step left it, moving as it moved (`_detach` keeps
+ *  its velocities), those taken out kept out (`retired`), every pair it touched left first, the
+ *  steps asked of it and its water's time handed on. None running — off, or starting — there is
  *  nothing to end, and the session to come reads them all. */
 function reopen(s: PhysicsState) {
-  if (!s.session) return
-  s.session.dispose()
-  s.session = null
-  s.watcher?.()
-  void start(s)
+  const session = s.session
+  if (!session) return
+  s.stepping += session.asked()
+  const waterTime = session.waterRun()
+  end(s)
+  open(s, families.physics.get()!, waterTime)
   s.invalidate()
 }
 
-/** The fixed step written live (`world.physics.fixedStep`): every rate a session holds is
- *  reckoned with it — its clock, its soft bodies' bend floors, its vehicles' anti-roll bars —, so
- *  a step that differs opens the session again (`reopen`). */
+/** The fixed step written live (`world.physics.fixedStep`): the running session takes it from its
+ *  next step, in place (`setStep`), as Unreal sets its solver's
+ *  (`FPhysicsSolverBase::SetAsyncDeltaTime`) — its clock, its soft bodies' bend floors and its
+ *  vehicles' anti-roll bars set again for it, no body made again. */
 export function setFixedStep(s: PhysicsState, seconds: number) {
   const step = physicsStepOf(seconds)
   if (step === s.timing.step) return
   s.timing.step = step
-  reopen(s)
+  s.session?.setStep(step)
 }
 
 /** The restitution threshold written live (`world.physics.restitutionThreshold`): the running
@@ -202,10 +232,10 @@ export function setRestitutionThreshold(s: PhysicsState, acceleration: number) {
 }
 
 /** `values` as the world's live envelopes (`world.budget.physics`): each key an accessor whose
- *  write is checked as `createWorld`'s (`physicsBudgetValue`) and, differing, tells `changed` — a
- *  session sizes its module and its arrays once, by them —; sealed, so a key that is no budget is
- *  refused (`TypeError`). */
-function liveBudget(changed: () => void, values: PhysicsBudget): PhysicsBudget {
+ *  write is checked as `createWorld`'s (`physicsBudgetValue`: `TypeError`, `RangeError`) before
+ *  anything reads it and, differing, tells `changed` — a session sizes its module and its arrays
+ *  once, by them —; sealed, so a key that is no budget is refused (`TypeError`). */
+function liveBudget(changed: () => unknown, values: PhysicsBudget): PhysicsBudget {
   const live = {} as PhysicsBudget
   for (const key of Object.keys(DEFAULT_PHYSICS_BUDGET) as (keyof PhysicsBudget)[])
     Object.defineProperty(live, key, {
@@ -220,11 +250,26 @@ function liveBudget(changed: () => void, values: PhysicsBudget): PhysicsBudget {
   return Object.seal(live)
 }
 
-/** The envelopes written whole (`world.physics.budget`): `budget` over the defaults, as
- *  `createWorld` takes it, each key that differs written to the live ones — the session opened
- *  again once, whatever their count. */
+/** The envelopes written whole (`world.physics.budget`): the given keys over the current ones,
+ *  every key checked before any is written — one that is no budget refused as a member write is
+ *  (`TypeError`), a value as its member refuses it —, the session opened again once if any
+ *  differs, whatever their count. */
 export function setBudget(s: PhysicsState, budget: Partial<PhysicsBudget>) {
   if (typeof budget !== 'object' || budget === null || Array.isArray(budget))
     throw new TypeError(`physics.budget must be an object of budgets, not ${String(budget)}.`)
-  Object.assign(s.budget, physicsBudgetOf(budget))
+  const next = { ...s.budget }
+  for (const [key, value] of Object.entries(budget)) {
+    if (!(key in next))
+      throw new TypeError(`Physics budget "${key}" does not exist (world.budget.physics.${key}).`)
+    next[key as keyof PhysicsBudget] = physicsBudgetValue(key as keyof PhysicsBudget, value)
+  }
+  s.writing = true // the writes below open nothing: one reopen follows them all
+  let differs = false
+  try {
+    for (const key of Object.keys(next) as (keyof PhysicsBudget)[])
+      if (next[key] !== s.budget[key]) [s.budget[key], differs] = [next[key], true]
+  } finally {
+    s.writing = false
+  }
+  if (differs) reopen(s)
 }

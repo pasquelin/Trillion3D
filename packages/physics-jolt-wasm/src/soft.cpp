@@ -73,6 +73,10 @@ struct Soft {
   uint32_t placed = 0;
   /** The static bodies its bounds met, and whether its pins hang inside each. */
   std::vector<Support> supports;
+  /** Its settings, and its bends' compliances as its command gave them, before their floor at
+   *  the fixed step (`floorBends`): floored again from them at a new step (`restepSofts`). */
+  Ref<SoftBodySharedSettings> shared;
+  std::vector<float> bends;
 };
 
 std::vector<Soft> softs;
@@ -236,7 +240,10 @@ bool addSoft(const uint32_t *w) {
     return true;
   }
   SoftBodyCreationSettings settings(shared, RVec3(vec3(w + 2)), quat(w + 5), ObjectLayer(w[23]));
-  // No bend stiffer than its solver resolves in a substep of the page's step (`SOFT_BEND_FLOOR`).
+  // No bend stiffer than its solver resolves in a substep of the page's step (`SOFT_BEND_FLOOR`),
+  // the command's own kept to floor again at another step (`restepSofts`).
+  std::vector<float> bends;
+  for (const SoftBodySharedSettings::DihedralBend &b : shared->mDihedralBendConstraints) bends.push_back(b.mCompliance);
   floorBends(*shared, world.fixedStep / float(settings.mNumIterations));
   settings.mUserData = engine;
   settings.mFriction = f32(w + 12);
@@ -272,6 +279,8 @@ bool addSoft(const uint32_t *w) {
   soft.pressure = f32(w + 18);
   soft.volume = volume;
   soft.push = soft.pressure > 0 && volume > 0 ? pressurePush(*shared) : 0;
+  soft.shared = shared;
+  soft.bends = std::move(bends);
   // A page's soft body made again at another scale goes on from the one it replaces, still in its
   // slot until the REMOVE that follows (`carries`): its vertices' places and velocities carried,
   // scaled from the old geometry frame into the new. A new one starts just off its rest shape.
@@ -315,6 +324,20 @@ void teleportSoft(const Slot &slot, Vec3 position, Quat rotation) {
 void holdSoft(const Slot &slot) {
   BodyLockWrite lock(world().system->GetBodyLockInterfaceNoLock(), slot.id);
   if (lock.Succeeded()) hold(softs[slot.softAt], lock.GetBody());
+}
+
+void restepSofts() {
+  const World &world = trillion::world();
+  for (Soft &soft : softs) {
+    const Slot &slot = world.slots[soft.index];
+    if (!slot.used || !slot.soft || slot.engine != soft.engine) continue;
+    BodyLockWrite lock(world.system->GetBodyLockInterfaceNoLock(), slot.id);
+    if (!lock.Succeeded()) continue;
+    const auto &motion = *static_cast<const SoftBodyMotionProperties *>(lock.GetBody().GetMotionProperties());
+    for (size_t i = 0; i < soft.bends.size(); ++i) soft.shared->mDihedralBendConstraints[i].mCompliance = soft.bends[i];
+    floorBends(*soft.shared, world.fixedStep / float(motion.GetNumIterations()));
+    hold(soft, lock.GetBody());
+  }
 }
 
 void holdSofts() {

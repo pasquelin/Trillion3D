@@ -180,7 +180,9 @@ export function modelStreamer(
   const limits = { ...DEFAULT_PHYSICS_BUDGET, bodies: 8, ...budget }
   const [scene, writer, errors] = [new Group(), new CommandWriter(), [] as { code: string }[]]
   const { state } = createPhysicsPoses(limits.bodies, scene)
-  const bodies = createPhysicsBodies(writer, limits, {} as PhysicsHost, scene, state, PHYSICS_STEP)
+  const bodies = createPhysicsBodies(writer, limits, {} as PhysicsHost, scene, state, {
+    fixedStep: PHYSICS_STEP,
+  })
   let wake = () => {}
   const heard = () => new Promise<void>((resolve) => (wake = resolve))
   const tiles = createTileStreamer(

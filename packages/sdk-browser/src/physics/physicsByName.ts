@@ -36,7 +36,8 @@ export type PhysicsFieldInput<N extends string> = N extends 'budget'
  * A world's running physics' fields by name (`Fields.physics`), as a form or a saved file names
  * them: each read and written through its own member, the one `world.physics.timeScale = 0.5`
  * reaches — the same bounds refused, the same frame asked; an option the session starts with
- * (`fixedStep`, `budget`) opens it again, as its member does.
+ * taken as its member takes it: `fixedStep` and `restitutionThreshold` at the next step, `budget`
+ * by the session opened again on it.
  */
 export interface PhysicsByName {
   /**
@@ -48,11 +49,11 @@ export interface PhysicsByName {
   get<N extends string>(world: World, field: KnownName<N, PhysicsField>): PhysicsFieldValue<N>
   /**
    * Writes the field `field` of `world`'s running physics at once, through its member: `budget`
-   * whole, its given keys over the defaults.
+   * whole, its given keys over the current ones.
    * @throws TypeError for anything but a world `createWorld` made, naming a field the running
-   *   physics has none of, or a value of another kind; RangeError for a number out of the field's
-   *   bounds, as its member throws one; EngineError `PHYSICS_BUDGET` for a key that is no budget;
-   *   Error on a disposed world.
+   *   physics has none of, a value of another kind, or a key that is no budget; RangeError for a
+   *   number out of the field's bounds — a budget's too (`PHYSICS_BUDGET_RULES`) —, as its member
+   *   throws one; Error on a disposed world.
    * @example byName.physics.set(world, 'simulationRange', 200)
    * byName.physics.set(world, 'fixedStep', 1 / 120)
    */

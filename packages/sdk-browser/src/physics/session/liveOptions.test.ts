@@ -1,46 +1,16 @@
 // The options a session starts with, written on a live world (`WorldPhysicsOptions` `step`,
-// `restitutionThreshold`, `budget`), as Unreal reads `UPhysicsSettings` again: the restitution
-// threshold reaches the running worker in order, the fixed step and the envelopes open the session
-// again on them, every body made again where its last step left it, moving as it moved.
+// `restitutionThreshold`, `budget`): the restitution threshold and the fixed step reach the running
+// worker in order, the session kept, as Unreal's solver takes them (`SetRestitutionThreshold`,
+// `SetAsyncDeltaTime`); the envelopes, which size the module, open the session again on them.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { MIB } from '../../../../math/src/constants.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../../../../sdk-core/src/physics/options.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
-import { Material } from '../../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import type { ToPhysics } from '../protocol.ts'
-import { fakeWorkers, loaded } from '../worker.fixture.ts'
+import { loaded } from '../worker.fixture.ts'
 import { createWorldPhysics } from '../worldPhysics.ts'
-import type { WorldPhysicsOptions } from '../worldPhysicsOptions.ts'
-
-/** A world's physics on fake workers, on: each message kept with the rank of the worker it went to,
- *  each worker's end counted; `open` waits for the session the last write asked and readies it. */
-async function liveOptions(options: WorldPhysicsOptions = {}) {
-  const sent: { to: number; message: ToPhysics }[] = []
-  const { workers, restore } = fakeWorkers((message) =>
-    sent.push({ to: workers.length - 1, message: message as ToPhysics }),
-  )
-  const ended: number[] = []
-  const scene = new Group()
-  const runtime = { invalidate() {}, explorer: null }
-  const physics = createWorldPhysics(runtime, scene, () => new Camera('perspective'), options)
-  const open = async () => {
-    await loaded()
-    const at = workers.length - 1
-    Object.assign(workers[at], { terminate: () => ended.push(at) })
-    workers[at].onmessage({ data: { type: 'ready' } })
-  }
-  await open()
-  /** The start message worker `to` was sent. */
-  const start = (to: number) =>
-    sent.find((one) => one.to === to && one.message.type === 'start')!.message as Extract<
-      ToPhysics,
-      { type: 'start' }
-    >
-  return { physics, scene, workers, sent, ended, open, start, restore }
-}
+import { liveOptions } from './liveOptions.fixture.ts'
 
 test('the restitution threshold written live reaches the running worker in order, no session opened again; a wrong one is refused, nothing sent', async () => {
   const world = await liveOptions({ restitutionThreshold: 4 })
@@ -57,92 +27,97 @@ test('the restitution threshold written live reaches the running worker in order
       assert.throws(() => (handle.restitutionThreshold = wrong), RangeError, `${wrong}`)
     assert.equal(world.sent.length, count, 'the same one, or a refused one, sends nothing')
     assert.equal(handle.restitutionThreshold, 0.5, 'a refused one leaves the last')
-    assert.deepEqual([world.workers.length, world.ended], [1, []], 'the session kept')
+    assert.deepEqual([world.workers.length, world.ended()], [1, []], 'the session kept')
     // Off, it waits for the next session, which starts with it.
     handle.enabled = false
     handle.restitutionThreshold = 2
     handle.enabled = true
-    await world.open()
+    await loaded()
+    world.ready()
     assert.equal(world.start(1).restitutionThreshold, 2)
   } finally {
     world.restore()
   }
 })
 
-test('the fixed step written live opens the session again on it: the worker ended, a new one started, every body made again moving as it moved', async () => {
+test('the fixed step written live reaches the running worker in order, the session kept: its clock owes the next steps in it, its water runs on unbroken', async () => {
   const world = await liveOptions()
   try {
-    const { physics, scene } = world
-    const crate = new Mesh(box(1, 1, 1), new Material('meshStandard'))
-    crate.physics = { type: 'dynamic', gravityScale: 0 }
-    crate.physics!.velocity.set(3, 0, 0)
-    scene.add(crate)
-    physics.frame()
-    assert.equal(world.start(0).step, 1 / 60)
+    const { physics } = world
+    physics.handle.water = { waves: [], level: 0 }
+    const session = physics.session()!
+    for (let n = 0; n < 3; n++) world.frame(1 / 60)
     physics.handle.fixedStep = 1 / 120
     assert.equal(physics.handle.fixedStep, 1 / 120)
-    assert.deepEqual(world.ended, [0], 'its worker ended at once')
-    assert.equal(physics.session(), null, 'no session until the next one starts')
-    await world.open()
-    assert.equal(world.start(1).step, 1 / 120)
-    // The new session's first frame makes the scene's bodies again, as it stands.
-    const made: string[] = []
-    const { writer } = physics.session()!
-    const [add, velocity] = [writer.add.bind(writer), writer.velocity.bind(writer)]
-    writer.add = (body) => (made.push('add'), add(body))
-    writer.velocity = (index, linear) => (
-      made.push(`velocity ${Array.from(linear)}`),
-      velocity(index, linear)
-    )
-    physics.frame()
-    assert.deepEqual(made, ['add', 'velocity 3,0,0'])
+    assert.deepEqual(world.sent.at(-1), {
+      to: 0,
+      message: { type: 'fixedStep', step: 1 / 120, at: 3 },
+    })
+    assert.equal(physics.session(), session, 'the same session')
+    assert.deepEqual([world.workers.length, world.ended()], [1, []], 'no worker ended or started')
+    // Each frame draws a step behind the clock (`drawn`): the waves' time, step after step.
+    const near = (seconds: number, what: string) => {
+      world.frame(1 / 120)
+      assert.ok(Math.abs(session.waterTime() - seconds) < 1e-12, `${what}: ${session.waterTime()}`)
+    }
+    near(2 / 60, 'the step before it came, in the step before')
+    near(3 / 60, 'the step it came at, as the waves ran to it')
+    near(3 / 60 + 1 / 120, 'one step of the new on')
+    near(3 / 60 + 2 / 120, 'two')
+    const count = world.sent.length
     physics.handle.fixedStep = 1 / 120
     for (const wrong of [0, -1 / 60, NaN, Infinity])
       assert.throws(() => (physics.handle.fixedStep = wrong), RangeError, `${wrong}`)
-    assert.deepEqual(world.ended, [0], 'the same step, or a refused one, opens nothing')
+    assert.equal(world.sent.length, count, 'the same step, or a refused one, sends nothing')
+    // Off, it waits for the next session, which starts with it.
+    physics.handle.enabled = false
+    physics.handle.fixedStep = 1 / 30
+    physics.handle.enabled = true
+    await loaded()
+    world.ready()
+    assert.equal(world.start(1).step, 1 / 30)
   } finally {
     world.restore()
   }
 })
 
-test('the envelopes written live open the session again once, sized by them, whatever the keys written in a row', async () => {
-  const world = await liveOptions({ budget: { bodies: 64 } })
+test('the envelopes written live open the session again at once, sized by them: each member write, a whole write once, over the current ones', async () => {
+  const world = await liveOptions({ budget: { bodies: 64, memoryBytes: 64 * MIB } })
   try {
     const { handle, budget } = world.physics
     assert.equal(handle.budget, budget, 'world.budget.physics, the same object')
     assert.equal(world.start(0).budget.bodies, 64)
     handle.budget.bodies = 64
-    assert.deepEqual(world.ended, [], 'the same value opens nothing')
+    assert.deepEqual(world.ended(), [], 'the same value opens nothing')
     handle.budget.bodies = 32
-    handle.budget.contactEvents = 512
-    assert.deepEqual(world.ended, [0])
-    await world.open()
-    assert.equal(world.workers.length, 2, 'one session for both writes')
-    assert.deepEqual(world.start(1).budget, {
-      ...DEFAULT_PHYSICS_BUDGET,
-      bodies: 32,
-      contactEvents: 512,
-    })
-    // Written whole: the given keys over the defaults, as createWorld takes them.
+    assert.deepEqual([world.ended(), world.workers.length], [[0], 2], 'opened again at once')
+    const kept = { ...DEFAULT_PHYSICS_BUDGET, bodies: 32, memoryBytes: 64 * MIB }
+    assert.deepEqual(world.start(1).budget, kept, 'createWorld’s memory kept')
+    // Written whole: the given keys over the current ones, one session for them all.
+    handle.budget = { contactEvents: 512, threads: 1 }
+    assert.deepEqual([world.ended(), world.workers.length], [[0, 1], 3])
+    assert.deepEqual(world.start(2).budget, { ...kept, contactEvents: 512, threads: 1 })
     handle.budget = { threads: 1 }
-    await world.open()
-    assert.deepEqual(world.start(2).budget, { ...DEFAULT_PHYSICS_BUDGET, threads: 1 })
-    assert.deepEqual({ ...budget }, { ...DEFAULT_PHYSICS_BUDGET, threads: 1 })
+    assert.equal(world.workers.length, 3, 'the same values open nothing')
+    world.ready()
     assert.throws(
       () => (handle.budget.bodies = '8' as unknown as number),
       /^TypeError: Physics budget "bodies" must be a number/,
     )
+    const unknown = /^TypeError: Physics budget "triangles" does not exist/
+    assert.throws(() => ((handle.budget as unknown as Record<string, number>).triangles = 8))
     assert.throws(
-      () => ((handle.budget as unknown as Record<string, number>).triangles = 8),
-      TypeError,
-      'sealed',
+      () => (handle.budget = { triangles: 8 } as never),
+      unknown,
+      'whole: the same kind',
     )
-    assert.throws(() => (handle.budget = { triangles: 8 } as never), /does not exist/)
+    assert.throws(() => (handle.budget = { bodies: 8, triangles: 8 } as never), unknown)
     assert.throws(
       () => (handle.budget = null as never),
       /^TypeError: physics\.budget must be an object/,
     )
-    assert.deepEqual(world.ended, [0, 1], 'a refused write opens nothing')
+    assert.deepEqual(world.ended(), [0, 1], 'a refused write opens nothing, writes nothing')
+    assert.equal(budget.bodies, 32)
     const camera = () => new Camera('perspective')
     const runtime = { invalidate() {}, explorer: null }
     const wrong = { bodies: '8' as unknown as number }

@@ -32,7 +32,9 @@ function sceneOf(softVertices: number, host = {} as PhysicsHost) {
     writer = new CommandWriter()
   const budget = { ...DEFAULT_PHYSICS_BUDGET, bodies: 4, softVertices }
   const state = createPhysicsPoses(4, scene).state
-  const bodies = createPhysicsBodies(writer, budget, host, scene, state, PHYSICS_STEP)
+  const bodies = createPhysicsBodies(writer, budget, host, scene, state, {
+    fixedStep: PHYSICS_STEP,
+  })
   const cloth = (segments: number, options: Partial<SoftBodyOptions> = {}) => {
     const mesh = new Mesh(plane(1, 1, segments, segments), new Material('meshStandard'))
     mesh.physics = { type: 'cloth', ...options } as SoftBodyOptions
