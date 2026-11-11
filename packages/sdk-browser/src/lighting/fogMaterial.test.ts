@@ -16,6 +16,7 @@ import { createGraphValues, voxelGraphSet } from './fog/voxelGraph.ts'
 import { createFogVolumeResources } from './fog/resources.ts'
 import { takeGraphRefusals } from '../materials/graph/kept.ts'
 import { graphSlotOf, writeGraphSlot, type GraphSlot } from './lightFunction/graphSlot.ts'
+import { WORLD_TIME } from '../materials/graph/clocks.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { FOG_VOXEL_FRAME, FOG_VOXEL_OBJECT, writeVoxelObjects } from './fog/voxelLayout.ts'
 import { createVoxelBuffers } from './fog/voxelGpu.ts'
@@ -193,7 +194,7 @@ test('a light function’s slot carries the image’s two clocks, the ones the o
   graph.output('emissive', graph.sine(graph.time(), 2))
   const lamp = material.lightFunction({ graph })
   const slot = graphSlotOf(lamp) as GraphSlot
-  assert.equal(slot.animated, true, 'it reads the time: its slot is drawn at each image')
+  assert.equal(slot.animated, WORLD_TIME, 'it reads the world’s time: its slot drawn as it moves')
   const out = new ArrayBuffer(slot.bytes)
   assert.equal(
     writeGraphSlot(slot, lamp, out, { time: 7.5, realTime: 19.25 }, () => 0),

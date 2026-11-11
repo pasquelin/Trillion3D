@@ -138,17 +138,19 @@ test('only the establishment’s final image is `noiseFinal`: an image drawn at 
 })
 
 test('the clouds a wind drifts record the term `clouds` on every image of a quiet view', () => {
+  // A world paused at 5 s: its view's images drawn at that time (`keptImage`), the clouds long
+  // since settled.
+  let now = 5
   const { rt, device, why } = establishedRt((rt) => {
     applySkyToRuntime(rt, word({ clouds: true }), SCENE)
     skyStateOf(rt)!.sky = skyAtQuality(word({ clouds: true }), DEFAULT_SKY_QUALITY)
-    // The last image drawn at the world's time 5, long since settled: the clouds have not moved.
-    Object.assign(rt.gpu, { clouds: { last: { drawn: true, images: 99, time: 5 } } })
-    Object.assign(rt.run, { graphClocks: { time: 5, realTime: 0 } })
+    Object.assign(rt.gpu, { clouds: { last: { drawn: true, images: 99 } } })
+    rt.context.worldClock = () => now
   })
   assert.equal(holdWebgpuFrame(rt, device), true, 'a paused world: held')
   const reader = openWhy(why)
-  ;(rt.run.graphClocks as { time: number }).time = 5.5
-  assert.equal(holdWebgpuFrame(rt, device), false, 'the clock moved: the wind drifts them')
+  now = 5.5
+  assert.equal(holdWebgpuFrame(rt, device), false, 'its time moved: the wind drifts them')
   const window = reader.read()!
   assert.deepEqual(
     window.images.map(({ verdict, term }) => [verdict, term]),
