@@ -24,7 +24,11 @@ import {
 import { benchPasses } from '../passes/benchPasses.ts'
 import {
   abPlayText,
+  fastestPasses,
   lapOrder,
+  lapSlowness,
+  steadyLaps,
+  UNSTEADY,
   verdictRows,
   type AbHeader,
   type Lap,
@@ -46,11 +50,7 @@ const SETTLED_IMAGES = 4
  *  as soon as it is settled. */
 const HOLD_IMAGES = 600
 
-/** A lap the calibration's copy, read at its start and its end, finds this much off the play's opening
- *  reads is played again: the GPU's state (its clock, another program on it), not the side, would
- *  weigh in it. */
-const STEADY = 0.1
-/** The tries a lap gets to run on a steady GPU; the last is kept, said unsteady. */
+/** The tries a lap gets to run on a steady GPU (`UNSTEADY`); the last is kept. */
 const LAP_TRIES = 3
 
 const EVERY_IMAGE: ReadonlySet<string | null | undefined> = new Set(EVERY_IMAGE_TERMS)
@@ -156,13 +156,6 @@ export async function abPlay(options: BenchOptions) {
   const plant = ask.name === PLANT_COST ? installCostPlant(gpu, calibration) : null
   const unit: number[] = []
   for (let i = 0; i < 10; i++) unit.push(await calibration.time())
-  const reference = spread(unit)!.median
-  /** The calibration's copy now, ms: the median of three reads. */
-  const unitNow = async () => {
-    const reads: number[] = []
-    for (let i = 0; i < 3; i++) reads.push(await calibration.time())
-    return spread(reads)!.median
-  }
   const moving = options.scenario.segments.filter(movesView)
   if (!moving.length)
     throw new Error(
@@ -182,12 +175,10 @@ export async function abPlay(options: BenchOptions) {
   const posedAt = (camera: Segment['camera']) => () => {
     if (camera) player.step({ name: 'pose', frames: 1, camera: { from: camera.from } }, 0)
   }
-  /** One lap of the moving segments on `side`, from the view settled at their start, the GPU's speed
-   *  read at both ends. */
+  /** One lap of the moving segments on `side`, from the view settled at their start. */
   const lapOnce = async (side: AbSide, tries = 1): Promise<Lap> => {
     apply(side)
     await settleView(rig, clock, timeoutMs, posedAt(moving[0].camera), false)
-    const unitStart = await unitNow()
     const start = loadavg()[0]
     const segments: LapSegment[] = []
     for (const segment of moving) {
@@ -197,19 +188,20 @@ export async function abPlay(options: BenchOptions) {
       player.end(segment)
       segments.push(lapSegment(segment.name, frames))
     }
-    const loads: [number, number] = [start, loadavg()[0]]
-    return { side: side.name, loads, units: [unitStart, await unitNow()], tries, segments }
+    return { side: side.name, loads: [start, loadavg()[0]], tries, segments }
   }
-  /** A timed lap on `side`: played again while the GPU's speed at either end is off its opening. */
+  /** Every lap played, the untimed ones too: the fastest each pass ran is read over them all. */
+  const tried: Lap[] = []
+  /** A timed lap on `side`: played again while the GPU ran it slower than its best (`lapSlowness`). */
   const lap = async (side: AbSide) => {
     for (let tries = 1; ; tries++) {
       const done = await lapOnce(side, tries)
-      const steady = done.units.every((ms) => Math.abs(ms / reference - 1) <= STEADY)
-      if (steady || tries >= LAP_TRIES) return done
+      tried.push(done)
+      if (lapSlowness(done, fastestPasses(tried)) <= UNSTEADY || tries >= LAP_TRIES) return done
     }
   }
   // One untimed lap a side: its programs compiled, its caches filled.
-  for (const side of sides) await lapOnce(side)
+  for (const side of sides) tried.push(await lapOnce(side))
   const laps: Lap[] = []
   for (const name of lapOrder(options.abRounds))
     laps.push(await lap(sides.find((side) => side.name === name)!))
@@ -242,7 +234,7 @@ export async function abPlay(options: BenchOptions) {
     values: [sides[0].value, sides[1].value],
     rounds: options.abRounds,
     readySeconds: opened.readySeconds,
-    calibrationMs: reference,
+    calibrationMs: spread(unit)!.median,
     seconds: (performance.now() - began) / 1000,
   }
   return { header, laps, images, errors: opened.errors }
@@ -266,7 +258,7 @@ export async function abSwitchRun(options: BenchOptions) {
   writeFileSync(`${stem}.md`, text)
   writeFileSync(
     `${stem}.json`,
-    JSON.stringify({ ...play, verdict: verdictRows(play.laps) }, null, 1),
+    JSON.stringify({ ...play, verdict: verdictRows(steadyLaps(play.laps)) }, null, 1),
   )
   return { stem, text, errors: play.errors }
 }
