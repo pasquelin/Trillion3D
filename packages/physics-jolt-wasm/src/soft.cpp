@@ -6,10 +6,11 @@
 // Its solver's input is bounded when it is made, so that no soft body can run away: no bend is
 // stiffer than the solver resolves (`floorBends`, `softSettings.h`: a bend corrects at most five
 // sixths of its error a substep, never overshooting), no vertex ends a step faster than its swing
-// or its fall (`hold`), and no gas pushes a vertex past that speed within a step (`heldPressure`):
-// Jolt holds the speed only once the step is over (`SoftBodyMotionProperties::UpdateSoftBodyState`),
-// never between its substeps, so a pressure its skin cannot hold would carry a vertex metres before
-// the bound applies. A vertex goes non-finite only on non-finite input (taken out,
+// or its fall (`hold`), and no gas pushes a vertex past that speed within a step, nor swells its
+// skin past a tenth of its rest volume at the fixed step it runs (`heldPressure`): Jolt holds the
+// speed only once the step is over (`SoftBodyMotionProperties::UpdateSoftBodyState`), never
+// between its substeps, so a pressure its skin cannot hold would carry a vertex metres before the
+// bound applies. A vertex goes non-finite only on non-finite input (taken out,
 // `World::diverged`). Carried further than `SOFT_TELEPORT`, it starts again in its rest shape.
 #include "binding.h"
 #include "blob.h"
@@ -65,10 +66,13 @@ struct Soft {
   /** The diagonal of its rest bounds in Jolt's frame of its vertices, m: its size, which its
    *  speed is held to (`SOFT_FALL`). */
   float rest = 0;
-  /** The gauge pressure its page gives its gas, Pa, the volume its faces enclose at rest, m³, and
+  /** The gauge pressure its page asks of its gas, Pa, the volume its faces enclose at rest, m³, and
    *  the largest inverse mass times a third of the area of the faces meeting at a vertex, at rest
-   *  (`pressurePush`): what its held pressure is reckoned from (`heldPressure`). */
+   *  (`pressurePush`); then its skin's mean vertex mass, kg, area, m², and stretch compliance, m/N,
+   *  as its command gave them (0 area: no hold, a cooked body's): what its held pressure is
+   *  reckoned from at any fixed step (`heldPressure`). */
   float pressure = 0, volume = 0, push = 0;
+  float vertexMass = 0, area = 0, stretch = 0;
   /** Counts its placements: a support judged at an older one is out of date. */
   uint32_t placed = 0;
   /** The static bodies its bounds met, and whether its pins hang inside each. */
@@ -132,15 +136,27 @@ float pressurePush(const SoftBodySharedSettings &shared) {
   return push;
 }
 
+/// The most gauge pressure, Pa, `soft`'s skin holds within `SOFT_MAX_SWELL` of its rest volume in
+/// fixed steps of `step` s: the page's `heldPressure` (soft.ts), reckoned here from what its
+/// command gave, so that a step written live reckons it again as a fresh make at that step would.
+/// Without an area (a cooked body), no hold: its pressure as given.
+float skinHolds(const Soft &soft, float step) {
+  if (soft.area <= 0 || soft.vertexMass <= 0) return soft.pressure;
+  const float dt = step / float(SOFT_SUBSTEPS), radius = std::sqrt(soft.area / (4 * JPH_PI));
+  const float give = (soft.stretch + dt * dt / soft.vertexMass) * radius / (2 * std::sqrt(3.0f));
+  return (std::cbrt(1 + SOFT_MAX_SWELL) - 1) / give;
+}
+
 /// The gauge pressure `soft`'s skin holds under the speed bound `fastest` (m/s) and the page's step
 /// `step` (s): Jolt bounds the speed only at the end of a step, and over its substeps, however many,
 /// its gas pushes a vertex at rest by `pressure · push · step` (`pressurePush`). The rule: that
 /// push never exceeds the bound, so a vertex blown from rest is no faster than the bound at the
 /// end of the step, the bound Jolt then holds it to. Squeezed below its rest volume a gas pushes
 /// harder, by the ratio of the volumes, which the skin's own constraints resist; blown out it
-/// pushes less. The page's pressure, under that.
+/// pushes less. The page's pressure, under that and under what its skin holds (`skinHolds`).
 float heldPressure(const Soft &soft, float fastest, float step) {
-  return soft.push > 0 ? std::min(soft.pressure, fastest / (soft.push * step)) : soft.pressure;
+  const float asked = std::min(soft.pressure, skinHolds(soft, step));
+  return soft.push > 0 ? std::min(asked, fastest / (soft.push * step)) : asked;
 }
 
 /// Holds `soft` to the pull it is under now: the speed Jolt holds each of its vertices under — the
@@ -277,6 +293,9 @@ bool addSoft(const uint32_t *w) {
   // Its size, pull and damping bound its speed, and its speed its gas (`hold`).
   soft.rest = rest;
   soft.pressure = f32(w + 18);
+  soft.vertexMass = f32(w + 24);
+  soft.area = f32(w + 25);
+  soft.stretch = f32(w + 16);
   soft.volume = volume;
   soft.push = soft.pressure > 0 && volume > 0 ? pressurePush(*shared) : 0;
   soft.shared = shared;

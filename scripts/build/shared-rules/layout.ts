@@ -19,6 +19,7 @@ import {
   WHEEL_WORDS,
 } from '../../../packages/sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import * as ragdoll from '../../../packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { SOFT_MAX_SWELL, SOFT_SUBSTEPS } from '../../../packages/sdk-core/src/physics/soft/soft.ts'
 import { PHYSICS_LAYOUT_DIGEST } from '../../../packages/sdk-core/src/physics/layoutDigest.ts'
 import { upper } from './printer.ts'
 import { float, header } from './statements.ts'
@@ -27,6 +28,7 @@ const SOURCES = [
   'packages/sdk-core/src/physics/layout.ts',
   'packages/sdk-core/src/physics/options.ts',
   'packages/sdk-core/src/physics/soft/softLayout.ts',
+  'packages/sdk-core/src/physics/soft/soft.ts',
   'packages/sdk-core/src/physics/vehicle/vehicleLayout.ts',
   'packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts',
   'packages/sdk-core/src/physics/layoutDigest.ts',
@@ -174,6 +176,12 @@ constexpr float SHAPE_DENSITY = ${float(SHAPE_DENSITY)}f;
 /// m/s² of Earth's pull, the least a soft body or a brake is held against (options.ts
 /// GRAVITY_PRESETS.earth).
 constexpr float STANDARD_GRAVITY = ${float(GRAVITY_PRESETS.earth)}f;
+
+/// The share of its rest volume a soft volume's skin keeps within at the pressure it holds, and
+/// the solver's substeps of a soft body per step: what that pressure is reckoned by at any fixed
+/// step (soft.ts SOFT_MAX_SWELL, SOFT_SUBSTEPS, \`heldPressure\`).
+constexpr float SOFT_MAX_SWELL = ${float(SOFT_MAX_SWELL)}f;
+constexpr uint32_t SOFT_SUBSTEPS = ${SOFT_SUBSTEPS};
 
 }  // namespace trillion
 `

@@ -30,7 +30,8 @@ function volumeOf(indices: ArrayLike<number>, v: Float32Array) {
 
 type Volume = Omit<Extract<SoftBodyOptions, { type: 'volume' }>, 'type'>
 /** A ball (0.5 m unless told) dropped on the floor, after 3 s in steps of `step`: its volume over
- *  its rest volume; `pressure` overrides the one its options give, `gravityScale` Earth's pull. */
+ *  its rest volume; `pressure` overrides the one its options give, past what its skin holds too
+ *  (no hold sent), `gravityScale` Earth's pull. */
 async function ball(
   options: Volume,
   shape: Geometry = sphere(0.5, 16, 12),
@@ -45,7 +46,7 @@ async function ball(
   const settings = softSettings({ type: 'volume', ...options })
   const made = softBodyOf(shape, { x: 1, y: 1, z: 1 }, settings, step)
   const record = addSoft(jolt, shape, { type: 'volume', ...options }, [0, 1, 0], {
-    ...{ gravityScale, record: { ...made, pressure: pressure ?? made.pressure } },
+    ...{ gravityScale, record: pressure === undefined ? made : { ...made, pressure, area: 0 } },
   })
   return volumeOf(shape.index!.array, settle(jolt, record, 3)) / rest
 }
@@ -106,7 +107,7 @@ test('a volume keeps within a tenth of its rest volume at the most pressure its 
   for (const step of [PHYSICS_STEP, PHYSICS_STEP / 2])
     for (const [shape, options] of cases) {
       const settings = softSettings({ type: 'volume', ...options })
-      const held = softBodyOf(shape(), { x: 1, y: 1, z: 1 }, settings, step).pressure
+      const { held } = softBodyOf(shape(), { x: 1, y: 1, z: 1 }, settings, step)
       const kept = await ball(options, shape(), { gravityScale: 0, step })
       assert.ok(Math.abs(kept - 1) < 0.1, `${step}: volume ${kept} at ${held} Pa`)
       const swollen = await ball(options, shape(), { pressure: 2 * held, gravityScale: 0, step })
