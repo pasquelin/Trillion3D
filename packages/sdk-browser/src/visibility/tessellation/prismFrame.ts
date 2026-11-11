@@ -61,15 +61,24 @@ export function displacedKeys(rt: WebgpuPagesRuntime): readonly number[] {
 }
 const NONE: readonly number[] = []
 
+/** The class set and the census revision each census last had its displaced pipelines started at
+ *  (`startDisplacedClasses`). */
+const displacedAt = new WeakMap<object, { classes: object; revision: number }>()
+
 /** By each frame entry, and by prepare once the programs the first image binds landed
  *  (`startProgramsAhead`): the displaced pipelines of every class a displaced surface of the scene
  *  draws under (`ShadeCensus.displaced`), started where the view tessellates, whichever rows are
  *  resident — the row a move streams in finds its own made, and its entry's ask
- *  (`askDisplacedClasses`) holds no frame. */
+ *  (`askDisplacedClasses`) holds no frame. Started once a revision of the census and a class set
+ *  (`displacedAt`): a start again of one started starts nothing, so an entry walks no class until
+ *  the census is taken again or the set replaced. */
 export function startDisplacedClasses(rt: WebgpuPagesRuntime) {
   const classes = rt.vis.shadeClasses,
     census = rt.vis.shadeCensus
   if (!classes || !census || !tessellationWanted(rt)) return
+  const at = displacedAt.get(census)
+  if (at?.classes === classes && at.revision === census.revision) return
+  displacedAt.set(census, { classes, revision: census.revision })
   for (const key of census.displaced) classes.displaced(key).start()
 }
 
