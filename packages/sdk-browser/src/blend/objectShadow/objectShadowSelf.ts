@@ -34,6 +34,7 @@ import {
   type DepthFoldState,
 } from './objectShadowDepthFold.ts'
 import { copyBufferToTableRows, packedTableSize, writeTableRows } from './objectShadowTable.ts'
+import { objectShadowCastersOf } from '../../lighting/shadows/perObject/objectShadowFeed.ts'
 
 /**
  * THE RESOURCES OF THE TRANSLUCENT SURFACES' OWN SHADOW (`objectShadowSelfWgsl.ts`), a view's: once the depth pass has drawn the subjects, each item whose object
@@ -277,7 +278,25 @@ export function objectShadowReadResources(
     publishProfiles(rt, device, own, read)
     if (own.frame === rt.run.frame && own.live) return own.live
   }
+  askFirstTable(rt, device, read)
   return standInResources(device, read)
+}
+
+/**
+ * The view's first table made ahead (#1576), once the scene holds a caster of the translucent surfaces' own shadow and the view holds no
+ * table nor asks one: the header, the item table of the image's items, the profiles' and the sorted depth's rows and a row of records,
+ * with room for a third more, so that the first image with records waits for nothing. What the depth pass alone knows — more records, the
+ * rectangles the packed read copies — grows it then, and only an image whose records it cannot hold waits.
+ */
+function askFirstTable(rt: WebgpuPagesRuntime, device: GPUDevice, read: ObjectShadowAtlasRead) {
+  const held = kits.get(viewKey(rt.gpu))
+  if (held?.packed || held?.pending || objectShadowCastersOf(rt).length === 0) return
+  const kit = kitOf(rt, device)
+  const { profileRows, depthRows } = shapeOf(rt, device, kit, read)
+  const head = foldsProfiles(read) ? OBJECT_SHADOW_HEADER_ROWS : 0
+  const itemRows = Math.max(1, ceilDiv(rt.blendState.blendGpu.length, ROW_WORDS))
+  const rows = head + itemRows + profileRows + depthRows + 1
+  askTable(rt, device, kit, rows, foldsDepth(read), 0, true)
 }
 
 /** What the depth pass knows of the items: the caster each item belongs to (its place in the feed's list plus one, 0 for none), the materials' rows and each item's material rank. */
@@ -552,7 +571,7 @@ function askTable(
     if (!ahead) refusals.add(device)
     rt.diag.engineDiagnostic(
       'gpu-out-of-memory',
-      `Translucent object shadows: ${why}, ${ahead ? 'the table in place serves on' : 'the surfaces take no shadow of their own'}`,
+      `Translucent object shadows: ${why}, ${ahead ? 'asked before the records need it, and asked again when they do' : 'the surfaces take no shadow of their own'}`,
       outOfMemoryContext('shadow', failed * ROW_BYTES),
     )
   }
