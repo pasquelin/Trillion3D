@@ -63,6 +63,7 @@ test('a world told a placement’s material was written seats it again, no mesh 
     lights: { boundsMoved: () => void told.push('bounds') } as never,
     schedule: () => void told.push('schedule'),
     ...{ invalidate() {}, relight() {}, repicture() {}, sky() {} },
+    notices: { say() {} },
   })
   link.content(model)
   assert.deepEqual(told, ['restyle', 'schedule'])

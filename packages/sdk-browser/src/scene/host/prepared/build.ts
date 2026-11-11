@@ -74,8 +74,9 @@ export async function buildPreparedScene(inputs: Inputs) {
   const binary = sceneBinary(inputs, bufferUrl, meter)
   const skipped = bakedImages(metadata, document.images.length)
   const images = preparedImages({ document, documentUrl, binary, skipped, signal, track, meter })
-  const ranks = new Map<Texture, number>()
-  const slot = preparedTextures(tables, document, images, ranks)
+  const ranks = new Map<Texture, number>(),
+    shown = new Map<Texture, number>()
+  const slot = preparedTextures(tables, document, images, ranks, shown)
   const materialOf = preparedMaterials(tables.materials, slot)
   const {
     scene,
@@ -101,6 +102,8 @@ export async function buildPreparedScene(inputs: Inputs) {
     source,
     associations,
     ranks,
+    /** The rank of the image each host texture shows (`preparedTextures`). */
+    shown,
     bakedImages: skipped.size,
     nodes,
     /** The host node of each source node the core keeps, by its source rank. */

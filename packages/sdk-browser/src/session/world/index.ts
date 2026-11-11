@@ -41,7 +41,7 @@ export type { TemporalAntialiasingOption } from '../../../../sdk-core/src/contra
 export { Scene } from './scene.ts'
 export { LoadedModel } from './models/loadedModel.ts'
 export { ModelInstances } from './models/modelInstances.ts'
-export type { ModelRecord, ModelScene } from './models/loadedModel.ts'
+export type { ModelImage, ModelRecord, ModelScene } from './models/loadedModel.ts'
 export type { ModelCell } from './models/modelCellRead.ts'
 export type { ModelBone, ModelSkeleton, ModelSkin } from './models/modelSkeleton.ts'
 export type { ModelMaterialSlot } from './models/modelMaterials.ts'

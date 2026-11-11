@@ -108,11 +108,35 @@ export let placedWorld: (model: LoadedModel) => Float64Array
 export let placedNodeOf: (model: LoadedModel, node: Object3D, source?: number) => Object3D
 /** What `model` wears in its slots (`setMaterial`): what its world draws it in. */
 export let placementMaterials: (model: LoadedModel) => PlacementMaterials
+/** How many models of `record` stand — made, not yet destroyed —: none, and its images are its
+ *  cooked chains (`setImage`). */
+export let modelsStanding: (record: ModelRecord) => number
 /** The scene node `model` built for each graph node a page, a clip or a body looked up, and for
  *  their ancestors, by graph node (`nodeOf`): the placement's own state of those nodes — their
  *  pose (`placementPose.ts`), visibility (`nodeRows.ts`), flags, switches and weights
  *  (`placedRows.ts`). Read only. */
 export let placedNodes: (model: LoadedModel) => ReadonlyMap<Object3D, Object3D>
+
+/** A picture a model's image shows live (`LoadedModel.setImage`): what a texture's picture takes. */
+export type ModelImage =
+  ImageBitmap | ImageData | HTMLCanvasElement | OffscreenCanvas | HTMLImageElement | VideoFrame
+
+/** How many models of each record stand (`modelsStanding`). */
+const standing = new WeakMap<ModelRecord, number>()
+
+/** `index`, an image of `record` — the `image` of an entry of its manifest's `texturePreviews` —,
+ *  refused by name (`UNKNOWN_IMAGE`) when it is none. */
+function knownImage(record: ModelRecord, index: number) {
+  if (!record.metadata.texturePreviews?.some(({ image }) => image === index))
+    throw new EngineError(
+      'UNKNOWN_IMAGE',
+      `the model ${record.manifestUrl} has no image ${index}`,
+      {
+        index,
+        manifestUrl: record.manifestUrl,
+      },
+    )
+}
 
 /**
  * A compiled model added to a scene like any other object: its pages stream by what the frame
@@ -190,6 +214,36 @@ export class LoadedModel extends Object3D {
     this.#dress.set(slotRank(this.record, slot), material)
     return this
   }
+  /**
+   * Its model's image `index` — the `image` of an entry of `metadata.texturePreviews` — shows
+   * `image` in every copy of the model in its world from the world's next frame: every placement,
+   * its instances, the meshes its cells place and those of a placement loaded later, in place of
+   * the cooked chain, as an Unreal texture asset updated in place reaches every material that
+   * samples it (`UTexture::UpdateResource`). The picture is live: given again — a canvas drawn on
+   * anew — it is copied in place, a new slot taken only when its size moved. It is borrowed, read
+   * as it is (no turn, no premultiplication: decode it with `premultiplyAlpha: 'none'` and
+   * `colorSpaceConversion: 'none'`): keep it until `resetImage`. The compile's far HLOD actors
+   * draw their own flattened images, said by name (`image-override-not-drawn`). Its code is
+   * fetched on the first call, a family of its own: hence the promise, settled once the picture is
+   * in place, and rejected by name for an index its model has not (`UNKNOWN_IMAGE`), the family
+   * not fetched for it, or a picture of no pixels (`INVALID_IMAGE`) — never a throw at the call.
+   * @example await model.setImage(0, canvas)
+   */
+  async setImage(index: number, image: ModelImage): Promise<void> {
+    knownImage(this.record, index)
+    const code = await families.modelImages.load()
+    code.setModelImage(this, index, image)
+  }
+  /** Its model's image `index` reads its cooked chain again in every copy (`setImage`), from the
+   *  world's next frame, and the live picture is let go — as it is when the last model of its
+   *  manifest standing in its world is destroyed, and its GPU texture when the world is disposed.
+   *  An index its model has not rejects the promise by name (`UNKNOWN_IMAGE`), as `setImage`'s;
+   *  one not replaced is left. */
+  async resetImage(index: number): Promise<void> {
+    knownImage(this.record, index)
+    const code = await families.modelImages.load()
+    code.resetModelImage(this, index)
+  }
   /** Everything the world keeps about this model: its addresses, manifest and graph. */
   readonly record: ModelRecord
   /** The nodes its source file carried, told apart from those a page placed under it. */
@@ -236,6 +290,7 @@ export class LoadedModel extends Object3D {
   #dress = new PlacementMaterials(() => this._link?.content(this))
   static {
     placementMaterials = (model) => model.#dress
+    modelsStanding = (record) => standing.get(record) ?? 0
     placedNodes = (model) => model.looked
     modelWorldRoots = (model) => model.#worldRoots
     keepWorldRoots = (model, roots) => {
@@ -374,10 +429,15 @@ export class LoadedModel extends Object3D {
     const flat = hostWorldBounds(record.scene.source, emptyWorldBox())
     this.bounds = boxFromFlat(new Box3(), flat)
     record.scene.banks?.clock.own(this)
+    standing.set(record, modelsStanding(record) + 1)
   }
   /** It, or a node above it, is destroyed: its cells stand hidden at the world it stood at, and
-   *  every world that draws it is told; none did, its rank is given back at once. */
+   *  every world that draws it is told; none did, its rank is given back at once. The last of its
+   *  record's models to stand gives its images back to their cooked chains (`resetImage`). */
   protected override _destroying() {
+    const left = modelsStanding(this.record) - 1
+    standing.set(this.record, left)
+    if (!left && families.modelImages.arrived) families.modelImages.get()!.releaseModelImages(this)
     this.#frozen = Float64Array.from(resolveCameraWorld(this).worldMatrix)
     for (const cells of modelPartitions(this)) cells.show(false)
     this.#owed = 0

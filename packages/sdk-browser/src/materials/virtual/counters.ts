@@ -13,6 +13,17 @@ export function createTileCounters() {
   return {
     uploadedBytes: 0,
     served: 0,
+    /** The places a model's image, live or given back, was copied into where they lie
+     *  (`../texture/liveImages.ts`, `writtenImages`): no tile served, but what the surface cache's
+     *  cards follow as they follow tiles landing (`landed`). */
+    refreshed: 0,
+    /** What the surface cache's cards follow of the pages, as it lands
+     *  (`../../../lighting/surfaceCache/landingFollow.ts`): the tiles served, and the places a
+     *  model's image was copied into (`refreshed`). A method, as `verifying`: an accessor would make
+     *  the counters, which a pass writes, a dictionary. */
+    landed() {
+      return this.served + this.refreshed
+    },
     /** The tiles the last pass left pending, waiting for their bytes or deferred to the next pass (`leave`). */
     pending: 0,
     /** Those of `pending` at the coarsest tile level of their texture: what the cache's cards read (`coarseMissing`), and what its light waits for. */

@@ -45,6 +45,21 @@ function createHolds() {
   return { identities, slots, hold }
 }
 
+/** Slot `slot`'s header written for `texture` under `filtering` (`setSampling`): `HEADERS_WRITTEN`
+ *  when a word moved, and `HEADERS_SWITCHED` when its filter rule switched on or off. */
+function writeHeader(
+  atlas: WebgpuTileAtlas,
+  slot: number,
+  texture: Texture,
+  filtering: () => StreamedFiltering,
+) {
+  const { pages } = atlas
+  const was = slotSampled(pages, slot)
+  const { ceiling, taps } = filtering()
+  if (!pages.setSampling(slot, texture, ceiling, taps)) return 0
+  return HEADERS_WRITTEN | (was === slotSampled(pages, slot) ? 0 : HEADERS_SWITCHED)
+}
+
 /** The headers of one atlas's textures: the visit of a slot, and the pass over the slots a force or
  *  the journal names. */
 function atlasHeaders(
@@ -56,12 +71,12 @@ function atlasHeaders(
   /** `sampling + placement` of each slot's record when its header was written: both monotonic;
    *  none yet for a slot appended after open. */
   const seen: number[] = []
-  /** The record's `version` each host-image slot's pool places were last written at: a slot
-   *  appended after open was pinned from the picture it has when first visited. */
+  /** The record's `version` each slot's places were last written at, or its source last weighed:
+   *  a slot appended after open was pinned from the picture it has when first visited. */
   const pictures: number[] = []
   const { identities, slots, hold } = createHolds()
   const visit = (slot: number, force: boolean, copies?: TileCopies) => {
-    const { texture, source } = textures[slot]
+    const { texture } = textures[slot]
     if (!texture) return 0
     let result = 0
     if (identities[slot] !== texture) {
@@ -69,18 +84,15 @@ function atlasHeaders(
       pictures[slot] = texture.version
       seen[slot] = -1
     }
-    if (source.kind === 'host' && pictures[slot] !== texture.version) {
+    // A picture moved: a host one copied again, a cooked chain's gone live given a new slot.
+    if (pictures[slot] !== texture.version) {
       pictures[slot] = texture.version
       if (copies?.refresh(atlas, slot)) result |= HEADERS_WRITTEN
     }
     const revision = texture.sampling + texture.placement
     if (!force && seen[slot] === revision) return result
     seen[slot] = revision
-    const { pages } = atlas
-    const was = slotSampled(pages, slot)
-    const { ceiling, taps } = filtering()
-    if (!pages.setSampling(slot, texture, ceiling, taps)) return result
-    return result | HEADERS_WRITTEN | (was === slotSampled(pages, slot) ? 0 : HEADERS_SWITCHED)
+    return result | writeHeader(atlas, slot, texture, filtering)
   }
   return (force: boolean, copies?: TileCopies, all = false) => {
     let result = 0
@@ -120,7 +132,8 @@ function atlasHeaders(
  * last written at. `force` visits every slot not seen yet: the first time, and each slot a growth
  * appended. The result is a mask of `HEADERS_WRITTEN` and `HEADERS_SWITCHED`. The same visit hands `copies` each host-image slot
  * whose picture moved since — a new version of its record —, for its places in the pool to be
- * copied again; one copied counts as a written header. `filtering` is what the headers are written
+ * copied again, and each cooked slot whose record's picture moved, which takes a new slot if that
+ * picture went live (`../live.ts`, `pictureFits`); one copied counts as a written header. `filtering` is what the headers are written
  * under, read each image: the anisotropy ceiling (`virtualTextureMaxAnisotropy`) and whether the
  * reads take taps (`virtualTextureAnisotropicFiltering`); when either moves, every header is written
  * again, once.

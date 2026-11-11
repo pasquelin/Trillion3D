@@ -215,7 +215,7 @@ function loadedScene(parts: {
 }) {
   const { built, source, banks, worldRoots, replicas, metadata, base, partitions, framingLot } =
     parts
-  const { associations, ranks } = built
+  const { associations, ranks, shown } = built
   return {
     /** The root of the scene's nodes, replicated as the options ask. */
     source,
@@ -223,9 +223,10 @@ function loadedScene(parts: {
     associations,
     /** What the scene draws, one source for each drawn node in the graph's order. */
     draws: graphDraws(source, associations),
-    /** The cache the scene's textures come from: the glTF rank of each, the manifest naming
-     *  their chains and the folder its levels are read against (`materials/texture/textureCaches.ts`). */
-    textureCaches: [{ ranks, metadata, base }],
+    /** The cache the scene's textures come from: the glTF rank of each, the image each shows, the
+     *  manifest naming their chains and the folder its levels are read against
+     *  (`materials/texture/textureCaches.ts`). */
+    textureCaches: [{ ranks, shown, metadata, base }],
     /** The lot the camera framing takes the scene's bounds in, `null` when no node is bounded;
      *  the caller returns it. */
     framingLot,
