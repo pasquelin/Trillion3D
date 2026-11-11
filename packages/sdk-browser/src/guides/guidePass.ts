@@ -93,9 +93,10 @@ function guidePipeline(
   })
 }
 
-/** The guide pass's group layout and its programs, each compiled off the frame once a guide asks
- *  for it, the frames waiting for it: the segments of the scene at once (`askGuidePass`), the
- *  others at their first guide. */
+/** The guide pass's group layout and its programs, each compiled off the frame: the segments of
+ *  the scene (`segments`) started at once, the world holding a guide, shown or not
+ *  (`askGuidePass`), no frame waiting for it, and asked, the frames held, once one is shown before
+ *  it landed: the last resort; the others asked at their first guide. */
 function createGuidePrograms(device: GPUDevice) {
   const module = device.createShaderModule({ label: GUIDE_PASS, code: GUIDE_WGSL })
   const layout = device.createBindGroupLayout({
@@ -113,8 +114,8 @@ function createGuidePrograms(device: GPUDevice) {
   /** The program of `way`, asked: none while it compiles. */
   const program = (faces: boolean, front: boolean, blend = false) =>
     made.of(WAYS[wayId({ faces, front, blend })]!).ask().get()
-  program(false, false)
-  return { layout, program }
+  const segments = made.of(WAYS[wayId({ faces: false, front: false, blend: false })]!).start()
+  return { layout, program, segments }
 }
 
 const guideTarget = { loadOp: 'load', storeOp: 'store' } as GPURenderPassColorAttachment
@@ -502,6 +503,8 @@ function createGuideLayers(device: GPUDevice, refused: (reason: string) => void)
     drawn: Programs = { segments: null, faces: null, blended: null }
   const reads: [GPUTextureView, ViewOf, Programs] = [undefined as never, viewOf(), drawn]
   return {
+    /** The program of the scene's segments (`createGuidePrograms`). */
+    segments: programs.segments,
     /** What the layers are drawn against: the scene `depth` and the view (`writeView`). */
     reads,
     /**
@@ -593,6 +596,9 @@ export function createWebgpuGuidePass(
       const sceneDrawn = layers.layer(encoder, guides, viewer, false)
       return layers.layer(encoder, guides, viewer, true) || sceneDrawn
     },
+    /** Asks the program of the scene's segments, started since the world held a guide, once one
+     *  is shown: the frames wait for it where it has not landed, never drawn without it. */
+    askShown: () => void layers.segments.ask(),
     releaseView: layers.releaseView,
     dispose: layers.dispose,
   }
