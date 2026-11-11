@@ -2,18 +2,24 @@
 import { grown, SAMPLES } from '../frame/scale/scaleControlAlloc.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { CookedBody } from '../../../sdk-core/src/physics/cooked.ts'
 import type { CommandWriter } from '../../../sdk-core/src/physics/commands.ts'
 import type { EngineError } from '../../../sdk-core/src/contracts/cache.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
-import { flagsOf, type createPhysicsBodies } from './bodies/bodies.ts'
-import { hasBody, type Bodied } from './bodies/bodied.ts'
+import type { createPhysicsBodies } from './bodies/bodies.ts'
+import { hasBody } from './bodies/bodied.ts'
 import { worldPoseOf } from './bodies/bodyFrame.ts'
-import { followBody, type Following } from './cooked/cookedMoved.ts'
-import { createNodeFollower } from './followNode.ts'
+import { followBody } from './cooked/cookedMoved.ts'
+import { createNodeFollower, pageFollowing } from './followNode.ts'
 import { createMoveFollower, createNestedNodes } from './nodePose.ts'
 import { moversOf } from './tiles/tilePlace.ts'
-import { compiledModel, cooked, landed, place, streamedModel, tile } from './tiles/tiles.fixture.ts'
+import {
+  compiledModel,
+  crate,
+  crateAndLift,
+  landed,
+  lift,
+  streamedModel,
+} from './tiles/tiles.fixture.ts'
 
 /** The former walk, the reference: its page and its visit made at each call, the moved nodes
  *  walked by their entries. */
@@ -25,29 +31,7 @@ function followNodeBefore(
   follow: (node: Object3D) => void,
   failed: (error: EngineError) => void,
 ) {
-  const page: Following<Bodied> = {
-    madeAt: (mesh) => {
-      const owner = bodies.slots.at(mesh.physics._index)
-      return owner && 'mesh' in owner ? owner.scale! : []
-    },
-    remake(mesh) {
-      try {
-        bodies.remake(mesh.physics._index)
-      } catch (error) {
-        failed(error as EngineError)
-      }
-      return null
-    },
-    place(mesh, { position, quaternion }) {
-      const { physics } = mesh
-      writer[physics.type === 'kinematic' ? 'moveKinematic' : 'teleport'](
-        physics._index,
-        position,
-        quaternion,
-      )
-      writer.flags(physics._index, flagsOf(mesh))
-    },
-  }
+  const page = pageFollowing(bodies, writer, failed)
   node.traverse((child) => {
     tiles.moved(child)
     if (!hasBody(child)) return
@@ -65,23 +49,9 @@ function followNodeBefore(
   follow(node)
 }
 
-/** Node 0's dynamic crate and node 1's kinematic lift, each placed by its own tile. */
-const crate = {
-  ...{ node: 0, motion: { mass: 5 }, shape: { type: 'box', box: { size: [1, 1, 1] } } },
-  ...{ position: [0, 2, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
-} as CookedBody
-const lift = {
-  ...crate,
-  node: 1,
-  motion: { isKinematic: true },
-  position: [10, 0, 0],
-} as CookedBody
-const collider = { tiles: [tile()], material: null }
-const file = { ...cooked([collider, collider], [place(0), place(1)]), bodies: [crate, lift] }
-
 test('a posed model sends what the former walk sent, through one walk made once, and makes nothing', async () => {
   const worlds = await Promise.all(
-    [0, 1].map(() => streamedModel(file, new Uint8Array(4), {}, 1, [crate, lift])),
+    [0, 1].map(() => streamedModel(crateAndLift, new Uint8Array(4), {}, 1, [crate, lift])),
   )
   for (const { tiles } of worlds) tiles.update([0, 0, 0], 1000)
   await landed()

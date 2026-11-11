@@ -24,7 +24,30 @@ export function createNodeFollower(
   follow: (node: Object3D) => void,
   failed: (error: EngineError) => void,
 ) {
-  const page: Following<Bodied> = {
+  const page = pageFollowing(bodies, writer, failed)
+  const visit = (child: Object3D) => {
+    tiles.moved(child)
+    if (!hasBody(child)) return
+    const owner = bodies.slots.at(child.physics._index)
+    if (owner && 'mesh' in owner && owner.mesh === child)
+      followBody(child, worldPoseOf(child), page)
+  }
+  const followMove = createMoveFollower(bodies.nested, writer, follow)
+  return (node: Object3D) => {
+    node.traverse(visit)
+    followMove(node)
+  }
+}
+
+/** What a page's body hands `followBody`: the scale it was made at, made again at a new one
+ *  (`bodies.remake`, a refusal handed to `failed`), placed — a kinematic one driven, any other
+ *  teleported — and its flags sent again (`flagsOf`). @internal exported for its tests. */
+export function pageFollowing(
+  bodies: Pick<ReturnType<typeof createPhysicsBodies>, 'slots' | 'remake'>,
+  writer: CommandWriter,
+  failed: (error: EngineError) => void,
+): Following<Bodied> {
+  return {
     madeAt: (mesh) => {
       const owner = bodies.slots.at(mesh.physics._index)
       return owner && 'mesh' in owner ? owner.scale! : []
@@ -46,17 +69,5 @@ export function createNodeFollower(
       )
       writer.flags(physics._index, flagsOf(mesh))
     },
-  }
-  const visit = (child: Object3D) => {
-    tiles.moved(child)
-    if (!hasBody(child)) return
-    const owner = bodies.slots.at(child.physics._index)
-    if (owner && 'mesh' in owner && owner.mesh === child)
-      followBody(child, worldPoseOf(child), page)
-  }
-  const followMove = createMoveFollower(bodies.nested, writer, follow)
-  return (node: Object3D) => {
-    node.traverse(visit)
-    followMove(node)
   }
 }
