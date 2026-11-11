@@ -15,9 +15,7 @@ import { createSoftVertices } from '../soft/softVertices.ts'
 import { createTileStreamer } from '../tiles/tiles.ts'
 import { createPhysicsView } from '../view.ts'
 import { createCharacterPort, createPhysicsCharacter } from '../character/physicsCharacter.ts'
-import { createArmProbe } from '../character/armSweep.ts'
-import { ignoredWord } from '../raycast.ts'
-import type { ArmProbe } from '../../../../sdk-core/src/collision/characterSettings.ts'
+import { createPawnProbes } from '../character/pawnProbes.ts'
 import { createStepClock } from '../step/stepClock.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
 
@@ -55,11 +53,7 @@ export function createPhysicsSession(
   const ready = createDeferred<void>()
   const touched: SessionParts['touched'] = { id: budget.bodies, eye: null }
   const parts: SessionParts = {
-    root,
-    budget,
-    invalidate,
-    failed,
-    wanted,
+    ...{ root, budget, invalidate, failed, wanted },
     ...{ s, link, writer, clock, stale, poses, bodies, joints, pushes },
     vehicles: createPhysicsVehicles(writer, bodies, invalidate),
     soft: createSoftVertices(bodies, budget.bodies),
@@ -84,26 +78,11 @@ export function createPhysicsSession(
   const controls = createSessionControls(parts)
   return {
     ...{ stats: parts.stats, writer },
-    ...pawnParts(parts, controls),
-    ...controls,
-    ...createSessionFrame(parts),
-  }
-}
-
-/** What `world.controls` takes of the session: the character's body in its worker, and the sweep
- *  of a possessed pawn's arm through a node's body, one per node (`world.controls.possess`). */
-function pawnParts(parts: SessionParts, controls: ReturnType<typeof createSessionControls>) {
-  const probes = new WeakMap<Object3D, ArmProbe>()
-  return {
     characterBody: createPhysicsCharacter.bind(null, parts.character),
-    armProbe(node: Object3D) {
-      let probe = probes.get(node)
-      if (!probe) {
-        probe = createArmProbe(controls.castTo, () => ignoredWord(controls, node))
-        probes.set(node, probe)
-      }
-      return probe
-    },
+    ...controls,
+    // The possessed pawns' sweeps; the tree's changes heard by them, then by the controls.
+    ...createPawnProbes(parts, controls),
+    ...createSessionFrame(parts),
   }
 }
 

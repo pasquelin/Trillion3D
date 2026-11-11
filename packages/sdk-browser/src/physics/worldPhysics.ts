@@ -131,7 +131,7 @@ function worldControls(s: PhysicsState) {
 function linkPhysics(s: PhysicsState) {
   const hear = (node: Object3D) => s.water && s.carry.heard(node)
   s.root._link = physicsLink(s.root._link, {
-    structure: (node) => (hear(node), s.session?.structure()),
+    structure: (node) => (hear(node), s.session?.structure(node)),
     entered: (node) => s.session?.entered(node),
     content: (node) => (hear(node), s.session?.content(node)),
     pose: (node) => (hear(node), s.session?.pose(node)),
@@ -235,6 +235,7 @@ export function createWorldPhysics(
 const characterSource = (s: PhysicsState) => ({
   body: () => s.session?.characterBody ?? null,
   probe: (node: Object3D) => s.session?.armProbe(node) ?? null,
+  unprobe: (node: Object3D) => s.session?.unprobe(node),
   watch(listener: () => void) {
     s.watcher = listener
   },
