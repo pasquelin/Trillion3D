@@ -14,7 +14,7 @@ import {
   WATER_PIECE_WORDS,
   POSE_WORDS,
 } from '../../../sdk-core/src/physics/layout.ts'
-import type { PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
+import { PHYSICS_MODULE_BYTES, type PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
 import { PHYSICS_LAYOUT_DIGEST, sameLayout } from '../../../sdk-core/src/physics/layoutDigest.ts'
 import { WAVE_DOUBLES, WAVE_FIELDS, type Waves } from '../../../sdk-core/src/fluids/waves.ts'
 import { joltImports, type SpawnJoltThread } from './joltThreads.ts'
@@ -76,8 +76,9 @@ interface JoltExports {
 /** Bytes of the physics module's per-step scratch allocator, taken from the memory budget. */
 const TEMP_BYTES = 16 * MIB
 const PAGE = 65536
-/** Pages the module declares as its initial memory (`-sINITIAL_MEMORY`, CMakeLists.txt). */
-const INITIAL_PAGES = 512
+/** Pages the module declares as its initial memory (`PHYSICS_MODULE_BYTES`): a budget under them
+ *  is refused at its write (`PHYSICS_BUDGET_RULES`), before any session opens on it. */
+const INITIAL_PAGES = PHYSICS_MODULE_BYTES / PAGE
 /** The budget each bit of `jolt_update_error` names (`EPhysicsUpdateError`: the manifold
  *  cache is sized from both). */
 const UPDATE_ERRORS = ['bodyPairs and contactConstraints', 'bodyPairs', 'contactConstraints']
@@ -88,9 +89,24 @@ const PHASE = WAVE_FIELDS.indexOf('phase')
 const NONE = Object.freeze([]) as never[]
 /** The words of a step that wrote no record of a kind: none, and no view made. */
 const NO_WORDS = new Uint32Array(0)
+/**
+ * `count` elements of `memory` at byte `at`, of `Kind`, valid until the next call into the module.
+ * The address is an argument, so the call that answers it — which may grow the memory — runs
+ * before the buffer is read: a buffer read first is detached by the growth, or, shared, too short
+ * for it. Every view of the module's memory is made here.
+ */
+const viewAt = <T>(
+  Kind: new (buffer: ArrayBufferLike, at: number, count: number) => T,
+  memory: WebAssembly.Memory,
+  at: number,
+  count: number,
+) => new Kind(memory.buffer, at, count)
+/** `count` words of `memory` at byte `at` (`viewAt`), valid until the next step. */
+const u32At = (memory: WebAssembly.Memory, at: number, count: number) =>
+  viewAt(Uint32Array, memory, at, count)
 /** `count` words of `memory` at byte `at`, valid until the next step; none makes no view. */
 const wordsAt = (memory: WebAssembly.Memory, at: number, count: number) =>
-  count ? new Uint32Array(memory.buffer, at, count) : NO_WORDS
+  count ? u32At(memory, at, count) : NO_WORDS
 /** The `count` numbers `at` gives, or `NONE`. */
 const listed = (count: number, at: (i: number) => number) =>
   count ? Array.from({ length: count }, (_, i) => at(i)) : NONE
@@ -159,7 +175,7 @@ const createIgnoreSets = (jolt: JoltExports, memory: WebAssembly.Memory) => ({
   ignoreSet(set: number, ids: Uint32Array) {
     const at = jolt.jolt_ignore_set(set, ids.length)
     if (!at && ids.length) throw outOfMemory()
-    new Uint32Array(memory.buffer, at, ids.length).set(ids)
+    u32At(memory, at, ids.length).set(ids)
   },
 })
 
@@ -170,23 +186,23 @@ function createJoltQueries(jolt: JoltExports, memory: WebAssembly.Memory) {
   let waved: Waves | null = null
   return {
     /** The vehicles' state after the last step (`vehicleLayout.ts`), valid until the next. */
-    vehicles: () => new Uint32Array(memory.buffer, jolt.jolt_vehicles(), jolt.jolt_vehicle_words()),
+    vehicles: () => u32At(memory, jolt.jolt_vehicles(), jolt.jolt_vehicle_words()),
     /** The soft bodies the last step moved (`softLayout.ts`), valid until the next. */
-    soft: () => new Uint32Array(memory.buffer, jolt.jolt_soft(), jolt.jolt_soft_words()),
+    soft: () => u32At(memory, jolt.jolt_soft(), jolt.jolt_soft_words()),
     /** The ragdolls the last step moved (`ragdollLayout.ts`), valid until the next. */
     ragdolls: () => wordsAt(memory, jolt.jolt_ragdolls(), jolt.jolt_ragdoll_words()),
     /** The pieces of the awake bodies reaching below `top`, cut past `sliceLength`
      *  (`WATER_PIECE_WORDS` each), valid until the next step. */
     water(top: number, sliceLength: number) {
       const count = jolt.jolt_water_query(top, sliceLength)
-      return new Float32Array(memory.buffer, jolt.jolt_water_pieces(), count * WATER_PIECE_WORDS)
+      return viewAt(Float32Array, memory, jolt.jolt_water_pieces(), count * WATER_PIECE_WORDS)
     },
     /** The planes (`PLANE_WORDS` each) of the `count` pieces at `from` (by default those
      *  `water` listed last), on `waves` at their time over water at `level`, each square at least
      *  `sample` wide (`waterPlanes.cpp`); valid until the next step. */
     planes(waves: Waves, level: number, sample: number, count: number, from?: number) {
       const at = jolt.jolt_wave_buffer(waves.count)
-      const out = new Float64Array(memory.buffer, at, waves.count * WAVE_DOUBLES)
+      const out = viewAt(Float64Array, memory, at, waves.count * WAVE_DOUBLES)
       // The waves the module's buffer already holds differ by their phases alone.
       if (waves === waved)
         for (let i = 0; i < waves.count; i++) out[i * WAVE_DOUBLES + PHASE] = waves.phase[i]
@@ -196,30 +212,26 @@ function createJoltQueries(jolt: JoltExports, memory: WebAssembly.Memory) {
         waved = waves
       }
       const planes = jolt.jolt_water_planes(from ?? jolt.jolt_water_pieces(), count, level, sample)
-      return new Uint32Array(memory.buffer, planes, count * PLANE_WORDS)
+      return u32At(memory, planes, count * PLANE_WORDS)
     },
     /** Answers scene queries (`CAST_WORDS` each) against the last step; a copy of their hits. */
     cast(queries: Uint32Array) {
       const count = queries.length / CAST_WORDS
       const at = jolt.jolt_cast_buffer(count)
       if (!at) throw outOfMemory()
-      new Uint32Array(memory.buffer, at, queries.length).set(queries)
-      return new Uint32Array(memory.buffer, jolt.jolt_cast(count), count * HIT_WORDS).slice()
+      u32At(memory, at, queries.length).set(queries)
+      return u32At(memory, jolt.jolt_cast(count), count * HIT_WORDS).slice()
     },
     /** Answers an overlap query (`OVERLAP_WORDS`) against the last step: a copy of the bodies it
      *  meets (`OVERLAP_HIT_WORDS` each). */
     overlap(query: Uint32Array) {
-      new Uint32Array(memory.buffer, jolt.jolt_overlap_buffer(), OVERLAP_WORDS).set(query)
+      u32At(memory, jolt.jolt_overlap_buffer(), OVERLAP_WORDS).set(query)
       const count = jolt.jolt_overlap()
       if (!count) return new Uint32Array(0)
-      return new Uint32Array(
-        memory.buffer,
-        jolt.jolt_overlap_hits(),
-        count * OVERLAP_HIT_WORDS,
-      ).slice()
+      return u32At(memory, jolt.jolt_overlap_hits(), count * OVERLAP_HIT_WORDS).slice()
     },
     /** The character's state after the last step (`CHARACTER_STATE_WORDS`). */
-    character: () => new Float32Array(memory.buffer, jolt.jolt_character(), CHARACTER_STATE_WORDS),
+    character: () => viewAt(Float32Array, memory, jolt.jolt_character(), CHARACTER_STATE_WORDS),
   }
 }
 
@@ -279,8 +291,11 @@ const liveSettings = (jolt: JoltExports) => ({
  *  words the page carries over unread. */
 function createCarry(jolt: JoltExports, memory: WebAssembly.Memory) {
   const list = (bodies: Uint32Array, vehicles: Uint32Array) => {
-    const at = jolt.jolt_carry_ids(bodies.length, vehicles.length)
-    const ids = new Uint32Array(memory.buffer, at, bodies.length + vehicles.length)
+    const ids = u32At(
+      memory,
+      jolt.jolt_carry_ids(bodies.length, vehicles.length),
+      bodies.length + vehicles.length,
+    )
     ids.set(bodies)
     ids.set(vehicles, bodies.length)
   }
@@ -290,7 +305,7 @@ function createCarry(jolt: JoltExports, memory: WebAssembly.Memory) {
     carryOut(bodies: Uint32Array, vehicles: Uint32Array) {
       list(bodies, vehicles)
       const count = jolt.jolt_carry_save()
-      return new Uint32Array(memory.buffer, jolt.jolt_carry_buffer(count), count).slice()
+      return u32At(memory, jolt.jolt_carry_buffer(count), count).slice()
     },
     /** `words` another module's `carryOut` wrote, read into the same things by their ids here,
      *  in its order (`0xFFFFFFFF`: not made here), after the next step's commands make them and
@@ -298,7 +313,7 @@ function createCarry(jolt: JoltExports, memory: WebAssembly.Memory) {
      *  as made. */
     carryIn(words: Uint32Array, bodies: Uint32Array, vehicles: Uint32Array) {
       list(bodies, vehicles)
-      new Uint32Array(memory.buffer, jolt.jolt_carry_buffer(words.length), words.length).set(words)
+      u32At(memory, jolt.jolt_carry_buffer(words.length), words.length).set(words)
       jolt.jolt_carry_load()
     },
   }
@@ -337,16 +352,16 @@ export function startJolt(
         if (!commands) throw outOfMemory()
         commandWords = count
       }
-      if (words) new Uint32Array(memory.buffer, commands, count).set(words.subarray(0, count))
+      if (words) u32At(memory, commands, count).set(words.subarray(0, count))
       // The module's `uint32_t` comes back as a signed 32-bit number: -1 is its failure.
       const posed = jolt.jolt_step(count, dt) >>> 0
       if (posed === 0xffffffff) throw commandFailure(jolt)
       return posed
     },
     /** The module's pose words, valid until the next step. */
-    poses: (count: number) => new Uint32Array(memory.buffer, poses, count * POSE_WORDS),
+    poses: (count: number) => u32At(memory, poses, count * POSE_WORDS),
     /** The module's event words for the last step. */
-    events: () => new Uint32Array(memory.buffer, events, jolt.jolt_event_count() * EVENT_WORDS),
+    events: () => u32At(memory, events, jolt.jolt_event_count() * EVENT_WORDS),
     /** Enters the last step dropped past `budget.contactEvents`. */
     dropped: () => jolt.jolt_dropped_events(),
     /** The budgets the last step's collision ran out of, named; empty when none. */
