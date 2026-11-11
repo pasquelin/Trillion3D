@@ -54,7 +54,9 @@ export interface SessionParts {
   objectOf: (id: number) => Object3D | null
   worker: ReturnType<typeof startPhysicsWorker>
   tiles: ReturnType<typeof createTileStreamer>
-  casts: Map<number, (hits: Uint32Array) => void>
+  /** The scene queries asked and not answered yet, by id: their answer, and their refusal, told
+   *  instead when the session ends first. */
+  casts: Map<number, { answer: (hits: Uint32Array) => void; refuse: (error: EngineError) => void }>
   character: ReturnType<typeof createCharacterPort>
   /** Its ragdolls, once the ragdoll family has loaded and the scene was reconciled since
    *  (`ragdollHook.ts`); `null` in a world that never asked for one. */
@@ -62,6 +64,8 @@ export interface SessionParts {
   /** A body leaves: its joints and vehicles with it; out for good, they break. */
   retire: (index: number, forGood?: boolean) => void
   onReady: () => void
-  /** The worker said it is ready. */
+  /** The worker said it is ready; refused when the session ended first (`onEnded`). */
   started: Promise<void>
+  /** The session ended before its worker said it is ready: `started` refused with `error`. */
+  onEnded: (error: EngineError) => void
 }

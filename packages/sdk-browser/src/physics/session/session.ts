@@ -51,6 +51,8 @@ export function createPhysicsSession(
   const worker = startPhysicsWorker(budget, timing)
   const link = createWorkerLink(s, worker, writer, clock, step)
   const ready = createDeferred<void>()
+  // Refused when the session ends first: each query waiting on it hears so on its own.
+  ready.promise.catch(() => {})
   const touched: SessionParts['touched'] = { id: budget.bodies, eye: null }
   const parts: SessionParts = {
     ...{ root, budget, invalidate, failed, wanted },
@@ -73,6 +75,7 @@ export function createPhysicsSession(
     retire,
     started: ready.promise,
     onReady: () => ready.resolve(),
+    onEnded: (error: EngineError) => ready.reject(error),
   }
   listenToWorker(parts)
   const controls = createSessionControls(parts)
