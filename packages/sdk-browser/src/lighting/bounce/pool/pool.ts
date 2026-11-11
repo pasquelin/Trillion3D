@@ -225,8 +225,9 @@ function createPoolBuffers(device: GPUDevice, slots: number, shape: PoolShape, a
   }
 }
 
-/** The finish pass's kernels (`compilePool`): its module, its layout and its pipelines by entry point. */
-async function compileFinish(device: GPUDevice) {
+/** The finish pass's kernels (`compilePool`): its module, its layout and its pipelines by entry
+ *  point — made once for a device, kept when the pool's own are refused. */
+const compileFinish = oncePerDevice(async (device: GPUDevice) => {
   const finishModule = await createCheckedShaderModule(
     device,
     POOL_FINISH_SHADER,
@@ -244,14 +245,11 @@ async function compileFinish(device: GPUDevice) {
     'finishQueue',
   ] as const)
   return { finishLayout, ...finish }
-}
+})
 
-/** The pool's kernels: its module compiled, its layout and its pipelines by entry point, and the finish pass's beside them
- *  (`compileFinish`), never one waiting for the other's answer — made once for a device, whatever the pool they run over. */
-const compilePool = oncePerDevice(async (device: GPUDevice) => {
-  const finishing = compileFinish(device)
-  // Settled by the `Promise.all` below; a failure of the pool's own module is not left unheard.
-  finishing.catch(() => undefined)
+/** The pool's own kernels (`compilePool`): its module, its layout and its pipelines by entry point —
+ *  made once for a device, kept when the finish pass's are refused. */
+const compileKernels = oncePerDevice(async (device: GPUDevice) => {
   const module = await createCheckedShaderModule(device, POOL_SHADER, 'BOUNCE_POOL')
   const layout = device.createBindGroupLayout({
     entries: [
@@ -267,7 +265,7 @@ const compilePool = oncePerDevice(async (device: GPUDevice) => {
       computeBufferEntry(B.misses, 'storage'),
     ],
   })
-  const building = buildComputeStages(device, [layout], module, [
+  const pipelines = await buildComputeStages(device, [layout], module, [
     'clearWork',
     'stampChange',
     'clearIndirection',
@@ -281,8 +279,15 @@ const compilePool = oncePerDevice(async (device: GPUDevice) => {
     'tallyProbes',
     'publishTable',
   ] as const)
-  const [pipelines, finish] = await Promise.all([building, finishing])
-  return { layout, pipelines, ...finish }
+  return { layout, pipelines }
+})
+
+/** The pool's kernels and the finish pass's, compiled side by side, never one waiting for the other's
+ *  answer: made once for a device, whatever the pool they run over; one refused is asked again by
+ *  the next pool, the other kept (`oncePerDevice`), never compiled twice. */
+const compilePool = oncePerDevice(async (device: GPUDevice) => {
+  const [kernels, finish] = await Promise.all([compileKernels(device), compileFinish(device)])
+  return { ...kernels, ...finish }
 })
 
 /** What one image asks of the pool's pass: the budget in probes, the probes its queue may hold (`queueProbes`, the block of the queue the radiance cache's
@@ -515,7 +520,8 @@ function dispatchPool(
 }
 
 /** The pool's buffers, kernels and marks, made: the kernels and the two mark passes compiled side by
- *  side, never one waiting for another's answer. */
+ *  side, never one waiting for another's answer. One refused, what the others made is let go — the
+ *  buffers and the probes' marks' uniform — and the refusal thrown. */
 async function createPoolKit(
   device: GPUDevice,
   cascades: BounceCascades,
@@ -523,11 +529,19 @@ async function createPoolKit(
 ): Promise<PoolKit> {
   const shape = poolShapeOf(cascades)
   const buffers = createPoolBuffers(device, cascades.probes, shape, parts.adaptive)
-  const [compiled, imageMarks, probeMarks] = await Promise.all([
+  const [made, image, probe] = await Promise.allSettled([
     compilePool(device),
     parts.surfaceMarks && createImageMarks(device, parts.grid, buffers.marks, buffers.params),
     parts.surfaceMarks && createProbeMarks(device, parts.grid, buffers.marks),
   ])
+  if (made.status === 'rejected' || image.status === 'rejected' || probe.status === 'rejected') {
+    if (probe.status === 'fulfilled' && probe.value) probe.value.destroy()
+    for (const buffer of Object.values(buffers)) buffer.destroy()
+    throw [made, image, probe].find((settled) => settled.status === 'rejected')!.reason
+  }
+  const compiled = made.value,
+    imageMarks = image.value,
+    probeMarks = probe.value
   const { stats, ring } = createPoolStats(device)
   return {
     grid: parts.grid,
