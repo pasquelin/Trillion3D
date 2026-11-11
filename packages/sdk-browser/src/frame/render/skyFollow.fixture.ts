@@ -48,7 +48,8 @@ export function readyLight() {
   Object.assign(rt, { views: { main, active: main }, capture: { capturing: false } })
   applySkyToRuntime(rt, word({ skyLight: true, clouds: false }), SCENE)
   followSkyModule(rt, {} as GPUDevice)
-  const ready = { cube: {}, harmonics: {}, mips: 3, layer: 0, blend: 0 }
+  // Its light read as it was drawn: what carries it to the backdrop's intensity of now is 1 (`readCaptured`'s `scale`).
+  const ready = { cube: {}, harmonics: {}, mips: 3, layer: 0, blend: 0, scale: 1 }
   const state = skyLightStateOf(rt)
   // A light that captures in real time, whatever the defaults, with a capture that reads a cube.
   const { part } = state.source!
