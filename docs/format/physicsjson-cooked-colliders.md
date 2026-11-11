@@ -12,6 +12,13 @@ instances.
   ([World partition](prepared-scene-tables.md#world-partition)), each cell node naming the source node
   it draws; the runtime finds a body's node by that source rank, and makes the body while a placed cell
   draws it.
+- Each tile names its `surface` (`rust/physics_cook/surface.rs`, cook stage 13): a SHA-addressed
+  object holding the triangles the tile's collider is cooked from — a mesh tile's collision cut, a
+  height field's grid as drawn —, each vertex once, in object space, which the page reads
+  synchronously (`model.surface()`, `world.raycastNow`). Little-endian: a 16-byte head (magic
+  `T3SF`, version 1, vertex count, triangle count, `u32` each), three `f32` a vertex, three `u32` a
+  triangle. A cook of an earlier stage names none: a page asking for the surface is told to
+  recompile the model.
 - No instance is placed by a node drawing its mesh through a skin, and a mesh only such nodes draw
   has no collider: a skinned model's collision is its ragdoll, in the scene tables
   (`rust/physics_cook/skinned.rs`).
