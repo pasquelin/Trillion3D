@@ -5,7 +5,7 @@ import { families } from '../../session/host/families.ts'
 import { askGuidePass } from './encodeGuides.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
-test("a WebGPU world that shows no guide never fetches the guides' code", async () => {
+test("a WebGPU world that holds no guide never fetches the guides' code", async () => {
   const guides = createGuideSet()
   const rt = {
     gpu: { displayView: {}, depthView: {} },
@@ -14,8 +14,8 @@ test("a WebGPU world that shows no guide never fetches the guides' code", async 
   } as unknown as WebgpuPagesRuntime
   const noGpu = {} as never
   askGuidePass(rt, noGpu)
-  guides.lines({ positions: [0, 0, 0, 1, 0, 0] }).setVisible(false)
+  guides.lines({ positions: [0, 0, 0, 1, 0, 0] }).remove()
   askGuidePass(rt, noGpu)
   await families.guides.settled()
-  assert.equal(families.guides.arrived, false, 'no guide shown: no import started')
+  assert.equal(families.guides.arrived, false, 'no guide held: no import started')
 })

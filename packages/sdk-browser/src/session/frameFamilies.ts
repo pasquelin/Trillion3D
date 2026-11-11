@@ -10,7 +10,8 @@ const used: FamilyName[] = []
 
 /**
  * The optional families (`host/families.ts`) the next frame of a session draws with: the
- * particles of its pools, the passes of its effect chain, its guides once one is shown, the
+ * particles of its pools, the passes of its effect chain, its guides once it holds one (shown or
+ * not, of any camera: the pass is compiled before one is drawn, `askGuidePass`), the
  * mixers' update of layers, masks, fades, listeners and root motion once a mixer asked it (with
  * the animation graph's family: its pose is never drawn without it), the controls of what the
  * player drives while the world's controls wait for them (the pawn family). Those the
@@ -21,7 +22,7 @@ export function frameFamilies(held: Held): readonly FamilyName[] {
   used.length = 0
   if (held.particles?.length) used.push('particles')
   if (held.effects?.size) used.push('effects')
-  if (held.guides?.visibleInstances()) used.push('guides')
+  if (held.guides?.vertexCount) used.push('guides')
   if (richUpdate.asked) used.push('animationGraph')
   if (held.pawns?.waiting) used.push('pawn')
   return used

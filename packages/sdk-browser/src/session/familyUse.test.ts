@@ -21,7 +21,12 @@ test('a plain frame draws with no family; pools, passes and guides name theirs',
   const line = guides.lines({ positions: [0, 0, 0, 1, 0, 0] })
   assert.deepEqual(frameFamilies(held), ['particles', 'effects', 'guides'])
   line.setVisible(false)
-  assert.ok(!frameFamilies(held).includes('guides'), 'a hidden guide draws nothing')
+  assert.ok(
+    frameFamilies(held).includes('guides'),
+    'a hidden guide is held: its code comes before it is shown',
+  )
+  line.remove()
+  assert.ok(!frameFamilies(held).includes('guides'), 'a world that holds none fetches none')
 })
 
 test('while a world’s controls wait for what the player drives, its frames wait for the pawn family, no other world’s', () => {
