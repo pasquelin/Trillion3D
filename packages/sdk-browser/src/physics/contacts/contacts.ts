@@ -5,16 +5,16 @@ import type { Bodied } from '../bodies/bodied.ts'
 
 /** The pairs each listening body touches, by the engine id of the other side: those its handlers
  *  heard `enter` of and no `leave` yet, each told `leave` when its session ends (`leaveAll`). A
- *  body none listens to is never listed. */
+ *  body none listens to is never listed; one that touched, until then, with none open. */
 export type Touching = Map<Bodied, Set<number>>
 
-/** Lists `self`'s pair with `other` as `name` opens or closes it. */
+/** Lists `self`'s pair with `other` as `name` opens or closes it: a body's set kept, empty, until
+ *  its session ends (`leaveAll`), so one that touches and leaves again makes none anew. */
 function track(touching: Touching, self: Bodied, other: number, name: ContactEventName) {
   const pairs = touching.get(self)
-  if (name === 'enter') {
-    if (pairs) pairs.add(other)
-    else touching.set(self, new Set([other]))
-  } else if (pairs?.delete(other) && !pairs.size) touching.delete(self)
+  if (name !== 'enter') pairs?.delete(other)
+  else if (pairs) pairs.add(other)
+  else touching.set(self, new Set([other]))
 }
 
 /** Hands the event to `self`'s handlers, built only when it has one: the other side named by

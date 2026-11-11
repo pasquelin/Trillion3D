@@ -15,6 +15,12 @@ import { waveHeight } from '../../../../sdk-core/src/fluids/surface.ts'
 import { WATER_PIECE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import type { JoltModule } from '../joltModule.ts'
 
+/** The page's step the waves start at once the fixed step changes from `was` to `now` seconds at
+ *  the page's step `index`, from `from`: moved so that the time they ran there stands, and runs on
+ *  at the new step. The page's and the worker's reckoning alike (`setStep`, `restep`). */
+export const wavesFrom = (index: number, from: number, was: number, now: number) =>
+  index - ((index - from) * was) / now
+
 /** The worker's water: none until `set`. Its waves are clocked by the page's steps: a step taken
  *  from the page's step `index` sees them at `(index − at) · dt` seconds, `at` the step the water
  *  was set at, so the time a world at rest let pass without a step ran them on all the same, and
@@ -35,10 +41,9 @@ export function createWaterStep() {
       from = at
     },
     /** The fixed step changed from `was` to `now` seconds at the page's step `index`: the waves'
-     *  start moved so that the time they ran there stands, and runs on at the new step — the
-     *  page's reckoning of the same (`setStep`). */
+     *  start moved so that the time they ran there stands (`wavesFrom`). */
     restep(index: number, was: number, now: number) {
-      from = index - ((index - from) * was) / now
+      from = wavesFrom(index, from, was, now)
     },
     /** One step of `jolt` by `dt` seconds from the page's step `index`, `queued` being the page's
      *  commands: the pose count. */

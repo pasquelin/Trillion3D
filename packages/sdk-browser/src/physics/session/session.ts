@@ -75,7 +75,7 @@ export function createPhysicsSession(
       (query, answer) => controls.castTo(query, answer),
       budget.bodies,
     ),
-    ...{ retire, carried, kept: null },
+    ...{ retire, carried, kept: null, next: null },
     ...readiness(),
   }
   listenToWorker(parts)

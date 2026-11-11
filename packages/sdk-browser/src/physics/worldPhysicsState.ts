@@ -40,13 +40,12 @@ export type PhysicsState = {
   /** The envelopes, live (`world.budget.physics`): a value written that differs opens the
    *  session again (`liveBudget`). */
   budget: PhysicsBudget
+  /** Writes the envelopes whole (`liveBudget`): one session opened for them all. */
+  writeBudget: (budget: Partial<PhysicsBudget>) => void
   /** Bodies taken out — asleep decorative or refused ones —, their mesh left where it came to
    *  rest until their `physics` is set again: kept by every session, the one a reopen starts
    *  too (`createPhysicsBodies`). */
   retired: WeakSet<ObjectPhysics>
-  /** The envelopes are being written whole (`setBudget`): their writes open no session, the one
-   *  reopen follows them all. */
-  writing: boolean
   gravity: Vector3
   carry: ReturnType<typeof createWaterCarry>
   joints: ReturnType<typeof createJointList>
@@ -80,11 +79,11 @@ export function physicsState(
   settings: WorldPhysicsOptions,
   starts = true,
 ) {
+  const budget = liveBudget(() => reopen(state), physicsBudgetOf(settings.budget))
   const state: PhysicsState = {
     root,
     invalidate,
-    budget: liveBudget(() => state.writing || reopen(state), physicsBudgetOf(settings.budget)),
-    writing: false,
+    ...{ budget: budget.live, writeBudget: budget.write },
     retired: new WeakSet(),
     gravity: new Vector3(),
     carry: createWaterCarry(root),
@@ -172,6 +171,8 @@ function open(
     clock(s)
     s.watcher?.()
   } catch (cause) {
+    // No session takes the carry in: the ended worker is let go.
+    carried?.release()
     const error =
       cause instanceof EngineError ? cause : new EngineError('PHYSICS_FAILED', String(cause))
     failed(s, error, true)
@@ -186,10 +187,13 @@ const start = (s: PhysicsState) =>
     (cause: EngineError) => failed(s, cause, true),
   )
 
-/** The running session ended, if any: told to who watches it (the character). */
-function end(s: PhysicsState) {
-  s.session?.dispose()
+/** The running session ended, if any — gone from the state first, so a handler its end tells (a
+ *  pair left) that writes the envelopes opens none twice —, its queries handed to `next` when one
+ *  opens in its place: told to who watches it (the character). */
+function end(s: PhysicsState, next?: () => PhysicsSession | null) {
+  const session = s.session
   s.session = null
+  session?.dispose(next)
   s.watcher?.()
 }
 
@@ -217,7 +221,7 @@ function reopen(s: PhysicsState) {
   s.stepping += session.asked()
   const waterTime = session.waterRun()
   const carried = session.carry()
-  end(s)
+  end(s, () => s.session)
   open(s, families.physics.get()!, waterTime, carried)
   s.invalidate()
 }
@@ -243,45 +247,39 @@ export function setRestitutionThreshold(s: PhysicsState, acceleration: number) {
   s.session?.setRestitutionThreshold(threshold)
 }
 
-/** `values` as the world's live envelopes (`world.budget.physics`): each key an accessor whose
- *  write is checked as `createWorld`'s (`physicsBudgetValue`: `TypeError`, `RangeError`) before
- *  anything reads it and, differing, tells `changed` — a session sizes its module and its arrays
- *  once, by them —; sealed, so a key that is no budget is refused (`TypeError`). */
-function liveBudget(changed: () => unknown, values: PhysicsBudget): PhysicsBudget {
+/** `values` as the world's live envelopes (`world.budget.physics`), and their one write (`write`):
+ *  the given keys over the current ones, every one checked as `createWorld`'s before any is written
+ *  — a key that is no budget refused (`TypeError`), a value by its rule (`physicsBudgetValue`:
+ *  `TypeError`, `RangeError`) —, `changed` told once if any differs, whatever their count — a
+ *  session sizes its module and its arrays once, by them. Each key an accessor writing itself so;
+ *  sealed, so a key that is no budget is refused there too (`TypeError`). */
+function liveBudget(changed: () => unknown, values: PhysicsBudget) {
+  const write = (budget: Partial<PhysicsBudget>) => {
+    const checked = Object.entries(budget).map(([name, value]) => {
+      const key = name as keyof PhysicsBudget
+      if (!(key in values))
+        throw new TypeError(`Physics budget "${key}" does not exist (world.budget.physics.${key}).`)
+      return [key, physicsBudgetValue(key, value)] as const
+    })
+    let differs = false
+    for (const [key, value] of checked)
+      if (values[key] !== value) [values[key], differs] = [value, true]
+    if (differs) changed()
+  }
   const live = {} as PhysicsBudget
   for (const key of Object.keys(DEFAULT_PHYSICS_BUDGET) as (keyof PhysicsBudget)[])
     Object.defineProperty(live, key, {
       enumerable: true,
       get: () => values[key],
-      set(value: number) {
-        if (physicsBudgetValue(key, value) === values[key]) return
-        values[key] = value
-        changed()
-      },
+      set: (value: number) => write({ [key]: value }),
     })
-  return Object.seal(live)
+  return { live: Object.seal(live), write }
 }
 
 /** The envelopes written whole (`world.physics.budget`): the given keys over the current ones,
- *  every key checked before any is written — one that is no budget refused as a member write is
- *  (`TypeError`), a value as its member refuses it —, the session opened again once if any
- *  differs, whatever their count. */
+ *  checked and written at once (`liveBudget`), the session opened again once if any differs. */
 export function setBudget(s: PhysicsState, budget: Partial<PhysicsBudget>) {
   if (typeof budget !== 'object' || budget === null || Array.isArray(budget))
     throw new TypeError(`physics.budget must be an object of budgets, not ${String(budget)}.`)
-  const next = { ...s.budget }
-  for (const [key, value] of Object.entries(budget)) {
-    if (!(key in next))
-      throw new TypeError(`Physics budget "${key}" does not exist (world.budget.physics.${key}).`)
-    next[key as keyof PhysicsBudget] = physicsBudgetValue(key as keyof PhysicsBudget, value)
-  }
-  s.writing = true // the writes below open nothing: one reopen follows them all
-  let differs = false
-  try {
-    for (const key of Object.keys(next) as (keyof PhysicsBudget)[])
-      if (next[key] !== s.budget[key]) [s.budget[key], differs] = [next[key], true]
-  } finally {
-    s.writing = false
-  }
-  if (differs) reopen(s)
+  s.writeBudget(budget)
 }

@@ -113,15 +113,17 @@ const sessionOptions = (s: PhysicsState) => ({
     setRestitutionThreshold(s, acceleration)
   },
   /** The fixed envelopes, live (`world.budget.physics`, the same object), each bounded
-   *  (`PHYSICS_BUDGET_RULES`, a `RangeError` past them): a key written that differs opens the
-   *  session again at once, sized by them, the world carried over — every body made again where
-   *  its last step left it, moving as it moved; the soft bodies' vertices and their velocities,
-   *  the ragdolls' parts, the vehicles' engines, gears, clutches and wheels and the character's
-   *  drive taken on as the old simulation left them, before the new one's first step; every
-   *  contact pair left first and found again, the steps asked and the water's time handed on. Not
-   *  carried: the contacts' and joints' last impulses, a ragdoll's reflexes and balance, a body
-   *  not made yet. Written whole, the given keys over the current ones, one session opened for
-   *  them all.
+   *  (`PHYSICS_BUDGET_RULES`, a `RangeError` past them — `memoryBytes` from the module's own 32
+   *  MiB): a key written that differs opens the session again at once, sized by them, the world
+   *  carried over from one step of the old simulation — every dynamic body's place, turn,
+   *  velocities and sleep, the soft bodies' vertices and their velocities, the ragdolls' parts,
+   *  the vehicles' engines, gears, clutches and wheels and the character's drive, taken on before
+   *  the new one's first step; every contact pair left first and found again, the steps asked and
+   *  the water's time handed on, a scene query asked meanwhile answered. Written again before the
+   *  new one stepped, the same world goes on. Not carried: the contacts' and joints' last
+   *  impulses, a ragdoll's reflexes and balance, a body frozen beyond the simulation range, a soft
+   *  body made at another scale since, a body not made yet. Written whole, the given keys over the
+   *  current ones, one session opened for them all.
    *  @defaultValue {"bodies": 16384, "decorative": 1024, "ragdolls": 8, "memoryBytes": 134217728,
    *  "bodyPairs": 65536, "contactConstraints": 32768, "contactEvents": 4096, "threads": 8,
    *  "softVertices": 16384} */
