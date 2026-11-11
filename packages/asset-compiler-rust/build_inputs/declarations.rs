@@ -1,5 +1,6 @@
 //! What a Rust source names, read past its comments and its strings: the modules it declares
-//! (`mod name;`) and the files it embeds (`include!`, `include_str!`, `include_bytes!`).
+//! (`mod name;`) and the files it embeds (`include!`, `include_str!`, `include_bytes!`, and any
+//! `include_…!` of another crate, which wraps them: `wgpu::include_wgsl!`).
 
 use super::cfg::{gate, Cfg};
 use super::code::{blanked, word};
@@ -205,13 +206,15 @@ pub fn declarations(file: &Path, text: &str) -> Vec<Declaration> {
                 item = at;
                 continue;
             }
-            // A word, read whole: an `include…!` embeds a file from this file's folder.
+            // A word, read whole: an `include…!` embeds a file from this file's folder, and so does
+            // another crate's `include_…!`, which hands its literal to `include_str!`
+            // (`wgpu::include_wgsl!`).
             'i' if !(at > 0 && word(code[at - 1])) => {
                 let end = (at..code.len())
                     .find(|&i| !word(code[i]))
                     .unwrap_or(code.len());
                 let name: String = code[at..end].iter().collect();
-                let embedded = matches!(name.as_str(), "include" | "include_str" | "include_bytes")
+                let embedded = (name == "include" || name.starts_with("include_"))
                     .then(|| embed(&code, end, &strings))
                     .flatten();
                 if let Some(path) = embedded {
