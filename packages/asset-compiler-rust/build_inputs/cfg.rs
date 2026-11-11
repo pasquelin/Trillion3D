@@ -1,4 +1,5 @@
-//! A `#[cfg]` gate read as the compiler's builds read it: whether any of them compiles what it gates.
+//! A `#[cfg]` gate read as the compiler's builds read it: whether any of them compiles what it
+//! gates.
 
 use super::code::word;
 use std::ops::Range;

@@ -1,4 +1,4 @@
-use super::declarations::{declarations, Declaration};
+use super::declarations::{declarations, Kind};
 use super::manifest::dependency_paths;
 use super::{path_dependencies, production_sources, rust_files};
 use std::path::{Path, PathBuf};
@@ -60,16 +60,12 @@ path = "../tested-table"
     );
 }
 
+/// The modules `text` declares: each one's path, whether `#[path]` names it, whether it is unbuilt.
 fn read(file: &str, text: &str) -> Vec<(PathBuf, bool, bool)> {
     declarations(Path::new(file), text)
         .into_iter()
-        .map(
-            |Declaration {
-                 module,
-                 exact,
-                 unbuilt,
-             }| (module, exact, unbuilt),
-        )
+        .filter(|named| named.kind == Kind::Module)
+        .map(|named| (named.module, named.exact, named.unbuilt))
         .collect()
 }
 
