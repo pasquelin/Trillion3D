@@ -4,7 +4,6 @@ import { sessionOf } from '../../../packages/sdk-browser/src/session/world/sessi
 import { fromUnorm8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
 import { DEG2RAD } from '../../../packages/math/src/constants.ts'
 import { maxOf } from '../../../packages/math/src/sequence/lists.ts'
-import { SPARE_TAKES } from '../../../packages/sdk-browser/src/gpu/core/readbackRing.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
 import { apart, box, H, image, largest, luma, meanApart, shown, W } from './referenceReads.ts'
 import { exposure, mirror } from './referenceLight.ts'
@@ -189,23 +188,21 @@ const off = (open: typeof openWorld) =>
       // A new image, then its capture, which reads it back: the engine's own, or the reference.
       made.world.invalidate()
       made.held = (await held(made.world)) && made.held
-      // Every world draws the frames a reference of two samples a side draws: the frame the capture
-      // asks, the hold's, then four, the last read back.
+      // Every world draws the frames a reference of two samples a side draws — the frame the capture
+      // asks, the hold's, then four, the last read back —, each with its reads landed: a capture's
+      // samples, drawn back to back, grow the readback rings, which its release takes back to what
+      // they held when it was taken (`watchRingGrowth`).
+      const { engine } = sessionOf(made.world)
       if (asked) await image(made)
       else
         for (let frame = 0; frame < 6; frame++) {
           made.world.invalidate()
           made.world.render()
-          if (frame === 5) await sessionOf(made.world).engine.capture()
+          await engine.flush({ image: false })
+          if (frame === 5) await engine.capture()
         }
-      // Past the takes a readback ring leaves a free staging buffer before destroying it
-      // (`SPARE_TAKES`): each world draws as many images more, their reads landed, so a burst's
-      // buffers are gone and the rings are their pace's.
-      for (let frame = 0; frame <= SPARE_TAKES; frame++) {
-        made.world.invalidate()
-        made.world.render()
-        await sessionOf(made.world).engine.flush({ image: false })
-      }
+      // The reads still in flight landed: a buffer the capture made is let go as its read comes home.
+      await engine.flush({ image: false })
       // Past the idle hold of the device's capture ring, which any capture's read takes and keeps a
       // second after its last (`heldReadback.ts`): what is left then is the capture's own.
       await new Promise((done) => setTimeout(done, RING_IDLE_MS))
@@ -219,13 +216,13 @@ const off = (open: typeof openWorld) =>
       // a fixed render scale it samples only while the frame pace wants GPU costs
       // (`frame/prepare/timing.ts` `controllerEvery`, `framePace.ts` `wantsCosts`), which the wall
       // clock decides — one world's slow frame makes them, another's none.
-      const engine = Object.entries(allocated ?? {}).filter(
+      const owned = Object.entries(allocated ?? {}).filter(
         ([label]) =>
           label !== 'bench canvas' &&
           !label.startsWith('Trillion3D empty ') &&
           !label.startsWith('Trillion3D timestamp '),
       )
-      out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(engine) }
+      out[name] = { held: made.held, ...counts, allocated: Object.fromEntries(owned) }
     }
     return out
   })()
