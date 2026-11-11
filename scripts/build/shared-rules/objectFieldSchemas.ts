@@ -1,9 +1,9 @@
 // The schema of each field a form draws of the engine's objects (`OBJECT_DEFAULTS_SCHEMA.fields`,
 // `objectDefaults.ts`), as Unreal's reflection describes a property: its kind read from its
 // declaration (`../../sdkApi/object-fields.ts`) — a colour three linear channels, a switch, a number,
-// a word and the names it takes, a fixed list of numbers —, whether the object may leave it unset, whether it is only read,
-// its meaning, and the bounds of the rule the object's own code holds it to where it has one
-// (`Maker.ranges`).
+// a word and the names it takes, a fixed list of numbers, a set of named switches —, whether the
+// object may leave it unset, whether it is only read, its meaning, and the bounds of the rule the
+// object's own code holds it to where it has one (`Maker.ranges`): a number's, or each of a list's.
 import type { SettingRule } from '../../../packages/sdk-core/src/contracts/settingRules.ts'
 import { num, numberTuple, ruleBounds } from '../../../packages/sdk-core/src/llm/schemaParts.ts'
 import type {
@@ -16,6 +16,30 @@ import type { DrawnField } from '../../sdkApi/object-fields.ts'
 const CHANNEL = num('A linear channel.', 0)
 /** One number of a fixed list of them. */
 const ITEM = num('One of its numbers.')
+/** The switches of `field`, a set of them, each its meaning and the default its declaration
+ *  writes (`@defaultValue`), as a form draws each box. */
+function switchesOf(field: DrawnField): Record<string, JsonSchemaProperty> {
+  const defaults: Record<string, unknown> = JSON.parse(field.defaultText || '{}')
+  return Object.fromEntries(
+    field.switches!.map(({ name, description }) => {
+      const value = defaults[name]
+      return [
+        name,
+        { type: 'boolean', ...(typeof value === 'boolean' && { default: value }), description },
+      ]
+    }),
+  )
+}
+
+/** One number of a list whose rule is `rule`: bounded as each of its numbers is, where the rule
+ *  bounds them (`vectorSetting` of a `range`). */
+const itemOf = (rule: SettingRule | undefined): JsonSchemaProperty =>
+  rule?.kind === 'vector' && rule.range
+    ? {
+        ...ITEM,
+        ...ruleBounds({ kind: 'float', field: rule.field, default: 0, range: rule.range }),
+      }
+    : ITEM
 
 /** The bounds `rule` holds a number to (`ruleBounds`), an integer's type with them; none for a rule
  *  of no number. */
@@ -37,10 +61,18 @@ export function fieldSchema(
     field.kind === 'color'
       ? { ...numberTuple(3, CHANNEL, description), format }
       : field.kind === 'numbers'
-        ? numberTuple(field.length!, ITEM, description) // a list's kind names its length
-        : field.choices
-          ? { type: 'string', enum: field.choices, description }
-          : { type: field.kind, description }
+        ? numberTuple(field.length!, itemOf(range), description) // a list's kind names its length
+        : field.kind === 'switches'
+          ? {
+              type: 'object',
+              properties: switchesOf(field),
+              required: field.switches!.map(({ name }) => name),
+              additionalProperties: false,
+              description,
+            }
+          : field.choices
+            ? { type: 'string', enum: field.choices, description }
+            : { type: field.kind, description }
   return {
     ...kind,
     ...bounds(range),

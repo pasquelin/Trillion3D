@@ -2,7 +2,8 @@
 // the engine's own checks hold: a light's validation (`validateSceneLight`) or a node's switch takes
 // a value at each bound, or just inside an open one, and refuses one just past it — the bounds read
 // from the rules those checks read (`FIELD_RANGES`, `WORLD_PHYSICS_RULES`), never a copy of them. A
-// material's are its declared rules', which its write by name refuses past.
+// material's are its declared rules', which its write by name refuses past; an effect pass's the
+// ones its members resolve each write by, a list's numbers each.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OBJECT_DEFAULTS_SCHEMA } from '../../packages/sdk-core/src/llm/objectDefaultsSchema.ts'
@@ -22,9 +23,15 @@ import { physicsState } from '../../packages/sdk-browser/src/physics/worldPhysic
 import { createWorldPhysics } from '../../packages/sdk-browser/src/physics/worldPhysics.ts'
 import { Camera } from '../../packages/sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../packages/sdk-core/src/world/object/object3d.ts'
+import { fieldPasses } from '../../packages/sdk-core/src/world/fields/fieldOwners.ts'
+import { FIELD_RANGES, mergedRules } from '../../packages/sdk-core/src/world/fields/fieldRanges.ts'
+
+/** Each effect pass, by the type its table names, made of no option. */
+const PASSES = fieldPasses()
 
 /** A type whose bounds are tried. */
-type Bounded = 'Light' | 'Mesh' | 'Material' | 'WorldPhysicsOptions' | 'PhysicsFields'
+type Bounded =
+  'Light' | 'Mesh' | 'Material' | 'WorldPhysicsOptions' | 'PhysicsFields' | keyof typeof PASSES
 
 /** What a value is tried as, and whether the check should take it. */
 type Probe = readonly [value: number, takes: boolean]
@@ -211,4 +218,47 @@ test('a light’s cone by name is its member’s: one past a right angle taken, 
     [outerConeAngle?.exclusiveMinimum, outerConeAngle?.exclusiveMaximum, innerConeAngle?.minimum],
     [0, undefined, undefined],
   )
+})
+
+test('each effect pass’s published bounds are the ones its members hold it to, a list’s each of its numbers', () => {
+  for (const [type, make] of Object.entries(PASSES) as [keyof typeof PASSES, () => object][]) {
+    assert.deepEqual(
+      wrongProbes(type, (field) => switchTakes(make, field)),
+      [],
+    )
+    // Every field of a number its rules bound is published bounded, read off the one table of
+    // them (the box's width and height are its options', the pass's field the pair).
+    const ruled = Object.values(mergedRules(FIELD_RANGES[type])).flatMap((rule) =>
+      (rule.kind === 'int' || rule.kind === 'float') &&
+      rule.field in OBJECT_DEFAULTS_SCHEMA.fields[type]
+        ? [rule.field]
+        : [],
+    )
+    assert.deepEqual(
+      bounded(type)
+        .map(([field]) => field)
+        .sort(),
+      ruled.sort(),
+      type,
+    )
+  }
+  assert.deepEqual(
+    Object.fromEntries(Object.keys(PASSES).map((type) => [type, bounded(type as Bounded).length])),
+    { Bloom: 4, DepthOfField: 14, MotionBlur: 3, Outline: 1 },
+  )
+  const { thickness } = OBJECT_DEFAULTS_SCHEMA.fields.Outline
+  assert.deepEqual([thickness?.exclusiveMinimum, thickness?.maximum], [0, 32])
+  // The swirl's box: each of its two numbers, written with the other at its default.
+  const items = OBJECT_DEFAULTS_SCHEMA.fields.DepthOfField.petzvalExclusionBox?.items
+  assert.deepEqual([items?.minimum, items?.maximum], [0, 1])
+  for (const [value, takes] of probes(items!))
+    for (const box of [
+      [value, 0],
+      [0, value],
+    ])
+      assert.equal(
+        switchTakes(PASSES.DepthOfField, 'petzvalExclusionBox')(box as never),
+        takes,
+        `${box}`,
+      )
 })

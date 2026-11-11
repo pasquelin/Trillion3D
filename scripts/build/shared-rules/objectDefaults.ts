@@ -3,9 +3,9 @@
 // (`objectMakers.ts`) — every member of `material` that makes a material, every member of `light`,
 // a camera of each projection, a mesh of each primitive, a spline mesh of a box, a sound, an audio
 // volume, a listener, a body of `{}`, the physics world's state of `{}` and a fresh world's running
-// physics (its fields by name, `PhysicsFields`), the sound settings as the
-// audio reads `{}`, a character's body, head and arm as its controller is made —, and each field
-// the declarations draw (`../../sdkApi/object-fields.ts`) read off it, printed into the LLM kit's
+// physics (its fields by name, `PhysicsFields`), the sound settings as the audio reads `{}`, a
+// character's body, head and arm as its controller is made, each effect pass of no option —, and
+// each field the declarations draw (`../../sdkApi/object-fields.ts`) read off it, printed into the LLM kit's
 // table (`packages/sdk-core/src/llm/objectDefaultsSchema.ts`) with each field's schema read from its
 // declaration (`objectFieldSchemas.ts`) — a material's parameters' too, the fields `fields()` reads
 // and writes by name (`fieldTables.ts`). No value is written twice: a default changed in its constructor is a
@@ -13,6 +13,7 @@
 // (`../../sdkApi/object-defaults.test.ts`) refuse.
 import { MATERIAL_BOOKKEEPING } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { Color } from '../../../packages/sdk-core/src/world/math/color.ts'
+import { isRecord } from '../../../packages/sdk-core/src/contracts/nameMatch.ts'
 import type {
   JsonValue,
   ObjectDefault,
@@ -35,11 +36,13 @@ import { header } from './statements.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
 /** `value` as JSON, `where` naming it: a colour its linear `[r, g, b]`, a list of numbers as it
- *  stands, unset `null`. */
+ *  stands, a set of switches a plain copy of it, unset `null`. */
 function json(value: unknown, where: string): JsonValue {
   if (value === undefined || value === null) return null
   if (value instanceof Color) return value.toArray() as [number, number, number]
   if (Array.isArray(value) && value.every(Number.isFinite)) return [...(value as number[])]
+  if (isRecord(value) && Object.values(value).every((one) => typeof one === 'boolean'))
+    return { ...(value as Record<string, boolean>) }
   if (typeof value === 'boolean' || typeof value === 'string') return value
   if (typeof value === 'number' && Number.isFinite(value)) return value
   throw new Error(`${where} holds ${String(value)}, which no JSON default writes`)
@@ -99,6 +102,8 @@ const schemasOf = (maker: Maker, drawn: readonly DrawnField[]) =>
  *  schema. */
 export function objectDefaults(): ObjectDefaultsSchema {
   const declared = objectFields()
+  // Keyed by the declarations' types and returned as the LLM kit's (`ObjectDefaultsType`), whose rows
+  // name them too (`row`): a type one names and not the other fails to compile.
   const types = {} as Record<ObjectType, { plain: string | null; kinds: string[] }>
   const fields = {} as Record<ObjectType, Record<string, ObjectFieldSchema>>
   const defaults: ObjectDefault[] = []
@@ -165,10 +170,11 @@ import type { ObjectDefaultsSchema } from './types.ts'
  * The default and the schema of every field a form draws of the engine's objects — a material, a
  * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, the running
  * physics' fields by name (\`PhysicsFields\`, \`Fields.physics\`: the options read once are not),
- * a sound and its settings, an audio volume, the listener, a sound class's mix, a character's body, head and
- * spring arm (\`world.controls\` of kind \`character\`) —, per kind: what a fresh object of each kind
- * holds, as Unreal's class default objects hold it, read off the objects the engine's own
- * factories make (\`material[kind]()\`, \`light[kind]()\`, a mesh of each primitive). A row without
+ * a sound and its settings, an audio volume, the listener, a sound class's mix, a character's body,
+ * head and spring arm (\`world.controls\` of kind \`character\`), each effect pass
+ * (\`world.effects\`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
+ * objects hold it, read off the objects the engine's own factories make (\`material[kind]()\`,
+ * \`light[kind]()\`, a mesh of each primitive, \`effect[pass]()\`). A row without
  * a kind is the plain kind's (\`types\`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's \`ior\`) are rows of that kind alone. A colour is
  * its linear \`[r, g, b]\` (\`format\`); \`null\` is a field the fresh object leaves unset, whose

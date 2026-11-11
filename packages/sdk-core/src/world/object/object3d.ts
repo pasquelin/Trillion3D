@@ -181,7 +181,8 @@ export class Object3D extends TransformNode {
   /** The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false):
    *  a light lights its surfaces, and its shadow holds it, only where the object and the light share a
    *  channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal
-   *  and lights the object by no light. The value read is frozen: write a whole set to change it. */
+   *  and lights the object by no light. The value read is frozen: write a whole set to change it.
+   *  @defaultValue {"channel0": true, "channel1": false, "channel2": false} */
   declare lightingChannels: Readonly<LightingChannels>
   /** Whether the object is hidden from the views that belong to its owner (a camera whose `owner` is
    *  this object or a node above it), still drawn for every other view; `false` by default.

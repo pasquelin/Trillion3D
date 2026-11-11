@@ -2,14 +2,12 @@
  * THE FIELDS BY NAME, a family of its own (`fields`, loaded once by `fields()`, `fieldsFamily.ts`):
  * the reflection data of the engine's objects — the tables of their fields' names, kinds and
  * bounds, printed from their declarations and rules — and the checks a write by name passes before
- * the write a page's code makes, at the call: an object's (a material, a light, a mesh), a world's
- * settings and its running physics'. As Unreal keeps a property's editor metadata out of a shipping
- * build: a page that names no field never downloads it.
+ * the write a page's code makes, at the call: an object's (a material, a light, a mesh, an effect
+ * pass), a world's settings and its running physics'. As Unreal keeps a property's editor metadata
+ * out of a shipping build: a page that names no field never downloads it.
  */
 import { refusal } from '../../../sdk-core/src/contracts/nameMatch.ts'
-import { Light } from '../../../sdk-core/src/world/light/light.ts'
-import { Material } from '../../../sdk-core/src/world/material/material.ts'
-import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
+import { FIELD_OWNER_CLASSES } from '../../../sdk-core/src/world/fields/fieldOwners.ts'
 import type { FieldOwner } from '../../../sdk-core/src/world/fields/fieldTypes.ts'
 import { readField, writeField } from '../../../sdk-core/src/world/fields/fieldWrite.ts'
 import { getPhysics, setPhysics } from '../physics/physicsByNameCode.ts'
@@ -17,14 +15,15 @@ import { getSetting, setSetting } from '../session/world/settingsByNameCode.ts'
 import { worldPartsOf } from '../session/world/session.ts'
 import type { Fields } from './fieldsFamily.ts'
 
+/** Each type the table names with its class (`FIELD_OWNER_CLASSES`). */
+const OWNERS = Object.entries(FIELD_OWNER_CLASSES) as [FieldOwner, abstract new () => object][]
+
 /** The type whose table names `target`'s fields; any other target refused by name. */
 function ownerOf(target: unknown): FieldOwner {
-  if (target instanceof Material) return 'Material'
-  if (target instanceof Light) return 'Light'
-  if (target instanceof Mesh) return 'Mesh'
+  for (const [type, made] of OWNERS) if (target instanceof made) return type
   return refusal('fields')(
-    "a material, a light or a mesh takes fields by name; a world's settings and physics are " +
-      'Fields.settings and Fields.physics',
+    'a material, a light, a mesh or an effect pass of the effect family takes fields by name; ' +
+      "a world's settings and physics are Fields.settings and Fields.physics",
   )
 }
 

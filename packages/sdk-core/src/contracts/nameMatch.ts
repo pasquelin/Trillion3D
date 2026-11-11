@@ -27,6 +27,15 @@ export const refusal =
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** Whether `value` is a set of the switches `names`: an object holding each of them, true or
+ *  false, and no other — an object's lighting channels (`isLightingChannels`), and a write by name
+ *  of any such set, checked alike. */
+export const isSwitchSet = (names: readonly string[], value: unknown) =>
+  typeof value === 'object' &&
+  value !== null &&
+  Object.keys(value).length === names.length &&
+  names.every((name) => typeof (value as Record<string, unknown>)[name] === 'boolean')
+
 /** The fields a match may hold. */
 const MATCH_FIELDS = ['index', 'node', 'mesh', 'material', 'extras'] as const
 

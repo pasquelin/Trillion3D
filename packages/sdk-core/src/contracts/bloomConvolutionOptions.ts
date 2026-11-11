@@ -107,5 +107,11 @@ function resolveKernel(kernel: BloomKernelImage | null | undefined) {
 export function resolveBloomConvolution(
   options: BloomConvolutionOptions = {},
 ): ResolvedBloomConvolution {
-  return resolveSettingsWith(BLOOM_CONVOLUTION_RULES, options, 'kernel', resolveKernel)
+  return resolveSettingsWith(
+    BLOOM_CONVOLUTION_RULES,
+    options,
+    'kernel',
+    resolveKernel,
+    'bloom.convolution',
+  )
 }
