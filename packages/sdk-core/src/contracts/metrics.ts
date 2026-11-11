@@ -261,8 +261,10 @@ export interface FrameMetrics
   /** The answer the main view's image is held empty on now, `null` when it is drawn or held
    *  still. */
   heldOn?: DeviceAnswer | null
-  /** The programs (GPU pipelines) the session's device was asked to compile since the first image
-   *  was shown: each a wait a frame may be held on; 0 before the first image. */
+  /** The compiles the session's device was asked since the first image was shown, each counted
+   *  once as it joined the device's compile ledger, a wait a frame may be held on: a group of
+   *  programs asked together counts one (the blend modes' programs at a reach change), a compile
+   *  the ledger does not follow none; 0 before the first image. */
   programsAskedLate?: number | null
   /** The label of the last of them, `null` while none was asked. */
   lastProgramAskedLate?: string | null

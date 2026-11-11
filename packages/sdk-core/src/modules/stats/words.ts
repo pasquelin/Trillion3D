@@ -214,7 +214,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   ),
   'why.programsAskedLate': word(
     'Programs asked late',
-    'GPU programs the device was asked to compile since the first image was shown, each a wait an image may be held on; the last one named.',
+    'Compiles the device was asked since the first image was shown, each a wait an image may be held on, a group of programs asked together counted once; the last one named.',
   ),
   'why.sinceChange': word(
     'Since the change',
