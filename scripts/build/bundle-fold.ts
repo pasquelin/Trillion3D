@@ -34,7 +34,7 @@ export const FAMILY_MODULES = {
   pageCodec: ['sdk-browser/src/geometry/codec/geometryPage.js'],
   session: ['sdk-browser/src/session/explorer.js'],
   manifestLoad: ['sdk-browser/src/scene/manifestLoad.js'],
-  pageInstall: ['sdk-browser/src/geometry/pages/install/transcodeWgsl.js'],
+  pageInstall: ['sdk-browser/src/geometry/pages/install/installCode.js'],
   sceneRead: ['sdk-browser/src/session/saved/read.js'],
   gltfExport: ['sdk-browser/src/session/saved/gltf/export.js'],
   browserCompiler: ['sdk-browser/src/compiler/pageCompile.js'],
