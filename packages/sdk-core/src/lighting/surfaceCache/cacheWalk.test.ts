@@ -1,7 +1,7 @@
 // The surface cache's walks (`cullPlacements`, `planRequests`) judge and ask only what the eyes' travel or a change
-// may have moved (`eyeTravel.ts`, `planMemo.ts`): over a generated world with movers, an atlas too small for its
-// cards, captures cut at a budget, the feedback's finer pages, an eye that flies, walks, stops, is joined by
-// another and jumps, every decision of every image — the requests served and their order, the cards given and taken,
+// may have moved (`eyeTravel.ts`, `planMemo.ts`): over a generated world with movers, placements turned and one
+// turning in place, an atlas too small for its cards, captures cut at a budget, the feedback's finer pages, an eye
+// that flies, walks, stops, is joined by another and jumps, every decision of every image — the requests served and their order, the cards given and taken,
 // the placements given mesh cards and robbed of them, in their order — is the full walk's (`fullWalk.fixture.ts`);
 // and a still view over a still world walks nothing.
 import test from 'node:test'
@@ -32,11 +32,19 @@ const matrix = (k: number, x: number, y: number, z: number) => [
   ...[x, y, z, 1],
 ]
 
-/** Placement `id` of a world, at `(x, y, z)` scaled by `k`: boxes and plates, a lamp now and then, glass now and
- *  then, some that may copy one another. */
+/** The matrix of a placement scaled by `k`, turned by `a` radians about the vertical, at `(x, y, z)` metres. */
+const yawed = (k: number, a: number, x: number, y: number, z: number) => [
+  ...[Math.cos(a) * k, 0, -Math.sin(a) * k, 0],
+  ...[0, k, 0, 0],
+  ...[Math.sin(a) * k, 0, Math.cos(a) * k, 0],
+  ...[x, y, z, 1],
+]
+
+/** Placement `id` of a world, at `(x, y, z)` scaled by `k`, every seventh turned by `id` radians: boxes and plates,
+ *  a lamp now and then, glass now and then, some that may copy one another. */
 function place(cache: SurfaceCache, id: number, k: number, x: number, y: number, z: number) {
   setPlacement(cache, id, {
-    world: matrix(k, x, y, z),
+    world: id % 7 === 0 ? yawed(k, id, x, y, z) : matrix(k, x, y, z),
     cards: id % 5 === 0 ? PLATE : BOX,
     emissive: id % 17 === 0,
     opaqueOrMasked: id % 23 !== 0,
@@ -44,8 +52,8 @@ function place(cache: SurfaceCache, id: number, k: number, x: number, y: number,
   })
 }
 
-/** `count` placements of 1 to 12 metres over 400 metres. */
-function world(count: number) {
+/** `count` placements of 1 to 12 metres over 400 metres, `away` metres along x from the origin. */
+function world(count: number, away = 0) {
   const random = lcgRandom(3)
   const cache = createSurfaceCache(settings)
   for (let id = 0; id < count; id++)
@@ -53,7 +61,7 @@ function world(count: number) {
       cache,
       id,
       1 + random() * 11,
-      (random() - 0.5) * 400,
+      away + (random() - 0.5) * 400,
       random() * 6,
       (random() - 0.5) * 400,
     )
@@ -102,11 +110,23 @@ function feedbackOf(i: number, cache: SurfaceCache): Feedback | undefined {
   return { words: Uint32Array.from(words), capacity: words[0] + 1, bufferSize: 2000 }
 }
 
-/** The world's changes before image `i`: eight placements drifting a few centimetres an image, then jumping; one
- *  grown; one gone and placed again; one that turns into a lamp; translucent ones wanted for a while. */
+/** A box stretched to a bar of 10 metres, turned by `a` radians about the vertical where it stands, at (-50, 1, 5): its
+ *  ends swing toward the walk and away. */
+const bar = (a: number) => [
+  ...[Math.cos(a) * 10, 0, -Math.sin(a) * 10, 0],
+  ...[0, 1, 0, 0],
+  ...[Math.sin(a), 0, Math.cos(a), 0],
+  ...[-50, 1, 5, 1],
+]
+
+/** The world's changes before image `i`: eight placements drifting a few centimetres an image, then jumping; a bar
+ *  turning in place beside the walk; one grown; one gone and placed again; one that turns into a lamp; translucent
+ *  ones wanted for a while. */
 function change(i: number, cache: SurfaceCache) {
-  if (i >= 150 && i < 260)
+  if (i >= 150 && i < 260) {
     for (let id = 1; id <= 8; id++) place(cache, id, 3, id * 10 + (i - 150) * 0.03, 1, -20)
+    setPlacement(cache, 12, { world: bar(i * 0.05), cards: BOX, shareId: 1 })
+  }
   if (i === 270) for (let id = 1; id <= 8; id++) place(cache, id, 3, -id * 10, 1, 40)
   if (i === 280) place(cache, 9, 8, 30, 2, 30)
   if (i === 200) removePlacement(cache, 10)
@@ -128,7 +148,7 @@ const PLAY: Play = {
   before: change,
 }
 
-test('every image decides as the full walk: a full atlas, waiting cards, movers, an eye that flies and stops', () => {
+test('every image decides as the full walk: a full atlas, waiting cards, movers, turns, an eye that flies and stops', () => {
   const walked = sameDecisions(() => world(400), 520, PLAY)
   const all = walked.reduce((sum, image) => sum + image.culled, 0)
   // Judged against a full walk's 400 an image: a share of it.
@@ -170,6 +190,21 @@ test('an image whose eye is a point too far for the odometer to count on is foll
   const eyes = (i: number): Vec3 =>
     i < 30 ? [-3000, 170, 0] : i === 30 ? [1e30, 170, 0] : [2000 + (i - 31) * 500, 170, 4000]
   sameDecisions(() => world(150), 90, {
+    view: (i) => ({ origins: [eyes(i)], orthographic: false, reach: 20000 }),
+    settings: () => settings,
+  })
+})
+
+test('a world a million kilometres from the origin decides as the full walk, its eye stepping by hairs and by metres', () => {
+  // There a coordinate in centimetres is a double of steps of some 1.5e-5: the arithmetic of a distance rounds at
+  // that size, far above the room's margin of a micrometre (`roomOf`).
+  const away = 1e9
+  const eyes = (i: number): Vec3 => [
+    away * 100 - 3000 + (i < 100 ? i * 3e-4 : 0.03 + (i - 100) * 150),
+    170,
+    Math.sin(i / 10) * (i < 100 ? 1e-3 : 300),
+  ]
+  sameDecisions(() => world(150, away), 160, {
     view: (i) => ({ origins: [eyes(i)], orthographic: false, reach: 20000 }),
     settings: () => settings,
   })
