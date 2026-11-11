@@ -135,7 +135,7 @@ test('the decode of a session that draws no copy binds the seven buffers it ever
     const { device, pipelineLayouts: layouts } = fakeDevice()
     createGpuDecode(device, copies)
     withinDefaults(layouts, `the decode${copies ? ' of copies' : ''}`)
-    const groups = layouts.flatMap((layout) => layout.bindGroupLayouts) as unknown as {
+    const groups = layouts.flatMap((layout) => [...layout.bindGroupLayouts]) as unknown as {
       entries: unknown[]
     }[]
     return maxOf(groups.map((group) => group.entries.length))
