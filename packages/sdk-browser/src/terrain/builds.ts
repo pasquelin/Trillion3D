@@ -83,7 +83,7 @@ function nearest(state: TerrainState, held: HeldComponent) {
   for (let s = 0; s < state.sourceCount; s++)
     distance = Math.min(
       distance,
-      boxGroundDistance(square, 0, state.sources[2 * s], state.sources[2 * s + 1]),
+      boxGroundDistance(square, 0, state.sources[3 * s], state.sources[3 * s + 1]),
     )
   return distance
 }

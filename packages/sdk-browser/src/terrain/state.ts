@@ -41,9 +41,10 @@ export type TerrainState = {
    *  written each frame; `viewCount` of them. */
   views: Float64Array
   viewCount: number
-  /** The streaming sources, local `(x, z)` pairs — the views' eyes first, then the page's
-   *  (`Terrain.streamingSources`) —, written each frame; `sourceCount` of them. A source that
-   *  moved, came or went is a moved view. */
+  /** The streaming sources, local `(x, z, reach)` triples — the views' eyes first while the camera
+   *  is a source, then the shapes of the page's own sources (`world.partition()`,
+   *  `../terrain/frame.ts`) —, written each frame; `sourceCount` of them. A source that moved,
+   *  came, went or reaches otherwise is a moved view. */
   sources: Float64Array
   sourceCount: number
   pending: boolean
@@ -75,7 +76,7 @@ export function terrainState(
     collision,
     views: new Float64Array(5),
     viewCount: 0,
-    sources: new Float64Array(2),
+    sources: new Float64Array(3),
     sourceCount: 0,
     pending: true,
     edges: new Uint8Array(count),

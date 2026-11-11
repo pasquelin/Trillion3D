@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import { Terrain, stateOf, type TerrainOptions } from './terrain.ts'
-import { terrainFrame } from './frame.ts'
+import { terrainFrame, type TerrainSources } from './frame.ts'
 import { positionKeys, sideVertices } from './terrain.fixture.ts'
 import type { HeldComponent } from './component.ts'
 import { collapseSide, levelLists } from './levelMesh.ts'
@@ -14,9 +14,12 @@ const BEFORE = { drawn: 'the level it wore' },
 /** A budget no build waits on. */
 const UNBOUNDED = createFrameBudget(Infinity)
 
+/** The views' eyes alone: a terrain no page's source streams. */
+export const VIEWS_ONLY: TerrainSources = { views: true, points: [], count: 0 }
+
 /** A terrain of `options` with no world: a mesh in `waiting` is drawn from the level it wore, any
  *  other from the one it wears; `frame` chooses its levels for an eye at `eye` at `scale`, its
- *  builds spending `budget`. */
+ *  builds spending `budget`, streamed by `sources` — the eye alone by default. */
 export function bareTerrain(options: TerrainOptions) {
   const waiting = new Set<Mesh>()
   const terrain = new Terrain(options, (mesh) => (waiting.has(mesh) ? BEFORE : WORN))
@@ -25,8 +28,8 @@ export function bareTerrain(options: TerrainOptions) {
     scale = 1000,
     perspective = true,
     budget: FrameBudget = UNBOUNDED,
-  ) =>
-    terrainFrame(stateOf(terrain), [{ eye, scale, perspective }], terrain.streamingSources, budget)
+    sources: TerrainSources = VIEWS_ONLY,
+  ) => terrainFrame(stateOf(terrain), [{ eye, scale, perspective }], sources, budget)
   return { terrain, waiting, frame, state: stateOf(terrain) }
 }
 

@@ -6,7 +6,7 @@ import { dynamicWorld } from '../session/world/dynamic/dynamic.fixture.ts'
 import { Terrain, stateOf } from './terrain.ts'
 import { terrainFrame } from './frame.ts'
 import { hills } from './terrain.fixture.ts'
-import { assertStitched } from './terrainFrame.fixture.ts'
+import { assertStitched, VIEWS_ONLY } from './terrainFrame.fixture.ts'
 import { createFrameBudget } from '../geometry/integration/frameBudget.ts'
 
 const unbounded = createFrameBudget(Infinity)
@@ -22,7 +22,7 @@ async function terrainWorld() {
   )
   world.scene.add(terrain)
   const frame = async (eye: [number, number, number], scale = 30) => {
-    terrainFrame(stateOf(terrain), [{ eye, scale, perspective: true }], [], unbounded)
+    terrainFrame(stateOf(terrain), [{ eye, scale, perspective: true }], VIEWS_ONLY, unbounded)
     return world.frame()
   }
   return { world, terrain, frame }

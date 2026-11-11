@@ -2,13 +2,22 @@ import { drawnZoom, perspectiveSlope } from '../../../math/src/projection/camera
 import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { resolveCameraWorld } from '../camera/world.ts'
 import type { World } from '../session/world/world.ts'
-import { drawnFromIn, lastFrameOf, mainRectIn, viewSightsIn } from '../session/world/session.ts'
+import {
+  drawnFromIn,
+  lastFrameOf,
+  mainRectIn,
+  viewSightsIn,
+  worldPartsOf,
+} from '../session/world/session.ts'
 import { MAIN_THREAD_FRAME_MS } from '../session/engine/common.ts'
 import { createFrameBudget, type FrameClock } from '../geometry/integration/frameBudget.ts'
 import { canvasPixels } from '../session/world/viewRect.ts'
 import type { ViewRect } from '../session/world/views.ts'
 import { lodScale } from './lod.ts'
-import { terrainFrame } from './frame.ts'
+import { SOURCE_VALUES, terrainFrame, type TerrainSources } from './frame.ts'
+import type { SourceRecord } from '../geometry/partition/sourceFeed.ts'
+import { shapePose } from '../geometry/partition/sourcePose.ts'
+import type { StreamingSourceShapeValues } from '../../../sdk-core/src/contracts/streamingSourceOptions.ts'
 import { Terrain, stateOf, type TerrainOptions } from './terrain.ts'
 import type { TerrainView } from './state.ts'
 import { writeSaved } from './saved.ts'
@@ -62,6 +71,47 @@ function readViews(world: World, views: HeldView[]): readonly TerrainView[] {
   return views
 }
 
+/** Whether a page's source streams a terrain: enabled, and asking the cells activated — a terrain
+ *  has no component loaded and not drawn, so one that only loads builds none. */
+const streamsTerrain = (record: SourceRecord) =>
+  record.enabled && record.targetState === 'activated'
+
+/** `sources` written from `world`'s streaming sources, as its partitioned models stream by them
+ *  (`world.partition()`): the views' eyes while the camera is a source (`worldStreamingCameraSource`),
+ *  and each shape of each source of the page's that streams a terrain (`streamsTerrain`) — none, its
+ *  node — where it stands (`shapePose`, turned by its yaw: a terrain lies on the ground), reaching
+ *  its terrain's loading range times its `rangeScale`, or its `radius` (`TerrainSources`); its
+ *  sector and grids are a partition's. A world with no parts (a stand-in) streams by its views
+ *  alone; the points grow only when more come. */
+function readSources(world: World, sources: TerrainSources & { points: Float64Array }) {
+  const parts = worldPartsOf(world)
+  sources.views = parts?.switches.families.worldStreaming.get('worldStreamingCameraSource') ?? true
+  const records = parts?.partition.sources ?? NO_RECORDS
+  let count = 0
+  for (let k = 0; k < records.length; k++)
+    if (streamsTerrain(records[k])) count += records[k].shapes.length || 1
+  if (sources.points.length < SOURCE_VALUES * count)
+    sources.points = new Float64Array(SOURCE_VALUES * count)
+  sources.count = count
+  let at = 0
+  for (let k = 0; k < records.length; k++) {
+    const { object, shapes } = records[k]
+    if (!streamsTerrain(records[k])) continue
+    for (let s = 0; s < (shapes.length || 1); s++) {
+      const shape = shapes[s] as StreamingSourceShapeValues | undefined
+      shapePose(object, shape, true, centre, way)
+      sources.points.set(centre, at)
+      sources.points[at + 3] = !shape ? 1 : shape.useGridRange ? shape.rangeScale : NaN
+      sources.points[at + 4] = shape?.radius ?? 0
+      at += SOURCE_VALUES
+    }
+  }
+  return sources
+}
+const NO_RECORDS: readonly SourceRecord[] = []
+const centre = new Float64Array(3),
+  way = new Float64Array(3)
+
 /** The budget a world's terrains build in (`builds.ts`), and how many of them spend it. */
 type WorldClock = { clock: FrameClock; terrains: number; stop: () => void }
 const clocks = new WeakMap<World, WorldClock>()
@@ -97,18 +147,20 @@ function dropClock(world: World, held: WorldClock) {
 
 /**
  * A terrain of `options` in `world`: added to its scene, its levels and its streaming followed at
- * each frame the world draws — before the frame, from every view it draws (`frame.ts`), its builds
- * in the world's terrain budget (`worldClock`); still views and sources cost a comparison each.
+ * each frame the world draws — before the frame, its levels from every view it draws, its
+ * components streamed by the world's streaming sources (`readSources`, `frame.ts`), its builds in
+ * the world's terrain budget (`worldClock`); still views and sources cost a comparison each.
  * `terrain.dispose()` lets it go.
  */
 export function createTerrain(world: World, options: TerrainOptions) {
   const terrain = new Terrain(options, (mesh) => drawnFromIn(world, mesh))
   const views: HeldView[] = []
+  const sources = { views: true, points: new Float64Array(0), count: 0 }
   const held = worldClock(world)
   const stop = world.beforeFrame(() => {
     const state = stateOf(terrain)
     held.clock.resume()
-    terrainFrame(state, readViews(world, views), terrain.streamingSources, held.clock)
+    terrainFrame(state, readViews(world, views), readSources(world, sources), held.clock)
     held.clock.pause()
     // A build left, or a level waiting on its hand-over, asks the frame that goes on with it.
     if (state.pending) world.invalidate()
