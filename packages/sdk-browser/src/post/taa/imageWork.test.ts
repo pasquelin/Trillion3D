@@ -22,6 +22,13 @@ const turns = async (count: number) => {
 const fineMade = (pipelines: GPUComputePipelineDescriptor[]) =>
   pipelines.filter(({ compute }) => compute.constants?.STEP === 1).length
 
+/** The programs of the shading rejection on the grid of a history that resurrects a device made. */
+const gridResurrectingMade = (pipelines: GPUComputePipelineDescriptor[]) =>
+  pipelines.filter(
+    ({ compute: { entryPoint, constants } }) =>
+      entryPoint === 'rejectShading' && constants?.RESURRECTION === 1 && !constants.STEP,
+  ).length
+
 test('the analysis made at a step has its programs asked with its targets: its first image runs', async () => {
   const shape = taaShape(16, 8)
   for (const [step, work] of [
@@ -36,6 +43,8 @@ test('the analysis made at a step has its programs asked with its targets: its f
     assert.ok(temporal.ready(taaInputs(), taaSlices(shape), work, false), `step ${step}: ready`)
     assert.equal(made > 0, step === 1, `step ${step}: the render texels' programs made before`)
     assert.equal(fineMade(computePipelines), made, `step ${step}: none made at its first image`)
+    // The grid's rejection of a history that resurrects, bound at the step 2 alone: made there only.
+    assert.equal(gridResurrectingMade(computePipelines) > 0, step === 2, `step ${step}: the grid's`)
     temporal.dispose()
   }
 })
