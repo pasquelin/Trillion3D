@@ -5,7 +5,7 @@ import { finishCapture, type FilterStage } from './captureFilter.ts'
 import type { SkyLightTargets } from './targets.ts'
 import { cubemapKey } from './cubemapKey.ts'
 import { skyLightCubemapRotation } from '../../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { copyFaces, copyOf, type CubemapHolds, type CubemapShared } from './cubemapCopy.ts'
+import { copyFaces, type CubemapHolds, type CubemapShared } from './cubemapCopy.ts'
 import { encodePicture } from './capturePicture.ts'
 
 /**
@@ -27,7 +27,7 @@ function encodeCubemap(
 ) {
   const { shared } = h
   const made = (shared.pipelines ??= createCubemapPipelines(shared.device, shared.failed))
-  if (!copyOf(cubemap, made).ready) return
+  if (!made.copy.ask().ready) return
   const key = cubemapKey(cubemap, skyLightCubemapRotation(input.part), t, input, scale)
   // The picture's steps let go: a picture handed again is made whole.
   h.sliced = undefined
