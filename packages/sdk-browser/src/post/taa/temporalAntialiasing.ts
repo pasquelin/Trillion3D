@@ -216,6 +216,8 @@ function passMembers(
      *  (`TaaAnalysis.measure`): the flicker luma and, where the thin geometry detection runs, the
      *  material's coverage. */
     measure: analysis.measure,
+    /** Starts the nearest velocity's program that also flattens a blur's motion (`TaaAnalysis.startFused`). */
+    startFused: analysis.startFused,
     /** Whether every program of the pass's chain is compiled — the analysis of `work`, the update
      *  and the resolve (`encode`'s arguments) —, each missing one asked: a pass whose steps read
      *  what the ones before wrote runs whole or not at all. */

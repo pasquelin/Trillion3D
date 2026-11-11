@@ -19,6 +19,7 @@ import { motionBlurBytes } from './motionBlur/motionBlurLayout.ts'
 import { outlineBytes } from './outline/outlineTarget.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { askBloomPrograms } from './bloom/bloomAsk.ts'
+import { askFusedVelocity } from './motionBlur/fusedAsk.ts'
 import type { EffectPassOf } from './targets.ts'
 
 /** What the view's settings of each kind resolve to (`KIND_RULES[kind].settings`): the values its
@@ -52,7 +53,8 @@ interface KindRules<K extends EffectKind> {
    *  own then drawing. */
   readonly idle?: (pass: EffectPassOf<K>, values: ValuesOf<K>) => boolean
   /** Asks the programs a pass of the kind that draws needs beyond its own compile (`askEffectPrograms`):
-   *  of `device`, off the frame, the frames held until they landed. */
+   *  of `device`, off the frame, the frames held until they landed — those a stand-in draws the same
+   *  image without only started, no frame held. */
   readonly ask?: (pass: EffectPassOf<K>, device: GPUDevice, rt: WebgpuPagesRuntime) => void
   /** Whether a pass of the kind reads the motion the velocity stage measures. */
   readonly motion?: boolean
@@ -79,6 +81,7 @@ export const KIND_RULES: { readonly [K in EffectKind]: KindRules<K> } = {
     settings: MOTION_BLUR_RULES,
     off: (values) => values.motionBlurQuality === 'off',
     idle: motionBlurIdle,
+    ask: askFusedVelocity,
     motion: true,
   },
   bloom: {
