@@ -56,6 +56,10 @@ What each copy carries to its surfaces' graphs, as the reference's instanced sta
   `i`-th number in `[0, 1)` of the sequence it starts (`FRandomStream.GetFraction`), which a graph
   reads as `perInstanceRandom()`. By default the model's address and the object's rank among its
   placements mixed: the same in every world built alike. Written, every copy is written again.
+- `enableDensityScaling` (`false`; `bEnableDensityScaling`): copy `i` is drawn only where its random
+  number is not above the world's foliage density (`world.foliage.foliageDensityScale`, the
+  `foliage` quality group's: 0, 0.4, 0.8, then 1), as the reference keeps an instance under
+  `foliage.DensityScale`; a new density writes those copies again.
 - `instanceStartCullDistance` (0, none) and `setCullDistances(start, end)` (`SetCullDistances`, `end`
   written to `maxDrawDistance`): a graph reads `perInstanceFadeAmount()`, 1 nearer than the start, 0
   at the end, both at the view distance's scale — an offset shrinking a copy by it, or its colour,

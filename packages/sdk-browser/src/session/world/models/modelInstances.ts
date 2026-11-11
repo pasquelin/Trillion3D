@@ -84,6 +84,7 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
   #seed: number
   #randoms: Float32Array | undefined
   #startCull = 0
+  #densityScaling = false
   constructor(source: LoadedModel, capacity: number) {
     super(sourceRecord(source, capacity))
     placeRun(source, this, capacity)
@@ -148,6 +149,18 @@ export class ModelInstances extends LoadedModel implements InstancePlacements {
     distance('end', end)
     this.instanceStartCullDistance = start
     this.maxDrawDistance = end
+  }
+  /** Whether the copies follow the world's foliage density (`world.foliage.foliageDensityScale`,
+   *  the reference's `bEnableDensityScaling` and `foliage.DensityScale`): copy `i` is drawn only
+   *  where its random number is not above the density, as the reference's cluster build keeps an
+   *  instance; `false`, the default, every copy among the `count`. */
+  get enableDensityScaling() {
+    return this.#densityScaling
+  }
+  set enableDensityScaling(on: boolean) {
+    if (on === this.#densityScaling) return
+    this.#densityScaling = on
+    this.#rewrite()
   }
   /** Every copy that may be drawn is written again before the next frame. */
   #rewrite() {

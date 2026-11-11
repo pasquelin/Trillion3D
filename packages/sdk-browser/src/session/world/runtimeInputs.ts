@@ -17,6 +17,9 @@ import type { HeadlessParts } from './worldParts.ts'
  *  options of the moment, and the hooks that hear each session and frame. */
 export type WorldRuntimeInputs = {
   canvas: HTMLCanvasElement
+  /** How the world's foliage density reaches its models: `apply` told it at once, then at each new
+   *  value (`followFoliageDensity`); none, every copy is drawn. */
+  foliageDensity?: (apply: (scale: number) => void) => void
   scene: Scene
   camera: () => Camera
   /** The rectangle of the canvas the main view is drawn over (`world.viewport`), none for the
