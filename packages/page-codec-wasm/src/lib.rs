@@ -20,8 +20,9 @@
 //! geometry crate builds (`geometry-rust`, `pnpm run build:wasm`; one shipped resource, one
 //! instantiation and one linear memory on the browser side): the page encoder (`wasm/encode.rs`),
 //! the page decoder (`wasm/decode.rs`), the math-foundation batch kernels (`math.rs` and
-//! `trillion3d_math::matrix`, ABI and shared buffer in `wasm/math.rs`), and the one hand-off of
-//! the answers sized only once built (`wasm/held.rs`).
+//! `trillion3d_math::matrix`, ABI and shared buffer in `wasm/math.rs`), the streaming's retained
+//! ranks' marks (`ranks.rs`, ABI in `wasm/ranks.rs`), and the one hand-off of the answers sized
+//! only once built (`wasm/held.rs`).
 mod attributes;
 pub mod balls;
 pub mod bits;
@@ -42,6 +43,7 @@ pub mod min_ball;
 pub mod partition;
 mod positions;
 pub mod proxy;
+pub mod ranks;
 pub mod refs;
 pub mod resident;
 pub mod simd;
