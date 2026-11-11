@@ -25,20 +25,23 @@ export interface CoplanarSource {
   order(rank: number): number
 }
 
-/** What a flush did: the deepest layer a placement holds now, and how many wanted one deeper than `MAX_DEPTH_LAYER`. */
-export type CoplanarFlush = { deepest: number; clamped: number }
+/** What a flush did: the deepest layer a placement holds now, how many wanted one deeper than `MAX_DEPTH_LAYER`, how many
+ *  faces it walked (`neighbours`) and how many placements it laid out in order (`findLayer`) — none of either for placements
+ *  whose faces are alone in their planes. */
+export type CoplanarFlush = { deepest: number; clamped: number; walked: number; laid: number }
 
 /** Told of each placement whose layer changed. */
 type Changed = (rank: number) => void
 
-/** The entries of the placed faces: each its placement, the next of that placement's, its bucket's neighbours and number, and
- *  its neighbours in its grid level's list. */
+/** The entries of the placed faces: each its placement, the next of that placement's, its bucket's neighbours and number, the
+ *  plane part of that number, and its neighbours in its grid level's list. */
 type ByEntry = {
   owner: Int32Array
   next: Int32Array
   before: Int32Array
   after: Int32Array
   key: Int32Array
+  plane: Int32Array
   levelBefore: Int32Array
   levelAfter: Int32Array
 }
@@ -49,6 +52,8 @@ interface Detector {
   readonly faces: PlacedFaces
   /** Bucket number (`bucketOf`) to its first entry plus one: the plane map. */
   readonly buckets: ReturnType<typeof createSparseInts>
+  /** Plane part of a bucket number (`planeKeys`) to the entries lying in it: a face whose planes hold no other is alone. */
+  readonly planes: ReturnType<typeof createSparseInts>
   /** Each grid level's first entry, and how many entries it holds. */
   readonly levelHead: Int32Array
   readonly levelCount: Int32Array
@@ -72,13 +77,14 @@ interface Detector {
 
 const fitEntry = (s: Detector, e: number) => {
   if (e < s.entry.owner.length) return
-  const { owner, next, before, after, key, levelBefore, levelAfter } = s.entry
+  const { owner, next, before, after, key, plane, levelBefore, levelAfter } = s.entry
   s.entry = {
     owner: grownWords(owner, e + 1),
     next: grownWords(next, e + 1),
     before: grownWords(before, e + 1),
     after: grownWords(after, e + 1),
     key: grownWords(key, e + 1),
+    plane: grownWords(plane, e + 1),
     levelBefore: grownWords(levelBefore, e + 1),
     levelAfter: grownWords(levelAfter, e + 1),
   }
@@ -104,15 +110,38 @@ function meet(s: Detector, r: number, e: number, g: number, stamp: number) {
   s.found[s.foundCount++] = y
 }
 
-/** The placements whose faces lie in one plane with a face of `r`, shown the same way, and overlap it: into `found`. Each
- *  grid level holding entries is looked in, in the buckets of the cells a face of `r` reaches — or, where those cells outnumber
- *  the level's entries (a ground looking for the tiles on it), along the level's list. */
+/** The plane parts of the bucket numbers of placed entry `e` into `keys`, and their count — 0 when no other entry lies in or
+ *  near its plane: a probe of the plane counts a key, one for most faces. */
+function shared(s: Detector, e: number) {
+  const { keys, planes } = s
+  const count = s.faces.planeKeys(e, keys)
+  // Its own plane counts itself.
+  let others = planes.get(keys[0]) - 1
+  for (let k = 1; k < count && !others; k++) others += planes.get(keys[k])
+  return others ? count : 0
+}
+
+/** How many faces of `r` share a plane with another entry (`shared`). */
+function crowded(s: Detector, r: number) {
+  let count = 0
+  for (let e = s.ranks.head[r]; e >= 0; e = s.entry.next[e]) if (shared(s, e)) count++
+  return count
+}
+
+/** The placements whose faces lie in one plane with a face of `r`, shown the same way, and overlap it: into `found`; how many
+ *  faces of `r` were walked. A face alone in its planes (`shared`) is not. Each grid level holding entries is looked in, in the
+ *  buckets of the cells a face of `r` reaches — or, where those cells outnumber the level's entries (a ground looking for the
+ *  tiles on it), along the level's list. */
 function neighbours(s: Detector, r: number) {
   const { ranks, entry, faces, keys, cells, buckets } = s
   const stamp = ++ranks.stamp
   s.foundCount = 0
+  let walked = 0
   for (let e = ranks.head[r]; e >= 0; e = entry.next[e]) {
-    const count = faces.planeKeys(e, keys)
+    const count = shared(s, e)
+    if (!count) continue
+    walked++
+    s.done.walked++
     for (let level = 0; level < GRID_LEVELS; level++) {
       const held = s.levelCount[level]
       if (!held) continue
@@ -132,6 +161,7 @@ function neighbours(s: Detector, r: number) {
                 meet(s, r, e, g, stamp)
     }
   }
+  return walked
 }
 
 /** The placements of `found` above `r` queued. */
@@ -150,6 +180,7 @@ function unplace(s: Detector, r: number) {
     if (before >= 0) entry.after[before] = after
     else buckets.set(entry.key[e], after + 1)
     if (after >= 0) entry.before[after] = before
+    s.planes.add(entry.plane[e], -1)
     const level = s.faces.level(e),
       above = entry.levelBefore[e],
       below = entry.levelAfter[e]
@@ -174,6 +205,8 @@ function link(s: Detector, r: number, e: number) {
   const key = bucketOf(keys[0], level, cells[0], cells[1], cells[2])
   const first = buckets.get(key) - 1
   entry.key[e] = key
+  entry.plane[e] = keys[0]
+  s.planes.add(keys[0], 1)
   entry.before[e] = -1
   entry.after[e] = first
   if (first >= 0) entry.before[first] = e
@@ -211,29 +244,47 @@ const setLayer = (s: Detector, r: number, layer: number, changed: Changed) => {
   changed(r)
 }
 
-/** Placement `r` looked at again: those above it before queued, its faces placed again where it stands, it queued; how many
- *  faces it holds now. */
-function settle(s: Detector, r: number) {
+/** What looking at a placement costs a flush (`FLUSH_COST`): a face placed one, a face walked (`neighbours`) this many more —
+ *  measured, some 0.6 µs a face placed (alone in its plane: one probe, no walk) and 2.5 µs more a face walked. */
+export const WALKED_FACE = 4
+
+/** Placement `r` looked at again: those above it before queued — none to look for when no placement was found above it since
+ *  it was last looked at —, its faces placed again where it stands, it queued, or on layer 0 when its faces are alone in their
+ *  planes (a placement coming later into one of them finds it); what it cost (`WALKED_FACE`). */
+function settle(s: Detector, r: number, changed: Changed) {
   const { ranks } = s
-  ranks.mark[MARK_WORDS * r] = s.queue.flush
-  ranks.mark[MARK_WORDS * r + 3] = 0
-  neighbours(s, r)
-  pushAbove(s, r)
+  const at = MARK_WORDS * r
+  ranks.mark[at] = s.queue.flush
+  ranks.mark[at + 3] = 0
+  let walked = 0
+  if (ranks.mark[at + 5]) {
+    walked = neighbours(s, r)
+    pushAbove(s, r)
+    ranks.mark[at + 5] = 0
+  }
   unplace(s, r)
   const order = s.source.order(r)
   ranks.order[r] = Number.isFinite(order) ? order : 0
   const placed = place(s, r)
-  s.queue.push(ranks, r)
-  return placed
+  const sharing = crowded(s, r)
+  if (sharing) s.queue.push(ranks, r)
+  else if (ranks.layer[r]) setLayer(s, r, 0, changed)
+  return placed + WALKED_FACE * (walked + sharing)
 }
 
 /** The layer of `r` found from those under it; those above it queued when it moved, or when `r` itself was looked at again. */
 function findLayer(s: Detector, r: number, changed: Changed, out: CoplanarFlush) {
   const { ranks } = s
+  out.laid++
   neighbours(s, r)
   let below = -1
-  for (let i = 0; i < s.foundCount; i++)
-    if (under(ranks, s.found[i], r)) below = Math.max(below, ranks.layer[s.found[i]])
+  for (let i = 0; i < s.foundCount; i++) {
+    const x = s.found[i]
+    if (!under(ranks, x, r)) continue
+    below = Math.max(below, ranks.layer[x])
+    // Found under `r`: when it is looked at again, those above it are looked for.
+    ranks.mark[MARK_WORDS * x + 5] = 1
+  }
   let layer = below + 1
   if (layer > MAX_DEPTH_LAYER) {
     out.clamped++
@@ -244,23 +295,35 @@ function findLayer(s: Detector, r: number, changed: Changed, out: CoplanarFlush)
   if (moved || ranks.mark[MARK_WORDS * r] === s.queue.flush) pushAbove(s, r)
 }
 
-/** The faces a flush places again at most, the placements marked first looked at first, the others at the next flushes: a
- *  placement or a move is looked at the image it comes in, and a crowd of bodies moving at once — ten thousand crates falling,
- *  some 35 µs a crate — costs an image some hundred microseconds, never the crowd. One placement is always looked at, whatever
- *  its faces. The layers do not hang on which flush looks at a placement: every order of arrival gives the same. */
-export const FACES_A_FLUSH = 96
+/** What a flush spends at most (`WALKED_FACE`), some 0.4 ms, the placements at rest looked at first, the others at the next
+ *  flushes: a placement or a move is looked at the image it comes in, and a crowd of bodies moving at once — ten thousand
+ *  crates falling — costs an image some hundred microseconds, never the crowd. One placement is always looked at, whatever its
+ *  faces. The layers do not hang on which flush looks at a placement: every order of arrival gives the same. */
+export const FLUSH_COST = 768
 
-/** The marked placements looked at again, oldest first, until `FACES_A_FLUSH` faces are placed, then the layers of those they
- *  reach found in order: what it did, in the detector's one answer (`done`), read before the next flush. */
+/** The marked placements looked at again until `FLUSH_COST` is spent — those that kept their pose since the flush before
+ *  first, a pile come to rest taking its layers before the bodies still in flight, then those moving, each kind oldest marked
+ *  first —, then the layers of those they reach found in order: what it did, in the detector's one answer (`done`), read before
+ *  the next flush. */
 function flush(s: Detector, changed: Changed): CoplanarFlush {
   const out = s.done
-  out.deepest = out.clamped = 0
+  out.deepest = out.clamped = out.walked = out.laid = 0
   if (!s.dirtyCount) return out
+  const { ranks, dirty } = s
+  const now = s.queue.flush
+  let spent = 0,
+    kept = 0
+  for (let i = 0; i < s.dirtyCount; i++) {
+    const r = dirty[i]
+    if (spent < FLUSH_COST && ranks.mark[MARK_WORDS * r + 4] !== now)
+      spent += settle(s, r, changed) || 1
+    else dirty[kept++] = r
+  }
   let looked = 0
-  for (let faces = 0; looked < s.dirtyCount && faces < FACES_A_FLUSH; looked++)
-    faces += settle(s, s.dirty[looked]) || 1
-  s.dirty.copyWithin(0, looked, s.dirtyCount)
-  s.dirtyCount -= looked
+  for (; looked < kept && spent < FLUSH_COST; looked++)
+    spent += settle(s, dirty[looked], changed) || 1
+  dirty.copyWithin(0, looked, kept)
+  s.dirtyCount = kept - looked
   // Every order looked at is final now: the queued placements go to the heap, and come out lowest first.
   s.queue.open(s.ranks)
   for (let r = s.queue.pop(s.ranks); r >= 0; r = s.queue.pop(s.ranks)) findLayer(s, r, changed, out)
@@ -283,7 +346,8 @@ function flush(s: Detector, changed: Changed): CoplanarFlush {
  * Run when a placement is placed, moved, shown, hidden or ordered again (`place`, `move`, then `flush`), never per image:
  * a placement's neighbours are the entries of the plane map's buckets its faces reach — those of one plane, shown one way, in
  * the cells of each grid level its faces' boxes reach (`placedFaces.ts`) —, its work the faces of its planes and the placements
- * above it whose layer moves, never the whole plane: ten thousand crates on one floor cost a crate's moves its own cells. Nothing
+ * above it whose layer moves, never the whole plane: ten thousand crates on one floor cost a crate's moves its own cells. A face
+ * alone in its plane — a crate tumbling in the air — costs one probe of the plane counts, no walk and no layout. Nothing
  * allocates once its tables hold the placements. A layer past `MAX_DEPTH_LAYER` is held there, and counted (`CoplanarFlush.clamped`).
  */
 export function createCoplanarLayers(source: CoplanarSource) {
@@ -291,6 +355,7 @@ export function createCoplanarLayers(source: CoplanarSource) {
     source,
     faces: createPlacedFaces(),
     buckets: createSparseInts(),
+    planes: createSparseInts(),
     levelHead: new Int32Array(GRID_LEVELS).fill(-1),
     levelCount: new Int32Array(GRID_LEVELS),
     ranks: {
@@ -307,6 +372,7 @@ export function createCoplanarLayers(source: CoplanarSource) {
       before: new Int32Array(0),
       after: new Int32Array(0),
       key: new Int32Array(0),
+      plane: new Int32Array(0),
       levelBefore: new Int32Array(0),
       levelAfter: new Int32Array(0),
     },
@@ -319,7 +385,7 @@ export function createCoplanarLayers(source: CoplanarSource) {
     keys: new Uint32Array(16),
     cells: new Float64Array(6),
     holding: new Int32Array(MAX_DEPTH_LAYER + 1),
-    done: { deepest: 0, clamped: 0 },
+    done: { deepest: 0, clamped: 0, walked: 0, laid: 0 },
   }
   const fit = (r: number) => fitRanks(s.ranks, r)
   return joined({
@@ -327,13 +393,16 @@ export function createCoplanarLayers(source: CoplanarSource) {
     place(r: number) {
       fit(r)
       s.ranks.serial[r] = ++s.serials
+      s.ranks.mark[MARK_WORDS * r + 4] = s.queue.flush
       markDirty(s, r)
     },
     /** Placement `r` moved, shown or hidden — a hidden one has no faces (`CoplanarSource.faces`): its layer falls to 0, those
      *  above it come down —, or its object's `renderOrder` changed: looked at again at the next flush. */
     move(r: number) {
       fit(r)
-      if (s.ranks.serial[r] > 0) markDirty(s, r)
+      if (!s.ranks.serial[r]) return
+      s.ranks.mark[MARK_WORDS * r + 4] = s.queue.flush
+      markDirty(s, r)
     },
     /** Whether a placement waits to be looked at. */
     get pending() {
