@@ -2,8 +2,11 @@
 // alternate the two sides A B B A, so a drift of the machine across a block falls on both; each side's
 // number is the mean of its laps, and the noise floor is read in the same play, from how far the laps
 // of one side spread: the 99.9 % half-interval of B − A their pooled deviation gives. A difference
-// inside the floor is noise, never a gain.
+// inside the floor is noise, never a gain. A lap the GPU ran slower on every pass than its best — its
+// clock lowered while the frames wait on a busy machine, another program on it — is no lap of a side:
+// it is played again, and left out where it stays so.
 import { ms } from './reportText.ts'
+import { spread } from './summary.ts'
 import { table } from '../../core/table.ts'
 
 export type Side = 'A' | 'B'
@@ -19,14 +22,46 @@ export type LapSegment = {
   passes: Record<string, number>
 }
 
-/** One timed lap: its side, the machine's 1-minute load and the calibration's copy (ms) at its start
- *  and end, the tries it took to run on a GPU as fast as at the play's opening, its segments. */
-export type Lap = {
-  side: Side
-  loads: [number, number]
-  units: [number, number]
-  tries: number
-  segments: LapSegment[]
+/** One timed lap: its side, the machine's 1-minute load at its start and end, the tries it took to run
+ *  on a steady GPU (`lapSlowness`), its segments. */
+export type Lap = { side: Side; loads: [number, number]; tries: number; segments: LapSegment[] }
+
+/** A lap whose passes run, at their median, this much slower than the fastest any lap ran them is
+ *  unsteady: the GPU's state weighs in it, not the side. */
+export const UNSTEADY = 1.25
+/** A pass shorter than this, ms, says nothing of the GPU's speed: its time is its launches. */
+const SPEED_LEAST_MS = 0.05
+
+const passKeyOf = (segment: string, pass: string) => `${segment}\u0000${pass}`
+
+/** The fastest each pass of each segment ran over `laps`, ms. */
+export function fastestPasses(laps: readonly Lap[]) {
+  const fastest = new Map<string, number>()
+  for (const { segments } of laps)
+    for (const { name, passes } of segments)
+      for (const [pass, ms] of Object.entries(passes))
+        if (Number.isFinite(ms))
+          fastest.set(passKeyOf(name, pass), Math.min(fastest.get(passKeyOf(name, pass)) ?? ms, ms))
+  return fastest
+}
+
+/** How much slower than `fastest` a lap ran its passes: the median, over the passes long enough to
+ *  tell, of each one's time over its fastest. A switch moves some passes; a slower GPU moves them all,
+ *  and only it moves the median. */
+export function lapSlowness(lap: Lap, fastest: ReadonlyMap<string, number>) {
+  const ratios = lap.segments.flatMap(({ name, passes }) =>
+    Object.entries(passes).flatMap(([pass, ms]) => {
+      const best = fastest.get(passKeyOf(name, pass))
+      return best !== undefined && best >= SPEED_LEAST_MS && Number.isFinite(ms) ? [ms / best] : []
+    }),
+  )
+  return spread(ratios)?.median ?? 1
+}
+
+/** The laps the GPU ran steady (`UNSTEADY`), against the fastest any of `laps` ran each pass. */
+export function steadyLaps(laps: readonly Lap[]) {
+  const fastest = fastestPasses(laps)
+  return laps.filter((lap) => lapSlowness(lap, fastest) <= UNSTEADY)
 }
 
 /** The sides of the timed laps, in order: A B B A, `rounds` times. */
@@ -130,8 +165,10 @@ export function verdictText(rows: readonly VerdictRow[]) {
 }
 
 /** The A/B's report as Markdown: the play, each lap's loads, each side's numbers, the verdict, the images. */
-export function abPlayText(header: AbHeader, laps: readonly Lap[], images: readonly PoseImage[]) {
+export function abPlayText(header: AbHeader, played: readonly Lap[], images: readonly PoseImage[]) {
   const { page, scenario, commit, setting, values, rounds } = header
+  const fastest = fastestPasses(played)
+  const laps = steadyLaps(played)
   const sides = (['A', 'B'] as const).map((side) => laps.filter((lap) => lap.side === side))
   const segments = laps[0]?.segments.map((segment) => segment.name) ?? []
   const sideRows = segments.flatMap((name) =>
@@ -173,16 +210,17 @@ export function abPlayText(header: AbHeader, laps: readonly Lap[], images: reado
     '',
     '## Laps',
     '',
-    `Each timed lap: the machine's 1-minute load and the calibration's copy at its start → end; a lap whose copy is more than 10 % off the play's opening (${ms(header.calibrationMs, 3)} ms) is played again, three tries at most.`,
+    `Each timed lap: the machine's 1-minute load at its start → end, and how much slower than the fastest any lap ran them it ran its passes, at their median. A lap past ×${UNSTEADY} is played again, three tries at most, and left out of the verdict where it stays so. Calibration copy ${ms(header.calibrationMs, 3)} ms.`,
     '',
     table(
-      ['lap', 'side', 'load', 'calibration ms', 'tries'],
-      laps.map((lap, i) => [
+      ['lap', 'side', 'load', 'slower than the fastest', 'tries', 'in the verdict'],
+      played.map((lap, i) => [
         i + 1,
         lap.side,
         `${ms(lap.loads[0])} → ${ms(lap.loads[1])}`,
-        `${ms(lap.units[0], 3)} → ${ms(lap.units[1], 3)}`,
+        `×${ms(lapSlowness(lap, fastest))}`,
         lap.tries,
+        laps.includes(lap) ? 'yes' : 'no: the GPU ran slow',
       ]),
     ),
     '',
@@ -194,9 +232,13 @@ export function abPlayText(header: AbHeader, laps: readonly Lap[], images: reado
     '',
     'B − A of the means of each side’s laps (negative: B is faster). Floor: the 99.9 % half-interval of the difference from the spread of the laps of one side, measured in this play; a difference inside it is noise. The frame’s rows always, a pass’s row only where it moved past its floor.',
     '',
-    verdictText(rows),
+    ...(sides.some((own) => own.length < 2)
+      ? [
+          `No verdict: a side kept fewer than two laps the GPU ran steady (A ${sides[0].length}, B ${sides[1].length}).`,
+        ]
+      : [verdictText(rows)]),
     '',
-    ...(rows.some((r) => r.pass) ? [] : ['No pass moved past its floor.', '']),
+    ...(rows.length && !rows.some((r) => r.pass) ? ['No pass moved past its floor.', ''] : []),
     '## Image',
     '',
     images.length

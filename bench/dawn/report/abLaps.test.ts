@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { difference, lapOrder, verdictRows, verdictWord, type Lap, type Side } from './abLaps.ts'
+import {
+  difference,
+  fastestPasses,
+  lapOrder,
+  lapSlowness,
+  steadyLaps,
+  verdictRows,
+  verdictWord,
+  type Lap,
+  type Side,
+} from './abLaps.ts'
 import { lcgRandom } from '../../../packages/math/src/sequence/random.ts'
 
 /** `n` times about `base`, a seeded noise of `amp` wide, the same on every run. */
@@ -67,7 +77,6 @@ function laps(rounds: number, ms: Record<Side, { frame: number; cut: number; lig
   return lapOrder(rounds).map((side, i): Lap => ({
     side,
     loads: [1, 1],
-    units: [0.9, 0.9],
     tries: 1,
     segments: [
       {
@@ -119,5 +128,28 @@ test('a cost planted into one pass is found there and in the frame, its sign and
   assert.equal(
     rows.find((r) => r.row === 'light'),
     undefined,
+  )
+})
+
+test('a lap the GPU ran slower on every pass is unsteady and left out; a switch that moves a few passes is not', () => {
+  const played = laps(2, {
+    A: { frame: 12, cut: 1, light: 2 },
+    B: { frame: 12.9, cut: 1.9, light: 2 },
+  })
+  // More passes, untouched by the switch: the median reads the GPU, not the switch.
+  for (const lap of played)
+    for (const segment of lap.segments)
+      for (const k of [1, 2, 3, 4]) segment.passes[`still ${k}`] = 0.5 * k
+  assert.equal(steadyLaps(played).length, played.length)
+  // The fourth lap ran on a GPU twice as slow: every pass twice its time.
+  const slow = played[3]
+  for (const segment of slow.segments)
+    for (const pass of Object.keys(segment.passes)) segment.passes[pass] *= 2
+  const fastest = fastestPasses(played)
+  assert.ok(Math.abs(lapSlowness(slow, fastest) - 2) < 0.05, `${lapSlowness(slow, fastest)}`)
+  assert.ok(lapSlowness(played[0], fastest) < 1.05)
+  assert.deepEqual(
+    steadyLaps(played).map((lap) => played.indexOf(lap)),
+    [0, 1, 2, 4, 5, 6, 7],
   )
 })
