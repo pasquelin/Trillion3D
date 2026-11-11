@@ -36,7 +36,8 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
 
 - **What a frame walks** (`eyeTravel.ts`, `requests.ts`, `planMemo.ts`). A distance to a box that holds still moves
   no more than the eyes, so an odometer adds, each image, how far the eye that moved most went. Two answers keep, by
-  index, the reading they hold until (one number each, scanned only once the odometer passes the least): a
+  index, the reading they hold until, in buckets of readings each twice as long as the one before, so that an image
+  reads the answers it passes, not all it holds: a
   placement's verdict (mesh cards or none, `cullPlacements`) and the law's answers about a mesh cards (each card's level, and the request and distance bin of each card waiting for
   atlas room, `planRequests`). An image judges again only the placements whose verdict the eyes may have passed,
   those made, moved, given or robbed of mesh cards, and those still waiting to be given or to lose them (their exact

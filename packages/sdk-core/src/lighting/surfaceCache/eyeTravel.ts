@@ -10,9 +10,9 @@ import type { Vec3 } from './cardTypes.ts'
  * A distance from an eye to a box that holds still moves no more than the eye does, and the least over the eyes no
  * more than the eye that moved most. So the odometer adds, at each image, how far the eye that moved most went since
  * the last image, and an answer that holds while the distance stays within its slack holds while the odometer stays
- * within that slack of its reading when it was given. Each answer keeps the reading it holds until, one number by its
- * index (`createWatch`), and the least of them: an image whose reading has not passed that least reads none, one that
- * has reads them all once, a plain scan of numbers, and takes out the answers the odometer passed. The odometer counts
+ * within that slack of its reading when it was given. Each answer keeps the reading it holds until, in buckets of
+ * readings each twice as long as the one before (`createWatch`): an image that did not move reads none, one that did
+ * reads the answers it passed and those of their bucket, and takes out the passed ones. The odometer counts
  * in tenths of a micrometre (`STEPS_PER_CM`), each image's step rounded up, so its sum is exact and never short of the
  * path, up to `MAX_READING`.
  *
@@ -111,63 +111,140 @@ export const heldUntil = (travel: EyeTravel, room: number) =>
 /** No answer held at an index: none is ever passed. */
 const NONE = Infinity
 
-/** The answers held until the odometer passes their reading, by index — a placement's id, a mesh cards' index —, one
- *  number each, `NONE` where none is held; and the odometer's epoch they were given under. */
+/** A watch's buckets: 0 holds the answers held until its base reading, `b` above it those held until a reading that
+ *  first differs from the base at bit `b - 1`; readings are whole numbers up to `MAX_READING`, 2^52. */
+const BUCKETS = 54
+
+/** The bucket of the reading `until` over the base `base` (`BUCKETS`), both whole numbers up to `MAX_READING`: 0 at
+ *  the base or below, else one more than the highest bit where they differ. */
+function bucketOf(until: number, base: number) {
+  if (!(until > base)) return 0
+  const high = Math.floor(until / 2 ** 32) ^ Math.floor(base / 2 ** 32)
+  return high !== 0 ? 64 - Math.clz32(high) : 32 - Math.clz32(until ^ base)
+}
+
+/**
+ * The answers held until the odometer passes their reading, by index — a placement's id, a mesh cards' index —, and
+ * the odometer's epoch they were given under. Each answer sits in a bucket by the reading it holds until over the
+ * watch's base (`bucketOf`), a list linked through the indices: the buckets are spans of readings one after another,
+ * each twice as long as the one before. An image whose reading passed the base lets go of every answer of the buckets
+ * below the reading's own, reads that bucket alone — its passed answers let go, the others put in the buckets below,
+ * over the reading as the new base —, and leaves the buckets above as they are. So an image reads the answers it
+ * passes and those about to be passed, an answer moves down once a bucket at most in its life, and holding or letting
+ * go of one is a few writes: what an image costs is the answers that expire, not those held (`cacheWalkCost.test.ts`).
+ */
 export function createWatch() {
+  /** By index: the reading its answer holds until, `NONE` where none is held; the next and the previous index in its
+   *  bucket, -1 for none. */
   let until = new Float64Array(64).fill(NONE)
+  let next = new Int32Array(64)
+  let prev = new Int32Array(64)
+  /** By bucket: its first index, -1 for none, and how many it holds; and how many are held in all. */
+  const first = new Int32Array(BUCKETS).fill(-1)
+  const sizes = new Int32Array(BUCKETS)
+  let held = 0
   /** No reading held is below it. */
-  let least = NONE
+  let base = 0
   let epoch = -1
-  /** What it did since it was made: the passes over every number it holds, and the answers it listed one by one. */
-  const counts = { scans: 0, listed: 0 }
-  /** Lists into `due` the indices of the answers the odometer at `reading` passed, let go, the least of the others
-   *  kept. */
-  const listPassed = (reading: number, due: { add(index: number): unknown }) => {
-    least = NONE
+  /** What it did since it was made: the passes over every number it holds, the answers it listed one by one, and
+   *  those it read and kept. */
+  const counts = { scans: 0, listed: 0, kept: 0 }
+  const link = (index: number, bucket: number) => {
+    const head = first[bucket]
+    next[index] = head
+    prev[index] = -1
+    if (head >= 0) prev[head] = index
+    first[bucket] = index
+    sizes[bucket]++
+  }
+  const unlink = (index: number) => {
+    const bucket = bucketOf(until[index], base)
+    const after = next[index],
+      before = prev[index]
+    if (before >= 0) next[before] = after
+    else first[bucket] = after
+    if (after >= 0) prev[after] = before
+    sizes[bucket]--
+  }
+  /** Lets the answer at `index` go: it is to be given again, or its item is gone. */
+  const disarm = (index: number) => {
+    if (!(index < until.length) || until[index] === NONE) return
+    unlink(index)
+    until[index] = NONE
+    held--
+  }
+  /** Lets go of every answer, under the epoch `now`, the base its reading `reading`. */
+  const reset = (now: number, reading: number) => {
     counts.scans++
-    for (let index = 0; index < until.length; index++) {
-      const held = until[index]
-      if (held < reading) {
-        due.add(index)
-        until[index] = NONE
-        counts.listed++
-      } else least = Math.min(least, held)
+    until.fill(NONE)
+    first.fill(-1)
+    sizes.fill(0)
+    held = 0
+    base = reading
+    epoch = now
+  }
+  /** Lists into `due` the indices of the answers the odometer at `reading`, in the bucket `top` over the base, passed:
+   *  all of the buckets below, those of `top` held until before it; the others of `top` go to the buckets below over
+   *  `reading`, the new base. */
+  const listPassed = (reading: number, top: number, due: { add(index: number): unknown }) => {
+    for (let bucket = 0; bucket <= top; bucket++) {
+      let index = first[bucket]
+      first[bucket] = -1
+      held -= sizes[bucket]
+      sizes[bucket] = 0
+      while (index >= 0) {
+        const after = next[index]
+        if (until[index] < reading) {
+          due.add(index)
+          until[index] = NONE
+          counts.listed++
+        } else {
+          link(index, bucketOf(until[index], reading))
+          held++
+          counts.kept++
+        }
+        index = after
+      }
     }
+    base = reading
   }
   return {
     counts,
-    /** Holds the answer at `index` until the reading `reading`, in place of what it held. */
+    /** Holds the answer at `index` until the reading `reading`, in place of what it held; one past `MAX_READING`,
+     *  which the odometer never passes, until `MAX_READING`. */
     arm(index: number, reading: number) {
-      if (index >= until.length) until = resized(until, index + 1, NONE)
-      until[index] = reading
-      least = Math.min(least, reading)
+      if (index >= until.length) {
+        until = resized(until, index + 1, NONE)
+        next = resized(next, until.length)
+        prev = resized(prev, until.length)
+      }
+      disarm(index)
+      if (reading === NONE) return
+      until[index] = Math.min(reading, MAX_READING)
+      link(index, bucketOf(until[index], base))
+      held++
     },
-    /** Lets the answer at `index` go: it is to be given again, or its item is gone. */
-    disarm(index: number) {
-      if (index < until.length) until[index] = NONE
-    },
+    disarm,
     /** Lists into `due` the indices of the answers the odometer `travel` passed, let go; true, and every answer let go
      *  with none listed, under another epoch than theirs, or where it passed most of them at once — a jump —: all are
      *  to be given again, in one walk. */
     due(travel: EyeTravel, due: { add(index: number): unknown }) {
       const { reading } = travel
       if (epoch === travel.epoch) {
-        if (!(least < reading)) return false
-        let passed = 0,
-          held = 0
-        counts.scans++
-        for (let index = 0; index < until.length; index++)
-          if (until[index] < reading) passed++
-          else if (until[index] !== NONE) held++
-        if (passed <= held) {
-          listPassed(reading, due)
-          return false
+        if (!(reading > base)) return false
+        const top = bucketOf(reading, base)
+        let passed = 0
+        for (let bucket = 0; bucket < top; bucket++) passed += sizes[bucket]
+        if (passed + passed <= held) {
+          for (let index = first[top]; index >= 0; index = next[index])
+            if (until[index] < reading) passed++
+          if (passed + passed <= held) {
+            listPassed(reading, top, due)
+            return false
+          }
         }
       }
-      epoch = travel.epoch
-      counts.scans++
-      until.fill(NONE)
-      least = NONE
+      reset(travel.epoch, reading)
       return true
     },
   }
