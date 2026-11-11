@@ -1,0 +1,117 @@
+// The retained ranks' kernel through the built module (`page-codec-wasm/src/wasm/ranks.rs`): the
+// three lists are read where they live, each by its own offset at its own length, in the order
+// bootstrap, shown, cut — three lists of distinct pages and lengths, so a list read in another's
+// place, one word off or at another's length marks other ranks. A list misaligned or over a block
+// the kernel writes traps before anything is read.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { sdkWasm } from './sdkWasm.fixture.ts'
+import { reserveArena, type Arena } from './wasmArena.ts'
+
+/** Six ranks, rank 5 untabled; ten packed pages, page 6 without a rank. */
+const RANK_OF = [0, 1, 2, 3, 4, 5, -1, 1, 3, 5]
+/** Rank r's bundles: 1 after 0, 2 after 4 and a bundle without a rank, 3 after 1 and 2. */
+const STARTS = [0, 0, 1, 3, 5, 5, 5]
+const RANKS = [0, 4, -1, 1, 2]
+const TABLED = [1, 1, 1, 1, 1, 0]
+/** The pages closed from their own bundles: page 5 and 9 (rank 5), page 6 (no rank). */
+const PAGE_STARTS = [0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 4]
+const PAGE_RANKS = [3, 4, 0, 2]
+const CAPACITY = TABLED.length
+
+/** The catalogue's tables and the pass's blocks, each its own block of one reservation. */
+function catalogue() {
+  const lengths = [RANK_OF, STARTS, RANKS, TABLED, PAGE_STARTS, PAGE_RANKS].map((t) => t.length)
+  const arena = reserveArena(sdkWasm, [
+    ...lengths.map((length) => ({ type: 'i32', length }) as const),
+    // passes, closed, marked, then the offsets of the three lists and their lengths.
+    ...[CAPACITY, CAPACITY, CAPACITY, 3, 3].map((length) => ({ type: 'u32', length }) as const),
+  ])!
+  const blocks = arena.blocks()
+  ;[RANK_OF, STARTS, RANKS, TABLED, PAGE_STARTS, PAGE_RANKS].forEach((table, at) =>
+    blocks[at].view.set(table),
+  )
+  return arena
+}
+
+/** `pages` in a reservation of its own. */
+function listOf(pages: readonly number[]) {
+  const arena = reserveArena(sdkWasm, [{ type: 'i32', length: pages.length }])!
+  arena.blocks()[0].view.set(pages)
+  return arena
+}
+
+/** One pass `pass` over `lists` — each at its byte offset, `lens` words long —, its marks. */
+function mark(c: Arena, pass: number, offsets: readonly number[], lens: readonly number[]) {
+  const b = c.blocks()
+  b[9].view.set(offsets)
+  b[10].view.set(lens)
+  const count = sdkWasm.ranks_mark(
+    b[0].offset,
+    RANK_OF.length,
+    b[1].offset,
+    b[2].offset,
+    b[3].offset,
+    b[4].offset,
+    b[5].offset,
+    b[9].offset,
+    b[10].offset,
+    b[6].offset,
+    b[7].offset,
+    pass,
+    CAPACITY,
+    b[8].offset,
+  )
+  return Array.from(c.blocks()[8].view.subarray(0, count))
+}
+
+const at = (list: Arena) => list.blocks()[0].offset
+
+test('each list is read where it lives, at its length: bootstrap, shown, then the cut and its bundles', () => {
+  const c = catalogue()
+  const bootstrap = listOf([4]),
+    shown = listOf([6, 2]),
+    cut = listOf([9, 8, 3])
+  try {
+    const lists = [at(bootstrap), at(shown), at(cut)]
+    // 4, then 2 (page 6 names no rank), then the cut's 5 and 3; page 9 closes rank 5 from its own
+    // bundles (0, 2), page 8 rank 3 from the table (1, 2), page 3 finds rank 3 closed.
+    assert.deepEqual(mark(c, 1, lists, [1, 2, 3]), [4, 2, 5, 3, 0, 1])
+    const b = c.blocks()
+    assert.deepEqual(Array.from(b[6].view), [1, 1, 1, 1, 1, 1], 'every rank stamped marked')
+    assert.deepEqual(Array.from(b[7].view), [0, 0, 0, 1, 0, 1], 'ranks 3 and 5 stamped closed')
+    // The next pass: the cut's last page alone, read inside its list: page 3 closes rank 3.
+    assert.deepEqual(mark(c, 2, [0, 0, at(cut) + 8], [0, 0, 1]), [3, 1, 2])
+    assert.deepEqual(mark(c, 3, [at(cut), at(bootstrap), at(shown)], [3, 1, 2]), [5, 3, 4, 2])
+  } finally {
+    for (const arena of [c, bootstrap, shown, cut]) arena.freed()
+  }
+})
+
+test('a list of no page may name any offset', () => {
+  const c = catalogue()
+  try {
+    assert.deepEqual(mark(c, 1, [3, 0xfffffff0, c.blocks()[8].offset], [0, 0, 0]), [])
+  } finally {
+    c.freed()
+  }
+})
+
+test('a list misaligned, or over a block the kernel writes, traps before any mark', () => {
+  const c = catalogue()
+  const list = listOf([1, 2])
+  try {
+    const b = c.blocks()
+    const traps = (offsets: number[], lens: number[]) =>
+      assert.throws(() => mark(c, 1, offsets, lens), WebAssembly.RuntimeError)
+    traps([at(list) + 1, 0, 0], [1, 0, 0])
+    traps([0, at(list) + 2, 0], [0, 1, 0])
+    for (const written of [6, 7, 8]) traps([0, 0, b[written].offset], [0, 0, 1])
+    // A list on the last word of `passes`.
+    traps([0, 0, b[7].offset - 4], [0, 0, 1])
+    assert.deepEqual(mark(c, 2, [at(list), 0, 0], [2, 0, 0]), [1, 2], 'the module still marks')
+  } finally {
+    c.freed()
+    list.freed()
+  }
+})
