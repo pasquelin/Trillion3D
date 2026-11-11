@@ -46,6 +46,13 @@ const SETTLED_IMAGES = 4
  *  as soon as it is settled. */
 const HOLD_IMAGES = 600
 
+/** A lap the calibration's copy, read at its start and its end, finds this much off the play's opening
+ *  reads is played again: the GPU's state (its clock, another program on it), not the side, would
+ *  weigh in it. */
+const STEADY = 0.1
+/** The tries a lap gets to run on a steady GPU; the last is kept, said unsteady. */
+const LAP_TRIES = 3
+
 const EVERY_IMAGE: ReadonlySet<string | null | undefined> = new Set(EVERY_IMAGE_TERMS)
 
 /** Whether the engine says the main view is settled on this image: held still, or drawn again only by
@@ -149,6 +156,13 @@ export async function abPlay(options: BenchOptions) {
   const plant = ask.name === PLANT_COST ? installCostPlant(gpu, calibration) : null
   const unit: number[] = []
   for (let i = 0; i < 10; i++) unit.push(await calibration.time())
+  const reference = spread(unit)!.median
+  /** The calibration's copy now, ms: the median of three reads. */
+  const unitNow = async () => {
+    const reads: number[] = []
+    for (let i = 0; i < 3; i++) reads.push(await calibration.time())
+    return spread(reads)!.median
+  }
   const moving = options.scenario.segments.filter(movesView)
   if (!moving.length)
     throw new Error(
@@ -168,10 +182,12 @@ export async function abPlay(options: BenchOptions) {
   const posedAt = (camera: Segment['camera']) => () => {
     if (camera) player.step({ name: 'pose', frames: 1, camera: { from: camera.from } }, 0)
   }
-  /** One lap of the moving segments on `side`, from the view settled at their start. */
-  const lap = async (side: AbSide): Promise<Lap> => {
+  /** One lap of the moving segments on `side`, from the view settled at their start, the GPU's speed
+   *  read at both ends. */
+  const lapOnce = async (side: AbSide, tries = 1): Promise<Lap> => {
     apply(side)
     await settleView(rig, clock, timeoutMs, posedAt(moving[0].camera), false)
+    const unitStart = await unitNow()
     const start = loadavg()[0]
     const segments: LapSegment[] = []
     for (const segment of moving) {
@@ -181,10 +197,19 @@ export async function abPlay(options: BenchOptions) {
       player.end(segment)
       segments.push(lapSegment(segment.name, frames))
     }
-    return { side: side.name, loads: [start, loadavg()[0]], segments }
+    const loads: [number, number] = [start, loadavg()[0]]
+    return { side: side.name, loads, units: [unitStart, await unitNow()], tries, segments }
+  }
+  /** A timed lap on `side`: played again while the GPU's speed at either end is off its opening. */
+  const lap = async (side: AbSide) => {
+    for (let tries = 1; ; tries++) {
+      const done = await lapOnce(side, tries)
+      const steady = done.units.every((ms) => Math.abs(ms / reference - 1) <= STEADY)
+      if (steady || tries >= LAP_TRIES) return done
+    }
   }
   // One untimed lap a side: its programs compiled, its caches filled.
-  for (const side of sides) await lap(side)
+  for (const side of sides) await lapOnce(side)
   const laps: Lap[] = []
   for (const name of lapOrder(options.abRounds))
     laps.push(await lap(sides.find((side) => side.name === name)!))
@@ -207,7 +232,6 @@ export async function abPlay(options: BenchOptions) {
       held: [read[0].held, read[1].held],
     })
   }
-  const calibrationMs = spread(unit)!.median
   calibration.destroy()
   opened.dispose()
   const header: AbHeader = {
@@ -218,7 +242,7 @@ export async function abPlay(options: BenchOptions) {
     values: [sides[0].value, sides[1].value],
     rounds: options.abRounds,
     readySeconds: opened.readySeconds,
-    calibrationMs,
+    calibrationMs: reference,
     seconds: (performance.now() - began) / 1000,
   }
   return { header, laps, images, errors: opened.errors }
