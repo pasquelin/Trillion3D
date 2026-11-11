@@ -6,6 +6,8 @@ import {
   DRAW_NEAR_WORD,
 } from '../frameTable.ts'
 import { TREE_DRAW_FAR, TREE_DRAW_NEAR } from '../nodeLayout.ts'
+import { copyRecordsWgsl } from './copyCullWgsl.ts'
+import { DAG_COPIES_BINDING } from './bindings.ts'
 
 /**
  * THE DRAW DISTANCE: an object that names the distances it is drawn at (`DagRoot.drawDistance`,
@@ -76,10 +78,26 @@ export const DRAW_SPHERE_RADIUS_WGSL = wgslFn(
 }`,
 )
 
-export const DAG_DRAW_DISTANCE_WGSL = wgslBlock(
-  'DAG_DRAW_DISTANCE_WGSL',
-  [OUTSIDE_DRAW_DISTANCES_WGSL, DRAW_SPHERE_RADIUS_WGSL],
-  `/** Whether placement \`w\`, its mark word \`mark\` and its root's bounds \`node\`'s, is out of its draw
+/** The centre a copy that fades is culled at in the cut, its whole copy's (`copyCullPoint`); any
+ *  other placement's its root's box's. */
+const COPY_CENTRE = ` let copy=copyCullPoint(w);
+ let centre=(pose*vec4f(select(0.5*(node.minimum+node.maximum),copy.xyz,copy.w!=0.0),1.0)).xyz;
+`
+
+/** The draw distance's tests of the camera's cut, as a session that draws no copy of a model's
+ *  instances runs them, or (`copies`) one that draws some: there, a copy that fades is measured to
+ *  the centre of its whole copy (`copyCullPoint`, `copyCullWgsl.ts`), its fade's point, and a group
+ *  of the placement tree is never culled for being too far — the centre of a copy may stand outside
+ *  its group's box by up to the copy's own size, which no group holds. */
+const drawDistanceBlock = (copies: boolean) =>
+  wgslBlock(
+    copies ? 'DAG_DRAW_DISTANCE_COPIES_WGSL' : 'DAG_DRAW_DISTANCE_WGSL',
+    [
+      OUTSIDE_DRAW_DISTANCES_WGSL,
+      DRAW_SPHERE_RADIUS_WGSL,
+      ...(copies ? [copyRecordsWgsl(0, DAG_COPIES_BINDING)] : []),
+    ],
+    `/** Whether placement \`w\`, its mark word \`mark\` and its root's bounds \`node\`'s, is out of its draw
  *  distance: the sphere of its bounds, at its pose at the eye — its centre alone for an instance, or
  *  where the host turned the sphere's edge off. None for a placement whose mark says it names none,
  *  or an instance when the host turned the instances' cull off. */
@@ -88,8 +106,7 @@ fn outsideDrawDistance(w:u32,mark:u32,node:CullNode)->bool{
  let instance=(mark&${DRAW_INSTANCE_MARK}u)!=0u;
  if(instance&&cullOff(CULL_DRAW_DISTANCE_OFF)){return false;}
  let pose=preparedPose(w);
- let centre=(pose*vec4f(0.5*(node.minimum+node.maximum),1.0)).xyz;
- let edge=!instance&&!cullOff(CULL_SPHERE_EDGE_OFF);
+${copies ? COPY_CENTRE : ' let centre=(pose*vec4f(0.5*(node.minimum+node.maximum),1.0)).xyz;\n'} let edge=!instance&&!cullOff(CULL_SPHERE_EDGE_OFF);
  let radius=select(0.0,drawSphereRadius(pose,0.5*(node.maximum-node.minimum)),edge);
  let scale=select(cutView.primitiveDistanceScale,cutView.viewDistanceScale,instance);
  return outsideDrawDistances(length(centre),radius,bitcast<f32>(framesWord(w,${DRAW_NEAR_WORD}u)),bitcast<f32>(framesWord(w,${DRAW_FAR_WORD}u)),scale);
@@ -107,7 +124,11 @@ fn outsideGroupDrawDistance(t:u32,low:vec3f,high:vec3f)->bool{
  if(near>=far){return false;}
  let scales=vec2f(cutView.viewDistanceScale,cutView.primitiveDistanceScale);
  let centre=length(0.5*(low+high));let slack=length(high-low);
- return outsideDrawDistances(centre,slack,0.0,far,max(scales.x,scales.y))||outsideDrawDistances(centre,slack,near,0.0,min(scales.x,scales.y));
+ return ${copies ? '' : 'outsideDrawDistances(centre,slack,0.0,far,max(scales.x,scales.y))||'}outsideDrawDistances(centre,slack,near,0.0,min(scales.x,scales.y));
 }
 `,
-)
+  )
+
+export const DAG_DRAW_DISTANCE_WGSL = drawDistanceBlock(false)
+/** The same tests in the programs of a session that draws copies (`drawDistanceBlock`). */
+export const DAG_DRAW_DISTANCE_COPIES_WGSL = drawDistanceBlock(true)

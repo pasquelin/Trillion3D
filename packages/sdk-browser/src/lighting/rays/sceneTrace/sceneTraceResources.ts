@@ -598,6 +598,7 @@ function makeSceneTrace(
         cullGroups,
         { params, table, views },
         placed.placements,
+        shape.copies > 0,
       )
     },
   }

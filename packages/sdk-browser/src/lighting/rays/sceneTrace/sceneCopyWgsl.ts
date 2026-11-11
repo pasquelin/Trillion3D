@@ -24,6 +24,17 @@ export type TracedCopyReader<Root> = ((
   moved(mark: number): { readonly ranks: readonly number[]; readonly mark: number } | undefined
 }
 
+/** Where placement `placement`'s copy words begin in the scene trace's table: past the placements' material words, which
+ *  begin at `materialWord`, as many as the placements between `placementWord` and `cellsWord` have room for
+ *  (`SCENE_COPY_WORDS`). In the programs of a session that draws copies alone, whose table holds the words. */
+export const SCENE_COPY_AT_WGSL = wgslFn(
+  'stCopyAt',
+  [],
+  `fn stCopyAt(placement:u32)->u32{
+ return stParams.materialWord+${TRACED_MATERIAL_WORDS}u*(stParams.cellsWord-stParams.placementWord)+placement*${SCENE_COPY_WORDS}u;
+}`,
+)
+
 /**
  * `stCopyOf(placement)`: the random number of placement `placement`'s copy and the share its fade takes away (`perInstanceRandom`,
  * `perInstanceFadeAmount`), read from its copy words (`SCENE_COPY_WORDS`, past the placements' material words: where they begin
@@ -34,9 +45,9 @@ export type TracedCopyReader<Root> = ((
  */
 export const SCENE_COPY_WGSL = wgslFn(
   'stCopyOf',
-  [INSTANCE_FADE_WGSL],
+  [INSTANCE_FADE_WGSL, SCENE_COPY_AT_WGSL],
   `fn stCopyOf(placement:u32)->vec2f{
- let at=stParams.materialWord+${TRACED_MATERIAL_WORDS}u*(stParams.cellsWord-stParams.placementWord)+placement*${SCENE_COPY_WORDS}u;
+ let at=stCopyAt(placement);
  let random=bitcast<f32>(stTable[at]);
  let fade=stTable[at+1u];
  if(fade==0u){return vec2f(random,0.0);}

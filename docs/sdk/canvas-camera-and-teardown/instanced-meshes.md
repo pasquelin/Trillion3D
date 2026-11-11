@@ -44,8 +44,10 @@ const hit = await world.raycast(ray) // hit.object === trees, hit.instanceId: th
   made per copy but its rows: no node, no placement object, no light of the file, no body.
 
 Each copy is culled and its detail chosen on its own. `maxDrawDistance` (0, none) is tested per copy
-at its centre, as the reference's `InstanceEndCullDistance` under Nanite, and stands in for the
-distance each mesh of the file names; `visible`, `castShadow` (`true`: the meshes cast as the file
+at the centre of the whole copy's bounds — every mesh of a copy of several (a tree's trunk and crown)
+at that one point, the point its fade is measured to —, as the reference culls an instance whole at
+its bounds' centre (`InstanceEndCullDistance` under Nanite), and stands in for the distance each mesh
+of the file names; `visible`, `castShadow` (`true`: the meshes cast as the file
 says) and a material set in a slot (`setMaterial`) are one for all. A ray that meets a copy answers
 the object and the copy's rank as `instanceId`; an outline or a ray filter naming the object names
 every copy.
@@ -65,7 +67,9 @@ What each copy carries to its surfaces' graphs, as the reference's instanced sta
   written to `maxDrawDistance`): a graph reads `perInstanceFadeAmount()`, 1 nearer than the start, 0
   at the end, the eye's distance taken to the centre of the whole copy's bounds — every mesh of a
   copy of several (a tree's trunk and crown) measured to that one point, the reference's instance
-  `LocalBoundsCenter` —, both at the view distance's scale — an offset shrinking a copy by it, its colour or its mask fades it out before Shadows: a copy's cached shadow pages keep the fade they were drawn with, as the reference's
+  `LocalBoundsCenter` —, both at the view distance's scale — an offset shrinking a copy by it, its colour or its mask fades it out before
+  `maxDrawDistance` culls it: the fade and the cull share that one point and that one band, so no
+  mesh of a copy goes before another, nor before its fade took it whole. Shadows: a copy's cached shadow pages keep the fade they were drawn with, as the reference's
   (`ShadowCacheInvalidationBehavior` `Auto` invalidates for a transform or an offset, never for a
   fade); `copies.shadowCacheInvalidation = 'always'` draws its pages again every image, as the
   reference's `Always`.
@@ -79,13 +83,21 @@ again at a new view distance scale alone. A page that places no copy downloads n
 **A world that draws no copy runs the programs, records and bindings it ran before copies**,
 chosen per world (`WebgpuVisState.drawsCopies`, from the first record of a copy made): the decode of
 seven buffers, the path tracer's 96-byte hits, the scene trace's parameters and table, a translucent
-item's 28 words, every graph's context. The only text that moved is the name two words of padding
+item's 28 words, every graph's context, the cut's, the casters' and the scene trace's culls by the
+draw distances (their texts and layouts those of before copies, byte for byte). The only text that moved is the name two words of padding
 take in the drawn cluster's and the placement's record structs (`PageInfo.random`, `fade`;
 `PlacementInfo.random`): no byte more, no instruction more. Once a world draws a copy:
 
 - the decode binds an eighth buffer, the fade groups' table, and reads a copy's number, group word
   and centre for a record that names a number or a group alone; its variant compiles as soon as the
   copies' code arrives, and until it is ready the copies draw with neither, never a frame held;
+- the camera's cut binds the placements' records (a fifteenth binding) and the sun's casters'
+  candidates likewise (a ninth), and both measure a copy that fades to its whole copy's centre for
+  its draw distance, as the scene trace's culling does from its copy words; each variant compiles
+  off the frame at the first image that draws a copy, the culls as before until it is ready, never
+  a frame held. A group of the placement tree is then no longer culled for standing past its
+  placements' farthest distance — a copy's centre may lie outside its group's box by up to the
+  copy's own size —: its placements are tested one by one;
 - the scene trace's table holds five words a placement past its materials (number, group word,
   centre), written for the ranks a copy moved or a root came, an accumulation restarting only where
   a word changed; a ray's mask reads them only for a mask whose graph reads a copy
@@ -100,7 +112,6 @@ take in the drawn cluster's and the placement's record structs (`PageInfo.random
 
 A graph that reads a copy holds the values in a private of its own (`mgInstance`), not in its
 context: a graph that reads none compiles as before.
-raphs read no copy reads them.
 
 The drawn cluster's record holds them in words it already padded. A pixel reads them only where its
 graph does.

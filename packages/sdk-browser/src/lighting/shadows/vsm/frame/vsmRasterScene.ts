@@ -74,6 +74,8 @@ export function vsmRasterScene(
     world: castersWorld(rt, cut, tables),
     // The draw distances the objects name: an object out of its own casts nothing.
     drawDistance: casterDrawDistance(rt, cut),
+    // A copy that fades casts within its draw distance from its whole copy's centre, as it is drawn.
+    copies: rt.vis.drawsCopies ? rt.vis.placementGpu?.buffer : undefined,
     ...rasterSettings(rt),
   }
 }

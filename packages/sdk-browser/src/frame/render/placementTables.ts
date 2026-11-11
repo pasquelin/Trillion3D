@@ -38,8 +38,9 @@ export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
  * The placements' records and the deformed results of their pages sent to the GPU, before the cut
  * and the decode read them: made at their first image, larger when the placements or the results
  * grew — the whole table sent again then, and whenever the cut was made again, whose page
- * indices the records name (`infoShift`) —, the records marked since sent in runs. Returns whether
- * they are in place.
+ * indices the records name (`infoShift`) —, the records marked since sent in runs; in a session
+ * that draws copies, named to the cut, which culls a copy at its centre from them
+ * (`GpuSelection.drawCopies`). Returns whether they are in place.
  */
 export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { vis, run } = rt,
@@ -76,8 +77,11 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
   whole ||= cutHeld.get(gpu) !== run.gpuSelection
   cutHeld.set(gpu, run.gpuSelection)
   host.flush(device, gpu.buffer, gpu.outputs, whole)
-  // A session that draws no copy holds no table of fade groups, and its decode binds none.
-  if (vis.drawsCopies) sendFades(rt, device, gpu)
+  // A session that draws no copy holds no table of fade groups, its decode binds none, and its cut
+  // culls as it did before copies; one that draws some culls a copy at its whole copy's centre.
+  if (!vis.drawsCopies) return true
+  sendFades(rt, device, gpu)
+  run.gpuSelection.drawCopies(gpu.buffer)
   return true
 }
 

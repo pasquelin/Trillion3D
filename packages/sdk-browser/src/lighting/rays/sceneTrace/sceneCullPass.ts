@@ -14,14 +14,15 @@ import {
   SCENE_CULL_ENTRY,
   SCENE_CULL_WGSL,
   sceneCullLayoutEntries,
+  sceneCullWgsl,
 } from './sceneCullWgsl.ts'
 
 /** The culling pass's label: its kernel and its pass. */
 const SCENE_CULL_LABEL = 'Trillion3D scene trace culling'
 
-/** The culling kernel of a device, one whatever the world, compiled off the frame from the first call on (`startedComputeStages`):
- *  its layout is the cut's tables in group 0, the scene trace's parameters and table in group 1. */
-const cullKernel = oncePerDevice((device: GPUDevice) =>
+/** The culling kernel of `code` on a device, compiled off the frame from the first call on (`startedComputeStages`): its layout
+ *  is the cut's tables in group 0, the scene trace's parameters and table in group 1. */
+const kernelOf = (device: GPUDevice, code: string) =>
   startedComputeStages(
     device,
     SCENE_CULL_LABEL,
@@ -31,10 +32,14 @@ const cullKernel = oncePerDevice((device: GPUDevice) =>
         device.createBindGroupLayout({ entries: sceneCullLayoutEntries() }),
       ],
     }),
-    device.createShaderModule({ label: SCENE_CULL_LABEL, code: SCENE_CULL_WGSL }),
+    device.createShaderModule({ label: SCENE_CULL_LABEL, code }),
     [SCENE_CULL_ENTRY],
-  ),
-)
+  )
+
+/** The culling kernel of a device whatever the world, and the one of a session that draws copies of models' instances, whose
+ *  table holds their words (`sceneCullWgsl`'s `copies`): made by the first call that asks it. */
+const cullKernel = oncePerDevice((device: GPUDevice) => kernelOf(device, SCENE_CULL_WGSL))
+const copiesKernel = oncePerDevice((device: GPUDevice) => kernelOf(device, sceneCullWgsl(true)))
 
 /** What a scene trace's culling binds: its parameters, the table it writes the words in, and the cut's tables. */
 export interface SceneCullBound {
@@ -61,7 +66,8 @@ export function createCullGroups() {
  * Chooses, on `encoder`, the `placements` the image's rays can meet (`sceneCullWgsl.ts`): the words of the scene trace's
  * table at `stParams.cullWord` written: each placement's, nonzero where it is left out, and its world box, under every culling mode, for a
  * ray's walk reads them. While the kernel is not compiled nothing is written, and every placement stays in, its box not known (a
- * table's words begin at zero); the compile starts at the first call. Returns whether the words were written.
+ * table's words begin at zero); the compile starts at the first call. `copies`: the table holds the copies' words of a session
+ * that draws copies of models' instances (`SCENE_COPY_WORDS`). Returns whether the words were written.
  */
 export function encodeSceneCull(
   device: GPUDevice,
@@ -69,8 +75,12 @@ export function encodeSceneCull(
   groups: ReturnType<typeof createCullGroups>,
   bound: SceneCullBound,
   placements: number,
+  copies = false,
 ) {
-  const kernel = cullKernel(device)
+  // A session that draws copies culls a copy that fades at its whole copy's centre once that kernel is compiled, off the frame;
+  // until then, as a session of no copy does.
+  const asked = copies ? copiesKernel(device) : undefined
+  const kernel = asked?.ready ? asked : cullKernel(device)
   if (!kernel.ready || placements === 0) return false
   const pipeline = kernel.pipelineOf(SCENE_CULL_ENTRY)
   Object.assign(groups.bound, bound)

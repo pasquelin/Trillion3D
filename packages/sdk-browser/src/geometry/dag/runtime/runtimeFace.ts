@@ -20,6 +20,7 @@ import { fitsDagRoots } from '../pack/packAppend.ts'
 import { cutReaders } from '../cut/cutReaders.ts'
 import { cutBytes } from '../cut/cutBuffers.ts'
 import { holdViewFilter } from '../viewFilterRegion.ts'
+import { followCutCopies } from '../cutCopies.ts'
 import { NO_PLACEMENT_BOXES, NO_PLACEMENT_EXTENT } from '../placement/placementBoxes.ts'
 import { laidTree } from '../placement/placementTree.ts'
 
@@ -206,6 +207,7 @@ type PlacementsFace = JoinedObject &
     | 'drawDistanceWorld'
     | 'rootParentWorld'
     | 'drawDistances'
+    | 'drawCopies'
     | 'holdFilter'
   >
 
@@ -239,6 +241,7 @@ export function selectionPlacements(run: DagRun, live: () => boolean): Placement
     get drawDistances() {
       return !!resources.packed.drawDistance
     },
+    drawCopies: (records) => void (live() && followCutCopies(resources, records)),
     holdFilter: (bits) => (live() ? holdViewFilter(resources, bits) : undefined),
   })
 }
