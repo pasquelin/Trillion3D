@@ -8,6 +8,7 @@ import {
   peekOnly,
 } from './adopter.fixture.ts'
 import type { GpuCut } from '../../../gpu/core/selection.ts'
+import { countedList } from '../../../gpu/core/selection.fixture.ts'
 import type { PageRec } from '../../selection/types.ts'
 import type { RankList } from './copyRanks.ts'
 
@@ -188,7 +189,7 @@ test('a readback read by its count adopts its first pages, never the tail an ear
     const cut = readback([4, 3, 2, 1, 0], b.cut.uniforms)
     return { ...cut, result: { ...cut.result, pageCount, truncated } }
   }
-  const asked = () => Array.from(b.delta.ids.subarray(0, b.delta.count))
+  const asked = () => countedList(b.delta.ids, b.delta.count)
   b.montre(counted(2, false))
   b.adopter.adopt()
   assert.deepEqual(asked(), [4, 3])
