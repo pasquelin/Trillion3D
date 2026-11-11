@@ -167,11 +167,14 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   bundles each cut record is installed after — is a set of request ranks published as a delta
   (`frame/io/hostLists.ts`, `retainedRanks`). It reads flat tables made when the catalogue opens and
   grown with it: a rank's bundles as request ranks, offsets and ranks by rank (`rankClosures.ts`; 4
-  bytes a rank and 4 a bundle of a rank), the marks and the marked list sized by the ranks. A moved
-  frame reads each list record's rank once and each cut rank's bundles once, as integers, and makes
-  no list; a rank whose records name different bundles is closed from its records. A held cut walks
-  nothing. A readback's request lists, and a shadow or card descent's, are lists read by a count,
-  grown to the longest read and never cut (`dag/uniforms.ts`, `residency/descentRequests.ts`).
+  bytes a rank and 4 a bundle of a rank); a pass marks into the engine's marked list
+  (`math/src/sequence/markedList.ts`), grown to the longest pass and never cut. A moved frame reads
+  the rank of each list record — a cut record's twice, to close it in the cut's order — and each
+  cut rank's bundles once, as integers, and makes no list; a rank whose records name different
+  bundles is closed from its records. A held cut walks nothing. A readback's request lists, and a
+  shadow or card descent's, are lists read by a count, grown to the longest read and never cut
+  (`dag/uniforms.ts`, `residency/descentRequests.ts`); the readbacks the streaming reads are
+  written into lists it holds (`residency/queue.ts`, `freshCuts`).
 - The nine settings are world, session and render options; `explorer.setStreaming` changes them
   from the next update.
 
