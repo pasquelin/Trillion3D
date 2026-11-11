@@ -31,6 +31,7 @@ const runtime = (parts: {
   clusters?: object
   blendPipelines?: object
   blendState?: object
+  census?: object
 }) =>
   ({
     context: {},
@@ -38,7 +39,7 @@ const runtime = (parts: {
     // No bounce asked: `askLobedPrograms` reads `bounce.wanted` to compile the bounce's lit program beside the probes' rigging.
     bounce: { wanted: false },
     gpu: { deferred: parts.deferred },
-    vis: { blendPipelines: parts.blendPipelines },
+    vis: { blendPipelines: parts.blendPipelines, shadeCensus: parts.census },
     layout: { clusters: parts.clusters ?? clustersOf(false) },
     blendState: { lobed: false, ...parts.blendState },
   }) as unknown as WebgpuPagesRuntime
@@ -59,6 +60,20 @@ test('a cluster that wears a lobe holds the frame until the lobed resolve lands,
   // Landed, the next frames ask nothing.
   askLobedPrograms(runtime({ deferred: lighting, clusters: clustersOf(true) }), device)
   assert.equal(pipelinesCompiling(device), false)
+  lighting.dispose()
+})
+
+test('a lobed surface the scene holds and no resident row wears has its lobed resolve started, no frame held, before a row wears it', async () => {
+  const { device, lighting, labels, draw } = await lobelessLighting()
+  const census = { lobed: true }
+  askLobedPrograms(runtime({ deferred: lighting, census }), device)
+  assert.equal(pipelinesCompiling(device), false, 'no frame waits for it')
+  await lighting.settle()
+  // The move that streams the lobed row in finds it compiled: nothing held.
+  askLobedPrograms(runtime({ deferred: lighting, clusters: clustersOf(true), census }), device)
+  assert.equal(pipelinesCompiling(device), false, 'the row that wears it holds no frame')
+  assert.equal(draw({ lobeless: false }), true, 'and is lit with its lobes')
+  assert.deepEqual(labels(), ['DIRECT_LOBELESS', 'DIRECT'])
   lighting.dispose()
 })
 
