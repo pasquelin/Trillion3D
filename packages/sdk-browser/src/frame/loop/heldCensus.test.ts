@@ -8,7 +8,7 @@ import { followFirstImage } from './firstImage.ts'
 import { metricsOf } from '../io/metrics.ts'
 import { heldFrame } from './holdMetrics.fixture.ts'
 import { track } from '../../lighting/deferred/compileLedger.ts'
-import { noteHeldEmpty } from '../../diagnostic/why/image.ts'
+import { noteHeldEmpty } from '../../diagnostic/why/heldCensus.ts'
 import { DEVICE_ANSWER } from '../../diagnostic/why/names.ts'
 
 /** The held engine (`heldFrame`), its device the one its frames are held on. */

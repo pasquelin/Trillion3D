@@ -181,7 +181,7 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
 }
 
 /** The frames of `frames` held empty, counted by the answer each was held on. */
-export function heldEmptyOf(frames: readonly FrameRecord[]) {
+function heldEmptyOf(frames: readonly FrameRecord[]) {
   const byAnswer: Record<string, number> = {}
   for (const { heldOn } of frames)
     if (heldOn !== null) byAnswer[heldOn] = (byAnswer[heldOn] ?? 0) + 1

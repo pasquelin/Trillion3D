@@ -150,7 +150,7 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   /** The main view's images held empty since the session opened (`FrameMetrics.imagesHeldEmpty`),
    *  the same by answer, a new table at each (`heldEmptyByAnswer`), and the answer of the last
    *  (`heldEmptyOn`, its index in `DEVICE_ANSWERS`, -1 none): moved by a held image alone
-   *  (`noteHeldEmpty`, `../../../diagnostic/why/image.ts`). */
+   *  (`noteHeldEmpty`, `../../../diagnostic/why/heldCensus.ts`). */
   imagesHeldEmpty: number
   heldEmptyByAnswer: Readonly<Partial<Record<DeviceAnswer, number>>>
   heldEmptyOn: number

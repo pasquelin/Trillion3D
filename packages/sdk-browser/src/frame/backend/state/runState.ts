@@ -8,6 +8,7 @@ import { RASTER_BACKGROUND } from '../../../geometry/pages/raster.ts'
 import { newGraphClocks } from '../../../materials/graph/clocks.ts'
 import { SHADING } from '../../../materials/surface/pixelModel.ts'
 import type { WebgpuRunState } from './run.ts'
+import { newHeldCensus } from '../../../diagnostic/why/heldCensus.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 
 /** The frame's counters and what the last image showed. */
@@ -136,20 +137,6 @@ function runCut(): Pick<
   }
 }
 
-/** No image held empty yet, no program asked before a first image: what a session opens with
- *  (`noteHeldEmpty`, `followFirstImage`); the empty table, never written, is replaced. */
-export const newHeldCensus = (): HeldCensus => ({
-  imagesHeldEmpty: 0,
-  heldEmptyByAnswer: NONE_HELD,
-  heldEmptyOn: -1,
-  programsAskedBefore: 0,
-})
-type HeldCensus = Pick<
-  WebgpuRunState,
-  'imagesHeldEmpty' | 'heldEmptyByAnswer' | 'heldEmptyOn' | 'programsAskedBefore'
->
-const NONE_HELD = Object.freeze({})
-
 /** The frame gate, the first image's hold, the GPU frames in flight and the world upload. */
 function runLoop(
   why: WhyRecord | undefined,
@@ -177,7 +164,7 @@ function runLoop(
   | 'movedWorlds'
   | 'funding'
 > &
-  HeldCensus {
+  ReturnType<typeof newHeldCensus> {
   return {
     ranksHeld: { epoch: -1, cut: -1, limited: false },
     gate: createFrameGateCore(HOLD_SIGNATURE_VALUES, why),
