@@ -13,6 +13,7 @@ import { capturedClouds, type CapturedClouds } from './captureClouds.ts'
 import { groupsFor, type FaceHolds } from './captureGroups.ts'
 import { writeBlock, writeLowerHemisphere, type SkyLightInputs } from './captureInputs.ts'
 import { FACE_LAYOUT } from './faceWgsl.ts'
+import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
 import { faceCamera } from './faces.ts'
 import { BLOCK_STRIDE } from './layout.ts'
 import type { SkyLightPipelines } from './pipelines.ts'
@@ -58,9 +59,13 @@ function writeFace(
   faceFloats.set([t.width, 1 / t.width, t.cloudSide, input.preExposure], at.size)
   writeLowerHemisphere(faceFloats, at.lower, light)
   const { backdrop } = input
-  faceFloats[at.backdrop] = backdrop?.turn[0] ?? 0
-  faceFloats[at.backdrop + 1] = backdrop?.turn[1] ?? 1
-  faceFloats[at.backdrop + 2] = backdrop?.scale ?? 0
+  putVec4(
+    faceFloats,
+    at.backdrop,
+    backdrop?.turn[0] ?? 0,
+    backdrop?.turn[1] ?? 1,
+    backdrop?.scale ?? 0,
+  )
   writeBlock(device, t.blocks.face, face * BLOCK_STRIDE, faceFloats)
 }
 
