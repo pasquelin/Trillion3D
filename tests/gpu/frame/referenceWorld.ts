@@ -3,6 +3,7 @@
 // left in it — the noise's index, the view's revision and camera, the jitter lent, the motion — read
 // after the frame, so the proof sees every sample the capture draws.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
+import type { WorldOptions } from '../../../packages/sdk-browser/src/session/world/options.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import type { EngineFactory } from '../../../packages/sdk-browser/src/session/engine/factory.ts'
 import { noiseFrame } from '../../../packages/sdk-browser/src/frame/render/noiseFrame.ts'
@@ -115,7 +116,7 @@ export async function held(world: ReturnType<typeof createWorld>) {
 export async function openWorld(
   reference: ReferenceOptions | undefined,
   build: (world: ReturnType<typeof createWorld>) => void,
-  more: Record<string, unknown> = {},
+  more: WorldOptions = {},
 ) {
   // A canvas of `SIZE` itself, one image pixel a CSS pixel: the page's own are the display's.
   const canvas = new FakeCanvas(document, SIZE, 1) as unknown as HTMLCanvasElement
