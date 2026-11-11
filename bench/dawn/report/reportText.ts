@@ -40,19 +40,25 @@ export function heldText(byAnswer: Readonly<Record<string, number>>) {
   return total ? `${total} (${answers.map(([answer, n]) => `${answer} ${n}`).join(', ')})` : '0'
 }
 
-/** Each play's frames held empty, by answer; a run file older than them, or a play of one merged,
- *  holds none (#1574). */
-export const heldOf = (segment: Segment) =>
-  (segment.heldEmpty ?? []).map((byAnswer) => byAnswer ?? {})
+/** Each play's frames held empty, by answer: none for a run file older than them, `undefined` for
+ *  a play merged from one, which counted nothing (#1574). */
+export const heldOf = (
+  segment: Segment,
+): readonly (Readonly<Record<string, number>> | undefined)[] => segment.heldEmpty ?? []
 
-/** Each play's programs asked, by label; a run file older than them, or a play of one merged,
- *  holds none (#1574). */
-export const programsOf = (segment: Segment) =>
-  (segment.programsAsked ?? []).map((labels) => labels ?? [])
+/** A play's frames held empty as a report prints them (`heldText`): `?` for a play that counted
+ *  none, never a measured `0`. */
+export const heldCell = (byAnswer: Readonly<Record<string, number>> | undefined) =>
+  byAnswer ? heldText(byAnswer) : '?'
+
+/** Each play's programs asked, by label: none for a run file older than them, `undefined` for a
+ *  play merged from one, which recorded none (#1574). */
+export const programsOf = (segment: Segment): readonly (readonly string[] | undefined)[] =>
+  segment.programsAsked ?? []
 
 /** Whether any play of a segment held a frame empty: its times are not to be read. */
 export const heldEmpty = (segment: Segment) =>
-  heldOf(segment).some((byAnswer) => Object.keys(byAnswer).length > 0)
+  heldOf(segment).some((byAnswer) => !!byAnswer && Object.keys(byAnswer).length > 0)
 
 /** The times of `segment`, struck through when it held a frame empty (`heldEmpty`). */
 const timeCells = (segment: Segment, texts: string[]) =>
@@ -116,9 +122,9 @@ export function reportText(report: BenchReport, insights?: Insights) {
         sameImages(s),
         s.drawn.join(' · ') +
           (s.heldFrom.some((at) => at !== null) ? `, held from ${s.heldFrom.join(' · ')}` : ''),
-        heldOf(s).map(heldText).join(' · '),
+        heldOf(s).map(heldCell).join(' · '),
         programsOf(s)
-          .map((labels) => labels.length)
+          .map((labels) => (labels ? labels.length : '?'))
           .join(' · '),
       ]),
     ),
