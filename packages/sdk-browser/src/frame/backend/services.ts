@@ -9,6 +9,7 @@ import { awaitsPageBytes, pageAddress } from '../../geometry/rows/page/pageSlots
 import type { WebgpuPagesCore } from './runtime.ts'
 import { createBootstrapFor, createClusterSyncFor, createResidencyFor } from './serviceParts.ts'
 import { coverHeldRoots } from '../prepare/worldRoot.ts'
+import { arenaInts } from '../../wasm/arenaInts.ts'
 import { cardRequestCuts } from '../../lighting/surfaceCache/capture/cardRequests.ts'
 import { vsmShadowRequestCuts } from '../../lighting/shadows/vsm/traversal/requests.ts'
 
@@ -35,6 +36,8 @@ export function createWebgpuPagesServices(rt: WebgpuPagesCore) {
     tracking,
     bootstrapKey,
     packedPages,
+    packedOf: rt.layout.clusters.pageIndexOf,
+    lists: arenaInts,
   })
   /** The streaming slots the pool's pressure reads the requests against (`pressureSlots`). */
   const streamingSlots = () => pressureSlots(rt.setup.geometryPool, residencySets.coverSlots)
