@@ -53,16 +53,19 @@ function* stagesOf(
   run: TaaExecution,
   reduced: boolean,
 ) {
-  const step = analysisStepOf(work)
+  const step = analysisStepOf(work),
+    asked = variantOf(run)
   for (const [at, dispatch] of DISPATCHES.entries()) {
     const { name } = dispatch
     if ((name === 'thin' || name === 'relaxation') && !work.thin) continue
     // A twin whose pipeline a driver refused runs the one that does what it does with less, as a
     // family's twin left out does (`variants`): the chain never waits for one that does not land.
-    let variant = variantOf(run),
+    let variant = asked,
       stage = stageAt(programs, at, resurrects, variant, step, reduced)
-    while (variant && stage.refused)
-      stage = stageAt(programs, at, resurrects, (variant = LESSER[variant]!), step, reduced)
+    while (variant && stage.refused) {
+      variant = LESSER[variant]!
+      stage = stageAt(programs, at, resurrects, variant, step, reduced)
+    }
     yield { at, dispatch, stage }
   }
 }

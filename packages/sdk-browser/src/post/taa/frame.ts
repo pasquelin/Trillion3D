@@ -287,8 +287,8 @@ function fitHistory(rt: WebgpuPagesRuntime, temporal: Temporal, step: AnalysisSt
 }
 
 /** The analysis this image draws of the one `asked` (`drawnWork`), its targets made for its grid's
- *  step by the first to read them — the measures taken before the translucency, else the pass —, so
- *  that both read the targets of one step (`fitHistory`). */
+ *  step by the measures taken before the translucency, the first to read them, so that the pass
+ *  after reads the targets of the same step (`fitHistory`, which the pass runs too). */
 function imageWorkOf(rt: WebgpuPagesRuntime, temporal: Temporal, asked: AnalysisWork) {
   const work = drawnWork(rt, temporal, asked),
     step = analysisStepOf(work)
@@ -410,7 +410,7 @@ export function encodeTaaPass(
   const pre = preExposureOf(rt)
   const knobs = taaKnobs(gpu.temporalLevel, settings),
     viewCode = taaViewCode(run.diagnostic)
-  const work = imageWorkOf(rt, temporal, workOf(knobs, viewCode, settings)),
+  const work = drawnWork(rt, temporal, workOf(knobs, viewCode, settings)),
     restart = analysisRestarts(state, work)
   const shape = fitHistory(rt, temporal, analysisStepOf(work))
   // The frames this image reads and writes in the history, which starts again with the analysis.
