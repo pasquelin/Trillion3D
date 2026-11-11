@@ -1,5 +1,6 @@
 import { families } from '../../session/host/families.ts'
 import { effectsShown, stagePlan, type PlanStage } from '../../post/effects/stagePlan.ts'
+import type { EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { ResolveFrame, ResolveTemporal } from '../../post/effects/webgpuKinds.ts'
 import type { Velocity } from '../../post/taa/velocity.ts'
@@ -9,8 +10,9 @@ import { layersApart } from '../../blend/translucency.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 
-/** The world's effect chain on the GPU, made at the first image that needs it once its code
- *  arrived (`../../session/host/families.ts`); none before. */
+/** The world's effect chain on the GPU, made at the first ask that needs it — prepare's
+ *  (`startEffectChain`), else an image's — once its code arrived (`../../session/host/families.ts`);
+ *  none before. */
 export function webgpuEffects(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return (rt.gpu.effects ??= families.effects
     .get()
@@ -19,6 +21,22 @@ export function webgpuEffects(rt: WebgpuPagesRuntime, device: GPUDevice) {
       (error) => rt.diag.diagnosticFailure('effects-unavailable', error),
       rt.gpu.kindSettings,
     ))
+}
+
+/** The passes of the chain that draw, rewritten by each ask: a frame allocates none. */
+const starting: EffectPass[] = []
+
+/**
+ * At prepare and each frame's entry, where the image shows the chain (`effectsShown`): the chain made
+ * on the GPU and the compile of the kinds of its passes that draw started, so the first image that
+ * draws them finds them made rather than starting them. Nothing waits for them: until they arrive the
+ * image is drawn without the chain, as it always was (`WebgpuEffects.loading`).
+ */
+export function startEffectChain(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const chain = rt.context.effects
+  if (!chain?.size || !effectsShown(rt)) return
+  const passes = rt.gpu.kindSettings.drawn(chain.passes, rt.context, starting)
+  if (passes.length) webgpuEffects(rt, device)?.start(passes)
 }
 
 /** What the passes on the lit and on the resolved image read of the frame, rewritten by each image: an
