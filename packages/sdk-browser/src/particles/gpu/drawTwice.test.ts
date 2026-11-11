@@ -3,10 +3,9 @@
 // per-image calls allocate nothing: one sight of a pool's clip, the asks of its looks hoisted.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getHeapStatistics, setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
 import { setImmediate as tick } from 'node:timers/promises'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { leastHeapGrowth } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 import { writtenBytes } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { ParticleEmitter } from '../../../../sdk-core/src/fluids/emitter.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
@@ -69,27 +68,11 @@ test('a pool’s clip is written into one sight, whichever pool', () => {
   assert.equal(poolClip(a, IDENTITY), poolClip(b, IDENTITY))
 })
 
-/** The fewest bytes the heap took over `calls` calls of `run`, after a collection, in five rounds:
- *  its code warmed to the optimizing tier first, what a compile takes is no call's. */
-function allocated(run: () => void, calls: number) {
-  setFlagsFromString('--expose-gc')
-  const gc = runInNewContext('gc') as () => void
-  let least = Infinity
-  for (let round = 0; round < 5; round++) {
-    for (let i = 0; i < 20_000; i++) run()
-    gc()
-    const before = getHeapStatistics().used_heap_size
-    for (let i = 0; i < calls; i++) run()
-    least = Math.min(least, getHeapStatistics().used_heap_size - before)
-  }
-  return least
-}
-
 test('WebGPU: asking a frame’s pipelines of the pools’ looks allocates nothing', async () => {
   const { particles, pool } = await smoke()
   const pools = [pool, pool, pool]
   for (const ask of [particles.askRouted, particles.askHoldout]) {
-    const bytes = allocated(() => ask(pools), 10000)
+    const bytes = leastHeapGrowth(() => ask(pools), 10000)
     assert.ok(bytes < 50_000, `${bytes} bytes over ten thousand asks`)
   }
 })
