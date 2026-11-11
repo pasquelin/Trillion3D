@@ -79,6 +79,3 @@ export function clipTimeOf(clip: Clip, loop: 'once' | 'repeat' | 'pingpong', tim
   const phase = wrap(time, 2 * d)
   return phase > d ? 2 * d - phase : phase
 }
-
-/** Whether `event` is a window (a notify state): it lasts, its `duration` above 0. */
-export const isWindow = (event: ClipEvent): event is ClipWindow => (event.duration ?? 0) > 0

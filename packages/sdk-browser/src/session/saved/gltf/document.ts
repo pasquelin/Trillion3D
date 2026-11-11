@@ -9,6 +9,7 @@
  */
 import { alignUp } from '../../../../../math/src/scalar/integers.ts'
 import type { ClipEvent } from '../../../../../sdk-core/src/world/animation/clip.ts'
+import type { TableChannel } from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
 
 /** One node of the document: its name, local transform and what it carries. */
 export interface GltfNode {
@@ -71,15 +72,11 @@ export interface GltfAnimation {
   name?: string
   /** One sampler a channel: the accessors of its key times (`input`, in seconds) and of its values
    *  (`output`), and how a value goes from one key to the next. */
-  samplers: { input: number; output: number; interpolation: 'LINEAR' | 'STEP' | 'CUBICSPLINE' }[]
-  /** What each sampler moves: the node (its rank) and the part of it a track drives; one that only
-   *  holds the clip's length — a clip of events alone — says so (`extras.clipLength`), and the
-   *  compiler makes no track of it. */
-  channels: {
-    sampler: number
-    target: { node: number; path: 'translation' | 'rotation' | 'scale' | 'weights' }
-    extras?: { clipLength: true }
-  }[]
+  samplers: { input: number; output: number; interpolation: TableChannel['interpolation'] }[]
+  /** What each sampler moves: the node (its rank) and the part of it a track drives; none for the
+   *  one that only keeps the clip's length — a clip of events alone —, which moves nothing: the
+   *  compiler keeps its last key as the clip's length, other readers skip it. */
+  channels: { sampler: number; target: { node?: number; path: TableChannel['path'] } }[]
   /** Its clip's events, by the clip's order (`Clip.events`), which the compiler reads back; none
    *  for a clip without any. */
   extras?: { events: ClipEvent[] }

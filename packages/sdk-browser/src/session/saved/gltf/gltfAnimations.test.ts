@@ -10,9 +10,9 @@ import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
-import type { Clip, Track } from '../../../../../sdk-core/src/world/animation/clip.ts'
+import type { Track } from '../../../../../sdk-core/src/world/animation/clip.ts'
 import { sample } from '../../../../../sdk-core/src/world/animation/sample.ts'
-import { accessorValues, asFloats, readGlb } from './glb.fixture.ts'
+import { accessorValues, asFloats, readGlb, told } from './glb.fixture.ts'
 
 /** A hip, a face under it with two morph targets, in a scene. */
 function rigged() {
@@ -107,7 +107,7 @@ test('a subtree’s clips bind under it, a track of no node name moving the subt
   assert.equal(json.animations![0].extras, undefined, 'a clip of no event writes none')
 })
 
-test('a track glTF has no channel for is told and left out; a clip left with none keeps its length on the root', async () => {
+test('a track glTF has no channel for is told and left out; a clip left with none keeps its length on no node', async () => {
   const { scene } = rigged()
   const t = [0, 1]
   // Left out before the walk: the field, the node, the binding, the width, the keys.
@@ -134,21 +134,18 @@ test('a track glTF has no channel for is told and left out; a clip left with non
   const cue = animation.clip('cue', 1, unbound.slice(0, 2), { events: [{ name: 'go', time: 0 }] })
   const { glb, skipped } = await scene.exportGlb(undefined, { animations: [walk, cue] })
   const { json, bin } = readGlb(glb)
-  assert.equal(json.animations!.length, 2, 'a clip of no channel is written on its root')
+  assert.equal(json.animations!.length, 2, 'a clip of no channel of its own written all the same')
   assert.equal(json.animations![0].channels.length, 1)
-  assert.deepEqual(
-    skipped.map(({ item, reason, field }) => [(item as Clip).name, reason, field ?? null]),
-    [
-      ...unbound.map((track) => ['walk', 'animation-track', track.name]),
-      ['cue', 'animation-track', 'hip.visible'],
-      ['cue', 'animation-track', 'ghost.position'],
-      ...unweighed.map((track) => ['walk', 'animation-track', track.name]),
-    ],
-  )
+  assert.deepEqual(told(skipped), [
+    ...unbound.map((track) => ['walk', 'animation-track', track.name]),
+    ['cue', 'animation-track', 'hip.visible'],
+    ['cue', 'animation-track', 'ghost.position'],
+    ...unweighed.map((track) => ['walk', 'animation-track', track.name]),
+  ])
   const [held] = json.animations![1].samplers
-  assert.deepEqual(json.animations![1].channels[0].target, { node: 0, path: 'translation' })
+  assert.deepEqual(json.animations![1].channels[0].target, { path: 'translation' }, 'no node')
   assert.deepEqual(accessorValues(json, bin, held.input), [0, 1], 'from 0 to its end')
-  assert.deepEqual(accessorValues(json, bin, held.output), [0, 0, 0, 0, 0, 0], 'the hip held')
+  assert.deepEqual(accessorValues(json, bin, held.output), [0, 0, 0, 0, 0, 0], 'moving nothing')
   assert.deepEqual(json.animations![1].extras, { events: [{ name: 'go', time: 0 }] })
 })
 

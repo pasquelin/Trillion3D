@@ -63,8 +63,6 @@ export interface GltfBoundClip {
  *   cut there, the value it plays at the end a key (`field` names it);
  * - `animation-event`: an event the compiler would leave out (`field`: `events[i]`) — no name, a
  *   time that is not a number of 0 s or more, a duration that is not one —: not written;
- * - `animation-empty`: a clip with no channel and no node to keep its length on (an export of no
- *   node): it is left out, its events with it;
  * - `matrix-shear`: a node a clip moves, posed by a matrix (`matrixAutoUpdate` false) that shears —
  *   a pose no position, rotation and scale hold —: written by the parts read from it, as glTF
  *   animates the parts alone, the shear lost (a mirror is a negative scale, and kept).
@@ -91,7 +89,6 @@ export type GltfSkipReason =
   | 'animation-track'
   | 'animation-keys'
   | 'animation-event'
-  | 'animation-empty'
   | 'matrix-shear'
 
 /** One thing an export left out or wrote approximately (`GltfSkipReason`). */

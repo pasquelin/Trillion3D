@@ -43,20 +43,22 @@ told as each lap ends rather than never.
 The engine's glTF export writes the same layout (`scene.exportGlb(root, { animations: [clip] })`,
 [glTF export](../engine/gltf-export.md#gltf-export)), and keeps the clip's `duration` as its length:
 each track that ends earlier is held to it by a key of its last value, one with keys past it cut
-there, and a clip none of whose tracks moves a node's pose — a clip of events alone — holds its
-root's translation from 0 to its end on a channel marked as holding the length alone (the
-channel's `extras`, `{ "clipLength": true }`). The compiler keeps that channel's last key as the
-clip's `"length"` in the tables and writes no channel of it, nor poses a node by it in its
-animation banks, so the clip moves nothing: played beside a walk, it leaves the walk its whole
-travel. A clip written and compiled again is as long as it was and tells the events it told; one
+there, and a clip none of whose tracks is written — a clip of events alone — keeps its length on a
+translation channel of no node from 0 to its end (glTF's `target.node` undefined, which moves
+nothing; three.js and Blender skip it). The compiler counts the last key of every channel of a
+clip, one of no node included, as its length — glTF's length of an animation, all its samplers' —
+and writes it as the clip's `"length"` in the tables where it outlasts the channels it plays; a
+channel of no node it plays not, nor poses a node by it in its animation banks, so the clip moves
+nothing: played beside a walk, it leaves the walk its whole travel. A clip written and compiled again is as long as it was and tells the events it told; one
 the compiler would leave out is told by the export instead (`animation-event` in `skipped`), never
 written.
 
-Proof: `tests/scene/motion_tables.rs` (the tables' events, the clamp and the warnings, the
-channel holding the length alone), `motion/sample.rs` and `motion/bank/select.rs` (that channel
-posing nothing in a bank, its length kept), `scene/host/prepared/motion.test.ts` (the loaded clip,
-told as it plays, its length kept with no track), `world/animation/mixerEventWindows.test.ts` and
-`mixerEventOverlap.test.ts` (the windows opened and closed, entered mid-way),
+Proof: `tests/scene/motion_tables.rs` (the tables' events, the clamp and the warnings, the length
+a channel of no node keeps), `motion/sample.rs` (that channel posing nothing in a bank, its length
+kept), `tests/formats/world/motion.rs` (a world it holds still), `scene/host/prepared/motion.test.ts` (the loaded clip,
+told as it plays, its length kept with no track), `world/animation/mixerEventWindows.test.ts`,
+`mixerEventOverlap.test.ts` (the windows opened and closed, entered mid-way) and
+`mixerEventMoves.test.ts` (a listener's stop or restart, a pause, a seam),
 `session/saved/gltf/gltfAnimations.test.ts` and `gltfAnimationBinding.test.ts` (the export's
 layout, its bindings and the clip's length), and `tests/integration/clip-events-round-trip.test.ts`
 (written, compiled by the native compiler, played past its last key, a clip of events alone

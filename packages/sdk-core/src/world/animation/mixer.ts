@@ -107,13 +107,12 @@ function leaveWindows(action: Action, to = NaN, back = false) {
 }
 
 /** What a track named `path` writes under a mixer's `root` — `path` = `node.property[.property…]`,
- *  an empty node the root itself —: the node found by name (`getObjectByName`, or `named`, the
- *  first node of each name under `root` found once for many tracks), the object whose field it
- *  writes and that field; `null` where none is found. The one binding of a track, the mixer's and
- *  the glTF export's (`animationTargets.ts`). */
-export function resolve(root: Object3D, path: string, named?: ReadonlyMap<string, Object3D>) {
+ *  an empty node the root itself —: the node found by name (`getObjectByName`), the object whose
+ *  field it writes and that field; `null` where none is found. The one binding of a track, the
+ *  mixer's and the glTF export's (`animationTargets.ts`). */
+export function resolve(root: Object3D, path: string) {
   const [node, ...fields] = path.split('.')
-  const target = !node ? root : named ? named.get(node) : root.getObjectByName(node)
+  const target = node ? root.getObjectByName(node) : root
   let owner = target as unknown as Record<string, unknown>
   for (const field of fields.slice(0, -1)) owner = owner?.[field] as Record<string, unknown>
   return owner && target ? { owner, field: fields[fields.length - 1], target } : null

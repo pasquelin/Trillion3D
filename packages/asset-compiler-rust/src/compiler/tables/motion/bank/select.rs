@@ -107,23 +107,6 @@ mod tests {
         }
     }
 
-    // Behaviour: a channel holding its clip's length alone (`extras.clipLength`) moves no skin: a
-    // clip of it alone drives no joint, as its tables carry no channel of it; one marked otherwise
-    // drives its node.
-    #[test]
-    fn a_channel_holding_the_length_alone_moves_no_skin() {
-        let marked = |extras: Value| {
-            json!({"name": "beat", "channels": [{"sampler": 0,
-                "target": {"node": 0, "path": "translation"}, "extras": extras}]})
-        };
-        let clips = [
-            marked(json!({"clipLength": true})),
-            marked(json!({"clipLength": 1})),
-        ];
-        let by_node = ClipsByNode::of(&clips, 1).expect("the clips read");
-        assert_eq!(by_node.moving(&BTreeSet::from([0])), [1]);
-    }
-
     // Behaviour: a clip named is the first of that name that moves the skin — two rigs, or two
     // actors of a world, each hold their own `Walk` —; one that moves none of its joints plays
     // nothing, the object left plain, ranked or named; refused when none is so named.

@@ -7,25 +7,29 @@
  * clip keeps its length, which glTF gives by its last key: each track ending earlier is held to
  * the clip's `duration` by a key of its last value (a cubic spline's last out-tangent flattened,
  * as the engine holds it), one with keys past it cut there (`animation-keys`), and a clip none of
- * whose channels moves a node's parts holds its root's translation from 0 to its end, on a channel
- * marked as holding the length alone (`extras.clipLength`), which the compiler makes no track of
- * (`asset-compiler-rust/src/compiler/tables/motion.rs`). Its events
- * are the animation's `extras.events`, `{ name, time }` with a window's `duration`, the layout the
+ * whose channels is written — of events alone — keeps it on a channel of no node from 0 to its
+ * end, which glTF's readers skip (`target.node` undefined: the compiler, three.js, Blender) and
+ * whose last key the compiler keeps as the clip's length
+ * (`asset-compiler-rust/src/compiler/tables/motion.rs`). Its events are the animation's
+ * `extras.events`, `{ name, time }` with a window's `duration`, the layout the
  * compiler reads back into `Clip.events` (`asset-compiler-rust/src/compiler/tables/motion/events.rs`,
  * docs/compiler/clip-events.md); one the compiler would leave out is told (`animation-event`).
  */
 import {
-  isWindow,
   trackWidth,
   type Clip,
   type ClipEvent,
   type Track,
 } from '../../../../../sdk-core/src/world/animation/clip.ts'
+import { isWindow } from '../../../../../sdk-core/src/world/animation/actionEvents.ts'
 import { sample } from '../../../../../sdk-core/src/world/animation/sample.ts'
-import { CHANNEL_INTERPOLATIONS } from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
-import { sameRange } from '../../../../../math/src/matrix/matrixElements.ts'
+import {
+  CHANNEL_INTERPOLATIONS,
+  type TableChannel,
+} from '../../../../../sdk-core/src/scene/core/tableMotion.ts'
+import { sameValues } from '../../../../../math/src/matrix/matrixElements.ts'
+import { fnv1aStep } from '../../../../../math/src/scalar/textHash.ts'
 import { hermiteSlopeBasis } from '../../../../../math/src/scalar/hermite.ts'
-import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { skip, type ExportContext } from './context.ts'
 import type { GltfAnimation } from './document.ts'
 import type { ClipChannels, TrackChannel } from './animationTargets.ts'
@@ -36,7 +40,7 @@ type Sampler = GltfAnimation['samplers'][number]
 /** glTF's name of each interpolation. */
 const INTERPOLATIONS = Object.fromEntries(
   Object.entries(CHANNEL_INTERPOLATIONS).map(([gltf, engine]) => [engine, gltf]),
-) as Record<NonNullable<Track['interpolation']>, Sampler['interpolation']>
+) as Record<NonNullable<Track['interpolation']>, TableChannel['interpolation']>
 
 /** The input accessors written, by a hash of their key times: each with the times it holds. */
 type Inputs = Map<number, [times: Float32Array, rank: number][]>
@@ -52,11 +56,10 @@ function targetsOf({ writer }: ExportContext, node: number) {
 function inputOf(context: ExportContext, inputs: Inputs, times: Float32Array, own: boolean) {
   const bits = new Uint32Array(times.buffer, times.byteOffset, times.length)
   let hash = times.length
-  for (let i = 0; i < bits.length; i++) hash = Math.imul(hash ^ bits[i], 0x01000193)
+  for (let i = 0; i < bits.length; i++) hash = fnv1aStep(hash, bits[i])
   let same = inputs.get(hash)
   if (!same) inputs.set(hash, (same = []))
-  for (const [held, rank] of same)
-    if (held.length === times.length && sameRange(held, times, times.length)) return rank
+  for (const [held, rank] of same) if (sameValues(held, times)) return rank
   const rank = context.writer.accessor(own ? times.slice() : times, 1, undefined, true)
   same.push([times, rank])
   return rank
@@ -136,8 +139,8 @@ function samplerOf(
   }
 }
 
-/** A channel written: its sampler, its target and its own `extras`. */
-type Made = readonly [Sampler, Channel['target'], Channel['extras']?]
+/** A channel written: its sampler and its target. */
+type Made = readonly [Sampler, Channel['target']]
 
 /** The sampler and the channel of `channel`, its keys to the end `end` of `clip` (none where it
  *  has no positive length); `null` for weights of another width than its node's mesh's targets. */
@@ -156,17 +159,15 @@ function written(
   return [samplerOf(context, inputs, keys, width, interpolation), { node: rank, path }]
 }
 
-/** The channel that keeps a clip's length on `holder`: its written translation, held from 0 to
- *  the end `end` (at 0 alone for a clip of no length), marked as holding the length alone
- *  (`extras.clipLength`): the compiler keeps its length and makes no track of it, which would pull
- *  the root to its rest beside a clip that moves it. */
-function heldLength(context: ExportContext, inputs: Inputs, holder: Object3D, end: number | null) {
-  const node = context.nodes.get(holder)!,
-    at = context.writer.json.nodes![node].translation ?? [0, 0, 0],
-    times = new Float32Array(end === null ? [0] : [0, end]),
-    values = new Float32Array(times.length * 3).map((_, i) => at[i % 3])
+/** The channel that keeps a clip's length where none of its own is written: a translation of no
+ *  node from 0 to the end `end` (at 0 alone for a clip of no length) — glTF's `target.node`
+ *  undefined, which moves nothing: the compiler keeps its last key as the clip's length and makes
+ *  no track of it, three.js and Blender skip it. */
+function lengthChannel(context: ExportContext, inputs: Inputs, end: number | null): Made {
+  const times = new Float32Array(end === null ? [0] : [0, end]),
+    values = new Float32Array(times.length * 3)
   const sampler = samplerOf(context, inputs, { times, values, own: false }, 3, 'LINEAR')
-  return [sampler, { node, path: 'translation' }, { clipLength: true }] as const
+  return [sampler, { path: 'translation' }]
 }
 
 /** Whether `value` is a number of seconds the compiler reads: finite, 0 or more. */
@@ -188,28 +189,21 @@ function eventsOf(context: ExportContext, clip: Clip) {
   return events
 }
 
-/** A clip as one animation over its channels, or `null` with none written and no holder. */
-function animationOf(
-  context: ExportContext,
-  inputs: Inputs,
-  { clip, channels, holder }: ClipChannels,
-) {
+/** A clip as one animation over its channels, one of no node keeping its length where none is
+ *  written (`lengthChannel`). */
+function animationOf(context: ExportContext, inputs: Inputs, { clip, channels }: ClipChannels) {
   const length = clip.duration,
     end = Number.isFinite(length) && Math.fround(length) > 0 ? Math.fround(length) : null
   const samplers: Sampler[] = [],
     targets: Channel[] = []
-  const add = ([sampler, target, extras]: Made) =>
-    targets.push({ sampler: samplers.push(sampler) - 1, target, ...(extras && { extras }) })
+  const add = ([sampler, target]: Made) =>
+    targets.push({ sampler: samplers.push(sampler) - 1, target })
   for (const channel of channels) {
     const made = written(context, inputs, clip, channel, end)
     if (made) add(made)
     else skip(context, clip, 'animation-track', channel.track.name)
   }
-  if (!targets.length && holder) add(heldLength(context, inputs, holder, end))
-  if (!targets.length) {
-    skip(context, clip, 'animation-empty')
-    return null
-  }
+  if (!targets.length) add(lengthChannel(context, inputs, end))
   const events = eventsOf(context, clip)
   return {
     ...(clip.name && { name: clip.name }),
@@ -223,8 +217,5 @@ function animationOf(
 export function writeAnimations(context: ExportContext, clips: readonly ClipChannels[]) {
   const animations = context.writer.json.animations!,
     inputs: Inputs = new Map()
-  for (const bound of clips) {
-    const animation = animationOf(context, inputs, bound)
-    if (animation) animations.push(animation)
-  }
+  for (const bound of clips) animations.push(animationOf(context, inputs, bound))
 }

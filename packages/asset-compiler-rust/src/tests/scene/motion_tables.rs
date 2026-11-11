@@ -201,11 +201,11 @@ fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() 
     fs::remove_dir_all(root).expect("cleanup");
 }
 
-// A channel its file marks as holding its clip's length alone (`extras.clipLength`, a clip of
-// events the engine's glTF export wrote) is no channel of the tables, its last key the clip's
-// `length` and the bound of its events; a channel marked otherwise, and a clip with none, as ever.
+// A channel of no node (glTF's `target.node` undefined, what the engine's glTF export writes for a
+// clip of events alone) is no channel of the tables, its last key the clip's `length` and the
+// bound of its events; a clip of a channel on a node, as ever.
 #[test]
-fn a_channel_holding_the_clip_length_alone_keeps_the_length_and_is_no_channel() {
+fn a_channel_of_no_node_keeps_the_clip_length_and_is_no_channel() {
     let (root, mut options) = fixture();
     options.scope = "full".into();
     let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
@@ -214,16 +214,14 @@ fn a_channel_holding_the_clip_length_alone_keeps_the_length_and_is_no_channel() 
     let rest = push(&mut gltf, &mut bin, &[0., 0., 0., 0., 0., 0.], "VEC3", 2);
     gltf["buffers"][0]["byteLength"] = json!(bin.len());
     fs::write(options.source.join("mesh.bin"), &bin).expect("write bin");
-    let clip = |name: &str, extras: Value| {
+    let clip = |name: &str, target: Value| {
         json!({"name": name, "samplers": [{"input": times, "output": rest}],
-            "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"},
-                "extras": extras}],
+            "channels": [{"sampler": 0, "target": target}],
             "extras": {"events": [{"name": "land", "time": 1.1}, {"name": "end", "time": 2}]}})
     };
     gltf["animations"] = json!([
-        clip("events", json!({"clipLength": true})),
-        clip("marked otherwise", json!({"clipLength": 1})),
-        clip("unmarked", json!({})),
+        clip("events", json!({"path": "translation"})),
+        clip("moving", json!({"node": 0, "path": "translation"})),
     ]);
     write_gltf(&options, &gltf, Some(&bin));
     let result = compile(&options, |_| {}).expect("compile");
@@ -234,14 +232,13 @@ fn a_channel_holding_the_clip_length_alone_keeps_the_length_and_is_no_channel() 
     assert_eq!(held["channels"], json!([]), "no channel of it");
     assert_eq!(held["length"], json!(1.2), "its last key the clip's length");
     assert_eq!(held["events"], events, "the bound of its events");
-    for other in [&tables["animations"][1], &tables["animations"][2]] {
-        assert_eq!(
-            other["channels"].as_array().map(Vec::len),
-            Some(1),
-            "a channel"
-        );
-        assert!(other.get("length").is_none(), "as long as its last key");
-        assert_eq!(other["events"], events);
-    }
+    let moving = &tables["animations"][1];
+    assert_eq!(
+        moving["channels"].as_array().map(Vec::len),
+        Some(1),
+        "a channel"
+    );
+    assert!(moving.get("length").is_none(), "as long as its last key");
+    assert_eq!(moving["events"], events);
     fs::remove_dir_all(root).expect("cleanup");
 }

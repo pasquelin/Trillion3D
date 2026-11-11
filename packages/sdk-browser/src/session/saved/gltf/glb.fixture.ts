@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import type { GltfAnimation, GltfDocument, GltfPrimitive } from './document.ts'
+import type { GltfSkipped } from './context.ts'
+import type { Clip } from '../../../../../sdk-core/src/world/animation/clip.ts'
 
 /** A quad of two triangles, its vertices given as each list holds them. */
 export function quad() {
@@ -186,8 +188,9 @@ function assertValid(json: GltfDocument, bin: Uint8Array) {
 const OUTPUTS = { translation: 'VEC3', rotation: 'VEC4', scale: 'VEC3', weights: 'SCALAR' }
 
 /** One animation held to glTF's rules: a channel at least, each naming a sampler and a node that
- *  carries no `matrix` (glTF animates its parts alone: `ANIMATION_CHANNEL_TARGET_NODE_MATRIX`), one
- *  channel a node and path; each sampler's input bounded float times strictly increasing from 0 s
+ *  carries no `matrix` (glTF animates its parts alone: `ANIMATION_CHANNEL_TARGET_NODE_MATRIX`) or
+ *  none (`target.node` undefined: a channel that moves nothing, which readers skip), one channel a
+ *  node and path; each sampler's input bounded float times strictly increasing from 0 s
  *  or more, two at least for a cubic spline, its output as many elements as its keys ask — three a
  *  key for a cubic spline, the mesh's targets a key for its weights, one at least. */
 function assertAnimation(json: GltfDocument, bin: Uint8Array, animation: GltfAnimation) {
@@ -196,8 +199,8 @@ function assertAnimation(json: GltfDocument, bin: Uint8Array, animation: GltfAni
   assert.equal(new Set(targets).size, targets.length, 'one channel a node and path')
   for (const { sampler, target } of animation.channels) {
     const { input, output, interpolation } = animation.samplers[sampler]
-    const node = json.nodes![target.node]
-    assert.equal(node.matrix, undefined, 'an animated node is posed by its parts')
+    const node = target.node === undefined ? undefined : json.nodes![target.node]
+    assert.equal(node?.matrix, undefined, 'an animated node is posed by its parts')
     const keys = json.accessors![input]
     assert.deepEqual([keys.type, keys.componentType], ['SCALAR', 5126], 'float key times')
     assert.ok(keys.min && keys.max, 'an input is bounded')
@@ -208,7 +211,7 @@ function assertAnimation(json: GltfDocument, bin: Uint8Array, animation: GltfAni
       'strictly increasing',
     )
     assert.ok(keys.count >= (interpolation === 'CUBICSPLINE' ? 2 : 1), 'enough keys')
-    const width = json.meshes?.[node.mesh!]?.primitives[0].targets?.length
+    const width = json.meshes?.[node?.mesh ?? -1]?.primitives[0].targets?.length
     const each =
       (target.path === 'weights' ? width! : 1) * (interpolation === 'CUBICSPLINE' ? 3 : 1)
     assert.ok(each > 0, 'an output holds an element a key')
@@ -219,3 +222,7 @@ function assertAnimation(json: GltfDocument, bin: Uint8Array, animation: GltfAni
 
 /** `values` rounded to float32, as an accessor stores them. */
 export const asFloats = (values: ArrayLike<number>) => Array.from(Float32Array.from(values))
+
+/** What an export's `skipped` says of its clips, as `[clip, reason, field]`. */
+export const told = (skipped: readonly GltfSkipped[]) =>
+  skipped.map(({ item, reason, field }) => [(item as Clip).name, reason, field ?? null])
