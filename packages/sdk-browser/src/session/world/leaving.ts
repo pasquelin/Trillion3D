@@ -12,7 +12,7 @@
  * (`HLODRuntimeSubsystem::PrepareToWarmup`): `WARMUP_FRAMES` frames at most, their missing pages
  * asked meanwhile, then swapped — at once where every page of theirs is resident, else drawn coarse
  * first and refined as their pages land, never held longer for a page the pool may never hold. A
- * set waits `LIVE_MS` at most in all, on the world's clock, as a hand-over waits
+ * set waits `LIVE_MS` at most in all, on its frames' clock, as a hand-over waits
  * (`residentWait.ts`): what neither lands nor fails — a join that never ends — never holds the
  * view; what fails lands refused, nothing to draw, as a load that fails completes empty. A set that
  * only takes away lets go at once; a node it brought that leaves before it draws hands its wait on
@@ -38,7 +38,7 @@ const WARMUP_FRAMES = 5
 
 /** The nodes one change set took away, `leavers`, drawn until those it brought, `awaited`, draw
  *  whole, or drew `WARMUP_FRAMES` frames — `warmed` counts them —, or the set waited `LIVE_MS` —
- *  `waited`, on the world's clock —; `walks`, where the answer of each awaited node stands. */
+ *  `waited`, on its frames' clock —; `walks`, where the answer of each awaited node stands. */
 type Leaving = {
   leavers: Set<Object3D>
   awaited: Set<Object3D>
@@ -108,7 +108,7 @@ function handOn(before: Leaving, list: Leaving, taken: ReadonlySet<Object3D>) {
 /**
  * The nodes let go now: those of each set whose brought nodes all draw whole (`arrival`, asked with
  * the set's `walks`), or all drew for `WARMUP_FRAMES` frames before this one, or that waited
- * `LIVE_MS` — a frame counted, and `dt` of the world's clock, where this call is one. Each node a
+ * `LIVE_MS` — a frame counted, and `dt` of its frames' clock, where this call is one. Each node a
  * set awaits is asked, not the first alone: each one's pages are asked meanwhile
  * (`ModelJoins.arrival`). The sets let go leave `leavings`.
  */
