@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path'
 import { linkLocalFiles } from '../git/local-files.ts'
-import { linkSkills } from './skills-link.ts'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { git } from '../git/git-paths.ts'
 
@@ -20,12 +19,6 @@ try {
   // settings and graph artefacts. It gets a link to the ones the primary
   // worktree has, so a batch is written where its rules are readable.
   const primary = primaryWorktree()
-  // Every clone runs the company the same way: its tracked skills and agents are aliased into the
-  // local `.claude/` of the primary checkout, which linked worktrees then share.
-  if (primary !== undefined && resolve(primary) === REPOSITORY_ROOT) {
-    const skills = linkSkills(REPOSITORY_ROOT)
-    if (skills.length) console.log(`Company skills linked: ${skills.length}`)
-  }
   if (primary !== undefined) {
     const linked = linkLocalFiles(REPOSITORY_ROOT, primary)
     if (linked.length) console.log(`Local files linked from ${primary}: ${linked.join(', ')}`)
