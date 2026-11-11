@@ -41,11 +41,13 @@ export type FakeWrite = {
   size?: number
   seq: number
 }
-/** One `queue.writeTexture`: its destination, a copy of its bytes, its layout and extent, and its
+/** One `queue.writeTexture`: its destination, a copy of its bytes and the buffer they were handed
+ *  in (`source`: which array a caller sent, its own or one it made), its layout and extent, and its
  *  rank among the queue's writes and submits. */
 export type FakeTextureWrite = {
   destination: GPUTexelCopyTextureInfo
   data: Numbers
+  source: ArrayBufferLike
   layout: GPUTexelCopyBufferLayout
   size: GPUExtent3D
   seq: number
