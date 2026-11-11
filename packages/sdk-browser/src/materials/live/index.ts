@@ -1,5 +1,6 @@
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { followPictureLoad, followVideoFrames } from './liveVideo.ts'
+import { followVideoFrames } from './liveVideo.ts'
+import { hearPictureLoad } from '../texture/imageExtent.ts'
 import type { TexelFormat } from '../../../../sdk-core/src/texture/texelFormats.ts'
 
 /** Pixels held in memory, with the size they span: what a data texture samples. */
@@ -26,12 +27,13 @@ const of = (image: unknown, layout?: string, format?: string) => new Texture(ima
 export const texture = {
   /**
    * A colour texture from a picture in the page: an image, a bitmap or a video frame. An image
-   * still loading is shown once it has loaded: its `load` sends it, as `needsUpdate` would.
+   * still loading is shown once it has loaded: its `load` sends it, as `needsUpdate` would; one
+   * that fails is said by name where it is drawn.
    * @param source - An image, a bitmap or a video frame in the page.
    */
   image(source: TexImageSource) {
     const t = of(source)
-    followPictureLoad(t, source)
+    hearPictureLoad(t)
     return t
   },
   /**

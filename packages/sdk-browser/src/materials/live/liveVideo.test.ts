@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { followPictureLoad, followVideoFrames } from './liveVideo.ts'
+import { followVideoFrames } from './liveVideo.ts'
 import { pictureSize, videoWithoutFrame } from '../texture/imageExtent.ts'
 
 /** A video element stand-in: its frame callbacks and `play` listeners, run by the test. */
@@ -83,25 +83,4 @@ test('only a video can lack a frame: one with data for its position and a size h
   assert.equal(videoWithoutFrame({ readyState: 2, videoWidth: 4 }), false)
   assert.equal(videoWithoutFrame({ readyState: 1, videoWidth: 4 }), true)
   assert.equal(videoWithoutFrame({ readyState: 2, videoWidth: 0 }), true)
-})
-
-test('a picture element given while it loads sends itself as it loads, once; one loaded asks nothing', () => {
-  const listeners: { type: string; once?: boolean; listener: () => void }[] = []
-  const element = {
-    complete: false,
-    addEventListener: (type: string, listener: () => void, options?: { once?: boolean }) =>
-      void listeners.push({ type, listener, once: options?.once }),
-  }
-  const map = new Texture(element)
-  followPictureLoad(map, element)
-  assert.deepEqual(
-    listeners.map(({ type, once }) => [type, once]),
-    [['load', true]],
-  )
-  const before = map.version
-  listeners[0]!.listener()
-  assert.ok(map.version > before, 'its load is a write: what draws it is told')
-  const loaded = { complete: true, addEventListener: () => assert.fail('nothing to wait for') }
-  followPictureLoad(new Texture(loaded), loaded)
-  followPictureLoad(new Texture(null), null)
 })
