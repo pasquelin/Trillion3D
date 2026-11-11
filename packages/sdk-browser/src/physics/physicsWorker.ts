@@ -137,6 +137,8 @@ function answer({ type, id, query }: Extract<ToPhysics, { type: 'cast' | 'overla
 function handle(message: ToPhysics) {
   if (message.type === 'advance') return advance(message)
   if (message.type === 'cast' || message.type === 'overlap') answer(message)
+  // An ignore set holds for the queries after it, which it is posted before.
+  else if (message.type === 'ignore') jolt!.ignoreSet(message.set, message.ids)
   else if (message.type === 'water') water.set(message.water, message.at)
   else {
     heard++

@@ -138,7 +138,8 @@ The arm turns as the look (`armFollowsLook`, Unreal's `bUsePawnControlRotation`:
 default) or as its parent, axis by axis: `armInheritPitch`, `armInheritYaw`, `armInheritRoll`
 (true) hold an axis not inherited level, facing −z, upright; `armPitch` (`null`) holds the pitch at
 a number, a top view. With physics `armCollision` (true) sweeps a sphere of `armProbeRadius`
-(0.12 m) from the origin to the camera in `armProbeChannel` (`'camera'`), through the body, and
+(0.12 m) from the origin to the camera in `armProbeChannel` (`'camera'`), through the
+character's capsule or every body under a pawn's node (Unreal ignores the arm's owner), and
 stops the camera where it is blocked, as the last sweep answered between two frames; an arm of no
 length sweeps nothing.
 

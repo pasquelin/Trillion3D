@@ -32,6 +32,23 @@ test('each sweep is asked in the channel it names, whichever came before', () =>
   assert.notDeepEqual(wordsOf('camera'), wordsOf('visibility'))
 })
 
+test('a sweep passes through the body it names, or the ignore set it names, read at each sweep', () => {
+  const asked: number[][] = []
+  let set = 4
+  const probe = createArmProbe(
+    (query) => void asked.push([query[CAST_AT.ignored], query[CAST_AT.ignoredSet]]),
+    () => 9,
+    () => set,
+  )
+  probe([0, 0, 0], [0, 0, 1], 0.1, 'camera', () => {})
+  set = 0
+  probe([0, 0, 0], [0, 0, 1], 0.1, 'camera', () => {})
+  assert.deepEqual(asked, [
+    [9, 4],
+    [9, 0],
+  ])
+})
+
 test('each answer reaches the sweep it answers, in the order asked: one at a time, or several waiting', () => {
   const answers: ((hit: Uint32Array) => void)[] = []
   const probe = createArmProbe(

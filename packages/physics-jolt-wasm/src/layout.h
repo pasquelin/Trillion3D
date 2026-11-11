@@ -62,7 +62,7 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 3010308446u;
+constexpr uint32_t LAYOUT_DIGEST = 338490708u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).
@@ -73,7 +73,7 @@ constexpr uint32_t ADD_AT_INERTIA_SCALE = 29;
 constexpr uint32_t PART_WORDS = 11;
 constexpr uint32_t FILTER_WORDS = 8;
 constexpr uint32_t MAX_FILTERS = 65536;
-constexpr uint32_t CAST_WORDS = 19;
+constexpr uint32_t CAST_WORDS = 20;
 constexpr uint32_t CAST_AT_KIND = 0;
 constexpr uint32_t CAST_AT_ORIGIN = 1;
 constexpr uint32_t CAST_AT_TRAVEL = 4;
@@ -82,6 +82,7 @@ constexpr uint32_t CAST_AT_IGNORED = 10;
 constexpr uint32_t CAST_AT_CHANNEL = 11;
 constexpr uint32_t CAST_AT_OBJECT_TYPES = 16;
 constexpr uint32_t CAST_AT_STOP = 18;
+constexpr uint32_t CAST_AT_IGNORED_SET = 19;
 constexpr uint32_t HIT_WORDS = 8;
 constexpr uint32_t HIT_AT_BODY = 0;
 constexpr uint32_t HIT_AT_FRACTION = 1;

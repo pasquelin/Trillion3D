@@ -3,6 +3,7 @@ import { pawnKind } from '../../../camera/pawn/pawnUse.ts'
 import { CHARACTER_ARM_DEFAULTS } from '../../../../../sdk-core/src/collision/springArmSettings.ts'
 import type { ControlSetting, Controller } from './controlsSettings.ts'
 import type { ControlState, HandsDeps, PawnHands } from './controlsSlot.ts'
+import type { Pawn } from '../../../camera/pawn/pawn.ts'
 import { armOf } from './possession.ts'
 import { pawnSteps } from './pawnSteps.ts'
 
@@ -18,7 +19,7 @@ const UNPLACED: ReadonlySet<string> = new Set<ControlSetting>(['input', 'onLand'
  * the character or a pawn is: the character let go while a pawn is in hand, kept standing — paused
  * and deaf to the game's input — and taken again as it stood, disposed once the kind is neither a
  * pawn nor the character (`park`, `resume`, `end`); a pawn let go released — what it held of the
- * input — (`release`); a new camera followed by the character, in hand or let go,
+ * input, its arm's sweep — (`release`); a new camera followed by the character, in hand or let go,
  * and by a pawn in hand (`follow`); the arm worked out again at a write, and whether the write moves
  * the camera of what the player drives (`heard`); what a pawn's controller and the character are
  * handed (`bind`); the halves of the world's loop a pawn steps (`pawnSteps.ts`).
@@ -58,8 +59,9 @@ export function createPawnHands(state: ControlState, deps: HandsDeps): PawnHands
       current?.follow?.(camera, true)
       return !!current?.follow
     },
-    release() {
+    release(pawn: Pawn) {
       state.current?.release?.()
+      physics?.unprobe?.(pawn.body)
     },
     heard(name) {
       // The arm works out what its frames branch on at the write, never in a frame.

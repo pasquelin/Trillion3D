@@ -97,3 +97,44 @@ test('a possessed pawn’s probe passes through the body it names, not through o
   assert.ok(Math.abs(sweep(1) - 0.33) < 0.002, `through its own body, to the wall: ${sweep(1)}`)
   assert.ok(sweep(NO_INDEX) < 0.05, 'its body stops a sweep that does not pass it')
 })
+
+test('a pawn of two bodies passes through both by its ignore set, and stops at the wall', async () => {
+  const jolt = await startModule()
+  const writer = new CommandWriter()
+  const filter = writer.filter(bodyCollision({ type: 'static' }), true)
+  // The pawn's two bodies — around the origin, and 1.5 m behind on the arm —, a wall 4 m behind.
+  writer.add({ ...body(1, 0, 1.5, 0.5), filter })
+  writer.add({ ...body(2, 0, 1.5, 0.5), position: [0, 1.5, 1.5], filter })
+  writer.add({ ...body(3, 0, 1, 0.5), position: [0, 1.5, 4], filter })
+  standCharacter(jolt, writer.take(), [20, 0, 0])
+  jolt.ignoreSet(1, Uint32Array.of(1, 2))
+  jolt.ignoreSet(2, Uint32Array.of(1))
+  const sweep = (self: number, set: number) => {
+    let share = NaN
+    const probe = createArmProbe(
+      (query, answer) => answer(jolt.cast(query)),
+      () => self,
+      () => set,
+    )
+    probe([0, 1.5, 0], [0, 1.5, 10], 0.2, 'camera', (clear) => (share = clear))
+    return share
+  }
+  const both = sweep(NO_INDEX, 1)
+  assert.ok(Math.abs(both - 0.33) < 0.002, `through both, to the wall: ${both}`)
+  // The second body 1.5 m behind, its face at 1 m: a set without it stops there, as one body does.
+  for (const [self, set] of [
+    [NO_INDEX, 2],
+    [1, 0],
+  ])
+    assert.ok(
+      Math.abs(sweep(self, set) - 0.08) < 0.002,
+      `stopped by the second body: ${self}, ${set}`,
+    )
+  // A set the page never wrote passes through none, nor one given back emptied; taken again, it
+  // holds what it is written (sorted, as the page sends it).
+  assert.ok(sweep(NO_INDEX, 9) < 0.05)
+  jolt.ignoreSet(1, new Uint32Array(0))
+  assert.ok(sweep(NO_INDEX, 1) < 0.05, 'a set given back passes through none')
+  jolt.ignoreSet(1, Uint32Array.of(1, 2))
+  assert.ok(Math.abs(sweep(NO_INDEX, 1) - 0.33) < 0.002, 'written again, both')
+})

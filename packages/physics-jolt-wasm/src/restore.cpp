@@ -20,6 +20,8 @@ namespace {
 
 std::unordered_map<uint32_t, RefConst<Shape>> restored;
 std::vector<uint32_t> queries, hits;
+/// The ignore sets a query may name (layout.ts CAST, `ignored set`), each sorted; set 0 is none.
+std::vector<std::vector<uint32_t>> ignoreSets(1);
 
 /// Writes the hit on body `id`, its one lock reading the engine id and the normal (`normal(body)`).
 template <class Normal> void writeHit(uint32_t *out, const BodyID &id, float fraction, RVec3 point, Normal normal) {
@@ -32,11 +34,11 @@ template <class Normal> void writeHit(uint32_t *out, const BodyID &id, float fra
   std::memcpy(out + HIT_AT_FRACTION, values, sizeof values);
 }
 
-void cast(const uint32_t *q, uint32_t *out) {
+/// Answers the query `q` into `out`, passing through the bodies `ignored` lets through.
+void castThrough(const uint32_t *q, uint32_t *out, const BodyFilter &ignored) {
   const NarrowPhaseQuery &query = world().system->GetNarrowPhaseQuery();
   RVec3 origin(vec3(q + CAST_AT_ORIGIN));
   Vec3 travel = vec3(q + CAST_AT_TRAVEL);
-  IgnoredBody ignored(q[CAST_AT_IGNORED]);
   // A trace stops at what blocks its channel; what it overlaps is no wall to it. By object types
   // it stops at the bodies of those types instead, whatever they answer.
   const Query trace = q[CAST_AT_STOP] == CAST_STOP_OBJECT_TYPES ? objectQuery(q + CAST_AT_OBJECT_TYPES)
@@ -62,6 +64,15 @@ void cast(const uint32_t *q, uint32_t *out) {
   const ShapeCastResult &hit = closest.mHit;
   writeHit(out, hit.mBodyID2, hit.mFraction, origin + hit.mContactPointOn2,
            [&](const Body &) { return -hit.mPenetrationAxis.NormalizedOr(Vec3::sZero()); });
+}
+
+/// Answers the query `q` into `out`: through its one body, or every body of the ignore set it
+/// names — a set the page never wrote is none.
+void cast(const uint32_t *q, uint32_t *out) {
+  const uint32_t set = q[CAST_AT_IGNORED_SET];
+  if (set == 0) return castThrough(q, out, IgnoredBody(q[CAST_AT_IGNORED]));
+  static const std::vector<uint32_t> none;
+  castThrough(q, out, IgnoredBodies(set < ignoreSets.size() ? ignoreSets[set] : none));
 }
 
 }  // namespace
@@ -94,6 +105,16 @@ uint32_t *jolt_cast_buffer(uint32_t count) {
   trillion::queries.resize(size_t(count) * trillion::CAST_WORDS);
   trillion::hits.resize(size_t(count) * trillion::HIT_WORDS);
   return trillion::queries.data();
+}
+
+/// Makes ignore set `set` (1 and above) `count` engine ids long and returns where the page writes
+/// them, sorted, before the queries that name it: a pawn's bodies, written when it is taken or its
+/// bodies change, never per query (layout.ts CAST).
+uint32_t *jolt_ignore_set(uint32_t set, uint32_t count) {
+  if (set == 0) return nullptr;
+  if (set >= trillion::ignoreSets.size()) trillion::ignoreSets.resize(size_t(set) + 1);
+  trillion::ignoreSets[set].resize(count);
+  return trillion::ignoreSets[set].data();
 }
 
 /// Answers the `count` queries of the query buffer against the last step's bodies; returns the

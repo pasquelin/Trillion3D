@@ -17,3 +17,9 @@ import * as vehicle from './vehicle/vehicleLayout.ts'
 export const PHYSICS_LAYOUT_DIGEST = fnv1a(
   JSON.stringify([layout, soft, vehicle, ragdoll, GRAVITY_PRESETS, SHAPE_DENSITY]),
 )
+
+/** Whether a module's answer to `jolt_layout_digest` is the layout `digest` (the page's by default):
+ *  the module's `uint32_t` comes back as a signed 32-bit number, negative past 2³¹, read here as
+ *  the unsigned word it is. */
+export const sameLayout = (answered: number, digest: number = PHYSICS_LAYOUT_DIGEST) =>
+  answered >>> 0 === digest

@@ -1,4 +1,4 @@
-import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
+import { BODY_INDEX, engineId } from '../../../../sdk-core/src/physics/layout.ts'
 import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import type { Bodied } from './bodied.ts'
 import type { CookedMadeBody, NodeMove } from '../cooked/cookedBodies.ts'
@@ -24,29 +24,51 @@ export type SlotOwner =
   | { model: Model; body: CookedMadeBody }
   | { model: Object3D; ragdoll: object }
 
+/** The node a slot's owner stands for: a page's mesh, or the model of a cooked or ragdoll body. */
+const nodeOf = (owner: SlotOwner) => ('mesh' in owner ? owner.mesh : owner.model)
+
+/** Pushes onto `out` the engine id of every body of `ids` whose node is one of `nodes`. */
+function bodiesOf(ids: SlotIds, nodes: ReadonlySet<Object3D>, out: number[]) {
+  for (let index = 0, count = ids.count(); index < count; index++) {
+    const owner = ids.at(index)
+    if (owner && nodes.has(nodeOf(owner))) out.push(engineId(index, ids.generation[index]))
+  }
+}
+
+/** The owners of the body slots, by engine id. */
+type SlotIds = ReturnType<typeof createSimulatedIds<SlotOwner, Uint8Array>>
+
 /**
  * The one owner of each body slot, read by engine id (`createSimulatedIds`), so the id of a slot's
  * earlier body, in a tick or a ray's hit, names nothing. `meshes` is the page's column of it, by
  * slot, for the poses; `nested` the slots of a compiled model's bodies that move their node.
+ * `heard`, where set, is told each body made or let go of, by its node and engine id: what a
+ * possessed pawn's arm passes through follows it (`../character/pawnBodies.ts`), read by
+ * `bodiesOf`.
  */
 export function createBodySlots(size: number) {
   const ids = createSimulatedIds<SlotOwner, Uint8Array>(new Uint8Array(size))
   const meshes: (Bodied | null)[] = []
   const nested = new Map<number, NodeMove>()
   const { of } = ids
-  return {
+  const slots = {
     meshes,
     nested,
     generation: ids.generation,
+    heard: null as ((node: Object3D, id: number, made: boolean) => void) | null,
     /** A free slot held by `owner`: its engine id. */
     take(owner: SlotOwner) {
       const id = ids.take(owner)
       meshes[id & BODY_INDEX] = 'mesh' in owner ? owner.mesh : null
       if ('body' in owner && owner.body.moves) nested.set(id & BODY_INDEX, owner.body.moves)
+      slots.heard?.(nodeOf(owner), id, true)
       return id
     },
     /** Slot `index` given back: no id of it names anything until it is taken again. */
     release(index: number) {
+      // A world with no pawn in hand reads nothing more.
+      const owner = slots.heard ? ids.at(index) : null
+      if (owner) slots.heard?.(nodeOf(owner), engineId(index, ids.generation[index]), false)
       ids.release(index)
       meshes[index] = null
       nested.delete(index)
@@ -73,7 +95,11 @@ export function createBodySlots(size: number) {
     /** The node an engine id names — a page's mesh, or the model of a cooked body —, or `null`. */
     objectOf(id: number) {
       const owner = of(id)
-      return !owner ? null : 'mesh' in owner ? owner.mesh : owner.model
+      return owner ? nodeOf(owner) : null
     },
+    /** Pushes onto `out` the engine id of every body whose node is one of `nodes`: a page's mesh,
+     *  a model's cooked tiles, bodies and soft bodies, a ragdoll's parts by its root. */
+    bodiesOf: (nodes: ReadonlySet<Object3D>, out: number[]) => bodiesOf(ids, nodes, out),
   }
+  return slots
 }

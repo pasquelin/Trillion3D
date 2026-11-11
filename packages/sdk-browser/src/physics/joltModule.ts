@@ -15,7 +15,7 @@ import {
   POSE_WORDS,
 } from '../../../sdk-core/src/physics/layout.ts'
 import type { PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
-import { PHYSICS_LAYOUT_DIGEST } from '../../../sdk-core/src/physics/layoutDigest.ts'
+import { PHYSICS_LAYOUT_DIGEST, sameLayout } from '../../../sdk-core/src/physics/layoutDigest.ts'
 import { WAVE_DOUBLES, WAVE_FIELDS, type Waves } from '../../../sdk-core/src/fluids/waves.ts'
 import { joltImports, type SpawnJoltThread } from './joltThreads.ts'
 
@@ -51,6 +51,7 @@ interface JoltExports {
   jolt_water_planes(pieces: number, count: number, level: number, sample: number): number
   jolt_cast_buffer(count: number): number
   jolt_cast(count: number): number
+  jolt_ignore_set(set: number, count: number): number
   jolt_overlap_buffer(): number
   jolt_overlap(): number
   jolt_overlap_hits(): number
@@ -119,9 +120,8 @@ export async function openJolt(
   exports = (await WebAssembly.instantiate(module, imports)).exports
   // A module built from another word layout reads the page's words at other places: refused here,
   // by name, before a step writes past one of its buffers.
-  // The module's `uint32_t` comes back as a signed 32-bit number: read unsigned, as the page's is.
   const built = (exports as Partial<JoltExports>).jolt_layout_digest?.()
-  if (built === undefined || built >>> 0 !== PHYSICS_LAYOUT_DIGEST)
+  if (built === undefined || !sameLayout(built))
     throw new EngineError(
       'PHYSICS_FAILED',
       `Physics: the module was built from another word layout (${built === undefined ? 'none' : built >>> 0}, the page's ` +
@@ -145,6 +145,17 @@ function overflowOf(jolt: JoltExports) {
   const bits = jolt.jolt_update_error()
   return bits ? UPDATE_ERRORS.filter((_, bit) => bits & (1 << bit)) : NONE
 }
+
+/** The ignore sets the module keeps for the scene queries that name them (`CAST_AT.ignoredSet`). */
+const createIgnoreSets = (jolt: JoltExports, memory: WebAssembly.Memory) => ({
+  /** Writes ignore set `set` (1 and above): the engine ids, sorted, a query naming it passes
+   *  through. */
+  ignoreSet(set: number, ids: Uint32Array) {
+    const at = jolt.jolt_ignore_set(set, ids.length)
+    if (!at && ids.length) throw outOfMemory()
+    new Uint32Array(memory.buffer, at, ids.length).set(ids)
+  },
+})
 
 /** What a step leaves in the module's memory, read in place or copied: the vehicles, the soft
  *  bodies, the ragdolls, the water, the scene queries and the character. */
@@ -256,7 +267,7 @@ export function startJolt(
   })
   let commands = first.commands,
     commandWords = 1024
-  const queries = createJoltQueries(jolt, memory)
+  const queries = { ...createJoltQueries(jolt, memory), ...createIgnoreSets(jolt, memory) }
   const maximum = alignDown(budget.memoryBytes, PAGE)
   return {
     /** The fixed step it was started at, s. */

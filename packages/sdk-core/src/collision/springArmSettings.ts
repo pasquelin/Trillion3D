@@ -11,8 +11,9 @@ import type { Object3D } from '../world/object/object3d.ts'
  * `armLagMaxDistance` behind, in sub-steps of `armLagMaxTimeStep`. The camera stands `armLength`
  * back along that rotation from the lagged origin, moved by `armOffset` in the arm's frame. With
  * physics a sphere of `armProbeRadius` is swept in `armProbeChannel` from the origin to the camera,
- * through the pawn's own body, and the camera stops where it meets what blocks: the module answers
- * the sweep between two frames, so a frame draws the clear share the last answer gave.
+ * through the pawn's own bodies — every one under its node —, and the camera stops where it meets
+ * what blocks: the module answers the sweep between two frames, so a frame draws the clear share
+ * the last answer gave.
  * Lengths in metres, angles in radians, speeds per second, times in seconds. Its fields fall in
  * Unreal's four categories: the camera's place (`ArmReach`), its turn (`ArmTurn`), its collision
  * (`ArmCollision`), its lag (`ArmLag`).

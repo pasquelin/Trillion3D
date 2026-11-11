@@ -124,17 +124,19 @@ export const PART_WORDS = 11
 
 /**
  * A scene query (`jolt_cast`): `kind, origin x, y, z, travel x, y, z, a, b, c, ignored, channel,
- * answer block low, high, answer overlap low, high, object types low, high, stop` — a ray, or a
- * sphere (radius `a`), box (half extents `a, b, c`) or capsule (half height `a`, radius `b`) swept
- * along `travel`, through the body whose engine id is `ignored` (`NO_INDEX`,
- * `../../../math/src/constants.ts`: none). What stops it is `stop` (`CAST_STOP`): by `channel`, what
- * blocks its channel as it answers channels (`FILTER_WORDS`); by `objectTypes`, the bodies whose
- * channel is among the object types (a mask of channels, two words), whatever they answer (an
- * overlap query's `objectTypes`). Its hit (`HIT_AT`): `engine id, fraction, point x, y, z, normal x,
- * y, z`; a miss names no body (`0xFFFFFFFF`). A tile's glTF material is its collider's, read from
- * `physics.json`.
+ * answer block low, high, answer overlap low, high, object types low, high, stop, ignored set` — a
+ * ray, or a sphere (radius `a`), box (half extents `a, b, c`) or capsule (half height `a`, radius
+ * `b`) swept along `travel`, through the body whose engine id is `ignored` (`NO_INDEX`,
+ * `../../../math/src/constants.ts`: none) or, where `ignored set` is not 0, through every body of
+ * that ignore set (`jolt_ignore_set`: a pawn's bodies, as Unreal's `FCollisionQueryParams` ignores
+ * an actor's components), `ignored` then unread; a buffer of zeros is no set. What stops it is
+ * `stop` (`CAST_STOP`): by `channel`, what blocks its channel as it answers channels
+ * (`FILTER_WORDS`); by `objectTypes`, the bodies whose channel is among the object types (a mask of
+ * channels, two words), whatever they answer (an overlap query's `objectTypes`). Its hit
+ * (`HIT_AT`): `engine id, fraction, point x, y, z, normal x, y, z`; a miss names no body
+ * (`0xFFFFFFFF`). A tile's glTF material is its collider's, read from `physics.json`.
  */
-export const CAST_WORDS = 19
+export const CAST_WORDS = 20
 /** The word each field of a scene query is at: `origin`, `travel` and `extents` the first of their
  *  three words, `channel` of its five (the channel, the answers it blocks and overlaps) and
  *  `objectTypes` of its two. */
@@ -147,6 +149,7 @@ export const CAST_AT = {
   channel: 11,
   objectTypes: 16,
   stop: 18,
+  ignoredSet: 19,
 } as const
 /** What stops a scene query (`CAST_AT.stop`): what blocks its channel, or the bodies of its object types. */
 export const CAST_STOP = { channel: 0, objectTypes: 1 } as const

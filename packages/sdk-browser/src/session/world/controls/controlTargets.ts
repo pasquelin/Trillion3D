@@ -7,11 +7,12 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 
 /** Where the character's body comes from while the world's physics runs: `body()` is `null`
- *  when it is off, `probe(node)` the sweep of an arm through `node`'s body (`null` when off), and
- *  `watch` is told each time that changes. */
+ *  when it is off, `probe(node)` the sweep of an arm through the bodies under `node` (`null` when
+ *  off), `unprobe(node)` that pawn let go of, and `watch` is told each time the physics changes. */
 export interface CharacterSource {
   body(): CharacterBodyFactory | null
   probe?(node: Object3D): ArmProbe | null
+  unprobe?(node: Object3D): void
   watch(listener: () => void): void
 }
 

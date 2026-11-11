@@ -489,7 +489,8 @@ holds back no step, at any rate: a move written since waits for the frame's step
 sends it. **Spring arm**: the `'character'` controls and a possessed pawn carry one
 (`world.controls.armLength`,
 [Camera controllers](sdk/canvas-camera-and-teardown/camera-controllers.md#the-character-seen-from-outside)),
-its sweep in `armProbeChannel` through the pawn's own body; a page's own sweeps a sphere back from
+its sweep in `armProbeChannel` through every body under the pawn's node (an ignore set of the
+module, `jolt_ignore_set`, as Unreal ignores the arm's owner); a page's own sweeps a sphere back from
 the pivot each frame, in the camera channel, through the character, and stops the camera at the
 hit:
 

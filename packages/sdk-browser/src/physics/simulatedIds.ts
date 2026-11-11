@@ -47,6 +47,8 @@ export function createSimulatedIds<T, G extends number[] | Uint8Array = number[]
     },
     /** What `id`'s slot holds, whatever its generation. */
     at: (id: number) => slots[id & BODY_INDEX] ?? null,
+    /** The slots ever taken: every id's index is below it. */
+    count: () => slots.length,
     /** What `id` names, or `null` once it left its slot. */
     of(id: number) {
       const index = id & BODY_INDEX

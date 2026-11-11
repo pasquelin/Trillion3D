@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { PHYSICS_LAYOUT_DIGEST } from '../../../../sdk-core/src/physics/layoutDigest.ts'
+import { PHYSICS_LAYOUT_DIGEST, sameLayout } from '../../../../sdk-core/src/physics/layoutDigest.ts'
 import { openJolt } from '../joltModule.ts'
 
 /** The committed single-threaded module's bytes. */
@@ -13,9 +13,18 @@ const BEFORE_RAGDOLLS = 2067516509
 
 test('the committed module answers the layouts the page writes, the ragdolls included', async () => {
   const { exports } = await openJolt(await bytes(), 64 << 20, null)
-  const digest = (exports.jolt_layout_digest as () => number)() >>> 0
-  assert.equal(digest, PHYSICS_LAYOUT_DIGEST)
-  assert.ok(PHYSICS_LAYOUT_DIGEST > 2 ** 31, 'a digest past 2³¹, which the module answers signed')
+  const answered = (exports.jolt_layout_digest as () => number)()
+  assert.ok(sameLayout(answered), `${answered >>> 0} for the page's ${PHYSICS_LAYOUT_DIGEST}`)
+})
+
+test('a module’s digest is read as the unsigned word it is: past 2³¹ it comes back signed', () => {
+  // A layout whose digest is past 2³¹ (the one before the ignore sets'): the module's `uint32_t`
+  // comes back negative, and is that digest all the same.
+  const past = 3010308446
+  assert.ok(past > 2 ** 31 && (past | 0) < 0)
+  assert.equal(sameLayout(past | 0, past), true)
+  assert.equal(sameLayout(past | 0, past - 1), false)
+  assert.equal(sameLayout(-1, past), false)
 })
 
 test('a module built from another word layout is refused by name before it steps', async (t) => {
