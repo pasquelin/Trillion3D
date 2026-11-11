@@ -108,6 +108,9 @@ Each section lives in its own file under [`sdk/`](sdk); read only the one you ne
 ## Custom depth and stencil
 [sdk/custom-depth-and-stencil.md](sdk/custom-depth-and-stencil.md)
 
+## Surfaces in one plane
+[sdk/surfaces-in-one-plane.md](sdk/surfaces-in-one-plane.md): Who shows · When it is decided · What is not decided
+
 ## Post-process materials
 [sdk/post-process-materials.md](sdk/post-process-materials.md)
 
