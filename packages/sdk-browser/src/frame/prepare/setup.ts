@@ -107,7 +107,10 @@ export function createWebgpuPagesSetup(context: EngineContext, diag: WebgpuDiagn
     /** Rank of each request key, which a source added later is ranked on (`growCatalogue`). */
     requests,
     // What the host pins, held from one image to the next and published as a rank delta; the
-    // bundles each rank is installed after tabled from the catalogue's records.
+    // bundles each rank is installed after tabled from the catalogue's records, in the module's
+    // arena: a catalogue of ranks comes only from a scene load, which awaits the module
+    // (`loadPreparedScene`, a session's or a model's), or from meshes cut at run time
+    // (`requireCutWasm`), so the module has arrived when the setup is made.
     hostRanks: createHostRankDelta(requestUrls.length, requestUrls, pages.allPages),
     ...slotFields(slots, context),
     // The two pools as they are held; `setMemoryBudgets` replaces them with another drawn from the
