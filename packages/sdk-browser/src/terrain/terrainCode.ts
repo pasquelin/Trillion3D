@@ -165,6 +165,7 @@ export function createTerrain(world: World, options: TerrainOptions) {
     // A build left, or a level waiting on its hand-over, asks the frame that goes on with it.
     if (state.pending) world.invalidate()
   })
+  stateOf(terrain).clock = held.clock
   stateOf(terrain).detach = () => {
     stop()
     dropClock(world, held)

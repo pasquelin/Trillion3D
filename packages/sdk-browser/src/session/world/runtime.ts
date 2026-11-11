@@ -84,11 +84,9 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     sky: inputs.modules.scene,
     notices: inputs.diagnostic.notices,
   })
-  // What the world draws each mesh from now (`drawnFrom.ts`), and what it draws still though its
-  // scene lost it (`contents.ts`), beside what it reads of its runtime.
-  const drawn = (mesh: Mesh) => drawnFrom(contents.seats, mesh)
+  // What the world draws now (`drawnOf`), beside what it reads of its runtime.
   const handle = runtimeHandle(parts, reopens, frame, { relight, unwatch })
-  return Object.assign(handle, { drawnFrom: drawn, leftBehind: contents.leftBehind })
+  return Object.assign(handle, drawnOf(contents))
 }
 
 /** A scene holding something that has drawn nothing says why, once (`openWatch.ts`); a headless
@@ -103,6 +101,15 @@ function watchDrawn(inputs: WorldRuntimeInputs, state: WorldRuntimeParts['state'
       : `no session has opened, ${state.closed}`
   })
 }
+
+/** What a world of `contents` draws now: the resource each mesh is drawn from (`drawnFrom.ts`),
+ *  what it draws still though its scene lost it (`contents.ts`), and whether a loaded model joined
+ *  the session and is shown (`ModelJoins.drawn`). */
+const drawnOf = (contents: WorldRuntimeParts['contents']) => ({
+  drawnFrom: (mesh: Mesh) => drawnFrom(contents.seats, mesh),
+  leftBehind: contents.leftBehind,
+  modelDrawn: contents.modelDrawn,
+})
 
 /** The scene's contents, lights, volumes, decals and background, each fed by the one scene; its
  *  assemblies ask the runtime by `hooks`. */
