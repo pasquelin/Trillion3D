@@ -5,8 +5,9 @@ action also has, as Unreal's animation system has them:
 
 - **Fades**: `action.fadeIn(seconds)` starts a stopped action and counts it from nothing to all of
   it, linearly; `action.fadeOut(seconds)` counts it down, then stops it;
-  `from.crossFadeTo(to, seconds)` does both. A fade of no seconds is done by the next update, as
-  Unreal's montage stopped with no blend.
+  `from.crossFadeTo(to, seconds)` does both. A fade of no seconds — 0, below or `NaN`, as Unreal's
+  `FAlphaBlend` keeps no time below 0 — is done by the next update, as Unreal's montage stopped
+  with no blend.
 - **Layers**: `action.layer` (0, the base pose) puts an action over the layers under it. A layer
   replaces them by its weight, property by property — `under · (1 − W) + Σ wᵢ · poseᵢ`, `W` its
   actions' weights summed, their mean from 1 up —, as Unreal's slot lays a montage over its source
@@ -18,11 +19,11 @@ action also has, as Unreal's animation system has them:
   written in place.
 - **Montages**: `mixer.playMontage(clip, { layer, bones, blendIn, blendOut, timeScale })` plays a
   clip once from its start in a layer (1), fading in over `blendIn` (0.25 s) and out over its last
-  `blendOut` seconds (0.25 s), then stops it. Each play is a new instance, as Unreal's
-  `Montage_PlayInternal`: the montages of its layer blend out over its blend in (one montage at a
-  time a group), one blending out already keeping its own blend; played again while it plays, the
-  clip's action starts anew and what it played goes on blending out under it, so the pose never
-  drops to the layers under it.
+  `blendOut` seconds (0.25 s), then stops it; either below 0 or `NaN` is none. Each play is a new
+  instance, as Unreal's `Montage_PlayInternal`: the montages of its layer blend out over its blend
+  in (one montage at a time a group), one blending out already keeping its own blend; played again
+  while it plays, the clip's action starts anew and what it played goes on blending out under it,
+  so the pose never drops to the layers under it.
 - **Events**: `animation.clip(name, duration, tracks, { events, markers })` holds both as given,
   each list by time: a graph refuses a clip whose markers are not (`RangeError`), and the events
   of one move are told in their order.
