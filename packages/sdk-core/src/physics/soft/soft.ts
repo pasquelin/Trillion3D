@@ -45,8 +45,9 @@ export interface SoftVolumeOptions extends SoftBodyCommon {
   /** A volume. */ type: 'volume'
   /** The gas's pressure above the air's at rest, Pa; squeezed, it rises as the volume falls
    *  (Boyle's law). The triangles must face out. Left out, the pressure that rests the volume's
-   *  weight on `SOFT_FOOTPRINT` of its mean cross-section, or the most its skin holds if less.
-   *  Refused past the most its skin holds within a tenth of its rest volume. */
+   *  weight on `SOFT_FOOTPRINT` of its mean cross-section, or the most its skin holds at the
+   *  world's fixed step if less. Refused past the most its skin holds within a tenth of its rest
+   *  volume at that step; a fixed step written live since holds it at most there. */
   pressure?: number
 }
 /** A soft body's options: a cloth, a rope, or a volume with the pressure of its gas. */
@@ -134,8 +135,19 @@ export interface SoftRecord {
   indices: Uint32Array
   /** Each geometry vertex's simulated vertex: vertices at one position are one. */
   map: Uint32Array
-  /** The gas's pressure at rest, Pa; 0 without gas. */
+  /** The gas's pressure at rest as asked, Pa — the page's, or the one that rests the volume's
+   *  weight on `SOFT_FOOTPRINT` —, whatever the step; 0 without gas. The physics module holds it
+   *  under what its skin holds at the fixed step it runs (`held` at `step`), reckoned again in
+   *  place when that step changes (`soft.cpp`). */
   pressure: number
+  /** The most gauge pressure its skin holds within `SOFT_MAX_SWELL` at the step it was made for,
+   *  Pa: what a pressure the page gives is refused past; 0 without gas. */
+  held: number
+  /** What the physics module reckons its skin's hold from at any step (`heldPressure`): a
+   *  simulated vertex's mean mass, kg, and the skin's area, m²; both 0 without gas, and then no
+   *  hold. */
+  vertexMass: number
+  area: number
 }
 
 /** The vertices of `source` (three numbers each) at one position welded into one: `map` gives each
@@ -167,8 +179,8 @@ function weldedTriangles(corners: ArrayLike<number>, map: Uint32Array) {
  * The simulated vertices of `geometry`: those at one position welded into one (a sphere's seam
  * and poles would otherwise tear), their triangles (none for a rope: its vertices in order;
  * `everyTriangle` otherwise), and their masses from the scaled area — a rope's length — each holds,
- * or `settings.mass` spread so, and a volume's pressure, what its skin holds reckoned at `step`, the
- * page's fixed step. Its shape at rest is `rest`, three numbers a vertex, where given — the
+ * or `settings.mass` spread so, and a volume's pressure, refused past what its skin holds at `step`,
+ * the page's fixed step. Its shape at rest is `rest`, three numbers a vertex, where given — the
  * positions the page gave `geometry` before its soft body drew into them —, else its positions as
  * they stand.
  */
@@ -191,13 +203,12 @@ export function softBodyOf(
   const density = settings.type === 'rope' ? SOFT_LINEAR_DENSITY : SOFT_AREAL_DENSITY
   const factor = settings.mass === undefined ? density : settings.mass / measure
   for (let i = 0; i < kept.length; i++) vertices[i * SOFT_VERTEX_WORDS + 3] *= factor
-  const held =
-    settings.type === 'volume'
-      ? heldPressure((factor * measure) / kept.length, measure, settings.stretch, step)
-      : 0
-  const pressure =
-    settings.pressure ?? Math.min((4 * factor * GRAVITY_PRESETS.earth) / SOFT_FOOTPRINT, held)
-  if (pressure > held)
+  const gas = settings.type === 'volume'
+  const vertexMass = gas ? (factor * measure) / kept.length : 0,
+    area = gas ? measure : 0
+  const held = gas ? heldPressure(vertexMass, area, settings.stretch, step) : 0
+  const pressure = settings.pressure ?? (4 * factor * GRAVITY_PRESETS.earth) / SOFT_FOOTPRINT
+  if (settings.pressure !== undefined && pressure > held)
     throw new RangeError(
       `A soft volume's pressure ${pressure} Pa swells it past a tenth: its skin holds ${held.toFixed(1)}.`,
     )
@@ -206,5 +217,5 @@ export function softBodyOf(
       throw new RangeError(`A soft body's pin ${pin} names no vertex of its ${count}.`)
     vertices[map[pin] * SOFT_VERTEX_WORDS + 3] = 0
   }
-  return { vertices, indices: Uint32Array.from(indices), map, pressure }
+  return { vertices, indices: Uint32Array.from(indices), map, pressure, held, vertexMass, area }
 }

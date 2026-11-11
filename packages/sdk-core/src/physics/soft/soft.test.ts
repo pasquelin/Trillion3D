@@ -60,18 +60,24 @@ test('a sphere’s seam and poles are welded: one vertex per position, no degene
   near([pressure * SOFT_FOOTPRINT * (area / 4)], [mass * GRAVITY_PRESETS.earth], 'weight', 1e-6)
   assert.equal(of({ type: 'volume', pressure: 200 }, one, ball).pressure, 200)
   // Past what its skin holds within a tenth of its volume, a pressure is refused; a light fine
-  // skin's default is capped there, below its weight's.
+  // skin's default is held there by the module, below its weight's.
   assert.throws(
     () => of({ type: 'volume', pressure: 900 }, one, ball),
     (error: unknown) => error instanceof RangeError && error.message.includes('900'),
   )
   const fine = sphere(0.1, 32, 24)
-  const held = of({ type: 'volume' }, one, fine).pressure
+  const held = of({ type: 'volume' }, one, fine).held
   assert.ok(held < pressure, `${held} Pa`)
   assert.throws(() => of({ type: 'volume', pressure: held * 1.01 }, one, fine), RangeError)
   // An edge that gives holds less, and one that is not there holds none.
-  assert.ok(of({ type: 'volume', stretch: 1e-3 }, one, fine).pressure < held)
-  assert.equal(of({ type: 'volume', stretch: Infinity }, one, ball).pressure, 0)
+  assert.ok(of({ type: 'volume', stretch: 1e-3 }, one, fine).held < held)
+  assert.equal(of({ type: 'volume', stretch: Infinity }, one, ball).held, 0)
+  // What the module reckons the hold from at any step: a vertex's mean mass and the skin's area.
+  const record = of({ type: 'volume' }, one, ball)
+  near([record.vertexMass * (vertices.length / SOFT_VERTEX_WORDS)], [mass], 'mean mass', 1e-5)
+  near([record.area], [area], 'area', 1e-5)
+  const cloth = of({ type: 'cloth' })
+  assert.deepEqual([cloth.vertexMass, cloth.area, cloth.held], [0, 0, 0], 'no gas, no hold')
 })
 
 test('a rope is its vertices in order, weighing its length times the rope’s', () => {

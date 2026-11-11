@@ -414,7 +414,11 @@ ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a r
   pin.
 - **Pressure.** Default `SOFT_FOOTPRINT` (a quarter of mean cross-section), or the most its skin
   holds if less. Pressure past what skin holds within a tenth of rest volume throws `RangeError`.
-  Compiled model volume reckoned at `PHYSICS_STEP`. Module bound (`soft.cpp`, `heldPressure`: `p ≤ v
+  What the skin holds depends on the fixed step: the module reckons it from the command's mean
+  vertex mass, area and stretch (`skinHolds`, the twin of `soft.ts` `heldPressure`), at the make
+  and again when `fixedStep` is written live, so a volume set to a coarser step holds what one
+  made at it holds (a pressure it no longer holds is held at the most it does). Compiled model
+  volume reckoned at `PHYSICS_STEP`, kept as cooked. Module bound (`soft.cpp`, `heldPressure`: `p ≤ v
 / (step · max(w · A / 3))`, `w` vertex inverse mass, `A` face area).
 - **Options.** `friction`, `restitution`, `gravityScale`, `damping: { linear }` per vertex; `shape`,
   `sensor`, `ccd`, `decorative`, angular damping throw `RangeError`. No velocity, impulse, joint.
