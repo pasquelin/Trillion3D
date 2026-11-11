@@ -21,9 +21,15 @@ import {
 } from './mixerLog.ts'
 import { takeStretch } from './rootMotion.ts'
 import { rootTakeOf, type RootTake } from './rootTake.ts'
-import { endWindows, leaveWindows, stopped, tellEvents, tellsEvents } from './actionEvents.ts'
+import {
+  endWindows,
+  lapOf,
+  leaveWindows,
+  stopped,
+  tellEvents,
+  tellsEvents,
+} from './actionEvents.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
-import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 
 /**
  * Moves `action` to `to` seconds of its own time and walks what it passed: each stretch of the
@@ -68,7 +74,10 @@ export function walkStretch(
   const d = action.clip.duration
   if (!(d > 0)) return
   const tells = tellsEvents(action)
-  if (!tells && !take && !(mode & LAPS)) return endWindows(action)
+  if (!tells && !take && !(mode & LAPS)) {
+    if (action._opened) endWindows(action)
+    return
+  }
   const was = action.playingNow
   if (!(mode & (REPEAT | PINGPONG))) {
     const a = clamp(from, 0, d),
@@ -76,12 +85,13 @@ export function walkStretch(
     // The end is passed when a move reaches it: an event at the end is told then.
     if (a !== b) stretch(action, a, b, to > from && to >= d, tells, was, take)
   } else walkLaps(action, from, to, mode, tells, was, take)
-  if (!tells || stopped(action, was)) endWindows(action)
-  else leaveWindows(action, action.time, to < from)
+  if (tells && !stopped(action, was)) leaveWindows(action, action.time, to < from)
+  else if (action._opened) endWindows(action)
 }
 
-/** Each lap of a repeat or a ping-pong `action`'s clip its time passes from `from` to `to`, walked
- *  as a stretch (`stretch`) and told as it ends when `mode` listens to its laps. */
+/** Each lap of a repeat or a ping-pong `action`'s clip its time passes from `from` to `to`, in the
+ *  laps its pose reads (`lapOf`), walked as a stretch (`stretch`) and told as it ends when `mode`
+ *  listens to its laps; none once a listener stopped the action it found playing (`was`). */
 function walkLaps(
   action: Action,
   from: number,
@@ -97,14 +107,14 @@ function walkLaps(
   const d = action.clip.duration,
     pingpong = (mode & PINGPONG) !== 0
   if (to > from) {
-    const first = Math.floor(from / d),
-      last = Math.floor(to / d)
-    for (let lap = first; lap <= last; lap++) {
+    const first = lapOf(from, d),
+      last = lapOf(to, d)
+    for (let lap = first; lap <= last && !stopped(action, was); lap++) {
       const a = lap === first ? from - lap * d : 0,
         b = lap === last ? to - lap * d : d
       if (pingpong && lap % 2 !== 0) stretch(action, d - a, d - b, false, tells, was, take)
       else stretch(action, a, b, !pingpong && lap < last, tells, was, take)
-      if (lap < last && mode & LAPS) tell(action, LAP)
+      if (lap < last && mode & LAPS && !stopped(action, was)) tell(action, LAP)
     }
     return
   }

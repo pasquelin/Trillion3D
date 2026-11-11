@@ -7,28 +7,17 @@ import { Mixer, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
 import { lateAndLoadedOf } from './mixerSeek.fixture.ts'
+import { clip as stepped, heard as heardOf } from './mixerEvents.fixture.ts'
 
 // The update of layers, masks, fades, events and root motion, as its family installs it.
 installRich()
 
-/** A clip of one second moving the root's render order from 0 to 40, with events. */
-const stepped = (events = [0, 0.5].map((time, i) => ({ time, name: `e${i}` }))) =>
-  animation.clip('step', 1, [animation.numberTrack('.renderOrder', [0, 1], [0, 40])], { events })
+/** Two events of a clip of one second (`mixerEvents.fixture.ts`'s `clip`), at its start and its
+ *  middle. */
+const STEPS = [0, 0.5].map((time, i) => ({ time, name: `e${i}` }))
 
-/** An action of `clip` on a fresh root, and what it told, in order. */
-function heard(clip = stepped()) {
-  const root = new Object3D(),
-    mixer = new Mixer(root),
-    action = mixer.clipAction(clip),
-    told: string[] = []
-  action.onEvent = (name, from) => {
-    assert.equal(from, action)
-    told.push(name)
-  }
-  action.onLoop = () => told.push('loop')
-  action.onFinished = () => told.push('end')
-  return { root, mixer, action, told }
-}
+/** An action of a clip of `events` on a fresh root, and what it told, in order. */
+const heard = (events = STEPS) => heardOf(events)
 
 test('a clip holds its events and markers as given, and none when given none', () => {
   const events = [{ time: 0.2, name: 'a' }],
@@ -43,7 +32,7 @@ test('a listener alone takes the update that tells it: a lap, an end, the events
   const told: string[] = []
   const play = (listen: (action: Action) => void) => {
     const mixer = new Mixer(new Object3D()),
-      action = mixer.clipAction(stepped())
+      action = mixer.clipAction(stepped(STEPS))
     listen(action)
     action.play()
     mixer.update(0.75)
@@ -72,7 +61,7 @@ test('an event is told once as the clock passes it, from its own instant on', ()
 })
 
 test("an event at a repeat's very end is told once a lap, as its lap ends", () => {
-  const { mixer, action, told } = heard(stepped([{ time: 1, name: 'end of lap' }]))
+  const { mixer, action, told } = heard([{ time: 1, name: 'end of lap' }])
   action.play()
   mixer.update(0.75)
   mixer.update(1.5)
@@ -131,7 +120,7 @@ test('a ping-pong tells its turns as laps and its events both ways', () => {
 })
 
 test('a once action tells an event at its very end, then its end, once', () => {
-  const { root, mixer, action, told } = heard(stepped([{ time: 1, name: 'last' }]))
+  const { root, mixer, action, told } = heard([{ time: 1, name: 'last' }])
   action.loop = 'once'
   action.play()
   mixer.update(0.75)
@@ -169,7 +158,7 @@ test("an update tells its events and laps first, then its ends — a fade out's,
 test('a once action standing still at its end keeps playing its last pose', () => {
   const root = new Object3D(),
     mixer = new Mixer(root),
-    action = mixer.play(stepped())
+    action = mixer.play(stepped(STEPS))
   action.loop = 'once'
   action.timeScale = 0
   action.time = 1
@@ -181,7 +170,7 @@ test('a once action standing still at its end keeps playing its last pose', () =
 test('evaluate poses every playing action at a time of the mixer, with no clock', () => {
   const root = new Object3D(),
     mixer = new Mixer(root),
-    clip = stepped()
+    clip = stepped(STEPS)
   const late = mixer.clipAction(clip, { instance: 'late' }).play()
   late.startTime = 0.5
   late.timeScale = 2
@@ -206,7 +195,7 @@ test('evaluate poses every playing action at a time of the mixer, with no clock'
 test('two actions of one clip play apart, each asked by its instance', () => {
   const root = new Object3D(),
     mixer = new Mixer(root),
-    clip = stepped()
+    clip = stepped(STEPS)
   const plain = mixer.clipAction(clip),
     first = mixer.clipAction(clip, { instance: 1 }),
     second = mixer.clipAction(clip, { instance: 2 })

@@ -27,8 +27,9 @@ class Graph implements AnimationGraph, MixerDriver {
   readonly #states: StateRun[]
   readonly #ranks = new Map<string, number>()
   readonly #machine: Machine
-  /** Each state's listeners of its leader's events and windows' ends, made once. */
-  readonly #hearings: Hearing[]
+  /** Each state's listeners of its leader's events and windows' ends, made the first time a
+   *  listener hears (`#hearingOf`): a graph nobody listens to makes none. */
+  #hearings: Hearing[] | undefined
   /** Hears each state the machine enters: the state entered, in its sync group, and told. */
   readonly #enter = (to: number, from: number) => {
     const state = this.#states[to]
@@ -49,10 +50,6 @@ class Graph implements AnimationGraph, MixerDriver {
       (name) =>
         new StateRun(name, definition.states[name], mixer, definition, this.#parameters, instance),
     )
-    this.#hearings = this.#states.map(({ name: state }) => ({
-      event: (name: string) => this.onEvent?.(name, state),
-      end: (name: string) => this.onEventEnd?.(name, state),
-    }))
     const ways = (definition.transitions ?? []).map((way) =>
       wayOf(way, this.#ranks, this.#parameters),
     )
@@ -128,6 +125,15 @@ class Graph implements AnimationGraph, MixerDriver {
         best = other
     return best
   }
+  /** The listeners of the events of the clip leading the state of rank `rank`, made for every
+   *  state once. */
+  #hearingOf(rank: number) {
+    this.#hearings ??= this.#states.map(({ name: state }) => ({
+      event: (name: string) => this.onEvent?.(name, state),
+      end: (name: string) => this.onEventEnd?.(name, state),
+    }))
+    return this.#hearings[rank]
+  }
   /** @internal One update of `seconds`, ahead of the mixer's: parameters read, ways taken, fades
    *  moved, each state that counts weighed and moved, each that no longer counts let go. Whether a
    *  way was taken, a fade runs or a clock moved: a graph standing on a held pose asks no frame,
@@ -145,7 +151,7 @@ class Graph implements AnimationGraph, MixerDriver {
       const state = states[rank]
       if (state.weight > 0) {
         if (!state.active) state.enter(this.#groupOf(state))
-        const hears = this.onEvent || this.onEventEnd ? this.#hearings[rank] : null
+        const hears = this.onEvent || this.onEventEnd ? this.#hearingOf(rank) : null
         moved = state.update(seconds, parameters, hears) || moved
       } else if (state.active) state.leave()
     }
