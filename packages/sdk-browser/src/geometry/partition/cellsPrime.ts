@@ -12,6 +12,7 @@ import type { CellFrame } from './follow.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import type { HlodCellView } from '../hlod/hlodCellView.ts'
+import type { PartitionFeed } from './sourceFeed.ts'
 
 /** Kept internal as `budget` is: the streamer's verified bytes and their decode off the main
  *  thread, those refused for good, requests, catalogue, rows, else the owner told. */
@@ -48,6 +49,9 @@ export type CellFrameIo = {
   /** The HLOD cell the view shows alone or over the rest (`world.diagnostic.hlodCell`), none when
    *  absent (`../hlod/hlodSolo.ts`). */
   hlodCell?: HlodCellView | null
+  /** The world's streaming sources and what hears its cells (`world.partition()`): absent, the
+   *  camera streams alone and nothing is told. */
+  partition?: PartitionFeed
 }
 
 /** Structurally a `FrameBudget`, kept internal. */
@@ -57,7 +61,7 @@ export type CellBudget = { admits(): boolean; spend(): void }
  *  a partition joining a running session (`running`), the session's growth and update. */
 export type CellPrimeIo = Pick<
   CellFrameIo,
-  'decode' | 'decodePage' | 'admit' | 'forget' | 'streaming'
+  'decode' | 'decodePage' | 'admit' | 'forget' | 'streaming' | 'partition'
 > & {
   read(url: string, priority?: number): Promise<Uint8Array>
   /** The session a partition joins, whose engines read the rows already — those it shares with

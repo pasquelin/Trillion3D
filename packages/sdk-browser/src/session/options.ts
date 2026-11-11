@@ -44,6 +44,9 @@ export interface MeasuredWorldOptions extends SettingOptions {
   placedTargets?: PlacedTargets
   /** Draws the views beside the main one, after each frame's main image (`world.addView`). */
   drawViews?: (refreshMs: number | null) => void
+  /** @internal The world's streaming sources and what hears its cells (`world.partition()`), the
+   *  same object across the sessions it opens: read at each frame. */
+  partition?: import('../geometry/partition/sourceFeed.ts').PartitionFeed
   /** Called after every frame the session draws, with that frame's metrics. */
   onFrame?: (metrics: import('../../../sdk-core/src/contracts/metrics.ts').FrameMetrics) => void
   /** The world's time, in seconds, read at each image: the sum of the seconds the world's clips and

@@ -24,6 +24,7 @@ import { worldMixerView } from './mixerView.ts'
 import { createWorldViews } from './views.ts'
 import { worldRuntimeOf, type WorldState } from './worldRuntime.ts'
 import { createWorldModules } from './worldModules.ts'
+import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 
 /** The state a world starts in: a perspective camera, the display defaults, nothing animating. */
 const startingState = (): WorldState => ({
@@ -195,10 +196,13 @@ function builtParts(
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
   taken.push(switches)
   const modules = createWorldModules({ canvas, changed: () => runtime.displayChanged() })
+  // What its sessions read of its streaming sources, filled by `world.partition()`.
+  const partition: PartitionFeed = { revision: 0 }
   const runtime = worldRuntimeOf({
     ...{ canvas, options, device, scene, state, frames, switches, pools, diagnostic, invalidate },
     views,
     modules,
+    partition,
     loading: loader.loading,
     flying: loader.flying,
     step: () => ahead(controls),
@@ -218,6 +222,7 @@ function builtParts(
   return {
     ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
     ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live, headless },
+    partition,
   }
 }
 /** What `worldParts` builds, each part by the type of what builds it. */
@@ -242,4 +247,6 @@ export interface WorldParts {
   live(): ReturnType<typeof worldRuntimeOf>['explorer']
   /** What the world is made with in place of what draws, sounds and simulates, a headless one's. */
   headless: HeadlessParts | undefined
+  /** What its sessions read of its streaming sources (`world.partition()`). */
+  partition: PartitionFeed
 }

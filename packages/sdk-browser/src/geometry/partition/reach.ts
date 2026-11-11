@@ -3,8 +3,9 @@
  * cell's content lies from the eye (`placedReach`) — what the walk of the cell index reads within
  * (`plan.ts`, `cellIndex.ts`) and the rows are sized by (`sizing.ts`) —, the sphere past which a
  * page of the index is closed (`keepRadius`), and the eye, reach and view axis in the scene root's
- * frame, the one the cells' boxes are written in (`inCellFrame`), and how far the eye lies from the
- * boxes the walk reads (`boxDistance`).
+ * frame, the one the cells' boxes are written in (`inCellFrame`, a page's source's point
+ * `pointInCellFrame`), and how far the eye — or the nearest of the sources' eyes
+ * (`sourcesDistance`) — lies from the boxes the walk reads (`boxDistance`).
  */
 import { boxGroundDistance } from '../../../../math/src/geometry/boxDistance.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
@@ -19,15 +20,32 @@ import {
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { stretchOf } from './boxes.ts'
 import type { CoarserPull } from './coarser.ts'
-import type { StreamingSource } from './source.ts'
+import type { SourceEyes, StreamingSource } from './source.ts'
 
 /** 2D distance from `eye` to the nearest box `[minX, minY, minZ, maxX, maxY, maxZ]` of `bounds`,
  *  six values each, the up axis dropped as a 2D grid drops it; 0 over one. */
-export function boxDistance(bounds: ArrayLike<number>, eye: ArrayLike<number>) {
+function boxDistance(bounds: ArrayLike<number>, eye: ArrayLike<number>) {
   let nearest = Infinity
   for (let at = 0; at < bounds.length; at += BOX_VALUES) {
     nearest = Math.min(nearest, boxGroundDistance(bounds, at, eye[0], eye[2]))
   }
+  return nearest
+}
+
+/** 2D distance from the nearest of the sources' eyes to the nearest box of `bounds`
+ *  (`boxDistance`): `eye`, the camera's, unless `others` says it does not count, and each of
+ *  `others`' eyes; the camera's alone without `others`. */
+export function sourcesDistance(
+  bounds: ArrayLike<number>,
+  eye: ArrayLike<number>,
+  others?: SourceEyes,
+) {
+  if (!others) return boxDistance(bounds, eye)
+  const { eyes, count } = others
+  let nearest = others.view ? boxDistance(bounds, eye) : Infinity
+  for (let k = 0; k < count; k++)
+    for (let at = 0; at < bounds.length; at += BOX_VALUES)
+      nearest = Math.min(nearest, boxGroundDistance(bounds, at, eyes[3 * k], eyes[3 * k + 2]))
   return nearest
 }
 
@@ -51,7 +69,7 @@ export const keepRadius = (reach: number) => reach * (1 + KEEP)
  *  say so (`CoarserPull.reach`). */
 export function placedReach(
   grids: readonly PartitionGrid[],
-  source: StreamingSource,
+  source: Pick<StreamingSource, 'farthest'>,
   pulls: readonly (CoarserPull | null)[] = [],
 ) {
   let reach = 0
@@ -72,13 +90,26 @@ function stretchAt(world: ArrayLike<number>) {
 /** The unit direction `dir`, a direction of the root's world `world`, as it points in the frame the
  *  cells' boxes are written in, into `out`: normalised, what the inverse stretched; zero for a
  *  flattened root. */
-export function directionInCellFrame(
+export function directionInCellFrame<T extends number[] | Float64Array = number[]>(
   world: ArrayLike<number>,
   dir: ArrayLike<number>,
-  out = [0, 0, 0],
+  out: T = [0, 0, 0] as T,
+): T {
+  if (!stretchAt(world)) return out.fill(0) as T
+  return transformDirectionVector3(out, inverse, dir[0], dir[1], dir[2])
+}
+
+/** The point `(x, y, z)` of the root's world `world` in the frame the cells' boxes are written in,
+ *  into `out`: the origin for a flattened root, as its eye is (`inCellFrame`). */
+export function pointInCellFrame(
+  world: ArrayLike<number>,
+  x: number,
+  y: number,
+  z: number,
+  out: Float64Array,
 ) {
   if (!stretchAt(world)) return out.fill(0)
-  return transformDirectionVector3(out, inverse, dir[0], dir[1], dir[2])
+  return transformAffinePoint(out, inverse, x, y, z)
 }
 
 /** The vector `vector` — a velocity — of the root's world `world` as it is in the frame the cells'

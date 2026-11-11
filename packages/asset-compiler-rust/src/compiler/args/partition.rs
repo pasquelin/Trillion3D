@@ -52,6 +52,16 @@ impl PartitionScheme {
     pub(crate) fn name(self) -> &'static str {
         PARTITION_SCHEMES[self as usize]
     }
+
+    /// The name of its first grid when the job names none, as the reference names its default
+    /// one: its first runtime partition's under `hashSet` (`UWorldPartitionRuntimeHashSet`), its
+    /// first grid's under `spatialHash` (`UWorldPartitionRuntimeSpatialHash::SetDefaultValues`).
+    pub(crate) fn main_grid_name(self) -> &'static str {
+        match self {
+            Self::HashSet => DEFAULT_PARTITION_GRID_NAME,
+            Self::SpatialHash => DEFAULT_SPATIAL_HASH_GRID_NAME,
+        }
+    }
 }
 
 /// One grid's settings: its name — the one `runtimeGrid` names —, cell side and loading range,
@@ -141,11 +151,7 @@ impl PartitionGrid {
         let Some(value) = present(job.get(PARTITION_GRID_FIELD)) else {
             return match listed {
                 Some(list) => Self::listed(list, scheme, scheme_identity),
-                None => Ok(Self {
-                    scheme,
-                    scheme_identity,
-                    ..Self::default()
-                }),
+                None => Ok(Self::one(scheme, scheme_identity, GridSettings::default())),
             };
         };
         if listed.is_some() {
@@ -159,11 +165,9 @@ impl PartitionGrid {
             Value::Bool(streams) => {
                 let streams = *streams;
                 return Ok(Self {
-                    scheme,
                     streams,
                     identity,
-                    scheme_identity,
-                    ..Self::default()
+                    ..Self::one(scheme, scheme_identity, GridSettings::default())
                 });
             }
             Value::Object(fields) => fields,
@@ -179,17 +183,24 @@ impl PartitionGrid {
         {
             return Err(refusal);
         }
+        let grid = GridSettings::from_fields(fields, scheme, PARTITION_GRID_FIELD)?;
         Ok(Self {
-            scheme,
             identity,
-            scheme_identity,
-            grids: vec![GridSettings::from_fields(
-                fields,
-                scheme,
-                PARTITION_GRID_FIELD,
-            )?],
-            ..Self::default()
+            ..Self::one(scheme, scheme_identity, grid)
         })
+    }
+
+    /// The partition of `scheme`, `scheme_identity` what named it, streaming on its one grid
+    /// `grid`, named as the reference names the default grid of that scheme
+    /// (`PartitionScheme::main_grid_name`): no job names it.
+    fn one(scheme: PartitionScheme, scheme_identity: Option<Value>, grid: GridSettings) -> Self {
+        let name = scheme.main_grid_name().to_string();
+        Self {
+            scheme,
+            scheme_identity,
+            grids: vec![GridSettings { name, ..grid }],
+            ..Self::default()
+        }
     }
 
     /// What named the grid, for the cache key: `None` when the job names none.

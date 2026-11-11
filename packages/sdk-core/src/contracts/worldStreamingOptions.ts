@@ -14,7 +14,7 @@ import {
 } from './settingRules.ts'
 
 /**
- * The run-time settings of a partitioned scene's streaming: how the view, the scene's one
+ * The run-time settings of a partitioned scene's streaming: how the view, the scene's default
  * streaming source, wishes the cells of each grid and the order they load in, whether a load
  * blocks on slow streaming and whether the HLOD actors load (`WORLD_STREAMING_SETTINGS`,
  * `packages/sdk-browser/src/geometry/partition/source.ts`, `slowStreaming.ts` beside it), how far
@@ -39,7 +39,10 @@ const LOADING_CELLS: readonly [number, number] = INT32_RANGE
  *  its velocity not added to the axis the cells are sorted along, and no HLOD level forced (-1:
  *  each level shows where its distance puts it; 0 the objects, n the stand-ins of level n,
  *  wherever the view reaches, objects in no HLOD layer within their main grid's range, and none
- *  with the HLOD actors off — `packages/sdk-browser/src/geometry/partition/source.ts`). */
+ *  with the HLOD actors off — `packages/sdk-browser/src/geometry/partition/source.ts`), and the
+ *  camera a streaming source, as the reference's player controller is by default
+ *  (`bEnableStreamingSource`): off, the cells stream around the page's sources alone
+ *  (`packages/sdk-browser/src/geometry/partition/sourceSet.ts`). */
 const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
   ({
     maxLoadingCells: integer('worldStreamingMaxLoadingCells', 4, LOADING_CELLS),
@@ -66,6 +69,7 @@ const WORLD_STREAMING_SETTINGS = /* @__PURE__ */ (() =>
     priority: integer('worldStreamingPriority', 128, [0, 255]),
     useVelocity: flag('worldStreamingUseVelocity', false),
     forcedLevel: integer('hlodForcedLevel', -1, [-1, 255]),
+    cameraSource: flag('worldStreamingCameraSource', true),
   }) as const)()
 /** How the view streams a partitioned scene's cells, every setting named. */
 export type WorldStreaming = SettingValues<typeof WORLD_STREAMING_SETTINGS>

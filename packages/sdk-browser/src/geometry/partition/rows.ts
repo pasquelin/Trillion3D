@@ -50,6 +50,9 @@ export type PlacedMesh = {
    *  `sources` is (`PlacementRows.sources`), kept by a growth. Absent for a mesh no streamed node
    *  draws. */
   readonly sources?: readonly (Mesh<object> | null)[][]
+  /** The rows that rest: placed, their place kept, drawing nothing — their cell only loaded and
+   *  no HLOD 0 actor of it drawn (`placements.ts`, `activate`) —; made by the first that rests. */
+  resting?: Set<number>
 }
 
 /** A placed mesh over `links` drawn by `nodes`, each given one parked row, its rows' animation
@@ -116,9 +119,10 @@ export function rowsFree(meshes: ReadonlyMap<number, PlacedMesh>, ranks: Int32Ar
 /** Takes a free row of `mesh`. */
 export const takeRow = (mesh: PlacedMesh) => mesh.free.pop()!
 
-/** Parks `row` of every buffer of `mesh` and frees it. */
+/** Parks `row` of every buffer of `mesh` and frees it, resting no more. */
 export function releaseRow(mesh: PlacedMesh, row: number) {
   for (const link of mesh.links) link.placements!.live[row] = 0
+  mesh.resting?.delete(row)
   mesh.free.push(row)
 }
 

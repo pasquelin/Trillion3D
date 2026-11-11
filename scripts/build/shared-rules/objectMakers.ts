@@ -20,6 +20,8 @@ import { ObjectPhysics } from '../../../packages/sdk-core/src/physics/objectPhys
 import { physicsState } from '../../../packages/sdk-browser/src/physics/worldPhysicsState.ts'
 import { createWorldPhysics } from '../../../packages/sdk-browser/src/physics/worldPhysics.ts'
 import { WORLD_PHYSICS_RULES } from '../../../packages/sdk-browser/src/physics/worldPhysicsOptions.ts'
+import { partitionOf } from '../../../packages/sdk-browser/src/api/partitionCode.ts'
+import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
 import { WorldListener } from '../../../packages/sdk-browser/src/audio/listener.ts'
 import { reverbDistances } from '../../../packages/sdk-browser/src/audio/attenuation.ts'
 import { resolvedMobility } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
@@ -226,6 +228,18 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
       return { object: physics.handle, release: () => physics.dispose() }
     },
     ranges: [WORLD_PHYSICS_RULES],
+  },
+  // A page's streaming source's settings by name, off a fresh source of a world holding no model.
+  PartitionSourceFields: {
+    plain: null,
+    kinds: () => [],
+    make: () => {
+      const runtime = { models: [], explorer: null }
+      const owner = { partition: { revision: 0 }, invalidate() {}, runtime }
+      const source = partitionOf(owner as never).addSource({ object: new Object3D() })
+      return { object: source, release() {} }
+    },
+    ranges: [STREAMING_SOURCE_RULES],
   },
   Sound: { plain: null, ...node(() => new Sound()) },
   SoundAttenuation: settings(audio.ATTENUATION, (_, field) => {

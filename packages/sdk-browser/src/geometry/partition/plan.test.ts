@@ -5,7 +5,7 @@ import { createCellBoxes } from './boxes.ts'
 import { openAll, paged } from './paged.fixture.ts'
 import { createCellIndex } from './cellIndex.ts'
 import { createCellPlan } from './plan.ts'
-import { boxDistance, directionInCellFrame, inCellFrame, vectorInCellFrame } from './reach.ts'
+import { directionInCellFrame, inCellFrame, sourcesDistance, vectorInCellFrame } from './reach.ts'
 import { createCellView } from './cellView.ts'
 import { loadsBefore, type LoadingCell } from './loadOrder.ts'
 import { createLoadSlots } from './loadSlots.ts'
@@ -107,12 +107,12 @@ test('the view measures its velocity in the world and counts the moves of its fr
 })
 
 test('the distance to a cell is the distance to its box', () => {
-  assert.equal(boxDistance([0, 0, 0, 1, 1, 1], [0.5, 0.5, 0.5]), 0, 'inside')
+  assert.equal(sourcesDistance([0, 0, 0, 1, 1, 1], [0.5, 0.5, 0.5]), 0, 'inside')
   // In 2D, glTF's up dropped: a grid's range is a ground distance, a height never unloads a cell.
-  assert.equal(boxDistance([0, 0, 0, 1, 1, 1], [4, 50, 5]), 5)
+  assert.equal(sourcesDistance([0, 0, 0, 1, 1, 1], [4, 50, 5]), 5)
   // A cell under two parents is as near as its nearest box, never the box around both.
   const split = [0, 0, 0, 1, 1, 1, 100, 0, 0, 101, 1, 1]
-  assert.equal(boxDistance(split, [50, 0.5, 0.5]), 49)
+  assert.equal(sourcesDistance(split, [50, 0.5, 0.5]), 49)
 })
 
 test('cells are read nearest first within their range, and leave further', () => {

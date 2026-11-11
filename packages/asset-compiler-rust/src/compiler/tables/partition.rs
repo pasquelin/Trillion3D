@@ -66,7 +66,7 @@ type InputScene<'a> = (&'a Value, &'a [u8], &'a [Option<Box6>]);
 
 /// Version of a page and of the root the core carries, one more with several main grids
 /// (`pages::GRIDS_CELL_PAGES`); `docs/FORMAT.md` (World partition) tells what each changed.
-const PARTITION_VERSION: u32 = 13;
+const PARTITION_VERSION: u32 = 15;
 /// Version of a cell file; what each version changed is told in `docs/FORMAT.md` (World partition).
 const CELL_VERSION: u32 = 4;
 

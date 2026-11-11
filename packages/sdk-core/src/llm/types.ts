@@ -119,6 +119,7 @@ export type ObjectDefaultsType =
   | 'PhysicsBodyOptions'
   | 'WorldPhysicsOptions'
   | 'PhysicsFields'
+  | 'PartitionSourceFields'
   | 'Sound'
   | 'SoundAttenuation'
   | 'SoundConcurrency'

@@ -21,6 +21,7 @@ export const standIn = (own: Partial<Record<keyof PartitionCells, unknown>> = {}
     decodes: () => [],
     reads: () => [],
     close() {},
+    replay() {},
     ...own,
   }) as unknown as PartitionCells
 

@@ -7,6 +7,7 @@
 //   packages/sdk-core/src/physics/options.ts
 //   packages/sdk-browser/src/physics/worldPhysicsOptions.ts
 //   packages/sdk-browser/src/physics/physicsByName.ts
+//   packages/sdk-browser/src/api/sourceByName.ts
 //   packages/sdk-core/src/world/object/sound.ts
 //   packages/sdk-core/src/world/object/soundSettings.ts
 //   packages/sdk-core/src/world/object/audioVolume.ts
@@ -86,6 +87,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     PhysicsBodyOptions: { plain: null, kinds: [] },
     WorldPhysicsOptions: { plain: null, kinds: [] },
     PhysicsFields: { plain: null, kinds: [] },
+    PartitionSourceFields: { plain: null, kinds: [] },
     Sound: { plain: null, kinds: [] },
     SoundAttenuation: { plain: null, kinds: [] },
     SoundConcurrency: { plain: null, kinds: [] },
@@ -472,6 +474,10 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'PhysicsFields', field: 'paused', default: false },
     { type: 'PhysicsFields', field: 'timeScale', default: 1 },
     { type: 'PhysicsFields', field: 'simulationRange', default: null },
+    { type: 'PartitionSourceFields', field: 'enabled', default: true },
+    { type: 'PartitionSourceFields', field: 'targetState', default: 'activated' },
+    { type: 'PartitionSourceFields', field: 'priority', default: 128 },
+    { type: 'PartitionSourceFields', field: 'targetBehavior', default: 'include' },
     { type: 'Sound', field: 'type', default: 'Sound' },
     { type: 'Sound', field: 'autoplay', default: true },
     { type: 'Sound', field: 'loop', default: false },
@@ -2539,6 +2545,25 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'Metres around the camera within which bodies are simulated (frozen past it, as they were, and no collision tile fetched); `null` follows `camera.far`.',
         exclusiveMinimum: 0,
         nullable: true,
+      },
+    },
+    PartitionSourceFields: {
+      enabled: { type: 'boolean', description: 'Whether it streams.' },
+      targetState: {
+        type: 'string',
+        enum: ['activated', 'loaded'],
+        description: 'What it asks of the cells it reaches.',
+      },
+      priority: {
+        type: 'integer',
+        description: 'Its priority, 0 (the highest) to 255 (the lowest).',
+        minimum: 0,
+        maximum: 255,
+      },
+      targetBehavior: {
+        type: 'string',
+        enum: ['include', 'exclude'],
+        description: 'How `targetGrids` reads (`StreamingSourceOptions.targetBehavior`).',
       },
     },
     Sound: {

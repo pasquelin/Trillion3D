@@ -54,6 +54,8 @@ const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-core/src/world/fields/',
       'sdk-browser/src/session/world/settingsByNameCode',
       'sdk-browser/src/physics/physicsByNameCode',
+      'sdk-browser/src/api/gridByNameCode',
+      'sdk-browser/src/api/sourceByNameCode',
     ],
     held: [],
   },

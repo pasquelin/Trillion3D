@@ -52,6 +52,7 @@ export function cacheVersions(cache: string): Record<string, string> {
     jolt: field(physics, 'jolt'),
     lights: field(jsonIn(join(folder, 'lights.json')), 'sceneLightVersion'),
     sceneTables: field(tables, 'version'),
+    partition: field(tables, 'partition', 'version'),
     nodeTable: field(tables, 'nodeTableVersion'),
     materialTable: field(tables, 'materialTableVersion'),
     geometryTable: field(tables, 'geometryTableVersion'),
@@ -73,8 +74,16 @@ const FAMILIES: { file: RegExp; versions: string[] | null }[] = [
   { file: /\/lights\.json$/, versions: ['lights'] },
   {
     file: /\/scene-tables\.json$/,
-    versions: ['sceneTables', 'nodeTable', 'materialTable', 'geometryTable', 'geometryPages'],
+    versions: [
+      'sceneTables',
+      'nodeTable',
+      'materialTable',
+      'geometryTable',
+      'geometryPages',
+      'partition',
+    ],
   },
+  { file: /\/scene-page-<sha>\.json$/, versions: ['partition'] },
   {
     file: /\/physics\.json$|\(Jolt collider\)$/,
     versions: ['physicsFormat', 'physicsStage', 'jolt', 'compiler'],

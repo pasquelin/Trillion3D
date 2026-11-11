@@ -97,52 +97,64 @@ export const createCoarserPulls = ({
   coarser.map((grid, at) => grid && createCoarserPull(grid, grids[at].cell))
 
 /** What a main grid that pulls keeps of a frame: the cells met at each key, the keys of those
- *  wished, and the one function that tells the cells a key pulls in. */
+ *  activated (`lit`) and of the others wished (`seeds`), and the one function that tells the cells
+ *  a key pulls in. */
 type MainPull = {
   pull: CoarserPull
   at: Map<number, number[]>
   seeds: number[]
+  lit: number[]
   tell: (key: number) => void
 }
 
 /**
  * The cells of the main grids whose wished cells pull in the coarser ones (`pulls`), a frame at a
  * time: `restart` it, `meet` each cell the walk finds on such a grid, then `pull` tells which of
- * them the wished ones pull in. Made once, a frame allocates nothing but the lists of its keys.
+ * them the wished ones pull in, and whether an activated one does: a cell pulled in takes the
+ * state of the cells that pull it, activated while one of them is. Made once, a frame allocates
+ * nothing but the lists of its keys.
  */
 export function createMainPulls(pulls: readonly (CoarserPull | null)[]) {
   const seen = new Set<number>()
-  /** The frame's `visit`, which every grid's `tell` reads. */
-  let visit: (main: number, cell: number) => void = () => {}
+  /** The frame's `visit`, which every grid's `tell` reads, and whether the seed pulling is
+   *  activated. */
+  let visit: (main: number, cell: number, lit: boolean) => void = () => {},
+    lighting = false
   const entries = pulls.map((pull, main): MainPull | null => {
     if (!pull) return null
     const at = new Map<number, number[]>()
     const tell = (key: number) => {
       const cells = at.get(key) ?? NO_CELLS
-      for (let i = 0; i < cells.length; i++) visit(main, cells[i])
+      for (let i = 0; i < cells.length; i++) visit(main, cells[i], lighting)
     }
-    return { pull, at, seeds: [], tell }
+    return { pull, at, seeds: [], lit: [], tell }
   })
   const active = entries.filter((entry): entry is MainPull => entry !== null)
   return {
     restart() {
       for (let i = 0; i < active.length; i++) {
         active[i].at.clear()
-        active[i].seeds.length = 0
+        active[i].seeds.length = active[i].lit.length = 0
       }
     },
-    /** Main grid `main`, which pulls, meets `cell` at `key`, `wished` or not. */
-    meet(main: number, key: number, cell: number, wished: boolean) {
+    /** Main grid `main`, which pulls, meets `cell` at `key`, `wished` or not, activated (`lit`) or
+     *  not. */
+    meet(main: number, key: number, cell: number, wished: boolean, lit = false) {
       const entry = entries[main]!
       appendTo(entry.at, key, cell)
-      if (wished) entry.seeds.push(key)
+      if (lit) entry.lit.push(key)
+      else if (wished) entry.seeds.push(key)
     },
-    /** Tells `told` each cell a wished one pulls in, with its main grid, once. */
-    pull(told: (main: number, cell: number) => void) {
+    /** Tells `told` each cell a wished one pulls in, with its main grid and whether an activated
+     *  one pulls it in, once: the activated ones pull first, the cells they pull in seen then. */
+    pull(told: (main: number, cell: number, lit: boolean) => void) {
       visit = told
       for (let i = 0; i < active.length; i++) {
-        const { pull, seeds, tell } = active[i]
+        const { pull, tell, lit, seeds } = active[i]
         seen.clear()
+        lighting = true
+        for (let seed = 0; seed < lit.length; seed++) pull.pull(lit[seed], seen, tell)
+        lighting = false
         for (let seed = 0; seed < seeds.length; seed++) pull.pull(seeds[seed], seen, tell)
       }
     },

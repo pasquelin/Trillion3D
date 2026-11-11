@@ -14,7 +14,8 @@ import type { TableSlot } from '../../../../sdk-core/src/scene/core/tablePages.t
 import type { StreamPage } from '../streaming/types.ts'
 import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import type { CellBoxes, Declared } from './boxes.ts'
-import { boxDistance } from './reach.ts'
+import { sourcesDistance } from './reach.ts'
+import type { SourceEyes } from './source.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 
 /** A page of the index: its file, its boxes, and once opened the pages it lists or its cells. */
@@ -60,12 +61,17 @@ const fileOf = (s: Index, cell: number): StreamPage => {
   return { url, bytes, sha256 }
 }
 
-const measure = (s: Index, { squareBox, leafBox }: Cell, eye: ArrayLike<number>) => {
+const measure = (
+  s: Index,
+  { squareBox, leafBox }: Cell,
+  eye: ArrayLike<number>,
+  others: SourceEyes | undefined,
+) => {
   const { met, boxes } = s
   met.square = boxes.around(squareBox)
   met.leaf = leafBox && boxes.around(leafBox)
-  const own = boxDistance(met.square, eye)
-  met.reach = met.leaf ? Math.min(own, boxDistance(met.leaf, eye)) : own
+  const own = sourcesDistance(met.square, eye, others)
+  met.reach = met.leaf ? Math.min(own, sourcesDistance(met.leaf, eye, others)) : own
   return met
 }
 
@@ -148,15 +154,16 @@ type NearArgs = [
   held: { has(cell: number): boolean },
   visit: (cell: number, square: ArrayLike<number>, leaf: ArrayLike<number> | null) => void,
   unread: (page: IndexPage, distance: number) => void,
+  others?: SourceEyes,
 ]
 
 /** Walks the pages from the root: see `CellIndex.near`. */
-const walkNear = (s: Index, ...[eye, radius, keep, held, visit, unread]: NearArgs) => {
+const walkNear = (s: Index, ...[eye, radius, keep, held, visit, unread, others]: NearArgs) => {
   const tested = { pages: 0, cells: 0 },
     open = [...s.top]
   for (let page = open.pop(); page; page = open.pop()) {
     tested.pages++
-    const away = boxDistance(s.boxes.around(page), eye)
+    const away = sourcesDistance(s.boxes.around(page), eye, others)
     if (away > radius) {
       if (away > keep && idle(page, held)) close(s, page)
     } else if (!page.body) unread(page, away)
@@ -164,7 +171,7 @@ const walkNear = (s: Index, ...[eye, radius, keep, held, visit, unread]: NearArg
     else
       for (const cell of page.body.cells) {
         tested.cells++
-        const { reach, square, leaf } = measure(s, s.cells.get(cell)!, eye)
+        const { reach, square, leaf } = measure(s, s.cells.get(cell)!, eye, others)
         if (reach <= radius) visit(cell, square, leaf)
       }
   }
@@ -209,8 +216,9 @@ export function createCellIndex(slots: readonly TableSlot[], base: string, boxes
      * grid cell or its HLOD 0 cell streams by, which its page's box holds too (`partition.rs`) —,
      * with how far the first lies, and both bounds where its parents stand (none for objects in
      * no layer), and each page within it not yet opened (`unread`); closes each opened page past
-     * `keep` whose cells `held` holds none. Distances are 2D (`boxDistance`). Returns the boxes
-     * it tested: the pages it met, and the cells of the region pages it walked.
+     * `keep` whose cells `held` holds none. Distances are 2D (`boxDistance`), from the nearest
+     * eye of the sources when the page's own are given (`others`, `sourcesDistance`). Returns
+     * the boxes it tested: the pages it met, and the cells of the region pages it walked.
      */
     near: (...args: NearArgs) => walkNear(s, ...args),
     /** The files the pages closed since the last call named: the catalogue lets them go. */

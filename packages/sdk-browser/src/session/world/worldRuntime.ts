@@ -17,6 +17,7 @@ import { sessionPools, type worldPools } from './budget.ts'
 import type { worldSwitches } from './switches.ts'
 import type { createWorldViews } from './views.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
 
 /** What a world shows of itself and its page sets: its camera, curve, exposure, sharpening and
  *  vignette, and whether it is gone. */
@@ -56,6 +57,8 @@ type RuntimeNeeds = {
   pawns: () => { readonly waiting: boolean }
   /** A headless world's parts: it opens no session (`WorldRuntimeInputs.headless`). */
   headless: HeadlessParts | undefined
+  /** What its sessions read of its streaming sources (`world.partition()`). */
+  partition: PartitionFeed
 }
 
 /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:
@@ -166,6 +169,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         // The frame's time: every session the world opens files into it while it is read.
         time: parts.diagnostic.time,
         drawViews: views.draw,
+        partition: parts.partition,
         onFrame: (metrics) => runtime.afterDraw(metrics),
       }),
     opened: (explorer, given) => {
