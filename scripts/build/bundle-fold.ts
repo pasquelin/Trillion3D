@@ -19,6 +19,7 @@ export const FAMILY_MODULES = {
   animationGraph: ['sdk-browser/src/animation/graphCode.js'],
   particles: ['sdk-browser/src/particles/particleCode.js'],
   terrain: ['sdk-browser/src/terrain/terrainCode.js'],
+  terrainGrass: ['sdk-browser/src/terrain/grass/grassCode.js'],
   transmission: ['sdk-browser/src/blend/transmission/family.js'],
   deformation: ['sdk-browser/src/deformation/deformationCode.js'],
   effects: ['sdk-browser/src/post/effects/effectCode.js'],

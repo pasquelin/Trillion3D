@@ -257,6 +257,10 @@ export class Terrain extends Group {
     state.detach = null
     this.removeFromParent()
   }
+  /** @internal What it holds between frames, which what grows on it reads (`grass/grassCode.ts`). */
+  _state() {
+    return stateOf(this)
+  }
   /** @internal What a saved scene writes of it (`../session/saved/write.ts`, `savedTerrain`). */
   _saved() {
     return savedTerrain(stateOf(this))

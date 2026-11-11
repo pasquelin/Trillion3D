@@ -30,7 +30,7 @@ Nine more, because geometry is **cut into pages** moved in and out of memory:
 | `capture`    | `surface`, `model`, `buffer`, `graphNode`                    | an image aside, at another resolution | `capture.surface(world, { width: 3840, height: 2160 })`                                                                                            |
 | `pose`       | `fromBounds`, `runPath`, `pointOfInterest`                   | named poses, framing, path replay     | `world.camera.set(pose.fromBounds(math.box3().setFromObject(set)))`                                                                                |
 | `batch`      | `transformPoints`, `composeMatrix4`, `frustumKeepsBox`       | many matrices at once                 | `batch.composeMatrix4(outputs, positions, quaternions, scales, 1000)`                                                                              |
-| `terrain`    | `create`                                                     | a landscape cut into components       | `await terrain.create(world, { components: [8, 8], grain: 256 })`, [Terrain](terrain.md#terrain)                                                   |
+| `terrain`    | `create`, `grass`                                            | a landscape cut into components       | `await terrain.create(world, { components: [8, 8], grain: 256 })`, [Terrain](terrain.md#terrain)                                                   |
 
 A picture file's first row is its top. `loader.texture` and `loader.data` read it turned
 (`flipY`), as a page's geometry runs its coordinates up (v = 1 at the top): a normal map loaded

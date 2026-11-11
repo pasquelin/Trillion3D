@@ -163,6 +163,57 @@ draws the level it wears until the one the views ask is built whole: a camera cu
 frame, and the image converges to the levels the views ask. A write over a level being built lands
 in it.
 
+## Grass
+
+`terrain.grass(world, land, options)` grows grass where a layer is painted, as the reference's
+landscape grass type (`ULandscapeGrassType`, fed by the layer's weight). Its code is a family of
+its own (`terrainGrass`), fetched by the first call; a world without grass steps nothing more.
+
+```ts
+const meadow = await terrain.grass(world, land, {
+  layer: 'grass', // by name or rank
+  varieties: [
+    { model: blades, density: 400, endCullDistance: 60, startCullDistance: 40, scaleX: [0.8, 1.2] },
+    { model: flowers, density: 20, useGrid: false, alignToSurface: false, castShadow: false },
+  ],
+})
+meadow.instanceCount // the copies grown now
+world.foliage = { grassDensityScale: 0.5 } // grown anew at half the density
+meadow.dispose()
+```
+
+Each variety (`FGrassVariety`) names a compiled model and the reference's fields, with its
+defaults: `density` copies per 100 m² where the layer weighs 1 (400, at most 1000), `useGrid` a
+jittered grid (`true`; `false`, a Halton sequence) and its `placementJitter` (1), the
+`startCullDistance` its copies' fade begins at and the `endCullDistance` past which they are not
+drawn (100 m each), the `allowedDensityRange` of weights it grows at (`[0, 1]`), its `scaling`
+(`'uniform'`, `'free'` or `'lockXZ'` — the reference's `LockXY`, its z up) and `scaleX`, `scaleY`
+(up), `scaleZ` ranges, `randomRotation` and `alignToSurface` (`true`) and `castShadow` (`true`).
+Any other value is refused by name (`INVALID_GRASS`); a model streamed by cells as `object.instances`
+refuses it (`INVALID_INSTANCES`). `enableDensityScaling` (`true`) makes the grass follow
+`world.foliage.grassDensityScale` (`grass.DensityScale`, the foliage quality group).
+
+Grown as the reference's builder grows a grass component: each variety over each component, cut
+into subsections a side past 65 536 copies, `⌈√(area · density / 100)⌉` cells a side; each cell's
+point jittered by two numbers of the piece's `FRandomStream` (its seed the grass's name, the
+component's place, its subsection's and its variety's rank), kept where the layer's weight —
+bilinear between the four samples about it — lies in the range and is not below the next number
+drawn, never over a hole; set on the triangle of its quad as drawn, then scaled, turned about its
+up and its up laid along the triangle's normal, in the reference's order of draws. On the grid: an
+offset moves the drawn surface, not the grass, as it moves no collision. Each piece is one model's
+instances (`object.instances`) under `meadow.node`, a child of the terrain: drawn, culled and faded
+per copy on the GPU (`perInstanceRandom`, `perInstanceFadeAmount`), decoration, never saved — a
+page grows its grass again.
+
+A piece grows once a view's eye comes within 1.3 times its variety's end cull distance and its
+component is drawn, and is let go past 1.4 times (`grass.GuardBandMultiplier`,
+`grass.GuardBandDiscardMultiplier`), at once: a world draws on demand, so no piece waits on a clock.
+The nearest grows first, one column of its grid a step, in the world's terrain budget
+([Builds over frames](#builds-over-frames)), and is placed once whole. A write of heights, weights
+or holes over a component grows its pieces again, written into the copies they had where those
+hold them, as the reference's instanced mesh updates its instances; outgrown, made anew with a
+quarter more room, the copies before drawn until the new ones are: never an image without them.
+
 ## Costs
 
 Measured in Node on an Apple M-series, a terrain of 8 × 8 components of 256 quads, 4 km²:
@@ -174,3 +225,8 @@ percentile), 0.3 µs a still frame; building a level costs up to 53 ms for a com
 busy as the machine is), spread over frames, their collision about 0.1 s of it with 4 layers — 34
 MB of ADD words for the physics worker, packed in 25 to 60 ms; a dab then sends it 1.9 KB (0.02 to
 0.03 ms).
+
+Grass, in Node on the same machine: a piece of 16 384 cells (a 64 m component at 400 a 100 m²)
+grows in 3.3 ms (203 ns a cell), 13 µs a step; with every piece grown, a still frame costs 0.2 µs
+and a moving eye's 3.5 µs for 64 pieces. Each copy is one row of its model's batch, as an
+instanced static mesh's: no node, no placement, no light nor body of its own.

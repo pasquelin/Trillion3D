@@ -33,6 +33,8 @@ export const families = {
   animationGraph: family('animation graph', () => import('../../animation/graphCode.ts')),
   /** The terrain: its components, levels, stitched sides, writes and streaming (`terrain.create`). */
   terrain: family('terrain', () => import('../../terrain/terrainCode.ts')),
+  /** A terrain's grass (`terrain.grass`): laid out, grown and let go by the views' eyes. */
+  terrainGrass: family('terrain grass', () => import('../../terrain/grass/grassCode.ts')),
   /** The particle steps and draws. */
   particles: family('particles', () => import('../../particles/particleCode.ts')),
   /** WebGPU transmission: the stages every transmissive surface draws through, and its distortion. */
