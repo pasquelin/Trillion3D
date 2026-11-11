@@ -49,9 +49,9 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
   at once ask everything again, in one walk (`cacheWalkCost.test.ts` counts it: every placement judged and every card
   asked once, no answer read one by one; a walk a share of them, a still image nothing, and no list made, the
   feedback's finer pages included). Decisions, requests and their order are those of a walk of everything at every
-  image (`cacheWalk.test.ts`, the proof of their order and identity); on the engine, the atlas is the full walk's to
-  the pixel and the image within the noise two runs leave (`tests/gpu/lighting/cache-walk.gpu.ts`). A still view over
-  a still world judges and asks nothing. `metrics.surfaceCache` counts what an image walked: `placementsPolled`,
+  image (`cacheWalk.test.ts`, the proof of their order and identity); on the engine, every image decides as the full
+  walk, the atlas is its to the pixel, and the image lies within the house's bounds where the eye stands still
+  (`tests/gpu/lighting/cache-walk.gpu.ts`). A still view over a still world judges and asks nothing. `metrics.surfaceCache` counts what an image walked: `placementsPolled`,
   `placementsCulled`, `cardsAsked`, and the `answersRead` to find them.
 - **What holds still costs nothing.** A page is captured again only when what the cards draw changed: a material
   (`recapture`), or what landed, a tile or a page of geometry, once the stream of them stops and the view holds still (`landingFollow.ts`), when every page
