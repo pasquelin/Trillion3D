@@ -1,4 +1,5 @@
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { sortStable } from '../../../../math/src/sequence/stableSort.ts'
 import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import type { FeedbackHits, WebgpuTileFeedback } from './feedback.ts'
 import type { TileKey } from './page/pageTable.ts'
@@ -33,7 +34,9 @@ function createRequestBook(color: WebgpuTileAtlas) {
    *  serves, sorted. */
   const fed: TileRequest[] = [],
     spare: TileRequest[] = [],
-    list: TileRequest[] = []
+    list: TileRequest[] = [],
+    /** The merges of the sort of `list` (`sortStable`), kept from feedback to feedback. */
+    sorting: TileRequest[] = []
   const wanted: TileWanted = { list, from: 0, to: 0 }
   /** The tiles of the last feedback by tile id: a tile asked twice — by pixels, and as the step
    *  toward a finer one — is one request with both counts. */
@@ -82,7 +85,7 @@ function createRequestBook(color: WebgpuTileAtlas) {
         list[i] = request
       }
       list.length = count
-      list.sort(byWeight)
+      sortStable(list, count, byWeight, sorting)
       wanted.from = 0
       wanted.to = count
     },
