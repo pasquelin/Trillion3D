@@ -110,26 +110,30 @@ test('a chain that holds a blur asks the fused velocity ahead, held, in the one 
   temporal.dispose()
 })
 
-test('the steps that read translucency drawn smaller than the image are started ahead: the first image that binds them holds no frame', async () => {
+test('the steps that read translucency drawn smaller than the image are started ahead, the relaxation where the thin geometry detection runs: the first image that binds them holds no frame', async () => {
   const { gpu, temporal } = await landedPass()
   const before = gpu.compiled.async
   const rt = {
     gpu: { temporal, translucency: { reduced: {} } },
     blendState: { blendGpu: [] as unknown[] },
     context: {},
+    run: {},
   } as unknown as WebgpuPagesRuntime
   startTaaReach(rt, gpu.device)
   assert.equal(gpu.compiled.async, before, 'a scene without a transparent asks none')
   rt.blendState.blendGpu.push({})
   startTaaReach(rt, gpu.device)
-  assert.equal(gpu.compiled.async, before + 3, 'the relaxation and the rejection, resurrecting too')
+  assert.equal(gpu.compiled.async, before + 2, 'the rejection, resurrecting too: no relaxation')
+  Object.assign(rt.context, { temporalThinGeometry: true })
+  startTaaReach(rt, gpu.device)
+  assert.equal(gpu.compiled.async, before + 3, 'the thin geometry detected: its relaxation')
   assert.equal(pipelinesCompiling(gpu.device), false, 'started, never held')
   await gpu.land()
   const run = executionOf(rt, gpu.device)
   const plain = await landedPass()
-  plain.temporal.startReduced(run, false)
+  plain.temporal.startReduced(run, false, true)
   const started = plain.gpu.compiled.async
-  plain.temporal.startReduced(run, true)
+  plain.temporal.startReduced(run, true, true)
   assert.equal(
     plain.gpu.compiled.async,
     started + 1,
