@@ -27,7 +27,14 @@ function made(renderWidth: number, water: boolean) {
       refractGranted: false,
     },
   })
-  const size = { width: 64, height: 32, renderWidth, renderHeight: renderWidth / 2, apart: true }
+  const size = {
+    width: 64,
+    height: 32,
+    renderWidth,
+    renderHeight: renderWidth / 2,
+    scale: renderWidth / 64,
+    apart: true,
+  }
   const asked = frameTargetAllocation(rt, size)
   makeTargets(rt, gpu.device, size, asked)
   // The reflection's grids are made by the first image that traces, and the budget counts them

@@ -288,6 +288,7 @@ export function followTranslucency(rt: WebgpuPagesRuntime) {
   const size = {
     renderWidth: gpu.allocatedSize[0],
     renderHeight: gpu.allocatedSize[1],
+    scale: gpu.allocatedScale,
     width: gpu.displaySize[0],
     height: gpu.displaySize[1],
     apart: displayApart(gpu),
@@ -365,6 +366,7 @@ export function buildTargets(
   const allocationBytes = targetBytes + ensureTaaTargets(rt, size, aside)
   gpu.targetBytes = allocationBytes
   gpu.allocatedSize = [width, height]
+  gpu.allocatedScale = size.scale
   // Drawn at the targets' whole size until an image's entry says its scale (`drawFrameAt`).
   gpu.targetSize = [width, height]
   gpu.displaySize = [size.width, size.height]

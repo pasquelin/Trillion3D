@@ -193,7 +193,14 @@ test('targets of a larger extent are asked aside only where the room holds the s
       context: {},
       blendState: { filtersDisplay: true, blendGpu: [{}] },
     } as unknown as WebgpuPagesRuntime
-    const asked = { width: 200, height: 100, renderWidth: 200, renderHeight: 100, apart: false }
+    const asked = {
+      width: 200,
+      height: 100,
+      renderWidth: 200,
+      renderHeight: 100,
+      scale: 1,
+      apart: false,
+    }
     const requestedBytes = 1_000_000,
       buffers = oitBytesAhead(s.gpu.device, s.owner, 200 * 100, SAMPLES)
     assert.ok(buffers > 0, 'the buffers in place hold fewer pixels')
