@@ -93,7 +93,7 @@ export async function framesUntil(s: Awaited<ReturnType<typeof resized>>, width:
   for (let k = 0; k < 20 && seen.at(-1)?.widths[0] !== width; k++) {
     s.backend.render(s.cam)
     const { frameVerdict: verdict, frameHeld: still } = s.backend.metrics()
-    seen.push({ verdict, widths: s.widths(COLOR), still })
+    seen.push({ verdict, widths: s.widths(COLOR), still: still === true })
     await s.backend.pendingFrame()
     await new Promise((settle) => setTimeout(settle))
   }
