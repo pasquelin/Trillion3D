@@ -3,7 +3,8 @@
 // for the new size beside the frames, the device's answer kept late (its out-of-memory verdicts withheld) — the path develop
 // held every frame on. Then the scale steps up again to a size the device refuses. No frame after the first image is held empty;
 // the frames drawn while the grant is late are the old scale's, to the bit (a play at the old scale throughout); the swap frame
-// reads the history the old scale left, and once the view rests the image is a play at the new scale throughout's, to the bit.
+// reads the history the old scale left; through the refusal the targets in place stay, every frame and the image the view rests on
+// those of the same play that never asked the size refused, to the bit.
 //
 //   node bench/dawn/proofs.ts tests/gpu/frame/grants-never-hold.gpu.ts
 import test from 'node:test'
@@ -184,32 +185,36 @@ type World = Awaited<ReturnType<typeof openFacingWorld>>
 type Steer = ReturnType<typeof steer>
 type Budget = ReturnType<typeof budget>
 
+/** The step, late from `STEP` to `GRANT`; then, where `refuse`, the size the device refuses asked at `REFUSE`. */
+const stepping = (refuse: boolean) => (k: number, world: World, steered: Steer, b: Budget) => {
+  if (k === STEP) {
+    // No room for a second set: a little more than the device's ledger holds now.
+    b.limit = gpuDeviceLedgerOf(world.gpuDevice!)!.bytes + 4 * MIB
+    b.armed = true
+    steered.lateOn()
+    world.setRenderScale(NEW)
+  }
+  if (k === GRANT) steered.lateOff()
+  if (k === REFUSE && refuse) {
+    steered.refusing = true
+    world.setRenderScale(REFUSED)
+  }
+}
+
 async function plays() {
   const old = await play(OLD, () => {})
   const scaled = await play(NEW, () => {})
-  const stepped = await play(OLD, (k, world, steered, b) => {
-    if (k === STEP) {
-      // No room for a second set: a little more than the device's ledger holds now.
-      b.limit = gpuDeviceLedgerOf(world.gpuDevice!)!.bytes + 4 * MIB
-      b.armed = true
-      steered.lateOn()
-      world.setRenderScale(NEW)
-    }
-    if (k === GRANT) steered.lateOff()
-    if (k === REFUSE) {
-      steered.refusing = true
-      world.setRenderScale(REFUSED)
-    }
-  })
-  return { old, scaled, stepped }
+  const kept = await play(OLD, stepping(false))
+  const stepped = await play(OLD, stepping(true))
+  return { old, scaled, kept, stepped }
 }
 
 /** Pixels that differ between two canvases. */
 const differ = (a: Uint8Array, b: Uint8Array) => compareImages(a, b).differentPixels
 
-test('a target grant funded late beside the frames, then refused, during a camera move holds no frame; the frames meanwhile are the old size’s to the bit, the rest the new’s', async () => {
+test('a target grant funded late beside the frames, then refused, during a camera move holds no frame; the frames meanwhile are the old size’s to the bit, one swap, and through the refusal the targets in place’s to the bit', async () => {
   const errors: string[] = []
-  const { old, scaled, stepped } = await runOnDawn(plays, null, errors)
+  const { old, scaled, kept, stepped } = await runOnDawn(plays, null, errors)
   assert.deepEqual(errors, [])
   const verdicts = stepped.frames.map(({ verdict }) => verdict)
   const vsOld = stepped.frames.map(({ image }, k) => differ(image, old.frames[k]!.image))
@@ -230,7 +235,9 @@ test('a target grant funded late beside the frames, then refused, during a camer
       oldNew: old.frames.map(({ image }, k) => differ(image, scaled.frames[k]!.image)),
       hdr: stepped.hdr,
       restScales: [stepped.rest.scale, scaled.rest.scale],
-      rested: [stepped.rest.rested, scaled.rest.rested],
+      rested: [stepped.rest.rested, kept.rest.rested],
+      vsKept: stepped.frames.map(({ image }, k) => differ(image, kept.frames[k]!.image)),
+      restVsKept: differ(stepped.rest.image, kept.rest.image),
       restVsNew: differ(stepped.rest.image, scaled.rest.image),
     }),
   )
@@ -248,11 +255,24 @@ test('a target grant funded late beside the frames, then refused, during a camer
   // The old and the new scale draw other images: the comparisons below tell them apart.
   assert.ok(differ(old.frames[STEP]!.image, scaled.frames[STEP]!.image) > 0)
   for (let k = 0; k < GRANT; k++) assert.equal(vsOld[k], 0, `frame ${k}: the old scale's image`)
-  // Granted, the new size is swapped in at once. The swap frame reads the temporal history the old scale left: it differs from a
-  // play at the new scale throughout by that history alone, which the frames after forget.
+  // Granted, the new size is swapped in at once, once. The swap frame reads the temporal history the old scale left: it differs from
+  // a play at the new scale throughout by that history alone.
   assert.ok(swap >= GRANT && swap <= GRANT + 2, `swapped in at frame ${swap}`)
+  assert.deepEqual(
+    verdicts.flatMap((verdict, k) => (verdict === 'swapped' ? [k] : [])),
+    [swap],
+    'one swap',
+  )
   assert.ok(vsNew[swap]! < vsOld[swap]!, 'the swap frame is the new scale’s, its history apart')
-  // At rest, through the refusal, the image is the size in place's: a play at the new scale throughout's, to the bit.
-  assert.ok(stepped.rest.rested && scaled.rest.rested, 'both views rest')
-  assert.equal(differ(stepped.rest.image, scaled.rest.image), 0, 'at rest, the new scale’s image')
+  // Through the refusal the targets in place stay: every frame, and the image the view rests on, are those of the play that never asked
+  // the size refused, to the bit. A play at the new scale throughout rests on another image: its temporal history kept none of the pan
+  // drawn at the old scale.
+  assert.ok(stepped.rest.rested && kept.rest.rested, 'both views rest')
+  for (let k = 0; k < FRAMES; k++)
+    assert.equal(
+      differ(stepped.frames[k]!.image, kept.frames[k]!.image),
+      0,
+      `frame ${k}: the kept play's`,
+    )
+  assert.equal(differ(stepped.rest.image, kept.rest.image), 0, 'at rest, the kept play’s image')
 })
