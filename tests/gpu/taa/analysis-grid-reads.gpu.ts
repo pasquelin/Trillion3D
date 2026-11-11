@@ -5,7 +5,7 @@
 // it, the textures' texels past the drawn image never read; at rest every grid texel, the odd edge's
 // too, brings its histories from its own centre in the last image's grid (`screenOfQuad`); at the
 // step 1 each read is the texel's own. Each claim is checked against its mutant — the shipped text with one operator changed —,
-// which must miss it: a proof no mutant breaks proves nothing.
+// whose reads must fail its checks at one grid texel at least: a proof no mutant breaks proves nothing.
 //
 //   node bench/dawn/proofs.ts tests/gpu/taa/analysis-grid-reads.gpu.ts
 import test from 'node:test'
@@ -226,7 +226,7 @@ test("the grid's pooled reads are the mean, the OR, the least and the most they 
   assert.equal(result.error ?? null, null, String(result.error))
   assert.deepEqual(result.pooled, [], 'the step 2 reads')
   assert.deepEqual(result.own, [], "the step 1 reads, each texel's own")
-  console.log('grid reads: mutants missed', result.mutants)
-  for (const [name, missed] of Object.entries(result.mutants))
-    assert.ok(missed > 0, `the mutant ${name} passes: the proof does not see it`)
+  console.log('grid reads: checks each mutant fails (0: unseen)', result.mutants)
+  for (const [name, failed] of Object.entries(result.mutants))
+    assert.ok(failed > 0, `the mutant ${name} passes: the proof does not see it`)
 })
