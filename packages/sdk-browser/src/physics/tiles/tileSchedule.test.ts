@@ -4,6 +4,7 @@ import { placedOf, type Model, type Placed } from './tilePlace.ts'
 import { cellsOf, compiledModel, cooked, place, tile } from './tiles.fixture.ts'
 import { repeated } from './tileShapes.fixture.ts'
 import { scheduled, session } from './tileSchedule.fixture.ts'
+import { collectUntil } from '../../../../sdk-core/src/runtime/collect.fixture.ts'
 
 test('an update counts the bytes of the tiles it gives a body alone', () => {
   const file = cooked([{ kind: 'mesh', tiles: [tile(0), tile(10), tile(20)] }], [place(0)])
@@ -58,6 +59,29 @@ test('a schedule whose models all left names none of their placements or tiles',
   opening.placed.forEach(remove)
   schedule.trim()
   assert.equal(schedule.listed, 0)
+})
+
+/** The tile shapes of a model whose `count` tiles a schedule sorted, held by weak references
+ *  alone once the model left — its placements out, its opening dropped, the lists trimmed —, and
+ *  the schedule. */
+function leftAfter(count: number) {
+  const tiles = Array.from({ length: count }, (_, i) => tile(i))
+  const { schedule, opening, remove } = scheduled(cooked([{ kind: 'mesh', tiles }], [place(0)]))
+  const shapes = opening.placed.map((p) => new WeakRef(p.shape))
+  opening.placed.forEach(remove)
+  opening.placed.length = 0
+  schedule.trim()
+  return { schedule, shapes }
+}
+
+test('a schedule whose models all left keeps none of their tiles, past a sort of more than a run', async () => {
+  // 16 tiles sort by insertion alone; 17 and more merge through the schedule's kept scratch.
+  for (const count of [3, 40]) {
+    const { schedule, shapes } = leftAfter(count)
+    assert.equal(schedule.listed, 0, `${count} tiles: no list names them`)
+    const gone = () => shapes.every((shape) => !shape.deref())
+    assert.ok(await collectUntil(gone), `${count} tiles: every shape collected`)
+  }
 })
 
 test('a tile never restored that a model still holds names no placement of the model gone', () => {

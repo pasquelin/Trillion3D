@@ -6,7 +6,9 @@ const RUN = 16
  * NaN apart) keep their order —: the order `Array.prototype.sort` gives for any consistent
  * `compare`. Runs of `RUN` sorted by insertion, then merged bottom-up through `scratch`, which the
  * caller keeps: grown to `count` once, a sort allocates nothing more, where the built-in makes its
- * work arrays at every call. `scratch` holds the items of the last sort until the next.
+ * work arrays at every call. `scratch` keeps the items of past sorts: a sort past `RUN` writes its
+ * own over `[0, count)`, a shorter one writes none, so items stay there however many sorts follow —
+ * a caller that lets its items go empties it.
  */
 export function sortStable<T>(
   list: T[],
