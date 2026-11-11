@@ -1,0 +1,265 @@
+{
+  "tinted": {
+    "masked": false,
+    "drawn": {
+      "code": "struct MgValues_1dlgb8c1hkfx3o{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->vec3f{\n let v0:vec4f=colorSample(g.t[0].x,ctx.uvs[0],(mgNeighbour[0].uvs[0]-ctx.uvs[0]),(mgNeighbour[1].uvs[0]-ctx.uvs[0]),true);\n let v1:vec3f=v0.xyz;\n let v2:vec3f=(v1 * vec3f(0.500000000,0.250000000,1.00000000));\n return v2;\n}\nfn mgMetallic_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->f32{\n return 0.200000003;\n}\nfn mgRoughness_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->f32{\n return 0.699999988;\n}\nfn mgEmissive_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->vec3f{\n return vec3f(0.300000012,0.100000001,0.00000000);\n}\nfn bake_1dlgb8c1hkfx3o(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_1dlgb8c1hkfx3o;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_1dlgb8c1hkfx3o(c,g)),saturate(mgMetallic_1dlgb8c1hkfx3o(c,g)),saturate(0.500000000),saturate(mgRoughness_1dlgb8c1hkfx3o(c,g)),max(mgEmissive_1dlgb8c1hkfx3o(c,g),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_1dlgb8c1hkfx3o_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_1dlgb8c1hkfx3o;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_1dlgb8c1hkfx3o",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [
+        {
+          "image": "tinted.png",
+          "srgb": true,
+          "wrapS": "repeat",
+          "wrapT": "repeat",
+          "flipY": false,
+          "transform": [1, 0, 0, 1, 0, 0]
+        }
+      ],
+      "mesh": false,
+      "frozen": []
+    },
+    "blended": {
+      "code": "struct MgValues_0egyno70hp5zmx{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->vec3f{\n let v0:vec4f=colorSample(g.t[0].x,ctx.uvs[0],(mgNeighbour[0].uvs[0]-ctx.uvs[0]),(mgNeighbour[1].uvs[0]-ctx.uvs[0]),true);\n let v1:vec3f=v0.xyz;\n let v2:vec3f=(v1 * vec3f(0.500000000,0.250000000,1.00000000));\n return v2;\n}\nfn mgMetallic_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->f32{\n return 0.200000003;\n}\nfn mgRoughness_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->f32{\n return 0.699999988;\n}\nfn mgEmissive_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->vec3f{\n return vec3f(0.300000012,0.100000001,0.00000000);\n}\nfn bake_0egyno70hp5zmx(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_0egyno70hp5zmx;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_0egyno70hp5zmx(c,g)),saturate(mgMetallic_0egyno70hp5zmx(c,g)),saturate(0.500000000),saturate(mgRoughness_0egyno70hp5zmx(c,g)),max(mgEmissive_0egyno70hp5zmx(c,g),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_0egyno70hp5zmx_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_0egyno70hp5zmx;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_0egyno70hp5zmx",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [
+        {
+          "image": "tinted.png",
+          "srgb": true,
+          "wrapS": "repeat",
+          "wrapT": "repeat",
+          "flipY": false,
+          "transform": [1, 0, 0, 1, 0, 0]
+        }
+      ],
+      "mesh": false,
+      "frozen": []
+    }
+  },
+  "turned": {
+    "masked": false,
+    "drawn": {
+      "code": "struct MgValues_1dlgb8c1hkfx3o{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->vec3f{\n let v0:vec4f=colorSample(g.t[0].x,ctx.uvs[0],(mgNeighbour[0].uvs[0]-ctx.uvs[0]),(mgNeighbour[1].uvs[0]-ctx.uvs[0]),true);\n let v1:vec3f=v0.xyz;\n let v2:vec3f=(v1 * vec3f(0.500000000,0.250000000,1.00000000));\n return v2;\n}\nfn mgMetallic_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->f32{\n return 0.200000003;\n}\nfn mgRoughness_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->f32{\n return 0.699999988;\n}\nfn mgEmissive_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->vec3f{\n return vec3f(0.300000012,0.100000001,0.00000000);\n}\nfn bake_1dlgb8c1hkfx3o(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_1dlgb8c1hkfx3o;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_1dlgb8c1hkfx3o(c,g)),saturate(mgMetallic_1dlgb8c1hkfx3o(c,g)),saturate(0.500000000),saturate(mgRoughness_1dlgb8c1hkfx3o(c,g)),max(mgEmissive_1dlgb8c1hkfx3o(c,g),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_1dlgb8c1hkfx3o_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_1dlgb8c1hkfx3o;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_1dlgb8c1hkfx3o",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [
+        {
+          "image": "tinted.png",
+          "srgb": true,
+          "wrapS": "repeat",
+          "wrapT": "repeat",
+          "flipY": false,
+          "transform": [
+            1.910672978251212, -0.5910404133226791, 0.8865606199840186, 2.866009467376818, 0.25, 0.5
+          ]
+        }
+      ],
+      "mesh": false,
+      "frozen": []
+    },
+    "blended": {
+      "code": "struct MgValues_0egyno70hp5zmx{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->vec3f{\n let v0:vec4f=colorSample(g.t[0].x,ctx.uvs[0],(mgNeighbour[0].uvs[0]-ctx.uvs[0]),(mgNeighbour[1].uvs[0]-ctx.uvs[0]),true);\n let v1:vec3f=v0.xyz;\n let v2:vec3f=(v1 * vec3f(0.500000000,0.250000000,1.00000000));\n return v2;\n}\nfn mgMetallic_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->f32{\n return 0.200000003;\n}\nfn mgRoughness_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->f32{\n return 0.699999988;\n}\nfn mgEmissive_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->vec3f{\n return vec3f(0.300000012,0.100000001,0.00000000);\n}\nfn bake_0egyno70hp5zmx(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_0egyno70hp5zmx;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_0egyno70hp5zmx(c,g)),saturate(mgMetallic_0egyno70hp5zmx(c,g)),saturate(0.500000000),saturate(mgRoughness_0egyno70hp5zmx(c,g)),max(mgEmissive_0egyno70hp5zmx(c,g),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_0egyno70hp5zmx_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_0egyno70hp5zmx;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_0egyno70hp5zmx",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [
+        {
+          "image": "tinted.png",
+          "srgb": true,
+          "wrapS": "repeat",
+          "wrapT": "repeat",
+          "flipY": false,
+          "transform": [
+            1.910672978251212, -0.5910404133226791, 0.8865606199840186, 2.866009467376818, 0.25, 0.5
+          ]
+        }
+      ],
+      "mesh": false,
+      "frozen": []
+    }
+  },
+  "flipped": {
+    "masked": false,
+    "drawn": {
+      "code": "struct MgValues_1dlgb8c1hkfx3o{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->vec3f{\n let v0:vec4f=colorSample(g.t[0].x,ctx.uvs[0],(mgNeighbour[0].uvs[0]-ctx.uvs[0]),(mgNeighbour[1].uvs[0]-ctx.uvs[0]),true);\n let v1:vec3f=v0.xyz;\n let v2:vec3f=(v1 * vec3f(0.500000000,0.250000000,1.00000000));\n return v2;\n}\nfn mgMetallic_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->f32{\n return 0.200000003;\n}\nfn mgRoughness_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->f32{\n return 0.699999988;\n}\nfn mgEmissive_1dlgb8c1hkfx3o(ctx:MgContext,g:MgValues_1dlgb8c1hkfx3o)->vec3f{\n return vec3f(0.300000012,0.100000001,0.00000000);\n}\nfn bake_1dlgb8c1hkfx3o(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_1dlgb8c1hkfx3o;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_1dlgb8c1hkfx3o(c,g)),saturate(mgMetallic_1dlgb8c1hkfx3o(c,g)),saturate(0.500000000),saturate(mgRoughness_1dlgb8c1hkfx3o(c,g)),max(mgEmissive_1dlgb8c1hkfx3o(c,g),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_1dlgb8c1hkfx3o_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_1dlgb8c1hkfx3o;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_1dlgb8c1hkfx3o",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [
+        {
+          "image": "tinted.png",
+          "srgb": true,
+          "wrapS": "repeat",
+          "wrapT": "repeat",
+          "flipY": true,
+          "transform": [1, 0, 0, 1, 0, 0]
+        }
+      ],
+      "mesh": false,
+      "frozen": []
+    },
+    "blended": {
+      "code": "struct MgValues_0egyno70hp5zmx{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->vec3f{\n let v0:vec4f=colorSample(g.t[0].x,ctx.uvs[0],(mgNeighbour[0].uvs[0]-ctx.uvs[0]),(mgNeighbour[1].uvs[0]-ctx.uvs[0]),true);\n let v1:vec3f=v0.xyz;\n let v2:vec3f=(v1 * vec3f(0.500000000,0.250000000,1.00000000));\n return v2;\n}\nfn mgMetallic_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->f32{\n return 0.200000003;\n}\nfn mgRoughness_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->f32{\n return 0.699999988;\n}\nfn mgEmissive_0egyno70hp5zmx(ctx:MgContext,g:MgValues_0egyno70hp5zmx)->vec3f{\n return vec3f(0.300000012,0.100000001,0.00000000);\n}\nfn bake_0egyno70hp5zmx(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_0egyno70hp5zmx;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_0egyno70hp5zmx(c,g)),saturate(mgMetallic_0egyno70hp5zmx(c,g)),saturate(0.500000000),saturate(mgRoughness_0egyno70hp5zmx(c,g)),max(mgEmissive_0egyno70hp5zmx(c,g),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_0egyno70hp5zmx_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_0egyno70hp5zmx;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_0egyno70hp5zmx",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [
+        {
+          "image": "tinted.png",
+          "srgb": true,
+          "wrapS": "repeat",
+          "wrapT": "repeat",
+          "flipY": true,
+          "transform": [1, 0, 0, 1, 0, 0]
+        }
+      ],
+      "mesh": false,
+      "frozen": []
+    }
+  },
+  "bumped": {
+    "masked": false,
+    "drawn": {
+      "code": "struct MgValues_19oq2b61coenk9{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_19oq2b61coenk9(ctx:MgContext,g:MgValues_19oq2b61coenk9)->vec3f{\n return vec3f(0.800000012,0.600000024,0.400000006);\n}\nfn mgNormal_19oq2b61coenk9(ctx:MgContext,g:MgValues_19oq2b61coenk9)->vec3f{\n let v0:vec4f=colorSample(g.t[0].x,ctx.uvs[0],(mgNeighbour[0].uvs[0]-ctx.uvs[0]),(mgNeighbour[1].uvs[0]-ctx.uvs[0]),true);\n let v1:vec3f=v0.xyz;\n let v2:vec3f=(v1 * vec3f(2.00000000,2.00000000,2.00000000));\n let v3:vec3f=(v2 - vec3f(1.00000000,1.00000000,1.00000000));\n let v4:vec3f=(v3 * vec3f(1.00000000,-1.00000000,1.00000000));\n return v4;\n}\nfn bake_19oq2b61coenk9(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_19oq2b61coenk9;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_19oq2b61coenk9(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(1.00000000),1.00000000,mgNormal_19oq2b61coenk9(c,g),saturate(1.00000000));\n}\nfn bake_19oq2b61coenk9_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_19oq2b61coenk9;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_19oq2b61coenk9",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [
+        {
+          "image": "bumps.png",
+          "srgb": false,
+          "wrapS": "repeat",
+          "wrapT": "repeat",
+          "flipY": false,
+          "transform": [1, 0, 0, 1, 0, 0]
+        }
+      ],
+      "mesh": false,
+      "frozen": []
+    },
+    "blended": {
+      "code": "struct MgValues_02ezaxh0yq8bhm{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_02ezaxh0yq8bhm(ctx:MgContext,g:MgValues_02ezaxh0yq8bhm)->vec3f{\n return vec3f(0.800000012,0.600000024,0.400000006);\n}\nfn mgNormal_02ezaxh0yq8bhm(ctx:MgContext,g:MgValues_02ezaxh0yq8bhm)->vec3f{\n let v0:vec4f=colorSample(g.t[0].x,ctx.uvs[0],(mgNeighbour[0].uvs[0]-ctx.uvs[0]),(mgNeighbour[1].uvs[0]-ctx.uvs[0]),true);\n let v1:vec3f=v0.xyz;\n let v2:vec3f=(v1 * vec3f(2.00000000,2.00000000,2.00000000));\n let v3:vec3f=(v2 - vec3f(1.00000000,1.00000000,1.00000000));\n let v4:vec3f=(v3 * vec3f(1.00000000,-1.00000000,1.00000000));\n return v4;\n}\nfn bake_02ezaxh0yq8bhm(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_02ezaxh0yq8bhm;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_02ezaxh0yq8bhm(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(1.00000000),1.00000000,mgNormal_02ezaxh0yq8bhm(c,g),saturate(1.00000000));\n}\nfn bake_02ezaxh0yq8bhm_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_02ezaxh0yq8bhm;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_02ezaxh0yq8bhm",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [
+        {
+          "image": "bumps.png",
+          "srgb": false,
+          "wrapS": "repeat",
+          "wrapT": "repeat",
+          "flipY": false,
+          "transform": [1, 0, 0, 1, 0, 0]
+        }
+      ],
+      "mesh": false,
+      "frozen": []
+    }
+  },
+  "placed": {
+    "masked": false,
+    "drawn": {
+      "code": "struct MgValues_1xghmpg1eyb09d{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_1xghmpg1eyb09d(ctx:MgContext,g:MgValues_1xghmpg1eyb09d)->vec3f{\n let v0:vec3f=(ctx.world * vec3f(0.100000001,0.100000001,0.100000001));\n return v0;\n}\nfn bake_1xghmpg1eyb09d(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_1xghmpg1eyb09d;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_1xghmpg1eyb09d(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_1xghmpg1eyb09d_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_1xghmpg1eyb09d;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_1xghmpg1eyb09d",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": true,
+      "frozen": []
+    },
+    "blended": {
+      "code": "struct MgValues_04ymolr0fa04z9{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_04ymolr0fa04z9(ctx:MgContext,g:MgValues_04ymolr0fa04z9)->vec3f{\n let v0:vec3f=(ctx.world * vec3f(0.100000001,0.100000001,0.100000001));\n return v0;\n}\nfn bake_04ymolr0fa04z9(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_04ymolr0fa04z9;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_04ymolr0fa04z9(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_04ymolr0fa04z9_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_04ymolr0fa04z9;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_04ymolr0fa04z9",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": true,
+      "frozen": []
+    }
+  },
+  "cutout": {
+    "masked": true,
+    "drawn": {
+      "code": "struct MgValues_1p021681pi54ki{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_1p021681pi54ki(ctx:MgContext,g:MgValues_1p021681pi54ki)->vec3f{\n return vec3f(0.200000003,0.400000006,0.600000024);\n}\nfn mgOpacityMask_1p021681pi54ki(ctx:MgContext,g:MgValues_1p021681pi54ki)->f32{\n let v0:f32=ctx.uvs[0].x;\n return v0;\n}\nfn bake_1p021681pi54ki(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_1p021681pi54ki;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_1p021681pi54ki(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(1.00000000),mgOpacityMask_1p021681pi54ki(c,g),vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_1p021681pi54ki_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_1p021681pi54ki;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return mgOpacityMask_1p021681pi54ki(c,g);\n}",
+      "entry": "bake_1p021681pi54ki",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": false,
+      "frozen": []
+    },
+    "blended": {
+      "code": "struct MgValues_0qus6xt0sezhin{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_0qus6xt0sezhin(ctx:MgContext,g:MgValues_0qus6xt0sezhin)->vec3f{\n return vec3f(0.200000003,0.400000006,0.600000024);\n}\nfn mgOpacity_0qus6xt0sezhin(ctx:MgContext,g:MgValues_0qus6xt0sezhin)->f32{\n return 0.250000000;\n}\nfn bake_0qus6xt0sezhin(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_0qus6xt0sezhin;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_0qus6xt0sezhin(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(mgOpacity_0qus6xt0sezhin(c,g)),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_0qus6xt0sezhin_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_0qus6xt0sezhin;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_0qus6xt0sezhin",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": false,
+      "frozen": []
+    }
+  },
+  "clipped": {
+    "masked": true,
+    "clip": 0.6,
+    "drawn": {
+      "code": "struct MgValues_1p021681pi54ki{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_1p021681pi54ki(ctx:MgContext,g:MgValues_1p021681pi54ki)->vec3f{\n return vec3f(0.200000003,0.400000006,0.600000024);\n}\nfn mgOpacityMask_1p021681pi54ki(ctx:MgContext,g:MgValues_1p021681pi54ki)->f32{\n let v0:f32=ctx.uvs[0].x;\n return v0;\n}\nfn bake_1p021681pi54ki(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_1p021681pi54ki;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_1p021681pi54ki(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(1.00000000),mgOpacityMask_1p021681pi54ki(c,g),vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_1p021681pi54ki_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_1p021681pi54ki;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return mgOpacityMask_1p021681pi54ki(c,g);\n}",
+      "entry": "bake_1p021681pi54ki",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": false,
+      "frozen": []
+    },
+    "blended": {
+      "code": "struct MgValues_0qus6xt0sezhin{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_0qus6xt0sezhin(ctx:MgContext,g:MgValues_0qus6xt0sezhin)->vec3f{\n return vec3f(0.200000003,0.400000006,0.600000024);\n}\nfn mgOpacity_0qus6xt0sezhin(ctx:MgContext,g:MgValues_0qus6xt0sezhin)->f32{\n return 0.250000000;\n}\nfn bake_0qus6xt0sezhin(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_0qus6xt0sezhin;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_0qus6xt0sezhin(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(mgOpacity_0qus6xt0sezhin(c,g)),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_0qus6xt0sezhin_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_0qus6xt0sezhin;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_0qus6xt0sezhin",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": false,
+      "frozen": []
+    }
+  },
+  "clock": {
+    "masked": false,
+    "drawn": {
+      "code": "struct MgValues_0vocu130sgxgmh{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_0vocu130sgxgmh(ctx:MgContext,g:MgValues_0vocu130sgxgmh)->vec3f{\n return vec3f(1.00000000,0.00000000,0.00000000);\n}\nfn mgEmissive_0vocu130sgxgmh(ctx:MgContext,g:MgValues_0vocu130sgxgmh)->vec3f{\n return vec3f(ctx.time);\n}\nfn bake_0vocu130sgxgmh(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_0vocu130sgxgmh;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_0vocu130sgxgmh(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(mgEmissive_0vocu130sgxgmh(c,g),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_0vocu130sgxgmh_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_0vocu130sgxgmh;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_0vocu130sgxgmh",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": false,
+      "frozen": [
+        {
+          "node": 2,
+          "kind": "time"
+        }
+      ]
+    },
+    "blended": {
+      "code": "struct MgValues_1kybpbq0botb3l{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_1kybpbq0botb3l(ctx:MgContext,g:MgValues_1kybpbq0botb3l)->vec3f{\n return vec3f(1.00000000,0.00000000,0.00000000);\n}\nfn mgEmissive_1kybpbq0botb3l(ctx:MgContext,g:MgValues_1kybpbq0botb3l)->vec3f{\n return vec3f(ctx.time);\n}\nfn bake_1kybpbq0botb3l(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_1kybpbq0botb3l;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_1kybpbq0botb3l(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(mgEmissive_1kybpbq0botb3l(c,g),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_1kybpbq0botb3l_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_1kybpbq0botb3l;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_1kybpbq0botb3l",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": false,
+      "frozen": [
+        {
+          "node": 2,
+          "kind": "time"
+        }
+      ]
+    }
+  },
+  "faded": {
+    "masked": false,
+    "drawn": {
+      "code": "struct MgValues_197c8sz1yfp86f{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_197c8sz1yfp86f(ctx:MgContext,g:MgValues_197c8sz1yfp86f)->vec3f{\n return vec3f(1.00000000,1.00000000,1.00000000);\n}\nfn bake_197c8sz1yfp86f(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_197c8sz1yfp86f;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_197c8sz1yfp86f(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(1.00000000),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_197c8sz1yfp86f_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_197c8sz1yfp86f;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_197c8sz1yfp86f",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": false,
+      "frozen": []
+    },
+    "blended": {
+      "code": "struct MgValues_0jwbj1t0t6uyw1{v:array<vec4f,1>,t:array<vec4u,1>,}\nfn mgBaseColor_0jwbj1t0t6uyw1(ctx:MgContext,g:MgValues_0jwbj1t0t6uyw1)->vec3f{\n return vec3f(1.00000000,1.00000000,1.00000000);\n}\nfn mgOpacity_0jwbj1t0t6uyw1(ctx:MgContext,g:MgValues_0jwbj1t0t6uyw1)->f32{\n let v0:f32=(ctx.time * 0.500000000);\n let v1:f32=(v0 + 0.250000000);\n return v1;\n}\nfn bake_0jwbj1t0t6uyw1(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->BakeShade{\n var g:MgValues_0jwbj1t0t6uyw1;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return BakeShade(saturate(mgBaseColor_0jwbj1t0t6uyw1(c,g)),saturate(0.00000000),saturate(0.500000000),saturate(0.500000000),max(vec3f(0.00000000,0.00000000,0.00000000),vec3f(0.0)),saturate(mgOpacity_0jwbj1t0t6uyw1(c,g)),1.00000000,vec3f(0.00000000,0.00000000,1.00000000),saturate(1.00000000));\n}\nfn bake_0jwbj1t0t6uyw1_mask(here:BakePoint,right:BakePoint,below:BakePoint,at:u32)->f32{\n var g:MgValues_0jwbj1t0t6uyw1;\n for(var i=0u;i<1u;i++){g.v[i]=bitcast<vec4f>(bake_word(at+i));}\n for(var i=0u;i<1u;i++){g.t[i]=bake_word(at+1u+i);}\n mgNeighbour[0]=bakeContext(right);\n mgNeighbour[1]=bakeContext(below);\n let c=bakeContext(here);\n return 1.00000000;\n}",
+      "entry": "bake_0jwbj1t0t6uyw1",
+      "values": [0, 0, 0, 0, 0, 0, 0, 0],
+      "textures": [],
+      "mesh": false,
+      "frozen": [
+        {
+          "node": 1,
+          "kind": "time"
+        }
+      ]
+    }
+  }
+}

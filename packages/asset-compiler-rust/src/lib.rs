@@ -118,6 +118,7 @@ mod tests;
 pub(crate) mod trace;
 use compiler::accessor::create::*;
 use compiler::accessor::types::*;
+pub use compiler::args::usage::command_line;
 pub use compiler::args::{
     job_options, machine_threads, parse_compiler_args, positive, HairOptions, Hlod, HlodBuilder,
     HlodLayer, HlodLodSelection, JobDefaults, LightmapBakeOptions, MaterialOptions,

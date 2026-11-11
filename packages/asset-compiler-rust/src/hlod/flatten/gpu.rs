@@ -17,9 +17,11 @@
 //! is opened once per process and never again: lost, every later bake or query of the process
 //! fails with `GPU_BAKE_FAILED`, as does a program that does not compile. A distance field is the
 //! one step that does not need it: its build falls back to the CPU's (`distance_field/build.rs`).
-use std::sync::OnceLock;
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 pub(crate) mod backend;
 mod batches;
+mod keyed;
 pub(crate) mod layout;
 pub(crate) mod pack;
 mod submit;
@@ -27,6 +29,7 @@ pub(crate) use backend::{
     BindGroup, Binding, Buffer, Encoder, Layout, Passes, Pipeline, Source, Usage,
 };
 pub(crate) use batches::{held_bytes, unwritten_bytes, Batches};
+use keyed::Keyed;
 pub(crate) use submit::{scoped, Pace, Reading};
 
 /// The programs the device runs, each compiled once (`Device::passes`).
@@ -37,10 +40,18 @@ pub(crate) enum Program {
     DistanceField = 2,
 }
 
-/// The process's device: its queue and its programs as compiled.
+/// The most programs known by a key the device keeps (`Device::keyed_passes`): a job's graphs make
+/// one, which the next job of the same graphs takes again; the least recently asked for goes.
+const KEYED_PROGRAMS: usize = 4;
+
+/// The process's device: its queue and its programs as compiled — the three of `Program`, those
+/// known by a key, the latest asked for last (`keyed_passes`) —, and the keys of the programs it
+/// found compile (`check`).
 pub(crate) struct Device {
     gpu: backend::Gpu,
     programs: [OnceLock<Result<Passes, String>>; 3],
+    keyed: Mutex<Keyed<Arc<Passes>>>,
+    checked: Mutex<BTreeSet<String>>,
     /// Taken by each submission and each poll, and by nothing longer: a poll is one look at the
     /// device that takes no time (`Poll`, never a wait on it), so its maintenance never runs beside
     /// another job's submission — the device's own checks assume a queue it finds empty has finished
@@ -70,6 +81,44 @@ impl Device {
     ) -> crate::Result<&Passes> {
         let compiled = self.programs[program as usize].get_or_init(|| self.gpu.compile(source()));
         compiled.as_ref().map_err(failed)
+    }
+
+    /// The passes of the program known by `key` — a bake's reading material graphs, by its text
+    /// (`bake::sources::GraphProgram`) —, compiled from `source` the first time, with no lock held,
+    /// and kept with the device, the `KEYED_PROGRAMS` latest asked for: an older one is let go once
+    /// no library holds it. A program that does not compile is never kept: the device's reason is
+    /// returned, which the stage tells (`hlod/chain/graphs.rs`).
+    pub(crate) fn keyed_passes(
+        &self,
+        key: &str,
+        source: impl FnOnce() -> Source,
+    ) -> Result<Arc<Passes>, String> {
+        let keyed = || self.keyed.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(passes) = keyed().get(key) {
+            return Ok(passes);
+        }
+        let passes = Arc::new(self.gpu.compile(source())?);
+        Ok(keyed().keep(key, passes))
+    }
+
+    /// What the device finds of the program `source` (`Checked`): made as a bake makes it — its
+    /// module, its layout and each pass's pipeline under the out-of-memory, internal and validation
+    /// scopes (`Gpu::compile`) —, a program that compiled known by `key` and never compiled again,
+    /// its passes kept by that key (`keyed_passes`), which a bake of the very program takes; one
+    /// refused with the device's reason, compiled again at every ask.
+    pub(crate) fn check(&self, key: &str, source: impl FnOnce() -> Source) -> Checked {
+        let checked = || self.checked.lock().unwrap_or_else(PoisonError::into_inner);
+        if checked().contains(key) {
+            return Checked::Known;
+        }
+        let passes = match self.gpu.compile(source()) {
+            Ok(passes) => passes,
+            Err(reason) => return Checked::Refused(reason),
+        };
+        checked().insert(key.to_owned());
+        let mut keyed = self.keyed.lock().unwrap_or_else(PoisonError::into_inner);
+        keyed.keep(key, Arc::new(passes));
+        Checked::Compiled
     }
 
     /// The largest page: one storage binding, in whole words.
@@ -115,6 +164,14 @@ impl Device {
     }
 }
 
+/// What `Device::check` finds of a program: known to compile, an earlier check having compiled
+/// it; compiled by this check; or refused, with the device's reason.
+pub(crate) enum Checked {
+    Known,
+    Compiled,
+    Refused(String),
+}
+
 /// The alignment of a buffer's size and of a copy, WebGPU's.
 const COPY_ALIGNMENT: u64 = 4;
 
@@ -137,6 +194,8 @@ fn open() -> Result<Device, String> {
     Ok(Device {
         gpu: backend::Gpu::open()?,
         programs: Default::default(),
+        keyed: Mutex::new(Keyed::new(KEYED_PROGRAMS)),
+        checked: Default::default(),
         turn: Default::default(),
     })
 }

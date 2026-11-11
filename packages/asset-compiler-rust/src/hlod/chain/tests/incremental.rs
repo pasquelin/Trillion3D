@@ -34,8 +34,8 @@ fn kept(
     let (cooked, actors) = pool
         .install(|| {
             let library = crate::hlod::flatten::Library::new(source, &materials, (&o, 0))?;
-            let classes = crate::hlod::flatten::merge::classes(source.0, &materials, &[]);
-            let sources = Sources::of(&o, source, (&materials, &classes, &[]))?;
+            let classes = crate::hlod::flatten::merge::classes(source.0, &materials, (&[], &[]));
+            let sources = Sources::of(&o, source, (&materials, [&classes; 2], &[]))?;
             let store = CellStore::new(cache, (format, sources), &[]);
             let cells = Some(&store);
             cooked_by(

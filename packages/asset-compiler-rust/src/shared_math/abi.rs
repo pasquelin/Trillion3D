@@ -20,6 +20,9 @@ pub const FORMAT_VERSION: u32 = 11;
 pub const CLUSTERED_BLEND_FORMAT_VERSION: u32 = 12;
 /// The flag before a job's command line that lists its source's nodes rather than compiling it.
 pub const LIST_NODES_OPTION: &str = "--list-nodes";
+/// The flag naming the file that holds a job's arguments, a JSON array, in place of its command
+/// line, which a job's options outgrow.
+pub const ARGUMENTS_FILE_OPTION: &str = "--args";
 /// The flag before a job's command line that fits its source's ragdoll rather than compiling it,
 /// `=` and a JSON list of node ranks after it making their bones parts too.
 pub const FIT_RAGDOLL_OPTION: &str = "--fit-ragdoll";
@@ -145,7 +148,16 @@ pub const RESPONSIVE_EXTRA: &str = "responsive";
 pub const RESPONSIVE_LEVELS: [&str; 3] = ["off", "medium", "full"];
 pub const DEFAULT_RESPONSIVE_LEVEL: &str = "full";
 pub const SKY_EXTRA: &str = "sky";
-pub const MATERIAL_SETTINGS: [&str; 2] = ["responsive", "sky"];
+pub const MATERIAL_SETTINGS: [&str; 3] = ["responsive", "sky", "graph"];
+/// The setting naming the graph a material is drawn by, the fields of its translation, of each of
+/// its compiles and of each texture it reads, how a texture wraps, and the clip a mask is cut at
+/// where its material names none (`graphBakeAbi.ts`).
+pub const GRAPH_SETTING: &str = "graph";
+pub const GRAPH_BAKE_KEYS: [&str; 5] = ["masked", "clip", "drawn", "blended", "refused"];
+pub const GRAPH_VARIANT_KEYS: [&str; 6] = ["code", "entry", "values", "textures", "mesh", "frozen"];
+pub const GRAPH_TEXTURE_KEYS: [&str; 6] = ["image", "srgb", "wrapS", "wrapT", "flipY", "transform"];
+pub const GRAPH_WRAPS: [&str; 3] = ["repeat", "clamp", "mirror"];
+pub const DEFAULT_OPACITY_MASK_CLIP: f64 = 0.3333;
 /// The job field naming the voxelized objects, the command line's flag holding it as JSON, and the
 /// key of a glTF mesh's `extras` asking for voxels.
 pub const VOXELIZE_FIELD: &str = "voxelize";

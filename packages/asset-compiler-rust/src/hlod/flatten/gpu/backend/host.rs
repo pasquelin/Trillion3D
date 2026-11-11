@@ -10,18 +10,14 @@ use imports::*;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
+mod encoder;
 mod imports;
+pub(crate) use encoder::Encoder;
 
 /// The top bit of a ticket a poll reports for a mapping that failed.
 const FAILED: u32 = 1 << 31;
 /// The most tickets one poll hands over.
 const POLLED: usize = 256;
-/// A recorded copy's kind, then its buffers and its two offsets and size, each as two words: nine
-/// words (`COPY_WORDS`), as the host reads them.
-const COPY: u32 = 0;
-const COPY_WORDS: usize = 9;
-/// A recorded pass's kind, then its pipeline, its bind group and its workgroups.
-const DISPATCH: u32 = 1;
 
 /// A host object, released when its last holder drops it, and the objects it keeps alive until
 /// then: a bind group's buffers, as wgpu's does.
@@ -56,12 +52,6 @@ pub(crate) struct BindGroup(Arc<Handle>);
 pub(crate) struct Layout(Handle);
 /// One pass of a program.
 pub(crate) struct Pipeline(Handle);
-/// The work of one submission, recorded in order (`COPY`, `DISPATCH`), and the buffers and bind
-/// groups it names, held until it is submitted.
-pub(crate) struct Encoder {
-    words: Vec<u32>,
-    held: Vec<Arc<Handle>>,
-}
 /// The scopes a batch's work runs in (`Gpu::scopes`).
 pub(crate) struct Scopes;
 
@@ -169,11 +159,7 @@ impl Gpu {
 
     /// An empty submission's encoder.
     pub(crate) fn encoder(&self) -> Encoder {
-        // Room for one copy, the longest command, and its two buffers.
-        Encoder {
-            words: Vec::with_capacity(COPY_WORDS),
-            held: Vec::with_capacity(2),
-        }
+        Encoder::new()
     }
 
     /// A ticket for `waiting`, which the poll that reports it runs.
@@ -269,29 +255,5 @@ impl Scopes {
     pub(crate) fn pop(self) -> Option<String> {
         // SAFETY: no argument.
         (unsafe { pop_scopes() } != 0).then(last_reason)
-    }
-}
-
-impl Encoder {
-    /// Submitted with `ticket`, in one call; what it held is let go once the host has it.
-    fn submit(self, ticket: u32) {
-        // SAFETY: the host reads `count` words at `commands` before it returns.
-        unsafe { submit(self.words.as_ptr(), self.words.len(), ticket) }
-    }
-
-    /// `size` bytes of `from` at `from_at` copied into `to` at `to_at`.
-    pub(crate) fn copy(&mut self, from: &Buffer, from_at: u64, to: &Buffer, to_at: u64, size: u64) {
-        self.words.extend([COPY, from.0.id, to.0.id]);
-        for value in [from_at, to_at, size] {
-            // Low word first.
-            self.words.extend([value as u32, (value >> 32) as u32]);
-        }
-        self.held.extend([from.0.clone(), to.0.clone()]);
-    }
-
-    /// `pass` dispatched over `groups` workgroups, bound to `group`.
-    pub(crate) fn dispatch(&mut self, pass: &Pipeline, group: &BindGroup, groups: u32) {
-        self.words.extend([DISPATCH, pass.0.id, group.0.id, groups]);
-        self.held.push(group.0.clone());
     }
 }

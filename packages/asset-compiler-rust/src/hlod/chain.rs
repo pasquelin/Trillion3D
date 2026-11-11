@@ -25,6 +25,7 @@ mod builds;
 mod bundles;
 pub(crate) mod cover;
 mod dag_records;
+pub(crate) mod graphs;
 mod instances;
 pub(crate) mod merge;
 mod objects;
@@ -127,7 +128,7 @@ pub(crate) fn stage_world_roots(
         (cells, assignments),
         nodes,
         (primitives, &covers, placement),
-        &fallbacks_of(published),
+        &instances::fallbacks_of(published),
     );
     if instances.iter().all(|i| i.cover.indices.is_empty()) {
         return Ok(Staged::nothing());
@@ -135,12 +136,21 @@ pub(crate) fn stage_world_roots(
     let objects = ChainObjects::of(&instances, cells.tree.len(), nodes);
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let (sky, _) = o.materials()?.sky_flags(source.0);
-    let classes = crate::hlod::flatten::merge::classes(source.0, &materials, &sky);
+    let graphs = o.materials()?.graph_marks(source.0);
+    let classes = crate::hlod::flatten::merge::classes(source.0, &materials, (&sky, &graphs));
+    // A layer keeping its materials reads no graph: its classes are those no graph splits.
+    let drawn = graphs.iter().any(|mark| !mark.is_null());
+    let kept =
+        drawn.then(|| crate::hlod::flatten::merge::classes(source.0, &materials, (&sky, &[])));
     let (cooked, mut actors) = cooked_world(
         (o, hlod, pool),
         (reserved, progress),
         (&instances, &cells.tree, &objects),
-        (&materials, &classes, &sky),
+        (
+            &materials,
+            [&classes, kept.as_ref().unwrap_or(&classes)],
+            &sky,
+        ),
         source,
         (assignments, scene_materials),
     )?;
@@ -150,6 +160,9 @@ pub(crate) fn stage_world_roots(
     let cards = take_cards(&mut actors);
     report["actorFields"] = json!(fields.len());
     report["assignmentWarnings"] = json!(assignment_warnings(cells, hlod, nodes));
+    let scene = (source.0, nodes.as_slice(), assignments);
+    let worn = (&instances[..], &cooked.graphs_left_out);
+    graphs::tell(&mut report, (o, hlod), scene, worn)?;
     let mut products = vec![
         product(directory, WORLD_ROOTS_BIN, &cooked.payload)?,
         product(directory, WORLD_ROOTS_FILE, &cooked.table)?,
@@ -171,14 +184,15 @@ pub(crate) fn stage_world_roots(
 /// The world's HLOD of `instances` over the chain `tree`, whose cells hold `objects`, cooked on the
 /// job's `pool` (`cook`): each cell's job the compile cache keeps under its key read back, every
 /// other built and kept (`builds::Prepared`, `builds::CellStore`); the source's `materials` — each
-/// with its class (`classes`) and sky flag (`sky`) — decoded only when a job is left to build, in
+/// with its class (`classes`: a layer's baking its materials, then a layer's keeping them) and sky
+/// flag (`sky`) — decoded only when a job is left to build, in
 /// the job's RAM allowance less the `reserved` bytes the geometry holds. `assignments` are the
 /// published nodes' (an object's key reads its own), `scene` the published scene's materials.
 fn cooked_world(
     (o, hlod, pool): (&Options, &Hlod, &rayon::ThreadPool),
     (reserved, progress): (usize, &(dyn Fn(Value) + Sync)),
     (instances, tree, objects): (&[Instance], &[HlodNode], &ChainObjects),
-    (materials, classes, sky): (&BTreeSet<Option<u64>>, &Classes, &[bool]),
+    (materials, classes, sky): (&BTreeSet<Option<u64>>, [&Classes; 2], &[bool]),
     source: (&Value, &[u8], &Path),
     (assignments, scene): (&[Assigned], &[Value]),
 ) -> Result<(Cooked, Vec<builds::Actor>)> {
@@ -203,7 +217,8 @@ fn cooked_world(
             checkpoint: &|| check(o),
             progress,
             library: &library,
-            classes,
+            classes: classes[0],
+            kept_classes: classes[1],
             sky,
             o,
             hlod,
@@ -212,17 +227,6 @@ fn cooked_world(
         };
         cook(instances, (tree, objects), (&builder, scene), prepared)
     })
-}
-
-/// The fallback mesh of each mesh of the published scene that has one, by published rank.
-fn fallbacks_of(published: &Value) -> BTreeMap<u64, u64> {
-    let meshes = published["meshes"].as_array().into_iter().flatten();
-    (meshes.enumerate())
-        .filter_map(|(rank, mesh)| {
-            let source = crate::compiler::source::fallback::of(mesh)?;
-            Some((source as u64, rank as u64))
-        })
-        .collect()
 }
 
 /// The published scene with its flattened materials added and each actor's glTF material rank in

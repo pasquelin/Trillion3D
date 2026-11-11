@@ -37,10 +37,36 @@ export class Mat3 {
   }
 }
 
+/** A column-major matrix of two rows (`mat2x2f`, `mat3x2f`), from its columns: read by its index,
+ *  times a vector of as many components as it has columns. */
+export class Mat2Rows {
+  readonly columns: number[][];
+  [column: number]: readonly number[]
+  constructor(columns: readonly (readonly number[])[]) {
+    const own = columns.map((column) => Array.from(column))
+    this.columns = own
+    own.forEach((_, column) => Object.defineProperty(this, column, { get: () => own[column] }))
+  }
+
+  /** The matrix of `values` — numbers or columns, end to end — in columns of two. */
+  static of(values: Array<number | number[]>) {
+    const flat = values.flat()
+    return new Mat2Rows(
+      Array.from({ length: flat.length / 2 }, (_, k) => flat.slice(2 * k, 2 * k + 2)),
+    )
+  }
+}
+
 /** `a * b` where one side is a matrix: a matrix times a column vector or a 4×4 matrix, or a row
  *  vector times a matrix (the dot of the vector with each column); undefined when neither side is
  *  one. */
 export function matrixProduct(a: unknown, b: unknown): number[] | Mat | undefined {
+  if (a instanceof Mat2Rows) {
+    const v = b as number[]
+    return [0, 1].map((row) =>
+      a.columns.reduce((sum, column, col) => sum + column[row] * v[col], 0),
+    )
+  }
   if (a instanceof Mat && b instanceof Mat) {
     return new Mat(
       Array.from({ length: 16 }, (_, i) => {

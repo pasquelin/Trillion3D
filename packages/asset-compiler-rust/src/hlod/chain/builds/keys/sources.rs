@@ -1,6 +1,9 @@
 //! What every HLOD cell's key reads beside its own objects: the job's settings every cell is built
 //! under (`Sources::world`), and each material the cells wear or bake, by its glTF rank, as the
-//! bakes read it (`Sources::materials`).
+//! cells of a layer baking its materials read it (`Sources::materials`) and as those of a layer
+//! keeping them do (`Sources::kept`): these read no graph.
+use crate::compiler::args::graphs::GraphBake;
+use crate::compiler::args::name_match::name_of;
 use crate::hlod::flatten::merge::{Classes, MAX_HLOD_ATLAS_BYTES};
 use crate::shared_math::abi::MAX_AUTO_HLOD_TEXTURE_SIZE;
 use crate::support::digest::Fingerprint;
@@ -11,22 +14,32 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+/// The graphs of the job a scene's materials are drawn by, by glTF rank.
+type Graphs<'o> = BTreeMap<u64, &'o GraphBake>;
+
 /// The fingerprints every cell's key reads beside its objects.
 pub(crate) struct Sources {
     /// The job's settings every cell is built under (`world`).
     pub(super) world: [u8; 32],
-    /// Each material by its glTF rank — `None` glTF's default (`material`).
-    pub(super) materials: BTreeMap<Option<u64>, [u8; 32]>,
+    /// Each material by its glTF rank — `None` glTF's default (`material`) —, as a cell of a layer
+    /// baking its materials reads it.
+    materials: BTreeMap<Option<u64>, [u8; 32]>,
+    /// Each material as a cell of a layer keeping its materials reads it — with no graph, in its
+    /// class among equivalent materials no graph splits —, where the job draws one by a graph:
+    /// else as the bakes read it.
+    kept: Option<BTreeMap<Option<u64>, [u8; 32]>>,
 }
 
 impl Sources {
     /// The fingerprints of the job `o`, its materials `materials` in the source `(g, bin, root)`
-    /// — each with its class among equivalent ones (`classes`) and whether it is a sky material
-    /// (`sky`) —, each image a material reads hashed once, side by side on the caller's pool.
+    /// — each with its class among equivalent ones (`classes`: a baking layer's, then a keeping
+    /// layer's), whether it is a sky material (`sky`) and, for a layer baking its materials, the
+    /// graph the job draws it by (`graph_print`) —, each image a material or its graph reads hashed
+    /// once, side by side on the caller's pool.
     pub(crate) fn of(
         o: &Options,
         (g, bin, root): (&Value, &[u8], &Path),
-        (materials, classes, sky): (&BTreeSet<Option<u64>>, &Classes, &[bool]),
+        (materials, classes, sky): (&BTreeSet<Option<u64>>, [&Classes; 2], &[bool]),
     ) -> Result<Self> {
         let named: BTreeSet<u64> = (materials.iter().flatten())
             .flat_map(|&id| textures_of(g.pointer(&format!("/materials/{id}"))))
@@ -44,13 +57,48 @@ impl Sources {
                 (image, entry.and_then(read))
             })
             .collect();
-        let materials = (materials.iter())
-            .map(|&id| (id, material(g, id, (classes, sky), &images)))
+        let options = o.materials()?;
+        let marks = options.graph_marks(g);
+        let graphs: BTreeMap<u64, &GraphBake> = (materials.iter().flatten())
+            .filter(|&&id| marks.get(id as usize).is_some_and(|mark| !mark.is_null()))
+            .filter_map(|&id| {
+                let material = g.pointer(&format!("/materials/{id}"));
+                Some((id, &**options.graph(name_of(material)?)?))
+            })
             .collect();
+        let uris: BTreeSet<&str> = graphs.values().flat_map(|graph| graph.images()).collect();
+        let files = crate::texture::source::graph_image_shas(&uris, root);
+        let baked = (materials.iter())
+            .map(|&id| {
+                let graph = graph_print(id, (&marks, &graphs, &files));
+                (id, material(g, id, (classes[0], sky), (&images, graph)))
+            })
+            .collect();
+        let kept = (!graphs.is_empty()).then(|| {
+            (materials.iter())
+                .map(|&id| (id, material(g, id, (classes[1], sky), (&images, None))))
+                .collect()
+        });
         Ok(Self {
             world: world(o)?,
-            materials,
+            materials: baked,
+            kept,
         })
+    }
+
+    /// Whether a cell of a layer baking its materials reads a material otherwise than one keeping
+    /// them: the job draws one by a graph.
+    pub(super) fn reads_graphs(&self) -> bool {
+        self.kept.is_some()
+    }
+
+    /// The fingerprint of material `id` as a cell of a layer baking its materials (`bakes`), or
+    /// keeping them, reads it.
+    pub(super) fn material(&self, id: &Option<u64>, bakes: bool) -> Option<&[u8; 32]> {
+        match (&self.kept, bakes) {
+            (Some(kept), false) => kept.get(id),
+            _ => self.materials.get(id),
+        }
     }
 }
 
@@ -104,15 +152,31 @@ fn textures_of(material: Option<&Value>) -> Vec<u64> {
     into
 }
 
+/// What a cell's bakes read of the graph material `id` is drawn by, where the job names one
+/// (`graphs`): its translation as the job wrote it (`marks`, `MaterialOptions::graph_marks`) and
+/// the fingerprint of each image it reads (`files`), in the order it names them.
+fn graph_print(
+    id: Option<u64>,
+    (marks, graphs, files): (&[Value], &Graphs, &BTreeMap<String, Option<String>>),
+) -> Option<String> {
+    let id = id?;
+    let graph = graphs.get(&id)?;
+    let digests: Vec<Option<&str>> = (graph.images().iter())
+        .map(|uri| files.get(*uri)?.as_deref())
+        .collect();
+    Some(format!("{} {digests:?}", marks.get(id as usize)?))
+}
+
 /// Material `id` of `g` as a cell's bakes and its actors read it: its rank — a merged actor wears
 /// it by rank —, its document, each texture it names with its sampler, its image's document and
-/// the fingerprint of the image's bytes (`images`), its class among equivalent ones and whether
-/// it is a sky material.
+/// the fingerprint of the image's bytes (`images`), its class among equivalent ones, whether it is
+/// a sky material, and the graph it is drawn by (`graph_print`), only where it has one: a material
+/// without keeps its key.
 fn material(
     g: &Value,
     id: Option<u64>,
     (classes, sky): (&Classes, &[bool]),
-    images: &BTreeMap<u64, Option<String>>,
+    (images, graph): (&BTreeMap<u64, Option<String>>, Option<String>),
 ) -> [u8; 32] {
     let json = |value: Option<&Value>| serde_json::to_string(&value).unwrap_or_default();
     let mut print = Fingerprint::default();
@@ -134,5 +198,8 @@ fn material(
     print.flag(class.is_some()).option(class.flatten());
     let rank = id.and_then(|id| usize::try_from(id).ok());
     print.flag(rank.is_some_and(|rank| sky.get(rank).copied().unwrap_or(false)));
+    if let Some(graph) = graph {
+        print.text(&graph);
+    }
     print.finish()
 }

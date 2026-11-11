@@ -37,14 +37,17 @@ const HLOD_STAGES: [&str; 7] = [
 ];
 
 /// The HLOD cells a run built and those the compile cache kept (`hlod/chain/builds/store.rs`), the
-/// meshes its merged cells laid out and those whose unwrap they made (`merge::Lays`): what it found
-/// already made, never what it wrote — a full and an incremental build of one world write the
-/// same bytes.
-const HLOD_REUSE: [&str; 4] = [
+/// meshes its merged cells laid out and those whose unwrap they made (`merge::Lays`), the material
+/// graphs it read and those of them it compiled on the device, refused or not
+/// (`Library::graphs_told`): what it found already made, never what it wrote — a full and an
+/// incremental build of one world write the same bytes.
+const HLOD_REUSE: [&str; 6] = [
     "hlodCellsBuilt",
     "hlodCellsKept",
     "hlodUnwrapsAsked",
     "hlodUnwrapsMade",
+    "hlodGraphsRead",
+    "hlodGraphsChecked",
 ];
 
 /// Whether the metric `name` is what a run measured of itself — a time, its memory peak,

@@ -1,29 +1,38 @@
 //! What the bakes read of their sources: every material the HLOD merges, each texture's whole mip
 //! chain decoded once from its image — the chain the GPU reads (`texture/reduce.rs`), so a
 //! texel of the atlas filters the source over its footprint as the engine would draw it there —,
-//! how its sampler wraps each texture and whether it draws both faces, and triangle soups in world
-//! space traced with those materials (`trace::surface::Traceable`, `pieces`).
+//! how its sampler wraps each texture and whether it draws both faces, the graph it is drawn by
+//! (`graphs`), and triangle soups in world space traced with those materials
+//! (`trace::surface::Traceable`, `pieces`).
 use super::gpu::Pages;
-use crate::plugins::image::DecodedImage;
 use crate::texture::binding::{sampler_wrap, texture_image};
-use crate::texture::{linear_to_srgb, preview_level_size, AtlasKind};
+use crate::texture::AtlasKind;
 use crate::trace::surface::material::{Surface, Texels};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use trillion3d_math::scalar::unit_to_byte_f32;
+mod chains;
+mod graphs;
 mod pieces;
+use chains::chain_of;
+pub(crate) use graphs::{GraphProgram, GraphSurface};
 pub(crate) use pieces::{traceable, Piece, Sources};
 
-/// The source materials, by glTF material, with every texture's chain, in texture order, and how
-/// the engine draws each beside what its surface holds (`Drawn`); the chains on the device once a
-/// bake asks for them, destroyed with it (`gpu::chains`); the compile's cancel token, which a
-/// bake reads between its GPU submissions; and the coordinates its merged cells lay their meshes
-/// at, made once for every cell laying them (`merge::Lays`).
+/// The source materials, by glTF material, with every texture's chain, in texture order, how the
+/// engine draws each beside what its surface holds (`Drawn`) and the graph it is drawn by, with
+/// the program of those graphs, the materials whose graph it left out with the device's reason,
+/// how many graphs it read and how many of those it compiled on the device (`graphs`); the chains
+/// on the device once a bake asks for them, destroyed with it (`gpu::chains`); the compile's
+/// cancel token, which a bake reads between its GPU submissions; and the coordinates its merged
+/// cells lay their meshes at, made once for every cell laying them (`merge::Lays`).
 pub(crate) struct Library {
     surfaces: BTreeMap<Option<u64>, Surface>,
     drawn: BTreeMap<Option<u64>, Drawn>,
+    graphs: BTreeMap<Option<u64>, Arc<GraphSurface>>,
+    program: Option<GraphProgram>,
+    graphs_left_out: BTreeMap<u64, String>,
+    graphs_counted: [usize; 2],
     pub(super) chains: Vec<Arc<Texels>>,
     pub(super) resident: Mutex<Option<Arc<Pages>>>,
     pub cancelled: Arc<std::sync::atomic::AtomicBool>,
@@ -115,7 +124,7 @@ fn decoded_chains(
         let images: Vec<usize> = pairs.iter().map(|&(_, image)| image).collect();
         let decoded =
             crate::texture::admission::decode_admitted(o, reserved, source, &images, |image| {
-                chain_of(source, image, kind)
+                chain_of(source, image, (kind, false))
             })?;
         for ((texture, _), texels) in pairs.iter().zip(decoded) {
             if let Some(texels) = texels {
@@ -131,16 +140,22 @@ impl Library {
     /// `image_root` and decoded once by the one image decoder (`plugins::image::decode`), whatever
     /// format it holds (`bytes_of`), as many at once as its allowance less `reserved` admits; a
     /// texture whose image does not decode reads as none, as the engine draws it white. The
-    /// occlusion and anisotropy textures are decoded only where a layer of the job bakes them.
+    /// occlusion and anisotropy textures are decoded only where a layer of the job bakes them; the
+    /// graphs the job draws materials by, with their images, are read beside (`graphs`) where a
+    /// layer of the job bakes — none reads them otherwise —, each surface keeping its glTF
+    /// material's cut, the graph's the bake's alone (`GraphSurface::cut`).
     pub fn new(
         source: (&Value, &[u8], &Path),
         materials: &BTreeSet<Option<u64>>,
         (o, reserved): (&crate::Options, usize),
     ) -> crate::Result<Self> {
         let g = source.0;
-        let extra = (o.hlod.as_ref().ok()).is_some_and(|hlod| {
-            (hlod.layers.iter()).any(|l| l.merge_materials && l.merging.maps.reads_extra_textures())
-        });
+        let layers = o
+            .hlod
+            .as_ref()
+            .map_or(&[][..], |hlod| hlod.layers.as_slice());
+        let extra =
+            (layers.iter()).any(|l| l.merge_materials && l.merging.maps.reads_extra_textures());
         let read = if extra { SLOTS.len() } else { GPU_SLOTS };
         let mut wanted: BTreeSet<(u64, AtlasKind)> = BTreeSet::new();
         for id in materials.iter().flatten() {
@@ -154,7 +169,7 @@ impl Library {
             }
         }
         let chains = decoded_chains(source, &wanted, (o, reserved))?;
-        let surfaces = materials
+        let surfaces: BTreeMap<Option<u64>, Surface> = materials
             .iter()
             .map(|&id| {
                 let chain = |texture: Option<u64>, atlas: AtlasKind| {
@@ -169,10 +184,21 @@ impl Library {
                 (id, drawn_of(g, material))
             })
             .collect();
+        let graphs = match layers.iter().any(crate::hlod::flatten::bakes) {
+            true => {
+                let shared = || by_file(g, source.2, &chains);
+                graphs::Graphs::of(source, (materials, &surfaces), (o, reserved), &shared)?
+            }
+            false => graphs::Graphs::default(),
+        };
         Ok(Self {
             surfaces,
             drawn,
-            chains: chains.into_values().collect(),
+            graphs: graphs.surfaces,
+            program: graphs.program,
+            graphs_left_out: graphs.left_out,
+            graphs_counted: graphs.counted,
+            chains: chains.into_values().chain(graphs.chains).collect(),
             resident: Mutex::new(None),
             cancelled: o.cancelled.clone(),
             lays: crate::hlod::flatten::merge::Lays::new(o.ram_budget_bytes()),
@@ -218,68 +244,20 @@ fn drawn_of(g: &Value, material: Option<&Value>) -> Drawn {
     }
 }
 
-/// The whole chain of image `image` of `source` read as `kind`, decoded once by the one image
-/// decoder (`plugins::image::decode`), whatever format it holds (`bytes_of`); `None` when it does
-/// not decode, as the engine draws such a texture white.
-fn chain_of(
-    (g, bin, image_root): (&Value, &[u8], &Path),
-    image: usize,
-    kind: AtlasKind,
-) -> Option<Texels> {
-    let image = g.pointer(&format!("/images/{image}"))?;
-    let decoded =
-        crate::texture::source::with_image_bytes(g, bin, image_root, image, |bytes, _| {
-            crate::plugins::image::decode(bytes, crate::texture::PREVIEW_MAX_ALLOC)
+/// The chains of `chains`, each texture's of the source `g`, by the file its image is read from
+/// under `root` and the kind it is read in: what a graph reading the same file as stored takes
+/// rather than decoding it again (`graphs::Graphs::of`). An image held in the binary has none.
+fn by_file(
+    g: &Value,
+    root: &Path,
+    chains: &BTreeMap<(u64, AtlasKind), Arc<Texels>>,
+) -> BTreeMap<(PathBuf, AtlasKind), Arc<Texels>> {
+    (chains.iter())
+        .filter_map(|(&(texture, kind), chain)| {
+            let image = texture_image(g.pointer(&format!("/textures/{texture}"))?)?;
+            let uri = g.pointer(&format!("/images/{image}/uri"))?.as_str()?;
+            let path = crate::support::uri::resolve_under(root, uri).ok()?;
+            Some(((path, kind), chain.clone()))
         })
-        .ok()?;
-    Some(texels_of(bytes_of(decoded.image, kind)?, kind))
-}
-
-/// The whole chain of `rgba` read as `kind` (`texture/reduce.rs`).
-fn texels_of(rgba: image::RgbaImage, kind: AtlasKind) -> Texels {
-    let (w, h) = rgba.dimensions();
-    // The levels the chain reduces; level 0, the image's own texels, moved in rather than copied
-    // (`reduce::chain` borrows it).
-    let reduced: Vec<Option<Vec<u8>>> = crate::texture::reduce::chain(&rgba, &[], kind)
-        .into_iter()
-        .map(|bytes| match bytes {
-            std::borrow::Cow::Owned(owned) => Some(owned),
-            std::borrow::Cow::Borrowed(_) => None,
-        })
-        .collect();
-    let mut raw = Some(rgba.into_raw());
-    let levels = (reduced.into_iter().enumerate())
-        .map(|(level, bytes)| {
-            let (lw, lh) = preview_level_size(w, h, level as u32);
-            let bytes = bytes.unwrap_or_else(|| raw.take().unwrap_or_default());
-            (lw as usize, lh as usize, bytes)
-        })
-        .collect();
-    Texels::new(levels, kind == AtlasKind::Color)
-}
-
-/// The decoder's image as the RGBA8 texels a chain is reduced from: bytes as they are; linear
-/// floats — what high-dynamic-range formats decode to (`plugins::image::DecodedImage::RgbaF32`) —
-/// written as a byte image of `kind` stores them, a colour atlas's colours in sRGB, every other
-/// value on the unit interval, so the sampler reads back the same linear value
-/// (`Texels::new`).
-fn bytes_of(image: DecodedImage, kind: AtlasKind) -> Option<image::RgbaImage> {
-    match image {
-        DecodedImage::Rgba8(rgba) => Some(rgba),
-        DecodedImage::RgbaF32 {
-            width,
-            height,
-            data,
-        } => {
-            let byte = |(k, &value): (usize, &f32)| {
-                if kind == AtlasKind::Color && k % 4 < 3 {
-                    linear_to_srgb(value)
-                } else {
-                    unit_to_byte_f32(value)
-                }
-            };
-            let bytes = data.iter().enumerate().map(byte).collect();
-            image::RgbaImage::from_raw(width, height, bytes)
-        }
-    }
+        .collect()
 }

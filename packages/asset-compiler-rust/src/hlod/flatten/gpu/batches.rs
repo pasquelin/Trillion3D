@@ -67,7 +67,7 @@ type Bind<'a> = Box<dyn Fn(&Buffer, &Buffer, &Buffer) -> BindGroup + 'a>;
 /// destroyed when it drops.
 pub(crate) struct Batches<'a> {
     device: &'static Device,
-    pipeline: &'static Pipeline,
+    pipeline: &'a Pipeline,
     bind: Bind<'a>,
     params: Buffer,
     kept: Vec<Buffer>,
@@ -89,7 +89,7 @@ impl<'a> Batches<'a> {
     /// waits stop when `cancelled` is raised.
     pub(crate) fn new(
         device: &'static Device,
-        pipeline: &'static Pipeline,
+        pipeline: &'a Pipeline,
         bytes: (u64, u64),
         bind: impl Fn(&Buffer, &Buffer, &Buffer) -> BindGroup + 'a,
         (kept, cancelled): (Vec<Buffer>, &'a AtomicBool),

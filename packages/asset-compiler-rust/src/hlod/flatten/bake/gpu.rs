@@ -13,6 +13,12 @@
 //!   (`tile.wgsl`, `tiles.rs`, `merge/tile.rs`), a translucent one over what the ray from it
 //!   inward meets among the merged mesh.
 //!
+//! A source drawn by a material graph is read through its graph (`graph.wgsl`): the program is
+//! then the library's own, the bake's shaders with the code of its graphs that compile
+//! (`sources::graphs`), made once for the library and kept with the device by its text, the
+//! latest few (`Device::keyed_passes`); a program reading none holds no graph's context nor calls
+//! (`no_graph.wgsl`).
+//!
 //! What decides a texel's place stays exact and cheap, the reading of the sources, the cost of the
 //! bake, moves to the GPU. A library's texture chains are uploaded once and held until it drops
 //! (`chains`); every buffer of a bake is destroyed when it ends.
@@ -22,7 +28,8 @@
 use super::capture::Views;
 use super::sources::{Library, Sources};
 use super::{Flat, Maps};
-use crate::hlod::flatten::gpu::{counted, device, held_bytes, Passes, Program, Source};
+use crate::hlod::flatten::gpu::{counted, device, held_bytes, Device, Passes, Program, Source};
+use std::sync::Arc;
 use trillion3d_page_codec::proxy::bvh::Node;
 mod chains;
 mod frames;
@@ -61,11 +68,25 @@ const fn place(name: &str) -> usize {
 const CAPTURE: usize = place("capture");
 const TILE: usize = place("tile");
 
-/// The bake's program: the prelude and its shaders, its bindings (`layout::bindings`), its two
-/// passes.
-fn source() -> Source {
-    let wgsl = [
-        layout::prelude().as_str(),
+/// The bake's program: its WGSL (`program`), its bindings (`layout::bindings`), its two passes.
+pub(crate) fn source(graphs: Option<&str>) -> Source {
+    Source {
+        label: "HLOD bake",
+        wgsl: program(graphs),
+        bindings: layout::bindings(),
+        passes: PASSES,
+    }
+}
+
+/// The bake's WGSL: the prelude and its shaders, then, for a library reading graphs, the graphs'
+/// context and calls (`graph_context.wgsl`, `graph.wgsl`) and the graphs' code and dispatch
+/// (`graphs`, `sources::graphs`) — the very module a graph's code is checked in before it joins a
+/// library's —, else what the shaders call of the graphs in a program reading none
+/// (`no_graph.wgsl`).
+fn program(graphs: Option<&str>) -> String {
+    let prelude = layout::prelude();
+    let mut wgsl = [
+        prelude.as_str(),
         include_str!("../gpu/scene_words.wgsl"),
         include_str!("gpu/scene.wgsl"),
         include_str!("gpu/capture.wgsl"),
@@ -76,12 +97,15 @@ fn source() -> Source {
         include_str!("gpu/texture.wgsl"),
     ]
     .concat();
-    Source {
-        label: "HLOD bake",
-        wgsl,
-        bindings: layout::bindings(),
-        passes: PASSES,
+    match graphs {
+        Some(graphs) => {
+            wgsl += include_str!("gpu/graph_context.wgsl");
+            wgsl += include_str!("gpu/graph.wgsl");
+            wgsl += graphs;
+        }
+        None => wgsl += include_str!("gpu/no_graph.wgsl"),
     }
+    wgsl
 }
 
 /// The texels `rows` of the shell `flat` — per row, each texel's column and row (`x | y << 16`),
@@ -105,31 +129,49 @@ pub(super) fn bake(
         library,
         CAPTURE,
         rows,
-        || scene::Scene::captured(flat, sources, (nodes, views, seen_through)),
+        |graphs| scene::Scene::captured(flat, sources, (nodes, views, seen_through), graphs),
         &mut land,
     )
 }
 
+/// The passes of the program of `library`'s graphs, made once for the library on `device` and kept
+/// with it by its text (`Device::keyed_passes`): none where it reads no graph, or where that
+/// program does not compile though each graph compiled alone — its graphs then left out, the
+/// device's reason kept for the stage to tell (`Library::graphs_told`), every surface baked as its
+/// glTF material holds it, as Unreal falls back to the default material.
+fn graph_passes(library: &Library, device: &Device) -> Option<Arc<Passes>> {
+    let program = library.graph_program()?;
+    let made = || device.keyed_passes(&program.key, || source(Some(&program.text)));
+    program.passes.get_or_init(made).as_ref().ok().cloned()
+}
+
 /// The pass `pass` of the bake's program over the texels `rows`, against the scene `scene` makes
-/// once the library's pages are bound, each texel's result handed to `write` with its sample as its
-/// batch returns. Nothing runs, and no device is taken, where no row holds a texel.
+/// once the library's pages are bound — its surfaces drawn by their graphs where the program reads
+/// them —, each texel's result handed to `write` with its sample as its batch returns. Nothing
+/// runs, and no device is taken, where no row holds a texel.
 fn run_pass<O: bytemuck::Pod>(
     library: &Library,
     pass: usize,
     rows: &[Vec<[u32; 4]>],
-    scene: impl FnOnce() -> crate::Result<scene::Scene>,
+    scene: impl FnOnce(bool) -> crate::Result<scene::Scene>,
     write: &mut dyn FnMut([u32; 4], &O),
 ) -> crate::Result<()> {
     if rows.iter().all(Vec::is_empty) {
         return Ok(());
     }
     let device = device()?;
-    let passes: &Passes = device.passes(Program::Bake, source)?;
+    // A library reading graphs runs its own program; any other, and one whose program does not
+    // compile, the bake's one.
+    let graphs = graph_passes(library, device);
+    let passes: &Passes = match &graphs {
+        Some(passes) => passes,
+        None => device.passes(Program::Bake, || source(None))?,
+    };
     let pages = library.pages()?;
     run::run(
         device,
         (passes, pass),
-        (scene()?, &pages),
+        (scene(graphs.is_some())?, &pages),
         rows,
         &library.cancelled,
         write,
@@ -172,7 +214,7 @@ pub(crate) fn bake_tile(
         library,
         TILE,
         rows,
-        || scene::Scene::tiled((sources, nodes), laid, (maps, behind)),
+        |graphs| scene::Scene::tiled((sources, nodes), laid, (maps, behind), graphs),
         write,
     )
 }
