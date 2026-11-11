@@ -95,16 +95,21 @@ export function askRayTracing(rt: Pick<WebgpuPagesRuntime, 'context' | 'run' | '
 export const rayTracingLanding = ({ context }: Pick<WebgpuPagesRuntime, 'context'>) =>
   context.rayTracingFile && !context.rayTracing ? context.rayTracingRead : undefined
 
+/** The trees of a cut whose roots place none: read only, never kept. */
+const NO_TREES: readonly RuntimeTree[] = []
+
 /** The trees of the run-time primitives the roots `roots` place, each once, with the numbers a root names its primitive by. */
-function treesOf(roots: readonly TracedRoot[]) {
-  const placed = new Map<RayTracingTree, TracedRoot[]>()
+function treesOf(roots: readonly TracedRoot[]): readonly RuntimeTree[] {
+  let placed: Map<RayTracingTree, TracedRoot[]> | undefined
   for (const root of roots) {
     if (!placesTree(root)) continue
+    placed ??= new Map()
     const wearing = placed.get(root.rayTracing!)
     if (wearing) wearing.push(root)
     else placed.set(root.rayTracing!, [root])
   }
-  return [...placed].map(([tree, wearing]): RuntimeTree => ({
+  if (!placed) return NO_TREES
+  return Array.from(placed, ([tree, wearing]): RuntimeTree => ({
     mesh: wearing[0].mesh!,
     primitive: wearing[0].primitive!,
     flags: flagsOf(wearing),
