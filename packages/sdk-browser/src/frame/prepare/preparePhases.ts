@@ -125,8 +125,8 @@ export async function finishPreparation(
 ) {
   const { gpu, run, diag, capabilities, services } = rt
   // What the first frame binds, asked as a frame entry asks it (`askFramePipelines`): compiled
-  // beside the steps below, awaited at the end.
-  askFramePipelines(rt)
+  // beside the steps below, awaited at the end. What no frame waits for is started last, below.
+  askFramePipelines(rt, false)
   await step('direct lights', () => prepareDirectLights(rt, gpuDevice))
   await sideBySide([
     () => step('shadow pipelines', () => prepareShadowPipelines(rt, gpuDevice)),
@@ -134,14 +134,15 @@ export async function finishPreparation(
     async () => {
       await prepareGpuCut(rt, gpuDevice, step)
       // The passes beside the cut, asked once it is adopted: compiled behind it, awaited at the end.
-      askFramePipelines(rt)
+      askFramePipelines(rt, false)
       await step('coverage bootstrap', () => services.bootstrapState.ensure())
     },
   ])
   // Last, the lit program of the first step; one that failed is said, and lets the unlit view by.
   await gpu.deferred?.litReady
   // What the first frame binds of the lit program once it landed — the compositions that finish its
-  // image —, asked as a frame entry asks it, compiled beside what is still in flight.
+  // image —, asked as a frame entry asks it, then what no frame waits for (`startAhead`): queued behind
+  // every program the first image binds, compiled beside what is still in flight.
   askFramePipelines(rt)
   // And the compiles the first frame binds, those asked (`held`): it compiles none, nor is held.
   // A candidate only started (`started`) holds neither prepare nor a frame: it compiles on behind

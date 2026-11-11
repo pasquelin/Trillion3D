@@ -1,6 +1,6 @@
 // The nearest velocity that flattens the motion blur's motion too (`fusedDispatch`) is a program no
 // frame waits for: the blur flattens its own motion until it lands, the same motion. It is started
-// ahead, wherever the chain holds a blur that draws (`askFusedVelocity`), never first asked by a move;
+// ahead, wherever the chain holds a blur that draws (`startFusedVelocity`), never first asked by a move;
 // so are the steps that read translucency drawn smaller than the image (`startTaaReach`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -15,7 +15,8 @@ import {
   TILE_FORMAT,
   type FusedFlatten,
 } from '../effects/motionBlur/motionBlurLayout.ts'
-import { askFusedVelocity } from '../effects/motionBlur/fusedAsk.ts'
+import { startFusedVelocity } from '../effects/motionBlur/fusedAsk.ts'
+import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { createKindSettings } from '../effects/kindSettings.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
@@ -74,17 +75,23 @@ test('a moving image whose fused velocity still compiles is drawn with the blur�
 test('a chain that holds a blur starts the fused velocity ahead: both forms before a camera is named, its own after', async () => {
   const { gpu, temporal } = await landedPass()
   const cam = { perspective: 1 }
+  const effects = new EffectChain().add(effect.bloom())
   const rt = {
     gpu: { temporal, kindSettings: createKindSettings() },
-    context: {},
-    run: { lastCamera: undefined as object | undefined, gate: { cam } },
+    context: { effects },
+    lights: { store: { unlit: false } },
+    capture: { capturing: false },
+    run: { diagnostic: 'beauty', lastCamera: undefined as object | undefined, gate: { cam } },
   } as unknown as WebgpuPagesRuntime
   const started = () => gpu.compiled.async
   const before = started()
-  askFusedVelocity(effect.motionBlur(), gpu.device, rt)
+  startFusedVelocity(rt)
+  assert.equal(started(), before, 'a chain without a blur asks none')
+  effects.add(effect.motionBlur())
+  startFusedVelocity(rt)
   assert.equal(started(), before + 2, 'the perspective’s form and the orthographic one')
   assert.equal(pipelinesCompiling(gpu.device), false, 'started, never held')
-  askFusedVelocity(effect.motionBlur(), gpu.device, rt)
+  startFusedVelocity(rt)
   assert.equal(started(), before + 2, 'asked once')
   await gpu.land()
   const flatten = flattenOf(gpu.device)
@@ -93,7 +100,7 @@ test('a chain that holds a blur starts the fused velocity ahead: both forms befo
   // A view of two directions, through a named perspective camera: its own form alone.
   Object.assign(rt.context, { motionBlurDirections: 2 })
   rt.run.lastCamera = {} as never
-  askFusedVelocity(effect.motionBlur(), gpu.device, rt)
+  startFusedVelocity(rt)
   assert.equal(started(), before + 3, 'the camera’s form alone')
   temporal.dispose()
 })
