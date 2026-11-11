@@ -81,46 +81,47 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
  *  default a real machine's (`VEHICLE_SPECS`). */
 export interface VehicleSpec {
   /** Engine peak torque per kilogram of the body, N·m/kg. */ torquePerKg: number
-  /** The engine's idle, rpm. */ idleRPM: number
-  /** The engine's redline, rpm. */ maxRPM: number
+  /** The engine's idle, rpm. @unit revolutionsPerMinute */ idleRPM: number
+  /** The engine's redline, rpm. @unit revolutionsPerMinute */ maxRPM: number
   /** Up to five points `[rpm / maxRPM, torque / peak]`, rpm fractions rising. */
   torqueCurve: readonly (readonly [number, number])[]
   /** Up to six forward gear ratios, first gear first. */ gears: readonly number[]
   /** The reverse gear's ratio. */ reverse: number
   /** The final drive's ratio (a tracked vehicle's sprocket reduction). */ finalDrive: number
-  /** The gearbox shifts up past this, rpm. */ shiftUpRPM: number
-  /** And down below this, rpm. */ shiftDownRPM: number
+  /** The gearbox shifts up past this, rpm. @unit revolutionsPerMinute */ shiftUpRPM: number
+  /** And down below this, rpm. @unit revolutionsPerMinute */ shiftDownRPM: number
   /** Seconds a shift takes, the engine driving nothing meanwhile (Jolt's `mSwitchTime`).
-   *  @defaultValue 0.5 */
+   *  @defaultValue 0.5 @unit seconds */
   switchTime: number
   /** Seconds the clutch takes to go from open to full grip after a shift (Jolt's
-   *  `mClutchReleaseTime`). @defaultValue 0.3 */
+   *  `mClutchReleaseTime`). @defaultValue 0.3 @unit seconds */
   clutchReleaseTime: number
   /** Seconds to wait after the clutch is released before another shift (Jolt's
-   *  `mSwitchLatency`). @defaultValue 0.5 */
+   *  `mSwitchLatency`). @defaultValue 0.5 @unit seconds */
   switchLatency: number
   /** Clutch torque per rad/s of slip, N·m·s; cars and motorcycles only, refused on a tracked
    *  vehicle: its engine drives its tracks without a clutch (the tracked controller). */
   clutch: number
-  /** Ride frequency, Hz. */ suspensionFrequency: number
+  /** Ride frequency, Hz. @unit hertz */ suspensionFrequency: number
   /** Damping ratio, 0 (none) to 1 (critical). */ suspensionDamping: number
   /** Wheel travel from full droop to full bump, m; longer than the sag of the ride frequency on
    *  Earth, `9.81 / (2π suspensionFrequency)²`, or refused: past it the body rests on its bump
-   *  stops. */
+   *  stops. @unit metres */
   suspensionTravel: number
   /** Each anti-roll bar's stiffness over its axle's spring stiffness; 0 is none. Cars only,
    *  refused on a motorcycle (its two wheels share no axle) and a tracked vehicle (its wheels
    *  carry no bars). */
   antiRoll: number
   /** The full-lock turning radius, m; refused on a tracked vehicle, which steers by its
-   *  tracks, and beside `maxSteerAngle`, which gives the lock directly. @defaultValue 5.5 */
+   *  tracks, and beside `maxSteerAngle`, which gives the lock directly. @defaultValue 5.5
+   *  @unit metres */
   turnRadius: number
   /** The steered wheels' greatest angle, radians, in (0, π/2): the lock as ADS and Unreal give
    *  it, in place of `turnRadius`, which may not be given beside it; `null` reads the lock from
    *  `turnRadius` and the wheelbase. Refused on a tracked vehicle. @defaultValue null
    *  @unit radians */
   maxSteerAngle: number | null
-  /** Seconds from centre to full lock. */ steerTime: number
+  /** Seconds from centre to full lock. @unit seconds */ steerTime: number
   /** The friction the brakes lock the wheels at. */ brakeGrip: number
   /** A car's driven wheels; refused on a motorcycle (its rear wheel drives) and a tracked
    *  vehicle (the rearmost wheel of each track drives). */
@@ -133,11 +134,13 @@ export interface VehicleSpec {
   maxLean: number
   /** Engine peak torque, N·m, whatever the body's mass (Unreal's `MaxTorque`), in place of
    *  `torquePerKg`, which may not be given beside it; 0 is no drive, as `torquePerKg: 0`; `null`
-   *  takes `torquePerKg` times the body's mass. @defaultValue null */
+   *  takes `torquePerKg` times the body's mass. @defaultValue null @unit newtonMetres */
   maxTorque: number | null
-  /** Every wheel's radius, m; `null` reads each wheel's from its bounds (half its height). */
+  /** Every wheel's radius, m; `null` reads each wheel's from its bounds (half its height).
+   *  @unit metres */
   wheelRadius: number | null
-  /** Every wheel's width, m; `null` reads each wheel's from its bounds (its size along x). */
+  /** Every wheel's width, m; `null` reads each wheel's from its bounds (its size along x).
+   *  @unit metres */
   wheelWidth: number | null
 }
 
