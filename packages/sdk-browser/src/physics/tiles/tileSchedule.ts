@@ -31,6 +31,7 @@ type ScheduleParts = {
 }
 
 const byNear = (a: TileShape, b: TileShape) => a.near - b.near
+const NO_EYE: ArrayLike<number> = []
 const isIn = (p: Placed) => !p.out
 const isHeld = (shape: TileShape) => shape.holders > 0
 
@@ -52,6 +53,9 @@ export class TileSchedule {
   private moving = 0
   /** How near the placement `collect` reads is wanted (`wantedNear`). */
   private readonly near = new Float64Array(1)
+  /** The eye and range of the update `want` walks the openings for, by `collectEach`. */
+  private eye: ArrayLike<number> = NO_EYE
+  private range = 0
   private pass = 0
   /** The placements the last `admit` let in: the front of `wanted`; of them, those `ready` for a
    *  body on a restored tile (`tileKeeps.ts`). */
@@ -74,7 +78,10 @@ export class TileSchedule {
     this.moving = moversOf(bodies.slots, bodies.state.velocity, this.movers)
     this.pass++
     this.wants = this.tileCount = 0
-    for (const [model, opening] of openings) this.collect(model, opening, eye, range)
+    this.eye = eye
+    this.range = range
+    openings.forEach(this.collectEach)
+    this.eye = NO_EYE
     // Sorted alone, the U tiles of this update: the list cut to them.
     this.tiles.length = this.tileCount
     this.tiles.sort(byNear)
@@ -185,6 +192,10 @@ export class TileSchedule {
     }
     if (kept < placed.length) placed.length = kept
   }
+  /** `collect` on one opening of the update `want` runs: made once, so an update walks its
+   *  openings making no pair, iterator nor closure. */
+  private readonly collectEach = (opening: { placed: Placed[] }, model: Model) =>
+    this.collect(model, opening, this.eye, this.range)
   /** Whether placement `p`'s tile had its bytes counted by this update. */
   private readonly counted = (p: Placed) => p.shape.counted === this.pass
   /** Whether placement `p`, let in on its restored tile, waits for its body: none built, and not

@@ -89,6 +89,8 @@ const place = new Matrix4(),
   position = new Vector3(),
   turn = new Quaternion(),
   size = new Vector3()
+/** What `tilePose` answers: the scratch above, one object for every call. */
+const posed = { place, position: position.elements, quaternion: turn.elements, scale: size }
 
 /** The absolute URL of the cooked object `url` names beside `model`'s manifest. */
 export const cookedHref = (model: Model, url: string) => new URL(url, model.record.base).href
@@ -135,21 +137,22 @@ export function placedOf(
   return placed
 }
 
-/** A tile's — or a cooked soft body's — world pose: its model's world matrix times its placement,
- *  as position, turn, scale (scratch shared by every caller: read them at once). */
-export function tilePose(p: { model: Model; instance: Omit<CookedInstance, 'collider'> }) {
-  const { position: t, rotation: r, scale: s } = p.instance
+/** A tile's — or a cooked soft body's — world pose: `model`'s world matrix times its placement
+ *  `instance`, as position, turn, scale (scratch shared by every caller, the answer included: read
+ *  them at once). */
+export function tilePose(model: Model, instance: Omit<CookedInstance, 'collider'>) {
+  const { position: t, rotation: r, scale: s } = instance
   position.set(t[0], t[1], t[2])
   local.compose(position, turn.set(r[0], r[1], r[2], r[3]), size.set(s[0], s[1], s[2]))
   place
-    .multiplyMatrices(resolveCameraWorld(p.model).matrixWorld, local)
+    .multiplyMatrices(resolveCameraWorld(model).matrixWorld, local)
     .decompose(position, turn, size)
-  return { place, position: position.elements, quaternion: turn.elements, scale: size }
+  return posed
 }
 
 /** Places a tile's world box from its pose. */
 export function locate(p: Placed, tile = p.shape.tile) {
-  boxTransform(p.box, 0, tile.bounds, 0, tilePose(p).place.elements)
+  boxTransform(p.box, 0, tile.bounds, 0, tilePose(p.model, p.instance).place.elements)
 }
 
 /**
@@ -175,16 +178,28 @@ export function moversOf(
     out[n++] = mesh.position.z
     out[n++] = (owner.reach ?? 0) + length3(v.x, v.y, v.z) * LOOKAHEAD_S
   }
-  for (const slot of nested.keys()) {
-    const moves = nested.get(slot)!,
-      at = worldPoseOf(moves.node).position,
-      v = slot * 6
-    out[n++] = at[0]
-    out[n++] = at[1]
-    out[n++] = at[2]
-    out[n++] = moves.reach + length3(velocity[v], velocity[v + 1], velocity[v + 2]) * LOOKAHEAD_S
-  }
-  return n
+  const walk = nestedWalk
+  walk.out = out
+  walk.velocity = velocity
+  walk.n = n
+  nested.forEach(writeNested)
+  walk.out = NO_MOVERS
+  return walk.n
+}
+
+/** The nested walk of `moversOf`, made once — its list, the velocities and the count set before
+ *  each walk —: a frame makes no pair, iterator nor closure. */
+const NO_MOVERS: number[] = []
+const nestedWalk = { out: NO_MOVERS, velocity: new Float32Array(0), n: 0 }
+function writeNested(moves: { node: Object3D; reach: number }, slot: number) {
+  const walk = nestedWalk,
+    { out, velocity } = walk,
+    at = worldPoseOf(moves.node).position,
+    v = slot * 6
+  out[walk.n++] = at[0]
+  out[walk.n++] = at[1]
+  out[walk.n++] = at[2]
+  out[walk.n++] = moves.reach + length3(velocity[v], velocity[v + 1], velocity[v + 2]) * LOOKAHEAD_S
 }
 
 /**
