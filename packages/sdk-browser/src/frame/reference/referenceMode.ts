@@ -38,15 +38,6 @@ export type ReferenceOptions =
       samplesSeconds?: number
     }
 
-/** What a capture drew: the frames and seconds its hold took before the samples, and the image's
- *  size. */
-interface ReferenceRecord {
-  readonly holdFrames: number
-  readonly holdSeconds: number
-  readonly width: number
-  readonly height: number
-}
-
 /** What the reference mode of an open session draws: the samples a pixel gets, the bounds of a hold,
  *  every approximation it names, and what the last capture drew. Read only: what the mode draws is
  *  decided when the session opens. */
@@ -62,15 +53,22 @@ export interface ReferenceMode {
   /** The most seconds its samples take once the view holds. */
   readonly samplesSeconds: number
   readonly approximations: typeof REFERENCE_APPROXIMATIONS
-  /** What the last capture drew; null before the first. */
-  readonly last: ReferenceRecord | null
+  /** What the last capture drew — the frames and seconds its hold took before the samples, and
+   *  the image's size —; null before the first. Written out here, a public signature naming no
+   *  type the SDK keeps to itself. */
+  readonly last: {
+    readonly holdFrames: number
+    readonly holdSeconds: number
+    readonly width: number
+    readonly height: number
+  } | null
 }
 
 /** A mode and what its captures record into it. */
 export interface ReferenceModeKeep {
   readonly mode: ReferenceMode
   /** Records what a capture drew (`ReferenceMode.last`). */
-  keep(record: ReferenceRecord): void
+  keep(record: NonNullable<ReferenceMode['last']>): void
 }
 
 /** A whole number from 1 up (a power of two when `twos`), the default where none is asked; any
@@ -97,7 +95,7 @@ function seconds(asked: number | undefined, fallback: number, name: string) {
 function createReferenceMode(asked: Exclude<ReferenceOptions, false>): ReferenceModeKeep {
   const given = typeof asked === 'object' ? asked : {}
   const factor = count(given.factor, REFERENCE_DEFAULTS.factor, 'factor', true)
-  let last: ReferenceRecord | null = null
+  let last: ReferenceMode['last'] = null
   const mode: ReferenceMode = Object.freeze({
     factor,
     samples: factor * factor,
