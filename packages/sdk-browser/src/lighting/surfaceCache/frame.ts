@@ -233,11 +233,16 @@ function holdsRuntimeCards(rt: WebgpuPagesRuntime) {
   return held.any
 }
 
+/** Whether the session's cache carries cards — a compiled mesh's or a run-time primitive's —: what its
+ *  state is made for (`stateOf`), and what the programs it shades with are asked ahead for. */
+export const sceneHoldsCards = (rt: WebgpuPagesRuntime) =>
+  !!rt.context.meshCards?.length || holdsRuntimeCards(rt)
+
 /** The state of `rt`, made at the first image that asks for the cache, none for a session whose cache
- *  carries no cards: no compiled mesh's and no run-time primitive's. */
+ *  carries no cards (`sceneHoldsCards`). */
 function stateOf(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (rt.surfaceCache) return rt.surfaceCache
-  if (!rt.context.meshCards?.length && !holdsRuntimeCards(rt)) return undefined
+  if (!sceneHoldsCards(rt)) return undefined
   return (rt.surfaceCache = createState(rt, device))
 }
 

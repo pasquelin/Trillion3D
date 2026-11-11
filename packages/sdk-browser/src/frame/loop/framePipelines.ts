@@ -36,6 +36,7 @@ import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
 import { followGraphRasters } from '../prepare/lateGraphs.ts'
+import { sceneHoldsCards } from '../../lighting/surfaceCache/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 /** The class set each census last asked its classes of. */
@@ -85,6 +86,18 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
     const cards = vis.shadeClasses!.cards()
     for (const key of presentClassKeys(vis.cardClasses)) cards.of(key).ask()
   }
+}
+
+/** The resolve classes the surface cache's capture shades with (`ShadeClasses.cards`), started for every
+ *  class of the census before the cache stands, where the scene carries cards (`sceneHoldsCards`): the
+ *  cache's first capture finds them made, and its entry's ask (`askShadeClasses`) holds no frame. */
+function startCardClasses(rt: WebgpuPagesRuntime) {
+  const { vis } = rt,
+    census = vis.shadeCensus,
+    classes = vis.shadeClasses
+  if (rt.surfaceCache || !census || !classes || !sceneHoldsCards(rt)) return
+  const cards = classes.cards()
+  for (const key of census.keys) cards.of(key).start()
 }
 
 /** The engine's blue noise, asked of the device at a frame's entry once a lit image can read it
@@ -251,6 +264,7 @@ function askAll(rt: WebgpuPagesRuntime, ahead: boolean) {
  * them, they never delay the first image, and the image that first needs one finds it made.
  */
 function startAhead(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  startCardClasses(rt)
   startEffectChain(rt, device)
   startFrontStages(rt)
   startObjectShadowStage(rt)
