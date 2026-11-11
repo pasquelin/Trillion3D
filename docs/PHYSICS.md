@@ -64,8 +64,8 @@ is told `leave` first — the session already gone from the world, so a handler 
 there opens no second one; the new session tells `enter` again of each it finds —, the steps asked
 of a paused world and the water's time handed on. A scene query asked of the old session is answered
 by its worker before it hands its world on; one still waiting for it, or asked of it after, is asked
-of the new session — `PHYSICS_OFF` only when the physics is turned off, or the ended worker fails or
-is let go first (`budgetReopen.test.ts`, `budgetCarry.test.ts`, `carryHandOn.test.ts`,
+of the new session, as is one the ended worker fails or is let go before answering — `PHYSICS_OFF`
+only when the physics is turned off (`budgetReopen.test.ts`, `budgetCarry.test.ts`, `carryHandOn.test.ts`,
 `queriesEnded.test.ts`, `carryModule.test.ts`). Not carried: what Jolt warm-starts a step from —
 each contact's and joint's impulses of the last step, so the first step after solves them afresh
 —, a ragdoll's reflexes, balance and get-up, a body frozen beyond the simulation range (made again
