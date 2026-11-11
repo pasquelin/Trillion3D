@@ -1,6 +1,7 @@
 import { createSparseInts } from '../sparseInts.ts'
 import { resized } from '../../../../../math/src/sequence/resized.ts'
 import { createChangedRuns, type ChangedRuns } from '../../residency/ranges.ts'
+import type { Ints } from '../../../wasm/arenaInts.ts'
 
 /**
  * Membership over integer keys, with the members listed densely in a typed array. Testing, adding
@@ -14,9 +15,14 @@ import { createChangedRuns, type ChangedRuns } from '../../residency/ranges.ts'
  *
  * A removal swaps the last member into the hole, so the listing order is the caller's history, never
  * a sort. An optional `mirror` array rides along: entry `i` of the mirror belongs to `list[i]`, so a
- * caller can keep the records beside the keys without a second index.
+ * caller can keep the records beside the keys without a second index; `words`, once a caller hands
+ * one, is a list of integers riding along the same way — a word an added member brings, moved with
+ * it —, which a kernel reads where it lives (`../../residency/sets.ts`).
  */
 export type DenseKeySet = ReturnType<typeof createDenseKeySet>
+
+/** Integers beside the members, entry `i` belonging to `list[i]`: their list, and their count. */
+export type KeyWords = { ints: Ints; count: number }
 
 export function createDenseKeySet(mirror?: unknown[]) {
   /** Member rank plus one: an absent key reads 0. */
@@ -33,19 +39,29 @@ export function createDenseKeySet(mirror?: unknown[]) {
     /** Where `key` stands in `list`, -1 when it is no member: the place a `remove` fills with the
      *  last member. */
     indexOf: (key: number) => rank.get(key) - 1,
-    /** True when the key was not a member yet; `value` fills the mirror entry beside it. */
-    add(key: number, value?: unknown) {
+    /** The words riding beside the members (`KeyWords`): none until a caller hands them. */
+    words: null as KeyWords | null,
+    /** True when the key was not a member yet; `value` fills the mirror entry beside it, `word` the
+     *  words' — given room first, so a refusal leaves the set as it was. */
+    add(key: number, value?: unknown, word = 0) {
       if (rank.get(key) !== 0) return false
+      const words = keys.words
+      words?.ints.fit(count + 1, count)
       if (count === list.length) keys.list = list = resized(list, count + 1)
       rank.set(key, count + 1)
       list[count] = key
       if (mirror) mirror[count] = value
+      if (words) {
+        words.ints.view[count] = word
+        words.count = count + 1
+      }
       keys.count = ++count
       if (mirror) mirror.length = count
       keys.byteLength = rank.byteLength + list.byteLength
       return true
     },
-    /** True when the key was a member; the last member takes its place in `list` and the mirror. */
+    /** True when the key was a member; the last member takes its place in `list`, the mirror and
+     *  the words. */
     remove(key: number) {
       const index = rank.set(key, 0) - 1
       if (index < 0) return false
@@ -59,6 +75,12 @@ export function createDenseKeySet(mirror?: unknown[]) {
         mirror[index] = mirror[count]
         mirror.length = count
       }
+      const words = keys.words
+      if (words) {
+        const view = words.ints.view
+        view[index] = view[count]
+        words.count = count
+      }
       keys.byteLength = rank.byteLength + list.byteLength
       return true
     },
@@ -67,6 +89,7 @@ export function createDenseKeySet(mirror?: unknown[]) {
       keys.count = count = 0
       keys.byteLength = rank.byteLength + list.byteLength
       if (mirror) mirror.length = 0
+      if (keys.words) keys.words.count = 0
     },
   }
   return keys
