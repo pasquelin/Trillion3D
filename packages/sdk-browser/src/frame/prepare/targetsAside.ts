@@ -6,7 +6,7 @@ import { makeVsmMask } from '../../lighting/shadows/vsm/frame/vsmFunding.ts'
 import { onView } from '../backend/state/viewSwitch.ts'
 import type { FrameSize } from '../backend/state/renderScale.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { buildTargets, targetAllocationOf } from './targets.ts'
+import { buildTargets, targetAllocationOf, translucencyPixelsOf } from './targets.ts'
 import { ensureTaaTargets } from '../../post/taa/prepare.ts'
 import { syncFeedbackTarget } from './feedbackVariant.ts'
 import { mainViewGpu } from '../backend/state/view.ts'
@@ -21,7 +21,7 @@ import {
   type TargetSet,
 } from './targetsSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
-import { oitReadyFor } from '../../blend/oit/oitPass.ts'
+import { oitBytesFor, oitReadyFor } from '../../blend/oit/oitPass.ts'
 
 /*
  * Targets of another render size or other members at the display's size in place are made BESIDE
@@ -49,7 +49,8 @@ export const asidePending = (rt: WebgpuPagesRuntime) => {
 
 /** Whether the targets `asked`, `asked.requestedBytes` of them, are asked aside: the main view's
  *  targets in place at the same display size, which the visibility pass goes on drawing into
- *  (#816), nothing asked of them otherwise, the room for both. */
+ *  (#816), nothing asked of them otherwise, the room for both — and for the sorted translucency's
+ *  buffers of their extent, asked with them (`oitBytesFor`, #1576). */
 export function asksAside(rt: WebgpuPagesRuntime, asked: AskedTargets) {
   const { gpu, vis, views, capture } = rt
   return (
@@ -60,7 +61,8 @@ export function asksAside(rt: WebgpuPagesRuntime, asked: AskedTargets) {
     !!gpu.hdrTexture &&
     gpu.displaySize[0] === asked.width &&
     gpu.displaySize[1] === asked.height &&
-    asked.requestedBytes <= ledgerRoom(gpu.device)
+    asked.requestedBytes + oitBytesFor(rt, gpu.device!, translucencyPixelsOf(rt, asked)) <=
+      ledgerRoom(gpu.device)
   )
 }
 
@@ -74,7 +76,13 @@ export function makeTargetsAside(
   asked: AskedTargets,
   refused: (aside: AsideTargets, error?: unknown) => void,
 ) {
-  const aside: AsideTargets = { ...asked, mode: 'aside', granted: false, dropped: false },
+  const aside: AsideTargets = {
+      ...asked,
+      mode: 'aside',
+      granted: false,
+      dropped: false,
+      refused,
+    },
     view = rt.views.active
   const make = () =>
     ledgerTentative(device, () => onView(rt, view, () => buildAside(rt, device, aside)))
@@ -90,6 +98,8 @@ export function makeTargetsAside(
   )
   const grant: TargetGrant = startGrant(done, aside)
   rt.gpu.targetGrant = grant
+  // The sorted translucency's buffers of their extent, asked with them: the swap waits for both.
+  oitReadyFor(rt, device, aside.set?.gpu.translucency, true)
   return grant.done
 }
 
@@ -127,9 +137,16 @@ const resizes = (rt: WebgpuPagesRuntime, aside: FrameSize) =>
  */
 export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const aside = asideTargets(rt)
-  if (!aside?.granted || !aside.set) return false
-  // The sorted translucency's buffers of the extent swapped in are made first (#1576).
-  if (!oitReadyFor(rt, device, aside.set.gpu.translucency)) return false
+  if (!aside?.set || (aside.settled && !aside.granted)) return false
+  // The sorted translucency's buffers of the extent swapped in, asked with the set, kept for it till
+  // then, made first; refused, or fewer than the image sorts, the set is, and those in place stay
+  // (#1576): never swapped into an image that waits or sums fragments.
+  const oit = oitReadyFor(rt, device, aside.set.gpu.translucency)
+  if (oit === 'refused') {
+    destroyAside(aside)
+    aside.refused?.(aside)
+  }
+  if (!aside.granted || oit !== 'ready') return false
   rt.gpu.targetGrant = undefined
   const { vis, run } = rt,
     resized = resizes(rt, aside),
