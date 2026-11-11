@@ -66,20 +66,26 @@ async function createProbeRig(
     uniform.dispose()
     for (const resource of [queue, table]) resource.destroy()
   }
-  try {
-    const cacheKernels = await createCacheKernels(device, light)
-    const bouncePool = await createBouncePool(device, cascades, {
+  // The cache's kernels and the pool compiled side by side, never one waiting for the other's answer;
+  // the pool made when the kernels fail is let go with the storage.
+  const [kernels, made] = await Promise.allSettled([
+    createCacheKernels(device, light),
+    createBouncePool(device, cascades, {
       grid: uniform.buffer,
       published: view,
       queue,
       surfaceMarks,
       adaptive,
-    })
-    return { cascades, uniform, queue, view, extent, pool: bouncePool, cacheKernels, release }
-  } catch (error) {
+    }),
+  ])
+  if (kernels.status === 'rejected' || made.status === 'rejected') {
+    if (made.status === 'fulfilled') made.value.dispose()
     release()
-    throw error
+    throw kernels.status === 'rejected' ? kernels.reason : (made as PromiseRejectedResult).reason
   }
+  const cacheKernels = kernels.value,
+    bouncePool = made.value
+  return { cascades, uniform, queue, view, extent, pool: bouncePool, cacheKernels, release }
 }
 
 /** What the probes answer to the frame: their cascades, their encode, their statistics and their cell table. */

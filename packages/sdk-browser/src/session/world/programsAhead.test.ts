@@ -48,9 +48,13 @@ const DESKTOP = { maxStorageTexturesPerShaderStage: 8 }
 
 const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
+/** How late each compile answers, as a slow compiler's would: what prepare holds is still in flight
+ *  when the rest is asked, so the order is seen. */
+const ANSWER_MS = 4
+
 /** Every pipeline `device` compiles off the thread, by the frame it was asked in (`frame`, -1 before
  *  the first), its name — its label, else its module's, and its entry point — and whether a compile
- *  the frames wait for was in flight as it was asked (`held`). */
+ *  the frames wait for was in flight as it was asked (`held`); each answers `ANSWER_MS` late. */
 function ledgerOf(device: GPUDevice) {
   const asked: { frame: number; name: string; held: boolean }[] = []
   const at = { frame: -1 }
@@ -69,7 +73,7 @@ function ledgerOf(device: GPUDevice) {
         name: `${capture}${label || stage?.module.label || '?'} ${stage?.entryPoint ?? ''}`,
         held: pipelinesCompiling(device),
       })
-      return create(descriptor)
+      return Promise.resolve(create(descriptor)).then((made) => pause(ANSWER_MS).then(() => made))
     }
   }
   return { asked, at }

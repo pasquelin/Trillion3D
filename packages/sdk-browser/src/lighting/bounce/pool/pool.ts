@@ -225,38 +225,8 @@ function createPoolBuffers(device: GPUDevice, slots: number, shape: PoolShape, a
   }
 }
 
-/** The pool's kernels: its module compiled, its layout and its pipelines by entry point, and the finish pass's — made once for a device,
- *  whatever the pool they run over. */
-const compilePool = oncePerDevice(async (device: GPUDevice) => {
-  const module = await createCheckedShaderModule(device, POOL_SHADER, 'BOUNCE_POOL')
-  const layout = device.createBindGroupLayout({
-    entries: [
-      computeBufferEntry(B.grid, 'uniform'),
-      computeBufferEntry(B.params, 'uniform'),
-      computeBufferEntry(B.slots, 'storage'),
-      computeBufferEntry(B.table, 'storage'),
-      computeBufferEntry(B.work, 'storage'),
-      computeBufferEntry(B.marks, 'storage'),
-      computeBufferEntry(B.queue, 'storage'),
-      atlasEntry(B.published, true),
-      computeBufferEntry(B.adaptive, 'storage'),
-      computeBufferEntry(B.misses, 'storage'),
-    ],
-  })
-  const pipelines = await buildComputeStages(device, [layout], module, [
-    'clearWork',
-    'stampChange',
-    'clearIndirection',
-    'updateProbes',
-    'updateAdaptive',
-    'allocateProbes',
-    'allocateAdaptive',
-    'countProbes',
-    'cutProbes',
-    'emitProbes',
-    'tallyProbes',
-    'publishTable',
-  ] as const)
+/** The finish pass's kernels (`compilePool`): its module, its layout and its pipelines by entry point. */
+async function compileFinish(device: GPUDevice) {
   const finishModule = await createCheckedShaderModule(
     device,
     POOL_FINISH_SHADER,
@@ -273,7 +243,46 @@ const compilePool = oncePerDevice(async (device: GPUDevice) => {
     'sizeSlots',
     'finishQueue',
   ] as const)
-  return { layout, pipelines, finishLayout, ...finish }
+  return { finishLayout, ...finish }
+}
+
+/** The pool's kernels: its module compiled, its layout and its pipelines by entry point, and the finish pass's beside them
+ *  (`compileFinish`), never one waiting for the other's answer — made once for a device, whatever the pool they run over. */
+const compilePool = oncePerDevice(async (device: GPUDevice) => {
+  const finishing = compileFinish(device)
+  // Settled by the `Promise.all` below; a failure of the pool's own module is not left unheard.
+  finishing.catch(() => undefined)
+  const module = await createCheckedShaderModule(device, POOL_SHADER, 'BOUNCE_POOL')
+  const layout = device.createBindGroupLayout({
+    entries: [
+      computeBufferEntry(B.grid, 'uniform'),
+      computeBufferEntry(B.params, 'uniform'),
+      computeBufferEntry(B.slots, 'storage'),
+      computeBufferEntry(B.table, 'storage'),
+      computeBufferEntry(B.work, 'storage'),
+      computeBufferEntry(B.marks, 'storage'),
+      computeBufferEntry(B.queue, 'storage'),
+      atlasEntry(B.published, true),
+      computeBufferEntry(B.adaptive, 'storage'),
+      computeBufferEntry(B.misses, 'storage'),
+    ],
+  })
+  const building = buildComputeStages(device, [layout], module, [
+    'clearWork',
+    'stampChange',
+    'clearIndirection',
+    'updateProbes',
+    'updateAdaptive',
+    'allocateProbes',
+    'allocateAdaptive',
+    'countProbes',
+    'cutProbes',
+    'emitProbes',
+    'tallyProbes',
+    'publishTable',
+  ] as const)
+  const [pipelines, finish] = await Promise.all([building, finishing])
+  return { layout, pipelines, ...finish }
 })
 
 /** What one image asks of the pool's pass: the budget in probes, the probes its queue may hold (`queueProbes`, the block of the queue the radiance cache's
@@ -505,7 +514,8 @@ function dispatchPool(
   kit.pendingRestart = kit.pendingDiscard = false
 }
 
-/** The pool's buffers, kernels and marks, made. */
+/** The pool's buffers, kernels and marks, made: the kernels and the two mark passes compiled side by
+ *  side, never one waiting for another's answer. */
 async function createPoolKit(
   device: GPUDevice,
   cascades: BounceCascades,
@@ -513,7 +523,11 @@ async function createPoolKit(
 ): Promise<PoolKit> {
   const shape = poolShapeOf(cascades)
   const buffers = createPoolBuffers(device, cascades.probes, shape, parts.adaptive)
-  const compiled = await compilePool(device)
+  const [compiled, imageMarks, probeMarks] = await Promise.all([
+    compilePool(device),
+    parts.surfaceMarks && createImageMarks(device, parts.grid, buffers.marks, buffers.params),
+    parts.surfaceMarks && createProbeMarks(device, parts.grid, buffers.marks),
+  ])
   const { stats, ring } = createPoolStats(device)
   return {
     grid: parts.grid,
@@ -521,12 +535,7 @@ async function createPoolKit(
     compiled,
     shape,
     adaptive: parts.adaptive,
-    surfaceMarks: parts.surfaceMarks
-      ? {
-          imageMarks: await createImageMarks(device, parts.grid, buffers.marks, buffers.params),
-          probeMarks: await createProbeMarks(device, parts.grid, buffers.marks),
-        }
-      : undefined,
+    surfaceMarks: imageMarks && probeMarks ? { imageMarks, probeMarks } : undefined,
     groups: createPoolGroups(device, compiled, buffers, parts),
     stats,
     ring,
