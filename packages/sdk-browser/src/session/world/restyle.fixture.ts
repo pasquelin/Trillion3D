@@ -13,6 +13,9 @@ export const COMPILE_FRAMES = 4
 /** What the process holds for its own output — `node --test` reports through a pipe, a terminal
  *  through a TTY —: no work. */
 const OUTPUT: ReadonlySet<string> = new Set(['PipeWrap', 'TTYWrap'])
+/** How long a gap that nothing ends runs before the proof fails, naming what it waits on: a hang
+ *  made a red, never a margin after which a frame is drawn. */
+const GAP_FAILS_MS = 30_000
 /** The verdicts of a frame whose image the display shows (`FrameMetrics.frameVerdict`). */
 const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFinal'])
 
@@ -95,11 +98,19 @@ export function compilingDevice(t: TestContext, world: World) {
       }
     },
     /** Settles with `settled`, or once what it waits on is a compile held here alone
-     *  (`onCompileAlone`): that compile lands at a frame's entry. */
-    async gap(settled: Promise<void>) {
+     *  (`onCompileAlone`): that compile lands at a frame's entry. Fails once neither came within
+     *  `fails` ms. */
+    async gap(settled: Promise<void>, fails = GAP_FAILS_MS) {
       let done = false
       const alone = async () => {
-        while (!done && !onCompileAlone()) await pause(1)
+        const end = performance.now() + fails
+        while (!done && !onCompileAlone()) {
+          if (performance.now() > end)
+            throw new Error(
+              `a frame gap ends never: ${JSON.stringify({ handles: process.getActiveResourcesInfo(), digesting, compiles: waiting.length })}`,
+            )
+          await pause(1)
+        }
       }
       await Promise.race([settled, alone()]).finally(() => (done = true))
     },

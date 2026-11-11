@@ -21,6 +21,7 @@ import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import { maskOf } from '../../materials/graph/maskProgram.ts'
 import { wpoOf } from '../../materials/graph/wpoProgram.ts'
@@ -179,4 +180,12 @@ test("a graph whose cutout or offset the session's rasters lack joins them befor
       `${what}: in the rasters`,
     )
   }
+})
+
+test('a frame gap nothing ends — no work settles, no compile asked between frames held — fails, naming what it waits on, rather than hang the run', async (t) => {
+  const compiles = compilingDevice(t, { gpu: { device: fakeDevice().device } } as never)
+  await assert.rejects(
+    compiles.gap(new Promise<void>(() => undefined), 50),
+    /a frame gap ends never/,
+  )
 })
