@@ -12,7 +12,10 @@ import { SHADE_BINDINGS } from '../../gpu/bind/bindLayout.ts'
 import { materialTableWgsl } from '../../materials/table/materialWgsl.ts'
 import { PAGE_SHAPE_WGSL } from './pageShapeWgsl.ts'
 import { FLAG_BACK } from '../types.ts'
-import { CARD_VIEW_READ_WGSL } from '../../lighting/surfaceCache/capture/cardViewTable.ts'
+import {
+  CARD_ROW_WGSL,
+  CARD_VIEW_READ_WGSL,
+} from '../../lighting/surfaceCache/capture/cardViewTable.ts'
 /**
  * How the surface resolve places a pixel on its triangle (`shadeWgsl.ts`).
  */
@@ -25,13 +28,13 @@ export const SHADE_UNI_WGSL = wgslBlock('SHADE_UNI_WGSL', [], SHADE_UNIFORM.wgsl
  * `viewport`); the image of a capture of the surface cache's cards (the class set compiled with `CARD_VIEWS`) places each by the
  * view of its own — an orthographic view of one card's page, its picture the rectangle `rect` of the
  * image —, the record `cardViewAt` reads from the rows of the identifier texture past the image, at the
- * rank the row's `depthBias` names (`../../lighting/surfaceCache/capture/cardViewTable.ts`). A row is
+ * rank the low bits of the row's `depthBias` name (`../../lighting/surfaceCache/capture/cardViewTable.ts`). A row is
  * selected once a pixel (`shadeSelectRow`); the view's matrix, and a clip position's pixel on the image
  * (`framebuffer`), then follow it.
  */
 const SHADE_VIEW_WGSL = wgslBlock(
   'SHADE_VIEW_WGSL',
-  [clipToFramebuffer, CARD_VIEW_READ_WGSL],
+  [clipToFramebuffer, CARD_VIEW_READ_WGSL, CARD_ROW_WGSL],
   `/** Whether the image is a capture of cards: the class set of a capture is compiled with it, the main view's without. */
 override CARD_VIEWS:bool=false;
 struct ShadeCardView{viewProj:mat4x4f,rect:vec4u,}
@@ -40,7 +43,7 @@ var<private> shadeCard:ShadeCardView;
 fn cardWord(view:u32,k:u32)->u32{return textureLoad(vis,vec2i(i32(k),i32(textureDimensions(vis).x+view)),0).r;}
 fn cardViewAt(view:u32)->ShadeCardView{return ShadeCardView(cardMatrix(view),cardRect(view));}
 /** Selects the view of row \`row\` of the table: the image's own, but in a capture of cards. */
-fn shadeSelectRow(row:u32){if(CARD_VIEWS){shadeCard=cardViewAt(pages[row].depthBias);}}
+fn shadeSelectRow(row:u32){if(CARD_VIEWS){shadeCard=cardViewAt(cardRowRank(pages[row].depthBias));}}
 /** The matrix the selected row is placed by. */
 fn shadeViewProj()->mat4x4f{
  if(CARD_VIEWS){return shadeCard.viewProj;}

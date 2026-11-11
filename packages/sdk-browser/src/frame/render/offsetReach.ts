@@ -168,11 +168,12 @@ function readRoots(rt: WebgpuPagesRuntime) {
       switches = node && objectHoldsSwitches(node) ? switchesOfRoot(root, node) : undefined
     // A root that wears no offset is held only to be declared every image (`always`), or to carry the bits of its
     // object (`objectBits`: first person, holdout, lets the contact shadow rays through, its lighting channels, what its
-    // views see of it). A node that holds no switch has none of them.
+    // views see of it), its custom depth or its order. A node that holds no switch has none of them.
     const row =
       facts ||
       switches?.shadowCache === 'always' ||
-      (switches && (objectBits(switches) !== 0 || switches.renderCustomDepth))
+      (switches &&
+        (objectBits(switches) !== 0 || switches.renderCustomDepth || switches.renderOrder !== 0))
         ? objectOffsetRow(node, boundsCentre(root, [0, 0, 0]), facts, switches)
         : undefined
     // Its bounds grow while its offset may be evaluated, wherever the camera is: the object’s own
@@ -188,6 +189,8 @@ function readRoots(rt: WebgpuPagesRuntime) {
       rt.layout.clusters.placementInfo.mark(rank)
       // The shadow raster reads the object's switches in the placement's mobility words.
       rt.lights.mobility.touch(rank)
+      // Its order decides which of the placements lying in one plane with it shows.
+      rt.vis.coplanar?.layers.move(rank)
     }
     if (grew || changed) markRootEntries(rt, root, 0, root.pages.length - 1)
   }

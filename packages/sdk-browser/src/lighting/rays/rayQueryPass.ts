@@ -42,6 +42,7 @@ type RayBound = {
   spans: GPUBuffer
   geometry: GPUBuffer
   positions: GPUBuffer
+  placements: GPUBuffer
   views: DagReadTables
 }
 
@@ -70,7 +71,13 @@ export function createRayGroups() {
     at(5, 'visible'),
   ]
   tables.identity.entries[0] = dagReadEntries(() => bound.views)
-  trace.identity.entries[0] = [params, at(1, 'query'), at(2, 'geometry'), at(3, 'positions')]
+  trace.identity.entries[0] = [
+    params,
+    at(1, 'query'),
+    at(2, 'geometry'),
+    at(3, 'positions'),
+    at(4, 'placements'),
+  ]
   return { bound, index, tables, trace }
 }
 type RayGroups = ReturnType<typeof createRayGroups>
@@ -96,6 +103,7 @@ export function encodeRayPass(
   bound.spans = sources.spans
   bound.geometry = sources.geometry
   bound.positions = sources.positions
+  bound.placements = sources.placements
   bound.views = sources.tables.views
   if (!trace || !index) return
   const pass = encoder.beginComputePass(PASS)

@@ -30,6 +30,8 @@ import { CAPTURE_FORMATS } from '../layout.ts'
 import {
   CARD_TABLE_HEAD,
   CARD_VIEW,
+  CARD_ROW_UNITS_SHIFT,
+  CARD_ROW_WGSL,
   CARD_VIEW_READ_WGSL,
   CARD_VIEW_WORDS,
 } from './cardViewTable.ts'
@@ -55,7 +57,7 @@ import {
  */
 const cardTarget = (): ClusterRasterTarget => ({
   item: 'groupRow=select(NONE,at,at<lists[0]);',
-  itemOwn: `cardRowView=cardViewOf(pages[row].depthBias);
+  itemOwn: `cardRowView=cardViewOf(cardRowRank(pages[row].depthBias));
  cardFrame=vec2f(cardRowView.rect.zw);`,
   frame: 'let vp=cardRowView.viewProj*page.world;\n let det=cardWinding(page);',
   clip: (v) => `vp*vec4f(pagePosition(page,h,${v}),1.0)`,
@@ -96,7 +98,8 @@ fn writePixel(t:Tri,pixel:vec2i,c:vec3f,mode:u32){
  // The view's volume is the card's: nothing before its outer face nor behind its inner one.
  if(!(plane>0.0&&plane<=1.0)){return;}
  let page=pages[t.row];
- let key=visKey(plane,0u);
+ // The row's coplanar layer lifts its key as the camera's raster does (\`visKey\`): coplanar surfaces show one winner.
+ let key=visKey(plane,cardRowUnits(page.depthBias));
  let offset=pixelOffset(vec2u(pixel)+cardRowView.rect.xy);
  let ids=mode==${MODE_ID}u;
  if(!visPasses(offset,key,ids)){return;}
@@ -130,6 +133,7 @@ ${viewText}${pixelText}${clusterRasterKernels(subgroups, cardTarget())}`,
       CARD_FRAME,
       CARD_BOX,
       CARD_VIEW_READ_WGSL,
+      CARD_ROW_WGSL,
       VIS_KEY_WGSL,
       visWriteWgsl(false),
       pixelOffset,
@@ -148,18 +152,20 @@ export const CARD_CLEAR_SURFACES_ENTRY = 'cardClearSurfaces'
 
 /**
  * THE ROWS' VIEWS: once the decode made a row of every cluster the cull listed, each row takes the
- * view that draws it — the tag its record held — in its `depthBias`, a word the passes after the
- * decode do not read for a card (the layers of coplanar surfaces are the camera's). Group 0: the
- * list of visible clusters, the decoded rows (written). A thread a record.
+ * view that draws it — the tag its record held — in the low bits of its `depthBias`, the depth units
+ * of its coplanar layer the decode wrote there moved above them (`CARD_ROW_UNITS_SHIFT`): the raster
+ * reads both (`cardRowRank`, `cardRowUnits`). Group 0: the list of visible clusters, the decoded rows
+ * (written). A thread a record.
  */
 export const cardRowsSource = () =>
   wgslProgram(
     `@group(0) @binding(0) var<storage,read> visible:array<u32>;
 @group(0) @binding(1) var<storage,read_write> pages:array<PageInfo>;
+${wgslConsts({ CARD_ROW_UNITS_SHIFT })}
 @compute @workgroup_size(WORKGROUP_THREADS) fn ${CARD_ROWS_ENTRY}(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) n:vec3u){
  let v=flatIndex(id,n,WORKGROUP_THREADS);
  if(v>=visible[VIS_SW]){return;}
- pages[v].depthBias=visible[VISIBLE_HEADER_WORDS+VISIBLE_RECORD_WORDS*v+2u];
+ pages[v].depthBias=visible[VISIBLE_HEADER_WORDS+VISIBLE_RECORD_WORDS*v+2u]|(pages[v].depthBias<<CARD_ROW_UNITS_SHIFT);
 }`,
     [PAGE_INFO_STRUCT_WGSL, VISIBLE_LAYOUT_WGSL, FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL],
   )

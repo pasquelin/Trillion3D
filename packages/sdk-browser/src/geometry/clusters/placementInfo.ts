@@ -30,6 +30,9 @@ export type PlacementInfoSource = {
   outputs(rank: number): readonly (DeformationOutput | undefined)[] | undefined
   /** The pages placement `rank` holds. */
   pageCount(rank: number): number
+  /** The coplanar layer of placement `rank` among the placed objects it shares a plane with
+   *  (`../../placement/coplanar/coplanarLayers.ts`). */
+  layer(rank: number): number
 }
 
 /** What the tables hold: the records' words and floats, the results, and what is to be sent. */
@@ -92,6 +95,7 @@ const make = (s: InfoTables, rank: number) => {
   words[base + at.infoShift] = source.infoShift(rank)
   words[base + at.pageBase] = source.pageBase(rank)
   words[base + at.customDepth] = object?.customDepth ?? 0
+  words[base + at.depthLayer] = source.layer(rank)
 }
 
 /** The deformed results of every placement laid out again, two words a page, the placements that

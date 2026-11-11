@@ -36,7 +36,6 @@ export class Object3D extends TransformNode {
   /** How the node is turned, as a quaternion. */ readonly quaternion = new Quaternion()
   /** How the node is stretched on each axis. */ readonly scale = new Vector3(1, 1, 1)
   /** Which way is up for `lookAt`. */ readonly up = new Vector3(0, 1, 0)
-  /** Drawing order among see-through things. @defaultValue 0 */ renderOrder = 0
   /** Free room for the page's own data. */ userData: Record<string, unknown> = {}
   private _linkedTo: SceneLink | null = null
   constructor() {
@@ -111,6 +110,11 @@ export class Object3D extends TransformNode {
     noteNodeWrite(this)
     this._farField = value
   }
+  /** Which of two objects shows where their surfaces meet: among see-through things and decals over one pixel, the greater
+   *  is laid last; where two objects have a face in one plane and those faces overlap (a poster flat on a wall), the greater
+   *  shows, and of two equal orders the one placed later. Outside such a plane it changes nothing for an opaque object.
+   *  @defaultValue 0 */
+  declare renderOrder: number
   /** Whether the object's surfaces evaluate their `worldPositionOffset`; `true` by default.
    *  @defaultValue true */
   declare evaluateWorldPositionOffset: boolean
