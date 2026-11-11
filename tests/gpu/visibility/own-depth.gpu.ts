@@ -82,12 +82,21 @@ const distinct = (words: Uint32Array) => new Set(words.filter((w) => w !== 0)).s
 /** The pixels the software raster won: drawn, and not the hardware raster's identifier. */
 const software = ({ ids, visibility }: OwnDepthReading) =>
   visibility.reduce((n, id, i) => n + (id !== 0 && id !== ids[i] ? 1 : 0), 0)
-
-test('the layer-0 slots drawn without a depth output name the same triangles on every pixel, the depth within one unit', async () => {
-  const page = (await loadPage(
+/** What `b` read against `a`: the pixels whose hardware identifiers, and whose visibility, name other triangles; the depth's steps. */
+const compare = (a: OwnDepthReading, b: OwnDepthReading) => ({
+  ids: renamed(a.ids, b.ids, a.size[0]),
+  visibility: renamed(a.visibility, b.visibility, a.size[0]),
+  depth: depthSteps(a.depth, b.depth),
+})
+/** The page that opens the worlds. */
+const ownDepthPage = async () =>
+  (await loadPage(
     resolve(import.meta.dirname, 'ownDepthPage.ts'),
     'visibilityOwnDepth',
   )) as typeof import('./ownDepthPage.ts')
+
+test('the layer-0 slots drawn without a depth output name the same triangles on every pixel, the depth within one unit', async () => {
+  const page = await ownDepthPage()
   const errors: string[] = []
   const readings: OwnDepthReading[] = await runOnDawn(page.run, WORLDS, errors)
   assert.deepEqual(errors, [])
@@ -97,18 +106,7 @@ test('the layer-0 slots drawn without a depth output name the same triangles on 
   })
   SCENES.forEach((scene, k) => {
     const [kept, dropped, witness] = readings.slice(3 * k, 3 * k + 3)
-    const width = kept.size[0]
-    const pairs = { dropped, witness }
-    const compared = Object.fromEntries(
-      Object.entries(pairs).map(([pair, b]) => [
-        pair,
-        {
-          ids: renamed(kept.ids, b.ids, width),
-          visibility: renamed(kept.visibility, b.visibility, width),
-          depth: depthSteps(kept.depth, b.depth),
-        },
-      ]),
-    )
+    const compared = { dropped: compare(kept, dropped), witness: compare(kept, witness) }
     console.log(
       JSON.stringify({
         scene,
@@ -159,19 +157,13 @@ test('the layer-0 slots drawn without a depth output name the same triangles on 
     assert.equal(depth.nearer, 0, `${scene}: the rasterizer's depth nearer than the stage's`)
   })
   const [kept, dropped, keptAgain, droppedAgain] = readings.slice(3 * SCENES.length)
-  const width = kept.size[0]
-  const fight = (a: OwnDepthReading, b: OwnDepthReading) => ({
-    ids: renamed(a.ids, b.ids, width).count,
-    visibility: renamed(a.visibility, b.visibility, width).count,
-    depth: depthSteps(a.depth, b.depth),
-  })
   console.log(
     JSON.stringify({
       scene: 'fight',
       softwarePixels: [kept, dropped, keptAgain, droppedAgain].map(software),
-      keptKept: fight(kept, keptAgain),
-      droppedDropped: fight(dropped, droppedAgain),
-      keptDropped: fight(kept, dropped),
+      keptKept: compare(kept, keptAgain),
+      droppedDropped: compare(dropped, droppedAgain),
+      keptDropped: compare(kept, dropped),
     }),
   )
   assert.ok(software(dropped) >= LEAST_SOFTWARE, `fight: ${software(dropped)} software pixels`)
@@ -186,10 +178,7 @@ const SHARE_MARGIN = 0.01
 // (tilt 0.2, 0.4 rad) and oblique (30°, 20°), as before the stage and with it, printed. They fight before the stage (a sub-pixel move
 // changes most winners), so no pixel is held: only the share the earlier slot wins, alike with the stage and before it.
 test('two coplanar surfaces fight alike with the stage and before it: the earlier slot’s share of their overlap', async () => {
-  const page = (await loadPage(
-    resolve(import.meta.dirname, 'ownDepthPage.ts'),
-    'visibilityOwnDepth',
-  )) as typeof import('./ownDepthPage.ts')
+  const page = await ownDepthPage()
   const tilts = { tie: [0.2, 0.4], 'tie-oblique': [0.52, 0.35] } as const
   const cases = Object.values(tilts).flatMap((tilt) =>
     [true, false].map((kept) => ({ tilt: [...tilt] as [number, number], kept })),
