@@ -17,7 +17,7 @@
  * once warmed, refined as its pages land, never held for the family.
  */
 import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import type { PlacementGrowth } from '../../../placement/engineSceneUpdates.ts'
+import type { EngineSceneUpdates } from '../../../placement/engineSceneUpdates.ts'
 import type { DrawSource } from '../../../geometry/selection/drawSource.ts'
 import { placementIndex, type LoadedModel } from './loadedModel.ts'
 import { ModelMeshSource } from './modelMeshSource.ts'
@@ -46,7 +46,7 @@ export function drawnWhole(
   draws: ModelDraws,
   model: LoadedModel,
   walks: Walks,
-  session?: Pick<PlacementGrowth, 'sourceResident' | 'sourcePages'>,
+  session?: Pick<EngineSceneUpdates, 'sourceResident' | 'sourcePages'>,
 ) {
   const resident = session?.sourceResident
   if (!resident) return true

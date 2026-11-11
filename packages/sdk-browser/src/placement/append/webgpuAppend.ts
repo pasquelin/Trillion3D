@@ -177,8 +177,8 @@ const asked = new WeakMap<object, { readonly left: number }>()
 export const webgpuSourceResident = (rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) =>
   pagesOf(rt, rows, row, false) === 'resident'
 
-/** How row `row` of `rows` draws in the image that follows (`PlacementGrowth.sourcePages`), in one
- *  walk of its pages: resident, every page given up for good, or missing (`pagesOf`). */
+/** How row `row` of `rows` draws in the image that follows (`EngineSceneUpdates.sourcePages`), in
+ *  one walk of its pages: resident, every page given up for good, or missing (`pagesOf`). */
 export const webgpuSourcePages = (rt: WebgpuPagesRuntime, rows: PlacementRows, row: number) =>
   pagesOf(rt, rows, row, true)
 

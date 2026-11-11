@@ -51,8 +51,9 @@ export const SESSION_CLOSED = 'the session is closing or its device is lost'
 export const refusalOf = (session: Pick<PlacementGrowth, 'stopped'>, reason: string | undefined) =>
   reason && reason !== SESSION_CLOSED && !session.stopped?.() ? reason : undefined
 
-/** How a source's row draws (`PlacementGrowth.sourcePages`): with every page resident, with every
- *  page it misses given up for good — none of them ever lands —, or with a page missing still. */
+/** How a source's row draws (`EngineSceneUpdates.sourcePages`): with every page resident, with
+ *  every page it misses given up for good — none of them ever lands —, or with a page missing
+ *  still. */
 export type SourcePages = 'resident' | 'given-up' | 'missing'
 
 /** What an owner hands a session that grows its instance buffers in place (`growth/growth.ts`). */
@@ -95,10 +96,6 @@ export type PlacementGrowth = {
    *  instances give way to it (`session/world/assemblies`) —; the pages missing are asked for
    *  meanwhile, whether the cut sees them or not. */
   sourceResident?(rows: PlacementRows, row: number): boolean
-  /** How row `row` of `rows` draws now, in one walk of its pages, as `sourceResident` tells and
-   *  asks: every page resident, every page it misses given up for good — a wait for it to draw
-   *  whole ends (`session/world/models/modelArrivalCode.ts`) —, or missing (`SourcePages`). */
-  sourcePages?(rows: PlacementRows, row: number): SourcePages
   /** The sources whose join landed since the last image (`addPlacements`) join the cut now, as the
    *  next image's entry would join them: asked before an owner reads `sourceResident` to hand a
    *  placement over to a row that joined, so that the image that follows draws it. */
@@ -107,6 +104,12 @@ export type PlacementGrowth = {
 
 /** What an engine lets a host change in the scene it prepared, without preparing it again. */
 export interface EngineSceneUpdates extends PlacementGrowth {
+  /** How row `row` of `rows`, joined (`addPlacements`), draws now, in one walk of its pages, as
+   *  `sourceResident` tells and asks: every page resident, every page it misses given up for good —
+   *  a wait for it to draw whole ends (`session/world/models/modelArrivalCode.ts`) —, or missing
+   *  (`SourcePages`). The world's read alone, kept off `PlacementGrowth`, which a partition's
+   *  public frame reaches. */
+  sourcePages?(rows: PlacementRows, row: number): SourcePages
   /** Moves a named node of the prepared scene; applied to the next frame, without allocation (R8). */
   setTransform(nodeName: string, matrix: Float32Array): void
   /** `setTransform` on nodes of the prepared scene the host holds, sixteen floats each, one pass. */
