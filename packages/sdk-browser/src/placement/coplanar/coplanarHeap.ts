@@ -12,8 +12,12 @@ export function grownWords<T extends Words>(list: T, count: number, fill = 0): T
   return next
 }
 
+/** Marks a placement holds (`RankWords.mark`): looked at again this flush, queued this flush, met by the neighbour walk
+ *  `stamp`, and waiting to be looked at again (1, 0 once looked at). */
+export const MARK_WORDS = 4
+
 /** What the coplanar detector holds by placement rank: its serial (0, not placed), its order, its layer, its first placed face,
- *  and three marks — looked at again this flush, queued this flush, met by the neighbour walk `stamp`. */
+ *  and its marks (`MARK_WORDS`). */
 export type RankWords = {
   serial: Float64Array
   order: Float64Array
@@ -55,8 +59,8 @@ export function createCoplanarQueue() {
     flush: 1,
     /** `r` queued, once a flush. */
     push(ranks: RankWords, r: number) {
-      if (ranks.mark[3 * r + 1] === queue.flush) return
-      ranks.mark[3 * r + 1] = queue.flush
+      if (ranks.mark[MARK_WORDS * r + 1] === queue.flush) return
+      ranks.mark[MARK_WORDS * r + 1] = queue.flush
       if (open) return insert(ranks, r)
       aside = grownWords(aside, asideCount + 1)
       aside[asideCount++] = r

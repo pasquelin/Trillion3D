@@ -2515,6 +2515,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Shadow pages the view needs are not all drawn yet.',
   ),
   'reason.cutPending': word('cut pending', 'A new cut is asked and not yet adopted.'),
+  'reason.coplanarPending': word(
+    'coplanar layers pending',
+    'Objects placed or moved in one plane with others are not all layered yet.',
+  ),
   'reason.bounceProbes': word('bounce probes', "The bounced light's probes are still converging."),
   'reason.deforming': word('deforming', 'Geometry is being deformed this image.'),
   'reason.reflections': word('reflections', 'The reflections are still converging.'),

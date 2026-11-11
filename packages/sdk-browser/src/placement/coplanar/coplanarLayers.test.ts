@@ -2,12 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { flatFaces, type FlatFaces } from './flatFaces.ts'
-import { createCoplanarLayers, type CoplanarFlush } from './coplanarLayers.ts'
+import { createCoplanarLayers, FACES_A_FLUSH, type CoplanarFlush } from './coplanarLayers.ts'
 import { boxTriangles, quad } from './coplanar.fixture.ts'
 import { objectOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { offsetSwitchEdits } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
+import { settledRt } from '../../frame/loop/hold.fixture.ts'
+import { unsettledMask, unsettledReasons } from '../../frame/loop/unsettled.ts'
+import type { SessionCoplanar } from './sessionCoplanar.ts'
 
 /** A placement of the tests: its faces, the side it shows, where it stands and its order. */
 type Placed = {
@@ -179,6 +182,42 @@ test('every order of arrival gives the same layers: placed one by one, at once, 
     }
     assert.deepEqual(w.flush(), expected)
   }
+})
+
+test('a crowd placed at once is looked at a flush’s faces at a time, oldest first, pending till the last: the layers one flush of all would give', () => {
+  // Pairs of crossed quads, a pair a few metres from the next: each pair's later quad one layer up.
+  const placed: Placed[] = []
+  for (let k = 0; k < FACES_A_FLUSH; k++)
+    placed.push(
+      { faces: quad(0, 0, 2, 1), at: [4 * k, 0, 0] },
+      { faces: quad(0.5, -0.5, 1.5, 1.5), at: [4 * k, 0, 0] },
+    )
+  const w = world(placed)
+  placed.forEach((_, r) => w.layers.place(r))
+  const first = w.flush()
+  assert.deepEqual(
+    first.slice(0, FACES_A_FLUSH),
+    first.slice(0, FACES_A_FLUSH).map((_, r) => r % 2),
+  )
+  assert.ok(first.slice(FACES_A_FLUSH).every((layer) => layer === 0))
+  assert.equal(w.layers.pending, true)
+  // A still view keeps drawing while placements wait: each image flushes more of them.
+  const rt = settledRt()
+  rt.vis.coplanar = { layers: w.layers } as SessionCoplanar
+  const waits = () => unsettledReasons(unsettledMask(rt)).includes('coplanarPending')
+  assert.equal(waits(), true)
+  let flushes = 1,
+    layers = first
+  while (w.layers.pending) {
+    layers = w.flush()
+    flushes++
+  }
+  assert.equal(flushes, 2)
+  assert.equal(waits(), false)
+  assert.deepEqual(
+    layers,
+    placed.map((_, r) => r % 2),
+  )
 })
 
 test('a stack deeper than the layers is held at the last and counted', () => {
