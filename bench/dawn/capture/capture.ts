@@ -6,7 +6,7 @@ import type { BenchGpu } from '../machine/device.ts'
 import { readTexture } from '../../../tests/kit/device/computeReadback.ts'
 
 /** Reads `texture` (8-bit RGBA or BGRA) back as RGBA rows, `width` × `height`, uncounted. */
-async function readRgba(gpu: BenchGpu, device: GPUDevice, texture: GPUTexture) {
+export async function readRgba(gpu: BenchGpu, device: GPUDevice, texture: GPUTexture) {
   const { width, height, format } = texture
   // The reads' commands are encoded in the call's synchronous part, so `quiet` keeps them uncounted.
   const rows = await gpu.quiet(() => readTexture(device, texture, 4))

@@ -48,8 +48,9 @@ export function worldFailure(world: object) {
     .join('\n')
 }
 
-/** Plays `options.scenario` once; `stem` names its images. Resolves to the play's numbers. */
-export async function playScenario(options: BenchOptions, stem: string) {
+/** The page opened as a browser opens it, its device found and its calibration made, warmed until
+ *  its images are timed and its pages have landed: what a play measures on. */
+export async function openPlay(options: BenchOptions) {
   const { scenario } = options
   const busyBefore = await gpuBusy()
   const gpu = installGpu({ limits: options.profile.limits, featuresOff: options.featuresOff })
@@ -145,6 +146,36 @@ export async function playScenario(options: BenchOptions, stem: string) {
     !busyBefore?.busy,
   )
   const readySeconds = (performance.now() - opened) / 1000
+  return {
+    busyBefore,
+    gpu,
+    page,
+    browser,
+    captures,
+    errors,
+    world,
+    variants,
+    baseline,
+    clock,
+    rig,
+    device,
+    calibration,
+    machine,
+    readySeconds,
+    /** Disposes of the world: the device it loses then is the bench's own doing. */
+    dispose() {
+      closing = true
+      world.dispose()
+    },
+  }
+}
+
+/** Plays `options.scenario` once; `stem` names its images. Resolves to the play's numbers. */
+export async function playScenario(options: BenchOptions, stem: string) {
+  const { scenario } = options
+  const opened = await openPlay(options)
+  const { busyBefore, gpu, page, browser, captures, errors, world, variants, baseline } = opened
+  const { clock, rig, device, calibration, machine, readySeconds, dispose } = opened
   let engine: Record<string, unknown> = {}
   // The reflections' census of the segment (`reflectionStatistics`): the last one read back while it plays.
   let census: unknown
@@ -250,8 +281,7 @@ export async function playScenario(options: BenchOptions, stem: string) {
   const cpuSteps = options.cpuProfile ? world.cpuSteps() : null
   const busyAfter = await gpuBusy()
   calibration.destroy()
-  closing = true
-  world.dispose()
+  dispose()
   const calibrationMs = spread(unit)!
   return {
     bench: {

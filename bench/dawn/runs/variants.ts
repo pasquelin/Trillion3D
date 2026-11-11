@@ -35,6 +35,12 @@ export function readVariants(text = process.env.BENCH_VARIANTS): Variant[] | nul
   } catch (cause) {
     return fail(`not JSON: ${(cause as Error).message}`)
   }
+  return checkVariants(parsed)
+}
+
+/** `parsed` as variants, checked in form: each named once, its families objects of options, none
+ *  of them read only as the session opens. */
+export function checkVariants(parsed: unknown): Variant[] {
   if (!Array.isArray(parsed) || !parsed.length) return fail('expected a JSON array of variants')
   const names = new Set<string>()
   for (const variant of parsed as Partial<Variant>[]) {
