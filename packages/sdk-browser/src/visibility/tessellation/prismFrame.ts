@@ -1,3 +1,4 @@
+import { copyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { bufferEntry, resourceEntry } from '../../gpu/bind/liveEntries.ts'
@@ -6,6 +7,7 @@ import { shadeResources } from '../../gpu/bind/shadeBindings.ts'
 import { createWebgpuBindIdentity } from '../../gpu/bind/bindIdentity.ts'
 import { computeTextureEntry, computeUniformEntry } from '../../gpu/core/computeBindings.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
+import { wordsOf } from '../../gpu/core/wordViews.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { shadeLayoutEntries } from '../passes/shadeLayout.ts'
@@ -69,6 +71,12 @@ export function askDisplacedClasses(rt: WebgpuPagesRuntime) {
   return ready
 }
 
+/** The words `writePrism` sends and the matrix it inverts in place: each write sets the same words,
+ *  the frame's tessellation word holds 1 from the start, the others stay zero. */
+const prism = new Float32Array(PRISM_UNIFORM.words),
+  inverse = new Float64Array(16)
+wordsOf(prism)[PRISM_UNIFORM.at.tessellation] = 1
+
 /** The view's numbers, in a buffer made at the first image that needs them and written at each:
  *  the inverse of the resolve's `viewProj` — the matrix the shade uniform holds, jitter included —,
  *  the eye, whether the frame tessellated and the pixels it draws. */
@@ -79,18 +87,12 @@ function writePrism(rt: WebgpuPagesRuntime, device: GPUDevice, h: Held) {
     size: bytes,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   }))
-  const words = new Float32Array(PRISM_UNIFORM.words),
-    ints = new Uint32Array(words.buffer),
-    at = PRISM_UNIFORM.at
-  const view = rt.vis.shadeUniPacked.subarray(
-    SHADE_UNIFORM.at.viewProj,
-    SHADE_UNIFORM.at.viewProj + 16,
-  )
-  words.set(invertMatrix4(new Float64Array(16), view), at.invViewProj)
-  words.set(rt.run.gate.cam.eye, at.eye)
-  ints[at.tessellation] = 1
-  words.set(rt.gpu.targetSize, at.viewport)
-  device.queue.writeBuffer(buffer, 0, words)
+  const at = PRISM_UNIFORM.at
+  copyMatrix4(inverse, rt.vis.shadeUniPacked, 0, SHADE_UNIFORM.at.viewProj)
+  prism.set(invertMatrix4(inverse, inverse), at.invViewProj)
+  prism.set(rt.run.gate.cam.eye, at.eye)
+  prism.set(rt.gpu.targetSize, at.viewport)
+  device.queue.writeBuffer(buffer, 0, prism)
   return buffer
 }
 
