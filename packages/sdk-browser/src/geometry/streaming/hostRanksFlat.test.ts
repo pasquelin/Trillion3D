@@ -11,6 +11,7 @@ import type { Ranked } from './rankClosures.ts'
 import { createCutDelta } from '../cut/adoption/delta.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { countedList as read } from '../../gpu/core/selection.fixture.ts'
+import { closedPass, countBundleReads } from './hostRanks.fixture.ts'
 
 type Lists = { bootstrap: readonly Ranked[]; shown: readonly Ranked[]; cut: readonly Ranked[] }
 type Listed = { entered: number[]; exited: number[]; held: number[] }
@@ -201,4 +202,42 @@ test('a frame of the marks makes no list: the marked list is one store, grown to
     flatFrame(delta, frameLists(next, records, bootstrap))
     assert.equal(delta.marked, store, `frame ${frame}: the same list`)
   }
+})
+
+test('a moved frame reads no bundle of a tabled rank: the table is used, not the records', () => {
+  const root: Ranked = { requestIndex: 0, dependencies: [] },
+    mid: Ranked = { requestIndex: 1, dependencies: [root] },
+    shared = [root, mid]
+  // Records of rank 2 sharing their bundle's list, and one holding an equal copy of it.
+  const records = [root, mid, { requestIndex: 2, dependencies: shared }]
+  records.push(
+    { requestIndex: 2, dependencies: shared },
+    { requestIndex: 2, dependencies: [...shared] },
+  )
+  const delta = createHostRankDelta(3, [], records)
+  const reads = countBundleReads(records)
+  closedPass(delta, records)
+  assert.equal(reads.count, 0)
+})
+
+test('a growth that adds no rank still checks the ranks held', () => {
+  const root = { requestIndex: 0 },
+    other = { requestIndex: 1 },
+    leaf = { requestIndex: 2, dependencies: [root] }
+  const flat = createHostRankDelta(3, [], [root, other, leaf]),
+    reference = referenceRanks(3)
+  const late = { requestIndex: 2, dependencies: [other] }
+  flat.grow(3, [late])
+  reference.grow(3)
+  const lists = { bootstrap: [], shown: [], cut: [late, leaf] }
+  assert.deepEqual(flatFrame(flat, lists), reference.frame(lists))
+})
+
+test('a rank placed many times walks its bundles once a pass', () => {
+  const root = { requestIndex: 0 },
+    mid = { requestIndex: 1, dependencies: [root] },
+    leaf = { requestIndex: 2, dependencies: [root, mid] }
+  const delta = createHostRankDelta(3, [], [root, mid, leaf])
+  closedPass(delta, [leaf, mid, leaf, leaf, mid])
+  assert.equal(delta.walked, 3, "each rank's bundles once")
 })

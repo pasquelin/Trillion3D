@@ -7,6 +7,7 @@ import { createWebgpuPageTracking } from '../../geometry/rows/page/pageTracking.
 import { describePageSlots } from '../../geometry/rows/page/pageSlots.ts'
 import { indexPageRequests, RequestStamps } from '../../geometry/selection/requests.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
+import { closedPass, countBundleReads } from '../../geometry/streaming/hostRanks.fixture.ts'
 import { rootCoverOf, rootRegionOf } from './rootCover.ts'
 import { catalogueRefusal, growCatalogue } from './catalogueGrowth.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -53,7 +54,7 @@ function session(held: number) {
     ...{ allPages, requests, requestUrls, tracking, census },
     ...cover,
     requestStamps: new RequestStamps(requestUrls.length),
-    hostRanks: createHostRankDelta(requestUrls.length, requestUrls),
+    hostRanks: createHostRankDelta(requestUrls.length, requestUrls, allPages),
     byUrl: new Map<string, PageRec[]>(),
     sourceBytes: new Map<string, Uint8Array>(),
     pageBytes: census.pageBytes,
@@ -125,4 +126,13 @@ test('a page deeper than those held is taken; a record that is no page takes no 
   const { grown } = growCatalogue(rt, { allPages: [...pages, none], roots: [rootOf(pages)] })
   assert.equal(grown.widths.size, PER, 'the pages alone are laid out: no slot of no bytes')
   assert.ok([...grown.widths.values()].every((width) => width > 0))
+})
+
+test('the records a growth brings are tabled: a moved frame reads none of their bundles', () => {
+  const { setup, rt } = session(2)
+  const pages = primitive(10)
+  growCatalogue(rt, { allPages: pages, roots: [rootOf(pages)] })
+  const reads = countBundleReads(pages)
+  closedPass(setup.hostRanks, pages)
+  assert.equal(reads.count, 0)
 })
