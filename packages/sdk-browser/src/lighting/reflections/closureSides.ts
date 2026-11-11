@@ -8,7 +8,8 @@ import {
   resolvedBytes,
   tilesOf,
 } from './grids.ts'
-import { createList, listBytes } from '../../gpu/dispatch/list.ts'
+import { createList } from '../../gpu/dispatch/list.ts'
+import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 
 /**
  * THE TRACED REFLECTIONS OF A CLOSURE PAST THE FIRST (the reference's `Reflections.cpp:841-872, 1511-1823`: the tiles of the overflow region classified with the closure's

@@ -25,7 +25,7 @@ import {
   motionBlurBytes,
 } from './motionBlur/motionBlurLayout.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
-import { listBytes } from '../../gpu/dispatch/list.ts'
+import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 
 test('a motion blur compiles once, then runs the passes its settings name', async () => {
   const { effects, after } = await loaded()
