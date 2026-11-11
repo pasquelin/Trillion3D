@@ -104,75 +104,102 @@ export function createShadeCensus(
   geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
   layers: MaterialLayers,
 ) {
-  const seen = new Set<number>(),
-    keys: number[] = [],
-    displaced = new Set<number>()
-  let worn = wornSurfaces(allPages, geometryBlocks),
-    emits = someWorn(worn, surfaceEmitsOrOccludes),
-    lights: boolean | undefined,
-    lobed: boolean | undefined,
-    counted = false,
-    stale = false,
-    rewear = false,
-    revision = 0
-  /** The classes of the last census, counted at the first read after it. */
-  const count = () => {
-    if (!counted) classKeys(worn, layers, seen, keys, displaced)
-    counted = true
-  }
+  const census = censusOf(allPages, geometryBlocks)
   return joined({
     /** How many times the census was taken again: what a reader of its surfaces keeps its answer for. */
     get revision() {
-      return revision
+      return census.revision
     },
     /** The classes of the last census, sorted. */
     get keys(): readonly number[] {
-      count()
-      return keys
+      countClasses(census, layers)
+      return census.keys
     },
     /** The classes of the last census a displaced surface draws under (`FLAG_DISPLACED`): those the
      *  tessellation can take, whichever rows are resident (`startDisplacedClasses`). */
     get displaced(): ReadonlySet<number> {
-      count()
-      return displaced
+      countClasses(census, layers)
+      return census.displaced
     },
     /** Whether a surface of the last census can emit or occlude. */
     get emits() {
-      return emits
+      return census.emits
     },
     /** Whether a surface of the last census gives light: what the bounce lights a world with that has no lamp (`bounceHasLight`),
      *  which a world with a lamp or probes never asks: walked at its first read after a census, where a surface can emit, as one that gives light can. */
     get lights() {
-      return (lights ??= emits && someWorn(worn, surfaceEmitsLight))
+      return (census.lights ??= census.emits && someWorn(census.worn, surfaceEmitsLight))
     },
     /** Whether a surface of the last census carries an anisotropic, clear-coat or cloth lobe: what the scene's
      *  rows can come to wear, whichever are resident (`startLobedProgram`), walked at its first read after a census. */
     get lobed() {
-      return (lobed ??= someWorn(worn, hasLightingLobes))
+      return (census.lobed ??= someWorn(census.worn, hasLightingLobes))
     },
     /** The surfaces the last census counted as worn: what their graphs' cutouts and offsets are read
      *  from (`graphRastersOf`). */
     get surfaces(): Iterable<GraphSurface> {
-      return worn.keys()
+      return census.worn.keys()
     },
     /** What a class reads moved: a surface's values or a map's filter rule; `wearing`, drawables
      *  now wear other surfaces. */
     moved(wearing = false) {
-      stale = true
-      rewear ||= wearing
+      census.stale = true
+      census.rewear ||= wearing
     },
     /** Takes the census again when what it reads moved since the last one; whether it did. */
-    retake() {
-      if (!stale) return false
-      if (rewear) worn = wornSurfaces(allPages, geometryBlocks)
-      stale = rewear = false
-      emits = someWorn(worn, surfaceEmitsOrOccludes)
-      lights = lobed = undefined
-      classKeys(worn, layers, seen, keys, displaced)
-      counted = true
-      revision++
-      return true
-    },
+    retake: () => retakeCensus(census, allPages, geometryBlocks, layers),
   })
 }
 export type ShadeCensus = ReturnType<typeof createShadeCensus>
+
+/** What `createShadeCensus` holds, made once and refilled in place by each retake: the surfaces
+ *  worn, whether one can emit or occlude, the classes they draw under, counted at the first read
+ *  after a census (`counted`), whether one gives light or carries a lobe, walked at theirs, whether
+ *  what the census reads moved since (`stale`, `rewear`), and how many times it was taken again. */
+function censusOf(
+  allPages: readonly PageRec[],
+  geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
+) {
+  const seen = new Set<number>(),
+    keys: number[] = [],
+    displaced = new Set<number>(),
+    worn = wornSurfaces(allPages, geometryBlocks)
+  return {
+    seen,
+    keys,
+    displaced,
+    worn,
+    emits: someWorn(worn, surfaceEmitsOrOccludes),
+    lights: undefined as boolean | undefined,
+    lobed: undefined as boolean | undefined,
+    counted: false,
+    stale: false,
+    rewear: false,
+    revision: 0,
+  }
+}
+type Census = ReturnType<typeof censusOf>
+
+/** The classes of the last census, counted at the first read after it. */
+function countClasses(census: Census, layers: MaterialLayers) {
+  if (!census.counted) classKeys(census.worn, layers, census.seen, census.keys, census.displaced)
+  census.counted = true
+}
+
+/** Takes `census` again when what it reads moved since the last one; whether it did. */
+function retakeCensus(
+  census: Census,
+  allPages: readonly PageRec[],
+  geometryBlocks: ReadonlyMap<Geometry['attributes'], GeometryBlock>,
+  layers: MaterialLayers,
+) {
+  if (!census.stale) return false
+  if (census.rewear) census.worn = wornSurfaces(allPages, geometryBlocks)
+  census.stale = census.rewear = false
+  census.emits = someWorn(census.worn, surfaceEmitsOrOccludes)
+  census.lights = census.lobed = undefined
+  classKeys(census.worn, layers, census.seen, census.keys, census.displaced)
+  census.counted = true
+  census.revision++
+  return true
+}
