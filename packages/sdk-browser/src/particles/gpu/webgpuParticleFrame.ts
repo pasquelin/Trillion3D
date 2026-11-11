@@ -23,11 +23,7 @@ const seen: SeenView = { viewProj, eye: [0, 0, 0], time: 0 }
  *  transparent stage, which draws them into the translucency target (#755, `drawParticles`), once
  *  a frame whatever the views drawn; culled against the main view, its eye and the world's clock
  *  (`../../materials/graph/clocks.ts`, which a pause holds). */
-export function encodeParticles(
-  rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
-) {
+export function encodeParticles(rt: WebgpuPagesRuntime, encoder: GPUCommandEncoder) {
   const pools = rt.context.particles
   // Once made, the step runs with no pool left too: it gives a released pool's buffers back.
   if (!pools || (!pools.length && !rt.gpu.particles)) return
