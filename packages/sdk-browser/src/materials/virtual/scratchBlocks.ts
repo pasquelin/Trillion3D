@@ -125,6 +125,3 @@ export function createScratchBlocks(device: GPUDevice, texture: GPUTexture) {
     destroy: () => buffer.destroy(),
   }
 }
-
-/** What `createScratchBlocks` makes. */
-export type ScratchBlocks = ReturnType<typeof createScratchBlocks>
