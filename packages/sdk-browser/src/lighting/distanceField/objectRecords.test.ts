@@ -3,7 +3,6 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { splitDouble } from '../../../../math/src/float/splitDouble.ts'
 import { boxTransform } from '../../../../math/src/geometry/box.ts'
 import { inverse3 } from '../../../../math/src/matrix/matrix3.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
@@ -108,8 +107,8 @@ function spelled(source: ObjectSource, share: number) {
   for (let k = 0; k < 6; k++) box[k] *= CM
   const centre = [0, 1, 2].map((k) => 0.5 * (box[k] + box[3 + k]))
   const extent = [0, 1, 2].map((k) => 0.5 * (box[3 + k] - box[k]))
-  const parts = centre.map((c) => splitDouble(c))
-  const high = parts.map(([h]) => h)
+  const high = centre.map((c) => Math.fround(c))
+  const low = centre.map((c, k) => Math.fround(c - high[k]))
   const volume = [0, 1, 2].map((k) => 0.5 * (field.min[k] + field.max[k]))
   const half = [0, 1, 2].map((k) => 0.5 * (field.max[k] - field.min[k]))
   const toVolume = 1 / maxOf(half)
@@ -125,13 +124,7 @@ function spelled(source: ObjectSource, share: number) {
   )
   const draw = source.drawDistance
   return {
-    bounds: [
-      ...high,
-      undefined,
-      ...parts.map(([, l]) => l),
-      length3(extent[0], extent[1], extent[2]),
-      ...extent,
-    ],
+    bounds: [...high, undefined, ...low, length3(extent[0], extent[1], extent[2]), ...extent],
     data: [
       ...high,
       undefined,
