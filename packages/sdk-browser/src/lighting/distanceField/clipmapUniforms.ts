@@ -1,4 +1,4 @@
-import { splitDouble } from '../../../../math/src/float/splitDouble.ts'
+import { writeSplitDouble } from '../../../../math/src/float/splitDouble.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import {
   clipmapResolution,
@@ -10,6 +10,7 @@ import {
   GLOBAL_DISTANCE_FIELD_PAGE_RESOLUTION_IN_ATLAS as IN_ATLAS,
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { ARGS_WORDS, CLIP_BLOCK, CLIP_FLAG_PARENT, CONTROL } from './clipmapBlock.ts'
 import type { ClipmapPlan } from './updateRegions.ts'
 import type { UpdateBound, Vec3 } from './regionBounds.ts'
@@ -55,14 +56,27 @@ export interface BlockInputs {
 
 type BlockField = keyof typeof CLIP_BLOCK.at
 
-/** Writes the three floats of `v` at the field `name` of the block at `at`. */
-const put3 = (words: Float32Array, at: number, name: BlockField, v: ArrayLike<number>) => {
-  for (let k = 0; k < 3; k++) words[at + CLIP_BLOCK.at[name] + k] = v[k]
+/** Writes `v` in each of the three floats of the field `name` of the block at `at`. */
+const splat3 = (words: Float32Array, at: number, name: BlockField, v: number) => {
+  const o = at + CLIP_BLOCK.at[name]
+  words[o] = v
+  words[o + 1] = v
+  words[o + 2] = v
 }
 
-/** Writes the three integers of `v` at the field `name` of the block at `at`. */
-const putU3 = (ints: Uint32Array, at: number, name: BlockField, v: ArrayLike<number>) => {
-  for (let k = 0; k < 3; k++) ints[at + CLIP_BLOCK.at[name] + k] = v[k]
+/** Writes `x`, `y` and `z` in the three integers of the field `name` of the block at `at`. */
+const putU3 = (
+  ints: Uint32Array,
+  at: number,
+  name: BlockField,
+  x: number,
+  y: number,
+  z: number,
+) => {
+  const o = at + CLIP_BLOCK.at[name]
+  ints[o] = x
+  ints[o + 1] = y
+  ints[o + 2] = z
 }
 
 /** The sizes a clipmap's block is written from. */
@@ -84,31 +98,24 @@ function writeBlockPlace(
   { voxel, half, sizes }: BlockGeometry,
 ) {
   const { plan, rank } = inputs
-  const centre = plan.center.map((c) => -c)
-  const split = centre.map(splitDouble)
   const field = CLIP_BLOCK.at
-  put3(
-    words,
-    at,
-    'translationHigh',
-    split.map((s) => s[0]),
-  )
-  put3(
-    words,
-    at,
-    'translationLow',
-    split.map((s) => s[1]),
-  )
+  for (let k = 0; k < 3; k++)
+    writeSplitDouble(
+      words,
+      at + field.translationHigh + k,
+      at + field.translationLow + k,
+      -plan.center[k],
+    )
   words[at + field.voxelExtent] = half
   words[at + field.influenceRadius] = INFLUENCE_VOXELS * voxel
   words[at + field.influenceRadiusSq] = (INFLUENCE_VOXELS * voxel) ** 2
-  putU3(ints, at, 'pageGrid', [sizes.pages, sizes.pages, sizes.pages])
+  putU3(ints, at, 'pageGrid', sizes.pages, sizes.pages, sizes.pages)
   ints[at + field.offsetZ] = plan.index * sizes.pages
-  putU3(ints, at, 'cullGrid', [sizes.cells, sizes.cells, sizes.cells])
+  putU3(ints, at, 'cullGrid', sizes.cells, sizes.cells, sizes.cells)
   ints[at + field.updateBounds] = plan.updates.length
   ints[at + field.boundsBase] = inputs.boundsBase
   const tiles = rank * sizes.tiles
-  putU3(ints, at, 'tiles', [tiles, tiles + sizes.pageGrid, tiles + 2 * sizes.pageGrid])
+  putU3(ints, at, 'tiles', tiles, tiles + sizes.pageGrid, tiles + 2 * sizes.pageGrid)
   const cull = rank * sizes.cull
   ints[at + field.cullHeader] = cull
   ints[at + field.cullArray] = cull + 2 * sizes.cullGrid
@@ -130,21 +137,26 @@ function writeBlockScales(
   const pageScale = size / sizes.pages
   const cellScale = size / sizes.cells
   const field = CLIP_BLOCK.at
-  put3(words, at, 'pageToVoxelScale', [voxel, voxel, voxel])
-  put3(words, at, 'pageToVoxelBias', [half - e, half - e, half - e])
+  splat3(words, at, 'pageToVoxelScale', voxel)
+  splat3(words, at, 'pageToVoxelBias', half - e)
   words[at + field.pageWorldRadius] = Math.sqrt(3) * PAGE * half
-  put3(words, at, 'pageToPageScale', [pageScale, pageScale, pageScale])
-  const pageBias = 0.5 * pageScale - e
-  put3(words, at, 'pageToPageBias', [pageBias, pageBias, pageBias])
-  words.set([...plan.scroll.map((s) => s / size + 0.5), 1 / size], at + field.uvAddMul)
-  put3(words, at, 'pageTileExtent', [half * IN_ATLAS, half * IN_ATLAS, half * IN_ATLAS])
-  put3(words, at, 'pageWorldExtent', [half * PAGE, half * PAGE, half * PAGE])
-  put3(words, at, 'composeTileExtent', [half * 4, half * 4, half * 4])
-  const cullExtent = half * IN_ATLAS * CULL_FACTOR
-  put3(words, at, 'cullTileExtent', [cullExtent, cullExtent, cullExtent])
-  put3(words, at, 'cullToCentreScale', [cellScale, cellScale, cellScale])
-  const cellBias = 0.5 * cellScale - e
-  put3(words, at, 'cullToCentreBias', [cellBias, cellBias, cellBias])
+  splat3(words, at, 'pageToPageScale', pageScale)
+  splat3(words, at, 'pageToPageBias', 0.5 * pageScale - e)
+  const { scroll } = plan
+  putVec4(
+    words,
+    at + field.uvAddMul,
+    scroll[0] / size + 0.5,
+    scroll[1] / size + 0.5,
+    scroll[2] / size + 0.5,
+    1 / size,
+  )
+  splat3(words, at, 'pageTileExtent', half * IN_ATLAS)
+  splat3(words, at, 'pageWorldExtent', half * PAGE)
+  splat3(words, at, 'composeTileExtent', half * 4)
+  splat3(words, at, 'cullTileExtent', half * IN_ATLAS * CULL_FACTOR)
+  splat3(words, at, 'cullToCentreScale', cellScale)
+  splat3(words, at, 'cullToCentreBias', 0.5 * cellScale - e)
 }
 
 /** Writes `inputs`' block into `words` (floats) and `ints` (the same memory as words) at `at`. */
@@ -179,14 +191,18 @@ export function writePackedClipmap(
   plan: ClipmapPlan,
   origin: Vec3,
 ) {
-  const voxel = (2 * plan.extent) / clipmapResolution(settings)
+  const { center, extent } = plan
+  const voxel = (2 * extent) / clipmapResolution(settings)
   const influence = INFLUENCE_VOXELS * voxel
-  words.set(
-    plan.center.map((c, k) => c - origin[k]),
+  putVec4(
+    words,
     at,
+    center[0] - origin[0],
+    center[1] - origin[1],
+    center[2] - origin[2],
+    minMeshRadius(settings, voxel),
   )
-  words[at + 3] = minMeshRadius(settings, voxel)
-  words.set([plan.extent, plan.extent, plan.extent, influence * influence], at + 4)
+  putVec4(words, at + 4, extent, extent, extent, influence * influence)
   ints[at + 8] = plan.index
 }
 
