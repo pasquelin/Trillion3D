@@ -24,6 +24,7 @@ import { treeRefitKernel } from '../../geometry/dag/tree/treeRefit.ts'
 import { startRootPasses } from '../roots/rootPasses.ts'
 import { growing } from './growthOf.ts'
 import { placedSession } from './webgpuGrowth.fixture.ts'
+import { session as appendSession } from '../append/appendSession.fixture.ts'
 import { noBudget, settled } from '../../geometry/partition/cells.fixture.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
@@ -158,7 +159,7 @@ test('a cut made beside the running one whose tree’s kernels never land is mad
   // The fixture's device compiles at the call (`BACKEND`), which nothing holds in flight: here it
   // compiles off the thread, as a browser's does (`buildComputePipeline`), and from the session's
   // open on every compile of the tree's kernels stays in flight while the others land.
-  const session = await placedSession(5, undefined, (device) => {
+  const { rt, dispose } = await appendSession(2, (device) => {
     const compile = device.createComputePipeline.bind(device)
     device.createComputePipelineAsync = (descriptor) =>
       TREE_KERNELS.has(descriptor.label ?? '')
@@ -166,13 +167,20 @@ test('a cut made beside the running one whose tree’s kernels never land is mad
         : Promise.resolve(compile(descriptor))
   })
   try {
-    const made = await madeBeside(session)
+    // A cut with room for the groups above the roots, asked (`askNodeRoom`): made beside the
+    // running one at a grown capacity, its room laid out for a tree (`placementRoom`). A cut of
+    // `placedSession` is made without room on its device's small binding, too few for a tree.
+    askNodeRoom(rt)
+    startGrownCut(rt)
+    const making = rt.growth?.making
+    assert.ok(making, 'a cut made beside it')
     const late = new Promise<'late'>((resolve) => setTimeout(() => resolve('late'), 2000))
-    assert.notEqual(await Promise.race([made.settled(), late]), 'late', 'its making waits on none')
-    assert.ok(made.seen.length > 0 && made.seen.every((ready) => ready), 'ready at once')
-    assert.equal(session.rt.growth?.ready?.cut.treeFollowed, true, 'a cut whose tree binds them')
+    assert.notEqual(await Promise.race([making, late]), 'late', 'its making waits on none')
+    const ready = rt.growth?.ready
+    assert.ok(ready && !ready.inPlace, 'ready at once, beside the running one')
+    assert.equal(ready.cut.treeFollowed, true, 'a cut whose tree binds them')
   } finally {
-    await session.dispose()
+    await dispose()
   }
 })
 
