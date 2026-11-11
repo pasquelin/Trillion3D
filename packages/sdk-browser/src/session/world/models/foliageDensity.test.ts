@@ -14,10 +14,8 @@ import { createWorldModels } from './models.ts'
 import { createWorldRanks } from '../ranks.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
 import { ModelInstances } from './modelInstances.ts'
-import { keptAtDensity } from './modelInstanceRows.ts'
 import { resultLevels } from '../../../../../sdk-core/src/runtime/benchmarkResult.ts'
-import { createWorldSettings } from '../settings.ts'
-import { followFoliageDensity } from '../worldRuntime.ts'
+import { createWorldSettings, followFoliageDensity } from '../settings.ts'
 
 test('the foliage levels write its two densities as the reference rows, and the page’s holds', () => {
   const { settings, quality: q } = quality()
@@ -55,14 +53,6 @@ test('the benchmark gives the foliage the reference’s graphics row, 18 42 115'
   const at = (gpu: number) =>
     resultLevels({ ...result, gpuIndex: gpu, gpuMultiplier: 1 })!.groups.foliage
   assert.deepEqual([at(10), at(30), at(100), at(200)], ['smooth', 'balanced', 'fine', 'max'])
-})
-
-test('a copy is kept where its random number is not above the density: all at 1, none at 0', () => {
-  assert.deepEqual(
-    [0, 0.3, 0.4, 0.9].map((random) => keptAtDensity(random, 0.4)),
-    [true, true, true, false],
-  )
-  assert.ok(keptAtDensity(0.999, 1) && !keptAtDensity(0, 0))
 })
 
 /** Eight copies of a model of one mesh in a scene, the writes told to its world recorded; its

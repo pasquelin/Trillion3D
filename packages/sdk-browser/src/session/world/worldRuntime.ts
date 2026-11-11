@@ -16,7 +16,7 @@ import { sessionOptions, type WorldOptions } from './options.ts'
 import type { worldDiagnostic } from './handles.ts'
 import { sessionPools, type worldPools } from './budget.ts'
 import type { worldSwitches } from './switches.ts'
-import type { WorldSettings } from './settings.ts'
+import { followFoliageDensity } from './settings.ts'
 import type { createWorldViews } from './views.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
@@ -205,11 +205,4 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     foliageDensity: (apply) => followFoliageDensity(switches.settings, apply),
   })
   return runtime
-}
-
-/** The copies that scale with the foliage's density follow the world's setting, the preset's or
- *  the page's, from now on: `apply` told it at once, then at each new value. */
-export function followFoliageDensity(settings: WorldSettings, apply: (scale: number) => void) {
-  apply(settings.get('foliageDensityScale'))
-  settings.watch('foliageDensityScale', apply)
 }

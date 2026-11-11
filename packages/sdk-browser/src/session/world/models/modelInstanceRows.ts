@@ -85,7 +85,7 @@ function sourceRows(
 
 /** Whether a copy of random number `random` is drawn at the foliage's density `scale`: always at
  *  1, never at 0, else where its number is not above it (the reference's `FClusterBuilder::Init`). */
-export const keptAtDensity = (random: number, scale: number) =>
+const keptAtDensity = (random: number, scale: number) =>
   scale >= 1 || (scale > 0 && random <= scale)
 
 /** The end of the copies that may be drawn once copies `from` to `last` were written, `end` before
