@@ -67,8 +67,8 @@ fn read(file: &str, text: &str) -> Vec<(PathBuf, bool, bool)> {
             |Declaration {
                  module,
                  exact,
-                 test,
-             }| (module, exact, test),
+                 unbuilt,
+             }| (module, exact, unbuilt),
         )
         .collect()
 }
