@@ -8,7 +8,7 @@ import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/global
 import { mulberry32 } from '../../../../../math/src/sequence/random.ts'
 import { createFrameBudget } from '../../../geometry/integration/frameBudget.ts'
 import { poolEncoding } from '../../texture/blockFormats.ts'
-import { createSlotCoverage } from '../slotCoverage.ts'
+import { createSlotCoverage, type SlotCoverage } from '../slotCoverage.ts'
 import { textureDevice } from '../textureDevice.fixture.ts'
 import { createTileResidency, type Seat } from './residency.ts'
 
@@ -51,7 +51,7 @@ function seated(count: number) {
 }
 
 /** The former sum, the reference: each seat's slots added to a map, in their order. */
-function summedBefore(coverages: ReturnType<typeof createSlotCoverage>[]) {
+function summedBefore(coverages: readonly SlotCoverage[]) {
   const sum = new Map<number, number>()
   for (const { named, pixels } of coverages)
     for (let i = 0; i < named.count; i++) {
