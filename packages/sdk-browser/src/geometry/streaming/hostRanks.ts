@@ -197,6 +197,27 @@ function markPass(r: RankPass, shown: PackedList, cut: PackedList) {
   r.difference.apply(r.marked.view, count)
 }
 
+/** The pass of no rank: its lists in the arena, holding no room until the catalogue gives some. */
+const createRankPass = (): RankPass => ({
+  capacity: 0,
+  closures: createRankClosures(arenaInts),
+  passes: arenaInts(),
+  closed: arenaInts(),
+  marked: arenaInts(),
+  pass: 0,
+  rankOf: arenaInts(),
+  pageStarts: arenaInts(),
+  pageRanks: arenaInts(),
+  bootstrap: arenaInts(),
+  lists: arenaInts(),
+  catalogue: undefined,
+  pages: 0,
+  packed: 0,
+  untabled: 0,
+  wasm: undefined,
+  difference: createCutDelta(),
+})
+
 /**
  * The set of request ranks an image keeps, held from one image to the next and published as a delta.
  *
@@ -215,25 +236,7 @@ export function createHostRankDelta(
   urls: readonly string[],
   records: readonly Ranked[],
 ) {
-  const r: RankPass = {
-    capacity: 0,
-    closures: createRankClosures(arenaInts),
-    passes: arenaInts(),
-    closed: arenaInts(),
-    marked: arenaInts(),
-    pass: 0,
-    rankOf: arenaInts(),
-    pageStarts: arenaInts(),
-    pageRanks: arenaInts(),
-    bootstrap: arenaInts(),
-    lists: arenaInts(),
-    catalogue: undefined,
-    pages: 0,
-    packed: 0,
-    untabled: 0,
-    wasm: undefined,
-    difference: createCutDelta(),
-  }
+  const r = createRankPass()
   growPass(r, requestCount, records)
   const delta = retentionDelta(r.difference, urls)
   return {
