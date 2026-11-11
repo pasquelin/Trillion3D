@@ -18,6 +18,7 @@ export type {
   SavedTerrain,
   SavedWaterBody,
 } from '../saved/format.ts'
+export type { SavedAside } from '../saved/modelAside.ts'
 export type { GlbExport, GltfExport, GltfExportOptions } from '../saved/gltf/export.ts'
 export type { GltfSkipped, GltfSkipReason } from '../saved/gltf/context.ts'
 export type {
@@ -42,7 +43,7 @@ export type { TemporalAntialiasingOption } from '../../../../sdk-core/src/contra
 export { Scene } from './scene.ts'
 export { LoadedModel } from './models/loadedModel.ts'
 export { ModelInstances } from './models/modelInstances.ts'
-export type { ModelImage, ModelRecord, ModelScene } from './models/loadedModel.ts'
+export type { ModelCollides, ModelImage, ModelRecord, ModelScene } from './models/loadedModel.ts'
 export type { ModelCell } from './models/modelCellRead.ts'
 export type { ModelBone, ModelSkeleton, ModelSkin } from './models/modelSkeleton.ts'
 export type { ModelMaterialSlot } from './models/modelMaterials.ts'

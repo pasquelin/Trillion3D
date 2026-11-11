@@ -36,6 +36,7 @@ export type {
 export type { HardwareBenchmarkOptions } from '../../sdk-browser/src/session/world/benchmarkSource.ts'
 export { LoadedModel } from '../../sdk-browser/src/session/world/models/loadedModel.ts'
 export type {
+  ModelCollides,
   ModelImage,
   ModelRecord,
   ModelScene,
@@ -58,6 +59,7 @@ export type {
   QualityResolution,
   WorldQualityOptions,
 } from '../../sdk-browser/src/session/world/quality.ts'
+export type { SavedAside } from '../../sdk-browser/src/session/saved/modelAside.ts'
 export type {
   SavedCamera,
   SavedGeometry,

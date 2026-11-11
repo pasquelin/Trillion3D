@@ -10,6 +10,7 @@ export {
   GRAVITY_PRESETS,
   PHYSICS_MATERIALS,
   DEFAULT_PHYSICS_BUDGET,
+  PHYSICS_BUDGET_RULES,
   type PhysicsType,
   type PhysicsShape,
   type PhysicsHeightField,
