@@ -59,7 +59,8 @@ indirect dispatch.
 
 Both rasterizers write a pixel by one rule, `visWriteWgsl` (`visibility/raster/pixelWgsl.ts`): the
 64-bit maximum of `(depth, identifier)` (depth key = reversed depth's bits raised by the cluster's
-coplanar layer units; identifier `(index + 1) << 8 | triangle`, `index` the cluster's place in the
+coplanar layer units plus its placement's, added at decode and capped at the deepest layer — the
+layer two placed objects in one plane are given, [surfaces in one plane](../../sdk/surfaces-in-one-plane.md); identifier `(index + 1) << 8 | triangle`, `index` the cluster's place in the
 visible-cluster list): the nearest wins, a tie goes to the greater identifier.
 
 - With the optional feature `atomic-vec2u-min-max` (`gpu/core/wideAtomics.ts`, requested at device
