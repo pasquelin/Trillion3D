@@ -65,10 +65,14 @@ export function composesFinish(rt: WebgpuPagesRuntime) {
 
 /** Asks the programs an image needs of `device` off the frame: the tone table's baking once a lit
  *  image reads it, the local exposure's once its settings ask for it, the frame held until they
- *  landed (`../../frame/loop/framePipelines.ts`). */
+ *  landed (`../../frame/loop/framePipelines.ts`); and starts the compositions that finish the image,
+ *  no frame waiting for them (an image drawn before they land is drawn without the finishing, then
+ *  again, `finishedGroup`). */
 export function askFinish(rt: WebgpuPagesRuntime, device: GPUDevice) {
   askToneTable(rt, device)
-  if (wanted(rt)) askLocalExposure(rt, device)
+  if (!wanted(rt)) return
+  askLocalExposure(rt, device)
+  rt.gpu.deferred?.startFinish(rt.diag.diagnosticFailure)
 }
 
 /** The local exposure's programs once its settings ask for it, on the beauty image, lit or not yet (`askGlobalPasses`). */
