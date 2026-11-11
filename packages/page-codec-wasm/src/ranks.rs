@@ -98,13 +98,8 @@ pub fn mark_ranks(tables: &RankTables, lists: [&[u32]; 3], pass: RankPass) -> us
         let page = page as usize;
         let slot = marks.slot(tables.rank_of[page]);
         let bundles = match slot {
-            Some(slot) if tables.tabled[slot] != 0 => {
-                &tables.ranks[tables.starts[slot] as usize..tables.starts[slot + 1] as usize]
-            }
-            _ => {
-                let from = tables.page_starts[page] as usize;
-                &tables.page_ranks[from..tables.page_starts[page + 1] as usize]
-            }
+            Some(slot) if tables.tabled[slot] != 0 => entry(tables.starts, tables.ranks, slot),
+            _ => entry(tables.page_starts, tables.page_ranks, page),
         };
         if bundles.is_empty() || slot.is_some_and(|slot| !marks.close(slot)) {
             continue;
@@ -114,6 +109,12 @@ pub fn mark_ranks(tables: &RankTables, lists: [&[u32]; 3], pass: RankPass) -> us
         }
     }
     marks.count
+}
+
+/// Entry `at` of a table: `ranks[starts[at]..starts[at + 1]]`.
+#[inline(always)]
+fn entry<'a>(starts: &[u32], ranks: &'a [i32], at: usize) -> &'a [i32] {
+    &ranks[starts[at] as usize..starts[at + 1] as usize]
 }
 
 #[cfg(test)]
