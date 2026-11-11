@@ -9,6 +9,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { minOf } from '../../../../../../math/src/sequence/lists.ts'
 import { wgslConstants } from '../../../../materials/texture/shaderRule.fixture.ts'
 import { inputs } from '../bitsDigest.fixture.ts'
 import { lightView, run } from '../invalidation/boxCullTables.fixture.ts'
@@ -106,7 +107,7 @@ function memberBox(d: Draw, lo: Vec, hi: Vec, kind: 'turned' | 'aligned') {
     const half = room.map((r) => r * (d.bool() ? 1 : d.random()))
     return { centre, axes: half.map((h, i) => [0, 1, 2].map((j) => (i === j ? h : 0))) }
   }
-  const r = Math.min(...room) / 3
+  const r = minOf(room) / 3
   return {
     centre,
     axes: rotation(d).map((column) => column.map((v) => v * r * (0.2 + 0.8 * d.random()))),
