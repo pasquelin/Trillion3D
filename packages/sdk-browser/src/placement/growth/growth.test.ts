@@ -125,20 +125,50 @@ function readyAtSettle(growth: GrowthInFlight) {
   return { seen, settled: () => Promise.all(makings) }
 }
 
+/** `session`'s core shrunk so its rows outgrow it: the frame entry that hears it makes a cut beside
+ *  the running one, each making watched (`readyAtSettle`). */
+async function madeBeside(session: Awaited<ReturnType<typeof placedSession>>) {
+  const { rt, cells, core, io, draw } = session
+  const made = readyAtSettle(growing(rt))
+  core.scale.set(1e-3, 1e-3, 1e-3)
+  await settled(cells, [0, 0, 0], io, noBudget)
+  await draw()
+  return made
+}
+
+/** The labels of the tree's kernels, its leaves' and its refit's (`startTreeKernels`). */
+const TREE_KERNELS = 'Trillion3D placement tree'
+
 test('a cut a frame entry makes beside the running one is ready for its adoption the moment it is made, waiting on no compile', async () => {
   const session = await placedSession(5)
-  const { rt, cells, core, io, draw } = session
   try {
-    const made = readyAtSettle(growing(rt))
-    core.scale.set(1e-3, 1e-3, 1e-3)
-    await settled(cells, [0, 0, 0], io, noBudget)
-    await draw()
+    const made = await madeBeside(session)
     await made.settled()
     assert.ok(made.seen.length > 0, 'a cut made beside it')
     assert.ok(
       made.seen.every((ready) => ready),
       'each ready at once',
     )
+  } finally {
+    await session.dispose()
+  }
+})
+
+test('a cut made beside the running one whose tree’s kernels never land is made and ready all the same', async () => {
+  // From the session's open on, every compile of the tree's kernels stays in flight.
+  const session = await placedSession(5, undefined, (device) => {
+    const compile = device.createComputePipelineAsync.bind(device)
+    device.createComputePipelineAsync = (descriptor) =>
+      descriptor.label?.startsWith(TREE_KERNELS)
+        ? new Promise(() => undefined)
+        : compile(descriptor)
+  })
+  try {
+    const made = await madeBeside(session)
+    const late = new Promise<'late'>((resolve) => setTimeout(() => resolve('late'), 2000))
+    assert.notEqual(await Promise.race([made.settled(), late]), 'late', 'its making waits on none')
+    assert.ok(made.seen.length > 0 && made.seen.every((ready) => ready), 'ready at once')
+    assert.equal(session.rt.growth?.ready?.cut.treeFollowed, true, 'a cut whose tree binds them')
   } finally {
     await session.dispose()
   }
