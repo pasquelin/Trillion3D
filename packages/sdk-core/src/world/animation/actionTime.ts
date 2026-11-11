@@ -62,8 +62,11 @@ function walkClip(action: Action, from: number, to: number) {
     }
     return
   }
+  // Backwards a lap holds its end and not its start: a clock that lands on a seam ends the lap it
+  // left there, as one forwards ends the lap it left on reaching its end, so a move tells the same
+  // laps and events in one step as in several.
   const first = ceilDiv(from, d) - 1,
-    last = Math.floor(to / d)
+    last = ceilDiv(to, d) - 1
   for (let lap = first; lap >= last; lap--) {
     const a = lap === first ? from - lap * d : d,
       b = lap === last ? to - lap * d : 0
