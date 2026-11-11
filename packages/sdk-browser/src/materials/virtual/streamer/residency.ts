@@ -104,8 +104,8 @@ function mergedCoverage(seats: ReadonlySet<Seat>) {
     if (!sum) merged.set(atlas, (sum = createSlotCoverage()))
     sum.begin()
     for (const seat of seats) {
-      const { count, slots, pixels } = seat.coverageOf(atlas)
-      for (let i = 0; i < count; i++) sum.add(slots[i], pixels[slots[i]])
+      const { named, pixels } = seat.coverageOf(atlas)
+      for (let i = 0; i < named.count; i++) sum.add(named.list[i], pixels[named.list[i]])
     }
     return sum
   }

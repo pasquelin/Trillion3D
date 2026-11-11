@@ -184,17 +184,16 @@ export function moversOf(
   walk.n = n
   nested.forEach(writeNested)
   walk.out = NO_MOVERS
+  walk.velocity = NO_VELOCITY
   return walk.n
 }
 
 /** The nested walk of `moversOf`, made once — its list, the velocities and the count set before
- *  each walk —: a frame makes no pair, iterator nor closure. */
-const NO_MOVERS: number[] = []
-const nestedWalk: { out: number[]; velocity: Float32Array; n: number } = {
-  out: NO_MOVERS,
-  velocity: new Float32Array(0),
-  n: 0,
-}
+ *  each walk, the list and the velocities let go after —: a frame makes no pair, iterator nor
+ *  closure. */
+const NO_MOVERS: number[] = [],
+  NO_VELOCITY: Float32Array = new Float32Array(0)
+const nestedWalk = { out: NO_MOVERS, velocity: NO_VELOCITY, n: 0 }
 function writeNested(moves: { node: Object3D; reach: number }, slot: number) {
   const walk = nestedWalk,
     { out, velocity } = walk,
@@ -230,8 +229,10 @@ export function wantedNear(
     if (
       boxPointDistance(p.box, 0, movers[m], movers[m + 1], movers[m + 2]) <=
       (kept ? keepRadius(reach) : reach)
-    )
-      return ((near[0] = 0), true)
+    ) {
+      near[0] = 0
+      return true
+    }
   }
   const distance = boxPointDistance(p.box, 0, eye[0], eye[1], eye[2])
   // Past the range, or no finite distance (an infinite or NaN box or eye): not wanted.

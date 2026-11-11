@@ -5,7 +5,8 @@ import { resized } from './resized.ts'
  * the changed list (`../../../sdk-browser/src/geometry/residency/ranges.ts`), the row claims
  * (`../../../sdk-browser/src/geometry/rows/claims.ts`), the distance fields' records to write
  * (`../../../sdk-browser/src/lighting/distanceField/objectTable.ts`), the request ranks an image
- * keeps (`../../../sdk-browser/src/geometry/streaming/hostRanks.ts`). Data fields kept up to date,
+ * keeps (`../../../sdk-browser/src/geometry/streaming/hostRanks.ts`), the slots a texture feedback
+ * names (`../../../sdk-browser/src/materials/virtual/slotCoverage.ts`). Data fields kept up to date,
  * never an accessor: one would make the object a dictionary, each call a lookup by name.
  */
 export function createMarkedList() {
