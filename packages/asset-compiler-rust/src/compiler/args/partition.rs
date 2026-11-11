@@ -180,6 +180,7 @@ impl PartitionGrid {
             return Err(refusal);
         }
         Ok(Self {
+            scheme,
             identity,
             scheme_identity,
             grids: vec![GridSettings::from_fields(
