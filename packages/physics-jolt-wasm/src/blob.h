@@ -2,12 +2,15 @@
 // compiler (`cook/cook.cpp`) and read from by the physics worker (`src/restore.cpp`, `src/soft.cpp`).
 // One format on both sides: `Shape::SaveWithChildren` / `sRestoreWithChildren` and
 // `SoftBodySharedSettings::SaveWithMaterials` / `sRestoreWithMaterials` of the same pinned Jolt.
+// And the run-time state a module hands the one made in its place (`src/carry.cpp`): `SaveState`
+// and `RestoreState`, as Jolt rolls a system back.
 #pragma once
 
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/StreamIn.h>
 #include <Jolt/Core/StreamOut.h>
+#include <Jolt/Physics/StateRecorder.h>
 
 #include <cstdint>
 #include <cstring>
@@ -45,6 +48,34 @@ public:
 private:
   const uint8_t *data;
   size_t count, at = 0;
+  bool failed = false;
+};
+
+/// A thing's run-time state, written by its `SaveState` and read back by its `RestoreState`: a read
+/// past the end fails and reads zeros, as `BlobIn`'s.
+class StateBlob final : public JPH::StateRecorder {
+public:
+  StateBlob() = default;
+  StateBlob(const uint8_t *data, size_t count) : bytes(data, data + count) {}
+  std::vector<uint8_t> bytes;
+  void WriteBytes(const void *data, size_t count) override {
+    const uint8_t *from = static_cast<const uint8_t *>(data);
+    bytes.insert(bytes.end(), from, from + count);
+  }
+  void ReadBytes(void *out, size_t wanted) override {
+    if (at + wanted > bytes.size()) {
+      failed = true;
+      std::memset(out, 0, wanted);
+      return;
+    }
+    std::memcpy(out, bytes.data() + at, wanted);
+    at += wanted;
+  }
+  bool IsEOF() const override { return failed; }
+  bool IsFailed() const override { return failed; }
+
+private:
+  size_t at = 0;
   bool failed = false;
 };
 

@@ -133,6 +133,13 @@ function answer({ type, id, query }: Extract<ToPhysics, { type: 'cast' | 'overla
   scope.postMessage({ type, id, hits }, [hits.buffer])
 }
 
+/** The state the session opened in this one's place takes on, as the steps sent before the ask
+ *  left it (`carry.cpp`), the character's drive with it. */
+function carryOut({ bodies, vehicles }: Extract<ToPhysics, { type: 'carryOut' }>) {
+  const words = jolt!.carryOut(bodies, vehicles)
+  scope.postMessage({ type: 'carried', words, character: character.kept() }, [words.buffer])
+}
+
 /** Runs one of the page's messages; false when it must wait for room. */
 function handle(message: ToPhysics) {
   if (message.type === 'advance') return advance(message)
@@ -141,7 +148,11 @@ function handle(message: ToPhysics) {
   else if (message.type === 'ignore') jolt!.ignoreSet(message.set, message.ids)
   else if (message.type === 'water') water.set(message.water, message.at)
   else if (message.type === 'restitution') jolt!.restitution(message.threshold)
-  else if (message.type === 'fixedStep') {
+  else if (message.type === 'carryOut') carryOut(message)
+  else if (message.type === 'carry') {
+    jolt!.carryIn(message.words, message.bodies, message.vehicles)
+    character.carry(message.character)
+  } else if (message.type === 'fixedStep') {
     jolt!.restep(message.step)
     water.restep(message.at, step, message.step)
     step = message.step

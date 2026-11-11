@@ -19,6 +19,7 @@ import { createCharacterPort, createPhysicsCharacter } from '../character/physic
 import { createPawnProbes } from '../character/pawnProbes.ts'
 import { createStepClock } from '../step/stepClock.ts'
 import { createDeferred } from '../../../../sdk-core/src/runtime/deferred.ts'
+import type { Carry } from './sessionCarry.ts'
 
 /**
  * One running simulation: the worker, the bodies, the drawn poses. It exists only once physics is
@@ -41,6 +42,9 @@ export function createPhysicsSession(
   timing: { readonly step: number; readonly restitutionThreshold: number },
   /** The bodies taken out, the world's: every session keeps them out (`createPhysicsBodies`). */
   retired: WeakSet<ObjectPhysics> = new WeakSet(),
+  /** The world of the session this one is opened in place of (`carryOut` there), taken in
+   *  before it sends anything (`sessionCarry.ts`); none for a session that replaces none. */
+  carried: Carry | null = null,
 ) {
   const writer = new CommandWriter()
   const clock = createStepClock(timing.step)
@@ -71,7 +75,7 @@ export function createPhysicsSession(
       (query, answer) => controls.castTo(query, answer),
       budget.bodies,
     ),
-    retire,
+    ...{ retire, carried, kept: null },
     ...readiness(),
   }
   listenToWorker(parts)

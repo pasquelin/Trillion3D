@@ -6,7 +6,8 @@ import { along, type createStepClock } from '../step/stepClock.ts'
 /**
  * What the session's page side tracks of its worker, fields of one object (`session.ts`).
  *
- * `dirty`: the scene's bodies are reconciled before the next frame; `ready`: the worker said so.
+ * `dirty`: the scene's bodies are reconciled before the next frame; `ready`: the worker said so,
+ * and the world the session carries over from the one it replaces is in (`sessionCarry.ts`).
  * `live`: whether the worker asks for steps, as the page last heard; `wakes`: the messages that may
  * wake the world sent so far (`PhysicsResults.heard`: only a rest after all of them says the world
  * rests); `sent`: whether one went since the last advance (an advance of no step runs it).
@@ -26,6 +27,8 @@ export function createSessionState() {
   return {
     dirty: true,
     ready: false,
+    /** The worker said it is ready: `ready` waits for the carried world too (`carryIn`). */
+    told: false,
     live: false,
     wakes: 0,
     sent: false,

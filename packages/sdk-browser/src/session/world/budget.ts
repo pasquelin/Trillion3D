@@ -125,8 +125,8 @@ function budgetTotals(
 ) {
   return joined({
     /** The physics envelopes (bodies, decorative bodies, memory), live: a key written that
-     *  differs opens the physics session again, sized by it (`world.physics.budget`); exceeding
-     *  one raises `PHYSICS_BUDGET`. */
+     *  differs opens the physics session again, sized by it, the world carried over
+     *  (`world.physics.budget` says what of it); exceeding one raises `PHYSICS_BUDGET`. */
     physics,
     /** Bytes of GPU memory the world may hold, all pools together; set it to redraw every pool
      *  by the split rule (`split`). A total under the three fixed shares — the shadow pool, the

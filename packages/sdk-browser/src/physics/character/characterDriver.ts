@@ -10,6 +10,7 @@ import {
   readState,
   reportOf,
 } from './driverState.ts'
+import { carryOf, takeCarry, type CharacterCarry } from './driverCarry.ts'
 
 /** What the page hears of the character after a tick (`PhysicsResults.character`). */
 export interface CharacterReport {
@@ -41,12 +42,26 @@ export function createCharacterDriver(
   surface: (x: number, z: number) => number | null = () => null,
 ) {
   const state = createDriverState(surface)
+  /** The drive a session ended in this one's place handed on, for the next body made. */
+  let carried: CharacterCarry | null = null
   return {
     /** The page's body: `next` settings (null removes it) under the downward pull `gravity`
      *  gives it (`characterGravity`), `at` its feet when it is put there. Returns the words to
-     *  run before the next step, or null when nothing changes in the module. */
-    configure: (next: CharacterSettings | null, gravity: number, at: ArrayLike<number> | null) =>
-      configureBody(state, next, gravity, at),
+     *  run before the next step, or null when nothing changes in the module. A body made takes on
+     *  the drive handed on (`carry`). */
+    configure(next: CharacterSettings | null, gravity: number, at: ArrayLike<number> | null) {
+      const words = configureBody(state, next, gravity, at)
+      if (carried && next && words) {
+        takeCarry(state, carried)
+        carried = null
+      }
+      return words
+    },
+    /** The drive of the session ended in this one's place (`kept` there), taken on by the next
+     *  body made here: the page's first. */
+    carry: (drive: CharacterCarry | null) => void (carried = drive),
+    /** What the body hands a session opened in this one's place, or null without one. */
+    kept: () => carryOf(state),
     /** The page's keys: the wish, jump held, and how many times jump was pressed since it began. */
     press: (next: CharacterInput, pressed: number) => pressKeys(state, next, pressed),
     /** Whether the body asks for steps: moving, wishing, a jump pending or its floor moving. */

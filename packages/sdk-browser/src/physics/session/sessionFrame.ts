@@ -5,6 +5,7 @@ import type { EngineCamera } from '../../camera/engineCamera.ts'
 import { viewWorld } from '../view.ts'
 import type { SessionParts } from './sessionParts.ts'
 import { ragdollSessions } from './ragdollHook.ts'
+import { carryIn } from './sessionCarry.ts'
 
 /** The scene's tree or its bodies changed: they are reconciled, with the joints and vehicles —
  *  the whole scene read at the session's first, the nodes that came into it since after. */
@@ -71,6 +72,8 @@ export function createSessionFrame(c: SessionParts) {
     ) {
       c.touched.eye = camera
       if (s.dirty) reconcileBodies(c)
+      // The world carried over from the session this one replaces, ahead of the first commands.
+      if (c.carried) carryIn(c)
       drawAtTime(c)
       ;[c.stats.mainMs, s.received] = [s.received, 0]
       const reach = c.view(camera, c.writer, range, drawn)

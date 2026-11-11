@@ -4,6 +4,7 @@ import type { WaterSpec } from '../../../sdk-core/src/fluids/buoyancy.ts'
 import type { EngineErrorCode } from '../../../sdk-core/src/contracts/errorCodes.ts'
 import type { JoltThreadStart } from './joltThreads.ts'
 import type { CharacterReport } from './character/characterDriver.ts'
+import type { CharacterCarry } from './character/driverCarry.ts'
 import type { CharacterSettings } from '../../../sdk-core/src/collision/characterSettings.ts'
 import type { CharacterInput } from '../../../sdk-core/src/collision/characterDrive.ts'
 
@@ -61,6 +62,20 @@ export type ToPhysics =
   | { type: 'input'; input: CharacterInput; jumps: number }
   /** A result buffer the page has read, handed back. */
   | { type: 'buffer'; buffer: ArrayBuffer }
+  /** The run-time state the session opened in this one's place takes on (`carry.cpp`): of the
+   *  soft bodies and ragdoll parts by engine id, of the vehicles by id, as the steps sent before it
+   *  leave them; answered by a `carried` reply, with the character's drive. */
+  | { type: 'carryOut'; bodies: Uint32Array; vehicles: Uint32Array }
+  /** What the `carried` reply of the session this one replaces held, read into the same things by
+   *  their ids here, in its order (`0xFFFFFFFF`: not made here), after the next step's commands
+   *  make them and before it steps; the character's drive taken on by the next body made. */
+  | {
+      type: 'carry'
+      words: Uint32Array
+      bodies: Uint32Array
+      vehicles: Uint32Array
+      character: CharacterCarry | null
+    }
   /** Sent by the worker to a worker of its own: run one of the module's threads. */
   | JoltThreadStart
 
@@ -132,6 +147,8 @@ export type FromPhysics =
   | { type: 'cast'; id: number; hits: Uint32Array }
   /** The bodies an `overlap` request meets (`OVERLAP_HIT_WORDS` each). */
   | { type: 'overlap'; id: number; hits: Uint32Array }
+  /** The state a `carryOut` asked for, in words only a module reads, and the character's drive. */
+  | { type: 'carried'; words: Uint32Array; character: CharacterCarry | null }
   /** The joints a step broke, by id (`JOINT_WORDS`): the module took them out. */
   | { type: 'broken'; joints: number[] }
   | { type: 'error'; code: EngineErrorCode; message: string; fatal: boolean; bodies?: number[] }

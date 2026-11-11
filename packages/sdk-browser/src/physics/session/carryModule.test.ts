@@ -1,0 +1,171 @@
+// A module made in another's place takes on its state (`jolt_carry_save`, `jolt_carry_load`): the
+// same scene made in a fresh module, the old one's state read in after the commands that make it
+// and before its first step, steps on as the module never replaced does, step for step — a car
+// driven hard keeps its speed, engine, gear and wheels turning (no slip at the first step), a
+// cloth mid-swing its vertices where they were and as they moved, a falling ragdoll its parts'
+// velocities. What it does not carry — the contacts' and joints' last impulses — leaves a gap
+// within the tolerances. Run on the committed module: red until it is built with `carry.cpp`.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import {
+  PART_POSE_WORDS,
+  RAGDOLL_STATE_WORDS,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import { SOFT_STATE_WORDS } from '../../../../sdk-core/src/physics/soft/softLayout.ts'
+import type { SoftBodyOptions } from '../../../../sdk-core/src/physics/soft/soft.ts'
+import {
+  VEHICLE_STATE_WORDS,
+  WHEEL_STATE_WORDS,
+} from '../../../../sdk-core/src/physics/vehicle/vehicleLayout.ts'
+import { plane } from '../../../../sdk-core/src/world/geometry/basic.ts'
+import { Material } from '../../../../sdk-core/src/world/material/material.ts'
+import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { gap } from '../joints/joints.fixture.ts'
+import { ragdollWorld } from '../ragdoll/ragdoll.fixture.ts'
+import { engineIdOf } from '../simulatedIds.ts'
+import { flatRig, placeVehicle } from '../vehicles/vehicles.fixture.ts'
+import type { ToPhysics } from '../protocol.ts'
+import { carryIn, carryOut } from './sessionCarry.ts'
+import type { SessionParts } from './sessionParts.ts'
+
+const HARD = { throttle: 1, brake: 0, steer: 0.6, handbrake: false }
+/** The car's rear left wheel: never steered, its turn its spin alone. */
+const REAR = 2
+
+/** A car on flat stone and a cloth hung by two corners, their commands written, none run. */
+async function scene() {
+  const rig = await flatRig()
+  const { body, vehicle, machine } = placeVehicle(rig, 'car')
+  const cloth = new Mesh(plane(1, 1, 6, 6), new Material('meshStandard'))
+  cloth.position.set(-6, 3, 0)
+  cloth.physics = { type: 'cloth', pins: [0, 6] } as SoftBodyOptions
+  rig.scene.add(cloth)
+  rig.run(0)
+  const bodies = Uint32Array.from([body, cloth], (mesh) => engineIdOf(rig.bodies, mesh))
+  return { rig, body, vehicle, radius: machine.radius, bodies }
+}
+
+/** Each wheel's turn in the body's frame after the last step. */
+function wheelTurns(rig: Awaited<ReturnType<typeof scene>>['rig']) {
+  const words = rig.jolt.vehicles()
+  const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
+  return Array.from({ length: words[1] }, (_, i) => {
+    const at = VEHICLE_STATE_WORDS + i * WHEEL_STATE_WORDS + 3
+    return Array.from(floats.subarray(at, at + 4))
+  })
+}
+
+/** The angle between two turns, radians. */
+const between = (p: number[], q: number[]) =>
+  2 * Math.acos(Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3])))
+
+/** The soft words' floats, past their record's head. */
+const vertices = (words: ArrayLike<number>) =>
+  new Float32Array(Uint32Array.from(words).buffer).subarray(SOFT_STATE_WORDS)
+
+test('a car driven hard and a cloth mid-swing, carried into a fresh module, step on as in the module never replaced', async () => {
+  const a = await scene()
+  a.rig.jolt.step(a.rig.writer.take(), 0)
+  a.vehicle.drive(HARD)
+  a.rig.run(120)
+  const soft = Array.from(a.rig.jolt.soft())
+  let turns = wheelTurns(a.rig)
+  const words = a.rig.jolt.carryOut(a.bodies, Uint32Array.of(a.vehicle._id))
+  assert.ok(a.vehicle.speed > 5 && a.vehicle.rpm > 1000, `driven: ${a.vehicle.speed} m/s`)
+  assert.ok(soft.length > SOFT_STATE_WORDS, 'the cloth still swings')
+  const b = await scene()
+  b.vehicle.drive(HARD)
+  b.rig.jolt.carryIn(words, b.bodies, Uint32Array.of(b.vehicle._id))
+  b.rig.jolt.step(b.rig.writer.take(), 0)
+  assert.deepEqual(Array.from(b.rig.jolt.soft()), soft, 'every vertex where it swung to')
+  for (let s = 1; s <= 5; s++) {
+    a.rig.run(1)
+    b.rig.run(1)
+    const [now, then] = [wheelTurns(b.rig), wheelTurns(a.rig)]
+    if (s === 1) {
+      // Rolling as it rolled: the rear wheel's spin over the step against the body's speed.
+      const slip = (turn: number[], speed: number) =>
+        ((between(turns[REAR], turn) / PHYSICS_STEP) * a.radius - speed) / speed
+      const kept = slip(then[REAR], a.vehicle.speed)
+      assert.ok(Math.abs(kept) < 0.5, `the module never replaced rolls: slip ${kept}`)
+      assert.ok(Math.abs(slip(now[REAR], b.vehicle.speed) - kept) < 0.02, 'no slip at the carry')
+    }
+    const step = `step ${s}`
+    assert.ok(gap(b.rig.at(b.body), a.rig.at(a.body)) < 1e-3, step)
+    assert.ok(Math.abs(b.vehicle.speed - a.vehicle.speed) < 0.02, `${step}: speed`)
+    assert.ok(Math.abs(b.vehicle.rpm - a.vehicle.rpm) < 20, `${step}: rpm`)
+    assert.equal(b.vehicle.gear, a.vehicle.gear, `${step}: gear`)
+    now.forEach((turn, i) => assert.ok(between(turn, then[i]) < 0.01, `${step}: wheel ${i}`))
+    const [cloth, kept] = [Array.from(b.rig.jolt.soft()), Array.from(a.rig.jolt.soft())]
+    assert.deepEqual(cloth.slice(0, SOFT_STATE_WORDS), kept.slice(0, SOFT_STATE_WORDS))
+    const [moved, swung] = [vertices(cloth), vertices(kept)]
+    swung.forEach((value, i) => assert.ok(Math.abs(moved[i] - value) < 1e-3, `${step}: ${i}`))
+    turns = then
+  }
+})
+
+/** Each part's place after the last step of `world`'s one ragdoll. */
+function partsOf(world: Awaited<ReturnType<typeof ragdollWorld>>) {
+  const words = world.jolt.ragdolls()
+  const floats = new Float32Array(words.buffer, words.byteOffset, words.length)
+  return Array.from({ length: words[1] }, (_, k) => {
+    const at = RAGDOLL_STATE_WORDS + k * PART_POSE_WORDS
+    return Array.from(floats.subarray(at, at + 3))
+  })
+}
+
+/** A world of one humanoid let fall limp from 2 m up, made by its first frame. */
+async function falling() {
+  const world = await ragdollWorld()
+  const { model, ragdoll } = world.place()
+  model.position.y = 2
+  ragdoll.fall()
+  world.frame()
+  return world
+}
+
+/** What a session's carry reads of `world`, its worker's messages kept in `posted`: ready, its
+ *  worker too, with no carry of its own. */
+const sessionOf = (world: Awaited<ReturnType<typeof falling>>, posted: ToPhysics[]) =>
+  ({
+    ...{ s: { ready: true, told: true }, character: { hear: null }, onReady() {} },
+    worker: { postMessage: (message: ToPhysics) => void posted.push(message) },
+    ...{ bodies: world.bodies, ragdolls: world, wanted: { vehicles: new Set() } },
+    ...{ carried: null, kept: null },
+  }) as unknown as SessionParts
+
+test('a ragdoll carried mid-fall into a fresh module falls on, each part at the velocity it had', async () => {
+  const a = await falling()
+  a.run(20)
+  const before = partsOf(a)
+  // Its parts named by its ragdoll and rank, as a session hands them on (`carryOut`).
+  const asked: ToPhysics[] = []
+  const carry = carryOut(sessionOf(a, asked))!
+  const ask = asked[0] as Extract<ToPhysics, { type: 'carryOut' }>
+  assert.deepEqual(Array.from(ask.bodies), a.made()[0].engines)
+  const words = a.jolt.carryOut(ask.bodies, ask.vehicles)
+  a.frame()
+  a.step()
+  const b = await falling()
+  const told: ToPhysics[] = []
+  const opened = sessionOf(b, told)
+  // The same ragdoll is this world's own: its parts by their rank.
+  const owner = b.made()[0].ragdoll
+  const bodies = carry.bodies.map(({ rank }) => ({ owner, rank }))
+  opened.carried = { ...carry, bodies, answer: { words, character: null }, answered: true }
+  carryIn(opened)
+  const taken = told[0] as Extract<ToPhysics, { type: 'carry' }>
+  assert.deepEqual(Array.from(taken.bodies), b.made()[0].engines, 'by its own parts')
+  b.jolt.carryIn(taken.words, taken.bodies, taken.vehicles)
+  b.step()
+  const [then, now] = [partsOf(a), partsOf(b)]
+  assert.equal(now.length, then.length)
+  const velocity = (after: number[], k: number) =>
+    after.map((value, axis) => (value - before[k][axis]) / PHYSICS_STEP)
+  then.forEach((after, k) => {
+    const [kept, carried] = [velocity(after, k), velocity(now[k], k)]
+    assert.ok(kept[1] < -2, `part ${k} falls at ${kept[1]} m/s`)
+    assert.ok(gap(carried, kept) < 0.05, `part ${k}: ${carried} against ${kept}`)
+  })
+})

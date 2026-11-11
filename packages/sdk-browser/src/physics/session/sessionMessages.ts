@@ -58,8 +58,12 @@ export function listenToWorker(c: SessionParts) {
   const posed = { ...c.bodies, retire: (index: number) => c.retire(index, true) }
   c.worker.onmessage = ({ data }: MessageEvent<FromPhysics>) => {
     if (data.type === 'ready') {
-      c.s.ready = true
-      c.onReady()
+      c.s.told = true
+      // A session opened in another's place is ready once that one's world is in (`carryIn`).
+      if (!c.carried) {
+        c.s.ready = true
+        c.onReady()
+      }
       c.invalidate()
     } else if (data.type === 'results') receiveResults(c, posed, data)
     else if (data.type === 'rest') c.link.rested(data.heard, data.step)
@@ -67,7 +71,8 @@ export function listenToWorker(c: SessionParts) {
     else if (data.type === 'cast' || data.type === 'overlap') {
       c.casts.get(data.id)?.answer(data.hits)
       c.casts.delete(data.id)
-    } else receiveRefused(c, data)
+    } else if (data.type === 'error') receiveRefused(c, data)
+    // A `carried` reply goes to an ended session's worker alone (`awaitCarry`).
   }
   c.worker.onerror = (event) =>
     c.failed(new EngineError('PHYSICS_FAILED', `Physics worker: ${event.message}`), true)
