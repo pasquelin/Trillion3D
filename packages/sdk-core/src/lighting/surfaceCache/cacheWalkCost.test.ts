@@ -125,35 +125,9 @@ function finerPages(cache: SurfaceCache): Feedback {
   return { words, capacity: 41, bufferSize: 2000 }
 }
 
-test('a still image makes nothing, though cards and placements wait for room and the rays ask for finer pages', () => {
-  const cache = world(400)
-  const view = { origins: [[-3000, 170, 500] as Vec3], orthographic: false, reach: 60000 }
-  for (let i = 0; i < 200; i++) updateSurfaceCache(cache, settings, view)
-  const limits = cardLimits(settings, view.orthographic, view.reach)
-  const feedback = finerPages(cache)
-  // No placement given mesh cards nor robbed of them from now on: 40 new ones beside the eye wait to be given them, 20
-  // sent 9 km away wait to lose them, each judged again and sorted at every image.
-  cache.settings = {
-    ...settings,
-    surfaceCacheCardCapturesPerFrame: 0,
-    surfaceCacheRemovesPerFrame: 0,
-  }
-  const at = (x: number) => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, x, 1, 5, 1]
-  for (let id = 0; id < 40; id++)
-    setPlacement(cache, 6000 + id, { world: at(-30 + id), cards: BOX })
-  for (let id = 40; id < 60; id++)
-    setPlacement(cache, id, {
-      world: at(9000),
-      cards: id % 5 === 0 ? PLATE : BOX,
-      emissive: id % 41 === 0,
-    })
-  /** The walks of one image, the captures left out: what waits, waits as it did; the feedback on, as by default. */
-  const walks = () => {
-    followEyes(cache.travel, view.origins, limits, false)
-    cullPlacements(cache, view, limits)
-    planRequests(cache, view, limits, feedback)
-  }
-  // Code as hot as a running engine's: its numbers in registers, not boxed.
+/** The bytes the heap grows by, at the median of nine runs of twenty, an image of `walks` makes, the code as hot as a
+ *  running engine's — its numbers in registers, not boxed. */
+function madeAnImage(walks: () => void) {
   for (let i = 0; i < 2000; i++) walks()
   const bytes: number[] = []
   for (let run = 0; run < 9; run++) {
@@ -161,19 +135,49 @@ test('a still image makes nothing, though cards and placements wait for room and
     for (let i = 0; i < 20; i++) walks()
     bytes.push((process.memoryUsage().heapUsed - before) / 20)
   }
-  const { requestCount } = cache.law
-  const { addCount, removeCount } = cache.culling
+  return bytes.sort((a, b) => a - b)[4]
+}
+
+test('a still image makes nothing, though cards and placements wait for room and the rays ask for finer pages', () => {
+  const cache = world(400)
+  const view = { origins: [[-3000, 170, 500] as Vec3], orthographic: false, reach: 60000 }
+  for (let i = 0; i < 200; i++) updateSurfaceCache(cache, settings, view)
+  const limits = cardLimits(settings, view.orthographic, view.reach)
+  const feedback = finerPages(cache)
+  /** The walks of one image, the captures left out: what waits, waits as it did; the feedback on, as by default. */
+  const walks = () => {
+    followEyes(cache.travel, view.origins, limits, false)
+    cullPlacements(cache, view, limits)
+    planRequests(cache, view, limits, feedback)
+  }
+  // No placement robbed of its mesh cards from now on: 60 sent 9 km away wait to lose them.
+  cache.settings = { ...settings, surfaceCacheRemovesPerFrame: 0 }
+  const at = (x: number) => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, x, 1, 5, 1]
+  for (let id = 40; id < 100; id++)
+    setPlacement(cache, id, {
+      world: at(9000),
+      cards: id % 5 === 0 ? PLATE : BOX,
+      emissive: id % 41 === 0,
+    })
+  const served = madeAnImage(walks)
   assert.ok(settings.surfaceCacheFeedback, 'the feedback is on')
-  assert.ok(requestCount > 2000, `${requestCount} cards wait for room`)
+  assert.ok(cache.law.requestCount > 2000, `${cache.law.requestCount} cards wait for room`)
+  assert.ok(cache.law.served.length > 0, 'and some are served at each image')
   const asked = feedback.words[0]
   assert.ok(
     asked === 40 && cache.stats.hiResPagesToAdd === asked,
     `and the rays ask for ${asked} finer pages`,
   )
   assert.ok(
-    addCount >= 40 && removeCount >= 10,
-    `${addCount} placements wait for cards, ${removeCount} to lose them`,
+    cache.culling.removeCount >= 30,
+    `${cache.culling.removeCount} placements wait to lose cards`,
   )
-  const made = bytes.sort((a, b) => a - b)[4]
-  assert.ok(made < 1024, `a still image makes ${made.toFixed(0)} bytes`)
+  assert.ok(served < 1024, `a still image that serves requests makes ${served.toFixed(0)} bytes`)
+  // No placement given mesh cards either, and no request served: 120 new ones beside the eye wait to be given them.
+  cache.settings = { ...cache.settings, surfaceCacheCardCapturesPerFrame: 0 }
+  for (let id = 0; id < 120; id++)
+    setPlacement(cache, 6000 + id, { world: at(-60 + id), cards: BOX })
+  const waiting = madeAnImage(walks)
+  assert.ok(cache.culling.addCount >= 60, `${cache.culling.addCount} placements wait for cards`)
+  assert.ok(waiting < 1024, `a still image whose placements wait makes ${waiting.toFixed(0)} bytes`)
 })
