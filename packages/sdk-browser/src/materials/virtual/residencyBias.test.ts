@@ -3,6 +3,7 @@
 // take the pool's levels to give up, each its own header.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createSlotCoverage } from './slotCoverage.ts'
 import { createResidencyBias } from './residencyBias.ts'
 import { nextResidencyBias } from './residencyStep.ts'
 import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
@@ -33,10 +34,17 @@ const atlasOf = (tiles: number, resident: number, pinned: number, idle: number, 
   } as unknown as WebgpuTileAtlas
   return { atlas, written }
 }
+/** A feedback's coverage: slot `i` filled `pixels[i]` (`entries` the pairs, in order, for a
+ *  coverage whose slots are not 0, 1…). */
+function coverageOf(entries: [number, number][]) {
+  const coverage = createSlotCoverage()
+  for (const [slot, count] of entries) coverage.add(slot, count)
+  return coverage
+}
 const looked =
   (...pixels: number[]) =>
   () =>
-    new Map(pixels.map((count, slot) => [slot, count]))
+    coverageOf(pixels.map((count, slot) => [slot, count]))
 
 test('a full pool takes levels from the textures looked at least, up to four each, before the next', () => {
   const { atlas, written } = atlasOf(1000, 1000, 100, 0, 3)
@@ -62,7 +70,7 @@ test('a texture the view no longer looks at, or a pool with room, gives its leve
   const bias = createResidencyBias([atlas])
   bias.follow(looked(5, 50))
   assert.ok(written.get(0)! > 0)
-  bias.follow(() => new Map([[1, 50]]))
+  bias.follow(() => coverageOf([[1, 50]]))
   assert.ok(written.get(1)! > 0)
   assert.equal(written.get(0), 0, 'no longer looked at')
 })
