@@ -197,7 +197,7 @@ test('a tree has its refit compiled from the first, no frame waiting for it: asl
   assert.ok(packed.roomTree && !packed.placementTree, 'its tree sleeps in its room')
   const gpu = fakeDevice({ ...BACKEND, packed })
   const resources = (await createDagResources(gpu.device, packed))!
-  const selection = createDagRuntime(resources, {
+  createDagRuntime(resources, {
     roots: hostStretches(packed).roots,
     leaves: { ready: () => true, encode: () => undefined },
   })
