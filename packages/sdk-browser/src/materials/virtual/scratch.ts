@@ -111,20 +111,35 @@ type Raw = { texture?: GPUTexture; turn?: { raw: GPUTexture; flags: number } }
  * The raw texels of `map` as they go up into a working texture of format `into`, none for a
  * picture: bytes (`textureRgba`, RGBA8) or half floats and floats (`textureFloats`), each in its own
  * format. Texels the gate refuses are refused by name (`texelsRefusal`), and so are floats bound
- * for a chain of bytes — a data map's: only the colour atlas has a half-float pool.
+ * for a chain of bytes — a data map's, or a colour map's in a session whose half-float pool holds
+ * BC6H blocks: only a half-float pool of texels takes them.
  */
 function rawTexelsOf(map: Texture, into: GPUTextureFormat) {
-  const floats = holdsFloats(map),
-    rgba = floats ? null : textureRgba(map)
-  if (!floats && !rgba) return null
+  const rgba = textureRgba(map),
+    floats = !rgba && holdsFloats(map)
+  if (!rgba && !floats) return null
   const refusal = texelsRefusal(map)
   if (refusal) throw new Error(refusal)
-  if (rgba) return { ...rgba, format: 'rgba8unorm' as const, texelBytes: 4 }
+  if (rgba) return { ...rgba, format: 'rgba8unorm' as const, channels: 4 }
   if (!floatMipFormat(into))
     throw new Error(
-      `texel format ${map.format.toUpperCase()} is held by a colour map's half-float pool of texels alone`,
+      `texel format ${map.format.toUpperCase()} needs a half-float pool of texels: a data map, or a session whose pool holds BC6H blocks, has none`,
     )
   return textureFloats(map)
+}
+
+/** How raw `texels` of `map` go up into `texture` (`texelsGoingUp`), the turn they ask, and whether
+ *  they are level 0 as they are — of the chain's own format, asking no turn — or go into the raw
+ *  texture, which the next reduction turns into level 0. The one rule the whole picture and its
+ *  rows go up by. */
+function goingUp(
+  map: Texture,
+  texture: GPUTexture,
+  texels: NonNullable<ReturnType<typeof rawTexelsOf>>,
+) {
+  const flags = turnFlags(map),
+    up = texelsGoingUp(texels, texture.format)
+  return { flags, up, direct: !flags && up.format === texture.format }
 }
 
 /**
@@ -143,11 +158,8 @@ function uploadPicture(
   const texels = rawTexelsOf(map, texture.format)
   if (texels) {
     if (texels.width !== width || texels.height !== height) throw new Error('TEXTURE_SOURCE_SIZE')
-    const flags = turnFlags(map),
-      up = texelsGoingUp(texels, texture.format)
-    // Raw texels of the chain's own format, asking no turn, are level 0 as they are.
-    if (!flags && up.format === texture.format)
-      return writeRowsUp(device.queue, texture, texels, up, 0, height - 1)
+    const { flags, up, direct } = goingUp(map, texture, texels)
+    if (direct) return writeRowsUp(device.queue, texture, texels, up, 0, height - 1)
     raw.texture ??= device.createTexture({
       label: label === SCRATCH_LABEL ? 'Trillion3D texture raw texels' : `${label} raw texels`,
       size: { width, height },
@@ -194,10 +206,8 @@ function uploadRows(
   const first = rows[0],
     last = Math.min(rows[1], height - 1)
   if (first > last) return true
-  const flags = turnFlags(map),
-    up = texelsGoingUp(texels, texture.format),
-    // Raw texels went up into `raw` where they ask a turn or are of another format.
-    into = flags || up.format !== texture.format ? raw.texture : texture
+  const { flags, up, direct } = goingUp(map, texture, texels),
+    into = direct ? texture : raw.texture
   if (!into) return false
   writeRowsUp(device.queue, into, texels, up, first, last)
   if (into === raw.texture) raw.turn = { raw: into, flags }

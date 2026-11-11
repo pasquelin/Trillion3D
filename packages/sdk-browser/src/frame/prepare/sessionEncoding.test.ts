@@ -1,10 +1,12 @@
-// A page's HDR picture (`texture.data` in half floats or floats) worn as a colour map decides the
-// colour atlas's half-float pool: texels, never BC6H blocks it could not fill, half floats whatever
-// it gave, as Unreal holds an HDR texture.
+// A page's HDR picture (`texture.data` in half floats or floats) worn as a colour map does not decide
+// the colour atlas's half-float pool: a compiled scene's chains keep their BC6H blocks — one map would
+// take every chain to texels, eight times the bytes —, the map refused by name where it fills; a pool
+// of texels holds it in half floats whatever it gave, as Unreal holds an HDR texture.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sessionEncoding } from './sessionEncoding.ts'
 import { texture } from '../../materials/live/index.ts'
+import { tileCatalogue } from '../../materials/virtual/catalogue.ts'
 import { PREVIEW_ATLAS_HDR } from '../../../../sdk-core/src/texture/previewFormat.ts'
 import type { TexturePreview } from '../../../../sdk-core/src/texture/previewContracts.ts'
 
@@ -15,18 +17,21 @@ const bc6h = {
 } as unknown as TexturePreview
 
 const halves = texture.data(new Uint16Array(4), 1, 1, 'rgba16f'),
-  floats = texture.data(new Float32Array(4), 1, 1, 'rgba32f'),
   bytes = texture.data(new Uint8Array(4), 1, 1)
 
-test('a page’s floats keep the half-float pool in texels, a compiled scene’s alone in blocks', () => {
-  assert.equal(sessionEncoding('bc7', [bc6h], [bytes], false).hdrBlocks, true)
-  const mixed = sessionEncoding('bc7', [bc6h], [bytes, halves], false)
-  assert.equal(mixed.hdrBlocks, false)
-  assert.equal(mixed.formatOf('color', 'hdr'), 'rgba16float')
+test('a page’s floats leave a compiled scene’s half-float pool in its blocks, and take the lossless lane, refused there', () => {
+  const encoding = sessionEncoding('bc7', [bc6h], false)
+  assert.equal(encoding.hdrBlocks, true, 'the cooked chains keep BC6H')
+  const [, worn, plain] = tileCatalogue([halves, bytes], () => undefined, encoding, 'color')
+  assert.equal(worn!.lane, 'lossless', 'no pool of texels: refused by name where it fills')
+  assert.equal(plain!.lane, 'lossless')
 })
 
-test('floats are held in half floats, as half floats are, whatever the device filters', () => {
-  assert.equal(sessionEncoding('bc7', [], [floats], true).formatOf('color', 'hdr'), 'rgba16float')
-  assert.equal(sessionEncoding('bc7', [], [floats], false).formatOf('color', 'hdr'), 'rgba16float')
-  assert.equal(sessionEncoding('bc7', [], [halves], true).formatOf('color', 'hdr'), 'rgba16float')
+test('a pool of texels holds a page’s floats in half floats, whatever the device filters', () => {
+  for (const filterable of [true, false]) {
+    const encoding = sessionEncoding('bc7', [], filterable)
+    assert.equal(encoding.formatOf('color', 'hdr'), 'rgba16float')
+    const [, worn] = tileCatalogue([halves], () => undefined, encoding, 'color')
+    assert.equal(worn!.lane, 'hdr')
+  }
 })

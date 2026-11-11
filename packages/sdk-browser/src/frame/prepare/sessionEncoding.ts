@@ -4,27 +4,26 @@ import {
   channelPoolOf,
   poolEncoding,
 } from '../../materials/texture/blockFormats.ts'
-import { holdsFloats } from '../../materials/texture/rawTexels.ts'
-import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import type { TextureBlockFormat } from '../../../../sdk-core/src/texture/previewFormat.ts'
 
 /**
- * The pools' encoding of a session sampling `block`, its cache's chains `previews` and its colour
- * maps `maps` in hand, on a device that filters 32-bit floats or not (`filterable`). Raw texels of
- * half floats or floats a page gave a colour map fill the half-float pool as texels, never as BC6H
- * blocks; floats are held there as half floats, as Unreal holds an HDR texture (`PF_FloatRGBA`),
- * the pool keeping 32 bits only for the cooked chains that keep them (`hdr32Of`).
+ * The pools' encoding of a session sampling `block`, its cache's chains `previews` in hand, on a
+ * device that filters 32-bit floats or not (`filterable`): the compiled chains alone decide it. Raw
+ * texels of half floats or floats a page gave a colour map fill the half-float pool where it holds
+ * texels, held there as half floats, as Unreal holds an HDR texture (`PF_FloatRGBA`); where the
+ * compiled scene's chains hold it in BC6H blocks, one such map does not take every chain off its
+ * blocks — eight times the bytes of the pool —: it is refused by name where it fills
+ * (`../../materials/virtual/scratch.ts`), as a data map's floats are. The pool keeps 32 bits only for
+ * the cooked chains that keep them (`hdr32Of`).
  */
-export function sessionEncoding(
+export const sessionEncoding = (
   block: TextureBlockFormat | undefined,
   previews: Parameters<typeof hdr32Of>[0],
-  maps: readonly Texture[],
   filterable: boolean,
-) {
-  return poolEncoding(
+) =>
+  poolEncoding(
     block,
-    !maps.some(holdsFloats) && hdrBlocksOf(block, previews),
+    hdrBlocksOf(block, previews),
     channelPoolOf(block, previews, filterable),
     hdr32Of(previews, filterable),
   )
-}
