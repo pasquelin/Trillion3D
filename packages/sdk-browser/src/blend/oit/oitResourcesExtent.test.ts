@@ -1,5 +1,6 @@
 // #1576: the translucency targets' extent changes with a scale step. The buffers in place serve an image of fewer pixels while
-// its own are made aside, and those of more pixels are asked ahead of the swap that brings them: no image waits for them.
+// its own are made aside, and those of more pixels are asked ahead of the swap that brings them: no image waits for them. Buffers are
+// compared by identity alone: a failure that printed them would print the whole device they hold.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
@@ -25,11 +26,11 @@ test('an image of fewer pixels is drawn on the buffers in place while its own ar
   try {
     const held = await started(s)
     const smaller = await imageAt(s, PIXELS / 2)
-    assert.equal(smaller.buffers, held, 'the buffers in place serve it')
+    assert.ok(smaller.buffers === held, 'the buffers in place serve it')
     assert.equal(smaller.awaited, undefined, 'no image waits')
     const next = await imageAt(s, PIXELS / 2)
     assert.equal(next.buffers?.pixels, PIXELS / 2, 'its own, adopted at the start of an image')
-    assert.notEqual(next.buffers, held, 'in place of those, retired then')
+    assert.ok(next.buffers !== held, 'in place of those, retired then')
   } finally {
     s.finish()
   }
@@ -43,10 +44,10 @@ test('the buffers of a larger extent are asked ahead of its swap, the buffers in
     assert.equal(ahead(), 'asked', 'asked: the swap waits')
     assert.equal(oitBuffersAwaited(s.owner), undefined, 'no image waits')
     const before = await imageAt(s, PIXELS)
-    assert.equal(before.buffers, held, 'the targets in place draw with the buffers in place')
+    assert.ok(before.buffers === held, 'the targets in place draw with the buffers in place')
     assert.equal(ahead(), 'ready', 'granted, kept for the swap')
     const meanwhile = await imageAt(s, PIXELS)
-    assert.equal(meanwhile.buffers, held, 'the targets in place draw on with the buffers in place')
+    assert.ok(meanwhile.buffers === held, 'the targets in place draw on with the buffers in place')
     assert.equal(ahead(), 'ready', 'kept through their images')
     const swapped = await imageAt(s, PIXELS * 2)
     assert.equal(swapped.buffers?.pixels, PIXELS * 2, 'the image swapped in sorts at once')
@@ -135,7 +136,7 @@ test('buffers asked ahead that the device grants smaller than wanted are refused
     assert.ok(heads.made() > 0 && heads.destroyed() === heads.made(), 'nothing made for it stays')
     assert.equal(held.own.cap, Infinity, 'the pool in place may grow as before')
     assert.equal(held.own.refusal, undefined, 'no refusal stands for the buffers in place')
-    assert.equal((await imageAt(s, PIXELS)).buffers, held, 'the buffers in place serve on')
+    assert.ok((await imageAt(s, PIXELS)).buffers === held, 'the buffers in place serve on')
     s.refusing.limit = Infinity
     assert.equal(ahead(true), 'asked', 'a set asked again asks them again')
   } finally {
