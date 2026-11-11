@@ -17,6 +17,7 @@ import {
   type TrackedRoot,
 } from './objectTable.ts'
 import type { ObjectSource } from './objectRecords.ts'
+import { rowCopyCentre, rowFadeGroup } from '../../placement/rows/rows.ts'
 import { createWrittenItems } from '../../geometry/selection/writtenItems.ts'
 
 export { CACHE_FULL, CACHE_STATIC, type ModifiedBoxes, type TrackedRoot } from './objectTable.ts'
@@ -153,10 +154,27 @@ const emptySource = (): Source => ({
   instance: 0,
   flags: 0,
   drawDistance: undefined,
+  drawScale: 1,
+  cullCentre: undefined,
 })
 
-/** `source` written with what `entry`'s records are made of. */
-function fillSource(source: Source, entry: TrackedObject) {
+/** A copy's centre in its mesh's frame, then in the world. */
+const local = new Float64Array(3),
+  cull = new Float64Array(3)
+
+/** The point the placement of `root` is culled at by its draw distance when it is a copy that fades
+ *  (`ObjectSource.cullCentre`): its whole copy's centre carried by its world; none for any other. */
+function cullCentreOf(root: TrackedRoot) {
+  if (!rowFadeGroup(root.placement)) return undefined
+  rowCopyCentre(root.placement, local)
+  const m = root.world.elements
+  for (let r = 0; r < 3; r++)
+    cull[r] = m[r] * local[0] + m[4 + r] * local[1] + m[8 + r] * local[2] + m[12 + r]
+  return cull
+}
+
+/** `source` written with what `entry`'s records are made of, its draw distances at `drawScale`. */
+function fillSource(source: Source, entry: TrackedObject, drawScale: number) {
   const { root } = entry
   source.world = root.world.elements
   source.field = entry.field
@@ -164,6 +182,8 @@ function fillSource(source: Source, entry: TrackedObject) {
   source.instance = root.standsFor ?? entry.rank
   source.flags = flagsOf(entry.visible, entry.parked, entry.moving, entry.mark)
   source.drawDistance = root.drawDistance
+  source.drawScale = drawScale
+  source.cullCentre = cullCentreOf(root)
   return source
 }
 
@@ -172,7 +192,16 @@ function frameTakes(table: ObjectTable) {
   const { objects } = table
   // The one source the records are read from: a frame writes a record for each placement that moved.
   const source = emptySource()
+  // The view distance's scale the records' draw distances were written at.
+  let scaleWritten = 1
   return {
+    /** The view distance's scale the draw distances are taken at from now on (`viewDistanceFactor`):
+     *  another writes the records of every placement that names one again. */
+    drawScale(scale: number) {
+      if (scale === scaleWritten) return
+      scaleWritten = scale
+      for (let at = 0; at < objects.length; at++) if (objects[at].drawDistance) table.upload.add(at)
+    },
     /** The record indices to write, ascending; the list is emptied. */
     takeUpload: () => takeUpload(table),
     /** The records of `indices` from `from` on, not written this frame, to be written the next. The
@@ -189,7 +218,7 @@ function frameTakes(table: ObjectTable) {
     noteRefined: (refined: ReadonlySet<number>) => noteRefined(table, refined),
     /** The source of object `index`'s records: the tracker's own, written over by the next call
      *  (`createObjectBuffers` reads each before it asks the next), so read and never kept. */
-    sourceOf: (index: number): ObjectSource => fillSource(source, objects[index]),
+    sourceOf: (index: number): ObjectSource => fillSource(source, objects[index], scaleWritten),
   }
 }
 

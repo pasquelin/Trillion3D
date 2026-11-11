@@ -103,6 +103,10 @@ take in the drawn cluster's and the placement's record structs (`PageInfo.random
   that grants a shader stage eight storage buffers, WebGPU's guarantee, keeps the casters' candidates
   of before copies, a mesh's shadow measured at its own point. A world whose copies fade none runs
   the culls of before copies;
+- the distance fields' shadows, occlusion and mesh traces list such a copy's meshes at its whole
+  copy's centre too, each mesh's bounds centred there and grown to hold it, and every object's draw
+  distances at the view distance's scale, as the cut culls them (the reference's
+  `MaxCullDistance * ViewDistanceScale`): a copy's far shadow lasts as long as the copy;
 - the scene trace's table holds five words a placement past its materials (number, group word,
   centre), written for the ranks a copy moved or a root came, an accumulation restarting only where
   a word changed; a ray's mask reads them only for a mask whose graph reads a copy
