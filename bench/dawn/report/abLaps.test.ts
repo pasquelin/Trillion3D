@@ -76,7 +76,7 @@ test('a side with fewer than two laps that gave a number has no difference', () 
 function laps(rounds: number, ms: Record<Side, { frame: number; cut: number; light: number }>) {
   return lapOrder(rounds).map((side, i): Lap => ({
     side,
-    loads: [1, 1],
+    loads: [i, i],
     tries: 1,
     segments: [
       {
@@ -148,8 +148,38 @@ test('a lap the GPU ran slower on every pass is unsteady and left out; a switch 
   const fastest = fastestPasses(played)
   assert.ok(Math.abs(lapSlowness(slow, fastest) - 2) < 0.05, `${lapSlowness(slow, fastest)}`)
   assert.ok(lapSlowness(played[0], fastest) < 1.05)
+  const kept = steadyLaps(played)
   assert.deepEqual(
-    steadyLaps(played).map((lap) => played.indexOf(lap)),
-    [0, 1, 2, 4, 5, 6, 7],
+    kept.map((lap) => lap.loads),
+    played.filter((lap) => lap !== slow).map((lap) => lap.loads),
   )
+})
+
+test('a segment the GPU ran slow leaves its lap’s other segments in the verdict', () => {
+  const played = laps(2, { A: { frame: 12, cut: 1, light: 2 }, B: { frame: 12, cut: 1, light: 2 } })
+  for (const lap of played) lap.segments.push({ ...lap.segments[0], name: 'back' })
+  played[2].segments[1] = {
+    ...played[2].segments[1],
+    passes: Object.fromEntries(
+      Object.entries(played[2].segments[1].passes).map(([k, v]) => [k, v * 3]),
+    ),
+  }
+  const kept = steadyLaps(played)
+  assert.deepEqual(
+    kept.map((lap) => lap.segments.map((s) => s.name).join()),
+    [
+      'move,back',
+      'move,back',
+      'move',
+      'move,back',
+      'move,back',
+      'move,back',
+      'move,back',
+      'move,back',
+    ],
+  )
+  assert.ok(lapSlowness(played[2], fastestPasses(played)) > 2.5)
+  // The back segment's verdict reads B's three steady laps left, and A's four.
+  const back = verdictRows(kept).find((r) => r.segment === 'back' && r.row === 'frame GPU p50')!
+  assert.equal(back.inside, true)
 })
