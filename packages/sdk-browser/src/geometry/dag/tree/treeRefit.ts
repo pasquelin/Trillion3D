@@ -96,6 +96,11 @@ const refitKernel = leafKernels(TREE_REFIT_PASS, TREE_REFIT_WGSL)
 export const askTreeRefit = (device: GPUDevice, parented: boolean) =>
   void refitKernel(parented)(device).ask()
 
+/** The refit kernel of leaves `parented` compiled ahead on `device`, no frame waiting for it: the one
+ *  a tree whose leaves widen fits by (`../../../placement/roots/rootPasses.ts`, `askRootPasses`). */
+export const startTreeRefit = (device: GPUDevice, parented: boolean) =>
+  void refitKernel(parented)(device).start()
+
 /** The pipeline's lists and parameters, made when the first pass runs: the tables' group once, and
  *  one group of the pass's own per level — the tree's depth is fixed. */
 function refitProgram(
