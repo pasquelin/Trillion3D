@@ -60,13 +60,14 @@ import { castsSceneRays } from '../../../../sdk-core/src/contracts/reflectionOpt
 import { screenProbeSettingsOf } from '../bounce/screen/settingsOf.ts'
 import { createHitCards } from '../reflections/hitCards.ts'
 import { takeCardRowsShort } from './capture/cardRowCount.ts'
+import { takeCardAsks } from './capture/cardRequests.ts'
 import { ensureSurfaceAtlases, type SurfaceAtlases } from './atlases.ts'
 import { surfaceCacheLightOf, surfaceCacheLightWanted } from './light.ts'
 import { periodicResetDue } from './periodicReset.ts'
 import { cardsOwed, closeImage, metricsOf } from './closeImage.ts'
 import { cardShadingBytes, createCardShading, type CardShading } from './capture/shade.ts'
 import type { CardRaster } from './capture/raster.ts'
-import { texturesPending } from './capture/objectTextures.ts'
+import { texturesLanded, texturesPending } from './capture/objectTextures.ts'
 import { MOST_VIEWS, cardRasterBytes, createCardRaster } from './capture/cardRaster.ts'
 import { atlasCompression } from './compress.ts'
 import { createCaptureKernels, type CaptureKernels, type CaptureSettings } from './copy.ts'
@@ -84,6 +85,7 @@ import {
   type CardRoot,
 } from './placements.ts'
 import { createLandingFollow } from './landingFollow.ts'
+import { createPageReads } from './pageReads.ts'
 import { SQRT3 } from '../../../../math/src/constants.ts'
 import type { SurfaceHitReads } from './hitWgsl.ts'
 import { createSurfaceTables, type SurfaceTables } from './tables.ts'
@@ -129,6 +131,8 @@ export interface SurfaceCacheFrameState {
   gpuDriven?: GpuDrivenUpdate
   /** Whether the cards follow the texture tiles this image. */
   readonly landings: ReturnType<typeof createLandingFollow>
+  /** What each page read at its capture: the pages what landed owes a capture to (`pageReads.ts`). Made again with the cache. */
+  reads: ReturnType<typeof createPageReads>
   /** The gate's view revision at the last image, which tells whether it moved (`cardsChanged`). */
   viewAt: number
   /** What the rays that read the cache bind of it: its tables, layers, the field's object grid and the table of instances (`surfaceHitReads`). */
@@ -143,7 +147,7 @@ export interface SurfaceCacheFrameState {
   demanded: boolean
   /** Whether the last image left requests unserved: the frame is not held while it has. */
   busy: boolean
-  /** The update frame what the cards draw last changed at, -1 before it did: the pages older than it owe a capture (`cardsOwed`). */
+  /** The update frame what every card draws last changed at (a capture drawn short of its rows), -1 before it did: the pages older than it owe a capture (`cardsOwed`). */
   cardsOwedAt: number
   /** The last image's account, none while the cache is not made. */
   metrics: SurfaceCacheFrameMetrics | null
@@ -199,6 +203,7 @@ function createState(rt: WebgpuPagesRuntime, device: GPUDevice): SurfaceCacheFra
     settings,
     tables: createSurfaceTables(device),
     landings: createLandingFollow(),
+    reads: createPageReads(),
     viewAt: -1,
     feedback: createSurfaceFeedback(device),
     hit: createHitCards(device),
@@ -527,6 +532,7 @@ function release(state: SurfaceCacheFrameState) {
   state.gpuDriven = undefined
   state.viewer = state.kernels = state.shading = state.atlases = undefined
   state.cache = createSurfaceCache(state.settings)
+  state.reads = createPageReads()
   state.placements.dispose()
   state.placements = createCardPlacements(state.source.meshCards ?? [])
   state.busy = false
@@ -691,19 +697,45 @@ function gpuDrivenOf(device: GPUDevice, state: SurfaceCacheFrameState) {
   return (state.gpuDriven ??= createGpuDrivenUpdate(device))
 }
 
-/** Whether what the cards draw changed this image, so that every page is drawn again in the refresh's smaller batches: what landed, whoever asked for it —
- *  a tile, or a streaming page a page drawn from the parents of what it lacks can draw now, or asks again where it found no room before — once the stream of them
- *  stops (`landingFollow.ts`), or a capture was drawn short of its rows. Asks that find no room land nothing: the cache settles, and no page is drawn again for them. */
+/** Whether what every card draws changed this image, so that every page is drawn again in the refresh's smaller batches: a capture was drawn short of
+ *  its rows. What landed — a tile, or a streaming page — is followed once the stream of them stops (`landingFollow.ts`), by the pages that read it alone
+ *  (`pageReads.ts`): those whose capture asked the streaming for what it lacked, and those whose textures took tiles since. Asks that find no room land
+ *  nothing: the cache settles, and no page is drawn again for them. */
 function cardsChanged(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
   const landed = (rt.vis.textures?.residency.tally.served ?? 0) + rt.services.residency.arrivals
   const { view } = rt.run.gate.revisions
   const moving = view !== state.viewAt
   state.viewAt = view
-  const settled = state.landings.settled(landed, moving)
+  takeCardAsks(rt.run, state.reads.asked)
+  if (state.landings.settled(landed, moving))
+    state.reads.owe(state.cache, (placement) => tilesLandedOf(rt, state, placement))
   const short = takeCardRowsShort(rt.run)
-  const changed = settled || short
-  if (changed) state.cardsOwedAt = state.cache.frame
-  return changed
+  if (short) state.cardsOwedAt = state.cache.frame
+  return short
+}
+
+/** The tiles landed of the textures the shown roots of `placement` wear (`texturesLanded`): what its pages read of the textures. */
+function tilesLandedOf(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState, placement: number) {
+  const textures = rt.vis.textures
+  if (!textures) return 0
+  let landed = 0
+  for (const root of state.placements.shownRootsOf(placement))
+    landed += texturesLanded(textures, rt.vis, root.worn?.surface)
+  return landed
+}
+
+/** The tiles landed of each placement an image drew a page of, reused (`readsCaptured`). */
+const landedByPlacement = new Map<number, number>()
+
+/** Each page the image drew read the tiles its placement's textures had landed (`PageReads.captured`). */
+function readsCaptured(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
+  landedByPlacement.clear()
+  for (const { page, placement } of drawnPages) {
+    let landed = landedByPlacement.get(placement)
+    if (landed === undefined)
+      landedByPlacement.set(placement, (landed = tilesLandedOf(rt, state, placement)))
+    state.reads.captured(page, landed)
+  }
 }
 
 /** Brings the cache's placements level with the roots the distance fields' scene placed, the HLOD cells' stand-ins
@@ -781,6 +813,7 @@ function updateImage(
   resample(encoder, state, work.pages, state.tables.buffer!, settings)
   state.tables.update(cache, preExposure, colorBoost, encoder)
   const account = work.pages.length ? capture(encoder, state, work.pages, settings) : NO_WORK
+  if (work.pages.length) readsCaptured(rt, state)
   // The pages the image confirmed read from now on (`confirmPages`).
   state.tables.update(cache, preExposure, colorBoost, encoder)
   closeImage(state, account, gate.heldBack())

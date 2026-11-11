@@ -8,8 +8,8 @@ const LONGEST_WAIT = 1800
 const FOLLOWS_OF_A_STILL_VIEW = 64
 
 /**
- * THE CARDS FOLLOWING WHAT LANDS: a texture tile, a streaming page of geometry. Either changes what a surface shows, and following it means drawing the pages again in the
- * refresh's smaller batches, so the cards follow a stream of them once it has stopped and the view holds still (`QUIET_IMAGES`), where those images cost nothing anyone sees, or after
+ * THE CARDS FOLLOWING WHAT LANDS: a texture tile, a streaming page of geometry. Either changes what a surface shows, and following it means drawing again the pages that
+ * read it (`pageReads.ts`), so the cards follow a stream of them once it has stopped and the view holds still (`QUIET_IMAGES`), where those images cost nothing anyone sees, or after
  * `LONGEST_WAIT` images of one that does not: one that never quite stops, the common case, would else have them captured image after image, 7.3 ms of an image on long-district once
  * the cards drew at a pixel of their own. A view that moves has its new pages drawn from what has landed. The reference recaptures for ever whatever holds still; here what holds still costs nothing.
  * A card holds the coarse levels of its textures from its first capture (`captureGate`, `./frame.ts`), and what it drew from the parents of what it lacked until the stream stops.

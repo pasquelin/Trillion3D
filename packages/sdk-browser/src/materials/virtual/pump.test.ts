@@ -32,7 +32,7 @@ test('a pass that landed colour tiles says so once, however many, and one that l
   assert.equal(said.colour, 2, 'nothing left to land: no signal')
 })
 
-test('a texture counts the tiles of its colour that landed: what a view that draws it alone follows', () => {
+test('a texture counts its tiles that landed: what a view that draws it alone follows, and the cards that wear it', () => {
   const { pump, atlas } = pumpOf(40)
   const entry = atlas.textures[1] as { landed?: number }
   assert.equal(entry.landed, undefined)
@@ -42,6 +42,14 @@ test('a texture counts the tiles of its colour that landed: what a view that dra
   assert.equal(entry.landed, 40)
   pump(3)
   assert.equal(entry.landed, 40, 'nothing left to land')
+})
+
+test('a texture of the data atlas counts its tiles that landed too, and no colour is said to change', () => {
+  const { pump, atlas, said } = pumpOf(40, undefined, 2, 'data')
+  const entry = atlas.textures[1] as { landed?: number }
+  pump(1)
+  assert.equal(entry.landed, 32)
+  assert.equal(said.colour, 0)
 })
 
 test('a pass says the colour atlas changed when a write failed after its place was taken', () => {

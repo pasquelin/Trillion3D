@@ -31,7 +31,7 @@ test('what a card asks for reaches the streaming through the runtime the frame d
     shadowLimits: SHADOW_LIMITS,
   } as unknown as Parameters<typeof createWebgpuPagesRuntime>[0])
   const encoder = device.createCommandEncoder()
-  encodeCardRequests(rt.run, device, encoder, askingReadout(device, RANKS, 77, 2), RANKS)
+  encodeCardRequests(rt.run, device, encoder, askingReadout(device, RANKS, 77, 2), RANKS, [0])
   device.queue.submit([encoder.finish()])
   cardCaptureSubmitted(rt.run)
   await new Promise((done) => setTimeout(done, 0))

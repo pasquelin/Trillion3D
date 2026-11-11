@@ -2,9 +2,9 @@
  * THE CARDS' REQUESTS, TO THE ENGINE'S ONE REQUEST PATH (`../../../geometry/residency/descentRequests.ts`):
  * the capture's descent asks for what a page's view lacks (`cardDescentWgsl.ts`), and the readout is
  * copied at the end of the descent. A page drawn before its finer clusters land is drawn from their
- * parents. When a streaming page lands, the surfaces count as changed (`cardsChanged`, `../frame.ts`), so the
- * refresh of the pages (`surfaceCacheCardCaptureRefreshFraction`) draws them again, and the frame is held for none
- * before it has (`cardsOwed`, `../closeImage.ts`).
+ * parents. A copy is marked with the pages the capture drew, and a copy that asked hands them back (`takeCardAsks`): once
+ * what landed settles, those pages alone are drawn again (`../pageReads.ts`), and the frame is held for none before they
+ * are (`cardsOwed`, `../closeImage.ts`).
  * Without these, a building no other view looks at, seen only in a reflection, stays coarse.
  * The last copy that asked anything stands, in the category of what gives way to the views (`cardPriority`).
  * Kept by the runtime's `run`, the one object the frame's path and the streaming's share
@@ -32,16 +32,22 @@ const ASKED_IMAGES = 60
 /** A run's image, what a copy's age is counted in. */
 type Run = { readonly frame: number }
 
-const requests = descentRequests('card capture requests', ASKED_IMAGES)
+const requests = descentRequests<readonly number[]>('card capture requests', ASKED_IMAGES)
 
-/** The copy of the descent's readout `out` of `listCap` ranks, for the runtime's `run`. */
+/** The copy of the descent's readout `out` of `listCap` ranks, for the runtime's `run`, over a capture of the cache's pages `pages`. */
 export const encodeCardRequests = (
   run: Run,
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   out: GPUBuffer,
   listCap: number,
-) => requests.encode(run, device, encoder, out, listCap, run.frame)
+  pages: readonly number[],
+) => requests.encode(run, device, encoder, out, listCap, run.frame, pages)
+
+/** Each list of pages whose capture asked the streaming for clusters it lacked, since the last call, once: they were drawn from
+ *  the parents of what they lack (`../pageReads.ts`). */
+export const takeCardAsks = (run: Run, visit: (pages: readonly number[]) => void) =>
+  requests.takeAsked(run, visit)
 
 /** After the frame's submit: what the capture copied maps. */
 export function cardCaptureSubmitted(run: Run) {
