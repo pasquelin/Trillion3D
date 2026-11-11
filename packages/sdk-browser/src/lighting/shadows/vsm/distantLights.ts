@@ -10,7 +10,6 @@
 import { VSM_MIPS } from './constants.ts'
 import type { VsmCacheManager } from './cacheManager.ts'
 import type { VsmLightCache } from './lightCache.ts'
-import { minOf } from '../../../../../math/src/sequence/lists.ts'
 
 /** Whether a light whose view needs the mip `finestMip` at the finest is distant under `mode`
  *  (`shadowDistantLightMode`): 0 none are, 1 the lights of the last mip alone, 2 all of them. */
@@ -49,7 +48,8 @@ export function scheduleDistantUpdates(
       continue
     }
     // Full: a light left longer than the least of the picks takes its place.
-    const least = ages.indexOf(minOf(ages))
+    let least = 0
+    for (let at = 1; at < ages.length; at++) if (ages[at] < ages[least]) least = at
     if (ages[least] < age) {
       picked[least] = entry
       ages[least] = age
