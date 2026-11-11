@@ -119,9 +119,12 @@ interface Walk extends SceneTree {
 /** The triangles of `indices` that are not degenerate in `centimetres`. */
 function keptTriangles(centimetres: Float32Array, indices: ArrayLike<number>) {
   const kept: number[] = []
-  const n = new Float64Array(3)
-  for (let t = 0; t < Math.floor(indices.length / 3); t++) {
-    const [a, b, c] = [0, 1, 2].map((k) => 3 * indices[3 * t + k])
+  const n = new Float64Array(3),
+    count = Math.floor(indices.length / 3)
+  for (let t = 0; t < count; t++) {
+    const a = 3 * indices[3 * t],
+      b = 3 * indices[3 * t + 1],
+      c = 3 * indices[3 * t + 2]
     triangleCross(n, 0, centimetres, a, b, c)
     if (lengthSqVector3(n) >= DEGENERATE_CROSS_SQUARED) kept.push(t)
   }
@@ -167,8 +170,15 @@ function walkOf(
     size = new Int32Array(nodes.length)
   nodes.forEach((node, k) => {
     box.set(node.box, 6 * k)
-    if (node.children) [left[k], right[k]] = node.children
-    if (node.leaf) [first[k], size[k]] = [node.leaf.first, node.leaf.count]
+    const { children, leaf } = node
+    if (children) {
+      left[k] = children[0]
+      right[k] = children[1]
+    }
+    if (leaf) {
+      first[k] = leaf.first
+      size[k] = leaf.count
+    }
   })
   const stack = new Int32Array(Math.max(64, nodes.length))
   return { triangles, left, right, first, size, box, stack, normal: new Float64Array(3) }
