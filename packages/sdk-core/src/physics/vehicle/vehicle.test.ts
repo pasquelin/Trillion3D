@@ -8,6 +8,7 @@ import { GRAVITY_PRESETS } from '../options.ts'
 import { vehicle, Vehicle, type VehicleKind } from './vehicle.ts'
 import { MAX_GEARS, TORQUE_POINTS } from './vehicleLayout.ts'
 import { VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
+import { VEHICLE_UNREAD_OPTIONS } from '../index.ts'
 import { BIKE, FOUR, HULL, rig } from './vehicle.fixture.ts'
 import { TAU } from '../../../../math/src/constants.ts'
 
@@ -143,6 +144,29 @@ test('each kind refuses an option it would ignore, saying why, and takes it wher
   assert.doesNotThrow(make('motorcycle', { clutch: 2, turnRadius: 5, maxLean: 0.5 }))
   assert.doesNotThrow(make('car', { maxSteerAngle: 0.5 }))
   assert.doesNotThrow(make('tracked', { trackTurn: 0.5 }))
+})
+
+test('the options each kind never reads are published, frozen, and each refused with its why', () => {
+  const rigs = { car: rig(FOUR), motorcycle: rig(BIKE), tracked: rig(HULL) }
+  // A value each option takes on a kind that reads it.
+  const taken: Partial<VehicleSpec> = {
+    ...{ trackTurn: 0.5, maxLean: 0.5, drive: 'all', antiRoll: 1 },
+    ...{ clutch: 10, turnRadius: 5, maxSteerAngle: 0.5 },
+  }
+  assert.deepEqual(Object.keys(VEHICLE_UNREAD_OPTIONS), Object.keys(VEHICLE_SPECS))
+  assert.ok(Object.isFrozen(VEHICLE_UNREAD_OPTIONS))
+  for (const [kind, unread] of Object.entries(VEHICLE_UNREAD_OPTIONS)) {
+    const { body, wheels } = rigs[kind as VehicleKind]
+    assert.ok(Object.isFrozen(unread), kind)
+    for (const [option, why] of Object.entries(unread)) {
+      const value = taken[option as keyof VehicleSpec]
+      assert.notEqual(value, undefined, `a value ${option} takes`)
+      assert.throws(() => vehicle[kind as VehicleKind](body, { wheels, [option]: value }), {
+        name: 'RangeError',
+        message: `A ${kind}: no ${option}: ${why}.`,
+      })
+    }
+  }
 })
 
 test('the options go over the kind’s machine; the input is clamped and handed on', () => {
