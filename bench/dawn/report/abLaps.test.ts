@@ -67,6 +67,8 @@ function laps(rounds: number, ms: Record<Side, { frame: number; cut: number; lig
   return lapOrder(rounds).map((side, i): Lap => ({
     side,
     loads: [1, 1],
+    units: [0.9, 0.9],
+    tries: 1,
     segments: [
       {
         name: 'move',
