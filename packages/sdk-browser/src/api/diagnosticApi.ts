@@ -5,7 +5,7 @@ import {
 } from '../../../sdk-core/src/diagnostic/views.ts'
 import type { Engine } from '../session/engine/types.ts'
 import type { MeshEdges } from '../../../sdk-core/src/diagnostic/meshEdges.ts'
-import { hlodCellView, type HlodCellView } from '../geometry/hlod/hlodSolo.ts'
+import { hlodCellView, type HlodCellView } from '../geometry/hlod/hlodCellView.ts'
 
 type Inputs = {
   check: () => void

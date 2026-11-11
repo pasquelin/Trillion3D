@@ -20,7 +20,7 @@ import { cellRows, type CellRows } from '../../geometry/partition/cellDecode.ts'
 import { createViewAsks } from './viewAsks.ts'
 import type { PageBody } from '../../geometry/partition/cellIndex.ts'
 import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
-import type { HlodCellView } from '../../geometry/hlod/hlodSolo.ts'
+import type { HlodCellView } from '../../geometry/hlod/hlodCellView.ts'
 import type { CellPrimeIo } from '../../geometry/partition/cellsPrime.ts'
 
 /** The streaming source a camera is, written into `view`: where its eye stands in the world — the

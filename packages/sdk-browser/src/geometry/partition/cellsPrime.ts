@@ -11,7 +11,7 @@ import type { PageBody } from './cellIndex.ts'
 import type { CellFrame } from './follow.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
 import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
-import type { HlodCellView } from '../hlod/hlodSolo.ts'
+import type { HlodCellView } from '../hlod/hlodCellView.ts'
 
 /** Kept internal as `budget` is: the streamer's verified bytes and their decode off the main
  *  thread, those refused for good, requests, catalogue, rows, else the owner told. */

@@ -32,7 +32,7 @@ export type {
 } from '../../sdk-browser/src/geometry/selection/drawSource.ts'
 export type { EvictionOrder } from '../../sdk-browser/src/geometry/pages/pool/eviction.ts'
 export type { GrownPages } from '../../sdk-browser/src/geometry/pages/pool/resize.ts'
-export type { HlodCellView } from '../../sdk-browser/src/geometry/hlod/hlodSolo.ts'
+export type { HlodCellView } from '../../sdk-browser/src/geometry/hlod/hlodCellView.ts'
 export { page } from '../../sdk-browser/src/geometry/runtime/index.ts'
 export type { PageStreamer, WorldPageSource } from '../../sdk-browser/src/geometry/runtime/index.ts'
 export type {

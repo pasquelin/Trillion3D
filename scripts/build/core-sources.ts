@@ -212,6 +212,16 @@ const NOT_IN_CORE: readonly NotInCore[] = [
     held: ['sdk-browser/src/geometry/pages/install/installer.js'],
   },
   {
+    // What an HLOD cell shown draws for its view, and the world's cell links: the code that draws
+    // the cells holds them; the core checks a view alone (`geometry/hlod/hlodCellView.ts`).
+    name: 'the HLOD cells shown',
+    under: [
+      'sdk-browser/src/geometry/hlod/hlodSolo.js',
+      'sdk-browser/src/geometry/dag/worlds/worldLinks.js',
+    ],
+    held: [],
+  },
+  {
     // The rest of a geometry its rewrites turned dynamic, fetched with the pageWork family, whose
     // tasks cut it, by the first one turned (`session/world/dynamic/dynamic.ts`, `wants`).
     name: 'the rest of dynamic geometry',

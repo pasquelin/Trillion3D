@@ -3,7 +3,7 @@ import type { CameraPose } from '../../../../sdk-core/src/contracts/base.ts'
 import type { DiagnosticMode } from '../../../../sdk-core/src/diagnostic/views.ts'
 import type { PreparedExplorer } from '../../session/prepare.ts'
 import type { ViewCamera } from '../../camera/world.ts'
-import type { HlodCellView } from '../../geometry/hlod/hlodSolo.ts'
+import type { HlodCellView } from '../../geometry/hlod/hlodCellView.ts'
 
 /** Puts `camera` on `pose`: its position, optics and aim (`target`, written with the pose's
  *  point, which is also the camera's `viewTarget`), its matrices composed; it then draws from no
