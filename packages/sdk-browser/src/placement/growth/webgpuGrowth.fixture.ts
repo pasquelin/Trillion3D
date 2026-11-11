@@ -90,9 +90,14 @@ export const GROWN_ROWS = 7
  * five kilometres off under the same core node — drawn by a WebGPU session on a mocked device
  * whose storage binding holds `bindingRows` page-table rows, the GPU cut drawing: rows that outgrow
  * their buffer grow in place, a cut made over them (`webgpuGrowth.ts`).
- * The session is handed the partition's rows as a world hands them (`partitionFrame.ts`).
+ * The session is handed the partition's rows as a world hands them (`partitionFrame.ts`); `before`
+ * sets its device up ahead of the open.
  */
-export async function placedSession(bindingRows: number, light?: SceneLight) {
+export async function placedSession(
+  bindingRows: number,
+  light?: SceneLight,
+  before?: (device: GPUDevice) => void,
+) {
   installGpuGlobals()
   // Grids of 100 m: rows for the near cell's two nodes alone.
   const partition = world(0, 0, [], [100, 100, 100])
@@ -115,6 +120,8 @@ export async function placedSession(bindingRows: number, light?: SceneLight) {
     ...BACKEND,
     limits: { maxBufferSize: Math.max(1 << 20, binding), maxStorageBufferBindingSize: binding },
   })
+  // What a test sets on the device before the session opens on it.
+  before?.(gpu.device as unknown as GPUDevice)
   const sceneLights = createSceneLightStore()
   if (light) sceneLights.add(light)
   const rt = createWebgpuPagesRuntime({
