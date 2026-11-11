@@ -101,7 +101,7 @@ export function setSkyLightSource(rt: WebgpuPagesRuntime, source: SkyLightSource
   // Given again at each relight, as the exposure moves: the same light is no change.
   if (lightOf(state.source) !== lightOf(source)) rt.bounce.skyEpoch++
   state.source = source
-  holdSkyLight(rt, source?.part, !!source?.backdrop)
+  holdSkyLight(rt, source?.part)
   // No light: the capture and its textures are released, nothing of it is encoded again.
   if (!source && state.capture) {
     state.capture.dispose()
