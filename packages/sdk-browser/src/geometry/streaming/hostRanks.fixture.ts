@@ -11,7 +11,7 @@ import {
 } from './rankClosures.ts'
 import { createCutDelta } from '../cut/adoption/delta.ts'
 import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
-import { arenaInts } from '../../wasm/arenaInts.ts'
+import { arenaInts, heapInts } from '../../wasm/arenaInts.ts'
 import { countedList } from '../../gpu/core/selection.fixture.ts'
 // The kernel's lists live in the module's arena: the module the tests ship is loaded first.
 import '../../wasm/sdkWasm.fixture.ts'
@@ -56,8 +56,8 @@ const listed = (d: {
  * rank table (`./rankClosures.ts`, on the heap), another's from the record's own — and the
  * engine's difference over the marked ranks. The kernel must equal it bit for bit.
  */
-export function walkRanks(count: number, records: readonly Ranked[]) {
-  const closures: RankClosures = createRankClosures()
+function walkRanks(count: number, records: readonly Ranked[]) {
+  const closures: RankClosures = createRankClosures(heapInts)
   let capacity = Math.max(0, count)
   tableClosures(closures, records, capacity)
   const marked = createMarkedList(),

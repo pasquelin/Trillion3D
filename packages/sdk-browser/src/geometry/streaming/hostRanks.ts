@@ -13,10 +13,7 @@ import {
 import { arenaInts, type Ints } from '../../wasm/arenaInts.ts'
 import type { SdkWasm } from '../../wasm/sdkWasm.ts'
 import { loadedMathBatchModule } from '../decode/batchState.ts'
-
-/** The last stamp a pass takes: after it the stamps are zeroed and the passes count from 1 again —
- *  the kernel's rule (`page-codec-wasm/src/ranks.rs`, `RankPass::pass`). */
-export const LAST_PASS = 0xfffffffe
+import { nextPass } from './rankStamps.ts'
 
 /** A list of packed pages the kernel reads where it lives: its list in the arena, and its count. */
 export type PackedList = Pick<RankList, 'ints' | 'count'>
@@ -154,20 +151,16 @@ function growPass(r: RankPass, count: number, records: readonly Ranked[]) {
   layOut(r)
 }
 
-/** The next pass's stamp: after `LAST_PASS`, both stamps zeroed and 1 again. */
-function nextPass(r: RankPass) {
-  if (r.pass < LAST_PASS) return ++r.pass
-  r.passes.view.fill(0)
-  r.closed.view.fill(0)
-  return (r.pass = 1)
-}
-
 /** One pass of the kernel over the cover's list, `shown` and `cut`, where they live: the ranks it
  *  marks, then their difference with the set held. */
 function markPass(r: RankPass, shown: PackedList, cut: PackedList) {
   const wasm = r.wasm
   if (!wasm || !r.pages) return r.difference.apply(r.marked.view, 0)
-  const pass = nextPass(r),
+  // A packed page past those laid out would be read as a row of the root cover: refused by name.
+  const packed = r.catalogue!.pages.length
+  if (packed !== r.packed)
+    throw new Error(`RANKS_LAYOUT_STALE: ${packed} packed pages, ${r.packed} laid out`)
+  const pass = (r.pass = nextPass(r.pass, r.passes, r.closed)),
     cover = r.pages - r.packed
   const lists = r.lists.view
   lists[0] = r.bootstrap.offset
@@ -266,10 +259,6 @@ export function createHostRankDelta(
     hold(): HostRetentionDelta {
       r.difference.hold()
       return delta
-    },
-    /** @internal The stamp the last pass took: a test starts the passes by the wrap. */
-    set lastPass(pass: number) {
-      r.pass = pass
     },
     /** Every table given back to the arena: the session is gone. */
     release() {

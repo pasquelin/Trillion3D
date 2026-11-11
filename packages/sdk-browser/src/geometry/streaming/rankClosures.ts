@@ -1,4 +1,4 @@
-import { heapInts, type Ints } from '../../wasm/arenaInts.ts'
+import type { Ints } from '../../wasm/arenaInts.ts'
 
 /** What the retained ranks read from a record: its request rank, and the records of the bundles it
  *  is installed after (`PageRec.dependencies`). */
@@ -62,7 +62,7 @@ function agree(a: readonly Ranked[] | undefined, b: readonly Ranked[] | undefine
 
 /** The table of no rank, its lists `lists()`'s: every record is closed from its own list until
  *  one is handed. */
-export const createRankClosures = (lists: () => Ints = heapInts): RankClosures => ({
+export const createRankClosures = (lists: () => Ints): RankClosures => ({
   starts: lists(),
   ranks: lists(),
   tabled: lists(),
