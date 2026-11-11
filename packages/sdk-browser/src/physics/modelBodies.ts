@@ -11,7 +11,6 @@ import type { Model } from './tiles/tilePlace.ts'
 export function createModelBodies(parts: CookedParts) {
   const softs = createCookedSoftBodies(parts)
   const rigid = createCookedBodies(parts)
-  const both = [softs, rigid]
   return {
     /** Opens the bodies `model` was `cooked` with, read until `signal` aborts: those its cells hold
      *  are made (`stream`). */
@@ -21,9 +20,19 @@ export function createModelBodies(parts: CookedParts) {
     },
     /** The bodies of `model`'s nodes its cells hold made, the others let go of, when the cells it is
      *  drawn by drew something else since the last look; a model no cell draws holds them all. */
-    stream: (model: Model) => both.forEach((kind) => kind.stream(model)),
-    forget: (model: Model) => both.forEach((kind) => kind.forget(model)),
-    moved: (model: Model) => both.forEach((kind) => kind.moved(model)),
+    // Soft then rigid, each call written out: a model streamed or moved every frame makes no closure.
+    stream(model: Model) {
+      softs.stream(model)
+      rigid.stream(model)
+    },
+    forget(model: Model) {
+      softs.forget(model)
+      rigid.forget(model)
+    },
+    moved(model: Model) {
+      softs.moved(model)
+      rigid.moved(model)
+    },
     holds: rigid.holds,
     carry: rigid.carry,
     /** The worker refused the body `owner` holds: one of these leaves; any other is ignored. */

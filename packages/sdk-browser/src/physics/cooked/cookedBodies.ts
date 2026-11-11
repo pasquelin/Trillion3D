@@ -11,7 +11,7 @@ import { worldPoseOf } from '../bodies/bodyFrame.ts'
 import { bodyNodes, countNodes, type BodyNodes } from '../bodies/bodyNodes.ts'
 import { carriedFrom, driveCarried, type Carried } from '../bodies/carriedBodies.ts'
 import { createOpenings, Starts } from '../modelOpenings.ts'
-import { fits, followModel } from './cookedMoved.ts'
+import { fits, followModel, type ModelFollowing } from './cookedMoved.ts'
 import {
   cookedHull,
   holdObjects,
@@ -49,6 +49,8 @@ type Opening = BodyNodes & {
   refused: Refused[]
   hulls: HeldObjects
   signal: AbortSignal
+  /** How its bodies follow its moves, made at the first (`cookedFollowing`). */
+  following?: ModelFollowing<CookedMadeBody, Refused>
 }
 type HeldOpenings = ReturnType<typeof createOpenings<CookedBody, Opening>>
 
@@ -57,7 +59,7 @@ type HeldOpenings = ReturnType<typeof createOpenings<CookedBody, Opening>>
  *  past the budget. */
 function makeCooked(parts: CookedParts, model: Model, opening: Opening, body: CookedBody) {
   const { writer, bodies, invalidate } = parts
-  const placed = tilePose({ model, instance: body })
+  const placed = tilePose(model, body)
   const { scale } = placed
   const resolved = declaredShape(body, scale)
   const at = opening.moving.get(body)
@@ -142,16 +144,17 @@ function createCookedLifecycle(parts: CookedParts, held: HeldOpenings) {
   return { stream, remake }
 }
 
-/** A model moved: its bodies follow it (`followModel`) — a carried one driven where its
- *  node is, any other kinematic one where its model puts it. */
-function followCooked(
+/** How `model`'s bodies follow it (`followModel`) — a carried one driven where its node is, any
+ *  other kinematic one where its model puts it —: made once an opening, its first move, so a model
+ *  moved every frame makes no closure. */
+function cookedFollowing(
   parts: CookedParts,
   opening: Opening,
   model: Model,
   remake: ReturnType<typeof createCookedLifecycle>['remake'],
 ) {
   const { writer, bodies } = parts
-  followModel<CookedMadeBody, Refused>(model, {
+  return {
     ...{ made: opening.made, refused: opening.refused },
     entry: (one) => one.body,
     madeAt: (one) => one.scale,
@@ -168,7 +171,7 @@ function followCooked(
       if (one.carried) driveCarried(writer, one.carried, slot)
       else if (!one.moves) writer.moveKinematic(slot, position, quaternion)
     },
-  })
+  } satisfies ModelFollowing<CookedMadeBody, Refused>
 }
 
 /**
@@ -225,7 +228,8 @@ export function createCookedBodies(parts: CookedParts) {
     },
     moved(model: Model) {
       const opening = held.get(model)
-      if (opening) followCooked(parts, opening, model, remake)
+      if (opening)
+        followModel(model, (opening.following ??= cookedFollowing(parts, opening, model, remake)))
     },
     /** The worker refused `body`'s shape: out, its node static ground again, until its model
      *  opens again. */

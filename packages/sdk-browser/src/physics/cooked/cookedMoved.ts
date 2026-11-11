@@ -59,7 +59,7 @@ export function followModel<M, R>(model: Model, f: ModelFollowing<M, R>) {
   let waiting = 0
   for (let i = 0; i < waited; i++) {
     const one = refused[i]
-    const { scale } = tilePose({ model, instance: f.entry(one) })
+    const { scale } = tilePose(model, f.entry(one))
     if (!f.tries(one, scale)) refused[waiting++] = one
     else {
       const again = f.retry(one, [scale.x, scale.y, scale.z])
@@ -70,8 +70,10 @@ export function followModel<M, R>(model: Model, f: ModelFollowing<M, R>) {
   refused.copyWithin(waiting, waited)
   refused.length -= waited - waiting
   let kept = 0
-  for (const one of made) {
-    const stays = followBody(one, tilePose({ model, instance: f.entry(one) }), f)
+  // By index, its length read at each step as an iterator reads it: a body made again may join.
+  for (let i = 0; i < made.length; i++) {
+    const one = made[i],
+      stays = followBody(one, tilePose(model, f.entry(one)), f)
     if (stays) made[kept++] = stays
   }
   made.length = kept

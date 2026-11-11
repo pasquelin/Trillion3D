@@ -4,7 +4,7 @@ import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { physicsMatterOf } from '../../../../sdk-core/src/physics/matter.ts'
 import type { CookedSoftBody } from '../../../../sdk-core/src/physics/cooked.ts'
-import { flagsOf } from '../bodies/bodies.ts'
+import { flagsOf, physicsFlags } from '../bodies/bodies.ts'
 import { createOpenings, Starts } from '../modelOpenings.ts'
 import { rescaledSoft, writeSoftBody } from './softBodies.ts'
 import {
@@ -13,7 +13,7 @@ import {
   type HeldObjects,
   type CookedParts,
 } from '../cooked/cookedObjects.ts'
-import { fits, followModel } from '../cooked/cookedMoved.ts'
+import { fits, followModel, type ModelFollowing } from '../cooked/cookedMoved.ts'
 import { tilePose, type Model } from '../tiles/tilePlace.ts'
 
 /** The settings object a cooked soft body is made from. */
@@ -42,6 +42,8 @@ type Opening = {
   refused: Refused[]
   settings: HeldObjects
   signal: AbortSignal
+  /** How its soft bodies follow its moves, made at the first (`softFollowing`). */
+  following?: ModelFollowing<CookedMade, Refused>
 }
 type HeldOpenings = ReturnType<typeof createOpenings<CookedSoftBody, Opening>>
 
@@ -70,7 +72,7 @@ async function addSoft(
   const cooked = await shapes.read(opening.settings.get(soft.settings.url)!).catch(() => null)
   // Its model, or its cells, let go of it meanwhile: none is made.
   if (!cooked || !held.current(model, opening) || !opening.starts.stands(soft, token)) return
-  const { position, quaternion, scale } = tilePose({ model, instance: soft })
+  const { position, quaternion, scale } = tilePose(model, soft)
   if (!fits(scale, soft.scale)) return refuseSoft(parts, opening, soft, scale)
   const p = new ObjectPhysics(soft.physics)
   const made: CookedMade = { soft, physics: p, id: -1, source: cookedSoftSource(model, soft) }
@@ -102,12 +104,13 @@ function startSoft(
   })
 }
 
-/** A model moved or hidden: its soft bodies carried where it now is, their simulation kept,
+/** How a model moved or hidden carries its soft bodies where it now is, their simulation kept,
  *  their flags written again (`followModel`); one rescaled is refused by name until its model
- *  is back at its cooked scale. */
-function followSoft(parts: CookedParts, held: HeldOpenings, model: Model, opening: Opening) {
+ *  is back at its cooked scale. Made once an opening, its first move: a model moved every frame
+ *  makes no closure. */
+function softFollowing(parts: CookedParts, held: HeldOpenings, model: Model, opening: Opening) {
   const { writer, bodies } = parts
-  followModel<CookedMade, Refused>(model, {
+  return {
     ...{ made: opening.made, refused: opening.refused },
     entry: (one) => one.soft,
     madeAt: (one) => one.soft.scale,
@@ -126,9 +129,9 @@ function followSoft(parts: CookedParts, held: HeldOpenings, model: Model, openin
     place(one, { position, quaternion }) {
       const slot = one.id & BODY_INDEX
       writer.teleport(slot, position, quaternion)
-      writer.flags(slot, flagsOf({ physics: one.physics, visible: model.visible }))
+      writer.flags(slot, physicsFlags(one.physics, model.visible))
     },
-  })
+  } satisfies ModelFollowing<CookedMade, Refused>
 }
 
 /**
@@ -174,7 +177,8 @@ export function createCookedSoftBodies(parts: CookedParts) {
     forget: held.forget,
     moved(model: Model) {
       const opening = held.get(model)
-      if (opening) followSoft(parts, held, model, opening)
+      if (opening)
+        followModel(model, (opening.following ??= softFollowing(parts, held, model, opening)))
     },
     /** The worker refused `soft`, a body of `model`'s (`SlotOwner`): out of its opening, its
      *  slot and soft vertices given back; neither carried nor made again until its model opens

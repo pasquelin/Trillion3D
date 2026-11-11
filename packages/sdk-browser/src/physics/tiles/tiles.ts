@@ -124,10 +124,11 @@ function updateTiles(
 
 /** The resident bodies of `placed` teleported where their model puts them now. */
 function teleportPlaced(writer: CommandWriter, placed: readonly Placed[]) {
-  for (const p of placed) {
+  for (let i = 0; i < placed.length; i++) {
+    const p = placed[i]
     locate(p)
     if (p.id < 0) continue
-    const { position, quaternion } = tilePose(p)
+    const { position, quaternion } = tilePose(p.model, p.instance)
     writer.teleport(p.id & BODY_INDEX, position, quaternion)
   }
 }
@@ -198,7 +199,8 @@ export function createTileStreamer(
     moved(node: Object3D) {
       if (!isModel(node)) return
       declared.moved(node)
-      teleportPlaced(writer, models.get(node)?.placed ?? [])
+      const opening = models.get(node)
+      if (opening) teleportPlaced(writer, opening.placed)
     },
     /** Every tile and cooked body out (physics turned off). */
     clear() {

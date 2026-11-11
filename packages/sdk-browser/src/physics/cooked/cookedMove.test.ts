@@ -5,7 +5,7 @@ import type { CookedBody } from '../../../../sdk-core/src/physics/cooked.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createCookedBodies } from './cookedBodies.ts'
 import { createNodeFollower } from '../followNode.ts'
-import { followMove } from '../nodePose.ts'
+import { createMoveFollower } from '../nodePose.ts'
 import { createPosePlacer } from '../placer.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { moversOf } from '../tiles/tilePlace.ts'
@@ -128,11 +128,11 @@ test('a page moving a compiled node puts its body there, not back where its last
   writer.take()
   const followed: Object3D[] = []
   node.position.set(0, 5, 0)
-  followMove(node, bodies.nested, writer, (moved) => followed.push(moved))
+  createMoveFollower(bodies.nested, writer, (moved) => followed.push(moved))(node)
   const words = writer.take()
   assert.deepEqual([words[0], ...new Float32Array(words.buffer, 8, 3)], [OP.teleport, 0, 5, 0])
   assert.deepEqual(followed, [node], 'drawn from where it stands')
-  followMove(new Object3D(), bodies.nested, writer, () => {})
+  createMoveFollower(bodies.nested, writer, () => {})(new Object3D())
   assert.equal(writer.take().length, 0, 'a node elsewhere moves no body')
 })
 

@@ -95,6 +95,15 @@ export function createNestedNodes(
     position.set(pose.position, index * 3)
     quaternion.set(pose.quaternion, index * 4)
   }
+  /** The moved ancestor and the hold of the walk `follow` runs: its step made once, as
+   *  `createMoveFollower`'s. */
+  let ancestor: Object3D | null = null,
+    holding: ((index: number) => void) | null = null
+  const followOne = (node: Object3D, index: number) => {
+    if (!under(node, ancestor!)) return
+    read(index, node)
+    holding!(index)
+  }
   return {
     /** Slot `index` poses `target`, of world scale `size`, from where it stands. */
     bind(index: number, target: Object3D, size: readonly number[]) {
@@ -124,35 +133,37 @@ export function createNestedNodes(
     /** `ancestor` moved (a page's move): each node under it, or it, is drawn from where it stands
      *  now, and `hold` keeps it there until its body's next tick, not back where its last tick was
      *  simulated before the move. */
-    follow(ancestor: Object3D, hold: (index: number) => void) {
-      // By its keys, as `followMove`: no pair made a step.
-      for (const index of nodes.keys()) {
-        const node = nodes.get(index)!
-        if (!under(node, ancestor)) continue
-        read(index, node)
-        hold(index)
-      }
+    follow(moved: Object3D, hold: (index: number) => void) {
+      ancestor = moved
+      holding = hold
+      nodes.forEach(followOne)
+      ancestor = holding = null
     },
   }
 }
 
 /**
- * The page moved `moved`: each compiled node a body moves (`nested`, by slot) that is it or lies
- * under it has its body put where it stands now, and is drawn from there (`follow`), not back
- * where its body's last tick left it.
+ * The walk of a moved node's nested bodies, made once: for the node `moved` the page moved, each
+ * compiled node a body moves (`nested`, by slot) that is it or lies under it has its body put where
+ * it stands now, and is drawn from there (`follow`), not back where its body's last tick left it.
+ * The slots are walked by `forEach` and a step made here: a node posed every frame makes no pair,
+ * iterator nor closure.
  */
-export function followMove(
-  moved: Object3D,
+export function createMoveFollower(
   nested: ReadonlyMap<number, NodeMove>,
   writer: Pick<CommandWriter, 'teleport'>,
   follow: (node: Object3D) => void,
 ) {
-  // By its keys: a Map's entries are pairs made at each step, and a node is posed every frame.
-  for (const slot of nested.keys()) {
-    const { node } = nested.get(slot)!
-    if (!under(node, moved)) continue
+  let moved: Object3D | null = null
+  const step = ({ node }: NodeMove, slot: number) => {
+    if (!under(node, moved!)) return
     const now = worldPoseOf(node)
     writer.teleport(slot, now.position, now.quaternion)
   }
-  follow(moved)
+  return (node: Object3D) => {
+    moved = node
+    nested.forEach(step)
+    moved = null
+    follow(node)
+  }
 }

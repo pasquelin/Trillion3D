@@ -18,14 +18,17 @@ import { createBodySlots, type SlotOwner } from './bodySlots.ts'
 
 /** A body's flag bits as its settings ask; a hidden mesh's decorative body is out of view, its
  *  soft body sends no vertices (its rigid body moves for game code as any other). */
-export function flagsOf(mesh: Pick<Bodied, 'physics' | 'visible'>) {
-  const p = mesh.physics
+export const flagsOf = (mesh: Pick<Bodied, 'physics' | 'visible'>) =>
+  physicsFlags(mesh.physics, mesh.visible)
+
+/** `flagsOf` on a body's settings `p` and whether it is `visible`, no mesh made to ask it. */
+export function physicsFlags(p: Bodied['physics'], visible: boolean) {
   return (
     (p.sensor ? FLAG.sensor : 0) |
     (p.decorative ? FLAG.decorative : 0) |
     (p.ccd ? FLAG.ccd : 0) |
     (p.listens ? FLAG.events : 0) |
-    (mesh.visible ? 0 : FLAG.hidden)
+    (visible ? 0 : FLAG.hidden)
   )
 }
 

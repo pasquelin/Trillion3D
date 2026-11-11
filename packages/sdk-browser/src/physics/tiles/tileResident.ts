@@ -33,7 +33,7 @@ export function createResidentTiles(
     /** Builds tile `p`'s static body on its restored shape. */
     build(p: Placed) {
       p.id = bodies.claim(0, 0, { model: p.model, tile: p })
-      const { position, quaternion, scale } = tilePose(p)
+      const { position, quaternion, scale } = tilePose(p.model, p.instance)
       // The matter the node's collider declares, over the engine's default, as for every body.
       const matter = physicsMatterOf(p.instance)
       writer.add({
