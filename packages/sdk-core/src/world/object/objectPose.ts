@@ -70,13 +70,21 @@ export function bindPose(node: Object3D, tree: TransformTree) {
   listen(quaternion, () => turned(false))
   listen(rotation, () => turned(true))
   viewSlot(node, tree)
+  viewersOf(tree)[node.index] = new WeakRef(node)
+}
+
+/** The nodes viewing `tree`'s slots, its growth hook set with the first. The hook is made in a
+ *  scope of its own, which holds no node: made in `bindPose`'s, it shared the scope its listeners
+ *  hold, and kept the first node of the tree alive for good — the space's first, a world's camera,
+ *  and the whole world it was linked to. */
+function viewersOf(tree: TransformTree) {
   let nodes = viewers.get(tree)
   if (!nodes) {
     const seen: (WeakRef<Object3D> | undefined)[] = (nodes = [])
-    viewers.set(tree, nodes)
+    viewers.set(tree, seen)
     tree.grew = (position, quaternion, scale) => regrow(tree, seen, position, quaternion, scale)
   }
-  nodes[node.index] = new WeakRef(node)
+  return nodes
 }
 
 /** `node`, destroyed, keeps in arrays of its own the numbers that viewed its slot, which will
