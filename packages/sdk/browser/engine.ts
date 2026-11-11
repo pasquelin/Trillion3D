@@ -120,6 +120,8 @@ export type {
   Guides,
 } from '../../sdk-browser/src/guides/guideSet.ts'
 export type { GuideShapeHandle } from '../../sdk-browser/src/guides/guideShape.ts'
+export { headless } from '../../sdk-browser/src/api/headlessFamily.ts'
+export type { Headless } from '../../sdk-browser/src/api/headlessFamily.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
 export type {
   HeightFieldRegion,

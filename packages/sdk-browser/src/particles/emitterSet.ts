@@ -29,15 +29,16 @@ export interface ParticleHandle {
 }
 
 /** The world's particles: `add` makes an emitter and its pool, spawning and stepping with the
- *  world's frames. The pools are the world's held pools (`switches.held`). */
-export function createParticleSet(pools: ParticlePool[], world: PoolHooks) {
+ *  world's frames. The pools are the world's held pools (`switches.held`); a `headless` world's
+ *  draw nothing (`attachPool`). */
+export function createParticleSet(pools: ParticlePool[], world: PoolHooks, headless = false) {
   return {
     /** Makes an emitter over a pool of `spec.capacity` particles, spawning at `spec.rate` a second
      *  and by `burst`; every field, the pool's capacity, emission and space among them, changes
      *  while it lives (`update`). */
     add(spec: ParticleEmitterSpec): ParticleHandle {
       const emitter = new ParticleEmitter(spec)
-      const detach = attachPool(pools, world, emitter.pool)
+      const detach = attachPool(pools, world, emitter.pool, headless)
       const changed = () => world.invalidate()
       return {
         update: (patch) => (emitter.update(patch), changed()),

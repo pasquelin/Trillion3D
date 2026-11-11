@@ -79,6 +79,7 @@ export * from './api/poseFamily.ts'
 export * from './api/terrainFamily.ts'
 export * from './api/batchFamily.ts'
 export * from './api/fieldsFamily.ts'
+export * from './api/headlessFamily.ts'
 export type { CreatedMaterial } from './api/createdMaterials.ts'
 export type { SceneMaterial, SceneMaterialPatch } from './api/materialValues.ts'
 export { EngineProfiler } from './diagnostic/time/telemetry.ts'
@@ -104,7 +105,7 @@ export type { PageMaterials, PageMesh } from './geometry/pages/pageMesh.ts'
  *  texture records; its nodes are the core's. Its three parts are named: the shaded fields
  *  (`VisMaterial`), the raster facts (`SurfaceFacts`) and its release (`Releasable`). */
 export type { PageSurface, SurfaceFacts, SurfaceFamily } from './geometry/pages/surface.ts'
-export type { VisMaterial } from './visibility/materialType.ts'
+export type { SurfaceDisplacement, VisMaterial } from './visibility/materialType.ts'
 export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export { declareSurface } from './geometry/pages/surfaceRecord.ts'
 export type { SurfaceColour, SurfaceDeclaration } from './geometry/pages/surfaceDeclaration.ts'
@@ -145,7 +146,7 @@ export type {
   WhyWindow,
 } from './diagnostic/why/types.ts'
 export type { TransparentOcclusionAudit } from './blend/transparent/occlusionAudit.ts'
-export type { CpuStepSummary } from './diagnostic/time/stage/profiler.ts'
+export type { CpuStepReader, CpuStepSummary } from './diagnostic/time/stage/profiler.ts'
 export type { ArrivalPlan } from './geometry/integration/host.ts'
 export type { DecodedGeometryPage } from './geometry/codec/geometryPage.ts'
 export type {
@@ -244,9 +245,7 @@ export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts
 
 /** Named by signatures of the public API (the profiler, the world's settings, the proxies a scene lends,
  *  a surface's displacement): exported so a caller can name what it is handed. */
-export type { CpuStepReader } from './diagnostic/time/stage/profiler.ts'
 export type { ModuleName } from './session/world/worldModules.ts'
-export type { SurfaceDisplacement } from './visibility/materialType.ts'
 export type { WorldImageSettings } from './session/world/worldImageTypes.ts'
 export type { WorldSceneSettings } from './session/world/worldSceneTypes.ts'
 export type { ViewSet } from '../../sdk-core/src/world/camera/viewSet.ts'

@@ -175,6 +175,7 @@ export function worldOpening(parts: WorldRuntimeParts) {
   return async () => {
     if (state.disposed) return
     state.asked = true
+    if (inputs.headless) return // asked, and none opens: a frame asks no other (`firstOpening`)
     // Awaited only without a session: one in place closes in this very call, before any frame.
     if (!state.explorer) {
       await awaitResolved(parts)

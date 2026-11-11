@@ -5,7 +5,7 @@ import type { WorldOptions } from './options.ts'
 import { noticeEffectBudget } from '../../diagnostic/world/worldNotices.ts'
 import { noVehicle } from './controls/controlTargets.ts'
 import { checkFixedTimeStep } from '../interactiveOptions.ts'
-import { worldParts } from './worldParts.ts'
+import { worldParts, type HeadlessParts } from './worldParts.ts'
 import { worldView, worldViewMethods } from './worldView.ts'
 import { worldSettings } from './worldSettings.ts'
 import { worldImageSettings, worldSceneSettings } from './worldFamilySettings.ts'
@@ -18,9 +18,15 @@ import { worldMethods } from './worldMethods.ts'
  * @example const world = createWorld('viewer', { controls: 'orbit' });
  * await world.scene.load('/cache/city/manifest.json'); */
 export function createWorld(target: WorldTarget, options: WorldOptions = {}) {
+  return openWorld(target, options)
+}
+
+/** `createWorld`'s world; a `headless` one draws and simulates nothing (`worldParts`): what
+ *  `headless().createWorld` makes. */
+export function openWorld(target: WorldTarget, options: WorldOptions, headless?: HeadlessParts) {
   if (options.controls === 'vehicle') throw noVehicle()
   checkFixedTimeStep(options.fixedTimeStep)
-  const parts = worldParts(target, options)
+  const parts = worldParts(target, options, headless)
   const { canvas, frames, diagnostic, runtime, switches } = parts
   const world = joined(
     worldView(parts),

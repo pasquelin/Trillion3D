@@ -14,6 +14,10 @@ import { createTracer, type SoundTraceHit, type TracePoint } from './trace.ts'
 export type ListenerNeeds = Pick<AudioNeeds, 'camera' | 'frames'> & {
   physics: () => PhysicsSession | null
   engine: () => Engine | undefined
+  /** The world is headless (`worldParts`): as Unreal's world that allows no audio playback
+   *  (`FWorldInitializationValues::AllowAudioPlayback(false)`), it holds its sounds, audio volumes
+   *  and settings and plays nothing — no audio family fetched, no `AudioContext` made. */
+  silent?: boolean
 }
 
 /** Checks `value` is a finite number of at least `least`, by `field`'s name. */
@@ -153,9 +157,10 @@ export class WorldListener {
     this.state[key] = value
     this.audio?.listenerChanged(key)
   }
-  /** Runs `task` on the world's sound, made first: now once it is, else once the family arrived. */
+  /** Runs `task` on the world's sound, made first: now once it is, else once the family arrived;
+   *  never for a world that plays nothing (`silent`). */
   private sounding(task: (audio: WorldAudio) => void) {
-    if (this.disposed) return
+    if (this.disposed || this.needs.silent) return
     if (this.audio) return task(this.audio)
     if (this.asked) return void this.asked.push(task)
     this.asked = [task]

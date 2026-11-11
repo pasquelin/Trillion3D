@@ -10,7 +10,7 @@ import type { ViewRect, ViewSight } from './views.ts'
 import { families } from '../host/families.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import { namedPageFailure } from './pageFailure.ts'
-import type { WorldParts } from './worldParts.ts'
+import type { HeadlessParts, WorldParts } from './worldParts.ts'
 
 /** What the families that read a world's engine reach it by, without the page holding it: its
  *  session, its last frame, and its wait for what it will draw (`world.awaitPages`). */
@@ -44,14 +44,22 @@ export const registerWorld = (world: object, access: Access, held: Held) => {
 export const worldOfScene = (scene: object) => scenes.get(scene)
 
 /** `session`, the one drawing a world now; none — a world that draws nothing yet — is refused by
- *  name. The one guard of every method that reaches a world's session. */
-export function drawing(session: MeasuredWorld | null | undefined): MeasuredWorld {
+ *  name, a `headless` world's for that reason (`HeadlessParts.refusal`): no object added, no wait,
+ *  ever gives it one. The one guard of every method that reaches a world's session. */
+export function drawing(
+  session: MeasuredWorld | null | undefined,
+  headless?: HeadlessParts,
+): MeasuredWorld {
+  if (headless) throw headless.refusal()
   if (!session) throw new Error('This world draws nothing yet: add an object or load a model first')
   return session
 }
 
 /** The session drawing `world` now (`drawing`). */
-export const sessionOf = (world: object) => drawing(worlds.get(world)?.session())
+export function sessionOf(world: object) {
+  const held = worlds.get(world)
+  return drawing(held?.session(), held?.parts?.headless)
+}
 
 /** The session drawing `world` once the world has drawn what it will draw (`world.awaitPages`):
  *  its opening through — one asked if need be, an empty scene's included —, every change and load
@@ -72,11 +80,19 @@ export interface PoolHooks {
 
 /** Steps `pool` on the GPU at every frame a world draws, its time advanced by the world's frames:
  *  the world's own loop draws on while the pool moves, a world its page leads at each `render()`.
- *  `pools` are the world's held pools. Returns the remover. A pool is attached once. */
-export function attachPool(pools: ParticlePool[], world: PoolHooks, pool: ParticlePool) {
+ *  `pools` are the world's held pools. Returns the remover. A pool is attached once. A `headless`
+ *  world (`worldParts`) draws nothing: its pools step with its ticks, and the code that draws them
+ *  is never fetched. */
+export function attachPool(
+  pools: ParticlePool[],
+  world: PoolHooks,
+  pool: ParticlePool,
+  headless: boolean,
+) {
   if (pools.includes(pool)) throw new Error('PARTICLES_ATTACH: attached already')
   pools.push(pool)
-  families.particles.get() // started now: the next frame, which draws the pool, waits for it
+  // Started now: the next frame, which draws the pool, waits for it.
+  if (!headless) families.particles.get()
   const stops = [
     world.beforeFrame(({ delta }) => {
       // Read only where the pool spawns a share of its rate by it.
@@ -94,11 +110,12 @@ export function attachPool(pools: ParticlePool[], world: PoolHooks, pool: Partic
   }
 }
 
-/** `attachPool` for a made world, the measurement entry's way in: a pool of its own. */
+/** `attachPool` for a made world, the measurement entry's way in: a pool of its own; a headless
+ *  world's by its parts, the world holding no such member. */
 export function attachParticles(world: World, pool: ParticlePool) {
-  const pools = worlds.get(world)?.particles
-  if (!pools) throw new Error('PARTICLES_ATTACH: no world')
-  return attachPool(pools, world, pool)
+  const held = worlds.get(world)
+  if (!held) throw new Error('PARTICLES_ATTACH: no world')
+  return attachPool(held.particles, world, pool, !!held.parts?.headless)
 }
 
 /** The resource `world` draws `mesh` from now (`drawnFrom.ts`); none for a world that draws

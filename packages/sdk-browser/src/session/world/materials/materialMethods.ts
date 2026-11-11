@@ -1,10 +1,15 @@
 import type { MeasuredWorld } from '../../explorer.ts'
 import type { SceneMaterialPatch } from '../../../api/materialValues.ts'
 import { drawing } from '../session.ts'
+import type { HeadlessParts } from '../worldParts.ts'
 
 /** The public world's page-material methods delegate to its current drawing session. */
-export function worldMaterialMethods(session: () => MeasuredWorld | null, invalidate: () => void) {
-  const drawn = () => drawing(session())
+export function worldMaterialMethods(
+  session: () => MeasuredWorld | null,
+  invalidate: () => void,
+  headless?: HeadlessParts,
+) {
+  const drawn = () => drawing(session(), headless)
   const createMaterial: MeasuredWorld['createMaterial'] = ((props = {}) =>
     drawn().createMaterial(props)) as MeasuredWorld['createMaterial']
   return {
