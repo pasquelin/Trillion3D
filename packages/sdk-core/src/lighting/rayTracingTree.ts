@@ -119,6 +119,12 @@ const binCount = new Int32Array(BINS),
   pastCount = new Int32Array(BINS),
   pastBox = new Float32Array(BINS * 6),
   before = new Float32Array(6)
+/** The sides of the cheapest cut along each axis, reused: a node's cut reads them before the next node is cut. */
+const axisSides = [new Float32Array(12), new Float32Array(12), new Float32Array(12)]
+/** The sides of a node's halves, reused: read before the next node is halved. */
+const halfSides = new Float32Array(12)
+/** The box of a node's centres, reused: read before the next node's. */
+const centreBox = new Float32Array(6)
 
 interface Cut {
   axis: number
@@ -126,7 +132,7 @@ interface Cut {
   scale: number
   bin: number
   cost: number
-  /** The boxes of the two sides, twelve floats. */
+  /** The boxes of the two sides, twelve floats: its axis's of `axisSides`. */
   sides: Float32Array
 }
 
@@ -182,24 +188,27 @@ function axisCut(
   }
   let count = 0
   before.set(EMPTY)
-  let best: Cut | undefined
+  const sides = axisSides[axis]
+  let bestBin = -1,
+    bestCost = 0
   for (let bin = 0; bin < BINS - 1; bin++) {
     count += binCount[bin]
     extend(before, binBox, 6 * bin)
     if (count === 0 || pastCount[bin] === 0) continue
     const cost = f(f(halfArea(before) * count) + f(halfArea(pastBox, 6 * bin) * pastCount[bin]))
-    if (best && !(cost < best.cost)) continue
-    const sides = new Float32Array(12)
+    if (bestBin >= 0 && !(cost < bestCost)) continue
     sides.set(before)
-    sides.set(pastBox.subarray(6 * bin, 6 * bin + 6), 6)
-    best = { axis, origin, scale, bin, cost, sides }
+    for (let k = 0; k < 6; k++) sides[6 + k] = pastBox[6 * bin + k]
+    bestBin = bin
+    bestCost = cost
   }
-  return best
+  return bestBin < 0 ? undefined : { axis, origin, scale, bin: bestBin, cost: bestCost, sides }
 }
 
-/** The box of the centres of the items `order[from..to]`, low corner then high. */
+/** The box of the centres of the items `order[from..to]`, low corner then high: `centreBox`. */
 function centresOf(items: Items, order: Uint32Array, from: number, to: number) {
-  const box = newBox()
+  const box = centreBox
+  box.set(EMPTY)
   for (let k = from; k < to; k++)
     for (let a = 0; a < 3; a++) {
       const c = items.centres[3 * order[k] + a]
@@ -244,7 +253,7 @@ function halved(items: Items, order: Uint32Array, from: number, to: number) {
     .sort((a, b) => items.centres[3 * a + axis] - items.centres[3 * b + axis] || a - b)
   order.set(ids, from)
   const middle = Math.floor(ids.length / 2)
-  const sides = new Float32Array(12)
+  const sides = halfSides
   sides.set(boundsOf(items, order, from, from + middle))
   sides.set(boundsOf(items, order, from + middle, to), 6)
   return { size: middle, sides }
@@ -293,6 +302,8 @@ interface WideNode {
   triangleBase: number
   slots: Slot[]
 }
+/** The slot no child takes, shared by every wide node: only read. */
+const EMPTY_SLOT: Slot = { kind: 'empty' }
 
 /** The children of the binary node `at` a wide node holds: its two, then the child of largest surface replaced by its two while there are fewer than eight. */
 function opened(nodes: BinaryNode[], at: number) {
@@ -322,7 +333,7 @@ function collapse({ nodes, order }: ReturnType<typeof build>) {
     const at = queue[wide.length]
     const childBase = queue.length,
       triangleBase = triangles.length
-    const slots: Slot[] = Array.from({ length: RAY_TRACING_WIDTH }, () => ({ kind: 'empty' }))
+    const slots: Slot[] = Array.from({ length: RAY_TRACING_WIDTH }, () => EMPTY_SLOT)
     opened(nodes, at).forEach((child, slot) => {
       const { box, leaf } = nodes[child]
       if (!leaf) {
