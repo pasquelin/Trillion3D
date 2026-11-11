@@ -164,9 +164,10 @@ export function settledRt() {
   return rt as unknown as WebgpuPagesRuntime & typeof rt
 }
 
-/** The image the frame entry ends on: its number moves on, the frame is kept. */
+/** The image the frame entry ends on (`../render/gpuCut.ts`): its number moves on, the world's time it was drawn at is stamped (`WebgpuRun.drawnTime`, none without a world), the frame is kept. */
 export function keptImage(rt: WebgpuPagesRuntime) {
   rt.run.frame++
+  rt.run.drawnTime = rt.context.worldClock?.() ?? Number.NaN
   keepWebgpuFrame(rt)
 }
 

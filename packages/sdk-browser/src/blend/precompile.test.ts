@@ -8,6 +8,7 @@ import { BLEND_MODES } from '../materials/surface/materialBlending.ts'
 import { declaredBlendVariants, pipelinesByVariant } from './stagePipelines.ts'
 import { variantOfBlend } from './plan/planCull.ts'
 import { blendGraphsAnimated, graphProgramsOf } from './graphWgsl.ts'
+import { WORLD_TIME, timeReadOf } from '../materials/graph/clocks.ts'
 import { blendShader } from './shader.ts'
 import { transmitWgsl } from './transmission/transmitWgsl.ts'
 import { FACING_SHIFT } from './facing.ts'
@@ -221,17 +222,25 @@ test('a translucent graph’s specular sets the pixel’s reflectance before its
   )
 })
 
-test('the transparent pass is drawn every image where a program of its graphs reads the time', () => {
-  const time = material.graph('surface')
-  time.output('opacity', time.sine(time.time(), 2))
+test('the transparent pass names the clocks its programs’ graphs read: the image is drawn again where one moved', () => {
+  /** A graph whose opacity pulses on the world's time, or the real one with `ignorePause`. */
+  const pulse = (ignorePause: boolean) => {
+    const graph = material.graph('surface')
+    graph.output('opacity', graph.sine(graph.time(undefined, ignorePause), 2))
+    return graph
+  }
   const still = material.graph('surface')
   still.output('opacity', still.constant(0.5))
-  const ids = (graph: MaterialGraph) => {
-    const program = programOf({ graph, transparent: true })
-    assert.ok(isProgram(program))
-    return [program.id]
-  }
-  assert.equal(blendGraphsAnimated(ids(time)), true)
-  assert.equal(blendGraphsAnimated(ids(still)), false)
-  assert.equal(blendGraphsAnimated(undefined), false)
+  const ids = (...graphs: MaterialGraph[]) =>
+    graphs.map((graph) => {
+      const program = programOf({ graph, transparent: true })
+      assert.ok(isProgram(program))
+      return program.id
+    })
+  const real = timeReadOf({ time: false, realTime: true })
+  assert.equal(blendGraphsAnimated(ids(pulse(false))), WORLD_TIME)
+  assert.equal(blendGraphsAnimated(ids(pulse(true))), real, 'its own clock, which a pause leaves')
+  assert.equal(blendGraphsAnimated(ids(still, pulse(false), pulse(true))), WORLD_TIME | real)
+  assert.equal(blendGraphsAnimated(ids(still)), 0)
+  assert.equal(blendGraphsAnimated(undefined), 0)
 })

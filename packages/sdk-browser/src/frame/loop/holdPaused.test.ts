@@ -38,13 +38,12 @@ const WORLD_TIMED = {
   },
 }
 
-/** A view of a world paused at 2 s, established with its images drawn at that time. */
+/** A view of a world paused at 2 s, established with its images drawn at that time (`keptImage`). */
 function worldAt(start: (rt: WebgpuPagesRuntime) => void) {
   const clock = { now: 2 }
   const made = establishedRt((rt) => {
     start(rt)
     rt.context.worldClock = () => clock.now
-    rt.run.drawnTime = 2
   })
   return { ...made, clock }
 }
@@ -66,8 +65,7 @@ test('a still view of a playing heterogeneous volume is drawn at each image whil
     clock.now += 0.016
     assert.equal(holdWebgpuFrame(rt, device), false, `image ${frame} drawn: its time runs`)
     assert.equal(rt.run.drawnBecause, 'heterogeneousVolumesPlaying')
-    // The image drawn: its time stamped (`../render/gpuCut.ts`), the frame kept.
-    rt.run.drawnTime = clock.now
+    // The image drawn: its time stamped, the frame kept (`keptImage`, `../render/gpuCut.ts`).
     keptImage(rt)
   }
 })
