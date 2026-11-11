@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createPageCache } from '../../../geometry/streaming/pageCache.ts'
 import { decodingImages } from '../../../scene/host/prepared/decodedImages.fixture.ts'
 import { loadModel } from './modelLoad.ts'
+import { LoadedModel } from './loadedModel.ts'
 
 const repository = new URL('../../../../../../', import.meta.url)
 
@@ -41,4 +42,19 @@ export const compiledManifest = (scene: string) =>
 export function compiledModel(t: TestContext, scene: string) {
   servedFromDisk(t)
   return loadModel(compiledManifest(scene), { pageCache: createPageCache() })
+}
+
+/** The full compile of test scene `scene` as a model whose meshes its record draws, each a source
+ *  with a row per placement: no partition places them, and no HLOD actor stands for them — a
+ *  placement made of a record holds the world roots its load kept (`keepWorldRoots`), none. */
+export async function modelOfSources(t: TestContext, scene: string) {
+  const { record } = await compiledModel(t, scene)
+  const links = [...record.scene.associations].map(([mesh, { meshes, primitives }]) => [
+    mesh,
+    { meshes, primitives },
+  ])
+  return new LoadedModel({
+    ...record,
+    scene: { ...record.scene, partitions: [], associations: new Map(links as never) },
+  })
 }

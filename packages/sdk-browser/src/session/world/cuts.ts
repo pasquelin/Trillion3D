@@ -348,13 +348,23 @@ function wear(state: CutsState, mesh: Mesh, cut: Cut | null) {
  * one let go while this read awaited it — its last mesh moved on meanwhile, another read of the
  * burst wearing the content it left —, whose pages no session can read: that content is read
  * again, and cut anew where no live resource holds it, its pages streamed as new ones. None once
- * the world is gone: what it awaited was let go with it, and nothing is cut for it any more.
+ * the world is gone: what it awaited was let go with it, and nothing is cut for it any more. None
+ * where its read failed (`refused`), as where its cut failed: the mesh leaves what it drew —
+ * nothing of it to draw, as a load that fails completes empty —, and what waits on it waits no more.
  */
 async function cutOf(state: CutsState, mesh: Mesh, made: (cut: Cut) => void) {
   let cut: Cut | null
   do cut = await resourceFor(state, mesh, made)
   while (cut?.released)
   return state.disposed ? null : wear(state, mesh, cut)
+}
+
+/** A read that failed, said by name — once per read, whatever number of meshes shares it
+ *  (`resourceFor`) —: nothing to draw (`cutOf`). */
+function refused(state: CutsState, error: unknown) {
+  if (state.notices)
+    noticeRefused(state.notices, 'the geometry of a mesh', `its read failed: ${error}`)
+  return null
 }
 
 /** The resource `mesh`'s geometry, read as it reads it, is cut into now (`cutOf`); where its
@@ -370,12 +380,18 @@ async function resourceFor(state: CutsState, mesh: Mesh, made: (cut: Cut) => voi
   const fresh = !reading || reading.version !== mesh.geometry.version
   if (fresh) {
     if (notices) noticeMissingVertices(notices, mesh)
-    const drawn = drawnTriangles(mesh.geometry, mesh.primitive, options)
-    const read = drawn ? readContent(drawn, blended, doubleSided, carried) : Promise.resolve(null)
-    reading = { version: mesh.geometry.version, read }
+    const { geometry, primitive } = mesh
+    // One read for the meshes of the burst that share it: one that fails (no digest on this origin)
+    // is said once, nothing to draw, and forgotten — the next asks again.
+    const read: Promise<Content | null> = (async () => {
+      const drawn = drawnTriangles(geometry, primitive, options)
+      return drawn && readContent(drawn, blended, doubleSided, carried)
+    })().catch((error: unknown) => {
+      if (ways.get(way)?.read === read) ways.delete(way)
+      return refused(state, error)
+    })
+    reading = { version: geometry.version, read }
     ways.set(way, reading)
-    // A read that failed (no digest on this origin) is forgotten: the next asks again.
-    read.catch(() => ways.get(way)?.read === read && ways.delete(way))
   }
   const content = await reading!.read
   // The world gone while its content was read: nothing is cut for it (`cutOf`).

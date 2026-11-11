@@ -5,7 +5,7 @@ import { updateTransformTree } from '../../../../../sdk-core/src/world/transform
 import type { Batch, Seat } from '../batches.ts'
 import type { LoadedModel } from '../models/loadedModel.ts'
 import type { WorldModels } from '../models/models.ts'
-import { chainShown, rootedUnder } from '../../../scene/host/world/rooted.ts'
+import { chainShown, rootedUnder, shownUnder } from '../../../scene/host/world/rooted.ts'
 import { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
 import { writeModelNode } from '../models/modelNodes.ts'
 import { modelAbove } from '../models/nodeRows.ts'
@@ -39,7 +39,10 @@ const NO_SEATS: ReadonlyMap<Mesh, Seat> = new Map()
 const isModel: (node: Object3D) => node is LoadedModel = isLoadedModel
 
 /** A change list with nothing moved, written or linked. */
-const newPoseState = (): PoseState => ({
+/** The copies a world holds hidden and the models it keeps drawn as they leave (`PoseState`). */
+type Holds = Partial<Pick<PoseState, 'held' | 'keeps'>>
+
+const newPoseState = (held: Set<Object3D>, keeps: PoseState['keeps']): PoseState => ({
   moved: new NodeMarks(),
   posedModels: new NodeMarks(),
   ranges: new Map(),
@@ -51,6 +54,8 @@ const newPoseState = (): PoseState => ({
   composedEpoch: -1,
   instances: new Map(),
   instanceMarks: new WeakMap(),
+  held,
+  keeps,
   composedCasting: new WeakMap(),
   composedDistance: new WeakMap(),
 })
@@ -73,9 +78,11 @@ const composesOwn = (node: Object3D) => isModel(node) || isInstancedNode(node)
  * still written into their rows, by the one write any row takes (`writeSeat`): a child that moved
  * on its own — its pose, its visibility, its casting — is written as any seat is, and the session
  * parks, takes or marks it from that write as it does every row.
+ * `held`: the copies written hidden whatever their chain (`PoseState.held`), which the world's
+ * contents hold and let go of (`../leaving.ts`); `keeps`, the models it keeps drawn as they leave.
  */
-export function createWorldPoses() {
-  const state = newPoseState()
+export function createWorldPoses({ held = new Set(), keeps = () => false }: Holds = {}) {
+  const state = newPoseState(held, keeps)
   const touchRange = (owner: RowsOwner, from: number, to: number) =>
     touchRows(state, owner, from, to)
   return joined({
@@ -161,19 +168,25 @@ function writeSubtree(
 }
 
 /** Another session or another seating holds none of the links: the composed parents' rows are
- *  written whole again, and linked anew where they still may be. */
+ *  written whole again, and linked anew where they still may be. A model the world keeps drawn as
+ *  it leaves — out of the scene, or destroyed, never read again (`PoseState.keeps`) — keeps its
+ *  link while the same session draws it: its rows are its placement's, which no seating moves, and
+ *  its world lets it go — parks it once what replaced it draws (`../leaving.ts`) —, never a write
+ *  of the scene's. */
 function relink(state: PoseState, composer: PoseComposer | undefined) {
   const { composed } = state
   if (
     composed.size &&
     (composer?.key !== state.composedKey || composer?.epoch !== state.composedEpoch)
   ) {
+    const sameSession = composer?.key === state.composedKey
     for (const parent of composed.keys()) {
+      if (sameSession && isModel(parent) && state.keeps(parent)) continue
+      composed.delete(parent)
       state.moved.add(parent)
       state.dropped.add(parent)
       if (!composesOwn(parent)) composeEnded(parent)
     }
-    composed.clear()
   }
   state.composedKey = composer?.key
   state.composedEpoch = composer?.epoch ?? -1
@@ -216,12 +229,18 @@ function writeMovedNodes(state: PoseState, scene: Object3D, frame: PoseFrame) {
     if (model) posed.add(model)
     const shown = chainShown(node, scene, moved)
     if (shown === null) continue
-    writeSubtree(state, node, shown, frame, node !== scene)
+    // A node out of the scene keeps the rows it left with till its world lets it go
+    // (`../leaving.ts`): what was written of it before it left is not drawn, and a parent's link
+    // dropped meanwhile is written back as it stood — a model's is kept (`relink`), or parked.
+    if (shown !== undefined) writeSubtree(state, node, shown, frame, node !== scene)
+    else if (!isModel(node) && state.dropped.has(node))
+      writeSubtree(state, node, rootedUnder(node, null, true), frame, false)
   }
   // A model whose node moved is posed once, its rows reading the node's write in its pose.
   for (let k = 0; k < posed.count; k++) {
-    const model = posed.list[k] as LoadedModel
-    writeModel(state, frame, model, rootedUnder(model, scene, true), false)
+    const model = posed.list[k] as LoadedModel,
+      chain = shownUnder(model, scene)
+    if (chain !== undefined) writeModel(state, frame, model, chain, false)
   }
   posed.clear()
 }

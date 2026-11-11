@@ -4,6 +4,7 @@ import type { PhysicsSession } from '../../physics/session/session.ts'
 import { poseNamed } from '../../scene/host/world/moveByName.ts'
 import { createWorldRaycast } from './raycast.ts'
 import type { Engine } from '../engine/types.ts'
+import type { RootTarget } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import type { ViewRect } from './views.ts'
 
@@ -50,6 +51,8 @@ export function worldSceneMethods(
     readonly models: ReadonlySet<LoadedModel>
     /** Whether the world holds a live session once its opening is through. */
     opened(): Promise<boolean>
+    /** What it draws still though its scene lost it, which no ray meets. */
+    leftBehind(): readonly RootTarget[] | undefined
   },
   /** The rectangle of the canvas the main view is drawn over (`world.viewport`). */
   viewport: () => ViewRect | undefined,
@@ -66,6 +69,7 @@ export function worldSceneMethods(
       () => runtime.models,
       () => runtime.opened(),
       viewport,
+      () => runtime.leftBehind(),
     ),
     /**
      * Moves the node `nodeName` so that its world pose is `matrix`: a node the page does not keep

@@ -46,6 +46,7 @@ export const FAMILY_MODULES = {
   audio: ['sdk-browser/src/audio/audioCode.js'],
   modelCopies: ['sdk-browser/src/session/world/models/modelCopiesCode.js'],
   modelImages: ['sdk-browser/src/session/world/models/modelImagesCode.js'],
+  modelArrival: ['sdk-browser/src/session/world/models/modelArrivalCode.js'],
   fields: ['sdk-browser/src/api/fieldsCode.js'],
   pawn: ['sdk-browser/src/camera/pawn/pawnCode.js'],
   headless: ['sdk-browser/src/api/headlessCode.js'],

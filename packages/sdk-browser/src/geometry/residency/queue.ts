@@ -80,6 +80,8 @@ export function createWebgpuResidencyQueue(options: QueueOptions) {
       const { tracking } = s.o
       for (const page of pages) s.refused.add(tracking.units.of(tracking.keyOf(page)))
     },
+    /** Whether `page`'s streaming page was given up for good (`refuse`, its bytes failed). */
+    refused: (page: PageRec) => s.refused.has(s.o.tracking.units.of(s.o.tracking.keyOf(page))),
     quietPending: () => void s.pump?.catch(() => {}),
     /** True while a page is started and not installed, or the last update left pages to start:
      *  residency can still change. */

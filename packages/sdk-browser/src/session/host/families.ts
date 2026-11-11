@@ -121,6 +121,12 @@ export const families = {
     'model images',
     () => import('../../session/world/models/modelImagesCode.ts'),
   ),
+  /** Whether a loaded model a change set brought draws whole, what it replaces drawn till then
+   *  (`../../session/world/models/modelArrivalCode.ts`), fetched by the first model replaced. */
+  modelArrival: family(
+    'model arrival',
+    () => import('../../session/world/models/modelArrivalCode.ts'),
+  ),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`,
    *  `ragdoll.fitPart`), fetched by the first compilation. */

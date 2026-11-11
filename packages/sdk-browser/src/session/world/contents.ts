@@ -12,11 +12,13 @@ import { rootedUnder } from '../../scene/host/world/rooted.ts'
 import { createModelJoins, type ModelSession } from './models/modelJoin.ts'
 import { watchPlacement, type LoadedModel } from './models/loadedModel.ts'
 import { createWorldMembers } from './members.ts'
-import { worldPlacedTargets } from './models/placedTargets.ts'
+import { modelTarget, worldPlacedTargets } from './models/placedTargets.ts'
 import { createWorldAssemblies } from './assemblies/assemblies.ts'
 import type { AssemblyHooks } from './assemblies/assemblyState.ts'
 import { stepSpan } from './residentWait.ts'
-import { leave, settle, type Leavings } from './leaving.ts'
+import { leave, settle, waits, type Arrival, type Leavings } from './leaving.ts'
+import type { Walks } from './models/modelArrivalCode.ts'
+import { isLoadedModel } from '../../../../sdk-core/src/world/object/instances.ts'
 import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import {
   noticeFolds,
@@ -27,6 +29,7 @@ import {
   type WorldNotices,
 } from '../../diagnostic/world/worldNotices.ts'
 import { createPlacedMaterials } from './models/placedMaterials.ts'
+import type { RootTarget } from '../../api/query/types.ts'
 
 type Resolved = { cut: Cut; entry: MaterialEntry } | null
 
@@ -74,8 +77,7 @@ export function createWorldContents(
     get staleCount() {
       return stale.size
     },
-    /** The world is gone: the surfaces and textures it built are given back. */
-    dispose: () => (materials.dispose(), state.watch.dispose(), state.joins.dispose()),
+    dispose: () => dispose(state),
     /** `parent`'s children changed: read at the next resolve. */
     changed: members.changed,
     /** A node entered the scene (`SceneLink.entered`). */
@@ -102,6 +104,11 @@ function contentsTables(state: ContentsState) {
     assemblies: state.assemblies,
     /** The models it lists, watched for their destroy (`createModelWatch`). */
     watch: state.watch,
+    /** What it draws still though the scene lost it, as a ray's filter names it — no ray meets
+     *  it (`raycast.ts`), as none meets a primitive pending its delete —: the meshes and models its
+     *  change sets keep drawn as they leave, destroyed or not, and those the frame took away (`went`),
+     *  a model as its graph at its placement; none while nothing leaves. */
+    leftBehind: () => (state.leavings.length || state.went.size ? leftBehind(state) : undefined),
     /** Placements of an instanced mesh written or counted: rows written before the next frame. */
     instances: poses.instances,
     /** The row each seated mesh holds. */
@@ -172,23 +179,43 @@ type ContentsState = {
   watch: ReturnType<typeof createModelWatch>
   /** The clock its frames live, none for the wall clock (`createWorldContents`). */
   clock: (() => number) | undefined
-  /** When the last hand-over that left a mesh or a dress waiting ran (`handOver`). */
+  /** When the last hand-over that left a mesh, a dress or a change set waiting ran (`handOver`). */
   handed: number | undefined
-  /** The meshes a change list took away while it brought others, drawn until those draw
-   *  (`leaving.ts`). */
+  /** The meshes and models a change set took away while it brought others, drawn until those
+   *  draw (`leaving.ts`). */
   leavings: Leavings
+  /** The copies written hidden whatever their chain till they draw whole (`holdCopies`,
+   *  `poses.ts`). */
+  hidden: Set<Object3D>
+  /** What the scene gained (`came`) and lost (`went`) since the last prologue: the frame's change
+   *  set, applied there (`applyChanges`), as the GPU scene applies the adds and removes queued
+   *  between two frames together (`FScene::Update`) — each read meanwhile, a resource cut as soon
+   *  as its mesh came, as a proxy is made at its add. */
+  came: Set<Object3D>
+  went: Set<Object3D>
+  /** Whether a take since the last resolve found a light entered or left (`take`). */
+  lit: boolean
+  /** The models destroyed that the world still draws: let go with the change set that takes them
+   *  away (`letModelGo`) — at once, or once what it brought draws. */
+  destroyed: Set<LoadedModel>
 }
 
 /** The loaded models a world lists, each watched for its destroy — its own or a node's above it:
- *  the world drops it from its members at once and its joins hide its rows (`ModelJoins.told`).
- *  Disposed, the world is told nothing and owes nothing: the call a model keeps of it holds none of
- *  its tables. */
+ *  the world drops it from its members at once — gone with the frame's change set, one it gained
+ *  this frame never drawn —, and its joins hide its rows (`ModelJoins.told`) as the change set that
+ *  took it away lets it go (`letModelGo`): at the next prologue, or once what that set brought
+ *  draws, the destroyed model drawn meanwhile as it stood, never read — as the GPU scene deletes a
+ *  primitive in the update that applies its removal (`FScene::Update`,
+ *  `DeletedPrimitiveSceneInfos`). Disposed, the world is told nothing and owes nothing: the call a
+ *  model keeps of it holds none of its tables. */
 function createModelWatch() {
   const ref: { state: ContentsState | null } = { state: null }
   const gone = (model: LoadedModel) => {
-    if (!ref.state) return false
-    ref.state.members.drop(model)
-    ref.state.joins.told(model)
+    const { state } = ref
+    if (!state) return false
+    if (state.members.drop(model) && !state.came.delete(model)) state.went.add(model)
+    if (stays(state, model)) state.destroyed.add(model)
+    else state.joins.told(model)
     // Forgotten at the next reconcile, which the scene may never ask for: it is asked here.
     watch.asked()
     return true
@@ -202,6 +229,16 @@ function createModelWatch() {
     dispose: () => void (ref.state = null),
   }
   return watch
+}
+
+/** `contentsTables`'s `leftBehind`, while something leaves. */
+function leftBehind({ leavings, went }: ContentsState) {
+  const left: RootTarget[] = []
+  const name = (node: Object3D) =>
+    void left.push(isLoadedModel<LoadedModel>(node) ? modelTarget(node) : node)
+  for (const { leavers } of leavings) leavers.forEach(name)
+  went.forEach(name)
+  return left
 }
 
 /** The batches of a world's contents, worn as its materials make their surfaces; a join that
@@ -230,7 +267,8 @@ function newContentsState(
 ): ContentsState {
   const cuts = createWorldCuts(notices, clock),
     materials = materialsTelling(notices),
-    poses = createWorldPoses()
+    hidden = new Set<Object3D>(),
+    poses = createWorldPoses({ held: hidden, keeps: (model) => stays(state, model) })
   const ranks = createWorldRanks()
   const refused = (what: string, reason: string) => noticeRefused(notices, what, reason)
   const worldModels = createWorldModels(ranks)
@@ -246,7 +284,7 @@ function newContentsState(
     // A merged cell's mesh stands in no scene: it is shown wherever it is seated once live (`shownIn`).
     assemblies: createWorldAssemblies({
       batches,
-      shown: (mesh) => rootedUnder(mesh, scene, true),
+      shown: (mesh) => !hidden.has(mesh) && rootedUnder(mesh, scene, true),
       touch: poses.touch,
       writeOwner: (owner) => writeRow(state, owner),
       hold: (cut, held) => cuts.hold(cut, held),
@@ -268,7 +306,7 @@ function newContentsState(
     seatEpoch: 0,
     clock,
     handed: undefined,
-    leavings: [],
+    ...{ leavings: [], hidden, came: new Set(), went: new Set(), destroyed: new Set(), lit: false },
   }
   watch.bind(state)
   // A resource that took its roots once its meshes were seated: they join their assemblies.
@@ -295,16 +333,48 @@ function forget(state: ContentsState, mesh: Mesh) {
   state.batches.unseat(mesh)
 }
 
-/** Resolves the meshes that entered the scene or were written; forgets those that left — drawn
- *  until those that entered with them draw (`leaving.ts`). Each mesh is ready to seat as soon as its
- *  own resource lands, `landed` told: a mesh cut at once never waits for the slowest cut of its
- *  burst. True when a light entered or left with them. */
+/** The world is gone: the surfaces and textures it built are given back, and what it owes the
+ *  models destroyed it still drew. */
+function dispose(state: ContentsState) {
+  state.materials.dispose()
+  state.watch.dispose()
+  for (const model of state.destroyed) letModelGo(state, model)
+  state.joins.dispose()
+}
+
+/** Whether the session draws `node` from rows, held hidden or not: a mesh seated on one, a model
+ *  shown (`ModelJoins.shown`) — destroyed or not, as it stood. */
+const drawing = (state: ContentsState, node: Object3D) =>
+  isLoadedModel<LoadedModel>(node)
+    ? state.joins.shown(node)
+    : (state.batches.seats.get(node as Mesh)?.row ?? -1) >= 0
+
+/** Whether `model`, which the scene lost, is drawn still: taken away this frame, leaving, or
+ *  destroyed meanwhile — what its change set lets go (`letModelGo`). */
+const stays = (state: ContentsState, model: LoadedModel) =>
+  state.went.has(model) || state.destroyed.has(model) || waits(state.leavings, model, 'leavers')
+
+/** What entered and left the scene since the last take joins the frame's change set (`queue`);
+ *  the meshes that entered or moved between parents are read by the next resolve (`stale`), and a
+ *  light that entered or left is said by it (`lit`). A resolve takes as it starts; the prologue
+ *  takes what none took yet (`handOver`), so that the change set it applies holds every change
+ *  made before its image, a resource read as soon as a resolve can. */
+function take(state: ContentsState) {
+  const { added, removed, moved, lights, models } = state.members.take()
+  queue(state, added, removed, models)
+  for (const list of [added, moved]) for (const mesh of list) state.stale.add(mesh)
+  state.lit ||= lights
+}
+
+/** Resolves the meshes that entered the scene, moved between parents or were written (`take`).
+ *  Each mesh is ready to seat as soon as its own resource lands, `landed` told: a mesh cut at once
+ *  never waits for the slowest cut of its burst. True when a light entered or left with them. */
 async function resolve(state: ContentsState, landed?: () => void) {
   const { members, stale, cuts, materials } = state
-  const { added, removed, lights } = members.take()
-  const drawn = (mesh: Mesh) => (state.batches.seats.get(mesh)?.row ?? -1) >= 0
-  for (const mesh of leave(state.leavings, removed, added, drawn)) forget(state, mesh)
-  const reading = [...new Set([...added, ...stale])].filter((mesh) => members.meshes.has(mesh))
+  take(state)
+  const lights = state.lit
+  state.lit = false
+  const reading = [...stale].filter((mesh) => members.meshes.has(mesh))
   stale.clear()
   // A mesh read again is seated by this read alone: the resource its last read found, not seated
   // yet, may be released by this one (`createWorldCuts.of`) while a frame seats the others.
@@ -320,8 +390,9 @@ async function resolve(state: ContentsState, landed?: () => void) {
     state.unseated.add(mesh)
     landed?.()
   }
-  // Every resource is read at once. A read that throws leaves the meshes not landed yet to the
-  // next resolution.
+  // Every resource is read at once: one whose read fails lands refused (`createWorldCuts.of`),
+  // nothing to draw, what waits on it waiting no more. Anything else that throws leaves the meshes
+  // not landed yet to the next resolution.
   await Promise.all(reading.map(async (mesh) => land(mesh, await cuts.of(mesh)))).catch((error) => {
     waiting.forEach((mesh) => stale.add(mesh))
     throw error
@@ -379,7 +450,8 @@ function seat(state: ContentsState, session?: ModelSession) {
   }
   growHeld(state, session)
   joinNew(state, session)
-  state.joins.reconcile(state.members.models, session)
+  // A model the scene lost stays drawn till its change set lets it go (`stays`, `letModelGo`).
+  state.joins.reconcile(state.members.models, session, (model) => stays(state, model))
   // After the joins: a variant joins once its record's own join settled.
   state.dressing.seat(state.members.models, session)
 }
@@ -407,27 +479,136 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
  */
 function handOver(state: ContentsState, session?: ModelSession) {
   session?.joinLanded?.()
-  // Counted on its frames' clock while a mesh, a dress or a leaver waits (`stepSpan`): read then
-  // alone.
-  const waits = state.batches.moving || state.dressing.waiting || state.leavings.length > 0
-  const t = waits ? (state.clock?.() ?? cpuNow()) : 0,
-    dt = waits ? stepSpan(t, state.handed) : 0
+  // What changed since the last resolve took, taken now — read by the resolve it asks —, then the
+  // frame's change set: what it takes away leaves now, or once what it brings draws.
+  if (state.members.pending) {
+    take(state)
+    state.watch.asked()
+  }
+  if (state.came.size || state.went.size) applyChanges(state, session)
+  // Counted on its frames' clock while a mesh, a dress or a change set waits (`stepSpan`): read
+  // then alone.
+  const waiting = state.batches.moving || state.dressing.waiting || state.leavings.length > 0
+  const t = waiting ? (state.clock?.() ?? cpuNow()) : 0,
+    dt = waiting ? stepSpan(t, state.handed) : 0
   const moving = handMovesOver(state, dt, session)
-  if (state.leavings.length) letLeaversGo(state, dt, session)
+  // A change set waits on what it brought, warmed a few frames at most once all of it draws.
+  const leaving = state.leavings.length > 0 && letLeaversGo(state, dt, session)
+  if (leaving || state.hidden.size) holdCopies(state)
   letGoEmptied(state, session)
   // A placement given another material is shown in it once it draws, as a mesh is.
   const dressing = state.dressing.handOver(session, dt)
-  const leaving = state.leavings.length > 0
   state.handed = moving || dressing || leaving ? t : undefined
   return dressing || moving || leaving
 }
 
-/** The meshes that left with others entering, let go in this write once those are drawn as far
- *  as they will be — by `session` (`batches.settled`), or nothing to draw (`leaving.ts`). */
+/** The meshes and models that left with others entering, let go in this write once those draw
+ *  whole, or drew `WARMUP_FRAMES` frames — as `session` draws them (`batches.arrival`,
+ *  `ModelJoins.arrival`), or nothing to draw (`leaving.ts`) —, or their set waited `LIVE_MS`, this
+ *  call a frame `dt` long on the world's clock. True while a set still waits. */
 function letLeaversGo(state: ContentsState, dt: number, session?: ModelSession) {
-  const arrived = (mesh: Mesh) =>
-    state.resolved.get(mesh) === null || state.batches.settled(mesh, session?.sourceResident)
-  for (const mesh of settle(state.leavings, arrived, dt)) forget(state, mesh)
+  const resident = session?.sourceResident
+  const arrival = (node: Object3D, walks: Walks): Arrival =>
+    isLoadedModel<LoadedModel>(node)
+      ? state.joins.arrival(node, walks, session)
+      : state.resolved.get(node as Mesh) === null
+        ? 'whole'
+        : state.batches.arrival(node as Mesh, resident)
+  let told = false
+  for (const node of settle(state.leavings, arrival, dt)) told = letGo(state, node, session) || told
+  // Forgotten at the next reconcile, which the scene may never ask for: it is asked here.
+  if (told) state.watch.asked()
+  return state.leavings.length > 0
+}
+
+/**
+ * What a take found the scene gained and lost joins the frame's change set (`came`, `went`): a node
+ * gained then lost before a prologue is never drawn — a mesh let go now, a model parked by the
+ * reconcile —, one lost then gained back stays as it is. A model gained is held hidden from this
+ * take until the prologue applies its set (`hidden`, `holdCopies`), as the GPU scene adds a
+ * primitive at the update that applies the frame's changes (`FScene::Update`): its join, which
+ * starts before, writes it hidden from its first write — the rows of a placement the session draws
+ * already, the cells its prime places and hands the session at once —, whether the set takes a
+ * node away in this take or a later one; a model still joining is written by none but its join
+ * (`flip`).
+ */
+function queue(
+  state: ContentsState,
+  added: Mesh[],
+  removed: Mesh[],
+  models: { added: LoadedModel[]; removed: LoadedModel[] },
+) {
+  const { came, went } = state
+  for (const list of [added, models.added])
+    for (const node of list) if (!went.delete(node)) came.add(node)
+  for (const list of [removed, models.removed])
+    for (const node of list)
+      if (!came.delete(node)) went.add(node)
+      else if (!isLoadedModel(node)) forget(state, node as Mesh)
+  for (const model of models.added) if (came.has(model)) state.hidden.add(model)
+}
+
+/**
+ * The frame's change set, applied before its image: what it took away leaves once all it brought
+ * draws (`leaving.ts`) — a model `scene.load` added and the one it replaces, removed once the load
+ * resolved, are one set —, at once when it brought none; what it brings back stays. While no set
+ * waits, a set that only brings, or only takes away, makes none: what it took goes now.
+ */
+function applyChanges(state: ContentsState, session?: ModelSession) {
+  const { came, went, leavings } = state
+  state.came = new Set()
+  state.went = new Set()
+  const drawn = (node: Object3D) => !state.hidden.has(node) && drawing(state, node)
+  const now =
+    leavings.length || (came.size && went.size) ? leave(leavings, went, came, drawn) : went
+  for (const node of now) letGo(state, node, session)
+}
+
+/**
+ * The copies held hidden — written so whatever their chain (`hidden`, `poses.ts`), merged in no
+ * cell — while a change set awaits them, and the models brought till the prologue applies their
+ * set (`queue`), each one whose state flips written again in this write: a copy shown as what it
+ * replaces leaves.
+ */
+function holdCopies(state: ContentsState) {
+  for (const node of state.hidden)
+    if (!waits(state.leavings, node, 'awaited')) flip(state, node, false)
+  for (const { awaited } of state.leavings) for (const node of awaited) flip(state, node, true)
+}
+
+/** `node` held hidden, `on`, or no more: its rows written again where the session draws it, its
+ *  merged cell undone or made again (`assemblies/`). A node destroyed is never written again: a
+ *  mesh holds no row any more (`take`), a model's were hidden as its world let it go
+ *  (`ModelJoins.told`), at the world it stood at. */
+function flip(state: ContentsState, node: Object3D, on: boolean) {
+  const { hidden } = state
+  if (hidden.has(node) === on) return
+  if (on) hidden.add(node)
+  else hidden.delete(node)
+  if (!node._alive || !drawing(state, node)) return
+  if (!isLoadedModel<LoadedModel>(node)) writeRow(state, node as Mesh)
+  else state.poses.writeModel(state.models, node, rootedUnder(node, state.scene, true))
+  state.assemblies.moved(node)
+}
+
+/** `node`, which a change set took away, let go: a mesh forgotten, a model let go (`letModelGo`),
+ *  true when it was destroyed. */
+const letGo = (state: ContentsState, node: Object3D, session?: ModelSession) =>
+  isLoadedModel<LoadedModel>(node)
+    ? letModelGo(state, node, session)
+    : (forget(state, node as Mesh), false)
+
+/** `model`, which a change set took away, let go: destroyed, its rows hidden and its fate told
+ *  (`ModelJoins.told`) — true —; else parked in this write where `session` draws it, else written
+ *  hidden till the reconcile parks it, the scene holding it no more. */
+function letModelGo(state: ContentsState, model: LoadedModel, session?: ModelSession) {
+  if (state.destroyed.delete(model)) {
+    state.joins.told(model)
+    return true
+  }
+  if (session) state.joins.park(model, session)
+  else state.poses.writeModel(state.models, model, false)
+  return false
 }
 
 /**
@@ -489,6 +670,14 @@ const materialsTelling = (notices: WorldNotices) =>
 function plan(state: ContentsState) {
   const { batches, scene, poses, members, cuts } = state
   state.seatEpoch++
+  // It opens on what the scene holds: what the frame and its change sets took away goes — a model
+  // destroyed among them told —, what they brought shows at the first prologue (`holdCopies`), a
+  // model the frame brought at once — held by no set, it is written as it stands (`queue`).
+  for (const node of state.went) letGo(state, node)
+  for (const node of state.came) state.hidden.delete(node)
+  state.came.clear()
+  state.went.clear()
+  for (const node of settle(state.leavings, () => 'whole')) letGo(state, node)
   const kept = batches.reopen()
   state.assemblies.reopened()
   scene.updateMatrixWorld()

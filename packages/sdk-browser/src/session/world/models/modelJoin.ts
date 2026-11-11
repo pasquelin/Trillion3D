@@ -9,6 +9,9 @@ import type { WorldModels } from './models.ts'
 import type { createWorldPoses } from '../poses/poses.ts'
 import { rootedUnder } from '../../../scene/host/world/rooted.ts'
 import { createDeferred, settledAll } from '../../../../../sdk-core/src/runtime/deferred.ts'
+import { families } from '../../host/families.ts'
+import type { Arrival } from '../leaving.ts'
+import type { Walks } from './modelArrivalCode.ts'
 
 /** What a running session lends the models joining it: the engine's growth, and the partitions it
  *  follows (`api/sceneApi.ts`). */
@@ -224,7 +227,7 @@ function setParked(
  * held. A model that leaves or returns: its C rows written, its cells let go or placed anew.
  */
 export function createModelJoins(inputs: Inputs) {
-  const { models, poses } = inputs
+  const { poses } = inputs
   const ctx = joinContext(inputs)
   /** The joins in flight. */
   const flights = new Set<Promise<void>>()
@@ -245,13 +248,7 @@ export function createModelJoins(inputs: Inputs) {
         records.set(model.record, Promise.resolve(true))
       }
     },
-    /** `model`, which the scene lists, was destroyed — or a node above it —: its rows are hidden at
-     *  once, never read from it again, and the world forgets it at its next reconcile or opening
-     *  (`ModelFates.forget`). What its world tells it to call (`watchPlacement`). */
-    told(model: LoadedModel) {
-      poses.forgetModel(models, model)
-      fates.told(model)
-    },
+    ...leavingJoins(ctx, poses),
     /** The world is gone: what it owed the models destroyed is given back, its session's cells with
      *  it. */
     dispose() {
@@ -263,12 +260,53 @@ export function createModelJoins(inputs: Inputs) {
       return settledAll(flights)
     },
     /** The models the scene holds now against those the session holds: a new one joins, one that
-     *  left is parked, one that returned is drawn again. */
-    reconcile: (members: ReadonlySet<LoadedModel>, session?: ModelSession) =>
-      reconcileJoins(ctx, flights, members, session),
+     *  left is parked — unless it `stays` drawn, what replaces it not drawn yet (`park`) —, one
+     *  that returned is drawn again. */
+    reconcile: (
+      members: ReadonlySet<LoadedModel>,
+      session?: ModelSession,
+      stays?: (model: LoadedModel) => boolean,
+    ) => reconcileJoins(ctx, flights, members, session, stays),
     /** The session's join of `record`, true once it holds its sources, while it holds or takes
      *  it; none for a record it never took. */
     record: (record: ModelRecord) => records.get(record),
+  }
+}
+
+/** How the joins let a model go that the scene lost, while it drew or once destroyed — or that a
+ *  change list brought, which what it took away waits on (`../leaving.ts`). */
+function leavingJoins(ctx: JoinContext, poses: Inputs['poses']) {
+  const { held, models, fates } = ctx
+  return {
+    /** `model`, which the scene listed, was destroyed — or a node above it — and is let go: its rows
+     *  are hidden at once, never read from it again — its cells too, where the session drew them —,
+     *  and the world forgets it at its next reconcile or opening (`ModelFates.forget`). What its
+     *  world tells it to call (`watchPlacement`), once nothing it took away with it waits on what
+     *  it brought. */
+    told(model: LoadedModel) {
+      poses.forgetModel(models, model)
+      for (const cells of modelPartitions(model)) cells.show(false)
+      fates.told(model)
+    },
+    /** Whether the session draws `model` (`Held`, `shown`). */
+    shown: (model: LoadedModel) => held.get(model)?.state === 'shown',
+    /** How far `model`, which a change set brought, draws (`Arrival`): coming while it joins or
+     *  before its join begins; drawn once joined — the pages that cover it loaded before its roots
+     *  joined the cut —, whole once every page of it is resident (`modelArrivalCode.ts`, its walk
+     *  kept in the set's `walks`; its family's, fetched by the first set that awaits a model, drawn
+     *  till it lands), or once refused by the session — said by name, it never draws. */
+    arrival(model: LoadedModel, walks: Walks, session?: ModelSession): Arrival {
+      const code = families.modelArrival.get()
+      const state = held.get(model)?.state
+      if (state !== 'shown') return state === 'refused' ? 'whole' : 'coming'
+      return code?.drawnWhole(models.drawsOf(model), model, walks, session) ? 'whole' : 'drawn'
+    },
+    /** `model`, which the scene lost while it drew, is parked now, in the write before the frame
+     *  that draws what replaces it. */
+    park(model: LoadedModel, session: ModelSession) {
+      const entry = held.get(model)
+      if (entry?.state === 'shown') setParked(ctx.write, model, entry, session, true)
+    },
   }
 }
 
@@ -303,21 +341,24 @@ function joinContext({ scene, models, poses, refused }: Inputs): JoinContext {
 }
 
 /** `createModelJoins`'s `reconcile`: the models destroyed forgotten, a session running or not;
- *  then each new member joins, each one back is drawn again, each one gone is parked. */
+ *  then each new member joins, each one back is drawn again, each one gone is parked but those that
+ *  `stays` keeps drawn. */
 function reconcileJoins(
   ctx: JoinContext,
   flights: Set<Promise<void>>,
   members: ReadonlySet<LoadedModel>,
   session?: ModelSession,
+  stays?: (model: LoadedModel) => boolean,
 ) {
   const { held, write, fates } = ctx
   fates.forget(session)
   if (!session) return
   // Copies placed while their model's one cell was still to read take its rows once it is,
-  // grown in place, as a placement joining takes its own.
+  // grown in place, as a placement joining takes its own — written unless they stay as they were,
+  // the scene lost them or destroyed them, never read again (`stays`).
   ctx.models.joinCells(session, (model, why) => {
     if (why) ctx.refused(`the copies of ${model.record.manifestUrl}`, why)
-    else if (held.get(model)?.state !== 'refused') write(model)
+    else if (held.get(model)?.state !== 'refused' && !stays?.(model)) write(model)
   })
   for (const model of members) {
     const entry = held.get(model)
@@ -329,6 +370,6 @@ function reconcileJoins(
     } else if (entry.state === 'parked') setParked(write, model, entry, session, false)
   }
   for (const [model, entry] of held)
-    if (!members.has(model) && entry.state === 'shown')
+    if (!members.has(model) && entry.state === 'shown' && !stays?.(model))
       setParked(write, model, entry, session, true)
 }

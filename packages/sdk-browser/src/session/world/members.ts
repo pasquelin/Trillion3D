@@ -31,7 +31,10 @@ type Members = {
   listed: (model: LoadedModel) => void
 }
 
-const enter = (members: Members, node: Object3D, added: Mesh[]) =>
+/** What a `take` found entered and left: the drawn meshes, and the loaded models. */
+type Taken = { added: Mesh[]; removed: Mesh[]; entered: LoadedModel[]; left: LoadedModel[] }
+
+const enter = (members: Members, node: Object3D, taken: Taken) =>
   node.traverse((child) => {
     members.known.set(child, child.children)
     members.lit ||= isLightNode(child)
@@ -41,28 +44,29 @@ const enter = (members: Members, node: Object3D, added: Mesh[]) =>
       if (apart) apart.add(child as Mesh)
       else if (!members.meshes.has(child as Mesh)) {
         members.meshes.add(child as Mesh)
-        added.push(child as Mesh)
+        taken.added.push(child as Mesh)
       }
     }
     if ((child as LoadedModel).isLoadedModel && !members.models.has(child as LoadedModel)) {
       members.models.add(child as LoadedModel)
+      taken.entered.push(child as LoadedModel)
       members.listed(child as LoadedModel)
     }
   })
 
 /** What left with `node`: the subtree as it was known, never read again from the node, which may
  *  be destroyed by now. */
-function leave(members: Members, node: Object3D, removed: Mesh[]) {
+function leave(members: Members, node: Object3D, taken: Taken) {
   const children = members.known.get(node) ?? []
   members.known.delete(node)
   members.lit ||= isLightNode(node)
-  if (members.meshes.delete(node as Mesh)) removed.push(node as Mesh)
+  if (members.meshes.delete(node as Mesh)) taken.removed.push(node as Mesh)
   members.volumes.delete(node as Mesh)
   members.decals.delete(node as Mesh)
   members.placedObjects.delete(node as PlacedObject<object>)
   members.retyped.delete(node as Mesh)
-  members.models.delete(node as LoadedModel)
-  for (const child of children) leave(members, child, removed)
+  if (members.models.delete(node as LoadedModel)) taken.left.push(node as LoadedModel)
+  for (const child of children) leave(members, child, taken)
 }
 
 /** The set a node is kept in apart from the drawn meshes, by its material's domain: the volumes or
@@ -72,7 +76,7 @@ const apartOf = (members: Members, node: object) =>
 
 /** A mesh whose material was written moves between the drawn meshes, the volumes and the decals
  *  where the material's domain changed. */
-function retypeMembers(members: Members, added: Mesh[], removed: Mesh[]) {
+function retypeMembers(members: Members, { added, removed }: Taken) {
   const { meshes, volumes, decals, retyped } = members
   for (const mesh of retyped) {
     const apart = apartOf(members, mesh)
@@ -98,29 +102,30 @@ type Diff = {
 
 /** Every subtree that left a changed parent leaves first, then every one that entered a parent still
  *  in the scene enters. */
-function applyDiffs(members: Members, diffs: Diff[], added: Mesh[], removed: Mesh[]) {
+function applyDiffs(members: Members, diffs: Diff[], taken: Taken) {
   for (const { before, now } of diffs) {
     const kept = new Set(now)
-    for (const child of before) if (!kept.has(child)) leave(members, child, removed)
+    for (const child of before) if (!kept.has(child)) leave(members, child, taken)
   }
   for (const { parent, inScene, before, now } of diffs) {
     if (!inScene) continue
     const held = new Set(before)
-    for (const child of now) if (!held.has(child)) enter(members, child, added)
+    for (const child of now) if (!held.has(child)) enter(members, child, taken)
     members.known.set(parent, now)
   }
 }
 
 /** What entered and left the scene since the last take, the parents whose children changed
- *  (`changed`) compared with what they held; the shape moved when one did (`Members.shape`). */
+ *  (`changed`) compared with what they held; the shape moved when one did (`Members.shape`). A
+ *  node that moved to another parent is no node that left nor one that entered: a mesh is said
+ *  `moved`, read again. */
 function takeMembers(
   members: Members,
   changed: Set<Object3D>,
   rooted: (node: Object3D) => boolean,
 ) {
-  const { known, meshes } = members
-  const added: Mesh[] = [],
-    removed: Mesh[] = []
+  const { known, meshes, models } = members
+  const taken: Taken = { added: [], removed: [], entered: [], left: [] }
   members.lit = false
   // A parent destroyed since it was heard holds nothing in the scene any more.
   const diffs = [...changed].map((parent) => {
@@ -134,9 +139,24 @@ function takeMembers(
   })
   if (changed.size) members.shape++
   changed.clear()
-  applyDiffs(members, diffs, added, removed)
-  retypeMembers(members, added, removed)
-  return { added, removed: removed.filter((mesh) => !meshes.has(mesh)), lights: members.lit }
+  applyDiffs(members, diffs, taken)
+  retypeMembers(members, taken)
+  const { entered, left, added, removed } = taken
+  // A mesh that left and came back: moved, its row kept.
+  const back = added.length && removed.length ? new Set(removed) : undefined
+  // A model that left and came back: moved, neither.
+  const moved = entered.length && left.length ? new Set(left) : undefined
+  return {
+    added: back ? added.filter((mesh) => !back.has(mesh)) : added,
+    moved: back ? added.filter((mesh) => back.has(mesh)) : [],
+    removed: removed.filter((mesh) => !meshes.has(mesh)),
+    lights: members.lit,
+    /** The loaded models that entered and those that left, a model moved neither. */
+    models: {
+      added: moved ? entered.filter((model) => !moved.has(model)) : entered,
+      removed: left.length ? left.filter((model) => !models.has(model)) : left,
+    },
+  }
 }
 
 /**
@@ -167,6 +187,10 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
     decals,
     placedObjects: members.placedObjects,
     models,
+    /** Whether a `take` would find a change: a parent's children, or a material's domain. */
+    get pending() {
+      return changed.size > 0 || retyped.size > 0
+    },
     /** The revision of the scene's shape, as the last `take` found it (`Members.shape`). */
     get shape() {
       return members.shape
@@ -176,9 +200,11 @@ export function createWorldMembers(scene: Object3D, listed: (model: LoadedModel)
       if (meshes.has(mesh) || volumes.has(mesh) || decals.has(mesh)) retyped.add(mesh)
     },
     /** `model` was destroyed: no member any more, at once — the scene's shape moved —, whatever
-     *  the next `take` finds. */
+     *  the next `take` finds. Whether it was one. */
     drop(model: LoadedModel) {
-      if (models.delete(model)) members.shape++
+      if (!models.delete(model)) return false
+      members.shape++
+      return true
     },
     /** `parent`'s children changed: compared at the next `take`. */
     changed(parent: Object3D) {

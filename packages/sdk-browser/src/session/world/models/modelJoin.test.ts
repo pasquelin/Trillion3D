@@ -93,6 +93,18 @@ test('what the session refuses is said by name, the model is not handed again, a
   assert.equal(said.length, 1, 'said once')
 })
 
+test('a model the session refused, destroyed, has the cells its join primed hidden', async () => {
+  const { joins, session, members, add } = joinWorld('no room')
+  joins.opened([])
+  const shown: boolean[] = []
+  const loaded = model(1, [{ pose() {}, show: (on: boolean) => void shown.push(on) }])
+  add(loaded)
+  joins.reconcile(members, session)
+  await joins.flying
+  loaded.destroy()
+  assert.equal(shown.at(-1), false, 'hidden')
+})
+
 test('a session that follows no partition refuses a model with cells, by name', async () => {
   const { joins, session, said, members, add } = joinWorld()
   joins.opened([])
@@ -176,4 +188,17 @@ test('the cells of a placement are shown as its world writes its model: hidden w
   assert.equal(told.at(-1), false)
   models.pose(loaded, true)
   assert.equal(told.at(-1), true)
+})
+
+test('copies whose cell lands while their model stays as it stood — lost by the scene, destroyed — are not written: nothing reads it', async () => {
+  const { joins, session, members, scene, models } = joinWorld()
+  const loaded = model(1)
+  scene.add(loaded)
+  members.add(loaded)
+  joins.reconcile(members, session)
+  await joins.flying
+  members.delete(loaded)
+  loaded.destroy()
+  models.joinCells = (_grow, landed) => landed(loaded as never)
+  assert.doesNotThrow(() => joins.reconcile(members, session, (kept) => kept === loaded))
 })

@@ -9,6 +9,7 @@ import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import { offsetSwitchesOf } from '../../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import { rootCasting } from '../models/placedRows.ts'
 import {
+  drawnAs,
   dropInstanceMarks,
   dropLink,
   NONE,
@@ -47,10 +48,11 @@ export function writeModel(
   state: PoseState,
   frame: PoseFrame,
   model: LoadedModel,
-  shown: boolean,
+  chain: boolean,
   moved: boolean,
 ) {
-  const { models, composer } = frame
+  const { models, composer } = frame,
+    shown = drawnAs(state, model, chain)
   if (isModelInstances(model)) return writeCopiesWhole(state, frame, model, shown, moved)
   if (moved && composer && linkedAsIs(state, model, shown)) {
     composer.link(model, model.matrixWorld.elements, NONE, false)

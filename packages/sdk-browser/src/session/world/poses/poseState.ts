@@ -4,6 +4,7 @@ import type { PlacementLink } from '../../../placement/compose/gpuCompose.ts'
 import type { PlacementRows } from '../../../placement/rows/rows.ts'
 import type { Seat } from '../batches.ts'
 import type { WorldModels } from '../models/models.ts'
+import type { LoadedModel } from '../models/loadedModel.ts'
 import { createChangedRuns, type ChangedRuns } from '../../../geometry/residency/ranges.ts'
 import type { NodeMarks } from '../../../scene/host/world/nodeMarks.ts'
 
@@ -67,7 +68,19 @@ export type PoseState = {
    *  (`maxDrawDistance`): a flip of either writes it whole. */
   composedCasting: WeakMap<Object3D, number>
   composedDistance: WeakMap<Object3D, number>
+  /** The nodes written hidden whatever their chain: a copy the change set that brought it took
+   *  others away for, until it draws (`../leaving.ts`), and a model brought, until the prologue
+   *  applies its set (`../contents.ts`, `queue`). */
+  held: Set<Object3D>
+  /** Whether the world keeps `model` drawn out of the scene while it leaves (`../leaving.ts`):
+   *  its link stands through a seating (`relink`). */
+  keeps: (model: LoadedModel) => boolean
 }
+
+/** Whether `node`, drawn as its chain says (`shown`), is drawn: never while held — a set read
+ *  only while one is. */
+export const drawnAs = (state: PoseState, node: Object3D, shown: boolean) =>
+  shown && !(state.held.size && state.held.has(node))
 
 /** What one `apply` writes the moved subtrees with: the seats, the models, the session's composer. */
 export type PoseFrame = {

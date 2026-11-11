@@ -8,6 +8,7 @@ import { createWorldCuts } from './cuts.ts'
 import { memoryCutStore, withCutStore } from '../../geometry/runtime/cutStore.fixture.ts'
 import { countingLink } from '../../../../sdk-core/src/world/object/sceneLink.fixture.ts'
 import { served } from '../../geometry/streaming/served.ts'
+import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import '../../wasm/sdkWasm.fixture.ts'
 
 // A cut encodes its pages in the SDK module (`runtimeCut.ts`), which the fixture instantiates from
@@ -209,4 +210,36 @@ test('a dynamic cut landing after its world is disposed serves no page', async (
   // Compared, never inspected: a resource printed whole is no failure message.
   assert.ok((await late) === null, 'it wears nothing')
   assert.equal(page.mock.callCount(), 0, 'no page served')
+})
+
+// A read that fails — no digest on this origin — draws nothing, as a failed cut does: each mesh
+// that shares it wears none, one that drew before leaving what it drew, and it is said once by name,
+// whatever number of meshes share it; forgotten, the next read asks again (#1286).
+test('a read that fails wears nothing, said once for the meshes that share it: a mesh rewritten so leaves what it drew', async (t) => {
+  const notices = createWorldNotices()
+  const say = t.mock.method(notices, 'say')
+  const cuts = createWorldCuts(notices)
+  const [shape, paint] = [geometry.sphere(1, 16, 12), material.meshStandard()]
+  const drew = object.mesh(shape, paint)
+  const first = (await cuts.of(drew))!
+  const digest = t.mock.method(globalThis.crypto.subtle, 'digest', async () => {
+    throw new Error('no digest on this origin')
+  })
+  shape._changed()
+  const worn = await Promise.all([cuts.of(drew), cuts.of(object.mesh(shape, paint))])
+  // Compared, never inspected: a resource printed whole is no failure message.
+  assert.ok(
+    worn.every((cut) => cut === null),
+    'nothing to draw',
+  )
+  const reads = say.mock.calls.filter(
+    ({ arguments: [kind, , context] }) =>
+      kind === 'content-refused' && context?.what === 'the geometry of a mesh',
+  )
+  assert.equal(reads.length, 1, 'said once')
+  assert.equal(first.users.size, 0, 'the mesh rewritten left what it drew')
+  digest.mock.restore()
+  assert.ok((await cuts.of(drew)) !== null, 'the read failed is forgotten: the next asks again')
+  await cuts.refined()
+  cuts.dispose()
 })

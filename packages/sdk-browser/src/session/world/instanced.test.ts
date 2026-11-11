@@ -104,11 +104,12 @@ test('each row is the mesh’s world times its placement, drawn while among the 
 
 test('placements written send their rows alone; the mesh written whole sends them all', () => {
   const { trees, seat, seats } = placedTrees()
-  const poses = createWorldPoses()
+  const poses = createWorldPoses(),
+    scene = object.group().add(trees)
   const sent: number[][] = []
   const frame = () =>
     poses.apply(
-      object.group(),
+      scene,
       seats,
       noModels(),
       eachRun((_, f, t) => void sent.push([f, t])),
@@ -136,6 +137,12 @@ test('placements written send their rows alone; the mesh written whole sends the
   poses.instances(trees, 1, 1)
   frame()
   assert.deepEqual(sent, [[1, 1]], 'the runs the whole write folded in are gone')
+  // Out of the scene, its rows stand as they were till its world lets them go (`leaving.ts`).
+  sent.length = 0
+  scene.remove(trees)
+  poses.instances(trees, 1, 1)
+  frame()
+  assert.deepEqual([sent, rowOf(seat, 1)[2], poses.pending], [[], 1, false])
 })
 
 test('composed, its placements follow its world: a move sends one matrix, a write its placements alone', () => {

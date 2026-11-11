@@ -18,6 +18,7 @@ import type { DrawSource } from '../../geometry/selection/drawSource.ts'
 import type { WorldRanks } from './ranks.ts'
 import { isInstancedNode } from '../../scene/host/graph/kinds.ts'
 import { LIVE_MS } from './residentWait.ts'
+import type { Arrival } from './leaving.ts'
 
 /**
  * A drawn resource: one geometry resource worn with one material entry; it is what the session
@@ -243,18 +244,20 @@ function draws(
   return !resident || resident(seat.batch.rows!, seat.row) || (seat.waited += dt) >= LIVE_MS
 }
 
-/** Whether `mesh` is drawn as far as it will be from the seat it is drawn from: its rows drawn with
- *  every page resident — `resident`; at once on a session that cannot tell —, or its batch refused,
- *  said by name, which never draws it. False while it waits on a seat, its rows or its pages. */
-export function seatSettled(
+/** How far `mesh` draws from the seat it is drawn from (`Arrival`): coming while it waits on a
+ *  seat, its rows or its batch's join; drawn once that join landed, the pages that cover it loaded
+ *  with it; whole with every page resident — `resident`; at once on a session that cannot tell —,
+ *  or once its batch is refused, said by name, which never draws it. */
+export function seatArrival(
   state: BatchState,
   mesh: Mesh,
   resident: PlacementGrowth['sourceResident'],
-) {
+): Arrival {
   const seat = state.seats.get(mesh)
-  if (!seat) return false
-  if (state.refusals.has(seat.batch)) return true
-  return waitsOnPages(state, seat) && (!resident || resident(seat.batch.rows!, seat.row))
+  if (!seat) return 'coming'
+  if (state.refusals.has(seat.batch)) return 'whole'
+  if (seat.row < 0 || !seat.batch.rows || state.joining.has(seat.batch)) return 'coming'
+  return !resident || resident(seat.batch.rows, seat.row) ? 'whole' : 'drawn'
 }
 
 /**

@@ -1,5 +1,6 @@
 // A parent whose seated children a session composes on the GPU sends its world alone when it
-// turns: no row is written, no range is sent, whatever the number of children.
+// turns: no row is written, no range is sent, whatever the number of children. One out of the
+// scene that a seating unlinks writes its rows back as they stood.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
@@ -99,6 +100,28 @@ test('a composed parent destroyed is unlinked once its seats move on, its world 
   assert.deepEqual(unlinked, [parent], 'unlinked, the session holds none of its rows')
   apply()
   assert.equal(unlinked.length, 1, 'and forgotten')
+})
+
+test('a composed parent out of the scene that a seating unlinks has its rows written back as they stood', () => {
+  // Its meshes leave with it, drawn as they were till their world lets them go (`../leaving.ts`):
+  // from the rows the CPU holds now.
+  const { scene, parent, rows, seats } = galaxy(4)
+  const poses = createWorldPoses(),
+    sent: number[][] = []
+  const composer: PoseComposer = { key: scene, epoch: 0, link: () => true }
+  const send = eachRun((_, from, to) => void sent.push([from, to]))
+  const apply = () => poses.apply(scene, seats, noModels(), send, composer)
+  poses.moved(parent)
+  apply()
+  parent.position.set(5, 0, 0)
+  poses.moved(parent)
+  apply()
+  assert.equal(rows.matrices[12], 0, 'composed: no row written')
+  scene.remove(parent)
+  composer.epoch++
+  sent.length = 0
+  apply()
+  assert.deepEqual([sent, rows.matrices[12], rows.live[0]], [[[0, 3]], 5, 1])
 })
 
 test('the children a session composes are not walked by the transform pass, and read as eager ones do', () => {

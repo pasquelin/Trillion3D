@@ -40,6 +40,10 @@ export const blendMoves = ({ from, to }: AlphaChange) =>
 export const alphaMoves = (from: AlphaMode, to: AlphaMode, cutoffMoved: boolean) =>
   to !== from || (to === 'mask' && cutoffMoved)
 
+/** How a source's row draws (`PlacementGrowth.sourcePages`): with every page resident, with every
+ *  page it misses given up for good — none of them ever lands —, or with a page missing still. */
+export type SourcePages = 'resident' | 'given-up' | 'missing'
+
 /** What an owner hands a session that grows its instance buffers in place (`growth/growth.ts`). */
 export type PlacementGrowth = {
   /** An instance buffer the session holds was replaced by a larger one, `from`'s rows first and
@@ -77,6 +81,10 @@ export type PlacementGrowth = {
    *  instances give way to it (`session/world/assemblies`) —; the pages missing are asked for
    *  meanwhile, whether the cut sees them or not. */
   sourceResident?(rows: PlacementRows, row: number): boolean
+  /** How row `row` of `rows` draws now, in one walk of its pages, as `sourceResident` tells and
+   *  asks: every page resident, every page it misses given up for good — a wait for it to draw
+   *  whole ends (`session/world/models/modelArrivalCode.ts`) —, or missing (`SourcePages`). */
+  sourcePages?(rows: PlacementRows, row: number): SourcePages
   /** The sources whose join landed since the last image (`addPlacements`) join the cut now, as the
    *  next image's entry would join them: asked before an owner reads `sourceResident` to hand a
    *  placement over to a row that joined, so that the image that follows draws it. */
