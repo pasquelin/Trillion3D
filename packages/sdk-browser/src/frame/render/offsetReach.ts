@@ -84,11 +84,8 @@ function smallestScale({ world: { elements: e } }: ClusterRoot<PageRec>) {
 }
 
 /** The centre of a root's local bounds, in its primitive's space; the origin for a root with none. */
-export function boundsCentre<T extends [number, number, number] | Float64Array>(
-  root: ClusterRoot<PageRec> | undefined,
-  into: T,
-): T {
-  const box = root?.localBox
+function boundsCentre(root: ClusterRoot<PageRec>, into: [number, number, number]) {
+  const box = root.localBox
   const valid = !!box && box[3]! >= box[0]!
   for (let a = 0; a < 3; a++) into[a] = valid ? (box![a]! + box![3 + a]!) / 2 : 0
   return into

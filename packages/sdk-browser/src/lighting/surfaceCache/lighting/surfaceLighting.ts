@@ -481,7 +481,7 @@ function tracedNeeds(
   // The programs compile off the frame, only those of what is traced, each feature on its own: until a feature's are ready its
   // rays are the distance field's. The kernels are made over the held set of graph programs (`sceneMaskHold.ts`), which a join of the graph
   // replaces only when every pass that casts rays has its kernels ready for the new one.
-  const wanted = sceneMaskProgramsOf(rt.vis.rasters)
+  const wanted = sceneMaskProgramsOf(rt.vis.rasters, rt.vis.drawsCopies)
   // Settled once an image, before the kernels ask the hold for the set it holds.
   const { maskHold } = state
   state.holdReport ??= maskHoldReport(rt)

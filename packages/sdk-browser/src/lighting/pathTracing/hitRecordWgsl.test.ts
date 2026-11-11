@@ -1,5 +1,6 @@
-// The path tracer's hit record, packed and read back from the shipped text; a copy's words beside
-// it, past every path's record, written and read for a hit of a copy alone.
+// The path tracer's hit record, packed and read back from the shipped text; in a session whose hits
+// carry a copy's words, those beside it, past every path's record, written and read for a hit of a
+// copy alone — a session that draws none the record it ever had, 96 bytes a path.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -8,13 +9,17 @@ import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
 import {
+  PT_COPY_HIT_WGSL,
+  PT_COPY_STORE_TEXT,
+  PT_COPY_VEC_WGSL,
+  PT_HIT_COPY_LOAD_WGSL,
   PT_HIT_KIND,
   PT_HIT_LOAD_WGSL,
-  PT_HIT_STORE_WGSL,
   PT_HIT_WGSL,
-  PT_HIT_BYTES,
   PT_HIT_WORDS,
+  ptHitBytes,
 } from './hitRecordWgsl.ts'
+import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { shadeHitProgram } from './shadeHitWgsl.ts'
 import { ptTraceProgram } from './traceProgram.ts'
 
@@ -56,7 +61,7 @@ const run = () =>
   shaderRun<{
     ptPackHit: (h: Hit) => number[][]
     ptUnpackHit: (a: number[][]) => Hit
-  }>(PT_HIT_WGSL, ['ptPackHit', 'ptUnpackHit'], PACKING)
+  }>(PT_COPY_HIT_WGSL, ['ptPackHit', 'ptUnpackHit'], PACKING)
 
 const surface: Hit = {
   kind: PT_HIT_KIND.surface,
@@ -112,22 +117,38 @@ test('an escaped ray and one that traced nothing keep their kind apart from the 
   }
 })
 
-/** The hits' buffer of `paths` paths, and its record store and loads run over it. */
+/** The trace's store of a hit in a session whose hits carry a copy's words (`PT_COPY_STORE_TEXT`). */
+const STORE = wgslBlock(
+  'STORE',
+  [PT_COPY_HIT_WGSL, PT_COPY_VEC_WGSL],
+  `fn ptStoreHit(index:u32,h:PtHit){
+ let words=ptPackHit(h);
+ for(var k=0u;k<6u;k++){ptHits[index*6u+k]=words[k];}${PT_COPY_STORE_TEXT}
+}`,
+)
+
+/** The hits' buffer of `paths` paths whose hits carry a copy's words, and its record store and loads run over it. */
 function hitsOf(paths: number) {
-  const ptHits = Array.from({ length: (paths * PT_HIT_BYTES) / 16 }, () => [0, 0, 0, 0])
+  const ptHits = Array.from({ length: (paths * ptHitBytes(true)) / 16 }, () => [0, 0, 0, 0])
   const scope = { ...PACKING, ptHits, ptView: { counts: [0, paths, 0, 0] } }
   const store = shaderRun<{ ptStoreHit: (index: number, h: Hit) => void }>(
-    wgslModule(PT_HIT_STORE_WGSL),
+    wgslModule(STORE),
     ['ptStoreHit'],
     scope,
   )
-  const load = shaderRun<{
-    ptLoadHead: (index: number) => number[]
-    ptLoadHit: (index: number) => Hit
-    ptLoadCopy: (index: number, head: number[]) => number[]
-  }>(wgslModule(PT_HIT_LOAD_WGSL), ['ptLoadHead', 'ptLoadHit', 'ptLoadCopy'], scope)
+  const load = shaderRun<{ ptLoadCopy: (index: number, head: number[]) => number[] }>(
+    wgslModule(PT_HIT_COPY_LOAD_WGSL),
+    ['ptLoadCopy'],
+    scope,
+  )
   return { ptHits, store, load }
 }
+
+test('a session that draws no copy keeps the record it ever had: 96 bytes a path, no word of a copy', () => {
+  assert.deepEqual([PT_HIT_WORDS * 4, ptHitBytes(false), ptHitBytes(true)], [96, 96, 112])
+  assert.doesNotMatch(wgslSource(PT_HIT_WGSL), /random|fadeOut|ptHitCopies/)
+  assert.doesNotMatch(wgslModule(PT_HIT_LOAD_WGSL), /random|fadeOut|ptHitCopies|ptCopyVec/)
+})
 
 test('a copy’s words ride past every path’s record, a vec4u a path, and a hit of no copy writes none', () => {
   const paths = 3
@@ -138,22 +159,20 @@ test('a copy’s words ride past every path’s record, a vec4u a path, and a hi
   store.ptStoreHit(0, { ...surface, random: 0, fadeOut: 0 })
   store.ptStoreHit(1, { ...surface, random: 0.375, fadeOut: 0.625 })
   store.ptStoreHit(2, { ...surface, random: 0.125, fadeOut: 0 })
-  const copyOf = (index: number) => load.ptLoadCopy(index, load.ptLoadHead(index))
+  const copyOf = (index: number) => load.ptLoadCopy(index, ptHits[index * 6 + 5]!)
   assert.deepEqual(copyOf(1), [0.375, 0.625])
   assert.deepEqual(copyOf(2), [0.125, 0], 'the last path’s words within the buffer')
   assert.deepEqual(copyOf(0), [0, 0])
   assert.deepEqual(ptHits[paths * 6], [9, 9, 9, 9], 'a hit of no copy writes no word of its own')
-  assert.equal(load.ptLoadHit(1).classKey, surface.classKey)
   // A hit of no copy written over one of a copy reads none, its stale words left alone.
   store.ptStoreHit(1, { ...surface, random: 0, fadeOut: 0 })
   assert.deepEqual(copyOf(1), [0, 0])
 })
 
-test('the trace measures a copy from the scene trace’s copy words; a shade whose graph reads them loads them, any other reads no word more', () => {
-  assert.match(
-    ptTraceProgram(),
-    /let copy=stCopyOf\(hit\.placement\);\s*h\.random=copy\.x;\s*h\.fadeOut=copy\.y;/,
-  )
+test('the trace of a session whose hits carry a copy measures it from the scene trace’s copy words; a shade whose graph reads them loads them, any other — and every program of a session that draws none — reads no word more', () => {
+  const stores = /let copy=stCopyOf\(hit\.placement\);\s*h\.random=copy\.x;\s*h\.fadeOut=copy\.y;/
+  assert.match(ptTraceProgram(undefined, false, true), stores)
+  assert.doesNotMatch(ptTraceProgram(), /stCopyOf|ptCopyVec|random|fadeOut/)
   const graph = material.graph('surface')
   graph.output('baseColor', graph.multiply(graph.constant(1, 1, 1), graph.perInstanceRandom()))
   graph.output('roughness', graph.perInstanceFadeAmount())
@@ -163,13 +182,21 @@ test('the trace measures a copy from the scene trace’s copy words; a shade who
   plain.output('baseColor', plain.constant(1, 1, 1))
   const other = programOf({ graph: plain })
   assert.ok(isProgram(other))
-  const reading = shadeHitProgram(copies.compiled)
+  const reading = shadeHitProgram(copies.compiled, false, true)
   assert.match(
     reading,
-    /var h=ptLoadHit\(index\);\s*let copy=ptLoadCopy\(index,head\);\s*h\.random=copy\.x;\s*h\.fadeOut=copy\.y;/,
+    /var h=ptUnpackHit\([^;]*head\)\);\s*let copy=ptLoadCopy\(index,head\);\s*h\.random=copy\.x;\s*h\.fadeOut=copy\.y;/,
   )
-  // The graph's context takes the hit's values themselves, no stand-in record (`instanceContext`).
-  assert.match(reading, /mgPixel\.instanceRandom=h\.random;mgPixel\.instanceFadeOut=h\.fadeOut;/)
-  for (const none of [shadeHitProgram(other.compiled), shadeHitProgram()])
-    assert.doesNotMatch(wgslSource(none), /ptLoadCopy\(index,head\)/)
+  // The graph's copy values are the hit's themselves, no stand-in record (`instanceContext`).
+  assert.match(reading, /mgInstance=vec2f\(h\.random,h\.fadeOut\);/)
+  // In a session that draws no copy, the same graph reads zeros, and the record it ever read.
+  const zeros = shadeHitProgram(copies.compiled)
+  assert.match(zeros, /mgInstance=vec2f\(0\.0,0\.0\);/)
+  for (const none of [
+    zeros,
+    shadeHitProgram(other.compiled),
+    shadeHitProgram(other.compiled, false, true),
+    shadeHitProgram(),
+  ])
+    assert.doesNotMatch(wgslSource(none), /ptLoadCopy|h\.random|fadeOut:f32/)
 })

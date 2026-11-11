@@ -24,9 +24,10 @@ import { families } from '../../host/families.ts'
  * instances draw of the mesh
  * (`placedRowOf`: its switches the object's where the mesh leaves one at its default); casting as
  * that object says, none while the object's `castShadow` is `false`; drawn within the object's
- * `maxDrawDistance`, else the mesh's own, tested per copy; carrying the copy's random number and
+ * `maxDrawDistance`, else the mesh's own, tested per copy; carrying the copy's random number,
  * its object's fade group, from its `instanceStartCullDistance` to its `maxDrawDistance`, none
- * without one (`PlacementRows.instanceData`, the copies' family's `copyData.ts`, whose arrival
+ * without one, and the centre of the whole copy's box in the mesh's frame, which every mesh of the
+ * copy measures its fade to (`PlacementRows.instanceData`, the copies' family's `copyData.ts`, whose arrival
  * writes every copy again). The world DAG's pose row of the copy is the object's world times the
  * copy's matrix.
  *
@@ -110,6 +111,9 @@ export function instanceRowsWriter(
   const sources = draws.rowed.map((source) =>
     sourceRows(source, model, hides, shown, shows(source)),
   )
+  // The centre of the whole copy in each mesh's frame, found once a write: every mesh of a copy
+  // fades as one.
+  const centres = data && sources.map(({ local }) => data.centreIn(local))
   const cell = families.modelCopies.get()?.cellRowsWriter(model, hides, shown, links)
   const pose = draws.world
   return (asked: number, to: number) => {
@@ -125,7 +129,8 @@ export function instanceRowsWriter(
       if (pose && !links) multiplyMatrix4(placed, world, copy)
       const row = first + at,
         drawn = at < count && (data?.kept(at) ?? true)
-      for (const source of sources) {
+      for (let s = 0; s < sources.length; s++) {
+        const source = sources[s]!
         const local = block ? block.subarray(held, (held += 16)) : meshLocal
         multiplyMatrix4(local, copy, source.local as Float64Array)
         if (links) links.push({ rows: source.rows, index: row, local })
@@ -133,7 +138,7 @@ export function instanceRowsWriter(
         source.source.draw(row, source.object)
         writePlacementRow(source.rows, row, matrix, source.live && drawn, source.casting)
         seatMaxDrawDistance(source.rows, row, source.max, true)
-        data?.seat(source.rows, row, at)
+        if (data) data.seat(source.rows, row, at, centres![s]!)
       }
       if (cell) held = cell.write(at, copy, world, drawn, block, held, data)
       if (!pose) continue

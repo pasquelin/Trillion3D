@@ -39,7 +39,10 @@ function blended() {
   }
   return {
     table: state.table as unknown as TransparentTable,
-    state: state as unknown as Pick<WebgpuBlendState, 'blendGpu' | 'itemInts'>,
+    state: { ...state, itemWords: BLEND_ITEM_WORDS } as unknown as Pick<
+      WebgpuBlendState,
+      'blendGpu' | 'itemInts' | 'itemWords'
+    >,
     session: { wordOfWorld: (of: object) => (of === world ? 77 : 0) },
   }
 }

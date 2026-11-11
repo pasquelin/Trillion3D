@@ -24,8 +24,8 @@ import { seatInstanceData, type CopyData } from './copyData.ts'
  * times the node's pose within the graph (the node it hangs under times its own), live while the
  * object is shown, the copy among the `count` and the node it hangs under, or the streamed node it
  * is drawn from, none it hides; casting as its mesh, shadowless with the object; drawn within the
- * object's `maxDrawDistance`, else at the node's own distances; carrying the copy's random number
- * and its fade as the copy's own rows do. A slot's material does not reach it, as for the cells'
+ * object's `maxDrawDistance`, else at the node's own distances; carrying the copy's random number,
+ * its fade and the centre of the whole copy in the node's frame as the copy's own rows do. A slot's material does not reach it, as for the cells'
  * rows of any placement (`placedMaterials.ts`).
  */
 
@@ -94,6 +94,8 @@ export function cellRowsWriter(
   const cell = copiedCell(model)
   if (!cell) return undefined
   const nodes = cell.nodes.map((node) => cellNodeRows(node, model, hides, shown))
+  // The centre of the whole copy in each node's frame, found at the first copy a write carries.
+  let centres: Float64Array[] | undefined
   return {
     locals: nodes.length * MATRIX_VALUES,
     write(
@@ -106,6 +108,7 @@ export function cellRowsWriter(
       data: CopyData | undefined,
     ) {
       // The copy's row of each node, the same row in every primitive of its mesh.
+      if (data) centres ??= nodes.map(({ local }) => data.centreIn(local))
       for (let n = 0; n < nodes.length; n++) {
         const node = nodes[n],
           index = cell.rows[at * nodes.length + n]
@@ -117,7 +120,7 @@ export function cellRowsWriter(
           if (links) links.push({ rows, index, local })
           writePlacementRow(rows, index, matrix, node.live[k] && drawn, node.casting[k])
           seatCopyDistance(rows, index, node.own, node.distance)
-          if (data) seatInstanceData(rows, index, data.random[at] ?? 0, data.group)
+          if (data) seatInstanceData(rows, index, data.random[at] ?? 0, data.group, centres![n]!)
         }
       }
       return held

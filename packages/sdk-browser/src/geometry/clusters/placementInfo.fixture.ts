@@ -28,6 +28,7 @@ export function placementWords(
     pageCount: () => 0,
     row: (rank) => copies[rank],
     centre: (rank, into) => into.set(centres[rank] ?? [0, 0, 0]),
+    drawsCopy: () => {},
   }
   info.bind(source)
   info.markAll(rows.length)

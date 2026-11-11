@@ -191,3 +191,7 @@ export function readTerrain(world: World, saved: SavedTerrain, material: Materia
   }
   return terrain
 }
+
+/** The state of `land` where it is a terrain, none for anything else (`heldStateOf`): what grows on a
+ *  terrain reads through the family (`grass/grassCode.ts`). */
+export { heldStateOf } from './terrain.ts'

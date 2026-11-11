@@ -31,7 +31,8 @@ import {
   volumeStagesOf,
   type PathTracingPipelines,
 } from './pipelines.ts'
-import { hitShadePipelinesOf, weightedHitShadePipelinesOf } from './shadeHitPipelines.ts'
+import { shadePipelinesFor } from './shadeHitPipelines.ts'
+import { classesReadCopies } from '../../materials/graph/surfaceClasses.ts'
 import { supportsMultipleClosures } from '../../frame/prepare/closures.ts'
 
 /** The path tracer's settings of `rt`, each as resolved. */
@@ -91,7 +92,9 @@ function settledImage(
   rays: SceneRays,
 ): SettledImage | undefined {
   const multiple = supportsMultipleClosures(rt)
-  const shade = (multiple ? weightedHitShadePipelinesOf : hitShadePipelinesOf)(device)
+  // The hits carry a copy's words where the session draws copies and a graph reads them: a session of no copy runs the tracer it ever ran.
+  const copies = rt.vis.drawsCopies && classesReadCopies()
+  const shade = shadePipelinesFor(device, multiple, copies)
   const state = stateOn(rt, device)
   const settings = fittedToDevice(
     visualizedSettings(pathTracingSettingsOf(rt)),
@@ -105,11 +108,11 @@ function settledImage(
   const skyReady = skyLightReady(skyLightStateOf(rt))
   // The table is built at the cube's size whenever the sky is ready, not only while the sky is traced: a view of the payload suspends the traced air and lights the sky through it, and must neither read a 2x2 table nor remake the resources.
   const skySize = skyReady ? 2 ** skyLightStateOf(rt).uniform[5]! : 0
-  const room = resourcesOf(device, settings, size, store.count + 1, skySize, held, multiple)
+  const room = resourcesOf(device, settings, size, store.count + 1, skySize, held, multiple, copies)
   if (!admitResources(state, device, room, size)) return undefined
   const clouds = admitClouds(rt, device, state, settings, held, air)
   // The finish of a view whose pixels hold several closures reads the weight of the closure the shade of the hits chose.
-  const variant: PathTracingVariant = `${clouds ? 'clouds' : 'plain'}${multiple ? 'Closures' : ''}`
+  const variant: PathTracingVariant = `${clouds ? 'clouds' : 'plain'}${multiple ? 'Closures' : ''}${copies ? 'Copies' : ''}`
   const tests = stageTestsOf(settings, air, !!clouds)
   const heldKernels = rays.sceneTrace.maskHold.use(
     'path tracing',

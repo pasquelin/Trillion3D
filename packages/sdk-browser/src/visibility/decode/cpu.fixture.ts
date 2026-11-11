@@ -21,7 +21,6 @@ import {
 import { CLUSTER_INFO } from '../../geometry/dag/info/clusterInfoLayout.ts'
 import {
   NO_OUTPUTS,
-  PLACEMENT_COPY,
   PLACEMENT_EVALUATE,
   PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
@@ -62,7 +61,9 @@ export type DecodeBytes = {
   outputs: Uint8Array
   pages: Uint8Array
   work: Uint8Array
-  fades: Uint8Array
+  /** The copies' fade groups, the copies' variant's alone (`decodeSource(true)`): absent, the decode
+   *  of a session that draws no copy. */
+  fades?: Uint8Array
   args: Uint8Array
 }
 
@@ -116,7 +117,7 @@ export function replayDecode(bytes: DecodeBytes, pass: number) {
     outputs = viewOf(bytes.outputs).u,
     pages = viewOf(bytes.pages),
     work = viewOf(bytes.work).u,
-    fades = viewOf(bytes.fades).u
+    fades = bytes.fades ? viewOf(bytes.fades).u : undefined
   const drawnAs = shaderRun<{ diagnosticDrawnAs(word: number, drawn: number): number }>(
     DIAGNOSTIC_DRAWN_AS_WGSL,
     ['diagnosticDrawnAs'],
@@ -184,16 +185,18 @@ export function replayDecode(bytes: DecodeBytes, pass: number) {
     pages.u[out + page.wpo] = moves
       ? (wpo | ((switches & PLACEMENT_VELOCITY) !== 0 ? WPO_ROW_VELOCITY : 0)) >>> 0
       : 0
-    const copy = (switches & PLACEMENT_COPY) !== 0
+    // The copies' variant: a record that names a random number or a fade group.
+    const group = placements.u[p + place.customDepth] >>> PLACEMENT_FADE_SHIFT,
+      copy = !!fades && (placements.f[p + place.random] !== 0 || group !== 0)
     for (let k = 0; k < 3; k++)
       pages.f[out + page.wpoCentre + k] = moves || copy ? placements.f[p + place.wpoCentre + k] : 0
     pages.f[out + page.wpoDisableSq] = moves ? placements.f[p + place.wpoDisableSq] : 0
     pages.f[out + page.wpoMost] = moves
       ? Math.max(placements.f[p + place.wpoMost], infoFloats[c + cluster.wpoMost])
       : 0
-    const fade = copy ? placements.u[p + place.customDepth] >>> PLACEMENT_FADE_SHIFT : 0
+    const fade = copy ? group : 0
     pages.f[out + page.random] = copy ? placements.f[p + place.random] : 0
-    pages.u[out + page.fade] = fade < fades.length ? fades[fade]! : 0
+    pages.u[out + page.fade] = fade !== 0 && fade < fades!.length ? fades![fade]! : 0
     if (deformOutput !== 0 && deformCount !== 0 && info[c + cluster.indexCount] !== 0) {
       const k = work[DEFORM.at + DEFORM.count]++
       work[DEFORM.at + DEFORM.list + k] = v

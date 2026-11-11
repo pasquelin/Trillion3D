@@ -11,7 +11,7 @@ import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
 import { surfaceOf } from '../geometry/pages/surface.ts'
 import { blendSceneWithRecords } from './plan/plan.fixture.ts'
-import { BLEND_ITEM_WORDS } from './items.ts'
+import { BLEND_ITEM_WORDS, blendItemWords } from './items.ts'
 import { refreshBlendScene } from './sceneRefresh.ts'
 import { refreshWebgpuMaterials } from '../frame/io/refreshMaterials.ts'
 import { createMaterialTable } from '../materials/table/materialTable.ts'
@@ -20,13 +20,12 @@ import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createPlacementRows } from '../placement/rows/rows.ts'
 import { seatInstanceData } from '../session/world/models/copyData.ts'
-import { BLEND_ITEM_SHIPPED } from './itemLayout.fixture.ts'
 
 const RECORD = BLEND_ITEM_WORDS * 4
 
 /** Four unpaged items in a row, their records allocated as `prepareBlendResources` does, and the
  *  spans the queue is sent (`fakeDevice`). */
-function scene() {
+function scene(words = BLEND_ITEM_WORDS) {
   const matrices = [0, 1, 2, 3].map((i) => new Matrix4().makeTranslation(i, 0, 0))
   const items = matrices.map(
     (matrix, i) =>
@@ -39,11 +38,16 @@ function scene() {
         bounds: new Float64Array([i, 0, 0, i + 1, 1, 1]),
       }) as unknown as BlendGpuItem,
   )
-  const blendState = blendSceneWithRecords(items)
+  const blendState = blendSceneWithRecords(items, words)
   const gpu = fakeDevice()
   const rt = {
     blendState,
-    vis: { mapLayer: new Map(), dataLayer: new Map(), materialTable: createMaterialTable() },
+    vis: {
+      mapLayer: new Map(),
+      dataLayer: new Map(),
+      materialTable: createMaterialTable(),
+      drawsCopies: false,
+    },
     gpu: {},
     layout: { clusters: { infoEpoch: 0 } },
     run: { gate: { movedInPlace() {} } },
@@ -87,8 +91,9 @@ test('a moved pose sends its sixteen words alone, a material written since no re
   assert.deepEqual(writes.spans(), [], 'no item record')
 })
 
-test('a copy’s random number or fade group moved, or the groups’ table, writes its item’s words of them', () => {
-  const { items, blendState, writes, device, rt } = scene()
+test('a copy’s random number or fade group moved, or the groups’ table, writes its item’s words of them in the copies’ records', () => {
+  const COPY = blendItemWords(true)
+  const { items, blendState, writes, device, rt } = scene(COPY)
   const rows = createPlacementRows(2)
   seatInstanceData(rows, 1, 0.3, 2)
   items[1].placement = { rows, index: 1 }
@@ -96,11 +101,13 @@ test('a copy’s random number or fade group moved, or the groups’ table, writ
   const table = Uint32Array.of(0, 7, 0x1234_5678)
   blendState.copyFades = table
   refreshBlendScene(rt, device)
-  const { random, fade } = BLEND_ITEM_SHIPPED.at
+  assert.equal(rt.vis.drawsCopies, true, 'an item of a copy: the session draws copies')
+  // The copies' record: the random number in word 23, the fade group's word in word 28.
   const words = (i: number) => [
-    blendState.itemPacked[i * BLEND_ITEM_WORDS + random],
-    blendState.itemInts[i * BLEND_ITEM_WORDS + fade],
+    blendState.itemPacked[i * COPY + 23],
+    blendState.itemInts[i * COPY + 28],
   ]
+  const record = COPY * 4
   assert.deepEqual([0, 1, 2, 3].map(words), [
     [0, 0],
     // The column's single precision, as the record's.
@@ -113,17 +120,32 @@ test('a copy’s random number or fade group moved, or the groups’ table, writ
   assert.deepEqual(writes.spans(), [], 'nothing moved')
   seatInstanceData(rows, 1, 0.5, 1)
   refreshBlendScene(rt, device, 'proxies')
-  assert.deepEqual(writes.spans(), [{ offset: RECORD, size: RECORD }])
+  assert.deepEqual(writes.spans(), [{ offset: record, size: record }])
   assert.deepEqual(words(1), [0.5, 7])
   writes.clear()
   // Its random number alone moved: written all the same.
   seatInstanceData(rows, 1, 0.75, 1)
   refreshBlendScene(rt, device, 'proxies')
-  assert.deepEqual(writes.spans(), [{ offset: RECORD, size: RECORD }], 'the number alone')
+  assert.deepEqual(writes.spans(), [{ offset: record, size: record }], 'the number alone')
   assert.deepEqual(words(1), [0.75, 7])
   writes.clear()
   blendState.copyFades = Uint32Array.of(0, 9)
   refreshBlendScene(rt, device, 'proxies')
-  assert.deepEqual(writes.spans(), [{ offset: RECORD, size: RECORD }], 'a new table')
+  assert.deepEqual(writes.spans(), [{ offset: record, size: record }], 'a new table')
   assert.deepEqual(words(1), [0.75, 9])
+})
+
+test('records of 28 words — programs whose graphs read no copy — carry no copy word, whatever the table', () => {
+  const { items, blendState, writes, device, rt } = scene()
+  const rows = createPlacementRows(2)
+  seatInstanceData(rows, 1, 0.3, 2)
+  items[1].placement = { rows, index: 1 }
+  blendState.copyFades = Uint32Array.of(0, 7, 0x1234_5678)
+  refreshBlendScene(rt, device)
+  assert.equal(blendState.itemPacked.length, 4 * BLEND_ITEM_WORDS)
+  assert.equal(blendState.itemPacked[BLEND_ITEM_WORDS + 23], 0, 'the padding left as it was')
+  writes.clear()
+  seatInstanceData(rows, 1, 0.5, 1)
+  refreshBlendScene(rt, device, 'proxies')
+  assert.deepEqual(writes.spans(), [], 'a copy moved: no word of its own to write')
 })

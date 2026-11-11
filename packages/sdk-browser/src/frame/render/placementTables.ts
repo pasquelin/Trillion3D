@@ -7,7 +7,7 @@ import { retire } from '../../gpu/core/frameRetire.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { viewDistanceFactor } from '../../../../sdk-core/src/contracts/cutOptions.ts'
 import { families } from '../../session/host/families.ts'
-import { boundsCentre } from './offsetReach.ts'
+import { rowCopyCentre } from '../../placement/rows/rows.ts'
 
 /**
  * What the placements' records are made from (`../../geometry/clusters/placementInfo.ts`), read
@@ -29,7 +29,8 @@ export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
     outputs: (rank) => layout.selectionRoots[rank]?.deformationOutputs,
     pageCount: (rank) => layout.selectionRoots[rank]?.pages.length ?? 0,
     row: (rank) => layout.selectionRoots[rank]?.placement,
-    centre: (rank, into) => boundsCentre(layout.selectionRoots[rank], into),
+    centre: (rank, into) => rowCopyCentre(layout.selectionRoots[rank]?.placement, into),
+    drawsCopy: () => void (rt.vis.drawsCopies = true),
   }
 }
 
@@ -66,7 +67,7 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
         size: grownLength(held?.outputs.size ?? 0, wantOutputs),
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
       }),
-      fades: held?.fades ?? fadeBuffer(device, NO_FADES.byteLength),
+      fades: held?.fades,
     }
     whole = true
   }
@@ -75,7 +76,8 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
   whole ||= cutHeld.get(gpu) !== run.gpuSelection
   cutHeld.set(gpu, run.gpuSelection)
   host.flush(device, gpu.buffer, gpu.outputs, whole)
-  sendFades(rt, device, gpu)
+  // A session that draws no copy holds no table of fade groups, and its decode binds none.
+  if (vis.drawsCopies) sendFades(rt, device, gpu)
   return true
 }
 
@@ -93,28 +95,27 @@ const fadeBuffer = (device: GPUDevice, size: number) =>
   })
 
 /** The copies' fade groups at the view's distance scale (`copyFades.ts`), the one table the
- *  decode, the translucent items and the path tracer read; none before the copies' family arrived. */
+ *  decode, the translucent items and the path tracer read; none before the session draws a copy
+ *  (`WebgpuVisState.drawsCopies`). */
 export const copyFadesOf = (rt: WebgpuPagesCore) =>
-  families.modelCopies.arrived
-    ? families.modelCopies.get()?.fadeTable(viewDistanceFactor(rt), rt)
-    : undefined
+  rt.vis.drawsCopies ? families.modelCopies.get()?.fadeTable(viewDistanceFactor(rt), rt) : undefined
 
 /** The fade groups' table each buffer last held (`copyFades.ts`). */
 const fadesHeld = new WeakMap<GPUBuffer, Uint32Array>()
 
 /** The copies' fade groups at the view's distance scale sent where they are another table than the
- *  buffer holds — a group made or let go, a new scale —, the buffer grown when short; none before
- *  the copies' family arrived. A few words: no record is made again. */
+ *  buffer holds — a group made or let go, a new scale —, the buffer made at the first, grown when
+ *  short. A few words: no record is made again. */
 function sendFades(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   gpu: NonNullable<WebgpuPagesRuntime['vis']['placementGpu']>,
 ) {
   const table = copyFadesOf(rt) ?? NO_FADES
-  if (fadesHeld.get(gpu.fades) === table) return
-  if (gpu.fades.size < table.byteLength) {
-    retire(device, gpu.fades)
-    gpu.fades = fadeBuffer(device, grownLength(gpu.fades.size, table.byteLength))
+  if (gpu.fades && fadesHeld.get(gpu.fades) === table) return
+  if (!gpu.fades || gpu.fades.size < table.byteLength) {
+    if (gpu.fades) retire(device, gpu.fades)
+    gpu.fades = fadeBuffer(device, grownLength(gpu.fades?.size ?? 0, table.byteLength))
   }
   device.queue.writeBuffer(gpu.fades, 0, table)
   fadesHeld.set(gpu.fades, table)
