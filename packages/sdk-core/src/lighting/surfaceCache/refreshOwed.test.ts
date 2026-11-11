@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import { resolveSettings } from '../../contracts/settingRules.ts'
 import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
 import { recaptureOwed, refreshOwed } from './captures.ts'
-import { createSurfaceCache } from './state.ts'
+import { createSurfaceCache, type SurfaceCache } from './state.ts'
+import { createKeyedHeap } from './keyedHeap.ts'
+import { invalidatePlacement } from './placements.ts'
+import { MIN_RES_LEVEL } from './cardResolution.ts'
 
 /** A cache of one captured page, at update frame 5, under `options`. */
 function onePage(options: object, pending = false) {
@@ -48,7 +51,35 @@ test('a page asked to be captured again is owed while an image can capture it, a
   assert.equal(recaptureOwed(cacheOf({ surfaceCacheFreezeUpdateFrame: 1 })), false)
   assert.equal(
     recaptureOwed(cacheOf({ surfaceCacheCardCaptureEnableInvalidation: false })),
-    false,
-    'the requests turned off are dropped',
+    true,
+    'what a page read landed is owed whatever the invalidation setting',
+  )
+})
+
+test('the invalidation setting gates what a change of a mesh asks, and nothing else', () => {
+  const changed = (options: object) => {
+    const cache = {
+      settings: resolveSettings(SURFACE_CACHE_RULES, options),
+      placements: new Map([[4, { meshCards: 0 }]]),
+      meshCards: { at: () => ({ firstCard: 0, numCards: 1 }) },
+      cards: {
+        at: () => ({
+          minResLevel: MIN_RES_LEVEL,
+          maxResLevel: MIN_RES_LEVEL,
+          mips: [{ spanOffset: 6, spanSize: 1 }],
+        }),
+      },
+      pages: { at: () => ({ physX: 0, physY: 0 }) },
+      recapture: createKeyedHeap(),
+      frame: 2,
+    } as unknown as SurfaceCache
+    invalidatePlacement(cache, 4)
+    return cache.recapture.size
+  }
+  assert.equal(changed({}), 1, 'a mesh changed: its page is asked again')
+  assert.equal(
+    changed({ surfaceCacheCardCaptureEnableInvalidation: false }),
+    0,
+    'turned off: it asks nothing',
   )
 })
