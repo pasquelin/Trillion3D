@@ -5,7 +5,7 @@
  * beside the views' readbacks (`vsmShadowRequestCuts`): every streaming page a shadow view needs is
  * asked, at the priority its category gives it, below the camera's.
  */
-import { descentRequests, withRequests } from '../../../../geometry/residency/descentRequests.ts'
+import { descentRequests } from '../../../../geometry/residency/descentRequests.ts'
 import type { ViewReadbacks } from '../../../../geometry/residency/queueState.ts'
 import type { VsmResources } from '../resources.ts'
 import type { CutListCaps } from '../../../../geometry/dag/lists/cutListCaps.ts'
@@ -79,5 +79,5 @@ export const noteVsmRequestSet = (session: object, res: VsmResources) => void se
 /** The views' readbacks `handed` with the shadow views' last requests behind them. */
 export function vsmShadowRequestCuts(session: object, handed: ViewReadbacks): ViewReadbacks {
   const res = sets.get(session)
-  return withRequests(handed, res && requests.landed(res))
+  return res ? requests.behind(res, handed) : handed
 }
