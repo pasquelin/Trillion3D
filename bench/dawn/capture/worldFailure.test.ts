@@ -1,7 +1,7 @@
 // The bench says why a world failed: the engine's code, its message and the cause under it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { worldFailure } from './play.ts'
+import { worldFailure } from './sessionFailure.ts'
 
 test('the failure names the code, the message and the cause of the world’s error', () => {
   const cause = new Error('manifest unreadable')
