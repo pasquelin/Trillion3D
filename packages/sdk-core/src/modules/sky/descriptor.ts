@@ -13,15 +13,17 @@ import { cloudPartAt, resolveCloudPart, type CloudPart } from './clouds.ts'
 import { DEFAULT_SKY_QUALITY, type SkyQualityValues } from './quality.ts'
 import { resolveSkyLight, skyLightPartAt, type SkyLightPart } from './skyLight.ts'
 import { resolveSunPart, type SunPart } from './sunPart.ts'
+import { backdropShown, resolveBackdrop, type BackdropPart } from './backdrop.ts'
 
 /** The parts of the sky module, in the order they start. */
-const SKY_PARTS = ['atmosphere', 'sun', 'skyLight', 'heightFog', 'clouds'] as const
+const SKY_PARTS = ['atmosphere', 'sun', 'skyLight', 'heightFog', 'clouds', 'backdrop'] as const
 /** A part of the sky module. */
 type SkyPartName = (typeof SKY_PARTS)[number]
 
 /**
  * The sky module: the air, the sun, the sky light, the height fog and the clouds of a new world's
- * level, each a part switched alone (`true`, `false` or its settings). Off unless a source
+ * level, and a backdrop (`./backdrop.ts`), each a part switched alone (`true`, `false` or its
+ * settings); the backdrop shows a picture only where one is given. Off unless a source
  * switches it on (`scene.sky`, `world.modules`): off, it holds no light, draws no pass and
  * allocates nothing. Light shafts are settings of the sun, the volumetric fog a setting of the
  * height fog.
@@ -60,6 +62,7 @@ export interface ResolvedSky {
   readonly skyLight?: SkyLightPart
   readonly fog?: SceneFog
   readonly clouds?: CloudPart
+  readonly backdrop?: BackdropPart
 }
 
 /**
@@ -75,13 +78,19 @@ export function resolveSky(parts: ModuleState['parts'], quality: SkyQualityValue
     sun = on('sun'),
     skyLight = on('skyLight'),
     fog = on('heightFog'),
-    clouds = on('clouds')
+    clouds = on('clouds'),
+    pictured = on('backdrop'),
+    backdrop = pictured && resolveBackdrop(pictured)
   return {
     ...(atmosphere && { atmosphere: validateSceneAtmosphere(atmosphere) }),
     ...(sun && { sun: resolveSunPart(sun) }),
-    ...(skyLight && { skyLight: resolveSkyLight(skyLight, quality) }),
+    // A backdrop shown is the sky light's picture (`skyLightSource`); hidden, the light's own sky.
+    ...(skyLight && {
+      skyLight: { ...resolveSkyLight(skyLight, quality), backdrop: backdropShown(backdrop) },
+    }),
     ...(fog && { fog: resolveHeightFog(fog) }),
     ...(clouds && { clouds: resolveCloudPart(clouds, quality) }),
+    ...(backdrop && { backdrop }),
   }
 }
 

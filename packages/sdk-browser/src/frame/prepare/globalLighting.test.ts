@@ -1,8 +1,11 @@
 // The big change of the lighting the bounce follows (`globalLighting.ts`): the colour of the sun and of the sky light measured against the last
-// image's, and what a change of more than four times, up or down, asks of the probes.
+// image's, and what a change of more than four times, up or down, asks of the probes; the sky light's
+// as it gives it, a backdrop's intensity as the light's own (`effectiveSkyLightColor`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holdSkyLight } from '../render/skyLightHeld.ts'
+import { resolveSkyLight } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import { DEFAULT_SKY_QUALITY } from '../../../../sdk-core/src/modules/sky/quality.ts'
+import { setSkyLightSource, type SkyLightSource } from '../render/skyLightState.ts'
 import { followGlobalLighting } from './globalLighting.ts'
 
 /** A store of lights as the declared records hold them. */
@@ -92,38 +95,65 @@ test('a big change of the sun’s colour discards the probes, once, where the se
   assert.equal(off.rt.bounce.historyLost, false, 'nothing followed at once: the history is read')
 })
 
-test('a sky light is read by its colour: its greatest channel times its intensity', () => {
+/** A runtime of no sun whose sky light is set (`setSkyLightSource`) and followed an image at a time:
+ *  per image, whether the rays restarted (`skyEpoch`) and the probes were discarded. */
+function skyFollowed() {
   const rt = {
-    bounce: {
-      sunColour: 0,
-      skyColour: 0,
-      historyLost: false,
-    },
+    bounce: { sunColour: 0, skyColour: 0, historyLost: false, skyEpoch: 0 },
     context: {},
     lights: { store: storeOf([]) },
   }
-  const part = (intensity: number) =>
-    ({
-      light: {
-        color: [0.5, 1, 0.25],
-        intensity,
-        realTimeCapture: false,
-        sourceType: 'specifiedCubemap',
-      },
-      quality: { skyLightIntensityScale: 1 },
-    }) as never
   let discarded = 0
   const probes = { discard: () => discarded++ }
-  holdSkyLight(rt, part(1))
-  followGlobalLighting(rt as never, probes)
-  assert.deepEqual([discarded, rt.bounce.skyColour], [1, 1])
-  holdSkyLight(rt, part(2))
-  followGlobalLighting(rt as never, probes)
-  assert.deepEqual([discarded, rt.bounce.skyColour], [1, 2])
-  holdSkyLight(rt, part(9))
-  followGlobalLighting(rt as never, probes)
-  assert.deepEqual([discarded, rt.bounce.skyColour], [2, 9])
-  holdSkyLight(rt, undefined)
-  followGlobalLighting(rt as never, probes)
-  assert.deepEqual([discarded, rt.bounce.skyColour], [3, 0], 'the sky light goes')
+  const image = (source: SkyLightSource | undefined) => {
+    const epoch = rt.bounce.skyEpoch,
+      before = discarded
+    setSkyLightSource(rt as never, source)
+    followGlobalLighting(rt as never, probes)
+    return { restarted: rt.bounce.skyEpoch !== epoch, discarded: discarded !== before }
+  }
+  return { rt, image }
+}
+
+/** A sky light of no cube, `intensity` strong, whose sky is a backdrop where `backdrop` is given. */
+function skySource(intensity: number, backdrop?: number): SkyLightSource {
+  const part = resolveSkyLight(
+    { color: [0.5, 1, 0.25], intensity, realTimeCapture: false, sourceType: 'specifiedCubemap' },
+    DEFAULT_SKY_QUALITY,
+  )
+  if (backdrop === undefined) return { part, position: [0, 0, 0] }
+  const shown = { view: {} as GPUTextureView, version: 1, turn: [0, 1] as const, scale: backdrop }
+  return { part: { ...part, backdrop: true }, position: [0, 0, 0], backdrop: shown }
+}
+
+test('a sky light is read by its colour: its greatest channel times its intensity', () => {
+  const { rt, image } = skyFollowed()
+  assert.deepEqual(image(skySource(1)), { restarted: true, discarded: true }, 'it appears')
+  assert.equal(rt.bounce.skyColour, 1)
+  assert.deepEqual(image(skySource(2)), { restarted: true, discarded: false })
+  assert.equal(rt.bounce.skyColour, 2)
+  assert.deepEqual(image(skySource(9)), { restarted: true, discarded: true })
+  assert.equal(rt.bounce.skyColour, 9)
+  assert.deepEqual(image(undefined), { restarted: true, discarded: true }, 'it goes')
+  assert.equal(rt.bounce.skyColour, 0)
+})
+
+test('a backdrop’s intensity moves the indirect light as the sky light’s own does: a jump past four times discards the probes, a drag does not', () => {
+  const light = skyFollowed(),
+    backdrop = skyFollowed()
+  const steps = [1, 1.5, 10, 9, 1]
+  const lit = steps.map((intensity) => light.image(skySource(intensity, 1)))
+  const pictured = steps.map((scale) => backdrop.image(skySource(1, scale)))
+  assert.deepEqual(pictured, lit, 'the same restarts, image by image')
+  assert.deepEqual(
+    pictured.map((step) => step.discarded),
+    [true, false, true, false, true],
+    'it appears, a drag, a jump, a drag, a fall',
+  )
+  assert.ok(
+    pictured.every((step) => step.restarted),
+    'the rays restart at each move',
+  )
+  assert.equal(backdrop.rt.bounce.skyColour, light.rt.bounce.skyColour)
+  assert.deepEqual(backdrop.image(skySource(1, 1)), { restarted: false, discarded: false }, 'still')
 })

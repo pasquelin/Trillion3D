@@ -247,9 +247,9 @@ function drawOverLit(
   blendKey: ReturnType<typeof bindBlend> | undefined,
   volumes?: () => void,
 ) {
-  // The sky surfaces, over the lit surfaces and ahead of everything that is laid over the image, on the groups over the lights the lit pass
+  // The backdrop and the sky surfaces over it, over the lit surfaces and ahead of everything that is laid over the image, on the groups over the lights the lit pass
   // resolved (`lightSurfaces` made its resources after the first binding): they read nothing the sky, the fog and the volumes make.
-  encodeSkyPass(rt, device, encoder, !!blendKey)
+  encodeSkyPass(rt, device, encoder, cam, inverseViewProj, !!blendKey)
   // The sky where no surface was drawn, the fog over it and the surfaces, the haze on the surfaces and
   // the clouds over them, before the transparents are drawn.
   encodeSkyAndClouds(rt, device, encoder, cam, air)

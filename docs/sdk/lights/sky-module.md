@@ -1,9 +1,10 @@
 # Sky module
 
-The sky is one module: air, sun, sky light, height fog and clouds of a new world's level, each a
-part. Off by default, then free. `scene.sky` (saved with the scene) or `world.modules` (page)
-switches it on; both take `true` (every part default), `false`, or an object naming parts, each
-`true`, `false` or its settings. Unnamed parts stay on at default (`mergeModuleParts`):
+The sky is one module: air, sun, sky light, height fog and clouds of a new world's level, and a
+backdrop, each a part. Off by default, then free. `scene.sky` (saved with the scene) or
+`world.modules` (page) switches it on; both take `true` (every part default), `false`, or an object
+naming parts, each `true`, `false` or its settings. Unnamed parts stay on at default
+(`mergeModuleParts`):
 
 ```js
 world.scene.sky = true // the whole level: air, sun, sky light, height fog, clouds
@@ -31,6 +32,43 @@ are its parts).
 | `skyLight` | Sky light captured from air and clouds. | `realTimeCapture` on, `mobility: 'movable'`, `lowerHemisphereIsSolidColor` off. |
 | `heightFog` | Fog thinning with height ([Height fog part](height-fog-part.md#height-fog-part)); volume = `volumetric`. | `baseDensity` 0.00436 per metre at `baseHeight` −68.5 m. |
 | `clouds` | One cloud layer ([Clouds part](clouds-part.md#clouds-part)). | Layer and material defaults. Four sample scales 1 (`viewSamplesScale`, `reflectionSamplesScale`, `shadowSamplesScale`, `reflectionShadowSamplesScale`): a view ray takes 96 samples, a shadow ray 10, capped by sky quality (`cloudViewSamplesMax` 768, `cloudReflectionSamplesMax` 80, `cloudShadowSamplesMax` 80, `cloudReflectionShadowSamplesMax` 24). |
+| `backdrop` | A picture of the surroundings drawn at infinity behind every surface, the sky light's sky (Unreal's HDRI Backdrop). | `intensity` 1, `rotation` 0°, `visible` on; shows nothing until given a `map`. |
+
+**The backdrop.** `backdrop: { map, intensity, rotation, visible }` shows an equirectangular
+picture where no surface is: no mesh, no radius, no parallax, nothing hidden however far, in every
+view (orthographic ones and planar reflections included). Its centre lies ahead of a camera not
+turned (-z), +x to its right, its top straight up: Unreal's long-lat mapping (its -Y). `map` is any
+picture texture: `texture.image`, `.canvas`, `.video`, or `texture.data` in bytes, half floats or
+floats. Bytes are a picture's colours, decoded from sRGB, as a material's colour map reads them,
+whatever the texture's `colorSpace`; half floats and floats are linear light, past white as it is.
+A `texture.data` picture's first row is straight down (its v 0, as on a sphere's dome): one whose
+first row is its top sets `flipY`. Prefer `'rgba16f'`: the picture is held in half floats, and
+`'rgba32f'` rows are made half floats on the CPU as they go up. `intensity` scales its light, the
+sky light's too from the same frame (no cube made again, as Unreal's HDRI intensity), `rotation`
+turns it about the up axis (degrees, counter-clockwise seen from above), `visible: false` hides it
+and its light while keeping the picture on the device, so showing it again sends nothing. A
+real-time sky light, or a specified cubemap given no `cubemap`, lights the scene with that picture,
+turned and scaled alike; a captured scene sees it as the view does, captured again when it takes
+another picture, never as it turns, scales or plays (a film, `writeRows`): those show at the next
+capture, as in Unreal, where only the light's own setters dirty it. The atmosphere's sky is not
+drawn behind it; the fog and the clouds lie over it.
+`needsUpdate`, `writeRows` and a video's frames show at the next image, and the sky light follows
+them over the frames its real-time capture makes a cube in, the scene's indirect light converging
+on, as under a moving sky. Another picture is shown, and lights, once it is built: the one before
+stays until then. A picture refused, or a `map` disposed, shows nothing and leaves the sky light its
+own sky, until the picture is written again. A saved scene stores no texture: saving one whose
+backdrop has a `map` is refused (`SCENE_NOT_SAVABLE`), as for a material's.
+
+```js
+const sky = texture.data(halves, 2048, 1024, 'rgba16f') // an HDR picture the page painted
+world.scene.sky = {
+  atmosphere: false,
+  sun: false,
+  clouds: false,
+  backdrop: { map: sky, rotation: 90 },
+}
+sky.writeRows(100, 140) // a stroke: those rows go up, the image and the sky light follow
+```
 
 The sun's fields:
 

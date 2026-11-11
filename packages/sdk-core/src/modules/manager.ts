@@ -1,3 +1,4 @@
+import { isTexture } from '../texture/contract.ts'
 import { EngineError } from '../contracts/cache.ts'
 import { STRONGEST_FIRST, type RenderSettingSource } from '../runtime/renderSettings.ts'
 import {
@@ -98,13 +99,17 @@ function startOrder<Name extends string>(
 }
 
 /** `parts` as one string, its fields' keys sorted: two mergings of the same values read alike
- *  whatever order the sources gave their fields in. */
+ *  whatever order the sources gave their fields in. A texture (a backdrop's picture) is keyed by its
+ *  identity (`Texture.id`, one a record for the session), not by what it holds: the frame follows
+ *  its writes by its version. */
 const partsKey = (parts: ModuleState['parts']) =>
-  JSON.stringify(parts, (_, value: unknown) =>
-    value && typeof value === 'object' && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : value,
-  )
+  JSON.stringify(parts, (_, value: unknown) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+    if (isTexture(value)) return `texture ${value.id}`
+    return Object.fromEntries(
+      Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    )
+  })
 
 /**
  * The manager of `descriptors`, started and stopped through `hooks` by module name. A module's value

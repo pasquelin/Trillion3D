@@ -17,13 +17,13 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { applySkyToRuntime, followSkyModule, skyStateOf } from './encodeCloudsSky.ts'
 import { captureCloudsOf } from './captureCloudsState.ts'
 import { encodeSkyCapture, writeSkyLightParams } from './encodeSkyLight.ts'
-import { capturePreExposure } from './skyLightFog.ts'
+import { capturePreExposure, skyLightFogOf } from './skyLightFog.ts'
 import { skyLightStandIn } from '../../modules/sky/skyLight/standIn.ts'
 import { writeAirlessFrame } from './airlessFrame.ts'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { skyLightPending, skyLightReadOf, skyLightStateOf } from './skyLightState.ts'
-import { runtime, SCENE, word } from './skyFollow.fixture.ts'
+import { readyLight, runtime, SCENE, word } from './skyFollow.fixture.ts'
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 
 const DEVICE = {} as GPUDevice
@@ -182,42 +182,6 @@ test('the sky light’s capture is asked by the main view alone, once a frame', 
   assert.equal(asked, 0, 'nor the capture of an image aside')
 })
 
-/** A runtime whose sky light has a cube ready (a capture that reads one), over a device that records the
- *  light's read uniform it is given; no capture is encoded (the runtime holds no device until `ready`). */
-function readyLight() {
-  installGpuGlobals()
-  const rt = runtime({})
-  const main = { overrides: { skyLighting: true } }
-  Object.assign(rt, { views: { main, active: main }, capture: { capturing: false } })
-  applySkyToRuntime(rt, word({ skyLight: true, clouds: false }), SCENE)
-  followSkyModule(rt, DEVICE)
-  const ready = { cube: {}, harmonics: {}, mips: 3, colorScale: 1, layer: 0, blend: 0 }
-  const state = skyLightStateOf(rt)
-  // A light that captures in real time, whatever the defaults, with a capture that reads a cube.
-  const { part } = state.source!
-  state.source = {
-    ...state.source!,
-    part: {
-      ...part,
-      light: { ...part.light, realTimeCapture: true, mobility: 'movable' },
-      quality: { ...part.quality, skyLightRealTimeCapture: true },
-    },
-  }
-  assert.equal(skyLightSource(state.source.part), 'realTime')
-  const capture = { read: () => ready } as never
-  state.capture = capture
-  // The words of each `writeBuffer`, read from the bytes the queue is given.
-  const writes: Float32Array[] = []
-  const recording = {
-    createBuffer: () => ({}),
-    queue: {
-      writeBuffer: (_b: unknown, _o: number, data: ArrayBuffer, at: number, bytes: number) =>
-        writes.push(new Float32Array(data.slice(at, at + bytes))),
-    },
-  } as unknown as GPUDevice
-  return { rt, main, state, capture, writes, device: recording }
-}
-
 test('the first image whose cube is ready is read as the sky, not the stand-in, by the cards and the bounce that follow the capture', () => {
   const { rt, state, capture } = readyLight()
   const { device } = fakeDevice()
@@ -250,6 +214,30 @@ test('the light’s read uniform follows the view’s sky lighting override: a v
   writeSkyLightParams(rt, device)
   const colours = writes.map((words) => words[0])
   assert.deepEqual(colours, [Math.fround(lit[0]), 0, Math.fround(lit[0])])
+})
+
+test('the light’s read uniform carries a backdrop’s intensity from the frame it moves in, its cube held at 1', () => {
+  const { rt, state, writes, device } = readyLight()
+  const part = { ...state.source!.part, backdrop: true }
+  const backdrop = { view: {} as GPUTextureView, version: 1, turn: [0, 1] as const, scale: 1 }
+  // A cubemap's rescale beside it is not the backdrop's light: the backdrop's own scale is read.
+  state.source = { ...state.source!, part, backdrop, cubemapScale: 5 }
+  assert.equal(skyLightSource(part), 'backdrop')
+  for (const scale of [1, 3, 0.25]) {
+    state.source = { ...state.source!, backdrop: { ...backdrop, scale } }
+    writeSkyLightParams(rt, device)
+    const lit = skyLightColor(part, true, scale, capturePreExposure(rt))
+    assert.equal(writes.at(-1)![1], Math.fround(lit[1]), `intensity ${scale}`)
+  }
+  assert.equal(writes.at(-1)![1], Math.fround(writes[0]![1]! / 4), 'a quarter of the first')
+  const ready = { ...state.capture!.read()!, cubes: [{}] }
+  state.capture = { read: () => ready } as never
+  const fog = { skyLightScattering: { strength: 1, roughness: 0 } } as never
+  assert.deepEqual(
+    skyLightFogOf(rt, fog, { fogReadsSkyLight: true })?.colour,
+    skyLightColor(part, true, 0.25, capturePreExposure(rt)),
+    'the fog reads it alike',
+  )
 })
 
 test('the capture’s clouds read the maps of the image where the capture asks, and hold none of their own', () => {

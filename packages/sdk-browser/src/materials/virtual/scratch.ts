@@ -9,7 +9,13 @@ import {
 } from '../texture/rawTexels.ts'
 import { generateMaterialMips } from '../texture/mipBatch.ts'
 import type { MipChain } from '../texture/mipGroups.ts'
-import { floatMipFormat, materialMipTexture, turnFlags } from '../texture/mips.ts'
+import {
+  floatMipFormat,
+  levelTurnPipeline,
+  materialMipPipeline,
+  materialMipTexture,
+  turnFlags,
+} from '../texture/mips.ts'
 import { mipLevelCountFor } from '../texture/tiles.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { videoWithoutFrame } from '../texture/imageExtent.ts'
@@ -48,6 +54,10 @@ export type TileScratch = {
   /** What `reduce` hands `generateMaterialMips`, for a batch that reduces several at once: the
    *  mips are then built, no longer `stale`. */
   chain(): MipChain
+  /** Whether the programs its next reduction runs are compiled — the levels', and the turn of
+   *  its raw texels where one waits —: a reduction without them builds nothing. Asked where they
+   *  are not, compiled off the frame (`prepareHostReductions` asks them ahead for an atlas). */
+  ready(): boolean
   /** The command buffer that turned its picture was submitted: a static picture's raw texels
    *  (`turn`) are let go. A live texture never settles: it keeps them for its next picture. */
   settle(): void
@@ -194,6 +204,15 @@ function uploadRows(
   return true
 }
 
+/** Whether the programs of the next reduction of a chain of `format` are compiled: the levels', and
+ *  the turn of its raw texels where one waits. Both are asked at once: a turn asked only once the
+ *  levels' program landed would wait for a second compile. */
+function reductionReady(device: GPUDevice, format: GPUTextureFormat, raw: Raw): boolean {
+  const levels = materialMipPipeline(device, format).pipeline
+  const turn = !raw.turn || levelTurnPipeline(device, raw.turn.flags, format)
+  return !!levels && !!turn
+}
+
 export function createTileScratch(device: GPUDevice, options: ScratchOptions): TileScratch {
   const { width, height, format, map } = options
   const descriptor = scratchDescriptor(options)
@@ -246,6 +265,7 @@ export function createTileScratch(device: GPUDevice, options: ScratchOptions): T
       return stale
     },
     chain,
+    ready: () => reductionReady(device, format, raw),
     settle,
     destroy,
   }

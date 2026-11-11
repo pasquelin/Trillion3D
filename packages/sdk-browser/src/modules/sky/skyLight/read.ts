@@ -205,8 +205,9 @@ const FIRST_SKY_LIGHT_CUBE: SkyLightCubeUse = { layer: 0, blend: 0 }
  *  layer of the cube and the blend's fraction (`cube`); the occlusion's tint and least
  *  occlusion (`skyLightOcclusion`), its contrast curve's contrast, scale and bias (`skyLightContrastCurve`) and exponent,
  *  and `mode`: the combine mode (0 the least of the occlusions, 1 their product), whether a bent normal is applied,
- *  the reciprocal of the specular strength, the specular mode. `cubemapScale` is
- *  the rescale of a 32-bit float cubemap (`SkyLightCubeRead.colorScale`); `capturePreExposure` the
+ *  the reciprocal of the specular strength, the specular mode. `cubemapScale` is the scale the
+ *  light's colour carries past its part (`skyLightColorScale`: a backdrop's intensity, the rescale
+ *  of a 32-bit float cubemap); `capturePreExposure` the
  *  number a real-time capture is written multiplied by (`SkyLightInputs.preExposure`); `diffuseTraced`
  *  says the ray-traced sky light supplies the diffuse light of the surfaces (`replaced.x`), which the
  *  occluded diffuse reads (`skyLightDiffuseOccluded`, `skyLightBackOccluded`) then give as none. */

@@ -5,6 +5,7 @@ import { Scene } from '../world/scene.ts'
 import { light } from '../../../../sdk-core/src/world/light/light.ts'
 import { sceneWithLoads } from './savedScene.fixture.ts'
 import { SCENE_FORMAT_VERSION } from './format.ts'
+import { texture } from '../../materials/live/index.ts'
 
 test('the sky word is saved with the scene and read back', async () => {
   const scene = sceneWithLoads([])
@@ -35,6 +36,18 @@ test('a sky light cubemap held in a typed array is saved as numbers and read bac
   scene.sky = null
   await scene.fromJSON(JSON.parse(JSON.stringify(saved)))
   assert.deepEqual(Array.from(skyOf(scene).skyLight.cubemap.texels), Array.from(texels))
+})
+
+test('a backdrop’s picture is refused by name, as a material’s texture; its settings alone are saved', () => {
+  const scene = sceneWithLoads([])
+  const map = texture.data(new Float32Array(4), 1, 1, 'rgba32f')
+  scene.sky = { backdrop: { map, rotation: 30 } }
+  assert.throws(() => scene.toJSON(), {
+    code: 'SCENE_NOT_SAVABLE',
+    details: { sky: 'backdrop.map' },
+  })
+  scene.sky = { backdrop: { rotation: 30 } }
+  assert.deepEqual(scene.toJSON().sky, { backdrop: { rotation: 30 } })
 })
 
 test('a version 2 scene moves its air, fog and sky light into the sky module once', async () => {

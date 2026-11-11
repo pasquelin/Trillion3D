@@ -1,6 +1,6 @@
 // The sky module's WGSL texts of `ENGINE_SHADERS`: the clouds' generated textures, march, view programs and
-// composition, the sky light's faces, copies and filters, the atmosphere's tables, haze and sky in each
-// shape the quality settings make of them, and the light shafts.
+// composition, the sky light's faces, copies and filters, the backdrop, the atmosphere's tables, haze and
+// sky in each shape the quality settings make of them, and the light shafts.
 import { CLOUD_SHADOW_DEBUG_WGSL } from '../../modules/sky/clouds/shadowDebugWgsl.ts'
 import { emptySpaceProgram } from '../../modules/sky/clouds/emptySpaceWgsl.ts'
 import { LIGHTNING_CODE } from '../../modules/sky/clouds/lightningWgsl.ts'
@@ -14,6 +14,7 @@ import { MIP_CODE } from '../../modules/sky/clouds/mipsWgsl.ts'
 import { MASK_CODE } from '../../modules/sky/clouds/maskWgsl.ts'
 import { PROFILE_CODE } from '../../modules/sky/clouds/profileWgsl.ts'
 import { COPY_CODE } from '../../modules/sky/skyLight/copyWgsl.ts'
+import { BACKDROP_CODE } from '../../modules/sky/backdrop/backdropWgsl.ts'
 import {
   COMPOSE_FACE_CODE,
   fogFaceProgram,
@@ -168,6 +169,8 @@ export const SKY_SHADERS: Record<string, string> = {
   SKY_LIGHT_FOG_FACE_DEPTH_CODE: fogFaceProgram(DEFAULT_AIR_SHAPE, true).code,
   COMPOSE_FACE_CODE,
   SKY_MESH_CODE,
+  // The backdrop drawn behind the surfaces (`../../modules/sky/backdrop/`).
+  SKY_BACKDROP_CODE: BACKDROP_CODE,
   FILTER_CODE,
   IRRADIANCE_CODE,
   // The atmosphere's tables, haze, sky and sums (`../../lighting/atmosphere/`).

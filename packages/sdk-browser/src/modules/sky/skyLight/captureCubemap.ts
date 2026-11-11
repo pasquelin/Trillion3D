@@ -33,8 +33,6 @@ interface CubemapHolds {
   readonly w: 0 | 1
   readonly shared: CubemapShared
   key?: Held
-  /** The share of the cube's light the lighting is given (`SkyLightInputs.cubemapScale`). */
-  scale: number
   done: boolean
   copySource?: { for: GPUTexture; group: GPUBindGroup }
 }
@@ -108,7 +106,6 @@ function encodeCubemap(
   if (!sameHeld(h.key, key)) {
     h.key = key
     h.done = false
-    h.scale = scale
   }
   if (h.done) return
   copyFaces(h, encoder, t, input, cubemap, made)
@@ -121,15 +118,15 @@ function encodeCubemap(
 const newHolds = (w: 0 | 1, shared: CubemapShared): CubemapHolds => ({
   w,
   shared,
-  scale: 1,
   done: false,
 })
 
 /**
  * The capture of a specified cubemap, and of the cube it blends to (`SkyLightInputs.blend`,
  * `SetCubemapBlend`): `encode` this frame's work — the source first, the destination in the frames
- * after the source is done —, `reset` when the targets or the source change, `done`, `scale` and
- * `blend` for what the lighting reads.
+ * after the source is done —, `reset` when the targets or the source change, `done`, `layer` and
+ * `blend` for what the lighting reads (the light's colour carries the pair's one rescale,
+ * `skyLightColorScale`).
  */
 export function createCubemapCapture(
   device: GPUDevice,
@@ -176,11 +173,6 @@ export function createCubemapCapture(
      *  the destination is the cube read). */
     get blend() {
       return fraction >= 1 ? 0 : fraction
-    },
-    /** The share of the cube's light the lighting is given: the pair is rescaled alike
-     *  (`cubemapPairFit`), so the source's and the destination's are one. */
-    get scale() {
-      return fraction >= 1 ? destination.scale : source.scale
     },
   }
 }

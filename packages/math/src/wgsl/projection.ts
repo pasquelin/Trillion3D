@@ -86,6 +86,29 @@ export const unprojectPoint = wgslFn(
 }`,
 )
 
+/**
+ * THE RAY OF A PIXEL of a view whose inverse matrix is `inverseViewProj` and whose eye is `eye`
+ * (`w` 1 for a perspective view), at the device coordinates `ndc`: it leaves the eye, or an
+ * orthographic view's point of the pixel on its near plane (device depth 1), and runs through the
+ * pixel's point halfway in depth, a unit direction. The one rule of a pixel's ray: the air's
+ * (`airRay`) and the sky module's backdrop's.
+ */
+export const ndcRayStart = wgslFn(
+  'ndcRayStart',
+  [unprojectPoint],
+  `fn ndcRayStart(inverseViewProj:mat4x4f,eye:vec4f,ndc:vec2f)->vec3f{
+ if(eye.w==0.0){return unprojectPoint(inverseViewProj,vec3f(ndc,1.0));}
+ return eye.xyz;
+}`,
+)
+
+/** The unit direction of the ray of the pixel `ndc` that leaves `start` (`ndcRayStart`). */
+export const ndcRayDir = wgslFn(
+  'ndcRayDir',
+  [unprojectPoint],
+  'fn ndcRayDir(inverseViewProj:mat4x4f,start:vec3f,ndc:vec2f)->vec3f{return normalize(unprojectPoint(inverseViewProj,vec3f(ndc,0.5))-start);}',
+)
+
 /** Whether the projection a screen slab describes is a perspective: its word `w`, one under a
  *  perspective, zero under an orthographic projection. Every reader of that word. */
 export const slabPerspective = wgslFn(

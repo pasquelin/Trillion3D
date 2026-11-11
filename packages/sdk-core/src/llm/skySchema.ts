@@ -1,6 +1,6 @@
 /**
  * The schema of the sky module's fields (`scene.sky`), part by part — the atmosphere, the sun,
- * the sky light, the height fog, the clouds —, each field by its name with its kind, default,
+ * the sky light, the height fog, the clouds, the backdrop's settings (its picture is a texture) —, each field by its name with its kind, default,
  * bounds or names and meaning: the one way the families of settings are published
  * (`ruleProperties`), every part declared by rule, so a field's kind is its rule's, never guessed
  * from its value. The meanings live in this folder, not in the parts: a bundle that never reads the
@@ -12,6 +12,8 @@ import { ruleFormats } from './schemaParts.ts'
 import { lightShaftProperties } from './lightShaftSchema.ts'
 import { CLOUD_SHADOW_LIGHT_MEANINGS, SUN_LIGHT_MEANINGS } from './skySunMeanings.ts'
 import { SKY_LIGHT_MEANINGS } from './skyLightMeanings.ts'
+import { BACKDROP_MEANINGS } from './backdropMeanings.ts'
+import { BACKDROP_RULES } from '../modules/sky/backdrop.ts'
 import { CLOUD_MEANINGS } from './cloudMeanings.ts'
 import { CLOUD_MATERIAL_MEANINGS } from './cloudMaterialMeanings.ts'
 import {
@@ -95,7 +97,7 @@ const sunProperties = () =>
  *  never reads it drops it and its meanings. */
 export const SKY_SCHEMA: Readonly<
   Record<
-    'atmosphere' | 'sun' | 'skyLight' | 'heightFog' | 'clouds',
+    'atmosphere' | 'sun' | 'skyLight' | 'heightFog' | 'clouds' | 'backdrop',
     Record<string, JsonSchemaProperty>
   >
 > = /* @__PURE__ */ (() => ({
@@ -117,4 +119,5 @@ export const SKY_SCHEMA: Readonly<
     ...ruled(CLOUD_RULES, CLOUD_MEANINGS),
     ...ruled(CLOUD_MATERIAL_RULES, CLOUD_MATERIAL_MEANINGS),
   },
+  backdrop: ruled(BACKDROP_RULES, BACKDROP_MEANINGS),
 }))()

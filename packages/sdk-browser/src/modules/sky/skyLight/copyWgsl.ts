@@ -3,6 +3,7 @@ import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { HALF_MAX } from '../../../../../math/src/wgsl/constants.ts'
 import { SKY_CUBE_WGSL } from './cubeWgsl.ts'
+import { BACKDROP_READ_WGSL } from '../backdrop/backdropWgsl.ts'
 
 /**
  * THE PROGRAMS OF A SPECIFIED CUBEMAP, which take the host's cube to the captured cube the mips,
@@ -18,7 +19,12 @@ import { SKY_CUBE_WGSL } from './cubeWgsl.ts'
  *   (`scale.xy`, the share of the target the image takes), turned about its vertical axis — a
  *   cube's faces are laid as seen from outside, a camera sees them from inside —, held between 0 and the half float's
  *   largest value, the colour below the horizon of the face's direction mixed to the lower
- *   hemisphere's as above, the alpha 1.
+ *   hemisphere's as above, the alpha 1;
+ * - `copyPanoramaFaceMain` writes a face from the sky module's backdrop, an equirectangular picture
+ *   read where the image behind the surfaces reads it (`BACKDROP_READ_WGSL`): the texel's direction in
+ *   the scene's axes, turned back by the block's angle, at the mip whose texels span the cube's
+ *   (a quarter of the picture's width a face side), at 1 (the light's colour carries the
+ *   intensity), the lower hemisphere's as above, held to the half float's range.
  * The host's cube was rescaled to fit the half float when it was written (`skyLightCubemapScales`).
  */
 export const COPY_LAYOUT = fieldLayout('SkyCopyBlock', [
@@ -59,8 +65,18 @@ fn lowerHemisphere(rgb:vec3f,d:vec3f)->vec3f{
  let seen=textureSampleLevel(scene,sceneSampler,at,0.0).rgb;
  let top=vec3f(HALF_MAX);
  return vec4f(lowerHemisphere(clamp(seen,vec3f(0.0),top),d),1.0);
+}
+@group(0) @binding(4) var panorama:texture_2d<f32>;
+@group(0) @binding(5) var panoramaSampler:sampler;
+@fragment fn copyPanoramaFaceMain(@builtin(position) pixel:vec4f)->@location(0) vec4f{
+ let d=faceDirection(pixel.xy*copy.rotation.z*2.0-1.0,copy.face.x);
+ let read=backdropTurned(normalize(cubeToScene(d)),copy.rotation.xy);
+ let lod=max(log2(f32(textureDimensions(panorama).x)*copy.rotation.z*0.25),0.0);
+ let seen=textureSampleLevel(panorama,panoramaSampler,backdropUv(read),lod).rgb;
+ return vec4f(lowerHemisphere(clamp(seen,vec3f(0.0),vec3f(HALF_MAX)),d),1.0);
 }`,
-  [SKY_CUBE_WGSL, FULLSCREEN_VERTEX, HALF_MAX],
+  [SKY_CUBE_WGSL, BACKDROP_READ_WGSL, FULLSCREEN_VERTEX, HALF_MAX],
 )
 export const COPY_ENTRY = 'copyFaceMain'
 export const COPY_SCENE_ENTRY = 'copySceneFaceMain'
+export const COPY_PANORAMA_ENTRY = 'copyPanoramaFaceMain'

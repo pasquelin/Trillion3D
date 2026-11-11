@@ -1,3 +1,4 @@
+import { isTexture } from '../../../../sdk-core/src/texture/contract.ts'
 import {
   resolveToonProfile,
   type ToonProfile,
@@ -46,11 +47,7 @@ export const toonImagesOf = (profile: ToonProfile): ToonBakeSource | undefined =
 
 /** The key of a profile: its fields, a texture by its name. */
 const keyOf = (profile: ToonProfile) =>
-  JSON.stringify(profile, (_, value) =>
-    value && typeof value === 'object' && (value as { isTexture?: boolean }).isTexture
-      ? (value as { id: string }).id
-      : value,
-  )
+  JSON.stringify(profile, (_, value) => (isTexture(value) ? value.id : value))
 
 /**
  * @internal THE TOON PROFILES THE MATERIALS NAME, counted as the materials hold them: the row of the toon table a material's `toonProfile`

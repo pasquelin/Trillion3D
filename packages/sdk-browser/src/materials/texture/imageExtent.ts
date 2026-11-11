@@ -44,3 +44,30 @@ export function videoWithoutFrame(image: unknown) {
     readyState !== undefined && !(readyState >= HAVE_CURRENT_DATA && (video?.videoWidth ?? 0) > 0)
   )
 }
+
+/** Where a texture's picture stands: none given (`absent`), still loading, ready to copy — a
+ *  picture that has loaded, a bitmap or a canvas with a size, a video with a frame —, or failed for
+ *  good. Raw texels in memory are read by their own gate (`texelsRefusal`). */
+export type PictureState = 'absent' | 'loading' | 'decoded' | 'failed'
+
+export function pictureState(image: unknown): PictureState {
+  const picture = image as {
+    complete?: boolean
+    currentSrc?: string
+    naturalWidth?: number
+    src?: string
+    readyState?: number
+    width?: number
+  } | null
+  if (!picture) return 'absent'
+  // A video holds a frame once it has data for the current position.
+  if (picture.readyState !== undefined) return videoWithoutFrame(picture) ? 'loading' : 'decoded'
+  // A picture element completes with a width, or with none when it failed; one that has no source yet is complete with none too, and has nothing to wait for.
+  if (picture.complete !== undefined) {
+    if (!picture.complete) return 'loading'
+    if ((picture.naturalWidth ?? 0) > 0) return 'decoded'
+    return picture.src || picture.currentSrc ? 'failed' : 'absent'
+  }
+  // A bitmap or a canvas is made: it holds a frame when it has a size.
+  return (picture.width ?? 0) > 0 ? 'decoded' : 'failed'
+}

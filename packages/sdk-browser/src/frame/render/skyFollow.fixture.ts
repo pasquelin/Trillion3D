@@ -1,4 +1,5 @@
-// The sky module's tests' shared pieces: a sky word, a runtime that holds the session's settings, an engine.
+// The sky module's tests' shared pieces: a sky word, a runtime that holds the session's settings, an engine,
+// a runtime whose sky light has a cube ready.
 import {
   mergeModuleParts,
   resolveModuleOption,
@@ -10,8 +11,12 @@ import {
   type SkyQualityOptions,
 } from '../../../../sdk-core/src/modules/sky/quality.ts'
 import { createSceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
+import { skyLightSource } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import type { SceneCaptureHost } from '../../modules/sky/skyLight/captureScene.ts'
+import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { applySkyToRuntime, followSkyModule } from './encodeCloudsSky.ts'
+import { skyLightStateOf } from './skyLightState.ts'
 
 /** The sky module's word with the parts `option` names, resolved. */
 export const word = (option: ModuleParts) =>
@@ -33,3 +38,39 @@ export const runtime = (context: SkyQualityOptions) =>
 
 /** The engine that draws the scene aside for a captured sky light: none is asked here. */
 export const SCENE = {} as SceneCaptureHost
+
+/** A runtime whose sky light has a cube ready (a capture that reads one), over a device that records the
+ *  light's read uniform it is given; no capture is encoded (the runtime holds no device until `ready`). */
+export function readyLight() {
+  installGpuGlobals()
+  const rt = runtime({})
+  const main = { overrides: { skyLighting: true } }
+  Object.assign(rt, { views: { main, active: main }, capture: { capturing: false } })
+  applySkyToRuntime(rt, word({ skyLight: true, clouds: false }), SCENE)
+  followSkyModule(rt, {} as GPUDevice)
+  const ready = { cube: {}, harmonics: {}, mips: 3, layer: 0, blend: 0 }
+  const state = skyLightStateOf(rt)
+  // A light that captures in real time, whatever the defaults, with a capture that reads a cube.
+  const { part } = state.source!
+  state.source = {
+    ...state.source!,
+    part: {
+      ...part,
+      light: { ...part.light, realTimeCapture: true, mobility: 'movable' },
+      quality: { ...part.quality, skyLightRealTimeCapture: true },
+    },
+  }
+  if (skyLightSource(state.source.part) !== 'realTime') throw new Error('a real-time light')
+  const capture = { read: () => ready } as never
+  state.capture = capture
+  // The words of each `writeBuffer`, read from the bytes the queue is given.
+  const writes: Float32Array[] = []
+  const recording = {
+    createBuffer: () => ({}),
+    queue: {
+      writeBuffer: (_b: unknown, _o: number, data: ArrayBuffer, at: number, bytes: number) =>
+        writes.push(new Float32Array(data.slice(at, at + bytes))),
+    },
+  } as unknown as GPUDevice
+  return { rt, main, state, capture, writes, device: recording }
+}

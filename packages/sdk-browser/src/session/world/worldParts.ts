@@ -194,7 +194,8 @@ function builtParts(
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
   taken.push(switches)
-  const modules = createWorldModules({ canvas, changed: () => runtime.displayChanged() })
+  const changed = () => runtime.displayChanged()
+  const modules = createWorldModules({ canvas, changed, pictured: invalidate })
   // What its sessions read of its streaming sources, filled by `world.partition()`.
   const partition: PartitionFeed = { revision: 0 }
   const runtime = worldRuntimeOf({

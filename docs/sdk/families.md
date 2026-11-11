@@ -49,7 +49,15 @@ CPU as they go up (nearest, a NaN zero, past the largest half that half), and ha
 infinite or NaN are kept so too, the page's array left as given. A storage that is not the
 format's, and floats given to a data map (normal, roughness, …), are refused by name where the
 texture is filled. A session whose half-float pool holds BC6H blocks (cooked half-float chains, on a
-device of BC formats) refuses, by name, floats a colour map is given after it opened.
+device of BC formats) refuses, by name, floats a colour map is given after it opened; the sky
+module's backdrop (`scene.sky = { backdrop: { map } }`) holds its picture apart and takes them in any
+session.
+
+One rule reads a texture's values wherever it is a colour — a material's colour map, a sky
+material's, the sky module's backdrop —: bytes are a picture's colours, decoded from sRGB, whatever
+the texture's `colorSpace`; half floats and floats are linear light. A data map reads bytes as plain
+numbers. A byte of 128 is 0.22 of light on a dome and behind the surfaces alike, as Unreal's sRGB
+flag, on for a colour texture, decodes it.
 
 `metric.frame(world)` is never `null`: before the first frame it holds every metric key, totals
 (`cpuFrameMs`, `pageLoads`, `pageBytesRead`) at zero and every measure `null`.

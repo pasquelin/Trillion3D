@@ -116,5 +116,6 @@ test('the programs add the frame’s raise to an orthographic ray, and unproject
   const code = AIR_RAY_WGSL.text
   assert.ok(code.includes('scene+frame.lift.xyz-frame.eye.xyz'))
   assert.ok(!code.includes('airOrthoLift'))
-  assert.equal(code.split('airUnproject(').length - 1, 3, 'the declaration and the two of the ray')
+  assert.ok(code.includes('ndcRayStart(frame.inverseViewProj,frame.eye,ndc)'), 'a view’s ray')
+  assert.ok(code.includes('ndcRayDir(frame.inverseViewProj,begin,ndc)'), 'by its one rule')
 })

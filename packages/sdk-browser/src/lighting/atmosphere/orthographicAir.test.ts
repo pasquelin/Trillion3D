@@ -31,6 +31,10 @@ const sideways = (far: number) => (ndc: number[], z: number) => [
   EYE[2] - (1 - z) * far,
 ]
 
+/** `sideways` as the library's unprojection reads it, every ray's and depth's (`unprojectPoint`). */
+const unprojected = (far: number) => (_matrix: unknown, point: number[]) =>
+  sideways(far)(point, point[2]!)
+
 const rays = (perspective: boolean) =>
   shaderRun<{
     airRay: (ndc: number[]) => {
@@ -41,7 +45,7 @@ const rays = (perspective: boolean) =>
     }
   }>(skyProgram(DEFAULT_AIR_SHAPE).code, ['airRay'], {
     frame: { eye: [...EYE, perspective ? 1 : 0], lift: lift(!perspective), camera: CAMERA },
-    airUnproject: sideways(1e6),
+    unprojectPoint: unprojected(1e6),
   }).airRay
 
 test('a perspective view’s rays leave the eye, held over the ground, and pass through their pixels', () => {
@@ -96,7 +100,7 @@ function skyHeights(orthographic: boolean, pixels: number[][]) {
     ['skyMain'],
     {
       frame: airFrame(orthographic),
-      airUnproject: sideways(1e6),
+      unprojectPoint: unprojected(1e6),
       flags: { load: () => [0, 0, 0, 0] },
       skyViewTable: {},
       tableSampler: {},
@@ -150,7 +154,7 @@ function viewBlock(orthographic: boolean) {
         hidden: [0, 0, 0, 0],
       },
       directLights: { atmosphereView },
-      airUnproject: sideways(1e6),
+      unprojectPoint: unprojected(1e6),
     },
   )
   writeHazeView()
@@ -223,7 +227,7 @@ test('the haze marched on the opaque surfaces is made for an orthographic view t
     ['opaqueHazeMain'],
     {
       frame: airFrame(true),
-      airUnproject: sideways(1e6),
+      unprojectPoint: unprojected(1e6),
       flags: { load: () => [1, 0, 0, 0] },
       depthTex: { load: () => 0.5 },
       blueNoiseScalar: () => 0.5,

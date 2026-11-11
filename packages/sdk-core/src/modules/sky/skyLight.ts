@@ -130,6 +130,8 @@ export interface SkyLightPart {
   readonly quality: SkyQualityValues
   readonly cubemap?: SkyLightCubemap
   readonly cubemapBlend?: SkyLightCubemapBlend
+  /** The sky module shows a backdrop (`./backdrop.ts`): its picture is the light's sky. */
+  readonly backdrop?: boolean
 }
 
 /**
@@ -210,9 +212,8 @@ export const capturesScene = (part: SkyLightPart) =>
 /** Whether the light can ever have a cube to read: a specified cubemap needs one given, a scene needs capturing. */
 export function skyLightGetsCube(part: SkyLightPart) {
   const source = skyLightSource(part)
-  return (
-    source === 'realTime' || (source === 'specifiedCubemap' ? !!part.cubemap : capturesScene(part))
-  )
+  if (source === 'realTime' || source === 'backdrop') return true
+  return source === 'specifiedCubemap' ? !!part.cubemap : capturesScene(part)
 }
 
 /** Whether the sky light captures the sky in real time: the flag on, the light movable or
@@ -226,9 +227,14 @@ const isSkyLightCapturing = (part: SkyLightPart) =>
  * Where the light's sky comes from: `'realTime'` when it captures in real time, which replaces the
  * source type; else the source type's own, `'specifiedCubemap'` (the host's cube) or
  * `'capturedScene'` (the scene drawn into the cube from the light's position, between two frames).
+ * Where the module shows a backdrop, its picture is the sky a real-time capture or a specified
+ * cubemap given no cube reads (`'backdrop'`), as the HDRI Backdrop's own light does.
  */
-export const skyLightSource = (part: SkyLightPart) =>
-  isSkyLightCapturing(part) ? ('realTime' as const) : part.light.sourceType
+export function skyLightSource(part: SkyLightPart) {
+  const source = isSkyLightCapturing(part) ? ('realTime' as const) : part.light.sourceType
+  const pictured = source === 'realTime' || (source === 'specifiedCubemap' && !part.cubemap)
+  return part.backdrop && pictured ? ('backdrop' as const) : source
+}
 
 /** The angle the specified cubemap is turned about the up axis, in radians. */
 export const skyLightCubemapRotation = (part: SkyLightPart) =>

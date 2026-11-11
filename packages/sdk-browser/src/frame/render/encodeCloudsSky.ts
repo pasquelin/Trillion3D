@@ -20,6 +20,13 @@ import {
   type SkyCubes,
 } from './skyCubemaps.ts'
 import { applySkyModule } from './skyModuleGate.ts'
+import {
+  followSkyBackdrop,
+  releaseSkyBackdrop,
+  skyBackdropPending,
+  skyOfLight,
+} from './skyBackdrop.ts'
+import type { SkyLightBackdrop } from '../../modules/sky/skyLight/captureInputs.ts'
 import { skyLightInScene } from './skyModuleSources.ts'
 import { holdSkyLight } from './skyLightHeld.ts'
 import { skyLightReadOf, type SkyLightSource } from './skyLightState.ts'
@@ -59,6 +66,12 @@ interface SkyState {
    *  last set with. */
   readonly cubemaps: SkyCubemaps
   cubes?: SkyCubes
+  /** What the sky light was last handed of the backdrop (`followSkyBackdrop`). */
+  backdrop?: SkyLightBackdrop
+  /** The sky the sources were last set with (`skyOfLight`), and the one made of `sky` where the
+   *  backdrop hands the light no picture. */
+  applied?: ResolvedSky
+  unpictured?: { readonly from: ResolvedSky; readonly sky: ResolvedSky }
 }
 
 const states = new WeakMap<WebgpuPagesRuntime, SkyState>()
@@ -68,9 +81,10 @@ const ORIGIN = [0, 0, 0] as const
 export const skyStateOf = (rt: WebgpuPagesRuntime) => states.get(rt)
 
 /** Whether a cube of the sky light is still being written, face by face over the images
- *  (`followSkyCubemaps`): a quiet view is drawn again until it is whole. */
+ *  (`followSkyCubemaps`), or the backdrop's picture moved past what the device or the light holds
+ *  of it (`skyBackdropPending`): a quiet view is drawn again until both caught up. */
 export const skyCubemapsPending = (rt: WebgpuPagesRuntime) =>
-  states.get(rt)?.cubemaps.pending === true
+  states.get(rt)?.cubemaps.pending === true || skyBackdropPending(rt)
 
 /** Gives back the material of a sky with clouds. */
 function dropMaterial(state: SkyState) {
@@ -85,7 +99,8 @@ function dropSky(rt: WebgpuPagesRuntime, state: SkyState) {
   rt.lights.store.setAirlessSuns(false)
   dropMaterial(state)
   releaseSkyCubemaps(rt.gpu.device, state.cubemaps)
-  state.cubes = undefined
+  releaseSkyBackdrop(rt)
+  state.cubes = state.backdrop = state.applied = state.unpictured = undefined
 }
 
 /** Gives back what the sky module holds in `rt`. Nothing where it holds nothing. */
@@ -202,8 +217,9 @@ function followClouds(
 
 /**
  * Follows the sky word at the start of an image: the clouds' material made and written, the sky
- * light's cubes made of its pictures, the sources set where the word, the material's textures or the
- * cubes changed since the last image. Does nothing,
+ * light's cubes made of its pictures, the backdrop's picture held and followed (`followSkyBackdrop`),
+ * the sources set where the word, the material's textures, the backdrop's light, its absence
+ * (`skyOfLight`) or the cubes changed since the last image. Does nothing,
  * allocates nothing, while no sky word was given or the module is off.
  */
 export function followSkyModule(rt: WebgpuPagesRuntime, device: GPUDevice) {
@@ -217,16 +233,22 @@ export function followSkyModule(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (clouds) followClouds(rt, device, state, clouds)
   else if (state.material) dropMaterial(state)
   const entries = state.material?.entries
-  const cubes = followSkyCubemaps(device, state.cubemaps, sky.skyLight)
-  if (!state.dirty && state.entries === entries && sameSkyCubes(state.cubes, cubes)) return
+  const backdrop = followSkyBackdrop(rt, device, sky.backdrop)
+  const lit = skyOfLight(state, sky, backdrop)
+  const cubes = followSkyCubemaps(device, state.cubemaps, lit.skyLight)
+  const same = state.entries === entries && state.backdrop === backdrop && state.applied === lit
+  if (!state.dirty && same && sameSkyCubes(state.cubes, cubes)) return
   state.dirty = false
   state.entries = entries
   state.cubes = cubes
-  applySkyModule(rt, sky, {
+  state.backdrop = backdrop
+  state.applied = lit
+  applySkyModule(rt, lit, {
     position: ORIGIN,
     cubemap: cubes.cubemap,
     cubemapScale: cubes.cubemapScale,
     blend: cubes.blend,
+    backdrop,
     captureClouds: state.capture as SkyLightSource['clouds'],
     scene: state.scene,
     material: entries,

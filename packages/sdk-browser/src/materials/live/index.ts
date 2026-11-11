@@ -31,8 +31,8 @@ export const texture = {
   image: (source: TexImageSource) => of(source),
   /**
    * A texture from raw pixels in memory. Bytes read from 0 to 1: plain numbers in a data map, a
-   * picture's colours, decoded from sRGB, in a colour map, whatever `colorSpace` says. Half floats
-   * and floats are linear light that keeps past
+   * picture's colours, decoded from sRGB, wherever it is a colour (a colour map, the sky module's
+   * backdrop), whatever `colorSpace` says. Half floats and floats are linear light that keeps past
    * white, an HDR picture held in half floats as Unreal holds one (`PF_FloatRGBA`): a colour map
    * (`map`, `emissiveMap`, a sky material's) samples them filtered, as they are; floats are made
    * half floats on the CPU, the rows written alone, so `'rgba16f'` is sent as it is. Storage that is
