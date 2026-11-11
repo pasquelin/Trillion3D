@@ -147,7 +147,7 @@ function sameOver(count: number, records: readonly Ranked[], frames: readonly Li
   )
 }
 
-test('edges: an empty catalogue, one record, a record with no bundle, an empty list', () => {
+test('edges: no record, one, one with no bundle, an empty list, a rank at the capacity', () => {
   const none: Ranked[] = []
   sameOver(0, none, [
     { bootstrap: none, shown: none, cut: none },
@@ -170,6 +170,12 @@ test('edges: an empty catalogue, one record, a record with no bundle, an empty l
   sameOver(4, all, [
     { bootstrap: none, shown: [plain], cut: [empty, plain, empty] },
     { bootstrap: [root], shown: none, cut: [child, empty] },
+  ])
+  // A record ranked exactly at the capacity names no address: its bundles are kept, never its rank.
+  const past = { requestIndex: 4, dependencies: [root] }
+  sameOver(4, all, [
+    { bootstrap: none, shown: [past], cut: [past, plain] },
+    { bootstrap: none, shown: none, cut: [past] },
   ])
 })
 
