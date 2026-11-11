@@ -39,6 +39,7 @@ The rest, by topic:
 - [Distance fields and chart examples](hlod/distance-fields-and-chart-examples.md)
 - [Refusals and the merge atlas](hlod/refusals-and-the-merge-atlas.md)
 - [GPU baking](hlod/gpu-baking.md)
+- [Graph materials](hlod/graph-materials.md)
 - [Simplified layers](hlod/simplified-layers.md)
 - [Translucent sources](hlod/translucent-sources.md)
 - [Incremental builds](hlod/incremental-builds.md)
