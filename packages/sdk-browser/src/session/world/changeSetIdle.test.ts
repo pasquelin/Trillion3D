@@ -4,11 +4,12 @@
 // whole (`families.modelArrival`), and an idle frame writes no pose either (`relink`, `chainShown`).
 // Counted by V8's precise coverage, call counts on (`Profiler.startPreciseCoverage`), on the
 // engine's own session over the mock device (`engineWorld`); a hand-over of an idle world allocates
-// nothing, its heap growth measured as the repository's counted tests measure it. Blended meshes
-// are cut once on one level (`cuts.ts`, `refine`): no refinement cut off the thread lands in a
-// window to seat them again, so what a window counts is the frames' alone. Opaque ones, the common
-// case, are refined meanwhile: a refinement that lands seats a mesh again and writes its pose, never
-// through a change set (`runtime.ts`, `reread`), so their windows count the sets alone.
+// nothing, with a session or none — no step that makes a closure or walks a table runs —, its heap
+// growth measured as the repository's counted tests measure it. Blended meshes are cut once on one
+// level (`cuts.ts`, `refine`): no refinement cut off the thread lands in a window to seat them
+// again, so what a window counts is the frames' alone. Opaque ones, the common case, are refined
+// meanwhile: a refinement that lands seats a mesh again and writes its pose, never through a change
+// set (`runtime.ts`, `reread`), so their windows count the sets alone.
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Session } from 'node:inspector/promises'
@@ -21,6 +22,7 @@ import '../../wasm/sdkWasm.fixture.ts'
 import { createWorldNotices } from '../../diagnostic/world/worldNotices.ts'
 import { families } from '../host/families.ts'
 import { createWorldContents } from './contents.ts'
+import type { ModelSession } from './models/modelJoin.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
 import { running, type World } from './restyle.fixture.ts'
 
@@ -148,6 +150,16 @@ function bytesPerCall(fn: () => void, calls = 10_000) {
   return runs.sort((a, b) => a - b)[4]!
 }
 
+/** A session as a frame hands it over: one that lets a source go and joins what landed, every
+ *  page resident. */
+const SESSION: ModelSession = {
+  growsInPlace: () => true,
+  growPlacements() {},
+  releasePlacements() {},
+  joinLanded() {},
+  sourceResident: () => true,
+}
+
 test('the hand-over of a world that replaces nothing allocates nothing a frame', async () => {
   const scene = object.group()
   scene.add(object.mesh(geometry.box(1, 1, 1), material.meshStandard()))
@@ -156,7 +168,10 @@ test('the hand-over of a world that replaces nothing allocates nothing a frame',
   await contents.resolve()
   contents.seat()
   assert.equal(contents.handOver(), false, 'nothing waits')
-  const bytes = bytesPerCall(() => contents.handOver())
-  assert.ok(bytes < 4, `${bytes} bytes a frame`)
+  // With no session, and with the one a frame draws with: no move, release or dress has work.
+  for (const session of [undefined, SESSION]) {
+    const bytes = bytesPerCall(() => contents.handOver(session))
+    assert.ok(bytes < 4, `${session ? 'a' : 'no'} session: ${bytes} bytes a frame`)
+  }
   contents.cuts.dispose()
 })
