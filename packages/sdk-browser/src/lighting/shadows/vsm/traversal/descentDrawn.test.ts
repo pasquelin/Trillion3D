@@ -37,7 +37,8 @@ function notDrawn(
       descentMip: () => 2,
       vsmRootCount: () => 8,
       vsmRootWords: () => ({ word, viewBits: 0, disableSq: 0, deformReach: 0 }),
-      vsmStalePixels: () => [0, 0, 1, 1],
+      vsmMipPixels: () => [0, 0, 1, 1],
+      vsmClipToStaleRect: (pixels: number[]) => pixels,
       vsmTouchesMappedPixels: (...a: unknown[]) => touches(a[3] as number, a[5] as boolean),
     },
   )

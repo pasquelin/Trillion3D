@@ -77,14 +77,23 @@ function run(program: string, c: Case) {
       drawnAlways: () => c.gate === 'always',
       descentMip: () => 2,
       descentChannels: () => c.channels,
+      // The running view's word: its mip and its light's channels (\`descentViewWord\`).
+      descentView: 0,
+      descentViewWord: () => (c.channels << 19) | (2 << 16),
       vsmMapPrefiltered: () => c.prefiltered,
       vsmRootCount: () => COUNT,
       vsmRootWords: (w: number) =>
         w < COUNT
           ? { word: c.word, viewBits: c.viewBits, disableSq: 0, deformReach: 0 }
           : { word: 0, viewBits: 0, disableSq: 0, deformReach: 3e38 },
-      vsmStalePixels: (_cull: unknown, _h: unknown, _mip: number, own: boolean, both: boolean) =>
-        both ? [2, 0, 0, 0] : [own ? 1 : 0, 0, 0, 0],
+      vsmMipPixels: () => [0, 0, 0, 0],
+      vsmClipToStaleRect: (
+        _pixels: unknown,
+        _h: unknown,
+        _mip: number,
+        own: boolean,
+        both: boolean,
+      ) => (both ? [2, 0, 0, 0] : [own ? 1 : 0, 0, 0, 0]),
       vsmTouchesMappedPixels: (
         _h: unknown,
         _mip: number,
