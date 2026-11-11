@@ -13,8 +13,9 @@ export function grownWords<T extends Words>(list: T, count: number, fill = 0): T
 }
 
 /** Marks a placement holds (`RankWords.mark`): looked at again this flush, queued this flush, met by the neighbour walk
- *  `stamp`, and waiting to be looked at again (1, 0 once looked at). */
-export const MARK_WORDS = 4
+ *  `stamp`, waiting to be looked at again (1, 0 once looked at), the flush it was last marked before (it moved since the
+ *  flush before when it is the coming one), and whether a placement was found above it since it was last looked at. */
+export const MARK_WORDS = 6
 
 /** What the coplanar detector holds by placement rank: its serial (0, not placed), its order, its layer, its first placed face,
  *  and its marks (`MARK_WORDS`). */
