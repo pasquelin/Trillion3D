@@ -94,6 +94,7 @@ import { GUIDE_WGSL } from '../../guides/guideShaders.ts'
 import { CONTRACT_COMPOSITIONS, UNLIT_COMPOSITIONS } from '../../lighting/deferred/shaders.ts'
 import { lightTilesShader } from '../../lighting/tiles/shader.ts'
 import { MATERIAL_MIP_WGSL, materialFloatMipWgsl } from '../../materials/texture/mipsWgsl.ts'
+import { BC6H_ENCODE_CODE } from '../../materials/texture/bc6hWgsl.ts'
 import { SHADE_SHADER, shadeShader } from '../../visibility/shader/shadeWgsl.ts'
 import { visShader, visXrayShader } from '../../visibility/shader/visWgsl.ts'
 import { VIS_SHADER } from '../../visibility/shader/visShader.fixture.ts'
@@ -227,6 +228,8 @@ export const ENGINE_SHADERS: Record<string, string> = {
   // The mips and the turn of a page's half floats and floats (`materials/texture/mipsWgsl.ts`).
   MATERIAL_HALF_MIP_WGSL: materialFloatMipWgsl('rgba16float'),
   MATERIAL_FLOAT_MIP_WGSL: materialFloatMipWgsl('rgba32float'),
+  // A page's floats encoded into a pool of BC6H blocks (`materials/virtual/scratchBlocks.ts`).
+  BC6H_ENCODE_CODE,
   VIS_SHADER,
   VIS_DIAGNOSTIC: visShader({ diagnostic: diagnosticVisWgsl(false) }),
   VIS_DIAGNOSTIC_WIDE: visShader({ diagnostic: diagnosticVisWgsl(true), wide: true }),

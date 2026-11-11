@@ -32,8 +32,8 @@ fn indexOf(c:vec3f,axis:vec3f,p0:f32,p1:f32)->u32{
 }
 @compute @workgroup_size(${BC6H_GROUP},${BC6H_GROUP}) fn ${BC6H_ENCODE_ENTRY}(@builtin(global_invocation_id) id:vec3u){
  let size=textureDimensions(level);
- let across=(size.x+3u)/4u;
- if(id.x>=across||id.y>=(size.y+3u)/4u){return;}
+ let across=(size.x+3u)>>2u;
+ if(id.x>=across||id.y>=(size.y+3u)>>2u){return;}
  var texels:array<vec3f,16>;
  var least=vec3f(HALF_MAX);
  var most=vec3f(0.0);
@@ -58,7 +58,7 @@ fn indexOf(c:vec3f,axis:vec3f,p0:f32,p1:f32)->u32{
  var block=vec4u(3u|(e0.x<<5u)|(e0.y<<15u)|(e0.z<<25u),(e0.z>>7u)|(e1.x<<3u)|(e1.y<<13u)|(e1.z<<23u),(e1.z>>9u)|(indexOf(texels[0],axis,p0,p1)<<1u),0u);
  for(var t=1u;t<8u;t++){block.z|=indexOf(texels[t],axis,p0,p1)<<(t*4u);}
  for(var t=8u;t<16u;t++){block.w|=indexOf(texels[t],axis,p0,p1)<<((t-8u)*4u);}
- blocks[id.y*((across+15u)/16u*16u)+id.x]=block;
+ blocks[id.y*((across+15u)&0xfffffff0u)+id.x]=block;
 }`,
   [HALF_MAX],
 )
