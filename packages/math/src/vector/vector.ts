@@ -205,9 +205,10 @@ export function length3(x: number, y: number, z: number) {
 }
 
 /** The rule of `length3` on its plain square sum `s = x·x + y·y + z·z`, already computed by a caller
- *  that also tests it. */
+ *  that also tests it. The far branch's call is read as a number (`+`): the two branches then meet
+ *  as a raw double, where a call's value would have the optimiser box the root at every call. */
 function length3OfSquared(s: number, x: number, y: number, z: number) {
-  return s < NORMAL_SQUARES || s === Infinity ? hypot3(x, y, z) : Math.sqrt(s)
+  return s < NORMAL_SQUARES || s === Infinity ? +hypot3(x, y, z) : Math.sqrt(s)
 }
 
 /** Whether the vector at `at` of `v` is the zero vector: its three components all 0 (a −0 is 0, a NaN
@@ -249,9 +250,9 @@ export function length2(x: number, y: number) {
 }
 
 /** The rule of `length2` on its plain square sum `s = x·x + y·y`, already computed by a caller that
- *  also tests it. */
+ *  also tests it; its branches meet as a raw double, as `length3OfSquared`'s. */
 function length2OfSquared(s: number, x: number, y: number) {
-  return s < NORMAL_SQUARES || s === Infinity ? hypot2(x, y) : Math.sqrt(s)
+  return s < NORMAL_SQUARES || s === Infinity ? +hypot2(x, y) : Math.sqrt(s)
 }
 
 /** The z of the 3D cross product of `(ax, ay, 0)` and `(bx, by, 0)`: `ax·by − ay·bx`. */
