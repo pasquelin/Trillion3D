@@ -1,5 +1,7 @@
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 import { readPoints } from '../../../../sdk-core/src/world/geometry/bounds.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
+import { clamp } from '../../../../math/src/scalar/reals.ts'
 
 /**
  * THE FLAT FACES OF A PRIMITIVE, as the coplanar detector reads them (`coplanarLayers.ts`): its triangles grouped by the plane
@@ -64,7 +66,7 @@ function gather(points: ArrayLike<number>, index: ArrayLike<number> | null, tria
     const x = e[1] * f[2] - e[2] * f[1],
       y = e[2] * f[0] - e[0] * f[2],
       z = e[0] * f[1] - e[1] * f[0]
-    const doubled = Math.hypot(x, y, z)
+    const doubled = length3(x, y, z)
     if (!(doubled > NO_AREA * extent * extent)) continue
     const n: [number, number, number] = [x / doubled, y / doubled, z / doubled]
     const d = n[0] * points[a] + n[1] * points[a + 1] + n[2] * points[a + 2]
@@ -111,7 +113,7 @@ function tightestEdge(g: Group, points: ArrayLike<number>, index: ArrayLike<numb
     const a = 3 * corner(index, g.tris[0], k),
       b = 3 * corner(index, g.tris[0], (k + 1) % 3)
     const e = [points[b] - points[a], points[b + 1] - points[a + 1], points[b + 2] - points[a + 2]]
-    const l = Math.hypot(e[0], e[1], e[2])
+    const l = length3(e[0], e[1], e[2])
     if (!(l > 0)) continue
     const u = [e[0] / l, e[1] / l, e[2] / l]
     const v = [ny * u[2] - nz * u[1], nz * u[0] - nx * u[2], nx * u[1] - ny * u[0]]
@@ -180,7 +182,7 @@ function cover(p: readonly (readonly [number, number])[], masks: Uint32Array, ba
   const edge = (a: readonly number[], b: readonly number[], x: number, y: number) =>
     (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
   const turn = Math.sign(edge(p[0], p[1], p[2][0], p[2][1]))
-  const clampCell = (v: number) => Math.min(MASK_SIDE - 1, Math.max(0, v))
+  const clampCell = (v: number) => clamp(v, 0, MASK_SIDE - 1)
   const i0 = clampCell(Math.floor(Math.min(p[0][0], p[1][0], p[2][0]) - 0.5)),
     i1 = clampCell(Math.ceil(Math.max(p[0][0], p[1][0], p[2][0]) - 0.5)),
     j0 = clampCell(Math.floor(Math.min(p[0][1], p[1][1], p[2][1]) - 0.5)),
