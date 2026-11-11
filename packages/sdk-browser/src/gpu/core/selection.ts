@@ -27,15 +27,24 @@ export type { SelectionUniforms }
 /** Each packed page's residency flag as the host's cluster residency sets it, what the cut reads: at
  *  the pages a change names, every page at a rebuild (`../../geometry/clusters/pageState.ts`). */
 export type PageResidency = { readonly length: number; flag(page: number): number }
-/** The cut's requests, one per leaf it keeps and sees, in the order its threads asked them: the
- *  leaf's first packed page, how many pages it names from there — one group's, which may lie in
- *  more than one streaming page —, and its priority, the larger the more urgent (`../../geometry/dag/request/request.ts`). A leaf
- *  several placements share is asked once by each. */
-type CutRequests = { pages: number[]; counts: number[]; priorities: number[] }
+/** The cut's requests, `count` of them, one per leaf it keeps and sees, in the order its threads
+ *  asked them: the leaf's first packed page, how many pages it names from there — one group's,
+ *  which may lie in more than one streaming page —, and its priority, the larger the more urgent
+ *  (`../../geometry/dag/request/request.ts`). A leaf several placements share is asked once by
+ *  each. The lists are read by the count: a reader's live from one of its readbacks to the next,
+ *  never cut nor grown again, and past `count` hold an earlier one's ranks. */
+export type CutRequests = {
+  pages: ArrayLike<number>
+  counts: ArrayLike<number>
+  priorities: ArrayLike<number>
+  count: number
+}
 export type SelectionResult = {
   requests: CutRequests
-  /** The packed pages the requests name, in increasing order: what the host's lists follow. */
-  pageIds: number[]
+  /** The packed pages the requests name, in increasing order, `pageCount` of them, read as the
+   *  requests are: what the host's lists follow. */
+  pageIds: ArrayLike<number>
+  pageCount: number
   frustumRejected: number
   lodLevel: number
   drawablePageIds?: number[]

@@ -92,11 +92,11 @@ test('poses sent again unchanged leave the cut current', async () => {
 test('a drain after a move cuts again under the poses in place', async () => {
   const { dag, uniforms, selection, dispose } = await bench()
   selection.dispatch(uniforms)
-  assert.equal((await selection.flush())?.pageIds.length, 4)
+  assert.equal((await selection.flush())?.pageCount, 4)
   selection.updateWorlds(moveRoot(dag, 0, 1000))
   // Nothing dispatched since the move: the drain sends the last uniforms again, it never hands
   // back the cut of a pose that no longer exists.
-  assert.equal((await selection.flush())?.pageIds.length, 0, 'the model left the view')
+  assert.equal((await selection.flush())?.pageCount, 0, 'the model left the view')
   assert.equal(selection.peek()?.worldRevision, selection.worldRevision)
   dispose()
 })

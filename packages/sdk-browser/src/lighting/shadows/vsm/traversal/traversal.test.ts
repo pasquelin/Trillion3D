@@ -23,6 +23,7 @@ import { VSM_LIGHT_WORDS } from '../constants.ts'
 import { Mat } from '../../../../materials/texture/shaderRunMatrix.fixture.ts'
 import { SUNS_LAYOUT } from '../layout.fixture.ts'
 import { LIMITS, sunSet } from './traversal.fixture.ts'
+import { countedList } from '../../../../gpu/core/selection.fixture.ts'
 
 const LAYOUT = SUNS_LAYOUT
 const CULL = vsmRenderCullWgsl(LAYOUT)
@@ -147,7 +148,11 @@ test('the leaves the shadow views ask for reach the streaming beside the viewsâ€
   await new Promise((done) => setTimeout(done, 0))
   const merged = vsmShadowRequestCuts(session, handed)
   assert.equal(merged.cuts.length, 1)
-  assert.deepEqual(merged.cuts[0]!.result.requests, { pages: [42], counts: [3], priorities: [7] })
+  const { pages, counts, priorities, count } = merged.cuts[0]!.result.requests
+  assert.deepEqual(
+    [pages, counts, priorities].map((list) => countedList(list, count)),
+    [[42], [3], [7]],
+  )
   // A cut the streaming may read whole: its uniforms are a block, not a hole.
   assert.ok(merged.cuts[0]!.uniforms.planes instanceof Float32Array)
   assert.deepEqual(

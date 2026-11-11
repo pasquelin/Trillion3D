@@ -63,7 +63,7 @@ export function createWebgpuCutPublication(
     /** `view`, not the main one, is released: its cut leaves the union, whatever it held. */
     releaseView(view: WebgpuView) {
       if (view === views.main || !view.cut) return
-      adoptView(p, view.cut, NO_IDS, NO_IDS)
+      adoptView(p, view.cut, NO_IDS, 0, NO_IDS)
       view.cut = undefined
     },
   }

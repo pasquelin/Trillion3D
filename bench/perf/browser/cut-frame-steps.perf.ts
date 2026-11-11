@@ -24,6 +24,7 @@ import { installGpuGlobals } from '../../../tests/kit/fakeDevice/globals.ts'
 import { cutFrameScene } from './support/cutFrameScene.ts'
 import { createTextureCaches } from '../../../packages/sdk-browser/src/materials/texture/textureCaches.ts'
 import { createPageCache } from '../../../packages/sdk-browser/src/geometry/streaming/pageCache.ts'
+import { askedPages } from '../../../packages/sdk-browser/src/gpu/core/selection.fixture.ts'
 
 const SIDE = 96,
   WARM = 40,
@@ -83,7 +84,9 @@ async function flight(frames: number, still: boolean) {
     if (sample) read++
     if (sample && !fault) {
       const adopted = rt.run.desired.map((r) => r.url).sort()
-      const readback = sample.result.pageIds.map((id) => dag.pageUrlOf(id)).sort()
+      const readback = askedPages(sample.result)
+        .map((id) => dag.pageUrlOf(id))
+        .sort()
       if (adopted.join() !== readback.join())
         fault = `frame ${f}: the adopted cut is not the readback`
       const { requestedCount, keepCount, drawnCoarse } = rt.services.residencySets,

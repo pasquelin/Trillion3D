@@ -14,6 +14,7 @@ import { openGpuDevice } from '../../kit/device/webgpuDevice.ts'
 import { graphDraws } from '../../../packages/sdk-browser/src/geometry/selection/drawSource.ts'
 import { hostStretches } from '../../../packages/sdk-browser/src/geometry/dag/hostStretches.fixture.ts'
 import { followNoResidency } from '../../../packages/sdk-browser/src/geometry/dag/selection/selectionHelpers.fixture.ts'
+import { askedPages } from '../../../packages/sdk-browser/src/gpu/core/selection.fixture.ts'
 
 const VIEWPORT: [number, number] = [1280, 720]
 
@@ -46,7 +47,9 @@ async function sequence(
     const result = await selection.flush()
     if (!result) throw new Error('GPU_SELECTION_FAILED')
     frames.push({
-      pages: result.pageIds.map((id) => packed.pageUrlOf(id)!).sort(),
+      pages: askedPages(result)
+        .map((id) => packed.pageUrlOf(id)!)
+        .sort(),
       frustumRejected: result.frustumRejected,
     })
   }

@@ -19,10 +19,12 @@ const readback = (asked: number[], drawn: number[]) =>
     uniforms: fixtureUniforms(),
     result: {
       pageIds: asked,
+      pageCount: asked.length,
       requests: {
         pages: asked,
         counts: asked.map(() => 1),
         priorities: asked.map(() => 1),
+        count: asked.length,
       },
       drawablePageIds: drawn,
       frustumRejected: 0,

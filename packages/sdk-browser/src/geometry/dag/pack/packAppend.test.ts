@@ -17,6 +17,7 @@ import { followNoResidency, kernelUniforms } from '../selection/selectionHelpers
 import { frontCamera } from '../../selection/dag.fixture.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { hostStretches } from '../hostStretches.fixture.ts'
+import { askedPages } from '../../../gpu/core/selection.fixture.ts'
 import { DRAW_DISTANCE_MARK, DRAW_INSTANCE_MARK, ROOT_PARENT_MARK } from '../frameTable.ts'
 import { NODE_KIND, NODE_PARENT, PARENT_ERROR, PARENT_SPHERE } from '../nodeLayout.ts'
 import { DAG_NODE_FLOATS } from '../types.ts'
@@ -217,7 +218,8 @@ test('the GPU cut over the roots appended in place selects what a cut over every
   const results = []
   for (const selection of [reference, appended]) {
     selection.dispatch(uniforms)
-    results.push((await selection.flush())?.pageIds.slice().sort((a, b) => a - b))
+    const result = await selection.flush()
+    results.push(result && askedPages(result).sort((a, b) => a - b))
   }
   assert.ok(results[0]!.length > 0, 'the view asks pages')
   assert.deepEqual(results[1], results[0])
@@ -245,7 +247,8 @@ test('roots appended under a still eye are brought to it before the next cut', a
     // The eye has not moved: the cut reads the worlds the append wrote at it.
     if (append) assert.equal(selection.appendRoots(roots.slice(2)), true)
     selection.dispatch(uniforms)
-    const pages = (await selection.flush())?.pageIds.slice().sort((a, b) => a - b)
+    const result = await selection.flush()
+    const pages = result && askedPages(result).sort((a, b) => a - b)
     selection.dispose()
     return pages
   }
