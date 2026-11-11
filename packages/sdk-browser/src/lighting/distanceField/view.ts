@@ -7,6 +7,8 @@ import {
   GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS,
 } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
 import { standInBuffer, standInTexture } from '../../gpu/core/standIns.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
+import { wordsOf } from '../../gpu/core/wordViews.ts'
 import type { GlobalDistanceFieldSettings } from '../../../../sdk-core/src/contracts/globalDistanceFieldOptions.ts'
 import {
   computeBufferEntry,
@@ -35,34 +37,43 @@ import type { Vec3 } from './regionBounds.ts'
 /** How the page atlas is kept: a texture or a buffer, and the word of the buffer the coverage atlas begins at. */
 export type AtlasLayout = Pick<GlobalResources, 'textured' | 'coverageBase'>
 
-/** Writes the view block's record of the clipmap `plan`, the `k`-th of `count`, for a camera at `origin`. */
+/** Writes the view block's record of the clipmap `plan`, the `k`-th of `count`, whose coarse mip is
+ *  `mip` voxels along, for a camera at `origin`. */
 function writeClipmapView(
   words: Float32Array,
   at: number,
   plan: ClipmapPlan,
-  { k, count, mip, origin }: { k: number; count: number; mip: number; origin: Vec3 },
+  k: number,
+  count: number,
+  mip: number,
+  origin: Vec3,
 ) {
   const field = GDF_VIEW.at
-  const size = 2 * plan.extent
-  const centre = plan.center.map((c, a) => c - origin[a])
-  words.set([...centre, plan.extent], at + field.centerExtent + 4 * k)
-  words.set(
-    [...plan.scroll.map((s, a) => (s - centre[a]) / size + 0.5), 1 / size],
-    at + field.uvAddMul + 4 * k,
+  const { center, scroll, extent } = plan
+  const size = 2 * extent
+  const inverse = 1 / size
+  const cx = center[0] - origin[0]
+  const cy = center[1] - origin[1]
+  const cz = center[2] - origin[2]
+  const row = at + 4 * k
+  putVec4(words, row + field.centerExtent, cx, cy, cz, extent)
+  putVec4(
+    words,
+    row + field.uvAddMul,
+    (scroll[0] - cx) / size + 0.5,
+    (scroll[1] - cy) / size + 0.5,
+    (scroll[2] - cz) / size + 0.5,
+    inverse,
   )
-  const min = centre.map((c) => c - plan.extent)
-  words.set(
-    [1 / size, 1 / size, 1 / size / count, (k * mip + 0.5) / (mip * count)],
-    at + field.mipScale + 4 * k,
-  )
-  words.set(
-    [
-      -min[0] / size,
-      -min[1] / size,
-      (-min[2] / size + k) / count,
-      (k * mip + mip - 0.5) / (mip * count),
-    ],
-    at + field.mipBias + 4 * k,
+  const layers = mip * count
+  putVec4(words, row + field.mipScale, inverse, inverse, inverse / count, (k * mip + 0.5) / layers)
+  putVec4(
+    words,
+    row + field.mipBias,
+    -(cx - extent) / size,
+    -(cy - extent) / size,
+    (-(cz - extent) / size + k) / count,
+    (k * mip + mip - 0.5) / layers,
   )
 }
 
@@ -81,15 +92,16 @@ export function writeGdfView(
   const field = GDF_VIEW.at
   words.fill(0, at, at + GDF_VIEW.words)
   if (!plans.length) return
-  const ints = new Uint32Array(words.buffer, words.byteOffset + at * 4, GDF_VIEW.words)
+  const ints = wordsOf(words)
   const count = plans.length
   const mip = clipmapMipResolution(settings)
-  plans.forEach((plan, k) => writeClipmapView(words, at, plan, { k, count, mip, origin }))
-  ints[field.clipmaps] = count
-  ints[field.pagesAlong] = pageTableClipmapResolution(settings)
-  words[at + field.texel] = 1 / clipmapResolution(settings)
+  for (let k = 0; k < count; k++) writeClipmapView(words, at, plans[k], k, count, mip, origin)
+  ints[at + field.clipmaps] = count
+  ints[at + field.pagesAlong] = pageTableClipmapResolution(settings)
+  const resolution = clipmapResolution(settings)
+  words[at + field.texel] = 1 / resolution
   const outer = plans[count - 1]
-  const reach = (INFLUENCE_VOXELS * 2 * outer.extent) / clipmapResolution(settings)
+  const reach = (INFLUENCE_VOXELS * 2 * outer.extent) / resolution
   words[at + field.maxConeDistance] = Math.min(
     occlusionDistance / (1 + Math.tan(OCCLUSION_CONE_HALF_ANGLE)),
     reach,
@@ -99,15 +111,15 @@ export function writeGdfView(
   words[at + field.mipTransition] =
     (INFLUENCE_VOXELS + factor / INFLUENCE_VOXELS) / (2 * INFLUENCE_VOXELS)
   words[at + field.occlusionDistance] = occlusionDistance
-  ints[field.traceSteps] = GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS
+  ints[at + field.traceSteps] = GLOBAL_DISTANCE_FIELD_TRACE_MAX_STEPS
   words[at + field.expandCovered] = settings.globalDistanceFieldCoveredExpandSurfaceScale
   words[at + field.expandNotCovered] = settings.globalDistanceFieldNotCoveredExpandSurfaceScale
   words[at + field.minStepNotCovered] = settings.globalDistanceFieldNotCoveredMinStepScale
   words[at + field.ditherStep] = settings.globalDistanceFieldDitheredTransparencyStepThreshold
   words[at + field.ditherTrace] = settings.globalDistanceFieldDitheredTransparencyTraceThreshold
-  origin.forEach((c, a) => (words[at + field.translation + a] = -c))
-  ints[field.coverageBase] = atlas.coverageBase
-  ints[field.flags] =
+  for (let a = 0; a < 3; a++) words[at + field.translation + a] = -origin[a]
+  ints[at + field.coverageBase] = atlas.coverageBase
+  ints[at + field.flags] =
     (atlas.textured ? GDF_VIEW_FLAG.atlasTexture : 0) |
     (settings.globalDistanceFieldSimpleCoverageBasedExpand ? GDF_VIEW_FLAG.simpleCoverage : 0)
 }
