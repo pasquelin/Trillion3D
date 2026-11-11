@@ -56,8 +56,26 @@ function capturing(light: Record<string, unknown>) {
   }
   /** What the device was asked to do: draws and dispatches. */
   const work = () => kit.draws.length + kit.dispatches.length
-  return { kit, capture, shown, frame, work }
+  return { kit, capture, shown, frame, work, base, part }
 }
+
+// Nothing a frame for a world without a backdrop: a real-time capture shown none reads nothing of what
+// would lie over one (`captureLook.ts`).
+test('a real-time capture shown no backdrop looks at nothing over one; shown one, at what lies over it', () => {
+  const { kit, capture, shown, base, part } = capturing({ realTimeCapture: true })
+  let looked = 0
+  const encode = (backdrop?: SkyLightBackdrop) => {
+    const input = { ...base, width: 16, position: [0, 0, 0], atmosphere: true, part, backdrop }
+    // The scene's lights are read by the look alone: counted, they tell it was looked at.
+    Object.defineProperty(input, 'lit', { get: () => (looked++, 1) })
+    capture.encode(kit.device.createCommandEncoder(), input as unknown as SkyLightInputs)
+  }
+  for (let at = 0; at < 3; at++) encode()
+  assert.equal(looked, 0, 'no backdrop: nothing of it looked at')
+  encode(shown)
+  assert.equal(looked, 1, 'a backdrop: what lies over it held')
+  capture.dispose()
+})
 
 test('a still sky over the backdrop is captured no more as the camera moves; what lies over it moving captures again', async () => {
   const { capture, frame, work } = capturing({ realTimeCapture: true })
