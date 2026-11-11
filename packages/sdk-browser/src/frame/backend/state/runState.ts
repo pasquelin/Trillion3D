@@ -136,7 +136,12 @@ function runCut(): Pick<
   }
 }
 
-/** No image held empty yet: the table a held image replaces (`noteHeldEmpty`). */
+/** No image held empty yet, no program asked before a first image: what a session opens with
+ *  (`noteHeldEmpty`, `followFirstImage`); the empty table, never written, is replaced. */
+export const newHeldCensus = (): Pick<
+  WebgpuRunState,
+  'imagesHeldEmpty' | 'heldEmptyByAnswer' | 'heldEmptyOn' | 'programsAskedBefore'
+> => ({ imagesHeldEmpty: 0, heldEmptyByAnswer: NONE_HELD, heldEmptyOn: -1, programsAskedBefore: 0 })
 const NONE_HELD = Object.freeze({})
 
 /** The frame gate, the first image's hold, the GPU frames in flight and the world upload. */
@@ -177,10 +182,7 @@ function runLoop(
     shading: new Float64Array(SHADING.length),
     frameHeld: false,
     heldEmpty: false,
-    imagesHeldEmpty: 0,
-    heldEmptyByAnswer: NONE_HELD,
-    heldEmptyOn: -1,
-    programsAskedBefore: 0,
+    ...newHeldCensus(),
     stillImage: false,
     heldOn: -1,
     // No image yet: the first one is drawn, for no reason recorded.
