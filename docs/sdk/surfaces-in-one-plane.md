@@ -36,10 +36,12 @@ shows). Shadow maps keep the depth alone: both surfaces cast the same shadow, so
 
 When an object is placed, moved, shown, hidden or given another `renderOrder` — never per image. A
 still world pays nothing; an image with no such pair is drawn bit for bit as without the feature.
-A flush looks at 96 faces at most an image, the objects marked first first (`FACES_A_FLUSH`): a
-move is decided the image it comes in, and a crowd moving at once (ten thousand falling crates) is
-decided a few objects an image, the view drawing on (`coplanarPending` among the reasons of
-`world.diagnostic.why`) until the last is.
+A flush spends some 0.4 ms at most an image (`FLUSH_COST`): the objects that kept their pose since
+the image before first, then those still moving, each kind marked first first. A move is decided
+the image it comes in; a crowd moving at once (ten thousand falling crates) is decided some hundred
+objects an image, a pile come to rest before the bodies still in flight, the view drawing on
+(`coplanarPending` among the reasons of `world.diagnostic.why`) until the last is. An object whose
+faces lie in planes no other object's face lies in — a crate tumbling — costs one probe a face.
 
 Cost: one placement or move among ten thousand objects lying in one plane takes about 3 µs of the
 main thread and allocates nothing once warm. Memory: one table of at most 64 flat faces per
