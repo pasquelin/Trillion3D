@@ -27,7 +27,13 @@ import {
   wantsCards,
   type CardView,
 } from './requests.ts'
-import { LOCKED_MIP, type Placement, type SurfaceCache, type SurfaceRequest } from './state.ts'
+import {
+  LOCKED_MIP,
+  type HeldRequest,
+  type Placement,
+  type SurfaceCache,
+  type SurfaceRequest,
+} from './state.ts'
 import { updateSurfaceCache, type UpdateView } from './update.ts'
 import { removeCardFromAtlas } from './virtualSurface.ts'
 
@@ -126,8 +132,11 @@ function wholePlan(cache: SurfaceCache, view: CardView, limits: CardLimits, feed
         removeCardFromAtlas(cache, index)
       }
   }
-  if (feedback && cache.settings.surfaceCacheFeedback)
-    feedbackRequests(cache, feedback, view.origins, slices[0].requests, histogram)
+  if (feedback && cache.settings.surfaceCacheFeedback) {
+    const finer: HeldRequest[] = []
+    const count = feedbackRequests(cache, feedback, view.origins, finer, histogram)
+    for (let at = 0; at < count; at++) slices[0].requests.push(finer[at])
+  }
   return cutWhole(
     slices.flatMap((slice) => slice.requests),
     histogram,

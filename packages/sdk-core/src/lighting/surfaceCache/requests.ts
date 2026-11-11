@@ -578,12 +578,13 @@ export function planRequests(
   law.requestCount = 0
   histogram.fill(0)
   const first = listWaiting(cache, 0, MESH_CARDS_PER_SLICE)
-  finer.length = 0
-  if (feedback && cache.settings.surfaceCacheFeedback)
-    feedbackRequests(cache, feedback, view.origins, finer, histogram)
-  for (let at = 0; at < finer.length; at++) requests[law.requestCount++] = finer[at]
+  const finerCount =
+    feedback && cache.settings.surfaceCacheFeedback
+      ? feedbackRequests(cache, feedback, view.origins, finer, histogram)
+      : 0
+  for (let at = 0; at < finerCount; at++) requests[law.requestCount++] = finer[at]
   listWaiting(cache, first, INT32_MAX)
-  stats.lockedCardsToUpdate += law.requestCount - finer.length
+  stats.lockedCardsToUpdate += law.requestCount - finerCount
   cutAtBudget(requests, law.requestCount, histogram, cache.settings, served)
   return served
 }

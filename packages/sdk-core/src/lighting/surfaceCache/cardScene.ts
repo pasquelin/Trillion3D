@@ -365,16 +365,19 @@ export function moveMeshCards(
   return true
 }
 
+/** How far the point `(dx, dy, dz)` from a box's centre lies past its side along `axis`, whose half length is `half`:
+ *  a function of its own, not a closure made at each distance. */
+const pastSide = (axis: Float64Array, half: number, dx: number, dy: number, dz: number) =>
+  Math.max(Math.abs(dotScalar3(dx, dy, dz, axis[0], axis[1], axis[2])) - half, 0)
+
 /** The distance from the point `(x, y, z)`, centimetres, to the box of `card` in the world. */
 export function cardDistance(card: Card, x: number, y: number, z: number) {
   const dx = x - card.origin[0],
     dy = y - card.origin[1],
     dz = z - card.origin[2]
-  const reach = (axis: Float64Array, half: number) =>
-    Math.max(Math.abs(dotScalar3(dx, dy, dz, axis[0], axis[1], axis[2])) - half, 0)
   return length3(
-    reach(card.axisX, card.extent[0]),
-    reach(card.axisY, card.extent[1]),
-    reach(card.axisZ, card.extent[2]),
+    pastSide(card.axisX, card.extent[0], dx, dy, dz),
+    pastSide(card.axisY, card.extent[1], dx, dy, dz),
+    pastSide(card.axisZ, card.extent[2], dx, dy, dz),
   )
 }
