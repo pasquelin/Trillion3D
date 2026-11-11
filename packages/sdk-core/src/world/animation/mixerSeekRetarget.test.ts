@@ -5,10 +5,8 @@ import assert from 'node:assert/strict'
 // baked into a clip of each target's own bones, which a plain mixer plays.
 import { animation } from './family.ts'
 import { Matrix4 } from '../math/matrix4.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { heldPose, onItsWay, pose, rig, walk } from './mixerSeek.fixture.ts'
-
-const close = (actual: number, expected: number, what: string) =>
-  assert.ok(Math.abs(actual - expected) < 1e-6, `${what}: ${actual} ≠ ${expected}`)
 
 test('seeks bake a root-motion walk onto two skeletons before the rich update arrived: both are posed', () => {
   onItsWay()
@@ -42,7 +40,7 @@ test('seeks bake a root-motion walk onto two skeletons before the rich update ar
     target.mixer.play(baked)
     target.mixer.update(0.5)
     const posed = pose(target)
-    posed.forEach((x, n) => close(x, expected[n], `${tHips.name}'s skeleton, number ${n}`))
+    near(posed, expected, `${tHips.name}'s skeleton`, 1e-6)
     assert.notDeepEqual(posed, rest, 'not the rest')
     // Its skin bends: the hips' palette is no more the identity of the bind pose.
     target.scene.updateMatrixWorld(true)

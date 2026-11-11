@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 // it — root motion's bone held at its clip's first key, a fade weighed, an additive blend added —,
 // and keeps for it only what a layer or a mask asks. A mixer that asks none of it pays nothing.
 import { advanceMixers, type Action } from './mixer.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 import { installRich } from './mixerRich.ts'
 import {
   heldPose,
@@ -16,9 +17,6 @@ import {
   walk,
   type Rig,
 } from './mixerSeek.fixture.ts'
-
-const close = (actual: number, expected: number, what: string) =>
-  assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} ≠ ${expected}`)
 
 /** The action of the walk on `rig`, taking root motion. */
 const walking = ({ mixer }: Rig) => Object.assign(mixer.clipAction(walk), { rootMotion: true })
@@ -43,7 +41,7 @@ test('a seek of a stopped root-motion action poses its bones in the same call, i
   assert.deepEqual(free.late, free.loaded)
 })
 
-test('a playing root-motion action is posed by a seek, an evaluate and the updates made while the rich update is on its way; the move owed lands with it', () => {
+test('a playing root-motion action is posed by a seek, an evaluate and the updates made while the rich update is on its way; the move they logged lands with it', () => {
   const roots: number[][] = []
   const { late, loaded } = lateAndLoaded(
     [
@@ -62,12 +60,12 @@ test('a playing root-motion action is posed by a seek, an evaluate and the updat
   )
   assert.deepEqual(late[0], heldPose(0.6), 'the seek')
   assert.deepEqual(late[1], heldPose(0.25), 'the evaluate')
-  assert.deepEqual(late[2], heldPose(0.35), 'the update, its clock owed')
+  assert.deepEqual(late[2], heldPose(0.35), 'the update, its clock moved')
   assert.deepEqual(late, loaded, 'each as the rich update poses it')
   const [[lx, lz], [x, z]] = roots
-  close(lx, x, 'x walked')
-  close(lz, z, 'z walked')
-  assert.ok(z > 0, 'the move owed played')
+  near(lx, x, 'x walked')
+  near(lz, z, 'z walked')
+  assert.ok(z > 0, 'the move logged landed')
 })
 
 test('an action stopped while the rich update was on its way keeps the pose it stood in', () => {
@@ -106,7 +104,7 @@ test('a fade weighs, and an additive root-motion action adds its feet, as the ri
   assert.deepEqual(late, loaded)
 })
 
-test("a write of an action's time hands the move owed to it on, at the time it stands at too: its clock goes on from the time written", () => {
+test("a write of an action's time while the rich update is on its way, at the time it stands at too: its clock goes on from the time written", () => {
   onItsWay()
   const r = rig(),
     action = walking(r).play()
@@ -115,7 +113,7 @@ test("a write of an action's time hands the move owed to it on, at the time it s
   action.seek(0)
   installRich()
   r.mixer.update(0.1)
-  close(action.time, 0.1, 'on from the time sought')
+  near(action.time, 0.1, 'on from the time sought')
 })
 
 test('a seek while a layer or a mask plays waits for the rich update, and is posed once it arrived though all stopped', () => {
@@ -155,7 +153,7 @@ test('a seek posed now while earlier ones wait is posed again after them, in ord
   assert.deepEqual(late[2], heldPose(0.2))
 })
 
-test('a seek kept while a layer plays poses the other playing actions at their clocks with the move owed, which an action stopped after keeps', () => {
+test('a seek kept while a layer plays poses the other playing actions at the clocks they stood at, which an action stopped after keeps', () => {
   const { late, loaded } = lateAndLoaded(
     [
       (r) => void walking(r).play(),
@@ -214,14 +212,14 @@ test("a 'once' action an update took onto its end is posed no more while the ric
   r.mixer.update(0.6)
   r.mixer.update(0.6)
   assert.deepEqual([action.playingNow, told], [false, 0], 'ended on the update that took it there')
-  close(action.time, 1.2, 'at the time its clock reached')
+  near(action.time, 1.2, 'at the time its clock reached')
   r.mixer.update(0.1)
   assert.equal(r.root.position.z, 0, 'its move and its end wait for the rich update')
   installRich()
   r.mixer.update(0.1)
   assert.equal(told, 1, 'told once')
-  close(action.time, 1.2, 'the stretch it walked onto its end, and no more')
-  close(r.root.position.z, 2, 'its move landed')
+  near(action.time, 1.2, 'the stretch it walked onto its end, and no more')
+  near(r.root.position.z, 2, 'its move landed')
 })
 
 test("a 'once' action ended while the rich update was on its way stays ended through a seek or a write of its time, its end told once", () => {
@@ -248,7 +246,7 @@ test("a 'once' action ended while the rich update was on its way stays ended thr
     }
 })
 
-test('a montage of the base layer blends out over its last seconds while the rich update is on its way, and once it arrived from the clock with the move owed', () => {
+test('a montage of the base layer blends out over its last seconds while the rich update is on its way, and once it arrived from the clock it moved', () => {
   const steps = [
     (r: Rig) => {
       r.mixer.clipAction(heldWalk).play()

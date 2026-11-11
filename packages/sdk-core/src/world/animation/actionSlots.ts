@@ -100,6 +100,20 @@ function allBound(bound: Bound, tracks: readonly Track[]) {
   return true
 }
 
+/** Track `t` of a clip, `track`, at clip time `time` through `binding`: its first key for a root
+ *  bone's track `take` holds — Unreal's root lock (`Action.rootMotion`) —, else its sample. What
+ *  every write of a pose reads, masked or not (`sampleTracks`, `mixerRich.ts`). */
+export const trackValue = (
+  take: RootTake | null,
+  t: number,
+  track: Track,
+  binding: TrackBinding,
+  time: number,
+) =>
+  take !== null && (t === take.position || t === take.quaternion)
+    ? binding.reference!
+    : sample(track, time, binding)
+
 /**
  * Samples `action`'s clip at clip time `time` into `blends`, each track bound weighed `weight`; an
  * additive action adds its motion from its first key. The root bone's tracks of `take` stay at
@@ -121,8 +135,7 @@ export function sampleTracks(
     const slot = slotOf(action, bound, t, blends)
     if (!slot) continue
     const { binding, blend } = slot,
-      locked = take !== null && (t === take.position || t === take.quaternion),
-      value = locked ? binding.reference! : sample(tracks[t], time, binding)
+      value = trackValue(take, t, tracks[t], binding, time)
     if (additive)
       blends.addDifference(blend, difference(tracks[t], value, binding.reference!), weight)
     else blends.add(blend, value, weight)

@@ -1,9 +1,12 @@
 // A skinned rig whose clip carries it forward at its feet, for the seeks of root motion: its
-// bones, the walk, the same walk with its root bone held at its first key, and the world it runs
-// in with the rich update (`mixerRich.ts`) on its way or arrived.
+// bones, the walk, the same walk with its root bone held at its first key; a root its clips slide
+// along, for the log of root motion and events (`mixerLog.ts`); and the world each runs in with the
+// rich update (`mixerRich.ts`) on its way or arrived.
 import { animation } from './family.ts'
 import { Mixer, richUpdate, type Action } from './mixer.ts'
 import { installRich } from './mixerRich.ts'
+import type { Log } from './mixerLog.ts'
+import type { ClipMoment, Track } from './clip.ts'
 import { Object3D } from '../object/object3d.ts'
 import type { Skeleton } from './skeleton.ts'
 
@@ -88,18 +91,62 @@ export function onItsWay() {
   richUpdate.fetch = null
 }
 
-/** `steps` played on a rig whose rich update arrives ahead of step `arrive` (never: past the
- *  last), then on a rig that had it all along: each one's pose after each step. */
-export function lateAndLoaded(steps: ((rig: Rig) => void)[], arrive = steps.length) {
+/** `steps` played on a world `make` makes, whose rich update arrives ahead of step `arrive`
+ *  (never: past the last), then on one that had it all along: what `read` reads of each after each
+ *  step. */
+export function lateAndLoadedOf<W, R>(
+  make: () => W,
+  read: (world: W) => R,
+  steps: ((world: W) => void)[],
+  arrive = steps.length,
+) {
   const play = (late: boolean) => {
     if (late) onItsWay()
     else installRich()
-    const played = rig()
+    const world = make()
     return steps.map((step, at) => {
       if (late && at === arrive) installRich()
-      step(played)
-      return pose(played)
+      step(world)
+      return read(world)
     })
   }
   return { late: play(true), loaded: play(false) }
 }
+
+/** `lateAndLoadedOf` on a rig: each one's pose after each step. */
+export const lateAndLoaded = (steps: ((rig: Rig) => void)[], arrive = steps.length) =>
+  lateAndLoadedOf(rig, pose, steps, arrive)
+
+/** A root in a scene, its bone `Root` the mixer's root bone, the mixer moving the root by the root
+ *  motion it takes; what the actions' listeners told. */
+export function slideRoot() {
+  const scene = new Object3D(),
+    root = new Object3D(),
+    mixer = new Mixer(root),
+    told: string[] = []
+  scene.add(root)
+  root.add(Object.assign(new Object3D(), { name: 'Root' }))
+  mixer.rootBone = 'Root'
+  mixer.applyRootMotion = true
+  return { scene, root, mixer, told }
+}
+export type SlideRoot = ReturnType<typeof slideRoot>
+
+/** The action on `on`'s mixer of a one-second clip `name` sliding `Root` along x `speed` metres,
+ *  with `tracks` more, taking root motion; each of its `events` told by name into `on.told`. */
+export function slideAction(
+  on: SlideRoot,
+  name: string,
+  speed: number,
+  events: ClipMoment[] = [],
+  ...tracks: Track[]
+) {
+  const slide = animation.vectorTrack('Root.position', [0, 1], [0, 0, 0, speed, 0, 0]),
+    action = on.mixer.clipAction(animation.clip(name, 1, [slide, ...tracks], { events }))
+  action.rootMotion = true
+  action.onEvent = (event) => on.told.push(event)
+  return action
+}
+
+/** What `mixer` has logged for the rich update (`Mixer._log`): its records, headed groups. */
+export const logged = (mixer: Mixer) => (mixer._log as Log | undefined)?.actions.length ?? 0

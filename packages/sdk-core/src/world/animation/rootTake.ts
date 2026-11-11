@@ -4,6 +4,7 @@
 // update's (`mixerRich.ts`); the bone's move over the stretches a clock passes is
 // `rootMotion.ts`'s, which keeps its state on the take: the CDN core holds the tracks alone.
 import type { Action } from './mixer.ts'
+import type { Stretch } from './rootMotion.ts'
 
 /** What an action taking root motion keeps of its clip's root bone, found once a bone name. */
 export type RootTake = {
@@ -11,9 +12,9 @@ export type RootTake = {
   /** The clip's track of the bone's position and of its quaternion, by rank; -1, none. */
   position: number
   quaternion: number
-  /** What `rootMotion.ts` keeps of the bone's move, typed loosely as `Action._mask`; `undefined`
-   *  until a clock moved it. */
-  stretch: object | undefined
+  /** What `rootMotion.ts` keeps of the bone's move, a type alone in the core; `undefined` until a
+   *  clock moved it. */
+  stretch: Stretch | undefined
 }
 
 /** `action`'s take of its mixer's root bone, found again when the bone's name changed; `null`
