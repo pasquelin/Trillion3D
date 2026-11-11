@@ -34,6 +34,10 @@ function treeOf(count: number, seed: number) {
   return nodes[0]
 }
 
+/** The names of `list`, one a node in a tree of `treeOf`: compared, not the nodes, whose graph a
+ *  failed deep comparison would print whole. */
+const names = (list: Object3D[]) => list.map((node) => node.name)
+
 test('a walk visits the nodes the former walk visited, in its order, a tree changed on the way too', () => {
   for (let seed = 1; seed <= 20; seed++) {
     const tree = treeOf(1 + seed * 7, seed),
@@ -41,11 +45,11 @@ test('a walk visits the nodes the former walk visited, in its order, a tree chan
       now: Object3D[] = []
     traverseBefore(tree, (node) => before.push(node))
     tree.traverse((node) => now.push(node))
-    assert.deepEqual(now, before, `traverse ${seed}`)
+    assert.deepEqual(names(now), names(before), `traverse ${seed}`)
     before.length = now.length = 0
     traverseVisibleBefore(tree, (node) => before.push(node))
     tree.traverseVisible((node) => now.push(node))
-    assert.deepEqual(now, before, `traverseVisible ${seed}`)
+    assert.deepEqual(names(now), names(before), `traverseVisible ${seed}`)
     // Each visit adds a node under the one visited and takes its first child off: both walks read
     // the children as they stand once the node is visited.
     const changing = (seen: Object3D[]) => (node: Object3D) => {
