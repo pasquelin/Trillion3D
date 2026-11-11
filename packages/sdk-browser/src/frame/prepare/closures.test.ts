@@ -132,7 +132,7 @@ test("the drawn view's record holds the closure slices its most asks, and is rem
 
 test("the frame's bytes count the closure slices the view's most asks, as the record that holds them does", () => {
   const { rt } = fixtureRuntime()
-  const size = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, apart: false }
+  const size = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, scale: 1, apart: false }
   ;(rt.vis as { shadeCensus: unknown }).shadeCensus = { revision: 1, surfaces: [] }
   const one = frameTargetAllocation(rt, size)
   ;(rt.vis as { shadeCensus: unknown }).shadeCensus = { revision: 2, surfaces: [surfaceOf(3)] }

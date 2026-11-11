@@ -137,10 +137,11 @@ test("the frame's bytes count the layer only where it is made", () => {
     height: 32,
     renderWidth: 64,
     renderHeight: 32,
+    scale: 1,
     apart: false,
   })
   rt.vis.writesEmissiveAo = false
-  const size = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, apart: false }
+  const size = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, scale: 1, apart: false }
   assert.equal(full - frameTargetAllocation(rt, size), 64 * 32 * 8 - 8)
   const scene = (patch: object) =>
     wantsEmissiveAo({

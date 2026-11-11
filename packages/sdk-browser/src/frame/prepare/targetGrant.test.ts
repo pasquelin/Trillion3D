@@ -150,3 +150,24 @@ test('a visibility target the device cannot make is refused by name, once, the m
     s.dispose()
   }
 })
+
+// #1576: a scale whose targets have the allocation of those in place (0.7 and 0.72 of 32 px: 24 both, drawing 23 and 24) keeps them;
+// its images are drawn at the scale asked, which they hold, never kept at the scale that made them (`allocatedScale`).
+test('a scale asked within the allocation of the targets in place is drawn in them at once, nothing remade', async () => {
+  const s = await resized(() => {}, COLOR, { renderScale: 0.7 }, 32)
+  try {
+    const depth = 'Trillion3D opaque depth'
+    s.backend.render(s.cam)
+    await s.backend.flush()
+    assert.deepEqual([s.backend.renderScale(), s.widths(depth)], [0.7, [24]])
+    s.backend.setRenderScale(0.72)
+    s.backend.render(s.cam)
+    assert.deepEqual(
+      [s.backend.renderScale(), s.widths(depth)],
+      [0.72, [24]],
+      'the scale asked, in the same targets',
+    )
+  } finally {
+    s.dispose()
+  }
+})

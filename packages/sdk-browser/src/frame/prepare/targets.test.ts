@@ -26,6 +26,7 @@ const native = (width: number, height: number) => ({
   height,
   renderWidth: width,
   renderHeight: height,
+  scale: 1,
   apart: false,
 })
 
@@ -186,7 +187,14 @@ test('targets that fit ask nothing of the device: the steady frame is free', () 
 // no water, no render-size display colour (`displayColor.test.ts`).
 test('a frame drawn below the display costs its render targets and the display colour', () => {
   const { rt } = runtime()
-  const scaled = { width: 64, height: 32, renderWidth: 32, renderHeight: 16, apart: true }
+  const scaled = {
+    width: 64,
+    height: 32,
+    renderWidth: 32,
+    renderHeight: 16,
+    scale: 0.5,
+    apart: true,
+  }
   assert.equal(
     frameTargetAllocation(rt, scaled),
     frameTargetAllocation(rt, native(32, 16)) - 32 * 16 * 4 + 64 * 32 * 4,
@@ -214,11 +222,20 @@ test('a new render size at the same display keeps the temporal history, a new di
   let released = 0
   temporal.release = () => void released++
   const make = (renderWidth: number, width = 64) => {
-    const at = { width, height: 32, renderWidth, renderHeight: 16, apart: true }
+    const at = {
+      width,
+      height: 32,
+      renderWidth,
+      renderHeight: 16,
+      scale: renderWidth / width,
+      apart: true,
+    }
     makeTargets(rt, rt.gpu.device!, at, frameTargetAllocation(rt, at))
   }
   make(48)
   assert.equal(released, 1, 'the first targets start a history')
+  // #1576: the most an image is drawn at in them (`renderedSize`), whatever the controller asks.
+  assert.equal(rt.gpu.allocatedScale, 0.75, 'the scale they were made at')
   make(32)
   assert.equal(released, 1, 'the render size alone: the history stays')
   make(32, 128)
