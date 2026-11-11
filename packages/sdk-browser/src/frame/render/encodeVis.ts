@@ -86,18 +86,9 @@ function encodeCustomDepthView(rt: WebgpuPagesRuntime, device: GPUDevice, cam: E
   const { gpu, vis, run, layout } = rt
   const capture = rt.views.active.overrides.customDepthCapture!
   const [width, height] = gpu.targetSize
-  const empty = !run.gpuSelection || layout.packedPages.length === layout.blendedPageCount
-  // What the main view's image needs to be drawn (`encodeVis`).
-  const drawable =
-    !empty &&
-    !!vis.visBindGroupLayout &&
-    !!gpu.cache &&
-    !!vis.concatPos &&
-    !!gpu.depthView &&
-    !!vis.visView &&
-    !!vis.visPipelineBack &&
-    !!vis.shadeClasses &&
-    !!vis.pageTable
+  // A scene with an opaque page draws its visibility: what the image needs, `encodeVis` checked
+  // before the call.
+  const drawable = !!run.gpuSelection && layout.packedPages.length !== layout.blendedPageCount
   if (drawable) {
     followTargets(rt)
     ensureGpuRaster(rt, device)
