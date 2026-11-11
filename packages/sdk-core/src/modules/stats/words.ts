@@ -2562,17 +2562,9 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'A post-process material animates.',
   ),
   'term.particles': word('particles', 'Particles are alive.'),
-  'term.lightFunctions': word(
-    'light functions',
-    'A light function compiles or streams its textures.',
-  ),
-  'term.lightFunctionsAnimated': word('animated light functions', 'A light function animates.'),
+  'term.lightFunctions': word('light functions', 'A light function animates.'),
   'term.fogSunLightFunction': word(
     "fog's sun light function",
-    "The sun's light function in the fog compiles or streams its textures.",
-  ),
-  'term.fogSunLightFunctionAnimated': word(
-    "animated fog's sun light function",
     "The sun's light function in the fog animates.",
   ),
   'term.lightProfiles': word('light profiles', 'A light profile changes.'),
@@ -2584,10 +2576,8 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "A transparent material's graph animates.",
   ),
   'term.fogVolumeAnimated': word('animated fog', 'A fog volume animates.'),
-  'term.decals': word('decals', 'A decal compiles or streams its textures.'),
-  'term.decalsAnimated': word('animated decals', 'A decal animates.'),
-  'term.cloudsSettling': word('clouds settling', 'The clouds rebuild after a cut.'),
-  'term.cloudsAnimated': word('clouds', 'The clouds drift or flash.'),
+  'term.decals': word('decals', 'A decal compiles, streams its textures or animates.'),
+  'term.clouds': word('clouds', 'The clouds move.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),
   'term.skyCaptureOwed': word(
     'sky capture owed',
@@ -2669,10 +2659,6 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.reflectionChanged': word('mirror changed', "A planar reflection's settings changed."),
   'cause.customDepthMoved': word('custom depth jitter', "The custom depth's jitter moved."),
   'cause.referenceReleased': word('reference over', 'A reference capture gave the view back.'),
-  'cause.mirrorJitterMoved': word(
-    'mirror jitter',
-    "The jitter a planar reflection's view follows moved.",
-  ),
   'cause.shadowSettings': word('shadow settings', 'The shadow settings changed.'),
   'cause.shadowOrigin': word('shadow origin', "The shadows' origin moved."),
   'cause.captureAccumulation': word('capture accumulation', 'A capture accumulates its images.'),

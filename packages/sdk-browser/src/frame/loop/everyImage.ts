@@ -4,23 +4,20 @@ import { effectsMoved } from '../render/encodeEffects.ts'
 import { blendablesAnimated } from '../render/encodeBlendables.ts'
 import { guidesMoved } from '../render/encodeGuides.ts'
 import { particlesMoved } from '../../particles/gpu/webgpuParticleFrame.ts'
-import {
-  lightFunctionsAnimated,
-  lightFunctionsWaiting,
-} from '../../lighting/lightFunction/frame.ts'
-import { sunFogAnimated, sunFogWaiting } from '../../lighting/fog/sunFunction/frame.ts'
+import { lightFunctionsWaiting } from '../../lighting/lightFunction/frame.ts'
+import { sunFogWaiting } from '../../lighting/fog/sunFunction/frame.ts'
 import { lightProfilesWaiting } from '../../lighting/lightProfile/frame.ts'
 import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFrame.ts'
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
 import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
 import { pathTracingAccumulating } from '../../lighting/pathTracing/frameState.ts'
 import { hairDebugShown } from '../../hair/debugView.ts'
-import { cloudsAnimated, cloudsSettling } from '../render/encodeClouds.ts'
+import { cloudsMoved } from '../render/encodeClouds.ts'
 import { skyCubemapsPending } from '../render/encodeCloudsSky.ts'
 import { skyCaptureOwed } from '../render/skyLightState.ts'
 import { finishAnimated } from '../../post/finish/frame.ts'
 import { blendGraphsAnimated } from '../../blend/graphWgsl.ts'
-import { decalsAnimated, decalsWaiting } from '../../decals/decalFrame.ts'
+import { decalsWaiting } from '../../decals/decalFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { taaConverged, taaForgettingImages, taaHistoryImages } from '../../post/taa/landing.ts'
 import { noteProgress } from '../../diagnostic/why/image.ts'
@@ -36,13 +33,12 @@ import { ALL_ASKS, EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnost
  * translucent — or a fog object whose graph reads the time; a sky light whose cubemap is still
  * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
  * (`skyCaptureOwed`); an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that
- * have not settled (`cloudsSettling`) or that drift or flash (`cloudsAnimated`); and a view whose
- * film grain is drawn: its pattern follows the image's number (`finishAnimated`); a post-process
- * material whose graph reads the time; a decal whose program compiles or whose textures are not
- * read at full detail (`decalsWaiting`), or whose graph reads the time (`decalsAnimated`); a light
- * function, the atlas's or the fog sun's, waiting or reading the time. The temporal pass running
- * (`taaConverging`) and the frame-difference view are terms of the list too: `drawsEveryImage`
- * names each by its index among `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
+ * drift or have not settled (`cloudsMoved`); and a view whose film grain is drawn: its pattern
+ * follows the image's number (`finishAnimated`); a post-process material whose graph reads the
+ * time; a decal whose program compiles, whose textures are not read at full detail or whose graph
+ * reads the time (`decalsWaiting`). The temporal pass running (`taaConverging`) and the
+ * frame-difference view are terms of the list too: `drawsEveryImage` names each by its index among
+ * `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
 const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefined> = {
   taaConverging: (rt) => taaConverging(rt),
@@ -63,14 +59,10 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   blendGraphsAnimated: (rt) => blendGraphsAnimated(rt.vis.blendPipelines?.graphs),
   fogVolumeAnimated: (rt) => rt.gpu.fogVolume?.gpu?.animated,
   decals: decalsWaiting,
-  cloudsSettling,
+  clouds: cloudsMoved,
   skyCubemaps: skyCubemapsPending,
   skyCaptureOwed,
   finishAnimated,
-  lightFunctionsAnimated,
-  fogSunLightFunctionAnimated: sunFogAnimated,
-  decalsAnimated,
-  cloudsAnimated,
 }
 /** The terms in the order they are asked (`EVERY_IMAGE_TERMS`). */
 const TERMS = EVERY_IMAGE_TERMS.map((name) => TESTS[name])

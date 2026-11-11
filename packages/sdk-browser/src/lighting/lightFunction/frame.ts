@@ -127,11 +127,6 @@ export function lightFunctionsWaiting(rt: Rt) {
   )
 }
 
-/** Whether a material a light wears in the atlas reads the time: a quiet view is drawn again for it
- *  while a clock runs (`drawsEveryImage`). */
-export const lightFunctionsAnimated = (rt: Rt) =>
-  !!rt.lights.lightFunction?.active && rt.lights.lightFunction.atlas.animated
-
 /** The runtimes whose last image left a light function apart from the atlas unevaluated (its program compiling, a map not yet in
  *  the colour atlas) or its maps not read at full detail: such an image is drawn again, never held. */
 const standalonePending = new WeakSet<object>()
@@ -216,7 +211,7 @@ export function encodeLightFunctions(
     live.epoch = store.epoch
     live.limited = plan.skipped > 0
   }
-  live.atlas.encode(encoder, live.plan, shape, format, mapsOf(rt))
+  live.atlas.encode(encoder, live.plan, shape, format, mapsOf(rt), rt)
   live.active = true
 }
 
