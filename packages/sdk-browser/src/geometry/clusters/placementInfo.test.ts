@@ -10,6 +10,7 @@ import {
   PLACEMENT_EVALUATE,
   PLACEMENT_FIRST_PERSON,
   PLACEMENT_HOLDOUT,
+  PLACEMENT_INFO,
   PLACEMENT_INFO_BYTES,
   PLACEMENT_INFO_WORDS,
   PLACEMENT_NO_CONTACT_SHADOW,
@@ -98,6 +99,7 @@ test('a placement more in the room the records hold is sent at the next flush', 
     pageBase: (rank) => rank,
     outputs: () => undefined,
     pageCount: () => 1,
+    layer: () => 0,
   })
   const writes: [number, number][] = []
   const device = {
@@ -113,4 +115,13 @@ test('a placement more in the room the records hold is sent at the next flush', 
   info.ensure(1002)
   info.flush(device, buffer, buffer, false)
   assert.deepEqual(writes, [[1001 * PLACEMENT_INFO_BYTES, PLACEMENT_INFO_WORDS]])
+})
+
+test('a placement carries its coplanar layer in the record’s last word, and the record does not grow', () => {
+  assert.equal(PLACEMENT_INFO_WORDS, 12)
+  assert.equal(PLACEMENT_INFO.at.depthLayer, PLACEMENT_INFO_WORDS - 1)
+  assert.deepEqual(
+    placementWords([undefined, undefined, undefined], 'depthLayer', [0, 3, 15]),
+    [0, 3, 15],
+  )
 })

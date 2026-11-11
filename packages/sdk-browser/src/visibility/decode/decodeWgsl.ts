@@ -25,6 +25,7 @@ import { PAGE_INFO_STRUCT_WGSL } from '../shader/pageWgsl.ts'
 import { VIS_TRIANGLE_BITS } from '../visWords.ts'
 import { FLAG_HOLDOUT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY } from '../types.ts'
 import { VIS_WORK_WGSL } from './contract.ts'
+import { DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 
 /** The decode's bindings, group 0, in their order: the list of visible clusters, the cluster
  *  records, the roots' worlds in doubles, the placements' records and the deformed results of their
@@ -48,7 +49,7 @@ const PLAN_BINDING = { visible: 0, work: 1, args: 2 } as const
 const DECODE_STRUCTS = wgslBlock(
   'DECODE_STRUCTS',
   [],
-  `${CLUSTER_INFO.wgsl}\n${PLACEMENT_INFO.wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES })}`,
+  `${CLUSTER_INFO.wgsl}\n${PLACEMENT_INFO.wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES, LAYER_UNITS: DEPTH_LAYER_BIAS_UNITS, MAX_DEPTH_LAYER })}`,
 )
 
 /**
@@ -155,7 +156,8 @@ const DECODE_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn decod
  page.clusterHash=c.clusterHash;
  page.selectionIndex=i;
  page.diagnosticWord=diagnosticDrawnAs(c.diagnosticWord,p.switches>>PLACEMENT_HLOD_SHIFT);
- page.depthBias=c.depthBias;
+ // The placement's coplanar layer lifts the cluster's own, the sum capped at the deepest layer.
+ page.depthBias=min(c.depthBias+p.depthLayer*LAYER_UNITS,LAYER_UNITS*MAX_DEPTH_LAYER);
  page.placement=w;
  page.materialClass=c.materialClass;
  page.deform=p.deform;

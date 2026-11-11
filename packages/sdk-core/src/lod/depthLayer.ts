@@ -1,10 +1,12 @@
 /**
  * Coplanar depth layers at render time.
  *
- * The compiler stacks the opaque surfaces that share a plane and writes one layer per cluster. Here
- * that layer becomes a depth offset in whole hardware units — units of the depth buffer's own last
- * bit — applied identically on every path: the WebGPU pipeline's `depthBias` and the software
- * raster's integer offset on the packed depth key. This file publishes the MAGNITUDE only; each
+ * The compiler stacks the opaque surfaces that share a plane and writes one layer per cluster; the
+ * engine stacks the placed objects whose faces share a plane and writes one layer per placement
+ * (`sdk-browser/src/placement/coplanar/`), added to its clusters' at decode. Here that layer becomes
+ * a depth offset in whole hardware units — units of the depth buffer's own last bit — applied
+ * identically on every path: the integer offset every raster adds to the packed depth key
+ * (`visKey`, from the decoded row's `depthBias`), the cards' capture as the camera's. This file publishes the MAGNITUDE only; each
  * path applies the sign its own depth test needs, the engine drawing in reversed depth (nearer =
  * larger, `depthConvention.ts`). Nothing is computed per pixel, no vertex moves, and a cluster of
  * layer 0 draws exactly as it did before.

@@ -29,7 +29,9 @@ import { RECORD_DRAWABLE, RECORD_LINE, RECORD_NO_AREA, RECORD_WORDS } from './ra
  * The test is the engine's (`rayTriangleDistance`), two-sided, in the placement's own space: the
  * ray's origin and direction are taken there by the inverse of its world, so a parameter along it
  * is the world distance; `lineReach` is in that space too. The hit keeps the placement, the page,
- * the triangle's rank in it and its face normal in that space, as its winding turns it.
+ * the triangle's rank in it and its face normal in that space, as its winding turns it, and its
+ * distance taken down by the placement's coplanar layer (`rqLift`): the nearer of two hits is the
+ * nearer of those, so of two surfaces of one plane the one the image shows.
  */
 export const RAY_PAGE_WGSL = wgslBlock(
   'RAY_PAGE_WGSL',
@@ -58,6 +60,7 @@ fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,lineSlope:f32,page:u32,reco
  info.packedBase=deformed.y;
  let h=pageHeaderFor(info,false);
  var out=best;
+ let lift=rqLift(w);
  let line=(flags&${RECORD_LINE}u)!=0u;
  let triangles=query[at+3u]/3u;
  for(var tri=0u;tri<triangles;tri++){
@@ -69,12 +72,14 @@ fn rqPage(origin:vec3f,direction:vec3f,lineReach:f32,lineSlope:f32,page:u32,reco
   if(line){
    // The quad's segment: from one corner to the farther of the two others.
    let end=select(e,b,dot(b-a,b-a)>dot(e-a,e-a));
-   let distance=raySegmentDistance(origin,direction,a,end,lineReach,lineSlope,out.distance);
-   if(distance<out.distance){out=RqHit(distance,w,page,tri,-direction,true);}
+   let reach=out.distance/lift;
+   let distance=raySegmentDistance(origin,direction,a,end,lineReach,lineSlope,reach);
+   if(distance<reach){out=RqHit(distance*lift,w,page,tri,-direction,true);}
    continue;
   }
-  let distance=rayTriangleDistance(origin,direction,a,b,e,out.distance);
-  if(distance<out.distance){out=RqHit(distance,w,page,tri,faceNormal(a,b,e),true);}
+  let reach=out.distance/lift;
+  let distance=rayTriangleDistance(origin,direction,a,b,e,reach);
+  if(distance<reach){out=RqHit(distance*lift,w,page,tri,faceNormal(a,b,e),true);}
  }
  return out;
 }`,

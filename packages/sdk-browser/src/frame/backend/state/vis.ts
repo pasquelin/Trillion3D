@@ -1,3 +1,4 @@
+import type { SessionCoplanar } from '../../../placement/coplanar/sessionCoplanar.ts'
 import { createMaterialTable, type MaterialTable } from '../../../materials/table/materialTable.ts'
 import type { DeformationCompute } from '../../../deformation/compute.ts'
 import type * as DeformationCode from '../../../deformation/deformationCode.ts'
@@ -81,6 +82,9 @@ export interface WebgpuVisState {
   graphFrame: GraphFrame
   /** What each root's object says of its surfaces' offsets, by rank (`../../render/offsetReach.ts`). */
   rootOffsets: RootOffsets
+  /** The coplanar layers of the placements (`../../../placement/coplanar/sessionCoplanar.ts`), made at the first upload of
+   *  the placements' records. */
+  coplanar?: SessionCoplanar
   /** The image's pixels sorted by class, each class's bin (`../../../materials/classes/shadeBins.ts`). */
   shadeBins: ShadeBins | undefined
   /** The voxel trace's counters the resolve binds (`../../../visibility/passes/voxelSteps.ts`). */

@@ -32,6 +32,8 @@ export const flipWorld =
     // parked leaves its cache state: a placement that takes its row later starts static.
     if (root.parked) rt.lights.mobility.park(rank)
     rt.lights.mobility.touch(rank)
+    // Shown or hidden, it lies in one plane with others or no longer does.
+    rt.vis.coplanar?.looked(rank)
     // A row parked or taken lies in its cell, or in none, from now on (`worldRoot.ts`).
     linkWorldCell(rt, rank)
   }
@@ -71,15 +73,22 @@ export function updateWebgpuPlacementRuns(
   const flip = flipWorld(rt)
   // Weighed once: a pose that moved is taken as a move; one within a float32 step — a parked
   // body posed again — is none: the world sent is the one drawn.
-  const posed = (rank: number, world: ArrayLike<number>) =>
-    !mobility.sized(rank)
+  const posed = (rank: number, world: ArrayLike<number>) => {
+    const move = !mobility.sized(rank)
       ? mobility.move(rank, world)
       : mobility.holds(rank, world, layout.selectionRoots[rank]?.localBox)
         ? MOVE_NONE
         : mobility.move(rank, world, true)
+    // A move may lay it in one plane with others, or take it out of one (`placement/coplanar/`).
+    if (move !== MOVE_NONE) rt.vis.coplanar?.looked(rank)
+    return move
+  }
   const follow = (rank: number, distant: boolean, reseated: boolean) => {
-    // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`).
-    if (reseated) mobility.reseat(rank)
+    // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`), placed after every other.
+    if (reseated) {
+      mobility.reseat(rank)
+      rt.vis.coplanar?.seated(rank)
+    }
     moveRootRows(rt, layout.selectionRoots[rank], rank)
     if (distant) shadowsFollowDrawDistance(rt, rank)
   }

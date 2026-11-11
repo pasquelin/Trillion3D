@@ -6,10 +6,11 @@ import {
   PLACEMENT_INFO_WORDS,
 } from '../dag/info/placementInfoLayout.ts'
 
-/** The `word` of the records the placements write for `rows`, by rank. */
+/** The `word` of the records the placements write for `rows`, by rank, placement `rank` on coplanar layer `layers[rank]`. */
 export function placementWords(
   rows: (ReturnType<typeof objectOffsetRow> | undefined)[],
   word: keyof typeof PLACEMENT_INFO.at,
+  layers: readonly number[] = [],
 ) {
   const info = createPlacementInfo()
   const source: PlacementInfoSource = {
@@ -20,6 +21,7 @@ export function placementWords(
     pageBase: () => 0,
     outputs: () => undefined,
     pageCount: () => 0,
+    layer: (rank) => layers[rank] ?? 0,
   }
   info.bind(source)
   info.markAll(rows.length)
