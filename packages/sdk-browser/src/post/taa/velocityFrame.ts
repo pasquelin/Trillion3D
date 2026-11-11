@@ -62,8 +62,7 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
 export function startTaaReach(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { temporal, translucency } = rt.gpu
   if (!temporal || !translucency?.reduced || !rt.blendState.blendGpu.length) return
-  const resurrects = (temporal.shape?.sequence.storage ?? 1) > 1
-  temporal.startReduced(executionOf(rt, device), resurrects, temporal.shading.step)
+  temporal.startReduced(executionOf(rt, device), (temporal.shape?.sequence.storage ?? 1) > 1)
 }
 
 /**
