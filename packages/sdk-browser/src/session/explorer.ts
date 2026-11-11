@@ -155,6 +155,7 @@ export async function openMeasuredWorld(
       ...{ manifestUrl, metadataUrl, base, resources, progress },
       scene: source?.scene,
       placeCamera: source?.placeCamera,
+      lights: source?.lights,
     })
     runtime = createSessionRuntime(session, {
       ...{ prepared, partitions, resources },

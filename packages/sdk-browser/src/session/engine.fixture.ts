@@ -10,7 +10,9 @@ type PageSources = Parameters<typeof prepareExplorerEngine>[1]['pageSources']
 /**
  * The context `prepareExplorerEngine` hands the engine of a session on `metadata`, as a probe
  * engine sees it: `probe` overrides that engine's members, `session` the session's, `options` its
- * load options (imported lights off, since Node serves no `lights.json`).
+ * load options (imported lights off, since Node serves no `lights.json`), `lights` the page's own
+ * lights declared before the engine (`ExplorerSource.lights`), `built` hearing the context as the
+ * engine is built.
  */
 export async function probeEngineContext(
   metadata: ClusterManifest,
@@ -22,6 +24,8 @@ export async function probeEngineContext(
     base = 'http://localhost/cache/',
     worldRoots = [],
     ranks = new Map(),
+    lights,
+    built,
   }: {
     options?: object
     probe?: Partial<Engine>
@@ -30,6 +34,8 @@ export async function probeEngineContext(
     worldRoots?: Parameters<typeof prepareExplorerEngine>[1]['worldRoots']
     /** The glTF rank of each texture of the scene, its cache's. */
     ranks?: Map<Texture, number>
+    lights?: Parameters<typeof prepareExplorerEngine>[1]['lights']
+    built?: (context: EngineContext) => void
   } = {},
 ) {
   let seen: EngineContext | undefined
@@ -54,10 +60,12 @@ export async function probeEngineContext(
     pageSources,
     factory: (context) => {
       seen = context
+      built?.(context)
       return backend
     },
     base,
     worldRoots,
+    lights,
   })
   return seen!
 }
