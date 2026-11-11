@@ -56,9 +56,9 @@ const MISREAD_MIN_MS = 0.01
 /** How a pass's booked time misreads it, by the means per frame; '' when it does not.
  *  `span ≠ booked`: its own span differs from its booked time by more than 20 % of the booked time —
  *  a pass encoded before it ran beside it and holds that part, or none does (it ran in an idle an
- *  earlier end left). `shared`: more than 20 % of its own
- *  span ran beside other passes — its span, and its booked time, may hold their work. Either way the
- *  row sizes no lead: its floor, gain and cause are read on a time that is not its own. */
+ *  earlier end left). `shared`: more than 20 % of its own span ran beside other passes — its span,
+ *  and its booked time, may hold their work. Either way the row sizes no lead: its floor, gain and
+ *  cause are read on a time that is not its own. */
 export function misreadOf(pass: Pick<BenchPass, 'mean' | 'spanMeanMs' | 'sharedMs'>) {
   const heldBefore = pass.spanMeanMs - pass.mean
   return [
