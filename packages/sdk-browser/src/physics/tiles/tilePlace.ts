@@ -190,7 +190,11 @@ export function moversOf(
 /** The nested walk of `moversOf`, made once — its list, the velocities and the count set before
  *  each walk —: a frame makes no pair, iterator nor closure. */
 const NO_MOVERS: number[] = []
-const nestedWalk = { out: NO_MOVERS, velocity: new Float32Array(0), n: 0 }
+const nestedWalk: { out: number[]; velocity: Float32Array; n: number } = {
+  out: NO_MOVERS,
+  velocity: new Float32Array(0),
+  n: 0,
+}
 function writeNested(moves: { node: Object3D; reach: number }, slot: number) {
   const walk = nestedWalk,
     { out, velocity } = walk,
