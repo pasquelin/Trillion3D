@@ -85,13 +85,15 @@ export function poolsMovedOnGrowth() {
   return { grown, admitGpuMemory }
 }
 
-/** Frames of `s` until it draws into targets `width` wide, each said: its verdict and the widths
- *  drawn into. Between two, the device answers and a task runs (the pools' funding settles). */
+/** Frames of `s` until it draws into targets `width` wide, each said: its verdict, the widths
+ *  drawn into and whether the page was told the view is still. Between two, the device answers and
+ *  a task runs (the pools' funding settles). */
 export async function framesUntil(s: Awaited<ReturnType<typeof resized>>, width: number) {
-  const seen: { verdict: unknown; widths: number[] }[] = []
+  const seen: { verdict: unknown; widths: number[]; still: boolean }[] = []
   for (let k = 0; k < 20 && seen.at(-1)?.widths[0] !== width; k++) {
     s.backend.render(s.cam)
-    seen.push({ verdict: s.backend.metrics().frameVerdict, widths: s.widths(COLOR) })
+    const { frameVerdict: verdict, frameHeld: still } = s.backend.metrics()
+    seen.push({ verdict, widths: s.widths(COLOR), still })
     await s.backend.pendingFrame()
     await new Promise((settle) => setTimeout(settle))
   }
