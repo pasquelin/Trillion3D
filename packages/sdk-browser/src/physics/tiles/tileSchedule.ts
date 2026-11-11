@@ -8,7 +8,7 @@ import { createTileReads } from './tileReads.ts'
 import type { createResidentTiles } from './tileResident.ts'
 import {
   moversOf,
-  nearness,
+  wantedNear,
   selectNearest,
   type Model,
   type Placed,
@@ -65,7 +65,7 @@ export class TileSchedule {
     this.reads = createTileReads(parts.shapes, this.landed, parts.failed)
   }
   /** Lists the placements of `openings` wanted around `eye` within `range` and the moving bodies
-   *  (`nearness`), and their tiles nearest first; one unwanted, of a refused tile, whose node a
+   *  (`wantedNear`), and their tiles nearest first; one unwanted, of a refused tile, whose node a
    *  declared body holds, or whose node's cells are not placed, is evicted. */
   want(openings: ReadonlyMap<Model, { placed: Placed[] }>, eye: ArrayLike<number>, range: number) {
     const bodies = this.parts.bodies
@@ -164,15 +164,15 @@ export class TileSchedule {
       // Out for good — its tile or its body refused —: out of its opening.
       if (p.out) continue
       placed[kept++] = p
-      const near =
-        cells && !cells.holds(p.instance.node)
-          ? Infinity
-          : nearness(p, eye, range, this.movers, this.moving)
-      if (near === Infinity || parts.declared.holds(p.model, p.instance.node)) {
+      if (
+        (cells && !cells.holds(p.instance.node)) ||
+        !wantedNear(p, eye, range, this.movers, this.moving) ||
+        parts.declared.holds(p.model, p.instance.node)
+      ) {
         parts.resident.evict(p)
         continue
       }
-      p.near = near
+      const near = p.near
       this.wanted[this.wants++] = p
       if (shape.seen !== this.pass) {
         shape.seen = this.pass

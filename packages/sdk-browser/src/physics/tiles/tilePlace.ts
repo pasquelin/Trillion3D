@@ -53,7 +53,7 @@ export interface Placed {
   box: Float64Array
   /** The body's engine id once resident, -1 while out. */
   id: number
-  /** How near the last update wanted it (`nearness`). */
+  /** How near the last update wanted it (`wantedNear`). */
   near: number
   /** Out for good, its model gone or its tile or body refused: no body is built for it since,
    *  and its opening drops it. */
@@ -175,8 +175,9 @@ export function moversOf(
     out[n++] = mesh.position.z
     out[n++] = (owner.reach ?? 0) + length3(v.x, v.y, v.z) * LOOKAHEAD_S
   }
-  for (const [slot, moves] of nested) {
-    const at = worldPoseOf(moves.node).position,
+  for (const slot of nested.keys()) {
+    const moves = nested.get(slot)!,
+      at = worldPoseOf(moves.node).position,
       v = slot * 6
     out[n++] = at[0]
     out[n++] = at[1]
@@ -186,25 +187,34 @@ export function moversOf(
   return n
 }
 
-const reached = (r: number) => r
-
 /**
- * How near tile `p` is wanted: 0 within reach of a moving body of the first `count` values of
- * `movers` (`moversOf`), its distance to `eye` within `range`, else `Infinity`; a resident tile as
- * far as the keep sphere of each reach (`keepRadius`), the one rule a streamed cell leaves by, so
- * one at the edge of a reach is not loaded and released every frame.
+ * Whether tile `p` is wanted, and how near, written to `p.near` when it is: 0 within reach of a
+ * moving body of the first `count` values of `movers` (`moversOf`), else its distance to `eye`
+ * within `range`; a resident tile as far as the keep sphere of each reach (`keepRadius`), the one
+ * rule a streamed cell leaves by, so one at the edge of a reach is not loaded and released every
+ * frame. Nothing is boxed at a placement: each reach taken where it is compared — a call through a
+ * value of two functions is not inlined and boxes the number it takes and the one it gives —, and
+ * the distance written to the placement, where a returned one is boxed.
  */
-export function nearness(
+export function wantedNear(
   p: Placed,
   eye: ArrayLike<number>,
   range: number,
   movers: number[],
   count: number,
 ) {
-  const reach = p.id >= 0 ? keepRadius : reached
-  for (let m = 0; m < count; m += 4)
-    if (boxPointDistance(p.box, 0, movers[m], movers[m + 1], movers[m + 2]) <= reach(movers[m + 3]))
-      return 0
+  const kept = p.id >= 0
+  for (let m = 0; m < count; m += 4) {
+    const reach = movers[m + 3]
+    if (
+      boxPointDistance(p.box, 0, movers[m], movers[m + 1], movers[m + 2]) <=
+      (kept ? keepRadius(reach) : reach)
+    )
+      return ((p.near = 0), true)
+  }
   const near = boxPointDistance(p.box, 0, eye[0], eye[1], eye[2])
-  return near <= reach(range) ? near : Infinity
+  // Past the range, or no finite distance (an infinite range or a NaN box): not wanted.
+  if (!(near <= (kept ? keepRadius(range) : range) && near < Infinity)) return false
+  p.near = near
+  return true
 }
