@@ -37,6 +37,7 @@ export type {
   SkinnedInstanceWire,
 } from '../sdk-core/src/contracts/objectAbi.ts'
 export { getSdkProvenance } from '../sdk-node/src/compiler/provenance.mts'
+export type { GraphMaterial, GraphTextureFile } from '../sdk-core/src/contracts/graphBakeAbi.ts'
 export type {
   HlodApproximation,
   HlodSimplifySettings,

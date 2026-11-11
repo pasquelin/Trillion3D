@@ -107,6 +107,10 @@ through it, never compiled as sources of their own).
   under a frame holding the transforms above it, its own pose and motion untouched.
 - A model's own compile options (its `.compile.json`) are not read: the world's job and the actors'
   settings name everything.
+- A material drawn by a graph (the editor's `.mtlx`) is the job's, by its exact name in the actor's
+  model (`materials.<name>.graph`): the actor's HLOD bakes the graph, its own objects keep the glTF
+  material ([Graph materials](hlod/graph-materials.md#graph-materials)); a frozen node or a refused
+  graph is told naming the actor.
 - The job stops only for a world file that does not read or gives one id to two actors
   (`INVALID_WORLD`), the job's budget (`RAM_ADMISSION_BUDGET_EXCEEDED`, or `blend-too-large` for a
   `.blend` model, naming the actor whose model takes it over), a cancellation. A model's cameras
