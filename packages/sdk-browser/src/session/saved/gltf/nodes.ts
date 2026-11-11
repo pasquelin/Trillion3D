@@ -14,14 +14,12 @@ import type { Mesh } from '../../../../../sdk-core/src/world/object/mesh.ts'
 import type { InstancedMesh } from '../../../../../sdk-core/src/world/object/instancedMesh.ts'
 import type { Light } from '../../../../../sdk-core/src/world/light/light.ts'
 import type { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { isSkinIndex } from '../../../../../sdk-core/src/world/geometry/skin.ts'
 import { IDENTITY_MATRIX4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { sameElements } from '../../../../../math/src/matrix/matrixElements.ts'
 import { jsonCopy } from '../../../../../sdk-core/src/runtime/jsonCopy.ts'
 import type { GltfNode } from './document.ts'
 import { skip, type ExportContext } from './context.ts'
 import { instancesOf, meshOf, writeSkins } from './meshes.ts'
-import { skinAccessors } from './attributes.ts'
 import { nodeWeights } from './morphs.ts'
 import { writeLight } from './lights.ts'
 import { cameraNode, cameraOf } from './cameras.ts'
@@ -57,18 +55,12 @@ function writeMesh(context: ExportContext, mesh: Mesh, node: GltfNode) {
   const instanced = (mesh as InstancedMesh).isInstancedMesh
   // An instanced mesh drawing no placement draws nothing: its node stays, bare.
   if (instanced && !(mesh as InstancedMesh).count) return
-  const skeleton = mesh.skeleton
-  const bent = !!skeleton?.bones.length && Object.keys(mesh.geometry.attributes).some(isSkinIndex)
-  const held = bent && skeleton!.bones.every((bone) => context.exported.has(bone))
-  if (bent && !held) skip(context, mesh, 'skin-outside')
-  // Lists that do not pair bend nothing (`skinStreams` refuses them): the mesh is written unbent.
-  const skinned = held && Object.keys(skinAccessors(context, mesh.geometry)).length > 0
-  const rank = meshOf(context, mesh, skinned)
-  if (rank === undefined) return
-  node.mesh = rank
-  const weights = nodeWeights(context, mesh, rank)
+  const written = meshOf(context, mesh)
+  if (!written) return
+  node.mesh = written.rank
+  const weights = nodeWeights(context, mesh, written.rank)
   if (weights) node.weights = weights
-  if (skinned) context.skins.push([node, skeleton!])
+  if (written.skinned) context.skins.push([node, mesh.skeleton!])
   if (instanced)
     node.extensions = { ...node.extensions, ...instancesOf(context, mesh as InstancedMesh) }
 }

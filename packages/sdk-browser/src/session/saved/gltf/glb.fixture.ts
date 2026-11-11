@@ -1,5 +1,28 @@
 import assert from 'node:assert/strict'
+import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts'
+import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import type { GltfDocument, GltfPrimitive } from './document.ts'
+
+/** A quad of two triangles, its vertices given as each list holds them. */
+export function quad() {
+  const g = new Geometry()
+  g.setAttribute(
+    'position',
+    new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3),
+  )
+  g.setAttribute(
+    'normal',
+    new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3),
+  )
+  g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2))
+  g.setAttribute(
+    'color',
+    new BufferAttribute(new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]), 3, true),
+  )
+  g.setAttribute('wear', new BufferAttribute(new Float32Array([0, 1, 2, 3, 4, 5, 6, 7]), 2))
+  g.setIndex([0, 1, 2, 0, 2, 3])
+  return g
+}
 
 /** The typed array each glTF component type is read into. */
 const READERS: Record<number, { new (b: ArrayBuffer, o: number, n: number): ArrayLike<number> }> = {
@@ -86,10 +109,35 @@ function assertUnit(json: GltfDocument, bin: Uint8Array, rank: number, width: nu
   }
 }
 
+/** The fewest vertices a primitive of each glTF mode reads, and the step their count grows by:
+ *  points one by one, lines in pairs, a strip and a loop two at least, triangles in threes. */
+const MODE_COUNTS: Record<number, [least: number, step: number]> = {
+  0: [1, 1],
+  1: [2, 2],
+  2: [2, 1],
+  3: [2, 1],
+  4: [3, 3],
+}
+
+/** A primitive's vertices, its indices' or its positions' in order, of a count its mode reads
+ *  whole, each index naming a vertex (`ACCESSOR_INDEX_OOB`). */
+function assertCorners(json: GltfDocument, bin: Uint8Array, p: GltfPrimitive) {
+  const vertices = json.accessors![p.attributes.POSITION].count
+  const count = p.indices === undefined ? vertices : json.accessors![p.indices].count
+  const [least, step] = MODE_COUNTS[p.mode ?? 4]
+  assert.ok(count >= least && count % step === 0, `${count} vertices in mode ${p.mode ?? 4}`)
+  if (p.indices !== undefined)
+    assert.ok(
+      accessorValues(json, bin, p.indices).every((i) => i < vertices),
+      'indices name vertices',
+    )
+}
+
 /** One primitive held to the rules: its lists of one count, its indexed semantics numbered from 0
- *  without a gap, its normals and tangents unit, its positions bounded, its material's maps naming
- *  sets it holds. */
+ *  without a gap, its vertices read whole by its mode (`assertCorners`), its normals and tangents
+ *  unit, its positions bounded, its material's maps naming sets it holds. */
 function assertPrimitive(json: GltfDocument, bin: Uint8Array, p: GltfPrimitive) {
+  assertCorners(json, bin, p)
   const counts = new Set(Object.values(p.attributes).map((a) => json.accessors![a].count))
   assert.equal(counts.size, 1, 'every list of a primitive has one count')
   for (const [semantic, sets] of indexedSets(p.attributes))
@@ -112,9 +160,14 @@ function assertPrimitive(json: GltfDocument, bin: Uint8Array, p: GltfPrimitive) 
 
 /** The glTF 2.0 rules an export answers to that a test reads without the validator: each
  *  primitive's (`assertPrimitive`), one target count across a mesh's primitives and its weights,
- *  each texture naming an image and a sampler. */
+ *  each texture naming an image and a sampler, an element at least in an accessor, a byte in a
+ *  view and a primitive in a mesh. */
 function assertValid(json: GltfDocument, bin: Uint8Array) {
+  for (const accessor of json.accessors ?? [])
+    assert.ok(accessor.count >= 1, 'an accessor holds an element')
+  for (const view of json.bufferViews ?? []) assert.ok(view.byteLength >= 1, 'a view holds a byte')
   for (const mesh of json.meshes ?? []) {
+    assert.ok(mesh.primitives.length >= 1, 'a mesh holds a primitive')
     const targets = mesh.primitives[0].targets?.length ?? 0
     for (const p of mesh.primitives) {
       assert.equal(p.targets?.length ?? 0, targets, 'one target count across a mesh')
