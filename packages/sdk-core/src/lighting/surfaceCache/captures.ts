@@ -306,6 +306,14 @@ export function refreshOwed(cache: SurfaceCache, since: number) {
   return captured.keyOf(index) <= since && !cache.pages.at(index).pending
 }
 
+/** Whether pages asked to be captured again (`SurfaceCache.recapture`: a material written, what a page read landed) wait for an image to capture
+ *  them, none where it can take none (no budget, a frozen cache, the requests turned off: `recaptureInvalidated` drops them). */
+export function recaptureOwed(cache: SurfaceCache) {
+  const { recapture, settings } = cache
+  if (recapture.size === 0 || !settings.surfaceCacheCardCaptureEnableInvalidation) return false
+  return maxTileCapturesPerFrame(settings) > 0 && !updateFrameFrozen(settings)
+}
+
 /**
  * Serves `requests` (`planRequests`), at most `budget` pages queued in all, then the recaptures and
  * the evictions; returns what the image captures. `ready(placement)` says whether a placement's

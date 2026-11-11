@@ -16,6 +16,7 @@ function closing(stats: Partial<typeof NO_STATS> = {}) {
       frame: 1,
       allocator: { pagesX: 1, pagesY: 1, freePages: () => 1 },
       captured: { size: 0 },
+      recapture: { size: 0 },
       meshCards: [],
       cards: [],
     },

@@ -122,8 +122,11 @@ function closePass(
   return at
 }
 
-/** A tile of `texture`'s colour landed: counted on it (`TileTexture.landed`). */
-const countLanded = (texture: TileTexture) => {
+/** Whether serving `key` changed the page table of `atlas`, `evicted` its evictions before: a place given up or taken, whether
+ *  or not the write after it landed. Counted on its texture (`TileTexture.landed`). */
+function countLanded(atlas: TileRequest['atlas'], key: TileRequest['key'], evicted: number) {
+  if (atlas.evictions === evicted && !atlas.resides(key)) return false
+  const texture: TileTexture = atlas.textures[key.slot]!
   texture.landed = (texture.landed ?? 0) + 1
   return true
 }
@@ -161,10 +164,8 @@ export const createTilePump = (p: PumpParts) => {
       if (atlas.resides(key)) return
       const evicted = atlas.evictions
       const verdict = serveOrRefuse(p, request, at, open)
-      // A place given up or taken changed the atlas's page table, whether or not the write after it
-      // landed: the colour that follows it is told all the same.
-      if (atlas === p.color && (atlas.evictions !== evicted || atlas.resides(key)))
-        colorLanded = countLanded(atlas.textures[key.slot]!)
+      // The colour that follows a change of its page table is told all the same.
+      if (countLanded(atlas, key, evicted) && atlas === p.color) colorLanded = true
       if (verdict === 'waiting') {
         counters.leave(atlas.kind, key.slot, atCoarsestLevel(atlas, key))
         waiting.keep(atlas, key)
