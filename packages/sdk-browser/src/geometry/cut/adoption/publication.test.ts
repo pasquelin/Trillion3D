@@ -13,12 +13,13 @@ import { createGroupClosure } from '../groupClosure.ts'
 import type { ClusterRoot, PageRec } from '../../selection/types.ts'
 import type { GpuCut } from '../../../gpu/core/selection.ts'
 
-/** A readback naming `asked` and drawing `drawn`, a new object each call. */
-const readback = (asked: number[], drawn: number[]) =>
+/** A readback naming `asked` and drawing `drawn`, a new object each call; its list holds `tail`
+ *  past its count, as a reader's list holds what an earlier read left. */
+const readback = (asked: number[], drawn: number[], tail: number[] = []) =>
   ({
     uniforms: fixtureUniforms(),
     result: {
-      pageIds: asked,
+      pageIds: [...asked, ...tail],
       pageCount: asked.length,
       requests: {
         pages: asked,
@@ -103,8 +104,8 @@ function banc(capturing = false, cover = false) {
     createGroupClosure([], { baseOfRoot: new Int32Array(0), packedCount: 0 }, packedPages),
   )
   /** The view adopts `asked` and `drawn`, as its readback; the same object again for `same`. */
-  const adopt = (asked: number[], drawn: number[], same = false) => {
-    if (!same) cut.now = readback(asked, drawn)
+  const adopt = (asked: number[], drawn: number[], same = false, tail: number[] = []) => {
+    if (!same) cut.now = readback(asked, drawn, tail)
     return publication.adoptViewCut()
   }
   return {
@@ -182,4 +183,10 @@ test('an image that adopted nothing new hands the same readbacks out, nothing ma
   adopt([3], [3])
   const next = publication.viewReadbacks()
   assert.deepEqual(next.first?.result.pageIds, [3], 'a new readback: made again')
+})
+
+test('a view adopts the pages its readback counts, never the tail an earlier read left in its list', () => {
+  const { adopt, run } = banc()
+  adopt([1, 2], [1], false, [0, 3])
+  assert.deepEqual(ranksOf(run.desiredPacked), [1, 2])
 })
