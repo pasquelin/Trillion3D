@@ -37,9 +37,11 @@ import type { ModelCell } from './modelCellRead.ts'
  *  carry, which its record holds (`ModelRecord.ragdoll`). */
 export type ModelScene = Omit<ExplorerScene, 'worldRoots' | 'ragdoll'>
 
-/** What of a model collides, as the physics reads it (`LoadedModel._collides`): how many times it
- *  moved, and whether source node `node` collides. */
-type ModelCollides = { readonly changes: number; holds(node: number): boolean }
+/** What of a compiled model collides, as the physics reads it (`LoadedModel._collides`): how many
+ *  times the set of source nodes that do moved, and whether source node `node` does — the cells
+ *  that draw the model hold it (no cell draws it, or a placed cell does) and the page did not set
+ *  it aside (`setNodeCollision`). A body or a collider lives while its node is held. */
+export type ModelCollides = { readonly changes: number; holds(node: number): boolean }
 
 /** A compiled model as the world holds it: its manifest, and the graph its loader built. */
 export type ModelRecord = {
@@ -460,7 +462,7 @@ export class LoadedModel extends Object3D {
    *  set it aside —, and how many times that moved (`changes`). A body or a collider is made with
    *  what holds its node and let go of with it. `null` for a model no cell draws and none of whose
    *  nodes was ever set aside: every node collides, nothing read per node. */
-  _collides(): { readonly changes: number; holds(node: number): boolean } | null {
+  _collides(): ModelCollides | null {
     const cells = this.drawnCells(),
       aside = this.#aside
     if (!aside) return cells
