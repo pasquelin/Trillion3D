@@ -136,6 +136,9 @@ function runCut(): Pick<
   }
 }
 
+/** No image held empty yet: the table a held image replaces (`noteHeldEmpty`). */
+const NONE_HELD = Object.freeze({})
+
 /** The frame gate, the first image's hold, the GPU frames in flight and the world upload. */
 function runLoop(
   why: WhyRecord | undefined,
@@ -147,6 +150,10 @@ function runLoop(
   | 'shading'
   | 'frameHeld'
   | 'heldEmpty'
+  | 'imagesHeldEmpty'
+  | 'heldEmptyByAnswer'
+  | 'heldEmptyOn'
+  | 'programsAskedBefore'
   | 'stillImage'
   | 'heldOn'
   | 'frameVerdict'
@@ -170,6 +177,10 @@ function runLoop(
     shading: new Float64Array(SHADING.length),
     frameHeld: false,
     heldEmpty: false,
+    imagesHeldEmpty: 0,
+    heldEmptyByAnswer: NONE_HELD,
+    heldEmptyOn: -1,
+    programsAskedBefore: 0,
     stillImage: false,
     heldOn: -1,
     // No image yet: the first one is drawn, for no reason recorded.

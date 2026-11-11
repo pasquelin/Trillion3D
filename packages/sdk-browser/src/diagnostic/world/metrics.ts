@@ -36,7 +36,8 @@ function publishImageMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.lodLevel = from.lodLevel ?? null
 }
 
-/** What became of the image, its number, and the triangles and see-through items it sent. */
+/** What became of the image, its number, the images held empty and the programs asked late, and
+ *  the triangles and see-through items it sent. */
 function publishVerdictMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.frameHeld = from.frameHeld ?? null
   into.frameVerdict = from.frameVerdict ?? null
@@ -44,6 +45,11 @@ function publishVerdictMetrics(into: FrameMetrics, from: EngineMetrics) {
   into.image = from.image ?? null
   into.imageAtMs = from.imageAtMs ?? null
   into.drawnBecause = from.drawnBecause ?? null
+  into.imagesHeldEmpty = from.imagesHeldEmpty ?? null
+  into.heldEmptyByAnswer = from.heldEmptyByAnswer ?? null
+  into.heldOn = from.heldOn ?? null
+  into.programsAskedLate = from.programsAskedLate ?? null
+  into.lastProgramAskedLate = from.lastProgramAskedLate ?? null
   into.submittedTriangles = from.submittedTriangles ?? null
   into.transparentMeshes = from.transparentMeshes ?? null
   into.transparentFrustumRejected = from.transparentFrustumRejected ?? null

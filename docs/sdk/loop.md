@@ -68,6 +68,22 @@ world.onFrame(({ metrics }) => {
 })
 ```
 
+A frame held empty (`heldOnAnswer`, `targetsAwaited`) draws nothing and leaves the image before it
+on screen. `metrics.imagesHeldEmpty` counts the main view's since its session opened,
+`metrics.heldEmptyByAnswer` the same by the answer the device still owed (`pipelines`, `lit
+program`, `targets in flight`, `targets refused`, `sorted translucency buffers`, `translucent object
+shadow table`, `device refusal`; a new object each time a held image counts), and `metrics.heldOn`
+names the answer holding the image now (`null` drawn or held still). `metrics.programsAskedLate`
+counts the GPU programs the device was asked to compile since the first image was shown, each a
+wait a frame may be held on, and `metrics.lastProgramAskedLate` names the last. A drawn image moves
+none of them. The stats panel's `Why` tab shows them.
+
+```js
+world.onFrame(({ metrics }) => {
+  if (metrics.heldOn) console.log('held on', metrics.heldOn, metrics.heldEmptyByAnswer)
+})
+```
+
 `metrics.tessellationLoss` counts what displaced-surface tessellation had no room for since the
 device opened (sampled one image in fifteen); zero is healthy, growth is a hole in a displaced
 surface or its shadow; `null` before a sample and without a displaced surface:

@@ -2,6 +2,7 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { FALLBACK_REFRESH_MS } from '../scale/scaleTargets.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { viewLoading } from './unsettled.ts'
+import { programsAsked } from '../../lighting/deferred/compileLedger.ts'
 
 /**
  * THE SESSION'S FIRST IMAGE, SHOWN ONLY ONCE THE VIEW HAS LOADED: the initial load. A world is
@@ -37,6 +38,8 @@ export function followFirstImage(rt: WebgpuPagesRuntime) {
   if (!run.initialLoad) return followBlockingLoad(rt)
   if (viewLoading(rt)) return void clock.widen(FALLBACK_REFRESH_MS)
   run.imageWithheld = run.initialLoad = false
+  // A program asked from now on is late: a frame may be held on it after the first image.
+  run.programsAskedBefore = programsAsked(rt.gpu.device)
   run.gpuSelection?.world?.firstImageShown()
   clock.narrow()
   diag.engineDiagnostic('first-image', 'The view has loaded: its first image is shown', {

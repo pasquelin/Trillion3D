@@ -234,7 +234,7 @@ function windowAt(
     sceneTriangles: full ? c.scene.count() : null,
     held: series.idle(),
     gpuLast: c.time.gpuLast(),
-    why: why.tab ? whySection(tally, c.ask.role, c.time.time(), c.ask.panel) : null,
+    why: why.tab ? whySection(tally, c.ask.role, c.time.time(), c.ask.panel, last) : null,
     strip: why.read ? tally.images : null,
   }
 }

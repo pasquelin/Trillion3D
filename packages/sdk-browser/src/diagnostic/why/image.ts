@@ -2,7 +2,13 @@ import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { lowestBit, setBit } from '../../../../math/src/scalar/bits.ts'
 import { targetsRetryInMs } from '../../frame/loop/deviceAnswer.ts'
 import { fileRow } from '../rowRing.ts'
-import { DEVICE_ANSWER, DRAWN_BECAUSE, EVERY_IMAGE_TERMS, FRAME_VERDICTS } from './names.ts'
+import {
+  DEVICE_ANSWER,
+  DEVICE_ANSWERS,
+  DRAWN_BECAUSE,
+  EVERY_IMAGE_TERMS,
+  FRAME_VERDICTS,
+} from './names.ts'
 import {
   CAUSE_COUNTS,
   CAUSE_WORDS,
@@ -102,6 +108,19 @@ export function recordHeld(rt: WebgpuPagesRuntime, verdict: number) {
   rt.run.frameVerdict = FRAME_VERDICTS[verdict]
   rt.run.drawnBecause = null
   noteImage(rt, verdict, -1, 0, rt.run.heldOn)
+}
+
+/** A held image of the drawn view that drew nothing (`run.heldEmpty`): the main view's counted
+ *  (`run.imagesHeldEmpty`) under the answer it was held on (`run.heldOn`), its table made anew
+ *  (`run.heldEmptyByAnswer`: a reader keeps what it read). Asked by a held-empty image alone. */
+export function noteHeldEmpty(rt: WebgpuPagesRuntime) {
+  const { run, views } = rt
+  if (views.active !== views.main) return
+  const answer = DEVICE_ANSWERS[run.heldOn],
+    byAnswer = run.heldEmptyByAnswer
+  run.imagesHeldEmpty++
+  run.heldEmptyOn = run.heldOn
+  run.heldEmptyByAnswer = { ...byAnswer, [answer]: (byAnswer[answer] ?? 0) + 1 }
 }
 
 /**
