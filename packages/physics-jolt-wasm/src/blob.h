@@ -51,32 +51,45 @@ private:
   bool failed = false;
 };
 
-/// A thing's run-time state, written by its `SaveState` and read back by its `RestoreState`: a read
-/// past the end fails and reads zeros, as `BlobIn`'s.
+/// A thing's run-time state, written by its `SaveState` into `bytes`, or read back by its
+/// `RestoreState` from `count` bytes at `data`, not copied: a read past the end fails and reads
+/// zeros, as `BlobIn`'s.
 class StateBlob final : public JPH::StateRecorder {
 public:
   StateBlob() = default;
-  StateBlob(const uint8_t *data, size_t count) : bytes(data, data + count) {}
+  StateBlob(const uint8_t *data, size_t count) : data(data), count(count) {}
   std::vector<uint8_t> bytes;
-  void WriteBytes(const void *data, size_t count) override {
-    const uint8_t *from = static_cast<const uint8_t *>(data);
-    bytes.insert(bytes.end(), from, from + count);
+  void WriteBytes(const void *from, size_t written) override {
+    const uint8_t *start = static_cast<const uint8_t *>(from);
+    bytes.insert(bytes.end(), start, start + written);
   }
   void ReadBytes(void *out, size_t wanted) override {
-    if (at + wanted > bytes.size()) {
+    if (at + wanted > count) {
       failed = true;
       std::memset(out, 0, wanted);
       return;
     }
-    std::memcpy(out, bytes.data() + at, wanted);
+    std::memcpy(out, data + at, wanted);
     at += wanted;
   }
   bool IsEOF() const override { return failed; }
   bool IsFailed() const override { return failed; }
 
 private:
-  size_t at = 0;
+  const uint8_t *data = nullptr;
+  size_t count = 0, at = 0;
   bool failed = false;
+};
+
+/// The bytes a `SaveState` writes, counted and kept nowhere: whether a thing made here holds as
+/// much state as one carried, with nothing allocated.
+class StateCount final : public JPH::StateRecorder {
+public:
+  size_t bytes = 0;
+  void WriteBytes(const void *, size_t written) override { bytes += written; }
+  void ReadBytes(void *out, size_t wanted) override { std::memset(out, 0, wanted); }
+  bool IsEOF() const override { return false; }
+  bool IsFailed() const override { return false; }
 };
 
 }  // namespace trillion

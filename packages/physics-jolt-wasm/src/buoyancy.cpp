@@ -81,13 +81,10 @@ uint32_t countOf(const Shape &shape, float sliceLength) {
   return std::clamp(uint32_t(std::ceil(size.ReduceMax() / sliceLength)), 1u, MAX_SLICES);
 }
 
-/** The engine slot of an engine id, when that id is still the slot's body. */
-const Slot *slotOf(uint32_t engine) {
-  World &world = trillion::world();
-  uint32_t index = engine & INDEX_MASK;
-  if (index >= world.slots.size()) return nullptr;
-  const Slot &slot = world.slots[index];
-  return slot.used && slot.engine == engine && !(slot.flags & SENSOR) ? &slot : nullptr;
+/** The engine slot of an engine id water lifts: still that id's body (`slotOf`), and no sensor. */
+const Slot *floatingSlot(uint32_t engine) {
+  const Slot *slot = slotOf(engine);
+  return slot && !(slot->flags & SENSOR) ? slot : nullptr;
 }
 
 }  // namespace
@@ -103,7 +100,7 @@ uint32_t runBuoyancy(const uint32_t *w) {
   // along gravity, their sum at the volume-weighted centre is each piece pushed at its own.
   while (plane < end) {
     uint32_t engine = plane[0];
-    const Slot *slot = slotOf(engine);
+    const Slot *slot = floatingSlot(engine);
     Body *body = slot && world.stepping ? locks.TryGetBody(slot->id) : nullptr;
     Submerged sums;
     // The records of one body share its shape: its compound is looked for once.
@@ -156,7 +153,7 @@ uint32_t jolt_water_query(float top, float sliceLength) {
   for (BodyID id : trillion::awake) {
     const Body *body = locks.TryGetBody(id);
     uint32_t engine = w.engineOf[id.GetIndex()];
-    if (!body || !body->IsDynamic() || !trillion::slotOf(engine) ||
+    if (!body || !body->IsDynamic() || !trillion::floatingSlot(engine) ||
         body->GetWorldSpaceBounds().mMin.GetY() >= top)
       continue;
     const Shape &shape = *body->GetShape();
