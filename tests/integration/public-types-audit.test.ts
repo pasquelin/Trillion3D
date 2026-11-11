@@ -46,8 +46,22 @@ const declaredTypeNode = (declaration: ts.Declaration) =>
     ? declaration.type
     : undefined
 
-/** The checker of the program `file` roots, and the symbols `file` exports. */
+/** The programs made, one a root file: each check of a facade reads the one program. */
+const programs = new Map<string, ReturnType<typeof programOf>>()
+
+/** The checker of the program `file` roots, and the symbols `file` exports, made once a file. */
 function exportsOf(file: string) {
+  let made = programs.get(file)
+  if (!made) programs.set(file, (made = programOf(file)))
+  return made
+}
+
+/** The canonical symbol of `symbol`: the one an alias (a re-export) names. */
+const canonicalOf = (checker: ts.TypeChecker, symbol: ts.Symbol) =>
+  symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+
+/** The checker of the program `file` roots, and the symbols `file` exports. */
+function programOf(file: string) {
   const program = ts.createProgram([resolve(REPOSITORY_ROOT, file)], {
     allowImportingTsExtensions: true,
     module: ts.ModuleKind.NodeNext,
@@ -71,8 +85,7 @@ function undocumentedContracts(file: string): string[] {
   const { checker, exports } = exportsOf(file)
   const bare: string[] = []
   for (const symbol of exports) {
-    const canonical =
-      symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+    const canonical = canonicalOf(checker, symbol)
     const declaration = canonical.declarations?.[0]
     if (!declaration || !isNamedContract(declaration)) continue
     const summaries = ts
@@ -119,8 +132,7 @@ function missingNamedContracts(file: string): string[] {
   function visitNode(node: ts.TypeNode): void {
     if (ts.isTypeReferenceNode(node)) {
       const named = checker.getSymbolAtLocation(node.typeName)
-      if (named)
-        checkSymbol(named.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(named) : named)
+      if (named) checkSymbol(canonicalOf(checker, named))
       node.typeArguments?.forEach(visitNode)
     } else if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node))
       node.types.forEach(visitNode)
@@ -163,8 +175,7 @@ function missingNamedContracts(file: string): string[] {
   }
 
   for (const symbol of exports) {
-    const canonical =
-      symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+    const canonical = canonicalOf(checker, symbol)
     const declaration = canonical.valueDeclaration ?? canonical.declarations?.[0]
     if (!declaration) continue
     const type = isNamedContract(declaration)
@@ -192,12 +203,8 @@ test('the audit tells a type documented by the comment over its constant alone',
   assert.ok(!bare.some((name) => name.startsWith('Documented ')), bare.join())
 })
 
-test('the audit walks a union through its members, not the members it synthesizes', () => {
+test('the audit walks a union through its members, not the members it synthesizes, and reads a parameter by its declared type, the alias a literal union loses', () => {
   const missing = missingNamedContracts('tests/integration/public-types-union.fixture.ts')
   assert.ok(missing.includes('Box3'), missing.join())
-})
-
-test('the audit reads a parameter by its declared type, the alias a literal union loses', () => {
-  const missing = missingNamedContracts('tests/integration/public-types-union.fixture.ts')
   assert.ok(missing.includes('StoredLayout'), missing.join())
 })

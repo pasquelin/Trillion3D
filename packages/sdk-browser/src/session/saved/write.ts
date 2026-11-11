@@ -92,9 +92,10 @@ function saveMaterial(m: Material): SavedMaterial {
   const parameters: Record<string, unknown> = {}
   for (const [name, value] of Object.entries(m)) {
     if (name === 'kind' || MATERIAL_BOOKKEEPING.has(name)) continue
-    const shaped = value as { isColor?: boolean; isTexture?: boolean } | null
-    if (isTexture(shaped)) notSavable('a texture', { parameter: name })
-    parameters[name] = shaped?.isColor ? rgb(value as Color) : plain(value)
+    if (isTexture(value)) notSavable('a texture', { parameter: name })
+    parameters[name] = (value as { isColor?: boolean } | null)?.isColor
+      ? rgb(value as Color)
+      : plain(value)
   }
   return { kind: m.kind, parameters }
 }
