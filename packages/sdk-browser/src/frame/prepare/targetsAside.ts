@@ -131,9 +131,10 @@ const resizes = (rt: WebgpuPagesRuntime, aside: FrameSize) =>
 /**
  * At a frame's entry, before anything is drawn: the targets the device granted aside replace those
  * in place, which are freed — the frames before drew into them —, once the sorted translucency's
- * buffers serve them (`oitReadyFor`). The temporal history, the
- * display's, stays; a new render size restarts the occlusion history, whose pyramid is another. Returns whether they did: this frame is then drawn,
- * never held on a display colour the new targets never had (`holdWebgpuFrame`).
+ * buffers serve them (`oitReadyFor`). The temporal history, the display's, stays; a new render
+ * size restarts the occlusion history, whose pyramid is another. Returns whether they did: this
+ * frame is then drawn, never held on a display colour the new targets never had
+ * (`holdWebgpuFrame`).
  */
 export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const aside = asideTargets(rt)
