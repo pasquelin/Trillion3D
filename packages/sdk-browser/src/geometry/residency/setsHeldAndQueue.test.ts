@@ -87,7 +87,10 @@ function startedOver(urls: string[], rooted = (_url: string) => false) {
   // The first page asked the most: the pages start, and install, in the order of `urls`.
   const pages = Int32Array.from(urls, (_, at) => at),
     priorities = Uint32Array.from(urls, (_, at) => urls.length - at)
-  const requests = { pages, counts: new Int32Array(urls.length).fill(1), priorities }
+  const requests = {
+    ...{ pages, counts: new Int32Array(urls.length).fill(1), priorities },
+    count: urls.length,
+  }
   s.requests.take([{ result: { requests } }] as unknown as GpuCut[])
   start(s, cache, () => undefined)
   pumpOn(s)
