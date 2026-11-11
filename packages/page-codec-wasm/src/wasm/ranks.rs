@@ -23,14 +23,16 @@ const PAGE_BYTES: u64 = 65_536;
 /// `pass` is any stamp but 0 and those an earlier pass left (`RankPass::pass`). A table of no rank
 /// or of no page marks none.
 ///
-/// Before it reads a list, the kernel traps on a list that is not aligned to its words, starts at
-/// address 0, runs past the memory or overlaps `passes`, `closed` or `marked`, and on those three
-/// overlapping one another: a wrong offset the host hands is never read as pages.
+/// Before it reads a list or a table, the kernel traps on one that is not aligned to its words,
+/// starts at address 0, runs past the memory or overlaps `passes`, `closed` or `marked`, and on
+/// those three overlapping one another: a wrong offset the host hands is never read as pages, nor
+/// written over what the kernel reads.
 ///
 /// # Safety
 /// Every offset must lie in a live `arena_alloc` reservation of the size it states — `lists` and
-/// `lens` three words each, each of the three lists one of at least `lens[k]` words —; the lists
-/// name pages below `pages`, and the starts are offsets within their tables.
+/// `lens` three words each, each of the three lists one of at least `lens[k]` words —, `passes`,
+/// `closed` and `marked` apart from every other block; the lists name pages below `pages`, and the
+/// starts are offsets within their tables.
 #[no_mangle]
 pub unsafe extern "C" fn ranks_mark(
     rank_of: u32,
@@ -51,19 +53,30 @@ pub unsafe extern "C" fn ranks_mark(
     if capacity == 0 || pages == 0 {
         return 0;
     }
-    let lens: &[u32] = view(lens, 3);
-    let at: &[u32] = view(lists, 3);
     let written = [passes, closed, marked].map(|offset| words(offset, capacity));
     for (k, block) in written.iter().enumerate() {
         assert!(written[k + 1..].iter().all(|other| apart(block, other)));
     }
+    // Each block read, apart from the written ones: `rank_of` first, which bounds `pages + 1`.
+    let read = |offset: u32, count: u32| {
+        let block = words(offset, count);
+        assert!(written.iter().all(|other| apart(&block, other)));
+    };
+    for (offset, count) in [(lists, 3), (lens, 3), (rank_of, pages), (tabled, capacity)] {
+        read(offset, count);
+    }
+    read(starts, capacity + 1);
+    read(page_starts, pages + 1);
+    let lens: &[u32] = view(lens, 3);
+    let at: &[u32] = view(lists, 3);
     for (&offset, &len) in at.iter().zip(lens) {
-        let list = words(offset, len);
-        assert!(written.iter().all(|block| apart(&list, block)));
+        read(offset, len);
     }
     let (pages, capacity) = (pages as usize, capacity as usize);
     let starts: &[u32] = view(starts, capacity + 1);
     let page_starts: &[u32] = view(page_starts, pages + 1);
+    read(ranks, starts[capacity]);
+    read(page_ranks, page_starts[pages]);
     let tables = RankTables {
         rank_of: view_or_empty(rank_of, pages),
         starts,

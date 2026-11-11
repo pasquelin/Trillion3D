@@ -43,6 +43,7 @@ pub mod min_ball;
 pub mod partition;
 mod positions;
 pub mod proxy;
+#[cfg(any(test, all(target_arch = "wasm32", target_os = "unknown")))]
 pub mod ranks;
 pub mod refs;
 pub mod resident;
