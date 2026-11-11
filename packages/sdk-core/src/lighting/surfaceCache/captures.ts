@@ -261,10 +261,10 @@ function recapturePage(c: Capturing, pageIndex: number, refresh = false) {
   )
 }
 
-/** Captures again the pages a change of a material asked for, the oldest request first. */
+/** Captures again the pages asked for — by a change of a mesh (`invalidatePlacement`, the one the invalidation setting gates), by what they
+ *  read that landed (`pageReads.ts`) —, the oldest request first. */
 function recaptureInvalidated(c: Capturing) {
   const { recapture } = c.cache
-  if (!c.cache.settings.surfaceCacheCardCaptureEnableInvalidation) recapture.clear()
   while (recapture.size > 0) {
     if (!recapturePage(c, recapture.top())) break
     recapture.pop()
@@ -307,10 +307,10 @@ export function refreshOwed(cache: SurfaceCache, since: number) {
 }
 
 /** Whether pages asked to be captured again (`SurfaceCache.recapture`: a material written, what a page read landed) wait for an image to capture
- *  them, none where it can take none (no budget, a frozen cache, the requests turned off: `recaptureInvalidated` drops them). */
+ *  them, none where it can take none (no budget, a frozen cache). */
 export function recaptureOwed(cache: SurfaceCache) {
   const { recapture, settings } = cache
-  if (recapture.size === 0 || !settings.surfaceCacheCardCaptureEnableInvalidation) return false
+  if (recapture.size === 0) return false
   return maxTileCapturesPerFrame(settings) > 0 && !updateFrameFrozen(settings)
 }
 
