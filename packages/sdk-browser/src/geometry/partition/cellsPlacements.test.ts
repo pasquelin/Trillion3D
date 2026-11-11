@@ -124,6 +124,22 @@ test('a placement hidden before its first view is primed draws none of the cells
   assert.deepEqual(live(links), [0, 0], 'none drawn')
 })
 
+test('a placement primed hidden and shown before its first composed frame draws its cells; one primed shown and hidden then draws none', async () => {
+  // A model joining hidden, then shown as its join settles — or the other way round —: the frame
+  // that opens the slots of its parents rewrites its rows too.
+  for (const primed of [false, true]) {
+    const { cells, links, bytes } = world()
+    cells.show(primed)
+    await opened(cells, bytes, false)
+    assert.ok(cells.stats().held > 0, 'its cells placed')
+    cells.show(!primed)
+    cells.frame([0, 0, 0], io(bytes).port, noBudget)
+    const drawn = live(links)
+    if (primed) assert.deepEqual(drawn, [0, 0], 'hidden: none drawn')
+    else assert.ok(drawn[0]! > 0, 'shown: drawn')
+  }
+})
+
 test('a placement told the nodes it hides parks the rows hung under them, and draws them once shown', async () => {
   // A node inside its model hidden (`PartitionCells.show`'s `hides`): the far cell's node hangs
   // under the core node, the near cell's two under the scene root.
