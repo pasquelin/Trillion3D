@@ -39,10 +39,7 @@ export function previousPyramid(rt: WebgpuPagesRuntime): CutPyramid | undefined 
   if (!twoPassOf(rt.run.selectionUniforms)) return undefined
   // The pyramid primed for this image replaces the previous image's, with the matrix and the size
   // the uniforms were written with (`writeCutOcclusion`).
-  const primed = builtPrime(rt)
-  if (primed) return { view: primed.view, levels: primed.levels }
-  const source = standingSource(rt)
-  return source && { view: source.view, levels: source.levels }
+  return builtPrime(rt) ?? standingSource(rt)
 }
 
 /** The drawn view's last pyramid's source while it stands for this image's cut — its texture is the
