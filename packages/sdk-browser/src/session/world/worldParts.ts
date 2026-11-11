@@ -46,6 +46,13 @@ const worldViewsOf = (
   camera: () => Camera,
 ) => createWorldViews({ canvas, pixelRatio: options.pixelRatio, invalidate, guides, camera })
 
+/** The session drawing the world now, read by its methods: a disposed world refuses them. */
+const liveOf =
+  (state: WorldState, runtime: { readonly explorer: WorldParts['runtime']['explorer'] }) => () => {
+    if (state.disposed) throw new Error('World disposed')
+    return runtime.explorer
+  }
+
 /** What a headless world (`headless()`) is made with in place of what draws: built by its family
  *  (`../../api/headlessCode.ts`), so none of it is in the core. */
 export interface HeadlessParts {
@@ -142,21 +149,41 @@ const worldControlsOf = (
  *  benchmark, opens no session, starts no physics session and plays no sound: it holds what its
  *  page writes, and its page ticks it (`render`). Unreal's test world keeps a render scene, drawn on
  *  the null RHI where no GPU is; this engine's render scene is a session on a WebGPU device, so a
- *  world with none opens none. */
+ *  world with none opens none. A world an option refuses once its device was asked — a physics
+ *  option, a setting — gives back what it took meanwhile: its share of the device, its timers, its
+ *  hearing of the families' refusals, the canvas it made. */
 export function worldParts(
   target: WorldTarget,
   options: WorldOptions,
   headless?: HeadlessParts,
 ): WorldParts {
   const { canvas, release: releaseCanvas } = resolveWorldTarget(target)
+  const taken: { dispose(): void }[] = [{ dispose: releaseCanvas }]
+  try {
+    return builtParts({ canvas, releaseCanvas }, options, headless, taken)
+  } catch (error) {
+    for (const part of taken.reverse()) part.dispose()
+    throw error
+  }
+}
+
+/** `worldParts` on its canvas, each part that holds something once made filed in `taken`. */
+function builtParts(
+  { canvas, releaseCanvas }: Pick<WorldParts, 'canvas' | 'releaseCanvas'>,
+  options: WorldOptions,
+  headless: HeadlessParts | undefined,
+  taken: { dispose(): void }[],
+): WorldParts {
   const invalidate = () => runtime.invalidate()
   const diagnostic = diagnosticOf(options, invalidate, () => runtime, headless)
+  taken.push({ dispose: () => diagnostic.close() }) // it hears every family's refusal until closed
   // Steps cause images (`world.diagnostic.why`); the world's time starts with its images' clock.
   const { why, time } = diagnostic,
     frames = createWorldFrames(why, time.clock.startMs, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
   const { device, benchmark } = worldDrawing(options, headless, () => runtime)
+  taken.push(device)
   const loader = worldLoaderOf(
     { device, options, pools },
     () => runtime,
@@ -166,6 +193,7 @@ export function worldParts(
   const guides = () => switches.guides
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
   const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
+  taken.push(switches)
   const modules = createWorldModules({ canvas, changed: () => runtime.displayChanged() })
   const runtime = worldRuntimeOf({
     ...{ canvas, options, device, scene, state, frames, switches, pools, diagnostic, invalidate },
@@ -177,6 +205,7 @@ export function worldParts(
     pawns: () => loop,
     headless,
   })
+  taken.push(runtime)
   const physics = createWorldPhysics(runtime, scene, () => state.camera, options.physics, headless)
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
@@ -185,10 +214,7 @@ export function worldParts(
   const loop = controlsLoop(controls)
   const ahead = (by: typeof controls | null) =>
     (state.animating = frames.step(by && loop, scene, physics))
-  const live = () => {
-    if (state.disposed) throw new Error('World disposed')
-    return runtime.explorer
-  }
+  const live = liveOf(state, runtime)
   return {
     ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
     ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live, headless },

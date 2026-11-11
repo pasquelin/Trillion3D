@@ -200,9 +200,11 @@ test('a headless world draws, sounds and simulates nothing and asks nothing: no 
   const headlessWorld = { code: 'HEADLESS_WORLD' }
   await assert.rejects(capture.buffer(world, { width: 4, height: 4 }), headlessWorld)
   assert.throws(() => world.materials(), headlessWorld)
-  // So is what asks the physics' session, which it never has: an exact ray; and an inspection of
-  // the next image, which no session will ever draw.
+  // So is what asks the physics' session, which it never has: an exact ray, an overlap; and an
+  // inspection of the next image, which no session will ever draw.
   await assert.rejects(world.raycast({ x: 150, y: 75 }, { exact: true }), headlessWorld)
+  const box = { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } } as const
+  await assert.rejects(world.physics.overlap(box, { at: { x: 0, y: 0, z: 0 } }), headlessWorld)
   // Refused at once: one waiting for a session would be still pending a turn later.
   const inspected = world.diagnostic.inspect().then(
     () => 'answered',
@@ -235,4 +237,8 @@ test('a headless world takes no device, and refuses what createWorld refuses', a
   assert.throws(() => createWorld(null, { controls: 'vehicle' }), { code: 'NO_VEHICLE' })
   assert.throws(() => createWorld(null, { fixedTimeStep: 0 }), { code: 'INVALID_FIXED_TIME_STEP' })
   assert.throws(() => createWorld(null, { physics: { step: 0 } }), /step/)
+  assert.throws(
+    () => createWorld(null, { quality: { preset: 'nope' as never } }),
+    /^Error: QUALITY_PRESET: no preset nope$/,
+  )
 })

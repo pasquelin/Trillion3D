@@ -37,12 +37,14 @@ export function watchOpening(manifestUrl: string, delayMs = OPENING_REPORT_MS) {
  * Watches a world's first frame: if none was drawn `delayMs` after its creation, `stage` says
  * where the world stands — `null` when there is nothing to report, an empty scene or a frame
  * already drawn, a world disposed — and the console is told once: a scene that holds something
- * and has drawn nothing says so, rather than leaving a blank canvas alone.
+ * and has drawn nothing says so, rather than leaving a blank canvas alone. Returns the watch's
+ * end, which its world calls when disposed: the timer goes, and with it all `stage` reaches.
  */
 export function watchFirstFrame(stage: () => string | null, delayMs = OPENING_REPORT_MS) {
-  later(() => {
+  const timer = later(() => {
     const at = stage()
     if (at)
       console.warn(`[trillion3d] no frame drawn ${delayMs / 1000} s after the world began: ${at}`)
   }, delayMs)
+  return () => clearTimeout(timer)
 }
