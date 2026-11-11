@@ -10,6 +10,7 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { DEFAULT_AIR_SHAPE } from '../../../lighting/atmosphere/shape.ts'
 import { createSkyLightCapture } from './capture.ts'
 import { createFaceDrawer, skyCompiled } from './captureFaces.ts'
+import { groupsFor, type FaceHolds } from './captureGroups.ts'
 import type { SkyLightBackdrop, SkyLightInputs } from './captureInputs.ts'
 import { FACE_LAYOUT } from './faceWgsl.ts'
 import { BLOCK_STRIDE, CUBE_FACES } from './layout.ts'
@@ -142,6 +143,16 @@ test('the sky meshes are laid over the backdrop in each face, letting through wh
   assert.ok(!kit.draws.some((draw) => draw.fragment === 'backdropFaceMain'))
   assert.equal(kit.draws.filter((draw) => draw.fragment === 'skyMeshMain').length, CUBE_FACES)
   meshes.dispose()
+})
+
+test('the faces let go of the group of a picture taken back, holding none of a picture freed', () => {
+  const { kit, made, t, input, picture } = setUp()
+  const holds: FaceHolds = { traceGroups: [] }
+  const shown = picture()
+  groupsFor(kit.device, made, holds, t, input(shown))
+  assert.equal(holds.backdropGroup?.for, shown.view)
+  groupsFor(kit.device, made, holds, t, input())
+  assert.equal(holds.backdropGroup, undefined)
 })
 
 test('a world that shows no backdrop compiles no program of it', () => {
