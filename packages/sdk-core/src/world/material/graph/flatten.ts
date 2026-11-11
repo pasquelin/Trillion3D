@@ -130,8 +130,3 @@ export function flattenNodes(graph: CallGraph, domain = graph.domain) {
   const map = place(graph, flat, origin)
   return { graph: flat, origin, map }
 }
-
-/** Whether `graph` holds a node of `kind`, in the functions it calls among them. */
-export const holdsNode = (graph: CallGraph, kind: NodeKind): boolean =>
-  graph.nodes.some((node) => node.kind === kind) ||
-  [...graph.functions.values()].some((fn) => holdsNode(fn, kind))

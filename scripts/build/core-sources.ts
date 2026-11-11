@@ -222,6 +222,13 @@ const NOT_IN_CORE: readonly NotInCore[] = [
     held: [],
   },
   {
+    // A material graph's calls flattened into one program, which a graph's compile and a node's
+    // preview make (`materials/graph/`): the core asks the graph's calls alone (`holdsNode`).
+    name: 'the material graph flattened',
+    under: ['sdk-core/src/world/material/graph/flatten.js'],
+    held: [],
+  },
+  {
     // The rest of a geometry its rewrites turned dynamic, fetched with the pageWork family, whose
     // tasks cut it, by the first one turned (`session/world/dynamic/dynamic.ts`, `wants`).
     name: 'the rest of dynamic geometry',
