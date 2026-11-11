@@ -13,7 +13,7 @@ import { cloudPartAt, resolveCloudPart, type CloudPart } from './clouds.ts'
 import { DEFAULT_SKY_QUALITY, type SkyQualityValues } from './quality.ts'
 import { resolveSkyLight, skyLightPartAt, type SkyLightPart } from './skyLight.ts'
 import { resolveSunPart, type SunPart } from './sunPart.ts'
-import { backdropShown, resolveBackdrop, type BackdropPart } from './backdrop.ts'
+import { resolveBackdrop, type BackdropPart } from './backdrop.ts'
 
 /** The parts of the sky module, in the order they start. */
 const SKY_PARTS = ['atmosphere', 'sun', 'skyLight', 'heightFog', 'clouds', 'backdrop'] as const
@@ -84,10 +84,7 @@ export function resolveSky(parts: ModuleState['parts'], quality: SkyQualityValue
   return {
     ...(atmosphere && { atmosphere: validateSceneAtmosphere(atmosphere) }),
     ...(sun && { sun: resolveSunPart(sun) }),
-    // A backdrop shown is the sky light's picture (`skyLightSource`); hidden, the light's own sky.
-    ...(skyLight && {
-      skyLight: { ...resolveSkyLight(skyLight, quality), backdrop: backdropShown(backdrop) },
-    }),
+    ...(skyLight && { skyLight: resolveSkyLight(skyLight, quality) }),
     ...(fog && { fog: resolveHeightFog(fog) }),
     ...(clouds && { clouds: resolveCloudPart(clouds, quality) }),
     ...(backdrop && { backdrop }),

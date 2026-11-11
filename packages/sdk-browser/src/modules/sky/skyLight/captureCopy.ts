@@ -29,14 +29,13 @@ export interface FaceCopy {
   readonly block: GPUBindGroup
   /** The sine and the cosine of the angle the face's directions are turned about the up axis by. */
   readonly turn: readonly [number, number]
-  /** The factor the copied colour is multiplied by (`scale` of the block); none for a copy whose
-   *  program reads none (the panorama's, `copyPanoramaFaceMain`), its words left as they are. */
-  readonly scale?: readonly [number, number, number, number]
+  /** The factor the copied colour is multiplied by (`scale` of the block). */
+  readonly scale: readonly [number, number, number, number]
 }
 
 /** The pass a face is copied in, its target set at each copy, and the groups and the dynamic offset
- *  it binds: one of each a module — a pass reads them as it is begun and set —, so a picture's
- *  cube remade a slice a frame allocates none. */
+ *  it binds: one of each a module — a pass reads them as it is begun and set —, so a cube copied
+ *  again (a backdrop's picture written, `captureCubemap.ts`) allocates none. */
 const target: GPURenderPassColorAttachment = {
   view: undefined as unknown as GPUTextureView,
   loadOp: 'clear',
@@ -71,7 +70,7 @@ export function copyFacePass(
   floats[at.rotation + 2] = 1 / t.width
   floats[at.rotation + 3] = 0
   writeLowerHemisphere(floats, at.lower, light)
-  if (copy.scale) floats.set(copy.scale, at.scale)
+  floats.set(copy.scale, at.scale)
   const offset = face * BLOCK_STRIDE
   writeBlock(device, t.blocks.copy, offset, floats)
   target.view = t.faceTargets[face]!

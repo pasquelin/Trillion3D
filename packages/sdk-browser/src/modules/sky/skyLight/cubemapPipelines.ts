@@ -10,7 +10,7 @@ import {
   COPY_PANORAMA_ENTRY,
   COPY_SCENE_ENTRY,
 } from './copyWgsl.ts'
-import { askedPipelines } from './askedPipelines.ts'
+import { askedPipelines, lazily } from './askedPipelines.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
 
 const FRAGMENT = 2
@@ -46,51 +46,47 @@ function cubemapLayouts(device: GPUDevice) {
 }
 
 /**
- * THE LAYOUTS AND PIPELINES OF A SPECIFIED CUBEMAP AND OF A CAPTURED SCENE, made when the first one
- * is captured, not before: the copy of the host's cube into the faces of the captured cube
- * (`copyFaceMain`), the copy of the scene's lit image into a face (`copySceneFaceMain`) and the
- * copy of the sky module's backdrop into the faces (`copyPanoramaFaceMain`). Nothing
- * of them is compiled by a light that captures its sky in real time.
+ * THE LAYOUTS AND PIPELINES OF A SPECIFIED CUBEMAP AND OF A CAPTURED SCENE, the layouts made when
+ * the first one is captured, each pipeline when it is first wanted (`ask`) and not before: the
+ * copy of the host's cube into the faces of the captured cube (`copyFaceMain`), the copy of the
+ * scene's lit image into a face (`copySceneFaceMain`) and the copy of the sky module's backdrop
+ * into the faces of a specified cubemap given no cube (`copyPanoramaFaceMain`): a world compiles
+ * the copies its light reads alone. Nothing of them is compiled by a light that captures its sky in
+ * real time.
  */
 export function createCubemapPipelines(device: GPUDevice, failed: (error: unknown) => void) {
   const layouts = cubemapLayouts(device)
   const { draw } = askedPipelines(device, failed)
-  const copyModule = device.createShaderModule({
-    label: 'Trillion3D sky light cubemap copy',
-    code: COPY_CODE,
-  })
-  const pipelines = {
-    copy: draw(
-      copyModule,
-      [layouts.source, layouts.block],
-      COPY_ENTRY,
-      { format: SKY_LIGHT_CUBE_FORMAT },
-      'Trillion3D sky light cubemap copy',
-    ),
-    copyScene: draw(
-      copyModule,
-      [layouts.scene, layouts.block],
-      COPY_SCENE_ENTRY,
-      { format: SKY_LIGHT_CUBE_FORMAT },
-      'Trillion3D sky light scene copy',
-    ),
-    copyPanorama: draw(
-      copyModule,
-      [layouts.panorama, layouts.block],
-      COPY_PANORAMA_ENTRY,
-      { format: SKY_LIGHT_CUBE_FORMAT },
-      'Trillion3D sky light backdrop copy',
-    ),
-  }
+  let module: GPUShaderModule | undefined
+  const copy = (groups: GPUBindGroupLayout[], entry: string, label: string) =>
+    lazily(() =>
+      draw(
+        (module ??= device.createShaderModule({
+          label: 'Trillion3D sky light cubemap copy',
+          code: COPY_CODE,
+        })),
+        groups,
+        entry,
+        { format: SKY_LIGHT_CUBE_FORMAT },
+        label,
+      ),
+    )
   return {
     layouts,
-    pipelines,
-    /** Whether the copy of a specified cubemap is compiled. */
-    ready: () => pipelines.copy.ready,
-    /** Whether the copy of a scene's lit image is compiled. */
-    sceneReady: () => pipelines.copyScene.ready,
-    /** Whether the copy of a backdrop's picture is compiled. */
-    panoramaReady: () => pipelines.copyPanorama.ready,
+    /** The copy of a specified cubemap. */
+    copy: copy([layouts.source, layouts.block], COPY_ENTRY, 'Trillion3D sky light cubemap copy'),
+    /** The copy of a scene's lit image. */
+    copyScene: copy(
+      [layouts.scene, layouts.block],
+      COPY_SCENE_ENTRY,
+      'Trillion3D sky light scene copy',
+    ),
+    /** The copy of a backdrop's picture. */
+    copyPanorama: copy(
+      [layouts.panorama, layouts.block],
+      COPY_PANORAMA_ENTRY,
+      'Trillion3D sky light backdrop copy',
+    ),
   }
 }
 

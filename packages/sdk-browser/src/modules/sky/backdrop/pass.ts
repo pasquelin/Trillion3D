@@ -1,13 +1,13 @@
 import { DEPTH_COMPARE_OR_EQUAL } from '../../../camera/depthConvention.ts'
-import { DEPTH_FORMAT, HDR_FORMAT } from '../../../scene/targetFormats.ts'
+import { DEPTH_FORMAT, FEEDBACK_FORMAT, HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import {
   computeSamplerEntry,
   computeTextureEntry,
   computeUniformEntry,
 } from '../../../gpu/core/computeBindings.ts'
-import { oncePerDevice } from '../../../gpu/core/oncePerDevice.ts'
+import { putVec4 } from '../../../gpu/core/fieldLayout.ts'
+import { oncePerDevice, oncePerDeviceKey } from '../../../gpu/core/oncePerDevice.ts'
 import { retire } from '../../../gpu/core/frameRetire.ts'
-import { drawFullscreenTriangle } from '../../../gpu/shader/fullscreenTriangle.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
 import { BACKDROP_CODE, BACKDROP_ENTRY, BACKDROP_LAYOUT } from './backdropWgsl.ts'
 import { backdropSampler } from './sampler.ts'
@@ -15,21 +15,28 @@ import { uniformSlots, type UniformSlots } from '../../../session/memory/pools.t
 
 const FRAGMENT = 2
 
-/** The layout and the pipeline of the pass, asked once a device, off the frame: at the far plane,
- *  tested against the scene's depth, writing none. Asked as soon as a backdrop appears
- *  (`prepareBackdropPass`), compiled while its picture goes up. */
-const backdropPipeline = oncePerDevice((device: GPUDevice) => {
-  const layout = device.createBindGroupLayout({
+/** The layout and the module of the pass, made once a device. */
+const backdropProgram = oncePerDevice((device: GPUDevice) => ({
+  layout: device.createBindGroupLayout({
     label: 'Trillion3D backdrop',
     entries: [
       computeUniformEntry(0, { hasDynamicOffset: true }, FRAGMENT),
       computeTextureEntry(1, 'float', '2d', FRAGMENT),
       computeSamplerEntry(2, 'filtering', FRAGMENT),
     ],
-  })
-  const module = device.createShaderModule({ label: 'Trillion3D backdrop', code: BACKDROP_CODE })
-  const colour = [{ format: HDR_FORMAT }]
-  const pipeline = preparedPipeline(device, {
+  }),
+  module: device.createShaderModule({ label: 'Trillion3D backdrop', code: BACKDROP_CODE }),
+}))
+
+/** The pipeline of the pass, asked once a device and a target list, off the frame: at the far
+ *  plane, tested against the scene's depth, writing none; into the lit image alone (a pass of its
+ *  own), or first of the sky pass whose texture-feedback target is bound (`feedback`), which it
+ *  writes none of. */
+const backdropPipeline = oncePerDeviceKey((device: GPUDevice, feedback: boolean) => {
+  const { layout, module } = backdropProgram(device)
+  const colour: GPUColorTargetState[] = [{ format: HDR_FORMAT }]
+  if (feedback) colour.push({ format: FEEDBACK_FORMAT, writeMask: 0 })
+  return preparedPipeline(device, {
     ...fullscreenDescriptor(device, module, layout, BACKDROP_ENTRY, colour, 'Trillion3D backdrop'),
     depthStencil: {
       format: DEPTH_FORMAT,
@@ -37,29 +44,30 @@ const backdropPipeline = oncePerDevice((device: GPUDevice) => {
       depthCompare: DEPTH_COMPARE_OR_EQUAL,
     },
   }).ask()
-  return { layout, pipeline }
 })
 
-/** The pass's program asked on `device`: compiled off the frame, before the first image draws. */
-export const prepareBackdropPass = (device: GPUDevice) => void backdropPipeline(device)
+/** The pass's programs asked on `device` — alone and within the sky pass, with its feedback target
+ *  or without —: compiled off the frame, before the first image draws, as soon as a backdrop
+ *  appears, while its picture goes up. */
+export function prepareBackdropPass(device: GPUDevice) {
+  backdropPipeline(device, false)
+  backdropPipeline(device, true)
+}
 
 /** What one image of the pass is drawn with: the view's inverse matrix and eye, the picture and
- *  how it is shown, the targets. Its holder fills one again for each draw. */
+ *  how it is shown, the size of the image. Its holder fills one again for each draw. */
 export interface BackdropDraw {
   inverseViewProj: ArrayLike<number>
-  /** The eye, scene metres, and whether the view is a perspective one. */
+  /** The eye, scene metres, and the projection's clip-w weight: 1 perspective, 0 orthographic. */
   eye: ArrayLike<number>
-  perspective: boolean
+  perspective: number
   /** The picture's view, read in linear light, its whole chain. */
   picture: GPUTextureView
   /** The sine and the cosine of its turn about the up axis. */
   turn: readonly [number, number]
-  /** Intensity × the image's pre-exposure, and the most a channel is written. */
+  /** Intensity × the image's pre-exposure. */
   scale: number
-  most: number
-  /** The targets: the lit image, the scene's depth, and the size of the image drawn in them. */
-  hdr: GPUTextureView
-  depth: GPUTextureView
+  /** The size of the image drawn. */
   size: readonly [number, number]
   /** The frame it is drawn in: the slots of the frame before are written again from the first. */
   frame: number
@@ -103,22 +111,52 @@ function nextSlot(device: GPUDevice, holds: BackdropHolds, frame: number) {
   return holds.slots.offset(slot)
 }
 
-/** The four words of a block's `vec4f` at `at`. */
-function writeVec4(words: Float32Array, at: number, x: number, y: number, z: number, w: number) {
-  words[at] = x
-  words[at + 1] = y
-  words[at + 2] = z
-  words[at + 3] = w
-}
-
 /** The block of `draw`, written into the words. */
 function writeBackdropBlock(words: Float32Array, draw: BackdropDraw) {
   const { at } = BACKDROP_LAYOUT,
     { eye, turn, size } = draw
   words.set(draw.inverseViewProj, at.inverseViewProj)
-  writeVec4(words, at.eye, eye[0]!, eye[1]!, eye[2]!, draw.perspective ? 1 : 0)
-  writeVec4(words, at.turn, turn[0], turn[1], draw.scale, draw.most)
-  writeVec4(words, at.size, size[0], size[1], 0, 0)
+  putVec4(words, at.eye, eye[0]!, eye[1]!, eye[2]!, draw.perspective)
+  putVec4(words, at.turn, turn[0], turn[1], draw.scale)
+  putVec4(words, at.size, size[0], size[1])
+}
+
+/**
+ * The backdrop of `draw` drawn into `pass`: one triangle over the image's pixels, where no surface
+ * is — first of the sky pass (`feedback`: its texture-feedback target bound), or in a pass of its own
+ * (`encodeBackdropPass`) —, its block written in a slot of its own. Whether it was drawn: not while
+ * its program compiles.
+ */
+export function drawBackdrop(
+  device: GPUDevice,
+  holds: BackdropHolds,
+  pass: GPURenderPassEncoder,
+  draw: BackdropDraw,
+  feedback: boolean,
+) {
+  const pipeline = backdropPipeline(device, feedback).get()
+  if (!pipeline) return false
+  const offset = nextSlot(device, holds, draw.frame),
+    buffer = holds.buffer!
+  writeBackdropBlock(holds.words, draw)
+  device.queue.writeBuffer(buffer, offset[0]!, holds.words)
+  if (holds.group?.for !== draw.picture || holds.group.buffer !== buffer)
+    holds.group = {
+      for: draw.picture,
+      buffer,
+      group: device.createBindGroup({
+        layout: backdropProgram(device).layout,
+        entries: [
+          { binding: 0, resource: { buffer, size: BACKDROP_LAYOUT.words * 4 } },
+          { binding: 1, resource: draw.picture },
+          { binding: 2, resource: backdropSampler(device) },
+        ],
+      }),
+    }
+  pass.setPipeline(pipeline)
+  pass.setBindGroup(0, holds.group.group, offset)
+  pass.draw(3)
+  return true
 }
 
 const descriptor: GPURenderPassDescriptor & {
@@ -133,39 +171,25 @@ const descriptor: GPURenderPassDescriptor & {
 }
 
 /**
- * The backdrop drawn into the lit image of `draw` on `encoder`: one triangle over the image's
- * pixels, where no surface is. Whether it was drawn: not while its pipeline compiles.
+ * The backdrop of `draw` in a pass of its own over the lit image `hdr` and the scene's depth
+ * `depth`: an image with no sky pass (`drawBackdrop`). Whether it was drawn: not while its program
+ * compiles, no pass begun then.
  */
 export function encodeBackdropPass(
   device: GPUDevice,
   holds: BackdropHolds,
   encoder: GPUCommandEncoder,
   draw: BackdropDraw,
+  hdr: GPUTextureView,
+  depth: GPUTextureView,
 ) {
-  const made = backdropPipeline(device)
-  const pipeline = made.pipeline.get()
-  if (!pipeline) return false
-  const offset = nextSlot(device, holds, draw.frame),
-    buffer = holds.buffer!
-  writeBackdropBlock(holds.words, draw)
-  device.queue.writeBuffer(buffer, offset[0]!, holds.words)
-  if (holds.group?.for !== draw.picture || holds.group.buffer !== buffer)
-    holds.group = {
-      for: draw.picture,
-      buffer,
-      group: device.createBindGroup({
-        layout: made.layout,
-        entries: [
-          { binding: 0, resource: { buffer, size: BACKDROP_LAYOUT.words * 4 } },
-          { binding: 1, resource: draw.picture },
-          { binding: 2, resource: backdropSampler(device) },
-        ],
-      }),
-    }
-  descriptor.colorAttachments[0]!.view = draw.hdr
-  descriptor.depthStencilAttachment.view = draw.depth
-  const { size } = draw
-  drawFullscreenTriangle(encoder, descriptor, pipeline, holds.group.group, size[0], size[1], offset)
+  if (!backdropPipeline(device, false).get()) return false
+  descriptor.colorAttachments[0]!.view = hdr
+  descriptor.depthStencilAttachment.view = depth
+  const pass = encoder.beginRenderPass(descriptor)
+  pass.setViewport(0, 0, draw.size[0], draw.size[1], 0, 1)
+  drawBackdrop(device, holds, pass, draw, false)
+  pass.end()
   return true
 }
 

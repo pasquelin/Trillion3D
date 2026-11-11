@@ -132,7 +132,7 @@ export const harmonics = (stage: FilterStage, t: SkyLightTargets, w: 0 | 1) =>
   )
 
 /** The harmonics set `w` from the captured cube's mips, which are made (`mipChain`). */
-export const capturedHarmonics = (stage: FilterStage, t: SkyLightTargets, w: 0 | 1) =>
+const capturedHarmonics = (stage: FilterStage, t: SkyLightTargets, w: 0 | 1) =>
   sumHarmonics(
     stage,
     t,

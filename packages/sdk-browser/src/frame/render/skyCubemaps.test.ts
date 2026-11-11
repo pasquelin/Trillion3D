@@ -277,7 +277,7 @@ function inputs(fields: Record<string, unknown>) {
 test('a specified cubemap is captured again when its lower hemisphere’s colour or coverage changes', () => {
   const cube = {} as GPUTexture
   const targets = { width: 128 } as SkyLightTargets
-  const key = (fields: Record<string, unknown>) => cubemapKey(cube, targets, inputs(fields), 1)
+  const key = (fields: Record<string, unknown>) => cubemapKey(cube, 0, targets, inputs(fields), 1)
   const base = key({})
   assert.deepEqual(key({}), base, 'the same light, the same key')
   assert.notDeepEqual(key({ lowerHemisphereCoverage: 0.4 }), base)

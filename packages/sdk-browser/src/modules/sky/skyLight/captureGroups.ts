@@ -21,6 +21,7 @@ import { BLOCK_STRIDE, CUBE_FACES } from './layout.ts'
 import type { SkyLightPipelines } from './pipelines.ts'
 import type { SkyLightTargets } from './targets.ts'
 import type { SkyMeshes } from './skyMeshes.ts'
+import { backdropSampler } from '../backdrop/sampler.ts'
 
 /** What the face passes keep from frame to frame: the groups, made again when the identities they
  *  were made of change. */
@@ -40,6 +41,8 @@ export interface FaceHolds {
   /** The clouds' tracing's group 2, where its key has one (`CloudTraceKey`): the sun's shadow maps
    *  and the sky light's harmonics. */
   extraGroup?: GPUBindGroup
+  /** The sky module's backdrop's picture the faces draw as their sky, made again for another. */
+  backdropGroup?: { for: GPUTextureView; group: GPUBindGroup }
 }
 
 /** The groups over the sky's air and the distant fog, made again when their resources change; none
@@ -181,7 +184,8 @@ function depthGroupsFor(
   }
 }
 
-/** The face block and the groups over the air, the fog and the clouds, for this frame's inputs. */
+/** The face block and the groups over the air, the fog, the clouds and the backdrop's picture, for
+ *  this frame's inputs. */
 export function groupsFor(
   device: GPUDevice,
   made: SkyLightPipelines,
@@ -199,6 +203,18 @@ export function groupsFor(
     }
   skyAndFogGroups(device, made, holds, t, input)
   depthGroupsFor(device, made, holds, t, input.skyMeshes)
+  const picture = input.backdrop?.view
+  if (picture && holds.backdropGroup?.for !== picture)
+    holds.backdropGroup = {
+      for: picture,
+      group: device.createBindGroup({
+        layout: made.layouts.panorama,
+        entries: [
+          { binding: 0, resource: picture },
+          { binding: 1, resource: backdropSampler(device) },
+        ],
+      }),
+    }
   const traced = capturedClouds(input)
   if (!traced || !input.fog) return
   const { air, clouds, key } = traced

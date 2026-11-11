@@ -1,7 +1,7 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { keepsBeautyChain } from '../../visibility/shader/shadeMode.ts'
 import { skyLightGetsCube, skyLightShines } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
-import { heldSkyLight } from '../render/skyLightHeld.ts'
+import { heldSkyLight, heldSkyLightPictured } from '../render/skyLightHeld.ts'
 
 /**
  * True when the image must be lit by the declared lights. False in the only unlit view: `unlit`
@@ -39,7 +39,7 @@ const skyLightLights = (rt: WebgpuPagesRuntime) => {
     !!part &&
     rt.views.active.overrides.skyLighting &&
     skyLightShines(part) &&
-    skyLightGetsCube(part)
+    skyLightGetsCube(part, heldSkyLightPictured(rt))
   )
 }
 

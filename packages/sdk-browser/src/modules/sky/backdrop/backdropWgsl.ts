@@ -4,6 +4,7 @@ import { INVERSE_PI, INVERSE_TWO_PI } from '../../../../../math/src/wgsl/constan
 import { pixelToNdc, ndcRayDir, ndcRayStart } from '../../../../../math/src/wgsl/projection.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { FULLSCREEN_VERTEX } from '../../../gpu/shader/fullscreenTriangle.ts'
+import { SKY_MAX_RADIANCE } from '../../../lighting/atmosphere/layout.ts'
 
 /**
  * WHERE A BACKDROP'S PICTURE IS READ (`../../../../../sdk-core/src/modules/sky/backdrop.ts`): the
@@ -26,9 +27,9 @@ fn backdropTurned(d:vec3f,turn:vec2f)->vec3f{return vec3f(d.x*turn.y-d.z*turn.x,
 fn backdropUv(d:vec3f)->vec2f{return vec2f(atan2(d.x,-d.z)*INVERSE_TWO_PI+0.5,asin(clamp(d.y,-1.0,1.0))*INVERSE_PI+0.5);}`,
 )
 
-/** The pass's block: the view's inverse matrix, its eye (`w` 1 for a perspective view), the
- *  picture's turn (`xy`: sine, cosine) and light (`z`: intensity × the image's pre-exposure, `w`:
- *  the most a channel is written), and the image's size (`xy`). */
+/** The pass's block: the view's inverse matrix, its eye (`w`: the projection's clip-w weight, 1 for
+ *  a perspective view, 0 for an orthographic one), the picture's turn (`xy`: sine, cosine) and light
+ *  (`z`: intensity × the image's pre-exposure), and the image's size (`xy`). */
 export const BACKDROP_LAYOUT = fieldLayout('BackdropBlock', [
   ['inverseViewProj', 'mat4x4f'],
   ['eye', 'vec4f'],
@@ -43,7 +44,7 @@ export const BACKDROP_LAYOUT = fieldLayout('BackdropBlock', [
  * orthographic one, through the view's own matrix — its temporal jitter, a planar reflection's
  * mirror —; the picture is read along it (`backdropDir`) at the footprint of the pixel
  * (`textureSampleGrad`, its across-the-seam step taken the short way), times the scale, held to
- * the sky's most.
+ * the sky's most (`SKY_MAX_RADIANCE`, as the air's sky and the light's faces are).
  */
 export const BACKDROP_CODE = wgslProgram(
   `${BACKDROP_LAYOUT.wgsl}
@@ -62,7 +63,7 @@ fn backdropDir(pixel:vec2f)->vec3f{
  dx.x-=round(dx.x);
  dy.x-=round(dy.x);
  let light=textureSampleGrad(picture,pictureSampler,uv,dx,dy).rgb*backdrop.turn.z;
- return vec4f(clamp(light,vec3f(0.0),vec3f(backdrop.turn.w)),1.0);
+ return vec4f(clamp(light,vec3f(0.0),vec3f(${SKY_MAX_RADIANCE}.0)),1.0);
 }`,
   [BACKDROP_READ_WGSL, pixelToNdc, ndcRayStart, ndcRayDir, FULLSCREEN_VERTEX],
 )

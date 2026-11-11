@@ -115,15 +115,6 @@ const SLICE_STEPS: readonly ((
   (_a, _b, lastMip) => filterMips(6, lastMip, lastMip),
 ]
 
-/** The step after the sky's: the clouds', which a cube of a picture skips (`captureBackdrop.ts`). */
-export const CLOUDS_STEP = 1
-
-/** What step `step` of a sliced cube does, past its sky's and clouds' faces — the mips, the filter of
- *  the mips each takes, the harmonics last —, of a cube whose last mip is `lastMip`: the one list
- *  the real-time capture and a picture's cube both step through. */
-export const slicedStep = (step: number, lastMip: number): CaptureStep =>
-  SLICE_STEPS[step]?.(0, 0, lastMip) ?? { kind: 'harmonics' }
-
 /** The slicing's first two frames are whole captures: `first` counts them, and a sliced capture
  *  starts incomplete. */
 function startSlicing(state: CaptureState, timeSlice: boolean) {

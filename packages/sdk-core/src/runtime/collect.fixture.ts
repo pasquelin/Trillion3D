@@ -1,5 +1,5 @@
 // The collector, for the proofs that a value is let go of: one helper, whatever the package.
-import { setFlagsFromString } from 'node:v8'
+import { getHeapStatistics, setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 
 /** The collector, called on demand: `--expose-gc` set at run time, then read in a new context. */
@@ -29,4 +29,20 @@ export async function collectUntil(gone: () => boolean, turns = 20, ms = 0) {
     if (gone()) return true
   }
   return false
+}
+
+/** The least the heap grew over `rounds` rounds of `measured` calls of `run`, each after `warm`
+ *  calls and a collection: what a path run each frame allocates, the noise of a collection that
+ *  falls inside a round taken out by the least. */
+export function leastHeapGrowth(run: () => void, measured = 10_000, warm = 20_000, rounds = 5) {
+  collector ??= gcOf()
+  let least = Infinity
+  for (let round = 0; round < rounds; round++) {
+    for (let at = 0; at < warm; at++) run()
+    collector()
+    const before = getHeapStatistics().used_heap_size
+    for (let at = 0; at < measured; at++) run()
+    least = Math.min(least, getHeapStatistics().used_heap_size - before)
+  }
+  return least
 }

@@ -14,14 +14,16 @@ import { ATMOSPHERE_SLOT } from '../../../../../sdk-core/src/scene/core/atmosphe
 import { SKY_MAX_RADIANCE } from '../../../lighting/atmosphere/layout.ts'
 import type { AirShape } from '../../../lighting/atmosphere/shape.ts'
 import { fogBlockOf } from '../../../lighting/fog/readWgsl.ts'
+import { BACKDROP_READ_WGSL } from '../backdrop/backdropWgsl.ts'
 import { SKY_CUBE_WGSL } from './cubeWgsl.ts'
 
 /**
  * THE PROGRAMS THAT DRAW A FACE OF THE CAPTURED CUBE, three fullscreen passes over one block
  * (`FACE_LAYOUT`, group 1, read at a dynamic offset a face): the block holds the face's number, the
  * capture's position in the scene (metres), the cube's side and its inverse, the clouds' side and
- * the pre-exposure the face is written multiplied by (`size`), and the lower hemisphere's colour and
- * coverage (`lower`), with whether it is applied and whether the clouds are.
+ * the pre-exposure the face is written multiplied by (`size`), the lower hemisphere's colour and
+ * coverage (`lower`), with whether it is applied and whether the clouds are, and the sky module's
+ * backdrop's turn and intensity (`backdrop`: sine, cosine, intensity).
  *
  * - `skyFaceMain` writes the air's sky along the pixel's direction, no blending, no sun disk,
  *   multiplied by the pre-exposure and then held under what the cube's format keeps. It reads the
@@ -34,6 +36,12 @@ import { SKY_CUBE_WGSL } from './cubeWgsl.ts'
  *   shades nothing where the scene has no clouds), as the haze's cells do; shadowed
  *   (`skyLightShadowFromOpaque`), it reads the shade of the opaque scene as well. The table is
  *   built unshaded.
+ * - `backdropFaceMain` writes in its place the sky module's backdrop where the frame hands its picture
+ *   (`SkyLightInputs.backdrop`): the picture read where the image behind the surfaces reads it
+ *   (`BACKDROP_READ_WGSL`), at the mip whose texels span the cube's (a quarter of the picture's width a
+ *   face side), times its intensity and the pre-exposure, held under the sky's most — the sky of the
+ *   capture, as a sky material's mesh is Unreal's, the fog and the clouds laid over it as the view lays
+ *   them.
  * - `fogFaceMain` lays the distant height fog over it: the fog seen from the capture's position along the
  *   pixel's ray (no volume is bound, the capture holds no volumetric fog), its light, multiplied by the
  *   pre-exposure, added and what is under it multiplied by what the fog lets through. The ray is endless
@@ -57,6 +65,7 @@ export const FACE_LAYOUT = fieldLayout('SkyFaceBlock', [
   ['eye', 'vec4f'],
   ['size', 'vec4f'],
   ['lower', 'vec4f'],
+  ['backdrop', 'vec4f'],
 ] as const)
 
 /** The lanes of `face`: the face's number, whether the lower hemisphere is replaced, whether the
@@ -124,6 +133,20 @@ export const skyFaceProgram = (shape: AirShape, shadowed = false) =>
     shape,
   )
 
+/** The backdrop's picture as the sky of a face (`backdropFaceMain`), over the face block (group 1). */
+export const BACKDROP_FACE_CODE = wgslProgram(
+  `${FACE_BLOCK}
+@group(0) @binding(0) var panorama:texture_2d<f32>;
+@group(0) @binding(1) var panoramaSampler:sampler;
+@fragment fn backdropFaceMain(@builtin(position) pixel:vec4f)->@location(0) vec4f{
+ let read=backdropTurned(cubeToScene(pixelDirection(pixel)),face.backdrop.xy);
+ let lod=max(log2(f32(textureDimensions(panorama).x)*face.size.y*0.25),0.0);
+ let radiance=textureSampleLevel(panorama,panoramaSampler,backdropUv(read),lod).rgb*face.backdrop.z;
+ return vec4f(min(preExposed(max(radiance,vec3f(0.0))),vec3f(${SKY_MAX_RADIANCE}.0)),1.0);
+}`,
+  [SKY_CUBE_WGSL, BACKDROP_READ_WGSL, FACE_PRE_EXPOSED, FULLSCREEN_VERTEX],
+)
+
 /** The fog over a face; with `depth`, over the face of the sky meshes' capture, at the distance of the mesh in each pixel (`meshReach`). */
 export const fogFaceProgram = (shape: AirShape, depth = false) =>
   airProgram(
@@ -163,6 +186,7 @@ export const COMPOSE_FACE_CODE = wgslProgram(
 
 export const FACE_ENTRIES = {
   sky: 'skyFaceMain',
+  backdrop: 'backdropFaceMain',
   fog: 'fogFaceMain',
   compose: 'composeFaceMain',
 } as const
