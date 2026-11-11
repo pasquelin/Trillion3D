@@ -7,6 +7,8 @@ import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { keepRadius } from '../../geometry/partition/reach.ts'
 import { wantedNear, type Placed } from './tilePlace.ts'
+import { scheduled } from './tileSchedule.fixture.ts'
+import { repeated } from './tileShapes.fixture.ts'
 
 /** The former rule, the reference: how near tile `p` is wanted, `Infinity` for not wanted, each
  *  reach through a function the tile chose. */
@@ -86,4 +88,14 @@ test('the nearness of a thousand placements a frame boxes no number', () => {
   }, [wantedNear, boxPointDistance, length3, keepRadius])
   assert.ok(wanted > 0)
   assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} placements`)
+})
+
+test('an update lists the placements it wants, their tiles sorted, making nothing', () => {
+  const { schedule, opening, model } = scheduled(repeated(3))
+  const openings = new Map([[model, opening]]),
+    eye = [0, 0, 0]
+  schedule.want(openings, eye, 100)
+  assert.ok(schedule.listed > 0)
+  const bytes = grown(() => schedule.want(openings, eye, 100))
+  assert.ok(bytes < SAMPLES, `${bytes} bytes over ${SAMPLES} updates`)
 })
