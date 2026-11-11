@@ -73,7 +73,7 @@ export function createSessionFrame(c: SessionParts) {
       c.touched.eye = camera
       if (s.dirty) reconcileBodies(c)
       // The world carried over from the session this one replaces, ahead of the first commands.
-      if (c.carried) carryIn(c)
+      if (c.carried && !s.ready) carryIn(c)
       drawAtTime(c)
       ;[c.stats.mainMs, s.received] = [s.received, 0]
       const reach = c.view(camera, c.writer, range, drawn)

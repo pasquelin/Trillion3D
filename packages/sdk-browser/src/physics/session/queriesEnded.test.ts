@@ -1,6 +1,7 @@
-// A scene query its session ends before answering — the physics turned off, or opened again on new
-// envelopes (`reopen`) — is refused (`PHYSICS_OFF`), never left waiting: a page that awaits a ray at
-// a scene's change goes on.
+// A scene query its session ends before answering is never left waiting: the physics turned off,
+// it is refused (`PHYSICS_OFF`), and a page that awaits a ray at a scene's change goes on; opened
+// again on new envelopes (`reopen`), it is answered — by the ended worker if it was asked of it,
+// which answers it before it hands its world on, else by the session opened in its place.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAST_WORDS, OVERLAP_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
@@ -22,7 +23,7 @@ async function physicsOn() {
     const { type, id } = sent.at(-1)!
     workers.at(-1)!.onmessage({ data: { type, id, hits } })
   }
-  return { physics, ready, answer, restore }
+  return { physics, ready, answer, restore, workers, sent }
 }
 
 /** What a query the session ended before answering is refused with. */
@@ -57,17 +58,42 @@ test('a query asked of a running session is refused when the physics is turned o
   }
 })
 
-test('a query waiting for its worker is refused when its session ends first; one asked of the session opened again is answered there', async () => {
+test('a query waiting for its worker when the session opens again is asked of the new one, and answered there', async () => {
   const { physics, ready, answer, restore } = await physicsOn()
   try {
-    const waiting = physics.session()!.cast(new Uint32Array(CAST_WORDS))
+    const old = physics.session()!
+    const waiting = old.cast(new Uint32Array(CAST_WORDS))
     physics.handle.budget.bodies = 8
-    await refusedNow(waiting)
+    await new Promise((done) => setImmediate(done))
     ready()
-    const asked = physics.session()!.cast(new Uint32Array(CAST_WORDS))
+    await new Promise((done) => setImmediate(done))
     const hits = new Uint32Array(CAST_WORDS)
     answer(hits)
-    assert.equal(await asked, hits, 'answered by the session opened again')
+    assert.equal(await waiting, hits, 'answered by the session opened again')
+    const late = old.cast(new Uint32Array(CAST_WORDS))
+    answer(hits)
+    assert.equal(await late, hits, 'asked of the ended one after: answered by the new one')
+  } finally {
+    restore()
+  }
+})
+
+test('a query asked of a running session when it opens again is answered by its worker before it ends', async () => {
+  const { physics, ready, answer, restore, workers, sent } = await physicsOn()
+  try {
+    ready()
+    const ray = physics.session()!.cast(new Uint32Array(CAST_WORDS))
+    physics.handle.budget.bodies = 8
+    assert.equal(workers[0].ended, false, 'kept until it answers')
+    const { type, id } = sent.filter((one) => one.type === 'cast').at(-1)!
+    const hits = new Uint32Array(CAST_WORDS)
+    workers[0].onmessage({ data: { type, id, hits } })
+    assert.equal(await ray, hits)
+    assert.equal(workers[0].ended, true, 'answered: ended')
+    ready()
+    const asked = physics.session()!.cast(new Uint32Array(CAST_WORDS))
+    answer(hits)
+    assert.equal(await asked, hits, 'the new one answers its own')
   } finally {
     restore()
   }

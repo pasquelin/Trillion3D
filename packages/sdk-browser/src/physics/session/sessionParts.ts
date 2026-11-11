@@ -20,6 +20,16 @@ import type { createPhysicsView } from '../view.ts'
 import type { SessionRagdolls } from './ragdollHook.ts'
 import type { Carry } from './sessionCarry.ts'
 
+/** Asks a scene query of a session, answered to `answer`, or refused to `refuse` (`ask`,
+ *  `sessionControls.ts`); handed over (`transfer`) or copied. */
+export type AskQuery = (
+  type: 'cast' | 'overlap',
+  query: Uint32Array,
+  transfer: boolean,
+  answer: (hits: Uint32Array) => void,
+  refuse?: (error: EngineError) => void,
+) => void
+
 /** The joints and vehicles `world.physics.add` holds: made once their bodies are simulated. */
 export type WantedPhysics = Pick<ReturnType<typeof createJointList>, 'joints' | 'vehicles'>
 
@@ -69,11 +79,15 @@ export interface SessionParts {
   retire: (index: number, forGood?: boolean) => void
   onReady: () => void
   /** The world of the session this one was opened in place of, which it waits for before it
-   *  sends anything (`carryIn`); null once taken in, or when it replaced none. */
+   *  sends anything (`carryIn`), then holds until its worker's first results (`receiveResults`):
+   *  until then, what it hands on whole; null after, or when it replaced none. */
   carried: Carry | null
-  /** What this session's worker was asked to hand the session opened in its place (`carryOut`):
-   *  the worker outlives the session until it answers. */
+  /** What this session hands the session opened in its place (`carryOut`): asked of its worker,
+   *  which outlives the session until it answers, or its own `carried` handed on whole. */
   kept: Carry | null
+  /** The session opened in this one's place once it ended (`dispose`): the queries still waiting
+   *  for this one's worker are asked of it instead. Null while it runs, or once it ended for good. */
+  next: (() => { ask: AskQuery } | null) | null
   /** The session is ready — its worker said so and the world it carries over is in —; refused
    *  when the session ended first (`onEnded`). */
   started: Promise<void>

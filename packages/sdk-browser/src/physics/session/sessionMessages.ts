@@ -12,6 +12,8 @@ function receiveResults(c: SessionParts, posed: SessionParts['bodies'], m: Physi
   const { s, stats, bodies, worker, writer } = c,
     began = cpuNow(),
     words = new Uint32Array(m.buffer)
+  // A step ran: the world carried in is the module's now, and this session's to hand on.
+  c.carried = null
   s.reached = Math.max(s.reached, m.step)
   const moved = c.poses.receive(words, m.poses, posed, m.steps) + c.soft.receive(m.soft, m.steps)
   emitContacts(words, eventsAt(c.budget), m.events, {
