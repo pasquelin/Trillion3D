@@ -16,7 +16,7 @@ scene, the camera, the renderer and the loop.
 | [Native compiler](COMPILER.md) | `trillion3d-compiler`: arguments, events, pointer, batch mode, cancellation, imports, input formats, adding a format |
 | [Cache format](FORMAT.md) | Pointer, `clusters.json` and its pages, cluster DAG, pages, textures, prepared scene tables |
 | [Package architecture](../packages/README.md) | What each package owns, the native library, release work still required |
-| [Tests and benchmarks](TESTS.md) | Test layout, GPU proofs, performance benchmarks, quality gates |
+| [Tests and benchmarks](TESTS.md) | Test layout, a headless world (no GPU), GPU proofs, performance benchmarks, quality gates |
 | [Format fixtures](../tests/fixtures/formats/README.md) | The compiler's test inputs, one section per format: content, provenance, licence |
 | [Measurement harness](../bench/runner/README.md) | The bench, its options, the witnesses, the reports |
 | [Contributing](../CONTRIBUTING.md) | Engineering rules, measurement rules, the contribution workflow |

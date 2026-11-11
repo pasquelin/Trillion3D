@@ -1,4 +1,5 @@
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import {
   DEFAULT_SHARPNESS,
   DEFAULT_TONE_MAPPING,
@@ -8,6 +9,7 @@ import { DEFAULT_EXPOSURE } from '../../../../sdk-core/src/contracts/exposureOpt
 import { cameraAdopter } from './link.ts'
 import { resolveWorldTarget, type WorldTarget } from './target.ts'
 import { worldDevice, type WorldDevice } from './sharedDevice.ts'
+import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { createWorldFrames } from './frames/frames.ts'
 import { Scene } from './scene.ts'
 import { worldModelLoader } from './loader.ts'
@@ -44,25 +46,74 @@ const worldViewsOf = (
   camera: () => Camera,
 ) => createWorldViews({ canvas, pixelRatio: options.pixelRatio, invalidate, guides, camera })
 
-/** The world's model loader (`worldModelLoader`), on its device, signal and page cache, a model
- *  loading while its runtime holds a session. */
-const worldLoaderOf = (
-  device: WorldDevice,
+/** What a headless world (`headless()`) is made with in place of what draws: built by its family
+ *  (`../../api/headlessCode.ts`), so none of it is in the core. */
+export interface HeadlessParts {
+  /** Its device: none, and none asked. */
+  device: WorldDevice
+  /** What a read of a session, or of the physics' session — a query, `world.physics.overlap`, an
+   *  exact `world.raycast` —, is refused with (`HEADLESS_WORLD`). */
+  refusal: () => Error
+  /** Its frame, a tick with no session (`world.render`): `before` steps it, then `after` runs its
+   *  hooks on metrics that measure nothing, which it returns. */
+  lived: (before: () => void, after: (metrics: FrameMetrics) => void) => FrameMetrics
+  /** Its ticks step its controller: it leads itself (`interactive`), as its loop would. */
+  steps: boolean
+}
+
+/** The world's diagnostic (`worldDiagnostic`), on what its `runtime` draws now. A headless world's
+ *  refuses an inspection at once (`HeadlessParts.refusal`): no session will ever draw the image it
+ *  reads. */
+function diagnosticOf(
   options: WorldOptions,
-  pools: ReturnType<typeof worldPools>,
-  runtime: () => ReturnType<typeof worldRuntimeOf>,
+  invalidate: () => void,
+  runtime: () => WorldParts['runtime'],
+  headless: HeadlessParts | undefined,
+) {
+  const diagnostic = worldDiagnostic(() => runtime().explorer, options.debug, invalidate, runtime)
+  if (headless) {
+    const inspect = () => Promise.reject(headless.refusal())
+    diagnostic.handle = joined(diagnostic.handle, { inspect })
+  }
+  return diagnostic
+}
+
+/** What a world draws with: its device (the page's, else the engine's one, `worldDevice`), a loss
+ *  of it renewing the `runtime`'s session, and the quality's hardware benchmark run on it; for a
+ *  headless world, its own and none. */
+function worldDrawing(
+  options: WorldOptions,
+  headless: HeadlessParts | undefined,
+  runtime: () => WorldParts['runtime'],
+) {
+  if (headless) return { device: headless.device, benchmark: undefined }
+  const device = worldDevice(options.device, (lostAt) => runtime().renew('device-lost', lostAt))
+  return { device, benchmark: benchmarkOf(device) }
+}
+
+/** The world's model loader (`loader.ts`), on its device, its signal and its page cache, telling
+ *  the world what it reads: a model's manifest naming its scene's temporal anti-aliasing level, the
+ *  `scene` setting — the first such model deciding —, and a manifest read while a session runs,
+ *  what the model will draw with asked of the session now. */
+function worldLoaderOf(
+  { device, options, pools }: Pick<WorldParts, 'device' | 'pools'> & { options: WorldOptions },
+  runtime: () => WorldParts['runtime'],
   switches: () => WorldSwitches,
-) =>
-  worldModelLoader(device.ready, options.signal, pools.pageCache, () => runtime().holdsSession, {
-    // A model's manifest naming its scene's temporal anti-aliasing level: the `scene` setting, the
-    // first such model deciding.
-    added: (model) => {
-      const level = model.metadata.temporalAntialiasing
-      if (level !== undefined) switches().sceneTemporalAntialiasing(level)
+) {
+  return worldModelLoader(
+    device.ready,
+    options.signal,
+    pools.pageCache,
+    () => runtime().holdsSession,
+    {
+      added: (model) => {
+        const level = model.metadata.temporalAntialiasing
+        if (level !== undefined) switches().sceneTemporalAntialiasing(level)
+      },
+      foreseen: (metadata) => runtime().explorer?.foreseeManifest(metadata),
     },
-    // A manifest read while a session runs: what the model will draw with is asked of it now.
-    foreseen: (metadata) => runtime().explorer?.foreseeManifest(metadata),
-  })
+  )
+}
 
 /** The world's `world.controls` (`worldControlsHandle`) over its camera, its physics' character and
  *  its guides: a pawn's callback that throws is its `diagnostic.error`, never the end of a change. */
@@ -87,33 +138,34 @@ const worldControlsOf = (
 
 /** The parts of one world: its canvas, frames, pools, device (the page's, else the engine's one
  *  device of every world, `worldDevice`), scene, session runtime, physics and controls, built
- *  around one state. */
-export function worldParts(target: WorldTarget, options: WorldOptions): WorldParts {
+ *  around one state. A `headless` world (`headless()`) holds no device and asks none, runs no
+ *  benchmark, opens no session, starts no physics session and plays no sound: it holds what its
+ *  page writes, and its page ticks it (`render`). Unreal's test world keeps a render scene, drawn on
+ *  the null RHI where no GPU is; this engine's render scene is a session on a WebGPU device, so a
+ *  world with none opens none. */
+export function worldParts(
+  target: WorldTarget,
+  options: WorldOptions,
+  headless?: HeadlessParts,
+): WorldParts {
   const { canvas, release: releaseCanvas } = resolveWorldTarget(target)
   const invalidate = () => runtime.invalidate()
-  const diagnostic = worldDiagnostic(
-    () => runtime.explorer,
-    options.debug,
-    invalidate,
-    () => runtime,
-  )
+  const diagnostic = diagnosticOf(options, invalidate, () => runtime, headless)
   // Steps cause images (`world.diagnostic.why`); the world's time starts with its images' clock.
   const { why, time } = diagnostic,
     frames = createWorldFrames(why, time.clock.startMs, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
-  const device = worldDevice(options.device, (lostAt) => runtime.renew('device-lost', lostAt))
+  const { device, benchmark } = worldDrawing(options, headless, () => runtime)
   const loader = worldLoaderOf(
-    device,
-    options,
-    pools,
+    { device, options, pools },
     () => runtime,
     () => switches,
   )
   const scene = new Scene(loader)
   const guides = () => switches.guides
   const views = worldViewsOf(canvas, options, invalidate, guides, () => state.camera)
-  const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmarkOf(device))
+  const switches: WorldSwitches = worldSwitches(options, () => runtime, frames, benchmark)
   const modules = createWorldModules({ canvas, changed: () => runtime.displayChanged() })
   const runtime = worldRuntimeOf({
     ...{ canvas, options, device, scene, state, frames, switches, pools, diagnostic, invalidate },
@@ -123,8 +175,9 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
     flying: loader.flying,
     step: () => ahead(controls),
     pawns: () => loop,
+    headless,
   })
-  const physics = createWorldPhysics(runtime, scene, () => state.camera, options.physics)
+  const physics = createWorldPhysics(runtime, scene, () => state.camera, options.physics, headless)
   const adopt = cameraAdopter(invalidate) // a camera outside the scene redraws when it moves
   adopt(state.camera)
   worldMixerView(scene, canvas, () => state.camera)
@@ -138,7 +191,7 @@ export function worldParts(target: WorldTarget, options: WorldOptions): WorldPar
   }
   return {
     ...{ canvas, releaseCanvas, frames, pools, state, device, scene, invalidate, diagnostic },
-    ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live },
+    ...{ views, switches, modules, runtime, physics, adopt, controls, ahead, live, headless },
   }
 }
 /** What `worldParts` builds, each part by the type of what builds it. */
@@ -161,4 +214,6 @@ export interface WorldParts {
   controls: ReturnType<typeof worldControlsHandle>
   ahead(by: ReturnType<typeof worldControlsHandle> | null): boolean
   live(): ReturnType<typeof worldRuntimeOf>['explorer']
+  /** What the world is made with in place of what draws, sounds and simulates, a headless one's. */
+  headless: HeadlessParts | undefined
 }

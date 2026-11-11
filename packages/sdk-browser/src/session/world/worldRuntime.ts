@@ -10,6 +10,7 @@ import type { createWorldFrames } from './frames/frames.ts'
 import { createWorldRuntime } from './runtime.ts'
 import type { Scene } from './scene.ts'
 import type { WorldModules } from './worldModules.ts'
+import type { HeadlessParts } from './worldParts.ts'
 import { sessionOptions, type WorldOptions } from './options.ts'
 import type { worldDiagnostic } from './handles.ts'
 import { sessionPools, type worldPools } from './budget.ts'
@@ -53,6 +54,8 @@ type RuntimeNeeds = {
   /** The world's controls' loop (`ControlsLoop`): its frames wait for the pawn family while they
    *  do, never for another world's. */
   pawns: () => { readonly waiting: boolean }
+  /** A headless world's parts: it opens no session (`WorldRuntimeInputs.headless`). */
+  headless: HeadlessParts | undefined
 }
 
 /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:
@@ -185,6 +188,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     display: () => worldDisplay(state, modules),
     modules,
     diagnostic,
+    headless: parts.headless,
   })
   return runtime
 }

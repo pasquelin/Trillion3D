@@ -16,10 +16,11 @@ import { trackPointerPivot } from './controls/pointerPivot.ts'
 /** The world's listener (`world.listener`), made idle — nothing of the sound runs before a sound
  *  plays —, and filed under its scene's link, the runtime's: the sounds and audio volumes entering
  *  the scene ask it (`playSoundsThrough`). */
-function worldListener({ scene, frames, state, physics, runtime }: WorldParts) {
+function worldListener({ scene, frames, state, physics, runtime, headless }: WorldParts) {
   const engine = () => runtime.explorer?.engine
   const camera = () => state.camera
-  const listener = new WorldListener({ camera, frames, physics: physics.session, engine })
+  const needs = { camera, frames, physics: physics.session, engine, silent: !!headless }
+  const listener = new WorldListener(needs)
   // The runtime linked the scene before the world's methods are made (`worldParts`).
   playSoundsThrough(scene._link!, listener._player)
   return listener
@@ -27,21 +28,25 @@ function worldListener({ scene, frames, state, physics, runtime }: WorldParts) {
 
 /** The world's particle emitters (`createParticleSet`), stepping with its frames, spawning at its
  *  effects quality. */
-const worldParticles = ({ switches, frames, runtime }: WorldParts) =>
-  createParticleSet(switches.held.particles, {
-    quality: switches.quality,
-    beforeFrame: frames.before,
-    onFrame: frames.add,
-    invalidate: runtime.ask,
-  })
+const worldParticles = ({ switches, frames, runtime, headless }: WorldParts) =>
+  createParticleSet(
+    switches.held.particles,
+    {
+      quality: switches.quality,
+      beforeFrame: frames.before,
+      onFrame: frames.add,
+      invalidate: runtime.ask,
+    },
+    !!headless,
+  )
 
 /** The world's parts and methods: physics, budget, diagnostic, guides, materials, nodes, frames,
  *  pages, and its disposal. */
 export function worldMethods(parts: WorldParts) {
   const { canvas, frames, pools, state, invalidate, diagnostic, switches } = parts
-  const { runtime, physics, ahead, live } = parts,
+  const { runtime, physics, live } = parts,
     { mainRect } = parts.views
-  const nodes = worldSceneMethods(() => state.camera, canvas, physics.session, runtime, mainRect)
+  const nodes = worldSceneMethods(() => state.camera, canvas, physics.queried, runtime, mainRect)
   // The orbit's pivot at a press, under the pointer, from the rays cast while it hovered
   // (`pointerPivot.ts`).
   const stopPivot = trackPointerPivot(canvas, parts.controls, (at) => nodes.raycast(at))
@@ -58,10 +63,30 @@ export function worldMethods(parts: WorldParts) {
     particles: worldParticles(parts),
     /** Lines, points and helpers drawn over the image (`Guides`). */ guides: switches.guides,
     /** The world's ears and its sounds' clock and mix (`WorldListener`). */ listener,
-    ...worldMaterialMethods(live, invalidate),
+    ...worldMaterialMethods(live, invalidate, parts.headless),
     /** The object a canvas point or a world ray meets, and a node reached by its name
      *  (`worldSceneMethods`): the world's methods over the nodes of its scene. */
     ...nodes,
+    ...worldLoop(parts),
+    ...worldTelemetry(live, () => state.disposed),
+    /** Resolves once the world has drawn what it will draw: its session open on what its scene
+     *  holds — one opened if need be, an empty scene's included —, every change and model load
+     *  asked so far in it, the pages the current view reads resident (`awaitViewPages`).
+     *  @param options - `onProgress` hears `pages`, `completed` of `total`, as they land. */
+    awaitPages: (options?: { onProgress?: (event: JobProgress) => void }) =>
+      awaitViewPages(runtime, live, options?.onProgress),
+    /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose,
+  }
+}
+
+/** The world's frames as its page asks them: its hooks, a frame asked of its loop or drawn at once,
+ *  and its canvas's size. A headless world (`worldParts`) has no loop: its `render()` is its tick,
+ *  as Unreal's test world is ticked by hand (`FTestWorldWrapper::TickTestWorld`), its controller
+ *  stepped as a loop steps it — never where its page leads it (`HeadlessParts.steps`) —, then its
+ *  clips and hooks, drawing nothing. */
+function worldLoop(parts: WorldParts) {
+  const { canvas, frames, invalidate, diagnostic, runtime, ahead, live } = parts
+  return {
     /** Runs a function after every drawn frame, with its time and metrics — the world's own,
      *  rewritten in place each frame: copy what is kept (`FrameMetrics`); returns its remover. */
     onFrame: frames.add,
@@ -79,10 +104,11 @@ export function worldMethods(parts: WorldParts) {
     /** Draws one frame, whoever leads the loop: clips and physics step with it. One the world
      *  cannot draw yet — its session opening, a part of the engine on its way — is drawn once it
      *  can, once however many were asked meanwhile; a world that draws nothing yet opens its
-     *  session for it, on what its scene holds, nothing included. */
+     *  session for it, on what its scene holds, nothing included. A headless world's frame is
+     *  lived at once and draws nothing; its controller steps with it, unless its page leads it. */
     render() {
       live()
-      runtime.render(() => ahead(null))
+      runtime.render(() => ahead(parts.headless?.steps ? parts.controls : null))
     },
     /** Tells the world the canvas changed size; unset, it reads the canvas's own size.
      *  @param width - New width, CSS pixels. @param height - New height, CSS pixels. */
@@ -90,14 +116,6 @@ export function worldMethods(parts: WorldParts) {
       live()?.resize(Math.floor(width), Math.floor(height))
       invalidate()
     },
-    ...worldTelemetry(live, () => state.disposed),
-    /** Resolves once the world has drawn what it will draw: its session open on what its scene
-     *  holds — one opened if need be, an empty scene's included —, every change and model load
-     *  asked so far in it, the pages the current view reads resident (`awaitViewPages`).
-     *  @param options - `onProgress` hears `pages`, `completed` of `total`, as they land. */
-    awaitPages: (options?: { onProgress?: (event: JobProgress) => void }) =>
-      awaitViewPages(runtime, live, options?.onProgress),
-    /** Stops the world and gives back all it took: GPU memory, loop, controls. */ dispose,
   }
 }
 

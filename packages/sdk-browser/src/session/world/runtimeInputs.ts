@@ -11,6 +11,7 @@ import type { MeasuredWorldOptions } from '../options.ts'
 import type { Scene } from './scene.ts'
 import type { worldDiagnostic } from './handles.ts'
 import type { WorldModules } from './worldModules.ts'
+import type { HeadlessParts } from './worldParts.ts'
 
 /** What a world hands its runtime (`runtime.ts`): its canvas, scene and camera, the session
  *  options of the moment, and the hooks that hear each session and frame. */
@@ -58,6 +59,9 @@ export type WorldRuntimeInputs = {
   named?: () => readonly Object3D[]
   /** Opens a session; stands for the engine's own. */
   open?: typeof openMeasuredWorld
+  /** A headless world's parts (`worldParts`): it opens no session and prepares nothing of its scene
+   *  for one; a wait asked of it finds none, at once, and a frame is lived by them (`lived`). */
+  headless?: HeadlessParts
   /** The world's clock, in milliseconds, for a world on a fixed time step (`WorldOptions.fixedTimeStep`,
    *  `frames/frames.ts`): what its cells wait on (`assemblies/`); unset, the wall clock. */
   clock?: () => number

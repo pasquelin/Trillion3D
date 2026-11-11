@@ -49,12 +49,16 @@ export type PhysicsState = {
   error: EngineError | null
   /** Told when a session starts or ends (the character). */
   watcher: (() => void) | null
+  /** Whether turning the physics on starts its session: not in a headless world, whose physics
+   *  holds what its page writes and simulates nothing (`worldParts`). */
+  starts: boolean
 }
 
 export function physicsState(
   invalidate: () => void,
   root: Object3D,
   settings: WorldPhysicsOptions,
+  starts = true,
 ) {
   const state: PhysicsState = {
     root,
@@ -82,6 +86,7 @@ export function physicsState(
     surface: null,
     error: null,
     watcher: null,
+    starts,
   }
   return state
 }
@@ -136,8 +141,9 @@ const start = (s: PhysicsState) =>
 export function enable(s: PhysicsState, on: boolean) {
   if (on === s.wanted) return
   s.wanted = on
-  if (on) void start(s)
-  else {
+  if (on) {
+    if (s.starts) void start(s)
+  } else {
     s.session?.dispose()
     s.session = null
     s.watcher?.()
