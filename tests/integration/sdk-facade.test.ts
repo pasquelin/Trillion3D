@@ -169,8 +169,6 @@ test('generated inventory and explicit facade files are current', async () => {
   // too), RayTracingTree, RectAtlasSlot, SceneFogScreenSpaceScattering, the material closures'
   // ClosureNode and Operand, and the water body's WaterBodyOptions, SavedWaterBody,
   // WaterExclusionMode and WaterExclusionVolume (browser only, as Object3D is).
-  // The verdicts that held an image empty (HELD_EMPTY_VERDICTS) and the answers the device owed it
-  // (DEVICE_ANSWERS, DeviceAnswer) are public in the common entry.
   // Why each image was drawn or held is public: its verdicts (FRAME_VERDICTS, FrameVerdict, in the
   // common entry) and its reader's records (WhyHandle, WhyWindow, WhyImage, WhyCountsByName,
   // WhyProgress, WhyViewRole, browser only). So is the frame's time its reader reads, in the common
