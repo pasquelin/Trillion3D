@@ -23,7 +23,8 @@ const PASS: GPUComputePassDescriptor = { label: 'Trillion3D sky light clouds' }
 const SKY_TABLE_PASS: GPUComputePassDescriptor = { label: 'Trillion3D sky light sky table' }
 
 /**
- * THE CAPTURE'S FACES: the sky and the distant fog drawn into the faces of the cube by render
+ * THE CAPTURE'S FACES: the sky — the air's, the sky meshes' image, or the sky module's backdrop's
+ * picture where the frame hands one — and the distant fog drawn into the faces of the cube by render
  * passes, and the clouds traced into the cloud texture, one dispatch a face, by the clouds part's
  * own tracing (`clouds/trace.ts`) and laid over the face with the lower hemisphere's colour. A
  * face's passes follow each other in the command stream, so the one texture of clouds is shared by
@@ -41,8 +42,8 @@ const traceWords = new Uint32Array(traceFloats.buffer)
 type Clouds = NonNullable<SkyLightInputs['clouds']>
 
 /** Face `face`'s block: its number, whether the lower hemisphere is replaced and whether the
- *  clouds are laid, the position, the sides and the pre-exposure, and the lower colour with its
- *  coverage. */
+ *  clouds are laid, the position, the sides and the pre-exposure, the lower colour with its
+ *  coverage, and the backdrop's turn and intensity. */
 function writeFace(
   device: GPUDevice,
   t: SkyLightTargets,
@@ -56,6 +57,10 @@ function writeFace(
   faceFloats.set([...input.position, SKY_MESH_NEAR], at.eye)
   faceFloats.set([t.width, 1 / t.width, t.cloudSide, input.preExposure], at.size)
   writeLowerHemisphere(faceFloats, at.lower, light)
+  const { backdrop } = input
+  faceFloats[at.backdrop] = backdrop?.turn[0] ?? 0
+  faceFloats[at.backdrop + 1] = backdrop?.turn[1] ?? 1
+  faceFloats[at.backdrop + 2] = backdrop?.scale ?? 0
   writeBlock(device, t.blocks.face, face * BLOCK_STRIDE, faceFloats)
 }
 
@@ -150,6 +155,8 @@ interface FaceWork {
   readonly atmosphereDrawn: boolean
   /** The sky meshes' image is drawn in the place of the atmosphere. */
   readonly meshesDrawn: boolean
+  /** The backdrop's picture is drawn in the place of the atmosphere, over every pixel. */
+  readonly backdropDrawn: boolean
   readonly composing: boolean
   readonly clearing: boolean
 }
@@ -157,14 +164,20 @@ interface FaceWork {
 function faceWork(withSky: boolean, withClouds: boolean, input: SkyLightInputs): FaceWork {
   // The scene's sky meshes, where it has a sky material, are drawn instead of the atmosphere (the reference's `bSceneHasSkyMaterial`).
   const meshesDrawn = withSky && !!input.skyMeshes?.ready
-  const atmosphereDrawn = withSky && !meshesDrawn && input.atmosphere && input.air !== undefined
+  // The backdrop's picture, where the frame hands one, is the sky the view shows where no surface is: the atmosphere's in its place.
+  const backdropDrawn = withSky && !meshesDrawn && input.backdrop !== undefined
+  const atmosphereDrawn =
+    withSky && !meshesDrawn && !backdropDrawn && input.atmosphere && input.air !== undefined
   const composing =
     withClouds && (input.part.light.lowerHemisphereIsSolidColor || input.clouds !== undefined)
   // The colour is cleared before the sky where the setting says (`skyLightAlwaysClear`), else only
-  // where no sky is drawn over it.
+  // where no sky is drawn over it; a backdrop writes every pixel.
   const clearing =
-    withSky && !meshesDrawn && (!atmosphereDrawn || input.part.quality.skyLightAlwaysClear)
-  return { atmosphereDrawn, meshesDrawn, composing, clearing }
+    withSky &&
+    !meshesDrawn &&
+    !backdropDrawn &&
+    (!atmosphereDrawn || input.part.quality.skyLightAlwaysClear)
+  return { atmosphereDrawn, meshesDrawn, backdropDrawn, composing, clearing }
 }
 
 const faceTarget: GPURenderPassColorAttachment = {
@@ -188,14 +201,16 @@ const shadowedSky = (made: SkyLightPipelines, input: SkyLightInputs) =>
 /** Whether the sky the faces draw is compiled: a capture draws no face with the unshaded sky in
  *  place of the shaded one, nor from a sky table not built yet, which would move its slices on over
  *  a wrong cube; nor with the fog program that reads the meshes' depth missing, where the fog is laid over their image
- *  (`facePass`: the meshes drawn, the fog read and shown). */
+ *  (`facePass`: the meshes drawn, the fog read and shown); nor the air where the backdrop's picture is
+ *  handed and its program compiles. */
 export const skyCompiled = (made: SkyLightPipelines, input: SkyLightInputs) =>
+  (!input.backdrop || !!input.skyMeshes?.ready || made.backdropSky.ask().ready) &&
   (shadowedSky(made, input)?.ready ?? true) &&
   (!made.shape.skyView.fast || made.pipelines.skyView.ready) &&
   (!(input.skyMeshes?.ready && input.skyMeshes.depthBuffer && input.fog && input.fogShown) ||
     made.fogDepth.ask().ready)
 
-/** The render pass of face `face`: the sky, or the sky meshes' image, the fog over it, then the clouds laid over. */
+/** The render pass of face `face`: the sky, the sky meshes' image or the backdrop's picture, the fog over it, then the clouds laid over. */
 function facePass(
   made: SkyLightPipelines,
   holds: FaceHolds,
@@ -224,8 +239,18 @@ function facePass(
       pass.draw(3)
     }
   }
-  if (work.atmosphereDrawn || work.meshesDrawn) {
-    // Over the sky meshes with their depth, the fog is laid at the distance of the mesh in each pixel.
+  if (work.backdropDrawn) {
+    // Compiled: the capture waits for it (`skyCompiled`).
+    const backdrop = made.backdropSky.ask().get()
+    if (backdrop) {
+      pass.setPipeline(backdrop)
+      pass.setBindGroup(0, holds.backdropGroup!.group)
+      pass.setBindGroup(1, holds.faceGroup!.group, offset)
+      pass.draw(3)
+    }
+  }
+  if (work.atmosphereDrawn || work.meshesDrawn || work.backdropDrawn) {
+    // Over the sky meshes with their depth, the fog is laid at the distance of the mesh in each pixel; over the backdrop, at infinity.
     const deep = work.meshesDrawn && input.skyMeshes!.depthBuffer
     const shown = holds.fogGroup && input.fog && input.fogShown
     const fog = shown ? (deep ? made.fogDepth.ask() : pipelines.fog).get() : undefined
@@ -293,7 +318,8 @@ function drawFaces(
   input: SkyLightInputs,
 ) {
   const work = faceWork(withSky, withClouds, input)
-  if (!work.atmosphereDrawn && !work.meshesDrawn && !work.composing && !work.clearing) return
+  const drawn = work.atmosphereDrawn || work.meshesDrawn || work.backdropDrawn
+  if (!drawn && !work.composing && !work.clearing) return
   groupsFor(device, made, holds, t, input)
   if (work.atmosphereDrawn) buildSkyTable(device, made, holds, encoder, t, input)
   const traced = withClouds ? capturedClouds(input) : undefined

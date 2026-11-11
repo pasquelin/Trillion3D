@@ -36,3 +36,10 @@ export function askedPipelines(device: GPUDevice, failed: (error: unknown) => vo
     },
   }
 }
+
+/** A pipeline made when first wanted (`ask`), and asked then: nothing is compiled for a pass a
+ *  world never draws. */
+export function lazily<P>(make: () => P) {
+  let made: P | undefined
+  return { ask: () => (made ??= make()) }
+}

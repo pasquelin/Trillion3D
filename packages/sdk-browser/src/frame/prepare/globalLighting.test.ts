@@ -115,7 +115,8 @@ function skyFollowed() {
   return { rt, image }
 }
 
-/** A sky light of no cube, `intensity` strong, whose sky is a backdrop where `backdrop` is given. */
+/** A specified cubemap of no cube, `intensity` strong, given the backdrop's picture in its place where
+ *  `backdrop` (its intensity) is given, as Unreal's HDRI Backdrop gives its light. */
 function skySource(intensity: number, backdrop?: number): SkyLightSource {
   const part = resolveSkyLight(
     { color: [0.5, 1, 0.25], intensity, realTimeCapture: false, sourceType: 'specifiedCubemap' },
@@ -123,7 +124,7 @@ function skySource(intensity: number, backdrop?: number): SkyLightSource {
   )
   if (backdrop === undefined) return { part, position: [0, 0, 0] }
   const shown = { view: {} as GPUTextureView, version: 1, turn: [0, 1] as const, scale: backdrop }
-  return { part: { ...part, backdrop: true }, position: [0, 0, 0], backdrop: shown }
+  return { part, position: [0, 0, 0], backdrop: shown }
 }
 
 test('a sky light is read by its colour: its greatest channel times its intensity', () => {
@@ -153,6 +154,22 @@ test('a backdrop’s intensity moves the indirect light as the sky light’s own
   assert.ok(
     pictured.every((step) => step.restarted),
     'the rays restart at each move',
+  )
+  // A real-time capture draws the picture at its intensity in its faces: its colour carries none.
+  const realTime = resolveSkyLight({ color: [0.5, 1, 0.25] }, DEFAULT_SKY_QUALITY)
+  const shown = { view: {} as GPUTextureView, version: 1, turn: [0, 1] as const, scale: 10 }
+  const captured = skyFollowed()
+  captured.image({ part: realTime, position: [0, 0, 0], backdrop: shown })
+  assert.deepEqual(
+    captured.image({ part: realTime, position: [0, 0, 0], backdrop: { ...shown, scale: 1 } }),
+    { restarted: false, discarded: false },
+    'its capture follows it on its slices',
+  )
+  const other = { ...shown, view: {} as GPUTextureView }
+  assert.equal(
+    captured.image({ part: realTime, position: [0, 0, 0], backdrop: other }).restarted,
+    true,
+    'another picture is another sky: the rays start again',
   )
   assert.equal(backdrop.rt.bounce.skyColour, light.rt.bounce.skyColour)
   assert.deepEqual(backdrop.image(skySource(1, 1)), { restarted: false, discarded: false }, 'still')

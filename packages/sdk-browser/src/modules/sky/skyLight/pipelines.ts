@@ -8,6 +8,7 @@ import { cloudTraceKeyText, type CloudTraceKey } from '../clouds/traceExtraLayou
 import type { AirShape } from '../../../lighting/atmosphere/shape.ts'
 import { createCloudTracePass } from '../clouds/trace.ts'
 import {
+  BACKDROP_FACE_CODE,
   COMPOSE_FACE_CODE,
   FACE_ENTRIES,
   FACE_LAYOUT,
@@ -19,7 +20,7 @@ import {
   skyViewCapture,
 } from './faceWgsl.ts'
 import { cubeFilterLayouts, cubeFilterStages } from './cubeFilterPipelines.ts'
-import { askedPipelines } from './askedPipelines.ts'
+import { askedPipelines, lazily } from './askedPipelines.ts'
 import { SKY_LIGHT_CUBE_FORMAT } from './layout.ts'
 import { KEEP_ALPHA, LIGHT_THROUGH } from '../../../materials/surface/materialBlending.ts'
 
@@ -76,17 +77,16 @@ function skyLightLayouts(device: GPUDevice, shape: AirShape) {
       computeTextureEntry(0, 'float', '2d', FRAGMENT),
       computeSamplerEntry(1, 'filtering', FRAGMENT),
     ]),
+    /** The sky module's backdrop's picture, read trilinearly (`backdropSampler`). */
+    panorama: layout([
+      computeTextureEntry(0, 'float', '2d', FRAGMENT),
+      computeSamplerEntry(1, 'filtering', FRAGMENT),
+    ]),
     ...cubeFilterLayouts(device),
   }
 }
 
 type SkyLightLayouts = ReturnType<typeof skyLightLayouts>
-
-/** A pipeline made when first asked for, and asked then. */
-function lazily<P>(make: () => P) {
-  let made: P | undefined
-  return { ask: () => (made ??= make()) }
-}
 
 /** The three face draws: the sky, the fog over it and the clouds' composition. */
 function faceDraws(
@@ -175,6 +175,18 @@ export function createSkyLightPipelines(
         FACE_ENTRIES.sky,
         REPLACE,
         'Trillion3D sky light sky shadowed',
+      ),
+    ),
+    /** The sky module's backdrop as the sky of the faces (`backdropFaceMain`): compiled when first
+     *  asked — a backdrop shown, its picture still going up (`prepareBackdrop`) —, the capture
+     *  waiting for it where it is handed one (`skyCompiled`). */
+    backdropSky: lazily(() =>
+      draw(
+        module('Trillion3D sky light backdrop', BACKDROP_FACE_CODE),
+        [layouts.panorama, layouts.face],
+        FACE_ENTRIES.backdrop,
+        REPLACE,
+        'Trillion3D sky light backdrop',
       ),
     ),
     /** The fog laid at the depth of the sky meshes (`skyLightDepthBuffer`): compiled when first asked, the capture waiting for it (`skyCompiled`). */

@@ -3,12 +3,11 @@ import {
   backdropShown,
   type BackdropPart,
 } from '../../../../sdk-core/src/modules/sky/backdrop.ts'
-import type { ResolvedSky } from '../../../../sdk-core/src/modules/sky/descriptor.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { textureDisposals } from '../../../../sdk-core/src/texture/writes.ts'
-import { SKY_MAX_RADIANCE } from '../../lighting/atmosphere/layout.ts'
 import {
   backdropHolds,
+  drawBackdrop,
   encodeBackdropPass,
   prepareBackdropPass,
   releaseBackdropPass,
@@ -33,14 +32,16 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
  * THE BACKDROP IN THE FRAME (`../../../../sdk-core/src/modules/sky/backdrop.ts`): the part followed
  * at the start of an image (`followSkyBackdrop`) — its picture held on the device and filled again
  * as it is written, what the image shows of it and the sky light reads —, and the image behind the
- * surfaces drawn in each lit view (`encodeBackdrop`), first of the sky pass: the sky surfaces lie
+ * surfaces drawn in each lit view (`backdropDrawOf`), first of the sky pass: the sky surfaces lie
  * over it. A picture of another texture, size or storage is built beside the one shown, which is
  * shown and lights the scene until the new one is built, then let go (a swap: the web never freezes
  * on a picture not ready, nor goes dark). The image and the sky light read the same: the light's
- * capture takes what moved at its own pace (`../../modules/sky/skyLight/captureBackdrop.ts`). A
- * hidden backdrop (`visible` off) keeps its picture and does nothing else; a texture disposed
- * (`texture.dispose`) is let go until it is written again. Nothing is held, nothing drawn, without
- * a backdrop with a picture.
+ * capture takes what moved at its own pace (its faces, `../../modules/sky/skyLight/captureFaces.ts`,
+ * or a specified cubemap's copy, `captureCubemap.ts`). A picture that loads asks no image drawn: the
+ * texture's write as it lands wakes the view (a video's first frame, a picture element's `load`,
+ * `../../materials/live/`). A hidden backdrop (`visible` off) keeps its picture and does nothing
+ * else; a texture disposed (`texture.dispose`) is let go until it is written again. Nothing is held,
+ * nothing drawn, without a backdrop with a picture.
  */
 interface BackdropState {
   part?: BackdropPart
@@ -51,7 +52,11 @@ interface BackdropState {
   /** The texture and version let go — refused, said once, or disposed —: none is made of it, nor
    *  any other picture held, until it is written again. */
   barred?: { readonly map: Texture; readonly version: number }
+  /** The texture whose picture loads: its write as it lands wakes the view, no image is owed. */
+  loading?: Texture
   readonly pass: BackdropHolds
+  /** What a draw of the backdrop is written from, filled again for each view. */
+  readonly draw: BackdropDraw
   /** The textures disposed since the last image (`textureDisposals`). */
   readonly disposals: Set<Texture>
   /** The picture's turn: its `rotation` setting, and the sine and the cosine of its angle, made
@@ -71,7 +76,11 @@ const marks = (mark: BackdropState['barred'], map: Texture) =>
  *  goes up, and the disposals heard. */
 function newState(device: GPUDevice): BackdropState {
   prepareBackdropPass(device)
-  return { pass: backdropHolds(), disposals: textureDisposals.open() }
+  return {
+    pass: backdropHolds(),
+    draw: {} as BackdropDraw,
+    disposals: textureDisposals.open(),
+  }
 }
 
 /** Lets go of the pictures held, `next` first: after the frames that read them. */
@@ -135,14 +144,19 @@ function swapTo(device: GPUDevice, state: BackdropState, map: Texture) {
 /** The picture shown of `map`, or none: the one held while the next loads or builds, a quiet one
  *  looked no further at; none where `map` is barred — refused (said once, by name: a picture
  *  absent or failed for good, texels of another storage, a side past the device's) or disposed —,
- *  any picture held let go. A picture that loads is looked at again each image. */
+ *  any picture held let go. A picture that loads is marked (`loading`): looked at again at the image
+ *  its write as it lands asks. */
 function pictureOf(rt: WebgpuPagesRuntime, device: GPUDevice, state: BackdropState, map: Texture) {
+  state.loading = undefined
   if (marks(state.barred, map)) return void dropPictures(device, state)
   const { held } = state
   if (held && quiet(state, held, map)) return held
   // Raw texels are read by their own gate where they go up; a picture, by where it stands.
   const stands = map.layout === 'data' ? 'decoded' : pictureState(map.image)
-  if (stands === 'loading') return held
+  if (stands === 'loading') {
+    state.loading = map
+    return held
+  }
   try {
     if (stands !== 'decoded') throw new Error(`SKY_BACKDROP_PICTURE_${stands.toUpperCase()}`)
     swapTo(device, state, map)
@@ -201,39 +215,23 @@ export function followSkyBackdrop(
   return state.shown
 }
 
-/** Whether the backdrop shown moved past what the device holds of it — a picture loading, one
- *  being built beside it, its texture written —: a quiet view is drawn on until it caught up; never
- *  for a picture barred, which shows nothing. The sky light's own pace is its capture's
- *  (`skyCaptureOwed`). */
+/** Whether the backdrop shown moved past what the device holds of it — one being built beside it,
+ *  its texture written —: a quiet view is drawn on until it caught up; never for a picture barred,
+ *  which shows nothing, nor for one that loads, whose write as it lands asks the image. The sky
+ *  light's own pace is its capture's (`skyCaptureOwed`). */
 export function skyBackdropPending(rt: WebgpuPagesRuntime) {
   const state = states.get(rt),
     part = state?.part
   if (!part || !backdropShown(part) || marks(state.barred, part.map)) return false
+  if (state.loading === part.map) return false
   const { held } = state
   return !held || !quiet(state, held, part.map)
 }
 
-/** Whether the sky module shows a backdrop: its light's copy is asked to compile as soon as it
- *  appears, not once its picture is built (`encodeSkyCapture`). */
+/** Whether the sky module shows a backdrop: its light's programs are asked as soon as it appears,
+ *  not once its picture is built (`encodeSkyCapture`). */
 export function skyBackdropWanted(rt: WebgpuPagesRuntime) {
   return backdropShown(states.get(rt)?.part)
-}
-
-/** `sky` as its light reads it: where the backdrop hands it no picture (`backdrop`) — none built
- *  yet with none shown before it, one refused or disposed —, the light keeps its own source, as the
- *  view shows the air no backdrop covers; the sky made so kept in `held` while `sky` is the same. */
-export function skyOfLight(
-  held: { unpictured?: { readonly from: ResolvedSky; readonly sky: ResolvedSky } },
-  sky: ResolvedSky,
-  backdrop: SkyLightBackdrop | undefined,
-) {
-  if (!sky.skyLight?.backdrop || backdrop) return sky
-  if (held.unpictured?.from !== sky)
-    held.unpictured = {
-      from: sky,
-      sky: { ...sky, skyLight: { ...sky.skyLight, backdrop: false } },
-    }
-  return held.unpictured.sky
 }
 
 /** Gives back what the backdrop of `rt` holds: its world is closing. */
@@ -242,38 +240,57 @@ export function releaseSkyBackdrop(rt: WebgpuPagesRuntime) {
   if (state) dropBackdrop(rt, rt.gpu.device, state)
 }
 
-/** What a draw of the backdrop is written from, one a runtime, filled again for each view. */
-const draws = new WeakMap<BackdropState, BackdropDraw>()
-
 /**
- * The backdrop drawn into the lit image of the view `cam` sees through `inverseViewProj` (the lit
- * pass's: a temporal jitter, a planar reflection's mirror and an orthographic projection are
- * its), where no surface is: its light times the image's pre-exposure, held to the sky's most.
- * Whether it was drawn. Nothing is allocated an image.
+ * What the backdrop draws into the lit image of the view `cam` sees through `inverseViewProj` (the
+ * lit pass's: a temporal jitter, a planar reflection's mirror and an orthographic projection are
+ * its): its picture, its light times the image's pre-exposure; none where nothing is shown or the
+ * image shows no light. The one draw of the runtime filled again in place: nothing is allocated an
+ * image.
  */
-export function encodeBackdrop(
+export function backdropDrawOf(
   rt: WebgpuPagesRuntime,
-  device: GPUDevice,
-  encoder: GPUCommandEncoder,
   cam: EngineCamera,
   inverseViewProj: ArrayLike<number>,
 ) {
   const state = states.get(rt),
     shown = state?.shown,
     { gpu } = rt
-  if (!state || !shown || !gpu.hdrView || !gpu.depthView || !litImageShown(rt)) return false
-  let draw = draws.get(state)
-  if (!draw) draws.set(state, (draw = {} as BackdropDraw))
+  if (!state || !shown || !gpu.hdrView || !gpu.depthView || !litImageShown(rt)) return undefined
+  const { draw } = state
   draw.inverseViewProj = inverseViewProj
   draw.eye = cam.eye
-  draw.perspective = cam.perspective === 1
+  draw.perspective = cam.perspective
   draw.picture = shown.view
   draw.turn = shown.turn
   draw.scale = shown.scale * preExposureOf(rt).now
-  draw.most = SKY_MAX_RADIANCE
-  draw.hdr = gpu.hdrView
-  draw.depth = gpu.depthView
   draw.size = gpu.targetSize
   draw.frame = rt.run.frame
-  return encodeBackdropPass(device, state.pass, encoder, draw)
+  return draw
 }
+
+/** The backdrop of `draw` drawn first into the sky pass `pass`, its feedback target bound or not.
+ *  Whether it was drawn. */
+export const drawSkyBackdrop = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  pass: GPURenderPassEncoder,
+  draw: BackdropDraw,
+  feedback: boolean,
+) => drawBackdrop(device, states.get(rt)!.pass, pass, draw, feedback)
+
+/** The backdrop of `draw` in a pass of its own, an image that draws no sky pass. Whether it was
+ *  drawn. */
+export const encodeSkyBackdrop = (
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  draw: BackdropDraw,
+) =>
+  encodeBackdropPass(
+    device,
+    states.get(rt)!.pass,
+    encoder,
+    draw,
+    rt.gpu.hdrView!,
+    rt.gpu.depthView!,
+  )

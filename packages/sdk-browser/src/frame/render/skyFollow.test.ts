@@ -10,7 +10,11 @@ import {
   SKY_QUALITY_RULES,
   type SkyQualityOptions,
 } from '../../../../sdk-core/src/modules/sky/quality.ts'
-import { skyLightColor, skyLightSource } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
+import {
+  skyLightColor,
+  skyLightSource,
+  type SkyLightPart,
+} from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { capturedClouds } from '../../modules/sky/skyLight/captureClouds.ts'
 import type { SkyLightInputs } from '../../modules/sky/skyLight/captureInputs.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -216,13 +220,15 @@ test('the light’s read uniform follows the view’s sky lighting override: a v
   assert.deepEqual(colours, [Math.fround(lit[0]), 0, Math.fround(lit[0])])
 })
 
-test('the light’s read uniform carries a backdrop’s intensity from the frame it moves in, its cube held at 1', () => {
+test('the light’s read uniform carries the intensity of a backdrop given a specified cubemap in place of its cube from the frame it moves in, its cube held at 1', () => {
   const { rt, state, writes, device } = readyLight()
-  const part = { ...state.source!.part, backdrop: true }
+  const { part: lit } = state.source!
+  const light = { ...lit.light, realTimeCapture: false, sourceType: 'specifiedCubemap' as const }
+  const part: SkyLightPart = { ...lit, light }
   const backdrop = { view: {} as GPUTextureView, version: 1, turn: [0, 1] as const, scale: 1 }
-  // A cubemap's rescale beside it is not the backdrop's light: the backdrop's own scale is read.
+  // A cubemap's rescale beside it is not the backdrop's light: no cube given, the backdrop's own scale is read.
   state.source = { ...state.source!, part, backdrop, cubemapScale: 5 }
-  assert.equal(skyLightSource(part), 'backdrop')
+  assert.equal(skyLightSource(part), 'specifiedCubemap')
   for (const scale of [1, 3, 0.25]) {
     state.source = { ...state.source!, backdrop: { ...backdrop, scale } }
     writeSkyLightParams(rt, device)
