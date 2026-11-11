@@ -13,12 +13,12 @@ export function engineReads(engine: Engine, check: () => void, camera: ViewCamer
   const capture: SessionCapture = async () => (check(), engine.capture())
   return {
     capture,
-    /** The composed image of the session's camera at `width × height`, bottom row first, drawn
-     *  OFFSCREEN in a view of the engine's own at that size: the page's canvas keeps its size
-     *  and its image. */
-    captureView: async (width: number, height: number) => (
+    /** The composed image of the session's camera — or of `view`, a camera of the capture's own
+     *  (`capture.model`) — at `width × height`, bottom row first, drawn OFFSCREEN in a view of the
+     *  engine's own at that size: the page's canvas keeps its size and its image. */
+    captureView: async (width: number, height: number, view = camera) => (
       check(),
-      engine.captureColorView(camera, { width, height })
+      engine.captureColorView(view, { width, height })
     ),
   }
 }

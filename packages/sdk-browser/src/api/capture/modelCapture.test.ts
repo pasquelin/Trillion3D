@@ -1,18 +1,17 @@
 // An image of a model alone, taken in its world without changing its view (`capture.model`, the
 // reference's thumbnail of a mesh): a camera of its own frames the sphere of the model's box as the
-// reference frames a thumbnail — a field of 30°, the sphere 1.15 times as wide filling the narrower
-// side —, from the reference's orbit or along a direction asked, showing the model alone; the
-// world's own camera untouched; the image top row first.
+// reference frames a thumbnail — a field of 30°, the sphere 1.15 times as wide whole in the narrower
+// side, by the one framing of a sphere (`framingFromBounds`), its planes about it at any size —,
+// from the reference's orbit or along a direction asked, showing the model alone; drawn by the
+// session's capture of a view aside, the world's own camera untouched; the image top row first.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { Box3 } from '../../../../sdk-core/src/world/math/box3.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
-import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
-import type { MeasuredWorld } from '../../session/explorer.ts'
-import { Scene } from '../../session/world/scene.ts'
-import { awaitViewPages, registerWorld } from '../../session/world/session.ts'
-import { runtimeOf, sessionStandIn, type Open } from '../../session/world/runtime.fixture.ts'
+import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
+import { sessionStandIn, type Open } from '../../session/world/runtime.fixture.ts'
+import { captureWorld } from './captureWorld.fixture.ts'
 import { framingCamera } from './modelCapture.ts'
 import { capture } from './index.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
@@ -89,31 +88,31 @@ test('capture.model draws its camera aside, the world’s own untouched, the ima
   const asked: { camera: Camera; size: { width: number; height: number } }[] = []
   Object.assign(session, {
     awaitPages: async () => {},
-    engine: {
-      captureColorView: async (camera: Camera, size: { width: number; height: number }) => (
-        asked.push({ camera, size }),
-        Uint8Array.from({ length: size.width * size.height * 4 }, (_, i) =>
-          i < size.width * 4 ? 1 : 2,
-        )
-      ),
-    },
+    // The session's capture of a view aside, with the camera of its own.
+    captureView: async (width: number, height: number, camera: Camera) => (
+      asked.push({ camera, size: { width, height } }),
+      Uint8Array.from({ length: width * height * 4 }, (_, i) => (i < width * 4 ? 1 : 2))
+    ),
   })
-  const open = (async () => session) as unknown as Open
-  const scene = new Scene()
-  const runtime = runtimeOf(scene, Promise.resolve(), () => {}, open)
-  const view = () => runtime.explorer as MeasuredWorld | null
-  const world = { render: () => void runtime.render() }
-  registerWorld(
-    world,
-    { session: view, last: () => null, awaitPages: () => awaitViewPages(runtime, view) },
-    { particles: [] },
-  )
+  const { world, dispose } = captureWorld((async () => session) as unknown as Open)
+  // The world's own camera, its view: what it shows and where, read before and after.
+  const own = new Camera('perspective', { fov: 50, aspect: 1.5 })
+  own.set({ position: [3, 4, 5], target: [0, 0, 0] })
+  own.updateMatrixWorld(true)
+  Object.assign(world, { camera: own })
+  const viewOf = () => ({
+    ...{ world: [...own.matrixWorld.elements], fov: own.fov, aspect: own.aspect },
+    ...{ showOnly: own.showOnly, hidden: [...(own.hidden ?? [])] },
+  })
+  const before = viewOf()
   const model = boxed() as unknown as LoadedModel
   const { width, height, data } = await capture.model(world, model, { width: 4, height: 2 })
+  assert.deepEqual(viewOf(), before, 'the world’s camera and what it shows untouched')
+  assert.notEqual(asked[0]!.camera, own, 'drawn by a camera of its own')
   assert.deepEqual([width, height, data.length], [4, 2, 32])
   assert.deepEqual([data[0], data.at(-1)], [2, 1], 'the top row first')
   assert.deepEqual(asked[0]!.size, { width: 4, height: 2 })
   assert.deepEqual(asked[0]!.camera.showOnly, [model])
   assert.equal(asked[0]!.camera.aspect, 2)
-  runtime.dispose()
+  dispose()
 })
