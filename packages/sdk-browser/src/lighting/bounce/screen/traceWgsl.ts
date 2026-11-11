@@ -98,7 +98,12 @@ fn spRayDirection(atlas:vec2u,t:vec2u,index:u32)->vec3f{
 
 /**
  * WHERE A HIT WAS IN THE LAST IMAGE, and what it moved by: the device position its surface's vector names
- * (`spMotionOf`), its texel (held in the image, as a clamped point read is), the clip position it is expected at there (a moving hit's
+ * (`spMotionOf`) — for a surface that does not move by itself, where the camera's motion alone puts it, without the change of
+ * sub-pixel jitter between the two images (`ReflectionView.jitter`), as the vectors, drawn without it, give a moving one: a still hit
+ * is read at the pixel it was found at (the reference's `GetHistoryScreenPosition`, whose `ClipToPrevClip` holds no jitter). The march
+ * puts a hit where the ray enters the pixel whose depth it met, on that pixel's edge; moved by the jitter's change, it would fall
+ * back, about one image in two, into the pixel the ray came from, the surface the ray passed in front of, and take that light. Then
+ * its texel (held in the image, as a clamped point read is), the clip position it is expected at there (a moving hit's
  * depth moved with it, `spStoodClip`), whether the
  * hit is kept there (its vignette over the noise: a share of them dropped as the hit nears the edge, in this image and in the last).
  */
@@ -110,7 +115,8 @@ fn spHitHistory(H:vec3f,hitPoint:vec3f,noise:f32)->SpHistoryHit{
  var out=SpHistoryHit(vec2i(0),vec4f(0.0),0.0,false);
  let expected=reflectionView.radianceViewProj*vec4f(hitPoint,1.0);
  if(expected.w<=0.0){return out;}
- let motion=spMotionOf(vec2i(floor(H.xy)),hitPoint,expected.xy/expected.w);
+ let jitter=reflectionView.jitter;
+ let motion=spMotionOf(vec2i(floor(H.xy)),hitPoint,expected.xy/expected.w-jitter.zw+jitter.xy);
  let stood=spStoodClip(motion,hitPoint,expected);
  if(stood.w<=0.0){return out;}
  let last=vec2i(reflectionView.radiance.xy)-vec2i(1);

@@ -150,7 +150,12 @@ Code `bounce/screen/`, settings `screenProbe…` in
 scene stage (`traceSceneWgsl.ts`, one pass), in order:
 
 - The screen answers first, as far as a ray looks: a far hit it shows keeps the light it was lit
-  with, which the world's probes only approach.
+  with, which the world's probes only approach. A still hit is read in the last lit image at the
+  pixel it was found at, the change of sub-pixel jitter between the two images taken out
+  (`spHitHistory`, the reference's `GetHistoryScreenPosition`): a hit stands on the edge of the
+  pixel its ray enters, and the change would move it back, one image in two, onto the surface the
+  ray passed in front of. Frames drawn with the antialiasing's jitter or a reference sample's offset
+  bounce the light of steady ones.
 - Ray marched through global distance field from where screen lost it (two biases back) to range
   radiance cache is trusted (`spLocalReach`); hit gives surface cache final light at point
   (`scGlobalHit`; hit light fades in over first 1.5 voxels).
