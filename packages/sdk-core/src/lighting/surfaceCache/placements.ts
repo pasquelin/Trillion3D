@@ -5,6 +5,7 @@ import { buildMeshCards, isTracked, moveMeshCards } from './cardScene.ts'
 import { mipOf, cardIsAllocated, type Card, type MeshCards } from './cardTypes.ts'
 import { askAgain, lookAgain } from './planMemo.ts'
 import { atlasPages, createPageAllocator } from './pageAllocator.ts'
+import { clearRow, writeRow } from './placementTable.ts'
 import { isMapped, type Placement, type SurfaceCache } from './state.ts'
 import { removeCardFromAtlas } from './virtualSurface.ts'
 
@@ -50,11 +51,13 @@ function updateBounds(placement: Placement) {
     0.5 * Math.max(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2])
 }
 
-/** The cull judges `placement` again at the next image (`cullPlacements`): it was made, moved, or given or robbed of
- *  its mesh cards, which its verdict, held until the eyes travel past it, does not know. */
+/** The cull judges `placement` again at the next image (`cullPlacements`), from its row written again
+ *  (`placementTable.ts`): it was made, moved, or given or robbed of its mesh cards, which its verdict, held until the
+ *  eyes travel past it, does not know. */
 function cullAgain(cache: SurfaceCache, placement: Placement) {
   cache.culling.watch.disarm(placement.id)
   cache.culling.due.add(placement.id)
+  writeRow(cache.culling.table, placement)
 }
 
 /** Adds the cards of `placement` to the scene: its mesh cards instance, and its cards. They come
@@ -62,7 +65,6 @@ function cullAgain(cache: SurfaceCache, placement: Placement) {
  *  is marked as one that cannot have any. */
 export function addMeshCards(cache: SurfaceCache, placement: Placement) {
   if (placement.meshCards >= 0) return
-  cullAgain(cache, placement)
   const built = buildMeshCards(
     placement.id,
     placement.world,
@@ -73,6 +75,7 @@ export function addMeshCards(cache: SurfaceCache, placement: Placement) {
   if (!built) {
     placement.validMeshCards = false
     cache.changes.groups.add(placement.id)
+    cullAgain(cache, placement)
     return
   }
   const { instance, cards } = built
@@ -89,13 +92,13 @@ export function addMeshCards(cache: SurfaceCache, placement: Placement) {
   cache.changes.groups.add(placement.id)
   placement.meshCards = index
   placement.visible = true
+  cullAgain(cache, placement)
 }
 
 /** Removes the cards of `placement` from the scene: they leave the atlas, and the cards and the mesh
  *  cards leave their tables. The placement is no longer visible unless it is itself being removed. */
 export function removeMeshCards(cache: SurfaceCache, placement: Placement, hide = true) {
   if (placement.meshCards < 0) return
-  cullAgain(cache, placement)
   const instance = cache.meshCards.at(placement.meshCards)
   for (let at = instance.firstCard; at < instance.firstCard + instance.numCards; at++)
     removeCardFromAtlas(cache, at)
@@ -107,6 +110,7 @@ export function removeMeshCards(cache: SurfaceCache, placement: Placement, hide 
   cache.changes.groups.add(placement.id)
   placement.meshCards = -1
   if (hide) placement.visible = false
+  cullAgain(cache, placement)
 }
 
 /** Removes every placement's cards, and forgets who copies whom. */
@@ -206,7 +210,6 @@ export function setPlacement(cache: SurfaceCache, id: number, source: PlacementS
   const placement: Placement = {
     id,
     order: cache.placementsMade++,
-    distance: Infinity,
     world: Float64Array.from(source.world),
     mesh: source.cards,
     shareId,
@@ -231,6 +234,7 @@ export function removePlacement(cache: SurfaceCache, id: number) {
   if (!placement) return
   removeMeshCards(cache, placement, false)
   cache.culling.watch.disarm(placement.id)
+  clearRow(cache.culling.table, id)
   cache.placements.delete(id)
   cache.changes.groups.add(id)
 }

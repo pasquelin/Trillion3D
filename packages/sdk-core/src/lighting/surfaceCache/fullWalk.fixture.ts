@@ -19,14 +19,7 @@ import { setDesiredLevel, type MeshCardsInstance, type Vec3 } from './cardTypes.
 import { processRequests, type CaptureWork } from './captures.ts'
 import { feedbackRequests, type Feedback } from './feedback.ts'
 import { addMeshCards, removeMeshCards } from './placements.ts'
-import {
-  maxCapturesPerFrame,
-  maxTileCapturesPerFrame,
-  nearestDistance,
-  noteOp,
-  wantsCards,
-  type CardView,
-} from './requests.ts'
+import { maxCapturesPerFrame, maxTileCapturesPerFrame, noteOp, type CardView } from './requests.ts'
 import {
   LOCKED_MIP,
   type HeldRequest,
@@ -36,6 +29,30 @@ import {
 } from './state.ts'
 import { updateSurfaceCache, type UpdateView } from './update.ts'
 import { removeCardFromAtlas } from './virtualSurface.ts'
+
+/** The distance from the eyes to the box `bounds`: that of the nearest. */
+function nearestDistance(bounds: ArrayLike<number>, origins: readonly Vec3[]) {
+  let nearest = Infinity
+  for (const [x, y, z] of origins) nearest = Math.min(nearest, boxPointDistance(bounds, 0, x, y, z))
+  return nearest
+}
+
+/** The placements that deserve mesh cards: in range, with a face of the least resolution, opaque or masked unless
+ *  `addTranslucent`. */
+export function wantsCards(
+  placement: Placement,
+  distance: number,
+  limits: CardLimits,
+  addTranslucent: boolean,
+) {
+  const resolution = (limits.texelDensity * placement.extentMax) / Math.max(distance, 1) + 0.01
+  const least = placement.emissive ? 1 : limits.minResolution
+  return (
+    distance <= limits.maxDistance &&
+    resolution >= least &&
+    (placement.opaqueOrMasked || addTranslucent)
+  )
+}
 
 /** Every placement judged against the eyes, in the order they were made. */
 function wholeCull(cache: SurfaceCache, view: CardView, limits: CardLimits) {

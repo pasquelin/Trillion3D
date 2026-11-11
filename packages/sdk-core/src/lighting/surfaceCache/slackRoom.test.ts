@@ -16,8 +16,8 @@ import {
 } from './cardResolution.ts'
 import { roomOf } from './eyeTravel.ts'
 import { binSlack } from './planMemo.ts'
+import { GROUP_FLAGS, createPlacementTable } from './placementTable.ts'
 import { verdictSlack, wantsCards } from './requests.ts'
-import type { Placement } from './state.ts'
 
 const settings = {} as SettingValues<typeof SURFACE_CACHE_RULES>
 resolveSettingsInto(SURFACE_CACHE_RULES, {}, settings)
@@ -31,24 +31,26 @@ const near = (random: () => number, turn: number) =>
 test('a verdict holds over the room of its slack, a hair from its turn too', () => {
   const random = lcgRandom(5)
   let held = 0
+  // The row of one placement, written again for each.
+  const table = createPlacementTable()
   for (let k = 0; k < 100000; k++) {
-    const placement = {
-      extentMax: 5 + random() * 2000,
-      emissive: random() < 0.2,
-      opaqueOrMasked: true,
-    } as Placement
-    const least = placement.emissive ? 1 : limits.minResolution
+    table.extents[0] = 5 + random() * 2000
+    const emissive = random() < 0.2
+    table.flags[0] =
+      GROUP_FLAGS.placed | GROUP_FLAGS.opaqueOrMasked | (emissive ? GROUP_FLAGS.emissive : 0)
+    const least = emissive ? 1 : limits.minResolution
     const turn = Math.min(
       limits.maxDistance,
-      (limits.texelDensity * placement.extentMax) / (least - 0.01),
+      (limits.texelDensity * table.extents[0]) / (least - 0.01),
     )
     const distance = near(random, turn)
-    const wants = wantsCards(placement, distance, limits, false)
-    const room = roomOf(verdictSlack(placement, distance, wants, limits, false))
+    table.distances[0] = distance
+    const wants = wantsCards(table, 0, distance, limits, false)
+    const room = roomOf(verdictSlack(table, 0, wants, limits, false))
     if (!(room > 0)) continue
     held++
     for (const at of [distance + room, Math.max(distance - room, 0)])
-      assert.equal(wantsCards(placement, at, limits, false), wants, `${distance} moved to ${at}`)
+      assert.equal(wantsCards(table, 0, at, limits, false), wants, `${distance} moved to ${at}`)
   }
   assert.ok(held > 50000, `${held} verdicts held near their turn`)
 })

@@ -1,10 +1,10 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslConsts } from '../../../../math/src/wgsl/consts.ts'
 import {
-  GROUP_FLAGS,
   GROUP_WORDS,
   NO_MESH_CARDS_WORD,
 } from '../../../../sdk-core/src/lighting/surfaceCache/gpuDriven.ts'
+import { GROUP_FLAGS } from '../../../../sdk-core/src/lighting/surfaceCache/placementTable.ts'
 import { FLAT_INDEX_WGSL, WORKGROUP_THREADS_WGSL } from '../../gpu/dispatch/grid.ts'
 
 /**
