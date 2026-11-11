@@ -82,7 +82,7 @@ const loadingRangeProperty = (): JsonSchemaProperty => ({
   type: 'number',
   exclusiveMinimum: 0,
   description:
-    "Metres, seen from above, from a streaming source (the eye of every view the world draws, the terrain's streamingSources) past which a component is let go: neither drawn nor solid. Infinite, the default, holds every component.",
+    'Metres, seen from above, from a streaming source (the eye of every view the world draws while worldStreamingCameraSource is on, each shape of each source the page added with world.partition().addSource that asks the cells activated, times its rangeScale or its own radius) past which a component is let go: neither drawn nor solid. Infinite, the default, holds every component.',
 })
 
 /** Every field `terrain.create` takes (`TerrainOptions`), as the editor and the agents read them. */

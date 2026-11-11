@@ -1,6 +1,5 @@
 import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
 import { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
-import type { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import type { FrameBudget } from '../geometry/integration/frameBudget.ts'
 import { markInternal } from '../session/world/helperMark.ts'
 import { componentRank } from './grid.ts'
@@ -9,6 +8,16 @@ import { holdsAt } from './streaming.ts'
 import { BOX, COLLISION, LOADED, levelFor, runBuilds } from './builds.ts'
 import { drawEdges, edgesMoved, settle, wearLevel } from './switching.ts'
 import type { TerrainState, TerrainView } from './state.ts'
+
+/** What streams a terrain (`terrainCode.ts`): the views' eyes while the camera is a streaming
+ *  source (`views`, `worldStreamingCameraSource`), and the shapes of the page's sources that ask
+ *  the cells activated (`world.partition()`, `addSource`), `count` of them, `SOURCE_VALUES` numbers
+ *  each: the shape's world centre `x y z`, then the scale of the terrain's loading range its
+ *  radius takes, `NaN` when it takes none, and its radius in metres then. */
+export type TerrainSources = { views: boolean; points: ArrayLike<number>; count: number }
+
+/** The numbers of a page's source shape in `TerrainSources.points`. */
+export const SOURCE_VALUES = 5
 
 const inverse = new Matrix4(),
   point = new Float64Array(3)
@@ -72,25 +81,37 @@ export function unload(state: TerrainState, held: HeldComponent) {
   if (told) state.streaming.emit({ x: held.x, z: held.z, loaded: false })
 }
 
-/** Whether the page's streaming sources moved since the last frame — one came, went or stepped —,
- *  written into `state.sources` after the views' eyes: O(sources), nothing allocated but a longer
- *  list when more come. */
-function sourcesMoved(state: TerrainState, extra: readonly Vector3[]) {
-  const { viewCount, views } = state,
-    count = viewCount + extra.length
+/** `sources[o]` and the next two set to `(x, z)` and its reach; whether they moved. */
+function keep(sources: Float64Array, o: number, x: number, z: number, reach: number) {
+  const moved = sources[o] !== x || sources[o + 1] !== z || sources[o + 2] !== reach
+  sources[o] = x
+  sources[o + 1] = z
+  sources[o + 2] = reach
+  return moved
+}
+
+/** Whether the streaming sources moved since the last frame — one came, went, stepped or reaches
+ *  farther or nearer —, written into `state.sources`: the views' eyes first while they stream,
+ *  each reaching the loading range, then the page's sources' shapes (`TerrainSources`), each its
+ *  range's scale of it or its own radius: O(sources), nothing allocated but a longer list when
+ *  more come. */
+function sourcesMoved(state: TerrainState, extra: TerrainSources) {
+  const { views, loadingRange } = state,
+    viewCount = extra.views ? state.viewCount : 0,
+    count = viewCount + extra.count
   let moved = count !== state.sourceCount
-  if (state.sources.length < 2 * count) state.sources = new Float64Array(2 * count)
+  if (state.sources.length < 3 * count) state.sources = new Float64Array(3 * count)
   state.sourceCount = count
-  const { sources } = state
-  for (let v = 0; v < viewCount; v++) {
-    sources[2 * v] = views[5 * v + 2]
-    sources[2 * v + 1] = views[5 * v + 4]
-  }
-  for (let s = 0, o = 2 * viewCount; s < extra.length; s++, o += 2) {
-    toLocal(extra[s].x, extra[s].y, extra[s].z, point, 0)
-    if (sources[o] !== point[0] || sources[o + 1] !== point[2]) moved = true
-    sources[o] = point[0]
-    sources[o + 1] = point[2]
+  const sources = state.sources,
+    points = extra.points
+  for (let v = 0; v < viewCount; v++)
+    moved = keep(sources, 3 * v, views[5 * v + 2], views[5 * v + 4], loadingRange) || moved
+  for (let s = 0, o = 3 * viewCount; s < extra.count; s++, o += 3) {
+    const at = SOURCE_VALUES * s,
+      scale = points[at + 3]
+    toLocal(points[at], points[at + 1], points[at + 2], point, 0)
+    const reach = Number.isNaN(scale) ? points[at + 4] : loadingRange * scale
+    moved = keep(sources, o, point[0], point[2], reach) || moved
   }
   return moved
 }
@@ -149,16 +170,17 @@ function wearTargets(state: TerrainState) {
 
 /**
  * A terrain's frame: the eyes of the views it is drawn in (`views`, the main one first) and the
- * page's streaming sources (`extra`) brought into its frame; while none of them nor anything
- * written moved since the last frame and no build waits, nothing is done (O(views + sources),
- * nothing allocated). Else the components are streamed by every eye and source, their levels
- * chosen, what they wait on built while `budget` lasts (`builds.ts`), the levels built worn, their
- * sides drawn again where a level moved: O(components · views) and the builds' pieces.
+ * world's streaming sources (`extra`: the views' eyes while the camera streams, the page's own
+ * sources' points) brought into its frame; while none of them nor anything written moved since the
+ * last frame and no build waits, nothing is done (O(views + sources), nothing allocated). Else the
+ * components are streamed by every source, their levels chosen for the views, what they wait on
+ * built while `budget` lasts (`builds.ts`), the levels built worn, their sides drawn again where a
+ * level moved: O(components · views) and the builds' pieces.
  */
 export function terrainFrame(
   state: TerrainState,
   views: readonly TerrainView[],
-  extra: readonly Vector3[],
+  extra: TerrainSources,
   budget: FrameBudget,
 ) {
   state.root.updateWorldMatrix(true, false)
