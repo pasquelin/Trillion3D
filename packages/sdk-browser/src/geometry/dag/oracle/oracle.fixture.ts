@@ -111,8 +111,9 @@ export function evaluateDagSelectionKernel(
     drawablePageIds.push(i)
   }
   return {
-    requests,
+    requests: { ...requests, count: requests.pages.length },
     pageIds,
+    pageCount: pageIds.length,
     frustumRejected,
     lodLevel,
     drawablePageIds,
@@ -134,6 +135,9 @@ export type DagCutResidency = { ready: ArrayLike<number>; childReady: ArrayLike<
 
 /** What the oracle returns: the cut, its requests and their priorities as the readout holds them. */
 export type DagOracleResult = SelectionResult & {
+  /** Lists of their own length: the oracle makes them anew at each call. */
+  requests: { pages: number[]; counts: number[]; priorities: number[] }
+  pageIds: number[]
   /** The entries each level's queue holds, the candidates and the live pages. */
   work: { levels: number[]; candidates: number; live: number }
 }

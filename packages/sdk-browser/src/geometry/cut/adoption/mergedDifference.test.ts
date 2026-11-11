@@ -115,7 +115,7 @@ test('a list that is not sorted as a whole is hashed: a head then what the cut h
   for (let frame = 0; frame < 100; frame++) {
     const head = sortedList(random, 0.15),
       held = p.mergedDelta.ids.subarray(0, p.mergedDelta.count)
-    applyBoth(p, [...union(head, held, held.length)])
+    applyBoth(p, [...union(head, head.length, held, held.length)])
     // The next readout is whole again, and sorted: the merge takes back from a held list that
     // itself was not sorted.
     if (frame % 3 === 2) applyBoth(p, sortedList(random, 0.5))

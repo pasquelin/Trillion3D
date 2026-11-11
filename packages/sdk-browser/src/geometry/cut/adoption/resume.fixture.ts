@@ -45,7 +45,8 @@ export function banc(panne?: 'envoi') {
     uniforms,
     result: {
       pageIds: [0],
-      requests: { pages: [0], counts: [1], priorities: [1] },
+      pageCount: 1,
+      requests: { pages: [0], counts: [1], priorities: [1], count: 1 },
       drawablePageIds: [],
       frustumRejected: 0,
       lodLevel: 0,
@@ -76,7 +77,8 @@ export function banc(panne?: 'envoi') {
         uniforms,
         result: {
           pageIds: [0],
-          requests: { pages: [0], counts: [1], priorities: [1] },
+          pageCount: 1,
+          requests: { pages: [0], counts: [1], priorities: [1], count: 1 },
           drawablePageIds: vueResidence === 1 ? [0] : [],
           frustumRejected: 0,
           lodLevel: 0,

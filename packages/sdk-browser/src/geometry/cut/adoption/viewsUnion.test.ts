@@ -73,7 +73,11 @@ function bench() {
       uniforms: copySelectionUniforms(rt.run.selectionUniforms),
       result: {
         pageIds: ids,
-        requests: { pages: ids, counts: ids.map(() => 1), priorities: ids.map(() => 1) },
+        pageCount: ids.length,
+        requests: {
+          ...{ pages: ids, counts: ids.map(() => 1), priorities: ids.map(() => 1) },
+          count: ids.length,
+        },
         drawablePageIds: ids,
         frustumRejected: 0,
         lodLevel: 0,

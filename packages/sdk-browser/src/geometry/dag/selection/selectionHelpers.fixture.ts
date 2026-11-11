@@ -123,6 +123,6 @@ export function followNoResidency(dag: { residentLevels?: () => number }) {
 export async function cutOnce() {
   const { fixture, dag, uniforms, selection } = await fixtureSelection()
   selection.dispatch(uniforms)
-  assert.equal((await selection.flush())?.pageIds.length, 7)
+  assert.equal((await selection.flush())?.pageCount, 7)
   return { fixture, dag, uniforms, selection }
 }

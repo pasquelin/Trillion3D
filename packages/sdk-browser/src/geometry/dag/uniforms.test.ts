@@ -9,10 +9,11 @@
 // decode that is compared, not the placement of the words.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseDagOutput } from './uniforms.ts'
+import { createDagOutputScratch, parseDagOutput } from './uniforms.ts'
 import { SELECTION_HEADER_WORDS } from './readoutWords.ts'
 import { referenceParseDagOutput } from '../../../../../bench/oracles/browser/residency.ts'
 import type { SelectionResult } from '../../gpu/core/selection.ts'
+import { askedPages, countedList } from '../../gpu/core/selection.fixture.ts'
 
 /** The oracle's header: four words, those from before the totals. */
 const HEAD_ORACLE = 4
@@ -36,9 +37,15 @@ const champs = (reading: (Partial<SelectionResult> & { complete?: boolean }) | n
     postHidden: _h,
     selectedTriangles: _s,
     transparentTriangles: _p,
+    pageIds,
+    pageCount,
     ...reste
   } = reading
-  return { ...reste, drawablePageIds: reading.drawablePageIds ?? undefined }
+  return {
+    ...reste,
+    pageIds: pageIds && countedList(pageIds, pageCount ?? pageIds.length),
+    drawablePageIds: reading.drawablePageIds ?? undefined,
+  }
 }
 
 /** Where a readback's lists lie, in words, as the reader is handed them. */
@@ -112,7 +119,7 @@ test('bit 0 of word 3 declares the readback truncated, without discarding it', (
   const reading = lire(neuf)
   assert.ok(reading, 'a truncated readback is still a readback')
   assert.equal(reading.truncated, true)
-  assert.deepEqual(reading.pageIds, [1, 2, 3, 4, 5])
+  assert.deepEqual(askedPages(reading), [1, 2, 3, 4, 5])
   assert.equal(lireOracle(oracle), null, 'what the oracle used to do')
 })
 
@@ -128,14 +135,15 @@ test('the host reads the requests in the order the GPU wrote them, and ranks not
   // they name are listed in increasing order, so the same cut reads the same list every image.
   const requests = [70, 11, 2 ** 31 + 42, 8, 7]
   const reading = lire(readback([5, 0, 0, 0], requests, [9, 3, 0xffffffe0, 1, 5]))!
-  assert.deepEqual(reading.pageIds, [7, 8, 11, 70, 2 ** 31 + 42])
-  assert.deepEqual(reading.requests.pages, requests)
-  assert.deepEqual(reading.requests.priorities, [9, 3, 0xffffffe0, 1, 5])
+  const { pages, priorities, count } = reading.requests
+  assert.deepEqual(askedPages(reading), [7, 8, 11, 70, 2 ** 31 + 42])
+  assert.deepEqual(countedList(pages, count), requests)
+  assert.deepEqual(countedList(priorities, count), [9, 3, 0xffffffe0, 1, 5])
 })
 
 test('the same requests won in another order name the same pages in the same order', () => {
-  const first = lire(readback([4, 0, 0, 0], [30, 10, 20, 10]))!.pageIds.slice()
-  const again = lire(readback([4, 0, 0, 0], [10, 20, 10, 30]))!.pageIds.slice()
+  const first = askedPages(lire(readback([4, 0, 0, 0], [30, 10, 20, 10]))!)
+  const again = askedPages(lire(readback([4, 0, 0, 0], [10, 20, 10, 30]))!)
   assert.deepEqual(first, [10, 10, 20, 30])
   assert.deepEqual(again, first)
 })
@@ -165,12 +173,12 @@ test('a normal readback without a mask matches the reference field for field', (
 test('a page count larger than the buffer holds is clamped identically, with and without a mask', () => {
   const { neuf, oracle } = pair([1000, 0, 0, 0], [1, 2, 3])
   assert.deepEqual(champs(lire(neuf)), champs(lireOracle(oracle)))
-  assert.equal(lire(neuf)!.pageIds.length, 3)
+  assert.equal(lire(neuf)!.pageCount, 3)
 })
 
 test('the compacted drawable list is reread as-is, without walking every page', () => {
   const reading = lire(withDrawn([2, 0, 0, 0], [5, 6], [0, 2, 3, 6], 8))
-  assert.deepEqual(reading!.pageIds, [5, 6])
+  assert.deepEqual(askedPages(reading!), [5, 6])
   assert.deepEqual(reading!.drawablePageIds, [0, 2, 3, 6])
 })
 
@@ -190,4 +198,33 @@ test('an empty buffer (all zero) and a zero-length byte range never crash', () =
     champs(lire({ bytes: rien, at: { drawn: 0, priorities: 0, counts: 0 } })),
     champs(lireOracle(rien)),
   )
+})
+
+test("a reader's lists live from one readback to the next: read by their counts, never cut nor made again", () => {
+  const scratch = createDagOutputScratch()
+  const read = (pages: number[]) => {
+    const { bytes, at } = readback([pages.length, 0, 0, 0], pages)
+    return parseDagOutput(bytes, 0, bytes.byteLength, at, scratch)
+  }
+  const widest = Array.from({ length: 40 }, (_, at) => 1000 - 7 * at)
+  read(widest)
+  const { requests } = scratch.result,
+    lists = [requests.pages, requests.counts, requests.priorities, scratch.result.pageIds]
+  const sizes = lists.map((list) => list.byteLength)
+  // Readbacks that shrink to nothing and grow back to the widest, as a view's do.
+  for (const pages of [[5, 3], [], widest.slice(0, 25), widest, [9]]) {
+    const reading = read(pages)
+    const now = [requests.pages, requests.counts, requests.priorities, scratch.result.pageIds]
+    now.forEach((list, k) => assert.equal(list, lists[k], `${pages.length} requests: list ${k}`))
+    assert.deepEqual(
+      now.map((list) => list.byteLength),
+      sizes,
+    )
+    assert.equal(reading.requests.count, pages.length)
+    assert.deepEqual(countedList(reading.requests.pages, reading.requests.count), pages)
+    assert.deepEqual(
+      askedPages(reading),
+      pages.slice().sort((a, b) => a - b),
+    )
+  }
 })

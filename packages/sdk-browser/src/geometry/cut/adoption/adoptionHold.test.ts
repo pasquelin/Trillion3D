@@ -15,7 +15,14 @@ import type { RankList } from './copyRanks.ts'
 const readback = (ids: number[], uniforms = fixtureUniforms(), totals = fixtureTotals()) =>
   ({
     uniforms,
-    result: { pageIds: ids, drawablePageIds: ids, frustumRejected: 0, lodLevel: 0, ...totals },
+    result: {
+      pageIds: ids,
+      pageCount: ids.length,
+      drawablePageIds: ids,
+      frustumRejected: 0,
+      lodLevel: 0,
+      ...totals,
+    },
   }) as GpuCut
 
 function banc(ids: number[]) {
@@ -172,4 +179,21 @@ test('a truncated readout names its head and keeps every page held past it', () 
     b.shown.map((page) => page.url),
     ['p4', 'p0'],
   )
+})
+
+test('a readback read by its count adopts its first pages, never the tail an earlier read left in its list', () => {
+  const b = banc([0, 1, 2, 3, 4])
+  assert.equal(b.adopter.adopt(), true)
+  const counted = (pageCount: number, truncated: boolean) => {
+    const cut = readback([4, 3, 2, 1, 0], b.cut.uniforms)
+    return { ...cut, result: { ...cut.result, pageCount, truncated } }
+  }
+  const asked = () => Array.from(b.delta.ids.subarray(0, b.delta.count))
+  b.montre(counted(2, false))
+  b.adopter.adopt()
+  assert.deepEqual(asked(), [4, 3])
+  // Truncated, its head is the counted pages: then what the cut held past them.
+  b.montre(counted(1, true))
+  b.adopter.adopt()
+  assert.deepEqual(asked(), [4, 3])
 })

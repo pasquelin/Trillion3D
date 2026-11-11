@@ -162,8 +162,8 @@ function noteLists(
   table: RequestTable,
   lists: readonly RequestList[],
 ) {
-  for (const { pages, counts, priorities } of lists)
-    for (let i = 0; i < pages.length; i++) {
+  for (const { pages, counts, priorities, count } of lists)
+    for (let i = 0; i < count; i++) {
       const asked = Math.max(1, priorities[i] >>> 0),
         named = Math.max(1, counts[i] | 0)
       for (let k = 0; k < named; k++) {
@@ -201,7 +201,8 @@ function walkPriorities(
       const rec = recordOf(id)
       if (rec) table.note(rec, ask.ranks[0])
     }
-  for (const { pages, priorities } of lists) closure.closeOver(pages, table.visit, priorities)
+  for (const { pages, priorities, count } of lists)
+    closure.closeOver(pages, table.visit, priorities, count)
   for (const ask of prefetches) closure.closeOver(ask.pages, table.visit, ask.ranks)
   table.liftNoted()
 }
