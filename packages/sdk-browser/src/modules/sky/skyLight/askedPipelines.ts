@@ -1,5 +1,6 @@
 import { preparedComputeStage } from '../../../gpu/core/computeStages.ts'
 import { fullscreenDescriptor, preparedPipeline } from '../../../lighting/deferred/fullscreen.ts'
+import { madeOnce } from '../../../gpu/core/madeOnce.ts'
 
 /**
  * THE PIPELINES OF THE SKY LIGHT'S PASSES, each asked at once, off the frame
@@ -38,8 +39,5 @@ export function askedPipelines(device: GPUDevice, failed: (error: unknown) => vo
 }
 
 /** A pipeline made when first wanted (`ask`), and asked then: nothing is compiled for a pass a
- *  world never draws. */
-export function lazily<P>(make: () => P) {
-  let made: P | undefined
-  return { ask: () => (made ??= make()) }
-}
+ *  world never draws (`madeOnce`). */
+export const lazily = <P>(make: () => P) => ({ ask: madeOnce(make) })
