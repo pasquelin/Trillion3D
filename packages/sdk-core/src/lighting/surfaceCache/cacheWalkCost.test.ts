@@ -168,16 +168,18 @@ test('a still image makes nothing, though cards and placements wait for room and
     asked === 40 && cache.stats.hiResPagesToAdd === asked,
     `and the rays ask for ${asked} finer pages`,
   )
-  assert.ok(
-    cache.culling.removeCount >= 30,
-    `${cache.culling.removeCount} placements wait to lose cards`,
-  )
+  // The removes one image notes: the cull's lists are emptied once read (`cullPlacements`).
+  cache.stats.removeOps.fill(0)
+  walks()
+  const removing = cache.stats.removeOps[0]
+  assert.ok(removing >= 30, `${removing} placements wait to lose cards`)
   assert.ok(served < 1024, `a still image that serves requests makes ${served.toFixed(0)} bytes`)
   // No placement given mesh cards either, and no request served: 120 new ones beside the eye wait to be given them.
   cache.settings = { ...cache.settings, surfaceCacheCardCapturesPerFrame: 0 }
   for (let id = 0; id < 120; id++)
     setPlacement(cache, 6000 + id, { world: at(-60 + id), cards: BOX })
   const waiting = madeAnImage(walks)
-  assert.ok(cache.culling.addCount >= 60, `${cache.culling.addCount} placements wait for cards`)
+  const adding = cache.stats.meshCardsToAdd
+  assert.ok(adding >= 60, `${adding} placements wait for cards`)
   assert.ok(waiting < 1024, `a still image whose placements wait makes ${waiting.toFixed(0)} bytes`)
 })

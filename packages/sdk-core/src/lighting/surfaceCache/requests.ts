@@ -20,7 +20,8 @@ import { binSlack, holdLaw, lawRoom, lawSlack, noteLaw } from './planMemo.ts'
 import { INT32_MAX } from '../../contracts/settingRules.ts'
 import { surfaceCacheFrozen } from './lightingMath.ts'
 import { addMeshCards, removeMeshCards } from './placements.ts'
-import { LOCKED_MIP, type Placement, type SurfaceCache, type SurfaceRequest } from './state.ts'
+import { GROUP_FLAGS, VISIBLE, sortByOrder, type PlacementTable } from './placementTable.ts'
+import { LOCKED_MIP, type SurfaceCache, type SurfaceRequest } from './state.ts'
 import { removeCardFromAtlas } from './virtualSurface.ts'
 
 /**
@@ -144,51 +145,76 @@ export const maxTileCapturesPerFrame = (settings: SurfaceCacheSettings) => {
   return settings.surfaceCacheRecaptureEveryFrame ? INT32_MAX : maxCapturesPerFrame(settings)
 }
 
-/** The distance from the eyes to the box `bounds` (`minX..maxZ`): that of the nearest. */
-export function nearestDistance(bounds: ArrayLike<number>, origins: readonly Vec3[]) {
+/** The distance from the eyes `eyes`, three numbers each, `count` of them, to the box at `o` of `boxes`
+ *  (`minX..maxZ`): that of the nearest. */
+function nearestOf(boxes: Float64Array, o: number, eyes: Float64Array, count: number) {
   let nearest = Infinity
-  for (let at = 0; at < origins.length; at++) {
-    const eye = origins[at]
-    nearest = Math.min(nearest, boxPointDistance(bounds, 0, eye[0], eye[1], eye[2]))
-  }
+  for (let e = 0; e < 3 * count; e += 3)
+    nearest = Math.min(nearest, boxPointDistance(boxes, o, eyes[e], eyes[e + 1], eyes[e + 2]))
   return nearest
 }
 
-/** The placements that deserve mesh cards: in range, with a face of the least resolution, opaque or
- *  masked unless `addTranslucent`. */
+/** The least resolution the cards of the placement `id` are kept from, by its row of `table`: 1 for an emissive
+ *  mesh's. */
+const leastOf = (table: PlacementTable, id: number, limits: CardLimits) =>
+  table.flags[id] & GROUP_FLAGS.emissive ? 1 : limits.minResolution
+
+/** The texels its cards would hold along a side at a metre: the texel density by its greater half side. */
+const texelsOf = (table: PlacementTable, id: number, limits: CardLimits) =>
+  limits.texelDensity * table.extents[id]
+
+/** Whether the placement `id`, by its row of `table`, deserves mesh cards at the eyes' distance `distance`: in range,
+ *  with a face of the least resolution, opaque or masked unless `addTranslucent`. */
 export function wantsCards(
-  placement: Placement,
+  table: PlacementTable,
+  id: number,
   distance: number,
   limits: CardLimits,
   addTranslucent: boolean,
 ) {
-  const resolution = (limits.texelDensity * placement.extentMax) / Math.max(distance, 1) + 0.01
-  const least = placement.emissive ? 1 : limits.minResolution
   return (
     distance <= limits.maxDistance &&
-    resolution >= least &&
-    (placement.opaqueOrMasked || addTranslucent)
+    texelsOf(table, id, limits) / Math.max(distance, 1) + 0.01 >= leastOf(table, id, limits) &&
+    ((table.flags[id] & GROUP_FLAGS.opaqueOrMasked) !== 0 || addTranslucent)
   )
 }
 
-/** @internal How far the eyes' distance `distance` to `placement` may move with `wantsCards` still saying `wants`: to
- *  the distance where it turns — it says yes nearer than one distance and no past it —; `Infinity` where it says no
- *  at every distance, 0 where the eyes stand at the turn or on its other side. Where `wantsCards`' own arithmetic
- *  turns lies a few ulps from the turn, far inside the margin the room of a slack leaves (`roomOf`): the ends need no
- *  check (`slackRoom.test.ts`). */
+/** Whether the placement `id` deserves mesh cards at the image's eyes, those the odometer read (`followEyes`), by its
+ *  row (`wantsCards`); the eyes' distance to its box is written in the row, `Infinity` — not measured — for one that
+ *  deserves none at any distance, as it would at none nearer than 0. */
+export function deservesCards(
+  cache: SurfaceCache,
+  id: number,
+  limits: CardLimits,
+  addTranslucent: boolean,
+) {
+  const { table } = cache.culling
+  const { eyes, count } = cache.travel
+  const distance = wantsCards(table, id, 0, limits, addTranslucent)
+    ? nearestOf(table.boxes, 6 * id, eyes, count)
+    : Infinity
+  table.distances[id] = distance
+  return wantsCards(table, id, distance, limits, addTranslucent)
+}
+
+/** @internal How far the eyes' distance to the placement `id`, the one its row holds, may move with `wantsCards` still
+ *  saying `wants`: to the distance where it turns — it says yes nearer than one distance and no past it —; `Infinity`
+ *  where it says no at every distance, 0 where the eyes stand at the turn or on its other side. Where `wantsCards`'
+ *  own arithmetic turns lies a few ulps from the turn, far inside the margin the room of a slack leaves (`roomOf`):
+ *  the ends need no check (`slackRoom.test.ts`). */
 export function verdictSlack(
-  placement: Placement,
-  distance: number,
+  table: PlacementTable,
+  id: number,
   wants: boolean,
   limits: CardLimits,
   addTranslucent: boolean,
 ) {
-  if (!wants && !wantsCards(placement, 0, limits, addTranslucent)) return Infinity
-  const least = placement.emissive ? 1 : limits.minResolution
+  if (!wants && !wantsCards(table, id, 0, limits, addTranslucent)) return Infinity
   const turn = Math.min(
     limits.maxDistance,
-    (limits.texelDensity * placement.extentMax) / (least - 0.01),
+    texelsOf(table, id, limits) / (leastOf(table, id, limits) - 0.01),
   )
+  const distance = table.distances[id]
   const slack = wants ? turn - distance : distance - turn
   return slack > 0 ? slack : 0
 }
@@ -200,31 +226,19 @@ export function noteOp(ops: Uint32Array, id: number) {
   if (at < ops.length) ops[at] = id
 }
 
-/** The cull's order: that of the cache's placements, as they were made (`sortStable`'s compare). */
-const madeBefore = (a: Placement, b: Placement) => a.order - b.order
-/** The adds' order: the nearest first, those at one distance in the order they came (`sortStable`). */
-const nearer = (a: Placement, b: Placement) => a.distance - b.distance
-
-/** Judges `placement` against the eyes `origins`: one that wants mesh cards and has none waits to be given them, one
- *  that has them and wants none waits to lose them, the image's `adds` and `removes`; any other verdict holds until
- *  the eyes travel past it. */
-function judge(
-  cache: SurfaceCache,
-  placement: Placement,
-  origins: readonly Vec3[],
-  limits: CardLimits,
-  addTranslucent: boolean,
-) {
+/** Judges the placement `id` by its row against the image's eyes: one that wants mesh cards and has none waits to be
+ *  given them, one that has them and wants none waits to lose them, the image's `adds` and `removes`; any other
+ *  verdict holds until the eyes travel past it. */
+function judge(cache: SurfaceCache, id: number, limits: CardLimits, addTranslucent: boolean) {
   const { culling, travel } = cache
-  const distance = nearestDistance(placement.bounds, origins)
-  const wants = wantsCards(placement, distance, limits, addTranslucent)
-  if (wants && !placement.visible && placement.validMeshCards) {
-    placement.distance = distance
-    culling.adds[culling.addCount++] = placement
-  } else if (!wants && placement.visible) culling.removes[culling.removeCount++] = placement
+  const { table } = culling
+  const flags = table.flags[id]
+  const wants = deservesCards(cache, id, limits, addTranslucent)
+  if (wants && !(flags & VISIBLE) && flags & GROUP_FLAGS.validMeshCards) culling.adds.add(id)
+  else if (!wants && flags & VISIBLE) culling.removes.add(id)
   else {
-    const slack = verdictSlack(placement, distance, wants, limits, addTranslucent)
-    culling.watch.arm(placement.id, heldUntil(travel, roomOf(slack)))
+    const slack = verdictSlack(table, id, wants, limits, addTranslucent)
+    culling.watch.arm(id, heldUntil(travel, roomOf(slack)))
   }
 }
 
@@ -232,62 +246,90 @@ function judge(
  *  image's `adds` and `removes` in the order the placements were made; every one, in one walk of them all, where the
  *  watch gives every answer again (another epoch, a jump). */
 function judgeDue(cache: SurfaceCache, view: CardView, limits: CardLimits) {
-  const { culling, stats } = cache
-  const { due, adds, removes, sorting } = culling
+  const { culling, stats, travel } = cache
+  const { due, adds, removes, table } = culling
   const addTranslucent = view.addTranslucent ?? false
-  culling.addCount = culling.removeCount = 0
-  const read = culling.watch.due(cache.travel, due)
+  const read = culling.watch.due(travel, due)
   if (read < 0) {
-    for (const placement of cache.placements.values())
-      judge(cache, placement, view.origins, limits, addTranslucent)
+    for (const id of cache.placements.keys()) judge(cache, id, limits, addTranslucent)
     stats.placementsCulled += cache.placements.size
     return
   }
   stats.answersRead += read
   for (let at = 0; at < due.count; at++) {
-    const placement = cache.placements.get(due.list[at])
-    if (!placement) continue
-    judge(cache, placement, view.origins, limits, addTranslucent)
+    if (!(table.flags[due.list[at]] & GROUP_FLAGS.placed)) continue
+    judge(cache, due.list[at], limits, addTranslucent)
     stats.placementsCulled++
   }
-  sortStable(adds, culling.addCount, madeBefore, sorting)
-  sortStable(removes, culling.removeCount, madeBefore, sorting)
+  sortByOrder(adds.list, adds.count, table.orders)
+  sortByOrder(removes.list, removes.count, table.orders)
 }
 
 /**
  * Gives mesh cards to the placements that deserve them and takes them from those that no longer
- * do, judging only those whose verdict may have changed (`judgeDue`). The placements that want cards and have none
- * are counted (`stats.meshCardsToAdd`); the nearest, up to twice the captures of an image, get them. Those that
- * still wait, to be given cards or to lose them, are judged again at the next image.
+ * do, judging only those whose verdict may have changed (`judgeDue`), each by its row. The placements that want cards
+ * and have none are counted (`stats.meshCardsToAdd`); the nearest, up to twice the captures of an image, get them.
+ * Those that still wait, to be given cards or to lose them, are judged again at the next image.
  */
 export function cullPlacements(cache: SurfaceCache, view: CardView, limits: CardLimits) {
   const { culling, settings, stats } = cache
   const { adds, removes, due } = culling
   judgeDue(cache, view, limits)
   due.clear()
-  const { addCount, removeCount } = culling
   // Each is counted, and judged again at the next image: given or robbed of its cards, or still waiting.
-  for (let at = 0; at < removeCount; at++) {
-    noteOp(stats.removeOps, removes[at].id)
-    due.add(removes[at].id)
+  for (let at = 0; at < removes.count; at++) {
+    noteOp(stats.removeOps, removes.list[at])
+    due.add(removes.list[at])
   }
-  for (let at = 0; at < addCount; at++) {
-    noteOp(stats.addOps, adds[at].id)
-    due.add(adds[at].id)
+  for (let at = 0; at < adds.count; at++) {
+    noteOp(stats.addOps, adds.list[at])
+    due.add(adds.list[at])
   }
-  const removed = Math.min(removeCount, settings.surfaceCacheRemovesPerFrame)
-  for (let at = 0; at < removed; at++) removeMeshCards(cache, removes[at])
-  addNearest(cache, adds, addCount)
+  const removed = Math.min(removes.count, settings.surfaceCacheRemovesPerFrame)
+  for (let at = 0; at < removed; at++)
+    removeMeshCards(cache, cache.placements.get(removes.list[at])!)
+  removes.clear()
+  addNearest(cache)
 }
 
-/** Counts the placements that want mesh cards (`stats.meshCardsToAdd`), the first `count` of `adds`, each with its
- *  distance (`Placement.distance`), and gives them to the nearest, up to twice the captures of an image, ties in the
- *  order they came. */
-export function addNearest(cache: SurfaceCache, adds: Placement[], count: number) {
-  cache.stats.meshCardsToAdd = count
-  sortStable(adds, count, nearer, cache.culling.sorting)
-  const given = Math.min(count, 2 * maxCapturesPerFrame(cache.settings))
-  for (let at = 0; at < given; at++) addMeshCards(cache, adds[at])
+/** Lists in `culling.nearest` the places in `adds` of its `count` nearest, by the distances their rows hold, the
+ *  nearest first and those at one distance in the order of `adds`: the start of a stable sort of `adds` by distance,
+ *  each kept where its distance comes past those listed, the last let go. How many. */
+function listNearest(culling: SurfaceCache['culling'], count: number) {
+  const { adds, table } = culling
+  const { list } = adds
+  const { distances } = table
+  culling.nearest = resized(culling.nearest, count)
+  const { nearest } = culling
+  let listed = 0
+  for (let at = 0; at < adds.count && count > 0; at++) {
+    const distance = distances[list[at]]
+    if (listed === count && !(distance < distances[list[nearest[listed - 1]]])) continue
+    let low = 0,
+      high = listed
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if (distances[list[nearest[mid]]] > distance) high = mid
+      else low = mid + 1
+    }
+    nearest.copyWithin(low + 1, low, listed === count ? listed - 1 : listed)
+    nearest[low] = at
+    if (listed < count) listed++
+  }
+  return listed
+}
+
+/** Counts the placements that want mesh cards (`culling.adds`, `stats.meshCardsToAdd`) and gives them to the nearest,
+ *  up to twice the captures of an image, by the distances their rows hold (`deservesCards`), those at one distance in
+ *  the order they were listed; the list is emptied. */
+export function addNearest(cache: SurfaceCache) {
+  const { culling } = cache
+  const { adds } = culling
+  cache.stats.meshCardsToAdd = adds.count
+  const count = listNearest(culling, Math.min(adds.count, 2 * maxCapturesPerFrame(cache.settings)))
+  for (let at = 0; at < count; at++)
+    addMeshCards(cache, cache.placements.get(adds.list[culling.nearest[at]])!)
+  adds.clear()
 }
 
 /** Puts the eyes in the space of the mesh cards, into `eyes`: each taken from the instance's origin

@@ -52,7 +52,12 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
   image (`cacheWalk.test.ts`, the proof of their order and identity); on the engine, every image decides as the full
   walk, the atlas is its to the pixel, and the image lies within the house's bounds where the eye stands still
   (`tests/gpu/lighting/cache-walk.gpu.ts`). A still view over a still world judges and asks nothing. `metrics.surfaceCache` counts what an image walked: `placementsPolled`,
-  `placementsCulled`, `cardsAsked`, and the `answersRead` to find them.
+  `placementsCulled`, `cardsAsked`, and the `answersRead` to find them. The cull reads flat tables, not the placements'
+  records (`placementTable.ts`): by id, each placement's box, greater half side, order, flags and last distance, typed
+  arrays written when it is made, moved, given or robbed of mesh cards, or removed; one that wants cards at no
+  distance is not measured. Its adds and removes, the law's hidden cards and the feedback's finer pages are lists kept
+  across images under a count (`flatCull.test.ts`: the full walk's decisions, a verdict an ulp either side of its
+  turn, no list made).
 - **What holds still costs nothing.** A page is captured again only when what the cards draw changed: a material
   (`recapture`), or what landed, a tile or a page of geometry, once the stream of them stops and the view holds still (`landingFollow.ts`), when every page
   is drawn again within `surfaceCacheCardCaptureRefreshFraction` of the budget. A still view is not held before they are (`cardsOwed`).

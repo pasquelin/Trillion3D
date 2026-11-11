@@ -5,6 +5,7 @@ import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
 import { INT32_MAX, resolveSettingsInto, type SettingValues } from '../../contracts/settingRules.ts'
 import { cardLimits, cardResLevel } from './cardResolution.ts'
 import type { MeshCards } from './cardTypes.ts'
+import { writeRow } from './placementTable.ts'
 import { maxCapturesPerFrame, maxTileCapturesPerFrame } from './requests.ts'
 import { createSurfaceCache, type Placement } from './state.ts'
 import { updateSurfaceCache } from './update.ts'
@@ -16,7 +17,6 @@ resolveSettingsInto(SURFACE_CACHE_RULES, {}, defaults)
 const placementWanting = (): Placement => ({
   id: 0,
   order: 0,
-  distance: Infinity,
   world: new Float64Array(16),
   mesh: {
     cards: [],
@@ -39,7 +39,9 @@ const placementWanting = (): Placement => ({
 function updated(changes: Partial<typeof defaults>) {
   const settings = { ...defaults, ...changes }
   const cache = createSurfaceCache(settings)
-  cache.placements.set(0, placementWanting())
+  const placement = placementWanting()
+  cache.placements.set(0, placement)
+  writeRow(cache.culling.table, placement)
   const work = updateSurfaceCache(cache, settings, {
     origins: [[0, 0, 0]],
     orthographic: false,
