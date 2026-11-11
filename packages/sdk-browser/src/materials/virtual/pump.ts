@@ -70,20 +70,27 @@ function leavePending(
  * The tiles a pass left waiting for their bytes, asked again beside the next pass's feedback (`requests.ask`) until they land or are refused: a
  * read launched for a tile the sparse feedback named once lands within its latency, where waiting for the feedback to name it again took a round
  * of the speaking pixels — 200 images on a still view of long-district —, each such tile landing late restarting the verification of a view that
- * would else hold. The records are kept from pass to pass; what the asks cannot take (`TILES_ASKED`) waits for the feedback, as before.
+ * would else hold. So are the asks a pass stopped on its budget before (`keepLeft`), as the feedback's own remainder is deferred: a re-ask
+ * dropped there was asked by nothing. The records are kept from pass to pass; what the asks cannot take (`TILES_ASKED`) waits for the feedback,
+ * as before.
  */
 function createWaitingTiles() {
   const kept: { atlas: TileRequest['atlas']; key: TileRequest['key'] }[] = []
   let count = 0
+  const keep = (atlas: TileRequest['atlas'], key: TileRequest['key']) => {
+    if (count === kept.length) kept.push({ atlas, key: { slot: 0, level: 0, tx: 0, ty: 0 } })
+    const held = kept[count++]!
+    held.atlas = atlas
+    held.key.slot = key.slot
+    held.key.level = key.level
+    held.key.tx = key.tx
+    held.key.ty = key.ty
+  }
   return {
-    keep(atlas: TileRequest['atlas'], key: TileRequest['key']) {
-      if (count === kept.length) kept.push({ atlas, key: { slot: 0, level: 0, tx: 0, ty: 0 } })
-      const held = kept[count++]!
-      held.atlas = atlas
-      held.key.slot = key.slot
-      held.key.level = key.level
-      held.key.tx = key.tx
-      held.key.ty = key.ty
+    keep,
+    /** Requests `from` to `to` of `list`, those the pass did not reach: one that resides by then is passed over (`serve`). */
+    keepLeft(list: readonly TileRequest[], from: number, to: number) {
+      for (let left = from; left < to; left++) keep(list[left]!.atlas, list[left]!.key)
     },
     /** Each kept tile asked for the next pass, while the asks take one; none kept after. */
     ask(requests: Pick<PumpParts['requests'], 'ask'>) {
@@ -187,7 +194,8 @@ export const createTilePump = (p: PumpParts) => {
     }
     // What the image shows first; then what a switch to come waits on, asked again next image.
     const index = serveFrom(wanted.list, wanted.from, wanted.to)
-    serveFrom(requests.asked, 0, requests.askedCount)
+    const reached = serveFrom(requests.asked, 0, requests.askedCount)
+    waiting.keepLeft(requests.asked, reached, requests.askedCount)
     requests.clearAsked()
     waiting.ask(requests)
     heardAt = closePass(p, encoder, at, index, served, bytes, heardAt)
