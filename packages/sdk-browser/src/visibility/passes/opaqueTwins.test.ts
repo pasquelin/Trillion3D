@@ -1,9 +1,13 @@
 // Each occluder pipeline has a twin of the same states but for its fragment stage, the one
 // that neither reads the page nor cuts (`visOpaque.test.ts`: the same image), made with it at
-// preparation; none under a diagnostic variant of the raster stage. `drawVis` draws each half's
-// opaque slots with the twin, then its cutout slots with the pipeline that cuts — both halves and
-// every coplanar layer with the same pipelines —, and its voxel slots only on a frame whose table
-// holds a voxel cluster. Their modules cut at a view's clip plane only where the project switch is on.
+// preparation; none under a diagnostic variant of the raster stage. On a device without the 64-bit
+// word, the slots of coplanar layer 0 have twins of their own, the stage whose depth is the
+// rasterizer's (`tests/gpu/visibility/own-depth.gpu.ts`: the same image): the opaque one, and the
+// cutout one where no surface moves its depth. `drawVis` draws each half's opaque slots with the
+// twin, then its cutout slots with the pipeline that cuts — both halves and every coplanar layer
+// with the same pipelines, layer 0 with its own-depth twins —, and its voxel slots only on a frame
+// whose table holds a voxel cluster. Their modules cut at a view's clip plane only where the project
+// switch is on.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -12,6 +16,7 @@ import { DEPTH_COMPARE_OR_EQUAL } from '../../camera/depthConvention.ts'
 import { BASE_SLOTS, BIN_KIND, CULL_BINS, HALF_SLOTS } from '../bins/contract.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { askVoxelTwin, createWebgpuVisibilityRasterPipelines, twinOf } from './pipelines.ts'
+import { VIS_OWN_DEPTH_FRAGMENT } from '../shader/visWgsl.ts'
 import { createWebgpuVisibilityShaders } from './shaders.ts'
 import { drawVis } from './drawVis.ts'
 import { encodeXray } from './xray.ts'
@@ -23,10 +28,18 @@ import { voxelWpo } from '../shader/wpoSets.ts'
 import { FEATURE } from '../../gpu/core/gpuCaps.ts'
 
 type Made = GPURenderPipelineDescriptor & GPURenderPipeline
-const build = async (variant?: 'geometry-flat', wide = false) => {
+const build = async (variant?: 'geometry-flat', wide = false, depthMoves = false) => {
   const { device } = fakeDevice({ features: wide ? [FEATURE.wideAtomics] : [] })
   const [module, layout] = [{} as GPUShaderModule, {} as GPUBindGroupLayout]
-  const raster = await createWebgpuVisibilityRasterPipelines(device, module, layout, variant)
+  const raster = await createWebgpuVisibilityRasterPipelines(
+    device,
+    module,
+    layout,
+    variant,
+    undefined,
+    undefined,
+    depthMoves,
+  )
   return { device, raster, all: Object.values(raster) as Made[] }
 }
 
@@ -38,6 +51,33 @@ test("an occluder's twin is itself but for the opaque fragment stage", async () 
       assert.deepEqual(twin.fragment, { ...pipeline.fragment!, constants: { MASKED: 0 } })
       assert.deepEqual({ ...twin, fragment: pipeline.fragment }, pipeline)
     }
+  }
+})
+
+test('a layer-0 slot’s twin is its kind’s but for the stage whose depth is the rasterizer’s own, on a device without the 64-bit word', async () => {
+  const own = (fragment: GPUFragmentState) => ({ ...fragment, entryPoint: VIS_OWN_DEPTH_FRAGMENT })
+  for (const depthMoves of [false, true]) {
+    const { all } = await build(undefined, false, depthMoves)
+    for (const pipeline of all) {
+      const opaque = twinOf(pipeline, BIN_KIND.OPAQUE) as Made
+      const ownOpaque = twinOf(pipeline, BIN_KIND.OPAQUE, true) as Made
+      assert.deepEqual(ownOpaque.fragment, own(opaque.fragment!))
+      assert.deepEqual({ ...ownOpaque, fragment: opaque.fragment }, opaque)
+      // Above layer 0 a cutout slot draws with the pipeline itself, as on layer 0 where a surface
+      // moves its depth: a `pixelDepthOffset` row draws there and writes its own.
+      assert.equal(twinOf(pipeline, BIN_KIND.CUTOUT), undefined)
+      const ownCutout = twinOf(pipeline, BIN_KIND.CUTOUT, true) as Made | undefined
+      if (depthMoves) assert.equal(ownCutout, undefined)
+      else {
+        assert.deepEqual(ownCutout!.fragment, own(pipeline.fragment!))
+        assert.deepEqual({ ...ownCutout, fragment: pipeline.fragment }, pipeline)
+      }
+    }
+  }
+  // With the 64-bit word no stage writes a depth: no own-depth twin.
+  for (const pipeline of (await build(undefined, true)).all) {
+    assert.equal(twinOf(pipeline, BIN_KIND.OPAQUE, true), twinOf(pipeline, BIN_KIND.OPAQUE))
+    assert.equal(twinOf(pipeline, BIN_KIND.CUTOUT, true), undefined)
   }
 })
 
@@ -66,7 +106,9 @@ test('the hardware raster draws once: into the depth test and the identifiers wi
 
 test('a diagnostic raster stage imposes itself: no twin', async () => {
   const { all } = await build('geometry-flat')
-  assert.ok(all.every((pipeline) => !pipeline || !twinOf(pipeline, BIN_KIND.OPAQUE)))
+  for (const firstLayer of [false, true])
+    for (const kind of [BIN_KIND.OPAQUE, BIN_KIND.CUTOUT])
+      assert.ok(all.every((pipeline) => !twinOf(pipeline, kind, firstLayer)))
 })
 
 /** The pipelines `drawVis` sets and the indirect offsets it draws. */
@@ -98,18 +140,19 @@ async function drawn(rest: boolean) {
   } as unknown as WebgpuPagesRuntime
   drawVis(rt, device, pass, rest)
   const stage = ({ fragment }: GPURenderPipelineDescriptor) =>
-    fragment!.constants?.MASKED === 0 ? 'unmasked' : fragment!.entryPoint
+    `${fragment!.entryPoint === VIS_OWN_DEPTH_FRAGMENT ? 'own ' : ''}${fragment!.constants?.MASKED === 0 ? 'unmasked' : 'cut'}`
   return { set: set.map(stage), offsets }
 }
 
-test('each half draws its opaque slots with the twin, then its cutout slots with the cut', async () => {
-  const [cut, opaque] = ['vis_hiz_fs', 'unmasked']
+test('each half draws its opaque slots with the twin, then its cutout slots with the cut, layer 0 with its own-depth twins', async () => {
   // Two layers: each its three opaque slots, then its three cutout ones, at their own offsets.
   const half = [0, 1, 2, 3, 4, 5],
     slots = [...half, ...half.map((s) => BASE_SLOTS + s)]
-  const layer = [opaque, opaque, opaque, cut, cut, cut]
+  const kinds = (prefix: string) =>
+    [0, 1, 2].map(() => `${prefix}unmasked`).concat([0, 1, 2].map(() => `${prefix}cut`))
+  const layers = [...kinds('own '), ...kinds('')]
   const occluders = await drawn(false)
-  assert.deepEqual(occluders.set, [...layer, ...layer])
+  assert.deepEqual(occluders.set, layers)
   assert.deepEqual(
     occluders.offsets,
     slots.map((s) => s * 16),
@@ -117,7 +160,7 @@ test('each half draws its opaque slots with the twin, then its cutout slots with
   assert.equal(CULL_BINS, 3)
   // The tested half draws with the same pipelines, their twins included.
   const tested = await drawn(true)
-  assert.deepEqual(tested.set, [...layer, ...layer])
+  assert.deepEqual(tested.set, layers)
   assert.deepEqual(
     tested.offsets,
     slots.map((s) => (s + HALF_SLOTS) * 16),
