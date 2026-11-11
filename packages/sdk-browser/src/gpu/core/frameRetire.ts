@@ -166,7 +166,7 @@ export function destroyAllRetired(device: GPUDevice) {
   for (const encoder of [...openOf(sharedGpuDevice(device))]) {
     if (made.get(encoder)?.session !== device) continue
     afterSubmit.delete(encoder)
-    failed ??= attempt(() => settle(encoder))
+    failed ??= settle(encoder)
   }
   const walked = attempt(() => destroyRetired(device))
   failed ??= walked
@@ -215,31 +215,38 @@ export function attempt(run: () => void): { error: unknown } | undefined {
   }
 }
 
-/** Runs every action of `actions`, even after one threw; the first error is thrown once all ran. */
-export function runAll(actions: readonly (() => void)[] | undefined) {
+/** Runs every action of `actions`, even after one threw: the first error, none when none threw. */
+function firstError(actions: readonly (() => void)[]) {
   let failed: { error: unknown } | undefined
-  for (const action of actions ?? []) {
+  for (const action of actions) {
     const result = attempt(action)
     failed ??= result
   }
+  return failed
+}
+
+/** Runs every action of `actions`, even after one threw; the first error is thrown once all ran. */
+export function runAll(actions: readonly (() => void)[]) {
+  const failed = firstError(actions)
   if (failed) throw failed.error
 }
 
-/** The encoder is settled: it leaves the open set and its releases run, as does any asked after. */
+/** The encoder is settled: it leaves the open set and its releases run, as does any asked after;
+ *  the first error of its releases, none when none threw. */
 function settle(encoder: GPUCommandEncoder) {
   settledEncoders.add(encoder)
   made.get(encoder)?.open.delete(encoder)
   const releases = afterSettle.get(encoder)
   afterSettle.delete(encoder)
-  runAll(releases)
+  return releases && firstError(releases)
 }
 
 /** After the `queue.submit` of `encoder`: its commits run, in the order they were asked, each though another threw; the encoder settles whatever they did; the first error of the commits, else of the settle, is thrown once both ran. */
 export function commitSubmitted(encoder: GPUCommandEncoder) {
   const commits = afterSubmit.get(encoder)
   afterSubmit.delete(encoder)
-  const failed = attempt(() => runAll(commits))
-  const settleFailed = attempt(() => settle(encoder))
+  const failed = commits && firstError(commits)
+  const settleFailed = settle(encoder)
   const first = failed ?? settleFailed
   if (first) throw first.error
 }
@@ -247,7 +254,8 @@ export function commitSubmitted(encoder: GPUCommandEncoder) {
 /** `encoder` is dropped unsubmitted: its commits never run. */
 export function dropSubmitted(encoder: GPUCommandEncoder) {
   afterSubmit.delete(encoder)
-  settle(encoder)
+  const failed = settle(encoder)
+  if (failed) throw failed.error
 }
 
 /**
