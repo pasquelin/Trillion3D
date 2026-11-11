@@ -247,3 +247,17 @@ test('a rank placed many times walks its bundles once a pass', () => {
   closedPass(delta, [leaf, mid, leaf, leaf, mid])
   assert.equal(delta.walked, 3, "each rank's bundles once")
 })
+
+test('a fractional or NaN rank names no address: neither marked, nor tabled as another rank', () => {
+  // The walk would mark them, so the oracle is the held list itself.
+  const half = { requestIndex: 1.5 },
+    nan = { requestIndex: NaN },
+    leaf = { requestIndex: 2, dependencies: [half, nan] }
+  const records = [{ requestIndex: 0 }, half, nan, leaf]
+  // The leaf's bundles read off the table, then closed from its record.
+  for (const tabled of [records, []]) {
+    const delta = createHostRankDelta(3, [], tabled)
+    const lists = { bootstrap: [half], shown: [nan], cut: [half, nan, leaf] }
+    assert.deepEqual(flatFrame(delta, lists).held, [2], `${tabled.length} records tabled`)
+  }
+})
