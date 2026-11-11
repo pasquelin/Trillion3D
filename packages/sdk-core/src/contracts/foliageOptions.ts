@@ -1,10 +1,4 @@
-import {
-  contextReader,
-  nonNegativeSetting,
-  numberSetting,
-  rulesOf,
-  type SettingOptions,
-} from './settingRules.ts'
+import { nonNegativeSetting, numberSetting, rulesOf, type SettingOptions } from './settingRules.ts'
 
 /**
  * THE FOLIAGE'S SETTINGS, the reference's `sg.FoliageQuality` group: the share of the copies of a
@@ -20,9 +14,6 @@ export const FOLIAGE_RULES = /* @__PURE__ */ (() =>
     numberSetting('foliageDensityScale', 1, [0, 1]),
     nonNegativeSetting('grassDensityScale', 1),
   ] as const))()
-/** The foliage setting `field` of a runtime's context (`contextReader`): its default where the
- *  context holds none. */
-export const readFoliageSetting = /* @__PURE__ */ contextReader(FOLIAGE_RULES)
 /** The field of one setting of the foliage. */
 export type FoliageField = keyof typeof FOLIAGE_RULES
 /** The foliage's settings as a host writes them, by their fields: each its value, or nothing for
