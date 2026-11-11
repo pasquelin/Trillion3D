@@ -91,10 +91,12 @@ test('every raster holds the graph masks it is made with, and none holds them ot
     )
   }
   // The passes that cut pixels and have the blue noise give the pixel and dither; the dicing and the
-  // shadow patches judge a point, whose stage sees no noise.
+  // shadow patches judge a point, whose stage sees no noise. Each reads first what the drawn copy
+  // carries, a mask of the session reading it (`instanceMask`).
   const dithered =
-    /if\(m\.graph!=0u\)\{return maskDithered\(m,maskGraphValue\(m,uv,ddx,ddy\),pixel\)>=0\.0;\}/
-  const plain = /if\(m\.graph!=0u\)\{return maskGraphValue\(m,uv,ddx,ddy\)>=0\.0;\}/
+    /if\(m\.graph!=0u\)\{instanceMask\(page\);return maskDithered\(m,maskGraphValue\(m,uv,ddx,ddy\),pixel\)>=0\.0;\}/
+  const plain =
+    /if\(m\.graph!=0u\)\{instanceMask\(page\);return maskGraphValue\(m,uv,ddx,ddy\)>=0\.0;\}/
   for (const name of [
     'VIS_MASKED',
     'VIS_MASKED_CLIP_PIXEL',

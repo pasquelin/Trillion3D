@@ -107,9 +107,17 @@ export const BLEND_RESPONSIVE_WGSL = wgslBlock(
 }`,
 )
 
-/** The members of the stage's output, its UV and ids lanes those of the layout, then the program's
- *  extras (`vertexExtras.ts`), one location each past the thirteen every program has. */
-const vsOutMembers = (uv: string, ids: string, extras: readonly string[], ordered: boolean) => [
+/** The members of the stage's output, its UV and ids lanes those of the layout, the barycentric
+ *  weights with a fourth lane where the stage hands over what a copy carries (`copies`,
+ *  `copyLane.ts`), then the program's extras (`vertexExtras.ts`), one location each past the thirteen
+ *  every program has. */
+const vsOutMembers = (
+  uv: string,
+  ids: string,
+  extras: readonly string[],
+  ordered: boolean,
+  copies: boolean,
+) => [
   '@builtin(position) position:vec4f',
   '@location(0) color:vec4f',
   `@location(1) uv:${uv}`,
@@ -117,7 +125,7 @@ const vsOutMembers = (uv: string, ids: string, extras: readonly string[], ordere
   '@location(3) normal:vec4f',
   '@location(4) tangent:vec4f',
   '@location(5) bitangent:vec4f',
-  '@location(6) bary:vec3f',
+  `@location(6) bary:${copies ? 'vec4f' : 'vec3f'}`,
   `@location(7) @interpolate(flat) words:${ordered ? 'vec4u' : 'vec3u'}`,
   `@location(8) @interpolate(flat) ids:${ids}`,
   '@location(9) @interpolate(flat) maps:vec4u',
@@ -138,9 +146,10 @@ export const vsOutWgsl = (
   clipping?: Clipping,
   extras: readonly string[] = [],
   ordered = false,
+  copies = false,
 ) =>
   wgslBlock(
-    `vsOutWgsl(${uv}, ${ids}${clipping === 'distance' ? ', distance' : ''}${extras.length ? `, ${extras.join('+')}` : ''}${ordered ? ', ordered' : ''})`,
+    `vsOutWgsl(${uv}, ${ids}${clipping === 'distance' ? ', distance' : ''}${extras.length ? `, ${extras.join('+')}` : ''}${ordered ? ', ordered' : ''}${copies ? ', copies' : ''})`,
     [SCENE_VS_OUT_WGSL],
     `// What the vertex stage reads on the item's surface's record and the fragment stage re-reads
 // as-is: the six maps, their factors and the flags, constant over the call, therefore FLAT.
@@ -148,5 +157,5 @@ export const vsOutWgsl = (
 // the item's surface record, which a transmissive fragment reads its volume from (\`materialAt\`);
 // above that rank, the cull mode a doubtful triangle leaves to the fragment stage (facing.ts).
 // \`alphaAo\` carries, after the alpha test and the occlusion strength, a dashed line's dash and gap.
-struct VSOut{${vsOutMembers(uv, ids, extras, ordered).join(',')},}${clipping === 'distance' ? `\n${clippedStructText('VSOut', vsOutMembers(uv, ids, extras, ordered))}` : ''}`,
+struct VSOut{${vsOutMembers(uv, ids, extras, ordered, copies).join(',')},}${clipping === 'distance' ? `\n${clippedStructText('VSOut', vsOutMembers(uv, ids, extras, ordered, copies))}` : ''}`,
   )

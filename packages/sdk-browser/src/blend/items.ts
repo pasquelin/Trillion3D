@@ -24,6 +24,7 @@ import { translucencyPassCode } from './translucencyPasses.ts'
 import { marksResponsive } from './responsive.ts'
 import { maskClipValue } from '../materials/graph/maskProgram.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
+import { rowFadeGroup, rowRandom } from '../placement/rows/rows.ts'
 
 /**
  * Record of a transparent item: what a blend draw reads about IT, and nothing that depends on the
@@ -50,10 +51,15 @@ const BLEND_ITEM_FIELDS = [
   ['wpo', 'u32'],
   ['wpoDisableSq', 'f32'],
   ['wpoMost', 'f32'],
+  // What a copy of a model's instances gives its graph (`copyLane.ts`): its random number, and its
+  // fade group's word at the view's scale (`copyFades.ts`), none for any other item. The record has
+  // no other word free: it grows to 32 words, read by a module whose graphs read a copy alone.
+  ['random', 'f32'],
   ['wpoCentre', 'vec3f'],
   // The clip value of its surface's opacity mask: a layer under it marks its pixels responsive
   // (`blendResponsive`).
   ['opacityClip', 'f32'],
+  ['fade', 'u32'],
 ] as const
 const LAYOUT = fieldLayout('BlendItem', BLEND_ITEM_FIELDS)
 
@@ -199,6 +205,24 @@ export function writeBlendItemRecord(
     (channels ? ITEM_NEEDS.channelled : 0) |
     (pass << ITEM_NEEDS.passShift)
   )
+}
+
+/** Writes what a copy of a model's instances gives an item's graph into its record at `base`: its
+ *  random number and its fade group's word in `fades`, the copies' table at the view's scale
+ *  (`PlacementRows.instanceData`); none for an item of no copy. Returns whether either moved. */
+export function writeItemCopy(
+  floats: Float32Array,
+  ints: Uint32Array,
+  base: number,
+  { placement }: BlendGpuItem,
+  fades: Uint32Array | undefined,
+) {
+  const random = rowRandom(placement),
+    fade = fades?.[rowFadeGroup(placement)] ?? 0
+  if (floats[base + ITEM.random] === random && ints[base + ITEM.fade] === fade) return false
+  floats[base + ITEM.random] = random
+  ints[base + ITEM.fade] = fade
+  return true
 }
 
 /** WGSL declaration of the record, made of its table (`BLEND_ITEM_FIELDS`). */

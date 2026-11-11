@@ -17,20 +17,22 @@ import {
  *
  * `deform` is the float-pool record of the placement's deformation plus one (`PageInfo.deform`);
  * `switches` the object's offset switches (`PLACEMENT_EVALUATE`, `PLACEMENT_VELOCITY`, its marks and
- * lighting channels) and, from
+ * lighting channels), whether it is a copy (`PLACEMENT_COPY`) and, from
  * `PLACEMENT_HLOD_SHIFT`, the HLOD index the placement draws as (`drawnAsHlod`); `wpoDisableSq`,
- * `wpoCentre` and `wpoMost` the words of the object's offset (`../../rows/page/offsetRow.ts`);
+ * `wpoCentre` and `wpoMost` the words of the object's offset (`../../rows/page/offsetRow.ts`), the centre
+ * — of its bounds, in its primitive's space — written for a copy that fades too, which the fade is
+ * measured to as the reference measures it to an instance's bounds;
  * `outputs` the first of the placement's deformed results in the outputs' buffer (two words a page
  * of the placement, `NO_OUTPUTS` for a placement that deforms none of its pages); `infoShift` what
  * a page's index adds to reach its cluster record, `pageBase` the packed rank of the placement's
  * first page (`DagCutLinks.pageBase`); `customDepth` the object's custom depth word (`customDepthWord`,
  * `../../../../../sdk-core/src/contracts/customDepthAbi.ts`): its request, stencil value and write mask, which the custom depth's emission reads
- * through the `placement` of a drawn cluster. It sits in the padding of the record, which does not grow.
- * `random` is the random number of a copy of a model's instances (`perInstanceRandom`, the
- * reference's `PerInstanceRandom`), 0 for every other placement; `fadeStart` and `fadeScale` its
- * fade (`perInstanceFadeAmount`, the reference's `InstancingFadeOutParams`): the distance it starts
- * at and one over the distance it runs, both at the view's scale, 0 for none — a copy is faded
- * `1 − saturate((d − fadeStart) · fadeScale)` at `d` metres from the eye.
+ * through the `placement` of a drawn cluster, and above them, from `PLACEMENT_FADE_SHIFT`, a copy's
+ * fade group (`perInstanceFadeAmount`): its object's fade parameters, the reference's
+ * `InstancingFadeOutParams` of a primitive, in the table the decode reads (`fades`,
+ * `../../../session/world/models/copyFades.ts`), 0 for none. `random` is the random number of a
+ * copy of a model's instances (`perInstanceRandom`, the reference's `PerInstanceRandom`), 0 for
+ * every other placement. Both sit in what the record held free: it does not grow.
  */
 export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ['deform', 'u32'],
@@ -43,9 +45,12 @@ export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ['pageBase', 'u32'],
   ['customDepth', 'u32'],
   ['random', 'f32'],
-  ['fadeStart', 'f32'],
-  ['fadeScale', 'f32'],
 ] as const)
+
+/** Where a copy's fade group lies in its record's `customDepth`, above the custom depth's own 17
+ *  bits: 15 bits, 32 767 groups. */
+export const PLACEMENT_FADE_SHIFT = 17,
+  PLACEMENT_FADE_GROUPS = 1 << (32 - PLACEMENT_FADE_SHIFT)
 
 /** Words of a record, and its bytes. */
 export const PLACEMENT_INFO_WORDS = PLACEMENT_INFO.words,
@@ -67,8 +72,12 @@ export const PLACEMENT_CHANNELS_SHIFT = Math.log2(PLACEMENT_NO_CONTACT_SHADOW) +
 /** The object casts an indirect capsule shadow (`Object3D.castCapsuleIndirectShadow`): its pages carry the bit in `PageInfo.marks`, above the channels. */
 export const PLACEMENT_CAPSULE_INDIRECT_CASTER =
   1 << (PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT)
-/** The HLOD index the placement draws as, from the bit above the capsule caster's. */
-export const PLACEMENT_HLOD_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT + 1
+/** The placement is a copy of a model's instances that carries a random number or a fade group
+ *  (`random`, `customDepth`), above the capsule caster's bit: the decode reads them for it alone, and
+ *  a world of no copy reads no word more. */
+export const PLACEMENT_COPY = PLACEMENT_CAPSULE_INDIRECT_CASTER << 1
+/** The HLOD index the placement draws as, from the bit above the copy's. */
+export const PLACEMENT_HLOD_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT + 2
 /** The bits of the placement's switches the lighting channels take. */
 export const PLACEMENT_CHANNELS_MASK = ALL_LIGHTING_CHANNELS_MASK << PLACEMENT_CHANNELS_SHIFT
 /** The lighting channels an object's bits hold, stored (`PLACEMENT_CHANNELS_MASK`; zero is the default). */

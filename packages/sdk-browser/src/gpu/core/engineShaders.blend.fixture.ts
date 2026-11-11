@@ -22,8 +22,12 @@ function blendGraphPrograms() {
   const g = material.graph('surface')
   const uv = g.panner({ speed: [0.05, 0], coordinate: g.texCoord(2, 2, 2) })
   const read = g.textureSample(new Texture(), { uv })
-  g.output('baseColor', g.channel(read, 'rgb'))
-  g.output('opacity', g.multiply(g.channel(read, 'a'), g.sine(g.time(), 2)))
+  // A copy of a model's instances tints it by its random number and fades it out (`copyLane.ts`).
+  g.output('baseColor', g.multiply(g.channel(read, 'rgb'), g.perInstanceRandom()))
+  g.output(
+    'opacity',
+    g.multiply(g.multiply(g.channel(read, 'a'), g.sine(g.time(), 2)), g.perInstanceFadeAmount()),
+  )
   g.output('normal', g.constant(0, 0, 1))
   g.output('subsurfaceColor', g.constant(0.5, 0.5, 0.5))
   g.output('anisotropy', g.constant(0.4))

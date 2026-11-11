@@ -28,6 +28,7 @@ import { WORD_LIGHT_FORMAT } from './lightAtlasFormat.ts'
 // Re-pinned 7/11 for the translucency volume's trace: the probes it reads of the radiance cache stand in the surface's plane (`spCacheRead`, 4198c8631d).
 // Re-pinned 29/10 (diff of the generated programs against HEAD): the scene trace's geometry in one buffer and its any-hit test (`stMaskKeeps`, `rays/sceneTrace/sceneMaskWgsl.ts`) changed only the programs that list the scene trace — SURFACE_CACHE_SHADOW_TRACE*, SURFACE_CACHE_RADIOSITY_TRACED, REFLECTION_TRACE_HARDWARE_SHADER and CACHE_TRACED_PROGRAM; the others changed for the hit read's `hiRes` argument of `scEvaluate` (every program that lists the surface cache's hit: SURFACE_CACHE_RESAMPLE*, TRANSLUCENCY_GI_TRACE*, CACHE_TRACE_PROGRAM), the lobes' `coatSampleAlpha2` (every REFLECTION_TRACE_* shader) and the radiosity trace's comments (SURFACE_CACHE_RADIOSITY_TRACE_WGSL).
 // Re-pinned 01/11, none of it the surface cache's word format: a box of a walk is tested from where its ray starts (`rayBoxFrom`), in every program that walks the scene's trees; the reflections' scene stage lists its mirror rays for the triangles (`trace/trace.ts`).
+// Re-pinned 11/11, none of it the surface cache's word format: the scene trace's parameters name the placements' copy words (`StParams.copyWord`, `rays/sceneTrace/sceneCopyWgsl.ts`), in the programs that list the scene trace alone — SURFACE_CACHE_SHADOW_TRACE*, SURFACE_CACHE_RADIOSITY_TRACED, REFLECTION_TRACE_HARDWARE_SHADER and CACHE_TRACED_PROGRAM.
 // Re-pinned 10/11, none of it the surface cache's word format: a rect light's barn doors (`rectBarnDoorsWgsl.ts`, read by `rectLightWgsl.ts`, the sampled lights' `lightTraceWgsl.ts` and the ray-traced shadows' `rayTracedWgsl.ts`) and the classic filter's sharpen (`pcfWgsl.ts`), in every program that lights a hit or a texel by the scene's lights.
 const WORD_PROGRAMS = {
   REFLECTION_TRACE_SHADER: 'aee1410c3647f822',
@@ -51,8 +52,8 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_SHADOW_MASK_WGSL: 'c7695765ee89d0d3',
   SURFACE_CACHE_SHADOW_MASK_COLOURED_WGSL: '77a7f980735159db',
   SURFACE_CACHE_SHADOW_ARGS_WGSL: 'e748644cfeec6aa4',
-  SURFACE_CACHE_SHADOW_TRACE_WGSL: 'd800eb908747fc32',
-  SURFACE_CACHE_SHADOW_TRACE_COLOURED_WGSL: '68fafc3226582cc0',
+  SURFACE_CACHE_SHADOW_TRACE_WGSL: 'db2173d10801d075',
+  SURFACE_CACHE_SHADOW_TRACE_COLOURED_WGSL: '5aa1bd037b4f692a',
   SURFACE_CACHE_STOCHASTIC_GENERATE_WGSL: '7f24a6dc49ea1f0c',
   SURFACE_CACHE_STOCHASTIC_COMPACT_WGSL: '63623ec4c29fa2bf',
   SURFACE_CACHE_STOCHASTIC_COMPACT_COLOURED_WGSL: 'b94d4f827513a8f9',
@@ -61,7 +62,7 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_STOCHASTIC_TEMPORAL_WGSL: 'a56b3f99563278ab',
   SURFACE_CACHE_RADIOSITY_BUILD_WGSL: 'f5b5ddbbc2041500',
   SURFACE_CACHE_RADIOSITY_TRACE_WGSL: '6811ec81d5255e03',
-  SURFACE_CACHE_RADIOSITY_TRACED_WGSL: '5e42449c65708859',
+  SURFACE_CACHE_RADIOSITY_TRACED_WGSL: 'cf41a5027588dd5b',
   SURFACE_CACHE_RADIOSITY_FILTER_WGSL: 'b4fb5e5496e2e7b5',
   SURFACE_CACHE_RADIOSITY_INTEGRATE_WGSL: '014b65b2cfb9cc5e',
   SURFACE_CACHE_TILE_DEPTH_RANGE: '4c5ec16d5eb973a9',
@@ -72,12 +73,12 @@ const WORD_PROGRAMS = {
   SURFACE_CACHE_COMBINE_COMPRESSED: 'a201efe327f6d6c7',
   TRANSLUCENCY_GI_TRACE: '190cc7ed536f6d18',
   TRANSLUCENCY_GI_TRACE_PACKED: 'd4c4fc9f18c4bd38',
-  REFLECTION_TRACE_HARDWARE_SHADER: 'eaa21914da55be76',
+  REFLECTION_TRACE_HARDWARE_SHADER: '9f36be7e880d508a',
   REFLECTION_TRACE_NATIVE_SHADER: '4a8d471e2a63b2d2',
   REFLECTION_TRACE_NATIVE_STATISTICS_SHADER: '1879731ae63ee798',
   REFLECTION_TRACE_POLYFILL_SHADER: '7d1196382f4b3a3c',
   REFLECTION_TRACE_POLYFILL_STATISTICS_SHADER: 'e8a74474699dd019',
-  CACHE_TRACED_PROGRAM: 'c07bef3511c3aa68',
+  CACHE_TRACED_PROGRAM: 'd22e4ca3ccb6ee21',
   CACHE_TRACE_PROGRAM: 'a87b8bafc5dceb68',
 }
 

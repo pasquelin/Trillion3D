@@ -116,6 +116,7 @@ export function bindCasterInputs(rt: WebgpuPagesRuntime, feed: CasterFeed) {
   inputs.rootWorlds = worlds
   inputs.placements = placements.buffer
   inputs.outputs = placements.outputs
+  inputs.fades = placements.fades
   inputs.pages = feed.pages
   inputs.work = feed.work
   inputs.args = feed.args

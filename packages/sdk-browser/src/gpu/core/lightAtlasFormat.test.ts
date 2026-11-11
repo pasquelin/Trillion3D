@@ -129,13 +129,14 @@ test('the word format writes the text the passes held before the setting existed
   // Re-pinned 29/10 (diff of the generated programs against HEAD): `traced` changed for the scene trace's geometry buffer and its any-hit test (`rays/sceneTrace/sceneMaskWgsl.ts`); trace, scene, sceneFog, mesh and gi for the hit read's `hiRes` argument of `scEvaluate`; gather for `fieldSlotShift`.
   // Re-pinned 30/10: no commit since the last pin touches the surface cache or `lightAtlasFormat.ts`; the programs moved with shared libraries (the distance field's control word `CONTROL.updated`, the reflections' census, the traced volumetric fog).
   // Re-pinned 05/11: `traced` changed for the scene trace's carded panes (`ST_MEET_CARDED`, `stLeavesOut`): a ray asked to meet them stops on a pane the cards hold.
+  // Re-pinned 11/11: `traced` changed for the scene trace's parameters, which name the placements' copy words (`StParams.copyWord`, `sceneCopyWgsl.ts`): not the word format.
   // Re-pinned 10/11: trace, traced, rays, scene, sceneFog, mesh and gi light their hits by the scene's lights, whose rect now reads its barn doors (`rectBarnDoorsWgsl.ts`) and whose classic filter its sharpen (`pcfWgsl.ts`): not the word format.
   assert.deepEqual(got, {
     fixup: '0411aa1e53d0b225',
     filter: 'f024b1af33bf1589',
     trace: 'a87b8bafc5dceb68',
     splat: '473592ed72ba005a',
-    traced: 'c07bef3511c3aa68',
+    traced: 'd22e4ca3ccb6ee21',
     irradiance: '4eb05766700c31a1',
     occlusion: '2de7987c64298271',
     gather: 'a0f4dd79eeeed8a6',

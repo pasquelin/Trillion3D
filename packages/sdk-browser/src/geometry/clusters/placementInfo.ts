@@ -5,7 +5,9 @@ import type { RootOffsetRow } from '../rows/page/offsetRow.ts'
 import { deformCountWord, deformOutputWord } from '../../deformation/outputs.ts'
 import {
   NO_OUTPUTS,
+  PLACEMENT_COPY,
   PLACEMENT_EVALUATE,
+  PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
   PLACEMENT_INFO,
   PLACEMENT_INFO_BYTES,
@@ -14,7 +16,7 @@ import {
   PLACEMENT_VELOCITY,
 } from '../dag/info/placementInfoLayout.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
-import { INSTANCE_DATA_STRIDE, type PlacementOf } from '../../placement/rows/rows.ts'
+import { rowFadeGroup, rowRandom, type PlacementOf } from '../../placement/rows/rows.ts'
 
 /** What the placement records are made from, read when a record is made. */
 export type PlacementInfoSource = {
@@ -32,11 +34,11 @@ export type PlacementInfoSource = {
   /** The pages placement `rank` holds. */
   pageCount(rank: number): number
   /** The row placement `rank` reads, none for a placement of no row: a copy of a model's instances
-   *  carries its random number and its fade there (`PlacementRows.instanceData`). */
+   *  carries its random number and its fade group there (`PlacementRows.instanceData`). */
   row(rank: number): PlacementOf | undefined
-  /** The scale the view's draw distances of an instance are multiplied by (`viewDistanceFactor`):
-   *  a copy's fade is held at it. */
-  instanceDistanceScale(): number
+  /** The centre of placement `rank`'s bounds in its primitive's space, into `into`: what a copy's
+   *  fade is measured to. */
+  centre(rank: number, into: Float64Array): void
 }
 
 /** What the tables hold: the records' words and floats, the results, and what is to be sent. */
@@ -87,37 +89,31 @@ const make = (s: InfoTables, rank: number) => {
   const evaluate = object?.evaluate ?? true,
     velocity = object?.velocity ?? true
   words[base + at.deform] = source.deformWord(rank)
+  // A copy of a model's instances: its random number, and its fade group above the custom depth's
+  // bits, its fade measured to the centre of its bounds (`PlacementRows.instanceData`).
+  const row = source.row(rank),
+    group = rowFadeGroup(row),
+    random = rowRandom(row)
   words[base + at.switches] =
     (evaluate ? PLACEMENT_EVALUATE : 0) |
     (velocity ? PLACEMENT_VELOCITY : 0) |
     ((object?.bits ?? 0) & PLACEMENT_OBJECT_BITS) |
+    (random || group ? PLACEMENT_COPY : 0) |
     (source.hlod(rank) << PLACEMENT_HLOD_SHIFT)
   floats[base + at.wpoDisableSq] = (object?.disable ?? 0) ** 2
   floats[base + at.wpoMost] = object?.most ?? 0
-  for (let a = 0; a < 3; a++) floats[base + at.wpoCentre + a] = object?.centre[a] ?? 0
   words[base + at.outputs] = s.outputsBase[rank] >= 0 ? s.outputsBase[rank] : NO_OUTPUTS
   words[base + at.infoShift] = source.infoShift(rank)
   words[base + at.pageBase] = source.pageBase(rank)
-  words[base + at.customDepth] = object?.customDepth ?? 0
-  writeInstanceWords(s, base, source.row(rank))
+  floats[base + at.random] = random
+  words[base + at.customDepth] = (object?.customDepth ?? 0) | (group << PLACEMENT_FADE_SHIFT)
+  if (group) source.centre(rank, centre)
+  for (let a = 0; a < 3; a++)
+    floats[base + at.wpoCentre + a] = group ? centre[a] : (object?.centre[a] ?? 0)
 }
 
-/** The words of a copy of a model's instances in the record at `base`: its random number and its
- *  fade, the distances at the view's scale (the reference's `CalcInstancingFadeOutParams`): one
- *  over the distance it runs, 1 for an end at or before its start, 0 for no end; all 0 for a
- *  placement whose row carries none. */
-function writeInstanceWords(s: InfoTables, base: number, row: PlacementOf | undefined) {
-  const column = row?.rows.instanceData,
-    at = INSTANCE_DATA_STRIDE * (row?.index ?? 0)
-  const random = column?.[at] ?? 0,
-    start = column?.[at + 1] ?? 0,
-    end = column?.[at + 2] ?? 0
-  const scale = column && (start > 0 || end > 0) ? s.source.instanceDistanceScale() : 0
-  s.floats[base + PLACEMENT_INFO.at.random] = random
-  s.floats[base + PLACEMENT_INFO.at.fadeStart] = start * scale
-  s.floats[base + PLACEMENT_INFO.at.fadeScale] =
-    end > 0 && scale > 0 ? (end > start ? 1 / ((end - start) * scale) : 1) : 0
-}
+/** Scratch: a copy's centre. */
+const centre = new Float64Array(3)
 
 /** The deformed results of every placement laid out again, two words a page, the placements that
  *  deform none holding none. */

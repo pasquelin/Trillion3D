@@ -2,7 +2,6 @@ import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import {
   seatDrawDistance,
-  seatInstanceData,
   seatMaxDrawDistance,
   writePlacementRow,
   type PlacementRows,
@@ -15,6 +14,7 @@ import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d
 import type { ModelInstances } from './modelInstances.ts'
 import { copiedCell } from './modelInstanceCell.ts'
 import { placedMatrix } from './placementPose.ts'
+import { seatInstanceData, type CopyData } from './copyData.ts'
 
 /**
  * THE ROWS OF THE ONE CELL A MODEL'S INSTANCES COPY, written with the copies' own
@@ -79,8 +79,9 @@ function seatCopyDistance(
 /**
  * The writer of the rows `model`'s copies took of its model's one cell, shown as `shown` says, what
  * the object hides and the nodes' facts read once; none for a model that took none. `locals` the
- * values each copy links; `write(at, copy, world, drawn, block, held, random)` writes copy `at`,
- * its matrix `copy` under the object's `world`, drawn as `drawn` says, its random number `random`:
+ * values each copy links; `write(at, copy, world, drawn, block, held, data)` writes copy `at`,
+ * its matrix `copy` under the object's `world`, drawn as `drawn` says, carrying what `data` gives it
+ * (`copyData`):
  * with `links`, each row linked there at its local, a view of `block` from `held`, its matrix left
  * to the session; otherwise written. It returns where the next local lies in `block`.
  */
@@ -93,7 +94,6 @@ export function cellRowsWriter(
   const cell = copiedCell(model)
   if (!cell) return undefined
   const nodes = cell.nodes.map((node) => cellNodeRows(node, model, hides, shown))
-  const start = model.instanceStartCullDistance
   return {
     locals: nodes.length * MATRIX_VALUES,
     write(
@@ -103,7 +103,7 @@ export function cellRowsWriter(
       drawn: boolean,
       block: Float64Array | undefined,
       held: number,
-      random: number,
+      data: CopyData | undefined,
     ) {
       // The copy's row of each node, the same row in every primitive of its mesh.
       for (let n = 0; n < nodes.length; n++) {
@@ -117,13 +117,7 @@ export function cellRowsWriter(
           if (links) links.push({ rows, index, local })
           writePlacementRow(rows, index, matrix, node.live[k] && drawn, node.casting[k])
           seatCopyDistance(rows, index, node.own, node.distance)
-          seatInstanceData(
-            rows,
-            index,
-            random,
-            start,
-            node.own > 0 ? node.own : (node.distance?.max ?? 0),
-          )
+          if (data) seatInstanceData(rows, index, data.random[at] ?? 0, data.group)
         }
       }
       return held

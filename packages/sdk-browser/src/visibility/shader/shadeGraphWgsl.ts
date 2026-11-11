@@ -19,7 +19,9 @@ import {
 import {
   INSTANCE_FADE_WGSL,
   instanceContext,
+  recordCopy,
   VIEW_FORWARD_WGSL,
+  type CopyExpressions,
 } from '../../materials/graph/program.ts'
 import { graphLoadWgsl } from '../../materials/graph/tableValues.ts'
 import { SPECULAR_FLAG_MASK, specularFlag } from '../../materials/surface/surfaceSpecular.ts'
@@ -99,8 +101,9 @@ const VERTEX_COLOR = ` mgPixel.vertexColor=vec4f(1.0);
  }
 `
 
-/** The context at the pixel, and at the pixels the footprint is found at where a texture is read. */
-function prologue(g: CompiledGraph) {
+/** The context at the pixel, and at the pixels the footprint is found at where a texture is read; a
+ *  copy's values are `copy`'s. */
+function prologue(g: CompiledGraph, copy: CopyExpressions) {
   const neighbours = g.uses.textures || !!g.functions.normal
   const near = (at: string, step: 'ddx' | 'ddy', by: string) =>
     `mgNeighbour[${at}]=mgPixel;mgNeighbour[${at}].uvs=array<vec2f,${MAX_UV_SETS}>(${Array.from(
@@ -117,7 +120,7 @@ function prologue(g: CompiledGraph) {
  mgPixel.vertexNormal=unitOrZero(t.n0*bary.x+t.n1*bary.y+t.n2*bary.z);
  mgPixel.pixelNormal=mgPixel.vertexNormal;
  mgPixel.viewForward=mgViewForward(uni.viewProj,uni.eye,mgPixel.world);
-${g.uses.instance ? instanceContext('mgPixel', 'page', 'mgPixel.origin', 'uni.eye') : ''}${g.uses.colour ? VERTEX_COLOR : ''}${NEIGHBOUR_WEIGHTS(' ')}${
+${g.uses.instance ? instanceContext('mgPixel', copy) : ''}${g.uses.colour ? VERTEX_COLOR : ''}${NEIGHBOUR_WEIGHTS(' ')}${
     neighbours
       ? ` ${near('0', 'ddx', 'bx')}
  ${near('1', 'ddy', 'by')}
@@ -308,8 +311,12 @@ ${BOTTOM_FRAME}
 `
 }
 
-/** The pieces the surface resolve splices for the program `g`. */
-export function shadeGraph(g: CompiledGraph): ShadeGraph {
+/** What a pixel's record gives a copy's graph (`recordCopy`): the fade measured from the image's eye. */
+const PIXEL_COPY = recordCopy('page', 'page.world', 'uni.eye')
+
+/** The pieces the surface resolve splices for the program `g`, a copy's values `copy`'s (a pixel's
+ *  record's, `PIXEL_COPY`, unless its host holds them otherwise). */
+export function shadeGraph(g: CompiledGraph, copy = PIXEL_COPY): ShadeGraph {
   const own = outputCall(g, 'mgPixel,mgGiven')
   const writer = closureWriter(g)
   // The first closure's outputs: the primary slab's, or the blend of the slabs the first closure is made of.
@@ -320,7 +327,7 @@ export function shadeGraph(g: CompiledGraph): ShadeGraph {
     decl: pixelWgsl(g),
     request: shadeRequestWgsl(g),
     sets: `|${g.uses.sets}u`,
-    prologue: prologue(g),
+    prologue: prologue(g, copy),
     diagnostic: `  base=${ownHeld.rgb}+${ownHeld.emissive};\n`,
     normal:
       !!g.functions.normal ||

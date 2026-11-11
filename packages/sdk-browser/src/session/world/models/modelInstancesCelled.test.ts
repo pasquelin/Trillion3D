@@ -30,6 +30,7 @@ import { copiedCell } from './modelInstanceCell.ts'
 import { readCell, type ModelCell } from './modelCellRead.ts'
 import { nodeRows } from './nodeRows.ts'
 import { writeModelNode } from './modelNodes.ts'
+import { families } from '../../host/families.ts'
 
 // As a world's loader says it (`../loader.ts`).
 answerModelInstances()
@@ -237,4 +238,19 @@ test('a move of the copies once linked sends their world alone, each cell row at
   copies.position.set(0, 12, 0)
   poses.apply(scene, new Map(), models, () => {}, composer)
   assert.deepEqual(linked, [[12, [], false]], 'a move: one world, no row')
+})
+
+test('each copy’s random number and its object’s fade group reach the rows of the cell', async (t) => {
+  await families.modelCopies.load()
+  const { copies, models, nodes, rows } = await copiesOf(
+    await compiledModel(t, 'mountain-terrain'),
+    3,
+  )
+  copies.setCullDistances(10, 30)
+  models.pose(copies, true)
+  const placed = nodes[0]!.mesh.links[2]!.placements!
+  const data = (copy: number) => [0, 1].map((k) => placed.instanceData?.[2 * rows[copy]! + k] ?? 0)
+  const [a, b, c] = [0, 1, 2].map(data)
+  assert.ok(a![0]! > 0 && b![0]! > 0 && a![0] !== b![0], `each copy its own number: ${a} ${b}`)
+  assert.ok(a![1]! > 0 && a![1] === b![1] && b![1] === c![1], 'its object’s fade group')
 })

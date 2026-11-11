@@ -5,6 +5,7 @@ import { BLEND_CHANNELS_WGSL } from './vertexReadsWgsl.ts'
 import { type VertexReads, cloudVertexText, type CloudVertexText } from './cloudVertexText.ts'
 import { blendGraphs, depthOf, layerOf } from './graphWgsl.ts'
 import { blendSurfaceWgsl } from './shaderSurface.ts'
+import { withCopies } from './copyLane.ts'
 
 /**
  * WHAT A FRAGMENT STAGE OF THE BLEND MODULE IS MADE WITH, one object for every stage (the blend stage, the transmissive stages,
@@ -39,7 +40,7 @@ export const stageOptions = (
   return {
     lit,
     graphs,
-    shade: cloudVertexText(reads),
+    shade: withCopies(cloudVertexText(reads), programs),
     marks,
     sampledFront,
     depth: graphs && depthOf(programs),

@@ -123,10 +123,3 @@ export const createWorldSettings = (
   )
 /** A world's settings registry. */
 export type WorldSettings = ReturnType<typeof createWorldSettings>
-
-/** The copies that scale with the foliage's density follow the world's setting, the preset's or
- *  the page's, from now on: `apply` told it at once, then at each new value. */
-export function followFoliageDensity(settings: WorldSettings, apply: (scale: number) => void) {
-  apply(settings.get('foliageDensityScale'))
-  settings.watch('foliageDensityScale', apply)
-}

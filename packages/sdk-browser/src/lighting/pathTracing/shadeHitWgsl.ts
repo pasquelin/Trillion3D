@@ -62,7 +62,7 @@ import {
   PT_IOR_RANGE,
   PT_MATERIAL_FLAG,
 } from './hitMaterialWgsl.ts'
-import { PT_HIT_KIND, PT_HIT_WGSL } from './hitRecordWgsl.ts'
+import { PT_HIT_KIND, PT_HIT_LOAD_WGSL } from './hitRecordWgsl.ts'
 import { PT_RIS_WGSL } from './risWgsl.ts'
 import { strongIntegerHash } from '../sobolScramblingWgsl.ts'
 import { PT_QUEUE_WGSL } from './queueWgsl.ts'
@@ -167,11 +167,8 @@ fn shadeHit(h:PtHit,pixel:vec2f)->SurfaceOut{
  var ddy=vec2f(0.0);
 `
 
-/** The conversion of the resolve's surface to the path tracer's material record, and the entry that shades the hits of one class. */
-const hitEntry = (
-  opacity: string,
-  weighted: boolean,
-) => `fn ptMaterialOfSurface(s:SurfaceOut,model:u32)->PtHitMaterial{
+/** The conversion of the resolve's surface to the path tracer's material record. */
+const MATERIAL_OF_SURFACE = `fn ptMaterialOfSurface(s:SurfaceOut,model:u32)->PtHitMaterial{
  var m:PtHitMaterial;
  let flags=s.flags;
  let kind=flags&7u;
@@ -198,7 +195,15 @@ const hitEntry = (
  m.depth=thinOpacity;
  if((flags&${PHYSICAL_SURFACE_FLAG}u)!=0u){m.fuzz=hitLobes.cloth;m.fuzzColor=hitLobes.fuzz;}
  return m;
-}
+}`
+
+/** What a hit gives a copy's graph: the copy words its trace measured (`ptLoadCopy`). */
+const HIT_COPY = { random: 'h.random', fadeOut: 'h.fadeOut' }
+
+/** The entry that shades the hits of one class, after the conversion of their surface
+ *  (`MATERIAL_OF_SURFACE`); where its graph reads what a copy carries (`copies`), the hit's copy words
+ *  are read with it (`ptLoadCopy`). */
+const hitEntry = (opacity: string, weighted: boolean, copies: boolean) => `${MATERIAL_OF_SURFACE}
 override HIT_CLASS:u32=0u;
 @compute @workgroup_size(64,1,1)
 fn ${PT_SHADE_ENTRY}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lane:u32){
@@ -206,9 +211,9 @@ fn ${PT_SHADE_ENTRY}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) n:
  let at=(wg.y*n.x+wg.x)*64u+lane;
  if(at>=ptRoundCount(bounce)){return;}
  let index=atomicLoad(&ptQueue[ptRoundList(bounce)+at]);
- let head=ptHits[index*6u+5u];
+ let head=ptLoadHead(index);
  if(ptHitKind(head)!=${PT_HIT_KIND.surface}u||ptHitClass(head)!=HIT_CLASS){return;}
- let h=ptUnpackHit(array<vec4u,6>(ptHits[index*6u],ptHits[index*6u+1u],ptHits[index*6u+2u],ptHits[index*6u+3u],ptHits[index*6u+4u],head));
+ ${copies ? 'var' : 'let'} h=ptLoadHit(index);${copies ? '\n let copy=ptLoadCopy(index,head);\n h.random=copy.x;\n h.fadeOut=copy.y;' : ''}
  let pixel=vec2f(ptView.tile.xy+vec2u(index%ptView.tile.z,index/ptView.tile.z));
  thinOut=vec3f(0.0);
  thinOpacity=0.0;${
@@ -248,7 +253,7 @@ const shadeHitDecl = (request: WgslDecl) =>
       request,
       SURFACE_MODEL_SHADE_WGSL,
       PT_VIEW_WGSL,
-      PT_HIT_WGSL,
+      PT_HIT_LOAD_WGSL,
       PT_HIT_MATERIAL_WGSL,
     ],
     `${tileDeclarations(SHADE_BINDINGS.color, 'color')}
@@ -319,7 +324,7 @@ export const shadeHitProgram = (graph?: CompiledGraph, weighted = false) => {
     voxel: false,
     displaced: false,
     // A hit shades the first closure of a material of several (its blend and normal stay, the closure writer's coverages and stores, which need the resolve's own locals and declarations, do not) and adds the emission of the others, as the reference's hit sums the emission of every BSDF weighed by its coverage (PathTracingMaterialHitShader.usf:385-389).
-    graph: graph && withoutClosureTail(shadeGraph(graph), weighted),
+    graph: graph && withoutClosureTail(shadeGraph(graph, HIT_COPY), weighted),
     screenFace: '1.0',
   }
   const body = HIT_HEAD() + SURFACE_READS(o) + SURFACE_NORMALS(o) + SURFACE_TAIL(o)
@@ -327,7 +332,7 @@ export const shadeHitProgram = (graph?: CompiledGraph, weighted = false) => {
   const opacity = graph?.functions.opacity
     ? ` hitVolume.w=${heldOutputs(graph, outputCall(graph, 'mgPixel,mgGiven')).opacity};\n`
     : ''
-  return wgslProgram(`${body}\n${hitEntry(opacity, weighted)}`, [
+  return wgslProgram(`${body}\n${hitEntry(opacity, weighted, !!graph?.uses.instance)}`, [
     ...(weighted ? [SLAB_CHOICE_WGSL] : []),
     shadeHitDecl(o.graph ? o.graph.request : SHADE_REQUEST_WGSL),
     ...(o.graph ? [o.graph.decl] : []),

@@ -56,8 +56,9 @@ export const VIEW_FORWARD_WGSL = wgslFn(
 /**
  * The share of a copy of a model's instances its fade takes away at `eye`
  * (`MgContext.instanceFadeOut`, one less the reference's `PerInstanceFadeAmount`), from the drawn
- * cluster's record (`PageInfo.fade`), measured to the copy's origin `at`:
- * `saturate((d − start) · scale)`, the fade's start and scale the two half floats of `fade`, both
+ * cluster's record (`PageInfo.fade`), measured to the centre of the copy's bounds `at`, as the
+ * reference measures it to an instance's (`LocalBoundsCenter`): `saturate((d − start) · scale)`,
+ * the fade's start and scale the two half floats of `fade` (its group's, `copyFades.ts`), both
  * zero for none, which takes nothing away. The copy's random number is the record's `random`.
  */
 export const INSTANCE_FADE_WGSL = wgslFn(
@@ -69,10 +70,24 @@ export const INSTANCE_FADE_WGSL = wgslFn(
 }`,
 )
 
+/** What a copy of a model's instances carries to a graph, as two expressions of its host: its random
+ *  number and the share its fade takes away. */
+export interface CopyExpressions {
+  readonly random: string
+  readonly fadeOut: string
+}
+
+/** What the record `page` placed at `world` gives a copy, the eye at `eye`: the fade measured to the
+ *  centre of its bounds (`PageInfo.wpoCentre`). */
+export const recordCopy = (page: string, world: string, eye: string): CopyExpressions => ({
+  random: `${page}.random`,
+  fadeOut: `mgInstanceFadeOut(${page}.fade,(${world}*vec4f(${page}.wpoCentre,1.0)).xyz,${eye})`,
+})
+
 /** The statements that give the context `ctx` of a graph that reads a copy's (`Uses.instance`) its
- *  random number and fade from the record `page`, the copy at `at` and the eye at `eye`. */
-export const instanceContext = (ctx: string, page: string, at: string, eye: string) =>
-  ` ${ctx}.instanceRandom=${page}.random;${ctx}.instanceFadeOut=mgInstanceFadeOut(${page}.fade,${at},${eye});
+ *  random number and fade, `copy`. */
+export const instanceContext = (ctx: string, copy: CopyExpressions) =>
+  ` ${ctx}.instanceRandom=${copy.random};${ctx}.instanceFadeOut=${copy.fadeOut};
 `
 
 /** The contexts a footprint's neighbours are read in (`NEIGHBOURS`): the point a pixel to the right

@@ -61,6 +61,7 @@ function dropVisibleTables(rt: WebgpuPagesRuntime) {
   vis.clusterMeasure = undefined
   vis.placementGpu?.buffer.destroy()
   vis.placementGpu?.outputs.destroy()
+  vis.placementGpu?.fades.destroy()
   vis.placementGpu = undefined
 }
 
