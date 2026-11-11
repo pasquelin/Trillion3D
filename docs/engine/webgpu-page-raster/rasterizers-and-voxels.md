@@ -67,10 +67,12 @@ visible-cluster list): the nearest wins, a tie goes to the greater identifier.
   depth high, written once per fragment by that maximum (software threads, tessellation
   micro-triangles, hardware slot fragments). No fragment leaves early.
 - Without it: hardware draws with the depth test into the scene's depth attachment (fragment depth is
-  the key) and its own identifiers target. On coplanar layer 0 without a `pixelDepthOffset` the key is
-  the rasterizer's own depth, so those slots draw with a stage that writes no depth
-  (`VIS_OWN_DEPTH_FRAGMENT`, `visibility/passes/pipelines.ts`) and the GPU rejects a hidden fragment
-  before it runs; software writes two 32-bit planes, a depth key by `atomicMax`,
+  the key) and its own identifiers target. On coplanar layer 0, in a module where no surface wires a
+  `pixelDepthOffset`, the slots draw with a stage that writes no depth (`VIS_OWN_DEPTH_FRAGMENT`,
+  `visibility/passes/pipelines.ts`), the rasterizer's own depth standing for the key, and the GPU
+  rejects a hidden fragment before it runs: the identifiers are the same, the depth within one unit
+  in the last place (on Apple's GPU the rasterizer's depth and the fragment's `position.z` differ by
+  that unit on about 2 % of the pixels); software writes two 32-bit planes, a depth key by `atomicMax`,
   then, once both passes' depths are down, the identifier of each fragment whose key is the pixel's, by
   `atomicMax`; the export merges the rasters, nearer winning, a tie to the greater identifier.
 
