@@ -1,7 +1,8 @@
 // A scene query its session ends before answering is never left waiting: the physics turned off,
 // it is refused (`PHYSICS_OFF`), and a page that awaits a ray at a scene's change goes on; opened
 // again on new envelopes (`reopen`), it is answered — by the ended worker if it was asked of it,
-// which answers it before it hands its world on, else by the session opened in its place.
+// which answers it before it hands its world on, else — or should it fail first — by the session
+// opened in its place.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CAST_WORDS, OVERLAP_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
@@ -94,6 +95,25 @@ test('a query asked of a running session when it opens again is answered by its 
     const asked = physics.session()!.cast(new Uint32Array(CAST_WORDS))
     answer(hits)
     assert.equal(await asked, hits, 'the new one answers its own')
+  } finally {
+    restore()
+  }
+})
+
+test('a query asked of a running session when it opens again, its worker failing before it answers, is asked of the new one', async () => {
+  const { physics, ready, answer, restore, workers } = await physicsOn()
+  try {
+    ready()
+    const ray = physics.session()!.cast(new Uint32Array(CAST_WORDS))
+    physics.handle.budget.bodies = 8
+    const fatal = { type: 'error', code: 'PHYSICS_FAILED', message: 'lost', fatal: true }
+    workers[0].onmessage({ data: fatal })
+    assert.equal(workers[0].ended, true, 'failed: ended')
+    ready()
+    await new Promise((done) => setImmediate(done))
+    const hits = new Uint32Array(CAST_WORDS)
+    answer(hits)
+    assert.equal(await ray, hits, 'answered by the session opened again, never refused')
   } finally {
     restore()
   }
