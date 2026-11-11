@@ -76,13 +76,16 @@ test('a chain that holds a blur asks the fused velocity ahead, held, in the one 
   const { gpu, temporal } = await landedPass()
   const cam = { perspective: 1 }
   const effects = new EffectChain().add(effect.bloom())
+  // The frame state the test moves, held as a plain value: the runtime's type reads a whole camera,
+  // of which the ask reads only whether a frame drew through one.
+  const run = { diagnostic: 'beauty', lastCamera: undefined as object | undefined, gate: { cam } }
   const rtOf = (orthographicView: boolean) =>
     ({
       gpu: { temporal, kindSettings: createKindSettings() },
       context: { effects, orthographicView },
       lights: { store: { unlit: false } },
       capture: { capturing: false },
-      run: { diagnostic: 'beauty', lastCamera: undefined as object | undefined, gate: { cam } },
+      run,
     }) as unknown as WebgpuPagesRuntime
   const rt = rtOf(false)
   const asked = () => gpu.compiled.async
@@ -103,7 +106,7 @@ test('a chain that holds a blur asks the fused velocity ahead, held, in the one 
   askFusedVelocity(rtOf(true))
   assert.equal(asked(), before + 2, 'the orthographic form')
   // A named camera's own projection, once a frame drew through it.
-  rt.run.lastCamera = {}
+  run.lastCamera = {}
   cam.perspective = 0
   askFusedVelocity(rt)
   assert.equal(asked(), before + 2, 'the orthographic form, asked already')
@@ -113,15 +116,18 @@ test('a chain that holds a blur asks the fused velocity ahead, held, in the one 
 test('the steps that read translucency drawn smaller than the image are started ahead, the relaxation where the thin geometry detection runs: the first image that binds them holds no frame', async () => {
   const { gpu, temporal } = await landedPass()
   const before = gpu.compiled.async
+  // The transparents the test adds, held as a plain list: the runtime's type reads whole items, of
+  // which the start reads only the count.
+  const blendGpu: object[] = []
   const rt = {
     gpu: { temporal, translucency: { reduced: {} } },
-    blendState: { blendGpu: [] as unknown[] },
+    blendState: { blendGpu },
     context: {},
     run: {},
   } as unknown as WebgpuPagesRuntime
   startTaaReach(rt, gpu.device)
   assert.equal(gpu.compiled.async, before, 'a scene without a transparent asks none')
-  rt.blendState.blendGpu.push({})
+  blendGpu.push({})
   startTaaReach(rt, gpu.device)
   assert.equal(gpu.compiled.async, before + 2, 'the rejection, resurrecting too: no relaxation')
   Object.assign(rt.context, { temporalThinGeometry: true })
