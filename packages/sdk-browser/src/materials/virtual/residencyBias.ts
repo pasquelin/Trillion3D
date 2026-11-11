@@ -1,5 +1,6 @@
 import { MAX_BIAS, nextResidencyBias } from './residencyStep.ts'
 import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
+import type { SlotCoverage } from './slotCoverage.ts'
 import type { WebgpuTilePool } from './pool/pool.ts'
 
 /**
@@ -34,7 +35,7 @@ export function createResidencyBias(atlases: readonly WebgpuTileAtlas[]) {
   return {
     /** One image: each pool's pressure steps, and its visible textures — `coverageOf` the pixels each
      *  atlas's textures filled — take their shares of it. */
-    follow(coverageOf: (atlas: WebgpuTileAtlas) => ReadonlyMap<number, number>) {
+    follow(coverageOf: (atlas: WebgpuTileAtlas) => SlotCoverage) {
       for (const atlas of atlases) {
         for (const slots of visible.values()) slots.length = 0
         for (const pool of atlas.pools)
@@ -47,7 +48,8 @@ export function createResidencyBias(atlases: readonly WebgpuTileAtlas[]) {
             ),
           )
         const coverage = coverageOf(atlas)
-        for (const slot of coverage.keys()) {
+        for (let i = 0; i < coverage.count; i++) {
+          const slot = coverage.slots[i]
           if (atlas.textures[slot]?.retired) continue
           const pool = atlas.poolOf(slot)
           if (!pressures.get(pool)) continue
@@ -61,7 +63,7 @@ export function createResidencyBias(atlases: readonly WebgpuTileAtlas[]) {
         next.clear()
         for (const [pool, slots] of visible) {
           let budget = pressures.get(pool)! * slots.length
-          slots.sort((a, b) => coverage.get(a)! - coverage.get(b)!)
+          slots.sort((a, b) => coverage.pixels[a] - coverage.pixels[b])
           for (const slot of slots) {
             if (budget <= 0) break
             const bias = Math.min(MAX_BIAS, budget)
