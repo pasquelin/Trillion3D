@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { stagedOutputBytes } from '../../../geometry/dag/layout.ts'
 import { askingReadout } from '../../../geometry/residency/descentRequests.fixture.ts'
-import { countedList } from '../../../gpu/core/selection.fixture.ts'
+import { countedRequests } from '../../../gpu/core/selection.fixture.ts'
 import type { GpuCut } from '../../../gpu/core/selection.ts'
 import {
   cardRequestCuts,
@@ -33,11 +33,7 @@ test('the leaves a card lacks reach the streaming behind the views’ readbacks'
   await capture(session, device, askingOut(device))
   const merged = cardRequestCuts(session, handed)
   assert.equal(merged.cuts.length, 1)
-  const { pages, counts, priorities, count } = merged.cuts[0]!.result.requests
-  assert.deepEqual(
-    [pages, counts, priorities].map((list) => countedList(list, count)),
-    [[42], [3], [7]],
-  )
+  assert.deepEqual(countedRequests(merged.cuts[0]!.result.requests), [[42], [3], [7]])
   assert.deepEqual(
     cardRequestCuts(session, handed).cuts,
     merged.cuts,
@@ -122,10 +118,6 @@ test('a landing reads into the lists of the landing before last: a new cut each 
     assert.notEqual(lists(at)[0], lists(at - 1)[0], 'the cut before keeps its lists')
     lists(at).forEach((list, k) => assert.equal(list, lists(at - 2)[k], `landing ${at}, list ${k}`))
   }
-  const { pages, counts, priorities, count } = landed[4].result.requests
-  assert.deepEqual(
-    [pages, counts, priorities].map((list) => countedList(list, count)),
-    [[42], [3], [7]],
-  )
+  assert.deepEqual(countedRequests(landed[4].result.requests), [[42], [3], [7]])
   releaseCardRequests(session)
 })
