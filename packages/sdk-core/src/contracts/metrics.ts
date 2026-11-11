@@ -101,6 +101,25 @@ export const HELD_FRAME_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
   'heldOnAnswer',
   'targetsAwaited',
 ])
+/** The verdicts of a frame held empty: it drew nothing, held on an answer the device owes. */
+export const HELD_EMPTY_VERDICTS: ReadonlySet<FrameVerdict> = new Set([
+  'heldOnAnswer',
+  'targetsAwaited',
+])
+/** The answers the device may owe a frame, by which a frame is held empty (`heldOnAnswer`,
+ *  `targetsAwaited`): its refusal first, then each answer in flight; last, the targets' size the
+ *  device refused, which holds an answered frame until it is asked again. */
+export const DEVICE_ANSWERS = [
+  'device refusal',
+  'targets in flight',
+  'lit program',
+  'sorted translucency buffers',
+  'translucent object shadow table',
+  'pipelines',
+  'targets refused',
+] as const
+/** One of `DEVICE_ANSWERS`. */
+export type DeviceAnswer = (typeof DEVICE_ANSWERS)[number]
 /** What one frame cost and held: times, triangles, pages, memory. The world's own, rewritten in
  *  place each frame, its views' too (`views`): a reader that keeps one copies it (`jsonCopy`). */
 export interface FrameMetrics
@@ -232,6 +251,21 @@ export interface FrameMetrics
    *  measurement draws whatever the hold says. The whole story, every reason and every cause, is
    *  `world.diagnostic.why`. */
   drawnBecause?: string | null
+  /** The main view's images held empty since its session opened (`heldOnAnswer`,
+   *  `targetsAwaited`): frames that drew nothing, the image before them left on screen. Absent
+   *  from an engine that does not hold its frames. */
+  imagesHeldEmpty?: number | null
+  /** The same images by the answer each was held on (`DEVICE_ANSWERS`), an answer that held none
+   *  left out: a new object each time a held image counts, the same one meanwhile. */
+  heldEmptyByAnswer?: Readonly<Partial<Record<DeviceAnswer, number>>> | null
+  /** The answer the main view's image is held empty on now, `null` when it is drawn or held
+   *  still. */
+  heldOn?: DeviceAnswer | null
+  /** The programs (GPU pipelines) the session's device was asked to compile since the first image
+   *  was shown: each a wait a frame may be held on; 0 before the first image. */
+  programsAskedLate?: number | null
+  /** The label of the last of them, `null` while none was asked. */
+  lastProgramAskedLate?: string | null
   /** Sticky loading error; failed URLs require an explorer reload after three attempts. */
   streamingError?: string | null
   /** Latest GPU pass sample of this backend. The device times an image only for a reader — the

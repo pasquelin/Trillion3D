@@ -1,4 +1,8 @@
-import { FRAME_VERDICTS, HELD_FRAME_VERDICTS } from '../../../../sdk-core/src/contracts/metrics.ts'
+import {
+  DEVICE_ANSWERS,
+  FRAME_VERDICTS,
+  HELD_FRAME_VERDICTS,
+} from '../../../../sdk-core/src/contracts/metrics.ts'
 import { ranksOf } from '../../../../math/src/sequence/ranks.ts'
 
 // The names of why an image was drawn or held, one table each, indexed by the integers the frame path
@@ -78,18 +82,9 @@ export const EVERY_IMAGE_TERMS = [
 /** One term of `EVERY_IMAGE_TERMS`. */
 export type EveryImageTerm = (typeof EVERY_IMAGE_TERMS)[number]
 
-/** The answers the device may owe a frame (`deviceAnswering`), in the order it asks them: its
- *  refusal first, then each answer in flight; last, the targets' size the device refused, which
- *  holds an answered frame until it is asked again (`targetsAwaitedOn`). */
-export const DEVICE_ANSWERS = [
-  'device refusal',
-  'targets in flight',
-  'lit program',
-  'sorted translucency buffers',
-  'translucent object shadow table',
-  'pipelines',
-  'targets refused',
-] as const
+/** The answers the device may owe a frame (`deviceAnswering`), in the order it asks them
+ *  (`DEVICE_ANSWERS`); the last, the targets' size refused, `targetsAwaitedOn`'s. */
+export { DEVICE_ANSWERS }
 /** Each answer's index in `DEVICE_ANSWERS`: what a held frame records (`run.heldOn`). */
 export const DEVICE_ANSWER = ranksOf(DEVICE_ANSWERS)
 

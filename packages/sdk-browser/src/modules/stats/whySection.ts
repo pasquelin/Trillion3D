@@ -6,11 +6,13 @@ import type {
 import type { TimeImage, TimeWindow } from '../../../../sdk-core/src/diagnostic/frameTime.ts'
 import type { WhyImage, WhyViewRole } from '../../diagnostic/why/types.ts'
 import {
+  DEVICE_ANSWERS,
   EVERY_IMAGE_TERMS,
   FRAME_VERDICTS,
   UNSETTLED_REASONS,
   WHY_CAUSES,
 } from '../../diagnostic/why/names.ts'
+import type { FrameMetrics } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { sum } from '../../../../math/src/scalar/quantile.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import { nanosecondsToMs } from '../../diagnostic/time/gpu/types.ts'
@@ -28,6 +30,9 @@ const KINDS = [
   ['why.terms', EVERY_IMAGE_TERMS, 'term'],
   ['why.causes', WHY_CAUSES, 'cause'],
 ] as const
+/** The images held empty by answer, as a kind of count (`KINDS`) the engine keeps itself
+ *  (`FrameMetrics.heldEmptyByAnswer`). */
+const HELD_EMPTY = ['why.heldEmpty', DEVICE_ANSWERS, 'answer'] as const
 
 const count = (key: string, value: number | null, extra?: Partial<StatsRow>): StatsRow => ({
   key,
@@ -67,7 +72,7 @@ const listed = (names: readonly string[]) => (names.length ? names.join(', ') : 
  * Each name is keyed by its words (`<prefix>.<name>`).
  */
 function namedRow(
-  [key, names, prefix]: (typeof KINDS)[number],
+  [key, names, prefix]: (typeof KINDS)[number] | typeof HELD_EMPTY,
   counts: Readonly<Record<string, number>>,
 ) {
   const children = [...new Set([...names, ...Object.keys(counts)])]
@@ -77,6 +82,18 @@ function namedRow(
     })
     .sort((a, b) => b.value! - a.value!)
   return count(key, sum(children.map((row) => row.value!)), { children })
+}
+
+/** The main view's images held empty since its session opened, by the answer each was held on,
+ *  the answer holding it now, and the programs asked since its first image with the last one's
+ *  label (`FrameMetrics`, its last frame's). */
+function heldRows(last: FrameMetrics): StatsRow[] {
+  const label = last.lastProgramAskedLate
+  return [
+    namedRow(HELD_EMPTY, last.heldEmptyByAnswer ?? {}),
+    said('why.heldOn', last.heldOn),
+    count('why.programsAskedLate', last.programsAskedLate ?? null, label ? { text: label } : {}),
+  ]
 }
 
 /** The images of each view role read, under their sum. */
@@ -181,7 +198,8 @@ function costRows(time: TimeWindow | null, panel: PanelCost | null): StatsRow[] 
 
 /**
  * The `why` tab of the panel from `tally`: the images by view role, the frames read, the chosen
- * `role`'s verdicts, unsettled reasons, every-image terms and causes, the main view's
+ * `role`'s verdicts, unsettled reasons, every-image terms and causes, the main view's images held
+ * empty and programs asked late (`heldRows`, the `last` frame's metrics), its
  * convergence, the image the viewer points at on the strip (else the last) with its time, and
  * what the instruments cost (`time`, the panel's `panel`). Its total is the role's images.
  */
@@ -190,6 +208,7 @@ export function whySection(
   role: WhyViewRole,
   time: TimeWindow | null,
   panel: PanelCost | null,
+  last: FrameMetrics,
 ): StatsSection {
   const counts = tally.counts[role]
   const kinds = KINDS.map((kind, k) => namedRow(kind, counts?.[WHY_COUNTS[k]] ?? {}))
@@ -203,6 +222,7 @@ export function whySection(
       rolesRow(tally),
       said('why.frames', frames && `${frames.from}–${frames.to}`),
       ...kinds,
+      ...heldRows(last),
       ...progressRows(tally),
       ...imageRows(tally, pointed < 0 ? images.length - 1 : pointed, time),
       ...costRows(time, panel),

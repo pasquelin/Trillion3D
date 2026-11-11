@@ -13,6 +13,7 @@ const NAMED_VALUES: Readonly<Record<string, WhyNameKind | 'bound'>> = {
   'image.because': 'because',
   'image.term': 'term',
   'image.answer': 'answer',
+  'why.heldOn': 'answer',
   'image.reasons': 'reason',
   'image.causes': 'cause',
 }

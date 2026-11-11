@@ -50,6 +50,11 @@ export function settledRt() {
     frameHeld: false,
     heldEmpty: false,
     heldOn: -1,
+    // None held empty yet, no program asked before a first image (`noteHeldEmpty`).
+    imagesHeldEmpty: 0,
+    heldEmptyByAnswer: {},
+    heldEmptyOn: -1,
+    programsAskedBefore: 0,
     imageRevision: 0,
     // Fields read by `sampleWebgpuFrame`: constant from frame to frame so `keep()` judges two
     // consecutive frames identical.

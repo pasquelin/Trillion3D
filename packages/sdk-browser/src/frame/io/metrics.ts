@@ -32,6 +32,9 @@ import { disposeBlendResources } from '../../blend/resources.ts'
 import { releaseObjectShadowDraw } from '../../blend/objectShadow/objectShadowDraw.ts'
 import { directLightTimings, passOwnMs } from '../../diagnostic/time/stage/mapping.ts'
 import { gpuDeviceLedgerOf } from '../../gpu/core/deviceLedger.ts'
+import { lastProgramAsked, programsAsked } from '../../lighting/deferred/compileLedger.ts'
+import { DEVICE_ANSWERS } from '../../diagnostic/why/names.ts'
+import { HELD_EMPTY_VERDICTS } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { markWebgpuLost } from './lost.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/world/metricKeys.ts'
@@ -153,6 +156,20 @@ function writeImageMetrics(rt: WebgpuPagesRuntime, out: PublishedMetrics) {
   out.displayRefreshMs = rt.views.main.scale.refreshMs
   out.renderWidth = gpu.targetSize[0]
   out.renderHeight = gpu.targetSize[1]
+  writeHeldMetrics(rt, out)
+}
+
+/** The main view's images held empty, in all and by answer, and the answer holding it now
+ *  (`noteHeldEmpty`); the programs its device was asked since the first image was shown
+ *  (`programsAsked`, none before it) and the last one's label. Integers and names already made:
+ *  nothing is built. */
+function writeHeldMetrics({ run, gpu }: WebgpuPagesRuntime, out: PublishedMetrics) {
+  out.imagesHeldEmpty = run.imagesHeldEmpty
+  out.heldEmptyByAnswer = run.heldEmptyByAnswer
+  out.heldOn = HELD_EMPTY_VERDICTS.has(run.frameVerdict) ? DEVICE_ANSWERS[run.heldEmptyOn] : null
+  const late = run.initialLoad ? 0 : programsAsked(gpu.device) - run.programsAskedBefore
+  out.programsAskedLate = late
+  out.lastProgramAskedLate = late > 0 ? lastProgramAsked(gpu.device) : null
 }
 
 /** What the cut drew of the image, what its pages hold, and what the streaming's requests walked. */

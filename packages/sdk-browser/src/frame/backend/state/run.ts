@@ -11,7 +11,7 @@ import type { WebgpuBudgetState } from '../../../geometry/residency/budgetState.
 import type { MovedWorlds } from '../../render/movedWorlds.ts'
 import type { DeviceGrant } from '../../../gpu/core/errorScope.ts'
 import type { GraphClocks } from '../../../materials/graph/clocks.ts'
-import type { FrameVerdict } from '../../../../../sdk-core/src/contracts/metrics.ts'
+import type { DeviceAnswer, FrameVerdict } from '../../../../../sdk-core/src/contracts/metrics.ts'
 
 /** What the current image decided and counted: the cut, the coverage budget, the metrics the host
  *  reads, and the occlusion history the next image inherits. */
@@ -147,6 +147,17 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   stillImage: boolean
   /** True when the frame held drew no image — a device answer in flight, targets not granted (`holdWebgpuFrame`): it is no image of the view's number (`../../loop/imageNumber.ts`), whatever it says of `frameHeld`. */
   heldEmpty: boolean
+  /** The main view's images held empty since the session opened (`FrameMetrics.imagesHeldEmpty`),
+   *  the same by answer, a new table at each (`heldEmptyByAnswer`), and the answer of the last
+   *  (`heldEmptyOn`, its index in `DEVICE_ANSWERS`, -1 none): moved by a held image alone
+   *  (`noteHeldEmpty`, `../../../diagnostic/why/image.ts`). */
+  imagesHeldEmpty: number
+  heldEmptyByAnswer: Readonly<Partial<Record<DeviceAnswer, number>>>
+  heldEmptyOn: number
+  /** The compiles the session's device had been asked when its first image was shown
+   *  (`programsAsked`, `../../loop/firstImage.ts`): those asked since are late
+   *  (`FrameMetrics.programsAskedLate`). */
+  programsAskedBefore: number
   /** True while every image is drawn and none is presented (`../../loop/firstImage.ts`), every
    *  view's: until the main view has loaded once (`initialLoad`), and while a partition's load
    *  blocks on slow streaming (`streamingBlocks`). */
