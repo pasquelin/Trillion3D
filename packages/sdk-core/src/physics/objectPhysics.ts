@@ -92,6 +92,9 @@ export class ObjectPhysics {
   private _friction: number | undefined
   private _restitution: number | undefined
   private readonly handlers = new Map<ContactEventName, Set<(event: ContactEvent) => void>>()
+  /** The handlers set, over every event: what `listens` reads each time the body's flags are
+   *  written, with no walk of the sets. */
+  private handled = 0
   /** The world simulating this body, set while it does. */ _host: PhysicsHost | null = null
   /** The body's slot in the simulation, -1 outside one. */ _index = -1
   /** Where its world keeps its bodies' last step, by slot (flat arrays written by the
@@ -276,17 +279,17 @@ export class ObjectPhysics {
     const wanted = this.listens
     let set = this.handlers.get(event)
     if (!set) this.handlers.set(event, (set = new Set()))
+    if (!set.has(handler)) this.handled++
     set.add(handler)
     if (!wanted) this._host?.flagged(this)
     return () => {
-      set.delete(handler)
+      if (set.delete(handler)) this.handled--
       if (!this.listens) this._host?.flagged(this)
     }
   }
   /** Whether any contact handler is set. */
   get listens() {
-    for (const set of this.handlers.values()) if (set.size) return true
-    return false
+    return this.handled > 0
   }
   /** Hands an event to this body's handlers. */
   _emit(name: ContactEventName, event: ContactEvent) {
