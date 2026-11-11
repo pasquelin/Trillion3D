@@ -204,6 +204,18 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     'Causes',
     'What moved a revision or asked an image, over the images (an image may name several); a cause no image had is greyed.',
   ),
+  'why.heldEmpty': word(
+    'Held empty',
+    "The main view's images that drew nothing since its session opened, the image before left on screen, by the answer the device still owed; an answer that held none is greyed.",
+  ),
+  'why.heldOn': word(
+    'Held on now',
+    "The answer the main view's image is held empty on now; none when it is drawn or held still.",
+  ),
+  'why.programsAskedLate': word(
+    'Programs asked late',
+    'GPU programs the device was asked to compile since the first image was shown, each a wait an image may be held on; the last one named.',
+  ),
   'why.sinceChange': word(
     'Since the change',
     'Images since the main view last changed, against the images its temporal history takes to forget the view before; greyed when the last window compared none (a view moving or held).',

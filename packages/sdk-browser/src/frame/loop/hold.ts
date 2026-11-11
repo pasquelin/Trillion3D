@@ -13,7 +13,7 @@ import { traceDrawnFrame, traceHeldOnAnswer } from '../../diagnostic/why/holdTra
 import { beginNoiseImage } from '../render/noiseFrame.ts'
 import { taaRuns } from '../backend/state/renderScale.ts'
 import { drawsEveryImage } from './everyImage.ts'
-import { recordDrawn, recordHeld } from '../../diagnostic/why/image.ts'
+import { noteHeldEmpty, recordDrawn, recordHeld } from '../../diagnostic/why/image.ts'
 import { BECAUSE, DRAWN_BECAUSE, VERDICT } from '../../diagnostic/why/names.ts'
 import { isFinalImage } from '../render/finalImage.ts'
 import { lowestBit } from '../../../../math/src/scalar/bits.ts'
@@ -214,6 +214,7 @@ export function holdWebgpuFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (verdict === VERDICT.targetsAwaited) run.heldOn = targetsAwaitedOn(rt)
   // A frame held on an answer, or on targets not granted, drew no image, so none was there to time: said among the frames the GPU timer left out.
   if (run.heldEmpty) {
+    noteHeldEmpty(rt)
     rt.timing.gpuTiming?.skippedAnswering()
     if (rt.diag.traceEnabled) traceHeldOnAnswer(rt, verdict)
   }

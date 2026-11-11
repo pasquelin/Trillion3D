@@ -15,6 +15,9 @@ type Ledger = {
   landings: Set<() => void>
   /** The compiles the device refused, not yet said (`takeRefusals`). */
   refusals: string[]
+  /** The compiles ever tracked, each once (`programsAsked`), and the label of the last. */
+  asked: number
+  lastAsked: string | null
 }
 const ledgers = new WeakMap<GPUDevice, Ledger>()
 const ledgerOf = (device: GPUDevice) => {
@@ -27,6 +30,8 @@ const ledgerOf = (device: GPUDevice) => {
         held: 0,
         landings: new Set(),
         refusals: [],
+        asked: 0,
+        lastAsked: null,
       }),
     )
   return ledger
@@ -94,6 +99,8 @@ export function track(
   if (known === undefined) {
     const settled = () => untrack(device, compile)
     compile.then(settled, settled)
+    ledger.asked++
+    ledger.lastAsked = label
   } else if (known.held || !held) return
   ledger.compiles.set(compile, { held, label })
   if (held) ledger.held++
@@ -107,6 +114,15 @@ function untrack(device: GPUDevice, compile: Promise<unknown>) {
   ledger.compiles.delete(compile)
   if (known.held) ledger.held--
 }
+
+/** The compiles `device` was ever asked, each counted once as it entered the ledger (`track`): a
+ *  frame reads it, so it allocates nothing. */
+export const programsAsked = (device: GPUDevice | undefined) =>
+  (device && ledgers.get(device)?.asked) || 0
+
+/** The label of the last compile `device` was asked (`programsAsked`), `null` before any. */
+export const lastProgramAsked = (device: GPUDevice | undefined) =>
+  (device && ledgers.get(device)?.lastAsked) ?? null
 
 /** The labels of the compiles the frames of `device` wait for now, for a trace of why a frame was held. */
 export const heldCompiles = (device: GPUDevice | undefined) =>
