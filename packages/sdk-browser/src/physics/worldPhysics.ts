@@ -290,9 +290,7 @@ export function createWorldPhysics(
     budget: s.budget,
     /** Sets the frame's time, `seconds` of the world's time after the last frame
      *  (`FrameInfo.delta`), at its start: what the frame draws reads it (`frames/frames.ts`). */
-    time(seconds: number) {
-      s.session?.time(seconds)
-    },
+    time: (seconds: number) => void s.session?.time(seconds),
     /** The world's clock paused or resumed (`world.clock.paused`): the simulation stands as a pause
      *  of its own stands it — only the steps a page asks (`step`) taken, what was written run in
      *  place —, Unreal's paused world ticking no physics scene. */

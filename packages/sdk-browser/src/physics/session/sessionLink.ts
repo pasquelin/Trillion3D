@@ -81,7 +81,7 @@ export function createWorkerLink(
       s.revision++
     },
     /** The fraction of a step the frame's time stands at (`along`), as everything is drawn. */
-    at: () => along(clock.drawn, s.reached, clock.fixedStep, s.live),
+    at: () => along(clock.drawn, s.reached, clock.pace.fixedStep, s.live),
     /** The steps of the frame's time `steps` (none: the clock stands still), its clock now at
      *  `clock.steps`. */
     advance(steps: number) {

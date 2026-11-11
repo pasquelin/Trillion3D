@@ -78,10 +78,10 @@ function sessionQueries(c: SessionParts) {
   }
 }
 
-/** What the world asks of a session between its frames: its clock, its water, the scene's changes,
- *  its queries and its end. */
-export function createSessionControls(c: SessionParts) {
-  const { s, clock, worker, writer, bodies, tiles } = c
+/** The session's time and water as the world sets them: its clock, the steps asked of it, its
+ *  fixed step and restitution threshold written live, its water and the time its waves ran. */
+function createClockControls(c: SessionParts) {
+  const { s, clock, worker, writer, bodies } = c
   return {
     /** Pauses or scales the simulation's time; a scale of 0 stands still, like a pause. */
     setClock(paused: boolean, timeScale: number) {
@@ -97,7 +97,7 @@ export function createSessionControls(c: SessionParts) {
      *  takes over from — at the page's step now. */
     setWater(water: WaterSpec | null, elapsed = 0) {
       // The step the worker stands at when it reads this: the steps this frame owes come after.
-      s.waterAt = clock.steps - s.owed - elapsed / clock.fixedStep
+      s.waterAt = clock.steps - s.owed - elapsed / clock.pace.fixedStep
       worker.postMessage({ type: 'water', water, at: s.waterAt })
       for (const mesh of bodies.meshes)
         if (mesh?.physics.type === 'dynamic') writer.wake(mesh.physics._index)
@@ -113,16 +113,25 @@ export function createSessionControls(c: SessionParts) {
      *  the water's waves, re-reckoned at the step the worker stands at, run on unbroken. */
     setStep(seconds: number) {
       const at = clock.steps - s.owed
-      s.waterAt = at - ((at - s.waterAt) * clock.fixedStep) / seconds
-      clock.restep(seconds, at)
+      s.waterAt = at - ((at - s.waterAt) * clock.pace.fixedStep) / seconds
+      clock.pace.restep(seconds, at)
       worker.postMessage({ type: 'fixedStep', step: seconds, at })
     },
     /** Simulated seconds the water's waves have run at the time the last frame drew: the
      *  waves buoyancy met there. */
-    waterTime: () => clock.since(s.waterAt),
+    waterTime: () => clock.pace.since(s.waterAt),
     /** Simulated seconds the water's waves have run at the step the worker stands at: what a
      *  session opened in its place starts them at (`setWater`), so that they run on unbroken. */
-    waterRun: () => (clock.steps - s.owed - s.waterAt) * clock.fixedStep,
+    waterRun: () => (clock.steps - s.owed - s.waterAt) * clock.pace.fixedStep,
+  }
+}
+
+/** What the world asks of a session between its frames: its clock, its water, the scene's changes,
+ *  its queries and its end. */
+export function createSessionControls(c: SessionParts) {
+  const { s, writer, bodies, tiles } = c
+  return {
+    ...createClockControls(c),
     /** The scene's tree changed, or what joins its bodies: they are reconciled before the next frame. */
     structure: () => void (s.dirty = true),
     /** `node` came into the scene: a mesh with physics or a model is read at the next reconcile. */

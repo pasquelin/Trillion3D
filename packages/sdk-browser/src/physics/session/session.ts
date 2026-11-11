@@ -39,8 +39,7 @@ export function createPhysicsSession(
   gravity: { readonly y: number },
   /** The fixed step and the restitution threshold (`WorldPhysicsOptions`), as it starts. */
   timing: { readonly step: number; readonly restitutionThreshold: number },
-  /** The bodies taken out, the world's, which every session it opens keeps out
-   *  (`createPhysicsBodies`). */
+  /** The bodies taken out, the world's: every session keeps them out (`createPhysicsBodies`). */
   retired: WeakSet<ObjectPhysics> = new WeakSet(),
 ) {
   const writer = new CommandWriter()
@@ -48,14 +47,11 @@ export function createPhysicsSession(
   const stale = new Set<Object3D>()
   const s = createSessionState()
   const { poses, bodies, joints, retire, pushes } = createSessionBodies(
-    { writer, budget, root, pace: clock, stale, s, invalidate, retired },
+    { writer, budget, root, pace: clock.pace, stale, s, invalidate, retired },
     wanted,
   )
   const worker = startPhysicsWorker(budget, timing)
   const link = createWorkerLink(s, worker, writer, clock)
-  const ready = createDeferred<void>()
-  // Refused when the session ends first: each query waiting on it hears so on its own.
-  ready.promise.catch(() => {})
   const touched: SessionParts['touched'] = { id: budget.bodies, eye: null }
   const parts: SessionParts = {
     ...{ root, budget, invalidate, failed, wanted },
@@ -76,9 +72,7 @@ export function createPhysicsSession(
       budget.bodies,
     ),
     retire,
-    started: ready.promise,
-    onReady: () => ready.resolve(),
-    onEnded: (error: EngineError) => ready.reject(error),
+    ...readiness(),
   }
   listenToWorker(parts)
   const controls = createSessionControls(parts)
@@ -89,6 +83,18 @@ export function createPhysicsSession(
     // The possessed pawns' sweeps; the tree's changes heard by them, then by the controls.
     ...createPawnProbes(parts, controls),
     ...createSessionFrame(parts),
+  }
+}
+
+/** The worker's word that it is ready (`started`), refused when the session ends first
+ *  (`onEnded`): each query waiting on it hears so on its own. */
+function readiness() {
+  const ready = createDeferred<void>()
+  ready.promise.catch(() => {})
+  return {
+    started: ready.promise,
+    onReady: () => ready.resolve(),
+    onEnded: (error: EngineError) => ready.reject(error),
   }
 }
 

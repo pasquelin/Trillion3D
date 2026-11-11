@@ -27,25 +27,16 @@ import { MAX_CATCH_UP_STEPS } from '../../../../sdk-core/src/physics/options.ts'
 export function createStepClock(step: number) {
   let steps = 0,
     owed = 0,
-    asked = 0,
-    /** The page's step the last step written took over at (`restep`), and the step before it. */
-    mark = -Infinity,
-    before = step
+    asked = 0
   /** The time the frame draws: `owed` seconds past the page's step `step`. */
   const drawn = { step: -1, owed: 0 }
+  const pace = createStepPace(step, drawn)
   const clock = {
     paused: false,
     timeScale: 1,
-    /** Seconds of one fixed step: what the time owed is cut into, and what the drawing between
-     *  two states reads (`along`). */
-    get fixedStep() {
-      return step
-    },
-    /** The fixed step `seconds` from the page's step `at` on, the one the worker stands at: the
-     *  steps the next frames owe are of it, those before `at` of the last (`since`). */
-    restep(seconds: number, at: number) {
-      ;[mark, before, step] = [at, step, seconds]
-    },
+    /** Its fixed step: what the time owed is cut into, and what the drawing between two states
+     *  reads (`along`), written live (`restep`). */
+    pace,
     /** Fixed steps owed since the clock began: the page's step the worker is asked to reach. */
     get steps() {
       return steps
@@ -67,6 +58,7 @@ export function createStepClock(step: number) {
      *  is owed — paused, the steps asked of it alone —, the clock never past the page's step
      *  `limit`: there it waits, the time beyond dropped. Returns the steps it adds. */
     frame(seconds: number, limit = Infinity) {
+      const step = pace.fixedStep
       drawn.step = steps - 1
       drawn.owed = owed
       clock.advanced = 0
@@ -82,25 +74,43 @@ export function createStepClock(step: number) {
       clock.advanced = taken * step + owed - before
       return taken
     },
-    /** Simulated seconds from the page's step `from` to the time drawn, 0 before it: a time drawn
-     *  short of the last step written (`restep`) reckoned in the step before it. */
-    since: (from: number) =>
-      Math.max(
-        0,
-        drawn.step >= mark
-          ? (drawn.step - from) * step + drawn.owed
-          : (drawn.step - mark) * before + (mark - from) * step + drawn.owed,
-      ),
   }
   /** The steps asked of the paused clock a frame takes, the clock never past `limit`. */
   const takeAsked = (limit: number) => {
     const taken = Math.max(0, Math.min(asked, MAX_CATCH_UP_STEPS, limit - steps))
     asked -= taken
     steps += taken
-    clock.advanced = taken * step
+    clock.advanced = taken * pace.fixedStep
     return taken
   }
   return clock
+}
+
+/** The step clock's fixed step, `step` seconds until one is written live (`restep`), and the
+ *  simulated time it reckons the drawn time at (`since`). */
+function createStepPace(step: number, drawn: DrawnTime) {
+  /** The page's step the last step written took over at, and the step before it. */
+  let mark = -Infinity,
+    last = step
+  const pace = {
+    /** Seconds of one fixed step. */
+    fixedStep: step,
+    /** The fixed step `seconds` from the page's step `at` on, the one the worker stands at: the
+     *  steps the next frames owe are of it, those before `at` of the last (`since`). */
+    restep(seconds: number, at: number) {
+      ;[mark, last, pace.fixedStep] = [at, pace.fixedStep, seconds]
+    },
+    /** Simulated seconds from the page's step `from` to the time drawn, 0 before it: a time drawn
+     *  short of the last step written reckoned in the step before it. */
+    since: (from: number) =>
+      Math.max(
+        0,
+        drawn.step >= mark
+          ? (drawn.step - from) * pace.fixedStep + drawn.owed
+          : (drawn.step - mark) * last + (mark - from) * pace.fixedStep + drawn.owed,
+      ),
+  }
+  return pace
 }
 
 /** What reads the fixed step as it goes, the step clock's (`createStepClock`), so a step written

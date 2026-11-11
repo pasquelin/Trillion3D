@@ -59,9 +59,9 @@ test('a frame is drawn where the frame before left the clock, one step behind it
   assert.ok(Math.abs(clock.drawn.owed - PHYSICS_STEP / 2) < 1e-15)
   assert.equal(clock.steps, 2)
   // The water set at step 1: its waves stand at 0 s until the time drawn reaches it.
-  assert.equal(clock.since(1), 0)
+  assert.equal(clock.pace.since(1), 0)
   clock.frame(PHYSICS_STEP)
-  assert.ok(Math.abs(clock.since(1) - PHYSICS_STEP / 2) < 1e-15, 'then run on with it')
+  assert.ok(Math.abs(clock.pace.since(1) - PHYSICS_STEP / 2) < 1e-15, 'then run on with it')
 })
 
 test('a clock held at a step waits there, the time beyond dropped, never run back', () => {
