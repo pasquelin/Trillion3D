@@ -131,6 +131,9 @@ export const families = {
    *  held by `model.surface()`, which fetches it, and queried at once by `world.raycastNow` and
    *  `world.overlapNow`, which read the surfaces held, none before it arrived. */
   modelSurface: family('model surface', () => import('../../foliage/surfaceCode.ts')),
+  /** A compiled model's image taken in its world (`../../api/capture/modelCapture.ts`), behind
+   *  `capture.model`, fetched by the first of them. */
+  modelCapture: family('model capture', () => import('../../api/capture/modelCapture.ts')),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`,
    *  `ragdoll.fitPart`), fetched by the first compilation. */
