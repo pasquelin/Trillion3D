@@ -3,6 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createWebgpuCutPublication } from './publication.ts'
+// The asked cuts' lists live in the module's arena (`./publication.ts`).
+import '../../../wasm/sdkWasm.fixture.ts'
 import { keysOf, queueOf, rec, world } from '../../residency/sets.fixture.ts'
 import { createWebgpuRunState } from '../../../frame/backend/state/runState.ts'
 import { createWebgpuGpuState } from '../../../frame/backend/state/gpu.ts'

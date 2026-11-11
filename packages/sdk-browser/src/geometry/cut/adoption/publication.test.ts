@@ -4,6 +4,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
 import { createWebgpuCutPublication } from './publication.ts'
+// The asked cut's lists live in the module's arena (`./publication.ts`).
+import '../../../wasm/sdkWasm.fixture.ts'
 import { fixturePages, fixtureTotals, fixtureUniforms } from './adopter.fixture.ts'
 import type { CutDelta } from './delta.ts'
 import { createRankList, type RankList } from './copyRanks.ts'
