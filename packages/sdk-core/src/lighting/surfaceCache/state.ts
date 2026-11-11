@@ -172,7 +172,7 @@ interface PlacementCulling {
   /** The image's placements that want mesh cards and have none, and those that have them and want none, by id. */
   readonly adds: IndexList
   readonly removes: IndexList
-  /** The places in `adds` of those given mesh cards, the nearest first (`addNearest`). */
+  /** The ids of those of `adds` given mesh cards, the nearest first (`addNearest`). */
   nearest: Int32Array
 }
 
