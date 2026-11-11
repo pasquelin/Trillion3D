@@ -8,6 +8,7 @@ import {
   type FlatFaces,
 } from './flatFaces.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
+import { length3 } from '../../../../math/src/vector/vector.ts'
 
 /**
  * THE PLACED FACES: each flat face of a placed primitive (`flatFaces.ts`) taken to the world by its placement's matrix, as the
@@ -143,7 +144,7 @@ function writeEntry(
   const nx = uy * vz - uz * vy,
     ny = uz * vx - ux * vz,
     nz = ux * vy - uy * vx
-  const s = (sign * handedness(m)) / (Math.hypot(nx, ny, nz) || 1)
+  const s = (sign * handedness(m)) / (length3(nx, ny, nz) || 1)
   out[at + E_NORMAL] = nx * s
   out[at + E_NORMAL + 1] = ny * s
   out[at + E_NORMAL + 2] = nz * s
