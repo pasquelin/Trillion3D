@@ -109,6 +109,10 @@ export const families = {
     'model copies',
     () => import('../../session/world/models/modelCopiesCode.ts'),
   ),
+  /** What the player drives (`../../camera/pawn/pawnCode.ts`): the character's controls, a possessed
+   *  pawn's and the spring arm they stand the camera on, fetched by the first world whose controls
+   *  ask for one (`world.controls.kind = 'character'`, `world.controls.possess`). */
+  pawn: family('pawn', () => import('../../camera/pawn/pawnCode.ts')),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`,
    *  `ragdoll.fitPart`), fetched by the first compilation. */

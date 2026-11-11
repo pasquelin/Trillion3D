@@ -76,12 +76,21 @@ export function worldDiagnostic(
       )
       console.error('World session failed', cause)
     },
+    report: reportOf(state),
     /** A session is about to open, or none is tried: a failure that may no longer hold is no
      *  longer shown. */
     opening() {
       state.error = null
     },
   }
+}
+
+/** What a page's callback threw that the world went on through — a pawn's `onPossessed` or
+ *  `onUnpossessed`, `world.controls`' dispose included —: named on the handle, an engine error as it
+ *  is (a refusal it met, `NO_VEHICLE`), anything else `INTERNAL`, and said on the console. */
+const reportOf = (state: DiagnosticState) => (cause: unknown) => {
+  state.error = engineErrorOf(cause, 'INTERNAL', "A pawn's callback threw")
+  console.error("[trillion3d] A pawn's callback threw", cause)
 }
 
 /** Puts the mode, the freeze and the HLOD cell shown on a session just opened; the world's own,

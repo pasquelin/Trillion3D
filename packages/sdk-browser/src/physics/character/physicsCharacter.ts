@@ -13,14 +13,7 @@ import type { CharacterReport } from './characterDriver.ts'
 import type { TickRecords, ToPhysics } from '../protocol.ts'
 import { createTwoSteps, eachRecord } from '../step/twoSteps.ts'
 import { lerpArray } from '../../../../math/src/scalar/reals.ts'
-import { length3 } from '../../../../math/src/vector/vector.ts'
-import { NO_INDEX } from '../../../../math/src/constants.ts'
-import {
-  channelWords,
-  resolveCollision,
-} from '../../../../sdk-core/src/physics/collisionChannels.ts'
-import { CAST_AT, CAST_STOP, CAST_WORDS, HIT_AT } from '../../../../sdk-core/src/physics/layout.ts'
-import { hitFloat, writeCast } from '../raycast.ts'
+import { createArmProbe } from './armSweep.ts'
 
 /** The session's end of the character (`PhysicsSession.character`). */
 export interface CharacterPort {
@@ -151,39 +144,6 @@ function hearTick(
   steps2.end(() => view.states.from.set(view.states.to))
 }
 
-/** The channel a camera's arm sweeps in: the camera's, every channel blocked (Unreal's
- *  `ECC_Camera` probe). */
-const CAMERA_CHANNEL = channelWords(resolveCollision({ objectType: 'camera' }, 'BlockAll'))
-
-/** The arm's sweep of a character (`CharacterBody.probe`): one query written in place, its channel
- *  the camera's, through the capsule `port.self` names; the answers waiting, in the order the
- *  worker answers them. */
-function createArmProbe(port: CharacterPort) {
-  const query = new Uint32Array(CAST_WORDS),
-    direction = new Float64Array(3),
-    sphere = { type: 'sphere' as const, radius: 0 },
-    waiting: ((clear: number) => void)[] = []
-  query.set(CAMERA_CHANNEL, CAST_AT.channel)
-  query[CAST_AT.stop] = CAST_STOP.channel
-  const heard = (hit: Uint32Array) =>
-    waiting.shift()?.(hit[HIT_AT.body] === NO_INDEX ? 1 : hitFloat(hit, HIT_AT.fraction))
-  return (
-    from: ArrayLike<number>,
-    to: ArrayLike<number>,
-    radius: number,
-    answer: (clear: number) => void,
-  ) => {
-    for (let k = 0; k < 3; k++) direction[k] = to[k] - from[k]
-    const reach = length3(direction[0], direction[1], direction[2])
-    if (!(reach > 0)) return answer(1)
-    for (let k = 0; k < 3; k++) direction[k] /= reach
-    sphere.radius = radius
-    writeCast(query, from, direction, reach, port.self, sphere)
-    waiting.push(answer)
-    port.cast(query, heard)
-  }
-}
-
 /** Tells the page of the jumps and the landing the reports held. */
 function fireEvents(view: View, events: CharacterEvents) {
   for (; view.jumps > 0; view.jumps--) events.onJump?.()
@@ -243,7 +203,7 @@ export function createPhysicsCharacter(
     pressJump() {
       port.send({ type: 'input', input: { ...keys }, jumps: ++presses })
     },
-    probe: createArmProbe(port),
+    probe: createArmProbe(port.cast, () => port.self),
     advance(_delta, input, events: CharacterEvents = {}) {
       if (changed()) configure(null)
       sendKeys(port, keys, input, presses)

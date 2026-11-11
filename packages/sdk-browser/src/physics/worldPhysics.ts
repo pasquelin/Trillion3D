@@ -11,6 +11,7 @@ import { physicsLink } from './physicsLink.ts'
 import { physicsOverlap, type OverlapOptions } from './overlap.ts'
 import type { OverlapShape } from './raycast.ts'
 import { createViewOriginCast, type ViewOriginCast } from './viewOriginCast.ts'
+import type { ViewTargetEyes } from './session/sessionFrame.ts'
 import { emptyPhysicsStats, type PhysicsStats } from './protocol.ts'
 import {
   simulationRangeOf,
@@ -151,13 +152,14 @@ function physicsFrame(
   camera: Camera,
   engine: Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera'> | undefined,
   viewOriginCast: ViewOriginCast,
+  eyes?: ViewTargetEyes,
 ) {
   const { session } = s
   let moving = false
   engine?.setViewOriginCast(session ? viewOriginCast : null)
   if (session) {
     const start = cpuNow()
-    moving = session.frame(camera, s.range, engine?.drawnCamera())
+    moving = session.frame(camera, s.range, engine?.drawnCamera(), eyes)
     // The frame's own work, plus the ticks received since the last one (`session.frame`).
     session.stats.mainMs += msSince(start)
     engine?.cpuStep('physicsMs', session.stats.mainMs)
@@ -204,17 +206,12 @@ export function createWorldPhysics(
     time(seconds: number) {
       s.session?.time(seconds)
     },
-    /** Runs the frame's physics (`physicsFrame`): whether a body is still on its way, or waves
-     *  still move a mesh that holds the surface. */
-    frame: () => physicsFrame(s, camera(), runtime.explorer?.engine, viewOriginCast),
-    /** The character's body in the running session, for `world.controls`; `watch` is told
-     *  each time a session starts or ends. */
-    character: {
-      body: () => s.session?.characterBody ?? null,
-      watch(listener: () => void) {
-        s.watcher = listener
-      },
-    },
+    /** Runs the frame's physics (`physicsFrame`), its tiles streamed around the view target's
+     *  `eyes` where `world.controls` give them: whether a body is still on its way, or waves still
+     *  move a mesh that holds the surface. */
+    frame: (eyes?: ViewTargetEyes) =>
+      physicsFrame(s, camera(), runtime.explorer?.engine, viewOriginCast, eyes),
+    character: characterSource(s),
     dispose: () => (handle.enabled = false),
     /**
      * What a sphere, box or capsule meets at a place, between two steps: the bodies it overlaps or
@@ -232,6 +229,16 @@ export function createWorldPhysics(
     session: () => s.session,
   }
 }
+
+/** The character's body in the running session, for `world.controls`, and the sweep of a possessed
+ *  pawn's arm through its body; `watch` is told each time a session starts or ends. */
+const characterSource = (s: PhysicsState) => ({
+  body: () => s.session?.characterBody ?? null,
+  probe: (node: Object3D) => s.session?.armProbe(node) ?? null,
+  watch(listener: () => void) {
+    s.watcher = listener
+  },
+})
 
 /** The world's physics (`world.physics`): off until enabled; its gravity, clock (`paused`,
  *  `timeScale`), simulated range, water, joints and vehicles, stats and last error. */

@@ -8,6 +8,9 @@ import type { ClusterManifest } from '../../../../../sdk-core/src/contracts/geom
 import type { MeasuredWorldOptions } from '../../options.ts'
 import type { Engine } from '../../engine/types.ts'
 import type { PageStreaming } from '../../../geometry/streaming/pageStreamer.ts'
+import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
+import { Mixer } from '../../../../../sdk-core/src/world/animation/mixer.ts'
+import { installRich } from '../../../../../sdk-core/src/world/animation/mixerRich.ts'
 
 test('a frame after a pause spans one interval the loop ran, a late one its own', (t) => {
   let now = 1000
@@ -167,6 +170,50 @@ test('a frame sets the physics’ time before the controller moves, and runs the
     ...['time 0', 'controls', 'physics', 'before'],
     ...['time 0.016', 'controls', 'physics', 'before'],
   ])
+})
+
+test('a camera on an arm is placed after the frame’s clips and physics drew what it hangs from, before the hooks', (t) => {
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  installRich()
+  const frames = createWorldFrames()
+  const order: string[] = []
+  // A clip played in the scene from now on: its event at its start is heard as the mixers advance.
+  const scene = new Object3D(),
+    clip = animation.clip('cue', 1, [], { events: [{ time: 0, name: 'cue' }] })
+  const cue = () => {
+    const root = new Object3D()
+    scene.add(root)
+    const action = new Mixer(root).clipAction(clip)
+    action.onEvent = () => void order.push('clips')
+    action.play()
+  }
+  const controls = {
+    autoUpdate: true,
+    update: () => void order.push('controls'),
+    place: () => void order.push('place'),
+    eyes: () => true,
+  }
+  // The physics streams around the pawn in hand: the controls' eyes are handed to it.
+  const physics = {
+    time() {},
+    frame: (eyes?: unknown) => (order.push(eyes === controls.eyes ? 'physics' : 'blind'), false),
+  }
+  frames.before(() => void order.push('before'))
+  // The first frame spans nothing; the next lives the time a clip's event is crossed in.
+  frames.step(controls, scene, physics)
+  order.length = 0
+  now = 1016
+  cue()
+  frames.step(controls, scene, physics)
+  assert.deepEqual(order, ['controls', 'clips', 'physics', 'place', 'before'])
+  // A page that takes the step places its camera itself, in its own `update`.
+  controls.autoUpdate = false
+  order.length = 0
+  now = 1032
+  cue()
+  frames.step(controls, scene, physics)
+  assert.deepEqual(order, ['clips', 'physics', 'before'])
 })
 
 test('the GPU frame time the engine measured reaches the page hook; an unmeasured one reads null', () => {

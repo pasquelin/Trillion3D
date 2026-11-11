@@ -1,11 +1,17 @@
 import type { VehicleDriver } from '../../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import type { CharacterBodyFactory } from '../../../../../sdk-core/src/collision/characterSettings.ts'
+import type {
+  ArmProbe,
+  CharacterBodyFactory,
+} from '../../../../../sdk-core/src/collision/characterSettings.ts'
+import type { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 
 /** Where the character's body comes from while the world's physics runs: `body()` is `null`
- *  when it is off, and `watch` is told each time that changes. */
+ *  when it is off, `probe(node)` the sweep of an arm through `node`'s body (`null` when off), and
+ *  `watch` is told each time that changes. */
 export interface CharacterSource {
   body(): CharacterBodyFactory | null
+  probe?(node: Object3D): ArmProbe | null
   watch(listener: () => void): void
 }
 
@@ -19,16 +25,21 @@ export const noVehicle = () =>
 /**
  * What the steered controllers of `world.controls` act on, kept by the handle across every
  * controller `kind` makes: the world's physics, the character's body, the vehicle the vehicle
- * controls drive. `bind` hands them to the controller in place, where it has them;
- * `changed` runs after a write, for the handle to bind and redraw; `driving()` says whether the
- * `'vehicle'` controls are in place, so the vehicle cannot be taken from under them.
+ * controls drive — a pawn's own, and the world's guides an arm draws its markers with, are the
+ * pawn family's (`PawnHands.bind`). `bind` hands them to the controller in place, where it has
+ * them; `changed` runs after a write, for the handle to bind and redraw; `driving()` says whether the
+ * `'vehicle'` controls are in place, so the vehicle cannot be taken from under them. The vehicle
+ * controls drive the page's vehicle through `driven`, what its `drive` throws reported (`report`,
+ * the world's `diagnostic.error`) — never the end of a key, a release or a dispose.
  */
 export function controlTargets(
   physics: CharacterSource | null,
   changed: () => void,
   driving: () => boolean,
+  report: (error: unknown) => void,
 ) {
-  let vehicle: VehicleDriver | null = null
+  let vehicle: VehicleDriver | null = null,
+    driven: VehicleDriver | null = null
   const accessors = {
     /**
      * Vehicle only: what the `'vehicle'` controls drive — anything with `drive(input)`, which
@@ -42,6 +53,16 @@ export function controlTargets(
     },
     set vehicle(next: VehicleDriver | null) {
       if (!next && driving()) throw noVehicle()
+      if (next !== vehicle)
+        driven = next && {
+          drive(input) {
+            try {
+              next.drive(input)
+            } catch (error) {
+              report(error)
+            }
+          },
+        }
       vehicle = next
       changed()
     },
@@ -50,7 +71,7 @@ export function controlTargets(
     accessors,
     bind(live: Record<string, unknown> | null) {
       if (!live) return
-      if ('vehicle' in live && live.vehicle !== vehicle) live.vehicle = vehicle
+      if ('vehicle' in live && live.vehicle !== driven) live.vehicle = driven
       if (!('physics' in live)) return
       const body = physics?.body() ?? null
       if (live.physics !== body) live.physics = body

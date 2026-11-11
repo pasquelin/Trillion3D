@@ -195,7 +195,10 @@ test('the atmosphere publishes every default the engine resolves a scene naming 
 })
 
 test('a character publishes every setting its controller is made of, each with its kind, meaning and default', () => {
-  const made: Record<string, unknown> = { ...HUMAN_BODY, ...HEAD_DEFAULTS, ...ARM_DEFAULTS }
+  // The node its arm hangs from (`armParent`) is the page's own, no field a form draws.
+  const { armParent, ...arm } = ARM_DEFAULTS
+  assert.equal(armParent, null)
+  const made: Record<string, unknown> = { ...HUMAN_BODY, ...HEAD_DEFAULTS, ...arm }
   const types = ['CharacterSettings', 'HeadSettings', 'CharacterArmSettings'] as const
   const published = types.flatMap((type) =>
     Object.entries(OBJECT_DEFAULTS_SCHEMA.fields[type]).map(([field, schema]) => {
@@ -208,7 +211,7 @@ test('a character publishes every setting its controller is made of, each with i
     Object.keys(made).sort(),
     'the body, the head and the arm, every setting',
   )
-  assert.equal(published.length, 53)
+  assert.equal(published.length, 66)
   for (const [field, value, described] of published) {
     assert.deepEqual(value, made[field], field)
     assert.ok(described, `${field} has its meaning`)

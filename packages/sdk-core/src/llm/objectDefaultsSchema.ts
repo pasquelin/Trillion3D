@@ -680,12 +680,25 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'HeadSettings', field: 'minPitch', default: -1.5707953267948966 },
     { type: 'HeadSettings', field: 'maxPitch', default: 1.5707953267948966 },
     { type: 'CharacterArmSettings', field: 'armLength', default: 0 },
+    { type: 'CharacterArmSettings', field: 'armFollowsLook', default: true },
     { type: 'CharacterArmSettings', field: 'armOffset', default: [0, 0, 0] },
+    { type: 'CharacterArmSettings', field: 'armTargetOffset', default: [0, 0, 0] },
+    { type: 'CharacterArmSettings', field: 'armPivot', default: null },
     { type: 'CharacterArmSettings', field: 'armPitch', default: null },
+    { type: 'CharacterArmSettings', field: 'armInheritPitch', default: true },
+    { type: 'CharacterArmSettings', field: 'armInheritYaw', default: true },
+    { type: 'CharacterArmSettings', field: 'armInheritRoll', default: true },
     { type: 'CharacterArmSettings', field: 'armCollision', default: true },
     { type: 'CharacterArmSettings', field: 'armProbeRadius', default: 0.12 },
-    { type: 'CharacterArmSettings', field: 'armLagSpeed', default: 0 },
+    { type: 'CharacterArmSettings', field: 'armProbeChannel', default: 'camera' },
+    { type: 'CharacterArmSettings', field: 'armLag', default: false },
+    { type: 'CharacterArmSettings', field: 'armLagSpeed', default: 10 },
     { type: 'CharacterArmSettings', field: 'armLagMaxDistance', default: 0 },
+    { type: 'CharacterArmSettings', field: 'armRotationLag', default: false },
+    { type: 'CharacterArmSettings', field: 'armRotationLagSpeed', default: 10 },
+    { type: 'CharacterArmSettings', field: 'armLagSubstepping', default: true },
+    { type: 'CharacterArmSettings', field: 'armLagMaxTimeStep', default: 0.016666666666666666 },
+    { type: 'CharacterArmSettings', field: 'armDrawLagMarkers', default: false },
     { type: 'Bloom', field: 'method', default: 'gaussian' },
     { type: 'Bloom', field: 'intensity', default: 0.675 },
     { type: 'Bloom', field: 'gaussianIntensity', default: 1 },
@@ -3530,7 +3543,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       armLength: {
         type: 'number',
         description:
-          'Character only: metres the camera stands behind the eye, on an arm along the view; 0 (the default) is the eye itself, first person.',
+          "Metres the camera stands behind the arm's origin, along its rotation (Unreal's `TargetArmLength`); 0, the character's default, is the eye itself, first person.",
+      },
+      armFollowsLook: {
+        type: 'boolean',
+        description:
+          "Whether the arm turns as the player's look rather than as the body (Unreal's `bUsePawnControlRotation`); true for the character by default.",
       },
       armOffset: {
         type: 'array',
@@ -3538,33 +3556,100 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description:
-          "Character only: the camera moved off the arm's end in the arm's frame, `[right, up, back]` metres (Unreal's `SocketOffset`): `[0.5, 0, 0]` looks over the right shoulder; none by default.",
+          "The camera moved off the arm's end in the arm's frame, `[right, up, back]` metres (Unreal's `SocketOffset`, on our axes): `[0.5, 0, 0]` looks over the right shoulder; none by default.",
+      },
+      armTargetOffset: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          "The arm's origin moved in the world, `[x, y, z]` metres, turning with nothing (Unreal's `TargetOffset`): an aim above the head that the arm does not swing; none by default.",
+      },
+      armPivot: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          "Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location): `null` (the default) is the character's eye — lowered with a crouched body — or a pawn's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
+        nullable: true,
       },
       armPitch: {
         type: 'number',
         description:
-          "Character only: the arm's pitch, radians, negative looking down; `null` (the default) is the head's, a number holds it: `-Math.PI / 3` is a top view the head turns about the vertical.",
+          "The arm's pitch, radians, negative looking down: a number holds it whatever is inherited — `-Math.PI / 3` is a top view the look still turns about the vertical —; `null` (the default) takes the pitch as `armInheritPitch` says (Unreal's arm's relative pitch, with `bInheritPitch` off).",
         nullable: true,
+      },
+      armInheritPitch: {
+        type: 'boolean',
+        description:
+          "Whether the arm takes its pitch from the look or its parent; false holds it level, or at `armPitch`. True by default (Unreal's `bInheritPitch`).",
+      },
+      armInheritYaw: {
+        type: 'boolean',
+        description:
+          "Whether the arm takes its yaw from the look or its parent; false holds it facing −z. True by default (Unreal's `bInheritYaw`).",
+      },
+      armInheritRoll: {
+        type: 'boolean',
+        description:
+          "Whether the arm takes its roll from the look or its parent; false holds it upright. True by default (Unreal's `bInheritRoll`).",
       },
       armCollision: {
         type: 'boolean',
         description:
-          'Character only, with physics: whether the arm shortens so that the camera stops short of what blocks the camera channel; true by default.',
+          "With physics: whether the arm shortens so that the camera stops short of what blocks `armProbeChannel`; true by default (Unreal's `bDoCollisionTest`).",
       },
       armProbeRadius: {
         type: 'number',
         description:
-          "Character only: radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default (Unreal's `ProbeSize`).",
+          "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default (Unreal's `ProbeSize`).",
+      },
+      armProbeChannel: {
+        type: 'string',
+        description:
+          "The collision channel the arm's sphere is swept in, what blocks it stopping the camera; `'camera'` by default (Unreal's `ProbeChannel`, `ECC_Camera`).",
+      },
+      armLag: {
+        type: 'boolean',
+        description:
+          "Whether the arm's origin lags behind its pivot (Unreal's `bEnableCameraLag`), in first person too, as Unreal's at a `TargetArmLength` of 0; turned on, it starts from where the arm stood the frame before. False by default.",
       },
       armLagSpeed: {
         type: 'number',
         description:
-          "Character only: how fast the arm's pivot catches up with the eye, per second; 0 (the default) follows at once, 10 is Unreal's camera lag.",
+          "With `armLag`: how fast the origin catches up, per second; 10 by default, 0 at once (Unreal's `CameraLagSpeed`).",
       },
       armLagMaxDistance: {
         type: 'number',
         description:
-          'Character only: farthest the pivot lags behind the eye, metres; 0 (the default) holds none.',
+          "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none (Unreal's `CameraLagMaxDistance`).",
+      },
+      armRotationLag: {
+        type: 'boolean',
+        description:
+          "Whether the arm's rotation lags behind the look or its parent (Unreal's `bEnableCameraRotationLag`); false by default.",
+      },
+      armRotationLagSpeed: {
+        type: 'number',
+        description:
+          "With `armRotationLag`: how fast the rotation catches up, per second; 10 by default, 0 at once (Unreal's `CameraRotationLagSpeed`).",
+      },
+      armLagSubstepping: {
+        type: 'boolean',
+        description:
+          "Whether a long frame's lag is lived in sub-steps of at most `armLagMaxTimeStep`, each chasing a target that runs from where the lag held the arm to where it is wanted (Unreal's `bUseCameraLagSubstepping`); true by default.",
+      },
+      armLagMaxTimeStep: {
+        type: 'number',
+        description:
+          "The longest sub-step of a lag, seconds, at least 1/200 at each write (Unreal floors it once, as the arm registers); 1/60 by default (Unreal's `CameraLagMaxTimeStep`).",
+      },
+      armDrawLagMarkers: {
+        type: 'boolean',
+        description:
+          "Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag holds it in yellow and the line between, red while `armLagMaxDistance` holds it (Unreal's `bDrawDebugLagMarkers`); false by default.",
       },
     },
     Bloom: {

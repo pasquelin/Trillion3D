@@ -7,6 +7,10 @@ import type { SessionParts } from './sessionParts.ts'
 import { engineIdOf } from '../simulatedIds.ts'
 import { drawnBySoft } from '../soft/softVertices.ts'
 
+/** What a query posted as a copy hands over: nothing, one frozen list for every query — none made
+ *  per sweep. */
+const NO_TRANSFER = Object.freeze([]) as unknown as Transferable[]
+
 /** The query `query` posted to the worker as a `type` message, its hits given to `answer`; handed
  *  over (`transfer`), or copied, which leaves `query` to its owner. It reads the bodies of the last
  *  step the worker took and sends nothing else: the commands written since wait for the frame's
@@ -24,7 +28,7 @@ function ask(
   }
   const id = ++c.s.asked
   c.casts.set(id, answer)
-  c.worker.postMessage({ type, id, query }, transfer ? [query.buffer] : [])
+  c.worker.postMessage({ type, id, query }, transfer ? [query.buffer] : NO_TRANSFER)
 }
 
 /** What the world asks of a session between its frames: its clock, its water, the scene's changes,

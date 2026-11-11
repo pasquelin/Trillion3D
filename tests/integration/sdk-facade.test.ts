@@ -253,7 +253,7 @@ test('generated inventory and explicit facade files are current', async () => {
   // FieldTarget, WorldSettingsByName, SettingField, SettingFieldOption, SettingFieldValue,
   // PhysicsByName, PhysicsFieldInput, PhysicsFieldValue, FieldOwner, FieldOwnerOf, FieldName,
   // FieldInput, FieldValue). The reference mode (ReferenceMode, ReferenceOptions).
-  assert.equal(inventory.exports.length, 1197) // + fields by name and their schema (19), the reference mode (2)
+  assert.equal(inventory.exports.length, 1203) // + the reference mode (2), Pawn*, SpringArmSettings, SPRING_ARM_SCHEMA
   assert.deepEqual(inventory.collisions, [])
   // The page words of the world families shadow the engine contracts of the same name in the
   // browser condition; the inventory names every such pair (the lighting scene's `Scene` left with

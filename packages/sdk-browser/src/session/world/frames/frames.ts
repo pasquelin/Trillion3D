@@ -9,11 +9,19 @@ import { createFrameGrid } from './frameGrid.ts'
 import { UNMEASURED } from '../../../diagnostic/world/unmeasured.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { stampCause, type WhyRecord } from '../../../diagnostic/why/record.ts'
+import type { ViewTargetEyes } from '../../../physics/session/sessionFrame.ts'
 
-/** What the loop steps ahead of a frame: `world.controls`. */
-type Stepped = { autoUpdate: boolean; update(delta: number): void }
+/** What the loop steps ahead of a frame: `world.controls` (`controls/controlsLoop.ts`), its camera
+ *  placed on an arm once the frame's animation and physics drew what the arm hangs from (`place`,
+ *  none without an arm); the eyes of the pawn in hand, where the physics streams (`eyes`). */
+type Stepped = {
+  autoUpdate: boolean
+  update(delta: number): void
+  place?: (() => void) | undefined
+  eyes?: ViewTargetEyes | undefined
+}
 /** The world's physics as a frame runs it (`worldPhysics.ts`): its time set, then its frame. */
-type Physics = { time(seconds: number): void; frame(): boolean }
+type Physics = { time(seconds: number): void; frame(eyes?: ViewTargetEyes): boolean }
 
 /** What a frame hook receives: seconds since the last frame and since the world began. The
  *  world's one object, rewritten each frame: a hook that keeps a value copies it. */
@@ -176,9 +184,14 @@ function prepare(state: FramesState, seconds: number) {
  * frame's, the controller steps the camera unless the page took the step or leads the frame
  * (`null`) — a character it moves is drawn at that time —, the playing sequences move their head
  * and write their tracks (an animation track's clip times among them), the scene's clips advance, the
- * physics draws its bodies and is owed the same seconds, the early hooks run. What they move
- * is written to the engine after them, so it is drawn in this frame. A clip that advanced or a
- * body that moved is noted as a cause of the image (`stampCause`).
+ * physics draws its bodies — streaming around the pawn in hand — and is owed the same seconds, the
+ * controller places a camera on an arm where they put what it hangs from — a pawn's body, a bone
+ * —, the early hooks run. What they move is written to the engine after them, so it is drawn in
+ * this frame. The physics' view — its simulated range, the ragdolls' levels of detail — reads the
+ * camera the controller placed the frame before, as Unreal's physics and significance precede its
+ * camera manager; its streaming reads the pawn of this frame, as Unreal's streaming source is the
+ * view target's eyes, read after its camera. A clip that advanced or a body that moved is noted as
+ * a cause of the image (`stampCause`).
  * @returns Whether a clip still plays or a body still moves, and asks for the next frame.
  */
 function step(
@@ -189,10 +202,12 @@ function step(
 ) {
   const seconds = advance(state)
   physics?.time(seconds)
-  if (controls?.autoUpdate) controls.update(seconds)
+  const stepped = controls?.autoUpdate ? controls : null
+  stepped?.update(seconds)
   const sequenced = advanceSequences(scene, seconds)
   const playing = advanceMixers(scene, seconds) || sequenced
-  const moving = physics?.frame() ?? false
+  const moving = physics?.frame(controls?.eyes) ?? false
+  stepped?.place?.()
   if (playing) stampCause(state.why, CAUSE.animation)
   if (moving) stampCause(state.why, CAUSE.physics)
   prepare(state, seconds)
