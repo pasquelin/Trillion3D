@@ -1,5 +1,5 @@
 import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
-import { followVideoFrames } from './liveVideo.ts'
+import { followPictureLoad, followVideoFrames } from './liveVideo.ts'
 import type { TexelFormat } from '../../../../sdk-core/src/texture/texelFormats.ts'
 
 /** Pixels held in memory, with the size they span: what a data texture samples. */
@@ -25,10 +25,15 @@ const of = (image: unknown, layout?: string, format?: string) => new Texture(ima
  */
 export const texture = {
   /**
-   * A colour texture from a picture already in the page: an image, a bitmap or a video frame.
-   * @param source - An image, a bitmap or a video frame already in the page.
+   * A colour texture from a picture in the page: an image, a bitmap or a video frame. An image
+   * still loading is shown once it has loaded: its `load` sends it, as `needsUpdate` would.
+   * @param source - An image, a bitmap or a video frame in the page.
    */
-  image: (source: TexImageSource) => of(source),
+  image(source: TexImageSource) {
+    const t = of(source)
+    followPictureLoad(t, source)
+    return t
+  },
   /**
    * A texture from raw pixels in memory. Bytes read from 0 to 1: plain numbers in a data map, a
    * picture's colours, decoded from sRGB, wherever it is a colour (a colour map, the sky module's
