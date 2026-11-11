@@ -14,15 +14,26 @@ import {
   type TemporalValues,
 } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 import type { TemporalAntialiasingLevel } from '../../../../sdk-core/src/contracts/compilerAbi.ts'
+import type { TemporalAntialiasing } from './temporalAntialiasing.ts'
+import { executionOf } from './waveOps.ts'
 
-/** The analyses of a level without the flicker measure, made once for each: a flicker period of 0
- *  runs none. */
-const withoutFlicker = new WeakMap<AnalysisWork, AnalysisWork>()
-const flickerlessOf = (work: AnalysisWork) => {
-  let made = withoutFlicker.get(work)
-  if (!made) withoutFlicker.set(work, (made = { ...work, flicker: false }))
-  return made
+/** `make` applied to an analysis once: the same analysis gives the same object, so that an image
+ *  allocates none. */
+const madeOnce = (make: (work: AnalysisWork) => AnalysisWork) => {
+  const made = new WeakMap<AnalysisWork, AnalysisWork>()
+  return (work: AnalysisWork) => {
+    let other = made.get(work)
+    if (!other) made.set(work, (other = make(work)))
+    return other
+  }
 }
+
+/** The analyses of a level without the flicker measure: a flicker period of 0 runs none. */
+const flickerlessOf = madeOnce((work) => ({ ...work, flicker: false }))
+
+/** The same analysis on the grid of the other step (`analysisStepOf`): the thin geometry detection
+ *  turned over. */
+const otherStepOf = madeOnce((work) => ({ ...work, thin: !work.thin }))
 
 /** The analysis the level's `knobs` and the pass's `settings` ask of an image of view `viewCode`. */
 export function workOf(
@@ -35,16 +46,39 @@ export function workOf(
   return !shown && settings.temporalFlickeringPeriod === 0 ? flickerlessOf(work) : work
 }
 
-/** The settings `analysisStepAsked` reads, resolved in place. */
+/**
+ * The analysis an image of `temporal` draws of the one `asked`: it, where the pass's targets hold its
+ * grid's step (`analysisStepOf`) or are not made, or once every program it runs on that grid is
+ * compiled for the history they hold (`TemporalAntialiasing.compiled`: started, no frame waiting for
+ * it); else, while those compile, the same analysis on the step the targets hold (`otherStepOf`), a
+ * whole image of its own. So a step changed at run time — the thin geometry detection turned on or
+ * off, an analysis view entered or left — holds no image: the targets are made again for it at the
+ * image its programs are ready, the history starting again there.
+ */
+export function drawnWork(
+  rt: WebgpuPagesRuntime,
+  temporal: TemporalAntialiasing,
+  asked: AnalysisWork,
+): AnalysisWork {
+  if (!temporal.shape || temporal.shading.step === analysisStepOf(asked)) return asked
+  const reduced = !!temporal.inputs.reducedTranslucency
+  return temporal.compiled(asked, reduced, executionOf(rt, rt.gpu.device!))
+    ? asked
+    : otherStepOf(asked)
+}
+
+/** The settings `analysisStepMade` reads, resolved in place. */
 const asked = {} as TemporalValues
 
-/** The step of the analysis grid the next image of a pass at `level` asks — its level's, the
- *  world's settings', its view's (`workOf`) —: what its targets and programs are made for before it
- *  is drawn, so that it neither makes them again nor waits for them. */
-export function analysisStepAsked(
+/** The step of the analysis grid the targets of `temporal` at `level` are made for: the one the next
+ *  image draws (`drawnWork`) of the analysis it asks — its level's, the world's settings', its
+ *  view's (`workOf`) —, so that it neither makes them again nor waits for its programs. */
+export function analysisStepMade(
   rt: WebgpuPagesRuntime,
+  temporal: TemporalAntialiasing,
   level: TemporalAntialiasingLevel,
 ): AnalysisStep {
   resolveSettingsStamped(TEMPORAL_RULES, rt.context, asked)
-  return analysisStepOf(workOf(taaKnobs(level, asked), taaViewCode(rt.run.diagnostic), asked))
+  const work = workOf(taaKnobs(level, asked), taaViewCode(rt.run.diagnostic), asked)
+  return analysisStepOf(drawnWork(rt, temporal, work))
 }
