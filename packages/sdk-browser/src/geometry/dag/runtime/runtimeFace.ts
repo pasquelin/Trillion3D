@@ -101,6 +101,7 @@ type PosesFace = JoinedObject &
     | 'posesMoving'
     | 'composedPlacement'
     | 'treeFollowed'
+    | 'treeAsleep'
     | 'treeParented'
     | 'groupOf'
     | 'groupsMoved'
@@ -122,8 +123,11 @@ export function selectionPoses(run: DagRun, live: () => boolean): PosesFace {
       if (!composed && live()) rewritePlacement(run, w)
       run.tree?.touch(w)
     },
-    // A tree asleep in the room is followed once it wakes: its leaves' kernel asked from the first.
+    // A tree asleep in the room is followed once it wakes: its kernels compiled from the first.
     treeFollowed: !!laidTree(packed),
+    get treeAsleep() {
+      return !run.tree
+    },
     get treeParented() {
       return run.tree?.parented ?? !!packed.parentNode
     },
