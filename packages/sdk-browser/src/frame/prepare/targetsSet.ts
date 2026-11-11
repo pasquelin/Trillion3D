@@ -75,7 +75,7 @@ export type HeldTargets = AskedTargets & { mode: 'held'; retryAt?: number }
 
 /** Targets asked beside those in place (`targetsAside.ts`): the set and the Hi-Z pyramid made —
  *  none where the render size stays —, whether the device granted them, and whether a release
- *  dropped them meanwhile. Refused while those in place stay (`targetGrant.ts`, `refusedBeside`),
+ *  dropped them meanwhile. Refused while those in place stay (`targetGrant.ts`, `refusedAside`),
  *  `retryAt` is the time (`refusalNow`) this size may be asked again at. */
 export type AsideTargets = AskedTargets & {
   mode: 'aside'
@@ -84,6 +84,9 @@ export type AsideTargets = AskedTargets & {
   granted: boolean
   dropped: boolean
   retryAt?: number
+  /** What a refusal of the set does once the device granted it — its sorted translucency's buffers
+   *  refused (`swapAsideTargets`) —, as the device's refusal of it does (`makeTargetsAside`). */
+  refused?: (aside: AsideTargets, error?: unknown) => void
 }
 
 /** Targets made in the frame that asked them (`targetDevice.ts`, `makeTargetsNow`), drawn into at

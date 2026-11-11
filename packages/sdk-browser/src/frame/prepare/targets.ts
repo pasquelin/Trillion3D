@@ -237,6 +237,14 @@ function makeBlendTargets(rt: WebgpuPagesRuntime, device: GPUDevice, size: Frame
   )
 }
 
+/** The pixels of the translucency targets a set of `size` makes (`createTranslucency`): what the sorted translucency's buffers are laid
+ *  out for (`oitBytesFor`). */
+export function translucencyPixelsOf(rt: WebgpuPagesRuntime, size: FrameSize) {
+  if (!drawsTranslucency(rt)) return 1
+  const extent = translucencyExtentOf(rt, size)
+  return extent.scaled ? extent.width * extent.height : size.renderWidth * size.renderHeight
+}
+
 /** What the translucency targets take of the budget for `size` (`translucencyBytes`). */
 function translucencyBudget(rt: WebgpuPagesRuntime, size: FrameSize) {
   const extent = translucencyExtentOf(rt, size)
