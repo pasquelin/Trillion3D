@@ -359,3 +359,121 @@ export async function run(cases: OwnDepthCase[]) {
   for (const kind of cases) readings.push(await shot(kind))
   return readings
 }
+
+/** A coplanar measure's case: the two crossed sheets of `tie` tilted by `tilt` (radians about x, then y), drawn as before the stage
+ *  (`kept`) or with it. */
+export type CoplanarCase = { tilt: [number, number]; kept: boolean }
+/** The camera's sub-pixel offsets, in pixels at the sheets' distance (about 4.6 m, 7.1 mm a pixel). */
+const JITTERS: [number, number][] = [
+  [0, 0],
+  [0.37, 0.21],
+]
+const PIXEL_METRES = 0.0071
+
+/** Over the pixels both sheets cover at a jitter — each drawn alone over the wall, its pixels those whose row is not the wall's —, the
+ *  sheet that wins when both are drawn: 1 the earlier slot's (the one-sided sheet, `BIN_BACK`), 2 the later's (two-sided,
+ *  `BIN_NONE`), 0 elsewhere; one array a jitter. */
+export async function coplanar({ tilt, kept }: CoplanarCase) {
+  const address = location.search
+  keeping = kept
+  location.search = WITHOUT_WIDE_ATOMICS
+  const canvas = document.createElement('canvas')
+  document.body.append(canvas)
+  const world = createWorld(canvas, {
+    interactive: false,
+    pixelRatio: 1,
+    temporalAntialiasing: false,
+    renderScale: 1,
+  })
+  try {
+    await world.ready
+    world.scene.background = math.color('#000000')
+    place(world, geometry.plane(9, 7), surface('#8090a0'), [0, 0, -3])
+    const rotation: [number, number, number] = [tilt[0], tilt[1], 0]
+    const earlier = place(
+      world,
+      geometry.plane(1.6, 1),
+      surface('#c04040'),
+      [-0.9, 0.3, -1.5],
+      rotation,
+    )
+    const later = place(
+      world,
+      geometry.plane(1, 1.6),
+      surface('#40c040', undefined, true),
+      [-0.9, 0.3, -1.5],
+      rotation,
+    )
+    world.scene.add(light.hemisphere({ color: '#ffffff', groundColor: '#404040', intensity: 1 }))
+    const winners: Uint8Array[] = []
+    for (const [jx, jy] of JITTERS) {
+      const [dx, dy] = [jx * PIXEL_METRES, jy * PIXEL_METRES]
+      world.camera.set({ position: [0.3 + dx, 0.4 + dy, 3], target: [-0.1 + dx, dy, -1], fov: 50 })
+      const ids: Uint32Array[] = []
+      for (const [a, b] of [
+        [true, false],
+        [false, true],
+        [true, true],
+      ]) {
+        earlier.visible = a
+        later.visible = b
+        ids.push((await heldTargets(world)).ids)
+      }
+      const [onlyEarlier, onlyLater, both] = ids
+      // The wall covers the image's corner: a row other than its, in the same image, is a sheet's (rows are numbered per image).
+      const covers = (words: Uint32Array, i: number) =>
+        words[i] !== 0 && words[i] >>> 8 !== words[0] >>> 8
+      // The earlier sheet's row in the image of both: the row of a pixel it alone covers.
+      let earlierRow = -1
+      for (let i = 0; i < both.length && earlierRow < 0; i++)
+        if (covers(onlyEarlier, i) && !covers(onlyLater, i)) earlierRow = both[i] >>> 8
+      winners.push(
+        both.map((w, i) =>
+          covers(onlyEarlier, i) && covers(onlyLater, i) ? (w >>> 8 === earlierRow ? 1 : 2) : 0,
+        ),
+      )
+    }
+    return winners
+  } finally {
+    keeping = false
+    location.search = address
+    world.dispose()
+    canvas.remove()
+  }
+}
+
+/** `world` drawn until it opens and holds, its targets read. */
+async function heldTargets(world: ReturnType<typeof createWorld>) {
+  let opened = false
+  for (let i = 0; i < OPENING_FRAMES && !opened; i++) {
+    await animationFrame()
+    world.render()
+    try {
+      sessionOf(world)
+      opened = true
+    } catch {
+      /* not drawing yet */
+    }
+  }
+  if (!opened) throw new Error(`the world drew nothing after ${OPENING_FRAMES} frames`)
+  await world.awaitPages()
+  const device = sessionOf(world).gpuDevice!
+  const held = await settleBy(device, () => (world.render(), lastFrameOf(world)), 3)
+  if (!held) throw new Error('the world did not hold')
+  await device.queue.onSubmittedWorkDone()
+  const target = (label: string) =>
+    [...textures].findLast(([name]) => name.split(' @')[0] === label)![1]
+  return readTargets(
+    device,
+    target('Trillion3D hardware raster identifiers'),
+    target('Trillion3D opaque depth'),
+    target('Trillion3D visibility'),
+  )
+}
+
+/** Every case of `cases`, one world after the other. */
+export async function coplanarRun(cases: CoplanarCase[]) {
+  const out: Uint8Array[][] = []
+  for (const c of cases) out.push(await coplanar(c))
+  return out
+}
