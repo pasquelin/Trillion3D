@@ -30,15 +30,22 @@ import { HUMAN_BODY } from '../../packages/sdk-core/src/collision/characterSetti
 import { HEAD_DEFAULTS } from '../../packages/sdk-browser/src/camera/controls/look.ts'
 import { ARM_DEFAULTS } from '../../packages/sdk-browser/src/camera/controls/characterArm.ts'
 import { NAMED_TYPES, namedFields } from '../build/shared-rules/fieldTables.ts'
+import {
+  DEFAULT_LIGHTING_CHANNELS,
+  LIGHTING_CHANNEL_NAMES,
+} from '../../packages/sdk-core/src/contracts/lightingChannelsAbi.ts'
 import { declaredLiterals, objectFields, tableKind, type ObjectType } from './object-fields.ts'
 
-/** A field's kind as a schema says it: a colour, a switch, a number, a word or its names. */
-const kindOf = ({ type, enum: names, format, minItems }: JsonSchemaProperty) =>
+/** A field's kind as a schema says it: a colour, a switch, a number, a word or its names, a list's
+ *  length, a set's switches. */
+const kindOf = ({ type, enum: names, format, minItems, required }: JsonSchemaProperty) =>
   type === 'array'
     ? format
       ? 'color'
       : { numbers: minItems }
-    : (names ?? (type === 'integer' ? 'number' : type))
+    : type === 'object'
+      ? { switches: required }
+      : (names ?? (type === 'integer' ? 'number' : type))
 
 test('every field a form draws of each type is published with its declaration’s kind, names and meaning', () => {
   const declared = objectFields()
@@ -76,7 +83,7 @@ test('every field a form draws of each type is published with its declaration’
   }
 })
 
-test('a material, a light and a mesh take by name the fields the schema publishes, of the same kinds, unset where they may be', () => {
+test('a material, a light, a mesh and each effect pass take by name the fields the schema publishes, of the same kinds, unset where they may be', () => {
   for (const type of NAMED_TYPES) {
     const written = Object.entries(OBJECT_DEFAULTS_SCHEMA.fields[type]).filter(
       ([, schema]) => !schema.readOnly,
@@ -98,6 +105,19 @@ test('a material, a light and a mesh take by name the fields the schema publishe
     )
   }
   assert.equal(OBJECT_DEFAULTS_SCHEMA.fields.Material.ior?.type, 'number', 'a kind’s own parameter')
+  // A set of switches: the names its type declares, the engine's list of them, each published with
+  // its meaning and its default, and no other taken.
+  const { lightingChannels } = OBJECT_DEFAULTS_SCHEMA.fields.Mesh
+  assert.deepEqual(FIELD_KINDS.Mesh.lightingChannels.switches, [...LIGHTING_CHANNEL_NAMES])
+  const switches = Object.entries(lightingChannels?.properties ?? {})
+  assert.deepEqual(
+    Object.fromEntries(switches.map(([name, one]) => [name, one.default])),
+    DEFAULT_LIGHTING_CHANNELS,
+  )
+  assert.ok(
+    switches.every(([name, one]) => one.description.includes(name.replace('channel', 'channel '))),
+  )
+  assert.equal(lightingChannels?.additionalProperties, false)
   assert.equal(
     OBJECT_DEFAULTS_SCHEMA.fields.Material.translucentShadowDensityScale?.minimum,
     0,

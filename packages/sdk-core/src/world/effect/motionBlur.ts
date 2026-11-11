@@ -1,4 +1,4 @@
-import { EffectPass } from './chain.ts'
+import { EffectPass, written } from './chain.ts'
 import {
   MOTION_BLUR_LEAST,
   resolveMotionBlur,
@@ -26,38 +26,41 @@ export class MotionBlur extends EffectPass {
     this.held = resolveMotionBlur(options)
   }
   private write(options: MotionBlurOptions) {
-    this.held = resolveMotionBlur({ ...this.held, ...options })
+    this.held = resolveMotionBlur({ ...this.held, ...written(this.kind, options) })
     this.changed()
   }
-  /** The strength of the blur, from 0 to 1; 0 is off. */
+  /** The strength of the blur, from 0 to 1; 0 is off. @defaultValue 0.05 */
   get amount() {
     return this.held.amount
   }
   set amount(value: number) {
     this.write({ amount: value })
   }
-  /** The longest streak, in percent of the image's width, from 0 to 100; 0 is off. */
+  /** The longest streak, in percent of the image's width, from 0 to 100; 0 is off.
+   *  @defaultValue 5 */
   get max() {
     return this.held.max
   }
   set max(value: number) {
     this.write({ max: value })
   }
-  /** The frame rate the streak is relative to, from 0 to 120; 0 follows the page's own rate. */
+  /** The frame rate the streak is relative to, a whole number from 0 to 120; 0 follows the page's
+   *  own rate. @defaultValue 30 */
   get targetFps() {
     return this.held.targetFps
   }
   set targetFps(value: number) {
     this.write({ targetFps: value })
   }
-  /** Whether the motion of the camera blurs the image. */
+  /** Whether the motion of the camera blurs the image. @defaultValue true */
   get cameraMotion() {
     return this.held.cameraMotion
   }
   set cameraMotion(value: boolean) {
     this.write({ cameraMotion: value })
   }
-  /** Nothing to blur at an amount or a longest streak of the least: the engine passes it by. */
+  /** Nothing to blur at an amount or a longest streak of the least: the engine passes it by.
+   *  @defaultValue false */
   override get idle() {
     const { amount, max } = this.held
     return !(amount > MOTION_BLUR_LEAST) || !(max > MOTION_BLUR_LEAST)

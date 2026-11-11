@@ -216,6 +216,7 @@ test('a light’s lighting channels are three booleans, in the tool as in the en
   for (const [lightingChannels, accepted] of [
     [channels, true],
     [{ channel0: true }, false],
+    [{ ...channels, channel3: true }, false],
     [{ channel0: 1, channel1: 0, channel2: 0 }, false],
   ] as const) {
     const input = { ...light, lightingChannels }

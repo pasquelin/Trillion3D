@@ -1,4 +1,4 @@
-import { EffectPass } from './chain.ts'
+import { EffectPass, written } from './chain.ts'
 import {
   resolveBloom,
   type BloomLevelOptions,
@@ -52,38 +52,40 @@ export class Bloom extends EffectPass {
     this.held = resolveBloom(options)
   }
   private write(options: BloomOptions) {
-    this.held = resolveBloom({ ...this.held, ...options })
+    this.held = resolveBloom({ ...this.held, ...written(this.kind, options) })
     this.changed()
   }
-  /** How the glow is made: `'gaussian'` or `'convolution'`. */
-  get method() {
+  /** How the glow is made: `'gaussian'` or `'convolution'`. @defaultValue "gaussian" */
+  get method(): BloomMethod {
     return this.held.method
   }
   set method(value: BloomMethod) {
     this.write({ method: value })
   }
-  /** Multiplier of the whole glow, 0 or more; 0 is off. */
+  /** Multiplier of the whole glow, 0 or more; 0 is off. @defaultValue 0.675 */
   get intensity() {
     return this.held.intensity
   }
   set intensity(value: number) {
     this.write({ intensity: value })
   }
-  /** Multiplier of the Gaussian glow alone, 0 or more; 0 turns that method off. */
+  /** Multiplier of the Gaussian glow alone, 0 or more; 0 turns that method off.
+   *  @defaultValue 1 */
   get gaussianIntensity() {
     return this.held.gaussianIntensity
   }
   set gaussianIntensity(value: number) {
     this.write({ gaussianIntensity: value })
   }
-  /** The luminance past which a pixel glows, −1 or more; −1 lets every pixel glow. */
+  /** The luminance past which a pixel glows, −1 or more; −1 lets every pixel glow.
+   *  @defaultValue -1 */
   get threshold() {
     return this.held.threshold
   }
   set threshold(value: number) {
     this.write({ threshold: value })
   }
-  /** Multiplier of every level's size, 0 or more. */
+  /** Multiplier of every level's size, 0 or more. @defaultValue 4 */
   get sizeScale() {
     return this.held.sizeScale
   }
@@ -115,7 +117,8 @@ export class Bloom extends EffectPass {
   set dirtMask(value: BloomDirtMaskOptions) {
     this.write({ dirtMask: { ...this.held.dirtMask, ...value } })
   }
-  /** Nothing to add at an intensity of 0, or of the method's own: the engine passes it by. */
+  /** Nothing to add at an intensity of 0, or of the method's own: the engine passes it by.
+   *  @defaultValue false */
   override get idle() {
     const { intensity, method, gaussianIntensity, convolution } = this.held
     return (

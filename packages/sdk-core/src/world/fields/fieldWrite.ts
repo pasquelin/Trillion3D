@@ -1,24 +1,32 @@
 /**
- * AN OBJECT'S FIELDS BY NAME, checked and written (`Fields.set` and `Fields.get` of a material,
- * a light or a mesh), as Unreal's Details panel writes a property by its name: the table read from the
- * declarations (`FIELD_KINDS`) says which names a type takes and the kind of each — the fields the
- * LLM kit publishes (`OBJECT_DEFAULTS_SCHEMA.fields`) —, a rule (`FIELD_RANGES`) a number's bounds or
- * a colour's channels'; a value none of its field's is refused, naming the field, before anything
- * is written. A colour is read once into one held aside, its channels held to its rule, then given
- * to its member as it came; a list is copied in, the caller's array never the object's. The fields
- * family's alone (`fieldsCode.ts`), which `fields()` loads once.
+ * AN OBJECT'S FIELDS BY NAME, checked and written (`Fields.set` and `Fields.get` of a material, a
+ * light, a mesh or an effect pass), as Unreal's Details panel writes a property by its name: the
+ * table read from the declarations (`FIELD_KINDS`) says which names a type takes and the kind of
+ * each — the fields the LLM kit publishes (`OBJECT_DEFAULTS_SCHEMA.fields`) —, a rule
+ * (`FIELD_RANGES`) a number's bounds, a list's numbers' or a colour's channels'; a set of switches
+ * is checked as its member checks it (`isSwitchSet`); a value none of its field's is refused,
+ * naming the field, before anything is written. A colour is read once into one held aside, its
+ * channels held to its rule, then given to its member as it came; a list is copied in, the
+ * caller's array never the object's. The fields family's alone (`fieldsCode.ts`), which `fields()`
+ * loads once.
  */
-import { refusal } from '../../contracts/nameMatch.ts'
+import { isRecord, isSwitchSet, refusal } from '../../contracts/nameMatch.ts'
 import { settingFits, settingTakes, type SettingRule } from '../../contracts/settingRules.ts'
 import { Color, type ColorInput } from '../math/color.ts'
 import { FIELD_RANGES, mergedRules } from './fieldRanges.ts'
 import { FIELD_KINDS, UNSET_FIELDS } from './fieldTables.ts'
 import type { FieldOwner } from './fieldTypes.ts'
 
-/** A field's kind in the table: a colour, a switch, a number, a word, the names it takes, or a list
- *  of so many numbers. */
+/** A field's kind in the table: a colour, a switch, a number, a word, the names it takes, a list
+ *  of so many numbers, or a set of switches. */
 type Kind =
-  'color' | 'boolean' | 'number' | 'string' | readonly string[] | { readonly numbers: number }
+  | 'color'
+  | 'boolean'
+  | 'number'
+  | 'string'
+  | readonly string[]
+  | { readonly numbers: number }
+  | { readonly switches: readonly string[] }
 
 /** Each type's rules by field, the first of its tables that holds a field giving its rule. */
 const RULES = Object.fromEntries(
@@ -70,13 +78,15 @@ function isColour(value: unknown) {
   return isChannel(colour.r) && isChannel(colour.g) && isChannel(colour.b)
 }
 
-/** Whether `value` is one a field of kind `kind` takes. */
+/** Whether `value` is one a field of kind `kind` takes: a set of switches as its member checks it
+ *  (`isSwitchSet`, an object's `lightingChannels`). */
 function fits(kind: Kind, value: unknown) {
   if (kind === 'color') return isColour(value)
   if (typeof kind === 'string')
     return typeof value === kind && (kind !== 'number' || Number.isFinite(value))
   if ('numbers' in kind)
     return Array.isArray(value) && value.length === kind.numbers && value.every(Number.isFinite)
+  if ('switches' in kind) return isSwitchSet(kind.switches, value)
   return kind.includes(value as string)
 }
 
@@ -88,17 +98,32 @@ const takes = (kind: Kind) =>
       ? `a${kind === 'number' ? ' finite' : ''} ${kind}`
       : 'numbers' in kind
         ? `${kind.numbers} finite numbers`
-        : `one of ${kind.map((name) => `'${name}'`).join(', ')}`
+        : 'switches' in kind
+          ? `{ ${kind.switches.join(', ')} }, each true or false`
+          : `one of ${kind.map((name) => `'${name}'`).join(', ')}`
+
+/** `type` as a refusal names it: `material`, `depthOfField`. */
+const nameOf = (type: FieldOwner) => type[0]!.toLowerCase() + type.slice(1)
+
+/** `value` as a refusal shows it: an object as JSON writes it, where it can — not a cycle —, a
+ *  list (a typed one too) its numbers. */
+function shown(value: unknown) {
+  try {
+    return isRecord(value) && !ArrayBuffer.isView(value) ? JSON.stringify(value) : String(value)
+  } catch {
+    return String(value)
+  }
+}
 
 /** Refuses a value of `type`'s field `field`, `words` saying why. */
 const refuse = (type: FieldOwner, field: string, words: string): never =>
-  refusal(`${type.toLowerCase()}.${field}`)(words)
+  refusal(`${nameOf(type)}.${field}`)(words)
 
 /** The kind of `type`'s field `name`, refused by name where `type` takes none of it. */
 function kindOf(type: FieldOwner, name: unknown): Kind {
   const kinds: Readonly<Record<string, Kind>> = FIELD_KINDS[type]
   if (typeof name !== 'string' || !Object.hasOwn(kinds, name))
-    refuseName(name, Object.keys(kinds), type.toLowerCase())
+    refuseName(name, Object.keys(kinds), nameOf(type))
   return kinds[name as string]!
 }
 
@@ -111,7 +136,7 @@ function valueOf(type: FieldOwner, field: string, kind: Kind, value: unknown): u
       refuse(type, field, 'is never unset: write a value')
     return undefined
   }
-  if (!fits(kind, value)) refuse(type, field, `must be ${takes(kind)}, got ${String(value)}`)
+  if (!fits(kind, value)) refuse(type, field, `must be ${takes(kind)}, got ${shown(value)}`)
   const rule = RULES[type][field]
   const ruled = kind === 'color' ? channels : value
   if (rule && !settingFits(rule, ruled))
@@ -139,11 +164,12 @@ export function writeField(owner: object, type: FieldOwner, name: unknown, value
   else fields[field] = written
 }
 
-/** `type`'s field `name` of `owner` by its name: a colour its linear `[r, g, b]`, a list a copy,
- *  unset `null`. */
+/** `type`'s field `name` of `owner` by its name: a colour its linear `[r, g, b]`, a list or a set
+ *  of switches a copy, unset `null`. */
 export function readField(owner: object, type: FieldOwner, name: unknown): unknown {
-  kindOf(type, name)
+  const kind = kindOf(type, name)
   const value = (owner as Record<string, unknown>)[name as string]
   if (value instanceof Color) return value.toArray()
-  return Array.isArray(value) ? value.slice() : (value ?? null)
+  if (Array.isArray(value)) return value.slice()
+  return typeof kind === 'object' && 'switches' in kind ? { ...(value as object) } : (value ?? null)
 }

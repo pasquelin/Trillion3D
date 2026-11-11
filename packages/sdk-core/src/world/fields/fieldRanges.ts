@@ -20,6 +20,13 @@ import { LIGHT_FUNCTION_RULES } from '../../scene/light/lightFunction.ts'
 import { BARN_DOOR_RULES } from '../../scene/light/lightBarnDoor.ts'
 import { LIGHT_PROFILE_RULES } from '../../scene/light/lightProfile.ts'
 import { OBJECT_SWITCH_RULES } from '../object/offsetSwitches.ts'
+import { BLOOM_PASS_RULES } from '../../contracts/bloomOptions.ts'
+import {
+  DEPTH_OF_FIELD_VOLUME_RULES,
+  PETZVAL_EXCLUSION_BOX_RULE,
+} from '../../contracts/depthOfFieldOptions.ts'
+import { MOTION_BLUR_PASS_RULES } from '../../contracts/motionBlurOptions.ts'
+import { OUTLINE_RULES } from '../../contracts/outlineOptions.ts'
 import type { FieldOwner } from './fieldTypes.ts'
 
 /** A node's own: its switches' and its capsule shadow's (`offsetSwitches.ts`). */
@@ -35,7 +42,9 @@ const LIGHT_OWN = /* @__PURE__ */ (() => {
 })()
 
 /** Each type's rules, by field: a material's its member holds its numbers to (`MATERIAL_RULES`); a
- *  light's own first (`LIGHT_OWN`, and its groups'), then a node's. */
+ *  light's own first (`LIGHT_OWN`, and its groups'), then a node's; an effect pass's, the ones its
+ *  members resolve each write by — a depth of field's swirl box its pair's
+ *  (`PETZVAL_EXCLUSION_BOX_RULE`). */
 export const FIELD_RANGES: Readonly<Record<FieldOwner, readonly SettingRules[]>> = {
   Material: [MATERIAL_RULES],
   Light: [
@@ -50,6 +59,10 @@ export const FIELD_RANGES: Readonly<Record<FieldOwner, readonly SettingRules[]>>
     ...NODE,
   ],
   Mesh: NODE,
+  Bloom: [BLOOM_PASS_RULES],
+  DepthOfField: [DEPTH_OF_FIELD_VOLUME_RULES, { petzvalExclusionBox: PETZVAL_EXCLUSION_BOX_RULE }],
+  MotionBlur: [MOTION_BLUR_PASS_RULES],
+  Outline: [OUTLINE_RULES],
 }
 
 /** The rules of `tables` by field, the first table that holds a field giving its rule: the rule a

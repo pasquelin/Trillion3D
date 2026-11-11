@@ -17,33 +17,52 @@
  * bits beside them; no carrier restates a count or a mask.
  */
 
-/** The names of the channels, in the order of the bits of their mask. */
-export const LIGHTING_CHANNEL_NAMES = ['channel0', 'channel1', 'channel2'] as const
+import { isSwitchSet } from './nameMatch.ts'
+
+/** An object's or a light's lighting channels: each true where the object or light is in the
+ *  channel — each declared with its meaning, which the LLM kit publishes
+ *  (`OBJECT_DEFAULTS_SCHEMA.fields`), the names the list's (`LIGHTING_CHANNEL_NAMES`). A type, not
+ *  an interface: a record of the names (`BY_MASK`) is one. */
+export type LightingChannels = {
+  /** Whether it is in channel 0, where every object and light is by default. */
+  readonly channel0: boolean
+  /** Whether it is in channel 1. */
+  readonly channel1: boolean
+  /** Whether it is in channel 2. */
+  readonly channel2: boolean
+}
+
+/** The names of the channels, in the order of the bits of their mask: each one the type declares,
+ *  and every one, which the LLM kit's test holds to the declaration (`object-fields.test.ts`). */
+export const LIGHTING_CHANNEL_NAMES = [
+  'channel0',
+  'channel1',
+  'channel2',
+] as const satisfies readonly (keyof LightingChannels)[]
 /** The channels a light and an object each hold. */
 // A literal, held to the names' count by its type: a count read off the list is a property read a bundle that reads no channel cannot drop.
 export const LIGHTING_CHANNEL_COUNT: (typeof LIGHTING_CHANNEL_NAMES)['length'] = 3
 
-/** An object's or a light's lighting channels: each true where the object or light is in the channel. */
-export type LightingChannels = {
-  readonly [name in (typeof LIGHTING_CHANNEL_NAMES)[number]]: boolean
-}
-
 /** The mask of every channel: the bits of the channels a word holds. */
-export const ALL_LIGHTING_CHANNELS_MASK = (1 << LIGHTING_CHANNEL_COUNT) - 1
+// A literal, held to the count by its test: in a module that imports, a bundle keeps an operation on
+// a binding — a shift of the count — as one that may run code (`tests/integration/sdk-bundle.test.ts`).
+export const ALL_LIGHTING_CHANNELS_MASK = 0b111
 /** The mask of the default: channel 0 alone. */
 export const DEFAULT_LIGHTING_CHANNELS_MASK = 1
 
 /** The channels of each mask, one frozen object a mask: what a getter hands out, so that no reader
- *  edits the channels of the object by writing into what it read. */
-const BY_MASK: readonly Readonly<LightingChannels>[] = /* @__PURE__ */ Array.from(
-  { length: ALL_LIGHTING_CHANNELS_MASK + 1 },
-  (_, mask) =>
-    Object.freeze(
-      Object.fromEntries(
-        LIGHTING_CHANNEL_NAMES.map((name, bit) => [name, (mask & (1 << bit)) !== 0]),
-      ),
-    ) as LightingChannels,
-)
+ *  edits the channels of the object by writing into what it read. Built inside the call marked
+ *  pure, its length a sum a bundle that reads no channel would otherwise keep. */
+const BY_MASK: readonly Readonly<LightingChannels>[] = /* @__PURE__ */ (() =>
+  Array.from(
+    { length: ALL_LIGHTING_CHANNELS_MASK + 1 },
+    (_, mask) =>
+      Object.freeze(
+        Object.fromEntries(
+          LIGHTING_CHANNEL_NAMES.map((name, bit) => [name, (mask & (1 << bit)) !== 0]),
+        ),
+      ) as LightingChannels,
+  ))()
 
 /** The default channels: channel 0 alone. */
 export const DEFAULT_LIGHTING_CHANNELS: Readonly<LightingChannels> = /* @__PURE__ */ (() =>
@@ -64,17 +83,10 @@ export const storedLightingChannels = (mask: number) => mask ^ DEFAULT_LIGHTING_
 export const storedChannelsOf = (channels: LightingChannels) =>
   storedLightingChannels(lightingChannelMask(channels))
 
-/** Whether `value` is a channel set: an object with the three names, each true or false, and no other. */
-export function isLightingChannels(value: unknown): value is LightingChannels {
-  if (typeof value !== 'object' || value === null) return false
-  const keys = Object.keys(value)
-  return (
-    keys.length === LIGHTING_CHANNEL_COUNT &&
-    LIGHTING_CHANNEL_NAMES.every(
-      (name) => typeof (value as Record<string, unknown>)[name] === 'boolean',
-    )
-  )
-}
+/** Whether `value` is a channel set: an object with the three names, each true or false, and no
+ *  other (`isSwitchSet`, what a write by name checks too). */
+export const isLightingChannels = (value: unknown): value is LightingChannels =>
+  isSwitchSet(LIGHTING_CHANNEL_NAMES, value)
 
 /** What a set of lighting channels is, for the refusal of one that is not. */
 export const LIGHTING_CHANNELS_EXPECTED = '{ channel0, channel1, channel2 }, each true or false'

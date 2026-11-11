@@ -1,14 +1,15 @@
 // The fields a form draws of the engine's objects — a material, a light, a camera, a mesh, a spline
 // mesh, a physics body, the physics world, a sound and its settings, an audio volume, the listener,
-// a sound class's mix, and a character's body, head and spring arm —, read from their declarations
-// as Unreal's header tool reads a class's properties: a colour (`Color`, or `ColorInput` where a
-// parameter takes one), or a writable switch, number, word or fixed list of numbers. Each comes
-// with its kind, the names a word takes where its type lists them, a list's length, whether it may
-// be unset, whether it is only read, its documentation and its `@defaultValue` text. The table of
-// the objects' defaults (`../build/shared-rules/objectDefaults.ts`) publishes a default and a
-// schema for each, and its test (`object-defaults.test.ts`) holds every one to it; the fields a
-// material, a light and a mesh take by name (`../build/shared-rules/fieldTables.ts`) are the same,
-// a material's its own and its parameters' (`MATERIAL_PARAMETERS`).
+// a sound class's mix, a character's body, head and spring arm, and each effect pass —, read from
+// their declarations as Unreal's header tool reads a class's properties: a colour (`Color`, or
+// `ColorInput` a parameter takes), or a writable switch, number, word, fixed list of numbers or set
+// of switches (`lightingChannels`). Each comes with its kind, the names a word takes where its type
+// lists them, a list's length, a set's switches, whether it may be unset, whether it is only read,
+// its documentation and its `@defaultValue` text. The table of the objects' defaults
+// (`../build/shared-rules/objectDefaults.ts`) publishes a default and a schema for each, and its
+// test (`object-defaults.test.ts`) holds every one to it; the fields a material, a light, a mesh and
+// an effect pass take by name (`../build/shared-rules/fieldTables.ts`) are the same, a material's
+// its own and its parameters' (`MATERIAL_PARAMETERS`).
 import { join } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
@@ -34,6 +35,10 @@ export const OBJECT_DECLARATIONS = {
   CharacterSettings: 'packages/sdk-core/src/collision/characterSettings.ts',
   HeadSettings: 'packages/sdk-browser/src/camera/controls/look.ts',
   CharacterArmSettings: 'packages/sdk-browser/src/camera/controls/characterArm.ts',
+  Bloom: 'packages/sdk-core/src/world/effect/bloom.ts',
+  DepthOfField: 'packages/sdk-core/src/world/effect/depthOfField.ts',
+  MotionBlur: 'packages/sdk-core/src/world/effect/motionBlur.ts',
+  Outline: 'packages/sdk-core/src/world/effect/outline.ts',
 } as const
 /** A type whose drawn fields the table holds. */
 export type ObjectType = keyof typeof OBJECT_DECLARATIONS
@@ -44,18 +49,19 @@ export const MATERIAL_PARAMETERS = {
   name: 'MaterialParameters',
 } as const
 
-/** What a drawn field holds: a colour, a switch, a number, a word or a fixed list of numbers (a
- *  camera arm's offset, `[right, up, back]`). */
-type FieldKind = 'color' | 'boolean' | 'number' | 'string' | 'numbers'
+/** What a drawn field holds: a colour, a switch, a number, a word, a fixed list of numbers (a
+ *  camera arm's offset, `[right, up, back]`) or a set of switches (`lightingChannels`). */
+type FieldKind = 'color' | 'boolean' | 'number' | 'string' | 'numbers' | 'switches'
 
 /** A field a form draws: its name, kind, the names a word takes where its type lists them, a list's
- *  length, whether it may be unset, whether it is only read, its documentation on one line, and its
- *  `@defaultValue` text ('' where it has none). */
+ *  length, a set's switches, whether it may be unset, whether it is only read, its documentation on
+ *  one line, and its `@defaultValue` text ('' where it has none). */
 export interface DrawnField {
   readonly name: string
   readonly kind: FieldKind
   readonly choices?: readonly string[]
   readonly length?: number
+  readonly switches?: readonly { readonly name: string; readonly description: string }[]
   readonly optional: boolean
   readonly readOnly: boolean
   readonly description: string
@@ -63,9 +69,10 @@ export interface DrawnField {
 }
 
 /** `field`'s kind as the table of the fields by name holds it (`fieldTables.ts`): the names a word
- *  takes, so many numbers, or its kind. */
-export const tableKind = ({ kind, choices, length }: DrawnField) =>
-  choices ?? (kind === 'numbers' ? { numbers: length! } : kind)
+ *  takes, so many numbers, a set's switches, or its kind. */
+export const tableKind = ({ kind, choices, length, switches }: DrawnField) =>
+  choices ??
+  (switches ? { switches: switches.map((one) => one.name) } : length ? { numbers: length } : kind)
 
 /** The type `node` declares its field of, where it writes one. */
 const typeNodeOf = (node: ts.Declaration): ts.TypeNode | undefined =>
@@ -112,14 +119,31 @@ function namesOf(checker: ts.TypeChecker, node: ts.TypeNode): string[] | undefin
   return alias ? namesOf(checker, alias.type) : undefined
 }
 
+/** The documentation of `symbol`, on one line. */
+const meaningOf = (checker: ts.TypeChecker, symbol: ts.Symbol) =>
+  ts.displayPartsToString(symbol.getDocumentationComment(checker)).replace(/\s+/g, ' ').trim()
+
+/** `type`'s switches, each its name and meaning, by name — a mapped type's keys come in the order
+ *  the checker met them —, where it is an object of required switches and nothing else. */
+function switchesOf(checker: ts.TypeChecker, type: ts.Type) {
+  const object = type.flags & ts.TypeFlags.Object && !checker.isArrayLikeType(type)
+  const members = object && !type.getCallSignatures().length ? type.getProperties() : []
+  const isSwitch = (member: ts.Symbol) =>
+    !(member.flags & ts.SymbolFlags.Optional) &&
+    checker.isTypeAssignableTo(checker.getTypeOfSymbol(member), checker.getBooleanType())
+  if (!members.length || !members.every(isSwitch)) return undefined
+  const switches = members.map((one) => ({ name: one.name, description: meaningOf(checker, one) }))
+  return switches.sort((a, b) => a.name.localeCompare(b.name))
+}
+
 /** The kind a form draws a field of `type`, declared by `node`, as: a colour, or a writable switch,
- *  number, word or tuple of numbers; `null` for any other. */
+ *  number, word, tuple of numbers or set of switches; `null` for any other. */
 function drawn(
   checker: ts.TypeChecker,
   type: ts.Type,
   node: ts.Declaration,
   writable: boolean,
-): Pick<DrawnField, 'kind' | 'choices' | 'length'> | null {
+): Pick<DrawnField, 'kind' | 'choices' | 'length' | 'switches'> | null {
   const declared = typeNodeOf(node)
   if (checker.typeToString(type) === 'Color' || declared?.getText() === 'ColorInput')
     return { kind: 'color' }
@@ -133,6 +157,8 @@ function drawn(
     const numbers = items.every((t) => t.flags & ts.TypeFlags.NumberLike)
     return numbers ? { kind: 'numbers', length: items.length } : null
   }
+  const switches = parts.length === 1 ? switchesOf(checker, parts[0]!) : undefined
+  if (switches) return { kind: 'switches', switches }
   if (all(ts.TypeFlags.BooleanLike)) return { kind: 'boolean' }
   if (all(ts.TypeFlags.NumberLike)) return { kind: 'number' }
   if (!all(ts.TypeFlags.StringLike)) return null
@@ -213,10 +239,7 @@ function drawnField(checker: ts.TypeChecker, symbol: ts.Symbol): DrawnField | nu
     ...kind,
     optional: !!(symbol.flags & ts.SymbolFlags.Optional) || nullable,
     readOnly: !!getter && !(symbol.flags & ts.SymbolFlags.SetAccessor),
-    description: ts
-      .displayPartsToString(symbol.getDocumentationComment(checker))
-      .replace(/\s+/g, ' ')
-      .trim(),
+    description: meaningOf(checker, symbol),
     defaultText: ts.displayPartsToString(tag?.text).trim(),
   }
 }

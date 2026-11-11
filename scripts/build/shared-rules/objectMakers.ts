@@ -3,7 +3,8 @@
 // is read off it where the object names it its own way. A settings object no class holds — a
 // sound's attenuation, a volume's reverb — is read through the engine's own reading of `{}`
 // (`audio/defaults.ts`), the one its sounds go through; a character's body, head and arm off the
-// tables its controller is made of (`createCharacterCameraControls`).
+// tables its controller is made of (`createCharacterCameraControls`); each effect pass the fields
+// by name take (`fieldPasses`) made of no option.
 import { Material, material } from '../../../packages/sdk-core/src/world/material/index.ts'
 import { MATERIAL_BOOKKEEPING } from '../../../packages/sdk-core/src/world/material/material.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
@@ -32,6 +33,8 @@ import { FIELD_RANGES } from '../../../packages/sdk-core/src/world/fields/fieldR
 import { HUMAN_BODY } from '../../../packages/sdk-core/src/collision/characterSettings.ts'
 import { HEAD_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/look.ts'
 import { ARM_DEFAULTS } from '../../../packages/sdk-browser/src/camera/controls/characterArm.ts'
+import { fieldPasses } from '../../../packages/sdk-core/src/world/fields/fieldOwners.ts'
+import type { PassOwner } from '../../../packages/sdk-core/src/world/fields/fieldTypes.ts'
 import { declaredLiterals, type ObjectType } from '../../sdkApi/object-fields.ts'
 
 /** A fresh object of a kind, and what gives it back. */
@@ -115,6 +118,20 @@ const settings = <T extends object>(
   make: () => ({ object: {}, release() {} }),
   read: (object, field) => audio.read(object as T, defaults, field as keyof T),
 })
+
+/** Each effect pass the fields by name take, made of no option, its rules the ones its members
+ *  hold it to (`FIELD_RANGES`). */
+const PASS_MAKERS = Object.fromEntries(
+  Object.entries(fieldPasses()).map(([type, make]): [string, Maker] => [
+    type,
+    {
+      plain: null,
+      kinds: () => [],
+      make: () => ({ object: make(), release() {} }),
+      ranges: FIELD_RANGES[type as PassOwner],
+    },
+  ]),
+) as Record<PassOwner, Maker>
 
 /** The settings a controller spreads into itself as it is made, read as they stand. */
 const spread = (defaults: object): Maker => ({
@@ -229,4 +246,5 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
   CharacterSettings: spread(HUMAN_BODY),
   HeadSettings: spread(HEAD_DEFAULTS),
   CharacterArmSettings: spread(ARM_DEFAULTS),
+  ...PASS_MAKERS,
 }

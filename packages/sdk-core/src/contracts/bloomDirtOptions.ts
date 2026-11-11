@@ -51,7 +51,7 @@ const DEFAULT_TINT = Object.freeze([0.5, 0.5, 0.5] as const)
 export function resolveBloomDirtMask(options: BloomDirtMaskOptions = {}): ResolvedBloomDirtMask {
   const { image, tint, ...scalars } = options
   return Object.freeze({
-    ...resolveSettings(BLOOM_DIRT_RULES, scalars),
+    ...resolveSettings(BLOOM_DIRT_RULES, scalars, 'bloom.dirtMask'),
     image: resolveHostImage(image, refusal('bloom'), 'dirtMask.image'),
     tint: resolveTint(tint, DEFAULT_TINT, 'BLOOM_DIRT_TINT'),
   })

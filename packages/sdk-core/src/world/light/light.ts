@@ -41,6 +41,7 @@ import {
 } from './lightSourceSettings.ts'
 import type { Texture } from '../texture/texture.ts'
 import type { LightProfile } from './lightProfile.ts'
+import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
 
 export type { LightParameters }
 
@@ -198,6 +199,11 @@ export class Light extends Object3D {
   /** Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before it over which the light and its shadow fade
    *  out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance. @defaultValue 0 */
   declare maxDistanceFadeRange: number
+  /** The lighting channels the light is in (`{ channel0, channel1, channel2 }`, each true or false):
+   *  it lights the surfaces of an object, and its shadow holds the object, only where the two share a
+   *  channel (`Object3D.lightingChannels`). Channel 0 alone by default; written whole, it reaches the
+   *  world at once. @defaultValue {"channel0": true, "channel1": false, "channel2": false} */
+  declare lightingChannels: Readonly<LightingChannels>
   /** Point and spot only: the light profile that shapes its light, read toward its `target` and round its node's own up. Written, a
    *  profile a page read from an IES file (`loader.lightProfile`), as Unreal's IES Texture, or the id of one a cache holds
    *  (`SceneLight.iesProfile`: an imported light's is the profile file its cache holds); read, the id of the one it wears, a profile

@@ -1,5 +1,6 @@
 import { Blendables } from './blendables.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { refusal } from '../../contracts/nameMatch.ts'
 
 /**
  * Where a pass sits relative to the temporal pass and the display curve: on the lit image, before
@@ -35,6 +36,16 @@ export abstract class EffectPass {
   protected changed() {
     this._chain?._touch()
   }
+}
+
+/** `fields`, written to a pass of `kind` by its setters, refused where one holds none: a pass's field
+ *  is never unset — the `effect` family's options alone leave one out, for its default —, as a
+ *  write by name refuses `null` (`Fields.set`). */
+export function written<T extends object>(kind: EffectKind, fields: T): T {
+  for (const field in fields)
+    if (fields[field] === null || fields[field] === undefined)
+      refusal(`${kind}.${field}`)('is never unset: write a value')
+  return fields
 }
 
 /**

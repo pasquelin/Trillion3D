@@ -39,9 +39,14 @@ test('objects, colour and thickness are watched: each write reaches the chain', 
 })
 
 test('a thickness outside (0, 32] and objects that are no list are refused', () => {
-  assert.throws(() => effect.outline({ thickness: 0 }), /OUTLINE_THICKNESS:0/)
-  assert.throws(() => effect.outline({ thickness: 33 }), /OUTLINE_THICKNESS:33/)
-  assert.throws(() => (effect.outline().thickness = Number.NaN), /OUTLINE_THICKNESS/)
+  const refused = /^TypeError: thickness: must be a number above 0, at most 32, got/
+  assert.throws(() => effect.outline({ thickness: 0 }), refused)
+  assert.throws(() => effect.outline({ thickness: 33 }), refused)
+  assert.throws(() => (effect.outline().thickness = Number.NaN), refused)
+  assert.throws(
+    () => (effect.outline().thickness = undefined as never),
+    /outline\.thickness: is never/,
+  )
   assert.throws(() => effect.outline({ objects: new Object3D() as never }), /OUTLINE_OBJECTS/)
   assert.equal(effect.outline({ thickness: 32 }).thickness, 32)
 })

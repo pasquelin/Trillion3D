@@ -1,7 +1,9 @@
-import { EffectPass } from './chain.ts'
+import { EffectPass, written } from './chain.ts'
 import { Color, type ColorInput } from '../math/color.ts'
 import { listen } from '../observed.ts'
 import type { Object3D } from '../object/object3d.ts'
+import { resolveSetting } from '../../contracts/settingRules.ts'
+import { OUTLINE_COLOR, OUTLINE_RULES } from '../../contracts/outlineOptions.ts'
 
 /** What a page may pass to `effect.outline`. */
 export interface OutlineOptions {
@@ -13,27 +15,8 @@ export interface OutlineOptions {
   thickness?: number
 }
 
-/**
- * The defaults: an orange line of 2 CSS pixels, around no object. None is read from a scene; all
- * are the page's to change.
- *
- * - color `#ff9f1c`, declared: the selection orange editors use, which few lit surfaces share.
- *   Shown as written: the line is laid over the display image, past exposure and tone curve.
- * - thickness 2, declared: a line read at a glance without hiding the edge it follows. Sensitivity:
- *   linear in width and quadratic in nothing — each pixel of the image reads `2·⌈t·dpr⌉ + 1`
- *   identifiers across and as many line widths down (`outlineWgsl.ts`), so the pass's cost grows
- *   with the width, not its square.
- */
-const OUTLINE_DEFAULTS = { color: 0xff9f1c, thickness: 2 }
-
-/** The widest line, in CSS pixels: past it the two scans of each pixel outgrow the frame. */
-const OUTLINE_MAX_THICKNESS = 32
-
-const checkThickness = (value: number) => {
-  if (!(value > 0 && value <= OUTLINE_MAX_THICKNESS))
-    throw new RangeError(`OUTLINE_THICKNESS:${value}`)
-  return value
-}
+/** `value` as the line's width (`OUTLINE_RULES`), its default where it is none. */
+const checkThickness = (value: number | undefined) => resolveSetting(OUTLINE_RULES.thickness, value)
 const checkObjects = (value: readonly Object3D[]) => {
   if (!Array.isArray(value)) throw new TypeError('OUTLINE_OBJECTS')
   return Object.freeze([...value])
@@ -49,15 +32,16 @@ const checkObjects = (value: readonly Object3D[]) => {
 export class Outline extends EffectPass {
   readonly kind = 'outline'
   readonly stage = 'after-tone-mapping'
-  /** The line's colour; a write (`outline.color.set('#fff')`) shows on the next frame. */
+  /** The line's colour; a write (`outline.color.set('#fff')`) shows on the next frame.
+   *  @defaultValue [1, 0.3467040563550296, 0.011612245179743885] */
   readonly color: Color
   private chosen: readonly Object3D[]
   private width: number
   constructor(options: OutlineOptions = {}) {
     super()
     this.chosen = checkObjects(options.objects ?? [])
-    this.width = checkThickness(options.thickness ?? OUTLINE_DEFAULTS.thickness)
-    this.color = new Color(options.color ?? OUTLINE_DEFAULTS.color)
+    this.width = checkThickness(options.thickness)
+    this.color = new Color(options.color ?? OUTLINE_COLOR)
     listen(this.color, () => this.changed())
   }
   /** The objects outlined, each with its subtree; a write replaces the list, kept as a copy. */
@@ -68,15 +52,15 @@ export class Outline extends EffectPass {
     this.chosen = checkObjects(value)
     this.changed()
   }
-  /** The line's width outside the silhouette, in CSS pixels; above 0, up to 32. */
+  /** The line's width outside the silhouette, in CSS pixels; above 0, up to 32. @defaultValue 2 */
   get thickness() {
     return this.width
   }
   set thickness(value: number) {
-    this.width = checkThickness(value)
+    this.width = checkThickness(written(this.kind, { thickness: value }).thickness)
     this.changed()
   }
-  /** No object to outline: the engine passes it by. */
+  /** No object to outline: the engine passes it by. @defaultValue true */
   override get idle() {
     return !this.chosen.length
   }

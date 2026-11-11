@@ -1,6 +1,14 @@
 import { refusal } from './nameMatch.ts'
 import { finiteAtLeast, resolveTint, type BloomTint } from './bloomFields.ts'
 import {
+  atLeast,
+  choiceSetting,
+  nonNegativeSetting as nonNegative,
+  numberSetting,
+  resolveSettings,
+  rulesOf,
+} from './settingRules.ts'
+import {
   resolveBloomConvolution,
   type BloomConvolutionOptions,
   type ResolvedBloomConvolution,
@@ -95,65 +103,66 @@ const levelOf = (size: number, grey: number): ResolvedBloomLevel =>
 export const BLOOM_LEVEL_COUNT = 6
 
 /**
- * The defaults, each the reference's own:
+ * The glow's own settings, by field, each with the reference's default and the range its member
+ * holds it to — what `effect.bloom`, a setter and a write by name read:
  * - `method` gaussian: the sum of blurs, the cheap glow of a game; the convolution is for stills.
- * - `intensity` 0.675: the share of the image's energy the glow adds, 0.675 × the tints' sum
- *   (0.795) over the six levels, about 9 % of the light. Sensitivity: linear — 1.35 doubles the
- *   halo, 0 removes it.
- * - `gaussianIntensity` 1: the Gaussian glow at the strength `intensity` gives it.
- * - `threshold` −1: no pixel is left out, the physically right glow, which also leaves out the pass
- *   that applies a threshold.
- * - `sizeScale` 4: it keeps the look the level sizes were tuned for when a factor of four was
- *   fixed in the filter.
- * - the levels, finest to widest: sizes 0.3, 1, 2, 10, 30 and 64, tints 0.3465, 0.138, 0.1176,
- *   0.066, 0.066 and 0.061, greys. Each is a look: the wider levels carry less of the glow so that
- *   it falls off smoothly from the bright pixel.
+ * - `intensity` 0.675, 0 or more: the share of the image's energy the glow adds, 0.675 × the tints'
+ *   sum (0.795) over the six levels, about 9 % of the light. Sensitivity: linear — 1.35 doubles
+ *   the halo, 0 removes it.
+ * - `gaussianIntensity` 1, 0 or more: the Gaussian glow at the strength `intensity` gives it.
+ * - `threshold` −1, −1 or more: no pixel is left out, the physically right glow, which also leaves
+ *   out the pass that applies a threshold.
+ * - `sizeScale` 4, 0 or more: it keeps the look the level sizes were tuned for when a factor of
+ *   four was fixed in the filter.
  */
-const DEFAULT_BLOOM = Object.freeze({
-  method: 'gaussian' as BloomMethod,
-  intensity: 0.675,
-  gaussianIntensity: 1,
-  threshold: -1,
-  sizeScale: 4,
-  levels: Object.freeze(
-    [
-      [0.3, 0.3465],
-      [1, 0.138],
-      [2, 0.1176],
-      [10, 0.066],
-      [30, 0.066],
-      [64, 0.061],
-    ].map(([size, grey]) => levelOf(size, grey)),
-  ),
-})
+export const BLOOM_PASS_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    choiceSetting('method', 'gaussian', BLOOM_METHODS),
+    nonNegative('intensity', 0.675),
+    nonNegative('gaussianIntensity', 1),
+    { ...numberSetting('threshold', -1, atLeast(-1)), takes: 'a finite number of at least -1' },
+    nonNegative('sizeScale', 4),
+  ] as const))()
 
 /**
- * The bloom an option names: every field it leaves out is the default (`DEFAULT_BLOOM`). The one
- * reading of the option, whoever takes it — `effect.bloom`, the world's own, a setter.
- * @throws RangeError naming the field and the value when one is out of its range, TypeError when
- *   `levels` is not a list of at most six, `method` is not one of the two, or `method` is
- *   `'convolution'` and `convolution.kernel` is absent.
+ * The levels, finest to widest: sizes 0.3, 1, 2, 10, 30 and 64, tints 0.3465, 0.138, 0.1176,
+ * 0.066, 0.066 and 0.061, greys, the reference's own. Each is a look: the wider levels carry less
+ * of the glow so that it falls off smoothly from the bright pixel.
+ */
+const DEFAULT_LEVELS = Object.freeze(
+  [
+    [0.3, 0.3465],
+    [1, 0.138],
+    [2, 0.1176],
+    [10, 0.066],
+    [30, 0.066],
+    [64, 0.061],
+  ].map(([size, grey]) => levelOf(size, grey)),
+)
+
+/**
+ * The bloom an option names: every field it leaves out is the default (`BLOOM_PASS_RULES`,
+ * `DEFAULT_LEVELS`). The one reading of the option, whoever takes it — `effect.bloom`, the world's
+ * own, a setter.
+ * @throws TypeError naming the field and what it takes when one of the glow's own settings is none
+ *   of what its rule takes, when `levels` is not a list of at most six, or when `method` is
+ *   `'convolution'` and `convolution.kernel` is absent; RangeError naming a level's size or tint
+ *   out of its range.
  */
 export function resolveBloom(options: BloomOptions = {}): ResolvedBloom {
-  const { levels = [], method = DEFAULT_BLOOM.method } = options
+  const { levels = [] } = options
   if (!Array.isArray(levels) || levels.length > BLOOM_LEVEL_COUNT)
     return refusal('bloom')(`levels must list at most ${BLOOM_LEVEL_COUNT} levels`)
-  if (!BLOOM_METHODS.includes(method))
-    return refusal('bloom')(`method must be one of ${BLOOM_METHODS.join(', ')}`)
-  const gaussian = options.gaussianIntensity ?? DEFAULT_BLOOM.gaussianIntensity
+  const own = resolveSettings(BLOOM_PASS_RULES, options, 'bloom')
   const convolution = resolveBloomConvolution(options.convolution)
-  if (method === 'convolution' && !convolution.kernel)
+  if (own.method === 'convolution' && !convolution.kernel)
     return refusal('bloom')(
       "method 'convolution' needs convolution.kernel, a picture { width, height, pixels } the host gives: the engine draws none",
     )
   return Object.freeze({
-    method,
-    intensity: finiteAtLeast(options.intensity ?? DEFAULT_BLOOM.intensity, 0, 'BLOOM_INTENSITY'),
-    gaussianIntensity: finiteAtLeast(gaussian, 0, 'BLOOM_GAUSSIAN_INTENSITY'),
-    threshold: finiteAtLeast(options.threshold ?? DEFAULT_BLOOM.threshold, -1, 'BLOOM_THRESHOLD'),
-    sizeScale: finiteAtLeast(options.sizeScale ?? DEFAULT_BLOOM.sizeScale, 0, 'BLOOM_SIZE_SCALE'),
+    ...own,
     levels: Object.freeze(
-      DEFAULT_BLOOM.levels.map((level, at) =>
+      DEFAULT_LEVELS.map((level, at) =>
         Object.freeze({
           size: finiteAtLeast(levels[at]?.size ?? level.size, 0, `BLOOM_SIZE:${at}`),
           tint: resolveTint(levels[at]?.tint, level.tint, `BLOOM_TINT:${at}`),

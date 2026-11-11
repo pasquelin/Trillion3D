@@ -29,12 +29,17 @@ export type {
  */
 export interface Fields {
   /**
-   * Writes the field `name` of `target` — a material, a light or a mesh — by its name, one the LLM
-   * kit publishes (`OBJECT_DEFAULTS_SCHEMA.fields`) and does not mark only read; `null` unsets a
-   * field the object may leave unset.
+   * Writes the field `name` of `target` — a material, a light, a mesh or an effect pass
+   * (`world.effects`: a bloom, a depth of field, a motion blur, an outline; one of its `passes`,
+   * whose class is read at run time, takes any pass's names, its own checked there) — by its name,
+   * one the LLM kit publishes (`OBJECT_DEFAULTS_SCHEMA.fields`) and does not mark only read; `null`
+   * unsets a field the object may leave unset. A set of switches (`lightingChannels`) is written
+   * whole.
    * @throws TypeError for any other target, naming a field its type takes none of, or a value of
    *   another kind, past its field's bounds, or `null` for a field never unset, with what it takes.
    * @example byName.set(material, 'roughness', 0.4)
+   * byName.set(bloom, 'intensity', 1.2)
+   * byName.set(mesh, 'lightingChannels', { channel0: false, channel1: true, channel2: false })
    */
   set<T extends FieldTarget, N extends string>(
     target: T,
@@ -43,7 +48,7 @@ export interface Fields {
   ): void
   /**
    * The field `name` of `target` by its name, as `set` takes it back: a colour its linear
-   * `[r, g, b]`, a list a copy, a field left unset `null`.
+   * `[r, g, b]`, a list or a set of switches a copy, a field left unset `null`.
    * @throws TypeError for any other target, or naming a field its type takes none of.
    * @example byName.get(light, 'color') // [1, 1, 1]
    */

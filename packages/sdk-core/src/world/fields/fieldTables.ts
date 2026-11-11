@@ -2,6 +2,10 @@
 //   packages/sdk-core/src/world/material/material.ts
 //   packages/sdk-core/src/world/light/light.ts
 //   packages/sdk-core/src/world/object/mesh.ts
+//   packages/sdk-core/src/world/effect/bloom.ts
+//   packages/sdk-core/src/world/effect/depthOfField.ts
+//   packages/sdk-core/src/world/effect/motionBlur.ts
+//   packages/sdk-core/src/world/effect/outline.ts
 //   packages/sdk-core/src/world/material/materialParameters.ts
 //   packages/sdk-core/src/llm/worldOptionPlaces.ts
 //   scripts/build/shared-rules/fieldTables.ts
@@ -11,12 +15,13 @@
 // declaration, never code copied.
 // jscpd:ignore-start
 /**
- * The fields each type takes by name (`Fields.set` and `Fields.get`), read from its
- * declarations: each its kind — `'color'`, `'boolean'`, `'number'`, `'string'` —, the
- * names a word takes, or `{ numbers }`, a list of so many numbers; a material's own, then its
- * kinds' parameters. The LLM kit publishes the same fields (`OBJECT_DEFAULTS_SCHEMA.fields`).
- * Read by the fields family alone (`fieldsCode.ts`): the core names them as types, never as
- * values.
+ * The fields each type takes by name (`Fields.set` and `Fields.get`) — a material, a light, a
+ * mesh, an effect pass —, read from its declarations: each its kind — `'color'`, `'boolean'`,
+ * `'number'`, `'string'` —, the names a word takes, `{ numbers }`, a list of so many
+ * numbers, or `{ switches }`, an object of those switches, each true or false; a material's
+ * own, then its kinds' parameters. The LLM kit publishes the same fields
+ * (`OBJECT_DEFAULTS_SCHEMA.fields`). Read by the fields family alone (`fieldsCode.ts`): the
+ * core names them as types, never as values.
  */
 export const FIELD_KINDS = {
   Material: {
@@ -173,6 +178,7 @@ export const FIELD_KINDS = {
     barnDoorAngle: 'number',
     barnDoorLength: 'number',
     maxDistanceFadeRange: 'number',
+    lightingChannels: { switches: ['channel0', 'channel1', 'channel2'] },
     iesProfile: 'string',
     useIesBrightness: 'boolean',
     iesBrightnessScale: 'number',
@@ -269,6 +275,7 @@ export const FIELD_KINDS = {
     castVolumetricTranslucentShadow: 'boolean',
     castCapsuleIndirectShadow: 'boolean',
     capsuleIndirectShadowMinVisibility: 'number',
+    lightingChannels: { switches: ['channel0', 'channel1', 'channel2'] },
     ownerNoSee: 'boolean',
     onlyOwnerSee: 'boolean',
     renderCustomDepth: 'boolean',
@@ -279,6 +286,41 @@ export const FIELD_KINDS = {
     maxDrawDistance: 'number',
     editorHelper: 'boolean',
     name: 'string',
+  },
+  Bloom: {
+    method: ['gaussian', 'convolution'],
+    intensity: 'number',
+    gaussianIntensity: 'number',
+    threshold: 'number',
+    sizeScale: 'number',
+  },
+  DepthOfField: {
+    enabled: 'boolean',
+    focusDistance: 'number',
+    aperture: 'number',
+    minAperture: 'number',
+    bladeCount: 'number',
+    sensorWidth: 'number',
+    squeezeFactor: 'number',
+    aspectRatioScalar: 'number',
+    depthBlurAmount: 'number',
+    depthBlurRadius: 'number',
+    petzvalBokeh: 'number',
+    petzvalFalloff: 'number',
+    petzvalExclusionBox: { numbers: 2 },
+    petzvalExclusionRadius: 'number',
+    barrelRadius: 'number',
+    barrelLength: 'number',
+  },
+  MotionBlur: {
+    amount: 'number',
+    max: 'number',
+    targetFps: 'number',
+    cameraMotion: 'boolean',
+  },
+  Outline: {
+    color: 'color',
+    thickness: 'number',
   },
 } as const
 // jscpd:ignore-end
@@ -342,6 +384,10 @@ export const UNSET_FIELDS = {
   ],
   Light: ['iesProfile'],
   Mesh: ['mobility'],
+  Bloom: [],
+  DepthOfField: [],
+  MotionBlur: [],
+  Outline: [],
 } as const
 
 /** The world options read once, when the world is made (`WORLD_OPTION_PLACES`' `readOnce`):
