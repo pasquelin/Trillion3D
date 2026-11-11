@@ -161,7 +161,8 @@ export function fakeDevice(options: FakeDeviceOptions = {}) {
         size: GPUExtent3D,
       ) {
         // The device's own copies: the queue takes its arguments at the call (`validation.ts`).
-        textureWrites.push({ destination, layout, size, data: copyOf(data), seq: seq++ })
+        const source = ArrayBuffer.isView(data) ? data.buffer : data
+        textureWrites.push({ destination, layout, size, data: copyOf(data), source, seq: seq++ })
         writeTexels(destination, data, layout, size)
       },
       copyExternalImageToTexture: (_source: unknown, destination: GPUCopyExternalImageDestInfo) =>

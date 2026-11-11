@@ -59,7 +59,7 @@ export function textureCatalogues(
   const choice = chooseBlockFormat(gpuDevice.features, caches.previews, textureCompression)
   // 32-bit float textures are held as such where the device filters them, else in 16 bits, said once.
   const filterable = gpuCapsOf(gpuDevice).float32Filterable
-  const encoding = sessionEncoding(choice.block, caches.previews, maps, filterable)
+  const encoding = sessionEncoding(choice.block, caches.previews, filterable)
   const exact = caches.previews.filter((preview) =>
     ['float32', 'single-float'].includes(preview.layouts[PREVIEW_STORED_FORMAT]),
   )

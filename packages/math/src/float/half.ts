@@ -25,6 +25,9 @@ export function fromHalf(bits: number) {
  *  ORed onto it. */
 const HALF_INFINITY = 0x7c00
 
+/** The bits of the half float 1: the alpha a colour of half floats is widened with. */
+export const HALF_ONE = 0x3c00
+
 /**
  * The nearest half float of `value`, its sixteen bits (IEEE 754 binary16, ties to even; NaN stays
  * a quiet NaN of the same sign): no allocation, a per-frame reader calls it. The float32 bits are
