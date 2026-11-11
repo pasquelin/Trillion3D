@@ -3,6 +3,7 @@ export * from './bounce/contracts.ts'
 export * from './modules/descriptor.ts'
 export * from './modules/manager.ts'
 export * from './bounce/cascades.ts'
+export type * from './namedTypes.ts'
 export {
   DEPTH_LAYER_BIAS_UNITS,
   MAX_DEPTH_LAYER,

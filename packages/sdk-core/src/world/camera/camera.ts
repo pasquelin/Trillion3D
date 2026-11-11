@@ -85,7 +85,9 @@ const OPTICS = [
   'bottom',
   'overscan',
 ] as const
-type Optic = (typeof OPTICS)[number]
+/** The name of one optic a camera declares (`OPTICS`): its field of view, planes, aspect, zoom,
+ *  orthographic box or overscan, whose write redraws the frame. */
+export type Optic = (typeof OPTICS)[number]
 
 /** The vertical field of view, in degrees, of a camera none was given: what a box is framed for by
  *  default (`pose.fromBounds`). */

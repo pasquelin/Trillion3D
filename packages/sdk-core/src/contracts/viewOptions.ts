@@ -34,7 +34,7 @@ import { readVec3, type Vec3Like } from '../../../math/src/vector/vec3Input.ts'
  */
 
 /** A point or a direction, as a page writes it: `[x, y, z]` or anything with those three fields. */
-type ClipPlaneVector = Vec3Like
+export type ClipPlaneVector = Vec3Like
 
 /** A plane that clips a view: what a page writes (`Camera.clipPlane`). */
 export interface ClipPlane {

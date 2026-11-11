@@ -36,7 +36,9 @@ const REFLECTION_CAPTURE_DEFAULTS = {
 
 /** The shapes a capture reaches over. */
 const REFLECTION_CAPTURE_SHAPES = ['sphere', 'box'] as const
-type ReflectionCaptureShape = (typeof REFLECTION_CAPTURE_SHAPES)[number]
+/** The shape one reflection capture reaches over, as Unreal's sphere and box captures: `'sphere'`
+ *  its influence radius around it, `'box'` its box, faded over `boxTransitionDistance`. */
+export type ReflectionCaptureShape = (typeof REFLECTION_CAPTURE_SHAPES)[number]
 
 /** The least radius of a sphere, metres: the reference's editor floor of 8 centimetres. */
 const LEAST_INFLUENCE_RADIUS = 0.08

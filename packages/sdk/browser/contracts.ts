@@ -112,12 +112,7 @@ export type {
 } from '../../sdk-core/src/contracts/partitionGridOptions.ts'
 export type { PartitionSchemeOption } from '../../sdk-core/src/contracts/partitionOptions.ts'
 export type { RagdollOption, RagdollWire } from '../../sdk-core/src/contracts/ragdollAbi.ts'
-export type {
-  RulesByField,
-  SettingOptions,
-  SettingRange,
-  SettingValues,
-} from '../../sdk-core/src/contracts/settingRules.ts'
+export type { RulesByField } from '../../sdk-core/src/contracts/settingRules.ts'
 export { SHADOW_RULES } from '../../sdk-core/src/contracts/shadowOptions.ts'
 export type { ShadowOptions } from '../../sdk-core/src/contracts/shadowOptions.ts'
 export type {

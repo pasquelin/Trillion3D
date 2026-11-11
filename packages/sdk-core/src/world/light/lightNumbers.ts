@@ -51,6 +51,8 @@ export const NUMBERS = [
   ...SOURCE_NUMBERS,
   ...LOCAL_NUMBERS,
 ] as const
+/** The name of one number a light carries (`NUMBERS`): a property whose write reaches the world at
+ *  once, read and written by that name. */
 export type LightNumber = (typeof NUMBERS)[number]
 
 /** The kinds of a light the store holds, by the core kind they are: the rest have no unit. */

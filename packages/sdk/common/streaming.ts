@@ -85,7 +85,11 @@ export {
   PREVIEW_LAYOUT_NAMES,
   PREVIEW_STORED_FORMAT,
 } from '../../sdk-core/src/texture/previewFormat.ts'
-export type { TextureBlockFormat, TextureLayout } from '../../sdk-core/src/texture/previewFormat.ts'
+export type {
+  StoredLayout,
+  TextureBlockFormat,
+  TextureLayout,
+} from '../../sdk-core/src/texture/previewFormat.ts'
 export { readPagedManifest } from '../../sdk-core/src/manifest/paged.ts'
 export type { Texture, TextureFilter, WrapMode } from '../../sdk-core/src/texture/contract.ts'
 export type { TextureFrameMetrics } from '../../sdk-core/src/texture/metricsContracts.ts'

@@ -35,12 +35,7 @@ export {
   resolveCollision,
   RESPONSE,
 } from '../../sdk-core/src/physics/collisionChannels.ts'
-export type {
-  CollisionChannel,
-  CollisionProfileName,
-  CollisionResponse,
-  ResolvedCollision,
-} from '../../sdk-core/src/physics/collisionChannels.ts'
+export type { ResolvedCollision } from '../../sdk-core/src/physics/collisionChannels.ts'
 export type { CharacterArmSettings } from '../../sdk-browser/src/camera/controls/characterArm.ts'
 export type { CharacterCameraControls } from '../../sdk-browser/src/camera/controls/characterControls.ts'
 export type { CharacterControlInput } from '../../sdk-browser/src/camera/controls/characterGiven.ts'
@@ -127,6 +122,7 @@ export type { Pawn, PawnInput, PawnTarget } from '../../sdk-browser/src/camera/p
 export type { PawnCameraControls } from '../../sdk-browser/src/camera/pawn/pawnControls.ts'
 export type {
   PhysicsByName,
+  PhysicsField,
   PhysicsFieldInput,
   PhysicsFieldValue,
 } from '../../sdk-browser/src/physics/physicsByName.ts'

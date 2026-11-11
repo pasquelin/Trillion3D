@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../../scripts/git/repository-files.ts'
 
@@ -35,7 +35,19 @@ function isPrivate(declaration: ts.Declaration): boolean {
   )
 }
 
-function missingNamedContracts(file: string): string[] {
+/** The type node a parameter or a property is declared with, where it names one: its read type may
+ *  have lost the alias — an optional one's is joined with `undefined`, a union made anew; an alias
+ *  of a literal union (`TexelFormat`, `keyof typeof …`) is the union, made before it —, so the
+ *  declared node is read too. */
+const declaredTypeNode = (declaration: ts.Declaration) =>
+  ts.isParameter(declaration) ||
+  ts.isPropertySignature(declaration) ||
+  ts.isPropertyDeclaration(declaration)
+    ? declaration.type
+    : undefined
+
+/** The checker of the program `file` roots, and the symbols `file` exports. */
+function exportsOf(file: string) {
   const program = ts.createProgram([resolve(REPOSITORY_ROOT, file)], {
     allowImportingTsExtensions: true,
     module: ts.ModuleKind.NodeNext,
@@ -49,7 +61,33 @@ function missingNamedContracts(file: string): string[] {
   if (!source) throw new Error(`${file}: not part of the program`)
   const module = checker.getSymbolAtLocation(source)
   if (!module) throw new Error(`${file}: has no module symbol`)
-  const exports = checker.getExportsOfModule(module)
+  return { checker, exports: checker.getExportsOfModule(module) }
+}
+
+/** The named contracts `file` exports that carry no JSDoc summary of their own — a comment over the
+ *  constant above a `typeof` alias is that constant's, not the type's —, each with its module: the
+ *  site's API reference is generated from those summaries. */
+function undocumentedContracts(file: string): string[] {
+  const { checker, exports } = exportsOf(file)
+  const bare: string[] = []
+  for (const symbol of exports) {
+    const canonical =
+      symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+    const declaration = canonical.declarations?.[0]
+    if (!declaration || !isNamedContract(declaration)) continue
+    const summaries = ts
+      .getJSDocCommentsAndTags(declaration)
+      .filter((doc) => ts.isJSDoc(doc) && ts.getTextOfJSDocComment(doc.comment)?.trim())
+    if (!summaries.length)
+      bare.push(
+        `${canonical.name} (${relative(REPOSITORY_ROOT, declaration.getSourceFile().fileName)})`,
+      )
+  }
+  return bare.sort()
+}
+
+function missingNamedContracts(file: string): string[] {
+  const { checker, exports } = exportsOf(file)
   const publicNames = new Set(exports.map((symbol) => symbol.name))
   const missing = new Set<string>()
   const seen = new Set<number>()
@@ -57,22 +95,46 @@ function missingNamedContracts(file: string): string[] {
   const sdkDeclaration = (declaration: ts.Declaration): boolean =>
     declaration.getSourceFile().fileName.includes('/packages/sdk-')
 
+  /** The type of `symbol` as read at `declaration`, and as declared there where a node names it. */
+  function visitSymbol(symbol: ts.Symbol, declaration: ts.Declaration): void {
+    const node = declaredTypeNode(declaration)
+    if (node) visitNode(node)
+    visit(checker.getTypeOfSymbolAtLocation(symbol, declaration))
+  }
+
+  /** `symbol` is a named contract of the SDK no facade exports. */
+  function checkSymbol(symbol: ts.Symbol): void {
+    if (publicNames.has(symbol.name)) return
+    const declarations = symbol.declarations ?? []
+    if (
+      declarations.some(
+        (declaration) => isNamedContract(declaration) && sdkDeclaration(declaration),
+      )
+    )
+      missing.add(symbol.name)
+  }
+
+  /** The contracts a declared type node names: an alias the checker resolves to a type made before
+   *  it (`keyof typeof …`, a literal union), which carries no alias, is found by its name. */
+  function visitNode(node: ts.TypeNode): void {
+    if (ts.isTypeReferenceNode(node)) {
+      const named = checker.getSymbolAtLocation(node.typeName)
+      if (named)
+        checkSymbol(named.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(named) : named)
+      node.typeArguments?.forEach(visitNode)
+    } else if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node))
+      node.types.forEach(visitNode)
+    else if (ts.isArrayTypeNode(node)) visitNode(node.elementType)
+    visit(checker.getTypeFromTypeNode(node))
+  }
+
   function visit(type: ts.Type | undefined): void {
     if (!type || seen.has((type as TypeWithId).id)) return
     seen.add((type as TypeWithId).id)
     const symbols = [type.aliasSymbol, type.symbol].filter((symbol): symbol is ts.Symbol =>
       Boolean(symbol),
     )
-    for (const symbol of symbols) {
-      if (publicNames.has(symbol.name)) continue
-      const declarations = symbol.declarations ?? []
-      if (
-        declarations.some(
-          (declaration) => isNamedContract(declaration) && sdkDeclaration(declaration),
-        )
-      )
-        missing.add(symbol.name)
-    }
+    symbols.forEach(checkSymbol)
     for (const argument of [
       ...(type.aliasTypeArguments ?? []),
       ...((type as TypeWithId).typeArguments ?? []),
@@ -89,14 +151,13 @@ function missingNamedContracts(file: string): string[] {
       return
     for (const property of checker.getPropertiesOfType(type)) {
       const declaration = property.valueDeclaration ?? property.declarations?.[0]
-      if (declaration && !isPrivate(declaration))
-        visit(checker.getTypeOfSymbolAtLocation(property, declaration))
+      if (declaration && !isPrivate(declaration)) visitSymbol(property, declaration)
     }
     for (const signature of [...type.getCallSignatures(), ...type.getConstructSignatures()]) {
       visit(signature.getReturnType())
       for (const parameter of signature.parameters) {
         const declaration = parameter.valueDeclaration ?? parameter.declarations?.[0]
-        if (declaration) visit(checker.getTypeOfSymbolAtLocation(parameter, declaration))
+        if (declaration) visitSymbol(parameter, declaration)
       }
     }
   }
@@ -118,7 +179,25 @@ test('SDK-owned named signature contracts are reachable from every matching faca
   for (const facade of FACADES) assert.deepEqual(missingNamedContracts(facade), [])
 })
 
+test('every named contract a facade publishes has a JSDoc summary of its own', () => {
+  for (const facade of FACADES) assert.deepEqual(undocumentedContracts(facade), [], facade)
+})
+
+test('the audit tells a type documented by the comment over its constant alone', () => {
+  const bare = undocumentedContracts('tests/integration/public-types-union.fixture.ts')
+  assert.ok(
+    bare.some((name) => name.startsWith('Undocumented ')),
+    bare.join(),
+  )
+  assert.ok(!bare.some((name) => name.startsWith('Documented ')), bare.join())
+})
+
 test('the audit walks a union through its members, not the members it synthesizes', () => {
   const missing = missingNamedContracts('tests/integration/public-types-union.fixture.ts')
   assert.ok(missing.includes('Box3'), missing.join())
+})
+
+test('the audit reads a parameter by its declared type, the alias a literal union loses', () => {
+  const missing = missingNamedContracts('tests/integration/public-types-union.fixture.ts')
+  assert.ok(missing.includes('StoredLayout'), missing.join())
 })

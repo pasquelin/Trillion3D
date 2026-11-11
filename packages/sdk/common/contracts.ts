@@ -20,6 +20,12 @@ export type {
   ShadowFrameMetrics,
   ToneTableFrameMetrics,
 } from '../../sdk-core/src/contracts/shadowMetrics.ts'
+export type { AmbientOcclusionMethod } from '../../sdk-core/src/contracts/ambientOcclusionHorizon.ts'
+export type {
+  BlendableLocation,
+  SceneTextureId,
+  StencilCompare,
+} from '../../sdk-core/src/world/material/postProcessMaterial.ts'
 export { createSafetyPolicy } from '../../sdk-core/src/runtime/safety/safety.ts'
 export type {
   CapabilityTier,
@@ -27,17 +33,30 @@ export type {
   SafetyConfig,
   SafetyDecision,
 } from '../../sdk-core/src/runtime/safety/safety.ts'
+export type { CastRayTracedShadow } from '../../sdk-core/src/contracts/rayTracedShadowOptions.ts'
 export type { CharacterMode } from '../../sdk-core/src/collision/characterModes.ts'
-export type { ClipPlane, ClipPlaneValues } from '../../sdk-core/src/contracts/viewOptions.ts'
-export type { ClosureNode, Operand } from '../../sdk-core/src/world/material/graph/closures.ts'
+export type {
+  ClipPlane,
+  ClipPlaneValues,
+  ClipPlaneVector,
+} from '../../sdk-core/src/contracts/viewOptions.ts'
+export type {
+  ClosureNode,
+  ClosureNodeInput,
+  ClosureOutput,
+  Operand,
+} from '../../sdk-core/src/world/material/graph/closures.ts'
 export {
   clusterErrorAtDepth,
   clusterErrorPixels,
   screenErrorBound,
 } from '../../sdk-core/src/lod/screenErrorBound.ts'
 export type {
+  CollisionChannel,
   CollisionEnabled,
   CollisionOptions,
+  CollisionProfileName,
+  CollisionResponse,
 } from '../../sdk-core/src/physics/collisionChannels.ts'
 export type { ColorSpace, Filter, Wrap } from '../../sdk-core/src/world/constants/index.ts'
 export { createJob } from '../../sdk-core/src/runtime/jobs/jobs.ts'
@@ -45,6 +64,8 @@ export type { JobProgress, JobSnapshot, JobStatus } from '../../sdk-core/src/run
 export { createModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export type { ModuleHooks, ModuleManager } from '../../sdk-core/src/modules/manager.ts'
 export { createSceneRoot, SceneRoot } from '../../sdk-core/src/scene/core/root.ts'
+export type { CustomDepthStencilWriteMask } from '../../sdk-core/src/contracts/customDepthAbi.ts'
+export type { CutOptions } from '../../sdk-core/src/contracts/cutOptions.ts'
 export type {
   DagReport,
   DagStall,
@@ -75,11 +96,14 @@ export {
   MAX_DEPTH_LAYER,
   TRANSPARENT_DEPTH_LAYER,
 } from '../../sdk-core/src/lod/depthLayer.ts'
+export type { DisplacementEdgeSplit } from '../../sdk-core/src/contracts/displacementBakeAbi.ts'
 export type {
   DisplacementWire,
+  ResponsiveLevel,
   TemporalAntialiasingLevel,
 } from '../../sdk-core/src/contracts/materialAbi.ts'
 export type { DrawDistanceSettings } from '../../sdk-core/src/contracts/objectOptions.ts'
+export type { EngineErrorCode } from '../../sdk-core/src/contracts/errorCodes.ts'
 export type {
   ExposureCurveExtrapolation,
   ExposureCurveInterpolation,
@@ -90,6 +114,8 @@ export type {
   ExposureCurveTangentMode,
   ExposureCurveWeightMode,
 } from '../../sdk-core/src/contracts/exposureCurve.ts'
+export type { ExposureMeterMaskImage } from '../../sdk-core/src/contracts/exposureMeterMask.ts'
+export type { FamilyName } from '../../sdk-core/src/runtime/settingFamilies.ts'
 export type {
   FieldInput,
   FieldName,
@@ -106,14 +132,36 @@ export type {
   GeometryPageFormat,
 } from '../../sdk-core/src/page/contracts.ts'
 export type { GpuMemoryFrameMetrics } from '../../sdk-core/src/contracts/gpuMemory.ts'
-export type { HairGroupOption } from '../../sdk-core/src/contracts/hairGroupsOptions.ts'
+export type { GraphOutput } from '../../sdk-core/src/world/material/graph/outputs.ts'
+export type { HairEndingPointOption } from '../../sdk-core/src/contracts/hairEndingPointOptions.ts'
+export type {
+  HairGroupOption,
+  HairGroupsOption,
+} from '../../sdk-core/src/contracts/hairGroupsOptions.ts'
 export type { HardwareBenchmarkResult } from '../../sdk-core/src/runtime/benchmarkResult.ts'
+export type {
+  HlodApproximationUvMethod,
+  HlodBaseCapping,
+  HlodBuilder,
+  HlodEmptyTexels,
+  HlodGroundClipping,
+  HlodLodSelection,
+  HlodMergeUvMethod,
+  HlodOcclusion,
+  HlodSimplification,
+  HlodSizeFilter,
+  HlodTextureSizing,
+  HlodTranslucency,
+} from '../../sdk-core/src/contracts/hlodAbi.ts'
+export type { HlodShapePreservation } from '../../sdk-core/src/contracts/meshBuildAbi.ts'
 export type { HostImage } from '../../sdk-core/src/contracts/hostImage.ts'
 export type { JoinedObject } from '../../sdk-core/src/runtime/joined.ts'
 export type { KnownName } from '../../sdk-core/src/runtime/byName.ts'
 export type { LightCloudShadowParameters } from '../../sdk-core/src/world/light/lightCloudShadowSettings.ts'
 export type { LightContactShadowParameters } from '../../sdk-core/src/world/light/lightContactShadowSettings.ts'
 export type { LightingChannels } from '../../sdk-core/src/contracts/lightingChannelsAbi.ts'
+export type { LightNumber } from '../../sdk-core/src/world/light/lightNumbers.ts'
+export type { LightShadowParameters } from '../../sdk-core/src/world/light/lightShadowSettings.ts'
 export type { LightShaftParameters } from '../../sdk-core/src/world/light/lightShaftSettings.ts'
 export { LOD_QUALITY, lodQuality } from '../../sdk-core/src/lod/policy.ts'
 export type { LodQualityId } from '../../sdk-core/src/lod/policy.ts'
@@ -123,13 +171,24 @@ export {
   PREVIEW_BASE,
   TEXTURE_PREVIEW_VERSION,
 } from '../../sdk-core/src/contracts/writtenFormats.ts'
+export type { MaterialDomain, VolumeMaterial } from '../../sdk-core/src/contracts/volumeMaterial.ts'
 export type { MaterialShadingModel } from '../../sdk-core/src/world/material/shadingModel.ts'
+export type { NoiseFunction } from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
+export type { ObjectMobility } from '../../sdk-core/src/contracts/objectAbi.ts'
+export type { Optic } from '../../sdk-core/src/world/camera/camera.ts'
+export type { PartitionStreamBounds } from '../../sdk-core/src/contracts/partitionGridRules.ts'
 export type { Pin } from '../../sdk-core/src/world/material/graph/graph.ts'
+export type {
+  QualityGroup,
+  RenderSettingSource,
+} from '../../sdk-core/src/runtime/renderSettings.ts'
+export type { QualityLevel } from '../../sdk-core/src/runtime/qualityLevels.ts'
+export type { QualityPreset, ResolutionMode } from '../../sdk-core/src/runtime/qualityNames.ts'
+export type { ReflectionCaptureShape } from '../../sdk-core/src/scene/reflectionCapture/contracts.ts'
 export type {
   ReflectionFrameMetrics,
   ReflectionSceneEnded,
 } from '../../sdk-core/src/contracts/reflectionMetrics.ts'
-export type { RenderSettingSource } from '../../sdk-core/src/runtime/renderSettings.ts'
 export type {
   ResolvedAtmosphere,
   SceneAtmosphere,
@@ -153,8 +212,14 @@ export type { SceneFogScreenSpaceScattering } from '../../sdk-core/src/scene/cor
 export { SceneNode } from '../../sdk-core/src/scene/core/node.ts'
 export type { SceneSecondLayer } from '../../sdk-core/src/scene/core/fogSecond.ts'
 export type { SceneVolumetricFog } from '../../sdk-core/src/scene/core/fogVolumetric.ts'
+export type {
+  SettingOptions,
+  SettingRange,
+  SettingValues,
+} from '../../sdk-core/src/contracts/settingRules.ts'
 export type { ShadowCacheInvalidation } from '../../sdk-core/src/world/object/offsetSwitches.ts'
 export type { ShadowCapsuleBody } from '../../sdk-core/src/contracts/capsuleShadowOptions.ts'
+export type { Simplification } from '../../sdk-core/src/contracts/compilerAbi.ts'
 export type { SkyLightCubemap } from '../../sdk-core/src/modules/sky/skyLightCubemap.ts'
 export type { SoftBodyType } from '../../sdk-core/src/physics/soft/soft.ts'
 export type { SparseVolumeSampleOptions } from '../../sdk-core/src/world/material/graph/inputs.ts'
@@ -174,5 +239,5 @@ export type {
   TableTextureSlot,
 } from '../../sdk-core/src/scene/core/tableSurfaces.ts'
 export type { TablePage, TableSlot } from '../../sdk-core/src/scene/core/tablePages.ts'
-export type { VolumeMaterial } from '../../sdk-core/src/contracts/volumeMaterial.ts'
 export type { Wire } from '../../sdk-core/src/world/material/graph/wired.ts'
+export type { WorldStreaming } from '../../sdk-core/src/contracts/worldStreamingOptions.ts'

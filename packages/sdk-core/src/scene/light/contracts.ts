@@ -18,6 +18,9 @@ export const ATMOSPHERE_SUN_INDICES = [0, 1] as const
 export type AtmosphereSunIndex = (typeof ATMOSPHERE_SUN_INDICES)[number]
 /** The ways a light may move and be lit (`SceneLight.mobility`). */
 export const LIGHT_MOBILITY = ['static', 'stationary', 'movable'] as const
+/** How one light may move and be lit (`SceneLight.mobility`), as Unreal's mobility: `'static'`
+ *  baked and never changed, `'stationary'` fixed in place, its colour and intensity free,
+ *  `'movable'` free in all. */
 export type LightMobility = (typeof LIGHT_MOBILITY)[number]
 /** The mobility of a light that names none: every kind's, the reference's actors' default. */
 export const DEFAULT_LIGHT_MOBILITY: LightMobility = 'stationary'
