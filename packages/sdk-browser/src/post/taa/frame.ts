@@ -288,13 +288,11 @@ function fitHistory(rt: WebgpuPagesRuntime, temporal: Temporal, step: AnalysisSt
 
 /** The analysis this image draws of the one `asked` (`drawnWork`), its targets made for its grid's
  *  step by the first to read them — the measures taken before the translucency, else the pass —, so
- *  that both read the targets of one step (`fitHistory`); another than the one asked leaves the
- *  swap to come (`TaaFrameState.swapPending`). */
+ *  that both read the targets of one step (`fitHistory`). */
 function imageWorkOf(rt: WebgpuPagesRuntime, temporal: Temporal, asked: AnalysisWork) {
   const work = drawnWork(rt, temporal, asked),
     step = analysisStepOf(work)
   if (temporal.shading.step !== step) fitHistory(rt, temporal, step)
-  temporal.frame.swapPending = work !== asked
   return work
 }
 

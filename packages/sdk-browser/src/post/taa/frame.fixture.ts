@@ -106,8 +106,9 @@ function fakeEngine(
   return rt
 }
 
-/** The strict minimum of an engine: the fake pass, its inputs, the camera and the revisions. */
-export function runtime() {
+/** The strict minimum of an engine: the fake pass, its inputs, the camera and the revisions; its
+ *  device made with `options`. */
+export function runtime(options?: Parameters<typeof fakeDevice>[0]) {
   const encoded: unknown[] = []
   const output = { color: {} }
   const velocity = fakeVelocity()
@@ -134,7 +135,7 @@ export function runtime() {
   }
   const revisions = { scene: 1, view: 0, resources: 0 }
   const rt = fakeEngine(temporal, velocity, revisions)
-  const { device, writes, computePipelines } = fakeDevice()
+  const { device, writes, computePipelines } = fakeDevice(options)
   rt.gpu.device = device
   const cam = {
     viewProjection: IDENTITY_MATRIX4,
