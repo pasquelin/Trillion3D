@@ -1,8 +1,9 @@
 // The retained ranks' kernel through the built module (`page-codec-wasm/src/wasm/ranks.rs`): the
 // three lists are read where they live, each by its own offset at its own length, in the order
 // bootstrap, shown, cut — three lists of distinct pages and lengths, so a list read in another's
-// place, one word off or at another's length marks other ranks. A list misaligned or over a block
-// the kernel writes traps before anything is read.
+// place, one word off or at another's length marks other ranks. A list or a table misaligned, at
+// address 0, past the memory or over a block the kernel writes, and those blocks over one another,
+// trap before anything is read.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sdkWasm } from './sdkWasm.fixture.ts'
@@ -41,27 +42,29 @@ function listOf(pages: readonly number[]) {
   return arena
 }
 
-/** One pass `pass` over `lists` — each at its byte offset, `lens` words long —, its marks. */
-function mark(c: Arena, pass: number, offsets: readonly number[], lens: readonly number[]) {
+/** The place of an argument of `ranks_mark`: `tabled`, then `passes`, `closed` and `marked`. */
+const ARG = { tabled: 4, passes: 9, closed: 10, marked: 13 } as const
+
+/** One pass `pass` over `lists` — each at its byte offset, `lens` words long —, its marks; `moved`
+ *  hands blocks at other offsets, by their argument's place (`ARG`). */
+function mark(
+  c: Arena,
+  pass: number,
+  offsets: readonly number[],
+  lens: readonly number[],
+  moved: { [at: number]: number } = {},
+) {
   const b = c.blocks()
   b[9].view.set(offsets)
   b[10].view.set(lens)
-  const count = sdkWasm.ranks_mark(
+  const args = [
     b[0].offset,
     RANK_OF.length,
-    b[1].offset,
-    b[2].offset,
-    b[3].offset,
-    b[4].offset,
-    b[5].offset,
-    b[9].offset,
-    b[10].offset,
-    b[6].offset,
-    b[7].offset,
-    pass,
-    CAPACITY,
-    b[8].offset,
-  )
+    ...[1, 2, 3, 4, 5, 9, 10, 6, 7].map((k) => b[k].offset),
+  ]
+  args.push(pass, CAPACITY, b[8].offset)
+  for (const [at, offset] of Object.entries(moved)) args[Number(at)] = offset
+  const count = (sdkWasm.ranks_mark as (...words: number[]) => number)(...args)
   return Array.from(c.blocks()[8].view.subarray(0, count))
 }
 
@@ -110,6 +113,29 @@ test('a list misaligned, or over a block the kernel writes, traps before any mar
     // A list on the last word of `passes`.
     traps([0, 0, b[7].offset - 4], [0, 0, 1])
     assert.deepEqual(mark(c, 2, [at(list), 0, 0], [2, 0, 0]), [1, 2], 'the module still marks')
+  } finally {
+    c.freed()
+    list.freed()
+  }
+})
+
+test('a block at address 0, past the memory, over a written one or under a table traps before any mark', () => {
+  const c = catalogue()
+  const list = listOf([0])
+  try {
+    const b = c.blocks(),
+      end = sdkWasm.memory.buffer.byteLength
+    // Page 0's rank, 0, has no bundle: each pass below writes one stamp and one mark, if it runs.
+    const traps = (offsets: number[], moved: { [at: number]: number }) =>
+      assert.throws(() => mark(c, 1, offsets, [0, 0, 1], moved), WebAssembly.RuntimeError)
+    traps([0, 0, 0], {})
+    traps([0, 0, at(list)], { [ARG.marked]: 0 })
+    // `passes` on the memory's last word: its first stamp would land inside, the rest past it.
+    traps([0, 0, at(list)], { [ARG.passes]: end - 4 })
+    traps([0, 0, at(list)], { [ARG.closed]: b[6].offset })
+    traps([0, 0, at(list)], { [ARG.marked]: b[7].offset + 4 })
+    traps([0, 0, at(list)], { [ARG.tabled]: b[6].offset })
+    assert.deepEqual(mark(c, 2, [0, 0, at(list)], [0, 0, 1]), [0], 'the module still marks')
   } finally {
     c.freed()
     list.freed()
