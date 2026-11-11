@@ -1,9 +1,11 @@
 // Each pass's GPU time per frame on the bench's own timer, every pass of every frame the engine did
-// not time itself, by label: its work apart from its wait, whether its timer can be trusted, and
-// what it encoded (workgroups, invocations, vertices, bytes).
+// not time itself, by label: the time booked to it apart from its wait, its own span and the passes
+// it ran beside, whether its timer can be trusted, and what it encoded (workgroups, invocations,
+// vertices, bytes).
 import { gpuPassStageOf } from '../../../packages/sdk-browser/src/diagnostic/time/stage/mapping.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork, type PassWork } from './passWorkHooks.ts'
+import { overlapsOf } from './passSpans.ts'
 import { passKey, spread } from '../report/summary.ts'
 
 /** The stage a bench-timed pass belongs to, by its label: the engine's declaration, else
@@ -11,12 +13,20 @@ import { passKey, spread } from '../report/summary.ts'
 const stageOfLabel = (label: string) => gpuPassStageOf(label) ?? 'unlabelled'
 
 const WORK_KEYS = Object.keys(emptyWork()) as (keyof PassWork)[]
+/** The passes a row names as overlapping it, the most shared first. */
+const OVERLAPS_SHOWN = 3
+
+/** The frames whose every pass the bench timed: drawn, and not timed by the engine itself. */
+const timedFrames = (frames: readonly FrameRecord[]) =>
+  frames.filter((frame) => frame.drawn && frame.gpu?.complete)
 
 /** A pass's batches as one (`passKey`), its frames' numbers, by frame of `timed`. */
 export function benchPasses(frames: readonly FrameRecord[]) {
-  const timed = frames.filter((frame) => frame.drawn && frame.gpu?.complete)
+  const timed = timedFrames(frames)
   type Column = {
-    time: Record<'work' | 'wait' | 'span', number[]>
+    time: Record<'work' | 'wait' | 'span' | 'shared', number[]>
+    /** By the name of each other pass its span met, the length they shared, every frame added. */
+    met: Map<string, number>
     encoded: Record<keyof PassWork, number[]>
     lost: number
     empty: number
@@ -26,7 +36,9 @@ export function benchPasses(frames: readonly FrameRecord[]) {
   const kinds = new Map<string, { kind: string; stage: string; label: string }>()
   const zeros = () => Array<number>(timed.length).fill(0)
   timed.forEach((frame, at) => {
-    for (const pass of frame.gpu!.passes) {
+    const { passes } = frame.gpu!
+    const overlaps = overlapsOf(passes)
+    passes.forEach((pass, k) => {
       const name = passKey(pass.label)
       if (!kinds.has(name))
         kinds.set(name, { kind: pass.kind, stage: stageOfLabel(pass.label), label: pass.label })
@@ -36,7 +48,8 @@ export function benchPasses(frames: readonly FrameRecord[]) {
         by.set(
           name,
           (c = {
-            time: { work: zeros(), wait: zeros(), span: zeros() },
+            time: { work: zeros(), wait: zeros(), span: zeros(), shared: zeros() },
+            met: new Map(),
             encoded: encoded as Column['encoded'],
             lost: 0,
             empty: 0,
@@ -47,17 +60,24 @@ export function benchPasses(frames: readonly FrameRecord[]) {
       c.time.work[at] += pass.ms
       c.time.wait[at] += pass.gapMs
       c.time.span[at] += pass.spanMs
+      c.time.shared[at] += overlaps[k].sharedMs
+      for (const [j, ms] of overlaps[k].withMs) {
+        // A batch beside another of its own pass is no other pass.
+        const other = passKey(passes[j].label)
+        if (other !== name) c.met.set(other, (c.met.get(other) ?? 0) + ms)
+      }
       for (const key of WORK_KEYS) c.encoded[key][at] += pass.work?.[key] ?? 0
       if (pass.state === 'lost') c.lost++
       if (pass.state === 'empty') c.empty++
       if (pass.state === 'unknown') c.unknown++
-    }
+    })
   })
   const frame = spread(timed.map((record) => record.gpu!.unionMs))?.median ?? 0
   return [...by]
     .map(([name, c]) => {
       const time = spread(c.time.work)!
       const wait = spread(c.time.wait)!
+      const span = spread(c.time.span)!
       return {
         name,
         ...kinds.get(name)!,
@@ -66,8 +86,18 @@ export function benchPasses(frames: readonly FrameRecord[]) {
         /** The GPU's idle before the pass, per frame: it waits, it does not work. */
         waitMs: wait.median,
         waitP95: wait.p95,
-        /** The pass's begin-to-end span, its overlaps with earlier passes included. */
-        spanMs: spread(c.time.span)!.median,
+        /** The pass's own span, its begin to its end by its own timestamps, whatever ran beside
+         *  it, per frame: the median, and the mean (beside the booked `mean`). The booked numbers
+         *  (`median`, `mean`, ...) are the span less what passes encoded before it covered. */
+        spanMs: span.median,
+        spanMeanMs: span.mean,
+        /** The part of its span other passes also ran in, the mean per frame. */
+        sharedMs: spread(c.time.shared)!.mean,
+        /** The other passes its span met, each with the time they shared, the mean per frame. */
+        overlaps: [...c.met]
+          .map(([other, ms]) => ({ name: other, ms: ms / timed.length }))
+          .sort((a, b) => b.ms - a.ms)
+          .slice(0, OVERLAPS_SHOWN),
         /** Runs whose timer the driver lost (work encoded, no timestamp); that encoded no work
          *  (`empty`: a true zero); with only indirect work and no timestamp (`unknown`). */
         lost: c.lost,
@@ -83,3 +113,27 @@ export function benchPasses(frames: readonly FrameRecord[]) {
     .sort((a, b) => b.median - a.median)
 }
 export type BenchPass = ReturnType<typeof benchPasses>[number]
+
+/** A segment's frame against its passes, the median per frame: `frameMs` the GPU's busy time (the
+ *  union of the spans), `bookedMs` the booked times added (never more than the frame: a stretch
+ *  where a pass ran in an idle a pass encoded earlier left before the last end is booked to none —
+ *  `unbookedMs`), `spanMs` the own spans added (more than the frame where passes overlap —
+ *  `overlapMs`). Null without a timed frame. */
+export function passTotals(frames: readonly FrameRecord[]) {
+  const sums = timedFrames(frames).map(({ gpu }) => {
+    const frame = gpu!.unionMs
+    const booked = gpu!.passes.reduce((sum, pass) => sum + pass.ms, 0)
+    const span = gpu!.passes.reduce((sum, pass) => sum + pass.spanMs, 0)
+    return { frame, booked, span }
+  })
+  if (!sums.length) return null
+  const median = (of: (sum: (typeof sums)[number]) => number) => spread(sums.map(of))!.median
+  return {
+    frameMs: median((s) => s.frame),
+    bookedMs: median((s) => s.booked),
+    unbookedMs: median((s) => s.frame - s.booked),
+    spanMs: median((s) => s.span),
+    overlapMs: median((s) => s.span - s.frame),
+  }
+}
+export type PassTotals = ReturnType<typeof passTotals>

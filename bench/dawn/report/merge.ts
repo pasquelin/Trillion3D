@@ -61,6 +61,8 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     /** The middle play's passes and commands: the play whose time is the median. */
     passes: mid.passes,
     benchPasses: mid.benchPasses,
+    /** The middle play's frame against its passes' booked times and own spans. */
+    passTotals: mid.passTotals,
     /** The most each watched engine counter reached in any play's segment. */
     counterMax: Object.fromEntries(
       [...new Set(of.flatMap((s) => Object.keys(s.numbers.counterMax)))].map((key) => [

@@ -79,3 +79,31 @@ export function readPasses(
   const windowMs = spans.length ? covered - first : 0
   return { passes: read, unionMs, gapMs: Math.max(0, windowMs - unionMs), windowMs, complete }
 }
+
+/** What each of a frame's passes shares with the others, by its own timestamps: `sharedMs`, the
+ *  part of its span another pass also ran in (overlaps counted once); `withMs`, by the index of
+ *  each other pass its span meets, the length they share. A pass with no timestamp shares nothing.
+ *  Pure: the booking (`readPasses`) keeps the time of a shared stretch for the pass encoded first;
+ *  this says who else ran in it. */
+export function overlapsOf(passes: readonly Pick<TimedPass, 'beginMs' | 'spanMs'>[]) {
+  return passes.map(({ beginMs, spanMs }, i) => {
+    const endMs = beginMs + spanMs,
+      met: [number, number][] = [],
+      withMs = new Map<number, number>()
+    passes.forEach((other, j) => {
+      const from = Math.max(beginMs, other.beginMs),
+        to = Math.min(endMs, other.beginMs + other.spanMs)
+      // NaN (a pass with no timestamp, either side) fails the comparison: nothing shared.
+      if (j === i || !(to > from)) return
+      met.push([from, to])
+      withMs.set(j, to - from)
+    })
+    const sharedMs = coveredLength(
+      met,
+      ([from]) => from,
+      ([, to]) => to,
+      0,
+    )
+    return { sharedMs, withMs }
+  })
+}

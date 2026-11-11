@@ -20,7 +20,14 @@ export type Bottleneck = {
   name: string
   stage: string
   kind: string
+  /** The time booked to the pass (`passSpans.ts`), the mean per frame: what the floor, the gain
+   *  and the cause are read on. */
   workMs: number
+  /** Its own span and the part of it other passes ran in, the means per frame (`benchPasses.ts`). */
+  spanMs: number
+  sharedMs: number
+  /** How its booked time misreads it (`misreadOf`), '' when it does not. */
+  misread: string
   waitMs: number
   share: number
   encoded: BenchPass['encoded']
@@ -41,6 +48,27 @@ const FEW_GROUPS = 64
 /** A floor this share of the time makes the pass bound by it. */
 const BOUND = 0.7
 const inMs = (value: number) => `${value.toFixed(2)} ms`
+/** Past this share, a row's booked time misreads its pass. */
+const MISREAD_SHARE = 0.2
+/** A difference under this is under the tables' two decimals. */
+const MISREAD_MIN_MS = 0.01
+
+/** How a pass's booked time misreads it, by the means per frame; '' when it does not.
+ *  `span ≠ booked`: its own span differs from its booked time by more than 20 % of the booked time —
+ *  a pass encoded before it ran beside it and holds that part. `shared`: more than 20 % of its own
+ *  span ran beside other passes — its span, and its booked time, may hold their work. Either way the
+ *  row sizes no lead: its floor, gain and cause are read on a time that is not its own. */
+export function misreadOf(pass: Pick<BenchPass, 'mean' | 'spanMeanMs' | 'sharedMs'>) {
+  const heldBefore = pass.spanMeanMs - pass.mean
+  return [
+    heldBefore >= MISREAD_MIN_MS && heldBefore > MISREAD_SHARE * pass.mean ? 'span ≠ booked' : '',
+    pass.sharedMs >= MISREAD_MIN_MS && pass.sharedMs > MISREAD_SHARE * pass.spanMeanMs
+      ? 'shared'
+      : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
 
 /** The floor of a pass on `machine`: the larger of its fixed cost, its threads' launch and its
  *  attachments' stores; and the one with every bound byte moved at the slowest read rate. */
@@ -126,6 +154,9 @@ export function rankBottlenecks(
         stage: pass.stage,
         kind: pass.kind,
         workMs: pass.mean,
+        spanMs: pass.spanMeanMs,
+        sharedMs: pass.sharedMs,
+        misread: misreadOf(pass),
         waitMs: pass.waitMs,
         share: pass.share,
         encoded: pass.encoded,

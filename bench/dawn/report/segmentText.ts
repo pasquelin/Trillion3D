@@ -2,13 +2,14 @@
 import type { BenchReport } from './merge.ts'
 import { mib, ms, percent } from './reportText.ts'
 import { table } from '../../core/table.ts'
+import { misreadOf } from './bottlenecks.ts'
 
 type Segment = BenchReport['segments'][number]
 
 /** One measured segment's GPU by pass on the bench's timer, the engine's own stages, and its
  *  commands per frame. */
 export function segmentDetail(segment: Segment) {
-  const { passes, benchPasses, counts } = segment
+  const { passes, benchPasses, counts, passTotals } = segment
   return [
     `### ${segment.name}`,
     '',
@@ -28,22 +29,31 @@ export function segmentDetail(segment: Segment) {
       ? 'TIMER DOUBTFUL:\n' + segment.doubts.map((doubt) => `- ${doubt}`).join('\n')
       : 'Timers coherent: no pass reads zero or lost, the passes add up to the frame, the engine agrees.',
     '',
+    'Booked: the time the bench books to a pass — its span less what passes encoded before it already covered, so a stretch two passes share goes to the one encoded first; the booked times add up to the frame (totals below the table). Own span: its begin to its end by its own timestamps, whatever ran beside it. Shared: the part of its own span other passes ran in; overlapped by: those passes, with the time each shared (means per frame). Misread: its booked time is not its own (`span ≠ booked`, `shared`: more than 20 %). Ranked by own span.',
+    '',
     table(
       [
         'pass (bench timer, every pass)',
         'kind',
         'stage',
-        'work mean ms',
-        'work median ms',
-        'p95 ms',
-        'max ms',
-        'share',
+        'booked mean ms',
+        'booked median ms',
+        'booked p95 ms',
+        'booked max ms',
+        'booked share',
         'wait before ms',
-        'span ms',
+        'own span median ms',
+        'own span mean ms',
+        'shared mean ms',
+        'overlapped by (mean ms)',
+        'misread',
         'timer',
       ],
       benchPasses
-        .filter((pass) => pass.median >= 0.01 || pass.p95 >= 0.05 || pass.doubtful)
+        .filter(
+          (pass) => pass.median >= 0.01 || pass.p95 >= 0.05 || pass.spanMs >= 0.01 || pass.doubtful,
+        )
+        .sort((a, b) => b.spanMeanMs - a.spanMeanMs)
         .slice(0, 40)
         .map((pass) => [
           pass.name,
@@ -56,6 +66,10 @@ export function segmentDetail(segment: Segment) {
           percent(pass.share),
           ms(pass.waitMs, 3),
           ms(pass.spanMs, 3),
+          ms(pass.spanMeanMs, 3),
+          ms(pass.sharedMs, 3),
+          pass.overlaps.map((other) => `${other.name} ${ms(other.ms)}`).join(' · ') || '—',
+          misreadOf(pass) || '—',
           pass.lost
             ? `LOST ${pass.lost}`
             : pass.unknown
@@ -65,6 +79,10 @@ export function segmentDetail(segment: Segment) {
                 : 'ok',
         ]),
     ),
+    '',
+    passTotals
+      ? `Passes against the frame, median per frame: frame GPU ${ms(passTotals.frameMs, 3)} ms · booked times added ${ms(passTotals.bookedMs, 3)} ms (frame less booked ${ms(passTotals.unbookedMs, 3)}: a pass encoded late ran in an idle left before an earlier end, booked to none) · own spans added ${ms(passTotals.spanMs, 3)} ms (own spans less frame ${ms(passTotals.overlapMs, 3)}: passes running beside one another).`
+      : '',
     '',
     `Engine timer by stage (${passes.samples} sampled images): ` +
       passes.stages.map((stage) => `${stage.stage} ${ms(stage.median)}`).join(' · '),
