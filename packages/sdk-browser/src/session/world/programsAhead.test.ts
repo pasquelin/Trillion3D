@@ -59,8 +59,9 @@ function ledgerOf(device: GPUDevice) {
       const { label, compute, fragment, vertex } = descriptor as GPUComputePipelineDescriptor &
         GPURenderPipelineDescriptor
       const stage = compute ?? fragment ?? vertex
-      // The resolve classes the cards' capture shades with (`ShadeClasses.cards`) are named by it.
-      const capture = compute?.constants?.CARD_VIEWS ? 'Trillion3D card capture ' : ''
+      // The resolve classes the cards' capture shades with (`ShadeClasses.cards`), named apart: asked
+      // ahead, they are not of the cache's own family (`BEHIND`).
+      const capture = compute?.constants?.CARD_VIEWS ? 'card classes ' : ''
       asked.push({
         frame: at.frame,
         name: `${capture}${label || stage?.module.label || '?'} ${stage?.entryPoint ?? ''}`,
