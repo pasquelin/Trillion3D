@@ -5,9 +5,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { near } from '../../../math/src/float/near.fixture.ts'
 import { halton } from '../../../math/src/sequence/halton.ts'
+import { ceilDiv } from '../../../math/src/scalar/integers.ts'
 import { VOLUMETRIC_FOG_FILTERS } from '../../../sdk-core/src/contracts/volumetricFogOptions.ts'
 import { FOG_MATCH_GLOW_SCALE, FOG_VOLUME_FRAME_AT, writeSampleOffsets } from './fog/layout.ts'
-import { sliceParams, volumeUvMax, cellGrid } from './fog/layout.ts'
+import { sliceParams, volumeUvAxisMax, cellGrid } from './fog/layout.ts'
 import { FOG_VOLUME_FLAG, writeFogVolumeFrame } from './fog/frame.ts'
 import { writeFogViewBlock } from './fog/viewBlock.ts'
 import { FOG_VIEW_FLOATS, FOG_VIEW_SLOT } from './fog/viewSlots.ts'
@@ -39,7 +40,9 @@ test('the grid: a cell a side of pixels across the view, the depth spread by its
     depthAtSlice(1, spread) - depthAtSlice(0, spread) < depthAtSlice(1, p) - depthAtSlice(0, p),
   )
   // The read's last coordinate keeps a bilinear tap inside the cells the view covers.
-  const [u, v] = volumeUvMax(160, 90, cellGrid(160, 90, 8, 8))
+  const grid = cellGrid(160, 90, 8, 8)
+  const u = volumeUvAxisMax(ceilDiv(160, grid.pixelSize), grid.x, grid.pixelSize)
+  const v = volumeUvAxisMax(ceilDiv(90, grid.pixelSize), grid.y, grid.pixelSize)
   near([u, v], [(160 - 5) / 160, (96 - 5) / 96], 'uv max', 1e-9)
 })
 

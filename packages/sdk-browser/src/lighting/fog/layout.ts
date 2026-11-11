@@ -85,17 +85,11 @@ export function sliceParams(near: number, far: number, scale: number, sizeZ: num
   const offset = (far - first * 2 ** (sizeZ / scale)) / (far - first)
   return { b: (1 - offset) / first, o: offset, s: scale }
 }
-/** The last texture coordinate along each axis a surface samples the volume at, so that no read
- *  leaves the cells the view covers: the rounded-up view less half a cell and a pixel, over the
- *  grid. */
-export const volumeUvMax = (width: number, height: number, grid: FogGrid) => {
-  const cover = (extent: number) => ceilDiv(extent, grid.pixelSize) * grid.pixelSize
-  const inset = Math.floor(grid.pixelSize / 2) + 1
-  return [
-    (cover(width) - inset) / (grid.x * grid.pixelSize),
-    (cover(height) - inset) / (grid.y * grid.pixelSize),
-  ] as const
-}
+/** The last texture coordinate along an axis a surface samples the volume at, so that no read
+ *  leaves the `cells` cells of `pixel` pixels the view covers: those cells less half a cell and a
+ *  pixel, over the volume's `size` cells. */
+export const volumeUvAxisMax = (cells: number, size: number, pixel: number) =>
+  (cells * pixel - (Math.floor(pixel / 2) + 1)) / (size * pixel)
 /** The format of the static term's volume: three single-precision floats a cell (and one unused), so that
  *  the mean of the samples' baked light reaches the scatter as the scatter would have summed it. */
 export const FOG_STATIC_FORMAT = 'rgba32float' as const satisfies GPUTextureFormat

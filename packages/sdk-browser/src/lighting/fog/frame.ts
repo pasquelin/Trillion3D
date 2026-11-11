@@ -8,7 +8,7 @@ import {
   FOG_VOLUME_FRAME_WORDS,
   writeSampleOffsets,
   sliceParams,
-  volumeUvMax,
+  volumeUvAxisMax,
   FOG_MATCH_GLOW_SCALE,
   type FogGrid,
 } from './layout.ts'
@@ -143,14 +143,14 @@ function writeGrid(out: Float32Array, image: FogVolumeImage) {
   put(out, at.texture, resource.x, resource.y, resource.z, pixel)
   put(out, at.sliceMap, zs.b, zs.o, zs.s, 1 / grid.z)
   put(out, at.depthMap, depthMap[0], depthMap[1], camera.perspective ? 0 : 1)
-  const [maxU, maxV] = volumeUvMax(camera.width, camera.height, resource)
+  const { pixelSize } = resource
   put(
     out,
     at.uv,
     camera.width / (resource.x * pixel),
     camera.height / (resource.y * pixel),
-    maxU,
-    maxV,
+    volumeUvAxisMax(ceilDiv(camera.width, pixelSize), resource.x, pixelSize),
+    volumeUvAxisMax(ceilDiv(camera.height, pixelSize), resource.y, pixelSize),
   )
 }
 
@@ -169,15 +169,16 @@ function writeHistory(out: Float32Array, image: FogVolumeImage) {
   const { camera, grid, resource, settings, previous } = image
   const before = previous ?? camera
   const { pixelSize: pixel } = resource
-  const cells = [ceilDiv(before.width, pixel), ceilDiv(before.height, pixel)]
-  const ratio = [
-    overhang(before.width, cells[0], pixel) / overhang(camera.width, grid.x, pixel),
-    overhang(before.height, cells[1], pixel) / overhang(camera.height, grid.y, pixel),
-  ]
-  const [prevU, prevV] = volumeUvMax(before.width, before.height, resource)
-  const covered = [cells[0] / resource.x, cells[1] / resource.y]
-  put(out, at.previous, ratio[0], ratio[1], prevU, prevV)
-  put(out, at.history, ratio[0] * covered[0], ratio[1] * covered[1], covered[0], covered[1])
+  const cellsX = ceilDiv(before.width, pixel)
+  const cellsY = ceilDiv(before.height, pixel)
+  const ratioX = overhang(before.width, cellsX, pixel) / overhang(camera.width, grid.x, pixel)
+  const ratioY = overhang(before.height, cellsY, pixel) / overhang(camera.height, grid.y, pixel)
+  const prevU = volumeUvAxisMax(cellsX, resource.x, pixel)
+  const prevV = volumeUvAxisMax(cellsY, resource.y, pixel)
+  const coveredX = cellsX / resource.x
+  const coveredY = cellsY / resource.y
+  put(out, at.previous, ratioX, ratioY, prevU, prevV)
+  put(out, at.history, ratioX * coveredX, ratioY * coveredY, coveredX, coveredY)
   const usable = !!previous && settings.volumetricFogUsesHistory
   put(
     out,
