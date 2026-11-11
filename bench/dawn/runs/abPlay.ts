@@ -100,7 +100,8 @@ async function settleView(
 ) {
   pose()
   await settleLoading(rig, clock, timeoutMs)
-  let last = { settled: false, still: false }
+  /** What the engine said of the last image: reset before each frame, written by its `onFrame`. */
+  let last: { settled: boolean; still: boolean }
   const off = rig.world.onFrame(({ metrics }) => {
     last = { settled: settledImage(metrics), still: metrics.frameVerdict === 'still' }
   })
