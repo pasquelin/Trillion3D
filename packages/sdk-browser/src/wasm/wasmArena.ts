@@ -25,7 +25,7 @@ import type { SdkWasm } from './sdkWasm.ts'
  */
 
 /** Version of the buffer and lot contract. A module that yields anything else is refused. */
-export const WASM_ARENA_CONTRACT = 1
+export const WASM_ARENA_CONTRACT = 2
 
 /** Alignment of each block, in bytes: that of an `f64`, which also covers 32 bits. */
 const ALIGNMENT = 8
