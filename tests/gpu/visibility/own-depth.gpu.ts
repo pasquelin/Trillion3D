@@ -6,12 +6,14 @@
 // 0.4–1.9 % of the pixels, whatever the pipeline. The contract, each scene of `ownDepthPage.ts` drawn with the stage and as before
 // it (`kept`): the identifiers the hardware raster wrote and the visibility (both rasters merged) name the same triangles on every
 // pixel; the scene's depth is the same word or one unit apart, never more (the count printed); a third world, drawn as the first,
-// is the witness of what two worlds of one case share. The scenes: the posed world with overdraw, a cutout sheet and lines, without
-// and with a pushed sheet; with the software raster beside the hardware one; and a world built to tie, coplanar surfaces over each
-// other in slots of their own, hardware against hardware, the pushed sheet on one, a strip cut by both rasters. Coplanar sheets of the
-// software raster over hardware ones (`fight`) are measured, not held to it: the export gives a tie to the greater identifier, whose
-// row the cull's atomic appends number, so two worlds drawn alike already differ there; it prints what two kept worlds, two dropped
-// ones and a kept and a dropped one differ by.
+// is the witness of what two worlds of one case share. The scenes: the posed world with overdraw, a cutout sheet and lines (coplanar
+// layer 1 on the faces they outline), without and with a pushed sheet; with the software raster beside the hardware one; and a world
+// built to tie where something separates the surfaces, the pushed sheet on a sheet of its plane, a strip cut by both rasters. Coplanar
+// sheets of the software raster over hardware ones (`fight`) are measured, not held to it: the export gives a tie to the greater
+// identifier, whose row the cull's atomic appends number, so two worlds drawn alike already differ there; it prints what two kept
+// worlds, two dropped ones and a kept and a dropped one differ by. Two different surfaces laid exactly in one plane with nothing
+// between them already fight before the stage, their winner per pixel unspecified: the second test measures them and holds only the
+// share of their overlap the earlier slot wins alike with the stage and before it.
 //
 //   node bench/dawn/proofs.ts tests/gpu/visibility/own-depth.gpu.ts
 import test from 'node:test'
@@ -21,7 +23,7 @@ import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
 import { VIS_TRIANGLE_BITS } from '../../../packages/sdk-browser/src/visibility/visWords.ts'
 import type { OwnDepthCase, OwnDepthReading, OwnDepthScene } from './ownDepthPage.ts'
 
-const SCENES: OwnDepthScene[] = ['plain', 'offset', 'software', 'tie']
+const SCENES = ['plain', 'offset', 'software', 'tie'] as const satisfies readonly OwnDepthScene[]
 /** Each scene drawn as before the stage, with it, then as before again: the witness; then the sheets that fight, kept and dropped
  *  twice. */
 const WORLDS: OwnDepthCase[] = [
@@ -29,8 +31,13 @@ const WORLDS: OwnDepthCase[] = [
   ...[true, false, true, false].map((kept) => ({ scene: 'fight' as const, kept })),
 ]
 /** The fewest distinct identifiers the hardware raster must write: the wall's two triangles, the boxes' faces it sees, the sheets',
- *  the lines' segments. */
-const LEAST_IDS = 12
+ *  the lines' segments; in `tie`, the wall's and the floor's two each and one of each coplanar sheet. */
+const LEAST_IDS: Record<(typeof SCENES)[number], number> = {
+  plain: 12,
+  offset: 12,
+  software: 12,
+  tie: 6,
+}
 /** The fewest pixels the software raster must win where it draws: a scene of few would prove little of the merge. */
 const LEAST_SOFTWARE = 2000
 const TRIANGLE = (1 << VIS_TRIANGLE_BITS) - 1
@@ -124,7 +131,7 @@ test('the layer-0 slots drawn without a depth output name the same triangles on 
       `${scene}: ${JSON.stringify(dropped.ownDepth)}`,
     )
     assert.ok(
-      distinct(kept.ids) >= LEAST_IDS,
+      distinct(kept.ids) >= LEAST_IDS[scene],
       `${scene}: ${distinct(kept.ids)} distinct identifiers`,
     )
     if (scene === 'software')
@@ -170,10 +177,15 @@ test('the layer-0 slots drawn without a depth output name the same triangles on 
   assert.ok(software(dropped) >= LEAST_SOFTWARE, `fight: ${software(dropped)} software pixels`)
 })
 
+/** How far apart the shares of the overlap the earlier slot wins may lie, with the stage and before it: one in a hundred (measured,
+ *  under one in a thousand). */
+const SHARE_MARGIN = 0.01
+
 // Two different surfaces laid exactly in one plane, in two slots (the earlier one-sided, the later two-sided): over the pixels both
-// cover, how many the earlier slot wins, and how many change winner between two sub-pixel offsets of the camera — square-on to the
-// plane as `tie` (tilt 0.2, 0.4 rad) and oblique (30°, 20°), as before the stage and with it. A measure, printed.
-test('two coplanar surfaces: the earlier slot’s wins and the winners a sub-pixel offset changes', async () => {
+// cover, how many the earlier slot wins, and how many change winner between two sub-pixel offsets of the camera — nearly square-on
+// (tilt 0.2, 0.4 rad) and oblique (30°, 20°), as before the stage and with it, printed. They fight before the stage (a sub-pixel move
+// changes most winners), so no pixel is held: only the share the earlier slot wins, alike with the stage and before it.
+test('two coplanar surfaces fight alike with the stage and before it: the earlier slot’s share of their overlap', async () => {
   const page = (await loadPage(
     resolve(import.meta.dirname, 'ownDepthPage.ts'),
     'visibilityOwnDepth',
@@ -185,7 +197,7 @@ test('two coplanar surfaces: the earlier slot’s wins and the winners a sub-pix
   const errors: string[] = []
   const out: Uint8Array[][] = await runOnDawn(page.coplanarRun, cases, errors)
   assert.deepEqual(errors, [])
-  cases.forEach(({ kept }, k) => {
+  const shares = cases.map(({ kept }, k) => {
     const [a, b] = out[k]
     let overlap = 0,
       earlier = 0,
@@ -198,6 +210,14 @@ test('two coplanar surfaces: the earlier slot’s wins and the winners a sub-pix
     const world = Object.keys(tilts)[k >> 1]
     console.log(
       JSON.stringify({ world, path: kept ? 'kept' : 'dropped', overlap, earlier, changed }),
+    )
+    return earlier / overlap
+  })
+  Object.keys(tilts).forEach((world, w) => {
+    const [kept, dropped] = shares.slice(2 * w, 2 * w + 2)
+    assert.ok(
+      Math.abs(kept - dropped) <= SHARE_MARGIN,
+      `${world}: the earlier slot wins ${kept} of the overlap before the stage, ${dropped} with it`,
     )
   })
 })
