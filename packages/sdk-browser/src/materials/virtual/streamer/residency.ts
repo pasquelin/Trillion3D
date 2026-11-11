@@ -15,6 +15,7 @@ import {
   type TileStreamerOptions,
 } from './streamerParts.ts'
 import { closeResidency, heldApart, holdsTexture, letGoTexture } from './devicePages.ts'
+import { createSlotCoverage, type SlotCoverage } from '../slotCoverage.ts'
 
 /** What a session sitting on a residency is told of what moves under every seat, and what it is
  *  asked: the hooks its world answers with (`../../../frame/prepare/textureSteps.ts`). */
@@ -39,7 +40,7 @@ export type Seat = {
   readonly hooks: SeatHooks
   grow(ranks: number): void
   reset(): void
-  coverageOf(atlas: WebgpuTileAtlas): ReadonlyMap<number, number>
+  coverageOf(atlas: WebgpuTileAtlas): SlotCoverage
   switched: boolean
 }
 
@@ -96,15 +97,16 @@ function mergedFiltering(seats: ReadonlySet<Seat>) {
 /** The pixels each slot filled in every seat's last feedback, summed into maps held from image to
  *  image: what the residency bias weighs the textures by (`../residencyBias.ts`). One seat: its own. */
 function mergedCoverage(seats: ReadonlySet<Seat>) {
-  const merged = new Map<WebgpuTileAtlas, Map<number, number>>()
-  return (atlas: WebgpuTileAtlas): ReadonlyMap<number, number> => {
+  const merged = new Map<WebgpuTileAtlas, ReturnType<typeof createSlotCoverage>>()
+  return (atlas: WebgpuTileAtlas): SlotCoverage => {
     if (seats.size === 1) return seats.values().next().value!.coverageOf(atlas)
     let sum = merged.get(atlas)
-    if (!sum) merged.set(atlas, (sum = new Map()))
-    sum.clear()
-    for (const seat of seats)
-      for (const [slot, pixels] of seat.coverageOf(atlas))
-        sum.set(slot, (sum.get(slot) ?? 0) + pixels)
+    if (!sum) merged.set(atlas, (sum = createSlotCoverage()))
+    sum.begin()
+    for (const seat of seats) {
+      const { count, slots, pixels } = seat.coverageOf(atlas)
+      for (let i = 0; i < count; i++) sum.add(slots[i], pixels[slots[i]])
+    }
     return sum
   }
 }
