@@ -3,6 +3,7 @@ import { createKinds } from './effectKinds.ts'
 import { createKindSettings, type KindSettings } from './kindSettings.ts'
 import { createHdrStage, createOverlayStage, createResolveStage } from './effectStages.ts'
 import type { PlanStage } from './stagePlan.ts'
+import type { EffectPass } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { createPostMaterials } from '../materials/postMaterials.ts'
 
 /**
@@ -52,6 +53,8 @@ export function createWebgpuEffects(
       return kinds.loading
     },
     ready: hdr.ready,
+    /** Starts the compile of the kinds of the chain's passes that draw (`MadeKinds.start`). */
+    start: (chain: readonly EffectPass[]) => kinds.start(chain),
     /** Resolves once every program in compilation has arrived or failed. */
     settled: kinds.settled,
     /** Bytes of every target the chain holds: the pass targets and each kind's own. */

@@ -26,6 +26,7 @@ import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
 import { askExposure } from '../../post/exposure/frame.ts'
 import { askFinish } from '../../post/finish/frame.ts'
 import { askEffectPrograms } from '../../post/effects/stagePlan.ts'
+import { startEffectChain } from '../render/effectsFrame.ts'
 import { askVelocity } from '../../post/taa/velocityFrame.ts'
 import { askDisplacedClasses, displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
@@ -228,6 +229,7 @@ function askAll(rt: WebgpuPagesRuntime) {
   askExposure(rt, device)
   askFinish(rt, device)
   askEffectPrograms(rt, device)
+  startEffectChain(rt, device)
   askVelocity(rt, device)
   if (rt.gpu.depthView) ensureGpuRaster(rt, device)
   // The primed pyramid's targets and kernel, once a view asks one (`hizPrime`).
