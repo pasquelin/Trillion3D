@@ -245,7 +245,8 @@ function judge(cache: SurfaceCache, id: number, limits: CardLimits, addTransluce
 
 /** Judges the placements whose verdict the eyes may have passed and those told since (`culling.due`), into the
  *  image's `adds` and `removes` in the order the placements were made; every one, in one walk of them all, where the
- *  watch gives every answer again (another epoch, a jump). */
+ *  watch gives every answer again (another epoch, a jump) — that walk takes the one object the cull makes, the
+ *  placements' iterator. */
 function judgeDue(cache: SurfaceCache, view: CardView, limits: CardLimits) {
   const { culling, stats, travel } = cache
   const { due, adds, removes, table } = culling
