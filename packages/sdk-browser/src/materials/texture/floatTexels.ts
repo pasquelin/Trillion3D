@@ -13,6 +13,14 @@ import { blocksAcross } from '../../../../sdk-core/src/texture/previewLevels.ts'
  * kind is the channels a texel has and how a channel is stored: `r8` and `rgba8` are normalised
  * bytes, the others floats. Running in a page worker or on the tail, beside the block decoders.
  */
+
+/**
+ * The kind of texel a pool holds and a level file is read into, by its channels and its storage:
+ * `r8` and `rgba8` normalised bytes, `r16` and `rgba16` half floats, `r32` and `rgba32` floats. Not
+ * the format a page gives raw texels in (`TexelFormat`, `texture.data`): a page's `'rgba16f'` is
+ * held in a pool of kind `'rgba16'`, its `'rgb16f'` and `'rgb32f'` widened to four channels, its
+ * `'rgba32f'` made `'rgba16'` where the pool holds half floats.
+ */
 export type TexelKind = 'r8' | 'r16' | 'r32' | 'rgba8' | 'rgba16' | 'rgba32'
 
 /** The channels of a texel of each kind and the bytes of one channel. */

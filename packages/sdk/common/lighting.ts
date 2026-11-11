@@ -11,6 +11,7 @@ export {
 } from '../../sdk-core/src/scene/light/contracts.ts'
 export type {
   AtmosphereSunIndex,
+  LightMobility,
   SceneLight,
   SceneLightingView,
 } from '../../sdk-core/src/scene/light/contracts.ts'
@@ -38,15 +39,18 @@ export type { LightingCapabilities } from '../../sdk-core/src/scene/light/capabi
 export type { LightRangeView } from '../../sdk-core/src/scene/light/drawRange.ts'
 export type { LightShadowView } from '../../sdk-core/src/scene/light/shadowedBits.ts'
 export type { RayTracingTree } from '../../sdk-core/src/lighting/rayTracingTree.ts'
+export type { ScreenProbeLevel } from '../../sdk-core/src/bounce/screenProbeLevels.ts'
 export { SHADOW_PAGE } from '../../sdk-core/src/scene/light/shadow/sunEntries.ts'
 export type { SimpleLightEntry } from '../../sdk-core/src/scene/light/simpleLights.ts'
 export type {
   SubsurfaceImplementation,
   SubsurfaceProfile,
+  SubsurfaceProfileInput,
 } from '../../sdk-core/src/lighting/subsurfaceProfile/profile.ts'
 export type {
   ToonColourKey,
   ToonCurveKey,
   ToonProfile,
+  ToonProfileInput,
 } from '../../sdk-core/src/lighting/toonProfile/profile.ts'
 export { validateSceneLight } from '../../sdk-core/src/scene/light/validate.ts'

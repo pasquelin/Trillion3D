@@ -69,6 +69,26 @@ export function coalesceRanges(
 }
 
 /**
+ * The indices of a table that changed since a flush last sent them, each once (`createChangedRuns`):
+ * marked one by one, taken as runs of neighbours (`runs`) or as a list (`take`), then cleared.
+ */
+export interface ChangedRuns {
+  /** How many indices changed. */
+  readonly count: number
+  /** Bytes of the marks, the lists and the runs. */
+  readonly byteLength: number
+  /** `index` changed since the last `clear`. */
+  mark(index: number): void
+  /** The runs of the changed indices, in increasing order, as `[first, last]` pairs: `count` of
+   *  them, the first `2 × count` words of `pairs`. */
+  runs(): { readonly count: number; readonly pairs: Int32Array<ArrayBuffer> }
+  /** The changed indices, increasing, every mark cleared: a view the next take overwrites. */
+  take(): Int32Array<ArrayBuffer>
+  /** Every change sent: nothing is marked. */
+  clear(): void
+}
+
+/**
  * The indices that changed since the last upload, each once: the one changed list of every flush
  * that sends what changed — rows, words, slots, records, placements. A flush takes them as runs
  * (`runs`), made when asked, once per change: an upload from a table it mirrors gives its records'
@@ -81,7 +101,7 @@ export function coalesceRanges(
  * table the engine holds, so the marks weigh a byte per entry of it at most, and a mark is one array
  * write — no probe, which a flush of every row of a rebuilt table would pay per row.
  */
-export function createChangedRuns(strideWords = 0) {
+export function createChangedRuns(strideWords = 0): ChangedRuns {
   const changed = createMarkedList()
   /** The last `take`, increasing: a view the next take overwrites. */
   let taken = new Int32Array(0)
@@ -147,5 +167,3 @@ export function createChangedRuns(strideWords = 0) {
   }
   return runs
 }
-
-export type ChangedRuns = ReturnType<typeof createChangedRuns>

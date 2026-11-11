@@ -11,7 +11,7 @@ export type PhysicsFields = Pick<
   'enabled' | 'paused' | 'timeScale' | 'simulationRange'
 >
 /** A field of the running physics a form names. */
-type PhysicsField = keyof PhysicsFields
+export type PhysicsField = keyof PhysicsFields
 /** What field `N` holds; any field's value where the name is read at run time. */
 export type PhysicsFieldValue<N extends string> = N extends PhysicsField
   ? PhysicsFields[N]

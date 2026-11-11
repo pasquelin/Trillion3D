@@ -275,7 +275,7 @@ export type {
   GraphNodePreview,
   GraphNodePreviewOptions,
 } from './materials/graph/preview/previewRun.ts'
-export type { TexelKind } from './materials/texture/floatTexels.ts'
+export type * from './api/namedTypes.ts'
 
 /** The model compiler in the page: the native compiler in WebAssembly, `prepare`'s options, events
  *  and result with every type they name, and the node list of a source
