@@ -3,7 +3,8 @@
 // live image left as it is, its records' samplings written image after image, is handed no more,
 // and a cooked model whose pictures never move is handed nothing, as before live images. A visit
 // that writes headers alone — a growth's, under a moved filtering — hands none and marks none
-// followed: the next follow hands it.
+// followed: the next follow hands it. A slot visited the first time is pinned at the picture its
+// entry was drawn from: one moved since, never journaled, is handed by the next follow.
 import { MAX_ANISOTROPY } from '../../texture/maxAnisotropy.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -38,6 +39,7 @@ function follow(filtering: () => typeof FILTERING = () => FILTERING) {
   const copies = { refresh: (_: WebgpuTileAtlas, slot: number) => (handed.push(slot), false) }
   headers(true)
   return {
+    colour,
     cooked,
     host,
     handed,
@@ -90,5 +92,30 @@ test("a picture moved before a growth's visit under a moved filtering is still h
   assert.deepEqual(handed, [8, 1001], 'the next follow hands both moved pictures, once')
   run()
   assert.deepEqual(handed, [8, 1001])
+  textureJournals.close(journal)
+})
+
+test('a slot whose picture moved since its entry was drawn is handed by the next follow once, one drawn at its picture never', () => {
+  const { colour, handed, run, force, journal } = follow()
+  const slots = colour.textures as unknown as object[]
+  // Drawn (`tileCatalogue`), then given live while its slot was taken: the write made before the
+  // journal opened, or emptied from it while the record held no slot.
+  const moved = new Texture(null),
+    drawn = moved.version
+  moved.image = { data: new Uint8Array(4), width: 1, height: 1 }
+  journal.clear()
+  slots.push({ texture: moved, source: { kind: 'baked' }, version: drawn })
+  force()
+  assert.deepEqual(handed, [], 'a visit that writes headers copies nothing')
+  run()
+  assert.deepEqual(handed, [1002], 'the next follow hands it')
+  run()
+  assert.deepEqual(handed, [1002], 'once')
+  const still = new Texture(null)
+  slots.push({ texture: still, source: { kind: 'baked' }, version: still.version })
+  force()
+  assert.equal(journal.size, 0, 'drawn at the picture it has: nothing journaled')
+  run()
+  assert.deepEqual(handed, [1002])
   textureJournals.close(journal)
 })

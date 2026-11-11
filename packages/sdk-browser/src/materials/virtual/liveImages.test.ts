@@ -40,8 +40,15 @@ for (const [name, chain] of [
     const live = entryOf()
     assert.deepEqual(live.source, { kind: 'host', map, cooked: true })
     assert.deepEqual([live.lane, live.layout.width, live.layout.height], ['lossless', 8, 4])
+    assert.equal(live.version, map.version, 'drawn at the picture its record has')
     liveImages.delete(map)
-    assert.deepEqual(entryOf(), cooked, 'given back: the very entry its chain gave')
+    const back = entryOf()
+    assert.equal(back.version, map.version, 'drawn at the picture its record has')
+    assert.deepEqual(
+      { ...back, version: cooked.version },
+      cooked,
+      'given back: the very entry its chain gave',
+    )
   })
 
 test('a texture no chain stands for is its picture, live or not, and says no chain waits for it', () => {
