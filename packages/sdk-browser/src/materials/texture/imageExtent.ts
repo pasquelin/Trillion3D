@@ -7,6 +7,13 @@ import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
  * way, so a video not yet playing still has a texture to hold its first frame.
  */
 export function pictureSize(image: unknown): [number, number] {
+  const [width, height] = pictureExtent(image)
+  return [Math.max(1, width), Math.max(1, height)]
+}
+
+/** The size of a picture as `pictureSize` reads it, zero where it holds no pixels: an image not
+ *  decoded yet, a canvas of no size. */
+export function pictureExtent(image: unknown): [number, number] {
   const picture = image as {
     videoWidth?: number
     videoHeight?: number
@@ -18,14 +25,14 @@ export function pictureSize(image: unknown): [number, number] {
     height?: number
   } | null
   const width =
-      picture?.videoWidth ?? picture?.displayWidth ?? picture?.naturalWidth ?? picture?.width ?? 1,
+      picture?.videoWidth ?? picture?.displayWidth ?? picture?.naturalWidth ?? picture?.width ?? 0,
     height =
       picture?.videoHeight ??
       picture?.displayHeight ??
       picture?.naturalHeight ??
       picture?.height ??
-      1
-  return [Math.max(1, width), Math.max(1, height)]
+      0
+  return [width, height]
 }
 
 /** `HTMLMediaElement.HAVE_CURRENT_DATA`, written in the clear: this table is also read from Node. */

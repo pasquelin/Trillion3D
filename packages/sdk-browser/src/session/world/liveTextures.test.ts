@@ -8,7 +8,7 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../sdk-core/src/world/material/index.ts'
 import { texture } from '../../materials/live/index.ts'
 import { createWorldMaterials } from './materials/materials.ts'
-import { Scene } from './scene.ts'
+import { Scene, type WorldSceneLink } from './scene.ts'
 import { runtimeOf, sessionStandIn, type Open } from './runtime.fixture.ts'
 
 const canvas = () => ({ width: 4, height: 4 }) as HTMLCanvasElement
@@ -63,4 +63,30 @@ test('a canvas redrawn for 120 frames refreshes the open session and never reope
   assert.equal(opened, 1, 'one session for 120 frames')
   assert.equal(refreshed, 120, 'refreshed at each new picture')
   assert.deepEqual([...calls], [false], 'as a picture alone: no row rewritten')
+})
+
+// A compiled model's image shown live (`LoadedModel.setImage`) is no picture of a page material:
+// its world asks the next frame, whose follow of the texture records moves the scene itself where
+// the picture is copied or seated anew (`frame/io/pictureSizes.ts`) — once, a path traced image
+// starting over there —: no surface is read again from here.
+test("a model's image shown live asks a frame of the open session, and reads none of its surfaces again", async () => {
+  const scene = new Scene(() => Promise.reject(new Error('no loader')))
+  const { session } = sessionStandIn()
+  const calls: (boolean | undefined)[] = []
+  let asked = 0
+  Object.assign(session, {
+    refreshMaterials: (values?: boolean) => void calls.push(values),
+    invalidate: () => void asked++,
+  })
+  const open = (async () => session) as unknown as Open
+  const runtime = runtimeOf(scene, Promise.resolve(), (error) => assert.fail(String(error)), open)
+  scene.add(object.mesh(geometry.plane(1, 1), material.meshBasic({})))
+  await runtime.settled()
+  runtime.render()
+  const before = asked
+  const link = scene._link as WorldSceneLink
+  link.image()
+  runtime.dispose()
+  assert.deepEqual(calls, [], 'nothing read again: the follow moves the scene, once')
+  assert.equal(asked, before + 1, 'a frame asked')
 })

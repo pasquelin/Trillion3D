@@ -5,10 +5,11 @@ import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { createWorldLights } from './lights.ts'
 import { isInstancedNode, isLightNode } from '../../scene/host/graph/kinds.ts'
 import type { createWorldContents } from './contents.ts'
-import type { WorldSceneLink } from './scene.ts'
+import type { WorldNotice, WorldSceneLink } from './scene.ts'
 import type { Batch } from './batches.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import type { ModuleOption } from '../../../../sdk-core/src/modules/descriptor.ts'
+import type { WorldNotices } from '../../diagnostic/world/worldNotices.ts'
 
 type Parts = {
   contents: ReturnType<typeof createWorldContents>
@@ -24,6 +25,8 @@ type Parts = {
   schedule: () => void
   /** The scene's word on the sky module: applied at once, the lights written again. */
   sky: (option: ModuleOption) => void
+  /** The world's channel, which says what it has to say of its scene. */
+  notices: Pick<WorldNotices, 'say'>
 }
 
 /**
@@ -32,7 +35,9 @@ type Parts = {
  * sequence's play or jump, no row written), a parent's children changed, a mesh's
  * geometry or material was written (both resolved again, off the frame), only the values of
  * its material's graph (written in place, the next frame drawing them), or only the picture a
- * light holds (handed again, the lights as they were). A background change is
+ * light holds (handed again, the lights as they were), or a model's image shown live or given back
+ * (a frame asked, whose follow of the texture records copies its picture in place or seats it
+ * anew, a path traced image starting over there). A background change is
  * no change of structure: a frame is asked, which writes it (`background.ts`); a sky word is
  * applied by the world's modules (`worldModules.ts`), which write the lights again.
  */
@@ -91,7 +96,16 @@ export function createWorldLink(parts: Parts): WorldSceneLink {
       parts.invalidate()
     },
     sky: parts.sky,
+    image: (notice) => shownImage(parts, notice),
   }
+}
+
+/** A model's image was shown live or given back: `notice` said, a frame asked, whose follow of the
+ *  texture records moves the scene in place itself — once, whoever wrote the picture
+ *  (`../../frame/io/pictureSizes.ts`). */
+function shownImage(parts: Parts, notice?: WorldNotice) {
+  if (notice) parts.notices.say(notice.kind, notice.message, notice.context)
+  parts.invalidate()
 }
 
 /** `node`'s content was written: a light's is written with the lights; a mesh's geometry or

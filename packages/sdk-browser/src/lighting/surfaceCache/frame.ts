@@ -692,10 +692,11 @@ function gpuDrivenOf(device: GPUDevice, state: SurfaceCacheFrameState) {
 }
 
 /** Whether what the cards draw changed this image, so that every page is drawn again in the refresh's smaller batches: what landed, whoever asked for it —
- *  a tile, or a streaming page a page drawn from the parents of what it lacks can draw now, or asks again where it found no room before — once the stream of them
- *  stops (`landingFollow.ts`), or a capture was drawn short of its rows. Asks that find no room land nothing: the cache settles, and no page is drawn again for them. */
+ *  a tile, a model's image copied where its tiles lie (`TileCounters.landed`), or a streaming page a page drawn from the parents of what it lacks can draw now, or
+ *  asks again where it found no room before — once the stream of them stops (`landingFollow.ts`), or a capture was drawn short of its rows. Asks that find no room
+ *  land nothing: the cache settles, and no page is drawn again for them. */
 function cardsChanged(rt: WebgpuPagesRuntime, state: SurfaceCacheFrameState) {
-  const landed = (rt.vis.textures?.residency.tally.served ?? 0) + rt.services.residency.arrivals
+  const landed = (rt.vis.textures?.residency.tally.landed() ?? 0) + rt.services.residency.arrivals
   const { view } = rt.run.gate.revisions
   const moving = view !== state.viewAt
   state.viewAt = view

@@ -38,6 +38,8 @@ export type TileStreamerOptions = {
   onFailure: (phase: string, error: unknown) => void
   /** A picture changed size: its tiles were laid out at the old one (`../sources/sources.ts`). */
   onPictureSize: (texture: Texture, kind: 'color' | 'data') => void
+  /** A model's image was copied in place (`../sources/sources.ts`): its scene moved. */
+  onPictureMoved?: (texture: Texture, kind: 'color' | 'data') => void
   /** Said when colour tiles arrived in a pump, a colour texture's sampling moved, or the pool was
    *  resized: the resources the image reads changed. */
   onColorChanged: () => void
@@ -84,6 +86,7 @@ export function createHeldSources(
     counters,
     onFailure: options.onFailure,
     onPictureSize: options.onPictureSize,
+    onPictureMoved: options.onPictureMoved,
   })
   for (const texture of [...options.color, ...options.data]) sources.hold(texture)
   return sources

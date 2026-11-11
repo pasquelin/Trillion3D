@@ -57,3 +57,40 @@ const other = await world.scene.load('/crate/cache/native/full/manifest.json')
 crate.setMaterial('Paint', material.meshStandard({ color: 0xaa2222, map: rust }))
 other.materials // [{ index: 0, name: 'Paint', material: null }, …]: still the file's
 ```
+
+## A model's images, live
+
+`model.setImage(index, image)` shows `image` in place of the model's image `index` — the `image`
+of an entry of `model.metadata.texturePreviews` — in every copy of the model in its world, from the
+next frame: every placement, its instances, the meshes its cells place, and a placement loaded
+later, as an Unreal texture asset updated in place reaches every material that samples it. The
+image is an `ImageBitmap`, `ImageData`, canvas, `OffscreenCanvas`, decoded `HTMLImageElement` or
+`VideoFrame` (`ModelImage`); a page texture is given by its picture (`tex.image`). It is read as
+it is, its first row the top, neither turned nor premultiplied: decode it with
+`premultiplyAlpha: 'none'` and `colorSpaceConversion: 'none'`, and keep it until `resetImage`.
+`model.resetImage(index)` gives every copy its cooked chain back. Both return a promise: their
+code is a family fetched on the first call. Neither throws at the call: the promise rejects with
+`UNKNOWN_IMAGE` for an index the model has not, and `setImage`'s with `INVALID_IMAGE` for a picture
+of no pixels.
+
+The picture takes a texture slot of its own in the lossless eight-bit lane — a half-float chain's
+range is not kept while it is live —, under the texture budget; the
+cooked chain stays drawn until it does, never a frame without the model, and one the budget
+refuses is said on `content-refused`, the chain kept. Given again at the same size — a canvas drawn
+on anew — it is copied in place; at another size it takes a new slot. A model with no live image
+pays nothing: no binding, branch or frame work is added to its path. A path traced image starts
+over at each picture, and the surface cache follows it once it holds still, as it follows tiles
+landing. The compile's far HLOD actors draw their own flattened images: where none of them wears
+the image, the world says so on `image-override-not-drawn`. The live slot, its working texture
+and the picture are let go by `resetImage`, and when the last model of the manifest standing in
+its world is destroyed; the slots when the world is disposed. A model of the same manifest loaded
+in another world is another load of it, its images cooked.
+
+```ts
+const crate = await world.scene.load('/crate/cache/native/full/manifest.json')
+const painted = new OffscreenCanvas(1024, 1024)
+await crate.setImage(0, painted) // every crate of the world
+painted.getContext('2d')!.fillRect(0, 0, 64, 64)
+await crate.setImage(0, painted) // copied in place: same size
+await crate.resetImage(0) // the cooked chain again
+```

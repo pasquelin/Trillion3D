@@ -113,6 +113,13 @@ export const families = {
    *  pawn's and the spring arm they stand the camera on, fetched by the first world whose controls
    *  ask for one (`world.controls.kind = 'character'`, `world.controls.possess`). */
   pawn: family('pawn', () => import('../../camera/pawn/pawnCode.ts')),
+  /** A compiled model's images shown live in place of their cooked chains, and given back
+   *  (`../world/models/modelImagesCode.ts`), behind `model.setImage` and `model.resetImage`,
+   *  fetched by the first of them. */
+  modelImages: family(
+    'model images',
+    () => import('../../session/world/models/modelImagesCode.ts'),
+  ),
   /** The model compiler's run in the page (`../../compiler/pageCompile.ts`), behind
    *  `prepareInBrowser`, `listNodesInBrowser` and a ragdoll's fit (`ragdoll.refit`,
    *  `ragdoll.fitPart`), fetched by the first compilation. */

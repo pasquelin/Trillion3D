@@ -1,7 +1,7 @@
 import { msSince } from '../../diagnostic/time/stopwatch.ts'
 import { materialsAndTangentsCount } from '../io/catalogue.ts'
 import { tileCatalogue } from '../../materials/virtual/catalogue.ts'
-import { followPictureSize } from '../io/pictureSizes.ts'
+import { followPictureMoved, followPictureSize } from '../io/pictureSizes.ts'
 import { forgetDisposedTexture } from '../io/appendTexture.ts'
 import {
   createWebgpuTileStreamer,
@@ -112,6 +112,7 @@ export function seatOptionsFor(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice): Se
     clock: rt.clock,
     onFailure: rt.diag.diagnosticFailure,
     onPictureSize: (texture, kind) => followPictureSize(rt, texture, kind),
+    onPictureMoved: (texture, kind) => followPictureMoved(rt, texture, kind),
     // Origin of the resource change: colour tiles have just reached the pool — this world's pass
     // or another's on the same pages —, a texture's sampling moved, or the pool was resized.
     onColorChanged: () => rt.run.gate.resourcesChanged(CAUSE.textureColor),

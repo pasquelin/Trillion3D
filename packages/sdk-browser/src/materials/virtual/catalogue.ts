@@ -4,6 +4,7 @@ import type { PoolEncoding } from '../texture/blockFormats.ts'
 import type { BakedChain } from '../texture/textureCaches.ts'
 import { tileLayout } from '../texture/tiles.ts'
 import { sourceSize } from '../texture/pictureSize.ts'
+import { liveImages } from '../texture/liveImages.ts'
 import type { TileTexture } from './tileTexture.ts'
 
 /**
@@ -16,8 +17,10 @@ import type { TileTexture } from './tileTexture.ts'
  * comes with the cache and not with an option, so a whole chain wins whatever the host asked of
  * the loader and no level the compiler baked is regenerated. The host texture is the
  * source only where the cache carries no whole chain — an image the cook skipped, texels the
- * page itself built —; then in the lossless lane, the only one a host image can fill. Slot 0 is a
- * white texel, what a material without a map reads.
+ * page itself built —; then in the lossless lane, the only one a host image can fill. So is a
+ * texture whose picture went live over its chain (`liveImages`, `LoadedModel.setImage`): its entry
+ * says a chain waits for it (`cooked`), which it reads again once its picture is given back. Slot 0
+ * is a white texel, what a material without a map reads.
  */
 export function tileCatalogue(
   maps: readonly Texture[],
@@ -31,7 +34,7 @@ export function tileCatalogue(
       found && previewIsWhole(found.preview) && (found.preview.bakedLevels === 0 || read)
         ? found.preview
         : undefined
-    if (chain) {
+    if (chain && !liveImages.has(map)) {
       const layout = tileLayout(chain.width, chain.height)
       if (chain.firstLevel !== layout.tail || chain.levels.length !== layout.last - layout.tail + 1)
         throw new Error('TEXTURE_PREVIEW_GEOMETRY')
@@ -56,7 +59,7 @@ export function tileCatalogue(
       texture: map,
       lane: 'lossless',
       tap: encoding.tapOf('lossless'),
-      source: { kind: 'host', map },
+      source: chain ? { kind: 'host', map, cooked: true } : { kind: 'host', map },
     }
   })
   // The fill takes a lane the textures already open, so its one texel costs no layer of its

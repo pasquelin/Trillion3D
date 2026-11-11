@@ -82,6 +82,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   scene._link = createWorldLink({
     ...{ contents, lights, invalidate, relight, repicture, schedule },
     sky: inputs.modules.scene,
+    notices: inputs.diagnostic.notices,
   })
   // What the world draws each mesh from now (`drawnFrom.ts`), beside what it reads of its runtime.
   const drawn = (mesh: Mesh) => drawnFrom(contents.seats, mesh)
