@@ -20,38 +20,36 @@ import type { ToonProfileInput } from '../../../../sdk-core/src/lighting/toonPro
 /** A colour a surface declares: three linear components, read one by one and never converted. */
 export type SurfaceColour = Pick<Color, 'r' | 'g' | 'b'>
 
-/** A map slot: the texture record the material names there, or nothing. */
-export type Slot = Texture | null | undefined
-
 /**
  * What an owner declares of its surface. Every field but the family is optional: unsaid, it takes
- * its silent value — white, opaque, front, normal blending, depth tested and written.
+ * its silent value — white, opaque, front, normal blending, depth tested and written. A map is the
+ * texture record the material names there; `null` or unsaid, none.
  */
 export type SurfaceDeclaration = {
   readonly family: SurfaceFamily
   readonly name?: string
   readonly color?: SurfaceColour
-  readonly map?: Slot
+  readonly map?: Texture | null
   /** A matcap surface's image; a toon surface's tone ramp, which no model reads (refused). */
-  readonly matcap?: Slot
-  readonly gradientMap?: Slot
+  readonly matcap?: Texture | null
+  readonly gradientMap?: Texture | null
   readonly metalness?: number
   readonly roughness?: number
-  readonly metalnessMap?: Slot
-  readonly roughnessMap?: Slot
-  readonly normalMap?: Slot
+  readonly metalnessMap?: Texture | null
+  readonly roughnessMap?: Texture | null
+  readonly normalMap?: Texture | null
   /** Two scale factors, a vector's two numbers. */
   readonly normalScale?: Pick<Vector2, 'x' | 'y'>
   /** Whether `normalScale` was written for a frame read from vertex tangents — the material
    *  table's tangent variant (`docs/FORMAT.md`); unsaid, unknown. */
   readonly forVertexTangents?: boolean
-  readonly aoMap?: Slot
+  readonly aoMap?: Texture | null
   readonly aoMapIntensity?: number
   readonly emissive?: SurfaceColour
   readonly emissiveIntensity?: number
-  readonly emissiveMap?: Slot
+  readonly emissiveMap?: Texture | null
   readonly subsurfaceColor?: SurfaceColour
-  readonly subsurfaceMap?: Slot
+  readonly subsurfaceMap?: Texture | null
   /** How opaque its subsurface is, 0 to 1. @defaultValue 1 */
   readonly subsurfaceOpacity?: number
   /** The subsurface profile of its pixels of the subsurface-profile and eye models (`SubsurfaceProfile`), the default skin's where unsaid. */
@@ -67,28 +65,28 @@ export type SurfaceDeclaration = {
   readonly specular?: SurfaceColour
   readonly anisotropy?: number
   readonly anisotropyRotation?: number
-  readonly anisotropyMap?: Slot
+  readonly anisotropyMap?: Texture | null
   readonly clearcoat?: number
   readonly clearcoatRoughness?: number
-  readonly clearcoatMap?: Slot
-  readonly clearcoatRoughnessMap?: Slot
-  readonly clearcoatNormalMap?: Slot
+  readonly clearcoatMap?: Texture | null
+  readonly clearcoatRoughnessMap?: Texture | null
+  readonly clearcoatNormalMap?: Texture | null
   readonly clearcoatNormalScale?: Pick<Vector2, 'x' | 'y'>
   /** The cloth shading model: switched on above 0 (unless a coat or a transmission takes the surface
    *  first), its fuzz colour and its cloth amount, the sheen roughness, and their maps. */
   readonly sheen?: number
   readonly sheenColor?: SurfaceColour
   readonly sheenRoughness?: number
-  readonly sheenColorMap?: Slot
-  readonly sheenRoughnessMap?: Slot
+  readonly sheenColorMap?: Texture | null
+  readonly sheenRoughnessMap?: Texture | null
   /** The specular input of a physical surface's dielectric, which a glTF `KHR_materials_specular`
    *  factor declares, and the map whose alpha scales it; unsaid, the surface keeps 0.5. */
   readonly specularIntensity?: number
-  readonly specularIntensityMap?: Slot
+  readonly specularIntensityMap?: Texture | null
   /** The displacement the tessellation draws the surface with (`TESSELLATION_RULES`): the height map
    *  and what the table resolved of the material (`TableDisplacement`); a surface without a map
    *  is not displaced. */
-  readonly displacementMap?: Slot
+  readonly displacementMap?: Texture | null
   readonly displacement?: SurfaceDisplacement
   readonly transmission?: number
   readonly ior?: number

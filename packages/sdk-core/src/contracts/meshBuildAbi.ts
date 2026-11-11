@@ -272,7 +272,7 @@ export type MeshBuildWire = MeshBuildSettingsWire & {
  *  `voxel` layer's. */
 export const HLOD_SHAPE_PRESERVATIONS = ['none', 'area'] as const
 /** One of `HLOD_SHAPE_PRESERVATIONS`. */
-type HlodShapePreservation = (typeof HLOD_SHAPE_PRESERVATIONS)[number]
+export type HlodShapePreservation = (typeof HLOD_SHAPE_PRESERVATIONS)[number]
 /** How a mesh keeps its shape as its DAG is built, each setting also the key of a glTF mesh's
  *  `extras` naming it, its default the reference's:
  *  - `shapePreservation` (`VOXELIZE_EXTRA`): a mesh keeps no shape apart unless a setting names one.

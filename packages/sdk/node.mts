@@ -42,12 +42,6 @@ export type {
   HlodSimplifySettings,
 } from '../sdk-core/src/contracts/hlodApproximationAbi.ts'
 export type {
-  HlodBuilder,
-  HlodMatchOf,
-  HlodWireMatch,
-  HlodWirePattern,
-} from '../sdk-core/src/contracts/hlodAbi.ts'
-export type {
   HlodBuiltMeshWire,
   HlodMeshBuildWire,
   MeshAssemblySettingsWire,
@@ -70,6 +64,11 @@ export type {
   HlodSimpleOf,
   HlodWire,
 } from '../sdk-core/src/contracts/hlodLayerAbi.ts'
+export type {
+  HlodMatchOf,
+  HlodWireMatch,
+  HlodWirePattern,
+} from '../sdk-core/src/contracts/hlodAbi.ts'
 export type {
   LightmapBakeOption,
   LightmapBakeSky,

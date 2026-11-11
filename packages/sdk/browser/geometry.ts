@@ -26,6 +26,7 @@ export type {
   SourceRecord,
   SourceView,
 } from '../../sdk-browser/src/geometry/partition/sourceFeed.ts'
+export type { ChangedRuns } from '../../sdk-browser/src/geometry/residency/ranges.ts'
 export { createGpuPageCache } from '../../sdk-browser/src/geometry/pages/pool/pages.ts'
 export type { GpuPageCacheOptions } from '../../sdk-browser/src/geometry/pages/pool/pages.ts'
 export { createPageStreamer } from '../../sdk-browser/src/geometry/streaming/pageStreamer.ts'
@@ -36,6 +37,7 @@ export type {
   DrawRanks,
   DrawSource,
 } from '../../sdk-browser/src/geometry/selection/drawSource.ts'
+export type { DrawDistance, RootParent } from '../../sdk-browser/src/geometry/selection/types.ts'
 export type { EvictionOrder } from '../../sdk-browser/src/geometry/pages/pool/eviction.ts'
 export type { GrownPages } from '../../sdk-browser/src/geometry/pages/pool/resize.ts'
 export type { HlodCellView } from '../../sdk-browser/src/geometry/hlod/hlodCellView.ts'
@@ -52,6 +54,7 @@ export type { PageSurface, SurfaceFacts } from '../../sdk-browser/src/geometry/p
 export type { RangeAsk, ReadRange } from '../../sdk-browser/src/geometry/cluster/ranged.ts'
 export type { ResidentPage } from '../../sdk-browser/src/geometry/pages/pool/types.ts'
 export type { RootSlots } from '../../sdk-browser/src/geometry/pages/pool/placement.ts'
+export type { RowCell } from '../../sdk-browser/src/geometry/partition/rowCells.ts'
 export type {
   StreamingCellEvent,
   StreamingCellState,

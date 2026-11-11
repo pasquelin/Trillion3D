@@ -35,7 +35,8 @@ import {
 } from '../../../../sdk-core/src/world/material/surfaceFamily.ts'
 import { PIXEL_MODEL, shadingModelOfName } from '../../materials/surface/pixelModel.ts'
 import type { PageSurface, SurfaceFamily } from './surface.ts'
-import type { Slot, SurfaceDeclaration, SurfaceColour } from './surfaceDeclaration.ts'
+import type { SurfaceDeclaration, SurfaceColour } from './surfaceDeclaration.ts'
+import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { wiresOutput } from '../../../../sdk-core/src/world/material/graph/closures.ts'
 import { surfaceWritten } from './surfaceWrites.ts'
 
@@ -48,7 +49,8 @@ const PHONG_SPECULAR = new Color(0x111111)
 const UNCOLOURED = new Set<SurfaceFamily>(['normal', 'depth'])
 
 const rgb = (colour: SurfaceColour): Rgb => [colour.r, colour.g, colour.b]
-const mapIf = (on: boolean, texture: Slot) => (on ? (texture ?? undefined) : undefined)
+const mapIf = (on: boolean, texture: Texture | null | undefined) =>
+  on ? (texture ?? undefined) : undefined
 const valueIf = (on: boolean, value: number | undefined, fallback: number, off = 0) =>
   on ? (value ?? fallback) : off
 const colourIf = (on: boolean, colour: SurfaceColour | undefined, fallback: number): Rgb =>
