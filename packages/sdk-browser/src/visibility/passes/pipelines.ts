@@ -60,11 +60,12 @@ export const VIS_ID_TARGET: GPUColorTargetState = { format: 'r32uint' }
  *   view's plane where the project switch is on (`Clipping`) — the first time a frame holds a
  *   voxel row (`askVoxelTwin`): a scene without voxels compiles none.
  * - on a device without the 64-bit word, an opaque or a cutout slot's of coplanar layer 0 (past the
- *   kinds, `BIN_KINDS`): the same states, the stage whose depth is the rasterizer's own
- *   (`VIS_OWN_DEPTH_FRAGMENT`) — a row of layer 0 has no coplanar units (`slotOf`), so its key is the
- *   fixed function's depth, and a stage that writes none lets the GPU reject a hidden fragment
+ *   kinds, `BIN_KINDS`): the same states, the stage that writes no depth (`VIS_OWN_DEPTH_FRAGMENT`)
+ *   — a row of layer 0 has no coplanar units (`slotOf`), so the rasterizer's own depth stands for
+ *   its key, within one unit in the last place —, which lets the GPU reject a hidden fragment
  *   before it runs. The cutout one only where no surface of the module moves its depth
- *   (`maskMovesDepth`): a `pixelDepthOffset` row draws in a cutout slot and writes its own.
+ *   (`maskMovesDepth`), the module's every layer-0 cutout slot then writing its key: a
+ *   `pixelDepthOffset` row draws in a cutout slot and writes its own.
  * A slot without its twin draws with the pipeline itself.
  */
 const twins = new WeakMap<GPURenderPipeline, Array<GPURenderPipeline | undefined>>()
@@ -101,11 +102,6 @@ export function askVoxelTwin(pipeline: GPURenderPipeline) {
  *  both where none does. */
 const OWN_DEPTH_OPAQUE: readonly BinKind[] = [BIN_KIND.OPAQUE],
   OWN_DEPTH_BOTH: readonly BinKind[] = [BIN_KIND.OPAQUE, BIN_KIND.CUTOUT]
-/** @internal Whether the own-depth twins are made: false, every slot writes its depth key, the
- *  image they must leave the same (`tests/gpu/visibility/own-depth.gpu.ts`). Read when the
- *  pipelines are made, never in a frame. */
-export const ownDepthStages = { made: true }
-
 /** What every visibility pipeline of one build shares. */
 type VisBuild = {
   device: GPUDevice
@@ -117,8 +113,8 @@ type VisBuild = {
   targets: GPUColorTargetState[]
   depth: GPUDepthStencilState
   twins: boolean
-  /** The kinds whose slots of coplanar layer 0 draw with the stage whose depth is the rasterizer's
-   *  own: the opaque one, and the cutout one where no surface moves its depth; none with the 64-bit
+  /** The kinds whose slots of coplanar layer 0 draw with the stage that writes no depth: the opaque
+   *  one, and the cutout one where no surface of the module moves its depth; none with the 64-bit
    *  word, whose stage writes no depth, nor under a diagnostic variant. */
   ownDepth: readonly BinKind[]
   /** The voxel slots' module, made the first time one is asked; none under the variant that
@@ -148,8 +144,7 @@ function visBuild(
     targets: wide ? [] : [VIS_ID_TARGET],
     depth: wide ? VIS_DEPTH : VIS_DEPTH_TESTED,
     twins,
-    ownDepth:
-      !twins || wide || !ownDepthStages.made ? [] : depthMoves ? OWN_DEPTH_OPAQUE : OWN_DEPTH_BOTH,
+    ownDepth: !twins || wide ? [] : depthMoves ? OWN_DEPTH_OPAQUE : OWN_DEPTH_BOTH,
     voxelModule: visVariantFragment(variant).fragmentless ? undefined : voxelModule,
   }
 }

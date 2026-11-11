@@ -1,61 +1,82 @@
 // On a device without the 64-bit atomic maximum, the hardware raster writes its identifiers and the scene's depth itself. A slot of
-// coplanar layer 0 draws with the stage whose depth is the rasterizer's own (`VIS_OWN_DEPTH_FRAGMENT`, no depth output, so the GPU
-// rejects a hidden fragment before it runs): the opaque slots always, the cutout ones where no surface of the module moves its depth.
-// The other slots — coplanar layers above 0, and the cutout slots of a module with a `pixelDepthOffset` — write their depth key.
-// Proved on a posed world with overdraw, a cutout sheet and the edges of a box as lines (layer 1), without and with a sheet whose
-// graph pushes its depth (`ownDepthPage.ts`): each drawn with the own-depth stages made and with none made (`ownDepthStages`), the
-// hardware raster's identifiers, the scene's depth and the merged visibility are the same words, pixel for pixel — as two worlds of
-// one case are, the witness. The distinct identifiers are printed: an image of few would prove little.
+// coplanar layer 0 draws with the stage that writes no depth (`VIS_OWN_DEPTH_FRAGMENT`, so the GPU rejects a hidden fragment before
+// it runs): the opaque slots always, the cutout ones where no surface of the module moves its depth. The other slots — coplanar layers
+// above 0, and the cutout slots of a module with a `pixelDepthOffset` — write their depth key. The rasterizer's own depth then
+// stands for the key, the bits of the fragment's `position.z`: on Apple's GPU the two differ by one unit in the last place on
+// 0.4–1.9 % of the pixels, whatever the pipeline. The contract, each scene of `ownDepthPage.ts` drawn with the stage and as before
+// it (`kept`): the identifiers the hardware raster wrote and the visibility (both rasters merged) name the same triangles on every
+// pixel; the scene's depth is the same word or one unit apart, never more (the count printed); a third world, drawn as the first,
+// is the witness of what two worlds of one case share. The scenes: the posed world with overdraw, a cutout sheet and lines, without
+// and with a pushed sheet; with the software raster beside the hardware one; and a world built to tie, coplanar surfaces over each
+// other in slots of their own, hardware against hardware, the pushed sheet on one, a strip cut by both rasters. Coplanar sheets of the
+// software raster over hardware ones (`fight`) are measured, not held to it: the export gives a tie to the greater identifier, whose
+// row the cull's atomic appends number, so two worlds drawn alike already differ there; it prints what two kept worlds, two dropped
+// ones and a kept and a dropped one differ by.
 //
 //   node bench/dawn/proofs.ts tests/gpu/visibility/own-depth.gpu.ts
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { loadPage, runOnDawn } from '../../kit/device/onDawn.ts'
-import type { OwnDepthCase, OwnDepthReading } from './ownDepthPage.ts'
+import { VIS_TRIANGLE_BITS } from '../../../packages/sdk-browser/src/visibility/visWords.ts'
+import type { OwnDepthCase, OwnDepthReading, OwnDepthScene } from './ownDepthPage.ts'
 
-/** The worlds: without the pushed sheet, then with it, each with no own-depth stage made, then with them; then the first again, the
- *  witness that two worlds of one case draw the same words. */
+const SCENES: OwnDepthScene[] = ['plain', 'offset', 'software', 'tie']
+/** Each scene drawn as before the stage, with it, then as before again: the witness; then the sheets that fight, kept and dropped
+ *  twice. */
 const WORLDS: OwnDepthCase[] = [
-  { offset: false, kept: true },
-  { offset: false, kept: false },
-  { offset: true, kept: true },
-  { offset: true, kept: false },
-  { offset: false, kept: true },
+  ...SCENES.flatMap((scene) => [true, false, true].map((kept) => ({ scene, kept }))),
+  ...[true, false, true, false].map((kept) => ({ scene: 'fight' as const, kept })),
 ]
-/** The fewest distinct identifiers the hardware raster must write: the wall's two triangles, the boxes' faces it sees, the cutout's
- *  and the pushed sheet's, the lines' segments. */
+/** The fewest distinct identifiers the hardware raster must write: the wall's two triangles, the boxes' faces it sees, the sheets',
+ *  the lines' segments. */
 const LEAST_IDS = 12
+/** The fewest pixels the software raster must win where it draws: a scene of few would prove little of the merge. */
+const LEAST_SOFTWARE = 2000
+const TRIANGLE = (1 << VIS_TRIANGLE_BITS) - 1
 
-/** The pixels where `a` and `b` differ, and the first few of them. */
-function differing(a: readonly number[], b: readonly number[], width: number) {
-  const at: string[] = []
-  let count = 0
-  for (let i = 0; i < a.length; i++)
-    if (a[i] !== b[i] && count++ < 4)
-      at.push(`(${i % width},${Math.floor(i / width)}) ${a[i]} ≠ ${b[i]}`)
+/** The pixels where the identifiers `a` and `b` name other triangles, under the one-to-one renaming of their rows the pixels before
+ *  them made (a row is the cluster's place in the list of visible clusters, which the cull's appends order), and the first of them. */
+function renamed(a: Uint32Array, b: Uint32Array, width: number) {
+  const there = new Map<number, number>(),
+    back = new Map<number, number>()
+  let count = 0,
+    at = ''
+  for (let i = 0; i < a.length; i++) {
+    const [ra, rb] = [a[i] >>> VIS_TRIANGLE_BITS, b[i] >>> VIS_TRIANGLE_BITS]
+    const same =
+      (a[i] & TRIANGLE) === (b[i] & TRIANGLE) &&
+      (a[i] === 0) === (b[i] === 0) &&
+      (there.get(ra) ?? rb) === rb &&
+      (back.get(rb) ?? ra) === ra
+    if (same) {
+      there.set(ra, rb)
+      back.set(rb, ra)
+    } else if (count++ === 0) at = `(${i % width},${Math.floor(i / width)}) ${a[i]} ≠ ${b[i]}`
+  }
   return { count, at }
 }
 
-/** Whether the identifiers `a` and `b` name the same triangles under a one-to-one renaming of their rows (a row is the cluster's
- *  place in the list of visible clusters, which the cull's appends order): what an unequal pair still shares. */
-function sameUpToRows(a: readonly number[], b: readonly number[]) {
-  const there = new Map<number, number>(),
-    back = new Map<number, number>()
+/** The depth words of `b` against `a`: the pixels one unit apart (`b` the farther, the nearer), and those further apart. */
+function depthSteps(a: Uint32Array, b: Uint32Array) {
+  const steps = { farther: 0, nearer: 0, more: 0, largest: 0 }
   for (let i = 0; i < a.length; i++) {
-    if ((a[i] & 0xff) !== (b[i] & 0xff) || (a[i] === 0) !== (b[i] === 0)) return false
-    const [ra, rb] = [a[i] >>> 8, b[i] >>> 8]
-    if ((there.get(ra) ?? rb) !== rb || (back.get(rb) ?? ra) !== ra) return false
-    there.set(ra, rb)
-    back.set(rb, ra)
+    const step = b[i] - a[i]
+    if (step === -1) steps.farther++
+    else if (step === 1) steps.nearer++
+    else if (step !== 0) steps.more++
+    steps.largest = Math.max(steps.largest, Math.abs(step))
   }
-  return true
+  return steps
 }
 
 /** The distinct non-zero words of `words`. */
-const distinct = (words: readonly number[]) => new Set(words.filter((w) => w !== 0)).size
+const distinct = (words: Uint32Array) => new Set(words.filter((w) => w !== 0)).size
+/** The pixels the software raster won: drawn, and not the hardware raster's identifier. */
+const software = ({ ids, visibility }: OwnDepthReading) =>
+  visibility.reduce((n, id, i) => n + (id !== 0 && id !== ids[i] ? 1 : 0), 0)
 
-test('the layer-0 slots drawn without a depth output leave the identifiers, the depth and the visibility word for word', async () => {
+test('the layer-0 slots drawn without a depth output name the same triangles on every pixel, the depth within one unit', async () => {
   const page = (await loadPage(
     resolve(import.meta.dirname, 'ownDepthPage.ts'),
     'visibilityOwnDepth',
@@ -67,45 +88,84 @@ test('the layer-0 slots drawn without a depth output leave the identifiers, the 
     assert.deepEqual(reading.errors, [], `world ${k}: the devices raised errors`)
     assert.equal(reading.wide, false, `world ${k}: the device has the 64-bit word`)
   })
-  const [plainKept, plainDropped, offsetKept, offsetDropped, plainAgain] = readings
-  const pairs = [
-    ['without the pushed sheet', plainKept, plainDropped],
-    ['with the pushed sheet', offsetKept, offsetDropped],
-    ['two worlds without own-depth stages', plainKept, plainAgain],
-  ] as const
-  const compared = pairs.map(([name, a, b]) => {
-    const targets = (['ids', 'depth', 'visibility'] as const).map((target) => ({
-      target,
-      ...differing(a[target], b[target], a.size[0]),
-    }))
+  SCENES.forEach((scene, k) => {
+    const [kept, dropped, witness] = readings.slice(3 * k, 3 * k + 3)
+    const width = kept.size[0]
+    const pairs = { dropped, witness }
+    const compared = Object.fromEntries(
+      Object.entries(pairs).map(([pair, b]) => [
+        pair,
+        {
+          ids: renamed(kept.ids, b.ids, width),
+          visibility: renamed(kept.visibility, b.visibility, width),
+          depth: depthSteps(kept.depth, b.depth),
+        },
+      ]),
+    )
     console.log(
       JSON.stringify({
-        pair: name,
-        size: a.size,
-        distinctHardwareIds: distinct(a.ids),
-        distinctVisibilityIds: distinct(a.visibility),
-        hardwarePixels: a.ids.filter((w) => w !== 0).length,
-        depths: new Set(a.depth).size,
-        ownDepth: b.ownDepth,
-        differing: Object.fromEntries(targets.map(({ target, count }) => [target, count])),
-        idsUpToRows: sameUpToRows(a.ids, b.ids),
+        scene,
+        size: kept.size,
+        distinctHardwareIds: distinct(kept.ids),
+        softwarePixels: [software(kept), software(dropped)],
+        ownDepth: dropped.ownDepth,
+        ...compared,
       }),
     )
-    return { name, a, b, targets }
+    // The own-depth stages are made where they should be, and only there: none in a world drawn as before; the cutout one nowhere a
+    // surface of the module moves its depth.
+    for (const before of [kept, witness])
+      assert.deepEqual(before.ownDepth, { opaque: 0, cutout: 0 })
+    assert.ok(dropped.ownDepth.opaque > 0, `${scene}: ${JSON.stringify(dropped.ownDepth)}`)
+    const moves = scene === 'offset' || scene === 'tie'
+    assert.equal(
+      dropped.ownDepth.cutout > 0,
+      !moves,
+      `${scene}: ${JSON.stringify(dropped.ownDepth)}`,
+    )
+    assert.ok(
+      distinct(kept.ids) >= LEAST_IDS,
+      `${scene}: ${distinct(kept.ids)} distinct identifiers`,
+    )
+    if (scene === 'software')
+      assert.ok(
+        software(dropped) >= LEAST_SOFTWARE,
+        `${scene}: ${software(dropped)} software pixels`,
+      )
+    assert.deepEqual(kept.size, dropped.size)
+    const { ids, visibility, depth } = compared.dropped
+    assert.equal(
+      ids.count,
+      0,
+      `${scene}: the hardware identifiers name other triangles, first ${ids.at}`,
+    )
+    assert.equal(
+      visibility.count,
+      0,
+      `${scene}: the visibility names other triangles, first ${visibility.at}`,
+    )
+    assert.equal(
+      depth.more,
+      0,
+      `${scene}: the depth moves by more than one unit (largest ${depth.largest})`,
+    )
+    assert.equal(depth.nearer, 0, `${scene}: the rasterizer's depth nearer than the stage's`)
   })
-  // The own-depth stages are made where they should be, and only there.
-  for (const kept of [plainKept, offsetKept, plainAgain])
-    assert.deepEqual(kept.ownDepth, { opaque: 0, cutout: 0 })
-  assert.ok(
-    plainDropped.ownDepth.opaque > 0 && plainDropped.ownDepth.cutout > 0,
-    JSON.stringify(plainDropped.ownDepth),
+  const [kept, dropped, keptAgain, droppedAgain] = readings.slice(3 * SCENES.length)
+  const width = kept.size[0]
+  const fight = (a: OwnDepthReading, b: OwnDepthReading) => ({
+    ids: renamed(a.ids, b.ids, width).count,
+    visibility: renamed(a.visibility, b.visibility, width).count,
+    depth: depthSteps(a.depth, b.depth),
+  })
+  console.log(
+    JSON.stringify({
+      scene: 'fight',
+      softwarePixels: [kept, dropped, keptAgain, droppedAgain].map(software),
+      keptKept: fight(kept, keptAgain),
+      droppedDropped: fight(dropped, droppedAgain),
+      keptDropped: fight(kept, dropped),
+    }),
   )
-  assert.ok(offsetDropped.ownDepth.opaque > 0, JSON.stringify(offsetDropped.ownDepth))
-  for (const { name, a, b, targets } of compared) {
-    const ids = distinct(a.ids)
-    assert.ok(ids >= LEAST_IDS, `${name}: ${ids} distinct identifiers from the hardware raster`)
-    assert.deepEqual(a.size, b.size)
-    for (const { target, count, at } of targets)
-      assert.equal(count, 0, `${name}: the ${target} differ on ${count} pixels: ${at.join('; ')}`)
-  }
+  assert.ok(software(dropped) >= LEAST_SOFTWARE, `fight: ${software(dropped)} software pixels`)
 })
