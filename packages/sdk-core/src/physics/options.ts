@@ -221,6 +221,10 @@ export interface PhysicsBudget {
   softVertices: number
 }
 
+/** Bytes the physics module starts in (`-sINITIAL_MEMORY`, `physics-jolt-wasm/CMakeLists.txt`):
+ *  the least `memoryBytes` a session opens in, the bound a write is refused under. */
+export const PHYSICS_MODULE_BYTES = 32 * MIB
+
 /** The engine's default physics budgets. */
 export const DEFAULT_PHYSICS_BUDGET: Readonly<PhysicsBudget> = Object.freeze({
   bodies: 16384,
@@ -238,14 +242,17 @@ export const DEFAULT_PHYSICS_BUDGET: Readonly<PhysicsBudget> = Object.freeze({
 /** The bounds of each envelope, as Unreal clamps a setting (`ClampMin`): a whole number — of at
  *  least 1, or of at least 0 for the kinds a world may hold none of (decorative bodies, ragdolls,
  *  soft vertices) —, the bodies under the slots an engine id names (`BODY_INDEX`), the memory's
- *  bytes within the 4 GiB the module addresses. Read by every write (`physicsBudgetValue`) and
+ *  bytes from the module's own (`PHYSICS_MODULE_BYTES`) within the 4 GiB it addresses. Read by every write (`physicsBudgetValue`) and
  *  published with the field (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields.budget`). */
 export const PHYSICS_BUDGET_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     integerSetting('bodies', DEFAULT_PHYSICS_BUDGET.bodies, [1, BODY_INDEX]),
     countSetting('decorative', DEFAULT_PHYSICS_BUDGET.decorative, 0),
     countSetting('ragdolls', DEFAULT_PHYSICS_BUDGET.ragdolls, 0),
-    integerSetting('memoryBytes', DEFAULT_PHYSICS_BUDGET.memoryBytes, [0, 2 ** 32]),
+    integerSetting('memoryBytes', DEFAULT_PHYSICS_BUDGET.memoryBytes, [
+      PHYSICS_MODULE_BYTES,
+      2 ** 32,
+    ]),
     countSetting('bodyPairs', DEFAULT_PHYSICS_BUDGET.bodyPairs, 1),
     countSetting('contactConstraints', DEFAULT_PHYSICS_BUDGET.contactConstraints, 1),
     countSetting('contactEvents', DEFAULT_PHYSICS_BUDGET.contactEvents, 1),
