@@ -211,7 +211,7 @@ uint32_t jolt_step(uint32_t commandWords, float dt) {
   // A body removed awake was put to sleep by its removal: not a body of this step.
   w.deactivated.clear();
   // A module made in another's place takes on its state once the commands made its things: one
-  // carried asleep is put to sleep in this step.
+  // carried asleep is put to sleep and told so (`restoreBody`), its pose sent at rest this step.
   trillion::loadCarry();
   trillion::moveCharacter(dt);
   trillion::driveVehicles(dt);

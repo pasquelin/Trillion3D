@@ -77,11 +77,9 @@ Frame frameOf(const uint32_t *w, uint32_t engine) {
 /// holds no body (refused, or removed since): the joint is not made.
 bool bodyOf(uint32_t engine, BodyID &id) {
   if (engine == MISS) return (id = BodyID(), true);
-  uint32_t index = engine & INDEX_MASK;
-  const std::vector<Slot> &slots = world().slots;
-  if (index >= slots.size() || !slots[index].used || slots[index].engine != engine || slots[index].soft)
-    return false;
-  return (id = slots[index].id, true);
+  const Slot *slot = slotOf(engine);
+  if (!slot || slot->soft) return false;
+  return (id = slot->id, true);
 }
 
 GearOrder gearOrder(uint32_t kind, const uint32_t *extra, uint32_t count) {
