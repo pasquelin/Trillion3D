@@ -11,6 +11,11 @@
 import { join } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
+import { namesOf } from './declared-names.ts'
+import {
+  SETTING_UNITS,
+  type SettingUnit,
+} from '../../packages/sdk-core/src/contracts/settingRules.ts'
 
 /** The declarations a form is drawn from, by the type it reads. */
 export const OBJECT_DECLARATIONS = {
@@ -55,7 +60,8 @@ type FieldKind = 'color' | 'boolean' | 'number' | 'string' | 'numbers' | 'switch
 
 /** A field a form draws: its name, kind, the names a word takes where its type lists them, a list's
  *  length, a set's switches, whether it may be unset, whether it is only read, its documentation on
- *  one line, and its `@defaultValue` text ('' where it has none). */
+ *  one line, its `@defaultValue` text ('' where it has none), and the unit its `@unit` tag names
+ *  (`SettingUnit`), where it has one. */
 export interface DrawnField {
   readonly name: string
   readonly kind: FieldKind
@@ -66,6 +72,7 @@ export interface DrawnField {
   readonly readOnly: boolean
   readonly description: string
   readonly defaultText: string
+  readonly unit?: SettingUnit
 }
 
 /** `field`'s kind as the table of the fields by name holds it (`fieldTables.ts`): the names a word
@@ -79,45 +86,6 @@ const typeNodeOf = (node: ts.Declaration): ts.TypeNode | undefined =>
   ts.isPropertySignature(node) || ts.isPropertyDeclaration(node) || ts.isGetAccessor(node)
     ? node.type
     : undefined
-
-/** The names a word declared of type `node` takes, in the order its declaration writes them: a
- *  union of string literals, through the aliases it names and a constant's members
- *  (`(typeof LIST)[number]`, `(typeof TABLE)[keyof typeof TABLE]`) and keys (`keyof typeof
- *  TABLE`); `undefined` where it is none of those. `null` and `undefined` name
- *  none. The type checker's own order of a union is the order it met its members in, which
- *  differs between two readings. */
-function namesOf(checker: ts.TypeChecker, node: ts.TypeNode): string[] | undefined {
-  if (ts.isParenthesizedTypeNode(node)) return namesOf(checker, node.type)
-  if (node.kind === ts.SyntaxKind.UndefinedKeyword) return []
-  if (ts.isLiteralTypeNode(node))
-    return ts.isStringLiteral(node.literal)
-      ? [node.literal.text]
-      : node.literal.kind === ts.SyntaxKind.NullKeyword
-        ? []
-        : undefined
-  if (ts.isUnionTypeNode(node)) {
-    const parts = node.types.map((part) => namesOf(checker, part))
-    return parts.every((part) => part !== undefined) ? parts.flat() : undefined
-  }
-  if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.KeyOfKeyword)
-    return checker
-      .getTypeAtLocation(node.type)
-      .getProperties()
-      .map(({ name }) => name)
-  if (ts.isIndexedAccessTypeNode(node)) {
-    const held = checker.getTypeAtLocation(node.objectType)
-    const members = checker.isTupleType(held)
-      ? checker.getTypeArguments(held as ts.TypeReference)
-      : held.getProperties().map((member) => checker.getTypeOfSymbol(member))
-    const names = members.flatMap((t) => (t.isStringLiteral() ? [t.value] : []))
-    return names.length === members.length ? [...new Set(names)] : undefined
-  }
-  if (!ts.isTypeReferenceNode(node)) return undefined
-  let symbol = checker.getSymbolAtLocation(node.typeName)
-  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
-  const alias = symbol?.declarations?.find(ts.isTypeAliasDeclaration)
-  return alias ? namesOf(checker, alias.type) : undefined
-}
 
 /** The documentation of `symbol`, on one line. */
 const meaningOf = (checker: ts.TypeChecker, symbol: ts.Symbol) =>
@@ -216,6 +184,17 @@ const CLOSED = [
   ts.SyntaxKind.ProtectedKeyword,
 ]
 
+/** The unit `symbol`'s `@unit` tag names, as Unreal's `meta=(Units=…)`; none without one; one
+ *  that is no `SettingUnit` refused by name. */
+function unitOf(checker: ts.TypeChecker, symbol: ts.Symbol): SettingUnit | undefined {
+  const tag = symbol.getJsDocTags(checker).find((t) => t.name === 'unit')
+  if (!tag) return undefined
+  const unit = ts.displayPartsToString(tag.text).trim()
+  if (!(SETTING_UNITS as readonly string[]).includes(unit))
+    throw new Error(`${symbol.name}: @unit ${unit} is none of ${SETTING_UNITS.join(', ')}`)
+  return unit as SettingUnit
+}
+
 /** The field `symbol` declares, where a form draws it. */
 function drawnField(checker: ts.TypeChecker, symbol: ts.Symbol): DrawnField | null {
   const declaration = symbol.valueDeclaration ?? symbol.declarations?.[0]
@@ -228,6 +207,7 @@ function drawnField(checker: ts.TypeChecker, symbol: ts.Symbol): DrawnField | nu
   const kind = drawn(checker, type, declaration, !modifiers.some((m) => CLOSED.includes(m.kind)))
   if (!kind) return null
   const tag = symbol.getJsDocTags(checker).find((t) => t.name === 'defaultValue')
+  const unit = unitOf(checker, symbol)
   // A field its declaration lets hold nothing — `| null` or `| undefined` — may be unset.
   const unset = ts.TypeFlags.Null | ts.TypeFlags.Undefined
   const nullable = type.isUnion() && type.types.some((t) => t.flags & unset)
@@ -241,6 +221,7 @@ function drawnField(checker: ts.TypeChecker, symbol: ts.Symbol): DrawnField | nu
     readOnly: !!getter && !(symbol.flags & ts.SymbolFlags.SetAccessor),
     description: meaningOf(checker, symbol),
     defaultText: ts.displayPartsToString(tag?.text).trim(),
+    ...(unit && { unit }),
   }
 }
 
@@ -276,6 +257,13 @@ export function objectFields(): Record<ObjectType, DrawnField[]> {
       drawnFields(programOf(), join(REPOSITORY_ROOT, file), name),
     ]),
   ) as Record<ObjectType, DrawnField[]>
+}
+
+/** The fields of `name` a form draws, declared in `file` outside the objects' table (a vehicle's
+ *  machine, `VehicleSpec`), read as `objectFields` reads theirs. */
+export function declaredFields(file: string, name: string): DrawnField[] {
+  const path = join(REPOSITORY_ROOT, file)
+  return drawnFields(ts.createProgram([path], programOf().getCompilerOptions()), path, name)
 }
 
 /** The fields a page passes to a material member it draws (`MATERIAL_PARAMETERS`). */

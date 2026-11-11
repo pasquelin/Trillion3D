@@ -11,6 +11,7 @@ import {
   numberSetting as number,
   rulesOf,
   type SettingOptions,
+  inUnit,
 } from './settingRules.ts'
 
 /**
@@ -254,12 +255,12 @@ const lightRules = () =>
     flag('hairComponentTTModel', false),
     integer('hairDeepShadowResolution', 2048, [64, 8192]),
     integer('hairDeepShadowMinResolution', 64, [16, 8192]),
-    number('hairDeepShadowMaxFrustumAngle', 90, [10, 170]),
+    inUnit(number('hairDeepShadowMaxFrustumAngle', 90, [10, 170]), 'degrees'),
     nonNegative('hairDeepShadowAabbScale', 1),
     integer('hairDeepShadowKernelType', 2, [0, 4]),
     integer('hairDeepShadowMaskKernelType', 4, [0, 4]),
     integer('hairDeepShadowRandomType', 2, [0, 2]),
-    number('hairDeepShadowKernelAperture', 1, ANY_NUMBER),
+    inUnit(number('hairDeepShadowKernelAperture', 1, ANY_NUMBER), 'degrees'),
     nonNegative('hairDeepShadowDensityScale', 2),
     nonNegative('hairDeepShadowDepthBiasScale', 0.05),
     number('hairVoxelWorldSize', 0.3, [0.01, 100]),

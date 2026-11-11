@@ -109,7 +109,7 @@ export interface MaterialParameters {
    *  0 to 1, times the blue channel of `anisotropyMap`. @defaultValue 0 */
   anisotropy?: number
   /** The direction of the anisotropy, in radians from the tangent toward the bitangent; the red and
-   *  green of `anisotropyMap` turn it further. @defaultValue 0 */
+   *  green of `anisotropyMap` turn it further. @defaultValue 0 @unit radians */
   anisotropyRotation?: number
   /** A clear varnish on top: 0 to 1. */
   clearcoat?: number
@@ -155,7 +155,9 @@ export interface MaterialParameters {
   size?: number
   /** Whether dots and sprites get smaller with distance. */
   sizeAttenuation?: boolean
-  /** How far a sprite's picture is turned in the image, in radians, counter-clockwise. */ rotation?: number
+  /** How far a sprite's picture is turned in the image, in radians, counter-clockwise.
+   *  @unit radians */
+  rotation?: number
   /** Width of a line in CSS pixels, the same at every distance. */
   linewidth?: number
   /** Length of a dash, in world units along the line. */

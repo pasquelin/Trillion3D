@@ -39,6 +39,21 @@ import { sameValues } from '../../../math/src/matrix/matrixElements.ts'
 
 /** The range a number setting takes, both ends included. */
 export type SettingRange = readonly [number, number]
+/** The units a number setting — or each number of a vector one — is counted in, as Unreal's
+ *  `meta=(Units=…)` names a property's (`EUnit`): what a form shows beside it and converts for its
+ *  reader — an angle in radians shown in degrees —, the value kept in the field's own unit. A field
+ *  declared outside the rule tables names its own by the `@unit` tag of its declaration. */
+export const SETTING_UNITS = [
+  'radians',
+  'degrees',
+  'radiansPerSecond',
+  'radiansPerPixel',
+  'metres',
+  'seconds',
+  'metresPerSecondSquared',
+] as const
+/** One of `SETTING_UNITS`; absent from a rule, a plain number: a count, a factor, a ratio. */
+export type SettingUnit = (typeof SETTING_UNITS)[number]
 /** One setting: its kind — the render settings' (`../runtime/renderSettings.ts`) —, its field, its
  *  default — the reference's — and, a number, its range; a choice, the names it takes. A number
  *  `above` its range's start excludes it, `excluding` takes one value out of its range (zero, where
@@ -62,6 +77,8 @@ export type SettingRule =
       readonly excluding?: number
       readonly distance?: true
       readonly takes?: string
+      /** What it is counted in (`SettingUnit`); absent, a plain number. */
+      readonly unit?: SettingUnit
     }
   | {
       readonly kind: 'choice'
@@ -80,6 +97,8 @@ export type SettingRule =
       readonly format?: 'color' | 'linear-rgb'
       /** The range each of its numbers takes, both ends included; absent, any finite number. */
       readonly range?: SettingRange
+      /** What each of its numbers is counted in (`SettingUnit`); absent, plain numbers. */
+      readonly unit?: SettingUnit
     }
   | { readonly kind: 'text'; readonly field: string; readonly default: string }
 /** Settings by a name: the one their reader gives them, or their field. */
@@ -183,6 +202,7 @@ export const distanceSetting = <F extends string>(field: F, value: number) => ({
     'a finite number of metres of at least 0, true or false',
   ),
   distance: true as const,
+  unit: 'metres' as const,
 })
 /** A finite number of at least zero of field `field` and default `value`, `takes` its words. */
 export const nonNegativeSetting = <F extends string>(
@@ -232,6 +252,13 @@ export const linearRgbSetting = <F extends string>(
 /** A text of field `field` and default `value`: any string, a name to match (empty: none named). */
 export const textSetting = <F extends string>(field: F, value: string) =>
   ({ kind: 'text', field, default: value }) as const
+
+/** `rule`, a number or a vector of numbers, counted in `unit` (`SettingRule.unit`): an angle's
+ *  `'radians'` or `'degrees'`, whichever the engine reads it in. */
+export const inUnit = <R extends Extract<SettingRule, { kind: 'int' | 'float' | 'vector' }>>(
+  rule: R,
+  unit: SettingUnit,
+) => ({ ...rule, unit })
 
 /** The rules `rules` list, by their field. */
 export const rulesOf = <const T extends readonly SettingRule[]>(rules: T) =>

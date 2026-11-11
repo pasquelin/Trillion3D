@@ -119,7 +119,8 @@ export class Camera extends Object3D {
   readonly isCamera = true as const
   /** The optics' values, behind the properties of the same names. */
   readonly _optics: Record<Optic, number>
-  /** Field of view top to bottom, in degrees; a write of another redraws. @defaultValue 50 */
+  /** Field of view top to bottom, in degrees; a write of another redraws. @defaultValue 50
+   *  @unit degrees */
   declare fov: number
   /** Nearest distance drawn. @defaultValue 0.1 */
   declare near: number

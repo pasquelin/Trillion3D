@@ -114,17 +114,27 @@ export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaPr
   )
 }
 
-/** `properties`, the schema of the rules by field `rules`, each vector marked what it is: a colour
- *  (`colourSetting`) `format: 'color'`, what a form draws a colour picker for; a linear quantity
- *  per channel (`linearRgbSetting`) `format: 'linear-rgb'`, which a form draws as three numbers in
- *  their bounds and never as a picker. */
+/** `properties`, the schema of the rules by field `rules`, as a form reads it: each vector marked
+ *  what it is — a colour (`colourSetting`) `format: 'color'`, what a form draws a colour picker for;
+ *  a linear quantity per channel (`linearRgbSetting`) `format: 'linear-rgb'`, which a form draws as
+ *  three numbers in their bounds and never as a picker —, and each number counted in a unit marked
+ *  it (`unit`, the rule's `SettingUnit`). */
 export function ruleFormats(
   rules: Readonly<Record<string, SettingRule>>,
   properties: Record<string, JsonSchemaProperty>,
 ) {
-  for (const [field, rule] of Object.entries(rules))
-    if (rule.kind === 'vector' && rule.format && properties[field])
-      properties[field] = { ...properties[field], format: rule.format }
+  for (const [field, rule] of Object.entries(rules)) {
+    const property = properties[field]
+    if (!property || rule.kind === 'flag' || rule.kind === 'choice' || rule.kind === 'text')
+      continue
+    const format = rule.kind === 'vector' ? rule.format : undefined
+    if (format || rule.unit)
+      properties[field] = {
+        ...property,
+        ...(format && { format }),
+        ...(rule.unit && { unit: rule.unit }),
+      }
+  }
   return properties
 }
 

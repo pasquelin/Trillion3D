@@ -1154,6 +1154,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'The direction of the anisotropy, in radians from the tangent toward the bitangent; the red and green of `anisotropyMap` turn it further.',
+        unit: 'radians',
         nullable: true,
       },
       clearcoat: { type: 'number', description: 'A clear varnish on top: 0 to 1.', nullable: true },
@@ -1225,6 +1226,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "How far a sprite's picture is turned in the image, in radians, counter-clockwise.",
+        unit: 'radians',
         nullable: true,
       },
       linewidth: {
@@ -1290,12 +1292,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Half the opening of a spot light's inner cone, in radians, where the light is whole; 0 by default, the light fades across the whole cone. Held a milliradian short of the outer cone.",
+        unit: 'radians',
       },
       outerConeAngle: {
         type: 'number',
         description:
           "Half the opening of a spot light's outer cone, in radians, where the light fades to nothing; 44° by default.",
         exclusiveMinimum: 0,
+        unit: 'radians',
       },
       width: {
         type: 'number',
@@ -1364,6 +1368,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "Angular radius of a directional light's disk, in radians: its soft shadow's size; 0 gives hard shadows. A sun defaults to the solar disk, 0.5357° across (`LIGHT_SETTINGS.sunAngularRadius`), every other kind to 0.",
         minimum: 0,
         exclusiveMaximum: 1.5707963267948966,
+        unit: 'radians',
       },
       softAngle: {
         type: 'number',
@@ -1371,6 +1376,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "Directional only: the soft angle of the source's disk, in degrees from 0 up to 180 (`SceneLight.softAngle`); 0 by default.",
         minimum: 0,
         exclusiveMaximum: 180,
+        unit: 'degrees',
       },
       hairDeepShadowLayerDistribution: {
         type: 'number',
@@ -1454,6 +1460,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "Rect only: the angle, in degrees from 0 to 90, its four barn doors open away from the face's normal (`SceneLight.barnDoorAngle`): the doors shade the face from the points they stand between it and, 0 narrowing the beam the most; from 88 up they lie flat and shade nothing.",
         minimum: 0,
         maximum: 90,
+        unit: 'degrees',
       },
       barnDoorLength: {
         type: 'number',
@@ -1558,6 +1565,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "A rectangle's light function cone, its half-angle in degrees, at most 89; 0, the default, lays it flat on the face's plane.",
         minimum: 0,
+        unit: 'degrees',
       },
       shaftOcclusion: {
         type: 'boolean',
@@ -1655,6 +1663,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Directional only: how far from the eye, in metres, its shadow maps are asked to reach, scaled by the view's `shadowDistanceScale`: a classic shadow (`shadowVirtualEnable` off) draws its cascades that far. The edge of its near levels lies a little farther (427.0 at the defaults), where the distance-field cascade begins. A write reaches the world at once, and makes the light's shadows again.",
         minimum: 0,
+        unit: 'metres',
       },
       shadowCascades: {
         type: 'integer',
@@ -1685,6 +1694,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Directional only: where that cascade ends, in metres, scaled by the view's `distanceFieldDistanceScale`.",
         minimum: 0,
+        unit: 'metres',
       },
       distanceFieldShadowTraceDistance: {
         type: 'number',
@@ -1877,6 +1887,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       fov: {
         type: 'number',
         description: 'Field of view top to bottom, in degrees; a write of another redraws.',
+        unit: 'degrees',
       },
       near: { type: 'number', description: 'Nearest distance drawn.' },
       far: {
@@ -2484,6 +2495,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the body is made. 20π by default, ten turns a second (Unreal's 3,600°/s).",
+        unit: 'radiansPerSecond',
         nullable: true,
       },
       centerOfMassOffset: {
@@ -2517,6 +2529,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Metres around the camera within which bodies are simulated (`world.physics.simulationRange`); `null` follows `camera.far`.',
         exclusiveMinimum: 0,
+        unit: 'metres',
         nullable: true,
       },
       step: {
@@ -2524,6 +2537,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Seconds of one fixed step: the simulation's clock, whatever the display's rate. Live as `world.physics.fixedStep` (`step()` advances by it), a write that differs opening the session again. 1/60 by default (`PHYSICS_STEP`).",
         exclusiveMinimum: 0,
+        unit: 'seconds',
         nullable: true,
       },
       restitutionThreshold: {
@@ -2531,6 +2545,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'The acceleration below which a contact does not bounce, m/s²: a landing slower than it times the step rebounds not at all. Live as `world.physics.restitutionThreshold`, read by the next step. 10 by default (`DEFAULT_RESTITUTION_THRESHOLD`).',
         minimum: 0,
+        unit: 'metresPerSecondSquared',
         nullable: true,
       },
     },
@@ -2555,6 +2570,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Metres around the camera within which bodies are simulated (frozen past it, as they were, and no collision tile fetched); `null` follows `camera.far`.',
         exclusiveMinimum: 0,
+        unit: 'metres',
         nullable: true,
       },
       fixedStep: {
@@ -2562,12 +2578,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Seconds of one fixed step (`WorldPhysicsOptions.step`, which `step()` advances by): the simulation's clock, whatever the display's rate. Written live, a step that differs opens the session again, every body made again where its last step left it, moving as it moved.",
         exclusiveMinimum: 0,
+        unit: 'seconds',
       },
       restitutionThreshold: {
         type: 'number',
         description:
           'The acceleration below which a contact does not bounce, m/s² (`WorldPhysicsOptions.restitutionThreshold`): a landing slower than it times the step rebounds not at all. Written live, the next step reads it, no body made again.',
         minimum: 0,
+        unit: 'metresPerSecondSquared',
       },
     },
     PartitionSourceFields: {
@@ -2856,11 +2874,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "A cone's degrees off the node's forward (`-z`, as a light aims) heard at full level.",
+        unit: 'degrees',
         nullable: true,
       },
       coneFalloffAngle: {
         type: 'number',
         description: "A cone's degrees past `coneAngle` over which it fades out.",
+        unit: 'degrees',
         nullable: true,
       },
       coneOffset: {
@@ -2992,11 +3012,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       focusAzimuth: {
         type: 'number',
         description: "Degrees off the listener's forward within which the sound is in focus.",
+        unit: 'degrees',
         nullable: true,
       },
       nonFocusAzimuth: {
         type: 'number',
         description: "Degrees off the listener's forward past which it is out of focus.",
+        unit: 'degrees',
         nullable: true,
       },
       focusDistanceScale: {
@@ -3432,6 +3454,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Character only: steepest floor stood on, radians from level; acos(0.71), 44.765°, by default.',
+        unit: 'radians',
       },
       headBob: {
         type: 'number',
@@ -3598,17 +3621,20 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Radians turned per pixel of pointer motion; `null` (the default) is half a turn per surface height (`trackLook`).',
+        unit: 'radiansPerPixel',
         nullable: true,
       },
       minPitch: {
         type: 'number',
         description:
           'Lowest the head looks, in radians below the horizon counted negative (0 is the horizon); by default just short of straight down. Raise it so a walker never looks into its own body.',
+        unit: 'radians',
       },
       maxPitch: {
         type: 'number',
         description:
           'Highest the head looks, in radians above the horizon; by default just short of the zenith.',
+        unit: 'radians',
       },
     },
     CharacterArmSettings: {
@@ -3651,6 +3677,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The arm's pitch, radians, negative looking down: a number holds it whatever is inherited — `-Math.PI / 3` is a top view the look still turns about the vertical —; `null` (the default) takes the pitch as `armInheritPitch` says (Unreal's arm's relative pitch, with `bInheritPitch` off).",
+        unit: 'radians',
         nullable: true,
       },
       armInheritPitch: {

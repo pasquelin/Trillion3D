@@ -52,7 +52,7 @@ export interface ArmTurn {
   /** The arm's pitch, radians, negative looking down: a number holds it whatever is inherited —
    *  `-Math.PI / 3` is a top view the look still turns about the vertical —; `null` (the default)
    *  takes the pitch as `armInheritPitch` says (Unreal's arm's relative pitch, with
-   *  `bInheritPitch` off). @defaultValue null */
+   *  `bInheritPitch` off). @defaultValue null @unit radians */
   armPitch: number | null
   /** Whether the arm turns as the player's look rather than as its parent (Unreal's
    *  `bUsePawnControlRotation`); true for the character, false for a pawn by default. */

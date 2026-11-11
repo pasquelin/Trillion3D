@@ -22,6 +22,7 @@ import {
   rulesOf,
   type SettingOptions,
   type SettingValues,
+  inUnit,
 } from './settingRules.ts'
 import {
   HIT_LIGHTING_RULES,
@@ -206,7 +207,7 @@ export const REFLECTION_RULES = /* @__PURE__ */ (() =>
     number('reflectionRadianceCacheReprojectionRadiusScale', 10, [1, 100000]),
     integer('reflectionSampleSceneColor', 0, [0, 2]),
     positive('reflectionSampleSceneColorDepthThickness', 0.01),
-    number('reflectionSampleSceneColorNormalThreshold', 85, [0, 180]),
+    inUnit(number('reflectionSampleSceneColorNormalThreshold', 85, [0, 180]), 'degrees'),
     flag('reflectionHeightFog', true),
     flag('reflectionHiResSurface', true),
     gatedFlag('reflectionHardwareRayTracing', false, 'rayTracingEnable'),

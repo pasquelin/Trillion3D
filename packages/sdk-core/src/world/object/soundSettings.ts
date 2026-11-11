@@ -40,9 +40,10 @@ export interface SoundAttenuation {
   halfHeight?: number
   /** A box's half sizes in metres along the node's axes, at full level. @defaultValue [4, 4, 4] */
   extent?: readonly [number, number, number]
-  /** A cone's degrees off the node's forward (`-z`, as a light aims) heard at full level. @defaultValue 30 */
+  /** A cone's degrees off the node's forward (`-z`, as a light aims) heard at full level.
+   *  @defaultValue 30 @unit degrees */
   coneAngle?: number
-  /** A cone's degrees past `coneAngle` over which it fades out. @defaultValue 30 */
+  /** A cone's degrees past `coneAngle` over which it fades out. @defaultValue 30 @unit degrees */
   coneFalloffAngle?: number
   /** Metres behind the node, along its forward, the cone starts from. @defaultValue 0 */
   coneOffset?: number
@@ -105,9 +106,11 @@ export interface SoundAttenuation {
    *  focus within `focusAzimuth` degrees of the listener's forward, out of it past
    *  `nonFocusAzimuth`, between the two in part. @defaultValue false */
   focus?: boolean
-  /** Degrees off the listener's forward within which the sound is in focus. @defaultValue 30 */
+  /** Degrees off the listener's forward within which the sound is in focus. @defaultValue 30
+   *  @unit degrees */
   focusAzimuth?: number
-  /** Degrees off the listener's forward past which it is out of focus. @defaultValue 60 */
+  /** Degrees off the listener's forward past which it is out of focus. @defaultValue 60
+   *  @unit degrees */
   nonFocusAzimuth?: number
   /** The distance's multiplier in focus: under 1 heard as nearer. @defaultValue 1 */
   focusDistanceScale?: number
