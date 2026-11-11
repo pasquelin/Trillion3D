@@ -84,7 +84,10 @@ landing. The compile's far HLOD actors draw their own flattened images: where no
 the image, the world says so on `image-override-not-drawn`. The live slot, its working texture
 and the picture are let go by `resetImage`, and when the last model of the manifest standing in
 its world is destroyed; the slots when the world is disposed. A model of the same manifest loaded
-in another world is another load of it, its images cooked.
+in another world is another load of it, its images cooked. The promise settles once the picture is
+given to the model: its world's sessions take it at their next frame, so a refusal is a notice,
+never a rejection. A page hears its world's notices on a diagnostic channel:
+`diagnostic.createChannel().observe(({ kind, message, context }) => …)`, closed by `close()`.
 
 ```ts
 const crate = await world.scene.load('/crate/cache/native/full/manifest.json')
