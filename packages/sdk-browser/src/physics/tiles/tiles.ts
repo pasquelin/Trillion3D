@@ -194,7 +194,7 @@ export function createTileStreamer(
       const owner = bodies.slots.of(id)
       return owner && 'tile' in owner ? owner.tile.material : -1
     },
-    /** A node the page moved (`followNode`): a model's resident tiles and cooked bodies follow. */
+    /** A node the page moved (`createNodeFollower`): a model's resident tiles and cooked bodies follow. */
     moved(node: Object3D) {
       if (!isModel(node)) return
       declared.moved(node)
