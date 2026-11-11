@@ -259,10 +259,13 @@ export function releaseWebgpuTexture(
 
 /**
  * A texture whose picture changed size, a canvas resized, a video that learned its own: the tiles
- * of its slot were laid out at the old one (`pictureFits`). It takes a new slot by the append's own
- * path, its surfaces read it from the next image, and the old one is given back: until then they
- * draw the old picture, never nothing. A picture back at its size before its turn asks nothing, and
- * one past what the device holds is refused before its slot moves.
+ * of its slot were laid out at the old one (`pictureFits`); or a compiled model's texture whose
+ * picture went live over its cooked chain, or was given back to it (`LoadedModel.setImage`), its
+ * slot laid out from the other. It takes a new slot by the append's own path, catalogued as its
+ * record asks now, its surfaces read it from the next image, and the old one is given back: until
+ * then they draw what they drew, never nothing; once they read it, the scene moved in place, as
+ * after a material written. A picture back at its size before its turn asks nothing, and one past
+ * what the device holds is refused before its slot moves.
  * What its stacks list of it went with the old slot, and is listed again (`restackWearers`).
  */
 export function reseatWebgpuTexture(
@@ -286,5 +289,8 @@ export function reseatWebgpuTexture(
     if ((await appendNow(rt, texture, kind, old)) === old) return
     releaseSlot(rt, kind, old)
     restackWearers(rt, texture)
+    // Its surfaces read another picture, as after a material written: a path traced image starts
+    // over, never mixing the samples of the old one in.
+    rt.run.gate.movedInPlace(CAUSE.materialChanged)
   })
 }

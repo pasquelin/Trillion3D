@@ -42,7 +42,16 @@ export type SceneLoader = ((url: string, options: LoadOptions) => Promise<Loaded
 }
 
 /** What a world hears from its scene: a node's changes, its background and its sky module word. */
-export type WorldSceneLink = SceneLink & { background(): void; sky(option: ModuleOption): void }
+export type WorldSceneLink = SceneLink & {
+  background(): void
+  sky(option: ModuleOption): void
+  /** A compiled model's image was shown live or given back (`LoadedModel.setImage`): a frame is
+   *  asked, whose follow of the texture records draws it; `notice` is said by name. */
+  image(notice?: WorldNotice): void
+}
+
+/** A notice of the world's channel, as its `say` takes it (`WorldNotices`). */
+export type WorldNotice = { kind: string; message: string; context: Record<string, unknown> }
 
 /**
  * The root of a world's scene: objects are added to it, a compiled model is loaded into it, and

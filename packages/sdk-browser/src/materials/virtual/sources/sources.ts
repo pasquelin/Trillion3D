@@ -7,6 +7,7 @@ import { heldLevelsOf, type HeldLevels, type LevelFailed } from '../../texture/h
 import type { TileScratch } from '../scratch.ts'
 import { buildHostScratch, createScratches, type Build } from '../scratchBuilds.ts'
 import { copyLiveTexture, pictureFills, pictureFits } from '../live.ts'
+import { writtenImages } from '../../texture/liveImages.ts'
 import type { TileKey } from '../page/pageTable.ts'
 import type { TileCounters } from '../counters.ts'
 import { serveBaked, serveHost, type Served, type TileAsk } from '../serveTile.ts'
@@ -21,8 +22,12 @@ type SourcesOptions = {
   encoding: PoolEncoding
   counters: TileCounters
   onFailure: (phase: string, error: unknown) => void
-  /** A picture changed size (`refreshHost`). */
+  /** A picture no longer fits its slot (`refreshHost`): its size moved, or it went live over its
+   *  cooked chain, or was given back (`../live.ts`, `pictureFits`). */
   onPictureSize: (texture: Texture, kind: 'color' | 'data') => void
+  /** A model's image copied in place (`refreshHost`, `writtenImages`): the sessions drawing it move
+   *  their scene in place, a path traced image starting over. */
+  onPictureMoved?: (texture: Texture, kind: 'color' | 'data') => void
 }
 
 /** The pass's encoder, opened at the first copy that needs it. */
@@ -32,11 +37,13 @@ type OpenEncoder = () => GPUCommandEncoder
  *  the frame (`createScratches`). */
 type Sources = {
   device: GPUDevice
+  counters: TileCounters
   encoding: PoolEncoding
   failed: LevelFailed
   build: Build
   scratches: ReturnType<typeof createScratches>
   onPictureSize: SourcesOptions['onPictureSize']
+  onPictureMoved: SourcesOptions['onPictureMoved']
 }
 
 /** A working texture's key: its slot and atlas as one number, nothing built per copy. */
@@ -113,6 +120,16 @@ function heldCounts(
   }
 }
 
+/** Held once the working texture building and every cache's level reads have landed. */
+function sourcesSettled(
+  scratches: ReturnType<typeof createScratches>,
+  stores: ReadonlyMap<TextureLevelStore, HeldLevels>,
+) {
+  const waits: Promise<unknown>[] = [Promise.resolve(scratches.building)]
+  for (const held of stores.values()) waits.push(held.settled())
+  return Promise.all(waits).then(() => undefined)
+}
+
 /** Who hears a level read fail: the failure reported with the address of the level. */
 const levelFailed =
   (onFailure: (phase: string, error: unknown) => void): LevelFailed =>
@@ -135,8 +152,14 @@ function holdLevels(
   if (!stores.has(read.store)) stores.set(read.store, held)
 }
 
-/** A host texture's new picture, copied again from its working texture (`refresh`); false when its
- *  size moved, which its owner is told: its tiles were laid out at the old one. */
+/** A host texture's new picture, copied again from its working texture (`refresh`); false when it
+ *  no longer fits its slot, which its owner is told — its size moved, its tiles laid out at the old
+ *  one, or it went live over its cooked chain or was given back —, and for a cooked chain, whose
+ *  texels are its own. A model's image, live or given back (`writtenImages`) — over a chain or
+ *  not —, counts the places it copied as refreshed: the cards follow them as they follow tiles
+ *  landing (`../../../lighting/surfaceCache/landingFollow.ts`), no tile served; and the sessions
+ *  drawing it are told (`onPictureMoved`). A page's canvas or video, copied image after image, is
+ *  neither. */
 function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
   const entry = atlas.textures[slot]
   if (!pictureFills(entry)) {
@@ -144,9 +167,15 @@ function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
     if (entry.texture && !pictureFits(entry)) sources.onPictureSize(entry.texture, atlas.kind)
     return false
   }
-  sources.scratches.refresh(atlas, slot, scratchId(atlas, slot), (encoder, texture) =>
-    copyLiveTexture(encoder, atlas, slot, texture),
-  )
+  const { source } = entry
+  if (source.kind !== 'host') return false
+  let copied = 0
+  sources.scratches.refresh(atlas, slot, scratchId(atlas, slot), (encoder, texture) => {
+    copied = copyLiveTexture(encoder, atlas, slot, texture)
+  })
+  if (!writtenImages.has(source.map)) return true
+  sources.counters.refreshed += copied
+  sources.onPictureMoved?.(source.map, atlas.kind)
   return true
 }
 
@@ -166,8 +195,17 @@ export function createTileSources(options: SourcesOptions) {
   const failed = levelFailed(onFailure)
   const build: Build = (atlas, slot) => buildHostScratch(device, counters, atlas, slot)
   const scratches = createScratches(device, build, options.onFailure)
-  const { onPictureSize } = options
-  const sources: Sources = { device, encoding, failed, build, scratches, onPictureSize }
+  const { onPictureSize, onPictureMoved } = options
+  const sources: Sources = {
+    device,
+    counters,
+    encoding,
+    failed,
+    build,
+    scratches,
+    onPictureSize,
+    onPictureMoved,
+  }
   const counts = heldCounts(levels, stores)
   return joined({
     release: (atlas: WebgpuTileAtlas, slot: number) => scratches.release(scratchId(atlas, slot)),
@@ -195,7 +233,8 @@ export function createTileSources(options: SourcesOptions) {
      * of its own size, refilled in place from now on —, and its tail and resident tiles are
      * copied again from it: the picture's turn, its mips and the copies one submit. A texture
      * whose picture never moves never gets here; one whose size moved is not copied — false —: it
-     * takes a new slot (`onPictureSize`).
+     * takes a new slot (`onPictureSize`), as does a cooked chain whose record's picture went live,
+     * and a live picture given back to its chain.
      */
     refresh: (atlas: WebgpuTileAtlas, slot: number) => refreshHost(sources, atlas, slot),
     /** Bytes the live textures' working textures hold, mips included, beside the pool. */
@@ -211,11 +250,7 @@ export function createTileSources(options: SourcesOptions) {
     get reading() {
       return counts.inFlight > 0 || scratches.building !== undefined
     },
-    settled: () => {
-      const waits: Promise<unknown>[] = [Promise.resolve(scratches.building)]
-      for (const held of stores.values()) waits.push(held.settled())
-      return Promise.all(waits).then(() => undefined)
-    },
+    settled: () => sourcesSettled(scratches, stores),
     destroy: () => scratches.destroy(),
   })
 }

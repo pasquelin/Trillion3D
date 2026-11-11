@@ -1,5 +1,6 @@
 // A picture that changed size takes a new slot of its atlas beside the one it draws (`reseatWebgpuTexture`), as the frame that went to copy it
-// tells (`followPictureSize`). What may change while it waits for its turn, or during it, keeps the slot it draws, or takes none.
+// tells (`followPictureSize`). What may change while it waits for its turn, or during it, keeps the slot it draws, or takes none. A model's image
+// copied in place moves the scene of a session that holds it, and of no other (`followPictureMoved`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -7,11 +8,13 @@ import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.t
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { quadScene } from '../backend/testScenes.fixture.ts'
-import { createWebgpuPagesRuntime } from '../backend/runtime.ts'
+import { createWebgpuPagesRuntime, type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { prepareWebgpuBackend } from '../prepare/prepare.ts'
 import { disposeWebgpuPages } from './metrics.ts'
 import { releaseWebgpuTexture, reseatWebgpuTexture } from './appendTexture.ts'
-import { followPictureSize } from './pictureSizes.ts'
+import { followPictureMoved, followPictureSize } from './pictureSizes.ts'
+import { pictureFits } from '../../materials/virtual/live.ts'
+import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { texture } from '../../materials/live/index.ts'
 import { MANIFEST_IDENTITY } from '../../session/engine/pagesEngine.fixture.ts'
 import { createTextureCaches } from '../../materials/texture/textureCaches.ts'
@@ -50,6 +53,55 @@ async function session(maps: object) {
 }
 
 const twoByTwo = () => ({ data: new Uint8Array(16), width: 2, height: 2 })
+
+/** Whether `map`'s slot fits its picture now. */
+const fits = (rt: WebgpuPagesRuntime, map: Texture) =>
+  pictureFits(rt.vis.textures!.color.textures[rt.vis.mapLayer.get(map)!])
+
+/** The turns asked so far have run, each to its end, a turn asked at the end of one included. */
+async function turnsRun(rt: WebgpuPagesRuntime) {
+  for (let turn = 0; turn < 4; turn++) {
+    await rt.layout.growing?.catch(() => {})
+    await new Promise((settle) => setImmediate(settle))
+  }
+}
+
+test('a picture that moved during its turn is followed at the end; one whose turn ended short, unmoved, waits for its record to move', async () => {
+  const map = G.dataTexture(new Uint8Array(4), 1, 1)
+  const { rt, refused, close } = await session({ map })
+  try {
+    // The atlas is asked for a slot once the turn catalogued the picture: what runs there moves it
+    // after its layout was read.
+    const textures = rt.vis.textures!
+    const take = textures.take.bind(textures)
+    let turns = 0,
+      during: (() => void) | undefined
+    textures.take = (...args) => {
+      turns++
+      during?.()
+      during = undefined
+      return take(...args)
+    }
+    map.image = twoByTwo()
+    during = () => void (map.image = { data: new Uint8Array(64), width: 4, height: 4 })
+    followPictureSize(rt, map, 'color')
+    await turnsRun(rt)
+    assert.deepEqual([turns, fits(rt, map)], [2, true], 'a new version: followed at the end')
+    // Texels for 8 × 8 already: the picture grows in place.
+    map.image = { data: new Uint8Array(256), width: 2, height: 2 }
+    during = () => void Object.assign(map.image as object, { width: 8, height: 8 })
+    followPictureSize(rt, map, 'color')
+    await turnsRun(rt)
+    assert.deepEqual([turns, fits(rt, map)], [3, false], 'grown in place, unmoved: no turn more')
+    map.needsUpdate = true
+    followPictureSize(rt, map, 'color')
+    await turnsRun(rt)
+    assert.deepEqual([turns, fits(rt, map)], [4, true], 'its record moved: it asks again')
+    assert.deepEqual(refused, [])
+  } finally {
+    await close()
+  }
+})
 
 test('a picture that took another slot is listed again to the maps of its stack', async () => {
   const map = G.dataTexture(new Uint8Array(4), 1, 1),
@@ -136,6 +188,23 @@ test('a video that lost its frame before its turn, or during it, keeps the slot 
     atFirstWait(() => void (video.readyState = 1))
     await reseatWebgpuTexture(rt, map, 'color')
     assert.equal(rt.vis.mapLayer.get(map), old, 'during its turn')
+  } finally {
+    await close()
+  }
+})
+
+test("a model's image copied in place moves the scene of a session holding it in that atlas, and no other's", async () => {
+  const map = G.dataTexture(new Uint8Array(4), 1, 1),
+    other = G.dataTexture(new Uint8Array(4), 1, 1)
+  const { rt, close } = await session({ map })
+  try {
+    const { revisions } = rt.run.gate,
+      before = revisions.scene
+    followPictureMoved(rt, other, 'color')
+    followPictureMoved(rt, map, 'data')
+    assert.equal(revisions.scene, before, 'not held there: still')
+    followPictureMoved(rt, map, 'color')
+    assert.equal(revisions.scene, before + 1, 'held: moved in place, once')
   } finally {
     await close()
   }

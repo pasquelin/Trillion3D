@@ -3,13 +3,17 @@ import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import type { TileTexture } from './tileTexture.ts'
 import { sourceSize } from '../texture/pictureSize.ts'
 import { videoWithoutFrame } from '../texture/imageExtent.ts'
+import { liveImages } from '../texture/liveImages.ts'
 import { tailSlotOf, tileKeyOf, tileSlotOf } from './ids.ts'
 import { copyTailFromTexture, copyTileFromTexture, tileRegion } from './write.ts'
 
-/** True when a texture's source still has the size its tiles were laid out at; a cooked chain,
- *  read from the cache, always has. */
-export function pictureFits({ layout, source }: TileTexture) {
-  if (source.kind !== 'host') return true
+/** True when a texture's source still has the size its tiles were laid out at, and is the one its
+ *  record asks: a cooked chain, read from the cache, always has its size, but no longer fits a
+ *  record whose picture went live (`liveImages`); a live picture over a chain (`cooked`) no longer
+ *  fits once given back. */
+export function pictureFits({ layout, source, texture }: TileTexture) {
+  if (source.kind !== 'host') return !texture || !liveImages.has(texture)
+  if (source.cooked && !liveImages.has(source.map)) return false
   const [width, height] = sourceSize(source.map)
   return width === layout.width && height === layout.height
 }
@@ -28,6 +32,7 @@ export function pictureFills(texture: TileTexture) {
  * read from the pool at copy time, since a pool resize moves them. Nothing is requested, evicted
  * or re-registered: the page table does not move, and no image shows a coarser level while the
  * tiles are copied again. Encoded in `encoder`, after the picture's turn and mips: one submit.
+ * Returns how many places were copied.
  */
 export function copyLiveTexture(
   encoder: GPUCommandEncoder,
@@ -37,6 +42,7 @@ export function copyLiveTexture(
 ) {
   const { layout } = atlas.textures[slot]
   const pool = atlas.poolOf(slot)
+  let copied = 0
   for (const index of pool.occupied()) {
     const id = pool.keyOf(index),
       tailOf = tailSlotOf(id)
@@ -44,6 +50,7 @@ export function copyLiveTexture(
       if (tileSlotOf(id) !== slot) continue
       const { level, tx, ty } = tileKeyOf(id)
       const [width, height] = previewLevelSize(layout.width, layout.height, level)
+      copied++
       copyTileFromTexture(
         encoder,
         pool.texture,
@@ -52,7 +59,8 @@ export function copyLiveTexture(
         level,
         tileRegion(width, height, tx, ty),
       )
-    } else if (tailOf === slot)
+    } else if (tailOf === slot) {
+      copied++
       copyTailFromTexture(
         encoder,
         pool.texture,
@@ -62,5 +70,7 @@ export function copyLiveTexture(
         layout.tail,
         layout.last,
       )
+    }
   }
+  return copied
 }

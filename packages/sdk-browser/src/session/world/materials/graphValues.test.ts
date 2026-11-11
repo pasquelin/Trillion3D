@@ -34,6 +34,7 @@ async function world(...worn: (Material | Material[])[]) {
   const asked = { frames: 0 }
   const link = createWorldLink({
     ...{ contents, lights: lights as never, relight() {}, repicture() {}, schedule() {}, sky() {} },
+    notices: { say() {} },
     invalidate: () => void asked.frames++,
   })
   const meshes = worn.map((m) => object.mesh(geometry.box(1, 1, 1), m))

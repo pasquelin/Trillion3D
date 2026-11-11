@@ -7,8 +7,9 @@ import type { TextureLevelReader } from '../texture/levelReader.ts'
  * Where a texture's texels come from. `bytes`: everything fits in the sidecar tail, nothing is
  * streamed. `baked`: the tail comes from the sidecar, streamed levels are read cooked from the
  * cache whose scene built the texture, by that cache's reader, in the files its layouts name.
- * `host`: neither, the host image goes through a working texture whose mips the GPU builds. A
- * tail holds every encoding; the atlas pins its lane's.
+ * `host`: neither, the host image goes through a working texture whose mips the GPU builds —
+ * `cooked` when a whole chain stands in the cache for it, its picture live in its stead
+ * (`../texture/liveImages.ts`). A tail holds every encoding; the atlas pins its lane's.
  */
 type TileSource =
   | { kind: 'bytes'; tail: TailBytes }
@@ -19,7 +20,7 @@ type TileSource =
       tail: TailBytes & ChainLayouts
       read: TextureLevelReader
     }
-  | { kind: 'host'; map: Texture }
+  | { kind: 'host'; map: Texture; cooked?: true }
 
 /** A texture of the atlas: tile geometry, pool lane, texels, and its record — none for the fill. */
 export type TileTexture = {

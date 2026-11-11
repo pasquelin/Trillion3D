@@ -36,6 +36,7 @@ export type {
 export type { HardwareBenchmarkOptions } from '../../sdk-browser/src/session/world/benchmarkSource.ts'
 export { LoadedModel } from '../../sdk-browser/src/session/world/models/loadedModel.ts'
 export type {
+  ModelImage,
   ModelRecord,
   ModelScene,
 } from '../../sdk-browser/src/session/world/models/loadedModel.ts'

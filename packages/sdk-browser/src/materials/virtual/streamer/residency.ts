@@ -20,7 +20,7 @@ import { closeResidency, heldApart, holdsTexture, letGoTexture } from './deviceP
  *  asked: the hooks its world answers with (`../../../frame/prepare/textureSteps.ts`). */
 export type SeatHooks = Pick<
   TileStreamerOptions,
-  'onFailure' | 'onPictureSize' | 'onColorChanged' | 'filtering'
+  'onFailure' | 'onPictureSize' | 'onPictureMoved' | 'onColorChanged' | 'filtering'
 > & {
   /** Another seat laid the page tables out again: what binds them is bound anew. */
   onTablesMoved?: () => void
@@ -110,12 +110,13 @@ function mergedCoverage(seats: ReadonlySet<Seat>) {
 }
 
 /** Each seat's hook `name`, called with `args`: what moves under every seat is told to each. */
-function told<K extends 'onFailure' | 'onPictureSize' | 'onColorChanged'>(
+function told<K extends 'onFailure' | 'onPictureSize' | 'onPictureMoved' | 'onColorChanged'>(
   seats: ReadonlySet<Seat>,
   name: K,
 ) {
-  return (...args: Parameters<SeatHooks[K]>) => {
-    for (const seat of seats) (seat.hooks[name] as (...a: typeof args) => void)(...args)
+  return (...args: Parameters<NonNullable<SeatHooks[K]>>) => {
+    for (const seat of seats)
+      (seat.hooks[name] as ((...a: typeof args) => void) | undefined)?.(...args)
   }
 }
 
@@ -131,8 +132,13 @@ function openParts(options: TileStreamerOptions, seats: ReadonlySet<Seat>) {
   const tally = createTileCounters()
   const colorChanged = told(seats, 'onColorChanged')
   const onFailure = told(seats, 'onFailure'),
-    onPictureSize = told(seats, 'onPictureSize')
-  const sources = createHeldSources(device, { ...options, onFailure, onPictureSize }, tally)
+    onPictureSize = told(seats, 'onPictureSize'),
+    onPictureMoved = told(seats, 'onPictureMoved')
+  const sources = createHeldSources(
+    device,
+    { ...options, onFailure, onPictureSize, onPictureMoved },
+    tally,
+  )
   const follow = createSamplingFollow(
     device,
     atlases,

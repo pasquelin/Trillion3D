@@ -1,4 +1,5 @@
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
+import type { Texture as WorldTexture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { TexturePreview } from '../../../../sdk-core/src/texture/previewContracts.ts'
 import { previewAtlasOf } from '../../../../sdk-core/src/texture/previewFormat.ts'
 import type { ClusterManifest } from '../../../../sdk-core/src/contracts/geometry.ts'
@@ -18,6 +19,10 @@ import { appendAll } from '../../../../math/src/sequence/lists.ts'
  *  files are read against. */
 export type TextureCache = {
   ranks: ReadonlyMap<Texture, number>
+  /** The rank of the image each texture its scene built shows, a copy's included
+   *  (`TexturePreview.image`): what a model's image replaced live reaches (`LoadedModel.setImage`).
+   *  None for a cache whose scene filed none. */
+  shown?: ReadonlyMap<WorldTexture, number>
   metadata: Pick<ClusterManifest, 'textures' | 'key' | 'texturePreviews' | 'texturePreviewPixels'>
   base: string
 }

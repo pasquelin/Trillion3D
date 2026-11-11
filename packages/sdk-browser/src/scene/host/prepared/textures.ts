@@ -11,7 +11,9 @@
  *   the transform composed from what the slot declares, in glTF's order (`repeatFirst`) — and
  *   only a copy on the first coordinate set keeps the texture's rank;
  * - colour maps are sRGB, the rest linear; rows are not flipped;
- * - each is the engine's texture record itself (`Texture`), its transform composed as it is placed.
+ * - each is the engine's texture record itself (`Texture`), its transform composed as it is placed;
+ * - each, a copy included, is filed by the image it shows: what a model's image replaced live
+ *   reaches (`LoadedModel.setImage`).
  */
 import type { TableTextureSlot } from '../../../../../sdk-core/src/scene/core/tableSurfaces.ts'
 import { TABLE_FILTERS } from '../../../../../sdk-core/src/scene/core/tableSurfaces.ts'
@@ -21,17 +23,24 @@ import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 
 type Made = Promise<Texture | null>
 
-/** The texture holding image `rank`: the first request owns it, later ones copy it. */
-function imageSources(images: (rank: number) => Promise<unknown>) {
+/** `texture`, filed in `shown` as showing image `rank`. */
+function filed(texture: Texture, rank: number, shown: Map<Texture, number>) {
+  shown.set(texture, rank)
+  return texture
+}
+
+/** The texture holding image `rank`: the first request owns it, later ones copy it; each filed in
+ *  `shown`. */
+function imageSources(images: (rank: number) => Promise<unknown>, shown: Map<Texture, number>) {
   const sources = new Map<number, Made>()
   return (rank: number) => {
     const held = sources.get(rank)
-    if (held) return held.then((texture) => texture?.clone() ?? null)
+    if (held) return held.then((texture) => texture && filed(texture.clone(), rank, shown))
     const made = images(rank).then((image) => {
       if (image === null) return null
       const texture = new Texture(image)
       texture.colorSpace = 'linear'
-      return texture
+      return filed(texture, rank, shown)
     })
     sources.set(rank, made)
     return made
@@ -65,6 +74,7 @@ function slotTexture(
   slot: TableTextureSlot,
   colour: boolean,
   ranks: Map<Texture, number>,
+  shown: Map<Texture, number>,
 ) {
   const { transform, texCoord, slotTexCoord } = slot
   const moved =
@@ -72,8 +82,10 @@ function slotTexture(
   // The loader's two steps: a slot naming another set than the first reads a copy of the
   // texture; a transform that moves the coordinates, or names another set again, a copy of that.
   if (slotTexCoord > 0 || moved || texCoord !== slotTexCoord) {
-    const rank = ranks.get(texture)
+    const rank = ranks.get(texture),
+      image = shown.get(texture)
     texture = texture.clone()
+    if (image !== undefined) filed(texture, image, shown)
     texture.channel = texCoord
     if (transform?.offset) texture.offset.set(transform.offset[0], transform.offset[1])
     if (transform && transform.rotation !== null) texture.rotation = transform.rotation
@@ -100,8 +112,11 @@ export function preparedTextures(
   /** The rank each built texture answers to, keyed by the texture: what the engine finds the
    *  baked chain of a texture by in its cache (`materials/texture/textureCaches.ts`). */
   ranks: Map<Texture, number>,
+  /** The rank of the image each built texture shows, a copy's included, keyed by the texture:
+   *  `TexturePreview.image`, what a model's image replaced live reaches (`LoadedModel.setImage`). */
+  shown = new Map<Texture, number>(),
 ) {
-  const source = imageSources(images)
+  const source = imageSources(images, shown)
   const folded = new Map<string, Made>()
 
   const textureOf = (rank: number) => {
@@ -124,6 +139,6 @@ export function preparedTextures(
 
   return async (slot: TableTextureSlot, colour: boolean) => {
     const texture = await textureOf(slot.texture)
-    return texture && slotTexture(texture, slot, colour, ranks)
+    return texture && slotTexture(texture, slot, colour, ranks, shown)
   }
 }

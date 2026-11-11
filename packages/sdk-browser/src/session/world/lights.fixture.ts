@@ -51,6 +51,7 @@ export function wiredLights(scene: Object3D = object.group()) {
     repicture: () => {},
     schedule: () => {},
     sky: () => {},
+    notices: { say() {} },
   })
   return { scene, lights, calls, setSky: (next: WorldSky) => void (sky = next) }
 }

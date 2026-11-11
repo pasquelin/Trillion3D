@@ -112,3 +112,39 @@ test('a slot placed by its KHR_texture_transform composes it as glTF does: stret
   assert.ok(near(at(1, 0), [2 * c + 0.5, -2 * s + 0.25]), `${at(1, 0)}`)
   assert.ok(near(at(0, 1), [3 * s + 0.5, 3 * c + 0.25]), `${at(0, 1)}`)
 })
+
+// A model's image replaced live reaches every texture built over it (`LoadedModel.setImage`): each
+// is filed by the image it shows — the one its row names, a second sampler's copy of it, and a
+// slot's copy for another set, which answers to no rank.
+test('every texture built is filed by the image it shows, a copy answering to no rank included', async () => {
+  const tables = {
+    textures: [0, 1, 0].map((image, rank) => ({
+      ...tableOf(image).textures[0],
+      sampler: rank === 2 ? 1 : null,
+    })),
+  } as unknown as PreparedSceneTables
+  const document = {
+    images: [
+      { uri: 'a.png', view: null, mimeType: null, name: '' },
+      { uri: 'b.png', view: null, mimeType: null, name: '' },
+    ],
+  } as unknown as TableDocument
+  const ranks = new Map<Texture, number>(),
+    shown = new Map<Texture, number>()
+  const slot = preparedTextures(
+    tables,
+    document,
+    () => Promise.resolve({ width: 1, height: 1 }),
+    ranks,
+    shown,
+  )
+  const at = (texture: number, slotTexCoord = 0) =>
+    slot({ texture, texCoord: slotTexCoord, slotTexCoord, transform: null }, true)
+  const [a, b, sampled, another] = [await at(0), await at(1), await at(2), await at(0, 1)]
+  assert.equal(new Set([a, b, sampled, another]).size, 4, 'four textures')
+  assert.deepEqual(
+    [a, b, sampled, another].map((texture) => shown.get(texture!)),
+    [0, 1, 0, 0],
+  )
+  assert.equal(ranks.get(another!), undefined, 'the copy for another set answers to no rank')
+})

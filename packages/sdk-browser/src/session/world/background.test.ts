@@ -28,6 +28,7 @@ function wiredScene() {
     repicture: () => {},
     schedule: () => calls.schedule++,
     sky: () => {},
+    notices: { say() {} },
   })
   const written: (number | undefined)[] = []
   const session = {
