@@ -114,11 +114,16 @@ export const emptySurfaceRow = (): SurfaceRow => ({
  *  geometry's colours gave, and the lobes' factors, so none is read — the lobes themselves it may
  *  wire (`hasPhysicalLobes`) —; it reads the texture sets it names. */
 function wearGraph(row: SurfaceRow) {
-  const { sets } = row.graph!.compiled.uses
-  Object.assign(row, {
-    ...{ map: 0, rough: 0, metal: 0, normal: 0, ao: 0, emissive: 0, subsurface: 0 },
-    ...{ readsExtraUv: altSetOf(sets) !== 0, vertexColors: false },
-  })
+  const readsExtraUv = altSetOf(row.graph!.compiled.uses.sets) !== 0
+  row.map = 0
+  row.rough = 0
+  row.metal = 0
+  row.normal = 0
+  row.ao = 0
+  row.emissive = 0
+  row.subsurface = 0
+  row.readsExtraUv = readsExtraUv
+  row.vertexColors = false
   row.lobeMaps.fill(0)
 }
 
