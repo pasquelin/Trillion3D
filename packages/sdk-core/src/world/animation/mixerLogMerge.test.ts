@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-// The pairs a log left waiting for the rich update merges past 256 groups (`mixerLog.ts`'s
-// `halve`), each group with the next of its kind: an update's keeps each action's records in turn,
-// a stretch joined to the one it goes on from at the same layer — never across a time written, a
-// layer changed, an end or a fade out's end — at the mean of their weights; a seek's poses the
-// later one's actions and the earlier one's others; a group left alone keeps its place, last.
+// What a log left waiting for the rich update does past 256 groups (`mixerLog.ts`'s `fold`): each
+// new group folds into the last, an update's stretch joined to the one its action's clock goes on
+// from at the same layer, their weights counted by their lengths — a time written, a layer
+// changed, an end or a fade out's end put after its action's records instead —, a seek's poses
+// joined to their actions' there, the later time kept, the others put after.
 import { animation } from './family.ts'
 import { Mixer, type Action } from './mixer.ts'
 import { FROM, TO, WEIGHT, groupEnd, logOf, numberAt } from './mixerLog.ts'
@@ -25,60 +25,93 @@ function mixerOf(...names: string[]) {
   return { mixer, actions, names: new Map(actions.map((action, i) => [action, names[i]])) }
 }
 
-/** The names of the actions of the group `head` heads in `mixer`'s log, record by record. */
-function groupOf(mixer: Mixer, names: Map<Action, string>, head: number) {
+/** The head of the last group of `mixer`'s log, and the names of its actions, record by record. */
+function lastGroup(mixer: Mixer, names: Map<Action, string>) {
   const log = logOf(mixer)!
-  return log.actions.slice(head + 1, groupEnd(log, head)).map((action) => names.get(action!))
+  let head = 0
+  for (let next = 0; next < log.actions.length; next = groupEnd(log, next)) head = next
+  return {
+    head,
+    names: log.actions.slice(head + 1).map((action) => names.get(action!)),
+  }
 }
 
-test("a merged pair of updates keeps each action's records in turn, a stretch joined to the one it goes on from at the same layer, their weights to their mean; a time written, a layer changed, an end or a fade out's end keeps them apart", () => {
-  const { mixer, actions, names } = mixerOf('jump', 'layer', 'end', 'fade', 'weigh'),
-    [jump, layer, end, fade, weigh] = actions
-  Object.assign(end, { loop: 'once', time: 0.75 })
+test("past 256 groups an update folds into the last: a stretch joins the one its clock goes on from at the same layer, the same way and as its action stood, weighed by their lengths; a time written, a layer changed, an end, a fade out's end, a clock turned back or a listener set goes after its action's records", () => {
+  const { mixer, actions, names } = mixerOf(
+      'jump',
+      'layer',
+      'end',
+      'fade',
+      'turn',
+      'hear',
+      'weigh',
+    ),
+    [jump, layer, end, fade, turn, hear, weigh] = actions
+  Object.assign(end, { loop: 'once', onFinished: () => undefined })
   Object.assign(fade, { time: 0.25, timeScale: -1, onFinished: () => undefined })
-  for (const action of actions) action.play()
+  for (const action of [jump, layer, fade, turn, hear, weigh]) action.play()
+  for (let f = 0; f < 255; f++) mixer.update(0.25)
+  Object.assign(end, { time: 0.75 }).play()
+  fade.fadeOut(0)
   mixer.update(0.25)
+  assert.equal(groupsOf(mixer), 256, 'each update its own group')
   jump.time = 0.5
   layer.layer = 1
   end.play()
-  fade.fadeOut(0)
+  fade.play().fadeOut(0)
+  turn.timeScale = -1
+  hear.onLoop = () => undefined
   weigh.weight = 0.5
-  for (let f = 0; f < 255; f++) mixer.update(0.25)
-  assert.equal(groupsOf(mixer), 129, '128 pairs, the last update alone')
-  assert.deepEqual(groupOf(mixer, names, 0), [
+  mixer.update(0.75)
+  assert.equal(groupsOf(mixer), 256, 'folded into the last')
+  const log = logOf(mixer)!,
+    last = lastGroup(mixer, names)
+  assert.deepEqual(last.names, [
+    'fade',
+    'fade',
     'jump',
     'jump',
     'layer',
     'layer',
     'end',
     'end',
-    'fade',
-    'fade',
+    'turn',
+    'turn',
+    'hear',
+    'hear',
     'weigh',
   ])
-  const log = logOf(mixer)!,
-    weighed = [FROM, TO, WEIGHT].map((field) => numberAt(log, 9, field))
-  assert.deepEqual(weighed, [0, 0.5, 0.75], 'its two stretches one, at their mean weight')
+  const weighed = [FROM, TO, WEIGHT].map((field) => numberAt(log, log.actions.length - 1, field))
+  assert.deepEqual(weighed, [63.75, 64.75, 0.625], 'one stretch, its weights by their lengths')
 })
 
-test("a merged pair of seeks poses the later one's actions and the earlier one's others, each group merged with the next of its kind; a seek left alone keeps its place, last", () => {
-  const { mixer, actions, names } = mixerOf('over', 'base', 'other'),
-    [over, base, other] = actions
+test('past 256 groups a seek folds into the last group too: its poses join those of their actions there, the later time kept, the others put after', () => {
+  const { mixer, actions, names } = mixerOf('base', 'over', 'other'),
+    [base, over, other] = actions
   over.layer = 1
   other.layer = 1
   base.play()
-  for (let k = 0; k <= 128; k++) {
-    const seeking = k % 2 ? other : over
-    seeking.seek(k / 1000)
-    if (k < 128) mixer.update(0.01)
-  }
-  assert.equal(groupsOf(mixer), 129, '64 pairs of seeks and 64 of updates, the last seek alone')
+  for (let f = 0; f < 256; f++) mixer.update(0.01)
+  over.seek(0.1)
+  other.seek(0.2)
+  over.seek(0.3)
+  mixer.update(0.01)
+  assert.equal(groupsOf(mixer), 256, 'folded into the last')
   const log = logOf(mixer)!,
-    second = groupEnd(log, 0)
-  assert.deepEqual(groupOf(mixer, names, 0), ['base', 'other', 'over'], 'the later seek first')
-  assert.deepEqual(groupOf(mixer, names, second), ['base'], 'two updates of the base, joined')
-  near([numberAt(log, second + 1, FROM), numberAt(log, second + 1, TO)], [0, 0.02], 'its stretch')
-  let last = 0
-  for (let head = 0; head < log.actions.length; head = groupEnd(log, head)) last = head
-  assert.deepEqual(groupOf(mixer, names, last), ['over', 'base'], 'the last seek alone, last')
+    { head, names: posed } = lastGroup(mixer, names)
+  assert.deepEqual(posed, ['base', 'base', 'over', 'other'], 'its stretch, then its pose')
+  near([numberAt(log, head + 1, FROM), numberAt(log, head + 1, TO)], [2.55, 2.57], 'joined')
+  assert.equal(numberAt(log, head + 3, TO), 0.3, 'the later seek of over')
+})
+
+test("a seek of the actions the update before it moved keeps its own group: only a seek's group is replaced by the seek after it", () => {
+  const { mixer, actions } = mixerOf('base', 'over'),
+    [base, over] = actions
+  over.layer = 1
+  over.seek(0.5)
+  base.play()
+  mixer.update(0.25)
+  base.seek(0.75)
+  assert.equal(groupsOf(mixer), 3, 'the seek a layer waited on, the update, the seek kept after it')
+  assert.equal(numberAt(logOf(mixer)!, 3, TO), 0.25, "the update's stretch as its clock went")
 })

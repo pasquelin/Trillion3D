@@ -214,3 +214,62 @@ test("an update's fade outs' ends are told first, then each action's events the 
   assert.deepEqual(loaded[2], ['out finished', 'walk at 0', 'over at 0'])
   assert.deepEqual(late[2], loaded[2], 'once it arrived')
 })
+
+test('a stretch logged is walked as its action and its mixer stood when it was logged: listeners set, root motion, its bone and its move of the root turned off later change none of it', () => {
+  const blink = animation.clip('blink', 1, [animation.numberTrack('.renderOrder', [0, 1], [0, 10])])
+  const { late, loaded } = lateAndLoadedOf(
+    () => {
+      const on = slideRoot(),
+        walk = slideAction(on, 'walk', 1, [{ time: 0.05, name: 'early' }]),
+        wave = Object.assign(on.mixer.clipAction(blink), { loop: 'once', time: 0.95 })
+      walk.onEvent = null
+      wave.onLoop = () => undefined
+      return { on, walk, wave }
+    },
+    ({ on }) => ({ told: [...on.told], x: on.root.position.x }),
+    [
+      ({ on, walk, wave }) => {
+        walk.play()
+        wave.play()
+        for (let f = 0; f < 3; f++) on.mixer.update(0.4)
+      },
+      ({ on, walk, wave }) => {
+        walk.onEvent = (name) => on.told.push(name)
+        walk.onLoop = () => on.told.push('lap')
+        wave.onFinished = () => on.told.push('wave finished')
+        walk.rootMotion = false
+        on.mixer.rootBone = null
+        on.mixer.applyRootMotion = false
+      },
+      ({ on }) => void on.mixer.update(0),
+    ],
+    2,
+  )
+  assert.deepEqual(loaded[2].told, [], 'nothing heard before its listener was set')
+  near(loaded[2].x, 1.2, 'the root moved as the updates took it, across a lap')
+  assert.deepEqual(late[2].told, loaded[2].told, 'nor once it arrived')
+  near(late[2].x, loaded[2].x, 'moved by the bone, the take and the flag it had')
+})
+
+test("a stretch is walked by the loop its action had: a montage of a repeat's clip that takes its action while the rich update is on its way leaves the laps it passed told", () => {
+  const { late, loaded } = lateAndLoadedOf(
+    () => {
+      const on = slideRoot(),
+        walk = slideAction(on, 'walk', 1, [{ time: 0.5, name: 'mid' }])
+      walk.onLoop = () => on.told.push('lap')
+      return { on, walk }
+    },
+    ({ on }) => [...on.told],
+    [
+      ({ on, walk }) => {
+        walk.play()
+        for (let f = 0; f < 12; f++) on.mixer.update(0.1)
+      },
+      ({ on, walk }) => void on.mixer.playMontage(walk.clip),
+      ({ on }) => void on.mixer.update(0),
+    ],
+    2,
+  )
+  assert.deepEqual(loaded[2], ['mid', 'lap'])
+  assert.deepEqual(late[2], loaded[2], 'a repeat, as it was, not the once the montage made it')
+})

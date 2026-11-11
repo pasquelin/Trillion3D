@@ -14,7 +14,7 @@ import {
 import type { TrackBinding } from './clip.ts'
 import { sample } from './sample.ts'
 import type { Action } from './mixer.ts'
-import { rootTakeOf, type RootTake } from './rootTake.ts'
+import type { RootTake } from './rootTake.ts'
 import type { Object3D } from '../object/object3d.ts'
 
 /** The updates of the rich kind (`mixerRich.ts`), counted across the mixers: the update a root
@@ -88,14 +88,12 @@ const qa = new Float64Array(4),
   step = new Float64Array(3)
 
 /**
- * Adds the stretch of `action`'s clip from clip time `a` to `b` to its move of this frame, in the
- * frame of the bone locked at its first key `L`: from the bone at `a` (`p₀, q₀`) to the bone at `b`
+ * Adds the stretch of `action`'s clip from clip time `a` to `b` to the move of this frame of its
+ * root take `take`, in the frame of the bone locked at its first key `L`: from the bone at `a` (`p₀, q₀`) to the bone at `b`
  * (`p₁, q₁`), `Δp = L · q₀⁻¹ · (p₁ − p₀)` and `Δq = L · q₀⁻¹ · q₁ · L⁻¹`, composed after the
  * stretches before it this frame (Unreal's `GetRelativeTransform` of the two ends).
  */
-export function takeStretch(action: Action, a: number, b: number) {
-  const take = rootTakeOf(action)
-  if (!take) return
+export function takeStretch(take: RootTake, action: Action, a: number, b: number) {
   const stretch = stretchOf(take, action),
     { move, at, to, lock } = stretch,
     frame = richClock.frame

@@ -31,13 +31,17 @@ action also has, as Unreal's animation system has them:
   Unreal splits a notify range — an event where the clock starts is told, one where it arrives waits
   for the next move —; `action.onLoop(action)` each lap, `action.onFinished(action)` a `'once'`
   action's end or a fade out's. A clock standing still tells nothing; a `'once'` action standing
-  still at its end keeps playing its last pose.
+  still at its end keeps playing its last pose. What an update passes is told once it ended — its
+  pose written, its root motion published —, in the order it passed it, as Unreal dispatches its
+  notifies after its update (`UAnimInstance::DispatchQueuedAnimEvents`): a listener that seeks or
+  updates the mixer finds that update whole.
 - **Root motion**: `mixer.rootBone` names the bone that carries the character's move (best at its
   feet, Unreal's root bone). An action with `rootMotion` has that bone held at its clip's first key,
   and its move — each stretch its clock passes, read from where the bone stood, so a turn turns the
   moves after it — blended by weight and layer into `mixer.rootMotion` (`position`, `quaternion`, in
   the root's frame, still when none). `mixer.applyRootMotion` moves and turns the root by it. A
-  seek or an evaluate holds the bone the same way and takes no move, as Unreal's `SetPosition`.
+  seek or an evaluate holds the bone the same way, takes no move and leaves `mixer.rootMotion` as
+  it stands, as Unreal's `SetPosition`.
 - **Several actions of a clip**: `mixer.clipAction(clip, { instance })` gives another action per
   instance key — two sections of one clip at once.
 - **No clock**: `mixer.evaluate(time)` poses every playing action at
@@ -62,24 +66,33 @@ Before it arrived, nothing is lost and a seek still poses now:
   every action was stopped meanwhile (`stopAll`).
 - Either way the clocks and the fades move, a montage's blend out starting on time, and each
   update logs what its clocks passed: the ends of its fade outs, then the stretch of each action
-  that listens or takes root motion, with its weight, its layer and its end (a `'once'` action's).
-  The first call once it arrived walks the seeks and the updates in the order they were made, as
+  that listens or takes root motion, with its weight, its layer and its end (a `'once'` action's),
+  and what the walk reads of it as it stood — its loop, which of `onEvent`, `onLoop` and
+  `onFinished` it had, whether it took root motion —, with the mixer's `rootBone` and
+  `applyRootMotion`: a montage that takes the action, a listener set or root motion turned off
+  later changes none of it. A listener replaced since is told in place of the one it replaced, one
+  removed nothing; the clip, its duration and its events are the action's for good.
+- The first call once it arrived walks the seeks and the updates in the order they were made, as
   the updates it missed: each update's fade outs' ends (`onFinished`) first, then each action the
-  lowest layer first — its events, then its end —, and its root motion blended by the weights and
-  layers it had, the moves summed, as Unreal takes each tick's root motion and notifies in that
-  tick. The pose and the root land where a world that had it all along stands, and the first
-  update after it publishes the moves missed with its own in `mixer.rootMotion`; a seek publishes
-  none of them, as Unreal's `SetPosition` consumes no root motion. A write of an action's `time`,
-  a seek or a stop drops none of it.
-- Each update keeps its own group, so the walk tells and moves update by update: two actions'
-  events in the order their updates passed them, a root-motion action of partial weight, several
-  blended. A seek that poses the same actions as the seek before replaces it, which poses the same.
-  Past 256 groups — about four seconds of a host's own updates at 60 a second, or a family that
-  never arrives — the groups merge two by two, each with the next of its kind, so the log halves
-  and its size and error stay bounded: a merged pair of updates keeps every event and end, told
-  action by action, an action's stretches that go on from one another walked as one at the mean
-  of their weights; a merged pair of seeks poses the later one's actions and the earlier one's
-  others together.
+  lowest layer first — its events, then its end —, told at that update's end, and its root motion
+  blended by the weights and layers it had, the moves summed, as Unreal takes each tick's root
+  motion and notifies in that tick. The pose and the root land where a world that had it all along
+  stands, and the first update after it publishes the moves missed with its own in
+  `mixer.rootMotion`; a seek publishes none of them, as Unreal's `SetPosition` consumes no root
+  motion. A write of an action's `time`, a seek or a stop drops none of it.
+- Up to 256 groups each update keeps its own, so the walk is exact: it tells and moves update by
+  update — two actions' events in the order their updates passed them, a root-motion action of
+  partial weight, several blended. A seek that poses the same actions as the seek before replaces
+  it, which poses the same. Past 256 groups — about four seconds of a host's own updates at 60 a
+  second, or a family that never arrives — each new group folds into the last, so the log stays
+  bounded and only the late part grows coarser: an action's stretch joins the one its clock goes
+  on from at the same layer, the same way and as it stood, their weights counted by their lengths;
+  any other — a time written, a layer changed, an end, a fade out's end — goes after its action's
+  records, told in turn, the folded group's events and ends told action by action; a seek's poses
+  join those of their actions there, the later time kept. Past 4096 records an action's stretches
+  join whatever lies between them — one stretch from the first's start to the last's end, its
+  events and its end told once however often its clock passed them —, and its fade outs' ends join, told
+  once: nothing is told twice.
 
 A mixer whose clocks all stand still asks no frame: an action held (`timeScale` 0), a sequence
 paused, a graph on a held pose, a montage held. A write that changes an action's `time`, `weight`,

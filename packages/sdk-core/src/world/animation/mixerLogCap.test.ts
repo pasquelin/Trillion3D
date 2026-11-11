@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 // The log a mixer keeps while the mixers' update of layers, masks and root motion is on its way
 // (`Mixer._log`, `mixerLog.ts`): each update its own group, so the walk once it arrived tells and
 // moves update by update — two actions' events in the order their updates passed them, a root take
-// of partial weight, several takes, each in the layer it had —; past 256 groups they merge two by
-// two, every event kept; a seek of the actions the seek before posed replaces it, and one that
-// left the mixer is posed no more. What keeps the mixer off the plain update (`Mixer._pending`)
-// ends with what that update alone plays.
+// of partial weight, several takes, each in the layer it had —; past 256 groups each folds into
+// the last, and past 4096 records an action's stretches join, so the log stays bounded and nothing
+// is told twice; a seek of the actions the seek before posed replaces it, and one that left the
+// mixer is posed no more. What keeps the mixer off the plain update (`Mixer._pending`) ends with
+// what that update alone plays.
 import { installRich } from './mixerRich.ts'
+import { animation } from './family.ts'
+import type { Action } from './mixer.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import {
   drained,
@@ -24,6 +27,7 @@ import {
   slideRoot,
   walk,
   type Rig,
+  type SlideRoot,
 } from './mixerSeek.fixture.ts'
 
 /** The root's position and quaternion, what the root motion moved. */
@@ -98,7 +102,7 @@ test('a layer changed after an update was logged leaves its root motion blended 
   near(late, loaded, 'blended over the base, as it was')
 })
 
-test('past 256 groups a log left waiting merges them two by two: 100,000 updates whose weight changes each one keep at most 256, and once the rich update arrived each event is told once, in order', () => {
+test('past 256 groups a log left waiting folds each update into the last: 100,000 updates whose weight changes each one keep at most 256, and once the rich update arrived each event is told once, in order', () => {
   let most = 0
   const { late, loaded } = lateAndLoadedOf(
     () => {
@@ -124,6 +128,57 @@ test('past 256 groups a log left waiting merges them two by two: 100,000 updates
   assert.equal(loaded[2].told.length, 1667, 'told once a lap')
   assert.deepEqual(late[2].told, loaded[2].told, 'each event once')
   assert.ok(late[2].drained, 'walked once it arrived')
+})
+
+/** 10,000 updates of 1/60 s of the action `make` makes on a slide root, `before` each, the rich
+ *  update on its way then arriving, and in a world that had it all along: the most records the log
+ *  held, and what was told in each, once it arrived. */
+function tenThousand(make: (on: SlideRoot) => Action, before: (action: Action) => void) {
+  let most = 0
+  const { late, loaded } = lateAndLoadedOf(
+    () => {
+      const on = slideRoot()
+      return { on, action: make(on) }
+    },
+    ({ on }) => ({ told: on.told.length, drained: drained(on.mixer) }),
+    [
+      ({ action }) => void action.play(),
+      ({ on, action }) => {
+        for (let f = 0; f < 10_000; f++) {
+          before(action)
+          on.mixer.update(1 / 60)
+          most = Math.max(most, logged(on.mixer))
+        }
+      },
+      ({ on }) => void on.mixer.update(0),
+    ],
+    2,
+  )
+  assert.ok(most <= 4096, `at most 4096 records: ${most}`)
+  assert.equal(loaded[2].told, 10_000, 'told each update where it was there all along')
+  assert.ok(late[2].told > 0 && late[2].told <= loaded[2].told, `never twice: ${late[2].told}`)
+  assert.ok(late[2].drained, 'walked once it arrived')
+}
+
+test("past 4096 records an action's stretches at one layer join: a clock set back to its start before each of 10,000 updates keeps the log bounded, and once the rich update arrived its event is told no more often than where it was there all along", () => {
+  tenThousand(
+    (on) => slideAction(on, 'walk', 1, [{ time: 0, name: 'start' }]),
+    (action) => void (action.time = 0),
+  )
+})
+
+test("past 4096 records a 'once' action's ends join: one played again to its end by each of 10,000 updates keeps the log bounded, and once the rich update arrived its end is told no more often than where it was there all along", () => {
+  const blink = animation.clip('blink', 0.01, [
+    animation.numberTrack('.renderOrder', [0, 1], [0, 1]),
+  ])
+  tenThousand(
+    (on) => {
+      const action = Object.assign(on.mixer.clipAction(blink), { loop: 'once' as const })
+      action.onFinished = () => on.told.push('blinked')
+      return action
+    },
+    (action) => void action.play(),
+  )
 })
 
 test('a seek of the same actions as the seek before, a layer waiting for the rich update, replaces it: a bake of seeks keeps one', () => {

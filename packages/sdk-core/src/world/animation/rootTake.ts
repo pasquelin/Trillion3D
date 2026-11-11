@@ -19,10 +19,14 @@ export type RootTake = {
 
 /** `action`'s take of its mixer's root bone, found again when the bone's name changed; `null`
  *  while it takes no root motion or adds its clip (an additive action's moves none), the mixer
- *  names no bone or the clip moves it by no track. */
-export function rootTakeOf(action: Action): RootTake | null {
-  const bone = action.mixer.rootBone
-  if (!action.rootMotion || action.blendMode === 'additive' || bone === null) return null
+ *  names no bone or the clip moves it by no track. An update walked late passes the `bone` and
+ *  whether it was `taken` as they stood when it was logged (`mixerLog.ts`'s `modeOf`). */
+export function rootTakeOf(
+  action: Action,
+  bone = action.mixer.rootBone,
+  taken = action.rootMotion && action.blendMode !== 'additive',
+): RootTake | null {
+  if (!taken || bone === null) return null
   let take = action._root as RootTake | undefined
   if (take?.bone !== bone) {
     const find = (field: string) =>
