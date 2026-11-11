@@ -131,6 +131,13 @@ export interface WebgpuVisState {
    *  chooses the copies' variants — the decode, the scene trace's copy words, the path tracer's hits.
    *  A session that never draws one runs none of them. */
   drawsCopies: boolean
+  /** Whether the session draws a copy of a model's instances that fades (a fade group in its
+   *  placement's record, `perInstanceFadeAmount`), from the first record of one made
+   *  (`placementSource`) on: what chooses the culls' variants that measure such a copy at its whole
+   *  copy's centre — the cut's, the placement tree's leaves', the sun's casters' and the scene
+   *  trace's (`../../../geometry/dag/shader/copyCullWgsl.ts`). A session that draws no copy that
+   *  fades culls as it did before copies. */
+  fadesCopies: boolean
   /** The ranks whose copy's data moved since the session drew copies, which the scene trace's copy
    *  words follow (`../../../placement/copyMoves.ts`). */
   copyMoves: CopyMoves
@@ -233,6 +240,7 @@ export function createWebgpuVisState(): WebgpuVisState {
     gpuDecode: undefined,
     gpuCopyDecode: undefined,
     drawsCopies: false,
+    fadesCopies: false,
     copyMoves: createCopyMoves(),
     clusterMeasure: undefined,
     placementGpu: undefined,

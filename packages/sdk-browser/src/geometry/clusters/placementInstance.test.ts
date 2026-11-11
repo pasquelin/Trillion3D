@@ -99,10 +99,53 @@ test('a record of a copy tells the session it draws copies; a record of none tel
     ...{ pageBase: () => 0, outputs: () => undefined, pageCount: () => 0, centre: () => {} },
     row: (rank) => placed[rank],
     drawsCopy: () => void told++,
+    cullMoved: () => {},
   })
   info.markAll(3)
   const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
   const buffer = { size: 3 * PLACEMENT_INFO_BYTES } as GPUBuffer
   info.flush(device, buffer, buffer, true)
   assert.equal(told, 1, 'the copy’s record alone')
+})
+
+test('a record tells whether its copy fades and when the point it is culled at moves; one made as it was tells nothing', () => {
+  const rows = createPlacementRows(4)
+  seatInstanceData(rows, 1, 0.25, 3)
+  seatInstanceData(rows, 2, 0.75, 0)
+  const placed = [undefined, { rows, index: 1 }, { rows, index: 2 }]
+  const fades: boolean[] = [],
+    moved: number[] = []
+  let centre = [0, 5, 0]
+  const info = createPlacementInfo()
+  info.bind({
+    deformWord: () => 0,
+    offsets: () => undefined,
+    hlod: () => 0,
+    infoShift: () => 0,
+    pageBase: () => 0,
+    outputs: () => undefined,
+    pageCount: () => 0,
+    row: (rank) => placed[rank],
+    centre: (_rank, into) => into.set(centre),
+    drawsCopy: (fade) => void fades.push(fade),
+    cullMoved: (rank) => void moved.push(rank),
+  })
+  const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
+  const records = { size: 4 * PLACEMENT_INFO_BYTES } as GPUBuffer
+  const flush = () => info.flush(device, records, { size: 0 } as GPUBuffer, false)
+  info.markAll(3)
+  flush()
+  assert.deepEqual([fades, moved], [[true, false], [1]], 'the copy that fades: its point is new')
+  info.mark(1)
+  flush()
+  assert.deepEqual(moved, [1], 'made as it was: nothing')
+  centre = [0, 6, 0]
+  info.mark(1)
+  flush()
+  assert.deepEqual(moved, [1, 1], 'its copy’s centre moved')
+  seatInstanceData(rows, 1, 0.25, 0)
+  info.mark(1)
+  flush()
+  assert.deepEqual(moved, [1, 1, 1], 'it left its fade group')
+  assert.equal(fades.at(-1), false, 'and fades no more')
 })

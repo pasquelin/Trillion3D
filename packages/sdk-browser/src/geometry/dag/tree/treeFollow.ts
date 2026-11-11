@@ -21,11 +21,17 @@ import type { TreeTable } from './treeTable.ts'
  *  `members` the leaves of the `count` placements `ranks` names — every placement's when `whole` —
  *  and of every root a parent composes; nothing is written, and nothing fits, until it is `ready`:
  *  every world it reads on the GPU. A leaf holds the ball of the group above its root only where
- *  the cut's packing named some (`parented`, `leafStride`). */
+ *  the cut's packing named some (`parented`, `leafStride`), and the point a copy that fades is
+ *  culled at by its draw distance where it writes them (`copies`). */
 export type TreeLeaves = {
   /** Whether it can write: the worlds on the GPU and the leaves kernel of that width compiled
    *  (asked now where not). */
   ready(parented: boolean): boolean
+  /** Whether the leaves it writes now hold each copy that fades' cull point in their boxes
+   *  (`../../../placement/tree/treeLeavesWgsl.ts`'s `copies`): in a session that draws such copies,
+   *  once that kernel is compiled (started now where not, no frame waiting for it). None for a
+   *  writer that never does. */
+  copies?(parented: boolean): boolean
   encode(
     encoder: GPUCommandEncoder,
     tables: {
@@ -33,6 +39,8 @@ export type TreeLeaves = {
       nodes: GPUTextureView
       frames: GPUTextureView
       parented: boolean
+      /** The leaves hold the copies' cull points (`copies`). */
+      copies: boolean
     },
     named: { ranks: Int32Array<ArrayBuffer>; count: number; whole: boolean },
   ): void
@@ -44,8 +52,9 @@ type Tree = NonNullable<PackedDag['placementTree']>
  *  what moved since the tree was last read, each placement once, the groups a composition moved
  *  (fitted once, before the next cut reads the tree; the first cut fits every group: the tree
  *  packs open (`packPlacementTree`), the refit is the one fit there is), the placements whose leaf
- *  is written, ascending — one scratch for every sync — and whether the first fit writes every
- *  leaf. */
+ *  is written, ascending — one scratch for every sync —, whether the next fit writes every leaf
+ *  (the first, or one whose leaves change kernel), and whether the leaves hold the copies' cull
+ *  points (`TreeLeaves.copies`). */
 type Fit = {
   device: GPUDevice
   tree: Tree
@@ -60,7 +69,11 @@ type Fit = {
   spare: Set<number>
   written: Int32Array<ArrayBuffer>
   whole: boolean
+  copies: boolean
 }
+
+/** Every group of `tree`, the level the refit fits first. */
+const everyGroup = (tree: Tree) => Array.from({ length: tree.levels.at(-1)!.count }, (_, g) => g)
 
 /** What moved fitted again, its leaves written first, in a command buffer of its own. */
 function fitMoved(f: Fit) {
@@ -82,12 +95,36 @@ function fitMoved(f: Fit) {
   const encoder = f.device.createCommandEncoder({ label: 'Trillion3D placement tree refit' })
   f.leaves!.encode(
     encoder,
-    { members: f.refit.members, nodes: f.nodes, frames: f.frames, parented: f.refit.parented },
+    {
+      members: f.refit.members,
+      nodes: f.nodes,
+      frames: f.frames,
+      parented: f.refit.parented,
+      copies: f.copies,
+    },
     { ranks: f.written, count, whole: f.whole },
   )
   f.whole = false
   f.refit.run(encoder, fit)
   f.device.queue.submit([encoder.finish()])
+}
+
+/** What moved fitted again (`fitMoved`) once both kernels are compiled, with a writer of leaves:
+ *  leaves written by the other kernel hold other boxes, so where they change kernel
+ *  (`TreeLeaves.copies`) every leaf is written again and every group fitted, in this fit. */
+function fitWhenReady(f: Fit) {
+  const { leaves, refit } = f
+  if (!leaves) return
+  // Both kernels asked, then both needed: a fit that takes what moved runs its two steps.
+  const written = leaves.ready(refit.parented)
+  if (!refit.ready() || !written) return
+  const copies = !!leaves.copies?.(refit.parented)
+  if (copies !== f.copies) {
+    f.whole = true
+    for (const g of everyGroup(f.tree)) f.groups.add(g)
+    f.copies = copies
+  }
+  fitMoved(f)
 }
 
 /** Placement `w`'s group fits again at the next cut: parked or taken back, posed by a send,
@@ -112,16 +149,17 @@ function groupOfPlacement(tree: Tree, w: number) {
 }
 
 /** What a follower fits before its first sync: nothing moved yet, every group of the tree named —
- *  the first cut fits every group —, and every leaf written at the first fit. */
+ *  the first cut fits every group —, every leaf written at the first fit, by the plain kernel. */
 const firstFit = (
   given: Pick<Fit, 'device' | 'tree' | 'refit' | 'leaves' | 'nodes' | 'frames'>,
 ): Fit => ({
   ...given,
   dirty: createChangedRuns(),
-  groups: new Set<number>(Array.from({ length: given.tree.levels.at(-1)!.count }, (_, g) => g)),
+  groups: new Set<number>(everyGroup(given.tree)),
   spare: new Set<number>(),
   written: new Int32Array(8),
   whole: true,
+  copies: false,
 })
 
 /** The follower of `packed`'s tree on `resources`; none without a tree. A member of the run
@@ -154,6 +192,12 @@ export function createTreeFollower(
   return {
     /** Whether the leaves hold the balls of the groups above instances' roots (`leafStride`). */
     parented: refit.parented,
+    /** Whether every group's box holds the cull points of its copies that fade (`TreeLeaves.copies`):
+     *  what the cut's variant for such copies waits for (`../cutCopies.ts`). A tree with no writer
+     *  of leaves is never fitted: no group names a distance. */
+    get holdsCopyPoints() {
+      return !leaves || fitting.copies
+    },
     touch,
     /** Placement `w`'s mark moved from `before`: its leaf fits again where its reach moved, and it
      *  joins or leaves the members drawn whatever the view (`drawnAlways`). */
@@ -176,11 +220,7 @@ export function createTreeFollower(
     sync() {
       // The members drawn whatever the view, their places moved since sent.
       treeTable.writeAlways()
-      // Both kernels asked, then both needed: a fit that takes what moved runs its two steps.
-      if (leaves) {
-        const written = leaves.ready(refit.parented)
-        if (refit.ready() && written) fitMoved(fitting)
-      }
+      fitWhenReady(fitting)
     },
     dispose: refit.dispose,
   }

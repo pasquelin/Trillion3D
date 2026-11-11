@@ -3,43 +3,66 @@ import type { DagResources } from './resources.ts'
 import { rebindCut } from './recordsFollow.ts'
 import { log } from '../../diagnostic/events/log.ts'
 
-/** Each cut's variant for copies: whether it runs, and the records its group binds — the last named. */
-const variants = new WeakMap<DagResources, { running: boolean; records: GPUBuffer }>()
+type Made = NonNullable<Awaited<ReturnType<typeof createDagPipeline>>['value']>
+
+/** Each cut's variant for copies: the records its group binds — the last named —, the variant once
+ *  made, and whether it runs. */
+type Variant = { records: GPUBuffer; made?: Made; running: boolean }
+
+const variants = new WeakMap<DagResources, Variant>()
+
+/** `variant` takes the cut's place: its stages, its layout and its group, made again over what the
+ *  cut binds now (a growth may have swapped a table since it was made) and the records last named. */
+function swapIn(resources: DagResources, variant: Variant) {
+  Object.assign(resources, variant.made)
+  resources.group.copies = variant.records
+  rebindCut(resources)
+  variant.made = undefined
+  variant.running = true
+}
 
 /**
- * THE CUT OF A SESSION THAT DRAWS COPIES OF MODELS' INSTANCES (`WebgpuVisState.drawsCopies`): its
- * variant that culls a copy that fades at its whole copy's centre (`shader/copyCullWgsl.ts`), over
- * the placements' records in `records`. Made once a cut, at the first call — the text, its stages
- * and its group under one validation scope (`createDagPipeline`) —, it takes the cut's place once
- * made, its group made again then over what the cut binds by that time (a growth may have swapped a
- * table meanwhile): until then the cut runs as it was, a copy's meshes culled each at its own box,
- * never a frame held. Running, its group follows `records` when a growth remakes them, before any
- * dispatch reads the old ones. A device that refuses it keeps the cut as it was, and says why. A
- * session that draws no copy never calls it: its cut runs the text and the layout it ran before
- * copies.
+ * THE CUT OF A SESSION THAT DRAWS COPIES OF MODELS' INSTANCES THAT FADE
+ * (`WebgpuVisState.fadesCopies`): its variant that culls such a copy at its whole copy's centre
+ * (`shader/copyCullWgsl.ts`), over the placements' records in `records`. Made once a cut, at the first
+ * call — the text, its stages and its group under one validation scope (`createDagPipeline`) —, it
+ * takes the cut's place once made and once `ready` says the placement tree's groups hold every
+ * point their copies are culled at (`TreeFollower.holdsCopyPoints`): its test of a group by its
+ * farthest distance is sound only then. Until then the cut runs as it was, a copy's meshes culled
+ * each at its own box, never a frame held; the swap happens between two images, at the making or at
+ * the first call after. Running, its group follows `records` when a growth remakes them, before any
+ * dispatch reads the old ones. A device that refuses it, or a text that does not compile, keeps the
+ * cut as it was, and says why. A session that draws no copy that fades never calls it: its cut runs
+ * the text and the layout it ran before copies.
  */
-export function followCutCopies(resources: DagResources, records: GPUBuffer) {
+export function followCutCopies(resources: DagResources, records: GPUBuffer, ready: () => boolean) {
   const variant = variants.get(resources)
   if (variant) {
     variant.records = records
-    if (!variant.running || resources.group.copies === records) return
+    if (!variant.running) {
+      if (variant.made && ready()) swapIn(resources, variant)
+      return
+    }
+    if (resources.group.copies === records) return
     resources.group.copies = records
     rebindCut(resources)
     return
   }
-  const made = { running: false, records }
+  const made: Variant = { running: false, records }
   variants.set(resources, made)
   const { device, frames, clipPlane } = resources
   const arm = { work: resources.work, args: resources.dispatchArgs, words: resources.workLayout }
   const group = { ...resources.group, copies: records }
   const layout = resources.occlusion.layout
-  void createDagPipeline(device, group, frames, arm, layout, undefined, clipPlane, true).then(
+  createDagPipeline(device, group, frames, arm, layout, undefined, clipPlane, true).then(
     ({ value, refused }) => {
       if (!value) return void log.warn(`GPU cut: its variant for copies refused, ${refused}`)
-      Object.assign(resources, value)
-      resources.group.copies = made.records
-      rebindCut(resources)
-      made.running = true
+      made.made = value
+      if (ready()) swapIn(resources, made)
     },
+    (error: unknown) =>
+      log.warn(
+        `GPU cut: its variant for copies refused, ${error instanceof Error ? error.message : String(error)}`,
+      ),
   )
 }
