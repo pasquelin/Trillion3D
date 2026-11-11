@@ -10,6 +10,7 @@ import { bc6hBlockOf } from '../texture/bc6hBlock.fixture.ts'
 import { decodeBc6hLevel } from '../texture/blockDecodeMore.ts'
 import { BC6H_ENCODE_CODE, BC6H_ENCODE_ENTRY } from '../texture/bc6hWgsl.ts'
 import { fromHalf } from '../../../../math/src/float/half.ts'
+import { shaderRun } from '../texture/shaderRun.fixture.ts'
 import { createTileScratch } from './scratch.ts'
 import { BC6H_POOL } from '../texture/bc6hEncoder.ts'
 import { tileRegion } from './write.ts'
@@ -73,9 +74,34 @@ test('the GPU encoder is the CPU twin’s rule: mode 11, the same steps, rows 25
     '3u|(e0.x<<5u)|(e0.y<<15u)|(e0.z<<25u)',
     '(e0.z>>7u)|(e1.x<<3u)|(e1.y<<13u)|(e1.z<<23u)',
     '(e1.z>>9u)|(indexOf(texels[0],axis,p0,p1)<<1u)',
-    'blocks[id.y*((across+15u)/16u*16u)+id.x]',
+    'blocks[id.y*((across+15u)&0xfffffff0u)+id.x]',
   ])
     assert.ok(BC6H_ENCODE_CODE.includes(step), step)
+})
+
+test('the GPU encoder’s own text, run in JavaScript, writes the CPU twin’s blocks at their places, an edge block reading its last texels again', () => {
+  const [width, height] = [6, 5]
+  const light = (x: number, y: number): Rgb => [4 + x * 0.5 + y * 0.25, 4 + y * 0.3, 5 + x * 0.1]
+  const blocks: number[][] = []
+  const kernels = shaderRun<{ encodeBc6hBlocks(id: number[]): void }>(
+    BC6H_ENCODE_CODE,
+    [BC6H_ENCODE_ENTRY],
+    {
+      level: { size: [width, height], load: (at: number[]) => [...light(at[0]!, at[1]!), 1] },
+      blocks,
+    },
+  )
+  for (let by = 0; by < 3; by++)
+    for (let bx = 0; bx < 3; bx++) kernels.encodeBc6hBlocks([bx, by, 0])
+  // Two blocks across and two down, a row of blocks sixteen apart: 256 bytes.
+  for (let by = 0; by < 2; by++)
+    for (let bx = 0; bx < 2; bx++) {
+      const texels = Array.from({ length: 16 }, (_, t) =>
+        light(Math.min(bx * 4 + (t & 3), width - 1), Math.min(by * 4 + (t >> 2), height - 1)),
+      )
+      assert.deepEqual(blocks[by * 16 + bx], bc6hBlockOf(texels), `block ${bx}, ${by}`)
+    }
+  assert.equal(blocks[2], undefined, 'nothing past the level’s blocks')
 })
 
 /** A working texture of a page's floats, `width` × `height`, bound for a pool of BC6H blocks. */
