@@ -45,7 +45,7 @@ Placement place(const World &w, const Slot &slot, const Body &body) {
   const View &v = w.view;
   AABox bounds = body.GetWorldSpaceBounds();
   // In range by its box's distance to the eye, the rule the page's tiles are wanted by
-  // (`tilePlace.ts` `nearness`).
+  // (`tilePlace.ts` `wantedNear`).
   float gap = std::sqrt(bounds.GetSqDistanceTo(v.eye));
   // A body or an eye gone non-finite is placed nowhere: nothing is frozen (a body's pose, checked,
   // makes it leave, `put`).

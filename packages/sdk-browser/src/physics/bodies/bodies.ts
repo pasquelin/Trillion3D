@@ -134,7 +134,7 @@ function createBodyClaims(
 }
 
 /** Makes `mesh`'s body where the page puts it, at its world scale, recorded on its slot (the
- *  scale it is made at: `followNode`); a soft one going on from the one `carries` names. */
+ *  scale it is made at: `createNodeFollower`); a soft one going on from the one `carries` names. */
 function createBodyAdder(
   writer: CommandWriter,
   root: Object3D,
