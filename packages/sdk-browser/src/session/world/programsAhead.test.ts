@@ -7,7 +7,7 @@
 // over the mock device (`engineWorld`), its pipelines compiled off the thread, read where they are
 // asked: the device's `create*PipelineAsync`, which every pipeline the engine builds goes through
 // (`../../lighting/deferred/fullscreen.ts`).
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
@@ -52,12 +52,34 @@ const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
  *  when the rest is asked, so the order is seen. */
 const ANSWER_MS = 4
 
+/** The session's own handle on `device` (`../../gpu/core/sessionHandle.ts`), the device its compile
+ *  ledger is kept on (`pipelinesCompiling`): heard as the handle is mapped to the device it shares
+ *  (`sharedGpuDevice`), once the session claims it. */
+function handleOf(t: TestContext, device: GPUDevice) {
+  const heard: { handle?: GPUDevice } = {}
+  const set = WeakMap.prototype.set
+  const spy = t.mock.method(
+    WeakMap.prototype,
+    'set',
+    function (this: WeakMap<object, unknown>, key: object, value: unknown) {
+      if (value === device && key !== device) {
+        heard.handle = key as GPUDevice
+        spy.mock.restore()
+      }
+      return set.call(this, key, value)
+    },
+  )
+  return heard
+}
+
 /** Every pipeline `device` compiles off the thread, by the frame it was asked in (`frame`, -1 before
  *  the first), its name — its label, else its module's, and its entry point — and whether a compile
- *  the frames wait for was in flight as it was asked (`held`); each answers `ANSWER_MS` late. */
-function ledgerOf(device: GPUDevice) {
+ *  the frames wait for was in flight on the session's handle as it was asked (`held`); each answers
+ *  `ANSWER_MS` late. */
+function ledgerOf(t: TestContext, device: GPUDevice) {
   const asked: { frame: number; name: string; held: boolean }[] = []
   const at = { frame: -1 }
+  const session = handleOf(t, device)
   const creates = device as unknown as Record<string, (descriptor: never) => unknown>
   for (const kind of ['createComputePipelineAsync', 'createRenderPipelineAsync']) {
     const create = creates[kind].bind(device)
@@ -71,7 +93,7 @@ function ledgerOf(device: GPUDevice) {
       asked.push({
         frame: at.frame,
         name: `${capture}${label || stage?.module.label || '?'} ${stage?.entryPoint ?? ''}`,
-        held: pipelinesCompiling(device),
+        held: pipelinesCompiling(session.handle),
       })
       return Promise.resolve(create(descriptor)).then((made) => pause(ANSWER_MS).then(() => made))
     }
@@ -103,7 +125,7 @@ test('a world drawn, moved, shown a transparent and stepped in scale asks no pro
   world.scene.add(cube, floor, pane)
   world.scene.add(light.directional({ intensity: 3, position: [4, 5, -1], castShadow: true }))
   world.scene.add(light.hemisphere({ color: '#bcd4ff', groundColor: '#5a4a3c', intensity: 1 }))
-  const { asked, at } = ledgerOf(world.gpu.device)
+  const { asked, at } = ledgerOf(t, world.gpu.device)
   let first = -1
   const held: number[] = []
   /** One frame as the page leads it: `change` made before it, its image read. */
@@ -132,6 +154,10 @@ test('a world drawn, moved, shown a transparent and stepped in scale asks no pro
   assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
   // What no frame waits for — the classes of the cards' capture first — is asked once every program
   // the first image binds landed: none of those is in flight then, nor asked after, and it holds none.
+  assert.ok(
+    asked.some(({ held }) => held),
+    'the ledger reads the session’s compiles: some are asked while the frames wait for others',
+  )
   const ahead = asked.findIndex(({ name }) => name.startsWith('card classes '))
   assert.ok(ahead > 0, 'the classes of the cards’ capture are asked at prepare')
   const behind = asked.slice(ahead).filter(({ frame, held }) => frame < 0 && held)
