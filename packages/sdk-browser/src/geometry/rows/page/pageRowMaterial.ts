@@ -66,7 +66,10 @@ export function rowGeometry(
   // A voxel brick is no `WGP3` page: its corners carry a normal, nothing else.
   into.voxel = (page.flags & GEOMETRY_VOXEL) !== 0
   if (into.voxel) {
-    Object.assign(into, { hasUv: false, hasNormal: true, hasTangent: false, hasColor: false })
+    into.hasUv = false
+    into.hasNormal = true
+    into.hasTangent = false
+    into.hasColor = false
     into.hasExtraUv = false
     into.quantized = false
     return into
