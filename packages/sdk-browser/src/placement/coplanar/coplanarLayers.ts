@@ -6,6 +6,7 @@ import { bucketOf, createPlacedFaces, GRID_LEVELS, type PlacedFaces } from './pl
 import {
   createCoplanarQueue,
   grownWords,
+  MARK_WORDS,
   under,
   type CoplanarQueue,
   type RankWords,
@@ -84,9 +85,9 @@ const fitEntry = (s: Detector, e: number) => {
 }
 
 const markDirty = (s: Detector, r: number) => {
-  const { ranks, queue } = s
-  if (ranks.mark[3 * r] === queue.flush) return
-  ranks.mark[3 * r] = queue.flush
+  const { ranks } = s
+  if (ranks.mark[MARK_WORDS * r + 3]) return
+  ranks.mark[MARK_WORDS * r + 3] = 1
   s.dirty = grownWords(s.dirty, s.dirtyCount + 1)
   s.dirty[s.dirtyCount++] = r
 }
@@ -96,9 +97,9 @@ const markDirty = (s: Detector, r: number) => {
 function meet(s: Detector, r: number, e: number, g: number, stamp: number) {
   const { ranks, faces } = s
   const y = s.entry.owner[g]
-  if (y === r || ranks.mark[3 * y + 2] === stamp) return
+  if (y === r || ranks.mark[MARK_WORDS * y + 2] === stamp) return
   if (!faces.coplanar(e, g) || !faces.overlap(e, g)) return
-  ranks.mark[3 * y + 2] = stamp
+  ranks.mark[MARK_WORDS * y + 2] = stamp
   s.found = grownWords(s.found, s.foundCount + 1)
   s.found[s.foundCount++] = y
 }
@@ -185,15 +186,21 @@ function link(s: Detector, r: number, e: number) {
   s.levelCount[level]++
 }
 
-/** The faces of `r` placed where it stands, as its material shows them — a two-sided face once each way —, into the map. */
+/** The faces of `r` placed where it stands, as its material shows them — a two-sided face once each way —, into the map; how
+ *  many. */
 function place(s: Detector, r: number) {
   const table = s.source.faces(r)
-  if (!table) return
+  if (!table) return 0
   const shown = s.source.shown(r),
     world = s.source.world(r)
+  let placed = 0
   for (let k = 0; k < table.count; k++)
     for (let sign = 1; sign >= -1; sign -= 2)
-      if (shown === 0 || shown === sign) link(s, r, s.faces.place(table, k, world, sign))
+      if (shown === 0 || shown === sign) {
+        link(s, r, s.faces.place(table, k, world, sign))
+        placed++
+      }
+  return placed
 }
 
 const setLayer = (s: Detector, r: number, layer: number, changed: Changed) => {
@@ -204,16 +211,20 @@ const setLayer = (s: Detector, r: number, layer: number, changed: Changed) => {
   changed(r)
 }
 
-/** Placement `r` looked at again: those above it before queued, its faces placed again where it stands, it queued. */
+/** Placement `r` looked at again: those above it before queued, its faces placed again where it stands, it queued; how many
+ *  faces it holds now. */
 function settle(s: Detector, r: number) {
   const { ranks } = s
+  ranks.mark[MARK_WORDS * r] = s.queue.flush
+  ranks.mark[MARK_WORDS * r + 3] = 0
   neighbours(s, r)
   pushAbove(s, r)
   unplace(s, r)
   const order = s.source.order(r)
   ranks.order[r] = Number.isFinite(order) ? order : 0
-  place(s, r)
+  const placed = place(s, r)
   s.queue.push(ranks, r)
+  return placed
 }
 
 /** The layer of `r` found from those under it; those above it queued when it moved, or when `r` itself was looked at again. */
@@ -230,21 +241,30 @@ function findLayer(s: Detector, r: number, changed: Changed, out: CoplanarFlush)
   }
   const moved = layer !== ranks.layer[r]
   if (moved) setLayer(s, r, layer, changed)
-  if (moved || ranks.mark[3 * r] === s.queue.flush) pushAbove(s, r)
+  if (moved || ranks.mark[MARK_WORDS * r] === s.queue.flush) pushAbove(s, r)
 }
 
-/** The marked placements looked at again, then the layers of those they reach found in order: what it did, in the detector's
- *  one answer (`done`), read before the next flush. */
+/** The faces a flush places again at most, the placements marked first looked at first, the others at the next flushes: a
+ *  placement or a move is looked at the image it comes in, and a crowd of bodies moving at once — ten thousand crates falling,
+ *  some 35 µs a crate — costs an image some hundred microseconds, never the crowd. One placement is always looked at, whatever
+ *  its faces. The layers do not hang on which flush looks at a placement: every order of arrival gives the same. */
+export const FACES_A_FLUSH = 96
+
+/** The marked placements looked at again, oldest first, until `FACES_A_FLUSH` faces are placed, then the layers of those they
+ *  reach found in order: what it did, in the detector's one answer (`done`), read before the next flush. */
 function flush(s: Detector, changed: Changed): CoplanarFlush {
   const out = s.done
   out.deepest = out.clamped = 0
   if (!s.dirtyCount) return out
-  for (let i = 0; i < s.dirtyCount; i++) settle(s, s.dirty[i])
-  // Every order is final now: the queued placements go to the heap, and come out lowest first.
+  let looked = 0
+  for (let faces = 0; looked < s.dirtyCount && faces < FACES_A_FLUSH; looked++)
+    faces += settle(s, s.dirty[looked]) || 1
+  s.dirty.copyWithin(0, looked, s.dirtyCount)
+  s.dirtyCount -= looked
+  // Every order looked at is final now: the queued placements go to the heap, and come out lowest first.
   s.queue.open(s.ranks)
   for (let r = s.queue.pop(s.ranks); r >= 0; r = s.queue.pop(s.ranks)) findLayer(s, r, changed, out)
   s.queue.close()
-  s.dirtyCount = 0
   for (let layer = MAX_DEPTH_LAYER; layer > 0 && !out.deepest; layer--)
     if (s.holding[layer] > 0) out.deepest = layer
   return out
@@ -333,7 +353,7 @@ function fitRanks(ranks: RankWords, r: number) {
   ranks.order = grownWords(ranks.order, r + 1)
   ranks.layer = grownWords(ranks.layer, r + 1)
   ranks.head = grownWords(ranks.head, r + 1, -1)
-  ranks.mark = grownWords(ranks.mark, 3 * (r + 1))
+  ranks.mark = grownWords(ranks.mark, MARK_WORDS * (r + 1))
 }
 
 export type CoplanarLayers = ReturnType<typeof createCoplanarLayers>

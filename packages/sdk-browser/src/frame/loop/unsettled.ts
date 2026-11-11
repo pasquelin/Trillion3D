@@ -91,6 +91,9 @@ function loadMask(rt: WebgpuPagesRuntime) {
     mask |= BIT.casterSettling
   // Pending cut pages must land before holding; the cut difference keeps this count.
   if (services.cutPending.count) mask |= BIT.cutPending
+  // Placements placed or moved past what one flush looks at wait for the next (`FACES_A_FLUSH`): a still view keeps drawing
+  // till every one is layered.
+  if (vis.coplanar?.layers.pending) mask |= BIT.coplanarPending
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
