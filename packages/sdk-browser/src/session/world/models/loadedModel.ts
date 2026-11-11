@@ -224,9 +224,12 @@ export class LoadedModel extends Object3D {
    * as it is (no turn, no premultiplication: decode it with `premultiplyAlpha: 'none'` and
    * `colorSpaceConversion: 'none'`): keep it until `resetImage`. The compile's far HLOD actors
    * draw their own flattened images, said by name (`image-override-not-drawn`). Its code is
-   * fetched on the first call, a family of its own: hence the promise, settled once the picture is
-   * in place, and rejected by name for an index its model has not (`UNKNOWN_IMAGE`), the family
+   * fetched on the first call, a family of its own: hence the promise, settled once the model holds
+   * the picture, and rejected by name for an index its model has not (`UNKNOWN_IMAGE`), the family
    * not fetched for it, or a picture of no pixels (`INVALID_IMAGE`) — never a throw at the call.
+   * Its world's sessions take it at their next frame: one they refuse — the texture budget — is
+   * said on `content-refused`, the chain kept; a page hears its world's notices on a diagnostic
+   * channel (`diagnostic.createChannel().observe`).
    * @example await model.setImage(0, canvas)
    */
   async setImage(index: number, image: ModelImage): Promise<void> {
