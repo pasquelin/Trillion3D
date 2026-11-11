@@ -299,6 +299,23 @@ function fogCalls(
   }
 }
 
+/** The lighting's calls over the composition of the program the frame is lit with (`composerOf`). */
+function compositionCalls(composerOf: () => Composer, statics: Statics, view: DeferredView) {
+  return {
+    /** True once the frame's program composes the finishing in (#963); the first call compiles
+     *  what it needs, and `sink` hears why it cannot. */
+    composesFinish: (sink: (phase: string, error: unknown) => void) =>
+      composerOf().compositions.composesFinish(sink),
+    /** The compile of the lit program's finishing compositions once that program is composed
+     *  (`Compositions.finishCompile`), whether a frame bound it yet or not: asked ahead of the image
+     *  that finishes (`askFinish`); none once they are compiled. */
+    finishCompile: (sink: (phase: string, error: unknown) => void) =>
+      statics.litComposed()?.compositions.finishCompile(sink),
+    /** Composes the lit image, or the one handed in (`composePass`). */
+    compose: composePass(composerOf, view),
+  }
+}
+
 /** The lighting's calls over its parts (`LightingParts`). */
 function lightingOf({ view, placeholders, tone, variants, statics, litReady }: LightingParts) {
   const state: LightingState = {
@@ -342,17 +359,7 @@ function lightingOf({ view, placeholders, tone, variants, statics, litReady }: L
     /** Replaces the lit image by the shading furnace test (`furnaceWgsl.ts`), `samples` samples of each set at a pixel; nothing where the frame is not lit. Returns the draws made. */
     furnace: furnacePass(state, statics),
     ...fogCalls(state, statics, placeholders),
-    /** True once the frame's program composes the finishing in (#963); the first call compiles
-     *  what it needs, and `sink` hears why it cannot. */
-    composesFinish: (sink: (phase: string, error: unknown) => void) =>
-      composerOf().compositions.composesFinish(sink),
-    /** The compile of the lit program's finishing compositions once that program is composed
-     *  (`Compositions.finishCompile`), whether a frame bound it yet or not: asked ahead of the image
-     *  that finishes (`askFinish`); none once they are compiled. */
-    finishCompile: (sink: (phase: string, error: unknown) => void) =>
-      statics.litComposed()?.compositions.finishCompile(sink),
-    /** Composes the lit image, or the one handed in (`composePass`). */
-    compose: composePass(composerOf, view),
+    ...compositionCalls(composerOf, statics, view),
     dispose() {
       view.dispose()
       placeholders.dispose()
