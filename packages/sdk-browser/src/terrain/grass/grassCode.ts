@@ -2,7 +2,7 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { World } from '../../session/world/world.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
-import { markInternal } from '../../session/world/helperMark.ts'
+import { markHelper, markInternal } from '../../session/world/helperMark.ts'
 import type { Terrain } from '../terrain.ts'
 import { checkedGrass, type TerrainGrassOptions } from './grassOptions.ts'
 import { createField, dropField, fieldDensity, fieldFrame, type GrassField } from './grassField.ts'
@@ -24,7 +24,9 @@ import { createField, dropField, fieldDensity, fieldFrame, type GrassField } fro
  * copies they had where those hold them, else drawn until the new ones are: never an image
  * without them. Each piece's copies are one model's instances under `node`, a
  * child of the terrain the terrain carries: drawn, culled and faded per copy on the GPU, decoration
- * (no collision), never saved — the page grows its grass again.
+ * (no collision), passed by a pick and a query (`world.raycast`, `world.raycastNow`; `helpers` meets
+ * it), as the reference's grass is neither selectable nor collides, never saved — the page grows its
+ * grass again.
  */
 export class TerrainGrass {
   /** The node its copies hang under: a child of its terrain, its pieces' instances its children. */
@@ -74,7 +76,9 @@ export function createGrass(world: World, land: Terrain, options: TerrainGrassOp
   const grass = checkedGrass(options, state.data.layers)
   const parts = worldPartsOf(world)
   const settings = grass.enableDensityScaling ? parts?.switches.settings : undefined
-  const node = markInternal(new Group())
+  // Made by its terrain for itself, never saved; passed by a pick and a query, as the reference's
+  // grass is neither selectable nor collides.
+  const node = markHelper(markInternal(new Group()))
   node.name = `terrain grass ${grass.name}`
   const density = settings?.get('grassDensityScale') ?? 1
   const field = createField(

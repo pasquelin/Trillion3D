@@ -15,6 +15,7 @@ import { isModelInstances, type ModelInstances } from '../../session/world/model
 import { createTerrain } from '../terrainCode.ts'
 import type { TerrainGrassOptions } from './grassOptions.ts'
 import { createGrass } from './grassCode.ts'
+import { isHelper } from '../../session/world/helperMark.ts'
 
 /**
  * A world of four components of 16 metres along x, painted with its one layer, its camera 1 m
@@ -120,6 +121,7 @@ test('a copy is a model’s instance of its variety: its cull distances, shadow 
     [4, 10, false],
   )
   assert.equal(first.collision, false, 'decoration')
+  assert.ok(isHelper(grass.node), 'passed by a pick, as the reference’s grass is not selectable')
   assert.notEqual(first.instancingRandomSeed, second.instancingRandomSeed)
   const again = meadow()
   again.frame()
