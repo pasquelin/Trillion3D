@@ -148,8 +148,8 @@ async function joinSteps(
   try {
     done = await content(ctx, model, entry, session, members, partitions, refuse)
   } finally {
-    took(done)
-    if (!done) records.delete(model.record)
+    took(done) // not taken, let go — unless a session opened meanwhile holds it by its own open
+    if (!done && records.get(model.record) === promise) records.delete(model.record)
   }
 }
 
