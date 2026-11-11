@@ -42,6 +42,16 @@ export function blendVariantPipeline(variant: DiagnosticGpuVariant | undefined) 
   }
 }
 
+/** True when the variant replaces a stage of the frame: every one but `descent-cells-untested`, which draws the
+ *  production image. Such a variant sizes its own targets, keeps every output of its pipelines, draws its blend
+ *  under the diagnostic and leaves the display layers closed. */
+export const replacesStages = (variant?: DiagnosticGpuVariant) =>
+  variant !== undefined && variant !== 'descent-cells-untested'
+
+/** The variant the stages read: none for one that draws the production image (`replacesStages`). */
+export const stageVariant = (variant?: DiagnosticGpuVariant) =>
+  replacesStages(variant) ? variant : undefined
+
 /** True when the variant counts blend fragments by occlusion query. */
 export const countsBlendOverdraw = (variant?: DiagnosticGpuVariant) => variant === 'blend-overdraw'
 

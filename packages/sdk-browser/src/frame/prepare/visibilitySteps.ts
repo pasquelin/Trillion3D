@@ -15,6 +15,7 @@ import { families } from '../../session/host/families.ts'
 import { wantsResponsive } from './responsiveTarget.ts'
 import { blendContext } from './contractLight.ts'
 import type { BlendVariant } from '../../blend/variant.ts'
+import { stageVariant } from '../../diagnostic/experiments/gpuVariant.ts'
 
 type Shaders = Awaited<ReturnType<typeof createWebgpuVisibilityShaders>>
 type Variant = WebgpuPagesRuntime['context']['diagnosticGpuVariant']
@@ -34,7 +35,7 @@ export async function buildBlendPipelines(
     return await createWebgpuBlendPipelines(
       gpuDevice,
       items,
-      rt.context.diagnosticGpuVariant,
+      stageVariant(rt.context.diagnosticGpuVariant),
       vis.writesFeedback,
       layout,
       wantsResponsive(rt),
