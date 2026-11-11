@@ -1,10 +1,17 @@
 // The reference capture's proof that a truth is the mean of the light, the display drawn once over it
 // (`referenceCapturePage.ts`): with no random term a reference is one plain frame, the bloom's halo
-// too; a hard edge's pixel is the display of the light its samples see, not the mean of displayed
-// images; a noisy wall's mean is the same at sixteen samples and at sixty-four.
+// too; a reference sample is drawn as a plain frame, the bounce on; a hard edge's pixel is the
+// display of the light its samples see, not the mean of displayed images; a noisy wall's mean is the
+// same at sixteen samples and at sixty-four.
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { sampleOffsets } from '../../../packages/sdk-browser/src/frame/reference/referenceSamples.ts'
-import { fromUnorm8, linearToSrgb8, srgbToLinear } from '../../../packages/math/src/color/color.ts'
+import {
+  fromUnorm8,
+  linearToSrgb,
+  linearToSrgb8,
+  srgbToLinear,
+} from '../../../packages/math/src/color/color.ts'
+import { sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { length2 } from '../../../packages/math/src/vector/vector.ts'
 import { maxOf, minOf } from '../../../packages/math/src/sequence/lists.ts'
 import { mean } from '../../../packages/math/src/scalar/quantile.ts'
@@ -108,6 +115,51 @@ export const direct = (open: typeof openWorld) =>
           light[at] = mean(pixels.map((p) => luma(plain, p)))
     }
     return { held: [lit.held, taa.held], light, truth, accumulated }
+  })()
+
+/** The light of `rgba`'s pixel `p`, linear: its three channels' mean. */
+const lightAt = (rgba: Uint8Array, p: number) =>
+  mean([0, 1, 2].map((c) => srgbToLinear(fromUnorm8(rgba[p * 4 + c]!))))
+/** The mean light of `images` over `pixels`. */
+const meanLight = (images: Uint8Array[], pixels: number[]) =>
+  mean(images.flatMap((rgba) => pixels.map((p) => lightAt(rgba, p))))
+/** Two lights apart in display steps, at their level. */
+const stepsApart = (a: number, b: number) => 255 * (linearToSrgb(a) - linearToSrgb(b))
+
+/** The plain frames the plain-mean point averages: a sample each of the reference's. */
+const PLAIN = 16
+
+/** (4d) The emitter with the bounce on (`lampWorld`), drawn flat: the reference of sixteen samples
+ *  against the mean of sixteen plain frames of the same world — no temporal antialiasing, each drawn
+ *  anew (`drawStill`) on its own noise index —, regional means of light on the halo and the far
+ *  wall, in display steps: a reference sample is drawn as a plain frame is. Beside it, the frame the
+ *  view holds, drawn on the noise's final phase, against the same mean. */
+export const plainMean = (open: typeof openWorld) =>
+  (async () => {
+    const lit = await open({ factor: 4 }, lampWorld(true))
+    flat(lit.world)
+    lit.held = await held(lit.world)
+    const one = await shown(lit)
+    const reader = await lit.world.diagnostic.time.open({ drawStill: true })
+    const [plain, noises] = [[] as Uint8Array[], new Set<number>()]
+    for (let frame = 0; plain.length < PLAIN && frame < 4 * PLAIN; frame++) {
+      lit.world.render()
+      await sessionOf(lit.world).engine.flush({ image: false })
+      const { verdict, noise } = lit.frames.at(-1)!
+      if (verdict !== 'drawn' && verdict !== 'noiseFinal') continue
+      plain.push(await shown(lit))
+      noises.add(noise)
+    }
+    reader.close()
+    lit.held = (await held(lit.world)) && lit.held
+    const reference = await image(lit)
+    const [apart, heldApart] = [{} as Record<string, number>, {} as Record<string, number>]
+    for (const [name, pixels] of Object.entries(wallRegions())) {
+      const light = meanLight(plain, pixels)
+      apart[name] = stepsApart(meanLight([reference], pixels), light)
+      heldApart[name] = stepsApart(meanLight([one], pixels), light)
+    }
+    return { held: lit.held, frames: plain.length, noises: noises.size, apart, heldApart }
   })()
 
 /** The card whose left edge the edge point reads, and its light. */
