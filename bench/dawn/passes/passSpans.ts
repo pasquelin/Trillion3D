@@ -38,6 +38,15 @@ export type FrameGpu = {
 /** A span of fewer ms than this is empty: Dawn's timestamps tick at 1 ns, a real pass takes more. */
 const EMPTY_MS = 0.0005
 
+/** The length a set of stretches covers, a stretch two hold counted once. */
+const coveredMs = (stretches: readonly (readonly [from: number, to: number])[]) =>
+  coveredLength(
+    stretches,
+    ([from]) => from,
+    ([, to]) => to,
+    0,
+  )
+
 /** The passes `stamps` (ns, two per pass, in encoding order) time. Pure: the same stamps give the
  *  same passes. A pass's own share is its span less what the passes before it in that order already
  *  covered — the engine's own rule (`packages/sdk-browser/src/diagnostic/time/gpu/sample.ts`), so the bench's
@@ -70,25 +79,35 @@ export function readPasses(
   })
   for (const pass of read)
     pass.beginMs = Number.isNaN(pass.beginMs) ? pass.beginMs : pass.beginMs - first
-  const unionMs = coveredLength(
-    spans,
-    ([begin]) => begin,
-    ([, end]) => end,
-    0,
-  )
+  const unionMs = coveredMs(spans)
   const windowMs = spans.length ? covered - first : 0
   return { passes: read, unionMs, gapMs: Math.max(0, windowMs - unionMs), windowMs, complete }
 }
 
-/** What each of a frame's passes shares with the others, by its own timestamps: `sharedMs`, the
- *  part of its span another pass also ran in (overlaps counted once); `withMs`, the other passes its
- *  span meets, each by its index with the length they share. A pass with no timestamp or of no
- *  length shares nothing. Pure: the booking (`readPasses`) keeps the time of a shared stretch for
+/** What a frame's passes share, by their own timestamps, the passes of one `key` (a pass's batches,
+ *  `passKey`) as one: by key, `spanMs` the time any of its passes ran (its own span), `sharedMs` the
+ *  part of it passes of another key also ran in, `withMs` each other key with the time they shared,
+ *  a stretch counted once however many ran in it. A pass with no timestamp or of no length shares
+ *  nothing and is left out. Pure: the booking (`readPasses`) keeps the time of a shared stretch for
  *  the pass encoded first; this says who else ran in it. One sweep in the order the passes began,
  *  each set against the passes still running: a frame's passes mostly run one after another. */
-export function overlapsOf(passes: readonly Pick<TimedPass, 'beginMs' | 'spanMs'>[]) {
+export function overlapsOf(
+  passes: readonly Pick<TimedPass, 'beginMs' | 'spanMs'>[],
+  keys: readonly string[],
+) {
   const endOf = (i: number) => passes[i].beginMs + passes[i].spanMs
-  const met = passes.map(() => [] as [other: number, from: number, to: number][])
+  const ran = new Map<string, { own: [number, number][]; met: Map<string, [number, number][]> }>()
+  const of = (key: string) => {
+    let held = ran.get(key)
+    if (!held) ran.set(key, (held = { own: [], met: new Map() }))
+    return held
+  }
+  const meet = (key: string, other: string, stretch: [number, number]) => {
+    const { met } = of(key)
+    const all = met.get(other)
+    if (all) all.push(stretch)
+    else met.set(other, [stretch])
+  }
   let running: number[] = []
   const began = passes.flatMap(({ beginMs }, i) => (Number.isFinite(beginMs) ? [i] : []))
   for (const i of began.sort((a, b) => passes[a].beginMs - passes[b].beginMs)) {
@@ -97,21 +116,22 @@ export function overlapsOf(passes: readonly Pick<TimedPass, 'beginMs' | 'spanMs'
     running = running.filter((j) => endOf(j) > begin)
     // Each pass still running began no later: they share from this one's begin.
     for (const j of running) {
-      const to = Math.min(endOf(i), endOf(j))
-      met[i].push([j, begin, to])
-      met[j].push([i, begin, to])
+      if (keys[j] === keys[i]) continue
+      const stretch: [number, number] = [begin, Math.min(endOf(i), endOf(j))]
+      meet(keys[i], keys[j], stretch)
+      meet(keys[j], keys[i], stretch)
     }
     running.push(i)
+    of(keys[i]).own.push([begin, endOf(i)])
   }
-  return met.map((shared) => ({
-    sharedMs: shared.length
-      ? coveredLength(
-          shared,
-          ([, from]) => from,
-          ([, , to]) => to,
-          0,
-        )
-      : 0,
-    withMs: shared.map(([other, from, to]) => [other, to - from] as const),
-  }))
+  return new Map(
+    [...ran].map(([key, { own, met }]) => [
+      key,
+      {
+        spanMs: coveredMs(own),
+        sharedMs: coveredMs([...met.values()].flat()),
+        withMs: [...met].map(([other, shared]) => [other, coveredMs(shared)] as const),
+      },
+    ]),
+  )
 }
