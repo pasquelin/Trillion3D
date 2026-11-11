@@ -1,13 +1,14 @@
 import { grantPending, startGrant } from '../../gpu/core/errorScope.ts'
 import { throwIfStopped } from '../io/lost.ts'
 import { refusalNow } from '../../gpu/core/refusal.ts'
-import { releaseTargets, targetsFit } from './targets.ts'
+import { releaseTargets, targetsFit, targetsHold } from './targets.ts'
 import { frameExtraBytes, frameTargetAllocation } from './targetAllocation.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { viewGpu, type WebgpuView } from '../backend/state/view.ts'
 import { heldTargetGrant } from '../backend/state/gpu.ts'
 import { onView } from '../backend/state/viewSwitch.ts'
 import {
+  displayApart,
   frameSizeOf,
   sameFrameSize,
   scalesTargets,
@@ -18,8 +19,14 @@ import { fundFrameTargets, poolFundingPending, refreshTargetGrant } from './targ
 import { grantHiz, grantTargets, makeTargetsNow, refuseTargets } from './targetDevice.ts'
 import { stopped } from '../io/lost.ts'
 import { asideTargets, asksAside, makeTargetsAside } from './targetsAside.ts'
-import { keepsTargets } from './displayMoving.ts'
-import { dropAside, type HeldTargets, type MadeTargets } from './targetsSet.ts'
+import { drawnAtAnotherSize, keepsTargets } from './displayMoving.ts'
+import {
+  dropAside,
+  type AskedTargets,
+  type AsideTargets,
+  type HeldTargets,
+  type MadeTargets,
+} from './targetsSet.ts'
 
 /** True while no frame can be drawn: its targets are asked of the device the held way, or were
  *  refused at this size. The frame is then held (`holdWebgpuFrame`), and nothing is presented. */
@@ -43,7 +50,7 @@ const memoryRefusal = (error?: unknown) =>
  */
 function stepDownAfterRefusal(
   rt: WebgpuPagesRuntime,
-  asked: HeldTargets,
+  asked: AskedTargets & { retryAt?: number },
   view: WebgpuView,
   error?: unknown,
 ) {
@@ -92,9 +99,10 @@ function grantBlocks(
  * device cannot make is refused at once, by name (`SURFACE_DEVICE_LIMIT`), before anything is
  * released. The answer lands on the view that asked, whichever is drawn when it comes (`onView`).
  * The targets are made in the frame that asks them, which draws into them at once — at the
- * display's size in place, beside those (`targetsAside.ts`) —; `held`, or refused aside, they are
- * asked the held way: those in place released, the frames held until the device answers
- * (`askTargets`).
+ * display's size in place, beside those (`targetsAside.ts`) —; while those in place are a previous
+ * state (`keepsPrevious`), the frames go on drawing in them till the new ones are granted, and a
+ * refusal leaves them in place (#1576); `held`, or refused when they are none, the targets are asked
+ * the held way: those in place released, the frames held until the device answers (`askTargets`).
  */
 export function requestFrameTargets(rt: WebgpuPagesRuntime, device: GPUDevice, held = false) {
   const { gpu } = rt
@@ -108,11 +116,15 @@ export function requestFrameTargets(rt: WebgpuPagesRuntime, device: GPUDevice, h
     hiz = rt.vis.gpuHiz,
     aside = asideTargets(rt)
   // Targets made aside are swapped in at a frame's entry (`swapAsideTargets`); they go once those
-  // in place fit or the display moved, and refused, the held way is taken.
+  // in place fit or the display moved. Refused, those in place stay drawn into while they are a
+  // previous state (`keepsPrevious`), the size refused asked again, aside, after its wait; else the
+  // held way is taken.
   if (aside && !aside.settled) return aside.done
   if (aside?.granted && !fit && aside.width === width && aside.height === height) return
   if (aside) {
-    held ||= !aside.granted
+    const kept = !aside.granted && !held && keepsPrevious(rt, size)
+    if (kept && sameFrameSize(aside, size) && refusalNow() < (aside.retryAt ?? Infinity)) return
+    held ||= !aside.granted && !kept
     dropAside(rt)
   }
   // The view's Hi-Z pyramid fits too, at the render size.
@@ -151,9 +163,10 @@ type Settle = (asked: HeldTargets) => (made: boolean) => void
 
 /**
  * Asks the device for the targets of `size` (`requestFrameTargets`): beside those in place when the
- * display keeps its size and the device has room for both (`targetsAside.ts`); else made at once,
- * the frame drawing into them (`askNow`); the held way when `held`, or when the budget's split moves
- * a pool first (`askHeld`). The grant settles on `view`.
+ * display keeps its size and the device has room for both (`targetsAside.ts`); while those in place
+ * are a previous state, funded beside the frames first (`askBeside`); else made at once, the frame
+ * drawing into them (`askNow`); the held way when `held`, or when the budget's split moves a pool
+ * first (`askHeld`). The grant settles on `view`.
  */
 function askTargets(
   rt: WebgpuPagesRuntime,
@@ -181,7 +194,8 @@ function askTargets(
   const extra = frameExtraBytes(rt, size),
     requestedBytes = frameTargetAllocation(rt, size, extra),
     asked: HeldTargets = { ...size, mode: 'held', requestedBytes }
-  if (!held && asksAside(rt, asked)) return makeTargetsAside(rt, device, asked)
+  if (!held && asksAside(rt, asked)) return makeTargetsAside(rt, device, asked, refusedAside(rt))
+  if (!held && keepsPrevious(rt, size)) return askBeside(rt, device, asked, view)
   if (held || poolFundingPending(rt)) return askHeld(rt, device, asked, view, settle)
   try {
     // Funded first: a split that moves a pool is awaited, the held way.
@@ -217,11 +231,114 @@ function refused(
   stepDownOn(rt, asked, view, error)
 }
 
+/**
+ * Whether the drawn view's targets in place are a previous state the frames go on drawing in while
+ * the targets of `size` are asked (#1576): a whole set as they are (`targetsHold`), at the display's
+ * size asked, or at another as while the display moves (`drawnAtAnotherSize`). An image drawn in
+ * them is the one the old size gives, never one missing a target: a set that lacks a member the
+ * frame now draws into is no previous state, and the held way stays for it.
+ */
+function keepsPrevious(rt: WebgpuPagesRuntime, size: FrameSize) {
+  const { gpu } = rt,
+    apart = displayApart(gpu)
+  if (gpu.displaySize[0] !== size.width || gpu.displaySize[1] !== size.height)
+    return drawnAtAnotherSize(rt, apart)
+  return targetsHold(rt, apart)
+}
+
+/**
+ * The targets `asked` while those in place stay drawn into (`keepsPrevious`): the pools funded first
+ * beside the frames, never holding one — the funding in flight is the run's (`poolFundingPending`),
+ * which the next frames ask on after —; then made aside where the device has room for both, else
+ * at once in place of them (`askNow`), as a native renderer remakes its scene textures. A funding
+ * refused leaves those in place (`refusedBeside`).
+ */
+function askBeside(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  asked: HeldTargets,
+  view: WebgpuView,
+) {
+  const pending = poolFundingPending(rt)
+  if (pending) return pending
+  let funding: Promise<void> | undefined
+  try {
+    funding = onView(rt, view, () => fundFrameTargets(rt, asked, asked.requestedBytes))
+  } catch (error) {
+    return refusedBeside(rt, asked, view, 'gpu-error', error)
+  }
+  if (funding) {
+    const refuse = (error: unknown) => refusedBeside(rt, asked, view, 'budget', error)
+    rt.run.funding.refreshing = startGrant(funding.catch(refuse))
+    return rt.run.funding.refreshing.done
+  }
+  if (asksAside(rt, asked)) return makeTargetsAside(rt, device, asked, refusedAside(rt))
+  try {
+    return askNow(rt, device, asked, view)
+  } catch (error) {
+    // Made in place of those, which went first: refused as the device's refusals are.
+    refused(rt, asked, view, 'gpu-error', error)
+  }
+}
+
+/**
+ * Targets refused while those in place stay (`keepsPrevious`): said by name, nothing released, the
+ * refusal kept on `view` as its grant made aside — which holds no frame (`frameTargetsAwaited`) —
+ * and the size steps down, or is asked again after its wait (`stepDownAfterRefusal`).
+ */
+function refusedBeside(
+  rt: WebgpuPagesRuntime,
+  asked: AskedTargets,
+  view: WebgpuView,
+  reason: string,
+  error?: unknown,
+) {
+  if (stopped(rt)) return
+  const record: AsideTargets = { ...asked, mode: 'aside', granted: false, dropped: false },
+    gpu = viewGpu(rt, view)
+  // A grant asked since — targets made aside, room come back — is answered for itself.
+  if (gpu.targetGrant) return refuseTargets(rt, sizesOf(record), reason, error)
+  gpu.targetGrant = startGrant(Promise.resolve(), record)
+  refusedAside(rt, view)(record, error, reason)
+}
+
+/** What a set refused aside on `view` does — the device's refusal, or a throw —: said by name, and
+ *  its size steps down or waits to be asked again (`stepDownAfterRefusal`), whichever way the next
+ *  frame asks it (`requestFrameTargets`). */
+const refusedAside =
+  (rt: WebgpuPagesRuntime, view = rt.views.active) =>
+  (
+    aside: AsideTargets,
+    error?: unknown,
+    reason = error === undefined ? 'gpu-out-of-memory' : 'gpu-error',
+  ) => {
+    if (stopped(rt)) return
+    refuseTargets(rt, sizesOf(aside), reason, error)
+    stepDownOn(rt, aside, view, error)
+  }
+
+/** The sizes and bytes a grant record asked, apart from what its record holds besides. */
+const sizesOf = ({
+  width,
+  height,
+  renderWidth,
+  renderHeight,
+  apart,
+  requestedBytes,
+}: AskedTargets): AskedTargets => ({
+  width,
+  height,
+  renderWidth,
+  renderHeight,
+  apart,
+  requestedBytes,
+})
+
 /** `stepDownAfterRefusal` on the view that asked, whichever is drawn when the answer comes: its
  *  scale, its wait. */
 const stepDownOn = (
   rt: WebgpuPagesRuntime,
-  asked: HeldTargets,
+  asked: AskedTargets & { retryAt?: number },
   view: WebgpuView,
   error?: unknown,
 ) => onView(rt, view, () => stepDownAfterRefusal(rt, asked, view, error))
