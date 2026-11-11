@@ -4,7 +4,7 @@ import { createDagResidencyUpload } from '../residencyUpload.ts'
 import { createDagDispatch } from '../dispatch.ts'
 import { createDagRuntimeState } from './runtimeState.ts'
 import { createTreeFollower } from '../tree/treeFollow.ts'
-import { startTreeRefit } from '../tree/treeRefit.ts'
+import { treeRefitKernel } from '../tree/treeRefit.ts'
 import { createLinkFollower } from '../worlds/worldFollow.ts'
 import { voidCuts, type DagRun, type RootsOnGpu } from './runtimeOps.ts'
 import type { DagResources } from '../resources.ts'
@@ -45,7 +45,8 @@ export function createDagRuntime(
   }
   // A tree asleep in the room wakes fitted: the refit's kernel compiles from the first, no frame
   // waiting for it — none binds it until the tree wakes.
-  if (resources.packed.roomTree) startTreeRefit(resources.device, !!resources.packed.parentNode)
+  if (resources.packed.roomTree)
+    treeRefitKernel(resources.device, !!resources.packed.parentNode).start()
   return selectionOver(run, roots)
 }
 

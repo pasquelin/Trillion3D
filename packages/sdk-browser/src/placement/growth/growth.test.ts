@@ -18,7 +18,12 @@ import {
 } from '../rows/rows.ts'
 import { askNodeRoom } from './growthOf.ts'
 import { DRAW_DISTANCE_STRIDE } from '../../geometry/dag/drawDistance.ts'
-import { startGrownCut } from './grownCutStart.ts'
+import { readyOnceLanded, startGrownCut } from './grownCutStart.ts'
+import { growing } from './growthOf.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
+import { TREE_LEAVES_PASS, TREE_REFIT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import type { GpuSelection } from '../../gpu/core/selection.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 const source = { geometry: {} } as unknown as DrawSource
@@ -95,4 +100,38 @@ test('a group the running cut has no node for asks for a cut with room, and no r
     1,
     "the cut was attempted over the roots it holds, and the device's refusal told",
   )
+})
+
+test('a cut made beside the running one is set ready for its adoption once the kernels its tree binds landed, no frame waiting for them: the running cut draws meanwhile', async () => {
+  const fake = fakeDevice(),
+    device = fake.device as unknown as GPUDevice
+  // Each compile lands when let go.
+  const make = device.createComputePipelineAsync.bind(device),
+    compiling: (() => void)[] = []
+  device.createComputePipelineAsync = (descriptor) =>
+    new Promise<void>((go) => compiling.push(go)).then(() => make(descriptor))
+  const rt = {
+    gpu: { device },
+    run: { lost: false },
+    signal: new AbortController().signal,
+  } as never as WebgpuPagesRuntime
+  const growth = growing(rt),
+    cut = {
+      treeFollowed: true,
+      treeParented: true,
+      dispose: () => undefined,
+    } as never as GpuSelection
+  const landed = readyOnceLanded(rt, growth, cut, 3)
+  for (let turn = 0; turn < 8; turn++) await Promise.resolve()
+  assert.equal(growth.ready, undefined, 'not ready while its kernels compile')
+  const tree = new Set([TREE_LEAVES_PASS, TREE_REFIT_PASS])
+  assert.deepEqual(
+    heldCompiles(device).filter((label) => tree.has(label)),
+    [],
+    'no frame waits for them',
+  )
+  assert.equal(compiling.length, 2, "its leaves' and refit's kernels compile")
+  for (const go of compiling) go()
+  await landed
+  assert.deepEqual(growth.ready, { cut, roots: 3 }, 'ready once they landed')
 })

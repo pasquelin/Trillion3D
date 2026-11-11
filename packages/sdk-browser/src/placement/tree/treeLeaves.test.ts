@@ -9,7 +9,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { leafKernel, treeLeaves } from './treeLeaves.ts'
-import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
+import { TREE_LEAVES_PASS } from '../../diagnostic/time/stage/passLabels.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 test('a root taken in place has its leaf written on the frame the cut takes it', async () => {
@@ -32,8 +33,9 @@ test('a root taken in place has its leaf written on the frame the cut takes it',
     },
   } as unknown as WebgpuPagesRuntime
   const leaves = treeLeaves(rt)
-  assert.equal(leaves.ready(false), false, 'its kernel is asked, not yet compiled')
-  await pipelinesSettled(device, true)
+  assert.equal(leaves.ready(false), false, 'its kernel compiles, not yet landed')
+  assert.ok(!heldCompiles(device).includes(TREE_LEAVES_PASS), 'no frame waits for it')
+  await pipelinesSettled(device)
   assert.ok(leaves.ready(false), 'the worlds it reads are on the GPU')
   const tables = {
     members: buffer('leaves', 3 * 48),

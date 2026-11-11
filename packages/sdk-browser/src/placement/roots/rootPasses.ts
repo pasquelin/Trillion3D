@@ -17,8 +17,7 @@ import { encodeComposedRoots } from '../compose/gpuComposeEncode.ts'
 import { composedRoot } from '../compose/gpuComposeState.ts'
 import { encodeRootBoxes, rootBoxesKernel } from './rootBoxes.ts'
 import { sendRootWorlds } from './rootWorlds.ts'
-import { leafKernel, treeLeaves } from '../tree/treeLeaves.ts'
-import { startTreeRefit } from '../../geometry/dag/tree/treeRefit.ts'
+import { startTreeKernels, treeLeaves } from '../tree/treeLeaves.ts'
 import { abandonPart, createImagePart, submitPart } from '../../frame/render/encoder.ts'
 
 /**
@@ -81,18 +80,14 @@ export const rootsOnGpu = (rt: WebgpuPagesRuntime): RootsOnGpu => ({
 
 /** Asks the kernels the roots' passes bind at a frame's entry (`../../frame/loop/framePipelines.ts`):
  *  the root boxes pass once there is a root, or a cut made for the first (`GrowthInFlight.spare`),
- *  the tree's leaves once its cut — that one included — follows a tree. A tree asleep in its room
- *  binds no kernel until an append wakes it: its leaves' and its refit's, of its width now, compile
- *  ahead, no frame waiting for them — its leaves widened in place, as a placement takes an
- *  assembly's group (`writeRootParentWords`) at whatever frame the world's quiet window lands on,
- *  included —, and the image whose roots wake it finds them compiled. */
+ *  and the kernels of the tree its cut — that one included — follows, or keeps asleep in its room:
+ *  its leaves' and its refit's, of its width now, compiled ahead, no frame waiting for them. The
+ *  tree fits once both landed and keeps its open boxes meanwhile: a tree that wakes, or whose
+ *  leaves widen in place as a placement takes an assembly's group (`writeRootParentWords`) at
+ *  whatever frame the world's quiet window lands on, holds no image. */
 export function askRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.layout.selectionRoots.length && !rt.growth?.spare) return
   rootBoxesKernel(device).ask()
   const cut = rt.run.gpuSelection ?? rt.growth?.spare
-  if (!cut?.treeFollowed) return
-  const leaves = leafKernel(cut.treeParented)(device)
-  if (!cut.treeAsleep) return void leaves.ask()
-  leaves.start()
-  startTreeRefit(device, cut.treeParented)
+  if (cut?.treeFollowed) startTreeKernels(device, cut.treeParented)
 }
