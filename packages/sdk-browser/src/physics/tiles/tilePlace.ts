@@ -18,14 +18,15 @@ import { length3 } from '../../../../math/src/vector/vector.ts'
 import { selectByKey } from '../../../../math/src/select.ts'
 import { keepRadius } from '../../geometry/partition/reach.ts'
 
-/** What the cells of a compiled model draw (`LoadedModel._cells`): how many times the set of
- *  source nodes they draw moved, and whether they hold source node `node` — no cell draws it, or a
- *  placed cell does. A body or a collider lives while its node's cells are held. */
-type ModelCells = { readonly changes: number; holds(node: number): boolean }
+/** What of a compiled model collides (`LoadedModel._collides`): how many times the set of source
+ *  nodes that do moved, and whether source node `node` does — the cells that draw the model hold
+ *  it (no cell draws it, or a placed cell does) and the page did not set it aside
+ *  (`setNodeCollision`). A body or a collider lives while its node is held. */
+type ModelCollides = { readonly changes: number; holds(node: number): boolean }
 /** A compiled model as the streamer reads it (`LoadedModel`): whether it collides, where its files
  *  are, the graph node of a source node (`_graphNodeAt`), its scene node, the nodes below it and
- *  its radius (`_nodeAt`), where it numbers them, and what its cells draw (`_cells`, none for a
- *  model with no partition: all of it is drawn). */
+ *  its radius (`_nodeAt`), where it numbers them, and which of its nodes collide now (`_collides`,
+ *  none for a model with no partition and no node set aside: all of it collides). */
 export type Model = Object3D & {
   isLoadedModel: true
   /** `false`: decoration, its cook neither read nor made (`LoadedModel.collision`). */
@@ -33,7 +34,7 @@ export type Model = Object3D & {
   record: { base: string }
   _graphNodeAt?(index: number): Object3D | null
   _nodeAt?(index: number): ModelNode | null
-  _cells?(): ModelCells | null
+  _collides?(): ModelCollides | null
   /** Whether source node `index` draws a mesh bent by a skin (`drawsThroughSkin`). */
   _skinned?(index: number): boolean
 }
