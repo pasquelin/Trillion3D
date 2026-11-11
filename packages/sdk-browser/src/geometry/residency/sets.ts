@@ -8,6 +8,7 @@ import { createStreamedPages } from './streamedPages.ts'
 import type { WebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
 import { byteLengths } from '../../../../math/src/sequence/byteLengths.ts'
+import type { Ints } from '../../wasm/arenaInts.ts'
 
 export type WebgpuResidencySets = ReturnType<typeof createWebgpuResidencySets>
 
@@ -33,19 +34,37 @@ interface Sets {
   /** The drawn clusters above the finest level (`applyDrawn`), a placement's each: none when the
    *  image draws the finest level everywhere. */
   drawnCoarse: number
+  /** The packed page of each wanted record (`tracking.wantedPages`), in its order: what the
+   *  retained ranks read past the page budget (`../streaming/hostRanks.ts`). */
+  wantedPacked: { ints: Ints; count: number }
 }
 
 const isCoarse = (page: PageRec) => (page.level ?? 0) > 0
 
-/** Taken on by the pool is what makes the image hold a page; let go, the page goes. */
+/** Taken on by the pool is what makes the image hold a page; let go, the page goes. Its packed
+ *  page joins the wanted list's, beside its record. */
 function takeKey(s: Sets, key: number, page?: PageRec) {
-  if (!s.options.tracking.wanted.add(key, page)) return
+  const { wanted } = s.options.tracking
+  if (!wanted.add(key, page)) return
+  const at = wanted.count - 1,
+    packed = page && s.options.packedOf(page)
+  if (packed === undefined) throw new Error(`RESIDENCY_WANTED_UNPLACED: key ${key}`)
+  const { ints } = s.wantedPacked
+  ints.fit(wanted.count, at)
+  ints.view[at] = packed
+  s.wantedPacked.count = wanted.count
   s.acceptedRevision++
   s.keep.retain(key, page)
 }
 
+/** Let go: the wanted list's last member takes its place, packed page and record alike. */
 function dropKey(s: Sets, key: number) {
-  if (!s.options.tracking.wanted.remove(key)) return
+  const { wanted } = s.options.tracking,
+    at = wanted.indexOf(key)
+  if (!wanted.remove(key)) return
+  const view = s.wantedPacked.ints.view
+  view[at] = view[wanted.count]
+  s.wantedPacked.count = wanted.count
   s.acceptedRevision++
   s.keep.release(key)
 }
@@ -109,6 +128,7 @@ function createSetsState(options: SetsOptions): Sets {
     acceptedRevision: 0,
     coverFollowers: [],
     drawnCoarse: 0,
+    wantedPacked: { ints: options.lists(), count: 0 },
   }
   return s
 }
@@ -167,6 +187,8 @@ function setsQueries(s: Sets) {
       return s.drawnCoarse
     },
     wantedPages: tracking.wantedPages,
+    /** The packed page of each of `wantedPages`, in its order. */
+    wantedPacked: s.wantedPacked,
   }
 }
 
@@ -212,6 +234,12 @@ type SetsOptions = {
   /** Holders per key of the root cover, the session's set at open; `holdCover` moves the rest. */
   bootstrapKey: Uint8Array
   packedPages: PageList
+  /** The packed page a record is placed at first (`clusters.pageIndexOf`): a page the pool takes
+   *  on is one the cut asks, placed. The records of an address share their request rank, so the
+   *  wanted list's ranks are its records'. */
+  packedOf: (rec: PageRec) => number | undefined
+  /** Where the wanted packed pages live: the arena, where the retained ranks' kernel reads them. */
+  lists: () => Ints
 }
 
 /**
