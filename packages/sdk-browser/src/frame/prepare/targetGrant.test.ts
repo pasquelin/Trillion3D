@@ -26,6 +26,7 @@ async function resized(
   answer: (raise: (message: string) => void, hizAlive: boolean) => unknown,
   label = COLOR,
   options: Partial<Parameters<typeof quadBackend>[1]> = {},
+  to = 48,
 ) {
   installGpuGlobals()
   const scene = quadScene()
@@ -36,7 +37,7 @@ async function resized(
       const hizAlive = gpu.textures.some(
         (texture) => texture.label === HI_Z_LEVEL_0 && !gpu.destroyed.includes(texture),
       )
-      if (size?.width === 48) answer(raise, hizAlive)
+      if (size?.width === to) answer(raise, hizAlive)
     },
     {
       packed: packDagSelection(
@@ -64,7 +65,7 @@ async function resized(
   const cam = camera()
   backend.render(cam)
   await backend.flush()
-  viewport[0] = viewport[1] = 48
+  viewport[0] = viewport[1] = to
   const said = (phase: string) => events.filter((event) => event.phase === phase)
   const widths = (label: string) =>
     gpu.textures
@@ -120,9 +121,10 @@ async function framesUntil(s: Awaited<ReturnType<typeof resized>>, width: number
   return seen
 }
 
+// The engine's own loop draws the exact size once the targets land: the frames meanwhile are drawn in those in place.
 test('a new size whose funding moves the pools is drawn in the targets in place until they moved, never held (#1576)', async () => {
   const { grown, admitGpuMemory } = poolsMovedOnGrowth()
-  const s = await resized(() => {}, COLOR, { admitGpuMemory })
+  const s = await resized(() => {}, COLOR, { admitGpuMemory, ownLoop: true })
   try {
     grown.is = true
     const seen = await framesUntil(s, 48)
@@ -145,6 +147,7 @@ test('a funding refused while the targets in place hold keeps them: said, never 
       if (grown.is) throw new Error('GPU_BUDGET_EXCEEDED: the frame targets')
       return admitGpuMemory(active)
     },
+    ownLoop: true,
   })
   try {
     grown.is = true
@@ -159,6 +162,42 @@ test('a funding refused while the targets in place hold keeps them: said, never 
     const [refused] = s.said('frame-targets-refused')
     assert.deepEqual([refused?.context.width, refused?.context.height], [48, 48], 'said')
     assert.equal(s.said('frame-targets-refused').length, 1, 'asked again after its wait alone')
+  } finally {
+    s.dispose()
+  }
+})
+
+// Past the drift the targets in place would show their resolution (`drawnAtAnotherSize`): the new size is drawn, never kept.
+test("a resize past the drift is drawn at its size, never in the targets of the old one, even under the engine's own loop (#1576)", async () => {
+  const { grown, admitGpuMemory } = poolsMovedOnGrowth()
+  const s = await resized(() => {}, COLOR, { admitGpuMemory, ownLoop: true }, 96)
+  try {
+    grown.is = true
+    const seen = await framesUntil(s, 96)
+    const drawn = seen.filter(({ verdict }) => verdict === 'drawn')
+    assert.ok(drawn.length > 0, 'drawn once made')
+    assert.ok(
+      drawn.every(({ widths }) => widths.length === 1 && widths[0] === 96),
+      `drawn at the new size alone: ${JSON.stringify(seen)}`,
+    )
+  } finally {
+    s.dispose()
+  }
+})
+
+// A loop the page leads may stop on any image: one drawn at the old size, stretched, would stay. The new size is drawn, never kept.
+test('a resize under a loop the page leads is drawn at its size, never in the targets of the old one (#1576)', async () => {
+  const { grown, admitGpuMemory } = poolsMovedOnGrowth()
+  const s = await resized(() => {}, COLOR, { admitGpuMemory })
+  try {
+    grown.is = true
+    const seen = await framesUntil(s, 48)
+    const drawn = seen.filter(({ verdict }) => verdict === 'drawn')
+    assert.ok(drawn.length > 0, 'drawn once made')
+    assert.ok(
+      drawn.every(({ widths }) => widths.length === 1 && widths[0] === 48),
+      `drawn at the new size alone: ${JSON.stringify(seen)}`,
+    )
   } finally {
     s.dispose()
   }
