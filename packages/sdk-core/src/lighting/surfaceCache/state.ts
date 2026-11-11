@@ -6,6 +6,7 @@ import type { Card, MeshCards, MeshCardsInstance } from './cardTypes.ts'
 import { createEyeTravel, createWatch, type EyeTravel, type Watch } from './eyeTravel.ts'
 import { createKeyedHeap, type KeyedHeap } from './keyedHeap.ts'
 import { createPageAllocator, type PageAllocator } from './pageAllocator.ts'
+import { createPlacementTable, type PlacementTable } from './placementTable.ts'
 import { createSpanArray, type SpanArray } from './spanArray.ts'
 
 /**
@@ -110,9 +111,6 @@ export interface Placement {
   readonly id: number
   /** Its place in the order the cache's placements were made in (`SurfaceCache.placements`): the cull's order. */
   readonly order: number
-  /** The eyes' distance to its box when the cull last judged it, centimetres: the nearest are given mesh cards
-   *  first. */
-  distance: number
   /** Its matrix, metres, by column. */
   readonly world: Float64Array
   readonly mesh: MeshCards
@@ -169,14 +167,13 @@ interface PlacementCulling {
   /** The placements judged again at the next image, by id: made, moved, given mesh cards or robbed of them, and
    *  those still waiting to be given them or to lose them. */
   readonly due: IndexList
-  /** The image's placements that want mesh cards and have none, the first `addCount` of `adds`, and those that have
-   *  them and want none, the first `removeCount` of `removes`: written in place, never emptied, so an image makes no
-   *  list; `sorting`, what their sorts work through (`sortStable`). */
-  readonly adds: Placement[]
-  addCount: number
-  readonly removes: Placement[]
-  removeCount: number
-  readonly sorting: Placement[]
+  /** What the cull reads of each placement (`placementTable.ts`). */
+  readonly table: PlacementTable
+  /** The image's placements that want mesh cards and have none, and those that have them and want none, by id. */
+  readonly adds: IndexList
+  readonly removes: IndexList
+  /** The places in `adds` of those given mesh cards, the nearest first (`addNearest`). */
+  nearest: Int32Array
 }
 
 /** What the law's asking of the mesh cards keeps between images (`planRequests`). */
@@ -270,11 +267,10 @@ export interface SurfaceCache {
 const createCulling = (): PlacementCulling => ({
   watch: createWatch(),
   due: createMarkedList(),
-  adds: [],
-  addCount: 0,
-  removes: [],
-  removeCount: 0,
-  sorting: [],
+  table: createPlacementTable(),
+  adds: createMarkedList(),
+  removes: createMarkedList(),
+  nearest: new Int32Array(64),
 })
 
 /** A law that holds no answer: its first image asks every mesh cards. */
