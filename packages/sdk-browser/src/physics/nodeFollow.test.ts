@@ -1,3 +1,5 @@
+// The byte measure first: it sets the optimiser's flags before any step is compiled.
+import { grown, SAMPLES } from '../frame/scale/scaleControlAlloc.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { CookedBody } from '../../../sdk-core/src/physics/cooked.ts'
@@ -9,9 +11,9 @@ import { hasBody, type Bodied } from './bodies/bodied.ts'
 import { worldPoseOf } from './bodies/bodyFrame.ts'
 import { followBody, type Following } from './cooked/cookedMoved.ts'
 import { createNodeFollower } from './followNode.ts'
-import { createNestedNodes, followMove } from './nodePose.ts'
+import { createMoveFollower, createNestedNodes } from './nodePose.ts'
 import { moversOf } from './tiles/tilePlace.ts'
-import { cooked, landed, place, streamedModel, tile } from './tiles/tiles.fixture.ts'
+import { compiledModel, cooked, landed, place, streamedModel, tile } from './tiles/tiles.fixture.ts'
 
 /** The former walk, the reference: its page and its visit made at each call, the moved nodes
  *  walked by their entries. */
@@ -77,26 +79,7 @@ const lift = {
 const collider = { tiles: [tile()], material: null }
 const file = { ...cooked([collider, collider], [place(0), place(1)]), bodies: [crate, lift] }
 
-/** Counts the walks of `map` by its entries — a pair made a step — while `run` runs. */
-function pairWalks(map: Map<unknown, unknown>, run: () => void) {
-  const entries = Map.prototype[Symbol.iterator]
-  let walks = 0
-  Object.defineProperty(map, Symbol.iterator, {
-    configurable: true,
-    value: function (this: Map<unknown, unknown>) {
-      walks++
-      return entries.call(this)
-    },
-  })
-  try {
-    run()
-  } finally {
-    delete (map as Partial<Map<unknown, unknown>>)[Symbol.iterator]
-  }
-  return walks
-}
-
-test('a posed model sends what the former walk sent, through one walk made once, no pair made', async () => {
+test('a posed model sends what the former walk sent, through one walk made once, and makes nothing', async () => {
   const worlds = await Promise.all(
     [0, 1].map(() => streamedModel(file, new Uint8Array(4), {}, 1, [crate, lift])),
   )
@@ -131,23 +114,32 @@ test('a posed model sends what the former walk sent, through one walk made once,
       () => {},
       () => {},
     )
-    const pairs = pairWalks(now.bodies.nested, () => follower(now.model))
+    follower(now.model)
     const sent = [...before.writer.take()]
     assert.ok(sent.length > 0, 'the bodies placed')
     assert.deepEqual([...now.writer.take()], sent, `pose ${k}`)
-    assert.equal(pairs, 0, 'the moved nodes walked by key')
-    const out = [0, 0, 0, 0, 0, 0, 0, 0]
-    assert.equal(
-      pairWalks(now.bodies.nested, () =>
-        moversOf(now.bodies.slots, now.bodies.state.velocity, out),
-      ),
-      0,
-    )
   }
   assert.equal(walks.size, 1, 'one walk, made once')
+  now.model.traverse = traverse
+  // Bytes: a pose of the model, its writer's flush taken off — a view of a spare buffer a frame,
+  // the same whatever it holds —; where its moving bodies want ground (`moversOf`).
+  const { writer, model, bodies } = now
+  const flush = grown(() => void writer.take())
+  const posed = grown(() => {
+    follower(model)
+    writer.take()
+  })
+  assert.ok(posed - flush < SAMPLES, `a pose: ${posed - flush} bytes over ${SAMPLES} poses`)
+  const out = [0, 0, 0, 0, 0, 0, 0, 0]
+  const movers = grown(() => void moversOf(bodies.slots, bodies.state.velocity, out), [moversOf])
+  assert.ok(movers < SAMPLES, `the movers: ${movers} bytes over ${SAMPLES} frames`)
+  // A model with no collision opened, moved every frame.
+  const bare = compiledModel()
+  const moved = grown(() => now.tiles.moved(bare))
+  assert.ok(moved < SAMPLES, `a model with no tiles: ${moved} bytes over ${SAMPLES} poses`)
 })
 
-test('a moved ancestor draws its nested nodes from where they stand, in their order, no pair made', () => {
+test('a moved ancestor draws its nested nodes from where they stand, in their order, making nothing', () => {
   const slots = 6,
     nested = createNestedNodes(
       new Float64Array(slots * 3),
@@ -171,30 +163,27 @@ test('a moved ancestor draws its nested nodes from where they stand, in their or
     [nodes[2], [2]],
   ] as const) {
     const held: number[] = []
-    const entries = Map.prototype[Symbol.iterator]
-    let pairs = 0
-    Map.prototype[Symbol.iterator] = function (this: Map<unknown, unknown>) {
-      pairs++
-      return entries.call(this)
-    } as typeof entries
-    try {
-      nested.follow(ancestor, (index) => held.push(index))
-    } finally {
-      Map.prototype[Symbol.iterator] = entries
-    }
+    nested.follow(ancestor, (index) => held.push(index))
     assert.deepEqual(held, expected)
-    assert.equal(pairs, 0, 'the slots walked by key')
   }
-  // `followMove` alone: the nodes under the moved one teleported, by slot.
+  let holds = 0
+  const hold = () => void holds++
+  const following = grown(() => nested.follow(branch, hold))
+  assert.ok(holds > 0)
+  assert.ok(following < SAMPLES, `the placer's follow: ${following} bytes over ${SAMPLES} moves`)
+  // The moved node's nested bodies alone: those under it teleported, by slot.
   const sent: number[] = []
   const writer = { teleport: (slot: number) => void sent.push(slot) } as Pick<
     CommandWriter,
     'teleport'
   >
   const moves = new Map(nodes.map((node, i) => [i * 2, { node, reach: 0, scale: [1, 1, 1] }]))
-  assert.equal(
-    pairWalks(moves, () => followMove(branch, moves, writer, () => {})),
-    0,
-  )
+  createMoveFollower(moves, writer, () => {})(branch)
   assert.deepEqual(sent, [2, 6, 10])
+  let teleports = 0
+  const counted = { teleport: () => void teleports++ }
+  const followMove = createMoveFollower(moves, counted, () => {})
+  const moved = grown(() => followMove(branch))
+  assert.ok(teleports > 0)
+  assert.ok(moved < SAMPLES, `the nested bodies' follow: ${moved} bytes over ${SAMPLES} moves`)
 })
