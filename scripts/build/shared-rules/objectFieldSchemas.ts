@@ -41,6 +41,34 @@ const itemOf = (rule: SettingRule | undefined): JsonSchemaProperty =>
       }
     : ITEM
 
+/** The named numbers of `field`, a set of them (`DrawnField.members`), each its meaning, unit, the
+ *  bounds of its rule among `rules` (an integer's type with them) and the default its declaration
+ *  writes (`@defaultValue`), as a form draws each box of a struct; a member no rule bounds is
+ *  refused by name. */
+function membersOf(
+  field: DrawnField,
+  rules: Readonly<Record<string, SettingRule>> = {},
+): Record<string, JsonSchemaProperty> {
+  const defaults: Record<string, unknown> = JSON.parse(field.defaultText || '{}')
+  return Object.fromEntries(
+    field.members!.map(({ name, description, unit }) => {
+      const rule = rules[name]
+      if (!rule) throw new Error(`${field.name}.${name}: no rule bounds it`)
+      const value = defaults[name]
+      return [
+        name,
+        {
+          type: 'number',
+          ...bounds(rule),
+          ...(typeof value === 'number' && { default: value }),
+          ...(unit && { unit }),
+          description,
+        },
+      ]
+    }),
+  )
+}
+
 /** The bounds `rule` holds a number to (`ruleBounds`), an integer's type with them; none for a rule
  *  of no number. */
 const bounds = (rule: SettingRule | undefined): Partial<JsonSchemaProperty> =>
@@ -48,22 +76,15 @@ const bounds = (rule: SettingRule | undefined): Partial<JsonSchemaProperty> =>
     ? { ...(rule.kind === 'int' ? { type: 'integer' } : {}), ...ruleBounds(rule) }
     : {}
 
-/** What `field` is counted in: its rule's unit (`range`), or its declaration's (`@unit`); both
- *  refused, a unit declared twice. */
-function unitOf(field: DrawnField, range: SettingRule | undefined) {
-  const ruled = range && 'unit' in range ? range.unit : undefined
-  if (ruled && field.unit)
-    throw new Error(`${field.name}: its unit is its rule's (${ruled}), not its @unit tag's too`)
-  const unit = ruled ?? field.unit
-  return unit ? { unit } : {}
-}
-
 /** The schema of `field`: its kind, a colour's `format` its rule's (`'color'` where it has none),
- *  bounded by `range` where it has one, and its unit (`unitOf`). */
+ *  bounded by `range` where it has one — a set of named numbers each by its rule among `members` —,
+ *  and the unit its declaration's `@unit` tag names: the rule tables the engine checks a value by
+ *  carry none, so the CDN core never holds them. */
 export function fieldSchema(
   field: DrawnField,
   rule?: SettingRule,
   range?: SettingRule,
+  members?: Readonly<Record<string, SettingRule>>,
 ): ObjectFieldSchema {
   const format = (rule?.kind === 'vector' && rule.format) || 'color'
   const { description } = field
@@ -80,13 +101,20 @@ export function fieldSchema(
               additionalProperties: false,
               description,
             }
-          : field.choices
-            ? { type: 'string', enum: field.choices, description }
-            : { type: field.kind, description }
+          : field.kind === 'members'
+            ? {
+                type: 'object',
+                properties: membersOf(field, members),
+                additionalProperties: false,
+                description,
+              }
+            : field.choices
+              ? { type: 'string', enum: field.choices, description }
+              : { type: field.kind, description }
   return {
     ...kind,
     ...bounds(range),
-    ...unitOf(field, range),
+    ...(field.unit ? { unit: field.unit } : {}),
     ...(field.optional ? { nullable: true } : {}),
     ...(field.readOnly ? { readOnly: true } : {}),
   }

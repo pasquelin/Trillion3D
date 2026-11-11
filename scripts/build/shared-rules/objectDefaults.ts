@@ -45,13 +45,15 @@ const CHANNEL_DIGITS = 12
 export const printedChannel = (channel: number) => Number(channel.toPrecision(CHANNEL_DIGITS))
 
 /** `value` as JSON, `where` naming it: a colour its linear `[r, g, b]` (`printedChannel`), a list
- *  of numbers as it stands, a set of switches a plain copy of it, unset `null`. */
+ *  of numbers as it stands, a set of switches or of named numbers a plain copy of it, unset `null`. */
 function json(value: unknown, where: string): JsonValue {
   if (value === undefined || value === null) return null
   if (value instanceof Color) return [value.r, value.g, value.b].map(printedChannel)
   if (Array.isArray(value) && value.every(Number.isFinite)) return [...(value as number[])]
   if (isRecord(value) && Object.values(value).every((one) => typeof one === 'boolean'))
     return { ...(value as Record<string, boolean>) }
+  if (isRecord(value) && Object.values(value).every(Number.isFinite))
+    return { ...(value as Record<string, number>) }
   if (typeof value === 'boolean' || typeof value === 'string') return value
   if (typeof value === 'number' && Number.isFinite(value)) return value
   throw new Error(`${where} holds ${String(value)}, which no JSON default writes`)
@@ -103,7 +105,12 @@ const schemasOf = (maker: Maker, drawn: readonly DrawnField[]) =>
   Object.fromEntries(
     drawn.map((field): [string, ObjectFieldSchema] => [
       field.name,
-      fieldSchema(field, ruleOf(maker.rules, field.name), ruleOf(maker.ranges, field.name)),
+      fieldSchema(
+        field,
+        ruleOf(maker.rules, field.name),
+        ruleOf(maker.ranges, field.name),
+        maker.members?.[field.name],
+      ),
     ]),
   )
 

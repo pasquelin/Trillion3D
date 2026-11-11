@@ -104,20 +104,20 @@ export class Light extends Object3D {
    *  @defaultValue 0 @unit radians */
   declare innerConeAngle: number
   /** Half the opening of a spot light's outer cone, in radians, where the light fades to nothing;
-   *  44° by default. @defaultValue 0.767944870877505 */
+   *  44° by default. @defaultValue 0.767944870877505 @unit radians */
   declare outerConeAngle: number
-  /** Width of a rectangle light, in metres; 0.64 by default. @defaultValue 0.64 */
+  /** Width of a rectangle light, in metres; 0.64 by default. @defaultValue 0.64 @unit metres */
   declare width: number
-  /** Height of a rectangle light, in metres; 0.64 by default. @defaultValue 0.64 */
+  /** Height of a rectangle light, in metres; 0.64 by default. @defaultValue 0.64 @unit metres */
   declare height: number
   /** Radius of the emitting sphere, 0 by default, a point; `emitterRadius` in the engine's store.
    *  @defaultValue 0 */
   declare radius: number
   /** Length of the tube along the light's local y, in metres, 0 by default, a sphere or a point;
-   *  `emitterLength` in the store. @defaultValue 0 */
+   *  `emitterLength` in the store. @defaultValue 0 @unit metres */
   declare tubeLength: number
   /** Soft radius of the source, in metres, none by default; `emitterSoftRadius` in the store.
-   *  @defaultValue 0 */
+   *  @defaultValue 0 @unit metres */
   declare softRadius: number
   /** The exponent of a point or spot light's fall-off where `inverseSquared` is off; 8.
    *  @defaultValue 8 */
@@ -131,17 +131,18 @@ export class Light extends Object3D {
    *  @defaultValue 0 */
   declare inverseExposureBlend: number
   /** Point, spot and rect only: the distance from a perspective view, in metres, past which the light is left out of the image, its lighting and
-   *  its shadow (`SceneLight.maxDrawDistance`); 0, the default, no limit. @defaultValue 0 */
+   *  its shadow (`SceneLight.maxDrawDistance`); 0, the default, no limit. @defaultValue 0
+   *  @unit metres */
   declare maxDrawDistance: number
   /** Whether a point or spot light falls off as the inverse square of the distance, windowed by its
    *  `distance`; `true` by default. A write reaches the world at once. @defaultValue true */
   declare inverseSquared: boolean
   /** Angular radius of a directional light's disk, in radians: its soft shadow's size; 0 gives hard
    *  shadows. A sun defaults to the solar disk, 0.5357° across (`LIGHT_SETTINGS.sunAngularRadius`),
-   *  every other kind to 0. @defaultValue 0 */
+   *  every other kind to 0. @defaultValue 0 @unit radians */
   declare angularRadius: number
   /** Directional only: the soft angle of the source's disk, in degrees from 0 up to 180 (`SceneLight.softAngle`); 0 by default.
-   *  @defaultValue 0 */
+   *  @defaultValue 0 @unit degrees */
   declare softAngle: number
   /** How the four layers of the light's hair deep shadow are spread, from 0 (evenly) to 1 (near the front) (`SceneLight.hairDeepShadowLayerDistribution`); 0.5 by default.
    *  @defaultValue 0.5 */
@@ -154,7 +155,8 @@ export class Light extends Object3D {
    *  @defaultValue 1 */
   declare shadowResolutionScale: number
   /** The temperature, in kelvin, of the black body the light's colour follows when `useTemperature`
-   *  is on (`SceneLight.temperatureKelvin`); 6500, white, by default. @defaultValue 6500 */
+   *  is on (`SceneLight.temperatureKelvin`); 6500, white, by default. @defaultValue 6500
+   *  @unit kelvin */
   declare temperatureKelvin: number
   /** Directional only: the light's priority for the one directional light the forward readers take
    *  — the translucent surfaces' cloud shade, the volumetric fog (`SceneLight.forwardShadingPriority`):
@@ -191,13 +193,14 @@ export class Light extends Object3D {
   declare shadowSharpen: number
   /** Rect only: the angle, in degrees from 0 to 90, its four barn doors open away from the face's normal (`SceneLight.barnDoorAngle`):
    *  the doors shade the face from the points they stand between it and, 0 narrowing the beam the most; from 88 up they lie flat and
-   *  shade nothing. @defaultValue 88 */
+   *  shade nothing. @defaultValue 88 @unit degrees */
   declare barnDoorAngle: number
   /** Rect only: the length of each barn door, in metres, at least 0 (`SceneLight.barnDoorLength`); 0 shades nothing.
-   *  @defaultValue 0.2 */
+   *  @defaultValue 0.2 @unit metres */
   declare barnDoorLength: number
   /** Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before it over which the light and its shadow fade
-   *  out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance. @defaultValue 0 */
+   *  out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance. @defaultValue 0
+   *  @unit metres */
   declare maxDistanceFadeRange: number
   /** The lighting channels the light is in (`{ channel0, channel1, channel2 }`, each true or false):
    *  it lights the surfaces of an object, and its shadow holds the object, only where the two share a
@@ -221,7 +224,8 @@ export class Light extends Object3D {
   /** Beside an `iesProfile` and `useIesBrightness`: the factor on the profile's brightness, at least 0. @defaultValue 1 */
   declare iesBrightnessScale: number
   /** Beside an `iesProfile` id: the profile's brightness, its greatest candela, as its cache's lights carry it; 0 for none, the light
-   *  then keeps its `intensity`. A profile read carries its own (`LightProfile.brightness`). @defaultValue 0 */
+   *  then keeps its `intensity`. A profile read carries its own (`LightProfile.brightness`). @defaultValue 0
+   *  @unit candela */
   declare iesBrightness: number
   /** Rect only: the texture whose picture the rectangle's light is multiplied by where it lights (`SceneLight.sourceTexture`): a window,
    *  a screen, a gobo; its left-to-right axis runs along the node's x, its top edge toward its y. Its image is drawn into the world's

@@ -1,5 +1,5 @@
 import { DEG2RAD } from '../../../../math/src/constants.ts'
-import { nonNegativeSetting, numberSetting, rulesOf, inUnit } from '../../contracts/settingRules.ts'
+import { nonNegativeSetting, numberSetting, rulesOf } from '../../contracts/settingRules.ts'
 import type { SceneLight } from './contracts.ts'
 import { validateRuledNumber } from './ruledFields.ts'
 import { unused } from './validateBasics.ts'
@@ -28,10 +28,7 @@ export const BARN_DOOR_DEFAULT_LENGTH = 0.2
  *  degrees and a length of at least 0 metres. */
 export const BARN_DOOR_RULES = /* @__PURE__ */ (() =>
   rulesOf([
-    inUnit(
-      numberSetting('barnDoorAngle', BARN_DOOR_FLAT_ANGLE, [0, BARN_DOOR_MAX_ANGLE]),
-      'degrees',
-    ),
+    numberSetting('barnDoorAngle', BARN_DOOR_FLAT_ANGLE, [0, BARN_DOOR_MAX_ANGLE]),
     nonNegativeSetting('barnDoorLength', BARN_DOOR_DEFAULT_LENGTH),
   ]))()
 

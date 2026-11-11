@@ -20,7 +20,7 @@ import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
  */
 export interface HeadSettings {
   /** Radians turned per pixel of pointer motion; `null` (the default) is half a turn per surface
-   *  height (`trackLook`). @defaultValue null @unit radiansPerPixel */
+   *  height (`trackLook`). @defaultValue null */
   lookSpeed: number | null
   /**
    * Lowest the head looks, in radians below the horizon counted negative (0 is the horizon);

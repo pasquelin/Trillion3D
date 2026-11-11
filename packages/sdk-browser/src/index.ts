@@ -191,7 +191,6 @@ export type {
   RulesByField,
   SettingOptions,
   SettingRange,
-  SettingUnit,
   SettingValues,
 } from '../../sdk-core/src/contracts/settingRules.ts'
 // The sun's shadow settings (`world.shadows`, `WorldOptions`): their rules; a light's own shadows'

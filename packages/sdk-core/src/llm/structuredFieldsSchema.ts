@@ -38,6 +38,7 @@ const bodyFields = (): Record<
       "A dynamic body's centre of mass moved off its shape's, [x, y, z] metres in the object's own frame before its scale; it turns about it, its inertia taken there (the parallel-axis theorem). Set when the body is made.",
     ),
     default: BODY_INSTANCE_DEFAULTS.centerOfMassOffset,
+    unit: 'metres',
   },
   inertiaScale: {
     ...numberTuple(
@@ -57,9 +58,12 @@ const shadowShape = (): JsonSchemaProperty => ({
   properties: {
     bone: { type: 'string', description: 'The bone it is fitted to.' },
     kind: { type: 'string', enum: ['sphere', 'capsule'], description: 'Its shape.' },
-    center: numberTuple(3, num(METRES), 'Its centre in the bone’s space, metres.'),
-    radius: { ...num('Its radius, metres, above 0.'), exclusiveMinimum: 0 },
-    length: num("A capsule's straight part, metres, 0 and up.", 0),
+    center: {
+      ...numberTuple(3, num(METRES), 'Its centre in the bone’s space, metres.'),
+      unit: 'metres',
+    },
+    radius: { ...num('Its radius, metres, above 0.'), exclusiveMinimum: 0, unit: 'metres' },
+    length: { ...num("A capsule's straight part, metres, 0 and up.", 0), unit: 'metres' },
     rotation: numberTuple(4, num('One component.'), "A capsule's turn, a quaternion [x, y, z, w]."),
   },
   required: ['bone', 'kind', 'center', 'radius'],

@@ -12,7 +12,7 @@ declare module './light.ts' {
      *  by the view's `shadowDistanceScale`: a classic shadow (`shadowVirtualEnable` off) draws its
      *  cascades that far. The edge of its near levels lies a little farther (427.0 at the
      *  defaults), where the distance-field cascade begins. A write reaches the world at once, and
-     *  makes the light's shadows again. @defaultValue 400 */
+     *  makes the light's shadows again. @defaultValue 400 @unit metres */
     shadowDistance: number
     /** Directional only: the near levels its shadows are cut into, at most the view's
      *  `shadowNearLevels`, a classic shadow's cascades at most `shadowCsmMaxCascades`.
@@ -28,10 +28,10 @@ declare module './light.ts' {
      *  the scene has distance fields. @defaultValue true */
     distanceFieldShadows: boolean
     /** Directional only: where that cascade ends, in metres, scaled by the view's
-     *  `distanceFieldDistanceScale`. @defaultValue 512 */
+     *  `distanceFieldDistanceScale`. @defaultValue 512 @unit metres */
     distanceFieldShadowDistance: number
     /** Directional only: how far, in metres, a ray of that cascade goes toward the light.
-     *  @defaultValue 100 */
+     *  @defaultValue 100 @unit metres */
     distanceFieldShadowTraceDistance: number
     /** Directional only: the share of a pixel's depth a ray of that cascade starts off the
      *  surface by, over a fixed 2 cm. @defaultValue 0.003 */

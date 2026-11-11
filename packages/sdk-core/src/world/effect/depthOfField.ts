@@ -51,7 +51,7 @@ export class DepthOfField extends EffectPass {
   set enabled(value: boolean) {
     this.write({ enabled: value })
   }
-  /** The distance in focus, in metres; 0 is off. @defaultValue 0 */
+  /** The distance in focus, in metres; 0 is off. @defaultValue 0 @unit metres */
   get focusDistance() {
     return this.held.focusDistance
   }
@@ -80,7 +80,7 @@ export class DepthOfField extends EffectPass {
   set bladeCount(value: number) {
     this.write({ bladeCount: value })
   }
-  /** The sensor's width, in millimetres, 0.1 or more. @defaultValue 24.576 */
+  /** The sensor's width, in millimetres, 0.1 or more. @defaultValue 24.576 @unit millimetres */
   get sensorWidth() {
     return this.held.sensorWidth
   }
@@ -103,7 +103,7 @@ export class DepthOfField extends EffectPass {
     this.write({ aspectRatioScalar: value })
   }
   /** The depth, in kilometres, at which the depth blur reaches half its radius, 0.000001 to 100.
-   *  @defaultValue 1 */
+   *  @defaultValue 1 @unit kilometres */
   get depthBlurAmount() {
     return this.held.depthBlurAmount
   }
@@ -149,14 +149,15 @@ export class DepthOfField extends EffectPass {
   set petzvalExclusionRadius(value: number) {
     this.write({ petzvalExclusionRadius: value })
   }
-  /** The lens barrel's radius, in centimetres, 0 or more. @defaultValue 5 */
+  /** The lens barrel's radius, in centimetres, 0 or more. @defaultValue 5 @unit centimetres */
   get barrelRadius() {
     return this.held.barrelRadius
   }
   set barrelRadius(value: number) {
     this.write({ barrelRadius: value })
   }
-  /** The lens barrel's length, in centimetres, 0 or more; 0 is no barrel. @defaultValue 0 */
+  /** The lens barrel's length, in centimetres, 0 or more; 0 is no barrel. @defaultValue 0
+   *  @unit centimetres */
   get barrelLength() {
     return this.held.barrelLength
   }

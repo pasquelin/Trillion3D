@@ -16,7 +16,6 @@ import {
   rulesOf,
   type SettingValues,
   colourSetting as colour,
-  inUnit,
 } from '../../contracts/settingRules.ts'
 import type { SkyQualityValues } from './quality.ts'
 import {
@@ -98,7 +97,7 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
     colour('lowerHemisphereColor', [0, 0, 0]),
     number('lowerHemisphereCoverage', 1, [0, 1]),
     choice('sourceType', 'capturedScene', SOURCE_TYPES),
-    inUnit(number('sourceCubemapAngle', 0, ANY), 'degrees'),
+    number('sourceCubemapAngle', 0, ANY),
     number('skyDistanceThreshold', 150000, ANY),
     flag('captureEmissiveOnly', false),
     number('occlusionMaxDistance', 1000, ANY),

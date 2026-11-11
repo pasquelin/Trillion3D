@@ -136,7 +136,7 @@ export class Sound extends Object3D {
    *  @defaultValue "" */
   declare soundClass: string
   /** Seconds between two checks of what blocks its line to the listener, while its attenuation asks
-   *  for occlusion, 0 or more. @defaultValue 0.1 */
+   *  for occlusion, 0 or more. @defaultValue 0.1 @unit seconds */
   declare occlusionInterval: number
   /** The heard fields written so far; the others read their defaults. */ _values: Partial<SoundFields> =
     {}
@@ -189,13 +189,13 @@ export class Sound extends Object3D {
     return this._voice !== null || this._start !== null
   }
   /** Seconds into its buffer now, a loop's wrapped; where it would start while none plays it. Read
-   *  only. @defaultValue 0 */
+   *  only. @defaultValue 0 @unit seconds */
   get time() {
     return this._voice?.time() ?? this._start?.offset ?? 0
   }
   /** The sound clock of the world it stands in now, in seconds (`world.listener.time`): what a
    *  sequencer's track measures its drift on, at the clock's pace whatever its pitch; 0 out of
-   *  every world. Read only. @defaultValue 0 */
+   *  every world. Read only. @defaultValue 0 @unit seconds */
   get clock() {
     return this._player?.clock() ?? 0
   }

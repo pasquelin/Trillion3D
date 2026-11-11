@@ -122,10 +122,10 @@ export class Camera extends Object3D {
   /** Field of view top to bottom, in degrees; a write of another redraws. @defaultValue 50
    *  @unit degrees */
   declare fov: number
-  /** Nearest distance drawn. @defaultValue 0.1 */
+  /** Nearest distance drawn, in metres. @defaultValue 0.1 @unit metres */
   declare near: number
-  /** Farthest distance an orthographic camera draws; a perspective one draws to infinity (see
-   *  `CameraParameters.far`). @defaultValue 2000 */
+  /** Farthest distance an orthographic camera draws, in metres; a perspective one draws to infinity
+   *  (see `CameraParameters.far`). @defaultValue 2000 @unit metres */
   declare far: number
   /** Width over height of the picture: the shape a camera that keeps its own draws at
    *  (`constrainAspectRatio`). @defaultValue 1 */

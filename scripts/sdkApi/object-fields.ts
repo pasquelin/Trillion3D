@@ -12,10 +12,15 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { namesOf } from './declared-names.ts'
+import type { SettingUnit } from '../../packages/sdk-core/src/llm/fieldUnits.ts'
 import {
-  SETTING_UNITS,
-  type SettingUnit,
-} from '../../packages/sdk-core/src/contracts/settingRules.ts'
+  CLOSED,
+  meaningOf,
+  membersOf,
+  switchesOf,
+  unitOf,
+  type DrawnMember,
+} from './declared-parts.ts'
 
 /** The declarations a form is drawn from, by the type it reads. */
 export const OBJECT_DECLARATIONS = {
@@ -45,6 +50,8 @@ export const OBJECT_DECLARATIONS = {
   MotionBlur: 'packages/sdk-core/src/world/effect/motionBlur.ts',
   Outline: 'packages/sdk-core/src/world/effect/outline.ts',
 } as const
+/** The types a form draws on its own: a struct of one of them is drawn as that type, not inline. */
+const PUBLISHED: ReadonlySet<string> = new Set(Object.keys(OBJECT_DECLARATIONS))
 /** A type whose drawn fields the table holds. */
 export type ObjectType = keyof typeof OBJECT_DECLARATIONS
 /** What a page passes to a material member: its kinds' own parameters (a physical one's `ior`)
@@ -55,19 +62,21 @@ export const MATERIAL_PARAMETERS = {
 } as const
 
 /** What a drawn field holds: a colour, a switch, a number, a word, a fixed list of numbers (a
- *  camera arm's offset, `[right, up, back]`) or a set of switches (`lightingChannels`). */
-type FieldKind = 'color' | 'boolean' | 'number' | 'string' | 'numbers' | 'switches'
+ *  camera arm's offset, `[right, up, back]`), a set of switches (`lightingChannels`) or a set of
+ *  named numbers (the physics' `budget`, as Unreal's details panel draws a struct's members). */
+type FieldKind = 'color' | 'boolean' | 'number' | 'string' | 'numbers' | 'switches' | 'members'
 
 /** A field a form draws: its name, kind, the names a word takes where its type lists them, a list's
- *  length, a set's switches, whether it may be unset, whether it is only read, its documentation on
- *  one line, its `@defaultValue` text ('' where it has none), and the unit its `@unit` tag names
- *  (`SettingUnit`), where it has one. */
+ *  length, a set's switches or named numbers, whether it may be unset, whether it is only read, its
+ *  documentation on one line, its `@defaultValue` text ('' where it has none), and the unit its
+ *  `@unit` tag names (`SettingUnit`), where it has one. */
 export interface DrawnField {
   readonly name: string
   readonly kind: FieldKind
   readonly choices?: readonly string[]
   readonly length?: number
   readonly switches?: readonly { readonly name: string; readonly description: string }[]
+  readonly members?: readonly DrawnMember[]
   readonly optional: boolean
   readonly readOnly: boolean
   readonly description: string
@@ -76,10 +85,16 @@ export interface DrawnField {
 }
 
 /** `field`'s kind as the table of the fields by name holds it (`fieldTables.ts`): the names a word
- *  takes, so many numbers, a set's switches, or its kind. */
-export const tableKind = ({ kind, choices, length, switches }: DrawnField) =>
+ *  takes, so many numbers, a set's switches or named numbers, or its kind. */
+export const tableKind = ({ kind, choices, length, switches, members }: DrawnField) =>
   choices ??
-  (switches ? { switches: switches.map((one) => one.name) } : length ? { numbers: length } : kind)
+  (switches
+    ? { switches: switches.map((one) => one.name) }
+    : members
+      ? { members: members.map((one) => one.name) }
+      : length
+        ? { numbers: length }
+        : kind)
 
 /** The type `node` declares its field of, where it writes one. */
 const typeNodeOf = (node: ts.Declaration): ts.TypeNode | undefined =>
@@ -87,31 +102,15 @@ const typeNodeOf = (node: ts.Declaration): ts.TypeNode | undefined =>
     ? node.type
     : undefined
 
-/** The documentation of `symbol`, on one line. */
-const meaningOf = (checker: ts.TypeChecker, symbol: ts.Symbol) =>
-  ts.displayPartsToString(symbol.getDocumentationComment(checker)).replace(/\s+/g, ' ').trim()
-
-/** `type`'s switches, each its name and meaning, by name — a mapped type's keys come in the order
- *  the checker met them —, where it is an object of required switches and nothing else. */
-function switchesOf(checker: ts.TypeChecker, type: ts.Type) {
-  const object = type.flags & ts.TypeFlags.Object && !checker.isArrayLikeType(type)
-  const members = object && !type.getCallSignatures().length ? type.getProperties() : []
-  const isSwitch = (member: ts.Symbol) =>
-    !(member.flags & ts.SymbolFlags.Optional) &&
-    checker.isTypeAssignableTo(checker.getTypeOfSymbol(member), checker.getBooleanType())
-  if (!members.length || !members.every(isSwitch)) return undefined
-  const switches = members.map((one) => ({ name: one.name, description: meaningOf(checker, one) }))
-  return switches.sort((a, b) => a.name.localeCompare(b.name))
-}
-
 /** The kind a form draws a field of `type`, declared by `node`, as: a colour, or a writable switch,
- *  number, word, tuple of numbers or set of switches; `null` for any other. */
+ *  number, word, tuple of numbers, set of switches or set of named numbers; `null` for any
+ *  other. */
 function drawn(
   checker: ts.TypeChecker,
   type: ts.Type,
   node: ts.Declaration,
   writable: boolean,
-): Pick<DrawnField, 'kind' | 'choices' | 'length' | 'switches'> | null {
+): Pick<DrawnField, 'kind' | 'choices' | 'length' | 'switches' | 'members'> | null {
   const declared = typeNodeOf(node)
   if (checker.typeToString(type) === 'Color' || declared?.getText() === 'ColorInput')
     return { kind: 'color' }
@@ -127,6 +126,8 @@ function drawn(
   }
   const switches = parts.length === 1 ? switchesOf(checker, parts[0]!) : undefined
   if (switches) return { kind: 'switches', switches }
+  const members = parts.length === 1 ? membersOf(checker, parts[0]!, PUBLISHED) : undefined
+  if (members) return { kind: 'members', members }
   if (all(ts.TypeFlags.BooleanLike)) return { kind: 'boolean' }
   if (all(ts.TypeFlags.NumberLike)) return { kind: 'number' }
   if (!all(ts.TypeFlags.StringLike)) return null
@@ -175,24 +176,6 @@ function declared(source: ts.SourceFile, name: string) {
   visit(source)
   if (!found?.name) throw new Error(`No ${name} declared in ${source.fileName}`)
   return found.name
-}
-
-/** Modifiers that close a field to a page's writes. */
-const CLOSED = [
-  ts.SyntaxKind.ReadonlyKeyword,
-  ts.SyntaxKind.PrivateKeyword,
-  ts.SyntaxKind.ProtectedKeyword,
-]
-
-/** The unit `symbol`'s `@unit` tag names, as Unreal's `meta=(Units=…)`; none without one; one
- *  that is no `SettingUnit` refused by name. */
-function unitOf(checker: ts.TypeChecker, symbol: ts.Symbol): SettingUnit | undefined {
-  const tag = symbol.getJsDocTags(checker).find((t) => t.name === 'unit')
-  if (!tag) return undefined
-  const unit = ts.displayPartsToString(tag.text).trim()
-  if (!(SETTING_UNITS as readonly string[]).includes(unit))
-    throw new Error(`${symbol.name}: @unit ${unit} is none of ${SETTING_UNITS.join(', ')}`)
-  return unit as SettingUnit
 }
 
 /** The field `symbol` declares, where a form draws it. */

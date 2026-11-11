@@ -7,7 +7,6 @@ import {
   rulesOf,
   type SettingOptions,
   type SettingValues,
-  inUnit,
 } from './settingRules.ts'
 
 /** The number of the outer cascade: the volume holds two (`../../../sdk-browser/src/lighting/translucency/layout.ts`). */
@@ -68,8 +67,8 @@ export const TRANSLUCENCY_VOLUME_RULES = /* @__PURE__ */ (() =>
     number('translucencyVolumeHistoryWeight', 0.9, [0, 1]),
     nonNegative('translucencyVolumePositionOffsetRadius', 0),
     flag('translucencyVolumeAdaptToPerspective', false),
-    inUnit(number('translucencyVolumeMinFov', 45, atLeast(0)), 'degrees'),
-    inUnit(number('translucencyVolumeFovSnap', 10, atLeast(0.001)), 'degrees'),
+    number('translucencyVolumeMinFov', 45, atLeast(0)),
+    number('translucencyVolumeFovSnap', 10, atLeast(0.001)),
     flag('translucencyVolumeMarkVoxels', false),
     flag('translucencyVolumeVisualize', false),
     nonNegative('translucencyVolumeVisualizeRadiusScale', 2),

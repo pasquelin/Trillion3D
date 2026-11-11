@@ -10,7 +10,6 @@ import {
   type SettingValues,
   vectorSetting as vector,
   colourSetting as colour,
-  inUnit,
 } from '../../contracts/settingRules.ts'
 import { DEFAULT_TEMPERATURE_KELVIN } from '../../scene/light/fields.ts'
 import { LIGHT_NUMBER_RULES } from '../../scene/light/lightNumberRules.ts'
@@ -56,8 +55,8 @@ export const SUN_LIGHT_RULES = /* @__PURE__ */ (() =>
     colour('color', [1, 1, 1]),
     flag('useTemperature', true),
     number('temperatureKelvin', DEFAULT_TEMPERATURE_KELVIN, ANY),
-    inUnit(number('angle', 0.7357, [0, 180]), 'degrees'),
-    inUnit(vector('rotation', [-16.2856, 43.7319, 112.3607]), 'degrees'),
+    number('angle', 0.7357, [0, 180]),
+    vector('rotation', [-16.2856, 43.7319, 112.3607]),
     nonNegative('shadowDistance', 200),
     flag('castShadow', true),
     flag('distanceFieldShadows', false),

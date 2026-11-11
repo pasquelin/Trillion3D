@@ -16,6 +16,7 @@ const FIELDS: Record<Field, Omit<JsonSchemaProperty, 'default'>> = {
   armLength: {
     type: 'number',
     minimum: 0,
+    unit: 'metres',
     description:
       "Metres the camera stands behind the arm's origin along its turn (Unreal's TargetArmLength); 0 is the origin itself, first person.",
   },
@@ -35,6 +36,7 @@ const FIELDS: Record<Field, Omit<JsonSchemaProperty, 'default'>> = {
   },
   armPitch: {
     type: 'number',
+    unit: 'radians',
     description:
       "The arm's pitch, radians, negative looking down: a number holds it whatever is inherited (a top view); null, the default, takes it as armInheritPitch says.",
   },
@@ -54,6 +56,7 @@ const FIELDS: Record<Field, Omit<JsonSchemaProperty, 'default'>> = {
   armProbeRadius: {
     type: 'number',
     minimum: 0,
+    unit: 'metres',
     description: "Radius of the sphere swept along the arm, metres (Unreal's ProbeSize).",
   },
   armProbeChannel: {
@@ -70,6 +73,7 @@ const FIELDS: Record<Field, Omit<JsonSchemaProperty, 'default'>> = {
   armLagMaxDistance: {
     type: 'number',
     minimum: 0,
+    unit: 'metres',
     description:
       "Farthest the origin lags behind its pivot, metres; 0 holds none (Unreal's CameraLagMaxDistance).",
   },
@@ -87,6 +91,7 @@ const FIELDS: Record<Field, Omit<JsonSchemaProperty, 'default'>> = {
   armLagMaxTimeStep: {
     type: 'number',
     minimum: 1 / 200,
+    unit: 'seconds',
     description: "The longest sub-step of a lag, seconds (Unreal's CameraLagMaxTimeStep).",
   },
   armDrawLagMarkers: {
@@ -96,13 +101,14 @@ const FIELDS: Record<Field, Omit<JsonSchemaProperty, 'default'>> = {
   },
 }
 
-/** Three numbers meaning `description`. */
+/** Three numbers meaning `description`, metres. */
 function offset(description: string): Omit<JsonSchemaProperty, 'default'> {
   return {
     type: 'array',
     items: { type: 'number', description: 'One component, metres.' },
     minItems: 3,
     maxItems: 3,
+    unit: 'metres',
     description,
   }
 }
