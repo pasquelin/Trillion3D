@@ -3,7 +3,8 @@
 // (`Action.onFinished`), and the stretches of the clip its root motion is read over
 // (`rootMotion.ts`). Only an action that listens or takes root motion walks its stretches: the
 // others move their time alone, as the mixer always did.
-import { endsAt, finish, type Action } from './mixer.ts'
+import type { Action } from './mixer.ts'
+import { endsAt, finish, walksClip } from './mixerLog.ts'
 import { takeStretch } from './rootMotion.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
@@ -31,7 +32,7 @@ export function moveAction(action: Action, to: number, ends = true) {
  *  was on its way logged for it (`Mixer._log`). Only an action that listens or takes root motion
  *  walks. */
 export function walkStretch(action: Action, from: number, to: number) {
-  if (action.onEvent || action.onLoop || action.rootMotion) walkClip(action, from, to)
+  if (walksClip(action)) walkClip(action, from, to)
 }
 
 /** Walks the stretches of `action`'s clip from its time `from` to `to`, by its loop mode. */
@@ -42,7 +43,7 @@ function walkClip(action: Action, from: number, to: number) {
     const a = clamp(from, 0, d),
       b = clamp(to, 0, d)
     // The end is passed when a move reaches it: an event at the end is told then.
-    if (a !== b) stretch(action, a, b, to >= d && to > from)
+    if (a !== b) stretch(action, a, b, endsAt(action, from, to))
     return
   }
   // A repeat's lap left through its seam is passed to its end: an event on the seam's side of the

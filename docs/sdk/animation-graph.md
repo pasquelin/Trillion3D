@@ -57,17 +57,24 @@ Before it arrived, nothing is lost and a seek still poses now:
   motion's bone held at its first key, a fade weighed, an additive clip added — at once; an action
   stopped meanwhile keeps the pose it stood in, a `'once'` action its clock takes onto its end
   stops there and is posed no more. A clip baked from seeks (a retargeting) reads true poses.
-- While one does, a seek or an update writes nothing yet: the seeks are kept, in order, each with
-  the clocks of the actions it posed, and posed once it arrived, even if every action was stopped
-  meanwhile (`stopAll`).
+- While one does, a seek or an update writes nothing yet: each seek is kept with the clocks of the
+  actions it posed — one posed now too while one waits —, and posed again once it arrived, even if
+  every action was stopped meanwhile (`stopAll`).
 - Either way the clocks and the fades move, a montage's blend out starting on time, and each
-  update logs what its clocks passed: the stretch of each action that listens or takes root
-  motion, with its weight, and the ends it reached (a `'once'` action's, a fade out's). The first
-  update once it arrived walks them update by update — their events, then the ends
-  (`onFinished`), and each one's root motion blended by the weights it had, the moves summed, as
-  Unreal takes each tick's root motion and notifies in that tick —, so the pose and the root land
-  where a world that had it all along stands, and `mixer.rootMotion` holds the moves missed with
-  its own. A write of an action's `time`, a seek or a stop drops none of it.
+  update logs what its clocks passed: the ends of its fade outs, then the stretch of each action
+  that listens or takes root motion, with its weight and its end (a `'once'` action's). The first
+  update once it arrived walks the seeks and the updates in the order they were made, as the
+  updates it missed: each update's fade outs' ends (`onFinished`) first, then each action the
+  lowest layer first — its events, then its end —, and its root motion blended by the weights it
+  had, the moves summed, as Unreal takes each tick's root motion and notifies in that tick. The pose
+  and the root land where a world that had it all along stands, and `mixer.rootMotion` holds the
+  moves missed with its own. A write of an action's `time`, a seek or a stop drops none of it.
+- An update that goes on from the one before — the same actions, each moving on from where it
+  stood at the same weight, none ending — is logged as one longer stretch, which tells the same
+  events and moves a lone root-motion action alike (Unreal's
+  `FRootMotionMovementParams::Accumulate`); several root-motion actions blend update by update, kept
+  apart for 256 updates. A seek that poses the same actions as the seek before replaces it. A mixer
+  left waiting for an update that never arrives keeps a log as long as its actions.
 
 A mixer whose clocks all stand still asks no frame: an action held (`timeScale` 0), a sequence
 paused, a graph on a held pose, a montage held. A write that changes an action's `time`, `weight`,

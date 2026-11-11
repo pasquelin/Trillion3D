@@ -1,17 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 // The mixers' update of layers, masks, fades, listeners and root motion is not in the CDN core.
-// The first call that will need it fetches it at once; an update that runs before it arrived
-// writes nothing and keeps what it owes — each clock's move, its seeks, its fades moved —, and
-// the first rich update plays it: the pose lands where a world that had it all along stands.
+// The first call that will need it fetches it at once; an update that runs before it arrived moves
+// the clocks and the fades and logs what they passed, a seek a layer waits on is logged too, and
+// the first rich update walks the log: the pose lands where a world that had it all along stands.
 // This file installs it itself, late, on purpose: each test leans on the one before.
 import { animation } from './family.ts'
 import { Mixer, advanceMixers, richUpdate, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
-
-const close = (actual: number, expected: number, what: string) =>
-  assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} ≠ ${expected}`)
+import { lateAndLoadedOf, onItsWay } from './mixerSeek.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
 
 test('the first call that will need the rich update fetches it, before any update', () => {
   let fetched = 0
@@ -102,7 +101,7 @@ test('three frames late, the pose lands where a world that had the update stands
     loaded.mixer.update(0.1)
     if (f < 4) continue
     const at = poses[f - 4]
-    loaded.pose().forEach((x, n) => close(at[n], x, `node ${'abcd'[n]} after frame ${f}`))
+    loaded.pose().forEach((x, n) => near(at[n], x, `node ${'abcd'[n]} after frame ${f}`))
   }
   assert.deepEqual(late.told, loaded.told, 'the events told, each once')
   assert.deepEqual(late.told, ['run'])
@@ -110,7 +109,7 @@ test('three frames late, the pose lands where a world that had the update stands
 
 test('a seek of an idle world before the update arrived asks a frame, and is posed once it has', () => {
   // A page whose family is still on its way.
-  richUpdate.write = null
+  onItsWay()
   const scene = new Object3D(),
     root = new Object3D(),
     asked: Object3D[] = []
@@ -136,7 +135,7 @@ test('a seek of an idle world before the update arrived asks a frame, and is pos
 })
 
 test('each seek kept is posed again with the actions it posed alone', () => {
-  richUpdate.write = null
+  onItsWay()
   const root = new Object3D(),
     mixer = new Mixer(root),
     ramp = (name: string, from: number) =>
@@ -151,28 +150,27 @@ test('each seek kept is posed again with the actions it posed alone', () => {
   assert.equal(root.renderOrder, 105, 'the last seek alone, not its layer shared with the first')
 })
 
-test('a move owed outlives what asked for the update: a fade in ended, the clock goes on with the move owed, which that update alone plays', () => {
-  const play = (late: boolean) => {
-    if (late) richUpdate.write = null
-    else installRich()
+test("an action's clock moved while the rich update is on its way outlives what asked for that update: a fade in ended, the clock goes on from where it stands, which that update alone walks", () => {
+  const ramp = animation.clip('ramp', 1, [animation.numberTrack('a.position.x', [0, 1], [0, 1])])
+  const make = () => {
     const root = new Object3D(),
-      node = Object.assign(new Object3D(), { name: 'a' }),
-      mixer = new Mixer(root)
+      node = Object.assign(new Object3D(), { name: 'a' })
     root.add(node)
-    const ramp = animation.clip('ramp', 1, [animation.numberTrack('a.position.x', [0, 1], [0, 1])])
-    mixer.clipAction(ramp).fadeIn(0.25)
-    const xs: number[] = []
-    for (let f = 0; f < 8; f++) {
-      // The fade in ends on frame 4; the update arrives ahead of frame 7.
-      if (late && f === 7) installRich()
-      mixer.update(0.05)
-      xs.push(node.position.x)
-    }
-    return xs
+    return { node, mixer: new Mixer(root) }
   }
-  const late = play(true),
-    loaded = play(false)
-  close(late[4], 0.25, 'in whole at 0.25 s')
-  close(late[5], 0.3, 'on with the move owed, not from the time it stands at')
-  late.forEach((x, f) => close(x, loaded[f], `frame ${f}`))
+  type Ramp = ReturnType<typeof make>
+  const steps = [
+    ({ mixer }: Ramp) => void mixer.clipAction(ramp).fadeIn(0.25),
+    // The fade in ends on the fifth update; the rich update arrives ahead of the eighth.
+    ...Array.from(
+      { length: 8 },
+      () =>
+        ({ mixer }: Ramp) =>
+          void mixer.update(0.05),
+    ),
+  ]
+  const { late, loaded } = lateAndLoadedOf(make, ({ node }) => node.position.x, steps, 8)
+  near(late[5], 0.25, 'in whole at 0.25 s')
+  near(late[6], 0.3, 'on from the clock it moved, not from the time it stood at')
+  near(late, loaded, 'each update')
 })

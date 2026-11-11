@@ -6,9 +6,10 @@
 // fields, read by each update, and its family's module installs it once it arrived
 // (`richUpdate`), the world's frame waiting for it as for any family. Until then the core writes
 // the pose that update would write whenever no layer or mask is asked (`#stepRich`), by the same
-// sample (`sampleTracks`): a seek poses at once, root motion's bone held, a fade weighed. A mixer
-// whose clocks stand still asks no frame: a write that changes an action's time, weight, speed,
-// layer, mask, blend or root motion, or the root bone, asks one, as a node's move does.
+// sample (`sampleTracks`): a seek poses at once, root motion's bone held, a fade weighed; what that
+// update would tell or move meanwhile is logged for it (`mixerLog.ts`). A mixer whose clocks stand
+// still asks no frame: a write that changes an action's time, weight, speed, layer, mask, blend or
+// root motion, or the root bone, asks one, as a node's move does.
 import type { Object3D } from '../object/object3d.ts'
 import { Blends } from './blend.ts'
 import { clipTimeOf, trackWidth, type Clip, type Track, type TrackBinding } from './clip.ts'
@@ -26,6 +27,20 @@ import { advanceBankClocks } from './bankClock.ts'
 import { hangsUnder } from '../object/hangsUnder.ts'
 import { aloneOf, boundOf, sampleTracks, writesOf } from './actionSlots.ts'
 import { rootTakeOf } from './rootTake.ts'
+import {
+  SEEK,
+  UPDATE,
+  advance,
+  closeGroup,
+  fadedWeight,
+  logPosed,
+  moveHeld,
+  newLog,
+  openGroup,
+  stepFades,
+  walksClip,
+  type Log,
+} from './mixerLog.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { Quaternion } from '../math/quaternion.ts'
 
@@ -74,91 +89,7 @@ export const laysOver = (action: Action) => action.layer || action.bones || acti
  *  motion, a listener or a blend out. A fade is its mixer's to tell (`Mixer._pending`): a plain
  *  update reads none of its fields. */
 const asksRich = (action: Action) =>
-  laysOver(action) ||
-  action.rootMotion ||
-  action.onEvent ||
-  action.onLoop ||
-  action.onFinished ||
-  action._blendOut >= 0
-
-/** Whether `action`'s clock moving from `from` to `to` takes it onto its end: a `'once'` action's
- *  move forward reaching its clip's end — one standing still there plays on. */
-export const endsAt = (action: Action, from: number, to: number) =>
-  action.loop === 'once' && to > from && to >= action.clip.duration
-
-/** The smallest time left a blend out starts fading at: a montage of no blend out ends at its end. */
-const LAST_MOMENT = 1e-6
-
-/** Starts `action`'s blend out, a montage's (`Mixer.playMontage`), once the time left to its clock
- *  reaches it — Unreal's `FAnimMontageInstance::Advance` auto blend out, over the time left: what
- *  the rich update does ahead of each fade's step (`stepFades`), and a mixer while that update is
- *  on its way (`stepHeld`). */
-export function startBlendOut(action: Action) {
-  if (!(action._blendOut >= 0) || action._fadeRate < 0 || action.loop !== 'once') return
-  const left = (action.clip.duration - action.time) / action.timeScale
-  if (action.timeScale > 0 && left <= Math.max(action._blendOut, LAST_MOMENT))
-    action.fadeOut(Math.max(left, 0))
-}
-
-/** Moves `action`'s fade by `seconds`, up to 1 or down to 0 by the sign of its rate; once it is
- *  there — at once for a rate of no time, infinite, or `NaN`, which stays where it stands —, it
- *  ends: an action faded out stops. Whether it stopped: its caller tells it (`onFinished`) — the
- *  rich update at once (`stepFades`), a mixer while that update is on its way once it arrived,
- *  after the events its clock passed before (`stepHeld`). A fade's reads and its end stay true. */
-export function stepFade(action: Action, seconds: number) {
-  const rate = action._fadeRate,
-    fade = action._fade + rate * seconds,
-    to = rate > 0 ? 1 : rate < 0 ? 0 : action._fade
-  if (rate > 0 ? fade < to : fade > to) {
-    action._fade = fade
-    return false
-  }
-  action._fade = to
-  action._fadeRate = 0
-  if (action._fade !== 0) return false
-  action.stop()
-  return true
-}
-
-/** Ends `action`, a `'once'` action its clock took onto its end (`endsAt`): stopped there, its
- *  fade and blend out ended — by a clock's move (`moveAction`), which tells it (`onFinished`), and
- *  by one while the rich update is on its way (`stepHeld`), which that update tells once it
- *  arrived, after the events of the stretch that took it there (`Mixer._log`). */
-export function finish(action: Action) {
-  action.playingNow = false
-  action._endFade()
-}
-
-/**
- * One update of `seconds` of `action`, playing, while the rich update is on its way, as that
- * update moves it (`stepFades`, `moveAction`): its montage's blend out started, its fade moved, its
- * clock moved — a `'once'` action taken onto its end ended there (`finish`) —, and what that update
- * would walk logged for it into `log` (`Mixer._log`): the stretch its clock passed, for its events
- * and root motion, with its weight; its end, by its clock or a fade out, to tell after them.
- * Whether it played through the update: posed once more, at its end for one just ended.
- */
-function stepHeld(action: Action, seconds: number, log: unknown[]) {
-  startBlendOut(action)
-  const from = action.time
-  if (action._fadeRate !== 0 && stepFade(action, seconds)) {
-    if (action.onFinished) log.push(action, from, from, 0, true)
-    return false
-  }
-  const to = (action.time = from + seconds * action.timeScale),
-    ends = endsAt(action, from, to)
-  if (ends) finish(action)
-  if (action.onEvent || action.onLoop || action.rootMotion || (ends && action.onFinished))
-    log.push(action, from, to, action.weight * action._fade, ends)
-  return true
-}
-
-/** Advances `action` by `seconds`; a `'once'` action whose time moves onto its end stops,
- *  sampled one last time — one standing still at its end keeps its pose and plays on. */
-function advance(action: Action, seconds: number) {
-  const from = action.time
-  action.time = from + seconds * action.timeScale
-  if (endsAt(action, from, action.time)) action.playingNow = false
-}
+  laysOver(action) || walksClip(action) || action.onFinished || action._blendOut >= 0
 
 /** `path` = `node.property[.property…]`; an empty node is the mixer's root. */
 function resolve(root: Object3D, path: string) {
@@ -451,20 +382,19 @@ export class Mixer {
    *  that no internal record reaches the public types: whether its last root motion moved, which
    *  keeps the mixer on that update until a still one is published. */
   declare _rich: { moved: boolean } | undefined
-  /** @internal The seeks it made meanwhile, each the actions it posed and their times, then
-   *  `null`: the first rich update poses them again, in order. */
-  declare _seeks: unknown[] | undefined
-  /** @internal What its updates made meanwhile leave the rich update to walk, update by update:
-   *  each action whose clock it moved that listens or takes root motion (`stepHeld`), the stretch
-   *  its clock passed, its weight and whether it ended there (an end to tell), then `null`. The
-   *  first rich update walks them in order, as the updates it missed: their events, the root motion
-   *  of each blended by its weights and summed, as Unreal sums its ticks', then their ends. An
-   *  update that moved nothing of it logs nothing. */
-  declare _log: unknown[] | undefined
-  /** @internal Whether it has updates logged for the rich update (`_log`), or a fade runs or holds
-   *  short of all of it (`Action._fade`): what that update alone plays. Set by what makes one, a
-   *  fade set or an update logged, and cleared by that update once none is left: one read a plain
-   *  update makes for all. */
+  /** @internal What it made while the rich update is on its way and leaves that update to walk, in
+   *  the order it made it (`mixerLog.ts`'s `Log`, typed loosely as `_rich`): each update's group —
+   *  its fade outs' ends, then the stretch of each action whose clock it moved that listens or
+   *  takes root motion, with its weight and its end —, and each seek's a layer or a mask waits on,
+   *  the actions it posed and their times. The first rich update walks them in order (`walkLog`):
+   *  each seek posed again, each update's events, ends and root motion, its moves summed, as Unreal
+   *  sums its ticks'. An update that moved nothing logs nothing; one that goes on from the one
+   *  before folds into it, so a log left waiting stays as long as its actions. */
+  declare _log: object | undefined
+  /** @internal Whether it has seeks or updates logged for the rich update (`_log`), or a fade runs
+   *  or holds short of all of it (`Action._fade`): what that update alone plays. Set by what makes
+   *  one — a fade set, a seek or an update logged —, cleared by each update that moves the clocks
+   *  and set again while one is left: one read a plain update makes for all. */
   _pending = false
   /** The node whose children it animates. */ readonly root: Object3D
   #rootBone: string | null = null
@@ -574,11 +504,11 @@ export class Mixer {
     if (ofClip?.size === 0) this.#clips.delete(action.clip)
     boundOf.delete(action)
   }
-  /** Stops every action; a mixer a driver holds, or whose seeks or logged updates wait for the
+  /** Stops every action; a mixer a driver holds, or whose seeks or updates logged wait for the
    *  update of layers and masks (`Action.seek`, `_log`), stays in the world's loop. */
   stopAll() {
     for (const action of this.#actions) action.stop()
-    if (this._drivers.length > 0 || this._seeks || this._pending) return
+    if (this._drivers.length > 0 || this._pending) return
     playing.delete(this)
     this.#resting = true
   }
@@ -638,23 +568,24 @@ export class Mixer {
     return moving
   }
   /** Whether a driver holds it, its last root motion moved — a still one is published by the rich
-   *  update first —, a seek waits to be posed, an update logged waits or a fade runs (`_pending`),
-   *  which that update alone plays, or a playing action asks it. */
+   *  update first —, a seek or an update logged waits or a fade runs (`_pending`), which that update
+   *  alone plays, or a playing action asks it. */
   #asksRich() {
-    if (this._drivers.length > 0 || this._rich?.moved || this._seeks || this._pending) return true
+    if (this._drivers.length > 0 || this._rich?.moved || this._pending) return true
     for (const action of this.#actions) if (action.playingNow && asksRich(action)) return true
     return false
   }
   /**
-   * The rich update; while it is on its way, a frame asked, which waits for its family, and the
-   * update kept — its seconds, or the actions a seek posed and their times —, which the first rich
-   * update plays: nothing is lost. Its clocks and fades move as that update moves them, what they
-   * pass — events, root motion, ends to tell — logged for it (`stepHeld`, `_log`). While no playing
-   * action lays a layer or a mask (`#laysPlain`), the core writes now the pose that update would,
-   * by its sample (`sampleTracks`): each action at its clock, weighed by its fade, its root bone
-   * held at its clip's first key when it takes root motion (`rootTakeOf`) — Unreal's root lock,
-   * part of the pose (`ResetRootBoneForRootMotion`), whose move only a clock's advance takes. A
-   * seek is posed at once, a stopped action keeps the pose it stood in.
+   * The rich update; while it is on its way, a frame asked, which waits for its family, and what it
+   * would walk logged for it (`_log`), so that nothing is lost: an update's fades and clocks move as
+   * that update moves them (`stepFades`, `moveHeld`), what they pass — events, root motion, ends to
+   * tell — logged; a seek a layer or a mask waits on keeps the actions it posed and their times, one
+   * posed now too while one waits, to be posed again in order. While no playing action lays a layer
+   * or a mask (`#laysPlain`), the core writes now the pose that update would, by its sample
+   * (`sampleTracks`): each action at its clock, weighed by its fade, its root bone held at its
+   * clip's first key when it takes root motion (`rootTakeOf`) — Unreal's root lock, part of the pose
+   * (`ResetRootBoneForRootMotion`), whose move only a clock's advance takes. A seek is posed at
+   * once, a stopped action keeps the pose it stood in.
    */
   #stepRich(seconds: number, seeking: boolean) {
     const write = richUpdate.write
@@ -664,36 +595,28 @@ export class Mixer {
     playing.add(this)
     this.root._link?.pose(this.root)
     const plain = this.#laysPlain(),
-      // A seek posed now is kept too while earlier ones wait: they are posed again in order.
-      seeks = seeking && (!plain || this._seeks) ? (this._seeks ??= []) : null,
-      log = seeking ? null : (this._log ??= []),
-      start = log ? log.length : 0
+      log = (this._log ??= newLog()) as Log
+    let head = -1
+    if (!seeking) {
+      // Left to that update from now on only by what this one leaves it.
+      this._pending = false
+      head = openGroup(log, UPDATE)
+      stepFades(this, this.#actions, seconds, log)
+    } else if (!plain || log.seeks > 0) head = openGroup(log, SEEK)
     for (const action of this.#actions) {
       // A seek moves no clock nor fade; an action that stopped or ended on an earlier update is
       // posed no more, one ending on this one a last time.
-      if (!action.playingNow || (log && !stepHeld(action, seconds, log))) continue
-      if (seeks) seeks.push(action, action.time)
+      if (!action.playingNow) continue
+      if (!seeking) moveHeld(log, action, seconds)
+      else if (head >= 0) logPosed(log, action)
       if (!plain) continue
       action.unbindStale()
-      const weight = action.weight * action._fade
-      sampleTracks(action, this.#blends, action.clipTime(), weight, rootTakeOf(action))
+      sampleTracks(action, this.#blends, action.clipTime(), fadedWeight(action), rootTakeOf(action))
     }
-    seeks?.push(null)
-    if (log) this.#closeLogged(log, start)
+    if (head >= 0) closeGroup(log, head)
+    if (log.actions.length > 0) this._pending = true
     if (plain) this.#blends.write()
     return true
-  }
-  /** Closes the update logged into `log` from `start` (`_log`): kept, the mixer left to the rich
-   *  update (`_pending`), when a clock of it moved or an action ended; else dropped — clocks that
-   *  stood still pass nothing, their weights blend no move. */
-  #closeLogged(log: unknown[], start: number) {
-    for (let i = start; i < log.length; i += 5)
-      if (log[i + 1] !== log[i + 2] || log[i + 4]) {
-        log.push(null)
-        this._pending = true
-        return
-      }
-    log.length = start
   }
   /** Whether no playing action lays a layer above the base or a mask (`laysOver`): the core then
    *  writes the pose the rich update would (`#stepRich`). */
