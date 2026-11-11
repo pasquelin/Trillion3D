@@ -103,6 +103,26 @@ const checked = <T extends string>(value: T, among: readonly string[], what: str
   return value
 }
 
+/** `preset` as a world takes it: a preset's name or `'auto'`, any other refused by name
+ *  (`QUALITY_PRESET`). */
+const presetOf = (preset: QualityPreset | 'auto') =>
+  checked(preset, [...QUALITY_PRESETS, 'auto'], 'PRESET')
+
+/** `level` of `group` as a world takes it, or `'preset'`, which gives the group back: an unknown
+ *  group or level refused by name (`QUALITY_GROUP`, `QUALITY_LEVEL`). */
+function checkGroup(group: QualityGroup, level: QualityLevel | 'preset') {
+  checked(group, QUALITY_GROUPS, 'GROUP')
+  if (level !== 'preset') checked(level, QUALITY_PRESETS, 'LEVEL')
+}
+
+/** The quality a page gives `createWorld` (`WorldQualityOptions`), checked as its setters check it —
+ *  its preset, each group and its level — before anything of the world is made (`openWorld`): a
+ *  world it refuses asks no device and runs no benchmark. */
+export function checkQualityOptions({ preset = 'auto', groups = {} }: WorldQualityOptions = {}) {
+  presetOf(preset)
+  for (const [group, level] of Object.entries(groups)) checkGroup(group as QualityGroup, level)
+}
+
 /** The settings each group's levels write over `settings` — its own, the editor's left out, and,
  *  a setting declared by rule, only those a level of the group's table lists: no level writes the
  *  others, so a group set or given back never overwrites or clears what the page set of them — and
@@ -207,7 +227,7 @@ function presetAccessors(
       return state.preset
     },
     set preset(next: QualityPreset | 'auto') {
-      state.preset = checked(next, [...QUALITY_PRESETS, 'auto'], 'PRESET')
+      state.preset = presetOf(next)
       writePreset()
     },
     /** The level `group` is drawn at: the page's, else the preset's. */
@@ -216,12 +236,12 @@ function presetAccessors(
     /** Sets `group` to `level` over the preset, which no later preset changes; `'preset'` gives
      *  the group back to the preset. */
     set(group: QualityGroup, level: QualityLevel | 'preset') {
-      checked(group, QUALITY_GROUPS, 'GROUP')
+      checkGroup(group, level)
       if (level === 'preset') {
         state.page.delete(group)
         return writer.release(group)
       }
-      state.page.set(group, checked(level, QUALITY_PRESETS, 'LEVEL'))
+      state.page.set(group, level)
       writer.write(group, level, 'page')
     },
   }
@@ -243,6 +263,7 @@ export function createWorldQuality(
   benchmark: QualityBenchmark = NO_BENCHMARK,
 ) {
   const writer = qualityWriter(settings, levels)
+  // Checked as the world was made (`checkQualityOptions`).
   const state = { preset: options.preset ?? 'auto', page: new Map<QualityGroup, QualityLevel>() }
   const auto = () => state.preset === 'auto'
   const hardware = qualityHardware(benchmark, () => auto() && writePreset())

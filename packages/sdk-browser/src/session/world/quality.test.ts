@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { QUALITY_LEVELS, QUALITY_PRESETS } from '../../../../sdk-core/src/runtime/qualityLevels.ts'
 import { QUALITY_GROUPS } from '../../../../sdk-core/src/runtime/renderSettings.ts'
 import { renderScaleBounds } from '../../frame/scale/renderScaleOption.ts'
-import { renderScaleOf } from './quality.ts'
+import { checkQualityOptions, renderScaleOf } from './quality.ts'
 import { STANDARD_RESOLUTION } from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import { createWorldSettings } from './settings.ts'
 import { quality, WORLD_SETTINGS } from './quality.fixture.ts'
@@ -107,11 +107,24 @@ test('levels() lists every group and level with the values they resolve to', () 
   assert.equal(table.resolution.fast, 0.5)
 })
 
-test('an unknown preset, group or level is refused by name', () => {
+test('an unknown preset, group or level is refused by name, given at creation or written later', () => {
   const { quality: q } = quality()
-  assert.throws(() => (q.preset = 'ultra' as never), /QUALITY_PRESET/)
-  assert.throws(() => q.set('sound' as never, 'max'), /QUALITY_GROUP/)
-  assert.throws(() => q.set('shadows', 'ultra' as never), /QUALITY_LEVEL/)
+  const refusals = [
+    [/^Error: QUALITY_PRESET: no preset ultra$/, () => (q.preset = 'ultra' as never)],
+    [/^Error: QUALITY_GROUP: no group sound$/, () => q.set('sound' as never, 'max')],
+    [/^Error: QUALITY_LEVEL: no level ultra$/, () => q.set('shadows', 'ultra' as never)],
+  ] as const
+  // The same check as the setters', made at the creation before anything of the world is.
+  const given = [
+    { preset: 'ultra' as never },
+    { groups: { sound: 'max' } as never },
+    { groups: { shadows: 'ultra' as never } },
+  ]
+  for (const [at, [refused, written]] of refusals.entries()) {
+    assert.throws(written, refused)
+    assert.throws(() => checkQualityOptions(given[at]), refused)
+  }
+  checkQualityOptions({ preset: 'fine', groups: { shadows: 'preset' as never, effects: 'max' } })
 })
 
 test('every level writes settings of its own group that a preset may write, within bounds', () => {

@@ -94,8 +94,9 @@ declarations — the same module an application's own build of the browser entry
 - **What it never does.** It holds no device and asks none (no `navigator.gpu`; `world.ready`
   resolves at once), runs no hardware benchmark, opens no session and prepares nothing of its
   scene for one: `awaitPages` resolves at once, `world.renderScale` reads 1, `world.raycast`
-  answers `null`, and a capture, a session's material, an inspection (`world.diagnostic.inspect`)
-  or an exact ray, which asks the physics' session, is refused by name (`HEADLESS_WORLD`).
+  answers `null`, and a capture, a session's material, an inspection (`world.diagnostic.inspect`),
+  an exact ray or an overlap, which ask the physics' session, are refused by name
+  (`HEADLESS_WORLD`).
   Its physics starts no session: `world.physics` holds its fields, on or off, loads no Jolt and
   starts no worker. Its sound plays nothing, as Unreal's world that allows no audio playback: the
   listener and the sounds hold their settings, no audio family is fetched, no `AudioContext` made.

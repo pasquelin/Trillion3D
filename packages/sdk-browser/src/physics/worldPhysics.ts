@@ -210,7 +210,20 @@ export function createWorldPhysics(
     s.session?.writer.gravity(s.gravity.elements)
     s.invalidate()
   })
-  const handle = joined({ ...s.joints.methods }, simulationControls(s), worldControls(s))
+  const handle = joined({ ...s.joints.methods }, simulationControls(s), worldControls(s), {
+    /**
+     * What a sphere, box or capsule meets at a place, between two steps: the bodies it overlaps or
+     * touches, met by the rule two bodies meet by (`PhysicsBodyOptions.collision`). The physics
+     * must be on.
+     * @example
+     * const { hits, blocking } = await world.physics.overlap(
+     *   { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } },
+     *   { at: door.position, channel: { objectType: 'pawn' }, mode: 'blocking' },
+     * )
+     */
+    overlap: async (shape: OverlapShape, options: OverlapOptions) =>
+      physicsOverlap(queried(), shape, options),
+  })
   setGravity(s, settings.gravity ?? 'earth')
   const viewOriginCast = createViewOriginCast(() => s.session)
   if (options) handle.enabled = true
@@ -231,18 +244,6 @@ export function createWorldPhysics(
       physicsFrame(s, camera(), runtime.explorer?.engine, viewOriginCast, eyes),
     character: characterSource(s),
     dispose: () => (handle.enabled = false),
-    /**
-     * What a sphere, box or capsule meets at a place, between two steps: the bodies it overlaps or
-     * touches, met by the rule two bodies meet by (`PhysicsBodyOptions.collision`). The physics
-     * must be on.
-     * @example
-     * const { hits, blocking } = await world.physics.overlap(
-     *   { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } },
-     *   { at: door.position, channel: { objectType: 'pawn' }, mode: 'blocking' },
-     * )
-     */
-    overlap: async (shape: OverlapShape, options: OverlapOptions) =>
-      physicsOverlap(queried(), shape, options),
     /** The running session. */
     session: () => s.session,
     /** The running session, for the queries asked of it (`physicsRaycast`): none in a headless

@@ -78,21 +78,23 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     schedule()
   }
   const frame = worldFrame(parts, apply)
-  watchDrawn(inputs, state)
+  const unwatch = watchDrawn(inputs, state)
   scene._link = createWorldLink({
     ...{ contents, lights, invalidate, relight, repicture, schedule },
     sky: inputs.modules.scene,
   })
   // What the world draws each mesh from now (`drawnFrom.ts`), beside what it reads of its runtime.
   const drawn = (mesh: Mesh) => drawnFrom(contents.seats, mesh)
-  return Object.assign(runtimeHandle(parts, reopens, frame, relight), { drawnFrom: drawn })
+  const handle = runtimeHandle(parts, reopens, frame, { relight, unwatch })
+  return Object.assign(handle, { drawnFrom: drawn })
 }
 
 /** A scene holding something that has drawn nothing says why, once (`openWatch.ts`); a headless
- *  world, which draws nothing by its nature, says nothing. */
+ *  world, which draws nothing by its nature, says nothing. Returns the watch's end, the world's
+ *  disposal's: a disposed world is let go of at once, not once the watch's timer fired. */
 function watchDrawn(inputs: WorldRuntimeInputs, state: WorldRuntimeParts['state']) {
-  if (inputs.headless) return
-  watchFirstFrame(() => {
+  if (inputs.headless) return () => {}
+  return watchFirstFrame(() => {
     if (inputs.drawn() || state.disposed || !inputs.scene.children.length) return null
     return state.explorer
       ? 'its session is open and draws nothing'
@@ -192,7 +194,7 @@ function runtimeHandle(
   parts: WorldRuntimeParts,
   reopens: WorldReopens,
   { beforeFrame, afterDraw, draw }: ReturnType<typeof worldFrame>,
-  relight: () => void,
+  { relight, unwatch }: { relight: () => void; unwatch: () => void },
 ) {
   const { state, contents, track } = parts
   return joined({
@@ -231,7 +233,7 @@ function runtimeHandle(
     drawable: () => drawableOf(parts, reopens, () => beforeFrame()),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
     render: askedRender(parts, reopens, draw),
-    dispose: () => disposeRuntime(parts),
+    dispose: () => (unwatch(), disposeRuntime(parts)),
   })
 }
 
