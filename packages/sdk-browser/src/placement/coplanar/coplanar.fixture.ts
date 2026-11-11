@@ -36,7 +36,7 @@ export function tiledGround(tiles: number, spacing = 2) {
   const none = () => {}
   const start = performance.now()
   for (let r = 0; r <= sheetRank; r++) layers.place(r)
-  // A flush looks at so many faces (`FACES_A_FLUSH`): the others wait for the next.
+  // A flush spends so much (`FLUSH_COST`): the others wait for the next.
   while (layers.pending) layers.flush(none)
   const laidMs = performance.now() - start
   /** The tile in the middle of the ground. */
@@ -50,6 +50,12 @@ export function tiledGround(tiles: number, spacing = 2) {
     /** One tile slid by a centimetre, back and forth, and the layers found again. */
     move() {
       at[3 * mover] += step++ % 2 ? -0.01 : 0.01
+      layers.move(mover)
+      layers.flush(none)
+    },
+    /** One tile lifted half a metre, into a plane of its own, or set back, and the layers found again. */
+    lift() {
+      at[3 * mover + 1] = at[3 * mover + 1] ? 0 : 0.5
       layers.move(mover)
       layers.flush(none)
     },
