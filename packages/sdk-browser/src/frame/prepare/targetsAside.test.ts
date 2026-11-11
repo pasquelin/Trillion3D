@@ -14,6 +14,8 @@ import { disposeWebgpuPages } from '../io/metrics.ts'
 import { renderAllocation } from '../scale/renderScaleOption.ts'
 import { refusing } from './refusing.fixture.ts'
 import { frameTargetsAwaited } from './targetGrant.ts'
+import { asidePending } from './targetsAside.ts'
+import { refusalNow } from '../../gpu/core/refusal.ts'
 import { startGrant } from '../../gpu/core/errorScope.ts'
 import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import * as G from '../../scene/host/graph/graph.fixture.ts'
@@ -167,6 +169,27 @@ test('targets refused aside at a scale that cannot step down keep those in place
   }
 })
 
+// A refusal's wait is its size's alone: another size asked meanwhile — the page fixes another scale — is asked at once.
+test('a size asked while another waits out its refusal is asked at once, never after that wait (#1576)', async () => {
+  const s = await session(Infinity)
+  try {
+    s.rt.views.main.scale.set({ min: 0.75, max: 0.75 })
+    await s.frames(3)
+    const grant = s.rt.gpu.targetGrant
+    assert.ok(grant?.mode === 'aside' && grant.retryAt !== undefined, 'the refusal waits aside')
+    const wait = Math.round(grant.retryAt! - refusalNow())
+    s.rt.views.main.scale.set({ min: 0.5, max: 0.5 })
+    await s.frames(3)
+    assert.equal(
+      s.rt.gpu.allocatedSize[0],
+      renderAllocation(DISPLAY[0], 0.5),
+      `asked and drawn at once, not after the ${wait} ms the refused size waits`,
+    )
+  } finally {
+    await s.dispose()
+  }
+})
+
 test('targets that do not fit beside those in place are made in the frame, those released first', async () => {
   const s = await session()
   try {
@@ -214,6 +237,34 @@ test('a scale step whose grant comes late draws every frame at the old scale, th
     assert.equal(drawnIn.at(-1), ASKED, 'then the new scale')
     const swaps = drawnIn.filter((width, k) => k > 0 && width !== drawnIn[k - 1]).length
     assert.equal(swaps, 1, `swapped once: ${drawnIn}`)
+  } finally {
+    await s.dispose()
+  }
+})
+
+// A view at rest holds its frames still and the loop idles (`frameHeld`, `isStillFrame`): the funding in flight is the view's grant made
+// aside (`asidePending`), so a held frame is never the still one and the loop asks on till the targets made after it are drawn. The final
+// image does not depend on when the funding lands.
+test('a funding in flight keeps the loop asking: the targets made once it lands are drawn, whenever it lands (#1576)', async () => {
+  const s = await session()
+  try {
+    // No room for a second set (`asksAside`): the targets are funded beside the frames, then made.
+    s.box.limit = s.ledger.bytes + Math.floor(s.ledger.bytes / 8)
+    let fund = () => {}
+    s.rt.run.funding.refreshing = startGrant(new Promise<void>((settle) => (fund = settle)))
+    s.rt.views.main.scale.set({ min: 0.75, max: 0.75 })
+    const widths: number[] = []
+    for (let frame = 0; frame < 6; frame++) {
+      await s.frames(1)
+      widths.push(s.rt.gpu.allocatedSize[0])
+      assert.equal(asidePending(s.rt), true, `frame ${frame}: the funding is the view's grant`)
+    }
+    assert.deepEqual(widths, Array(6).fill(DISPLAY[0]), 'in the targets in place meanwhile')
+    fund()
+    await s.frames(2)
+    assert.equal(s.rt.gpu.allocatedSize[0], ASKED, 'made once it landed, and drawn')
+    assert.equal(asidePending(s.rt), false, 'nothing more owed: the view may rest')
+    assert.equal(s.rt.gpu.targetGrant, undefined)
   } finally {
     await s.dispose()
   }
