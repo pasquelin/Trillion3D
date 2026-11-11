@@ -72,6 +72,16 @@ test('a surface made to emit is heard by the census, before any row shows it', (
   assert.equal(census.lights, false)
 })
 
+test('a surface given a lobe is heard by the census, whatever rows are resident', () => {
+  const { census, cutout } = opened()
+  assert.equal(census.lobed, false)
+  ;(cutout as { clearcoat?: number }).clearcoat = 1
+  surfaceWritten(cutout)
+  census.moved()
+  census.retake()
+  assert.equal(census.lobed, true, 'its lobed program is started before a row wears it')
+})
+
 test('drawables that wear another surface are walked again, and only then', () => {
   const { census, allPages } = opened()
   const [cutout] = allPages,

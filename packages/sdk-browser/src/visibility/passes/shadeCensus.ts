@@ -12,6 +12,7 @@ import {
   type MaterialLayers,
 } from '../../geometry/rows/page/pageRowMaterial.ts'
 import { emptySurfaceRow, rowFlags, surfaceRow } from '../../geometry/rows/surfaceRow.ts'
+import { hasLightingLobes } from '../../materials/surface/physicalLobes.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 
@@ -75,7 +76,7 @@ function classKeys(
   return keys.sort((a, b) => a - b)
 }
 
-/** Whether a worn surface passes `test`: can emit or occlude (`surfaceEmitsOrOccludes`), gives light (`surfaceEmitsLight`). */
+/** Whether a worn surface passes `test`: can emit or occlude (`surfaceEmitsOrOccludes`), gives light (`surfaceEmitsLight`), carries a lobe (`hasLightingLobes`). */
 function someWorn(worn: ReadonlyMap<PageSurface, number>, test: (surface: PageSurface) => boolean) {
   for (const surface of worn.keys()) if (test(surface)) return true
   return false
@@ -101,6 +102,7 @@ export function createShadeCensus(
   let worn = wornSurfaces(allPages, geometryBlocks),
     emits = someWorn(worn, surfaceEmitsOrOccludes),
     lights: boolean | undefined,
+    lobed: boolean | undefined,
     counted = false,
     stale = false,
     rewear = false,
@@ -125,6 +127,11 @@ export function createShadeCensus(
     get lights() {
       return (lights ??= emits && someWorn(worn, surfaceEmitsLight))
     },
+    /** Whether a surface of the last census carries an anisotropic, clear-coat or cloth lobe: what the scene's
+     *  rows can come to wear, whichever are resident (`askLobedPrograms`), walked at its first read after a census. */
+    get lobed() {
+      return (lobed ??= someWorn(worn, hasLightingLobes))
+    },
     /** The surfaces the last census counted as worn: what their graphs' cutouts and offsets are read
      *  from (`graphRastersOf`). */
     get surfaces(): Iterable<GraphSurface> {
@@ -142,7 +149,7 @@ export function createShadeCensus(
       if (rewear) worn = wornSurfaces(allPages, geometryBlocks)
       stale = rewear = false
       emits = someWorn(worn, surfaceEmitsOrOccludes)
-      lights = undefined
+      lights = lobed = undefined
       classKeys(worn, layers, seen, keys)
       counted = true
       revision++

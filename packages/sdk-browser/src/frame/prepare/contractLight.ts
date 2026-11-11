@@ -238,11 +238,13 @@ export function litProgramPending(rt: WebgpuPagesRuntime) {
 }
 
 /**
- * At a frame's entry, the lobe code its lit passes need — the opaque lit passes' where a row wears a
+ * At prepare and a frame's entry, the lobe code its lit passes need — the opaque lit passes' where a row wears a
  * lobed surface, the translucent layers' where their items carry a lobe —, asked off the frame, the frame held while none can light it (`track`):
  * never an image of a lobed surface drawn without its lobes (#1483). A pass waits for its program
  * with every code path, which lights any lobed frame (`servingOf`); its own, asked by the frame, then
- * takes over. O(1) once each landed, nothing asked by a scene without a lobe.
+ * takes over. Where the scene holds a lobed surface that no resident row wears yet (`ShadeCensus.lobed`),
+ * that program is started, no frame held: the row a move streams in finds it made. O(1) once each landed,
+ * nothing asked by a scene without a lobe.
  */
 export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!wantsContractLighting(rt)) return
@@ -255,8 +257,9 @@ export function askLobedPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
   // The fog pass is asked now, the frames waiting for its compile, not at the first image it lays fog on.
   deferred?.askFog()
-  if (deferred && rowsWearLobes(rt))
-    track(device, deferred.awaited(FULL_CONTRACT), true, 'lobed lit program')
+  if (!deferred) return
+  if (rowsWearLobes(rt)) track(device, deferred.awaited(FULL_CONTRACT), true, 'lobed lit program')
+  else if (rt.vis.shadeCensus?.lobed) void deferred.awaited(FULL_CONTRACT)
 }
 
 const contractResources: DirectLightResources = {}
