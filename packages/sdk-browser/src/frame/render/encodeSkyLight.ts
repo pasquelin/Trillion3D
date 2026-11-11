@@ -213,7 +213,8 @@ export function writeSkyLightParams(rt: WebgpuPagesRuntime, device: GPUDevice) {
     state.source.part,
     ready.mips,
     skyLighting,
-    skyLightColorScale(state.source),
+    // The ready cube's light carried to the backdrop's intensity of now (`readCaptured`).
+    skyLightColorScale(state.source) * ready.scale,
     skyOcclusionUse(rt),
     { layer: ready.layer, blend: ready.blend },
     capturePreExposure(rt),

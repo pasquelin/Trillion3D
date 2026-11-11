@@ -55,7 +55,10 @@ the atmosphere, as a sky material's mesh is drawn (`backdropFaceMain`, `captureF
 intensity, the scene's sky meshes laid over it as the image's sky pass draws them over it — their image
 letting through what they leave uncovered, the alpha of the meshes' cube (`SkyMeshes.drawFace`) —, the
 distant fog and the clouds laid over it as the view lays them, on the capture's own
-slices — one state machine, `schedule.ts` —; a picture handed, written, turned, scaled or taken back
+slices — one state machine, `schedule.ts` —, each filtered cube keeping the intensity its faces were
+drawn at, its light carried to the intensity of now where it is read (`readCaptured`'s `scale`: a drag
+same-frame, exact at rest, as Unreal's `SkyLight` intensity is applied where the cube is read); a
+picture handed, written, turned, scaled or taken back
 owes the view the cube that shows it (`oweCubes`), and another picture restarts the rays. A specified
 cubemap given no cube copies it in its place (`copyPanoramaFaceMain`, `captureCubemap.ts`), as the HDRI
 Backdrop gives its light its cubemap: whole in a frame for another picture, turn or write, at 1, the
