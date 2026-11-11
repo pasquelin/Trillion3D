@@ -32,7 +32,7 @@ import { legacySky, type LegacySkyLight } from './legacySky.ts'
 type Target = Object3D & {
   background: unknown
   sky: ModuleOption
-  load(url: string, options?: { collision?: boolean }): Promise<Object3D>
+  load(url: string, options?: { collision?: boolean }): Promise<LoadedModel>
 }
 
 /** The typed arrays a saved attribute may name: its values come back in the type they had. */

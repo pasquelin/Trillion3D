@@ -19,7 +19,7 @@ test('the restitution threshold written live is the next step’s: a landing dea
     crate.position.set(0, 2, -20)
     const still = { linear: 0, angular: 0 }
     crate.physics = { type: 'dynamic', mass: 10, gravityScale: 0, damping: still }
-    Object.assign(crate.physics, { restitution: 1, friction: 0 })
+    Object.assign(crate.physics!, { restitution: 1, friction: 0 })
     world.scene.add(floor, crate)
     world.frame()
     /** The crate put 0.5 mm into the floor falling at 1 m/s, one frame drawn: its speed up after. */
