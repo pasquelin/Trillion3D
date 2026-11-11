@@ -11,8 +11,8 @@ import {
   totalSeconds,
   weightedPerfIndex,
   type BenchmarkMeasure,
-  type HardwareBenchmarkResult,
 } from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
+import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
 import { probeWorldDevice } from '../../api/capability/worldReady.ts'
 import { gpuCapsOf } from '../../gpu/core/gpuCaps.ts'
 import { createGpuBenchmark } from '../../gpu/benchmark/gpuBenchmark.ts'
