@@ -7,8 +7,9 @@ import { DEPTH_BUCKETS } from '../raster/contract.ts'
 /** Words of a hardware slot's draw command, and its bytes: the vertex count, the instance count, the
  *  first vertex and the first instance. */
 const DRAW_INDIRECT_STRIDE = 16
-/** Corners an indirect instance launches at most: 32 triangles, three 32-lane vertex groups, the
- *  batch of a vertex-reuse raster: each vertex is shaded once for the triangles that share it. */
+/** Corners an indirect instance launches at most: 32 triangles, three 32-lane vertex groups. The
+ *  draw is not indexed (`../passes/slotWalk.ts`), so the vertex stage runs once a corner, a vertex
+ *  shared by several triangles once for each of them. */
 const BATCH_CORNERS = 96
 /** An instance word: its cluster's index in the list of visible clusters, then its batch's first
  *  triangle in the identifier's triangle bits (`../visWords.ts`). */
