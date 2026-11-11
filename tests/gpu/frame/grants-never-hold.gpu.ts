@@ -72,11 +72,13 @@ function steer(device: GPUDevice) {
     return gate.then(() => popped)
   }
   device.createTexture = (descriptor) => {
-    // The HDR target's size is a sequence (`hdrTargetDescriptor`), another target's a dictionary.
+    // The HDR target's size is a sequence (`hdrTargetDescriptor`), another target's a dictionary;
+    // its label carries the session's tag after the engine's (`sessionHandle`).
     const size = descriptor.size,
-      width = Array.isArray(size) ? size[0]! : (size as GPUExtent3DDict).width
-    if (descriptor.label === HDR) s.hdr.push(width)
-    if (s.refusing && descriptor.label === HDR && width > NEW_WIDTH) {
+      width = Array.isArray(size) ? size[0]! : (size as GPUExtent3DDict).width,
+      hdr = !!descriptor.label?.startsWith(HDR)
+    if (hdr) s.hdr.push(width)
+    if (s.refusing && hdr && width > NEW_WIDTH) {
       s.refused++
       throw new Error('GPU_BUDGET_EXCEEDED: the frame targets, refused by the proof')
     }
