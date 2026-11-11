@@ -220,8 +220,15 @@ export type {
   VehicleKind,
   VehicleOptions,
 } from '../../sdk-core/src/physics/vehicle/vehicle.ts'
-export { VEHICLE_SPECS } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-export type { VehicleSpec, VehicleSpecs } from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
+export {
+  VEHICLE_SPECS,
+  VEHICLE_UNREAD_OPTIONS,
+} from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
+export type {
+  VehicleSpec,
+  VehicleSpecs,
+  VehicleUnreadOptions,
+} from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 export type { WorldListener } from '../../sdk-browser/src/audio/listener.ts'
 export type { WorldPhysics } from '../../sdk-browser/src/physics/worldPhysics.ts'
 export {

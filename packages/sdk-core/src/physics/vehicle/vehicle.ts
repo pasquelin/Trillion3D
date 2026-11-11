@@ -1,7 +1,7 @@
 import type { Object3D } from '../../world/object/object3d.ts'
 import { GRAVITY_PRESETS } from '../options.ts'
 import { MAX_GEARS, TORQUE_POINTS } from './vehicleLayout.ts'
-import { VEHICLE_SPECS, type VehicleSpec } from './vehicleSpec.ts'
+import { VEHICLE_SPECS, VEHICLE_UNREAD_OPTIONS, type VehicleSpec } from './vehicleSpec.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { HALF_PI, TAU } from '../../../../math/src/constants.ts'
 
@@ -39,27 +39,6 @@ export interface VehicleOptions extends Partial<VehicleSpec> {
    * faces −z: the forward wheels steer.
    */
   wheels: readonly Object3D[]
-}
-
-/** The options a kind never reads (`vehicleSettings.cpp`), and why: given, they would be ignored. */
-const IGNORED: Readonly<Record<VehicleKind, Partial<Record<keyof VehicleSpec, string>>>> = {
-  car: {
-    trackTurn: 'it has no tracks',
-    maxLean: 'it does not lean',
-  },
-  motorcycle: {
-    drive: 'its rear wheel drives',
-    trackTurn: 'it has no tracks',
-    antiRoll: 'its two wheels are in line, on no shared axle',
-  },
-  tracked: {
-    clutch: 'its engine drives its tracks',
-    drive: 'the rearmost wheel of each track drives',
-    turnRadius: 'it has no steered wheels, it steers by its tracks',
-    maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
-    antiRoll: 'its wheels carry no anti-roll bars',
-    maxLean: 'it does not lean',
-  },
 }
 
 /** The sizes a vehicle may be given (`VehicleSpec`): `null`, or a finite number above 0. */
@@ -113,7 +92,7 @@ function refuseGearbox(spec: VehicleSpec, fail: (why: string) => void) {
 }
 
 /** Throws `RangeError` on what no vehicle of its kind can be made of, or an option it would
- *  ignore (`options`, as given; `IGNORED`). */
+ *  ignore (`options`, as given; `VEHICLE_UNREAD_OPTIONS`). */
 function refuse(vehicle: Vehicle, options: Partial<VehicleSpec>) {
   const { kind, body, wheels, spec } = vehicle
   const fail = (why: string) => {
@@ -130,7 +109,7 @@ function refuse(vehicle: Vehicle, options: Partial<VehicleSpec>) {
   refuseGearbox(spec, fail)
   const points = spec.torqueCurve.length
   if (points < 1 || points > TORQUE_POINTS) fail(`1 to ${TORQUE_POINTS} torque curve points`)
-  for (const [option, why] of Object.entries(IGNORED[kind]))
+  for (const [option, why] of Object.entries(VEHICLE_UNREAD_OPTIONS[kind]))
     if (options[option as keyof VehicleSpec] !== undefined) fail(`no ${option}: ${why}`)
   // A spring sags `g / (2π f)²` under its share of the weight (the static deflection of a ride
   // frequency, on Earth); past its travel the body would rest on its bump stops.
