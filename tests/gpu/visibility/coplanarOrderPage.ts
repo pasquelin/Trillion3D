@@ -61,6 +61,22 @@ async function held(world: ReturnType<typeof createWorld>) {
   return sessionOf(world).capture()
 }
 
+/** `world` drawn a frame at a time until it holds, each frame's image read (the held one last): a flicker lives in the frames
+ *  between two held images. */
+async function framesTillHeld(world: ReturnType<typeof createWorld>) {
+  await world.awaitPages()
+  const device = () => (lastFrameOf(world) ? sessionOf(world).gpuDevice : undefined)
+  const images: Uint8Array[] = []
+  for (let i = 0; i < 64; i++) {
+    // One frame (no frame held asked for), drawn once the compiles in flight are done.
+    const metrics = await settleBy(device, () => (world.render(), lastFrameOf(world)), 0)
+    if (!metrics) throw new Error('the world drew no frame')
+    images.push(classes(await sessionOf(world).capture()))
+    if (metrics.frameHeld) return images
+  }
+  throw new Error('the world did not hold')
+}
+
 /** One world of `c`, read. */
 export async function coplanar(c: CoplanarCase): Promise<CoplanarReading> {
   const address = location.search
@@ -160,8 +176,9 @@ export async function run(cases: CoplanarCase[]) {
 }
 
 /** A sheet slid along a wall it shares a plane with, from off the wall's left edge, across it, past its right one, square-on:
- *  at each step, held, the mover's pixels (green) and the wall's (blue-dominant) inside the box the mover's pixels span, less
- *  its edge — what shows of the wall through the mover. */
+ *  at each step, in every frame drawn till the image holds, the mover's pixels (green) and the wall's (blue-dominant) inside
+ *  the box the mover's pixels span, less its edge — what shows of the wall through the mover: the fewest mover pixels and the
+ *  most shown through of the step's frames, and how many frames it drew. */
 export async function mover(steps: number) {
   const canvas = document.createElement('canvas')
   canvas.style.cssText = 'width:320px;height:240px;display:block'
@@ -181,23 +198,27 @@ export async function mover(steps: number) {
     const sheet = object.mesh(geometry.plane(1, 1), unlit('#00ff00'))
     world.scene.add(sheet)
     world.camera.set({ position: [0, 0, 3], target: [0, 0, -3], fov: 50 })
-    const out: { at: number; mover: number; through: number }[] = []
+    const out: { at: number; frames: number; mover: number; through: number }[] = []
     for (let k = 0; k <= steps; k++) {
       const at = -3 + (6 * k) / steps
       sheet.position.set(at, 0.3, -3)
-      const shown = classes(await held(world))
+      const images = await framesTillHeld(world)
       const width = canvas.width
-      let [x0, y0, x1, y1, mine] = [Infinity, Infinity, -1, -1, 0]
-      shown.forEach((v, i) => {
-        if (v !== 2) return
-        mine++
-        const [x, y] = [i % width, Math.floor(i / width)]
-        ;[x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)]
-      })
-      let through = 0
-      for (let y = y0 + 1; y < y1; y++)
-        for (let x = x0 + 1; x < x1; x++) if (shown[y * width + x] !== 2) through++
-      out.push({ at, mover: mine, through })
+      let [fewest, most] = [Infinity, 0]
+      for (const shown of images) {
+        let [x0, y0, x1, y1, mine] = [Infinity, Infinity, -1, -1, 0]
+        shown.forEach((v, i) => {
+          if (v !== 2) return
+          mine++
+          const [x, y] = [i % width, Math.floor(i / width)]
+          ;[x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)]
+        })
+        let through = 0
+        for (let y = y0 + 1; y < y1; y++)
+          for (let x = x0 + 1; x < x1; x++) if (shown[y * width + x] !== 2) through++
+        ;[fewest, most] = [Math.min(fewest, mine), Math.max(most, through)]
+      }
+      out.push({ at, frames: images.length, mover: fewest, through: most })
     }
     return out
   } finally {

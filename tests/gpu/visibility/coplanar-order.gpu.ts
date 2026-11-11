@@ -78,19 +78,26 @@ test('two sheets of one plane: the upper takes every overlap pixel, the pick and
   console.log(`digest ${digest.digest('hex')}`)
 })
 
-test('a sheet slid along a wall of its plane shows whole on every step: on, across and off the wall', async () => {
+test('a sheet slid along a wall of its plane shows whole in every frame of every step: on, across and off the wall', async () => {
   const page = (await loadPage(
     resolve(import.meta.dirname, 'coplanarOrderPage.ts'),
     'visibilityCoplanarOrder',
   )) as typeof import('./coplanarOrderPage.ts')
   const errors: string[] = []
-  const steps: { at: number; mover: number; through: number }[] = await runOnDawn(
+  const steps: { at: number; frames: number; mover: number; through: number }[] = await runOnDawn(
     page.mover,
     24,
     errors,
   )
   assert.deepEqual(errors, [])
-  console.log(JSON.stringify({ mover: steps.map((s) => [s.at.toFixed(2), s.mover, s.through]) }))
+  console.log(
+    JSON.stringify({ mover: steps.map((s) => [s.at.toFixed(2), s.frames, s.mover, s.through]) }),
+  )
+  // The frames between two held images were read too: a move draws some before the image holds.
+  assert.ok(
+    steps.reduce((sum, s) => sum + s.frames, 0) > steps.length,
+    'only held images were read',
+  )
   for (const s of steps) {
     assert.ok(s.mover > 400, `at ${s.at}: ${s.mover} mover pixels`)
     assert.equal(s.through, 0, `at ${s.at}: the wall shows through the mover`)
