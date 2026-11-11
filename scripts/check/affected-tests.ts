@@ -102,6 +102,22 @@ function importGraph(files: Map<string, string>, changed: Set<string>): Map<stri
   return new Map([...files.keys()].map((file) => [file, node(file)]))
 }
 
+/** Whether running `entry` runs code of a `changed` file: a chain of value imports leads from it to
+ *  one, through every module whatever its role. */
+export function reachesChanged(
+  files: Map<string, string>,
+  changed: Set<string>,
+  entry: string,
+): boolean {
+  const graph = importGraph(files, changed)
+  const reached = new Set([entry])
+  for (const file of reached) {
+    if (changed.has(file)) return true
+    for (const dependency of graph.get(file)?.dependencies ?? []) reached.add(dependency)
+  }
+  return false
+}
+
 /** The unit tests `changed` can affect, sorted. */
 export function relatedTests(files: Map<string, string>, changed: Set<string>): string[] {
   return affectedTests(importGraph(files, changed), changed)

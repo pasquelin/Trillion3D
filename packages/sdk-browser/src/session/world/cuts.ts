@@ -14,8 +14,9 @@ import {
   type RuntimePrimitive,
 } from '../../geometry/runtime/runtimePrimitive.ts'
 import { packDrawn } from '../../geometry/runtime/runtimePack.ts'
-import { composesWithBackground } from '../../materials/surface/materialBlending.ts'
+import { composesWithBackground } from '../../../../sdk-core/src/world/constants/index.ts'
 import { firstMaterial } from '../../../../sdk-core/src/contracts/material.ts'
+import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { createWorldDynamic, type DynamicHeld } from './dynamic/dynamic.ts'
 import { behind } from '../../gpu/core/behind.ts'
 import { served } from '../../geometry/streaming/served.ts'
@@ -48,6 +49,15 @@ export type Cut = {
   readonly content?: string
 }
 
+/** The fields of `material` that change the triangles a mesh draws of its geometry
+ *  (`drawnTriangles`): a point's size, a face's wireframe or flat normals, a dashed line's kind. */
+export const drawnOptionsOf = (material: Material) => ({
+  size: material.size as number | undefined,
+  wireframe: material.wireframe === true,
+  flat: material.flatShading === true,
+  dashed: material.kind === 'lineDashed',
+})
+
 /**
  * What decides a mesh's triangles, beside its geometry: how it reads it, the material fields
  * that turn a point into an octahedron, a face into its wireframe or its flat normals, and a
@@ -63,10 +73,7 @@ function readingOf(mesh: Mesh) {
   const material = firstMaterial(mesh.material)!
   const center = mesh instanceof Sprite ? mesh.center : undefined
   const options = {
-    size: material.size as number | undefined,
-    wireframe: material.wireframe === true,
-    flat: material.flatShading === true,
-    dashed: material.kind === 'lineDashed',
+    ...drawnOptionsOf(material),
     center: center ? ([center.x, center.y] as const) : undefined,
   }
   // Drawn blended as its surface is (`materials/surface.ts`): a mode that composes with the background

@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { relatedTests } from './affected-tests.ts'
+import { reachesChanged, relatedTests } from './affected-tests.ts'
 import {
   changedSteps,
   formatPattern,
   gateScript,
   isCodeChange,
+  MATERIAL_READS_SCRIPT,
+  MATERIAL_READS_TABLE,
   sourcePattern,
 } from './changed-steps.ts'
 import { goldenChecks } from '../native/golden-checks.ts'
@@ -49,7 +51,11 @@ async function main(): Promise<void> {
     : [...new Set([...relatedTests(files, changed), ...golden.tests])]
   console.log(`Changed files: ${existing.length}; related tests: ${testFiles.length}`)
   const linted = existing.filter((file) => sourcePattern.test(file))
-  for (const step of changedSteps([...changed], existing, testFiles.length))
+  const probed =
+    withTests &&
+    code &&
+    (changed.has(MATERIAL_READS_TABLE) || reachesChanged(files, changed, MATERIAL_READS_SCRIPT))
+  for (const step of changedSteps([...changed], existing, testFiles.length, probed))
     switch (step) {
       // The tests read these untracked files; without a compiler, the caches only warn.
       case 'compile:caches':
@@ -101,6 +107,10 @@ async function main(): Promise<void> {
           heavyStep('golden', () =>
             run('node', ['scripts/native/native.ts', 'golden-check', ...golden.crates]),
           )
+        break
+      // Minutes of one process: one heavy step on the machine at a time.
+      case 'check:material-reads':
+        heavyStep('material-reads', () => run('node', [MATERIAL_READS_SCRIPT, '--check']))
         break
       case 'tests':
         runUnitTests(testFiles)

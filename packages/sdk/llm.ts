@@ -6,6 +6,10 @@ export type {
   JsonSchemaProperty,
   JsonValue,
   LlmToolFormat,
+  MaterialGraphReads,
+  MaterialInputs,
+  MaterialKindReads,
+  MaterialReads,
   McpToolDefinition,
   ObjectDefault,
   ObjectDefaultsSchema,
@@ -41,6 +45,9 @@ export type {
   MaterialNodeSchema,
   MaterialOutputSchema,
 } from '../sdk-core/src/llm/materialGraphSchema.ts'
+export { MATERIAL_READS } from '../sdk-core/src/llm/materialReads.ts'
+export { materialBlend } from '../sdk-core/src/llm/materialBlend.ts'
+export type { MaterialBlend, MaterialBlendState } from '../sdk-core/src/llm/materialBlend.ts'
 export { OBJECT_DEFAULTS_SCHEMA } from '../sdk-core/src/llm/objectDefaultsSchema.ts'
 export { PARTICLE_EMITTER_SCHEMA } from '../sdk-core/src/llm/particleEmitterSchema.ts'
 export { RAGDOLL_SCHEMA } from '../sdk-core/src/llm/ragdollSchema.ts'

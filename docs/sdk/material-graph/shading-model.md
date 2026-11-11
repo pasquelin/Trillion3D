@@ -31,6 +31,20 @@ surface (translucent: the material's). Rounded reference numbers (`GRAPH_SHADING
 With no `shadingModel` wired, wired outputs decide (`clearCoat`: coat, `cloth`: cloth, only
 `subsurfaceColor`: thin transmission).
 
+The LLM kit's `MATERIAL_READS` says, kind by kind, which fields and maps each model, each blend
+(`materialBlend` names a material's: `'blend'` for the `'normal'` mode, the `blending` for another),
+both together and a worn graph leave unread, as Unreal's material editor greys them out: read off
+the words each pass reads of each material's records in each state, every field written — the
+opaque passes' and the transparent pass's apart. A model reads in its own way what its pixel holds:
+`eye` its iris distance where the metalness is and its iris in the thin transmission's place,
+`subsurfaceProfile` and `toon` their profile there, `hair` nothing there; a blended lit surface
+transmits its `subsurfaceColor` whatever its model. A thin subsurface's opacity is read by the
+subsurface models (Unreal's `IsSubsurfaceShadingModel`); a model whose pixel carries none of its
+own (`defaultLit`, `clearCoat`, `cloth`, `twoSidedFoliage`, `singleLayerWater`, `thinTranslucent`,
+`fromMaterialExpression`) reads `subsurfaceColor`, `subsurfaceMap` and `subsurfaceOpacity` as a
+two-sided sheet alone, on a surface whose `side` is `'double'`. A worn graph replaces the fields
+that stand for its outputs, wired or not: an unwired output takes its default.
+
 ```js
 // A skin: opaque, lit by the preintegrated skin model, a little translucent (opacity 0.6) and tinted red where light goes through.
 const g = material.graph('surface')

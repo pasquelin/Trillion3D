@@ -29,6 +29,7 @@ import { Releasable } from '../../../../sdk-core/src/runtime/releasable.ts'
 import { SURFACE_MODEL } from '../../materials/surface/surfaceModelWord.ts'
 import { familyModel, shininessRoughness } from '../../materials/surface/surfaceFamilyModel.ts'
 import {
+  GRAPH_FAMILIES,
   litFamily,
   metalRoughFamily,
   unreadMapRefusal,
@@ -298,10 +299,6 @@ const raster = (d: SurfaceDeclaration) => ({
   shininess: d.family === 'phong' ? (d.shininess ?? DEFAULT_SHININESS) : undefined,
   specular: d.family === 'phong' ? rgb(d.specular ?? PHONG_SPECULAR) : undefined,
 })
-
-/** The families that draw the material's colour, and so can wear a graph: a normal, depth, matcap or
- *  shadow surface shows something other than what a graph computes. */
-const GRAPH_FAMILIES = new Set<SurfaceFamily>(['basic', 'standard', 'physical', 'lambert', 'phong'])
 
 /** Its graph, on a family that draws the material's colour. */
 const graphOf = (d: SurfaceDeclaration) => ({

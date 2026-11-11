@@ -15,7 +15,8 @@
 //              `check:structure` reads `tsconfig.core.json`, which covers `sdk-core` alone, so the
 //              browser SDK — the largest package — was compiled by no gate at all. `check:joined`
 //              reads the types of the whole tree, the tools' `trillion3d` from the build, so it
-//              comes after `build`;
+//              comes after `build`. `check:material-reads` belongs here too: it reads the
+//              TypeScript alone and its probe takes minutes, a lane no Rust waits on;
 //   native    Clippy and the Rust tests, which read the scene caches the compiled compiler cooks
 //              (`committed_colliders_hold_their_published_tolerance`), and the rules printed from
 //              TypeScript into the other languages (`check:shared-rules`), whose Rust it formats
@@ -59,6 +60,7 @@ export const VALIDATE_GROUPS = {
     'check:structure',
     'check:tools-types',
     'check:joined',
+    'check:material-reads',
   ],
   native: ['lint:native', 'check:shared-rules', 'build:native', 'compile:caches', 'test:native'],
   unit: ['build:native', 'build', 'test'],
