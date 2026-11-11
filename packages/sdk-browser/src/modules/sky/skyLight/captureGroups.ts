@@ -210,7 +210,7 @@ export function groupsFor(
     holds.backdropGroup = {
       for: picture,
       group: device.createBindGroup({
-        layout: made.layouts.panorama,
+        layout: made.layouts.picture,
         entries: [
           { binding: 0, resource: picture },
           { binding: 1, resource: backdropSampler(device) },
