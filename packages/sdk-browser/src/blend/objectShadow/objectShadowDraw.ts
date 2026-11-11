@@ -22,6 +22,7 @@ import {
 } from '../../lighting/shadows/perObject/objectShadowHold.ts'
 import type { ObjectShadowFrame } from '../../lighting/shadows/perObject/objectShadowFrame.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
+import { startStage } from '../frontStage.ts'
 import { objectShadowDrawLayout } from './objectShadowStage.ts'
 import { waterExclusionRevision, waterTableGroup } from '../water/waterExclusions.ts'
 import { WATER_GROUP } from '../water/waterLayout.ts'
@@ -398,9 +399,18 @@ export const atlasesAsDrawn = (
   state.drawnPipeline === now.pipeline &&
   state.drawnWater === now.water
 
+/** At prepare and each frame's entry: the depth stage of the translucent object shadows started where the programs cast them
+ *  (`BlendVariant.objectShadow`) and the scene holds transparents, never first by the image whose subject
+ *  comes into view; no frame waits for it here. */
+export function startObjectShadowStage(rt: WebgpuPagesRuntime) {
+  const pipelines = rt.vis.blendPipelines
+  if (!pipelines?.world.objectShadow || !rt.blendState.blendGpu.length) return
+  startStage(pipelines.objectShadow)
+}
+
 /**
  * Draws the subjects of `frame` into its atlases; the number of draws encoded. None where the transparents were not prepared for this image, the
- * stage is still compiling (asked), the casters have no cluster to draw, or no subject has a slot: the frame stays undrawn then (`drawn`), its
+ * stage is still compiling (started ahead, `startObjectShadowStage`; asked here, the last resort), the casters have no cluster to draw, or no subject has a slot: the frame stays undrawn then (`drawn`), its
  * atlases hold a past image's and the projections skip them.
  */
 export function encodeObjectShadowDepths(

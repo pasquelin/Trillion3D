@@ -11,6 +11,7 @@ import { REFLECTION_GROUP } from '../lighting/reflections/viewLayout.ts'
 import { lightsFrontLayer } from '../lighting/manyLightsSampled/frame.ts'
 import { tracesTranslucent } from '../lighting/shadows/vsm/frame/vsmGates.ts'
 import { tracedTranslucencyTraced } from '../lighting/reflections/translucency/stage.ts'
+import { startStage } from './frontStage.ts'
 
 /** The front pass's runs: no reflection read, near to far — the depth it writes rejects early
  *  what lies behind (`BlendRuns`). */
@@ -59,10 +60,6 @@ export function startFrontStages(rt: WebgpuPagesRuntime) {
   startStage(pipelines.front(outputs))
   if (pipelines.water?.exclusion) startStage(pipelines.front(outputs, true))
 }
-
-/** A stage's compile started once, no frame waiting for it: nothing once it is compiled. */
-const startStage = (stage: { ready: boolean; prepare(): Promise<unknown> }) =>
-  void (stage.ready || stage.prepare().catch(() => undefined))
 
 /**
  * The transparents' front pass (`../lighting/reflections/frontLayer.ts`), the one producer of the nearest

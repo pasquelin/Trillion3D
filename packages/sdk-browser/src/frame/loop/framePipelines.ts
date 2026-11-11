@@ -9,6 +9,7 @@ import { askVisibleStages } from '../render/visibleTables.ts'
 import { askRootPasses } from '../../placement/roots/rootPasses.ts'
 import { askBlendReach } from '../../blend/askReach.ts'
 import { startFrontStages } from '../../blend/frontPass.ts'
+import { startObjectShadowStage } from '../../blend/objectShadow/objectShadowDraw.ts'
 import { askOit } from '../../blend/oit/oitPass.ts'
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
@@ -245,13 +246,14 @@ function askAll(rt: WebgpuPagesRuntime, ahead: boolean) {
 
 /**
  * The programs no frame waits for that the options and the scene's content reach — the effect chain's
- * kinds, the front stages of its transparents, the motion blur's fused velocity, the temporal pass's
- * steps over smaller translucency —, started after every program a frame binds was asked: queued behind
+ * kinds, the front stages of its transparents and the depth stage of their object shadows, the motion
+ * blur's fused velocity, the temporal pass's steps over smaller translucency —, started after every program a frame binds was asked: queued behind
  * them, they never delay the first image, and the image that first needs one finds it made.
  */
 function startAhead(rt: WebgpuPagesRuntime, device: GPUDevice) {
   startEffectChain(rt, device)
   startFrontStages(rt)
+  startObjectShadowStage(rt)
   startFusedVelocity(rt)
   startTaaReach(rt, device)
 }
