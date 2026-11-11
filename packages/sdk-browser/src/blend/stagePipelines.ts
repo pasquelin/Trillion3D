@@ -118,6 +118,8 @@ export const dualSource = (device: GPUDevice) => gpuCapsOf(device).dualSource
 export type FrontStagePipelines = RankedPipelines & {
   readonly ready: boolean
   ask(): void
+  /** Starts the culls' compiles, no frame waiting for them (`PreparedPipeline.start`). */
+  start(): void
   prepare(): Promise<unknown>
 }
 

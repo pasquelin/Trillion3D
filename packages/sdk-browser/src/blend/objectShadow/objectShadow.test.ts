@@ -46,18 +46,22 @@ test("the stage fits the limits with the mark stage's items layout", () => {
 })
 
 test('the depth stage of the object shadows is started ahead where the programs cast them and the scene holds a transparent, never held', async () => {
-  let started = 0
-  const stage = { ready: false, prepare: async () => void started++ }
+  let started = 0,
+    asked = 0
+  const stage = { start: () => void started++, ask: () => void asked++ }
   const rt = {
     vis: { blendPipelines: { world: { objectShadow: false }, objectShadow: stage } },
-    blendState: { blendGpu: [{}] },
+    blendState: { blendGpu: [] as object[] },
   } as unknown as Parameters<typeof startObjectShadowStage>[0]
   startObjectShadowStage(rt)
-  assert.equal(started, 0, 'no volumetric caster: none')
   rt.vis.blendPipelines!.world.objectShadow = true
   startObjectShadowStage(rt)
-  assert.equal(started, 1, 'started before a subject comes into view')
-  stage.ready = true
+  assert.equal(started, 0, 'no volumetric caster, or no transparent: none')
+  rt.blendState.blendGpu.push({} as never)
   startObjectShadowStage(rt)
-  assert.equal(started, 1, 'nothing once compiled')
+  assert.deepEqual(
+    [started, asked],
+    [1, 0],
+    'started before a subject comes into view, never asked',
+  )
 })

@@ -23,11 +23,6 @@ export function frontStageOf(items: readonly BlendedSurface[]): FrontOutputs {
   return items.some((item) => hasLightingLobes(item.surface)) ? 2 : 1
 }
 
-/** A stage's compile started once, no frame waiting for it (`PreparedPipeline.prepare`): nothing once
- *  it is compiled — what a frame's entry asks ahead of the image that binds it. */
-export const startStage = (stage: Pick<FrontStagePipelines, 'ready' | 'prepare'>) =>
-  void (stage.ready || stage.prepare().catch(() => undefined))
-
 /** A stage's three culls behind one envelope (`FrontStagePipelines`): `describe` is called once, at the first ask or prepare, and each
  *  descriptor is made a prepared pipeline; a rank picks its cull's. Nothing is described nor compiled before. */
 export function stageOfCulls(
@@ -43,6 +38,9 @@ export function stageOfCulls(
     },
     ask() {
       for (const cull of made()) cull.ask()
+    },
+    start() {
+      for (const cull of made()) cull.start()
     },
     prepare: () => Promise.all(made().map((cull) => cull.prepare())),
     at: (rank) => made()[cullOf(rank)].get(),
