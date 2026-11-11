@@ -12,6 +12,12 @@ const VARIANTS = ([1, 2] as const).map((directions) =>
 /** The passes of the resolved image that draw, rewritten by each ask. */
 const drawing: EffectPass[] = []
 
+/** Whether `passes` hold a motion blur, read without a closure: a frame's ask allocates none. */
+function drawsBlur(passes: readonly EffectPass[]) {
+  for (const pass of passes) if (pass.kind === 'motionBlur') return true
+  return false
+}
+
 /**
  * Starts, off the frame, the temporal pass's nearest velocity that flattens the motion of the chain's
  * blur, where the image shows a blur that draws on the resolved image: at prepare and at each frame's
@@ -24,8 +30,7 @@ export function startFusedVelocity(rt: WebgpuPagesRuntime) {
   const { temporal, kindSettings } = rt.gpu,
     chain = rt.context.effects
   if (!temporal || !chain?.size || !effectsShown(rt)) return
-  const passes = kindSettings.drawn(chain.stage('after-resolve'), rt.context, drawing)
-  if (!passes.some((pass) => pass.kind === 'motionBlur')) return
+  if (!drawsBlur(kindSettings.drawn(chain.stage('after-resolve'), rt.context, drawing))) return
   const directions = kindSettings.peek('motionBlur', rt.context).motionBlurDirections
   const [perspective, orthographic] = VARIANTS[directions > 1 ? 1 : 0]
   const named = rt.run.lastCamera !== undefined,
