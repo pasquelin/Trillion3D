@@ -137,4 +137,3 @@ export function passTotals(frames: readonly FrameRecord[]) {
     overlapMs: median((s) => s.span - s.frame),
   }
 }
-export type PassTotals = ReturnType<typeof passTotals>
