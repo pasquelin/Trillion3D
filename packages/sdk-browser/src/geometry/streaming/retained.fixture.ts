@@ -7,7 +7,7 @@ export function retained(
   streamer: { retainRanks(delta: HostRetentionDelta): unknown },
   urls: readonly string[],
 ) {
-  const ranks = createHostRankDelta(urls.length, urls)
+  const ranks = createHostRankDelta(urls.length, urls, [])
   return (held: readonly string[]) => {
     ranks.begin()
     for (const url of held) ranks.markRank(urls.indexOf(url))

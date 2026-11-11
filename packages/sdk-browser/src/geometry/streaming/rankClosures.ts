@@ -24,8 +24,16 @@ export type RankClosures = {
   count: number
 }
 
+/** Whether `rank` is a request rank: a whole number from 0 up — not a missing, negative, fractional
+ *  or NaN one, which names no address. */
+export const isRank = (rank: number | undefined): rank is number =>
+  rank !== undefined && rank >>> 0 === rank
+
 /** A bundle's request rank, `-1` when it has none. */
-const rankOf = (dependency: Ranked) => dependency.requestIndex ?? -1
+const rankOf = (dependency: Ranked) => {
+  const rank = dependency.requestIndex
+  return isRank(rank) ? rank : -1
+}
 
 /** Whether `rec` names the same bundles, by rank, as `ranks` holds from `from` to `to`. */
 function namesSame(rec: Ranked, ranks: Int32Array, from: number, to: number) {
@@ -58,6 +66,10 @@ export const createRankClosures = (): RankClosures => ({
  * its first record, and loses its entry as soon as another record of it names others; a rank it
  * holds keeps its entry while the records added name the same. Walks the records handed, and the
  * bundles of a rank's first record and of those that differ from it.
+ *
+ * Every record of a rank the table adds is among the `records` that add it: a record ranked at
+ * `count` or past it is left out, and no later growth checks it (`growCatalogue` hands a growth
+ * the records it brings, ranked below the request count).
  */
 export function tableClosures(c: RankClosures, records: readonly Ranked[], count: number) {
   const held = c.count
@@ -67,7 +79,7 @@ export function tableClosures(c: RankClosures, records: readonly Ranked[], count
   const disagree = new Uint8Array(count - held)
   for (let i = 0; i < records.length; i++) {
     const rank = records[i].requestIndex
-    if (rank === undefined || rank < held || rank >= count) continue
+    if (!isRank(rank) || rank < held || rank >= count) continue
     const at = rank - held,
       dependencies = records[i].dependencies ?? []
     if (lists[at] === undefined) lists[at] = dependencies
@@ -80,7 +92,7 @@ export function tableClosures(c: RankClosures, records: readonly Ranked[], count
 function checkHeld(c: RankClosures, records: readonly Ranked[]) {
   for (let i = 0; i < records.length; i++) {
     const rank = records[i].requestIndex
-    if (rank === undefined || rank < 0 || rank >= c.count || !c.tabled[rank]) continue
+    if (!isRank(rank) || rank >= c.count || !c.tabled[rank]) continue
     if (!namesSame(records[i], c.ranks, c.starts[rank], c.starts[rank + 1])) c.tabled[rank] = 0
   }
 }

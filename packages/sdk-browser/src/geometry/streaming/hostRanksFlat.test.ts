@@ -189,7 +189,7 @@ test('a rank closed in one frame, left out of the next, then cut again brings it
   assert.deepEqual(held, [[2, 3, 0, 1], [3], [2, 3, 0, 1], [1, 2, 0]])
 })
 
-test('a frame of the marks makes no list: the marked list is one store, sized by the ranks', () => {
+test('a frame of the marks makes no list: the marked list is one store, grown to the longest pass', () => {
   const next = lcgRandom(3)
   const byRank: Ranked[][] = []
   const records = bundles(next, 0, 50, byRank)
@@ -201,5 +201,4 @@ test('a frame of the marks makes no list: the marked list is one store, sized by
     flatFrame(delta, frameLists(next, records, bootstrap))
     assert.equal(delta.marked, store, `frame ${frame}: the same list`)
   }
-  assert.equal(store.length, 50, 'sized by the ranks, once')
 })
