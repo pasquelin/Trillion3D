@@ -50,12 +50,13 @@ A number for a wire is that node's constant: `g.multiply(tex, 2)`, `g.lerp(a, b,
   copy `i` of `object.instances(model)` reads the `i`-th number of the sequence its
   `instancingRandomSeed` starts, the same at every image and in every view.
   `perInstanceFadeAmount` is its `PerInstanceFadeAmount`: `1 − saturate((d − start) / (end −
-start))`, `d` the eye's distance to the copy's origin, from `instanceStartCullDistance` to
-  `maxDrawDistance`, both at the view distance's scale (`cutViewDistanceScale`); with no end, 1. The
-  opaque resolve and the offset (`worldPositionOffset`, its shadows and its velocity included) read
-  them; a raster's mask (`opacityMask`) refuses them, as it refuses a world position; the
-  transparent pass, the path tracer and the traced rays' hits read 0 and 1, as for `objectPosition`.
-  In a decal, post-process, volume or light function they are the constants 0 and 1.
+start))`, `d` the eye's distance to the centre of the copy's bounds (`LocalBoundsCenter`), from
+  `instanceStartCullDistance` to `maxDrawDistance`, both at the view distance's scale
+  (`cutViewDistanceScale`); with no end, 1. The opaque resolve, the offset (`worldPositionOffset`,
+  its shadows and its velocity included), a raster's mask (`opacityMask`: masked foliage fades as the
+  reference's does), the transparent pass (the random number to a part in 16 383, the fade to a part
+  in 511) and the path tracer read them; the traced rays' hits read 0 and 1, as for
+  `objectPosition`. In a decal, post-process, volume or light function they are the constants 0 and 1.
 - **Not read.** Front material, surface thickness, customized texture coordinates `0` to `7`, packed material
   attributes (`displacement`, `pixelDepthOffset`, `shadingModel`: outputs,
   [Pixel depth offset and displacement](depth-and-displacement.md)). Translucent:

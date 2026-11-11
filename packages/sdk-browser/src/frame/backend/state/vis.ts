@@ -124,7 +124,7 @@ export interface WebgpuVisState {
   clusterMeasure: ClusterMeasure | undefined
   /** The placements' records and the deformed results of their pages, as the decode reads them
    *  (`../../../geometry/dag/info/placementInfoLayout.ts`, `../../render/placementTables.ts`). */
-  placementGpu: { buffer: GPUBuffer; outputs: GPUBuffer } | undefined
+  placementGpu: { buffer: GPUBuffer; outputs: GPUBuffer; fades: GPUBuffer } | undefined
   /** The resolve's module the classes are made over: the other feedback variant takes its pipelines
    *  over it (`followFeedback`), the override alone differing. */
   shadeModule: GPUShaderModule | undefined

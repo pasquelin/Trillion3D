@@ -2,20 +2,32 @@
 // the copies that scale with the density drawn and the grass's density (`foliage.DensityScale`,
 // `grass.DensityScale`: 0, 0.4, 0.8, then 1), the benchmark reading its own row; a model's instances
 // that scale with it (`bEnableDensityScaling`) draw copy `i` only where its random number is not
-// above the density, as the reference's cluster build keeps an instance, a new density writing
-// those copies again and nothing else.
+// above the density of their world, as the reference's cluster build keeps an instance, a new
+// density writing those copies again and nothing else (`copyDensity.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import type { SceneLink } from '../../../../../sdk-core/src/world/object/sceneLink.ts'
 import { quality } from '../quality.fixture.ts'
 import { familyOfSetting } from '../../../../../sdk-core/src/runtime/settingFamilies.ts'
-import { createWorldModels } from './models.ts'
-import { createWorldRanks } from '../ranks.ts'
-import { loadedModel, meshLinks } from './models.fixture.ts'
-import { ModelInstances } from './modelInstances.ts'
+import { placedCopies } from './modelCopies.fixture.ts'
+import { families } from '../../host/families.ts'
 import { resultLevels } from '../../../../../sdk-core/src/runtime/benchmarkResult.ts'
-import { createWorldSettings, followFoliageDensity } from '../settings.ts'
+import { createWorldSettings } from '../settings.ts'
+import { registerWorld } from '../session.ts'
+import { densityOf } from './copyDensity.ts'
+import type { WorldParts } from '../worldParts.ts'
+
+await families.modelCopies.load()
+
+/** Eight copies of a model of one mesh in the scene of a world whose settings are `settings`, the
+ *  writes told to it recorded; its world's models and the copies' rows. */
+function copies(settings = createWorldSettings()) {
+  const { copies: grass, models, rows, told } = placedCopies(8)
+  const parts = { switches: { settings } } as unknown as WorldParts
+  const access = { session: () => null, last: () => null, awaitPages: async () => {}, parts }
+  registerWorld({ scene: grass.parent }, access, { particles: [] })
+  const drawn = () => [...rows.live.subarray(1, 9)]
+  return { grass, models, rows, told, drawn, settings }
+}
 
 test('the foliage levels write its two densities as the reference rows, and the page’s holds', () => {
   const { settings, quality: q } = quality()
@@ -38,14 +50,25 @@ test('the foliage levels write its two densities as the reference rows, and the 
   assert.throws(() => settings.set('foliageDensityScale', 1.5, 'page'), /RENDER_SETTING_VALUE/)
 })
 
-test('a world’s models follow its foliage density, at once and at each new value', () => {
-  const settings = createWorldSettings()
-  const told: number[] = []
-  followFoliageDensity(settings, (scale) => void told.push(scale))
+test('copies that scale follow their world’s density from their first write, those that do not draw all', () => {
+  const { grass, told, settings } = copies()
+  assert.equal(densityOf(grass), 1, 'a copy that does not scale')
   settings.set('foliageDensityScale', 0.4, 'quality')
+  assert.deepEqual(told, [], 'no copy scales: none followed')
+  grass.enableDensityScaling = true
+  told.length = 0
+  assert.equal(densityOf(grass), 0.4, 'its world’s')
   settings.set('foliageDensityScale', 0.8, 'page')
   settings.set('foliageDensityScale', 0.1, 'quality')
-  assert.deepEqual(told, [1, 0.4, 0.8], 'a preset under the page’s value tells nothing')
+  assert.deepEqual(told, [[0, 7]], 'a preset under the page’s value tells nothing')
+  grass.enableDensityScaling = false
+  assert.equal(densityOf(grass), 1)
+  told.length = 0
+  settings.set('foliageDensityScale', 0.6, 'page')
+  assert.deepEqual(told, [], 'scaling with none since: written no more')
+  const away = placedCopies(2).copies
+  away.enableDensityScaling = true
+  assert.equal(densityOf(away), 1, 'in no world: every copy')
 })
 
 test('the benchmark gives the foliage the reference’s graphics row, 18 42 115', () => {
@@ -55,27 +78,10 @@ test('the benchmark gives the foliage the reference’s graphics row, 18 42 115'
   assert.deepEqual([at(10), at(30), at(100), at(200)], ['smooth', 'balanced', 'fine', 'max'])
 })
 
-/** Eight copies of a model of one mesh in a scene, the writes told to its world recorded; its
- *  world's models and the copies' rows. */
-function copies() {
-  const { loaded } = loadedModel(meshLinks(1))
-  const grass = new ModelInstances(loaded, 8)
-  const scene = new Object3D()
-  scene.add(grass)
-  scene.updateMatrixWorld(true)
-  const told: [number, number][] = []
-  grass._link = {
-    instances: (_, from, to) => void told.push([from, to]),
-  } as Partial<SceneLink> as SceneLink
-  const models = createWorldModels(createWorldRanks())
-  const { rows } = models.drawsOf(grass).rowed[0]!
-  const drawn = () => [...rows.live.subarray(1, 9)]
-  return { grass, models, rows, told, drawn }
-}
-
 test('copies that scale with the density draw those it keeps; a new density writes them again', () => {
-  const { grass, models, told, drawn } = copies()
-  models.densityScale = 0.5
+  const { grass, models, rows, told, drawn, settings } = copies()
+  const density = (scale: number) => settings.set('foliageDensityScale', scale, 'page')
+  density(0.5)
   models.pose(grass, true)
   assert.deepEqual(
     drawn(),
@@ -86,18 +92,24 @@ test('copies that scale with the density draw those it keeps; a new density writ
   grass.enableDensityScaling = true
   assert.deepEqual(told, [[0, 7]])
   models.pose(grass, true)
-  const randoms = grass.instanceRandoms
+  // Each copy's number, as its row carries it (`PlacementRows.instanceData`).
+  const randoms = [...rows.instanceData!.filter((_, at) => at % 2 === 0).subarray(1, 9)]
   assert.deepEqual(
     drawn(),
     [...randoms].map((random) => (random <= 0.5 ? 1 : 0)),
     'each copy by its own number',
   )
   assert.ok(drawn().includes(0) && drawn().includes(1), 'the eight numbers fall on both sides')
-  models.densityScale = 0
+  density(0)
   assert.deepEqual(told.at(-1), [0, 7], 'every copy that may be drawn written again')
   models.pose(grass, true)
   assert.deepEqual(drawn(), Array(8).fill(0), 'none at 0, as the reference builds none')
-  models.densityScale = 1
+  // A seed whose first number is 0: that copy too is drawn at no density.
+  grass.instancingRandomSeed = -1768226079
+  models.pose(grass, true)
+  assert.equal(rows.instanceData![2], 0)
+  assert.deepEqual(drawn(), Array(8).fill(0), 'not even a number of 0')
+  density(1)
   models.pose(grass, true)
   assert.deepEqual(drawn(), Array(8).fill(1))
   grass.count = 3
@@ -105,6 +117,6 @@ test('copies that scale with the density draw those it keeps; a new density writ
   assert.deepEqual(drawn(), [1, 1, 1, 0, 0, 0, 0, 0], 'never past the count')
   const before = told.length
   models.unplace(grass)
-  models.densityScale = 0.2
+  density(0.2)
   assert.equal(told.length, before, 'copies destroyed hear nothing more')
 })

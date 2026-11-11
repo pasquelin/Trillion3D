@@ -317,7 +317,7 @@ export function overlapNow(
   models: Iterable<Model>,
   box: OverlapBox,
   options: SurfaceQueryOptions = {},
-) {
+): SurfaceOverlap | null {
   const oriented = orientedOf(box)
   let found: SurfaceOverlap | null = null
   const toTile = new Float64Array(16),

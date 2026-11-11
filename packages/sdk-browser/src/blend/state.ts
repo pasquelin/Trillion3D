@@ -187,6 +187,9 @@ function recordState(view: Float32Array<ArrayBuffer>) {
     /** A blended placement's row turned to draw as another HLOD level — its cell's HLOD 0 actor or
      *  back (`RowCell.proxy`) —: its items' records follow at the next image (`ITEM_HLOD`). */
     proxiesMoved: false,
+    /** The copies' fade groups' table the records hold the words of (`writeItemCopy`): another — a
+     *  group made or let go, a new scale of the view's distances — writes them at the next image. */
+    copyFades: undefined as Uint32Array | undefined,
     viewBuffer: undefined as GPUBuffer | undefined,
     /** The view's `reduced` words as the image's passes set them: (1, 1), then this image's ratio (`selectReduced`). */
     reducedBuffer: undefined as GPUBuffer | undefined,

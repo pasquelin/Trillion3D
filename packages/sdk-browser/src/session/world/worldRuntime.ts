@@ -8,7 +8,6 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { WorldDevice } from './sharedDevice.ts'
 import type { createWorldFrames } from './frames/frames.ts'
 import { createWorldRuntime } from './runtime.ts'
-import type { WorldRuntimeInputs } from './runtimeInputs.ts'
 import type { Scene } from './scene.ts'
 import type { WorldModules } from './worldModules.ts'
 import type { HeadlessParts } from './worldParts.ts'
@@ -16,7 +15,6 @@ import { sessionOptions, type WorldOptions } from './options.ts'
 import type { worldDiagnostic } from './handles.ts'
 import { sessionPools, type worldPools } from './budget.ts'
 import type { worldSwitches } from './switches.ts'
-import { followFoliageDensity } from './settings.ts'
 import type { createWorldViews } from './views.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import type { PartitionFeed } from '../../geometry/partition/sourceFeed.ts'
@@ -136,17 +134,6 @@ const waitingOf = (pawns: RuntimeNeeds['pawns']) => ({
   },
 })
 
-/** What a world does as a session opens: its device told, then its switches, diagnostic and views
- *  given the session. */
-const openedOf =
-  ({ device, switches, diagnostic, views }: RuntimeNeeds): WorldRuntimeInputs['opened'] =>
-  (explorer, given) => {
-    device.opened()
-    switches.apply(explorer, given)
-    diagnostic.apply(explorer)
-    views.attach(explorer)
-  }
-
 /** The session runtime of a world (`runtime.ts`), opened with its options of the moment. */
 export function worldRuntimeOf(parts: RuntimeNeeds) {
   const { canvas, options, device, scene, state, frames, switches, pools, diagnostic } = parts
@@ -186,7 +173,12 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         partition: parts.partition,
         onFrame: (metrics) => runtime.afterDraw(metrics),
       }),
-    opened: openedOf(parts),
+    opened: (explorer, given) => {
+      device.opened()
+      switches.apply(explorer, given)
+      diagnostic.apply(explorer)
+      views.attach(explorer)
+    },
     frame: (metrics) => {
       // The frame's metrics carry the views it drew; their hooks run after the world's.
       views.drawnIn(metrics)
@@ -202,7 +194,6 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
     modules,
     diagnostic,
     headless: parts.headless,
-    foliageDensity: (apply) => followFoliageDensity(switches.settings, apply),
   })
   return runtime
 }

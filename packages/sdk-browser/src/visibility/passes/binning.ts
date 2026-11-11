@@ -36,6 +36,7 @@ const steps: BinningSteps = {
     decodeInputs.rootWorlds = rootWorlds!.worlds!
     decodeInputs.placements = vis.placementGpu!.buffer
     decodeInputs.outputs = vis.placementGpu!.outputs
+    decodeInputs.fades = vis.placementGpu!.fades
     decodeInputs.pages = vis.pageTable!
     decodeInputs.work = bins.workBuffer
     decodeInputs.args = bins.argsBuffer

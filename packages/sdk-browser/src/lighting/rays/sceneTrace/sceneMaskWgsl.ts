@@ -34,6 +34,7 @@ import {
   TRACED_MATERIAL_AT,
 } from '../../reflections/translucency/materialWords.ts'
 import { CORNER_WORD } from './sceneHitCornersWgsl.ts'
+import { SCENE_COPY_WGSL } from './sceneCopyWgsl.ts'
 import { NO_SCENE_MASKS, sceneMaskKey, type SceneMaskPrograms } from './sceneMaskPrograms.ts'
 import { MASK_WORD, SCENE_TRACE_BINDINGS, sceneTraceLayoutEntries } from './sceneTraceWgsl.ts'
 
@@ -151,6 +152,8 @@ const sceneGraphMasks = (group: number, first: number, programs: SceneMaskProgra
  * `first` (`sceneMaskBindings`). A surface whose mask a graph computes is cut by that mask (`maskGraphValue`, as the rasters do: the output of the graph at the hit's coordinate, no
  * derivative, less the clip value of its record, kept where not below zero) when `programs` holds its program; the record is the one the placement's words name
  * (`TRACED_MASK_FLAGS.graph`, `sceneMaskWords.ts`). A program `programs` lacks (a graph that joined the session since the kernel was made) keeps its triangles whole.
+ * Where a program reads what a copy of a model's instances carries, the placement's copy words give it before its mask is read (`stCopyOf`, `sceneCopies.ts`), as a raster's
+ * cutout test gives it the drawn cluster's (`instanceMask`).
  */
 export const sceneMaskWgsl = (
   group: number,
@@ -158,9 +161,10 @@ export const sceneMaskWgsl = (
   programs: SceneMaskPrograms = NO_SCENE_MASKS,
 ) => {
   const b = sceneMaskBindings(first)
-  const graphs = programs.length > 0
+  const graphs = programs.length > 0,
+    copies = programs.some((program) => program.uses.instance)
   const graphTest = graphs
-    ? `return maskGraphValue(materialAt(stTable[at+${M.map}u]),uv,vec2f(0.0),vec2f(0.0))>=0.0;`
+    ? `${copies ? 'mgInstance=stCopyOf(placement);' : ''}return maskGraphValue(materialAt(stTable[at+${M.map}u]),uv,vec2f(0.0),vec2f(0.0))>=0.0;`
     : 'return true;'
   return wgslFn(
     'stMaskKeeps',
@@ -174,6 +178,7 @@ export const sceneMaskWgsl = (
           rayTriangleBarycentric,
           maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL),
           ...(graphs ? sceneGraphMasks(group, first, programs) : []),
+          ...(copies ? [SCENE_COPY_WGSL] : []),
         ],
         `${tileDeclarations(b.color, 'color', group)}
 @group(${group}) @binding(${b.sampler}) var mapsSampler:sampler;`,

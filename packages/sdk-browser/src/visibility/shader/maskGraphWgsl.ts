@@ -43,12 +43,30 @@ const programContext = (mask: PixelProgram, footprint: string) => {
  mgNeighbour[1].uvs=array<vec2f,8>(${Array(8).fill('uv+stepY').join(',')});
 `
     : ''
+  // A copy's random number and fade, which the cutout test took from the drawn cluster's record.
+  const instance = mask.uses.instance
+    ? ' ctx.instanceRandom=mgInstance.x;ctx.instanceFadeOut=mgInstance.y;\n'
+    : ''
   return ` let g=mgLoad${mask.suffix}(first);
  var ctx:MgContext;
  ctx.uvs=array<vec2f,8>(${Array(8).fill('uv').join(',')});
  ctx.time=graphFrame.clock.x;ctx.realTime=graphFrame.clock.y;
-${neighbours}`
+${instance}${neighbours}`
 }
+
+/** Whether a program of `masks` reads what a copy carries (`Uses.instance`). */
+export const masksReadCopies = (masks: MaskSet) =>
+  masks.programs.some((program) => program.uses.instance)
+
+/** A copy's random number and the share its fade takes away, which the caller of a graph's mask sets
+ *  before it reads it: a raster's cutout test from the drawn cluster's record (`instanceMask`,
+ *  `pageWgsl.ts`), the scene trace's any-hit test from the placement's copy words
+ *  (`sceneCopyWgsl.ts`); zeros where none is set. */
+const MASK_INSTANCE_WGSL = wgslBlock(
+  'MASK_INSTANCE_WGSL',
+  [],
+  'var<private> mgInstance:vec2f=vec2f(0.0);',
+)
 
 /** The value of a pixel that nothing cuts: far past any dither. */
 const MASK_KEPT = '1.0e30'
@@ -163,7 +181,11 @@ export function maskGraphWgsl(masks: MaskSet): WgslDecl {
   ])
   return wgslBlock(
     `maskGraphWgsl(${masksKey(masks)})`,
-    [graphFrameWgsl(masks.frame, group), ...loaders],
+    [
+      graphFrameWgsl(masks.frame, group),
+      ...loaders,
+      ...(masksReadCopies(masks) ? [MASK_INSTANCE_WGSL] : []),
+    ],
     `${masks.programs.map((program) => programFunction(program, footprint)).join('\n')}
 ${PIXEL_OUTPUTS.map((output) => valueFunction(output, masks.programs)).join('\n')}`,
   )

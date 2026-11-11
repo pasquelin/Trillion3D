@@ -95,18 +95,21 @@ export type PlacementRows = {
    *  growth, cleared where a row is parked. */
   rootParent?: Float32Array
   /** Per row, what a copy of a model's instances carries to its surfaces' graphs
-   *  (`INSTANCE_DATA_STRIDE`): its random number in `[0, 1)` (`perInstanceRandom`), and the
-   *  distances its fade starts and ends at (`perInstanceFadeAmount`), unscaled, 0 for none — all
-   *  0 for a row of any other placement: a column of its own, absent until a copy is written;
-   *  kept by a growth, cleared where a copy is parked. */
+   *  (`INSTANCE_DATA_STRIDE`): its random number in `[0, 1)` (`perInstanceRandom`), and the fade
+   *  group its object's cull distances are (`perInstanceFadeAmount`, `models/copyFades.ts`), 0 for
+   *  none — both 0 for a row of any other placement: a column of its own, absent until a copy is
+   *  written; kept by a growth, cleared where a copy is parked. */
   instanceData?: Float32Array
+  /** The rows whose copy's data changed since their placement's record was made from them: each
+   *  marks its record once its root follows it (`webgpuPlacements.ts`), no other row. */
+  instanceMoved?: Set<number>
 }
 
 /** The values a row of the `rootParent` column takes: the error and the ball of a group. */
 const ROOT_PARENT_STRIDE = 5
-/** The values a row of the `instanceData` column takes: the copy's random number, and the start
- *  and the end of its fade. */
-export const INSTANCE_DATA_STRIDE = 3
+/** The values a row of the `instanceData` column takes: the copy's random number and its fade
+ *  group. */
+export const INSTANCE_DATA_STRIDE = 2
 
 /** The optional columns of `PlacementRows`, one definition each: the values a row takes, `stride`,
  *  and how a column of `length` values — `stride` for each row — is made, every row unset: -1 for a
@@ -164,6 +167,7 @@ export function growPlacementRows(before: PlacementRows | null, needed: number) 
     rows.casting.set(before.casting)
     rows.cells = before.cells?.slice()
     rows.cellsMoved = before.cellsMoved
+    rows.instanceMoved = before.instanceMoved
     rows.banks = before.banks
     for (const name of ROW_COLUMNS) {
       const held = before[name]
@@ -202,6 +206,15 @@ export const rowParked = (placement: PlacementOf | undefined) =>
 
 /** How `placement`'s row casts, as its mesh says (`nodeCasting`). */
 export const rowCasting = (placement: PlacementOf) => placement.rows.casting[placement.index]
+
+/** The random number of the copy `placement`'s row carries (`instanceData`), 0 for none: what its
+ *  record, its blended items and the scene trace's words give its graphs. */
+export const rowRandom = (placement: PlacementOf | undefined) =>
+  placement?.rows.instanceData?.[INSTANCE_DATA_STRIDE * placement.index] ?? 0
+
+/** The fade group of the copy `placement`'s row carries (`instanceData`), 0 for none. */
+export const rowFadeGroup = (placement: PlacementOf | undefined) =>
+  placement?.rows.instanceData?.[INSTANCE_DATA_STRIDE * placement.index + 1] ?? 0
 
 /** The distances `placement`'s row is drawn at, none for a row that names none. */
 export const rowDrawDistance = ({ rows, index }: PlacementOf) =>
@@ -286,26 +299,3 @@ export function seatFarField(rows: PlacementRows, row: number, farField: boolean
 /** Whether `placement`'s row is a far-field row. */
 export const rowFarField = (placement: PlacementOf | undefined) =>
   !!placement && placement.rows.farField?.[placement.index] === 1
-
-/** Row `row` of `rows` is a copy whose random number is `random` and whose fade runs from `start`
- *  to `end` metres from now on (`PlacementRows.instanceData`); the column is made by the first row
- *  that names any, the rows of every other placement reading 0. */
-export function seatInstanceData(
-  rows: PlacementRows,
-  row: number,
-  random: number,
-  start: number,
-  end: number,
-) {
-  const column = random || start || end ? rowColumn(rows, 'instanceData') : rows.instanceData
-  if (!column) return
-  const at = INSTANCE_DATA_STRIDE * row
-  column[at] = random
-  column[at + 1] = start
-  column[at + 2] = end
-}
-
-/** Rows `from` up to `to`, excluded, carry no copy's data. */
-export function clearInstanceData(rows: PlacementRows, from: number, to: number) {
-  rows.instanceData?.fill(0, INSTANCE_DATA_STRIDE * from, INSTANCE_DATA_STRIDE * to)
-}

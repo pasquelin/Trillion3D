@@ -77,6 +77,20 @@ function worldOn(device: WorldDevice, loading: () => Promise<unknown> | undefine
   return { runtime, handed, given, openMeasuredWorld }
 }
 
+/** No session of `world` opens until its device, lost, is granted again (`held`), and one opens on
+ *  it then; the world disposed after. */
+async function opensOnceGranted(
+  world: ReturnType<typeof worldOn>,
+  held: ReturnType<typeof regrantedDevice>,
+) {
+  await until(() => world.handed.length > 0)
+  assert.deepEqual(world.handed, [], 'no session opens without the world’s device')
+  held.grant()
+  await until(() => world.handed.length > 0)
+  assert.deepEqual(world.handed, ['next'], 'it opens on the device granted again')
+  world.runtime.dispose()
+}
+
 test('a device lost while a model loads for the opening is granted again before the session opens on it', async (t) => {
   const held = regrantedDevice()
   // The session's code arrives; the opening then waits on a model, and the device is lost meanwhile.
@@ -95,12 +109,7 @@ test('a device lost while a model loads for the opening is granted again before 
   world.runtime.ask()
   await until(() => model !== undefined)
   model!()
-  await until(() => world.handed.length > 0)
-  assert.deepEqual(world.handed, [], 'no session opens without the world’s device')
-  held.grant()
-  await until(() => world.handed.length > 0)
-  assert.deepEqual(world.handed, ['next'], 'it opens on the device granted again')
-  world.runtime.dispose()
+  await opensOnceGranted(world, held)
 })
 
 test('a device lost while the session’s code is fetched is granted again before the session opens on it', async (t) => {
@@ -112,12 +121,7 @@ test('a device lost while the session’s code is fetched is granted again befor
     return { openMeasuredWorld: world.openMeasuredWorld }
   })
   world.runtime.ask()
-  await until(() => world.handed.length > 0)
-  assert.deepEqual(world.handed, [], 'no session opens without the world’s device')
-  held.grant()
-  await until(() => world.handed.length > 0)
-  assert.deepEqual(world.handed, ['next'], 'it opens on the device granted again')
-  world.runtime.dispose()
+  await opensOnceGranted(world, held)
 })
 
 test('a session reads the world’s time on its clock, and the image’s own on the real seconds lived', async (t) => {
