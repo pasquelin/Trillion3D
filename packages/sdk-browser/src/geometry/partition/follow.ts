@@ -82,14 +82,17 @@ export type CellFrame = {
   composed?: Composed
 }
 
-/** Whether a host mesh of `mesh` changed how it casts (`castShadow`) since its rows were written. */
-function castsMoved(mesh: PlacedMesh) {
+/** Whether a host mesh of `mesh` changed how it casts (`castShadow`) since its rows were written.
+ *  Read by index, as every walk of `staleMeshes`, which runs each frame on every mesh: no closure.
+ *  @internal exported for its tests. */
+export function castsMoved(mesh: PlacedMesh) {
+  const { nodes, casting } = mesh
   let moved = false
-  mesh.nodes.forEach((node, at) => {
-    const casting = nodeCasting(node)
-    moved ||= casting !== mesh.casting[at]
-    mesh.casting[at] = casting
-  })
+  for (let at = 0; at < nodes.length; at++) {
+    const now = nodeCasting(nodes[at])
+    moved ||= now !== casting[at]
+    casting[at] = now
+  }
   return moved
 }
 
@@ -119,14 +122,23 @@ const rowDrawn = (
 }
 
 /** Whether a row of `mesh` drawn from a source mesh draws otherwise than its flag says, in a frame
- *  told no node it hides: that mesh was shown or hidden since the row was written. */
-const shownMoved = (frame: CellFrame, mesh: PlacedMesh) =>
-  !!mesh.sources?.some((column, at) => {
+ *  told no node it hides: that mesh was shown or hidden since the row was written. Read by index,
+ *  as `castsMoved`: no closure.
+ *  @internal exported for its tests. */
+export function shownMoved(frame: CellFrame, mesh: PlacedMesh) {
+  const { sources } = mesh
+  if (!sources) return false
+  for (let at = 0; at < sources.length; at++) {
+    const column = sources[at]
+    // A hole, as `some` skips one.
+    if (!column) continue
     const { live } = mesh.links[at].placements!
-    return column.some(
-      (source, row) => !!source && (live[row] === 1) !== rowDrawn(frame, mesh, at, row, undefined),
-    )
-  })
+    for (let row = 0; row < column.length; row++)
+      if (column[row] && (live[row] === 1) !== rowDrawn(frame, mesh, at, row, undefined))
+        return true
+  }
+  return false
+}
 
 /** Whether each frame's rows were last written hidden, and the nodes it hid then. */
 const wasHidden = new WeakMap<CellFrame, boolean>()
