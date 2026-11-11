@@ -544,7 +544,7 @@ const GROW_AHEAD = 0.75
 
 /**
  * Asks the device, aside from the frame, for a packed table of `rows` rows and room for a third more (grown by half again over `held` rows at least, whole layers past one), under an out-of-memory
- * scope and tentatively on the memory budget; `ahead`, grown before the rows need it (`growsAhead`), the table in place serving them. The table is adopted at the start of an image once granted (`adoptTable`), never used before, and the one the view had is retired only then: a table the layers cannot hold, or the device
+ * scope and tentatively on the memory budget; `ahead`, asked before the rows need it (`growsAhead`, `askFirstTable`), no image waiting for it. The table is adopted at the start of an image once granted (`adoptTable`), never used before, and the one the view had is retired only then: a table the layers cannot hold, or the device
  * refuses, leaves the one the view had. One is asked at a time. A refusal records the size that failed, is told once a device as a `gpu-out-of-memory` diagnostic, and is not asked again at that many rows
  * or more; fewer rows are asked exactly, before any margin.
  */
