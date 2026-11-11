@@ -57,6 +57,11 @@ function mergeSegment(plays: readonly BenchPlay[], name: string) {
     /** The first play's hitches, each with what it made and sent. */
     hitches: of[0].numbers.hitches,
     heldFrom: of.map((segment) => segment.numbers.heldFrom),
+    /** Each play's frames held empty, by answer: a segment with any is flagged, its times not to
+     *  be read. */
+    heldEmpty: of.map((segment) => segment.numbers.heldEmpty),
+    /** Each play's programs asked during the segment, by label in the order asked. */
+    programsAsked: of.map((segment) => segment.numbers.programsAsked),
     drawn: of.map((segment) => `${segment.numbers.drawn}/${segment.numbers.frames}`),
     /** The middle play's passes and commands: the play whose time is the median. */
     passes: mid.passes,

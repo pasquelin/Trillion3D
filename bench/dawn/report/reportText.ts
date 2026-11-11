@@ -32,6 +32,20 @@ export const sameImages = (segment: Segment) =>
       ? 'identical'
       : segment.sameImages.map((d) => (d ? `${d.differentPixels} px` : '?')).join(', ')
 
+/** A play's frames held empty (`heldEmpty`) in all, `0` with none, else with each answer's. */
+export function heldText(byAnswer: Readonly<Record<string, number>>) {
+  const answers = Object.entries(byAnswer)
+  const total = answers.reduce((sum, [, n]) => sum + n, 0)
+  return total ? `${total} (${answers.map(([answer, n]) => `${answer} ${n}`).join(', ')})` : '0'
+}
+
+/** Whether any play of a segment held a frame empty: its times are not to be read. */
+export const heldEmpty = (segment: Segment) =>
+  segment.heldEmpty.some((byAnswer) => Object.keys(byAnswer).length > 0)
+
+/** A time of `segment`, struck through when it held a frame empty (`heldEmpty`). */
+const timeCell = (segment: Segment, text: string) => (heldEmpty(segment) ? `~~${text}~~` : text)
+
 export function reportText(report: BenchReport, insights?: Insights) {
   const { bench } = report
   // A play the other programs kept the GPU busy around (`../machine/gpuBusy.ts`) is marked disturbed.
@@ -70,26 +84,34 @@ export function reportText(report: BenchReport, insights?: Insights) {
         'plays agree',
         'images',
         'drew',
+        'held empty (answer)',
+        'programs asked',
       ],
       report.segments.map((s) => [
-        s.measured ? s.name : `${s.name} (unmeasured)`,
-        range(s.gpuMs),
-        perSecond(s.gpuMs?.median),
-        ms(s.engineGpuMs?.median),
-        ms(s.cpuMs?.median),
-        ms(s.wallMs?.median),
-        `${ms(s.worstGpuMs)} · ${ms(s.worstCpuMs)}`,
-        s.hitchFrames
-          .map((at) => (at.length ? `${at.length} at ${at.slice(0, 6).join(',')}` : '0'))
-          .join(' · '),
+        (s.measured ? s.name : `${s.name} (unmeasured)`) + (heldEmpty(s) ? ' HELD EMPTY' : ''),
+        timeCell(s, range(s.gpuMs)),
+        timeCell(s, perSecond(s.gpuMs?.median)),
+        timeCell(s, ms(s.engineGpuMs?.median)),
+        timeCell(s, ms(s.cpuMs?.median)),
+        timeCell(s, ms(s.wallMs?.median)),
+        timeCell(s, `${ms(s.worstGpuMs)} · ${ms(s.worstCpuMs)}`),
+        timeCell(
+          s,
+          s.hitchFrames
+            .map((at) => (at.length ? `${at.length} at ${at.slice(0, 6).join(',')}` : '0'))
+            .join(' · '),
+        ),
         `${percent(s.spread)} ${s.stable ? 'STABLE' : 'UNSTABLE'}`,
         sameImages(s),
         s.drawn.join(' · ') +
           (s.heldFrom.some((at) => at !== null) ? `, held from ${s.heldFrom.join(' · ')}` : ''),
+        s.heldEmpty.map(heldText).join(' · '),
+        s.programsAsked.map((labels) => labels.length).join(' · '),
       ]),
     ),
     '',
     'GPU: every pass of the frame timed on the GPU by the bench, overlaps once. Engine GPU: the engine’s own timer. Main thread: busy over the frame, long tasks after the image included — in Node it also holds Dawn waiting for the GPU, so read the engine’s own CPU in the function profile. Frame: the frame’s window, each frame waited for. Hitch: a frame twice the median.',
+    'Held empty: the frames, per play, that drew nothing while the device still owed an answer (`FrameMetrics.heldOn`), each paced at the display’s period as a browser calls frames; a segment with any is marked HELD EMPTY and its times are struck through: not to be read. Programs asked: the pipelines the engine asked the device during the segment, per play (their labels in the segment’s detail).',
     '',
     ...truthRefusals(report.segments),
     ...truthSection(report.segments),

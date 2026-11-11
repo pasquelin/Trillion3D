@@ -5,6 +5,7 @@ import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
 import { benchPasses } from '../passes/benchPasses.ts'
 import { countsPerFrame, passKey, passTimes, roundNumbers, spread } from './summary.ts'
+import { heldEmpty, heldText } from './reportText.ts'
 
 const counts = (submits: number) =>
   ({ ...Object.fromEntries(COUNTS.map((key) => [key, 0])), submits }) as Counts
@@ -38,6 +39,8 @@ const frame = (gpuMs: number, sample: FrameRecord['sample'] = null): FrameRecord
   engineGpuMs: gpuMs - 1,
   sample,
   counters: {},
+  heldOn: null,
+  programs: [],
 })
 
 const sample = (frameNumber: number, passes: [string, number][]) => ({
@@ -91,6 +94,26 @@ test('a segment counts the frames over twice its median as hitches', () => {
   assert.equal(round.worstGpuMs, 40)
   assert.equal(round.cpuMs?.median, 2)
   assert.equal(countsPerFrame([frame(10)]).submits, 1)
+})
+
+test('a segment counts its frames held empty by answer, flags them, and lists the programs asked in it', () => {
+  const held = (heldOn: string) => ({ ...frame(10), heldOn })
+  const round = roundNumbers([
+    { ...frame(10), programs: ['a', 'b'] },
+    held('pipelines'),
+    held('targets in flight'),
+    { ...held('pipelines'), programs: ['a'] },
+    frame(10),
+  ])
+  assert.deepEqual(round.heldEmpty, { pipelines: 2, 'targets in flight': 1 })
+  assert.deepEqual(round.programsAsked, ['a', 'b', 'a'])
+  assert.deepEqual(roundNumbers([frame(10)]).heldEmpty, {}, 'none held: an empty table')
+  assert.equal(heldText(round.heldEmpty), '3 (pipelines 2, targets in flight 1)')
+  assert.equal(heldText({}), '0')
+  const segment = (byPlay: Record<string, number>[]) =>
+    ({ heldEmpty: byPlay }) as unknown as Parameters<typeof heldEmpty>[0]
+  assert.equal(heldEmpty(segment([{}, round.heldEmpty])), true, 'one play held: flagged')
+  assert.equal(heldEmpty(segment([{}, {}])), false)
 })
 
 test('the bench timer reads every pass of each frame by label, its batches as one, absent ones as zero', () => {

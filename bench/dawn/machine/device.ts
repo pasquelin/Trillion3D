@@ -11,6 +11,7 @@ import { installWorkHooks } from '../passes/passWorkHooks.ts'
 import { installPipelineNames, splitComputePass } from '../passes/splitDispatch.ts'
 import { profiledAdapter } from '../report/profiles.ts'
 import { guardLayouts } from './layoutGuard.ts'
+import { pipelineLabel } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 import {
   TIMED_APART,
   TIMED_ENCODER,
@@ -89,6 +90,8 @@ export function installGpu(profile: {
     formats: {},
   }
   const add = (key: keyof Counts, value = 1) => void (quietNow || (counts[key] += value))
+  /** The labels of the programs (pipelines) the engine asked since the last `takeAsked`. */
+  let asked: string[] = []
   /** Runs `work`, the bench's own commands (its calibration, timer, captures): no frame counts them. */
   const quiet = <T>(work: () => T): T => {
     const was = quietNow
@@ -190,7 +193,11 @@ export function installGpu(profile: {
     'createRenderPipelineAsync',
     'createComputePipelineAsync',
   ])
-    counted(device, make, () => add('pipelinesMade'))
+    counted(device, make, (a) => {
+      if (quietNow) return
+      add('pipelinesMade')
+      asked.push(pipelineLabel(a[0] as object))
+    })
   const requestAdapter = gpu.requestAdapter.bind(gpu)
   gpu.requestAdapter = async (options?: GPURequestAdapterOptions) => {
     const adapter = await requestAdapter(options)
@@ -213,6 +220,13 @@ export function installGpu(profile: {
         taken[key] = counts[key]
         counts[key] = 0
       }
+      return taken
+    },
+    /** The labels of the programs this frame asked (`pipelineLabel`), and the next frame's start
+     *  from none. */
+    takeAsked() {
+      const taken = asked
+      asked = []
       return taken
     },
   }
