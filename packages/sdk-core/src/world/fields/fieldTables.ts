@@ -348,6 +348,7 @@ export const UNSET_FIELDS = {
  *  `createWorld`'s, which `Fields.settings` refuses by name on a live world. */
 export const WORLD_READ_ONCE = [
   'interactive',
+  'reference',
   'manifestUrl',
   'scope',
   'maxTextureUploadMsPerFrame',
