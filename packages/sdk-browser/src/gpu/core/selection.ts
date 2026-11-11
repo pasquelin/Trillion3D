@@ -168,11 +168,8 @@ export type GpuSelection = JoinedObject & {
   composedPlacement(world: number, composed: boolean): void
   /** Whether its cut follows a placement tree (`../../geometry/dag/tree/treeFollow.ts`), or one
    *  asleep in its room that it follows once woken: what the kernel writing the tree's leaves is
-   *  compiled for before a frame binds it (`../../placement/roots/rootPasses.ts`). */
+   *  compiled for, no frame waiting for them (`../../placement/roots/rootPasses.ts`). */
   readonly treeFollowed: boolean
-  /** Whether that tree sleeps in its room: no pass binds its kernels until an append wakes it,
-   *  and no frame waits for them. */
-  readonly treeAsleep: boolean
   /** Whether the leaves of that tree hold the balls of the groups above instances' roots, its
    *  packing naming some when it was seated — or now, while it sleeps: which kernel of the leaves
    *  is asked for. */

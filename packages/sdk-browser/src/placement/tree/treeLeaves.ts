@@ -7,7 +7,8 @@
  * goes first (`../roots/rootPasses.ts`): a world the host moved is sent, a composed one written, before the
  * leaves read it. No leaf is taken on the CPU, and none is kept there.
  */
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainCompiled } from '../../lighting/deferred/fullscreen.ts'
+import { treeRefitKernel } from '../../geometry/dag/tree/treeRefit.ts'
 import { leafKernels } from '../../geometry/dag/tree/treeKernels.ts'
 import type { TreeLeaves } from '../../geometry/dag/tree/treeFollow.ts'
 import { liveBuffer, resourceEntry } from '../../gpu/bind/liveEntries.ts'
@@ -32,6 +33,22 @@ const PASS: GPUComputePassDescriptor = { label: TREE_LEAVES_PASS }
 
 /** The leaves kernel, made once a device for each width of leaf (`leafStride`). */
 export const leafKernel = leafKernels(TREE_LEAVES_PASS, TREE_LEAVES_WGSL)
+
+/** The kernels a tree of leaves `parented` binds on `device`: its leaves' and its refit's. */
+const treeKernels = (device: GPUDevice, parented: boolean) => [
+  leafKernel(parented)(device),
+  treeRefitKernel(device, parented),
+]
+
+/** Those kernels compiled ahead, no frame waiting for them: a tree fits once both landed and keeps
+ *  its open boxes meanwhile, which no plane rejects (`../../geometry/dag/tree/treeFollow.ts`). */
+export const startTreeKernels = (device: GPUDevice, parented: boolean) =>
+  void chainCompiled(...treeKernels(device, parented))
+
+/** Settles once those kernels landed or were refused, no frame waiting for them: what a cut made
+ *  beside the running one waits for before its adoption (`../growth/grownCutStart.ts`). */
+export const treeKernelsLanded = (device: GPUDevice, parented: boolean) =>
+  Promise.allSettled(treeKernels(device, parented).map((kernel) => kernel.prepare()))
 
 /** The pass over the named placements, then the composed roots (`../roots/rootListPass.ts`), and what its
  *  groups read live while it binds them: the frame words and the nodes of the cut whose tree it
@@ -75,7 +92,7 @@ export function treeLeaves(rt: WebgpuPagesRuntime): TreeLeaves {
       !!rt.rootWorlds?.worlds &&
       !rt.rootWorlds.whole &&
       !!rt.gpu.device &&
-      chainReady(leafKernel(parented)(rt.gpu.device).ask()),
+      chainCompiled(leafKernel(parented)(rt.gpu.device)),
     encode(encoder, { members, nodes, frames, parented }, { ranks, count, whole }) {
       const device = rt.gpu.device,
         roots = rt.rootWorlds?.held ?? 0

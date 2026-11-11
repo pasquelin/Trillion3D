@@ -60,9 +60,10 @@ async function followed(side = 40, ready = { now: true }, wide = false) {
     passes: gpu.commands.filter((command) => command === `compute ${TREE_REFIT_PASS}`).length,
   })
   const cut = () => selection.dispatch(createSelectionUniforms())
-  // The first cut asks the kernels (the frames wait for them) and fits nothing; the next fits.
+  // The first cut starts the kernels (no frame waits for them) and fits nothing; the next fits.
   cut()
-  await pipelinesSettled(gpu.device, true)
+  const heldAtFirst = heldCompiles(gpu.device)
+  await pipelinesSettled(gpu.device)
   cut()
   await selection.flush()
   const moved = (w: number) => {
@@ -71,7 +72,7 @@ async function followed(side = 40, ready = { now: true }, wide = false) {
     next[w * 16 + 12] += 1000
     return next
   }
-  return { packed, selection, state, cut, moved, named }
+  return { packed, selection, state, cut, moved, named, heldAtFirst }
 }
 
 test('no change, no refit: a cut over a still tree sends and encodes nothing', async () => {
@@ -189,7 +190,7 @@ test('a cut whose leaves are narrow takes no group above an instance’s root; a
   assert.equal(wide.selection.rootParentWorld(70, { error: 6.5, sphere: [1, 2, 3, 4] }), true)
 })
 
-test('a tree asleep in its room has its refit compiled from the first, no frame waiting for it: no pass binds it until an append wakes it; a seated tree is followed', async () => {
+test('a tree has its refit compiled from the first, no frame waiting for it: asleep in its room, no pass binds it until an append wakes it; followed, a cut fits nothing until it landed, the tree keeping its open boxes', async () => {
   installGpuGlobals()
   const roots = placementField(2, 6),
     packed = packDagSelection(roots, { ...dagRootCounts(roots), worlds: 1024 })
@@ -200,12 +201,15 @@ test('a tree asleep in its room has its refit compiled from the first, no frame 
     roots: hostStretches(packed).roots,
     leaves: { ready: () => true, encode: () => undefined },
   })
-  assert.equal(selection.treeAsleep, true)
   assert.ok(!heldCompiles(gpu.device).includes(TREE_REFIT_PASS), 'no frame waits for its refit')
   await pipelinesSettled(gpu.device)
   assert.ok(
     gpu.computePipelines.some(({ label }) => label === TREE_REFIT_PASS),
     'its refit compiled ahead',
   )
-  assert.equal((await followed(40)).selection.treeAsleep, false)
+  const seated = await followed(40)
+  assert.ok(
+    !seated.heldAtFirst.includes(TREE_REFIT_PASS),
+    "no frame waits for a followed tree's refit",
+  )
 })
