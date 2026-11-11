@@ -107,7 +107,7 @@ export type {
 } from '../../sdk-core/src/page/contracts.ts'
 export type { GpuMemoryFrameMetrics } from '../../sdk-core/src/contracts/gpuMemory.ts'
 export type { HairGroupOption } from '../../sdk-core/src/contracts/hairGroupsOptions.ts'
-export type { HardwareBenchmarkResult } from '../../sdk-core/src/runtime/hardwareBenchmark.ts'
+export type { HardwareBenchmarkResult } from '../../sdk-core/src/runtime/benchmarkResult.ts'
 export type { HostImage } from '../../sdk-core/src/contracts/hostImage.ts'
 export type { JoinedObject } from '../../sdk-core/src/runtime/joined.ts'
 export type { KnownName } from '../../sdk-core/src/runtime/byName.ts'

@@ -7,7 +7,7 @@ import { renderScaleOf } from './quality.ts'
 import { STANDARD_RESOLUTION } from '../../../../sdk-core/src/runtime/qualityNames.ts'
 import { createWorldSettings } from './settings.ts'
 import { quality, WORLD_SETTINGS } from './quality.fixture.ts'
-import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/runtime/hardwareBenchmark.ts'
+import type { HardwareBenchmarkResult } from '../../../../sdk-core/src/runtime/benchmarkResult.ts'
 import type { QualityBenchmark } from './benchmarkSource.ts'
 import { qualityHardware } from './qualityHardware.ts'
 

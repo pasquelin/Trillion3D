@@ -248,7 +248,7 @@ export type {
   ExposureCurveTangentMode,
   ExposureCurveWeightMode,
 } from './contracts/exposureCurve.ts'
-export type { HardwareBenchmarkResult } from './runtime/hardwareBenchmark.ts'
+export type { HardwareBenchmarkResult } from './runtime/benchmarkResult.ts'
 export type { HostImage } from './contracts/hostImage.ts'
 export type { LightCloudShadowParameters } from './world/light/lightCloudShadowSettings.ts'
 export type { LightContactShadowParameters } from './world/light/lightContactShadowSettings.ts'
