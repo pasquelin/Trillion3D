@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import { oitBuffersAhead, oitBuffersAwaited, oitBuffersOf } from './oitResources.ts'
 import { PIXELS, SAMPLES, headsOf, session, settle, started } from './oitResources.fixture.ts'
+import { swapAsideTargets } from '../../frame/prepare/targetsAside.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** One image of `pixels` pixels: a new encoder, the buffers asked for it, the device's answers awaited. */
 async function imageAt(s: ReturnType<typeof session>, pixels: number) {
@@ -131,6 +133,34 @@ test('buffers asked ahead that the device grants smaller than wanted are refused
     assert.equal((await imageAt(s, PIXELS)).buffers, held, 'the buffers in place serve on')
     s.refusing.limit = Infinity
     assert.equal(ahead(true), 'asked', 'a set asked again asks them again')
+  } finally {
+    s.finish()
+  }
+})
+
+// The swap's entry reads the sorted translucency's buffers of the extent the set brings (`oitReadyFor`): a view that sorts (the settings'
+// defaults, the stage among its programs) holding buffers of fewer pixels keeps its targets in place till those are granted.
+test('a set granted aside is not swapped in while the buffers of its extent are asked (#1576)', async () => {
+  const s = session(Infinity)
+  try {
+    await started(s)
+    const gpu = s.owner as { targetGrant?: unknown }
+    const aside = {
+      mode: 'aside',
+      granted: true,
+      settled: true,
+      dropped: false,
+      set: { gpu: { translucency: { extent: [200, 100] } } },
+    }
+    gpu.targetGrant = aside
+    const rt = {
+      gpu,
+      context: {},
+      vis: { blendPipelines: { oit: {} } },
+      diag: { engineDiagnostic: s.diagnose },
+    } as unknown as WebgpuPagesRuntime
+    assert.equal(swapAsideTargets(rt, s.gpu.device), false, 'not swapped in')
+    assert.equal(gpu.targetGrant, aside, 'the set waits aside, its buffers asked')
   } finally {
     s.finish()
   }
