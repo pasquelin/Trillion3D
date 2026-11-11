@@ -78,16 +78,24 @@ export const rootsOnGpu = (rt: WebgpuPagesRuntime): RootsOnGpu => ({
   leaves: treeLeaves(rt),
 })
 
-/** Asks the kernels the roots' passes bind at a frame's entry (`../../frame/loop/framePipelines.ts`):
- *  the root boxes pass once there is a root, or a cut made for the first (`GrowthInFlight.spare`),
- *  and the kernels of the tree its cut — that one included — follows, or keeps asleep in its room:
- *  its leaves' and its refit's, of its width now, compiled ahead, no frame waiting for them. The
- *  tree fits once both landed and keeps its open boxes meanwhile: a tree that wakes, or whose
- *  leaves widen in place as a placement takes an assembly's group (`writeRootParentWords`) at
- *  whatever frame the world's quiet window lands on, holds no image. */
+/** Whether runtime `rt`'s roots' passes run: once there is a root, or a cut made for the first
+ *  (`GrowthInFlight.spare`). */
+const rootsRun = (rt: WebgpuPagesRuntime) => !!rt.layout.selectionRoots.length || !!rt.growth?.spare
+
+/** Asks, at a frame's entry (`../../frame/loop/framePipelines.ts`), the kernel the roots' passes
+ *  bind: the root boxes pass, once they run. The tree's kernels are started (`startRootPasses`). */
 export function askRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
-  if (!rt.layout.selectionRoots.length && !rt.growth?.spare) return
-  rootBoxesKernel(device).ask()
+  if (rootsRun(rt)) rootBoxesKernel(device).ask()
+}
+
+/** Starts, with what no frame waits for (`startProgramsAhead`), the kernels of the tree the cut —
+ *  that one made for the first roots included — follows, or keeps asleep in its room: its leaves'
+ *  and its refit's, of its width now, after every program the first image binds. The tree fits
+ *  once both landed and keeps its open boxes meanwhile: a tree that wakes, or whose leaves widen in
+ *  place as a placement takes an assembly's group (`writeRootParentWords`) at whatever frame the
+ *  world's quiet window lands on, holds no image. */
+export function startRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!rootsRun(rt)) return
   const cut = rt.run.gpuSelection ?? rt.growth?.spare
   if (cut?.treeFollowed) startTreeKernels(device, cut.treeParented)
 }
