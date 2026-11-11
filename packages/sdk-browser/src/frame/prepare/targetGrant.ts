@@ -306,7 +306,7 @@ function makeBeside(
 ) {
   return onView(rt, view, () => {
     if (asksAside(rt, asked)) return makeTargetsAside(rt, device, asked, refusedAside(rt, view))
-    if (asked.requestedBytes > ledgerRoom(device) + rt.gpu.targetBytes)
+    if (asked.requestedBytes > ledgerRoom(device) + releasedBytes(rt, asked))
       return refusedBeside(rt, asked, view, 'budget')
     try {
       return askNow(rt, device, asked, view)
@@ -316,6 +316,14 @@ function makeBeside(
     }
   })
 }
+
+/** The bytes the drawn view's targets in place give back when those of `asked` are made in place of
+ *  them (`makeTargets`): all but the temporal history, kept at the display's size. */
+const releasedBytes = ({ gpu }: WebgpuPagesRuntime, asked: FrameSize) =>
+  gpu.targetBytes -
+  (gpu.displaySize[0] === asked.width && gpu.displaySize[1] === asked.height
+    ? (gpu.temporal?.historyBytes ?? 0)
+    : 0)
 
 /**
  * Targets refused while those in place stay (`keepsPrevious`), before any was made: said by name,

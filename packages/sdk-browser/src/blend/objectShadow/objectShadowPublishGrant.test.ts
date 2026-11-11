@@ -32,13 +32,8 @@ test('a table the device cannot make leaves the one the view had, and is not ask
     await adopt(s, small)
     assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, small))
     failing = true
-    // Four rows of items: past the table kept (two rows and room for a third more).
-    const big = input(4 * 16384, () => 0)
+    const big = input(20000, () => 0)
     big.casting.fill(1)
-    nextFrame(s)
-    publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, big)
-    await settle()
-    // Refused with its margin, the exact rows are asked once more (#1576), and refused too.
     nextFrame(s)
     publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, big)
     await settle()
@@ -97,9 +92,8 @@ test('a refusal records the size that failed, and the exact rows asked are tried
     await adopt(s, held)
     assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, held))
     const rows = s.created.at(-1)!.size[1]!
-    // One row more than the table: room for a third more and half again over the rows held is asked first and refused, the exact
-    // rows are then asked and granted.
-    const more = input(rows * 16384, () => 0)
+    // One row more: half again over the rows held is asked first and refused, the exact rows are then asked and granted.
+    const more = input(11 * 16384, () => 0)
     limit.rows = rows + 1
     nextFrame(s)
     assert.equal(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, more), false)
@@ -214,6 +208,33 @@ test('a table whose records do not grow keeps no room: nothing is asked beyond i
       [2],
       'one table, of the rows alone',
     )
+  } finally {
+    releaseObjectShadowRead({})
+  }
+})
+
+// A table grown ahead and refused leaves the one in place serving; the records that then need as many rows are said to go without.
+test('a table grown ahead and refused is said, and the table the records then need, not asked again, says the surfaces go without (#1576)', async () => {
+  let failing = false
+  const s = setup('texture', 1, {
+    pop: () => Promise.resolve(failing ? ({ message: 'oom' } as unknown) : null),
+  })
+  try {
+    await adopt(
+      s,
+      input(2, () => 0),
+    )
+    const fuller = input(20000, () => 0)
+    await adopt(s, fuller)
+    failing = true
+    assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, fuller), 'served')
+    await settle()
+    assert.equal(s.diagnostics.length, 1, 'the growth ahead refused, said')
+    const more = input(4 * 16384, () => 0)
+    nextFrame(s)
+    assert.equal(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, more), false)
+    assert.equal(s.diagnostics.length, 2, 'the records past it go without: said')
+    assert.match(String(s.diagnostics[1]![1]), /take no shadow of their own/)
   } finally {
     releaseObjectShadowRead({})
   }
