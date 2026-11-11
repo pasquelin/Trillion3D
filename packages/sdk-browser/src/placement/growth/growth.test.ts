@@ -155,13 +155,15 @@ test('a cut a frame entry makes beside the running one is ready for its adoption
 })
 
 test('a cut made beside the running one whose tree’s kernels never land is made and ready all the same', async () => {
-  // From the session's open on, every compile of the tree's kernels stays in flight.
+  // The fixture's device compiles at the call (`BACKEND`), which nothing holds in flight: here it
+  // compiles off the thread, as a browser's does (`buildComputePipeline`), and from the session's
+  // open on every compile of the tree's kernels stays in flight while the others land.
   const session = await placedSession(5, undefined, (device) => {
-    const compile = device.createComputePipelineAsync.bind(device)
+    const compile = device.createComputePipeline.bind(device)
     device.createComputePipelineAsync = (descriptor) =>
       TREE_KERNELS.has(descriptor.label ?? '')
         ? new Promise(() => undefined)
-        : compile(descriptor)
+        : Promise.resolve(compile(descriptor))
   })
   try {
     const made = await madeBeside(session)
