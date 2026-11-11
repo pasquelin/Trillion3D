@@ -46,10 +46,22 @@ clock owes its next steps in it and the water's waves run on unbroken (`liveOpti
 `restitutionLive.test.ts`, `fixedStepLive.test.ts`). `budget` sizes the module, which no running
 simulation can resize: a write that differs ends the session and opens a new one on it at once —
 queries asked meanwhile answered by it —, the world carried over: each body made again where its
-last step left it, moving as it moved, those taken out kept out, each soft body in its page's rest
-shape, every contact pair its handlers heard `enter` of told `leave` first (the new session tells
-`enter` again of each it finds), the steps asked of a paused world and the water's time handed on
-(`budgetReopen.test.ts`). Off, they wait for the next session.
+last step left it, moving as it moved, those taken out kept out, each soft body made in its page's
+rest shape; then what the page holds no state of is read out of the module that ends, after the
+steps sent to it, and into the new one after the commands that make the same things and before
+its first step, by Jolt's own `SaveState` and `RestoreState` as it rolls a system back
+(`jolt_carry_save`, `jolt_carry_load`, `sessionCarry.ts`): each soft body's vertices with their
+velocities, each ragdoll part's place, turn and velocities, each vehicle's engine rpm, gear,
+clutch and shift timers, wheel spin, angle and suspension and the hand on its wheel, the
+character's drive — its velocity in the air, its jump held, its floor —; the new session sends
+nothing until they are in. Every contact pair its handlers heard `enter` of is told `leave` first
+(the new session tells `enter` again of each it finds), the steps asked of a paused world and the
+water's time handed on (`budgetReopen.test.ts`, `budgetCarry.test.ts`, `carryModule.test.ts`).
+Not carried: what Jolt warm-starts a step from — each contact's and joint's impulses of the last
+step, so the first step after solves them afresh —, a ragdoll's reflexes, balance and get-up, a
+frozen body's velocities kept beyond the simulation range, and a body not made yet when the new
+session takes the carry in (still loading, or past the budget: it starts as made). Off, they wait
+for the next session.
 
 **By name.** `enabled`, `paused`, `timeScale`, `simulationRange`, `fixedStep`,
 `restitutionThreshold` and `budget` (whole; read back a copy) are read and written by name

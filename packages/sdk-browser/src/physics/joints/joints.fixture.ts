@@ -45,6 +45,8 @@ export async function jointRig(
   writer.gravity(gravity)
   return {
     scene,
+    /** The bodies as the session keeps them: their engine ids (`engineIdOf`). */
+    bodies,
     wanted,
     /** The vehicles held, as `world.physics.add` holds them. */
     driven,

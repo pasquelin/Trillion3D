@@ -206,15 +206,20 @@ void applyInput(Vehicle &v, float dt) {
   static_cast<WheeledVehicleController *>(controller)->SetDriverInput(forward, v.steered, brake, v.handbrake);
 }
 
+/// The vehicle the page's id `id` names, or none: taken out, or its slot another's since.
+Vehicle *vehicleOf(uint32_t id) {
+  const uint32_t index = id & INDEX_MASK;
+  return index < vehicles.size() && vehicles[index].constraint && vehicles[index].id == id ? &vehicles[index] : nullptr;
+}
+
 }  // namespace
 
 uint32_t vehicleCommand(const uint32_t *w) {
-  uint32_t index = w[1] & INDEX_MASK;
   if (w[0] == VEHICLE) {
     add(w);
     return VEHICLE_WORDS + w[4] * WHEEL_WORDS;
   }
-  Vehicle *vehicle = index < vehicles.size() && vehicles[index].constraint && vehicles[index].id == w[1] ? &vehicles[index] : nullptr;
+  Vehicle *vehicle = vehicleOf(w[1]);
   if (w[0] == UNVEHICLE) {
     if (vehicle) remove(*vehicle);
     return UNVEHICLE_WORDS;
@@ -274,6 +279,24 @@ void writeVehicles() {
       for (float value : {at.GetX(), at.GetY(), at.GetZ(), turn.GetX(), turn.GetY(), turn.GetZ(), turn.GetW()}) put(value);
     }
   }
+}
+
+bool saveVehicle(uint32_t id, StateRecorder &out) {
+  const Vehicle *vehicle = vehicleOf(id);
+  if (!vehicle) return false;
+  vehicle->constraint->SaveState(out);
+  out.Write(vehicle->steered);
+  out.Write(vehicle->parked);
+  return true;
+}
+
+bool restoreVehicle(uint32_t id, StateRecorder &in) {
+  Vehicle *vehicle = vehicleOf(id);
+  if (!vehicle) return false;
+  vehicle->constraint->RestoreState(in);
+  in.Read(vehicle->steered);
+  in.Read(vehicle->parked);
+  return true;
 }
 
 void restepVehicles() {

@@ -18,6 +18,7 @@ import type { createPhysicsVehicles } from '../vehicles/vehicles.ts'
 import type { createPendingPushes } from './sessionPushes.ts'
 import type { createPhysicsView } from '../view.ts'
 import type { SessionRagdolls } from './ragdollHook.ts'
+import type { Carry } from './sessionCarry.ts'
 
 /** The joints and vehicles `world.physics.add` holds: made once their bodies are simulated. */
 export type WantedPhysics = Pick<ReturnType<typeof createJointList>, 'joints' | 'vehicles'>
@@ -67,7 +68,14 @@ export interface SessionParts {
   /** A body leaves: its joints and vehicles with it; out for good, they break. */
   retire: (index: number, forGood?: boolean) => void
   onReady: () => void
-  /** The worker said it is ready; refused when the session ended first (`onEnded`). */
+  /** The world of the session this one was opened in place of, which it waits for before it
+   *  sends anything (`carryIn`); null once taken in, or when it replaced none. */
+  carried: Carry | null
+  /** What this session's worker was asked to hand the session opened in its place (`carryOut`):
+   *  the worker outlives the session until it answers. */
+  kept: Carry | null
+  /** The session is ready — its worker said so and the world it carries over is in —; refused
+   *  when the session ended first (`onEnded`). */
   started: Promise<void>
   /** The session ended before its worker said it is ready: `started` refused with `error`. */
   onEnded: (error: EngineError) => void

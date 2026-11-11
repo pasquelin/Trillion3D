@@ -26,6 +26,9 @@ export interface SessionRagdolls {
   refused(ids: readonly number[]): void
   /** Every ragdoll let go of, its bones given back to the animation (the physics stops). */
   clear(): void
+  /** The ragdolls made in the module, each with its parts' engine ids by rank: what a session
+   *  opened in this one's place carries their state by (`sessionCarry.ts`). */
+  made(): readonly { readonly ragdoll: object; readonly engines: readonly number[] }[]
 }
 
 /**

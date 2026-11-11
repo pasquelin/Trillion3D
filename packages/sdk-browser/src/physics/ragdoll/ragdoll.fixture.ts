@@ -223,6 +223,8 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
       this.frame(0)
     },
     clear: () => ragdolls.clear(),
+    /** The ragdolls made, with their parts' engine ids (`SessionRagdolls.made`). */
+    made: () => ragdolls.made(),
   }
 }
 

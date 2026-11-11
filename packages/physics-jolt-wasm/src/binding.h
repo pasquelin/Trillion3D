@@ -195,6 +195,15 @@ void dropVehicles(uint32_t index);
 void driveVehicles(float dt);
 /// Writes the vehicles' state once the bodies have stepped.
 void writeVehicles();
+/// Writes the run-time state of the vehicle the page's id `id` names — Jolt's `VehicleConstraint`
+/// state (its engine's rpm, its gearbox's gear, clutch and shift timers, each wheel's spin, angle
+/// and suspension) and the hand on its wheel and its parking — or reads it back: false when `id`
+/// names none (`carry.cpp`).
+bool saveVehicle(uint32_t id, JPH::StateRecorder &out);
+bool restoreVehicle(uint32_t id, JPH::StateRecorder &in);
+/// The states a module carried over from the one it replaces (`carry.cpp`), read into the things
+/// the step's commands just made, before they step; nothing when none is due.
+void loadCarry();
 
 /// The ragdolls' commands (`ragdoll.cpp`, ragdollLayout.ts): RAGDOLL followed by its parts,
 /// RAGDOLL_DRIVE and RAGDOLL_POSE by their per-part words.
