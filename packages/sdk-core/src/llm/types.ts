@@ -1,4 +1,4 @@
-import type { SettingUnit } from '../contracts/settingRules.ts'
+import type { SettingUnit } from './fieldUnits.ts'
 
 /**
  * Standardized format for LLM tool definitions.
@@ -26,10 +26,13 @@ export interface JsonSchemaProperty {
    *  numbers and never as a picker. */
   format?: 'color' | 'linear-rgb'
   /** What the number — or each number of a list — is counted in, as Unreal's `meta=(Units=…)`
-   *  names a property's (`SettingUnit`): an angle's `'radians'` or `'degrees'`, `'metres'`,
-   *  `'seconds'`…, which a form shows beside it and converts for its reader, the value kept in this
-   *  unit. A schema a form reads carries it (`OBJECT_DEFAULTS_SCHEMA`, `SKY_SCHEMA`); a tool's
-   *  parameters, plain JSON Schema, never do. */
+   *  names a property's (`SettingUnit`): `'metres'`, `'centimetres'`, an angle's `'radians'` or
+   *  `'degrees'`, `'seconds'`, `'kilograms'`, `'kelvin'`, `'percent'`…, which a form shows beside
+   *  it and converts for its reader, the value kept in this unit; absent, a count, a factor or a
+   *  ratio. Every schema a form reads carries it (`OBJECT_DEFAULTS_SCHEMA`, `WORLD_SETTINGS_SCHEMA`,
+   *  `SKY_SCHEMA`, `CAMERA_POST_PROCESS_SCHEMA`, `PARTICLE_EMITTER_SCHEMA`, `RAGDOLL_SCHEMA`,
+   *  `SPRING_ARM_SCHEMA`, `SEQUENCE_SCHEMA`, `CINE_CAMERA_SCHEMA`, `STRUCTURED_FIELDS_SCHEMA`); a
+   *  tool's parameters, plain JSON Schema, never do. */
   unit?: SettingUnit
   /** Smallest value. */
   minimum?: number

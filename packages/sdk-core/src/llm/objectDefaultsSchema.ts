@@ -473,6 +473,21 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'PhysicsBodyOptions', field: 'centerOfMassOffset', default: [0, 0, 0] },
     { type: 'PhysicsBodyOptions', field: 'inertiaScale', default: [1, 1, 1] },
     { type: 'PhysicsBodyOptions', field: 'startAwake', default: true },
+    {
+      type: 'WorldPhysicsOptions',
+      field: 'budget',
+      default: {
+        bodies: 16384,
+        decorative: 1024,
+        ragdolls: 8,
+        memoryBytes: 134217728,
+        bodyPairs: 65536,
+        contactConstraints: 32768,
+        contactEvents: 4096,
+        threads: 8,
+        softVertices: 16384,
+      },
+    },
     { type: 'WorldPhysicsOptions', field: 'simulationRange', default: null },
     { type: 'WorldPhysicsOptions', field: 'step', default: 0.016666666666666666 },
     { type: 'WorldPhysicsOptions', field: 'restitutionThreshold', default: 10 },
@@ -482,6 +497,21 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'PhysicsFields', field: 'simulationRange', default: null },
     { type: 'PhysicsFields', field: 'fixedStep', default: 0.016666666666666666 },
     { type: 'PhysicsFields', field: 'restitutionThreshold', default: 10 },
+    {
+      type: 'PhysicsFields',
+      field: 'budget',
+      default: {
+        bodies: 16384,
+        decorative: 1024,
+        ragdolls: 8,
+        memoryBytes: 134217728,
+        bodyPairs: 65536,
+        contactConstraints: 32768,
+        contactEvents: 4096,
+        threads: 8,
+        softVertices: 16384,
+      },
+    },
     { type: 'PartitionSourceFields', field: 'enabled', default: true },
     { type: 'PartitionSourceFields', field: 'targetState', default: 'activated' },
     { type: 'PartitionSourceFields', field: 'priority', default: 128 },
@@ -840,6 +870,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres; 100 by default; none (`undefined`) is drawn at the default.',
         minimum: 0,
+        unit: 'centimetres',
         nullable: true,
       },
       translucentSelfShadowDensityScale: {
@@ -892,6 +923,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The greatest distance in metres along each axis the `worldPositionOffset` output may move a vertex, which also grows the bounds of the surface's clusters; 0 holds nothing and grows nothing.",
+        unit: 'metres',
       },
       alwaysEvaluateWorldPositionOffset: {
         type: 'boolean',
@@ -902,6 +934,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "How far, in metres, the height of the surface — its graph's `displacement` output, or its `displacementMap` — moves it along its normal where it is 1 above where it is `displacementCenter`: the displaced height is `(height - displacementCenter) * displacementMagnitude`.",
+        unit: 'metres',
       },
       displacementCenter: {
         type: 'number',
@@ -977,6 +1010,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       density: {
         type: 'number',
         description: "kg/m³, for a body's mass; unset, the preset's, else 1000.",
+        unit: 'kilogramsPerCubicMetre',
         nullable: true,
       },
       friction: {
@@ -1305,11 +1339,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description: 'Width of a rectangle light, in metres; 0.64 by default.',
         exclusiveMinimum: 0,
+        unit: 'metres',
       },
       height: {
         type: 'number',
         description: 'Height of a rectangle light, in metres; 0.64 by default.',
         exclusiveMinimum: 0,
+        unit: 'metres',
       },
       radius: {
         type: 'number',
@@ -1320,11 +1356,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Length of the tube along the light's local y, in metres, 0 by default, a sphere or a point; `emitterLength` in the store.",
+        unit: 'metres',
       },
       softRadius: {
         type: 'number',
         description:
           'Soft radius of the source, in metres, none by default; `emitterSoftRadius` in the store.',
+        unit: 'metres',
       },
       radialExponent: {
         type: 'number',
@@ -1356,6 +1394,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Point, spot and rect only: the distance from a perspective view, in metres, past which the light is left out of the image, its lighting and its shadow (`SceneLight.maxDrawDistance`); 0, the default, no limit.',
         minimum: 0,
+        unit: 'metres',
       },
       inverseSquared: {
         type: 'boolean',
@@ -1401,6 +1440,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The temperature, in kelvin, of the black body the light's colour follows when `useTemperature` is on (`SceneLight.temperatureKelvin`); 6500, white, by default.",
+        unit: 'kelvin',
       },
       forwardShadingPriority: {
         type: 'integer',
@@ -1467,12 +1507,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Rect only: the length of each barn door, in metres, at least 0 (`SceneLight.barnDoorLength`); 0 shades nothing.',
         minimum: 0,
+        unit: 'metres',
       },
       maxDistanceFadeRange: {
         type: 'number',
         description:
           'Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before it over which the light and its shadow fade out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance.',
         minimum: 0,
+        unit: 'metres',
       },
       lightingChannels: {
         type: 'object',
@@ -1511,6 +1553,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Beside an `iesProfile` id: the profile's brightness, its greatest candela, as its cache's lights carry it; 0 for none, the light then keeps its `intensity`. A profile read carries its own (`LightProfile.brightness`).",
+        unit: 'candela',
       },
       mobility: {
         type: 'string',
@@ -1554,6 +1597,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'The distance in metres from the eye past which the light function has faded over a fifth of it to `lightFunctionDisabledBrightness`; 1000.',
         exclusiveMinimum: 0,
+        unit: 'metres',
       },
       lightFunctionDisabledBrightness: {
         type: 'number',
@@ -1580,6 +1624,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Directional only: everything closer to the eye than this distance, in metres, occludes the shafts; 1000.',
+        unit: 'metres',
       },
       shaftBloom: {
         type: 'boolean',
@@ -1633,11 +1678,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       cloudShadowDepthBiasKm: {
         type: 'number',
         description: 'Added to the depth where the cloud begins, in kilometres; 0.',
+        unit: 'kilometres',
       },
       cloudShadowExtentKm: {
         type: 'number',
         description: 'The radius round the camera the map covers, in kilometres, from 1; 150.',
         minimum: 1,
+        unit: 'kilometres',
       },
       cloudShadowResolutionScale: {
         type: 'number',
@@ -1701,6 +1748,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           'Directional only: how far, in metres, a ray of that cascade goes toward the light.',
         exclusiveMinimum: 0,
+        unit: 'metres',
       },
       distanceFieldShadowRayStartOffsetDepthScale: {
         type: 'number',
@@ -1775,6 +1823,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
         minimum: 0,
+        unit: 'metres',
       },
       worldPositionOffsetWritesVelocity: {
         type: 'boolean',
@@ -1889,11 +1938,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description: 'Field of view top to bottom, in degrees; a write of another redraws.',
         unit: 'degrees',
       },
-      near: { type: 'number', description: 'Nearest distance drawn.' },
+      near: { type: 'number', description: 'Nearest distance drawn, in metres.', unit: 'metres' },
       far: {
         type: 'number',
         description:
-          'Farthest distance an orthographic camera draws; a perspective one draws to infinity (see `CameraParameters.far`).',
+          'Farthest distance an orthographic camera draws, in metres; a perspective one draws to infinity (see `CameraParameters.far`).',
+        unit: 'metres',
       },
       aspect: {
         type: 'number',
@@ -1962,6 +2012,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+        unit: 'metres',
       },
       worldPositionOffsetWritesVelocity: {
         type: 'boolean',
@@ -2086,6 +2137,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+        unit: 'metres',
       },
       editorHelper: {
         type: 'boolean',
@@ -2122,6 +2174,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
         minimum: 0,
+        unit: 'metres',
       },
       worldPositionOffsetWritesVelocity: {
         type: 'boolean',
@@ -2251,6 +2304,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
         minimum: 0,
+        unit: 'metres',
       },
       editorHelper: {
         type: 'boolean',
@@ -2313,6 +2367,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+        unit: 'metres',
       },
       worldPositionOffsetWritesVelocity: {
         type: 'boolean',
@@ -2437,6 +2492,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+        unit: 'metres',
       },
       editorHelper: {
         type: 'boolean',
@@ -2455,6 +2511,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       mass: {
         type: 'number',
         description: "Mass in kilograms; unset, the material's density times the shape's volume.",
+        unit: 'kilograms',
         nullable: true,
       },
       gravityScale: {
@@ -2505,6 +2562,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         maxItems: 3,
         description:
           "A dynamic body's centre of mass moved off its shape's by this offset, `[x, y, z]` metres in the object's own frame before its scale (as the shape's sizes): a boat's ballast, a car's low engine. The body turns about it, its inertia taken there by the parallel-axis theorem (Unreal's `COMNudge`). Set when the body is made.",
+        unit: 'metres',
         nullable: true,
       },
       inertiaScale: {
@@ -2524,6 +2582,79 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
     },
     WorldPhysicsOptions: {
+      budget: {
+        type: 'object',
+        properties: {
+          bodies: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 16777215,
+            default: 16384,
+            description: 'Bodies of every kind at once.',
+          },
+          decorative: {
+            type: 'integer',
+            minimum: 0,
+            default: 1024,
+            description: 'Decorative bodies at once.',
+          },
+          ragdolls: {
+            type: 'integer',
+            minimum: 0,
+            default: 8,
+            description:
+              "Ragdolls simulated at once (`'active'` or `'limp'`, `model.ragdoll`): past it the farthest from the eye are let go — moved by the animation, or asleep where they lie — as are those beyond `world.physics.simulationRange`, until they are among the nearest again.",
+          },
+          memoryBytes: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 4294967296,
+            default: 134217728,
+            unit: 'bytes',
+            description:
+              "Bytes of the physics module's memory: a hard ceiling, the module cannot grow past it. Half of it holds the static collision at once: a compiled model's tiles stream within it around the eye and the moving bodies, the farthest leaving first; a static triangle mesh past it is refused.",
+          },
+          bodyPairs: {
+            type: 'integer',
+            minimum: 1,
+            default: 65536,
+            description:
+              'Pairs of bodies whose bounds overlap in one step. A dense pile holds about four per body; a step that finds more misses contacts and raises `PHYSICS_BUDGET`.',
+          },
+          contactConstraints: {
+            type: 'integer',
+            minimum: 1,
+            default: 32768,
+            description:
+              'Touching pairs solved in one step. A settled pile holds about two per body; a step that finds more misses contacts and raises `PHYSICS_BUDGET`.',
+          },
+          contactEvents: {
+            type: 'integer',
+            minimum: 1,
+            default: 4096,
+            description:
+              'Contact events (`enter`, `leave`) one step reports. An `enter` past it is dropped and counted (`world.physics.stats.droppedEvents`), and its `leave` is never sent; a `leave` is only delayed.',
+          },
+          threads: {
+            type: 'integer',
+            minimum: 1,
+            default: 8,
+            description:
+              "Threads that step the simulation, the physics worker's included. Above 1 it needs a cross-origin isolated page (shared memory); elsewhere the simulation steps on one. Never more than the machine's logical cores minus the page's own; a step splits its work over fewer while more are measured to only contend, with the same result.",
+          },
+          softVertices: {
+            type: 'integer',
+            minimum: 0,
+            default: 16384,
+            description:
+              "Vertices of every soft body at once (cloths, ropes, volumes). Each one is solved every step and read back to the page, 12 bytes a step: the worker's step grows with them, linearly (6.5–8.2 ms natively at the default, 2.4–2.8 ms at 4096). A soft body past it is refused, naming it.",
+          },
+        },
+        additionalProperties: false,
+        description:
+          "Fixed envelopes, each left out `DEFAULT_PHYSICS_BUDGET`'s, each within its bounds (`PHYSICS_BUDGET_RULES`); live as `world.physics.budget` (`world.budget.physics`), a write that differs opening the session again on them, the world carried over.",
+        nullable: true,
+      },
       simulationRange: {
         type: 'number',
         description:
@@ -2535,7 +2666,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       step: {
         type: 'number',
         description:
-          "Seconds of one fixed step: the simulation's clock, whatever the display's rate. Live as `world.physics.fixedStep` (`step()` advances by it), a write that differs opening the session again. 1/60 by default (`PHYSICS_STEP`).",
+          "Seconds of one fixed step: the simulation's clock, whatever the display's rate. Live as `world.physics.fixedStep` (`step()` advances by it), taken by the next step in place, nothing made again. 1/60 by default (`PHYSICS_STEP`).",
         exclusiveMinimum: 0,
         unit: 'seconds',
         nullable: true,
@@ -2576,7 +2707,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       fixedStep: {
         type: 'number',
         description:
-          "Seconds of one fixed step (`WorldPhysicsOptions.step`, which `step()` advances by): the simulation's clock, whatever the display's rate. Written live, a step that differs opens the session again, every body made again where its last step left it, moving as it moved.",
+          "Seconds of one fixed step (`WorldPhysicsOptions.step`, which `step()` advances by): the simulation's clock, whatever the display's rate. Written live, the next step takes it, in place: nothing made again, every body, wheel and engine moving on as it moved.",
         exclusiveMinimum: 0,
         unit: 'seconds',
       },
@@ -2586,6 +2717,78 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'The acceleration below which a contact does not bounce, m/s² (`WorldPhysicsOptions.restitutionThreshold`): a landing slower than it times the step rebounds not at all. Written live, the next step reads it, no body made again.',
         minimum: 0,
         unit: 'metresPerSecondSquared',
+      },
+      budget: {
+        type: 'object',
+        properties: {
+          bodies: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 16777215,
+            default: 16384,
+            description: 'Bodies of every kind at once.',
+          },
+          decorative: {
+            type: 'integer',
+            minimum: 0,
+            default: 1024,
+            description: 'Decorative bodies at once.',
+          },
+          ragdolls: {
+            type: 'integer',
+            minimum: 0,
+            default: 8,
+            description:
+              "Ragdolls simulated at once (`'active'` or `'limp'`, `model.ragdoll`): past it the farthest from the eye are let go — moved by the animation, or asleep where they lie — as are those beyond `world.physics.simulationRange`, until they are among the nearest again.",
+          },
+          memoryBytes: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 4294967296,
+            default: 134217728,
+            unit: 'bytes',
+            description:
+              "Bytes of the physics module's memory: a hard ceiling, the module cannot grow past it. Half of it holds the static collision at once: a compiled model's tiles stream within it around the eye and the moving bodies, the farthest leaving first; a static triangle mesh past it is refused.",
+          },
+          bodyPairs: {
+            type: 'integer',
+            minimum: 1,
+            default: 65536,
+            description:
+              'Pairs of bodies whose bounds overlap in one step. A dense pile holds about four per body; a step that finds more misses contacts and raises `PHYSICS_BUDGET`.',
+          },
+          contactConstraints: {
+            type: 'integer',
+            minimum: 1,
+            default: 32768,
+            description:
+              'Touching pairs solved in one step. A settled pile holds about two per body; a step that finds more misses contacts and raises `PHYSICS_BUDGET`.',
+          },
+          contactEvents: {
+            type: 'integer',
+            minimum: 1,
+            default: 4096,
+            description:
+              'Contact events (`enter`, `leave`) one step reports. An `enter` past it is dropped and counted (`world.physics.stats.droppedEvents`), and its `leave` is never sent; a `leave` is only delayed.',
+          },
+          threads: {
+            type: 'integer',
+            minimum: 1,
+            default: 8,
+            description:
+              "Threads that step the simulation, the physics worker's included. Above 1 it needs a cross-origin isolated page (shared memory); elsewhere the simulation steps on one. Never more than the machine's logical cores minus the page's own; a step splits its work over fewer while more are measured to only contend, with the same result.",
+          },
+          softVertices: {
+            type: 'integer',
+            minimum: 0,
+            default: 16384,
+            description:
+              "Vertices of every soft body at once (cloths, ropes, volumes). Each one is solved every step and read back to the page, 12 bytes a step: the worker's step grows with them, linearly (6.5–8.2 ms natively at the default, 2.4–2.8 ms at 4096). A soft body past it is refused, naming it.",
+          },
+        },
+        additionalProperties: false,
+        description:
+          "The fixed envelopes, live (`world.budget.physics`, the same object), each bounded (`PHYSICS_BUDGET_RULES`, a `RangeError` past them): a key written that differs opens the session again at once, sized by them, the world carried over — every body made again where its last step left it, moving as it moved, every contact pair left first and found again, the steps asked and the water's time handed on. Written whole, the given keys over the current ones, one session opened for them all.",
       },
     },
     PartitionSourceFields: {
@@ -2656,6 +2859,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Seconds between two checks of what blocks its line to the listener, while its attenuation asks for occlusion, 0 or more.',
+        unit: 'seconds',
       },
       playing: {
         type: 'boolean',
@@ -2667,12 +2871,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Seconds into its buffer now, a loop's wrapped; where it would start while none plays it. Read only.",
+        unit: 'seconds',
         readOnly: true,
       },
       clock: {
         type: 'number',
         description:
           "The sound clock of the world it stands in now, in seconds (`world.listener.time`): what a sequencer's track measures its drift on, at the clock's pace whatever its pitch; 0 out of every world. Read only.",
+        unit: 'seconds',
         readOnly: true,
       },
       renderOrder: { type: 'number', description: 'Drawing order among see-through things.' },
@@ -2701,6 +2907,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+        unit: 'metres',
       },
       worldPositionOffsetWritesVelocity: {
         type: 'boolean',
@@ -2825,6 +3032,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+        unit: 'metres',
       },
       editorHelper: {
         type: 'boolean',
@@ -2854,12 +3062,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       radius: {
         type: 'number',
         description: "Metres at full level: the sphere's radius, the capsule's, the cone's length.",
+        unit: 'metres',
         nullable: true,
       },
       halfHeight: {
         type: 'number',
         description:
           "A capsule's metres from its centre to each end, along the node's up (`+y`); a capsule no taller than its radius is a sphere.",
+        unit: 'metres',
         nullable: true,
       },
       extent: {
@@ -2868,6 +3078,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         minItems: 3,
         maxItems: 3,
         description: "A box's half sizes in metres along the node's axes, at full level.",
+        unit: 'metres',
         nullable: true,
       },
       coneAngle: {
@@ -2886,22 +3097,26 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       coneOffset: {
         type: 'number',
         description: 'Metres behind the node, along its forward, the cone starts from.',
+        unit: 'metres',
         nullable: true,
       },
       coneSphereRadius: {
         type: 'number',
         description:
           "A cone's sphere of its own round its apex, heard whatever the angle: its radius in metres, 0 for none.",
+        unit: 'metres',
         nullable: true,
       },
       coneSphereFalloff: {
         type: 'number',
         description: "Metres over which the cone's sphere fades out.",
+        unit: 'metres',
         nullable: true,
       },
       falloffDistance: {
         type: 'number',
         description: 'Metres past the shape over which the level falls to silence (`curve`).',
+        unit: 'metres',
         nullable: true,
       },
       curve: {
@@ -2913,6 +3128,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       dbAtMax: {
         type: 'number',
         description: "The `naturalSound` curve's decibels at the end of the falloff, -60 to 0.",
+        unit: 'decibels',
         nullable: true,
       },
       falloffMode: {
@@ -2931,21 +3147,25 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       lpfDistanceMin: {
         type: 'number',
         description: "Metres past the shape's first extent where the air's filter starts closing.",
+        unit: 'metres',
         nullable: true,
       },
       lpfDistanceMax: {
         type: 'number',
         description: "Metres past the shape's first extent where it reaches `lpfFrequencyAtMax`.",
+        unit: 'metres',
         nullable: true,
       },
       lpfFrequencyAtMin: {
         type: 'number',
         description: "The air's cutoff in hertz at `lpfDistanceMin`, 20 to 20000.",
+        unit: 'hertz',
         nullable: true,
       },
       lpfFrequencyAtMax: {
         type: 'number',
         description: "The air's cutoff in hertz at `lpfDistanceMax`, 20 to 20000.",
+        unit: 'hertz',
         nullable: true,
       },
       logFrequencyScaling: {
@@ -2963,6 +3183,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       occlusionLowPass: {
         type: 'number',
         description: 'The cutoff in hertz while occluded, 20 to 20000.',
+        unit: 'hertz',
         nullable: true,
       },
       occlusionVolume: {
@@ -2973,6 +3194,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       occlusionInterpolation: {
         type: 'number',
         description: 'Seconds the sound takes to go into or out of its occlusion.',
+        unit: 'seconds',
         nullable: true,
       },
       reverbSend: {
@@ -2995,12 +3217,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the listener where the reverb's share starts growing; left out, `radius`.",
+        unit: 'metres',
         nullable: true,
       },
       reverbDistanceMax: {
         type: 'number',
         description:
           'Metres from the listener where it reaches `reverbWetLevelMax`; left out, `radius` plus `falloffDistance`.',
+        unit: 'metres',
         nullable: true,
       },
       focus: {
@@ -3082,6 +3306,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Seconds after a start of the group during which another start of it is refused, 0 never.',
+        unit: 'seconds',
         nullable: true,
       },
     },
@@ -3096,11 +3321,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Seconds the reverb takes to come in or go out as the listener crosses the volume's edge.",
+        unit: 'seconds',
         nullable: true,
       },
       reflectionsDelay: {
         type: 'number',
         description: 'Seconds between the direct sound and the first reflection, 0 to 0.3.',
+        unit: 'seconds',
         nullable: true,
       },
       reflectionsGain: {
@@ -3116,11 +3343,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       lateDelay: {
         type: 'number',
         description: 'Seconds between the first reflections and the late tail, 0 to 0.1.',
+        unit: 'seconds',
         nullable: true,
       },
       decayTime: {
         type: 'number',
         description: 'Seconds the tail takes to fall by 60 decibels, 0.1 to 20.',
+        unit: 'seconds',
         nullable: true,
       },
       decayHFRatio: {
@@ -3152,25 +3381,47 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description: 'Inside: the level of the sounds outside, 0 to 1.',
         nullable: true,
       },
-      exteriorTime: { type: 'number', description: 'Seconds to reach it.', nullable: true },
+      exteriorTime: {
+        type: 'number',
+        description: 'Seconds to reach it.',
+        unit: 'seconds',
+        nullable: true,
+      },
       exteriorLPF: {
         type: 'number',
         description: 'Inside: the cutoff in hertz on the sounds outside.',
+        unit: 'hertz',
         nullable: true,
       },
-      exteriorLPFTime: { type: 'number', description: 'Seconds to reach it.', nullable: true },
+      exteriorLPFTime: {
+        type: 'number',
+        description: 'Seconds to reach it.',
+        unit: 'seconds',
+        nullable: true,
+      },
       interiorVolume: {
         type: 'number',
         description: 'Outside: the level of the sounds inside, 0 to 1.',
         nullable: true,
       },
-      interiorTime: { type: 'number', description: 'Seconds to reach it.', nullable: true },
+      interiorTime: {
+        type: 'number',
+        description: 'Seconds to reach it.',
+        unit: 'seconds',
+        nullable: true,
+      },
       interiorLPF: {
         type: 'number',
         description: 'Outside: the cutoff in hertz on the sounds inside.',
+        unit: 'hertz',
         nullable: true,
       },
-      interiorLPFTime: { type: 'number', description: 'Seconds to reach it.', nullable: true },
+      interiorLPFTime: {
+        type: 'number',
+        description: 'Seconds to reach it.',
+        unit: 'seconds',
+        nullable: true,
+      },
     },
     AudioVolume: {
       type: { type: 'string', description: "The kind of node, `'AudioVolume'`." },
@@ -3208,6 +3459,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.",
+        unit: 'metres',
       },
       worldPositionOffsetWritesVelocity: {
         type: 'boolean',
@@ -3332,6 +3584,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An instanced mesh's instances are each tested at their centre.",
+        unit: 'metres',
       },
       editorHelper: {
         type: 'boolean',
@@ -3409,6 +3662,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       fadeTime: {
         type: 'number',
         description: 'Seconds the level eases over to its new value.',
+        unit: 'seconds',
         nullable: true,
       },
     },
@@ -3416,11 +3670,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       walkSpeed: {
         type: 'number',
         description: 'Character only: metres per second on foot; 6 by default.',
+        unit: 'metresPerSecond',
       },
       jumpSpeed: {
         type: 'number',
         description:
           'Character only: upward speed a jump starts with, m/s; 4.2 by default (a 0.9 m apex on Earth).',
+        unit: 'metresPerSecond',
       },
       gravityScale: {
         type: 'number',
@@ -3435,20 +3691,24 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       capsuleRadius: {
         type: 'number',
         description: 'Character only: radius of the body, metres; 0.34 by default.',
+        unit: 'metres',
       },
       capsuleHeight: {
         type: 'number',
         description: 'Character only: height of the body, metres; 1.76 by default.',
+        unit: 'metres',
       },
       eyeHeight: {
         type: 'number',
         description:
           'Character only: height of the camera above the feet, metres; 1.52 by default.',
+        unit: 'metres',
       },
       stepHeight: {
         type: 'number',
         description:
           'Character only: highest ledge climbed without a jump, metres; 0.45 by default.',
+        unit: 'metres',
       },
       maxSlope: {
         type: 'number',
@@ -3460,21 +3720,25 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Character only: metres the eye rises and falls each step at a jog; 0.035 by default, 0 keeps it level.',
+        unit: 'metres',
       },
       landingDip: {
         type: 'number',
         description:
           "Character only: seconds from touch-down to the lowest point of the eye's landing dip, as deep as the impact is fast; 0.06 by default, 0 turns it off.",
+        unit: 'seconds',
       },
       mass: {
         type: 'number',
         description:
           'Character only, with physics: kilograms the body presses on what it stands on; 100 by default.',
+        unit: 'kilograms',
       },
       pushStrength: {
         type: 'number',
         description:
           "Character only, with physics: newtons the body pushes bodies with; 250 by default, an adult's sustained push.",
+        unit: 'newtons',
       },
       canCrouch: {
         type: 'boolean',
@@ -3485,11 +3749,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Character only: total height of the body crouched, metres; 0.8 by default (a half height of 0.4 m). It never goes under the body's width.",
+        unit: 'metres',
       },
       crouchedSpeed: {
         type: 'number',
         description:
           'Character only: metres per second on foot crouched; half the walk speed by default.',
+        unit: 'metresPerSecond',
       },
       crouchKeepsBase: {
         type: 'boolean',
@@ -3504,10 +3770,12 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       swimSpeed: {
         type: 'number',
         description: 'Character only: top speed swimming, metres per second; 3 by default.',
+        unit: 'metresPerSecond',
       },
       flySpeed: {
         type: 'number',
         description: 'Character only: top speed flying, metres per second; 6 by default.',
+        unit: 'metresPerSecond',
       },
       flying: {
         type: 'boolean',
@@ -3528,11 +3796,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Character only: metres per second squared the body gathers speed by on a floor, in the air, swimming and flying; 20.48 by default.',
+        unit: 'metresPerSecondSquared',
       },
       swimBraking: {
         type: 'number',
         description:
           "Character only: metres per second squared the body brakes by swimming with no key held, on top of the water's friction; 0 by default.",
+        unit: 'metresPerSecondSquared',
       },
       flyBraking: { type: 'number', description: 'Character only: the same flying; 0 by default.' },
       groundFriction: {
@@ -3544,6 +3814,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Character only: metres per second squared a body on a floor brakes by with no key held, on top of the ground friction; 20.48 by default (the whole `maxAcceleration`).',
+        unit: 'metresPerSecondSquared',
       },
       brakingDecelerationFalling: {
         type: 'number',
@@ -3562,6 +3833,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Character only: seconds braking is cut into at most, so a slow frame brakes as a quick one does; a thirty-third of a second by default, kept between 1/75 and 1/20.',
+        unit: 'seconds',
       },
       airControlBoostMultiplier: {
         type: 'number',
@@ -3572,14 +3844,17 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Character only: metres per second of sideways speed under which `airControl` is boosted; 0.25 by default.',
+        unit: 'metresPerSecond',
       },
       terminalVelocity: {
         type: 'number',
         description: 'Character only: the fastest a body falls, metres per second; 40 by default.',
+        unit: 'metresPerSecond',
       },
       maxSimulationTimeStep: {
         type: 'number',
         description: 'Character only: seconds a step is cut into at most; 0.05 by default.',
+        unit: 'seconds',
       },
       maxSimulationIterations: {
         type: 'number',
@@ -3594,6 +3869,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Character only: the speed on foot the weakest key push reaches, metres per second; 0 by default.',
+        unit: 'metresPerSecond',
       },
       jumpMaxCount: {
         type: 'number',
@@ -3604,6 +3880,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Character only: seconds a jump keeps its speed while the key is held; 0 by default, a press is one jump.',
+        unit: 'seconds',
       },
       applyGravityWhileJumping: {
         type: 'boolean',
@@ -3621,7 +3898,6 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Radians turned per pixel of pointer motion; `null` (the default) is half a turn per surface height (`trackLook`).',
-        unit: 'radiansPerPixel',
         nullable: true,
       },
       minPitch: {
@@ -3642,6 +3918,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Metres the camera stands behind the arm's origin, along its rotation (Unreal's `TargetArmLength`); 0, the character's default, is the eye itself, first person.",
+        unit: 'metres',
       },
       armFollowsLook: {
         type: 'boolean',
@@ -3655,6 +3932,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         maxItems: 3,
         description:
           "The camera moved off the arm's end in the arm's frame, `[right, up, back]` metres (Unreal's `SocketOffset`, on our axes): `[0.5, 0, 0]` looks over the right shoulder; none by default.",
+        unit: 'metres',
       },
       armTargetOffset: {
         type: 'array',
@@ -3663,6 +3941,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         maxItems: 3,
         description:
           "The arm's origin moved in the world, `[x, y, z]` metres, turning with nothing (Unreal's `TargetOffset`): an aim above the head that the arm does not swing; none by default.",
+        unit: 'metres',
       },
       armPivot: {
         type: 'array',
@@ -3671,6 +3950,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         maxItems: 3,
         description:
           "Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location): `null` (the default) is the character's eye — lowered with a crouched body — or a pawn's body's origin; for a character, the frame is its feet turned by its yaw alone, so a point before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.",
+        unit: 'metres',
         nullable: true,
       },
       armPitch: {
@@ -3704,6 +3984,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12 by default (Unreal's `ProbeSize`).",
+        unit: 'metres',
       },
       armProbeChannel: {
         type: 'string',
@@ -3724,6 +4005,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none (Unreal's `CameraLagMaxDistance`).",
+        unit: 'metres',
       },
       armRotationLag: {
         type: 'boolean',
@@ -3744,6 +4026,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The longest sub-step of a lag, seconds, at least 1/200 at each write (Unreal floors it once, as the arm registers); 1/60 by default (Unreal's `CameraLagMaxTimeStep`).",
+        unit: 'seconds',
       },
       armDrawLagMarkers: {
         type: 'boolean',
@@ -3791,6 +4074,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description: 'The distance in focus, in metres; 0 is off.',
         minimum: 0,
+        unit: 'metres',
       },
       aperture: {
         type: 'number',
@@ -3814,6 +4098,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description: "The sensor's width, in millimetres, 0.1 or more.",
         minimum: 0.1,
+        unit: 'millimetres',
       },
       squeezeFactor: {
         type: 'number',
@@ -3833,6 +4118,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'The depth, in kilometres, at which the depth blur reaches half its radius, 0.000001 to 100.',
         minimum: 0.000001,
         maximum: 100,
+        unit: 'kilometres',
       },
       depthBlurRadius: {
         type: 'number',
@@ -3870,11 +4156,13 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description: "The lens barrel's radius, in centimetres, 0 or more.",
         minimum: 0,
+        unit: 'centimetres',
       },
       barrelLength: {
         type: 'number',
         description: "The lens barrel's length, in centimetres, 0 or more; 0 is no barrel.",
         minimum: 0,
+        unit: 'centimetres',
       },
       idle: {
         type: 'boolean',
@@ -3896,6 +4184,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "The longest streak, in percent of the image's width, from 0 to 100; 0 is off.",
         minimum: 0,
         maximum: 100,
+        unit: 'percent',
       },
       targetFps: {
         type: 'integer',

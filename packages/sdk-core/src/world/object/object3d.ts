@@ -115,7 +115,7 @@ export class Object3D extends TransformNode {
    *  @defaultValue true */
   declare evaluateWorldPositionOffset: boolean
   /** Metres from the camera to the centre of the object's bounds past which its offset stops; `0`, never.
-   *  @defaultValue 0 */
+   *  @defaultValue 0 @unit metres */
   declare worldPositionOffsetDisableDistance: number
   /** Whether the offset is a motion for the temporal antialiasing and the motion blur; `true` by default.
    *  @defaultValue true */
@@ -216,7 +216,7 @@ export class Object3D extends TransformNode {
   declare affectIndirectLighting: boolean
   /** Metres from the eye to the object's bounds past which it is not drawn, cast nor traced, scaled
    *  as a compiled object's draw distance (`cutViewDistanceScale`); `0`, the default, none. An
-   *  instanced mesh's instances are each tested at their centre. @defaultValue 0 */
+   *  instanced mesh's instances are each tested at their centre. @defaultValue 0 @unit metres */
   declare maxDrawDistance: number
   override get parent(): Object3D | null {
     return super.parent as Object3D | null

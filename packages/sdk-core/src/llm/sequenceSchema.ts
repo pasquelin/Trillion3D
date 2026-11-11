@@ -7,6 +7,7 @@
  * publishes a ragdoll's.
  */
 import type { JsonSchemaProperty } from './types.ts'
+import type { SettingUnit } from './fieldUnits.ts'
 import {
   EXTRAPOLATIONS,
   KEY_INTERPOLATIONS,
@@ -22,6 +23,12 @@ const number = (description: string, defaultValue?: number): JsonSchemaProperty 
   defaultValue === undefined
     ? { type: 'number', description }
     : { type: 'number', default: defaultValue, description }
+/** A number of seconds meaning `description` (Unreal's `meta=(Units=s)`), with its default where it
+ *  has one. */
+const seconds = (description: string, defaultValue?: number): JsonSchemaProperty => ({
+  ...number(description, defaultValue),
+  unit: 'seconds',
+})
 /** A name of `names` meaning `description`. */
 const named = (names: readonly string[], defaultValue: string, description: string) =>
   ({ type: 'string', enum: names, default: defaultValue, description }) as JsonSchemaProperty
@@ -34,17 +41,17 @@ const completion = named(
 )
 /** A section's span and eases. */
 const SPAN = {
-  start: number('Its first second.'),
-  end: number('Its last second, not before its start.'),
+  start: seconds('Its first second.'),
+  end: seconds('Its last second, not before its start.'),
 }
 const EASES = {
-  easeIn: number('Seconds it rises over from its start, linearly (Unreal ease in).', 0),
-  easeOut: number('Seconds it falls over to its end, linearly.', 0),
+  easeIn: seconds('Seconds it rises over from its start, linearly (Unreal ease in).', 0),
+  easeOut: seconds('Seconds it falls over to its end, linearly.', 0),
 }
 
 /** One key of a curve (`CurveKey`, Unreal's `FMovieSceneDoubleValue`). */
 const CURVE_KEY: Record<string, JsonSchemaProperty> = {
-  time: number('When, in seconds of the sequence.'),
+  time: seconds('When, in seconds of the sequence.'),
   value: number('The value there.'),
   interpolation: named(
     KEY_INTERPOLATIONS,
@@ -105,7 +112,7 @@ const steps = (type: 'boolean' | 'string'): JsonSchemaProperty => ({
       items: {
         type: 'object',
         properties: {
-          time: number('When, in seconds.'),
+          time: seconds('When, in seconds.'),
           value: { type, description: 'The value held from here.' },
         },
         description: 'A key.',
@@ -134,8 +141,8 @@ const axes: JsonSchemaProperty = {
 /** The schema of a sequence: its settings, its curves and steps, each kind of track and section. */
 export const SEQUENCE_SCHEMA = {
   sequence: {
-    start: number('The playback range first second.', 0),
-    end: number('The playback range last second.'),
+    start: seconds('The playback range first second.', 0),
+    end: seconds('The playback range last second.'),
     playRate: { type: 'number', exclusiveMinimum: 0, default: 1, description: 'Its speed.' },
     loopCount: {
       type: 'integer',
@@ -222,7 +229,7 @@ export const SEQUENCE_SCHEMA = {
             ...SPAN,
             ...EASES,
             voice: held('The engine Sound, made with autoplay false.'),
-            offset: number('Seconds of the sound skipped at its start.', 0),
+            offset: seconds('Seconds of the sound skipped at its start.', 0),
             loop: {
               type: 'boolean',
               default: false,
@@ -252,9 +259,9 @@ export const SEQUENCE_SCHEMA = {
             ...SPAN,
             ...EASES,
             clip: held('The clip.'),
-            startOffset: number('Seconds of the clip cut at its start.', 0),
-            endOffset: number('Seconds of the clip cut at its end.', 0),
-            firstLoopStartOffset: number('Seconds into the cut clip its first lap starts at.', 0),
+            startOffset: seconds('Seconds of the clip cut at its start.', 0),
+            endOffset: seconds('Seconds of the clip cut at its end.', 0),
+            firstLoopStartOffset: seconds('Seconds into the cut clip its first lap starts at.', 0),
             playRate: {
               type: 'number',
               exclusiveMinimum: 0,
@@ -328,8 +335,21 @@ const LENS_MEANINGS: Record<keyof typeof CINE_CAMERA_FIELDS, string> = {
   cropAspectRatio: 'The aspect ratio the film is cropped to, 0 for none.',
 }
 
+/** The unit each lens field that counts in one is counted in, as Unreal's `UCineCameraComponent`
+ *  declares it (`meta=(Units=mm)`): the focal lengths, the film and the nearest focus in
+ *  millimetres, the manual focus in metres; an f-stop, a squeeze, a count and a ratio in none. */
+const LENS_UNITS: Partial<Record<keyof typeof CINE_CAMERA_FIELDS, SettingUnit>> = {
+  focalLength: 'millimetres',
+  focusDistance: 'metres',
+  sensorWidth: 'millimetres',
+  sensorHeight: 'millimetres',
+  minFocalLength: 'millimetres',
+  maxFocalLength: 'millimetres',
+  minimumFocusDistance: 'millimetres',
+}
+
 /** The schema of a cine camera: its lens fields, bounds and defaults from the table it checks its
- *  writes by, and its focus method. */
+ *  writes by, their units (`LENS_UNITS`), and its focus method. */
 export const CINE_CAMERA_SCHEMA: Record<string, JsonSchemaProperty> = {
   ...Object.fromEntries(
     Object.entries(CINE_CAMERA_FIELDS).map(([field, rule]) => {
@@ -338,7 +358,18 @@ export const CINE_CAMERA_SCHEMA: Record<string, JsonSchemaProperty> = {
       const kind = integer ? 'integer' : 'number'
       const meaning = LENS_MEANINGS[field as keyof typeof CINE_CAMERA_FIELDS]
       const top = maximum === undefined ? {} : { maximum }
-      return [field, { type: kind, default: value, minimum, ...top, description: meaning }]
+      const unit = LENS_UNITS[field as keyof typeof CINE_CAMERA_FIELDS]
+      return [
+        field,
+        {
+          type: kind,
+          default: value,
+          minimum,
+          ...top,
+          ...(unit && { unit }),
+          description: meaning,
+        },
+      ]
     }),
   ),
   focusMethod: named(

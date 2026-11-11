@@ -8,7 +8,7 @@ export interface SoundClassMix {
   volume?: number
   /** The pitch's and speed's multiplier of every sound of the class, 0.125 to 4. @defaultValue 1 */
   pitch?: number
-  /** Seconds the level eases over to its new value. @defaultValue 0 */
+  /** Seconds the level eases over to its new value. @defaultValue 0 @unit seconds */
   fadeTime?: number
 }
 

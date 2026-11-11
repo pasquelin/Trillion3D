@@ -34,17 +34,34 @@ import {
   DEFAULT_LIGHTING_CHANNELS,
   LIGHTING_CHANNEL_NAMES,
 } from '../../packages/sdk-core/src/contracts/lightingChannelsAbi.ts'
-import { declaredLiterals, objectFields, tableKind, type ObjectType } from './object-fields.ts'
+import {
+  declaredLiterals,
+  objectFields,
+  tableKind,
+  type DrawnField,
+  type ObjectType,
+} from './object-fields.ts'
+import { fieldSchema } from '../build/shared-rules/objectFieldSchemas.ts'
+import { integerSetting } from '../../packages/sdk-core/src/contracts/settingRules.ts'
 
 /** A field's kind as a schema says it: a colour, a switch, a number, a word or its names, a list's
- *  length, a set's switches. */
-const kindOf = ({ type, enum: names, format, minItems, required }: JsonSchemaProperty) =>
+ *  length, a set's switches — each required — or named numbers — each left out at will. */
+const kindOf = ({
+  type,
+  enum: names,
+  format,
+  minItems,
+  required,
+  properties,
+}: JsonSchemaProperty) =>
   type === 'array'
     ? format
       ? 'color'
       : { numbers: minItems }
     : type === 'object'
-      ? { switches: required }
+      ? required
+        ? { switches: required }
+        : { members: Object.keys(properties ?? {}) }
       : (names ?? (type === 'integer' ? 'number' : type))
 
 test('every field a form draws of each type is published with its declaration’s kind, names and meaning', () => {
@@ -81,6 +98,36 @@ test('every field a form draws of each type is published with its declaration’
       `${type}: every field with a default has its schema`,
     )
   }
+})
+
+test('a set of named numbers is published member by member, each bounded by its rule, none unbounded', () => {
+  const field: DrawnField = {
+    ...{ name: 'budget', kind: 'members', optional: false, readOnly: false },
+    ...{ description: 'Envelopes.', defaultText: '{"bodies": 8, "bytes": 64}' },
+    members: [
+      { name: 'bodies', description: 'Bodies.' },
+      { name: 'bytes', description: 'Bytes.', unit: 'bytes' },
+    ],
+  }
+  const rules = {
+    bodies: integerSetting('bodies', 8, [1, 9]),
+    bytes: integerSetting('bytes', 64, [0, 99]),
+  }
+  assert.deepEqual(fieldSchema(field, undefined, undefined, rules).properties, {
+    bodies: { type: 'integer', minimum: 1, maximum: 9, default: 8, description: 'Bodies.' },
+    bytes: {
+      type: 'integer',
+      minimum: 0,
+      maximum: 99,
+      default: 64,
+      unit: 'bytes',
+      description: 'Bytes.',
+    },
+  })
+  assert.throws(
+    () => fieldSchema(field, undefined, undefined, { bodies: rules.bodies }),
+    /budget\.bytes: no rule bounds it/,
+  )
 })
 
 test('a material, a light, a mesh and each effect pass take by name the fields the schema publishes, of the same kinds, unset where they may be', () => {

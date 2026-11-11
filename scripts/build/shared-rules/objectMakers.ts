@@ -27,6 +27,7 @@ import {
   WORLD_CLOCK_RULES,
   WorldClock,
 } from '../../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
+import { PHYSICS_BUDGET_RULES } from '../../../packages/sdk-core/src/physics/options.ts'
 import { reverbDistances } from '../../../packages/sdk-browser/src/audio/attenuation.ts'
 import { resolvedMobility } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
 import { nodeCasting } from '../../../packages/sdk-browser/src/visibility/shader/castingMark.ts'
@@ -69,6 +70,9 @@ export interface Maker {
   /** The rules the object's own code holds a number field to (`FIELD_RANGES`): the bounds its schema
    *  publishes and its `set` by name refuses past. */
   readonly ranges?: readonly Readonly<Record<string, SettingRule>>[]
+  /** The rules of each member of a set of named numbers, by its field (`budget`,
+   *  `PHYSICS_BUDGET_RULES`): the bounds its schema publishes and its write refuses past. */
+  readonly members?: Readonly<Record<string, Readonly<Record<string, SettingRule>>>>
 }
 
 /** A material's own fields that are its parameters, never its bookkeeping. */
@@ -151,6 +155,7 @@ const WORLD_READS: Readonly<Record<string, (s: ReturnType<typeof physicsState>) 
   simulationRange: (s) => s.range,
   step: (s) => s.timing.step,
   restitutionThreshold: (s) => s.timing.restitutionThreshold,
+  budget: (s) => s.budget,
 }
 
 export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
@@ -221,6 +226,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
       return reads(object as ReturnType<typeof physicsState>)
     },
     ranges: [WORLD_PHYSICS_RULES],
+    members: { budget: PHYSICS_BUDGET_RULES },
   },
   // The running physics' fields by name, off a fresh world's handle.
   PhysicsFields: {
@@ -233,6 +239,7 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
     },
     // The option `step` is the member `fixedStep`: the one rule its setter holds it to.
     ranges: [WORLD_PHYSICS_RULES, { fixedStep: WORLD_PHYSICS_RULES.step }],
+    members: { budget: PHYSICS_BUDGET_RULES },
   },
   // A page's streaming source's settings by name, off a fresh source of a world holding no model.
   PartitionSourceFields: {

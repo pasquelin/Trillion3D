@@ -483,7 +483,7 @@ const LIGHT_FUNCTION_MEANINGS: Readonly<Record<LightFunctionField, string>> = {
 /** What each setting of the resolution of the translucent layers means (`../contracts/separateTranslucencyOptions.ts`). */
 const SEPARATE_TRANSLUCENCY_MEANINGS: Readonly<Record<SeparateTranslucencyField, string>> = {
   translucencyScreenPercentage:
-    'The share, from 0 to 100, of the resolution the translucent layers are drawn at, apart from the lit image; 100 by default draws them at the size of the image over the scene depth, a lower share draws them into smaller targets over the scene depth taken at their size and composes them scaled up.',
+    'The share, in percent from 0 to 100, of the resolution the translucent layers are drawn at, apart from the lit image; 100 by default draws them at the size of the image over the scene depth, a lower share draws them into smaller targets over the scene depth taken at their size and composes them scaled up.',
   translucencyScreenPercentageBasis:
     'The resolution the share is of: 0, the default, the render size, which follows the render scale; 1 the display size, the share divided by the render scale so the layers keep the display resolution while the render scale drops.',
   translucencyUpsampleMode:

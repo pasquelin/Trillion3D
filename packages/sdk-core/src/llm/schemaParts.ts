@@ -5,6 +5,7 @@
  */
 import { settingTakes, type SettingRule } from '../contracts/settingRules.ts'
 import type { JsonSchemaProperty } from './types.ts'
+import type { UnitTable } from './fieldUnits.ts'
 
 /** A switch. */
 export const flag = (description: string): JsonSchemaProperty => ({ type: 'boolean', description })
@@ -114,28 +115,39 @@ export const ruleSchema = (rule: SettingRule, description: string): JsonSchemaPr
   )
 }
 
-/** `properties`, the schema of the rules by field `rules`, as a form reads it: each vector marked
- *  what it is — a colour (`colourSetting`) `format: 'color'`, what a form draws a colour picker for;
- *  a linear quantity per channel (`linearRgbSetting`) `format: 'linear-rgb'`, which a form draws as
- *  three numbers in their bounds and never as a picker —, and each number counted in a unit marked
- *  it (`unit`, the rule's `SettingUnit`). */
+/** `properties`, the schema of the rules by field `rules`, each vector marked what it is: a colour
+ *  (`colourSetting`) `format: 'color'`, what a form draws a colour picker for; a linear quantity
+ *  per channel (`linearRgbSetting`) `format: 'linear-rgb'`, which a form draws as three numbers in
+ *  their bounds and never as a picker. */
 export function ruleFormats(
   rules: Readonly<Record<string, SettingRule>>,
   properties: Record<string, JsonSchemaProperty>,
 ) {
-  for (const [field, rule] of Object.entries(rules)) {
-    const property = properties[field]
-    if (!property || rule.kind === 'flag' || rule.kind === 'choice' || rule.kind === 'text')
-      continue
-    const format = rule.kind === 'vector' ? rule.format : undefined
-    if (format || rule.unit)
-      properties[field] = {
-        ...property,
-        ...(format && { format }),
-        ...(rule.unit && { unit: rule.unit }),
-      }
-  }
+  for (const [field, rule] of Object.entries(rules))
+    if (rule.kind === 'vector' && rule.format && properties[field])
+      properties[field] = { ...properties[field], format: rule.format }
   return properties
+}
+
+/** `properties`, each field `units` names marked the unit it is counted in (`unit`, Unreal's
+ *  `meta=(Units=…)`), an object's fields by a table of their own: the schema a form reads, where a
+ *  tool's parameters stay plain JSON Schema. A field the table names that `properties` lacks is
+ *  refused by name, so a table cannot outlive its field. */
+export function withUnits(
+  properties: Readonly<Record<string, JsonSchemaProperty>>,
+  units: UnitTable,
+  at = '',
+): Record<string, JsonSchemaProperty> {
+  const marked = { ...properties }
+  for (const [field, unit] of Object.entries(units)) {
+    const property = marked[field]
+    if (!property) throw new Error(`${at}${field}: no field to count in ${JSON.stringify(unit)}`)
+    marked[field] =
+      typeof unit === 'string'
+        ? { ...property, unit }
+        : { ...property, properties: withUnits(property.properties ?? {}, unit, `${at}${field}.`) }
+  }
+  return marked
 }
 
 /** A positive number: strictly above zero, as the compiler checks it. */

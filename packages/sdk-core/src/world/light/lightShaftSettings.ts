@@ -39,7 +39,7 @@ declare module './light.ts' {
      *  @defaultValue 0.05 */
     shaftOcclusionDarkness: number
     /** Directional only: everything closer to the eye than this distance, in metres, occludes the
-     *  shafts; 1000. @defaultValue 1000 */
+     *  shafts; 1000. @defaultValue 1000 @unit metres */
     shaftOcclusionDepthRange: number
     /** Directional only: when not zero, the direction the shafts come from instead of the light's
      *  own; zero. Change it in place with `set`. */

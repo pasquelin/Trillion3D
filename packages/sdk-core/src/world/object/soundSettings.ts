@@ -33,26 +33,30 @@ export interface SoundAttenuation {
   spatialize?: boolean
   /** The volume heard at full level. @defaultValue "sphere" */
   shape?: SoundShape
-  /** Metres at full level: the sphere's radius, the capsule's, the cone's length. @defaultValue 4 */
+  /** Metres at full level: the sphere's radius, the capsule's, the cone's length. @defaultValue 4
+   *  @unit metres */
   radius?: number
   /** A capsule's metres from its centre to each end, along the node's up (`+y`); a capsule no
-   *  taller than its radius is a sphere. @defaultValue 4 */
+   *  taller than its radius is a sphere. @defaultValue 4 @unit metres */
   halfHeight?: number
-  /** A box's half sizes in metres along the node's axes, at full level. @defaultValue [4, 4, 4] */
+  /** A box's half sizes in metres along the node's axes, at full level. @defaultValue [4, 4, 4]
+   *  @unit metres */
   extent?: readonly [number, number, number]
   /** A cone's degrees off the node's forward (`-z`, as a light aims) heard at full level.
    *  @defaultValue 30 @unit degrees */
   coneAngle?: number
   /** A cone's degrees past `coneAngle` over which it fades out. @defaultValue 30 @unit degrees */
   coneFalloffAngle?: number
-  /** Metres behind the node, along its forward, the cone starts from. @defaultValue 0 */
+  /** Metres behind the node, along its forward, the cone starts from. @defaultValue 0
+   *  @unit metres */
   coneOffset?: number
   /** A cone's sphere of its own round its apex, heard whatever the angle: its radius in metres, 0
-   *  for none. @defaultValue 0 */
+   *  for none. @defaultValue 0 @unit metres */
   coneSphereRadius?: number
-  /** Metres over which the cone's sphere fades out. @defaultValue 0 */
+  /** Metres over which the cone's sphere fades out. @defaultValue 0 @unit metres */
   coneSphereFalloff?: number
-  /** Metres past the shape over which the level falls to silence (`curve`). @defaultValue 36 */
+  /** Metres past the shape over which the level falls to silence (`curve`). @defaultValue 36
+   *  @unit metres */
   falloffDistance?: number
   /** How the level falls over `falloffDistance`. @defaultValue "linear" */
   curve?: SoundCurve
@@ -60,7 +64,8 @@ export interface SoundAttenuation {
    *  its end) and the level there, from 0 to 1, in increasing distance; joined by straight lines and
    *  held past both ends. @defaultValue [0, 1, 1, 0] */
   customCurve?: readonly number[]
-  /** The `naturalSound` curve's decibels at the end of the falloff, -60 to 0. @defaultValue -60 */
+  /** The `naturalSound` curve's decibels at the end of the falloff, -60 to 0. @defaultValue -60
+   *  @unit decibels */
   dbAtMax?: number
   /** What the `naturalSound` curve does past the falloff; a box is silent there whatever this says.
    *  @defaultValue "continues" */
@@ -68,13 +73,15 @@ export interface SoundAttenuation {
   /** Whether a low-pass filter closes with the distance (the air's absorption): inaudible until
    *  `lpfFrequencyAtMin` or `lpfFrequencyAtMax` is lowered. @defaultValue false */
   airAbsorption?: boolean
-  /** Metres past the shape's first extent where the air's filter starts closing. @defaultValue 30 */
+  /** Metres past the shape's first extent where the air's filter starts closing. @defaultValue 30
+   *  @unit metres */
   lpfDistanceMin?: number
-  /** Metres past the shape's first extent where it reaches `lpfFrequencyAtMax`. @defaultValue 60 */
+  /** Metres past the shape's first extent where it reaches `lpfFrequencyAtMax`. @defaultValue 60
+   *  @unit metres */
   lpfDistanceMax?: number
-  /** The air's cutoff in hertz at `lpfDistanceMin`, 20 to 20000. @defaultValue 20000 */
+  /** The air's cutoff in hertz at `lpfDistanceMin`, 20 to 20000. @defaultValue 20000 @unit hertz */
   lpfFrequencyAtMin?: number
-  /** The air's cutoff in hertz at `lpfDistanceMax`, 20 to 20000. @defaultValue 20000 */
+  /** The air's cutoff in hertz at `lpfDistanceMax`, 20 to 20000. @defaultValue 20000 @unit hertz */
   lpfFrequencyAtMax?: number
   /** Whether the cutoff moves along the frequencies' log scale between the two distances, as the
    *  ear hears it, rather than in a straight line. @defaultValue false */
@@ -83,11 +90,11 @@ export interface SoundAttenuation {
    *  (`world.listener.trace`, asked every `sound.occlusionInterval` seconds): inaudible until
    *  `occlusionVolume` or `occlusionLowPass` is lowered. @defaultValue false */
   occlusion?: boolean
-  /** The cutoff in hertz while occluded, 20 to 20000. @defaultValue 20000 */
+  /** The cutoff in hertz while occluded, 20 to 20000. @defaultValue 20000 @unit hertz */
   occlusionLowPass?: number
   /** The level's multiplier while occluded, 0 to 1. @defaultValue 1 */
   occlusionVolume?: number
-  /** Seconds the sound takes to go into or out of its occlusion. @defaultValue 0.1 */
+  /** Seconds the sound takes to go into or out of its occlusion. @defaultValue 0.1 @unit seconds */
   occlusionInterpolation?: number
   /** Whether the sound is heard through the reverb of the audio volume the listener stands in.
    *  @defaultValue true */
@@ -97,10 +104,10 @@ export interface SoundAttenuation {
   /** The reverb's share at `reverbDistanceMax` and farther, 0 to 1. @defaultValue 0.95 */
   reverbWetLevelMax?: number
   /** Metres from the listener where the reverb's share starts growing; left out, `radius`.
-   *  @defaultValue null */
+   *  @defaultValue null @unit metres */
   reverbDistanceMin?: number
   /** Metres from the listener where it reaches `reverbWetLevelMax`; left out, `radius` plus
-   *  `falloffDistance`. @defaultValue null */
+   *  `falloffDistance`. @defaultValue null @unit metres */
   reverbDistanceMax?: number
   /** Whether the sound is louder, nearer and of higher priority while the listener faces it: in
    *  focus within `focusAzimuth` degrees of the listener's forward, out of it past
@@ -140,7 +147,7 @@ export interface SoundConcurrency {
    *  @defaultValue false */
   limitToOwner?: boolean
   /** Seconds after a start of the group during which another start of it is refused, 0 never.
-   *  @defaultValue 0 */
+   *  @defaultValue 0 @unit seconds */
   retriggerTime?: number
 }
 
@@ -154,17 +161,20 @@ export interface SoundReverb {
   apply?: boolean
   /** The reverb's level, 0 to 1. @defaultValue 0.5 */
   volume?: number
-  /** Seconds the reverb takes to come in or go out as the listener crosses the volume's edge. @defaultValue 2 */
+  /** Seconds the reverb takes to come in or go out as the listener crosses the volume's edge. @defaultValue 2
+   *  @unit seconds */
   fadeTime?: number
-  /** Seconds between the direct sound and the first reflection, 0 to 0.3. @defaultValue 0.007 */
+  /** Seconds between the direct sound and the first reflection, 0 to 0.3. @defaultValue 0.007
+   *  @unit seconds */
   reflectionsDelay?: number
   /** The early reflections' level, 0 to 3.16. @defaultValue 0.05 */
   reflectionsGain?: number
   /** How much the reflections keep of the trebles, 0 to 1. @defaultValue 0.89 */
   gainHF?: number
-  /** Seconds between the first reflections and the late tail, 0 to 0.1. @defaultValue 0.011 */
+  /** Seconds between the first reflections and the late tail, 0 to 0.1. @defaultValue 0.011
+   *  @unit seconds */
   lateDelay?: number
-  /** Seconds the tail takes to fall by 60 decibels, 0.1 to 20. @defaultValue 1.49 */
+  /** Seconds the tail takes to fall by 60 decibels, 0.1 to 20. @defaultValue 1.49 @unit seconds */
   decayTime?: number
   /** How long the trebles last against the bass, 0.1 to 2: under 1, a soft room. @defaultValue 0.83 */
   decayHFRatio?: number
@@ -187,18 +197,18 @@ export interface SoundReverb {
 export interface SoundAmbientZone {
   /** Inside: the level of the sounds outside, 0 to 1. @defaultValue 1 */
   exteriorVolume?: number
-  /** Seconds to reach it. @defaultValue 0.5 */
+  /** Seconds to reach it. @defaultValue 0.5 @unit seconds */
   exteriorTime?: number
-  /** Inside: the cutoff in hertz on the sounds outside. @defaultValue 20000 */
+  /** Inside: the cutoff in hertz on the sounds outside. @defaultValue 20000 @unit hertz */
   exteriorLPF?: number
-  /** Seconds to reach it. @defaultValue 0.5 */
+  /** Seconds to reach it. @defaultValue 0.5 @unit seconds */
   exteriorLPFTime?: number
   /** Outside: the level of the sounds inside, 0 to 1. @defaultValue 1 */
   interiorVolume?: number
-  /** Seconds to reach it. @defaultValue 0.5 */
+  /** Seconds to reach it. @defaultValue 0.5 @unit seconds */
   interiorTime?: number
-  /** Outside: the cutoff in hertz on the sounds inside. @defaultValue 20000 */
+  /** Outside: the cutoff in hertz on the sounds inside. @defaultValue 20000 @unit hertz */
   interiorLPF?: number
-  /** Seconds to reach it. @defaultValue 0.5 */
+  /** Seconds to reach it. @defaultValue 0.5 @unit seconds */
   interiorLPFTime?: number
 }

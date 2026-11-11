@@ -1,12 +1,12 @@
 /**
  * The schema of a camera's post-process settings (`Camera.postProcessSettings`): each field it may
  * set, with the family of the world's settings it belongs to, how a weight under 1 takes it, and
- * the world's setting's own kind, default, bounds and meaning (`EXPLORER_OPTIONS_SCHEMA`) — the
+ * the world's setting's own kind, default, bounds, meaning and unit (`WORLD_SETTINGS_SCHEMA`) — the
  * vignette and sharpening with theirs. Built by a call marked pure: a bundle that never reads the
  * schema drops it.
  */
 import type { JsonSchemaProperty } from './types.ts'
-import { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
+import { WORLD_SETTINGS_SCHEMA } from './worldSettingsSchema.ts'
 import {
   cameraPostBlendsWhole,
   cameraPostFamilies,
@@ -23,7 +23,7 @@ export interface CameraPostProcessFieldSchema {
    *  from the world's value to the camera's (Unreal's `LERP_PP`); `'set'`, the camera's whole once
    *  the weight is above 0 (`SET_PP`). */
   readonly blend: 'lerp' | 'set'
-  /** Its kind, default, bounds or names, and meaning: the world's setting's. */
+  /** Its kind, default, bounds or names, meaning and unit: the world's setting's. */
   readonly property: JsonSchemaProperty
 }
 
@@ -51,7 +51,7 @@ export const CAMERA_POST_PROCESS_SCHEMA: Readonly<Record<string, CameraPostProce
           family: families[field]!,
           blend: cameraPostBlendsWhole(field, rule) ? 'set' : 'lerp',
           property:
-            display[field as keyof typeof display] ?? EXPLORER_OPTIONS_SCHEMA.properties[field]!,
+            display[field as keyof typeof display] ?? WORLD_SETTINGS_SCHEMA[field]!.property,
         },
       ]),
     )
