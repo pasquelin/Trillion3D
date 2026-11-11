@@ -24,12 +24,13 @@ pub enum Kind {
 /// A `mod name;` or an `include…!` of a source: the module it names — a file under `#[path]`, else
 /// the path of `name.rs` and `name/` without extension —, or the file it embeds (none when
 /// `Unread`), and whether no build of the compiler compiles it, by its `#[cfg]` gates or those of
-/// an inline module around it.
+/// an inline module around it; the line of the source it is on, for an error to name.
 pub struct Declaration {
     pub module: PathBuf,
     pub exact: bool,
     pub unbuilt: bool,
     pub kind: Kind,
+    pub line: usize,
 }
 
 impl Declaration {
@@ -138,6 +139,8 @@ pub fn declarations(file: &Path, text: &str) -> Vec<Declaration> {
         _ => file.with_extension(""),
     };
     let (code, strings) = blanked(text);
+    // Blanked code keeps every line break: the line of a position is counted in it.
+    let line = |at: usize| code[..at].iter().filter(|&&c| c == '\n').count() + 1;
     // Each open brace: the inline module it opens, or none.
     let mut scopes: Vec<Option<Scope>> = Vec::new();
     let mut out = Vec::new();
@@ -186,15 +189,16 @@ pub fn declarations(file: &Path, text: &str) -> Vec<Declaration> {
                         exact: path.is_some(),
                         unbuilt,
                         kind: Kind::Module,
+                        line: line(at),
                     });
                 }
                 at = then.map_or(code.len(), |i| i + 1);
                 item = at;
                 continue;
             }
-            // A word from `include`, read whole: an `include…!` embeds a file from this file's folder, and so does
-            // another crate's `include_…!`, which hands its literal to `include_str!`
-            // (`wgpu::include_wgsl!`).
+            // A word from `include`, read whole: an `include…!` embeds a file from this file's
+            // folder, and so does another crate's `include_…!`, which hands its literal to
+            // `include_str!` (`wgpu::include_wgsl!`).
             'i' if code[at..].starts_with(&INCLUDE) && !(at > 0 && word(code[at - 1])) => {
                 let end = (at..code.len())
                     .find(|&i| !word(code[i]))
@@ -215,6 +219,7 @@ pub fn declarations(file: &Path, text: &str) -> Vec<Declaration> {
                         } else {
                             Kind::Unread
                         },
+                        line: line(at),
                     });
                 }
                 at = end;
