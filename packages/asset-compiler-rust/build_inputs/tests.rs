@@ -70,8 +70,8 @@ fn read(file: &str, text: &str) -> Vec<(PathBuf, bool, bool)> {
         .collect()
 }
 
-// Behaviour: an `include!`, `include_str!` or `include_bytes!` names the file it embeds from the
-// folder of its source, whatever its spacing, path, delimiter or literal, plain or raw; inside an
+// Behaviour: an `include!`, `include_str!` or `include_bytes!`, or another crate's `include_…!`
+// that wraps them (`wgpu::include_wgsl!`), names the file it embeds from the folder of its source, whatever its spacing, path, delimiter or literal, plain or raw; inside an
 // unbuilt module it is unbuilt; the build's own output (`OUT_DIR`) is none; a path that is no
 // literal is read as such; a comment, a string or a function of the same name embeds nothing.
 #[test]
@@ -81,6 +81,7 @@ const A: &str = include_str!("a.wgsl");
 const B: &[u8] = include_bytes! ( r#"../b.bin"# );
 const C: &str = std::include_str!["c.json",];
 include!("d.rs");
+const H: ShaderModuleDescriptor = wgpu::include_wgsl!("h.wgsl");
 // include_str!("comment.txt")
 const D: &str = "include_str!(\"string.txt\")";
 const E: &str = include_str!(concat!(env!("OUT_DIR"), "/built.txt"));
@@ -102,6 +103,7 @@ mod tests { const G: &str = include_str!("g.txt"); }
             embed("src/b.bin", false),
             embed("src/x/c.json", false),
             embed("src/x/d.rs", false),
+            embed("src/x/h.wgsl", false),
             (PathBuf::new(), false, Kind::Unread),
             embed("src/x/g.txt", true),
         ]
