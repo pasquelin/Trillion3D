@@ -34,24 +34,14 @@ const PASS: GPUComputePassDescriptor = { label: TREE_LEAVES_PASS }
 /** The leaves kernel, made once a device for each width of leaf (`leafStride`). */
 export const leafKernel = leafKernels(TREE_LEAVES_PASS, TREE_LEAVES_WGSL)
 
-/** The kernels a tree of leaves `parented` binds on `device`: its leaves' and its refit's. */
-const treeKernels = (device: GPUDevice, parented: boolean) => [
-  leafKernel(parented)(device),
-  treeRefitKernel(device, parented),
-]
-
-/** Those kernels compiled ahead, no frame waiting for them: a tree fits once both landed and keeps
- *  its open boxes meanwhile, which no plane rejects (`../../geometry/dag/tree/treeFollow.ts`). Each
- *  frame's entry starts them: no list is made. */
+/** The kernels a tree of leaves `parented` binds on `device`, its leaves' and its refit's, started
+ *  by each frame's entry, no frame waiting for them and no list made: a tree fits once both landed
+ *  and keeps its open boxes meanwhile, which no plane rejects
+ *  (`../../geometry/dag/tree/treeFollow.ts`). */
 export function startTreeKernels(device: GPUDevice, parented: boolean) {
   leafKernel(parented)(device).start()
   treeRefitKernel(device, parented).start()
 }
-
-/** Settles once those kernels landed or were refused, no frame waiting for them: what a cut made
- *  beside the running one waits for before its adoption (`../growth/grownCutStart.ts`). */
-export const treeKernelsLanded = (device: GPUDevice, parented: boolean) =>
-  Promise.allSettled(treeKernels(device, parented).map((kernel) => kernel.prepare()))
 
 /** The pass over the named placements, then the composed roots (`../roots/rootListPass.ts`), and what its
  *  groups read live while it binds them: the frame words and the nodes of the cut whose tree it
