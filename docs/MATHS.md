@@ -38,6 +38,8 @@ squares left to right (WGSL `length()` order) and returns `Math.sqrt` of the sum
 the normal band, 2^-969 up to the largest finite double. Outside it (zero vector, components below
 about 1e-146 or past about 1e154) it returns `hypot3`, which scales first; a NaN component gives
 NaN. `length2(x, y)` is the same with `hypot2`, `lengthQuaternion` on four terms with `hypot4`.
+The far branch's value is read as a number (`+hypot3`): the two branches meet as a raw double, where
+a call's value would have the optimiser box the root at every length.
 
 - A distance is that length of `a − b` per component (`distanceVector3`; `distanceSqVector3` without
   the root); a matrix column's length is the length of its three terms (`decomposeMatrix4`).
