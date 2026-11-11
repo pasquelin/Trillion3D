@@ -535,12 +535,13 @@ export function oitBuffersAhead(
   if (!current || current.asked !== asked) return 'ready'
   const own = demands.of(device, owner)
   if (serves(device, own, current, pixels)) return 'ready'
-  const grant = own.granted
-  if (grant?.head && grant.pixels === pixels && grant.asked === asked) return 'ready'
+  // Kept for the swap at each frame that asks, a grant landed among them: the images of the targets in place let it go only after.
   const ahead =
     own.ahead?.pixels === pixels && !fresh ? own.ahead : { pixels, at: 0, refused: false }
   own.ahead = ahead
   ahead.at = own.frame
+  const grant = own.granted
+  if (grant?.head && grant.pixels === pixels && grant.asked === asked) return 'ready'
   if (ahead.refused) return 'refused'
   const samples = samplesFor(device, own, pixels, asked)
   if (samples === 0) return 'ready'
