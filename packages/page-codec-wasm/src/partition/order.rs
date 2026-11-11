@@ -3,7 +3,7 @@
 
 /// The random numbers of one bisection: the multiplicative congruential generator of Park and
 /// Miller (1988), `x ← 16 807 x mod (2³¹ − 1)`, from a fixed seed. Integer arithmetic only.
-pub(super) struct Draws {
+pub(crate) struct Draws {
     state: u64,
 }
 
