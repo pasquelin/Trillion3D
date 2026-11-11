@@ -11,7 +11,6 @@ import { REFLECTION_GROUP } from '../lighting/reflections/viewLayout.ts'
 import { lightsFrontLayer } from '../lighting/manyLightsSampled/frame.ts'
 import { tracesTranslucent } from '../lighting/shadows/vsm/frame/vsmGates.ts'
 import { tracedTranslucencyTraced } from '../lighting/reflections/translucency/stage.ts'
-import { startStage } from './frontStage.ts'
 
 /** The front pass's runs: no reflection read, near to far — the depth it writes rejects early
  *  what lies behind (`BlendRuns`). */
@@ -20,16 +19,20 @@ const FRONT_RUNS: BlendRuns = { reflected: false, nearFirst: true, water: 'with'
 const FRONT_RUNS_PLAIN: BlendRuns = { reflected: false, nearFirst: true }
 const FRONT_RUNS_WATER: BlendRuns = { reflected: false, nearFirst: true, water: 'only' }
 
+/** What `frontOutputsOf` read, rewritten by each call: a frame allocates none. */
+const frontRead = { outputs: 0 as FrontOutputs, traced: false }
+
 /**
  * What the front pass of the scene's transparents writes (`FrontOutputs`), read off the scene and the
- * settings, never off the image's runs: none where the scene holds no transparent, the view wants no
- * front layer, or no feature reads what it writes (`encodeFrontPass`). The reflecting surface is
- * written only where the trace answers the front layer (`ReflectionSettings.frontLayer`) or the
- * sampled lighting lights it (`sampledLightsFrontLayer`, which also takes its base colour, of every
- * lit model): else the covering depth alone, which the depth pyramid folds in. The traced
- * translucency's denoiser reads the layer's normal and roughness.
+ * settings, never off the image's runs, into `frontRead` (`traced`: the trace answers the layer): none
+ * where the scene holds no transparent, the view wants no front layer, or no feature reads what it
+ * writes (`encodeFrontPass`). The reflecting surface is written only where the trace answers the
+ * front layer (`ReflectionSettings.frontLayer`) or the sampled lighting lights it
+ * (`sampledLightsFrontLayer`, which also takes its base colour, of every lit model): else the
+ * covering depth alone, which the depth pyramid folds in. The traced translucency's denoiser reads
+ * the layer's normal and roughness.
  */
-function frontOutputsOf(rt: WebgpuPagesRuntime): FrontOutputs | undefined {
+function frontOutputsOf(rt: WebgpuPagesRuntime) {
   const { gpu, blendState } = rt,
     reflection = gpu.reflection
   if (!reflection?.front.wanted || !rt.vis.blendPipelines || !blendState.blendGpu.length) return
@@ -43,22 +46,25 @@ function frontOutputsOf(rt: WebgpuPagesRuntime): FrontOutputs | undefined {
     !tracedTranslucencyTraced(rt)
   )
     return
-  return blendState.frontLit && sampledFront
-    ? 3
-    : frontLayer || tracedTranslucencyTraced(rt)
-      ? (Math.max(blendState.frontOutputs, 1) as FrontOutputs)
-      : 0
+  frontRead.traced = frontLayer
+  frontRead.outputs =
+    blendState.frontLit && sampledFront
+      ? 3
+      : frontLayer || tracedTranslucencyTraced(rt)
+        ? (Math.max(blendState.frontOutputs, 1) as FrontOutputs)
+        : 0
+  return frontRead
 }
 
-/** At prepare and each frame's entry: the front stages the scene's transparents reach compiled
+/** By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): the front stages the scene's transparents reach compiled
  *  ahead (`frontOutputsOf`), the water's cut set too, no frame waiting for them — the image that
  *  first draws a transparent finds them made, whenever one comes into view. */
 export function startFrontStages(rt: WebgpuPagesRuntime) {
-  const outputs = frontOutputsOf(rt),
+  const outputs = frontOutputsOf(rt)?.outputs,
     pipelines = rt.vis.blendPipelines
   if (outputs === undefined || !pipelines) return
-  startStage(pipelines.front(outputs))
-  if (pipelines.water?.exclusion) startStage(pipelines.front(outputs, true))
+  pipelines.front(outputs).start()
+  if (pipelines.water?.exclusion) pipelines.front(outputs, true).start()
 }
 
 /**
@@ -87,9 +93,9 @@ export function encodeFrontPass(
     hiz = vis.gpuHiz
   if (!hiz || !gpu.depthTexture || !blendState.runCount) return
   if (reflection?.front.drawn === frontStamp(run.frame)) return
-  const outputs = frontOutputsOf(rt)
-  if (outputs === undefined || !reflection || !vis.blendPipelines) return
-  const { frontLayer } = reflection.settings(rt.context, waterFrontOf(rt))
+  const read = frontOutputsOf(rt)
+  if (!read || !reflection || !vis.blendPipelines) return
+  const { outputs, traced } = read
   // Started ahead with the scene's transparents (`startFrontStages`): asked here only where one is
   // still compiling, the frames held as the last resort.
   const set = vis.blendPipelines.front(outputs)
@@ -108,7 +114,7 @@ export function encodeFrontPass(
   ])
   const descriptor = front.begin(frontStamp(run.frame), hizFront, outputs, gpu)
   // The surface written only for the sampled lighting is not one the reflections trace.
-  if (!frontLayer) front.reflected = 0
+  if (!traced) front.reflected = 0
   // The tiles the layer lights start empty where the pass that marks them begins.
   const tiles = outputs === 3 ? front.tiles : undefined
   if (tiles) beginFrontTiles(encoder, tiles)
