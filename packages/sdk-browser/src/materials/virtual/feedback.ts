@@ -66,9 +66,15 @@ export type WebgpuTileFeedback = JoinedObject & {
   /** Counts `entries` ranks from now on, in new buffers: a page table grew. What came
    *  back, or is coming, counted the ranks before: dropped, never read. */
   grow(entries: number): void
-  /** Word the uniform carries: the phase, or "every pixel" during a convergence, whether the
-   *  speaking pixels name what is missing, and the pick turn. */
+  /** Word the uniform carries: the phase, or "every pixel" during a convergence or on an image
+   *  of a still view that hears every pixel (`hearEvery`), whether the speaking pixels name what is
+   *  missing, and the pick turn. */
   phaseWord(every: boolean, missing?: boolean): number
+  /** Whether this image of a still view hears every pixel (`texturesHearEvery`): said once an
+   *  image, before any pass asks its word, so every pass of it and its reduction speak alike. */
+  hearEvery(every: boolean): void
+  /** Whether an image's feedback is on its way back: copied, not yet read. */
+  inFlight(): boolean
   /** Copies the list to a free readback buffer and empties it, in the image; the eviction queues
    *  of `cut` ride behind it, handed to it when they land (`evictSort.ts`). */
   encode(encoder: GPUCommandEncoder, cut?: TileQueueCut): void
@@ -102,6 +108,8 @@ type FeedbackState = {
   phase: number
   pick: number
   encoded: boolean
+  /** The image's still hearing (`hearEvery`). */
+  still: boolean
 }
 
 const createStaged = () => {
@@ -173,6 +181,16 @@ function growFeedback(device: GPUDevice, fb: FeedbackState, ranks: number) {
   fb.latest = undefined
 }
 
+/** A feedback's state before its first image: its first generation of buffers, nothing come back, the first phase and pick. */
+const freshFeedback = (device: GPUDevice, entries: number): FeedbackState => ({
+  gen: feedbackBuffers(device, entries, 0),
+  latest: undefined,
+  phase: 0,
+  pick: 0,
+  encoded: false,
+  still: false,
+})
+
 /**
  * One ring of readback buffers serves every generation: each take asks the generation's list size
  * (`createReadbackRing`), a free buffer too small made again at it, and carries its generation —
@@ -181,13 +199,7 @@ function growFeedback(device: GPUDevice, fb: FeedbackState, ranks: number) {
  * image not yet submitted may name them.
  */
 export function createWebgpuTileFeedback(device: GPUDevice, entries: number): WebgpuTileFeedback {
-  const fb: FeedbackState = {
-    gen: feedbackBuffers(device, entries, 0),
-    latest: undefined,
-    phase: 0,
-    pick: 0,
-    encoded: false,
-  }
+  const fb = freshFeedback(device, entries)
   const stagedOf = createStaged()
   const ring = createReadbackRing<number>(
     device,
@@ -214,10 +226,12 @@ export function createWebgpuTileFeedback(device: GPUDevice, entries: number): We
     },
     grow: (ranks) => growFeedback(device, fb, ranks),
     phaseWord: (every, missing = false) =>
-      (every ? FEEDBACK_EVERY : 0) |
+      (every || fb.still ? FEEDBACK_EVERY : 0) |
       (missing ? FEEDBACK_MISSING : 0) |
       reversedMortonOffset(fb.phase, FEEDBACK_STRIDE) |
       (fb.pick << PICK_SHIFT),
+    hearEvery: (every) => void (fb.still = every),
+    inFlight: () => ring.held() > 0,
     encode: (encoder, cut) => encodeFeedback(fb, ring, stagedOf, encoder, cut),
     submitted() {
       fb.phase = (fb.phase + 1) % FEEDBACK_EVERY

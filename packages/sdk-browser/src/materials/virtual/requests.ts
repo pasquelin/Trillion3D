@@ -44,8 +44,7 @@ function createRequestBook(color: WebgpuTileAtlas) {
     if (count === fed.length) fed.push(spare.pop() ?? newRecord(color))
     return fed[count]
   }
-  /** Lists the tile of `request` unless already listed, adding its pixels either way; whether it
-   *  was listed. */
+  /** Lists the tile of `request` unless already listed, adding its pixels either way; whether it was listed. */
   const enlist = (atlas: WebgpuTileAtlas, request: TileRequest, pixels: number) => {
     const id = idOf(atlas, request.key),
       known = listed.get(id)
@@ -61,6 +60,7 @@ function createRequestBook(color: WebgpuTileAtlas) {
   }
   return {
     wanted,
+    listed,
     spareRecord,
     enlist,
     /** A feedback is about to be read: nothing is listed. */
@@ -116,6 +116,17 @@ function createAskedTiles(color: WebgpuTileAtlas) {
       return askedCount
     },
     asked: asked as readonly TileRequest[],
+    /** The asks a fresh feedback names too, let go: its list serves them, and a tile is pending once. The records kept, moved behind. */
+    dropListed(listed: ReadonlyMap<number, TileRequest>) {
+      let kept = 0
+      for (let at = 0; at < askedCount; at++) {
+        const request = asked[at]!
+        if (listed.has(idOf(request.atlas, request.key))) continue
+        asked[at] = asked[kept]!
+        asked[kept++] = request
+      }
+      askedCount = kept
+    },
     /** A pass is over: what it asked beside the feedback is let go. */
     clearAsked() {
       askedCount = 0
@@ -235,8 +246,13 @@ export function createTileRequests(options: {
       if (hits) {
         named = frame
         fromFeedback(hits)
+        beside.dropListed(book.listed)
       }
       return wanted
+    },
+    /** Whether a feedback is on its way back: a pass that heard none says nothing then (`closePass`). */
+    get awaiting() {
+      return feedback.inFlight()
     },
     /** Frame of the feedback the list came from: where a pass places what it serves. */
     get frame() {
