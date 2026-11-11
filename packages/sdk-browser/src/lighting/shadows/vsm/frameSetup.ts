@@ -129,10 +129,13 @@ function recordOcclusionViews(
   for (const entry of cache.entries.values())
     for (const map of entry.mapCaches) map.projectionData.prevMapId = -1
   if (!occlusion) return
-  for (const light of lights)
-    light.entry.mapCaches.forEach((map, index) =>
-      recordOcclusionView(map.occlusionView, map.projectionData, light.firstId + index),
-    )
+  for (const light of lights) {
+    const maps = light.entry.mapCaches
+    for (let index = 0; index < maps.length; index++) {
+      const map = maps[index]
+      recordOcclusionView(map.occlusionView, map.projectionData, light.firstId + index)
+    }
+  }
 }
 
 /** The frame's uniform counts. */
