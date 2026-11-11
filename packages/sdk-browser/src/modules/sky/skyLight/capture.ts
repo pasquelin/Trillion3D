@@ -131,10 +131,11 @@ export function createSkyLightCapture(
       const { t, now } = followed.follow(input)
       const handed = input.backdrop !== pictured
       pictured = input.backdrop
-      const moved = look.moved(input)
       if (now === 'realTime') {
+        // What lies over the backdrop is looked at only while one is shown: a frame without one reads none of it.
+        const moved = input.backdrop !== undefined && look.moved(input)
         // The backdrop's picture handed, taken back or moved, or what lies over it: the next cube holds it whole.
-        if (handed || (input.backdrop && moved)) oweCubes(state)
+        if (handed || moved) oweCubes(state)
         // A sky of the backdrop whose look holds, its cubes made whole of it, is captured no more: a
         // camera that moves costs nothing, as a copied picture's (`captureLook.ts`).
         if (input.backdrop && state.complete && state.owed === 0) return

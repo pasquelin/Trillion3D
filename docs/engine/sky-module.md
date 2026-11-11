@@ -65,8 +65,9 @@ owes the view the cube that shows it (`oweCubes`), another picture restarting th
 cube lands; what its faces
 read over it — the light's part and place, the pre-exposure, the scene's lights (`LightStore.epoch`:
 the sun, the fog, the atmosphere), the fog, the clouds and their time, the sky meshes' image — is held
-from frame to frame (`captureLook.ts`), its move owing the cubes too, and a capture whose look holds,
-its cubes made whole, is not stepped: a camera that moves costs nothing. A specified cubemap given no
+from frame to frame while a backdrop is shown (`captureLook.ts`; a world without one reads none of it),
+its move owing the cubes too, and a capture whose look holds, its cubes made whole, is not stepped: a
+camera that moves costs nothing. A specified cubemap given no
 cube copies it in its place (`copyPanoramaFaceMain`, `capturePicture.ts`), as the HDRI Backdrop gives
 its light its cubemap, on the same steps (`encodeRealTime`): whole in a frame for another picture or
 turn, a write (a film's frame) over the frames on the slices, the ready cube read meanwhile, at 1, the
