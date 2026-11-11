@@ -175,7 +175,9 @@ const sits = (slack: number, distance: number, push: number, bin: number) =>
 
 /** How far the eye's distance `distance` to a card whose request is pushed back by `push` and falls in `bin` may move
  *  with the request still falling in `bin`, no farther than `bound`: `bound` itself where it does over it, else the
- *  span to the nearer edge of the bin (`distanceBin`: from the base, the powers of two), 0 for none. */
+ *  span to the nearer edge of the bin (`distanceBin`: from the base, the powers of two) less a billionth, 0 for none.
+ *  Where `distanceBin`'s own arithmetic turns lies an ulp from the edge, far inside the margin the room of a slack
+ *  leaves (`roomOf`): the span's ends need no check (`slackRoom.test.ts`). */
 export function binSlack(distance: number, push: number, bin: number, bound: number) {
   if (bound < Infinity && sits(bound, distance, push, bin)) return bound
   const pushed = distance + push
@@ -184,5 +186,5 @@ export function binSlack(distance: number, push: number, bin: number, bound: num
   // The distance never goes below a metre: an edge under the nearest it can be is never met.
   const below = viewerDistance(0) + push >= low ? Infinity : pushed - low
   const edge = Math.min(below, high - pushed) * (1 - 1e-9)
-  return edge < bound && sits(edge, distance, push, bin) ? edge : 0
+  return edge > 0 && edge < bound ? edge : 0
 }
