@@ -36,20 +36,23 @@ Each image of the main view, after the distance fields (`encodeSurfaceCache`):
 
 - **What a frame walks** (`eyeTravel.ts`, `requests.ts`, `planMemo.ts`). A distance to a box that holds still moves
   no more than the eyes, so an odometer adds, each image, how far the eye that moved most went. Two answers keep, by
-  index, the reading they hold until, in buckets of readings each twice as long as the one before, so that an image
-  reads the answers it passes, not all it holds: a
-  placement's verdict (mesh cards or none, `cullPlacements`) and the law's answers about a mesh cards (each card's level, and the request and distance bin of each card waiting for
-  atlas room, `planRequests`). An image judges again only the placements whose verdict the eyes may have passed,
+  index, the reading they hold until, in the engine's monotone expiry queue (`math/src/sequence/expiryQueue.ts`), so
+  that an image reads the answers it passes, not all it holds: a placement's verdict (mesh cards or none,
+  `cullPlacements`) and the law's answers about a mesh cards (each card's level, and the request and distance bin of
+  each card waiting for atlas room, `planRequests`); a placement whose axes stand a hair off a right angle holds them
+  for the longest step its turn may make of the eyes' in the world. An image judges again only the placements whose verdict the eyes may have passed,
   those made, moved, given or robbed of mesh cards, and those still waiting to be given or to lose them (their exact
   distance decides their turn); it asks the law only about the mesh cards whose answers the eyes may have passed
   (first measured again in their own space), and those made, moved or one of whose cards got its coarsest mip. The
   waiting requests are served again as they were, in the order of the mesh cards. Other eyes (one more, one less, or
   one that is not a point), other limits of the law, translucent placements wanted, or a jump that passes most answers
   at once ask everything again, in one walk (`cacheWalkCost.test.ts` counts it: every placement judged and every card
-  asked once, no answer taken out one by one; a walk a share of them, a still image nothing).
-  Decisions, requests and their order are those of a walk of everything at every image (`cacheWalk.test.ts`); a still
-  view over a still world judges and asks nothing. `metrics.surfaceCache` counts what an image walked: `placementsPolled`,
-  `placementsCulled`, `cardsAsked`.
+  asked once, no answer read one by one; a walk a share of them, a still image nothing, and no list made, the
+  feedback's finer pages included). Decisions, requests and their order are those of a walk of everything at every
+  image (`cacheWalk.test.ts`, the proof of their order and identity); on the engine, the atlas is the full walk's to
+  the pixel and the image within the noise two runs leave (`tests/gpu/lighting/cache-walk.gpu.ts`). A still view over
+  a still world judges and asks nothing. `metrics.surfaceCache` counts what an image walked: `placementsPolled`,
+  `placementsCulled`, `cardsAsked`, and the `answersRead` to find them.
 - **What holds still costs nothing.** A page is captured again only when what the cards draw changed: a material
   (`recapture`), or what landed, a tile or a page of geometry, once the stream of them stops and the view holds still (`landingFollow.ts`), when every page
   is drawn again within `surfaceCacheCardCaptureRefreshFraction` of the budget. A still view is not held before they are (`cardsOwed`).
