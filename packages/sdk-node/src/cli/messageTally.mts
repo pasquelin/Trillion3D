@@ -1,4 +1,4 @@
-import type { CompilerEvent } from '../../../sdk-core/src/contracts/compilerJob.ts'
+import type { CompilerEvent, CompilerWarning } from '../../../sdk-core/src/contracts/compilerJob.ts'
 import type { DagWarning } from '../../../sdk-core/src/contracts/dag.ts'
 import {
   causeOf,
@@ -25,9 +25,9 @@ const MARK: Record<MessageLevel, string> = { error: '✖', warn: '⚠', info: '�
 
 type Add = (code: string, count: number, occurrence: () => string) => Counted | undefined
 
-/** Whether `warning` is a primitive's DAG warning, which counts roots and pages. */
-const isDag = (warning: NonNullable<CompilerEvent['warnings']>[number]): warning is DagWarning =>
-  warning.code === 'DAG_FLAT' || warning.code === 'DAG_ROOTS'
+/** Whether `warning` is a primitive's DAG warning, which counts roots and pages — whatever its
+ *  code, a scene tables' warning counting none. */
+const isDag = (warning: CompilerWarning): warning is DagWarning => 'roots' in warning
 
 /** The warnings of one event, each counted: a primitive's DAG warning with the worst of its code
  *  kept, a scene tables' one by its words. */
