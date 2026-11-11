@@ -106,8 +106,9 @@ export function createWebgpuPagesSetup(context: EngineContext, diag: WebgpuDiagn
     requestUrls,
     /** Rank of each request key, which a source added later is ranked on (`growCatalogue`). */
     requests,
-    // What the host pins, held from one image to the next and published as a rank delta.
-    hostRanks: createHostRankDelta(requestUrls.length, requestUrls),
+    // What the host pins, held from one image to the next and published as a rank delta; the
+    // bundles each rank is installed after tabled from the catalogue's records.
+    hostRanks: createHostRankDelta(requestUrls.length, requestUrls, pages.allPages),
     ...slotFields(slots, context),
     // The two pools as they are held; `setMemoryBudgets` replaces them with another drawn from the
     // same rule, `slots` follows.
