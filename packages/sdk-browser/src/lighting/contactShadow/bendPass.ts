@@ -2,10 +2,11 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import { CENTIMETRES_PER_METRE } from '../../../../sdk-core/src/page/format.ts'
 import type { ContactShadowView } from '../../../../sdk-core/src/scene/light/contactShadowView.ts'
 import { autoKernel } from '../../gpu/core/computeStages.ts'
+import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { oncePerDevice } from '../../gpu/core/oncePerDevice.ts'
 import { uniformStride } from '../../session/memory/pools.ts'
 import { vsmWriteDepthFromDeviceZ } from '../shadows/vsm/constants.ts'
-import { BEND_MAX_DISPATCHES, bendDispatchList } from './bendDispatches.ts'
+import { BEND_MAX_DISPATCHES, bendDispatchList, type BendDispatchList } from './bendDispatches.ts'
 import { BEND_BINDING, BEND_ENTRY, BEND_PARAMS, BEND_WGSL } from './bendWgsl.ts'
 
 /** The intensity modes (`contactShadowIntensityMode`), the kernels' pipeline constant: by the surface the ray hit, by the pixel's depth,
@@ -21,7 +22,7 @@ const KERNELS = [0, 1, 2].map((mode) =>
 /** The kernels of the three modes as the stages a frame waits for before it runs the screen-space march. */
 export const bendStages = (device: GPUDevice) => KERNELS.map((kernel) => kernel(device))
 
-/** What a device holds for the march: the parameters of its dispatches, a slot each, and the groups bound over a frame's inputs. */
+/** What a device holds for the march: the parameters of its dispatches, a slot each. */
 interface BendState {
   params: GPUBuffer
   stride: number
@@ -84,6 +85,33 @@ export interface BendInputs {
   settings: BendSettings
 }
 
+/** Writes the parameters of each of `list`'s dispatches into `state`'s slots, from the first. */
+function writeBendParams(state: BendState, list: BendDispatchList, inputs: BendInputs) {
+  const at = BEND_PARAMS.at
+  const { floats, words, stride } = state
+  const { settings } = inputs
+  const fadeScale = 1 / settings.fadeLength
+  list.dispatches.forEach((dispatch, k) => {
+    const base = (k * stride) / 4
+    floats.set(list.light, base + at.light)
+    const wave = base + at.wave
+    words[wave] = dispatch.offset[0]
+    words[wave + 1] = dispatch.offset[1]
+    words[wave + 2] = inputs.size[0]
+    words[wave + 3] = inputs.size[1]
+    floats[base + at.tune] = settings.surfaceThickness
+    putVec4(
+      floats,
+      base + at.intensity,
+      inputs.casting,
+      inputs.nonCasting,
+      settings.fadeStart,
+      fadeScale,
+    )
+    vsmWriteDepthFromDeviceZ(floats, base + at.depthWords, inputs.viewToClip, inputs.perspective)
+  })
+}
+
 /**
  * The screen-space shadow of one light, marched on the GPU into `output` (the reference's Bend method): the dispatches that cover the
  * light's rectangle (`bendDispatchList`), each of the kernel of the intensity mode, in `encoder`. False while the kernel compiles. The shadow
@@ -99,23 +127,8 @@ export function encodeBendContactShadow(
   if (!kernel) return false
   const state = stateOf(device)
   const list = bendDispatchList(inputs.projection, inputs.size, inputs.min, inputs.max)
-  const at = BEND_PARAMS.at
-  const { floats, words, stride } = state
-  const { settings } = inputs
-  list.dispatches.forEach((dispatch, k) => {
-    const base = (k * stride) / 4
-    floats.set(list.light, base + at.light)
-    words.set(
-      [dispatch.offset[0], dispatch.offset[1], inputs.size[0], inputs.size[1]],
-      base + at.wave,
-    )
-    floats[base + at.tune] = settings.surfaceThickness
-    floats.set(
-      [inputs.casting, inputs.nonCasting, settings.fadeStart, 1 / settings.fadeLength],
-      base + at.intensity,
-    )
-    vsmWriteDepthFromDeviceZ(floats, base + at.depthWords, inputs.viewToClip, inputs.perspective)
-  })
+  writeBendParams(state, list, inputs)
+  const { stride } = state
   const used = list.dispatches.length
   if (used === 0) return true
   if (state.cursor + used > SLOTS) state.cursor = 0
@@ -124,12 +137,13 @@ export function encodeBendContactShadow(
   device.queue.writeBuffer(state.params, first * stride, state.floats, 0, (used * stride) / 4)
   const pass = encoder.beginComputePass({ label: LABEL })
   pass.setPipeline(kernel)
+  const layout = kernel.getBindGroupLayout(0)
   list.dispatches.forEach((dispatch, k) => {
     pass.setBindGroup(
       0,
       device.createBindGroup({
         label: `${LABEL} ${k}`,
-        layout: kernel.getBindGroupLayout(0),
+        layout,
         entries: [
           {
             binding: BEND_BINDING.params,
@@ -145,7 +159,7 @@ export function encodeBendContactShadow(
         ],
       }),
     )
-    pass.dispatchWorkgroups(...dispatch.groups)
+    pass.dispatchWorkgroups(dispatch.groups[0], dispatch.groups[1], dispatch.groups[2])
   })
   pass.end()
   return true
