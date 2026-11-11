@@ -85,19 +85,22 @@ export function storedHalf(bits: number) {
   return nearestHalf(sign, magnitude)
 }
 
+/** Whether half `bits` is finite: its exponent not 31, which the infinities and NaN take. */
+export const halfFinite = (bits: number) => (bits & HALF_INFINITY) !== HALF_INFINITY
+
 /**
  * The bits of the half a half-float texture keeps of half `bits`, by the rule `storedHalf` keeps a
  * float32 by: the same, but finite — an infinity the largest finite half, signed — and NaN as zero.
  * Integers alone: a page's halves are kept so, texel by texel.
  */
 export function finiteHalf(bits: number) {
-  if ((bits & HALF_INFINITY) !== HALF_INFINITY) return bits
+  if (halfFinite(bits)) return bits
   return bits & 1023 ? 0 : (bits & 0x8000) | HALF_MAX_BITS
 }
 
 /** The value of half `bits` as a store of it reads back: exponent 31 the infinities (and NaN). */
 function halfRead(bits: number) {
-  if ((bits & HALF_INFINITY) !== HALF_INFINITY) return fromHalf(bits)
+  if (halfFinite(bits)) return fromHalf(bits)
   if (bits & 1023) return NaN
   return bits & 0x8000 ? -Infinity : Infinity
 }

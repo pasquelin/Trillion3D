@@ -1,6 +1,6 @@
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 import { texelFormatOf, texelsReason } from '../../../../sdk-core/src/texture/texelFormats.ts'
-import { finiteHalf, HALF_ONE, storedHalf } from '../../../../math/src/float/half.ts'
+import { finiteHalf, halfFinite, HALF_ONE, storedHalf } from '../../../../math/src/float/half.ts'
 import { texelBytesOf } from '../../gpu/core/textureBytes.ts'
 import { writeTexels } from '../virtual/write.ts'
 
@@ -176,20 +176,17 @@ const NativeHalves = (
   }
 ).Float16Array
 
-/** Whether half `bits` is infinite or NaN: what a half-float texture keeps finite (`finiteHalf`). */
-const unfinite = (bits: number) => (bits & 0x7c00) === 0x7c00
-
-/** `halves`' infinities and NaNs kept finite in place (`finiteHalf`): a pass of tests, a call for
- *  each one alone. */
+/** `halves`' infinities and NaNs kept finite in place (`finiteHalf`): a pass of tests
+ *  (`halfFinite`), a call for each one alone. */
 function keepFinite(halves: Uint16Array) {
   for (let at = 0; at < halves.length; at++)
-    if (unfinite(halves[at]!)) halves[at] = finiteHalf(halves[at]!)
+    if (!halfFinite(halves[at]!)) halves[at] = finiteHalf(halves[at]!)
 }
 
 /** Whether `bytes` of half floats are all finite: what goes up as the page gave it. */
 function halvesFinite(bytes: Uint8Array) {
   const halves = new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1)
-  for (let at = 0; at < halves.length; at++) if (unfinite(halves[at]!)) return false
+  for (let at = 0; at < halves.length; at++) if (!halfFinite(halves[at]!)) return false
   return true
 }
 

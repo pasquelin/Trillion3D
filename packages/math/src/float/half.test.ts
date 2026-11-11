@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { finiteHalf, fromHalf, storedHalf, toHalf } from './half.ts'
+import { finiteHalf, fromHalf, halfFinite, storedHalf, toHalf } from './half.ts'
 import { f32Bits, fromF32Bits } from './bits.ts'
 
 /** IEEE 754 binary16: an exponent field of all ones is infinity or NaN, never a finite value. */
@@ -124,4 +124,13 @@ test('finiteHalf keeps a half as storedHalf keeps a float: finite as it is, an i
   assert.equal(finiteHalf(0xfc00), storedHalf(f32Bits(-Infinity)))
   assert.equal(finiteHalf(0x7e00), storedHalf(f32Bits(NaN)))
   assert.equal(finiteHalf(0xfc01), 0, 'a signed NaN too')
+})
+
+test('halfFinite tells a finite half from an infinity or a NaN, its exponent 31', () => {
+  assert.deepEqual(
+    [0x0000, 0x7bff, 0xfbff, 0x0001].map(halfFinite),
+    [true, true, true, true],
+    'zero, the largest, its negative, the least',
+  )
+  assert.deepEqual([0x7c00, 0xfc00, 0x7e00, 0xfc01].map(halfFinite), [false, false, false, false])
 })
