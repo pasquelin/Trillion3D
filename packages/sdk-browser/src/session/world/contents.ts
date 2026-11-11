@@ -491,11 +491,14 @@ function handOver(state: ContentsState, session?: ModelSession) {
   const waiting = state.batches.moving || state.dressing.waiting || state.leavings.length > 0
   const t = waiting ? (state.clock?.() ?? cpuNow()) : 0,
     dt = waiting ? stepSpan(t, state.handed) : 0
-  const moving = handMovesOver(state, dt, session)
+  // Each step that makes a closure is called only while it has work: a function's context is made
+  // as it starts, whatever it returns — an idle frame makes none.
+  const moving = state.batches.moving && handMovesOver(state, dt, session)
   // A change set waits on what it brought, warmed a few frames at most once all of it draws.
   const leaving = state.leavings.length > 0 && letLeaversGo(state, dt, session)
   if (leaving || state.hidden.size) holdCopies(state)
-  letGoEmptied(state, session)
+  // A session that cannot let go of a source keeps them all until the next opening (`plan`).
+  if (session?.releasePlacements && state.batches.emptied) letGoEmptied(state, session)
   // A placement given another material is shown in it once it draws, as a mesh is.
   const dressing = state.dressing.handOver(session, dt)
   state.handed = moving || dressing || leaving ? t : undefined
@@ -612,15 +615,13 @@ function letModelGo(state: ContentsState, model: LoadedModel, session?: ModelSes
 }
 
 /**
- * The batches a hand-over emptied, their join settled, leave the table (`seats.ts`,
- * `takeEmptied`); the last of each resource leaves `session` with its pages
+ * The batches a hand-over emptied (`batches.emptied`), their join settled, leave the table
+ * (`seats.ts`, `takeEmptied`); the last of each resource leaves `session` with its pages
  * (`PlacementGrowth.releasePlacements`), and the resource, which no session reads any more, is let
- * go as a mesh leaving it lets it go (`cuts.ts`, `release`): its pages' bytes and its triangles. A
- * session that cannot let go of a source keeps them all until the next opening (`plan`).
+ * go as a mesh leaving it lets it go (`cuts.ts`, `release`): its pages' bytes and its triangles.
  */
-function letGoEmptied(state: ContentsState, session?: ModelSession) {
+function letGoEmptied(state: ContentsState, session: ModelSession) {
   const { batches, held, cuts } = state
-  if (!session?.releasePlacements || !batches.emptied) return
   batches.takeEmptied((batch, last) => {
     if (!last) return
     session.releasePlacements!(batch)
@@ -632,12 +633,12 @@ function letGoEmptied(state: ContentsState, session?: ModelSession) {
 /**
  * Each mesh given another batch is handed over to its new row once `session` draws it with every
  * page resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
- * the same write, its assemblies told the batch it now draws from. Counted on its frames' clock,
- * `dt` since its last step (`stepSpan`). True while one waits on a frame.
+ * the same write, its assemblies told the batch it now draws from, while one moves
+ * (`batches.moving`). Counted on its frames' clock, `dt` since its last step (`stepSpan`). True
+ * while one waits on a frame.
  */
 function handMovesOver(state: ContentsState, dt: number, session?: ModelSession) {
   const { batches } = state
-  if (!batches.moving) return false
   const moved: Mesh[] = []
   const waiting = batches.handOver((mesh) => moved.push(mesh), session?.sourceResident, dt)
   // The seats it held are no parent's links any more (`PoseComposer.epoch`).
