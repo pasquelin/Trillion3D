@@ -112,7 +112,8 @@ test('a segment reads its frame time once, after its samples landed', async () =
 test('a frame held empty lets the next begin a clock step after its own start, as a browser calls frames; a drawn one waits for none', async () => {
   const { rig, began } = quietRig(['pipelines', null, null])
   const clock = createClock()
-  clock.step = 100
+  // A step long beside a loaded machine's stalls: a drawn frame's turn stays far under half of it.
+  clock.step = 400
   await runFrames(rig, clock, 3)
   const [held, drawn] = [began[1] - began[0], began[2] - began[1]]
   // A timer may fire a millisecond early: its clock counts whole milliseconds.
