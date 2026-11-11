@@ -63,4 +63,10 @@ export type {
   RagdollVector,
 } from './ragdoll/ragdollAsset.ts'
 export type { RagdollMode } from './ragdoll/ragdollSpec.ts'
-export { VEHICLE_SPECS, type VehicleSpec, type VehicleSpecs } from './vehicle/vehicleSpec.ts'
+export {
+  VEHICLE_SPECS,
+  VEHICLE_UNREAD_OPTIONS,
+  type VehicleSpec,
+  type VehicleSpecs,
+  type VehicleUnreadOptions,
+} from './vehicle/vehicleSpec.ts'

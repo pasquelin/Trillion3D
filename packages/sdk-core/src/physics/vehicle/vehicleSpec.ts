@@ -37,7 +37,7 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
  *   is the differentials' (`finalDrive`).
  * - CLUTCH, the physics module's default values: 10 for the car, 2 for the motorcycle. A tracked hull has
  *   none: the tracked controller couples its engine to the tracks without reading one.
- * - AN OPTION A KIND NEVER READS is refused on it (`vehicle.ts` IGNORED), never silently dropped:
+ * - AN OPTION A KIND NEVER READS is refused on it (`VEHICLE_UNREAD_OPTIONS`), never silently dropped:
  *   a tracked vehicle's clutch, drive, turnRadius, antiRoll and maxLean; a motorcycle's drive,
  *   trackTurn and antiRoll; a car's trackTurn and maxLean.
  * - SUSPENSION: ride frequencies of 1.5 Hz for a sports car, 2 Hz for a motorcycle, 1 Hz for a
@@ -235,3 +235,33 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
     suspensionTravel: 0.3,
   }),
 })
+
+/** The options of a kind of vehicle that it never reads, each with why. */
+export type VehicleUnreadOptions = Readonly<Partial<Record<keyof VehicleSpec, string>>>
+
+/**
+ * The options each kind of vehicle never reads (`vehicleSettings.cpp`), and why: what a form leaves
+ * out of a kind's fields, as Unreal's details panel hides a property its `EditCondition` closes. A
+ * kind given one of its own refuses it by name (`RangeError` from `vehicle.*`), never made with the
+ * option silently dropped.
+ */
+export const VEHICLE_UNREAD_OPTIONS: Readonly<Record<keyof VehicleSpecs, VehicleUnreadOptions>> =
+  Object.freeze({
+    car: Object.freeze({
+      trackTurn: 'it has no tracks',
+      maxLean: 'it does not lean',
+    }),
+    motorcycle: Object.freeze({
+      drive: 'its rear wheel drives',
+      trackTurn: 'it has no tracks',
+      antiRoll: 'its two wheels are in line, on no shared axle',
+    }),
+    tracked: Object.freeze({
+      clutch: 'its engine drives its tracks',
+      drive: 'the rearmost wheel of each track drives',
+      turnRadius: 'it has no steered wheels, it steers by its tracks',
+      maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
+      antiRoll: 'its wheels carry no anti-roll bars',
+      maxLean: 'it does not lean',
+    }),
+  })
