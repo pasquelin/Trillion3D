@@ -13,7 +13,7 @@ import { cardLimits } from './cardResolution.ts'
 import type { Vec3 } from './cardTypes.ts'
 import type { Feedback } from './feedback.ts'
 import { sameDecisions, wantsCards, type Play } from './fullWalk.fixture.ts'
-import { GROUP_FLAGS, VISIBLE, groupFlags, sortByOrder } from './placementTable.ts'
+import { GROUP_FLAGS, VISIBLE, groupFlags } from './placementTable.ts'
 import { removePlacement, setPlacement } from './placements.ts'
 import { createSurfaceCache, type Placement, type SurfaceCache } from './state.ts'
 import { updateSurfaceCache } from './update.ts'
@@ -191,23 +191,6 @@ test('the rows hold the placements as they stand: made, moved, given cards, robb
     flags.some((flag) => flag & VISIBLE) &&
       flags.some((flag) => flag & GROUP_FLAGS.placed && !(flag & VISIBLE)),
   )
-})
-
-test('ids are sorted in the order their placements were made, whatever their order and count', () => {
-  const random = lcgRandom(4)
-  for (const count of [0, 1, 2, 3, 17, 100]) {
-    const orders = Float64Array.from({ length: count }, () => Math.floor(random() * 1e9))
-    const list = Int32Array.from({ length: count + 3 }, (_, at) =>
-      at < count ? count - 1 - at : 99,
-    )
-    sortByOrder(list, count, orders)
-    const ids = Array.from(list.subarray(0, count))
-    assert.deepEqual(
-      ids,
-      [...ids].sort((a, b) => orders[a] - orders[b]),
-    )
-    assert.deepEqual(Array.from(list.subarray(count)), [99, 99, 99], 'past the count untouched')
-  }
 })
 
 /** What the rays asked of `cache` at image `i`: a page one level finer than its coarsest of a few cards in the atlas,

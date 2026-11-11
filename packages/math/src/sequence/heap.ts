@@ -30,9 +30,10 @@ function down<T>({ items, before, put }: Heap<T>, at: number) {
  * changed, in O(log n) wherever it stands. The streamer's jobs (`sdk-browser/src/streaming/
  * queueOrder.ts`), the host caches' entries (`cacheEntries.ts`), the failed reads' waits
  * (`failures.ts`), the places a search of the queue visits and the impostor roots waiting on the view (`sdk-core/src/impostor/
- * watch.ts`) are all this heap. Items let go as a counter that only grows passes their key — the surface cache's
- * answers held under the eyes' odometer — are the monotone expiry queue's (`expiryQueue.ts`): its buckets hold and
- * let go of one in a few writes, and a reading walks what it passes, not a heap's log n an item.
+ * watch.ts`) are all this heap; a list of indices sorted in place by their keys is its form over typed arrays
+ * (`sortIndicesByKey`). Items let go as a counter that only grows passes their key — the surface cache's answers
+ * held under the eyes' odometer — are the monotone expiry queue's (`expiryQueue.ts`): its buckets hold and let go
+ * of one in a few writes, and a reading walks what it passes, not a heap's log n an item.
  */
 export function createHeap<T>(
   before: (a: T, b: T) => boolean,
@@ -80,4 +81,31 @@ export function createHeap<T>(
     },
   }
   return api
+}
+
+/** The index at `at` of the heap `list` (its first `count`, the greatest key at the top) sinks while a child's key
+ *  passes its own (`sortIndicesByKey`). */
+function sinkIndex(list: Int32Array, at: number, count: number, keys: ArrayLike<number>) {
+  const index = list[at]
+  for (let child = 2 * at + 1; child < count; child = 2 * at + 1) {
+    if (child + 1 < count && keys[list[child]] < keys[list[child + 1]]) child++
+    if (!(keys[index] < keys[list[child]])) break
+    list[at] = list[child]
+    at = child
+  }
+  list[at] = index
+}
+
+/** Sorts the first `count` indices of `list` by their `keys`, the least first, in place: the heap over a typed
+ *  array, `count · log₂ count` steps at most, nothing allocated, past `count` untouched. Indices of one key come in no
+ *  set order. The surface cache's adds and removes in the order their placements were made
+ *  (`sdk-core/src/lighting/surfaceCache/requests.ts`). */
+export function sortIndicesByKey(list: Int32Array, count: number, keys: ArrayLike<number>) {
+  for (let at = (count >> 1) - 1; at >= 0; at--) sinkIndex(list, at, count, keys)
+  for (let end = count - 1; end > 0; end--) {
+    const top = list[0]
+    list[0] = list[end]
+    list[end] = top
+    sinkIndex(list, 0, end, keys)
+  }
 }

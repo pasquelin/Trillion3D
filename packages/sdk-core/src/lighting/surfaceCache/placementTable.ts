@@ -36,7 +36,8 @@ export interface PlacementTable {
   /** Six numbers a placement: its box, centimetres, `minX..maxZ`. */
   boxes: Float64Array
   /** Its greater half side (`Placement.extentMax`), its order (`Placement.order`), its flags (`GROUP_FLAGS`,
-   *  `VISIBLE`; 0 for no placement), and the eyes' distance to its box when the cull last listed it to be added. */
+   *  `VISIBLE`; 0 for no placement), and the eyes' distance to its box at its last judgement (`deservesCards`),
+   *  `Infinity` where it wants cards at none and is not measured. */
   extents: Float64Array
   orders: Float64Array
   flags: Uint8Array
@@ -73,31 +74,4 @@ export function writeRow(table: PlacementTable, placement: Placement) {
 /** Forgets the row of the placement `id`, written when it was made (`writeRow`): it is no placement any more. */
 export function clearRow(table: PlacementTable, id: number) {
   table.flags[id] = 0
-}
-
-/** Whether the placement `a` was made before `b`, by their rows. */
-const before = (orders: Float64Array, a: number, b: number) => orders[a] < orders[b]
-
-/** Moves the id at `at` of the heap `list` (its first `count`, the latest made at the top) down to its place. */
-function siftDown(list: Int32Array, at: number, count: number, orders: Float64Array) {
-  const id = list[at]
-  for (let child = 2 * at + 1; child < count; child = 2 * at + 1) {
-    if (child + 1 < count && before(orders, list[child], list[child + 1])) child++
-    if (!before(orders, id, list[child])) break
-    list[at] = list[child]
-    at = child
-  }
-  list[at] = id
-}
-
-/** Sorts the first `count` ids of `list` in the order their placements were made (`orders`, each its own): in place,
- *  `count · log₂ count` steps at most, nothing allocated. */
-export function sortByOrder(list: Int32Array, count: number, orders: Float64Array) {
-  for (let at = (count >> 1) - 1; at >= 0; at--) siftDown(list, at, count, orders)
-  for (let end = count - 1; end > 0; end--) {
-    const top = list[0]
-    list[0] = list[end]
-    list[end] = top
-    siftDown(list, 0, end, orders)
-  }
 }
