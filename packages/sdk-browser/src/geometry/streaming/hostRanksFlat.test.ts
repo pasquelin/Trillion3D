@@ -11,7 +11,12 @@ import type { Ranked } from './rankClosures.ts'
 import { createCutDelta } from '../cut/adoption/delta.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 import { countedList as read } from '../../gpu/core/selection.fixture.ts'
-import { closedPass, countBundleReads, typedArraysMade } from './hostRanks.fixture.ts'
+import {
+  closedPass,
+  countBundleReads,
+  countInt32Reads,
+  typedArraysMade,
+} from './hostRanks.fixture.ts'
 
 type Lists = { bootstrap: readonly Ranked[]; shown: readonly Ranked[]; cut: readonly Ranked[] }
 type Listed = { entered: number[]; exited: number[]; held: number[] }
@@ -252,6 +257,22 @@ test('a rank placed many times walks its bundles once a pass', () => {
   const delta = createHostRankDelta(3, [], [])
   closedPass(delta, [leaf, mid, leaf, leaf, mid])
   assert.equal(reads, 2, "the leaf's bundles once, the mid's once")
+})
+
+test('a tabled rank placed many times reads its bundles off the table once a pass', () => {
+  // Each landing the second of two alike, so the same ranks are held: a placement more reads at
+  // most its rank's offsets, and two read fewer entries than the leaf's eight bundles.
+  const roots = Array.from({ length: 8 }, (_, requestIndex) => ({ requestIndex }))
+  const leaf = { requestIndex: 8, dependencies: roots }
+  const { made: delta, reads } = countInt32Reads(() => createHostRankDelta(9, [], [...roots, leaf]))
+  const landed = (cut: readonly Ranked[]) => {
+    closedPass(delta, cut)
+    reads.count = 0
+    closedPass(delta, cut)
+    return reads.count
+  }
+  const more = landed([leaf, leaf, leaf]) - landed([leaf])
+  assert.ok(more < roots.length, `${more} entries read for two placements more`)
 })
 
 test('a fractional or NaN rank names no address: neither marked, nor tabled as another rank', () => {
