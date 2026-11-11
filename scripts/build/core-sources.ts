@@ -69,6 +69,9 @@ const NOT_IN_CORE: readonly NotInCore[] = [
       // The grain's generator and the finishing's layouts: the budget reads `finishSizes.ts`.
       'sdk-browser/src/post/finish/grain.js',
       'sdk-browser/src/post/finish/finishLayout.js',
+      // The lists' and the dispatch grid's WGSL: the budget reads `listBytes.ts`.
+      'sdk-browser/src/gpu/dispatch/list.js',
+      'sdk-browser/src/gpu/dispatch/grid.js',
     ],
     held: [],
   },

@@ -11,9 +11,7 @@ import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { ceilDivWgsl } from '../../../../math/src/wgsl/integer.ts'
 import { oncePerDevice } from '../core/oncePerDevice.ts'
 import { FLAT_INDEX_WGSL, GROUP_GRID_WGSL } from './grid.ts'
-
-/** Words of a list's head: the indirect dispatch's three and the count. */
-const LIST_HEAD = 4
+import { listBytes } from './listBytes.ts'
 
 /** The head a list starts each image with: no workgroup, one deep, no entry. */
 const RESET = new Uint32Array([0, 0, 1, 0])
@@ -37,9 +35,6 @@ const headSource = oncePerDevice((device: GPUDevice) => {
  *  not a write on the queue for each list. */
 export const resetListIn = (device: GPUDevice, encoder: GPUCommandEncoder, list: GPUBuffer) =>
   encoder.copyBufferToBuffer(headSource(device), 0, list, 0, RESET.byteLength)
-
-/** Bytes of a list of `entries` entries of `words` words each. */
-export const listBytes = (entries: number, words: number) => (LIST_HEAD + entries * words) * 4
 
 /** A list of `entries` entries of `words` words each. */
 export const createList = (device: GPUDevice, label: string, entries: number, words: number) =>

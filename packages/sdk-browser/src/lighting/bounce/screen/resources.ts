@@ -1,7 +1,7 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import type { ScreenProbeSettings } from '../../../../../sdk-core/src/bounce/screenProbeOptions.ts'
 import { IRRADIANCE_PROBE_SIDE } from '../../../../../sdk-core/src/bounce/screenProbeLevels.ts'
-import { listBytes } from '../../../gpu/dispatch/list.ts'
+import { listBytes } from '../../../gpu/dispatch/listBytes.ts'
 import { countingAllocator, type ResourceAllocator } from '../../../gpu/core/resourceAllocator.ts'
 import {
   INTEGRATE_TILE_ARGS_WORDS,

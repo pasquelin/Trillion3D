@@ -31,7 +31,7 @@ import {
 } from './cache/cacheLayout.ts'
 import { screenProbeSettings } from '../../../../sdk-core/src/bounce/screenProbeOptions.fixture.ts'
 import { writeCacheParams } from './cache/cacheGroups.ts'
-import { listBytes } from '../../gpu/dispatch/list.ts'
+import { listBytes } from '../../gpu/dispatch/listBytes.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { POOL_ROW_PROBES } from './atlas.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'

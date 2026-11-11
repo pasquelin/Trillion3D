@@ -1,6 +1,6 @@
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
-import { listBytes } from '../../../gpu/dispatch/list.ts'
+import { listBytes } from '../../../gpu/dispatch/listBytes.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import type { LightAtlasFormat } from '../../../gpu/core/lightAtlasFormat.ts'
 import { lightWordsOf } from '../../../gpu/core/lightWords.ts'
