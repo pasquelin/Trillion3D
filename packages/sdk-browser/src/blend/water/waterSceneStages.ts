@@ -197,8 +197,8 @@ const kernelStage = (
  * the water — its linear depth, and its colour over the whole target (`color`) or the tiles of the list
  * (`colorTiled`) — and the mask of the refraction (`mask`), each on a group 0 of its own
  * (`waterPassWgsl.ts`); the draw of the sun's shadow over the listed tiles (`sunShadow`, `waterSunShadow.ts`); and the tiles' kernels (`marks`, `lists`, the identifiers' `ids`) on theirs
- * (`waterTileWgsl.ts`), one module for the three, and the list's subgroup variant, compiled when it is first
- * asked (`waved`). The groups are made once.
+ * (`waterTileWgsl.ts`), one module for the three, and the list's subgroup variant, started by `prepare`
+ * (`waved`). The groups are made once.
  */
 export const waterScenePipelines = oncePerDevice((device) => {
   const { kernelLayout, idsLayout } = kernelLayouts(device)
@@ -214,7 +214,8 @@ export const waterScenePipelines = oncePerDevice((device) => {
     lists: kernelStage(device, plain, 'csWaterList', kernelLayout),
     dispatch: kernelStage(device, plain, 'csWaterDispatch', kernelLayout),
   }
-  // The subgroup variant of the list, made at its first ask where the device grants subgroups.
+  // The subgroup variant of the list, where the device grants subgroups: started with the others,
+  // which it is not among — the plain list stands in for it, no frame waits for it (`listTiles`).
   let waved: PreparedPipeline<GPUComputePipeline> | undefined
   const compiled = [
     stages.depthCopy.pipeline,
@@ -227,12 +228,16 @@ export const waterScenePipelines = oncePerDevice((device) => {
     stages.dispatch,
     stages.sunShadow.pipeline,
   ]
+  const wavedOf = () =>
+    hasSubgroups(device)
+      ? (waved ??= kernelStage(device, kernelModule(device, true), 'csWaterList', kernelLayout))
+      : undefined
   return {
     ...stages,
-    waved: () =>
-      hasSubgroups(device)
-        ? (waved ??= kernelStage(device, kernelModule(device, true), 'csWaterList', kernelLayout))
-        : undefined,
-    prepare: () => Promise.all(compiled.map((pipeline) => pipeline.prepare())),
+    waved: wavedOf,
+    prepare: () => {
+      wavedOf()?.start()
+      return Promise.all(compiled.map((pipeline) => pipeline.prepare()))
+    },
   }
 })
