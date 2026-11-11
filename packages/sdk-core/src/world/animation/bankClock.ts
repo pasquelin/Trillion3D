@@ -92,6 +92,8 @@ export function createBankClock(banks: DecodedBanks): BankClock {
  * all collected leaves the registry. Returns whether a track still moves: the world draws on.
  */
 export function advanceBankClocks(scene: Object3D, seconds: number) {
+  // None registered: no walk — an iterator made a frame for a world with no bank.
+  if (clocks.size === 0) return false
   let moving = false
   for (const held of clocks) {
     let shown = false,
