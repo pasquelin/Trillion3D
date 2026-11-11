@@ -6,6 +6,7 @@ import { animation } from './family.ts'
 import { Mixer, type Action } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'
 import { installRich } from './mixerRich.ts'
+import { lateAndLoadedOf } from './mixerSeek.fixture.ts'
 
 // The update of layers, masks, fades, events and root motion, as its family installs it.
 installRich()
@@ -93,6 +94,30 @@ test('a clock played backwards tells its events backwards', () => {
   mixer.update(1.5)
   // The seam's event belongs to the lap left, backwards: told before the lap.
   assert.deepEqual(told, ['e1', 'e0', 'loop', 'e1'])
+})
+
+test("a clock played backwards that lands on a seam ends the lap it left there, the seam's event told, step by step as in one move — the rich update there or on its way", () => {
+  const backwards = () => {
+    const h = heard()
+    Object.assign(h.action, { time: 2, timeScale: -1 }).play()
+    return h
+  }
+  const { late, loaded } = lateAndLoadedOf(
+    backwards,
+    ({ told }) => [...told],
+    [
+      ({ mixer }) => {
+        for (let f = 0; f < 8; f++) mixer.update(0.25)
+      },
+      ({ mixer }) => void mixer.update(0),
+    ],
+    1,
+  )
+  assert.deepEqual(loaded[1], ['e1', 'e0', 'loop', 'e1', 'e0', 'loop'], 'each lap and its seam')
+  const once = backwards()
+  once.mixer.update(2)
+  assert.deepEqual(once.told, loaded[1], 'one move over it tells the same')
+  assert.deepEqual(late[1], loaded[1], 'the rich update on its way')
 })
 
 test('a ping-pong tells its turns as laps and its events both ways', () => {
