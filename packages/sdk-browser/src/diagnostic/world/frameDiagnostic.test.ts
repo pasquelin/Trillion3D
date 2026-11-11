@@ -30,7 +30,7 @@ test('emitExplorerFrameDiagnostic: the published camera is the world pose, under
     id: 'test-backend',
     metrics: () => ({}) as ReturnType<Engine['metrics']>,
     pendingUrls: () => [],
-    retainedRanks: () => createHostRankDelta(0, []).finish(),
+    retainedRanks: () => createHostRankDelta(0, [], []).finish(),
     drawnCamera: () => drawn,
   } as unknown as Engine
 
@@ -65,7 +65,7 @@ test('emitExplorerFrameDiagnostic: no camera is published before the first image
     diagnosticChannel: { enabled: true, detail: 'trace' } as never,
     engine: {
       pendingUrls: () => [],
-      retainedRanks: () => createHostRankDelta(0, []).finish(),
+      retainedRanks: () => createHostRankDelta(0, [], []).finish(),
       drawnCamera: () => null,
     } as unknown as Engine,
     lookAtTarget: { x: 0, y: 0, z: 0 },
@@ -81,7 +81,7 @@ test('emitExplorerFrameDiagnostic: no camera is published before the first image
 })
 
 test('frame diagnostic includes retained rank pages beside pending pages', () => {
-  const ranks = createHostRankDelta(2, ['root', 'detail'])
+  const ranks = createHostRankDelta(2, ['root', 'detail'], [])
   ranks.begin()
   ranks.markRank(0)
   ranks.markRank(1)

@@ -23,8 +23,8 @@ test('a list marked with its repeated records skipped leaves the deltas marked o
   const records = Array.from({ length: 30 }, (_, i) => ({
     requestIndex: i % 7 === 3 ? undefined : i % 11 === 5 ? 99 : Math.floor(next() * URLS.length),
   }))
-  const marked = createHostRankDelta(URLS.length, URLS),
-    oneByOne = createHostRankDelta(URLS.length, URLS)
+  const marked = createHostRankDelta(URLS.length, URLS, []),
+    oneByOne = createHostRankDelta(URLS.length, URLS, [])
   for (let image = 0; image < 60; image++) {
     const list = Array.from({ length: Math.floor(next() * 50) }, () => records[0])
     for (let i = 0, rec = records[0]; i < list.length; i++) {
@@ -53,7 +53,7 @@ test('the retained cut carries the bundles it is installed after, each placement
     q = ranked(3),
     b = ranked(4, [q])
   const byNumber = (x: number, y: number) => x - y
-  const delta = createHostRankDelta(URLS.length, URLS)
+  const delta = createHostRankDelta(URLS.length, URLS, [])
   delta.begin()
   // Three placements of `a` and `b`, then `m` itself.
   delta.markClosed([a, b, a, b, a, m])

@@ -59,7 +59,7 @@ function banc() {
     setup: {
       bootstrap,
       requestStamps: new RequestStamps(6),
-      hostRanks: createHostRankDelta(6, ['a', 'b', 'c', 'd', 'e', 'f']),
+      hostRanks: createHostRankDelta(6, ['a', 'b', 'c', 'd', 'e', 'f'], []),
     },
     services: { bootstrapState: { ready: true }, cutPending, residencySets: { wantedPages } },
   } as unknown as WebgpuPagesRuntime
