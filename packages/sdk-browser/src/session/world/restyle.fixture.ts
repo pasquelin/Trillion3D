@@ -66,13 +66,13 @@ export function compilingDevice(t: TestContext, world: World) {
     digesting++
     return digest(...args).finally(() => digesting--)
   })
-  /** Whether nothing runs but a compile held here: no timer, task, message or digest in flight —
-   *  read from a timer's callback, its own done —, and a compile the work between frames asked
-   *  waits for its frame. */
+  /** Whether nothing runs but a compile held here: a compile the work between frames asked waits
+   *  for its frame, and no timer, task, message or digest is in flight — read from a timer's
+   *  callback, its own done; the handles listed last, the one read that allocates. */
   const onCompileAlone = () =>
     !digesting &&
-    process.getActiveResourcesInfo().every((kind) => OUTPUT.has(kind)) &&
-    waiting.some(({ between }) => between)
+    waiting.some(({ between }) => between) &&
+    process.getActiveResourcesInfo().every((kind) => OUTPUT.has(kind))
   const module = device.createShaderModule.bind(device)
   device.createShaderModule = (descriptor: never) => (
     held.modules.push((descriptor as GPUShaderModuleDescriptor).code),
