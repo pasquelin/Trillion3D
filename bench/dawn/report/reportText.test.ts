@@ -109,3 +109,17 @@ test("a segment's detail names each program asked once with its count, in the or
   )
   assert.equal(programs([]), 'Programs asked (first play): none.')
 })
+
+test('a play merged from a run file older than the held and programs counts prints `?` for them in the table, and its programs as not recorded in the detail, never a measured 0 or none', () => {
+  const merged = {
+    ...segment('merged', {}),
+    heldEmpty: [undefined, { pipelines: 2 }],
+    programsAsked: [undefined, ['a']],
+  } as unknown as Segment
+  const cells = row(reportText(report([merged])), 'merged')
+  assert.deepEqual(cells.slice(-2), ['? · 2 (pipelines 2)', '? · 1'])
+  assert.equal(
+    segmentDetail(merged).find((line) => line.startsWith('Programs asked')),
+    'Programs asked (first play): not recorded.',
+  )
+})
