@@ -742,7 +742,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     {
       type: 'Outline',
       field: 'color',
-      default: [1, 0.3467040563550296, 0.011612245179743885],
+      default: [1, 0.346704056355, 0.0116122451797],
       format: 'color',
     },
     { type: 'Outline', field: 'thickness', default: 2 },
