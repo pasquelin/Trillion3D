@@ -1,6 +1,6 @@
 // A segment's detail in a bench report: its frame, its doubts, its passes, its hitches and commands.
 import type { BenchReport } from './merge.ts'
-import { heldEmpty, heldText, mib, ms, percent } from './reportText.ts'
+import { heldEmpty, heldOf, heldText, mib, ms, percent, programsOf } from './reportText.ts'
 import { table } from '../../core/table.ts'
 import { keptRows, misreadOf } from './bottlenecks.ts'
 import { countBy } from '../../../packages/math/src/sequence/counts.ts'
@@ -29,10 +29,10 @@ export function segmentDetail(segment: Segment) {
     `### ${segment.name}`,
     '',
     heldEmpty(segment)
-      ? `HELD EMPTY, its times not to be read: ${segment.heldEmpty.map(heldText).join(' · ')} frames held, per play.`
+      ? `HELD EMPTY, its times not to be read: ${heldOf(segment).map(heldText).join(' · ')} frames held, per play.`
       : 'Held empty: none.',
     '',
-    `Programs asked (first play): ${programsText(segment.programsAsked[0])}.`,
+    `Programs asked (first play): ${programsText(programsOf(segment)[0] ?? [])}.`,
     '',
     `TAA textures: ${
       Object.entries(segment.taaFormats)

@@ -114,6 +114,9 @@ test('a segment counts its frames held empty by answer, flags them, and lists th
     ({ heldEmpty: byPlay }) as unknown as Parameters<typeof heldEmpty>[0]
   assert.equal(heldEmpty(segment([{}, round.heldEmpty])), true, 'one play held: flagged')
   assert.equal(heldEmpty(segment([{}, {}])), false)
+  // A run file older than the field: none on the segment, or none in a play merged from one.
+  assert.equal(heldEmpty(segment(undefined as never)), false, 'a run file older: none held')
+  assert.equal(heldEmpty(segment([undefined as never])), false, 'a play older, merged: none held')
 })
 
 test('the bench timer reads every pass of each frame by label, its batches as one, absent ones as zero', () => {
