@@ -20,7 +20,7 @@ import type { SdkWasm } from './sdkWasm.ts'
  *
  * A block carries its own type: `Float64Array` for matrices, boxes, spheres and errors,
  * `Float32Array` for what already arrives in single precision, `Uint32Array` for flags, ids and
- * counters. A variable-size output is declared as two blocks — a one-word counter, a list at its
+ * counters, `Int32Array` for ranks that hold -1 for none. A variable-size output is declared as two blocks — a one-word counter, a list at its
  * maximum size — and is reread with `list()`.
  */
 
@@ -30,14 +30,15 @@ export const WASM_ARENA_CONTRACT = 1
 /** Alignment of each block, in bytes: that of an `f64`, which also covers 32 bits. */
 const ALIGNMENT = 8
 
-type ArenaType = 'f64' | 'f32' | 'u32'
-type ArenaView = Float64Array | Float32Array | Uint32Array
+type ArenaType = 'f64' | 'f32' | 'u32' | 'i32'
+type ArenaView = Float64Array | Float32Array | Uint32Array | Int32Array
 
-const SIZES: Record<ArenaType, number> = { f64: 8, f32: 4, u32: 4 }
+const SIZES: Record<ArenaType, number> = { f64: 8, f32: 4, u32: 4, i32: 4 }
 const CONSTRUCTORS = {
   f64: Float64Array,
   f32: Float32Array,
   u32: Uint32Array,
+  i32: Int32Array,
 } as const
 
 export interface ArenaRequest {

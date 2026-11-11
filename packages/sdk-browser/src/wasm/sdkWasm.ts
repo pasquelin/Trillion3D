@@ -66,6 +66,27 @@ export type SdkWasm = {
   /** The culling hierarchy of pages built apart (`../geometry/codec/cullingBuilder.fixture.ts`): 0
    *  built, the answer held; 1 refused. */
   culling_build(records: number, count: number, meta: number): number
+  /** The retained ranks' marks (`page-codec-wasm/src/wasm/ranks.rs`): one pass over the bootstrap,
+   *  shown and cut lists of packed pages — `lists` three byte offsets, `lens` their lengths — and
+   *  the bundles of the cut's pages, written into `marked`, their count answered. Every argument
+   *  but `pages`, `pass` and `capacity` is a byte offset into the arena
+   *  (`../geometry/streaming/hostRanks.ts`). */
+  ranks_mark(
+    rankOf: number,
+    pages: number,
+    starts: number,
+    ranks: number,
+    tabled: number,
+    pageStarts: number,
+    pageRanks: number,
+    lists: number,
+    lens: number,
+    passes: number,
+    closed: number,
+    pass: number,
+    capacity: number,
+    marked: number,
+  ): number
 }
 
 let pending: Promise<SdkWasm | null> | null = null
