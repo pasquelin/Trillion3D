@@ -56,7 +56,7 @@ export function rootCoverOf(roots: readonly ClusterRoot<PageRec>[], tracking: We
  *  released source's (`../../placement/append/webgpuRelease.ts`) —, and out of the cover's list
  *  (`bootstrap`), what the host retains and the cover is counted by. */
 export function leaveRootCover(
-  setup: { bootstrap: PageRec[] },
+  setup: { bootstrap: PageRec[]; hostRanks: { layOut(): void } },
   sets: { holdCover(pages: readonly PageRec[], held: boolean): void },
   pages: readonly PageRec[],
 ) {
@@ -65,6 +65,7 @@ export function leaveRootCover(
   let kept = 0
   for (const page of setup.bootstrap) if (!gone.has(page)) setup.bootstrap[kept++] = page
   setup.bootstrap.length = kept
+  setup.hostRanks.layOut()
 }
 
 /** `into`, the address of each page of `roots` an HLOD cell holds (`PageRec.holder`) added: the

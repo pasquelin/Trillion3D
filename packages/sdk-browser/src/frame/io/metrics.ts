@@ -36,6 +36,7 @@ import { lastProgramAsked, programsAsked } from '../../lighting/deferred/compile
 import { DEVICE_ANSWERS } from '../../diagnostic/why/names.ts'
 import { HELD_EMPTY_VERDICTS } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { markWebgpuLost } from './lost.ts'
+import { releaseHostLists } from './hostLists.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { EngineDrawCounters, EngineMetrics } from '../../diagnostic/world/metricKeys.ts'
 import type { TextureFrameMetrics } from '../../../../sdk-core/src/texture/metricsContracts.ts'
@@ -417,6 +418,7 @@ export function disposeWebgpuPages(rt: WebgpuPagesRuntime) {
       ({ run }) => run.gate.release(),
       ({ services }) => services.residency.quietPending(),
       disposeCut,
+      releaseHostLists,
       disposeBlend,
       ({ gpu }) => (gpu.zeroUv = undefined),
       ({ capture }) => capture.surfaceCapture?.dispose(),
