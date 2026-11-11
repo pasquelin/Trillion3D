@@ -6,7 +6,7 @@ import { advanceSequences } from '../../../../../sdk-core/src/world/animation/se
 import { frameStart } from '../../../frame/scheduling.ts'
 import { createLoopPace } from '../../../frame/loopPace.ts'
 import { createFrameGrid } from './frameGrid.ts'
-import { UNMEASURED } from '../../../diagnostic/world/metrics.ts'
+import { UNMEASURED } from '../../../diagnostic/world/unmeasured.ts'
 import { CAUSE } from '../../../diagnostic/why/names.ts'
 import { stampCause, type WhyRecord } from '../../../diagnostic/why/record.ts'
 
