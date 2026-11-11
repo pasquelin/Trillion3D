@@ -86,13 +86,14 @@ function namedRow(
 
 /** The main view's images held empty since its session opened, by the answer each was held on,
  *  the answer holding it now, and the programs asked since its first image with the last one's
- *  label (`FrameMetrics`, its last frame's). */
+ *  label beside their count (words stand for a row's number: `StatsRow.text`), from `last`, its
+ *  last frame's metrics. */
 function heldRows(last: FrameMetrics): StatsRow[] {
-  const label = last.lastProgramAskedLate
+  const { programsAskedLate: late = null, lastProgramAskedLate: label } = last
   return [
     namedRow(HELD_EMPTY, last.heldEmptyByAnswer ?? {}),
     said('why.heldOn', last.heldOn),
-    count('why.programsAskedLate', last.programsAskedLate ?? null, label ? { text: label } : {}),
+    count('why.programsAskedLate', late, label ? { text: `${late} (${label})` } : {}),
   ]
 }
 

@@ -76,7 +76,7 @@ shadow table`, `device refusal`; a new object each time a held image counts), an
 names the answer holding the image now (`null` drawn or held still). `metrics.programsAskedLate`
 counts the GPU programs the device was asked to compile since the first image was shown, each a
 wait a frame may be held on, and `metrics.lastProgramAskedLate` names the last. A drawn image moves
-none of them. The stats panel's `Why` tab shows them.
+none of them but a program it asks. The stats panel's `Why` tab shows them.
 
 ```js
 world.onFrame(({ metrics }) => {
