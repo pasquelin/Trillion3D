@@ -3,6 +3,7 @@ import type { BenchReport } from './merge.ts'
 import { heldEmpty, heldText, mib, ms, percent } from './reportText.ts'
 import { table } from '../../core/table.ts'
 import { keptRows, misreadOf } from './bottlenecks.ts'
+import { countBy } from '../../../packages/math/src/sequence/counts.ts'
 
 type Segment = BenchReport['segments'][number]
 
@@ -14,7 +15,7 @@ const PROGRAMS_SHOWN = 40
 function programsText(labels: readonly string[]) {
   if (!labels.length) return 'none'
   const counts = new Map<string, number>()
-  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1)
+  for (const label of labels) countBy(counts, label, 1)
   const named = [...counts].map(([label, n]) => (n > 1 ? `${label} ×${n}` : label))
   const more = named.length - PROGRAMS_SHOWN
   return `${labels.length}: ${named.slice(0, PROGRAMS_SHOWN).join(', ')}${more > 0 ? `, and ${more} more` : ''}`

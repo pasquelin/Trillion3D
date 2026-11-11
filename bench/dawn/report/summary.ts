@@ -2,6 +2,7 @@
 // timer and on the engine's, the CPU, the hitches, the passes by their GPU time and the commands
 // per frame.
 import { quantileOf, summaryOf } from '../../../packages/math/src/scalar/quantile.ts'
+import { countBy } from '../../../packages/math/src/sequence/counts.ts'
 import {
   gpuPassBlockOf,
   gpuPassStageOf,
@@ -182,8 +183,7 @@ export function roundNumbers(frames: readonly FrameRecord[]) {
 
 /** The frames of `frames` held empty, counted by the answer each was held on. */
 function heldEmptyOf(frames: readonly FrameRecord[]) {
-  const byAnswer: Record<string, number> = {}
-  for (const { heldOn } of frames)
-    if (heldOn !== null) byAnswer[heldOn] = (byAnswer[heldOn] ?? 0) + 1
-  return byAnswer
+  const byAnswer = new Map<string, number>()
+  for (const { heldOn } of frames) if (heldOn !== null) countBy(byAnswer, heldOn, 1)
+  return Object.fromEntries(byAnswer)
 }
