@@ -35,7 +35,6 @@ function ask(
  *  its queries and its end. */
 export function createSessionControls(c: SessionParts) {
   const { s, clock, worker, writer, bodies, tiles } = c
-  const followNode = createNodeFollower(bodies, writer, tiles, c.poses.follow, c.failed)
   return {
     /** Pauses or scales the simulation's time; a scale of 0 stands still, like a pause. */
     setClock(paused: boolean, timeScale: number) {
@@ -74,10 +73,9 @@ export function createSessionControls(c: SessionParts) {
       if (hasBody(node)) c.stale.add(node)
       s.dirty = true
     },
-    /** The page moved or hid a node: its bodies go where the page put them; hidden, no pose. */
-    pose(node: Object3D) {
-      followNode(node)
-    },
+    /** The page moved or hid a node: its bodies go where the page put them; hidden, no pose. The
+     *  walk made once (`createNodeFollower`). */
+    pose: createNodeFollower(bodies, writer, tiles, c.poses.follow, c.failed),
     /** Scene queries (`CAST_WORDS` each), answered against the last step: hits in order. */
     cast: (queries: Uint32Array) =>
       new Promise<Uint32Array>((resolve) => ask(c, 'cast', queries, true, resolve)),
