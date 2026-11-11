@@ -26,10 +26,10 @@ export interface Headless {
    * (`interactive: false`) and steps it, as in a world that draws —, clips and sequences, and its
    * `beforeFrame` and `onFrame` hooks, as a frame of its loop does, drawing nothing; `awaitPages`
    * resolves at once, and what reads a session or the physics' session — a capture, a material of
-   * the session, an inspection, an exact ray — is refused (`HEADLESS_WORLD`). It opens
-   * synchronously; `dispose` lets go of everything it took — its listeners, its timers — as any
-   * world's does. The same signature as `createWorld`: it stands in its place wherever a world is
-   * made.
+   * the session, an inspection, an exact ray, an overlap — is refused (`HEADLESS_WORLD`). It
+   * opens synchronously; `dispose` lets go of everything it took — its listeners, its timers — as
+   * any world's does. The same signature as `createWorld`: it stands in its place wherever a world
+   * is made.
    * @param target - The canvas whose size the world reads and whose events its controls hear; none,
    *   a canvas of its own, 300 × 150, in no document.
    * @param options - `createWorld`'s options, read as it reads them; `device` is refused.

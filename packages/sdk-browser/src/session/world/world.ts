@@ -5,6 +5,7 @@ import type { WorldOptions } from './options.ts'
 import { noticeEffectBudget } from '../../diagnostic/world/worldNotices.ts'
 import { noVehicle } from './controls/controlTargets.ts'
 import { checkFixedTimeStep } from '../interactiveOptions.ts'
+import { checkQualityOptions } from './quality.ts'
 import { worldParts, type HeadlessParts } from './worldParts.ts'
 import { worldView, worldViewMethods } from './worldView.ts'
 import { worldSettings } from './worldSettings.ts'
@@ -24,8 +25,10 @@ export function createWorld(target: WorldTarget, options: WorldOptions = {}) {
 /** `createWorld`'s world; a `headless` one draws and simulates nothing (`worldParts`): what
  *  `headless().createWorld` makes. */
 export function openWorld(target: WorldTarget, options: WorldOptions, headless?: HeadlessParts) {
+  // Refused before its device is asked; what refuses it later gives it back (`worldParts`).
   if (options.controls === 'vehicle') throw noVehicle()
   checkFixedTimeStep(options.fixedTimeStep)
+  checkQualityOptions(options.quality)
   const parts = worldParts(target, options, headless)
   const { canvas, frames, diagnostic, runtime, switches } = parts
   const world = joined(

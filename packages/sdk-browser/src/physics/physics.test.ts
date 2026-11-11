@@ -80,6 +80,16 @@ test('a body past the bodies budget is refused with PHYSICS_BUDGET', () => {
   assert.ok(crates.some((crate) => crate.physics?._host === host))
 })
 
+test('an overlap is asked of `world.physics`, as its page reads it: refused while the physics is off', async () => {
+  const runtime = { invalidate() {}, explorer: null }
+  const physics = createWorldPhysics(runtime, new Group(), () => new Camera('perspective'))
+  const box = { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } } as const
+  await assert.rejects(physics.handle.overlap(box, { at: { x: 0, y: 0, z: 0 } }), {
+    code: 'PHYSICS_OFF',
+  })
+  physics.dispose()
+})
+
 test('a world without physics starts no worker; enabling it starts one', async () => {
   const started: unknown[] = []
   const saved = globalThis.Worker
