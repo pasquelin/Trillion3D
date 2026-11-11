@@ -50,7 +50,8 @@ export class TileSchedule {
   private wants = 0
   private readonly tiles: TileShape[] = []
   private tileCount = 0
-  /** The merges of the sort of `tiles` (`sortStable`), kept from update to update. */
+  /** The merges of the sort of `tiles` (`sortStable`), kept from update to update and emptied with
+   *  the lists once a model left (`trim`): it holds the tiles of past sorts. */
   private readonly sorting: TileShape[] = []
   private readonly movers: number[] = []
   private moving = 0
@@ -144,6 +145,8 @@ export class TileSchedule {
     // In order: those let in stay first.
     this.wanted.length = this.wants = partitionBy(this.wanted, this.wants, isIn)
     this.tiles.length = this.tileCount = partitionBy(this.tiles, this.tileCount, isHeld)
+    // The sorts' scratch holds the tiles of past sorts, the model gone's among them.
+    this.sorting.length = 0
     // A tile still held, never restored, lets go of the placements of the model gone.
     for (const shape of this.tiles)
       shape.waiting.length = shape.waits = partitionBy(shape.waiting, shape.waits, isIn)
@@ -153,7 +156,7 @@ export class TileSchedule {
   }
   /** The placements and tiles its lists name, tails included. */
   get listed() {
-    return this.wanted.length + this.tiles.length + this.keeps.listed()
+    return this.wanted.length + this.tiles.length + this.sorting.length + this.keeps.listed()
   }
   /** Lists the placements of `opening`, `model`'s, wanted around `eye` within `range`, and their
    *  tiles, each with its nearest; evicts the others, and takes those out for good out of
