@@ -2,6 +2,7 @@ import { multiplyMatrix4 } from '../../../../../math/src/matrix/matrix4.ts'
 import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import {
   seatDrawDistance,
+  seatInstanceData,
   seatMaxDrawDistance,
   writePlacementRow,
   type PlacementRows,
@@ -23,8 +24,9 @@ import { placedMatrix } from './placementPose.ts'
  * times the node's pose within the graph (the node it hangs under times its own), live while the
  * object is shown, the copy among the `count` and the node it hangs under, or the streamed node it
  * is drawn from, none it hides; casting as its mesh, shadowless with the object; drawn within the
- * object's `maxDrawDistance`, else at the node's own distances. A slot's material does not reach
- * it, as for the cells' rows of any placement (`placedMaterials.ts`).
+ * object's `maxDrawDistance`, else at the node's own distances; carrying the copy's random number
+ * and its fade as the copy's own rows do. A slot's material does not reach it, as for the cells'
+ * rows of any placement (`placedMaterials.ts`).
  */
 
 /** Scratch: a node's local under a copy, and its row. */
@@ -77,10 +79,10 @@ function seatCopyDistance(
 /**
  * The writer of the rows `model`'s copies took of its model's one cell, shown as `shown` says, what
  * the object hides and the nodes' facts read once; none for a model that took none. `locals` the
- * values each copy links; `write(at, copy, world, drawn, block, held)` writes copy `at`, its
- * matrix `copy` under the object's `world`, drawn as `drawn` says: with `links`, each row linked
- * there at its local, a view of `block` from `held`, its matrix left to the session; otherwise
- * written. It returns where the next local lies in `block`.
+ * values each copy links; `write(at, copy, world, drawn, block, held, random)` writes copy `at`,
+ * its matrix `copy` under the object's `world`, drawn as `drawn` says, its random number `random`:
+ * with `links`, each row linked there at its local, a view of `block` from `held`, its matrix left
+ * to the session; otherwise written. It returns where the next local lies in `block`.
  */
 export function cellRowsWriter(
   model: ModelInstances,
@@ -91,6 +93,7 @@ export function cellRowsWriter(
   const cell = copiedCell(model)
   if (!cell) return undefined
   const nodes = cell.nodes.map((node) => cellNodeRows(node, model, hides, shown))
+  const start = model.instanceStartCullDistance
   return {
     locals: nodes.length * MATRIX_VALUES,
     write(
@@ -100,6 +103,7 @@ export function cellRowsWriter(
       drawn: boolean,
       block: Float64Array | undefined,
       held: number,
+      random: number,
     ) {
       // The copy's row of each node, the same row in every primitive of its mesh.
       for (let n = 0; n < nodes.length; n++) {
@@ -113,6 +117,13 @@ export function cellRowsWriter(
           if (links) links.push({ rows, index, local })
           writePlacementRow(rows, index, matrix, node.live[k] && drawn, node.casting[k])
           seatCopyDistance(rows, index, node.own, node.distance)
+          seatInstanceData(
+            rows,
+            index,
+            random,
+            start,
+            node.own > 0 ? node.own : (node.distance?.max ?? 0),
+          )
         }
       }
       return held

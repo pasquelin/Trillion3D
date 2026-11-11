@@ -5,6 +5,7 @@
 // JavaScript, field by field (`PAGE_INFO`, `CLUSTER_INFO`, `PLACEMENT_INFO`).
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
+import { toHalf } from '../../../../math/src/float/half.ts'
 import { WORKGROUP_THREADS, dispatchGrid } from '../../gpu/dispatch/grid.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { DIAGNOSTIC_DRAWN_AS_WGSL } from '../../diagnostic/see/colors.ts'
@@ -186,6 +187,11 @@ export function replayDecode(bytes: DecodeBytes, pass: number) {
     pages.f[out + page.wpoMost] = moves
       ? Math.max(placements.f[p + place.wpoMost], infoFloats[c + cluster.wpoMost])
       : 0
+    pages.f[out + page.random] = placements.f[p + place.random]
+    pages.u[out + page.fade] =
+      (toHalf(placements.f[p + place.fadeStart]) |
+        (toHalf(placements.f[p + place.fadeScale]) << 16)) >>>
+      0
     if (deformOutput !== 0 && deformCount !== 0 && info[c + cluster.indexCount] !== 0) {
       const k = work[DEFORM.at + DEFORM.count]++
       work[DEFORM.at + DEFORM.list + k] = v

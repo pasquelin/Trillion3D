@@ -26,6 +26,11 @@ import {
  * first page (`DagCutLinks.pageBase`); `customDepth` the object's custom depth word (`customDepthWord`,
  * `../../../../../sdk-core/src/contracts/customDepthAbi.ts`): its request, stencil value and write mask, which the custom depth's emission reads
  * through the `placement` of a drawn cluster. It sits in the padding of the record, which does not grow.
+ * `random` is the random number of a copy of a model's instances (`perInstanceRandom`, the
+ * reference's `PerInstanceRandom`), 0 for every other placement; `fadeStart` and `fadeScale` its
+ * fade (`perInstanceFadeAmount`, the reference's `InstancingFadeOutParams`): the distance it starts
+ * at and one over the distance it runs, both at the view's scale, 0 for none — a copy is faded
+ * `1 − saturate((d − fadeStart) · fadeScale)` at `d` metres from the eye.
  */
 export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ['deform', 'u32'],
@@ -37,6 +42,9 @@ export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ['infoShift', 'u32'],
   ['pageBase', 'u32'],
   ['customDepth', 'u32'],
+  ['random', 'f32'],
+  ['fadeStart', 'f32'],
+  ['fadeScale', 'f32'],
 ] as const)
 
 /** Words of a record, and its bytes. */
