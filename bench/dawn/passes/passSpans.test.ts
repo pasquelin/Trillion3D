@@ -33,6 +33,8 @@ function frameOf(spans: readonly [label: string, begin: number, end: number][]):
     engineGpuMs: null,
     sample: null,
     counters: {},
+    heldOn: null,
+    programs: [],
   }
 }
 
