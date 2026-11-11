@@ -53,6 +53,7 @@ test('a group reads the graphics index against its three thresholds: 18, 42, the
     imageEffects: 'max',
     textures: 'max',
     effects: 'balanced',
+    foliage: 'max',
   })
   assert.deepEqual(levelsAt(120, null).groups.viewDistance, 'max', 'no processor index')
   assert.equal('resolution' in levelsAt(10), false, 'the benchmark gives no resolution')
