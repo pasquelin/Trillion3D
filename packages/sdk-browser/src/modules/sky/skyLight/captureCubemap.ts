@@ -72,8 +72,8 @@ export function createCubemapCapture(
       // No cube given: the backdrop's picture in its place, as the image shows it.
       else if (backdrop) encodePicture(source, encoder, t, input, backdrop)
       else {
-        // No cubemap, no light: the last cube stops lighting.
-        source.key = source.sliced = undefined
+        // No cubemap, no light: the last cube stops lighting, the group of its source let go.
+        source.key = source.sliced = source.copySource = undefined
         source.done = false
       }
       const next = blend && blend.fraction > 0 && sourceDone ? blend : undefined
