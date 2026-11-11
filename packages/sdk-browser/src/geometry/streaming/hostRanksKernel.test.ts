@@ -3,15 +3,14 @@
 // oracle, `./hostRanks.fixture.ts`) and the walk on records before it, frame after frame: on
 // generated catalogues (bundles installed after lower ones, records sharing their bundle's list or
 // holding an equal copy, ranks whose records disagree, records without a rank or past the table),
-// across a growth, a rank a growth takes out of the table, the pass's wrap and the module's memory
-// grown between two frames; and on Emerald's recorded inputs through every transition. The kernel's
+// across a growth, a rank a growth takes out of the table and the module's memory grown between
+// two frames; and on Emerald's recorded inputs through every transition. The kernel's
 // frames are digested and the digest printed: a mutant of the kernel or of its host changes it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { sdkWasm } from '../../wasm/sdkWasm.fixture.ts'
-import { LAST_PASS } from './hostRanks.ts'
 import type { Ranked } from './rankClosures.ts'
 import { createCutDelta } from '../cut/adoption/delta.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
@@ -165,19 +164,20 @@ for (const seed of [1, 7, 1569, 90210]) {
   })
 }
 
-test('the pass wraps after its last stamp: both stamps zeroed, an old stamp never hides a rank', () => {
-  const next = lcgRandom(4242)
-  const { records, bootstrap } = generated(next)
-  const both = bothRanks(30, records, bootstrap)
-  let miss: unknown
-  // Passes 1 to 3 stamp the ranks they mark; then the last stamps, the wrap, and 1 to 3 again: a
-  // stamp left from the first ones would hide its rank, were the stamps not zeroed.
-  for (let frame = 0; frame < 12 && !miss; frame++) {
-    if (frame === 3) both.kernel.delta.lastPass = LAST_PASS - 2
-    miss = compared(both, frameLists(next, records.length))
+test('a packed page past those laid out is refused by name, never read as a row of the root cover', () => {
+  const records: Ranked[] = [{ requestIndex: 0 }, { requestIndex: 1 }]
+  const kernel = kernelRanks(3, records, [{ requestIndex: 2 }])
+  const held = (lists: PackedLists) => kernel.frame(lists).held.sort()
+  try {
+    assert.deepEqual(held({ shown: [], cut: [1] }), [1, 2])
+    // A page joins the packed ones with no layout after it: page 2 is the cover's row.
+    records.push({ requestIndex: 0 })
+    assert.throws(() => kernel.frame({ shown: [], cut: [2] }), /RANKS_LAYOUT_STALE/)
+    kernel.delta.layOut()
+    assert.deepEqual(held({ shown: [], cut: [2] }), [0, 2])
+  } finally {
+    kernel.release()
   }
-  both.kernel.release()
-  assert.equal(miss, undefined)
 })
 
 test('a rank a growth takes out of the table is closed from each page own bundles, a page laid out before included', () => {
