@@ -1,10 +1,24 @@
 // A segment's detail in a bench report: its frame, its doubts, its passes, its hitches and commands.
 import type { BenchReport } from './merge.ts'
-import { mib, ms, percent } from './reportText.ts'
+import { heldEmpty, heldText, mib, ms, percent } from './reportText.ts'
 import { table } from '../../core/table.ts'
 import { keptRows, misreadOf } from './bottlenecks.ts'
 
 type Segment = BenchReport['segments'][number]
+
+/** The labels shown at most of a segment's programs asked. */
+const PROGRAMS_SHOWN = 40
+
+/** The programs a play asked, each label once with how many times (`×n`), in the order first
+ *  asked: `none` without, the labels past `PROGRAMS_SHOWN` counted. */
+function programsText(labels: readonly string[]) {
+  if (!labels.length) return 'none'
+  const counts = new Map<string, number>()
+  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1)
+  const named = [...counts].map(([label, n]) => (n > 1 ? `${label} ×${n}` : label))
+  const more = named.length - PROGRAMS_SHOWN
+  return `${labels.length}: ${named.slice(0, PROGRAMS_SHOWN).join(', ')}${more > 0 ? `, and ${more} more` : ''}`
+}
 
 /** One measured segment's GPU by pass on the bench's timer, the engine's own stages, and its
  *  commands per frame. */
@@ -12,6 +26,12 @@ export function segmentDetail(segment: Segment) {
   const { passes, benchPasses, counts, passTotals } = segment
   return [
     `### ${segment.name}`,
+    '',
+    heldEmpty(segment)
+      ? `HELD EMPTY, its times not to be read: ${segment.heldEmpty.map(heldText).join(' · ')} frames held, per play.`
+      : 'Held empty: none.',
+    '',
+    `Programs asked (first play): ${programsText(segment.programsAsked[0])}.`,
     '',
     `TAA textures: ${
       Object.entries(segment.taaFormats)
