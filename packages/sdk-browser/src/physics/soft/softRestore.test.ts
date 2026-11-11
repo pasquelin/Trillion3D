@@ -18,15 +18,16 @@ import { events } from '../module.fixture.ts'
 import { addSoft, at, BOX, CLOTH, softWorld, stepped } from './soft.fixture.ts'
 import { FLAT, body } from '../records.fixture.ts'
 
-/** A 0.3 m ball whose gas is `pressure` Pa (no page gives it so much: its skin cannot hold it,
- *  and no hold is sent): its record, the module stepping it, and its rest vertices. */
+/** A 0.3 m ball whose gas is asked `pressure` Pa (no page gives it so much: its skin cannot hold
+ *  it, the module holds it under what it does): its record, the module stepping it, and its rest
+ *  vertices. */
 async function blown(pressure: number) {
   const jolt = await softWorld()
   const shape = sphere(0.3, 12, 8)
   const options: SoftBodyOptions = { type: 'volume' }
   const made = softBodyOf(shape, { x: 1, y: 1, z: 1 }, softSettings(options), PHYSICS_STEP)
   const record = addSoft(jolt, shape, options, [0, 3, 0], {
-    ...{ record: { ...made, pressure, area: 0 }, linearDamping: 0.05 },
+    ...{ record: { ...made, pressure }, linearDamping: 0.05 },
   })
   return { jolt, record, rest: readPoints(shape.getAttribute('position')!) }
 }

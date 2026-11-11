@@ -425,12 +425,13 @@ ragdoll.fitPart(root, bone, { source, asset })`: the part it fits to `bone` (a r
   pin.
 - **Pressure.** Default `SOFT_FOOTPRINT` (a quarter of mean cross-section), or the most its skin
   holds if less. Pressure past what skin holds within a tenth of rest volume throws `RangeError`.
-  What the skin holds depends on the fixed step: the module reckons it from the command's mean
-  vertex mass, area and stretch (`skinHolds`, the twin of `soft.ts` `heldPressure`), at the make
-  and again when `fixedStep` is written live, so a volume set to a coarser step holds what one
-  made at it holds (a pressure it no longer holds is held at the most it does). Compiled model
-  volume reckoned at `PHYSICS_STEP`, kept as cooked. Module bound (`soft.cpp`, `heldPressure`: `p ≤ v
-/ (step · max(w · A / 3))`, `w` vertex inverse mass, `A` face area).
+  What the skin holds depends on the fixed step: the module reads it off the body's settings —
+  its faces' area, its free vertices' mean mass, its edges' mean compliance (`readSkin`) — and
+  reckons it (`skinHolds`, the twin of `soft.ts` `heldPressure`) at the make and again when
+  `fixedStep` is written live, so a volume set to a coarser step holds what one made at it holds
+  (a pressure it no longer holds is held at the most it does), a compiled model's cooked volume as
+  a page's. Module bound (`soft.cpp`, `heldPressure`: `p ≤ v / (step · max(w · A / 3))`, `w`
+  vertex inverse mass, `A` face area).
 - **Options.** `friction`, `restitution`, `gravityScale`, `damping: { linear }` per vertex; `shape`,
   `sensor`, `ccd`, `decorative`, angular damping throw `RangeError`. No velocity, impulse, joint.
 - **Damping.** None declared: `SOFT_DAMPING`, 0.603/s (`−ln(0.99)·60`); falls at most at

@@ -92,7 +92,9 @@ export const SOFT_SUBSTEPS = 5
  * newton moves the vertex within a substep before its edges are projected). The stretch it
  * reaches swells the volume by its cube. Measured on
  * spheres of 0.1 to 2 m, 8 to 32 segments, weightless: at this pressure they keep within 8 %, at
- * twice they swell by 10 to 14 %.
+ * twice they swell by 10 to 14 %. What a pressure the page gives is refused past when it makes a
+ * volume (`softBodyOf`); the physics module holds every gas under its twin at the step it runs
+ * (`soft.cpp` `skinHolds`).
  */
 function heldPressure(vertexMass: number, area: number, stretch: number, step: number) {
   const dt = step / SOFT_SUBSTEPS,
@@ -137,17 +139,9 @@ export interface SoftRecord {
   map: Uint32Array
   /** The gas's pressure at rest as asked, Pa — the page's, or the one that rests the volume's
    *  weight on `SOFT_FOOTPRINT` —, whatever the step; 0 without gas. The physics module holds it
-   *  under what its skin holds at the fixed step it runs (`held` at `step`), reckoned again in
-   *  place when that step changes (`soft.cpp`). */
+   *  under what its skin holds at the fixed step it runs, read off its settings and reckoned again
+   *  in place when that step changes (`soft.cpp` `skinHolds`, `heldPressure`'s twin). */
   pressure: number
-  /** The most gauge pressure its skin holds within `SOFT_MAX_SWELL` at the step it was made for,
-   *  Pa: what a pressure the page gives is refused past; 0 without gas. */
-  held: number
-  /** What the physics module reckons its skin's hold from at any step (`heldPressure`): a
-   *  simulated vertex's mean mass, kg, and the skin's area, m²; both 0 without gas, and then no
-   *  hold. */
-  vertexMass: number
-  area: number
 }
 
 /** The vertices of `source` (three numbers each) at one position welded into one: `map` gives each
@@ -203,19 +197,21 @@ export function softBodyOf(
   const density = settings.type === 'rope' ? SOFT_LINEAR_DENSITY : SOFT_AREAL_DENSITY
   const factor = settings.mass === undefined ? density : settings.mass / measure
   for (let i = 0; i < kept.length; i++) vertices[i * SOFT_VERTEX_WORDS + 3] *= factor
-  const gas = settings.type === 'volume'
-  const vertexMass = gas ? (factor * measure) / kept.length : 0,
-    area = gas ? measure : 0
-  const held = gas ? heldPressure(vertexMass, area, settings.stretch, step) : 0
   const pressure = settings.pressure ?? (4 * factor * GRAVITY_PRESETS.earth) / SOFT_FOOTPRINT
-  if (settings.pressure !== undefined && pressure > held)
-    throw new RangeError(
-      `A soft volume's pressure ${pressure} Pa swells it past a tenth: its skin holds ${held.toFixed(1)}.`,
-    )
+  if (settings.pressure !== undefined) {
+    const held =
+      settings.type === 'volume'
+        ? heldPressure((factor * measure) / kept.length, measure, settings.stretch, step)
+        : 0
+    if (pressure > held)
+      throw new RangeError(
+        `A soft volume's pressure ${pressure} Pa swells it past a tenth: its skin holds ${held.toFixed(1)}.`,
+      )
+  }
   for (const pin of settings.pins) {
     if (!(Number.isInteger(pin) && pin >= 0 && pin < count))
       throw new RangeError(`A soft body's pin ${pin} names no vertex of its ${count}.`)
     vertices[map[pin] * SOFT_VERTEX_WORDS + 3] = 0
   }
-  return { vertices, indices: Uint32Array.from(indices), map, pressure, held, vertexMass, area }
+  return { vertices, indices: Uint32Array.from(indices), map, pressure }
 }
