@@ -24,6 +24,7 @@ import { createRootOffsets } from '../render/rootOffsets.ts'
 import { taaForgettingImages } from '../../post/taa/landing.ts'
 import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
+import { newHeldCensus } from '../backend/state/runState.ts'
 
 /** No simple light: a store's own, which a test may fill. */
 const noSimpleLights = () => ({ capacity: 0, count: 0 })
@@ -50,14 +51,9 @@ export function settledRt() {
     frameHeld: false,
     heldEmpty: false,
     heldOn: -1,
-    // None held empty yet, no program asked before a first image (`noteHeldEmpty`).
-    imagesHeldEmpty: 0,
-    heldEmptyByAnswer: {},
-    heldEmptyOn: -1,
-    programsAskedBefore: 0,
+    ...newHeldCensus(),
     imageRevision: 0,
-    // Fields read by `sampleWebgpuFrame`: constant from frame to frame so `keep()` judges two
-    // consecutive frames identical.
+    // Read by `sampleWebgpuFrame`, constant, so `keep()` judges two consecutive frames identical.
     cutEpoch: 1,
     pageArrayEpoch: 1,
     visible: 1,
@@ -107,8 +103,7 @@ export function settledRt() {
     lights: {
       // A manual exposure: the lit image asks no exposure meter (`../../post/exposure/frame.ts`).
       store: { count: 0, epoch: 1, environment: { exposure: 1 }, simple: noSimpleLights() },
-      // The declared-light buffer prepare makes before any frame (`preparePages.ts`): the one the
-      // lit program binds (`directLightResources`).
+      // The declared lights' buffer the lit program binds (`directLightResources`, `preparePages.ts`).
       buffer: {} as GPUBuffer,
     },
     bounce: { probes: undefined as unknown },

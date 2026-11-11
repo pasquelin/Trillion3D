@@ -40,8 +40,7 @@ export type FrameRecord = {
   sample: GpuPassTimings | null
   /** The watched engine counters at the frame's image (`../page/watched.ts`). */
   counters: Record<string, number>
-  /** The answer the frame was held empty on (`FrameMetrics.heldOn`): it drew nothing, the image
-   *  before it left on screen; `null` for a frame drawn or held still. */
+  /** The answer the frame was held empty on (`FrameMetrics.heldOn`), `null` drawn or held still. */
   heldOn: string | null
   /** The labels of the programs (pipelines) the engine asked the device in the frame's window. */
   programs: string[]
@@ -173,9 +172,6 @@ export const FED = Boolean(process.env.BENCH_FED)
 const IN_FLIGHT_FRAMES = 2
 
 const turn = () => new Promise((done) => setImmediate(done))
-/** Waits until the wall clock reads `at` (`performance.now()`), ms. */
-const until = (at: number) =>
-  new Promise((done) => setTimeout(done, Math.max(0, at - performance.now())))
 
 /** Draws `count` frames, `before(i)` playing the scenario's input ahead of the `i`-th. Yields to the
  *  event loop between frames, so the engine's readbacks and workers answer as in a page. The
@@ -240,8 +236,7 @@ export async function runFrames(
   }
   try {
     await device.queue.onSubmittedWorkDone()
-    // What came before the first frame is no frame's.
-    rig.gpu.take()
+    rig.gpu.take() // what came before the first frame is no frame's
     rig.gpu.takeAsked()
     for (let i = 0; i < count; i++) {
       // A fed run waits only when its frames in flight are all outstanding; the frame just encoded was closed at the end of its turn.
@@ -281,10 +276,10 @@ export async function runFrames(
       record.counters = image.drew ? image.counters : {}
       record.heldOn = image.drew ? image.heldOn : null
       records.push(record)
-      // A frame held empty drew nothing and waits for the device: a browser calls the next frame a
-      // display period after this one began, never at once, so a short wait holds a few frames, not
-      // a whole segment.
-      if (record.heldOn !== null) await until(start + clock.step)
+      // A frame held empty waits for the device: a browser calls the next frame a display period
+      // after this one began, so a short wait holds a few frames, never a whole segment.
+      if (record.heldOn !== null)
+        await new Promise((done) => setTimeout(done, start + clock.step - performance.now()))
       tickClock(clock)
       await turn()
       if (FED) await close()
