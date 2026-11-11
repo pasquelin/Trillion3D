@@ -105,3 +105,143 @@ fn a_skinned_morphed_animated_primitive_is_paged_and_its_motion_tabled() {
     );
     fs::remove_dir_all(root).expect("cleanup");
 }
+
+// Behaviour: a clip's events, as its animation's `extras.events` lays them (Unreal's notifies: a
+// name, a time, a duration for a notify state), reach the scene tables by time, a window's
+// duration kept and a zero one dropped, one past the clip's last key moved onto it (Unreal's
+// `ClampNotifiesAtEndOfSequence`); one laid out otherwise is left out and told on the tables'
+// event, the clip, its other events and the job going on; a clip with none carries no list.
+#[test]
+fn a_clips_events_reach_the_tables_by_time_and_one_laid_out_otherwise_is_told() {
+    let (root, mut options) = fixture();
+    options.scope = "full".into();
+    let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
+    let mut gltf = read_gltf(&options);
+    // A last key no f32 holds exactly: the tables' shortest decimal of it is the clip's length.
+    let times = push(&mut gltf, &mut bin, &[0.0, 1.2], "SCALAR", 2);
+    let moves = push(&mut gltf, &mut bin, &[0., 0., 0., 0., 1., 0.], "VEC3", 2);
+    gltf["buffers"][0]["byteLength"] = json!(bin.len());
+    fs::write(options.source.join("mesh.bin"), &bin).expect("write bin");
+    gltf["nodes"]
+        .as_array_mut()
+        .expect("nodes")
+        .push(json!({"name": "hip"}));
+    gltf["scenes"][0]["nodes"]
+        .as_array_mut()
+        .expect("roots")
+        .push(json!(2));
+    let clip = |name: &str, extras: Value| {
+        json!({"name": name, "samplers": [{"input": times, "output": moves}],
+            "channels": [{"sampler": 0, "target": {"node": 2, "path": "translation"}}],
+            "extras": extras})
+    };
+    let events = json!([
+        {"name": "foot_right", "time": 0.75},
+        {"name": "swing", "time": 0.5, "duration": 0.25},
+        {"name": "foot_left", "time": 0.25, "duration": 0},
+        {"name": "", "time": 0.1},
+        {"name": "late", "time": -1},
+        {"name": "long", "time": 0.5, "duration": "forever"},
+        {"name": "mark", "time": 0.5},
+        {"name": "land", "time": 1.5},
+        {"name": "late", "time": 2, "duration": 0.5}
+    ]);
+    gltf["animations"] = json!([
+        clip("walk", json!({"events": events})),
+        clip("idle", json!({})),
+        clip("run", json!({"events": {"name": "step"}})),
+    ]);
+    write_gltf(&options, &gltf, Some(&bin));
+    let told = std::sync::Mutex::new(Vec::new());
+    let result = compile(&options, |event| {
+        if event["phase"] == "tables" {
+            told.lock().expect("told").push(event);
+        }
+    })
+    .expect("compile");
+    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let tables = read_json(&directory.join("scene-tables.json"));
+    assert_eq!(
+        tables["animations"][0]["events"],
+        json!([
+            {"name": "foot_left", "time": 0.25},
+            {"name": "swing", "time": 0.5, "duration": 0.25},
+            {"name": "mark", "time": 0.5},
+            {"name": "foot_right", "time": 0.75},
+            {"name": "land", "time": 1.2},
+            {"name": "late", "time": 1.2, "duration": 0.5}
+        ]),
+        "by time, the file's order at one time, a window's duration kept, a zero one dropped, \
+         one past the last key at it"
+    );
+    assert!(
+        tables["animations"][1].get("events").is_none(),
+        "a clip with none"
+    );
+    assert!(
+        tables["animations"][2].get("events").is_none(),
+        "a list that is none"
+    );
+    let told = told.into_inner().expect("told");
+    let warnings = (told.iter())
+        .flat_map(|event| event["warnings"].as_array().into_iter().flatten())
+        .filter(|warning| warning["code"] == "ANIMATION_EVENT_IGNORED")
+        .map(|warning| warning["message"].clone())
+        .collect::<Vec<_>>();
+    let walk = "animation 0 (\"walk\"): extras.events";
+    assert_eq!(
+        warnings,
+        [
+            format!("{walk}[3] has no name: left out"),
+            format!("{walk}[4] has no time of 0 s or more: left out"),
+            format!("{walk}[5] has a duration other than 0 s or more: left out"),
+            "animation 2 (\"run\"): extras.events is not a list: left out".to_string(),
+        ]
+    );
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+// A channel its file marks as holding its clip's length alone (`extras.clipLength`, a clip of
+// events the engine's glTF export wrote) is no channel of the tables, its last key the clip's
+// `length` and the bound of its events; a channel marked otherwise, and a clip with none, as ever.
+#[test]
+fn a_channel_holding_the_clip_length_alone_keeps_the_length_and_is_no_channel() {
+    let (root, mut options) = fixture();
+    options.scope = "full".into();
+    let mut bin = fs::read(options.source.join("mesh.bin")).expect("read bin");
+    let mut gltf = read_gltf(&options);
+    let times = push(&mut gltf, &mut bin, &[0.0, 1.2], "SCALAR", 2);
+    let rest = push(&mut gltf, &mut bin, &[0., 0., 0., 0., 0., 0.], "VEC3", 2);
+    gltf["buffers"][0]["byteLength"] = json!(bin.len());
+    fs::write(options.source.join("mesh.bin"), &bin).expect("write bin");
+    let clip = |name: &str, extras: Value| {
+        json!({"name": name, "samplers": [{"input": times, "output": rest}],
+            "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"},
+                "extras": extras}],
+            "extras": {"events": [{"name": "land", "time": 1.1}, {"name": "end", "time": 2}]}})
+    };
+    gltf["animations"] = json!([
+        clip("events", json!({"clipLength": true})),
+        clip("marked otherwise", json!({"clipLength": 1})),
+        clip("unmarked", json!({})),
+    ]);
+    write_gltf(&options, &gltf, Some(&bin));
+    let result = compile(&options, |_| {}).expect("compile");
+    let directory = options.key_directory(result["key"].as_str().expect("key"));
+    let tables = read_json(&directory.join("scene-tables.json"));
+    let events = json!([{"name": "land", "time": 1.1}, {"name": "end", "time": 1.2}]);
+    let held = &tables["animations"][0];
+    assert_eq!(held["channels"], json!([]), "no channel of it");
+    assert_eq!(held["length"], json!(1.2), "its last key the clip's length");
+    assert_eq!(held["events"], events, "the bound of its events");
+    for other in [&tables["animations"][1], &tables["animations"][2]] {
+        assert_eq!(
+            other["channels"].as_array().map(Vec::len),
+            Some(1),
+            "a channel"
+        );
+        assert!(other.get("length").is_none(), "as long as its last key");
+        assert_eq!(other["events"], events);
+    }
+    fs::remove_dir_all(root).expect("cleanup");
+}

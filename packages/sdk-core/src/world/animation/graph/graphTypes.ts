@@ -99,8 +99,13 @@ export interface GraphDefinition {
 export interface AnimationGraph {
   /** The mixer it plays its clips on. */ readonly mixer: Mixer
   /** How much the whole graph counts, 0 to 1: its states' weights taken by it. */ weight: number
-  /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state. */
+  /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state: a
+   *  window (`ClipEvent.duration`) as it opens (`Action.onEvent`). */
   onEvent: ((name: string, state: string) => void) | null
+  /** Told each window `onEvent` opened as it closes, with the state: once the clock leaves it, or
+   *  as its clip stops leading, its state is left or the graph disposed (`Action.onEventEnd`).
+   *  @defaultValue null */
+  onEventEnd: ((name: string, state: string) => void) | null
   /** Told each state entered, with the state left. */
   onEnter: ((state: string, from: string) => void) | null
   /** The state it plays: the last one entered. */ readonly state: string

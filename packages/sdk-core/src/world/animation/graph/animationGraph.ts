@@ -5,10 +5,10 @@
 // samples and blends them as any actions, by their layer and bones, with their root motion. Its
 // code is a family of its own, fetched by the first `animation.graph`: a page with no graph loads
 // none of it, and a mixer with no graph runs as it always did.
-import type { Action, Mixer } from '../mixer.ts'
+import type { Mixer } from '../mixer.ts'
 import { driveMixer, installRich, type MixerDriver } from '../mixerRich.ts'
 import { GraphParameters } from './graphParameters.ts'
-import { StateRun } from './graphStates.ts'
+import { StateRun, type Hearing } from './graphStates.ts'
 import { Machine, wayOf } from './graphMachine.ts'
 import type { AnimationGraph, GraphDefinition } from './graphTypes.ts'
 
@@ -16,16 +16,19 @@ import type { AnimationGraph, GraphDefinition } from './graphTypes.ts'
  *  `AnimationGraph`, kept off the API so the class stays in its family's chunk. */
 class Graph implements AnimationGraph, MixerDriver {
   /** The mixer it plays its clips on. */ readonly mixer: Mixer
-  /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state. */
+  /** Told each event (`Clip.events`) of the clip leading a state that counts, with the state: a
+   *  window as it opens. */
   onEvent: ((name: string, state: string) => void) | null = null
+  /** Told each window `onEvent` opened as it closes, with the state. */
+  onEventEnd: ((name: string, state: string) => void) | null = null
   /** Told each state entered, with the state left. */
   onEnter: ((state: string, from: string) => void) | null = null
   readonly #parameters: GraphParameters
   readonly #states: StateRun[]
   readonly #ranks = new Map<string, number>()
   readonly #machine: Machine
-  /** Each state's listener of its leader's events, made once. */
-  readonly #tells: ((name: string, action: Action) => void)[]
+  /** Each state's listeners of its leader's events and windows' ends, made once. */
+  readonly #hearings: Hearing[]
   /** Hears each state the machine enters: the state entered, in its sync group, and told. */
   readonly #enter = (to: number, from: number) => {
     const state = this.#states[to]
@@ -46,7 +49,10 @@ class Graph implements AnimationGraph, MixerDriver {
       (name) =>
         new StateRun(name, definition.states[name], mixer, definition, this.#parameters, instance),
     )
-    this.#tells = this.#states.map((state) => (name: string) => this.onEvent?.(name, state.name))
+    this.#hearings = this.#states.map(({ name: state }) => ({
+      event: (name: string) => this.onEvent?.(name, state),
+      end: (name: string) => this.onEventEnd?.(name, state),
+    }))
     const ways = (definition.transitions ?? []).map((way) =>
       wayOf(way, this.#ranks, this.#parameters),
     )
@@ -139,7 +145,8 @@ class Graph implements AnimationGraph, MixerDriver {
       const state = states[rank]
       if (state.weight > 0) {
         if (!state.active) state.enter(this.#groupOf(state))
-        moved = state.update(seconds, parameters, this.onEvent ? this.#tells[rank] : null) || moved
+        const hears = this.onEvent || this.onEventEnd ? this.#hearings[rank] : null
+        moved = state.update(seconds, parameters, hears) || moved
       } else if (state.active) state.leave()
     }
     return moved

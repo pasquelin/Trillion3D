@@ -20,9 +20,10 @@ export type {
 } from '../saved/format.ts'
 export type { SavedAside } from '../saved/modelAside.ts'
 export type { GlbExport, GltfExport, GltfExportOptions } from '../saved/gltf/export.ts'
-export type { GltfSkipped, GltfSkipReason } from '../saved/gltf/context.ts'
+export type { GltfBoundClip, GltfSkipped, GltfSkipReason } from '../saved/gltf/context.ts'
 export type {
   GltfAccessor,
+  GltfAnimation,
   GltfDocument,
   GltfImage,
   GltfMesh,

@@ -125,14 +125,20 @@ Calls during a read run in order, each replacing the last.
 
 ## Exporting glTF
 
-`await scene.exportGlb(root?, { camera? })` writes the scene, or the subtree `root` placed where
-the scene shows it, as a binary glTF 2.0 file another tool reads back — an editor's
-`Models/<stem>.glb`, a viewer, another engine — and resolves to `{ glb, skipped }`: `glb` the
-file's bytes (`Uint8Array`), `skipped` what it left out or wrote otherwise than the engine draws it.
-`await scene.exportGltf(root?, { camera?, bufferUri? })` resolves to `{ json, buffers, skipped }`:
-the `.gltf` document and the bytes of its one buffer, named `bufferUri` (`'scene.bin'` unset).
-A terrain is written as each present component at its finest level, a mesh each, as Unreal's
-glTF exporter writes a landscape's components at its export level (0 by default).
+`await scene.exportGlb(root?, { camera?, animations? })` writes the scene, or the subtree `root`
+placed where the scene shows it, as a binary glTF 2.0 file another tool reads back — an editor's
+`Models/<stem>.glb`, a viewer, another engine — and resolves to `{ glb, skipped }`: `glb` the file's
+bytes (`Uint8Array`), `skipped` what it left out or wrote otherwise than the engine draws it.
+`animations` (none unset) writes clips as the file's animations, each track on the node the mixer
+that plays it binds it to — `{ clip, root }` under its mixer's root (two models' `hip` apart), a
+clip alone under `root` —, each clip as long as its `duration` and its events in its animation's
+`extras.events`, which the compiler reads back into the clip the model plays ([Clip
+events](../../compiler/clip-events.md#clip-events)).
+`await scene.exportGltf(root?, { camera?, bufferUri?, animations? })` resolves to
+`{ json, buffers, skipped }`: the `.gltf` document and the bytes of its one buffer, named
+`bufferUri` (`'scene.bin'` unset). A terrain is written as each present component at its finest
+level, a mesh each, as Unreal's glTF exporter writes a landscape's components at its export level
+(0 by default).
 
 ```js
 const { glb, skipped } = await world.scene.exportGlb(undefined, { camera: world.camera })
@@ -142,7 +148,7 @@ for (const { item, reason, field } of skipped) console.warn(item.name, reason, f
 
 Written: the nodes and their poses, names, `userData` (as `extras`) and visibility; each mesh's
 geometry from its vertex lists, its groups as primitives with their materials, its skin, its morph
-targets and the weights it wears them at (no animation: a clip's pose is the one held); an
+targets and the weights it wears them at; the clips given (`animations`) with their events; an
 instanced mesh's placements (`EXT_mesh_gpu_instancing`); materials as metal-rough ones with their
 `KHR_materials_*` (emission past 1, transmission, ior, volume, clear coat, sheen, specular,
 iridescence, anisotropy, unlit) and their pictures as PNG with their samplers and

@@ -29,6 +29,18 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
 "twistMax" }`, each in its bone's frame at rest, its scale left out, in metres and radians, every
   number an `f32`'s shortest decimal. Writes `rust/compiler/tables/ragdoll.rs:ragdoll_table`; reads
   `core/scene/core/tableRagdoll.ts:readTableRagdoll`.
+- An animation's `events` ([Clip events](../compiler/clip-events.md#clip-events)): only a clip whose
+  animation's `extras.events` lays out one has it, `[{ "name", "time", "duration"? }]` by time, a
+  `duration` (seconds above 0) only for a window; an unaware reader reads a clip with no event.
+  Writes `rust/compiler/tables/motion/events.rs:clip_events`; reads
+  `browser/scene/host/prepared/motion.ts:clipsOf`.
+- An animation's `length`: only a clip whose glTF animation holds a channel marked as keeping its
+  length alone (the channel's `extras.clipLength` true,
+  [Clip events](../compiler/clip-events.md#clip-events)) has it: the last key of all its
+  channels, that one's included (an `f32`'s shortest decimal), that channel left out of
+  `channels`; an unaware reader reads a clip as long as its channels. Writes
+  `rust/compiler/tables/motion.rs:animation_table`; reads
+  `browser/scene/host/prepared/motion.ts:clipsOf`.
 - Versions: `SCENE_TABLES_VERSION` 11, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,
   `GEOMETRY_TABLE_VERSION` (`rust/compiler/tables.rs`, `core/scene/core/tableContracts.ts`).
   - Tables 11 always name `ragdoll`; tables 10 and 9 are read too, their ragdoll `null`.
