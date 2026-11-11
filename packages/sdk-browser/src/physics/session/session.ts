@@ -2,6 +2,7 @@ import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { PhysicsBudget } from '../../../../sdk-core/src/physics/options.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { emptyPhysicsStats } from '../protocol.ts'
 import { createSessionBodies } from './sessionBodies.ts'
 import { createSessionControls } from './sessionControls.ts'
@@ -36,20 +37,22 @@ export function createPhysicsSession(
   wanted: WantedPhysics,
   /** The world's gravity, live (`world.physics.gravity`): the character falls under it. */
   gravity: { readonly y: number },
-  /** The fixed step and the restitution threshold (`WorldPhysicsOptions`). */
+  /** The fixed step and the restitution threshold (`WorldPhysicsOptions`), as it starts. */
   timing: { readonly step: number; readonly restitutionThreshold: number },
+  /** The bodies taken out, the world's, which every session it opens keeps out
+   *  (`createPhysicsBodies`). */
+  retired: WeakSet<ObjectPhysics> = new WeakSet(),
 ) {
   const writer = new CommandWriter()
-  const { step } = timing
-  const clock = createStepClock(step)
+  const clock = createStepClock(timing.step)
   const stale = new Set<Object3D>()
   const s = createSessionState()
   const { poses, bodies, joints, retire, pushes } = createSessionBodies(
-    { writer, budget, root, step, stale, s, invalidate },
+    { writer, budget, root, pace: clock, stale, s, invalidate, retired },
     wanted,
   )
   const worker = startPhysicsWorker(budget, timing)
-  const link = createWorkerLink(s, worker, writer, clock, step)
+  const link = createWorkerLink(s, worker, writer, clock)
   const ready = createDeferred<void>()
   // Refused when the session ends first: each query waiting on it hears so on its own.
   ready.promise.catch(() => {})
@@ -60,7 +63,7 @@ export function createPhysicsSession(
     vehicles: createPhysicsVehicles(writer, bodies, invalidate),
     soft: createSoftVertices(bodies, budget.bodies),
     ...{ view: createPhysicsView(), stats: emptyPhysicsStats(), ragdolls: null },
-    ...{ touched, casts: new Map() },
+    ...{ touched, casts: new Map(), touching: new Map() },
     objectOf: (id: number) => (id === touched.id ? touched.eye : bodies.slots.objectOf(id)),
     worker,
     tiles: createTileStreamer(writer, budget, bodies, invalidate, (error) => failed(error)),

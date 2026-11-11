@@ -151,7 +151,9 @@ export async function ragdollWorld(budget: { ragdolls?: number; bodies?: number 
   const writer = new CommandWriter()
   const full = { ...DEFAULT_PHYSICS_BUDGET, bodies: 256, ...budget }
   const state = createPhysicsPoses(full.bodies, scene).state
-  const bodies = createPhysicsBodies(writer, full, {} as PhysicsHost, scene, state, PHYSICS_STEP)
+  const bodies = createPhysicsBodies(writer, full, {} as PhysicsHost, scene, state, {
+    fixedStep: PHYSICS_STEP,
+  })
   const jolt = await startModule(full)
   const failed = (error: unknown) => {
     throw error

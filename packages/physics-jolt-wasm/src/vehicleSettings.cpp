@@ -155,24 +155,19 @@ VehicleControllerSettings *trackedOf(const Machine &m) {
 }
 
 /// The anti-roll bar between the left wheel `i` of `m` and its partner `j`, `antiRoll` times as
-/// stiff as their springs.
-VehicleAntiRollBar barOf(const Machine &m, uint32_t i, int j, float antiRoll) {
+/// stiff as their springs; its springs appended to `bars`.
+VehicleAntiRollBar barOf(const Machine &m, uint32_t i, int j, float antiRoll, std::vector<BarSpring> &bars) {
   VehicleAntiRollBar bar;
   bar.mLeftWheel = int(i), bar.mRightWheel = j;
-  // Jolt adds a bar's `stiffness × travel × dt` to its wheels' suspension constraint as a
-  // velocity bias, which the soft spring turns into an impulse through its effective mass
-  // `1 / (1 / felt + softness)`, softness `1 / (dt (c + dt k))` (`SpringPart.h`), dt the
-  // page's fixed step, the only one a vehicle is driven by: the stiffness handed to Jolt is the
-  // bar's over that mass, so that the bar pushes with its own N/m at any mass.
-  float felt = (m.felts[i] + m.felts[j]) / 2, dt = world().fixedStep;
-  float softness = 1 / (felt * dt * (2 * m.damping * m.omega + dt * m.omega * m.omega));
-  bar.mStiffness = antiRoll * felt * m.omega * m.omega * (1 / felt + softness);
+  bars.push_back({antiRoll, (m.felts[i] + m.felts[j]) / 2, m.omega, m.damping});
+  bar.mStiffness = barStiffness(bars.back(), world().fixedStep);
   return bar;
 }
 
 /// A car's or a motorcycle's controller — the motorcycle's lean righting its body's roll
 /// inertia —, its differentials, and the anti-roll bars it adds to `settings`.
-VehicleControllerSettings *wheeledOf(const Machine &m, const Body &body, VehicleConstraintSettings &settings) {
+VehicleControllerSettings *wheeledOf(const Machine &m, const Body &body, VehicleConstraintSettings &settings,
+                                     std::vector<BarSpring> &bars) {
   auto *wheeled = m.kind == MOTORCYCLE ? new MotorcycleControllerSettings : new WheeledVehicleControllerSettings;
   if (m.kind == MOTORCYCLE) {
     auto *bike = static_cast<MotorcycleControllerSettings *>(wheeled);
@@ -188,7 +183,7 @@ VehicleControllerSettings *wheeledOf(const Machine &m, const Body &body, Vehicle
   // itself. Each axle takes an even share of the engine's torque.
   for (uint32_t i = 0; i < m.count; ++i) {
     int j = partnerOf(m.wheels, i, 0);
-    if (antiRoll > 0 && f32(m.wheels[i]) < 0 && j >= 0) settings.mAntiRollBars.push_back(barOf(m, i, j, antiRoll));
+    if (antiRoll > 0 && f32(m.wheels[i]) < 0 && j >= 0) settings.mAntiRollBars.push_back(barOf(m, i, j, antiRoll, bars));
     if (!(uint32_t(f32(m.wheels[i] + 5)) & DRIVEN)) continue;
     int k = partnerOf(m.wheels, i, DRIVEN);
     if (k >= 0 && f32(m.wheels[i]) >= 0) continue;  // the pair is made from its left wheel
@@ -204,13 +199,24 @@ VehicleControllerSettings *wheeledOf(const Machine &m, const Body &body, Vehicle
 
 }  // namespace
 
-VehicleConstraintSettings settingsOf(const uint32_t *w, const Body &body) {
+float barStiffness(const BarSpring &bar, float dt) {
+  // Jolt adds a bar's `stiffness × travel × dt` to its wheels' suspension constraint as a
+  // velocity bias, which the soft spring turns into an impulse through its effective mass
+  // `1 / (1 / felt + softness)`, softness `1 / (dt (c + dt k))` (`SpringPart.h`), dt the
+  // page's fixed step, the only one a vehicle is driven by: the stiffness handed to Jolt is the
+  // bar's over that mass, so that the bar pushes with its own N/m at any mass.
+  const float felt = bar.felt, omega = bar.omega;
+  float softness = 1 / (felt * dt * (2 * bar.damping * omega + dt * omega * omega));
+  return bar.antiRoll * felt * omega * omega * (1 / felt + softness);
+}
+
+VehicleConstraintSettings settingsOf(const uint32_t *w, const Body &body, std::vector<BarSpring> &bars) {
   Machine m = machineOf(w, body);
   VehicleConstraintSettings settings;
   settings.mUp = UP;
   settings.mForward = FORWARD;
   for (uint32_t i = 0; i < m.count; ++i) settings.mWheels.push_back(wheelOf(m, i, body));
-  settings.mController = m.kind == TRACKED ? trackedOf(m) : wheeledOf(m, body, settings);
+  settings.mController = m.kind == TRACKED ? trackedOf(m) : wheeledOf(m, body, settings, bars);
   return settings;
 }
 

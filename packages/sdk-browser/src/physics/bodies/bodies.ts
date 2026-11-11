@@ -14,6 +14,7 @@ import { reachOf, worldPoseOf } from './bodyFrame.ts'
 import { assertDirectChild, hasBody, type Bodied } from './bodied.ts'
 import { addSoftBody } from '../soft/softBodies.ts'
 import { createBodyLedger } from './bodyLedger.ts'
+import type { Pace } from '../step/stepClock.ts'
 import { createBodySlots, type SlotOwner } from './bodySlots.ts'
 
 /** A body's flag bits as its settings ask; a hidden mesh's decorative body is out of view, its
@@ -141,7 +142,7 @@ function createBodyClaims(
 function createBodyAdder(
   writer: CommandWriter,
   root: Object3D,
-  step: number,
+  pace: Pace,
   parts: {
     ledger: BodyLedger
     softMaps: (Uint32Array | null)[]
@@ -164,7 +165,10 @@ function createBodyAdder(
     if (isSoftType(p.type)) {
       const take = (bytes: number, vertices: number) => claim(bytes, vertices, owner)
       const flags = flagsOf(mesh)
-      return hold(mesh, addSoftBody(writer, mesh, pose, size, take, softMaps, flags, step, carries))
+      return hold(
+        mesh,
+        addSoftBody(writer, mesh, pose, size, take, softMaps, flags, pace.fixedStep, carries),
+      )
     }
     if (p.type === 'dynamic') owner.reach = reachOf(mesh, size)
     const shape = resolveShape(mesh.geometry, size, p.type, p.shape, mesh.name)
@@ -255,7 +259,7 @@ function reconcileBodies(
 
 /**
  * The bodies of a world, by slot: which mesh holds each, and what they count against the budget,
- * simulated in fixed steps of `step` seconds. Adding and removing write commands; nothing reaches
+ * simulated in fixed steps of `pace.fixedStep` seconds, the step a soft body is made at read as it is. Adding and removing write commands; nothing reaches
  * the worker before the frame's flush.
  */
 export function createPhysicsBodies(
@@ -264,7 +268,10 @@ export function createPhysicsBodies(
   host: PhysicsHost,
   root: Object3D,
   state: NonNullable<ObjectPhysics['_state']>,
-  step: number,
+  pace: Pace,
+  /** Bodies taken out: asleep decorative or refused ones, their mesh left where it came to rest,
+   *  until their `physics` is set again — the world's, kept by the session opened after. */
+  retired = new WeakSet<Bodied['physics']>(),
 ) {
   const slots = createBodySlots(budget.bodies)
   const { meshes } = slots
@@ -272,14 +279,11 @@ export function createPhysicsBodies(
   const ledger = createBodyLedger(budget)
   const { count } = ledger
   const softMaps: (Uint32Array | null)[] = []
-  /** Bodies taken out: asleep decorative or refused ones, their mesh left where it came to rest,
-   *  until their `physics` is set again. */
-  const retired = new WeakSet<Bodied['physics']>()
   /** Meshes in the scene whose body was refused, tried again at each reconcile, as they came. */
   const waiting = new Set<Object3D>()
   const claims = createBodyClaims(writer, { slots, ledger, softMaps }, host, state)
   const { claim, release, removeAt } = claims
-  const add = createBodyAdder(writer, root, step, { ledger, softMaps, claims })
+  const add = createBodyAdder(writer, root, pace, { ledger, softMaps, claims })
   const edit = { removeAt, add }
   return {
     meshes,

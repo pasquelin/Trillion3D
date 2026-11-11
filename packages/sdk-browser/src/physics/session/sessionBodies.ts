@@ -1,12 +1,14 @@
 import type { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
 import type { PhysicsBudget } from '../../../../sdk-core/src/physics/options.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
 import { createPhysicsBodies } from '../bodies/bodies.ts'
 import { createPhysicsJoints } from '../joints/joints.ts'
 import { createPhysicsPoses } from '../poses.ts'
 import { createSessionHost } from './sessionHost.ts'
 import { createPendingPushes } from './sessionPushes.ts'
 import type { SessionState } from './sessionLink.ts'
+import type { Pace } from '../step/stepClock.ts'
 import type { WantedPhysics } from './sessionParts.ts'
 
 /** The drawn poses, the simulated bodies and their joints, and the forces the page applied, for the
@@ -17,14 +19,15 @@ export function createSessionBodies(
     writer: CommandWriter
     budget: Readonly<PhysicsBudget>
     root: Object3D
-    step: number
+    pace: Pace
+    retired: WeakSet<ObjectPhysics>
     stale: Set<Object3D>
     s: SessionState
     invalidate: () => void
   },
   wanted: WantedPhysics,
 ) {
-  const { writer, budget, root, step, stale, s, invalidate } = parts
+  const { writer, budget, root, pace, stale, s, invalidate, retired } = parts
   const pushes = createPendingPushes()
   const host = createSessionHost(
     writer,
@@ -36,8 +39,8 @@ export function createSessionBodies(
     invalidate,
     pushes,
   )
-  const poses = createPhysicsPoses(budget.bodies, root, step)
-  const bodies = createPhysicsBodies(writer, budget, host, root, poses.state, step)
+  const poses = createPhysicsPoses(budget.bodies, root, pace)
+  const bodies = createPhysicsBodies(writer, budget, host, root, poses.state, pace, retired)
   const joints = createPhysicsJoints(writer, bodies, invalidate)
   /** A body leaving takes its joints and vehicles; out for good (asleep, diverged), they break. */
   const retire = (index: number, forGood = false) => {

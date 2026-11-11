@@ -17,7 +17,6 @@ test('the held messages reach the worker with no transfer list, the link sending
     worker as unknown as ReturnType<typeof startPhysicsWorker>,
     { length: 0 } as CommandWriter,
     createStepClock(1 / 60),
-    1 / 60,
   )
   const port = createCharacterPort(
     link.send,

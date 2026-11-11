@@ -120,7 +120,10 @@ test('the options a session starts with, by name, are their members’ writes, r
     set('budget', { bodies: '512' }),
     /^TypeError: Physics budget "bodies" must be a number/,
   )
-  assert.throws(set('budget', { triangles: 8 }), /Physics budget "triangles" does not exist/)
+  assert.throws(set('budget', { triangles: 8 }), /^TypeError: Physics budget "triangles" does not/)
+  assert.throws(() => ((named.handle.budget as never as { triangles: 8 }).triangles = 8), TypeError)
+  for (const wrong of [{ bodies: -1 }, { bodies: 1.5 }, { threads: 0 }, { memoryBytes: NaN }])
+    assert.throws(set('budget', wrong), /^RangeError: Physics budget "\w+" must be a whole/)
   assert.deepEqual(
     [named.handle.fixedStep, named.handle.restitutionThreshold, named.handle.budget.bodies],
     [1 / 120, 2, 512],

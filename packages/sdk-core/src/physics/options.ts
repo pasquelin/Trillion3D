@@ -2,6 +2,14 @@ import { EngineError } from '../contracts/cache.ts'
 import type { CollisionOptions } from './collisionChannels.ts'
 import type { SoftBodyOptions } from './soft/soft.ts'
 import { MIB } from '../../../math/src/constants.ts'
+import {
+  countSetting,
+  integerSetting,
+  rulesOf,
+  settingFits,
+  settingTakes,
+} from '../contracts/settingRules.ts'
+import { BODY_INDEX } from './layout.ts'
 
 /** How a body moves: never, by the page (`kinematic`, pushing what it meets), or by the simulation. */
 export type PhysicsType = 'static' | 'dynamic' | 'kinematic'
@@ -61,7 +69,8 @@ export type PhysicsPart = PhysicsPrimitive & {
 export interface PhysicsBodyOptions {
   /** How the body moves. @defaultValue "dynamic" */
   type?: PhysicsType
-  /** Mass in kilograms; unset, the material's density times the shape's volume. @defaultValue null */
+  /** Mass in kilograms; unset, the material's density times the shape's volume. @defaultValue null
+   *  @unit kilograms */
   mass?: number
   /** The collision shape; left out, inferred from the geometry. */
   shape?: PhysicsShape
@@ -104,6 +113,7 @@ export interface PhysicsBodyOptions {
    * object's own frame before its scale (as the shape's sizes): a boat's ballast, a car's low engine.
    * The body turns about it, its inertia taken there by the parallel-axis theorem (Unreal's
    * `COMNudge`). Set when the body is made. @defaultValue [0, 0, 0]
+   * @unit metres
    */
   centerOfMassOffset?: readonly [number, number, number]
   /**
@@ -177,6 +187,7 @@ export interface PhysicsBudget {
    * Bytes of the physics module's memory: a hard ceiling, the module cannot grow past it. Half of
    * it holds the static collision at once: a compiled model's tiles stream within it around the
    * eye and the moving bodies, the farthest leaving first; a static triangle mesh past it is refused.
+   * @unit bytes
    */
   memoryBytes: number
   /**
@@ -224,11 +235,32 @@ export const DEFAULT_PHYSICS_BUDGET: Readonly<PhysicsBudget> = Object.freeze({
   softVertices: 16384,
 })
 
-/** `value` as the budget `key`: a number, refused by name (`TypeError`) otherwise; its bounds are
- *  the module's, which a session refuses as it starts (`PHYSICS_BUDGET`). */
-export function physicsBudgetValue(key: string, value: unknown): number {
+/** The bounds of each envelope, as Unreal clamps a setting (`ClampMin`): a whole number — of at
+ *  least 1, or of at least 0 for the kinds a world may hold none of (decorative bodies, ragdolls,
+ *  soft vertices) —, the bodies under the slots an engine id names (`BODY_INDEX`), the memory's
+ *  bytes within the 4 GiB the module addresses. Read by every write (`physicsBudgetValue`) and
+ *  published with the field (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields.budget`). */
+export const PHYSICS_BUDGET_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    integerSetting('bodies', DEFAULT_PHYSICS_BUDGET.bodies, [1, BODY_INDEX]),
+    countSetting('decorative', DEFAULT_PHYSICS_BUDGET.decorative, 0),
+    countSetting('ragdolls', DEFAULT_PHYSICS_BUDGET.ragdolls, 0),
+    integerSetting('memoryBytes', DEFAULT_PHYSICS_BUDGET.memoryBytes, [0, 2 ** 32]),
+    countSetting('bodyPairs', DEFAULT_PHYSICS_BUDGET.bodyPairs, 1),
+    countSetting('contactConstraints', DEFAULT_PHYSICS_BUDGET.contactConstraints, 1),
+    countSetting('contactEvents', DEFAULT_PHYSICS_BUDGET.contactEvents, 1),
+    countSetting('threads', DEFAULT_PHYSICS_BUDGET.threads, 1),
+    countSetting('softVertices', DEFAULT_PHYSICS_BUDGET.softVertices, 0),
+  ]))()
+
+/** `value` as the budget `key` (`PHYSICS_BUDGET_RULES`), refused by name before anything reads it:
+ *  `TypeError` for no number, `RangeError` past its bounds. */
+export function physicsBudgetValue(key: keyof PhysicsBudget, value: unknown): number {
   if (typeof value !== 'number')
     throw new TypeError(`Physics budget "${key}" must be a number, not ${String(value)}.`)
+  const rule = PHYSICS_BUDGET_RULES[key]
+  if (!settingFits(rule, value))
+    throw new RangeError(`Physics budget "${key}" must be ${settingTakes(rule)}, not ${value}.`)
   return value
 }
 
@@ -245,7 +277,7 @@ export function physicsBudgetOf(budget: Partial<PhysicsBudget> = {}): PhysicsBud
         `Physics budget "${key}" does not exist (world.budget.physics.${key}).`,
         { budget: key },
       )
-    physicsBudgetValue(key, value)
+    physicsBudgetValue(key as keyof PhysicsBudget, value)
   }
   return Object.seal({ ...DEFAULT_PHYSICS_BUDGET, ...budget })
 }
