@@ -135,9 +135,9 @@ test('the steps that read translucency drawn smaller than the image are started 
   await gpu.land()
   const run = executionOf(rt, gpu.device)
   const plain = await landedPass()
-  plain.temporal.startReduced(run, false, 1)
+  plain.temporal.startReduced(run, false)
   const started = plain.gpu.compiled.async
-  plain.temporal.startReduced(run, true, 1)
+  plain.temporal.startReduced(run, true)
   assert.equal(
     plain.gpu.compiled.async,
     started + 1,
