@@ -7,8 +7,13 @@ import {
   usesTotalVariation,
 } from './denoiseParams.ts'
 import { DN_FLAG_SUBPIXEL, DN_FLAG_TOTAL_VARIATION } from './denoiseMotionWgsl.ts'
-import { levelView } from '../../gpu/core/textureViews.ts'
-import { arrayView, layerView, type DenoisePasses } from './denoisePasses.ts'
+import {
+  arrayLevelView,
+  arrayView,
+  layerLevelView,
+  levelView,
+} from '../../gpu/core/textureViews.ts'
+import type { DenoisePasses } from './denoisePasses.ts'
 import type { DenoiseGpu, DenoiseMotion } from './denoiseGpu.ts'
 import type { DenoisePipelines } from './denoisePipelines.ts'
 import type { PathTracingSettings } from './framePlan.ts'
@@ -32,28 +37,31 @@ export function fillPyramid(
   source: GPUTexture,
 ) {
   const levels = texture.mipLevelCount
+  let below = levelView(texture, 0)
   passes.run(
     pipelines.mip,
     {},
     [
       { binding: 1, resource: source.createView() },
-      { binding: 2, resource: levelView(texture, 0) },
+      { binding: 2, resource: below },
     ],
     dgpu.size[0],
     dgpu.size[1],
   )
   for (let level = 1; level < levels; level++) {
     const [width, height] = extentAt(dgpu.size, level)
+    const view = levelView(texture, level)
     passes.run(
       pipelines.mip,
       {},
       [
-        { binding: 1, resource: levelView(texture, level - 1) },
-        { binding: 2, resource: levelView(texture, level) },
+        { binding: 1, resource: below },
+        { binding: 2, resource: view },
       ],
       width,
       height,
     )
+    below = view
   }
 }
 
@@ -64,14 +72,16 @@ function blurDistances(
   width: number,
   height: number,
 ) {
+  const blur = levelView(motion.blur, mip)
   for (let layer = 0; layer < DN_SLICES; layer++) {
+    const distances = layerLevelView(motion.distances, layer, mip)
     for (let at = 0; at < blurSize(mip); at++) {
       passes.run(
         pipelines.blur,
         { mip },
         [
-          { binding: 1, resource: layerView(motion.distances, layer, mip) },
-          { binding: 2, resource: levelView(motion.blur, mip) },
+          { binding: 1, resource: distances },
+          { binding: 2, resource: blur },
         ],
         width,
         height,
@@ -80,8 +90,8 @@ function blurDistances(
         pipelines.blur,
         { mip },
         [
-          { binding: 1, resource: levelView(motion.blur, mip) },
-          { binding: 2, resource: layerView(motion.distances, layer, mip) },
+          { binding: 1, resource: blur },
+          { binding: 2, resource: distances },
         ],
         width,
         height,
@@ -95,7 +105,7 @@ function alignAndMerge(
   context: MotionContext,
   mip: number,
   patchId: number,
-  [older, newer]: readonly [GPUTexture, GPUTexture],
+  [older, newer]: readonly [GPUTextureView, GPUTextureView],
   previous: GPUTextureView,
   target: GPUTexture,
 ) {
@@ -109,9 +119,9 @@ function alignAndMerge(
     { mip, metric: settings.pathTracingTemporalDenoiserDistanceMetrics },
     [
       { binding: 1, resource: previous },
-      { binding: 2, resource: older.createView() },
-      { binding: 3, resource: newer.createView() },
-      { binding: 4, resource: arrayView(motion.distances, mip) },
+      { binding: 2, resource: older },
+      { binding: 3, resource: newer },
+      { binding: 4, resource: arrayLevelView(motion.distances, mip) },
     ],
     width,
     height,
@@ -138,13 +148,14 @@ function alignAndMerge(
  */
 export function estimateMotion(context: MotionContext, patchId: number) {
   const { passes, pipelines, motion, settings, dgpu } = context
-  const pair = [motion.older, motion.newer] as const
+  const older = motion.older.createView()
+  const pair = [older, motion.newer.createView()] as const
   const empty = dgpu.empty.createView()
   const levels = motion.offsets.mipLevelCount
   for (let mip = levels - 1; mip >= 0; mip -= DN_MIP_STEP) {
     const previous = mip === levels - 1 ? empty : levelView(motion.offsets, mip + DN_MIP_STEP)
     const own = removesSelfOffset(settings, mip)
-    if (own) alignAndMerge(context, mip, patchId, [motion.older, motion.older], empty, motion.own)
+    if (own) alignAndMerge(context, mip, patchId, [older, older], empty, motion.own)
     alignAndMerge(context, mip, patchId, pair, previous, own ? motion.merged : motion.offsets)
     if (own) {
       const [width, height] = extentAt(dgpu.size, mip)

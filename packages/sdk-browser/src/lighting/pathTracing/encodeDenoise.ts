@@ -169,22 +169,26 @@ function encodeSpatial(
   const flags =
     (variance ? DN_FLAG_HAS_VARIANCE : 0) |
     (settings.pathTracingDenoiserVarianceType === 1 ? DN_FLAG_SINGLE_CHANNEL : 0)
-  for (let at = 0; at < DN_SPATIAL_PASSES; at++) {
-    const source = at === 0 ? images.radiance : at % 2 === 1 ? dgpu.scratch : into
+  const radianceView = images.radiance.createView()
+  const scratchView = dgpu.scratch.createView()
+  const intoView = into.createView()
+  const albedoView = images.albedo.createView()
+  const normalView = normals.createView()
+  const varianceView = dgpu.varianceTexture.createView()
+  for (let at = 0; at < DN_SPATIAL_PASSES; at++)
     passes.run(
       pipelines.spatial,
       { iteration: at, flags },
       [
-        { binding: 1, resource: source.createView() },
-        { binding: 2, resource: images.albedo.createView() },
-        { binding: 3, resource: normals.createView() },
-        { binding: 4, resource: dgpu.varianceTexture.createView() },
-        { binding: 5, resource: (at % 2 === 0 ? dgpu.scratch : into).createView() },
+        { binding: 1, resource: at === 0 ? radianceView : at % 2 === 1 ? scratchView : intoView },
+        { binding: 2, resource: albedoView },
+        { binding: 3, resource: normalView },
+        { binding: 4, resource: varianceView },
+        { binding: 5, resource: at % 2 === 0 ? scratchView : intoView },
       ],
       width,
       height,
     )
-  }
 }
 
 /** The textures the motion is estimated on: by `...Source`, the last denoised image against the new, the normals, the albedo, the raw radiance, or the fusion of the variances. */
@@ -249,6 +253,10 @@ function encodeTemporal(
   const patchCount = settings.pathTracingTemporalDenoiserPatchCount
   const [width, height] = dgpu.size
   const at = levelView(motion.offsets, 0)
+  const olderView = older.createView()
+  const newerView = newer.createView()
+  const rejectView = motion.reject.createView()
+  let from = newerView
   for (let patchId = 0; patchId < patchCount; patchId++) {
     estimateMotion(context, patchId)
     passes.run(
@@ -256,32 +264,32 @@ function encodeTemporal(
       { cutoff },
       [
         { binding: 1, resource: at },
-        { binding: 2, resource: older.createView() },
-        { binding: 3, resource: newer.createView() },
-        { binding: 4, resource: motion.reject.createView() },
+        { binding: 2, resource: olderView },
+        { binding: 3, resource: newerView },
+        { binding: 4, resource: rejectView },
       ],
       width,
       height,
     )
     const last = patchId + 1 === patchCount
-    const into = last ? final : motion.sums[patchId % 2]!
-    const from = patchId === 0 ? newer : motion.sums[(patchId - 1) % 2]!
+    const into = (last ? final : motion.sums[patchId % 2]!).createView()
     passes.run(
       pipelines.resolve,
       { patchId, patchCount, kappa, eta, alpha, cutoff },
       [
         { binding: 1, resource: at },
-        { binding: 2, resource: older.createView() },
-        { binding: 3, resource: from.createView() },
-        { binding: 4, resource: motion.reject.createView() },
-        { binding: 5, resource: newer.createView() },
-        { binding: 6, resource: into.createView() },
+        { binding: 2, resource: olderView },
+        { binding: 3, resource: from },
+        { binding: 4, resource: rejectView },
+        { binding: 5, resource: newerView },
+        { binding: 6, resource: into },
       ],
       width,
       height,
     )
+    from = into
   }
-  return { motion: at, history: older.createView() }
+  return { motion: at, history: olderView }
 }
 
 /**

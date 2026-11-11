@@ -1,4 +1,5 @@
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
+import { wordViews } from '../../gpu/core/wordViews.ts'
 import type { DenoiseGpu } from './denoiseGpu.ts'
 import type { DenoiseKernel } from './denoisePipelines.ts'
 
@@ -22,21 +23,6 @@ export interface DenoiseBinding {
   readonly resource: GPUBindingResource
 }
 
-/** The views of a texture a pass binds: one level of its chain, or a layer of one level, or the layers of one level (or all). */
-export const layerView = (texture: GPUTexture, layer: number, level: number) =>
-  texture.createView({
-    dimension: '2d',
-    baseArrayLayer: layer,
-    arrayLayerCount: 1,
-    baseMipLevel: level,
-    mipLevelCount: 1,
-  })
-export const arrayView = (texture: GPUTexture, level?: number) =>
-  texture.createView({
-    dimension: '2d-array',
-    ...(level !== undefined && { baseMipLevel: level, mipLevelCount: 1 }),
-  })
-
 /**
  * THE DENOISER'S DISPATCHES of one image, in one compute pass: each (`run`) takes the next slot of the parameters' buffer, binds the slot and the kernel's resources, and dispatches over the
  * `width` by `height` (by `depth`) pixels in groups of 8 by 8. The parameters are written to the buffer once, at `finish`, before the commands run.
@@ -48,12 +34,18 @@ export class DenoisePasses {
   private readonly encoder: GPUCommandEncoder
   private readonly dgpu: DenoiseGpu
   private readonly exposure: number
+  /** The parameters' words as integers and as floats, each slot written in place. */
+  private readonly ints: Uint32Array
+  private readonly floats: Float32Array
 
   constructor(device: GPUDevice, encoder: GPUCommandEncoder, dgpu: DenoiseGpu, exposure: number) {
     this.device = device
     this.encoder = encoder
     this.dgpu = dgpu
     this.exposure = exposure
+    const { u, f } = wordViews(dgpu.words)
+    this.ints = u
+    this.floats = f
   }
 
   run(
@@ -67,23 +59,22 @@ export class DenoisePasses {
     if (this.slot >= this.dgpu.slots)
       throw new RangeError('the denoiser ran out of parameter slots')
     const at = this.slot++ * this.dgpu.slotBytes
-    const ints = new Uint32Array(this.dgpu.words, at, 16)
-    const floats = new Float32Array(this.dgpu.words, at, 16)
-    const [sizeX, sizeY] = this.dgpu.size
-    ints.set([
-      sizeX,
-      sizeY,
-      params.mip ?? 0,
-      params.patchId ?? 0,
-      params.patchCount ?? 1,
-      params.metric ?? 0,
-      params.flags ?? 0,
-      params.iteration ?? 0,
-    ])
-    floats.set(
-      [this.exposure, params.kappa ?? 0, params.eta ?? 0, params.alpha ?? 0, params.cutoff ?? 0],
-      8,
-    )
+    // A slot's stride is a multiple of 256 bytes (`slotBytesOf`): its first word is a whole index.
+    const word = at / 4
+    const { ints, floats } = this
+    ints[word] = this.dgpu.size[0]
+    ints[word + 1] = this.dgpu.size[1]
+    ints[word + 2] = params.mip ?? 0
+    ints[word + 3] = params.patchId ?? 0
+    ints[word + 4] = params.patchCount ?? 1
+    ints[word + 5] = params.metric ?? 0
+    ints[word + 6] = params.flags ?? 0
+    ints[word + 7] = params.iteration ?? 0
+    floats[word + 8] = this.exposure
+    floats[word + 9] = params.kappa ?? 0
+    floats[word + 10] = params.eta ?? 0
+    floats[word + 11] = params.alpha ?? 0
+    floats[word + 12] = params.cutoff ?? 0
     const pipeline = kernel.pipeline.get()
     if (!pipeline) return
     const pass = (this.pass ??= this.encoder.beginComputePass({
