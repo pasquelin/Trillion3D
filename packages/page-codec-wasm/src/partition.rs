@@ -15,7 +15,7 @@
 //! The recursion, the graph's bisection and the Morton order live in `recurse`.
 mod bisect;
 mod links;
-mod order;
+pub(crate) mod order;
 
 use links::links_by_element;
 use std::ops::Range;
