@@ -1,9 +1,7 @@
 import { ANGULAR_DAMPING, LINEAR_DAMPING } from '../physics/layout.ts'
 import { BODY_INSTANCE_DEFAULTS } from '../physics/bodyInstance.ts'
-import { DEFAULT_LIGHTING_CHANNELS } from '../contracts/lightingChannelsAbi.ts'
 import { CUSTOM_DEPTH_STENCIL_WRITE_MASKS } from '../contracts/customDepthAbi.ts'
 import { collisionProperty, shapeProperty } from './bodyCollisionSchema.ts'
-import { lightingChannelsProperty } from './lightingChannelsMeanings.ts'
 import { num, numberTuple } from './schemaParts.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
@@ -67,16 +65,12 @@ const shadowShape = (): JsonSchemaProperty => ({
   required: ['bone', 'kind', 'center', 'radius'],
 })
 
-/** An object's structured fields: its lighting channels, its stencil mask, its shadow body. */
+/** An object's structured fields: its stencil mask, its shadow body. Its lighting channels, a set of
+ *  switches its declaration types, are its fields' (`OBJECT_DEFAULTS_SCHEMA.fields`). */
 const objectFields = (): Record<
-  'lightingChannels' | 'customDepthStencilWriteMask' | 'shadowCapsules',
+  'customDepthStencilWriteMask' | 'shadowCapsules',
   JsonSchemaProperty
 > => ({
-  lightingChannels: lightingChannelsProperty(
-    'the object',
-    'The lighting channels the object is in: a light lights it, and its shadow holds it, only where they share a channel. Written whole.',
-    DEFAULT_LIGHTING_CHANNELS,
-  ),
   customDepthStencilWriteMask: {
     anyOf: [
       { type: 'string', enum: ['default'], description: 'The whole stencil value.' },

@@ -7,6 +7,7 @@ import {
   resolveSettingsWith,
   resolveSetting,
   rulesOf,
+  vectorSetting,
   type SettingOptions,
   type SettingValues,
 } from './settingRules.ts'
@@ -73,6 +74,18 @@ export const DEPTH_OF_FIELD_VOLUME_RULES = /* @__PURE__ */ (() =>
     nonNegative('barrelRadius', 5),
     nonNegative('barrelLength', 0),
   ] as const))()
+
+/** The swirl's exclusion box as the pass's member writes it (`DepthOfField.petzvalExclusionBox`):
+ *  `[width, height]`, each a share of the image's, its default and its range those of the box's
+ *  width and height (`DEPTH_OF_FIELD_VOLUME_RULES`) — what the member and a write by name read. */
+export const PETZVAL_EXCLUSION_BOX_RULE = /* @__PURE__ */ (() => {
+  const { petzvalExclusionBoxWidth: width, petzvalExclusionBoxHeight: height } =
+    DEPTH_OF_FIELD_VOLUME_RULES
+  return {
+    ...vectorSetting('petzvalExclusionBox', [width.default, height.default]),
+    range: width.range,
+  }
+})()
 
 /** A panel around the front of the lens barrel that occludes the bokeh: its angle with the barrel
  *  (−90 to 90 degrees), its rotation around it (0 to 360) and its length (0, none, or more, in

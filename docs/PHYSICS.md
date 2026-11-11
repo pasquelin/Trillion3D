@@ -87,8 +87,9 @@ centerOfMassOffset, inertiaScale, startAwake }`.
   parent, it is awake).
   Out of range: `RangeError` (`bodyInstance.test.ts`). Forms read these structured
   fields, `damping`, a body's `collision` (its profiles, channels, responses and `enabled` names)
-  and `shape` (its kinds), and an object's `lightingChannels`, `customDepthStencilWriteMask`,
-  `shadowCapsules` from `STRUCTURED_FIELDS_SCHEMA` (`trillion3d/llm`).
+  and `shape` (its kinds), and an object's `customDepthStencilWriteMask` and `shadowCapsules`
+  from `STRUCTURED_FIELDS_SCHEMA` (`trillion3d/llm`); its `lightingChannels`, a set of switches,
+  with its other fields (`OBJECT_DEFAULTS_SCHEMA.fields`, written by name by `fields()`).
 - **Motion.** `mesh.physics.velocity` (read: last step's; write: launch), `angularVelocity`
   (rad/s, world axes; read: last step's; write: spin, zero stops it). A body is made with the
   velocities its physics holds: written before the frame that makes it (a ball launched as it is

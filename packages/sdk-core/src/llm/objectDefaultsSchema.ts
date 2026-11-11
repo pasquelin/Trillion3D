@@ -15,6 +15,10 @@
 //   packages/sdk-core/src/collision/characterSettings.ts
 //   packages/sdk-browser/src/camera/controls/look.ts
 //   packages/sdk-browser/src/camera/controls/characterArm.ts
+//   packages/sdk-core/src/world/effect/bloom.ts
+//   packages/sdk-core/src/world/effect/depthOfField.ts
+//   packages/sdk-core/src/world/effect/motionBlur.ts
+//   packages/sdk-core/src/world/effect/outline.ts
 //   packages/sdk-core/src/world/material/materialParameters.ts
 //   scripts/build/shared-rules/objectDefaults.ts
 //   scripts/build/shared-rules/objectFieldSchemas.ts
@@ -29,10 +33,11 @@ import type { ObjectDefaultsSchema } from './types.ts'
  * The default and the schema of every field a form draws of the engine's objects — a material, a
  * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, the running
  * physics' fields by name (`PhysicsFields`, `Fields.physics`: the options read once are not),
- * a sound and its settings, an audio volume, the listener, a sound class's mix, a character's body, head and
- * spring arm (`world.controls` of kind `character`) —, per kind: what a fresh object of each kind
- * holds, as Unreal's class default objects hold it, read off the objects the engine's own
- * factories make (`material[kind]()`, `light[kind]()`, a mesh of each primitive). A row without
+ * a sound and its settings, an audio volume, the listener, a sound class's mix, a character's body,
+ * head and spring arm (`world.controls` of kind `character`), each effect pass
+ * (`world.effects`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
+ * objects hold it, read off the objects the engine's own factories make (`material[kind]()`,
+ * `light[kind]()`, a mesh of each primitive, `effect[pass]()`). A row without
  * a kind is the plain kind's (`types`), every kind's but where a row of that kind says otherwise;
  * a kind's own parameters (a physical material's `ior`) are rows of that kind alone. A colour is
  * its linear `[r, g, b]` (`format`); `null` is a field the fresh object leaves unset, whose
@@ -92,6 +97,10 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     CharacterSettings: { plain: null, kinds: [] },
     HeadSettings: { plain: null, kinds: [] },
     CharacterArmSettings: { plain: null, kinds: [] },
+    Bloom: { plain: null, kinds: [] },
+    DepthOfField: { plain: null, kinds: [] },
+    MotionBlur: { plain: null, kinds: [] },
+    Outline: { plain: null, kinds: [] },
   },
   defaults: [
     { type: 'Material', field: 'color', default: [1, 1, 1], format: 'color' },
@@ -226,6 +235,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Light', field: 'barnDoorAngle', default: 88 },
     { type: 'Light', field: 'barnDoorLength', default: 0.2 },
     { type: 'Light', field: 'maxDistanceFadeRange', default: 0 },
+    {
+      type: 'Light',
+      field: 'lightingChannels',
+      default: { channel0: true, channel1: false, channel2: false },
+    },
     { type: 'Light', field: 'iesProfile', default: null },
     { type: 'Light', field: 'useIesBrightness', default: false },
     { type: 'Light', field: 'iesBrightnessScale', default: 1 },
@@ -346,6 +360,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Camera', field: 'castVolumetricTranslucentShadow', default: false },
     { type: 'Camera', field: 'castCapsuleIndirectShadow', default: false },
     { type: 'Camera', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
+    {
+      type: 'Camera',
+      field: 'lightingChannels',
+      default: { channel0: true, channel1: false, channel2: false },
+    },
     { type: 'Camera', field: 'ownerNoSee', default: false },
     { type: 'Camera', field: 'onlyOwnerSee', default: false },
     { type: 'Camera', field: 'renderCustomDepth', default: false },
@@ -378,6 +397,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Mesh', field: 'castVolumetricTranslucentShadow', default: false },
     { type: 'Mesh', field: 'castCapsuleIndirectShadow', default: false },
     { type: 'Mesh', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
+    {
+      type: 'Mesh',
+      field: 'lightingChannels',
+      default: { channel0: true, channel1: false, channel2: false },
+    },
     { type: 'Mesh', field: 'ownerNoSee', default: false },
     { type: 'Mesh', field: 'onlyOwnerSee', default: false },
     { type: 'Mesh', field: 'renderCustomDepth', default: false },
@@ -414,6 +438,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'SplineMesh', field: 'castVolumetricTranslucentShadow', default: false },
     { type: 'SplineMesh', field: 'castCapsuleIndirectShadow', default: false },
     { type: 'SplineMesh', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
+    {
+      type: 'SplineMesh',
+      field: 'lightingChannels',
+      default: { channel0: true, channel1: false, channel2: false },
+    },
     { type: 'SplineMesh', field: 'ownerNoSee', default: false },
     { type: 'SplineMesh', field: 'onlyOwnerSee', default: false },
     { type: 'SplineMesh', field: 'renderCustomDepth', default: false },
@@ -477,6 +506,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'Sound', field: 'castVolumetricTranslucentShadow', default: false },
     { type: 'Sound', field: 'castCapsuleIndirectShadow', default: false },
     { type: 'Sound', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
+    {
+      type: 'Sound',
+      field: 'lightingChannels',
+      default: { channel0: true, channel1: false, channel2: false },
+    },
     { type: 'Sound', field: 'ownerNoSee', default: false },
     { type: 'Sound', field: 'onlyOwnerSee', default: false },
     { type: 'Sound', field: 'renderCustomDepth', default: false },
@@ -575,6 +609,11 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'AudioVolume', field: 'castVolumetricTranslucentShadow', default: false },
     { type: 'AudioVolume', field: 'castCapsuleIndirectShadow', default: false },
     { type: 'AudioVolume', field: 'capsuleIndirectShadowMinVisibility', default: 0.1 },
+    {
+      type: 'AudioVolume',
+      field: 'lightingChannels',
+      default: { channel0: true, channel1: false, channel2: false },
+    },
     { type: 'AudioVolume', field: 'ownerNoSee', default: false },
     { type: 'AudioVolume', field: 'onlyOwnerSee', default: false },
     { type: 'AudioVolume', field: 'renderCustomDepth', default: false },
@@ -647,6 +686,42 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'CharacterArmSettings', field: 'armProbeRadius', default: 0.12 },
     { type: 'CharacterArmSettings', field: 'armLagSpeed', default: 0 },
     { type: 'CharacterArmSettings', field: 'armLagMaxDistance', default: 0 },
+    { type: 'Bloom', field: 'method', default: 'gaussian' },
+    { type: 'Bloom', field: 'intensity', default: 0.675 },
+    { type: 'Bloom', field: 'gaussianIntensity', default: 1 },
+    { type: 'Bloom', field: 'threshold', default: -1 },
+    { type: 'Bloom', field: 'sizeScale', default: 4 },
+    { type: 'Bloom', field: 'idle', default: false },
+    { type: 'DepthOfField', field: 'enabled', default: true },
+    { type: 'DepthOfField', field: 'focusDistance', default: 0 },
+    { type: 'DepthOfField', field: 'aperture', default: 4 },
+    { type: 'DepthOfField', field: 'minAperture', default: 1.2 },
+    { type: 'DepthOfField', field: 'bladeCount', default: 5 },
+    { type: 'DepthOfField', field: 'sensorWidth', default: 24.576 },
+    { type: 'DepthOfField', field: 'squeezeFactor', default: 1 },
+    { type: 'DepthOfField', field: 'aspectRatioScalar', default: 1 },
+    { type: 'DepthOfField', field: 'depthBlurAmount', default: 1 },
+    { type: 'DepthOfField', field: 'depthBlurRadius', default: 0 },
+    { type: 'DepthOfField', field: 'petzvalBokeh', default: 0 },
+    { type: 'DepthOfField', field: 'petzvalFalloff', default: 1 },
+    { type: 'DepthOfField', field: 'petzvalExclusionBox', default: [0, 0] },
+    { type: 'DepthOfField', field: 'petzvalExclusionRadius', default: 0 },
+    { type: 'DepthOfField', field: 'barrelRadius', default: 5 },
+    { type: 'DepthOfField', field: 'barrelLength', default: 0 },
+    { type: 'DepthOfField', field: 'idle', default: true },
+    { type: 'MotionBlur', field: 'amount', default: 0.05 },
+    { type: 'MotionBlur', field: 'max', default: 5 },
+    { type: 'MotionBlur', field: 'targetFps', default: 30 },
+    { type: 'MotionBlur', field: 'cameraMotion', default: true },
+    { type: 'MotionBlur', field: 'idle', default: false },
+    {
+      type: 'Outline',
+      field: 'color',
+      default: [1, 0.3467040563550296, 0.011612245179743885],
+      format: 'color',
+    },
+    { type: 'Outline', field: 'thickness', default: 2 },
+    { type: 'Outline', field: 'idle', default: true },
   ],
   fields: {
     Material: {
@@ -1362,6 +1437,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'Point, spot and rect only, beside a `maxDrawDistance`: the distance, in metres, before it over which the light and its shadow fade out as the view nears it (`SceneLight.maxDistanceFadeRange`); 0 cuts the light whole at its draw distance.',
         minimum: 0,
       },
+      lightingChannels: {
+        type: 'object',
+        properties: {
+          channel0: {
+            type: 'boolean',
+            default: true,
+            description: 'Whether it is in channel 0, where every object and light is by default.',
+          },
+          channel1: { type: 'boolean', default: false, description: 'Whether it is in channel 1.' },
+          channel2: { type: 'boolean', default: false, description: 'Whether it is in channel 2.' },
+        },
+        required: ['channel0', 'channel1', 'channel2'],
+        additionalProperties: false,
+        description:
+          'The lighting channels the light is in (`{ channel0, channel1, channel2 }`, each true or false): it lights the surfaces of an object, and its shadow holds the object, only where the two share a channel (`Object3D.lightingChannels`). Channel 0 alone by default; written whole, it reaches the world at once.',
+      },
       iesProfile: {
         type: 'string',
         description:
@@ -1899,6 +1990,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
       },
+      lightingChannels: {
+        type: 'object',
+        properties: {
+          channel0: {
+            type: 'boolean',
+            default: true,
+            description: 'Whether it is in channel 0, where every object and light is by default.',
+          },
+          channel1: { type: 'boolean', default: false, description: 'Whether it is in channel 1.' },
+          channel2: { type: 'boolean', default: false, description: 'Whether it is in channel 2.' },
+        },
+        required: ['channel0', 'channel1', 'channel2'],
+        additionalProperties: false,
+        description:
+          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
+      },
       ownerNoSee: {
         type: 'boolean',
         description:
@@ -2044,6 +2151,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
         minimum: 0,
         maximum: 1,
+      },
+      lightingChannels: {
+        type: 'object',
+        properties: {
+          channel0: {
+            type: 'boolean',
+            default: true,
+            description: 'Whether it is in channel 0, where every object and light is by default.',
+          },
+          channel1: { type: 'boolean', default: false, description: 'Whether it is in channel 1.' },
+          channel2: { type: 'boolean', default: false, description: 'Whether it is in channel 2.' },
+        },
+        required: ['channel0', 'channel1', 'channel2'],
+        additionalProperties: false,
+        description:
+          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
       },
       ownerNoSee: {
         type: 'boolean',
@@ -2217,6 +2340,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+      },
+      lightingChannels: {
+        type: 'object',
+        properties: {
+          channel0: {
+            type: 'boolean',
+            default: true,
+            description: 'Whether it is in channel 0, where every object and light is by default.',
+          },
+          channel1: { type: 'boolean', default: false, description: 'Whether it is in channel 1.' },
+          channel2: { type: 'boolean', default: false, description: 'Whether it is in channel 2.' },
+        },
+        required: ['channel0', 'channel1', 'channel2'],
+        additionalProperties: false,
+        description:
+          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
       },
       ownerNoSee: {
         type: 'boolean',
@@ -2551,6 +2690,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
+      },
+      lightingChannels: {
+        type: 'object',
+        properties: {
+          channel0: {
+            type: 'boolean',
+            default: true,
+            description: 'Whether it is in channel 0, where every object and light is by default.',
+          },
+          channel1: { type: 'boolean', default: false, description: 'Whether it is in channel 1.' },
+          channel2: { type: 'boolean', default: false, description: 'Whether it is in channel 2.' },
+        },
+        required: ['channel0', 'channel1', 'channel2'],
+        additionalProperties: false,
+        description:
+          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
       },
       ownerNoSee: {
         type: 'boolean',
@@ -3039,6 +3194,22 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         description:
           "The share of the indirect light that stays under the object's indirect capsule shadow, from 0 to 1; 0.1 by default.",
       },
+      lightingChannels: {
+        type: 'object',
+        properties: {
+          channel0: {
+            type: 'boolean',
+            default: true,
+            description: 'Whether it is in channel 0, where every object and light is by default.',
+          },
+          channel1: { type: 'boolean', default: false, description: 'Whether it is in channel 1.' },
+          channel2: { type: 'boolean', default: false, description: 'Whether it is in channel 2.' },
+        },
+        required: ['channel0', 'channel1', 'channel2'],
+        additionalProperties: false,
+        description:
+          'The lighting channels the object is in (`{ channel0, channel1, channel2 }`, each true or false): a light lights its surfaces, and its shadow holds it, only where the object and the light share a channel (`SceneLight.lightingChannels`). Channel 0 alone by default; no channel at all is legal and lights the object by no light. The value read is frozen: write a whole set to change it.',
+      },
       ownerNoSee: {
         type: 'boolean',
         description:
@@ -3394,6 +3565,192 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
         type: 'number',
         description:
           'Character only: farthest the pivot lags behind the eye, metres; 0 (the default) holds none.',
+      },
+    },
+    Bloom: {
+      method: {
+        type: 'string',
+        enum: ['gaussian', 'convolution'],
+        description: "How the glow is made: `'gaussian'` or `'convolution'`.",
+      },
+      intensity: {
+        type: 'number',
+        description: 'Multiplier of the whole glow, 0 or more; 0 is off.',
+        minimum: 0,
+      },
+      gaussianIntensity: {
+        type: 'number',
+        description: 'Multiplier of the Gaussian glow alone, 0 or more; 0 turns that method off.',
+        minimum: 0,
+      },
+      threshold: {
+        type: 'number',
+        description:
+          'The luminance past which a pixel glows, −1 or more; −1 lets every pixel glow.',
+        minimum: -1,
+      },
+      sizeScale: {
+        type: 'number',
+        description: "Multiplier of every level's size, 0 or more.",
+        minimum: 0,
+      },
+      idle: {
+        type: 'boolean',
+        description:
+          "Nothing to add at an intensity of 0, or of the method's own: the engine passes it by.",
+        readOnly: true,
+      },
+    },
+    DepthOfField: {
+      enabled: { type: 'boolean', description: "The volume's switch; off draws nothing." },
+      focusDistance: {
+        type: 'number',
+        description: 'The distance in focus, in metres; 0 is off.',
+        minimum: 0,
+      },
+      aperture: {
+        type: 'number',
+        description: "The lens' f-stop, 1 to 32: the larger, the more of the scene is in focus.",
+        minimum: 1,
+        maximum: 32,
+      },
+      minAperture: {
+        type: 'number',
+        description: "The f-stop of the lens' widest opening, 0 to 32.",
+        minimum: 0,
+        maximum: 32,
+      },
+      bladeCount: {
+        type: 'integer',
+        description: 'Blades of the diaphragm, a whole number from 4 to 16.',
+        minimum: 4,
+        maximum: 16,
+      },
+      sensorWidth: {
+        type: 'number',
+        description: "The sensor's width, in millimetres, 0.1 or more.",
+        minimum: 0.1,
+      },
+      squeezeFactor: {
+        type: 'number',
+        description: "An anamorphic lens' squeeze factor, 0.1 to 10.",
+        minimum: 0.1,
+        maximum: 10,
+      },
+      aspectRatioScalar: {
+        type: 'number',
+        description:
+          "A multiplier of the image's aspect ratio the sensor's is taken from, 0 or more.",
+        minimum: 0,
+      },
+      depthBlurAmount: {
+        type: 'number',
+        description:
+          'The depth, in kilometres, at which the depth blur reaches half its radius, 0.000001 to 100.',
+        minimum: 0.000001,
+        maximum: 100,
+      },
+      depthBlurRadius: {
+        type: 'number',
+        description:
+          'The radius of the depth blur, in pixels of a 1920-pixel image, 0 or more; above 0 it turns the pass on.',
+        minimum: 0,
+      },
+      petzvalBokeh: {
+        type: 'number',
+        description: "The strength and sign of a Petzval lens' swirl, −10 to 10; 0 is none.",
+        minimum: -10,
+        maximum: 10,
+      },
+      petzvalFalloff: {
+        type: 'number',
+        description: 'How fast the swirl grows from the centre, 0 to 100.',
+        minimum: 0,
+        maximum: 100,
+      },
+      petzvalExclusionBox: {
+        type: 'array',
+        items: { type: 'number', description: 'One of its numbers.', minimum: 0, maximum: 1 },
+        minItems: 2,
+        maxItems: 2,
+        description:
+          "The box in the middle of the image the swirl leaves alone, its width and height as shares of the image's, each 0 to 1; a write takes both.",
+      },
+      petzvalExclusionRadius: {
+        type: 'number',
+        description: 'The corner radius of that box, 0 to 1.',
+        minimum: 0,
+        maximum: 1,
+      },
+      barrelRadius: {
+        type: 'number',
+        description: "The lens barrel's radius, in centimetres, 0 or more.",
+        minimum: 0,
+      },
+      barrelLength: {
+        type: 'number',
+        description: "The lens barrel's length, in centimetres, 0 or more; 0 is no barrel.",
+        minimum: 0,
+      },
+      idle: {
+        type: 'boolean',
+        description:
+          'Nothing to draw while it is switched off or has neither a focus distance nor a depth blur radius above 0: the engine passes it by.',
+        readOnly: true,
+      },
+    },
+    MotionBlur: {
+      amount: {
+        type: 'number',
+        description: 'The strength of the blur, from 0 to 1; 0 is off.',
+        minimum: 0,
+        maximum: 1,
+      },
+      max: {
+        type: 'number',
+        description:
+          "The longest streak, in percent of the image's width, from 0 to 100; 0 is off.",
+        minimum: 0,
+        maximum: 100,
+      },
+      targetFps: {
+        type: 'integer',
+        description:
+          "The frame rate the streak is relative to, a whole number from 0 to 120; 0 follows the page's own rate.",
+        minimum: 0,
+        maximum: 120,
+      },
+      cameraMotion: {
+        type: 'boolean',
+        description: 'Whether the motion of the camera blurs the image.',
+      },
+      idle: {
+        type: 'boolean',
+        description:
+          'Nothing to blur at an amount or a longest streak of the least: the engine passes it by.',
+        readOnly: true,
+      },
+    },
+    Outline: {
+      color: {
+        type: 'array',
+        items: { type: 'number', minimum: 0, description: 'A linear channel.' },
+        minItems: 3,
+        maxItems: 3,
+        description:
+          "The line's colour; a write (`outline.color.set('#fff')`) shows on the next frame.",
+        format: 'color',
+      },
+      thickness: {
+        type: 'number',
+        description: "The line's width outside the silhouette, in CSS pixels; above 0, up to 32.",
+        exclusiveMinimum: 0,
+        maximum: 32,
+      },
+      idle: {
+        type: 'boolean',
+        description: 'No object to outline: the engine passes it by.',
+        readOnly: true,
       },
     },
   },

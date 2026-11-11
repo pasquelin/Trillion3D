@@ -1,12 +1,12 @@
 // The fields an object takes by name (`Fields.set` and `Fields.get`), as
 // Unreal's header tool writes a class's reflection from its declarations: each written field a form
 // draws, read from the declarations (`../../sdkApi/object-fields.ts`) with its kind — a colour, a
-// switch, a number, a word, the names it takes or so many numbers — and whether the object may leave it unset;
-// a material's are its own then its kinds' parameters (`MaterialParameters`: a physical one's
-// `ior`). Printed into `packages/sdk-core/src/world/fields/fieldTables.ts`, the table the fields
-// family refuses a name or a value by, fetched with it, never in the CDN core. The LLM kit's schema
-// of the objects' fields (`objectDefaults.ts`) is read the same way, and its test holds the two to
-// one another.
+// switch, a number, a word, the names it takes, so many numbers or a set's switches — and whether
+// the object may leave it unset; a material's are its own then its kinds' parameters
+// (`MaterialParameters`: a physical one's `ior`), an effect pass's its members'. Printed into
+// `packages/sdk-core/src/world/fields/fieldTables.ts`, the table the fields family refuses a name
+// or a value by, fetched with it, never in the CDN core. The LLM kit's schema of the objects'
+// fields (`objectDefaults.ts`) is read the same way, and its test holds the two to one another.
 import { MATERIAL_BOOKKEEPING } from '../../../packages/sdk-core/src/world/material/material.ts'
 import {
   MATERIAL_PARAMETERS,
@@ -19,8 +19,17 @@ import {
 import { WORLD_OPTION_PLACES } from '../../../packages/sdk-core/src/llm/worldOptionPlaces.ts'
 import { header } from './statements.ts'
 
-/** The types whose fields are taken by name, as their declarations name them. */
-export const NAMED_TYPES = ['Material', 'Light', 'Mesh'] as const
+/** The types whose fields are taken by name, as their declarations name them: a material, a light,
+ *  a mesh and each effect pass (`world.effects`). */
+export const NAMED_TYPES = [
+  'Material',
+  'Light',
+  'Mesh',
+  'Bloom',
+  'DepthOfField',
+  'MotionBlur',
+  'Outline',
+] as const
 /** A type whose fields are taken by name. */
 export type NamedType = (typeof NAMED_TYPES)[number]
 
@@ -81,12 +90,13 @@ export function fieldTablesTs() {
 // declaration, never code copied.
 // jscpd:ignore-start
 /**
- * The fields each type takes by name (\`Fields.set\` and \`Fields.get\`), read from its
- * declarations: each its kind — \`'color'\`, \`'boolean'\`, \`'number'\`, \`'string'\` —, the
- * names a word takes, or \`{ numbers }\`, a list of so many numbers; a material's own, then its
- * kinds' parameters. The LLM kit publishes the same fields (\`OBJECT_DEFAULTS_SCHEMA.fields\`).
- * Read by the fields family alone (\`fieldsCode.ts\`): the core names them as types, never as
- * values.
+ * The fields each type takes by name (\`Fields.set\` and \`Fields.get\`) — a material, a light, a
+ * mesh, an effect pass —, read from its declarations: each its kind — \`'color'\`, \`'boolean'\`,
+ * \`'number'\`, \`'string'\` —, the names a word takes, \`{ numbers }\`, a list of so many
+ * numbers, or \`{ switches }\`, an object of those switches, each true or false; a material's
+ * own, then its kinds' parameters. The LLM kit publishes the same fields
+ * (\`OBJECT_DEFAULTS_SCHEMA.fields\`). Read by the fields family alone (\`fieldsCode.ts\`): the
+ * core names them as types, never as values.
  */
 export const FIELD_KINDS = {
 ${kinds.join('\n')}

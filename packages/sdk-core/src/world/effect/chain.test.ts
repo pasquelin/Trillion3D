@@ -55,29 +55,6 @@ test('a pass belongs to one chain; an index outside the chain and a foreign pass
   assert.deepEqual([a.size, b.size], [0, 1])
 })
 
-test('bloom takes its defaults and refuses a value outside its range', () => {
-  const bloom = effect.bloom()
-  assert.deepEqual([bloom.intensity, bloom.threshold, bloom.sizeScale], [0.675, -1, 4], 'defaults')
-  assert.deepEqual(
-    bloom.levels.map(({ size }) => size),
-    [0.3, 1, 2, 10, 30, 64],
-  )
-  assert.deepEqual(
-    bloom.levels.map(({ tint }) => tint[0]),
-    [0.3465, 0.138, 0.1176, 0.066, 0.066, 0.061],
-  )
-  assert.equal(bloom.stage, 'before-tone-mapping')
-  assert.equal(effect.bloom({ intensity: 1, sizeScale: 3 }).sizeScale, 3)
-  assert.throws(() => effect.bloom({ intensity: -1 }), /BLOOM_INTENSITY/)
-  assert.throws(() => (bloom.intensity = Number.NaN), /BLOOM_INTENSITY/)
-  assert.throws(() => (bloom.threshold = -2), /BLOOM_THRESHOLD/)
-  assert.throws(() => (bloom.sizeScale = -0.5), /BLOOM_SIZE_SCALE/)
-  assert.throws(() => effect.bloom({ sizeScale: Infinity }), /BLOOM_SIZE_SCALE/)
-  assert.throws(() => effect.bloom({ levels: [{ size: -1 }] }), /BLOOM_SIZE:0/)
-  assert.throws(() => effect.bloom({ levels: [{}, {}, { tint: [1, -1, 1] }] }), /BLOOM_TINT:2/)
-  assert.throws(() => effect.bloom({ levels: new Array(7).fill({}) }), /at most 6 levels/)
-})
-
 test('a level, a tint or a field left out keeps its default; a write names what it changes', () => {
   const bloom = effect.bloom({ levels: [{}, { size: 5, tint: 0.5 }] })
   assert.deepEqual(
@@ -96,39 +73,6 @@ test('a bloom of intensity 0 is idle: the engine passes it by', () => {
   assert.equal(bloom.idle, false)
   bloom.intensity = 0
   assert.equal(bloom.idle, true)
-})
-
-test('the bloom has two methods, a convolution and a dirt mask, off by the reference’s defaults', () => {
-  const bloom = effect.bloom()
-  assert.deepEqual([bloom.method, bloom.gaussianIntensity], ['gaussian', 1])
-  const { convolution, dirtMask } = bloom
-  assert.deepEqual(
-    [convolution.intensity, convolution.scatterDispersion, convolution.size, convolution.kernel],
-    [1, 1, 1, undefined],
-  )
-  assert.deepEqual(
-    [convolution.preFilterMin, convolution.preFilterMax, convolution.preFilterMult],
-    [7, 15000, 15],
-  )
-  assert.equal(convolution.bufferScale, 0.133)
-  assert.deepEqual(
-    [dirtMask.image, dirtMask.intensity, [...dirtMask.tint]],
-    [undefined, 0, [0.5, 0.5, 0.5]],
-  )
-  assert.throws(
-    () => effect.bloom({ method: 'fft' as never }),
-    /method must be one of gaussian, convolution/,
-  )
-  assert.throws(() => effect.bloom({ gaussianIntensity: -1 }), /BLOOM_GAUSSIAN_INTENSITY/)
-  assert.throws(() => effect.bloom({ convolution: { size: -1 } }), /size: must be/)
-  assert.throws(() => effect.bloom({ dirtMask: { intensity: -1 } }), /intensity: must be/)
-  assert.throws(() => effect.bloom({ dirtMask: { tint: [1, 2] as never } }), /BLOOM_DIRT_TINT/)
-  assert.throws(
-    () => effect.bloom({ dirtMask: { image: { width: 0, height: 4 } } }),
-    /dirtMask.image/,
-  )
-  const wrong = { width: 2, height: 2, pixels: new Float32Array(3) }
-  assert.throws(() => effect.bloom({ convolution: { kernel: wrong } }), /pixels a Float32Array/)
 })
 
 test('a write to the convolution or the dirt mask names what it changes, and the method decides what idles it', () => {

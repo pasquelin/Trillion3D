@@ -134,7 +134,7 @@ export const MOTION_BLUR_PRESET_LEVELS = {
  *   off, only what moves in the scene does. Every object's own motion is measured, whatever its size
  *   on the screen.
  */
-const MOTION_BLUR_PASS_RULES = /* @__PURE__ */ (() =>
+export const MOTION_BLUR_PASS_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     numberSetting('amount', 0.05, [0, 1]),
     numberSetting('max', 5, [0, 100]),

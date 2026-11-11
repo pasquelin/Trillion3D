@@ -40,6 +40,8 @@ export interface JsonSchemaProperty {
   properties?: Record<string, JsonSchemaProperty>
   /** Fields that must be given. */
   required?: readonly string[]
+  /** Whether an object takes fields beyond its `properties`. */
+  additionalProperties?: boolean
 }
 
 /** The shape of a tool's whole argument object. */
@@ -128,6 +130,10 @@ export type ObjectDefaultsType =
   | 'CharacterSettings'
   | 'HeadSettings'
   | 'CharacterArmSettings'
+  | 'Bloom'
+  | 'DepthOfField'
+  | 'MotionBlur'
+  | 'Outline'
 
 /** One default of `OBJECT_DEFAULTS_SCHEMA`: what `field` of a fresh `type` of `kind` holds. */
 export interface ObjectDefault {

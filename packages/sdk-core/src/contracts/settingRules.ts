@@ -269,11 +269,14 @@ export function settingTakes(rule: SettingRule) {
  * its default; for a level rule (`LevelSwitch`) `true` too is its default and `false` is `'off'`;
  * for a distance rule (`DistanceSwitch`) `true` is its default and `false` is 0. The one reading of
  * every setting declared by rule.
+ * @param within - The path of the object the setting lies in (`bloom.dirtMask`), which the
+ *   refusal names before the field; none, the field alone.
  * @throws TypeError naming the field and the values it takes when it is none of them.
  */
 export function resolveSetting<R extends SettingRule>(
   rule: R,
   option?: R['default'] | LevelSwitch<R> | DistanceSwitch<R> | null,
+  within?: string,
 ): R['default'] {
   if (option === undefined || option === null) return rule.default
   if (typeof option === 'boolean' && isLevelRule(rule))
@@ -281,7 +284,9 @@ export function resolveSetting<R extends SettingRule>(
   if (typeof option === 'boolean' && rule.kind === 'float' && rule.distance)
     return (option ? rule.default : 0) as R['default']
   if (!settingFits(rule, option))
-    refusal(rule.field)(`must be ${settingTakes(rule)}, got ${String(option)}`)
+    refusal(within ? `${within}.${rule.field}` : rule.field)(
+      `must be ${settingTakes(rule)}, got ${String(option)}`,
+    )
   return Array.isArray(option) ? ([...option] as R['default']) : (option as R['default'])
 }
 
@@ -341,8 +346,8 @@ export function namedSetting(
 
 /** The setting `rule` names in `held`, resolved (`resolveSetting`) and, a switch gated by another (`gatedFlagSetting`), off while `held`
  *  has that one off: the one reading of a setting out of the options that hold it. */
-function resolveHeld(rule: SettingRule, held: Readonly<Record<string, unknown>>) {
-  const value = resolveSetting(rule, held[rule.field] as never)
+function resolveHeld(rule: SettingRule, held: Readonly<Record<string, unknown>>, within?: string) {
+  const value = resolveSetting(rule, held[rule.field] as never, within)
   return rule.kind === 'flag' && rule.gatedBy !== undefined && held[rule.gatedBy] === false
     ? false
     : value
@@ -470,10 +475,12 @@ export function resolveSettingsInto<T extends SettingRules>(
   rules: T,
   options: FieldOptions<T>,
   into: SettingValues<T>,
+  within?: string,
 ) {
   const held = options as Readonly<Record<string, SettingValue | null | undefined>>
   const out = into as Record<string, SettingValue>
-  for (const [name, rule] of namedRules(rules)) out[name] = resolveHeld(rule, held) as SettingValue
+  for (const [name, rule] of namedRules(rules))
+    out[name] = resolveHeld(rule, held, within) as SettingValue
   return into
 }
 
@@ -558,20 +565,25 @@ export function readingDiffers<T extends SettingRules>(
   return false
 }
 
-/** Every setting of `rules` read from `options`, in a new object (`resolveSettingsInto`). */
-export const resolveSettings = <T extends SettingRules>(rules: T, options: FieldOptions<T>) =>
-  resolveSettingsInto(rules, options, {} as SettingValues<T>)
+/** Every setting of `rules` read from `options`, in a new object (`resolveSettingsInto`), a
+ *  refusal naming the path `within` (`resolveSetting`). */
+export const resolveSettings = <T extends SettingRules>(
+  rules: T,
+  options: FieldOptions<T>,
+  within?: string,
+) => resolveSettingsInto(rules, options, {} as SettingValues<T>, within)
 
-/** Every setting of `rules` read from `options` (`resolveSettings`), frozen, with the field `key`
- *  beside them: `resolve` of what `options` holds under `key`, read after the settings, so a
- *  setting out of its range is refused before it. */
+/** Every setting of `rules` read from `options` (`resolveSettings`, a refusal naming the path
+ *  `within`), frozen, with the field `key` beside them: `resolve` of what `options` holds under
+ *  `key`, read after the settings, so a setting out of its range is refused before it. */
 export function resolveSettingsWith<T extends SettingRules, K extends string, I, V>(
   rules: T,
   options: FieldOptions<T> & { readonly [P in K]?: I },
   key: K,
   resolve: (value: I | undefined) => V,
+  within?: string,
 ) {
-  const settings = resolveSettings(rules, options)
+  const settings = resolveSettings(rules, options, within)
   const value = (options as { readonly [P in K]?: I })[key]
   return Object.freeze({ ...settings, [key]: resolve(value) }) as Readonly<
     SettingValues<T> & { [P in K]: V }

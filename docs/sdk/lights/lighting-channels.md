@@ -1,6 +1,6 @@
 # Lighting channels
 
-A light lights an object only if they share a **lighting channel**: `channel0`, `channel1` or `channel2`. Every object and light is in channel 0 alone by default, so every light lights every object. Both hold `lightingChannels`, a set of three booleans (saved with the world): a whole set is written, the set read is frozen, and a set missing a channel or holding anything but booleans is refused (`RangeError` for an object, `INVALID_SCENE_LIGHT` for a light). A set with no channel is legal: an object in none is lit by no light, a light in none lights nothing.
+A light lights an object only if they share a **lighting channel**: `channel0`, `channel1` or `channel2`. Every object and light is in channel 0 alone by default, so every light lights every object. Both hold `lightingChannels`, a set of three booleans (saved with the world): a whole set is written, the set read is frozen, and a set missing a channel or holding anything but booleans is refused (`RangeError` for an object, `INVALID_SCENE_LIGHT` for a light). A set with no channel is legal: an object in none is lit by no light, a light in none lights nothing. A form writes them by name too (`byName.set(mesh, 'lightingChannels', set)`, once `const byName = await fields()`), the set checked as the member checks it.
 
 ```js
 // A lamp that lights the scenery in channel 1 alone, and a prop in channels 0 and 1 that every light reaches.
