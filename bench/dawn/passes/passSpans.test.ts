@@ -3,7 +3,10 @@ import { test } from 'node:test'
 import type { Counts } from '../machine/device.ts'
 import type { FrameRecord } from '../capture/frames.ts'
 import { misreadOf } from '../report/bottlenecks.ts'
-import { benchPasses, passTotals } from './benchPasses.ts'
+import { buildInsights, insightsText } from '../report/insights.ts'
+import { segmentDetail } from '../report/segmentText.ts'
+import { TEST_MACHINE } from '../machine/machine.fixture.ts'
+import { benchPasses, passTotals, type BenchPass } from './benchPasses.ts'
 import { readPasses } from './passSpans.ts'
 import { emptyWork } from './passWorkHooks.ts'
 
@@ -170,13 +173,126 @@ test('a row is misread past 20 % of its booked time, under the tables’ precisi
   assert.equal(misreadOf(pass(1, 1, 0.25)), 'shared')
 })
 
-test('the batches of one pass running beside one another are no other pass', () => {
-  const frames = [
-    frameOf([
-      ['vsm.render.raster 3', 0, 2],
-      ['vsm.render.raster 4', 1, 3],
-    ]),
-  ]
-  const raster = rows(frames)['vsm.render.raster *']
-  assert.deepEqual([raster.booked, raster.span, raster.overlaps], [3, 4, []])
+test('the batches of one pass are one pass: their span is the time any ran, what they share with another counts once', () => {
+  const alone = frameOf([
+    ['vsm.render.raster 3', 0, 2],
+    ['vsm.render.raster 4', 1, 3],
+  ])
+  assert.deepEqual(rows([alone])['vsm.render.raster *'], {
+    booked: 3,
+    span: 3,
+    shared: 0,
+    overlaps: [],
+    misread: '',
+  })
+  // `clear` runs beside both batches at once: one stretch of 1 ms, not two.
+  const beside = frameOf([
+    ['vsm.render.raster 3', 0, 2],
+    ['vsm.render.raster 4', 1, 3],
+    ['clear', 1, 2],
+  ])
+  assert.deepEqual(rows([beside]), {
+    'vsm.render.raster *': {
+      booked: 3,
+      span: 3,
+      shared: 1,
+      overlaps: [['clear', 1]],
+      misread: 'shared',
+    },
+    clear: {
+      booked: 0,
+      span: 1,
+      shared: 1,
+      overlaps: [['vsm.render.raster *', 1]],
+      misread: 'span ≠ booked, shared',
+    },
+  })
+})
+
+/** A pass row as the report reads it, booked `booked` ms on every frame; `span` its own span mean
+ *  and `median` its median, else the booked time; `old`, as a run file older than own spans (#1577)
+ *  stored it: the booked numbers and the span median only. */
+function passRow(name: string, booked: number, span = booked, { median = span, old = false } = {}) {
+  const row = {
+    name,
+    kind: 'compute',
+    stage: 'other',
+    label: name,
+    mean: booked,
+    median: booked,
+    p95: booked,
+    max: booked,
+    share: 0.1,
+    waitMs: 0,
+    spanMs: median,
+    lost: 0,
+    unknown: 0,
+    empty: 0,
+    doubtful: false,
+    encoded: { ...emptyWork(), calls: 1, groups: 1000, invocations: 1e5 },
+  }
+  return (
+    old ? row : { ...row, spanMeanMs: span, sharedMs: span - booked, overlaps: [] }
+  ) as BenchPass
+}
+const segmentOf = (passes: BenchPass[]) =>
+  ({
+    name: 'still',
+    measured: true,
+    taaFormats: {},
+    doubts: [],
+    benchPasses: passes,
+    counterMax: {},
+    passes: { samples: 0, stages: [] },
+    hitches: [],
+    counts: {},
+  }) as never
+/** The first cells of the rows of `text`'s tables headed by `first`. */
+const namesIn = (text: string, first: string) => {
+  const lines = text.split('\n')
+  return lines
+    .filter(
+      (line, k) =>
+        line.startsWith('| ') && lines.slice(0, k).some((l) => l.startsWith(`| ${first} |`)),
+    )
+    .map((line) => line.split('|')[1].trim())
+    .filter((name) => name !== first)
+}
+const reports = (passes: BenchPass[]) => {
+  const segment = segmentOf(passes)
+  const insights = buildInsights({ machine: TEST_MACHINE, segments: [segment] } as never, new Map())
+  return {
+    table: segmentDetail(segment).join('\n'),
+    ranking: insightsText(insights, TEST_MACHINE as never).join('\n'),
+  }
+}
+
+test('a report made from a run file older than own spans reads, its rows in the booked order', () => {
+  const { table, ranking } = reports([
+    passRow('first', 2, 2, { old: true }),
+    passRow('second', 1, 1, { old: true }),
+  ])
+  assert.deepEqual(namesIn(table, 'pass (bench timer, every pass)'), ['first', 'second'])
+  assert.deepEqual(namesIn(ranking, 'pass'), ['first', 'second'])
+  assert.match(
+    table,
+    /\| first \| compute \| other \| 2\.000 \| 2\.000 \| 2\.000 \| 2\.000 \| 10\.0 % \| 0\.000 \| 2\.000 \| — \| — \| — \| — \| ok \|/,
+  )
+})
+
+test('ranked by own span, the tables keep every row the booked time ranked in their first rows', () => {
+  // Forty passes booked little that ran long beside others, and one booked more that ran alone:
+  // the booked ranking printed it, the own spans' first forty (twenty-five in the ranking) do not hold it.
+  const overlapped = Array.from({ length: 40 }, (_, k) => passRow(`overlapped ${k}x`, 0.02, 1))
+  const { table, ranking } = reports([passRow('alone', 0.5), ...overlapped])
+  const inTable = namesIn(table, 'pass (bench timer, every pass)')
+  assert.equal(inTable.length, 41)
+  assert.equal(inTable.at(-1), 'alone', 'ranked by own span')
+  assert.ok(namesIn(ranking, 'pass').includes('alone'))
+})
+
+test('a pass booked nothing that runs on some frames only keeps its row by its mean own span', () => {
+  const { table, ranking } = reports([passRow('sometimes', 0, 0.5, { median: 0 })])
+  assert.deepEqual(namesIn(table, 'pass (bench timer, every pass)'), ['sometimes'])
+  assert.deepEqual(namesIn(ranking, 'pass'), ['sometimes'])
 })

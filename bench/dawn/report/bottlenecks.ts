@@ -55,7 +55,8 @@ const MISREAD_MIN_MS = 0.01
 
 /** How a pass's booked time misreads it, by the means per frame; '' when it does not.
  *  `span ≠ booked`: its own span differs from its booked time by more than 20 % of the booked time —
- *  a pass encoded before it ran beside it and holds that part. `shared`: more than 20 % of its own
+ *  a pass encoded before it ran beside it and holds that part, or none does (it ran in an idle an
+ *  earlier end left). `shared`: more than 20 % of its own
  *  span ran beside other passes — its span, and its booked time, may hold their work. Either way the
  *  row sizes no lead: its floor, gain and cause are read on a time that is not its own. */
 export function misreadOf(pass: Pick<BenchPass, 'mean' | 'spanMeanMs' | 'sharedMs'>) {
@@ -68,6 +69,21 @@ export function misreadOf(pass: Pick<BenchPass, 'mean' | 'spanMeanMs' | 'sharedM
   ]
     .filter(Boolean)
     .join(', ')
+}
+
+/** A table's rows ranked by own span (`spanOf`): the first `count` of `bySpan` by own span, and
+ *  every one of the first `count` of `byBooked` (ranked by booked time, the rows the table printed
+ *  before own spans), so an older report's rows all stay. A run file older than own spans holds
+ *  none: `spanOf` reads no number there, `bySpan` keeps no row and the booked order stands. */
+export function keptRows<T>(
+  byBooked: readonly T[],
+  bySpan: readonly T[],
+  count: number,
+  spanOf: (row: T) => number,
+) {
+  const longest = (a: T, b: T) => spanOf(b) - spanOf(a)
+  const first = [...bySpan].sort(longest).slice(0, count)
+  return [...new Set([...byBooked.slice(0, count), ...first])].sort(longest)
 }
 
 /** The floor of a pass on `machine`: the larger of its fixed cost, its threads' launch and its

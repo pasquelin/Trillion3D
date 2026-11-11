@@ -49,8 +49,8 @@ segment:
 
 - the frame's GPU time on every frame: median, p95, min, max, the middle half and the deviation;
 - each pass's **booked time apart from its wait** and its **own span**: the idle before it, the time
-  the bench books to it (`booked`), its begin to its end (`own span`), the part of that span other
-  passes ran in (`shared`), the passes it ran beside (`overlapped by`), a `misread` flag; and **a
+  the bench books to it (`booked`), its begin to its end (`own span`; for a pass of several batches,
+  the time any of them ran), the part of that span other passes ran in (`shared`), the passes it ran beside (`overlapped by`), a `misread` flag; and **a
   doubt named** when a timer is lost (work encoded, no timestamp), a pass reads zero with work, the
   passes do not add up to the frame, or the engine's own timer disagrees. A pass that encoded nothing
   is a true zero (`empty`), never a lost timer: the driver writes no timestamp for it. Under the
@@ -76,7 +76,8 @@ one encoded first (`passes/passSpans.ts`, the engine's own rule), so the booked 
 frame but a later pass's work sits in an earlier row: the projection books 0.00 ms while its own span
 reads 2 ms and more, and the reflections' row books that time. The `booked` columns are the ones older
 reports printed (`work`); a pass is `misread` when its own span exceeds its booked time by more than
-20 % of it (`span ≠ booked`: an earlier pass holds its time) or when more than 20 % of its span ran
+20 % of it (`span ≠ booked`: an earlier pass holds its time, or none does: it ran in an idle an
+earlier end left) or when more than 20 % of its span ran
 beside other passes (`shared`: its time may hold theirs). Neither number is the pass alone: an own
 span is stretched by whatever shares the GPU, an upper bound. Size a lead on a row that is not
 misread, or on a segment where the pass runs alone, its own span equal to its booked time and nothing

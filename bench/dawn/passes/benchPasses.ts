@@ -37,7 +37,6 @@ export function benchPasses(frames: readonly FrameRecord[]) {
   const zeros = () => Array<number>(timed.length).fill(0)
   timed.forEach((frame, at) => {
     const { passes } = frame.gpu!
-    const overlaps = overlapsOf(passes)
     const names = passes.map((pass) => passKey(pass.label))
     passes.forEach((pass, k) => {
       const name = names[k]
@@ -60,17 +59,18 @@ export function benchPasses(frames: readonly FrameRecord[]) {
       }
       c.time.work[at] += pass.ms
       c.time.wait[at] += pass.gapMs
-      c.time.span[at] += pass.spanMs
-      c.time.shared[at] += overlaps[k].sharedMs
-      for (const [j, ms] of overlaps[k].withMs) {
-        // A batch beside another of its own pass is no other pass.
-        if (names[j] !== name) c.met.set(names[j], (c.met.get(names[j]) ?? 0) + ms)
-      }
       for (const key of WORK_KEYS) c.encoded[key][at] += pass.work?.[key] ?? 0
       if (pass.state === 'lost') c.lost++
       if (pass.state === 'empty') c.empty++
       if (pass.state === 'unknown') c.unknown++
     })
+    // A pass's batches as one: its span is the time any of them ran, a stretch two share counted once.
+    for (const [name, { spanMs, sharedMs, withMs }] of overlapsOf(passes, names)) {
+      const c = by.get(name)!
+      c.time.span[at] = spanMs
+      c.time.shared[at] = sharedMs
+      for (const [other, ms] of withMs) c.met.set(other, (c.met.get(other) ?? 0) + ms)
+    }
   })
   const frame = spread(timed.map((record) => record.gpu!.unionMs))?.median ?? 0
   return [...by]
@@ -86,9 +86,10 @@ export function benchPasses(frames: readonly FrameRecord[]) {
         /** The GPU's idle before the pass, per frame: it waits, it does not work. */
         waitMs: wait.median,
         waitP95: wait.p95,
-        /** The pass's own span, its begin to its end by its own timestamps, whatever ran beside
-         *  it, per frame: the median, and the mean (beside the booked `mean`). The booked numbers
-         *  (`median`, `mean`, ...) are the span less what passes encoded before it covered. */
+        /** The pass's own span, its begin to its end by its own timestamps (its batches', the time
+         *  any of them ran), whatever ran beside it, per frame: the median, and the mean (beside the
+         *  booked `mean`). The booked numbers (`median`, `mean`, ...) are the span less what passes
+         *  encoded before it covered. */
         spanMs: span.median,
         spanMeanMs: span.mean,
         /** The part of its span other passes also ran in, the mean per frame. */
