@@ -39,6 +39,7 @@ import {
   markedCells,
   volumeExtent,
 } from './layout.ts'
+import { madeOnce as oncePerCall } from '../../gpu/core/madeOnce.ts'
 
 /** Where the injection binds the clouds' shade (`INJECT_BINDING`). */
 export const INJECT_CLOUD_SHADOW: CloudShadowBindings = {
@@ -298,12 +299,6 @@ export function createTranslucencyResources(device: GPUDevice, failed: (error: u
       if (ranks) retire(device, ranks)
     },
   }
-}
-
-/** `make` run at the first call, its result kept. */
-function oncePerCall<T>(make: () => T) {
-  let made: T | undefined
-  return () => (made ??= make())
 }
 
 /** The three passes' pipelines, asked at once off the frame. */

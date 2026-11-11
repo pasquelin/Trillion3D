@@ -118,6 +118,7 @@ import {
 } from './frontTilesWgsl.ts'
 import type { FrontTiles } from '../reflections/frontTiles.ts'
 import { geometryLayoutEntries } from './geometryLayout.ts'
+import { madeOnce as lazily } from '../../gpu/core/madeOnce.ts'
 
 const B = SAMPLED_BINDINGS
 const D = DEFERRED_BINDINGS
@@ -672,12 +673,6 @@ const SAMPLING_MODES: readonly { mode: number; tileClass: TileClass; rect: boole
 ]
 
 type Stage = PreparedPipeline<GPUComputePipeline>
-
-/** A value made at its first use. */
-const lazily = <T>(make: () => T) => {
-  let made: T | undefined
-  return () => (made ??= make())
-}
 
 /** The pipelines of the tiles' classification, of the compaction of the rays and of the clearing of the samples. */
 function createTileStages(device: GPUDevice, layouts: Layouts, stage: StageMaker, front: boolean) {
