@@ -2,6 +2,7 @@ import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { HALF_MAX } from '../../../../math/src/constants.ts'
 import { fromUnorm8, unorm8 } from '../../../../math/src/color/color.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
+import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { blocksAcross } from '../../../../sdk-core/src/texture/previewLevels.ts'
 
 /**
@@ -32,16 +33,18 @@ export const FILE_TEXELS = { rgba32f: 'rgba32', r32f: 'r32', r16f: 'r16' } as co
 
 /** The channel values of `texels` of `kind`: bytes over 255, halves widened, floats as they are. */
 function valuesOf(texels: Uint8Array, kind: TexelKind) {
-  const count = texels.byteLength / KINDS[kind].bytes
+  const values = new Float32Array(texels.byteLength / KINDS[kind].bytes)
   const view = new DataView(texels.buffer, texels.byteOffset, texels.byteLength)
-  return Float32Array.from({ length: count }, (_, at) =>
-    kind === 'r8' || kind === 'rgba8'
-      ? fromUnorm8(texels[at])
-      : kind === 'r16' || kind === 'rgba16'
-        ? fromHalf(view.getUint16(at * 2, true))
-        : view.getFloat32(at * 4, true),
-  )
+  if (kind === 'r8' || kind === 'rgba8')
+    for (let at = 0; at < values.length; at++) values[at] = fromUnorm8(texels[at])
+  else if (kind === 'r16' || kind === 'rgba16')
+    for (let at = 0; at < values.length; at++) values[at] = fromHalf(view.getUint16(at * 2, true))
+  else for (let at = 0; at < values.length; at++) values[at] = view.getFloat32(at * 4, true)
+  return values
 }
+
+/** `value`, a NaN read as zero. */
+const real = (value: number) => (Number.isNaN(value) ? 0 : value)
 
 /** The texels of `kind` holding `values`, a channel each: a byte clamps to 0..1, a half to its
  *  range, a NaN reads as zero. */
@@ -49,12 +52,11 @@ function texelsOf(values: Float32Array, kind: TexelKind) {
   const { bytes } = KINDS[kind]
   const out = new Uint8Array(values.length * bytes)
   const view = new DataView(out.buffer)
-  values.forEach((raw, at) => {
-    const value = Number.isNaN(raw) ? 0 : raw
-    if (bytes === 1) out[at] = unorm8(value)
-    else if (bytes === 2) view.setUint16(at * 2, toHalf(clamp(value, -HALF_MAX, HALF_MAX)), true)
-    else view.setFloat32(at * 4, value, true)
-  })
+  if (bytes === 1) for (let at = 0; at < values.length; at++) out[at] = unorm8(real(values[at]))
+  else if (bytes === 2)
+    for (let at = 0; at < values.length; at++)
+      view.setUint16(at * 2, toHalf(clamp(real(values[at]), -HALF_MAX, HALF_MAX)), true)
+  else for (let at = 0; at < values.length; at++) view.setFloat32(at * 4, real(values[at]), true)
   return out
 }
 
@@ -64,13 +66,17 @@ export function convertTexels(texels: Uint8Array, from: TexelKind, to: TexelKind
   if (from === to) return texels
   const values = valuesOf(texels, from)
   if (KINDS[from].channels === KINDS[to].channels) return texelsOf(values, to)
-  if (KINDS[to].channels === 1)
-    return texelsOf(
-      values.filter((_, at) => at % 4 === 0),
-      to,
-    )
+  if (KINDS[to].channels === 1) {
+    const red = new Float32Array(ceilDiv(values.length, 4))
+    for (let at = 0; at < red.length; at++) red[at] = values[at * 4]
+    return texelsOf(red, to)
+  }
   const wide = new Float32Array(values.length * 4)
-  values.forEach((value, at) => wide.set([value, value, value, 1], at * 4))
+  for (let at = 0; at < values.length; at++) {
+    const value = values[at]
+    wide[at * 4] = wide[at * 4 + 1] = wide[at * 4 + 2] = value
+    wide[at * 4 + 3] = 1
+  }
   return texelsOf(wide, to)
 }
 
