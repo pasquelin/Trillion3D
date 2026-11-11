@@ -6,6 +6,17 @@ pixels taken aside from the view. A capture waits for what the world will draw f
 them, an empty scene its background; a world whose session cannot open is refused by name.
 A graph material that joined is compiled before the capture draws it. `capture.graphNode(graph, pin)`
 previews one node of a material graph with no world ([node previews](material-graph/previews.md)).
+`capture.model(world, model, { width, height, direction })` is a compiled model's image taken in the
+world that holds it, its view untouched — the reference's thumbnail of a mesh, with no second world
+and no second load: a camera of its own frames the sphere of the model's box (a field of 30°, the
+sphere 1.15 times as wide filling the narrower side) looking along `direction`, by default the
+reference's thumbnail orbit (11.25° from above, 22.5° from the side of the model's front, −z), and
+shows the model alone (`Camera.showOnly`): lit as the world lights it, every other object left out of
+the image and of its shadows; 256 pixels a side by default, top row first. A model the world does not
+show draws nothing: a page keeps a palette's model out of its own view by its camera's `hidden` list.
+A model with no box or a direction of no length is refused (`INVALID_CAPTURE`). Its code is a family
+of its own (`modelCapture`), fetched by the first call.
+
 Deterministic image: `world.camera.set(pose)`, then `await capture.buffer(...)`. `awaitPages()`
 rejects a requested URL that failed to load (a background load is retried three times at most); it
 waits for pages, not an image.

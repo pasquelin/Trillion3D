@@ -48,6 +48,7 @@ export const FAMILY_MODULES = {
   modelImages: ['sdk-browser/src/session/world/models/modelImagesCode.js'],
   modelArrival: ['sdk-browser/src/session/world/models/modelArrivalCode.js'],
   modelSurface: ['sdk-browser/src/foliage/surfaceCode.js'],
+  modelCapture: ['sdk-browser/src/api/capture/modelCapture.js'],
   fields: ['sdk-browser/src/api/fieldsCode.js'],
   pawn: ['sdk-browser/src/camera/pawn/pawnCode.js'],
   headless: ['sdk-browser/src/api/headlessCode.js'],

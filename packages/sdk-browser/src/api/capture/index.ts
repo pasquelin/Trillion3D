@@ -7,6 +7,8 @@ import type {
   GraphNodePreview,
   GraphNodePreviewOptions,
 } from '../../materials/graph/preview/previewRun.ts'
+import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import type { ModelCaptureOptions } from './modelCapture.ts'
 
 /** The size of a capture, in pixels. */
 export type CaptureSize = {
@@ -37,13 +39,18 @@ async function pixels(world: object, size: CaptureSize) {
   const bottomUp = session.reference
     ? await session.capture(size)
     : await session.captureView(width, height)
+  return { width, height, data: topRowFirst(bottomUp, width, height) }
+}
+
+/** The pixels of `bottomUp`, a capture's read back bottom row first, top row first. */
+export function topRowFirst(bottomUp: Uint8Array, width: number, height: number) {
   const data = new Uint8Array(width * height * 4)
   for (let row = 0; row < height; row++)
     data.set(
       bottomUp.subarray((height - 1 - row) * width * 4, (height - row) * width * 4),
       row * width * 4,
     )
-  return { width, height, data }
+  return data
 }
 
 /** The `capture` family: an image of the view, taken aside. */
@@ -76,6 +83,20 @@ export const capture = {
    * @param pin - The node's output (the wire a node call gave).
    * @param options - The width and height (64), the time (0) and the device.
    */
+  /**
+   * An image of a compiled model alone, taken in the world that holds it without changing its view,
+   * as the reference's thumbnail of a mesh: its box's sphere framed by a camera of its own — a field
+   * of 30°, from the reference's thumbnail orbit or along `direction` —, lit as the world lights it,
+   * every other object left out of it and of its shadows, top row first. Its code is a family of
+   * its own (`modelCapture`), fetched by the first call.
+   * @param world - The world that holds the model.
+   * @param model - The model, shown in the world (a camera's `hidden` list keeps it out of the view).
+   * @param options - The width and height (256 a side) and the way the camera looks.
+   */
+  async model(world: object, model: LoadedModel, options?: ModelCaptureOptions) {
+    const code = await families.modelCapture.load()
+    return code.captureModel(world, model, options)
+  },
   async graphNode(
     graph: MaterialGraph | MaterialFunction,
     pin: Pin,
