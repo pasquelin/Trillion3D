@@ -40,12 +40,26 @@ export const blendMoves = ({ from, to }: AlphaChange) =>
 export const alphaMoves = (from: AlphaMode, to: AlphaMode, cutoffMoved: boolean) =>
   to !== from || (to === 'mask' && cutoffMoved)
 
+/** What a join answers once its session closed meanwhile — released, closing, its device lost —,
+ *  the one value a join reports a close by (`append/webgpuAppend.ts`, `closed`): no refusal, the
+ *  next opening takes what it held. */
+export const SESSION_CLOSED = 'the session is closing or its device is lost'
+
+/** What `session` refused of what joined it, `reason` said by name; none where the session closed
+ *  meanwhile — the join answered `SESSION_CLOSED`, or answered or threw once the session stopped
+ *  (`PlacementGrowth.stopped`) —: a close refuses nothing, the next opening takes what it held. */
+export const refusalOf = (session: Pick<PlacementGrowth, 'stopped'>, reason: string | undefined) =>
+  reason && reason !== SESSION_CLOSED && !session.stopped?.() ? reason : undefined
+
 /** How a source's row draws (`PlacementGrowth.sourcePages`): with every page resident, with every
  *  page it misses given up for good — none of them ever lands —, or with a page missing still. */
 export type SourcePages = 'resident' | 'given-up' | 'missing'
 
 /** What an owner hands a session that grows its instance buffers in place (`growth/growth.ts`). */
 export type PlacementGrowth = {
+  /** Whether the session takes nothing any more — released, closing, or its device lost —: what a
+   *  join answers or throws then is no refusal (`refusalOf`); none for one that never stops. */
+  stopped?(): boolean
   /** An instance buffer the session holds was replaced by a larger one, `from`'s rows first and
    *  the rest parked: the session reads `to` from now on and holds its new rows, no table rebuilt
    *  (`growth/growth.ts`). */

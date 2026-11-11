@@ -10,6 +10,7 @@ import type { ModelMeshSource } from './modelMeshSource.ts'
 import { placeModel } from './loadedModel.ts'
 import { dressedWorld } from './placedMaterials.fixture.ts'
 import { LIVE_MS } from '../residentWait.ts'
+import { SESSION_CLOSED } from '../../../placement/engineSceneUpdates.ts'
 
 const red = () => material.meshStandard({ color: 0xff0000 })
 const URL = 'file:///cache/manifest.json'
@@ -139,6 +140,24 @@ test('a variant the session refuses is said by name, the placement left in its f
     [`a material of a placement of ${URL}`, 'a catalogue past its keys'],
   ])
   assert.deepEqual(world.shown(), ['file 11', 'file 11', 'file 11', 'variant 00'])
+})
+
+test('a variant whose join a closing session ended is said by no one: the next opening takes it', async () => {
+  for (const [what, ends, stopped] of [
+    ['answered closed', () => Promise.resolve(SESSION_CLOSED), false],
+    ['thrown by a lost device', () => Promise.reject(new Error('WEBGPU_LOST')), true],
+  ] as const) {
+    const world = await dressedWorld()
+    world.session.addPlacements = ends
+    world.session.stopped = () => stopped
+    world.joins.opened(world.members)
+    world.dressing.opened(world.members)
+    world.pose()
+    world.wear(world.first, 'trim', red())
+    world.dressing.seat(world.members, world.session)
+    await world.dressing.flying
+    assert.deepEqual(world.said, [], what)
+  }
 })
 
 test('what a placement’s material cannot draw is said by name: a parameter, a mesh the cells place', async () => {

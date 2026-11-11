@@ -49,7 +49,7 @@ import { installGpuDeviceLedger, gpuDeviceLedgerOf } from '../../gpu/core/device
 import { sweepSession } from '../io/sessionSweep.ts'
 import { namesNoSession } from '../../gpu/core/sessionHandle.ts'
 import { families } from '../../session/host/families.ts'
-import { claimWebgpuDevice, markWebgpuLost } from '../io/lost.ts'
+import { claimWebgpuDevice, markWebgpuLost, stopped } from '../io/lost.ts'
 import { setViewOriginCast } from '../../lighting/shadows/vsm/frame/vsmViewOrigin.ts'
 import type { GpuDeviceClaim } from '../../gpu/core/deviceOwners.ts'
 import type { WorldCells } from '../../geometry/dag/worlds/worldCells.ts'
@@ -132,6 +132,7 @@ export function backendSetters(rt: WebgpuPagesRuntime) {
     materialClassRefusal: (alpha) => materials.webgpuMaterialClassRefusal(alpha, rt.setup.allPages),
     wearSurface: (assignment) => materials.wearWebgpuSurface(rt, assignment),
     setMemoryBudgets: (budgets) => setWebgpuMemoryBudgets(rt, budgets),
+    stopped: () => stopped(rt),
     addPlacements: (source, primitive) => addWebgpuPlacements(rt, source, primitive),
     releasePlacements: (source) => releaseWebgpuPlacements(rt, source),
     foreseeManifest: (metadata) => foreseeWebgpuManifest(rt, metadata),

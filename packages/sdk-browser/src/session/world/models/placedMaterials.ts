@@ -29,6 +29,7 @@ import { ModelMeshSource } from './modelMeshSource.ts'
 import { primitiveFinder } from '../../../scene/primitiveLookup.ts'
 import { tableRankOf } from '../../../scene/host/prepared/materials.ts'
 import { LIVE_MS } from '../residentWait.ts'
+import { refusalOf } from '../../../placement/engineSceneUpdates.ts'
 import { settledAll } from '../../../../../sdk-core/src/runtime/deferred.ts'
 import { drawnWorldRoots } from '../../../geometry/hlod/drawnChain.ts'
 import {
@@ -144,8 +145,11 @@ async function join(
   const opening = state.openings,
     url = model.record.manifestUrl
   const refuse = (reason: string) => {
+    // A join its session's close ended refuses nothing (`refusalOf`): the next opening takes it.
+    const why = refusalOf(session, reason)
+    if (!why) return
     state.refusedBy.add(variant)
-    state.refused(`a material of a placement of ${url}`, reason)
+    state.refused(`a material of a placement of ${url}`, why)
   }
   try {
     if (!(await state.record(model.record))) return void state.refusedBy.add(variant)

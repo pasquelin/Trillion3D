@@ -10,6 +10,7 @@ import type { createWorldPoses } from '../poses/poses.ts'
 import { rootedUnder } from '../../../scene/host/world/rooted.ts'
 import { createDeferred, settledAll } from '../../../../../sdk-core/src/runtime/deferred.ts'
 import { families } from '../../host/families.ts'
+import { refusalOf } from '../../../placement/engineSceneUpdates.ts'
 import type { Arrival } from '../leaving.ts'
 import type { Walks } from './modelArrivalCode.ts'
 
@@ -88,8 +89,11 @@ async function join(
   const { held, refused } = ctx
   const refuse = (reason: string) => {
     if (held.get(model) !== entry) return // a session opened meanwhile holds the model by its open
+    // A join its session's close ended refuses nothing (`refusalOf`): the next opening takes it.
+    const why = refusalOf(session, reason)
+    if (!why) return
     entry.state = 'refused'
-    refused(`the model ${model.record.manifestUrl}`, reason)
+    refused(`the model ${model.record.manifestUrl}`, why)
   }
   // A throw anywhere refuses the model by name: it never stays joining, and its join settles; one
   // destroyed meanwhile gives back what its join took.
@@ -184,7 +188,7 @@ async function content(
     // Its world DAG, once its sources wear its pages: the session draws it by the cut made over
     // every root. Refused, the cells are drawn by their objects alone, and it is said.
     for (const hold of roots) {
-      const reason = await session.addWorldRoots?.(hold)
+      const reason = refusalOf(session, await session.addWorldRoots?.(hold))
       if (reason) refused(`the world DAG of ${model.record.manifestUrl}`, reason)
     }
   } catch (error) {

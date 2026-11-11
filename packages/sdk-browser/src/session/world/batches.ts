@@ -13,7 +13,7 @@ import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { growPlacementRows } from '../../placement/rows/rows.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { settledAll } from '../../../../sdk-core/src/runtime/deferred.ts'
-import type { PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
+import { refusalOf, type PlacementGrowth } from '../../placement/engineSceneUpdates.ts'
 import type { Cut } from './cuts.ts'
 import type { MaterialEntry } from './materials/materials.ts'
 import { drawnTwoSided } from '../../../../sdk-core/src/physics/soft/soft.ts'
@@ -69,9 +69,14 @@ function joinBatches(state: BatchState, seated: (mesh: Mesh) => void, grow?: Pla
   const joined = [...short].filter((batch) => !batch.rows)
   for (const batch of joined) {
     fit(state, batch, seated)
-    const done = grow.addPlacements!(batch, state.ranks.primitive(batch.cut)).then(
-      (reason) => reason && refuse(state, batch, reason),
-      (error: unknown) => refuse(state, batch, String(error)),
+    // A join its session's close ended refuses nothing (`refusalOf`): the next opening takes the
+    // batch.
+    const said = (reason: string | undefined) => {
+      const why = refusalOf(grow, reason)
+      if (why) refuse(state, batch, why)
+    }
+    const done = grow.addPlacements!(batch, state.ranks.primitive(batch.cut)).then(said, (error) =>
+      said(String(error)),
     )
     state.flights.add(done)
     state.joining.add(batch)

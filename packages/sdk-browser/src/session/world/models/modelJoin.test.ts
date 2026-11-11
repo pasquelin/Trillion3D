@@ -5,9 +5,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from '../../../../../sdk-core/src/world/object/object3d.ts'
-import { placeModel, placementIndex } from './loadedModel.ts'
+import { keepWorldRoots, placeModel, placementIndex } from './loadedModel.ts'
 import { loadedModel, meshLinks } from './models.fixture.ts'
 import { joinWorld } from './modelJoin.fixture.ts'
+import { SESSION_CLOSED } from '../../../placement/engineSceneUpdates.ts'
 
 /** A model of `count` meshes (`loadedModel`). */
 const model = (count: number, partitions: object[] = []) =>
@@ -103,6 +104,32 @@ test('a model the session refused, destroyed, has the cells its join primed hidd
   await joins.flying
   loaded.destroy()
   assert.equal(shown.at(-1), false, 'hidden')
+})
+
+test('a model whose join a closing session ended is said by no one, the next opening taking it; a throw under a live session is a refusal', async () => {
+  const lost = () => Promise.reject(new Error('WEBGPU_LOST'))
+  const ends: [string, (session: ReturnType<typeof joinWorld>['session']) => void, number][] = [
+    ['its source answered closed', (s) => (s.addPlacements = async () => SESSION_CLOSED), 0],
+    [
+      'its cells thrown by a lost device',
+      (s) => ((s.preparePartitions = lost), (s.stopped = () => true)),
+      0,
+    ],
+    ['its cells thrown, the session live', (s) => (s.preparePartitions = lost), 1],
+    ['its world DAG answered closed', (s) => (s.addWorldRoots = async () => SESSION_CLOSED), 0],
+  ]
+  for (const [what, end, refused] of ends) {
+    const { joins, session, said, members, add } = joinWorld()
+    joins.opened([])
+    end(session)
+    const loaded = model(1, [{ pose() {}, show() {} }])
+    // A world DAG its load kept, drawn by no cut of the proof's.
+    keepWorldRoots(loaded, [{ dag: undefined, drawnAs() {} } as never])
+    add(loaded)
+    joins.reconcile(members, session)
+    await joins.flying
+    assert.equal(said.length, refused, what)
+  }
 })
 
 test('a session that follows no partition refuses a model with cells, by name', async () => {

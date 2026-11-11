@@ -50,6 +50,7 @@ import { prepareDeformationGrowth } from '../../deformation/growth.ts'
 import { deformationAhead } from '../../deformation/prepare.ts'
 import { byRenderOrder, pagedBlendCopiesOf } from '../../frame/prepare/setupCatalogue.ts'
 import { appendAll } from '../../../../math/src/sequence/lists.ts'
+import { SESSION_CLOSED as CLOSED } from '../engineSceneUpdates.ts'
 
 /** `surface`'s textures taken into the atlas: each reads its own cache's chain where it has one
  *  (`appendWebgpuTexture`). */
@@ -59,14 +60,9 @@ export async function appendSurfaceTextures(rt: WebgpuPagesRuntime, surface: Pag
   for (const [texture, kind] of textures) await appendWebgpuTexture(rt, texture, kind)
 }
 
-/** Why content cannot join, said by name; the session is the owner's still, nothing of it lost. */
-export const CLOSED = 'the session is closing or its device is lost'
-
-/** The check after each await of a join: an aborted session throws, a shut one is `CLOSED`. */
-export function closed(rt: WebgpuPagesRuntime) {
-  rt.signal.throwIfAborted()
-  return shut(rt)
-}
+/** The check after each await of a join: a session closing — its signal aborted — or shut has the
+ *  join answer `CLOSED`, the one value a join reports a close by (`refusalOf`), never a throw. */
+export const closed = (rt: WebgpuPagesRuntime) => rt.signal.aborted || shut(rt)
 
 /**
  * The end of every join, once nothing refused what `into` collected: the catalogue ranks its pages
