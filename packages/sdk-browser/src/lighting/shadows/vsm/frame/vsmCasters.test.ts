@@ -18,6 +18,11 @@ import type { WebgpuPagesRuntime } from '../../../../frame/backend/runtime.ts'
 import { castsIntoMaps } from './vsmCasters.ts'
 
 const MIB = 2 ** 20
+/** The radiance cache's atlases of an update (`frameAtlases.ts`): sized for the block of probes the
+ *  update that made them asks — the whole pool at a full update, the budget's after — and made again
+ *  at the budget's after thirty smaller updates in a row (`SHRINK_AFTER_UPDATES`). Their bytes at an
+ *  image say how many updates the cache ran by then, not what the world holds: left out of both. */
+const UPDATE_ATLAS = /^Trillion3D radiance cache (filtered|trace)\b/
 /** A desktop device's limits: a binding holds the whole pool the settings ask. */
 const LIMITS = {
   maxBufferSize: 4 * 2 ** 30,
@@ -29,7 +34,8 @@ const LIMITS = {
 }
 
 /** What a 256 × 144 world of the red quad allocates after four images under the sun — casting
- *  or not (`sunCasts`) —, the quad casting or not (`quadCasts`): its bytes, and the shadows'. */
+ *  or not (`sunCasts`) —, the quad casting or not (`quadCasts`): its bytes, the shadows', and the
+ *  radiance cache's atlases of an update (`UPDATE_ATLAS`). */
 async function previewBytes(sunCasts: boolean, quadCasts: boolean) {
   installGpuGlobals()
   const sceneLights = createSceneLightStore()
@@ -52,10 +58,15 @@ async function previewBytes(sunCasts: boolean, quadCasts: boolean) {
       await backend.flush()
     }
     const { gpuAllocatedBytes, gpuAllocatedByLabel } = backend.metrics()
-    const shadow = Object.entries(gpuAllocatedByLabel ?? {})
-      .filter(([label]) => label.startsWith('vsm.'))
-      .reduce((sum, [, bytes]) => sum + bytes, 0)
-    return { total: gpuAllocatedBytes ?? 0, shadow }
+    const bytesOf = (named: (label: string) => boolean) =>
+      Object.entries(gpuAllocatedByLabel ?? {})
+        .filter(([label]) => named(label))
+        .reduce((sum, [, bytes]) => sum + bytes, 0)
+    return {
+      total: gpuAllocatedBytes ?? 0,
+      shadow: bytesOf((label) => label.startsWith('vsm.')),
+      update: bytesOf((label) => UPDATE_ATLAS.test(label)),
+    }
   } finally {
     await backend.dispose()
     scene.geometry.dispose()
@@ -72,9 +83,11 @@ test('a small preview allocates no shadow maps while nothing casts into them', a
   ]) {
     const preview = await previewBytes(sunCasts, quadCasts)
     assert.equal(preview.shadow, 0, `no shadow set: sun ${sunCasts}, quad ${quadCasts}`)
+    // Nothing else grown in their place: the world less what an update sized, at most the casting
+    // one's less its shadows too.
     assert.ok(
-      preview.total <= casting.total - casting.shadow,
-      `${preview.total / MIB} MiB, under the casting quad's less its shadows`,
+      preview.total - preview.update <= casting.total - casting.shadow - casting.update,
+      `${(preview.total - preview.update) / MIB} MiB, under the casting quad's less its shadows: ${(casting.total - casting.shadow - casting.update) / MIB} MiB`,
     )
     assert.ok(preview.total < 320 * MIB, `${preview.total / MIB} MiB in all`)
   }
