@@ -4,7 +4,8 @@ import { wgslVec3 } from '../../../../math/src/wgsl/number.ts'
 import { applyMatrix3Vector3 } from '../../../../math/src/vector/vector.ts'
 import { HERMITE_WGSL } from '../../gpu/core/smoothstepEdges.ts'
 import { FILM } from '../../lighting/filmCurveConstants.ts'
-import { FINISH, GRID_DEPTH } from './finishLayout.ts'
+import { FINISH } from './finishLayout.ts'
+import { GRID_DEPTH } from './finishSizes.ts'
 
 /**
  * The weights of a colour's channels in the luminance the grain's zones read: the grading gamut's

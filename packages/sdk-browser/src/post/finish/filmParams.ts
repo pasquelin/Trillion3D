@@ -4,7 +4,8 @@ import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { quantizationError } from '../taa/colorSpaceWgsl.ts'
 import { FINISH } from './finishLayout.ts'
-import { GRAIN_TEXTURE_SIDE, grainTexels } from './grain.ts'
+import { grainTexels } from './grain.ts'
+import { GRAIN_TEXTURE_SIDE } from './finishSizes.ts'
 
 const AT = FINISH.at
 

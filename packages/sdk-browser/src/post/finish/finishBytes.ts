@@ -2,8 +2,7 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { BLOOM_LEVEL_COUNT } from '../../../../sdk-core/src/contracts/bloomOptions.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { chainSizes, hdrChainBytes } from '../filters/levelSizes.ts'
-import { BLURRED_LEVEL, GRID_DEPTH, GRID_TILE } from './finishLayout.ts'
-import { GRAIN_BYTES } from './grain.ts'
+import { BLURRED_LEVEL, GRAIN_BYTES, GRID_DEPTH, GRID_TILE } from './finishSizes.ts'
 
 /**
  * Bytes the display finishing holds for an image of `width × height` pixels, at most: the scene's

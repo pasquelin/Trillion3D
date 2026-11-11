@@ -66,6 +66,9 @@ const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-browser/src/frame/io/',
       'sdk-browser/src/frame/prepare/',
       'sdk-browser/src/frame/render/',
+      // The grain's generator and the finishing's layouts: the budget reads `finishSizes.ts`.
+      'sdk-browser/src/post/finish/grain.js',
+      'sdk-browser/src/post/finish/finishLayout.js',
     ],
     held: [],
   },

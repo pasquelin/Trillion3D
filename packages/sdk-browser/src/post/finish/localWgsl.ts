@@ -1,6 +1,7 @@
 import { wgslProgram } from '../../../../math/src/wgsl/assemble.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
-import { FINISH, GRID_DEPTH, GRID_TILE } from './finishLayout.ts'
+import { FINISH } from './finishLayout.ts'
+import { GRID_DEPTH, GRID_TILE } from './finishSizes.ts'
 import { FINISH_WGSL } from './finishWgsl.ts'
 
 /** Pixels a thread of the grid's workgroup reads on a side: the workgroup is 8 × 8 threads, each a
