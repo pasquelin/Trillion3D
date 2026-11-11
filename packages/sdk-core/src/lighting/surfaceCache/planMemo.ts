@@ -1,6 +1,6 @@
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
-import { distanceSqVector3 } from '../../../../math/src/vector/vector.ts'
+import { distanceSqVector3, dotVector3 } from '../../../../math/src/vector/vector.ts'
 import {
   BIN_BASE_DISTANCE,
   DISTANCE_BINS,
@@ -46,18 +46,14 @@ export function lookAgain(cache: SurfaceCache, instance: MeshCardsInstance) {
 
 /** How far the eyes in the space of `instance`, `eyes`, may still travel with the law's answers about it standing,
  *  in centimetres (`roomOf`): its slack less how far an eye moved since it was asked and what the arithmetic may
- *  round, a trillionth of the eyes' coordinates among it; none (below 0) where the answers may have changed or it
- *  must be asked. */
+ *  round; none (below 0) where the answers may have changed or it must be asked. */
 export function lawRoom(instance: MeshCardsInstance, eyes: Float64Array) {
   const { lawEyes, lawSlack } = instance
   if (!(lawSlack > 0) || lawEyes.length !== eyes.length) return -1
-  let moved = 0,
-    far = 0
-  for (let e = 0; e < eyes.length; e += 3) {
+  let moved = 0
+  for (let e = 0; e < eyes.length; e += 3)
     moved = Math.max(moved, distanceSqVector3(eyes, lawEyes, e, e))
-    far = Math.max(far, Math.abs(eyes[e]), Math.abs(eyes[e + 1]), Math.abs(eyes[e + 2]))
-  }
-  return roomOf(lawSlack - Math.sqrt(moved) * (1 + 1e-6), far)
+  return roomOf(lawSlack - Math.sqrt(moved) * (1 + 1e-6))
 }
 
 /** What the asking of `instance` at the eyes `eyes`, in its space, left: `slack`, the least over its cards; its
@@ -74,9 +70,21 @@ export function noteLaw(
   holdLaw(cache, instance, lawRoom(instance, eyes))
 }
 
-/** The law's answers about `instance` wait while the eyes travel less than `room` centimetres. */
+/** The most the turn `rotation` of a mesh cards, three rows a unit long or none, can stretch a step: the root of one
+ *  plus the largest sum over a row of what its dot products with the others hold (Gershgorin's bound of the
+ *  rotation by its transpose), one for rows at right angles. A placement's axes may stand a little off them
+ *  (`cardScene.ts`): an eye's step in the space of its mesh cards may then be a little longer than in the world. */
+function stretchOf(rotation: Float64Array) {
+  const xy = Math.abs(dotVector3(rotation, rotation, 0, 3)),
+    xz = Math.abs(dotVector3(rotation, rotation, 0, 6)),
+    yz = Math.abs(dotVector3(rotation, rotation, 3, 6))
+  return Math.sqrt(1 + Math.max(xy + xz, xy + yz, xz + yz))
+}
+
+/** The law's answers about `instance` wait while the eyes travel less than `room` centimetres in the space of its
+ *  mesh cards: the odometer counts the world's, which the turn may stretch (`stretchOf`). */
 export const holdLaw = (cache: SurfaceCache, instance: MeshCardsInstance, room: number) =>
-  cache.law.watch.arm(instance.index, heldUntil(cache.travel, room))
+  cache.law.watch.arm(instance.index, heldUntil(cache.travel, room / stretchOf(instance.rotation)))
 
 /** The slack the law's own steps give a card at `distance` and `level`: the nearer of the two distances where the
  *  truncated texels leave their power of two, or the greatest distance; none where a cap or the fixed resolution
@@ -175,7 +183,7 @@ const sits = (slack: number, distance: number, push: number, bin: number) =>
 
 /** How far the eye's distance `distance` to a card whose request is pushed back by `push` and falls in `bin` may move
  *  with the request still falling in `bin`, no farther than `bound`: `bound` itself where it does over it, else the
- *  span to the nearer edge of the bin (`distanceBin`: from the base, the powers of two) less a billionth, 0 for none.
+ *  span to the nearer edge of the bin (`distanceBin`: from the base, the powers of two), 0 for none.
  *  Where `distanceBin`'s own arithmetic turns lies an ulp from the edge, far inside the margin the room of a slack
  *  leaves (`roomOf`): the span's ends need no check (`slackRoom.test.ts`). */
 export function binSlack(distance: number, push: number, bin: number, bound: number) {
@@ -185,6 +193,6 @@ export function binSlack(distance: number, push: number, bin: number, bound: num
   const high = bin === DISTANCE_BINS - 1 ? Infinity : BIN_BASE_DISTANCE + 2 ** (bin + 1)
   // The distance never goes below a metre: an edge under the nearest it can be is never met.
   const below = viewerDistance(0) + push >= low ? Infinity : pushed - low
-  const edge = Math.min(below, high - pushed) * (1 - 1e-9)
+  const edge = Math.min(below, high - pushed)
   return edge > 0 && edge < bound ? edge : 0
 }

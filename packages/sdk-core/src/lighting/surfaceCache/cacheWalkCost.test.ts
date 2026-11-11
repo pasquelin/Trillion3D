@@ -1,9 +1,9 @@
 // What the surface cache's walks (`cullPlacements`, `planRequests`) cost, counted, on a world whose atlas is too
 // small for its cards: the image a jump of the eye starts judges every placement and asks every card once, in one
-// walk — no answer taken out of its watch one by one —; a walking eye judges and asks a share of them, its watches
-// reading about as many answers they keep as answers that expire, never every one they hold; a still image reads
-// nothing, not even the watches' numbers, and makes nothing, though thousands of cards wait for room. Counts, not
-// clocks: the same on a machine at rest or under load.
+// walk — no answer read one by one —; a walking eye judges and asks a share of them, its watches reading the answers
+// that expire and those beside them, never every one they hold; a still image reads nothing, and makes nothing,
+// though thousands of cards wait for room and the rays' feedback asks for finer pages. Counts, not clocks: the same
+// on a machine at rest or under load.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
@@ -13,6 +13,7 @@ import { meshCardsFromBounds } from './boundsCards.ts'
 import { cardLimits } from './cardResolution.ts'
 import type { Vec3 } from './cardTypes.ts'
 import { followEyes } from './eyeTravel.ts'
+import type { Feedback } from './feedback.ts'
 import { setPlacement } from './placements.ts'
 import { cullPlacements, planRequests } from './requests.ts'
 import { createSurfaceCache, type SurfaceCache } from './state.ts'
@@ -52,21 +53,15 @@ function cardsHeld(cache: SurfaceCache) {
 }
 
 /** What an image of `cache` at the eye `eye` walked: the placements judged and held, the cards asked and held, and
- *  the watches' passes over their numbers, answers listed one by one and answers read and kept. */
+ *  the answers its watches read one by one. */
 function image(cache: SurfaceCache, eye: Vec3) {
-  const { culling, law } = cache
-  const before = [culling.watch.counts.scans, culling.watch.counts.listed, law.watch.counts.scans]
-  const listedBefore = law.watch.counts.listed
-  const keptBefore = culling.watch.counts.kept + law.watch.counts.kept
   updateSurfaceCache(cache, settings, { origins: [eye], orthographic: false, reach: 60000 })
   return {
     culled: cache.stats.placementsCulled,
     placements: cache.placements.size,
     asked: cache.stats.cardsAsked,
     cards: cardsHeld(cache),
-    scans: culling.watch.counts.scans - before[0] + law.watch.counts.scans - before[2],
-    listed: culling.watch.counts.listed - before[1] + law.watch.counts.listed - listedBefore,
-    kept: culling.watch.counts.kept + law.watch.counts.kept - keptBefore,
+    read: cache.stats.answersRead,
   }
 }
 
@@ -84,47 +79,82 @@ test('a jump walks everything once, in one walk; a walk a share of it; a still i
     const jump = image(cache, [x, y, z])
     assert.equal(jump.culled, jump.placements, `round ${round}: a jump judges every placement once`)
     assert.equal(jump.asked, jump.cards, 'and asks every card once')
-    assert.equal(jump.listed, 0, 'in one walk: no answer taken out one by one')
-    assert.ok(jump.scans <= 4, `and each watch reads its numbers twice at most: ${jump.scans}`)
-    let listed = 0,
-      kept = 0
+    assert.equal(jump.read, 0, 'in one walk: no answer read one by one')
+    let read = 0,
+      judged = 0
     for (let i = 1; i <= 10; i++) {
       const walk = image(cache, [x + i * 30, y, z])
       assert.ok(walk.culled <= walk.placements / 2, `a walk judges ${walk.culled} placements`)
       assert.ok(walk.asked <= walk.cards / 2, `a walk asks ${walk.asked} cards`)
-      assert.equal(walk.scans, 0, 'a walk reads no watch through')
-      listed += walk.listed
-      kept += walk.kept
+      read += walk.read
+      judged += walk.culled + walk.asked
     }
-    // An answer moves down at most once a bucket: a few reads for each that expires, far fewer than are held.
+    // An answer moves down a bucket at least each time it is read and kept: a few reads for each that expires —
+    // each judged or its cards asked —, far fewer in ten images than are held.
     const held = cache.placements.size + cache.meshCards.length
     assert.ok(
-      kept <= 8 * listed && kept < held,
-      `a walk's watches read ${kept} answers they keep, for ${listed} expired and ${held} held`,
+      read <= 8 * judged && read < held,
+      `ten images' watches read ${read} answers, for ${judged} judged or asked and ${held} held`,
     )
     for (let i = 0; i < 3; i++) image(cache, [x + 300, y, z])
     assert.deepEqual(
-      ((still) => [still.culled, still.asked, still.scans, still.listed])(
-        image(cache, [x + 300, y, z]),
-      ),
-      [0, 0, 0, 0],
+      ((still) => [still.culled, still.asked, still.read])(image(cache, [x + 300, y, z])),
+      [0, 0, 0],
       'a still image judges, asks and reads nothing',
     )
   }
 })
 
-test('a still image makes nothing, though thousands of cards wait for room in the atlas', () => {
+/** What the rays asked of `cache` in an image: a page of each level finer than its finest of the cards in the atlas,
+ *  40 pages in all, each hit five times; none of them is there. */
+function finerPages(cache: SurfaceCache): Feedback {
+  // The count in the first element's place, then the elements, two words each.
+  const words = new Uint32Array(82)
+  let count = 0
+  for (let index = 0; index < cache.cards.length && count < 40; index++) {
+    if (!cache.cards.has(index)) continue
+    const card = cache.cards.at(index)
+    if (!card.visible) continue
+    for (let level = card.maxResLevel + 1; level <= 11 && count < 40; level++) {
+      count++
+      words[count * 2] = index | (level << 24)
+      words[count * 2 + 1] = 5 << 16
+    }
+  }
+  words[0] = count
+  return { words, capacity: 41, bufferSize: 2000 }
+}
+
+test('a still image makes nothing, though cards and placements wait for room and the rays ask for finer pages', () => {
   const cache = world(400)
   const view = { origins: [[-3000, 170, 500] as Vec3], orthographic: false, reach: 60000 }
   for (let i = 0; i < 200; i++) updateSurfaceCache(cache, settings, view)
   const limits = cardLimits(settings, view.orthographic, view.reach)
-  /** The walks of one image, the captures left out: what waits, waits as it did. */
+  const feedback = finerPages(cache)
+  // No placement given mesh cards nor robbed of them from now on: 40 new ones beside the eye wait to be given them, 20
+  // sent 9 km away wait to lose them, each judged again and sorted at every image.
+  cache.settings = {
+    ...settings,
+    surfaceCacheCardCapturesPerFrame: 0,
+    surfaceCacheRemovesPerFrame: 0,
+  }
+  const at = (x: number) => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, x, 1, 5, 1]
+  for (let id = 0; id < 40; id++)
+    setPlacement(cache, 6000 + id, { world: at(-30 + id), cards: BOX })
+  for (let id = 40; id < 60; id++)
+    setPlacement(cache, id, {
+      world: at(9000),
+      cards: id % 5 === 0 ? PLATE : BOX,
+      emissive: id % 41 === 0,
+    })
+  /** The walks of one image, the captures left out: what waits, waits as it did; the feedback on, as by default. */
   const walks = () => {
     followEyes(cache.travel, view.origins, limits, false)
     cullPlacements(cache, view, limits)
-    planRequests(cache, view, limits)
+    planRequests(cache, view, limits, feedback)
   }
-  for (let i = 0; i < 200; i++) walks()
+  // Code as hot as a running engine's: its numbers in registers, not boxed.
+  for (let i = 0; i < 2000; i++) walks()
   const bytes: number[] = []
   for (let run = 0; run < 9; run++) {
     const before = process.memoryUsage().heapUsed
@@ -132,7 +162,18 @@ test('a still image makes nothing, though thousands of cards wait for room in th
     bytes.push((process.memoryUsage().heapUsed - before) / 20)
   }
   const { requestCount } = cache.law
+  const { addCount, removeCount } = cache.culling
+  assert.ok(settings.surfaceCacheFeedback, 'the feedback is on')
   assert.ok(requestCount > 2000, `${requestCount} cards wait for room`)
+  const asked = feedback.words[0]
+  assert.ok(
+    asked === 40 && cache.stats.hiResPagesToAdd === asked,
+    `and the rays ask for ${asked} finer pages`,
+  )
+  assert.ok(
+    addCount >= 40 && removeCount >= 10,
+    `${addCount} placements wait for cards, ${removeCount} to lose them`,
+  )
   const made = bytes.sort((a, b) => a - b)[4]
   assert.ok(made < 1024, `a still image makes ${made.toFixed(0)} bytes`)
 })

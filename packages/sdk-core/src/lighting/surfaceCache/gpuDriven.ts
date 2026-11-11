@@ -104,5 +104,5 @@ export function applySceneOps(
     adds.push(placement)
     noteOp(addOps, placement.id)
   }
-  addNearest(cache, adds)
+  addNearest(cache, adds, adds.length)
 }

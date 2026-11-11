@@ -31,6 +31,7 @@ export function metricsOf(
     placementsPolled: state.placements.polled,
     placementsCulled: cache.stats.placementsCulled,
     cardsAsked: cache.stats.cardsAsked,
+    answersRead: cache.stats.answersRead,
     raster: !state.raster.failure,
     why: state.why,
     compressed: atlases?.compressed ?? false,

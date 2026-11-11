@@ -82,6 +82,7 @@ export function updateSurfaceCache(
   cache.stats.hiResPagesToAdd = 0
   cache.stats.placementsCulled = 0
   cache.stats.cardsAsked = 0
+  cache.stats.answersRead = 0
   // The GPU's lists come a few images apart: their counts stay until the next list is applied.
   if (!settings.surfaceCacheGpuDrivenUpdate) {
     cache.stats.addOps.fill(0)

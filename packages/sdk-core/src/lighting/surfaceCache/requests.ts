@@ -1,10 +1,10 @@
 import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
+import { sortStable } from '../../../../math/src/sequence/stableSort.ts'
 import { distanceSqVector3 } from '../../../../math/src/vector/vector.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
 import type { GlobalDistanceFieldSettings } from '../../contracts/globalDistanceFieldOptions.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
-import { sortPages } from '../../page/integrationPlan.ts'
 import { clampCameraOffset } from '../globalDistanceField.ts'
 import {
   DISTANCE_BINS,
@@ -172,10 +172,10 @@ export function wantsCards(
 }
 
 /** @internal How far the eyes' distance `distance` to `placement` may move with `wantsCards` still saying `wants`: to
- *  the distance where it turns — it says yes nearer than one distance and no past it —, less a billionth; `Infinity`
- *  where it says no at every distance, 0 where the eyes stand at the turn or on its other side. Where `wantsCards`'
- *  own arithmetic turns lies a few ulps from the turn, far inside the margin the room of a slack leaves (`roomOf`):
- *  the ends need no check (`slackRoom.test.ts`). */
+ *  the distance where it turns — it says yes nearer than one distance and no past it —; `Infinity` where it says no
+ *  at every distance, 0 where the eyes stand at the turn or on its other side. Where `wantsCards`' own arithmetic
+ *  turns lies a few ulps from the turn, far inside the margin the room of a slack leaves (`roomOf`): the ends need no
+ *  check (`slackRoom.test.ts`). */
 export function verdictSlack(
   placement: Placement,
   distance: number,
@@ -189,24 +189,8 @@ export function verdictSlack(
     limits.maxDistance,
     (limits.texelDensity * placement.extentMax) / (least - 0.01),
   )
-  const slack = (wants ? turn - distance : distance - turn) * (1 - 1e-9)
+  const slack = wants ? turn - distance : distance - turn
   return slack > 0 ? slack : 0
-}
-
-/** The largest coordinate, in size, of the box `bounds` and of the eyes, the eyes' being `eyesFar`: what the distance
- *  between them read. */
-function farOf(bounds: ArrayLike<number>, eyesFar: number) {
-  let far = eyesFar
-  for (let k = 0; k < 6; k++) far = Math.max(far, Math.abs(bounds[k]))
-  return far
-}
-
-/** The largest coordinate, in size, of the eyes `origins`: what `farOf` reads of them. */
-function eyesFarOf(origins: readonly Vec3[]) {
-  let far = 0
-  for (let at = 0; at < origins.length; at++)
-    for (let k = 0; k < 3; k++) far = Math.max(far, Math.abs(origins[at][k]))
-  return far
 }
 
 /** Counts an operation of the scene in `ops` (the count, then the ids of the first ones). */
@@ -216,35 +200,31 @@ export function noteOp(ops: Uint32Array, id: number) {
   if (at < ops.length) ops[at] = id
 }
 
-/** The cull's order: that of the cache's placements, as they were made. */
-const byOrder = (a: Placement, b: Placement) => a.order - b.order
-/** The adds' order: the nearest first, those at one distance in the order they came. */
-const byDistance = (a: Placement, b: Placement) => a.distance - b.distance
+/** The cull's order: that of the cache's placements, as they were made (`sortStable`'s compare). */
+const madeBefore = (a: Placement, b: Placement) => a.order - b.order
+/** The adds' order: the nearest first, those at one distance in the order they came (`sortStable`). */
+const nearer = (a: Placement, b: Placement) => a.distance - b.distance
 
-/** Judges `placement` against the eyes `origins`, whose largest coordinate in size is `eyesFar`: one that wants mesh
- *  cards and has none waits to be given them, one that has them and wants none waits to lose them, the image's `adds`
- *  and `removes`; any other verdict holds until the eyes travel past it. */
+/** Judges `placement` against the eyes `origins`: one that wants mesh cards and has none waits to be given them, one
+ *  that has them and wants none waits to lose them, the image's `adds` and `removes`; any other verdict holds until
+ *  the eyes travel past it. */
 function judge(
   cache: SurfaceCache,
   placement: Placement,
   origins: readonly Vec3[],
-  eyesFar: number,
   limits: CardLimits,
   addTranslucent: boolean,
 ) {
-  const { culling } = cache
+  const { culling, travel } = cache
   const distance = nearestDistance(placement.bounds, origins)
   const wants = wantsCards(placement, distance, limits, addTranslucent)
   if (wants && !placement.visible && placement.validMeshCards) {
     placement.distance = distance
-    culling.adds.push(placement)
-  } else if (!wants && placement.visible) culling.removes.push(placement)
+    culling.adds[culling.addCount++] = placement
+  } else if (!wants && placement.visible) culling.removes[culling.removeCount++] = placement
   else {
     const slack = verdictSlack(placement, distance, wants, limits, addTranslucent)
-    culling.watch.arm(
-      placement.id,
-      heldUntil(cache.travel, roomOf(slack, farOf(placement.bounds, eyesFar))),
-    )
+    culling.watch.arm(placement.id, heldUntil(travel, roomOf(slack)))
   }
 }
 
@@ -253,23 +233,25 @@ function judge(
  *  watch gives every answer again (another epoch, a jump). */
 function judgeDue(cache: SurfaceCache, view: CardView, limits: CardLimits) {
   const { culling, stats } = cache
-  const { due, adds, removes } = culling
+  const { due, adds, removes, sorting } = culling
   const addTranslucent = view.addTranslucent ?? false
-  const eyesFar = eyesFarOf(view.origins)
-  if (culling.watch.due(cache.travel, due)) {
+  culling.addCount = culling.removeCount = 0
+  const read = culling.watch.due(cache.travel, due)
+  if (read < 0) {
     for (const placement of cache.placements.values())
-      judge(cache, placement, view.origins, eyesFar, limits, addTranslucent)
+      judge(cache, placement, view.origins, limits, addTranslucent)
     stats.placementsCulled += cache.placements.size
     return
   }
+  stats.answersRead += read
   for (let at = 0; at < due.count; at++) {
     const placement = cache.placements.get(due.list[at])
     if (!placement) continue
-    judge(cache, placement, view.origins, eyesFar, limits, addTranslucent)
+    judge(cache, placement, view.origins, limits, addTranslucent)
     stats.placementsCulled++
   }
-  adds.sort(byOrder)
-  removes.sort(byOrder)
+  sortStable(adds, culling.addCount, madeBefore, sorting)
+  sortStable(removes, culling.removeCount, madeBefore, sorting)
 }
 
 /**
@@ -283,29 +265,29 @@ export function cullPlacements(cache: SurfaceCache, view: CardView, limits: Card
   const { adds, removes, due } = culling
   judgeDue(cache, view, limits)
   due.clear()
+  const { addCount, removeCount } = culling
   // Each is counted, and judged again at the next image: given or robbed of its cards, or still waiting.
-  for (let at = 0; at < removes.length; at++) {
+  for (let at = 0; at < removeCount; at++) {
     noteOp(stats.removeOps, removes[at].id)
     due.add(removes[at].id)
   }
-  for (let at = 0; at < adds.length; at++) {
+  for (let at = 0; at < addCount; at++) {
     noteOp(stats.addOps, adds[at].id)
     due.add(adds[at].id)
   }
-  const removed = Math.min(removes.length, settings.surfaceCacheRemovesPerFrame)
+  const removed = Math.min(removeCount, settings.surfaceCacheRemovesPerFrame)
   for (let at = 0; at < removed; at++) removeMeshCards(cache, removes[at])
-  addNearest(cache, adds)
-  adds.length = 0
-  removes.length = 0
+  addNearest(cache, adds, addCount)
 }
 
-/** Counts the placements that want mesh cards (`stats.meshCardsToAdd`) and gives them to the nearest, up to twice
- *  the captures of an image: `adds`, each with its distance (`Placement.distance`), in the order ties keep. */
-export function addNearest(cache: SurfaceCache, adds: Placement[]) {
-  cache.stats.meshCardsToAdd = adds.length
-  adds.sort(byDistance)
-  const count = Math.min(adds.length, 2 * maxCapturesPerFrame(cache.settings))
-  for (let at = 0; at < count; at++) addMeshCards(cache, adds[at])
+/** Counts the placements that want mesh cards (`stats.meshCardsToAdd`), the first `count` of `adds`, each with its
+ *  distance (`Placement.distance`), and gives them to the nearest, up to twice the captures of an image, ties in the
+ *  order they came. */
+export function addNearest(cache: SurfaceCache, adds: Placement[], count: number) {
+  cache.stats.meshCardsToAdd = count
+  sortStable(adds, count, nearer, cache.culling.sorting)
+  const given = Math.min(count, 2 * maxCapturesPerFrame(cache.settings))
+  for (let at = 0; at < given; at++) addMeshCards(cache, adds[at])
 }
 
 /** Puts the eyes in the space of the mesh cards, into `eyes`: each taken from the instance's origin
@@ -406,7 +388,7 @@ function planCards(
       texels += setDesiredLevel(card, level)
       if (level !== card.desiredOnLastAlloc)
         push = request(instance, firstCard + k, card, level, distance)
-    } else if (card.visible) cache.law.hide.push(firstCard + k)
+    } else if (card.visible) cache.law.hide.add(firstCard + k)
     asked[3 * k] = distance
     asked[3 * k + 1] = level
     asked[3 * k + 2] = push
@@ -437,13 +419,17 @@ function lookAtAll(cache: SurfaceCache, origins: readonly Vec3[], limits: CardLi
   cache.stats.desiredTexels += texels
 }
 
+/** The indices' order, ascending (`sortStable`'s compare). */
+const ascending = (a: number, b: number) => a - b
+
 /** Looks at the mesh cards `law.due` lists, ascending: the eyes measured in its space against where it was asked
  *  (`lawRoom`), its answers wait again for what is left of their slack, else the law is asked (`planCards`); the
  *  waiting ones merged into those of before (`mergeWaiting`). */
 function lookAtDue(cache: SurfaceCache, origins: readonly Vec3[], limits: CardLimits) {
   const { law, meshCards } = cache
   const { due } = law
-  sortPages(due.list, due.count)
+  law.sorting = resized(law.sorting, due.count)
+  sortStable(due.list, due.count, ascending, law.sorting)
   let texels = 0
   for (let at = 0; at < due.count; at++) {
     if (!meshCards.has(due.list[at])) continue
@@ -462,6 +448,7 @@ function lookAtDue(cache: SurfaceCache, origins: readonly Vec3[], limits: CardLi
 function mergeWaiting(cache: SurfaceCache) {
   const { law, meshCards } = cache
   const { due, waiting, waitingCount } = law
+  if (due.count === 0) return
   const next = (law.next = resized(law.next, waitingCount + due.count))
   let held = 0,
     looked = 0,
@@ -502,13 +489,13 @@ function listWaiting(cache: SurfaceCache, from: number, end: number) {
 /** Takes out of the atlas the cards the law no longer keeps (`law.hide`), in the order of the mesh cards. */
 function hideCards(cache: SurfaceCache) {
   const { hide } = cache.law
-  for (let at = 0; at < hide.length; at++) {
-    const card = cache.cards.at(hide[at])
+  for (let at = 0; at < hide.count; at++) {
+    const card = cache.cards.at(hide.list[at])
     if (!card.visible) continue
     card.visible = false
-    removeCardFromAtlas(cache, hide[at])
+    removeCardFromAtlas(cache, hide.list[at])
   }
-  hide.length = 0
+  hide.clear()
 }
 
 /**
@@ -571,8 +558,12 @@ export function planRequests(
     return served
   }
   if (eyes.length !== view.origins.length * 3) eyes = new Float64Array(view.origins.length * 3)
-  if (law.watch.due(cache.travel, due)) lookAtAll(cache, view.origins, limits)
-  else lookAtDue(cache, view.origins, limits)
+  const read = law.watch.due(cache.travel, due)
+  if (read < 0) lookAtAll(cache, view.origins, limits)
+  else {
+    stats.answersRead += read
+    lookAtDue(cache, view.origins, limits)
+  }
   due.clear()
   hideCards(cache)
   law.requestCount = 0

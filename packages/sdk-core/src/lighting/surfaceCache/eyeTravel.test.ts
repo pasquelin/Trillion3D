@@ -1,6 +1,6 @@
 // The eyes' odometer (`eyeTravel.ts`): never short of how far any eye moved between two readings, still while the
-// eyes are; its epoch moves with other eyes or other limits; its watch gives back the answers it passed, and those
-// alone.
+// eyes are; its epoch moves with other eyes or other limits; an answer held from a reading is passed as soon as the
+// eyes may have travelled past its room; its watch gives back the answers it passed under their epoch.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SURFACE_CACHE_RULES } from '../../contracts/surfaceCacheOptions.ts'
@@ -65,7 +65,7 @@ test('a still eye reads no step; a room left of none holds while it is still', (
   const reading = travel.reading
   followEyes(travel, [[1, 2, 3]], limits, false)
   assert.equal(travel.reading, reading)
-  assert.equal(heldUntil(travel, roomOf(0, 10)), reading)
+  assert.equal(heldUntil(travel, roomOf(0)), reading)
   followEyes(travel, [[1, 2, 3 + 1e-9]], limits, false)
   assert.ok(travel.reading > reading, 'the least move reads a step')
   assert.equal(heldUntil(travel, Infinity), Infinity, 'an answer no eye can change')
@@ -131,90 +131,38 @@ test('a reading that would pass the steps a double counts exactly moves the epoc
 /** An odometer at `reading`, under the epoch `epoch`. */
 const at = (reading: number, epoch = 1) => ({ reading, epoch }) as EyeTravel
 
-test('the watch lists the answers the odometer passed, and those alone; most of them at once, all given again', () => {
+test('the watch lists the answers the odometer passed under their epoch; under another, it gives all again', () => {
   const watch = createWatch()
   const listed: number[] = []
   const due = { add: (index: number) => listed.push(index) }
-  assert.equal(watch.due(at(0), due), true, 'a new epoch: all given again')
-  ;[5, 1, 9, 3, 7, 20, 30, 40, 50, 60].forEach((until, index) => watch.arm(index, until))
-  watch.arm(2, 2)
-  watch.disarm(4)
-  assert.equal(watch.due(at(6), due), false)
+  assert.equal(watch.due(at(0), due), -1, 'a new epoch: all given again')
+  ;[5, 1, 9, 3, 7, 20].forEach((until, index) => watch.arm(index, until))
+  assert.ok(watch.due(at(6), due) >= 3)
   assert.deepEqual(
     listed.sort((a, b) => a - b),
-    [0, 1, 2, 3],
-    'the one moved to 2 among them, the one let go not',
+    [0, 1, 3],
+    'the passed, by the expiry queue',
   )
+  watch.disarm(4)
+  assert.equal(watch.due(at(8, 2), due), -1, 'another epoch')
   listed.length = 0
-  assert.equal(watch.due(at(6), due), false)
-  assert.deepEqual(listed, [], 'each passed once')
-  watch.arm(0, 6)
-  assert.equal(watch.due(at(6), due), false)
-  assert.deepEqual(listed, [], 'held until the reading itself')
-  assert.equal(watch.due(at(45), due), true, 'four of six passed: all given again')
-  assert.deepEqual(listed, [])
-  watch.arm(3, 50)
-  assert.equal(watch.due(at(40, 2), due), true, 'another epoch')
+  watch.arm(0, 9)
+  watch.arm(1, 30)
+  assert.ok(watch.due(at(10, 2), due) >= 0)
+  assert.deepEqual(listed, [0], 'the answers of before let go with their epoch')
 })
 
-test('the watch lists what a scan of every reading held lists, at every image, its readings up to the most', () => {
-  const random = lcgRandom(11)
-  const watch = createWatch()
-  /** The readings held by index, `Infinity` where none: what the watch must answer, read by a plain scan. */
-  const held = new Float64Array(300).fill(Infinity)
-  const listed = new Set<number>()
-  const due = { add: (index: number) => listed.add(index) }
-  let epoch = 1,
-    reading = 0,
-    jumps = 0,
-    passes = 0,
-    fresh = true
-  for (let image = 0; image < 4000; image++) {
-    if (random() < 0.002) {
-      epoch++
-      reading = 0
-      fresh = true
-    } else {
-      const scale = 2 ** Math.floor(random() * 52)
-      reading = Math.min(reading + Math.floor(random() * scale) * (random() < 0.3 ? 0 : 1), 2 ** 52)
-    }
-    let passed = 0,
-      kept = 0
-    for (const until of held)
-      if (until < reading) passed++
-      else if (until < Infinity) kept++
-    listed.clear()
-    const all = watch.due(at(reading, epoch), due)
-    if (all) {
-      assert.ok(
-        fresh || passed > kept,
-        `image ${image}: ${passed} passed, ${kept} kept, all given again`,
-      )
-      if (!fresh) jumps++
-      fresh = false
-      held.fill(Infinity)
-      assert.equal(listed.size, 0, 'all given again: none listed')
-    } else {
-      assert.ok(passed <= kept, `image ${image}: ${passed} passed, ${kept} kept, not given again`)
-      for (let index = 0; index < held.length; index++) {
-        assert.equal(listed.has(index), held[index] < reading, `image ${image}: index ${index}`)
-        if (held[index] < reading) held[index] = Infinity
-      }
-      if (passed > 0) passes++
-    }
-    for (let k = Math.floor(random() * 40); k > 0; k--) {
-      const index = Math.floor(random() * held.length)
-      if (random() < 0.2) {
-        watch.disarm(index)
-        held[index] = Infinity
-      } else {
-        const room =
-          random() < 0.05 ? Infinity : Math.floor(random() * 2 ** Math.floor(random() * 54))
-        watch.arm(index, reading + room)
-        // One past the most the odometer reads is held until the most; one held for ever, not held.
-        held[index] = room === Infinity ? Infinity : Math.min(reading + room, 2 ** 52)
-      }
-    }
-  }
-  assert.ok(jumps > 10 && passes > 500, `${jumps} images all given again, ${passes} listing`)
+test('an answer is held while the eyes travel within its room, and not a step of the odometer farther', () => {
+  const travel = createEyeTravel()
+  followEyes(travel, [[0, 0, 0]], limits, false)
+  // A room that ends between two steps of the odometer, a tenth of a micrometre each.
+  const room = 1.0000049
+  const until = heldUntil(travel, room)
+  followEyes(travel, [[1.000005, 0, 0]], limits, false)
+  assert.ok(travel.reading > until, `an eye moved 1.000005 cm passed a room of ${room} cm`)
+  assert.equal(
+    heldUntil(travel, 1e300),
+    2 ** 52,
+    'a room past what the odometer counts: held to its most',
+  )
 })

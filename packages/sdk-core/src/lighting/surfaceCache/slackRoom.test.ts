@@ -44,8 +44,7 @@ test('a verdict holds over the room of its slack, a hair from its turn too', () 
     )
     const distance = near(random, turn)
     const wants = wantsCards(placement, distance, limits, false)
-    // The least margin there is: no coordinate far from the origin.
-    const room = roomOf(verdictSlack(placement, distance, wants, limits, false), 0)
+    const room = roomOf(verdictSlack(placement, distance, wants, limits, false))
     if (!(room > 0)) continue
     held++
     for (const at of [distance + room, Math.max(distance - room, 0)])
@@ -63,7 +62,7 @@ test('a request keeps its bin over the room of its slack, a hair from an edge to
     const edge = BIN_BASE_DISTANCE + 2 ** (random() < 0.5 ? bin : bin + 1)
     const distance = viewerDistance(near(random, edge) - push)
     const at = distanceBin(distance + push)
-    const room = roomOf(binSlack(distance, push, at, Infinity), 0)
+    const room = roomOf(binSlack(distance, push, at, Infinity))
     if (!(room > 0)) continue
     held++
     for (const moved of [distance + room, viewerDistance(distance - room)])
