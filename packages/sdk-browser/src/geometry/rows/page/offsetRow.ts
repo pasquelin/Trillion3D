@@ -46,6 +46,8 @@ export interface RootOffsetRow {
   bits: number
   /** The object's custom depth word (`customDepthWord`): its request, its stencil value and its write mask; 0 for an object that does not ask. */
   customDepth: number
+  /** The object's `renderOrder`: which of two placements lying in one plane shows (`../../../placement/coplanar/`). */
+  order: number
 }
 
 /** What the views read of an object, in the bits of its row above every placement bit
@@ -83,6 +85,7 @@ const DEFAULT_OFFSET_ROW: RootOffsetRow = {
   cache: 'auto',
   bits: 0,
   customDepth: 0,
+  order: 0,
 }
 
 const NO_NODE = {}
@@ -125,6 +128,7 @@ export function objectOffsetRow(
       s.customDepthStencilValue,
       s.customDepthStencilWriteMask,
     ),
+    order: s.renderOrder,
   }
 }
 

@@ -5,12 +5,13 @@ import { rowWrittenAs } from '../prepare/worldRoot.ts'
 import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
+import { flushCoplanarLayers } from '../../placement/coplanar/sessionCoplanar.ts'
 
 /**
  * What the placements' records are made from (`../../geometry/clusters/placementInfo.ts`), read
  * off the runtime when a record is made: the session's deformation, what each root's object says of
- * its surfaces' offsets, the HLOD level the placement draws as, the cut's pages and the deformed results
- * of the root's pages. Bound once, at the services' making.
+ * its surfaces' offsets, the HLOD level the placement draws as, the cut's pages, the deformed results
+ * of the root's pages and the placement's coplanar layer. Bound once, at the services' making.
  */
 export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
   const { layout } = rt
@@ -25,6 +26,7 @@ export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
     pageBase: (rank) => layout.placement.baseOfRoot[rank] ?? 0,
     outputs: (rank) => layout.selectionRoots[rank]?.deformationOutputs,
     pageCount: (rank) => layout.selectionRoots[rank]?.pages.length ?? 0,
+    layer: (rank) => rt.vis.coplanar?.layers.layerOf(rank) ?? 0,
   }
 }
 
@@ -39,6 +41,8 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
   const { vis, run } = rt,
     host = rt.layout.clusters.placementInfo
   if (!run.gpuSelection) return false
+  // The layers the placed, moved or ordered objects changed are records to write too.
+  flushCoplanarLayers(rt, device)
   const placements = rt.layout.selectionRoots.length
   host.ensure(placements)
   const wantBytes = Math.max(PLACEMENT_INFO_BYTES, host.capacity * PLACEMENT_INFO_BYTES),

@@ -85,6 +85,9 @@ import {
  * its light and shows in what the rays read of the scene (`bAffectDynamicIndirectLighting`);
  * `maxDrawDistance` (0, none) is the distance in metres from the eye past which it is not drawn,
  * cast nor traced, as a compiled object's `drawDistance.max` (`LDMaxDrawDistance`).
+ * `renderOrder` (0) orders the object among others where their surfaces meet: among see-through things and decals, the greater
+ * is laid last; among surfaces lying in one plane, the greater shows (`../../../../sdk-browser/src/placement/coplanar/`), equal
+ * orders showing the later placed.
  * And two that hide it by who looks: `ownerNoSee` (false) hides the object from the views that belong to
  * its owner, `onlyOwnerSee` (false) from every view but those (`Camera.owner`; a view with no owner
  * belongs to no one). The view that owns the object is the one whose camera's `owner` is the object
@@ -134,6 +137,7 @@ export interface OffsetSwitches {
   visibleInRayTracing: boolean
   affectIndirectLighting: boolean
   maxDrawDistance: number
+  renderOrder: number
   revision: number
 }
 
@@ -166,6 +170,7 @@ const DEFAULTS: Readonly<OffsetSwitches> = {
   visibleInRayTracing: true,
   affectIndirectLighting: true,
   maxDrawDistance: 0,
+  renderOrder: 0,
   revision: 0,
 }
 
@@ -256,6 +261,7 @@ const ruledSwitch = <K extends SwitchKey>(key: K, rule: SettingRule) =>
   )
 
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
+const isFiniteNumber = (value: unknown): value is number => Number.isFinite(value)
 const isShadowCache = (value: unknown): value is ShadowCacheInvalidation =>
   SHADOW_CACHE_INVALIDATIONS.some((one) => one === value)
 const isMobility = (value: unknown): value is ObjectMobility | undefined =>
@@ -333,6 +339,7 @@ const SWITCHES = {
   visibleInRayTracing: switchRule('visibleInRayTracing', isBoolean, 'true or false'),
   affectIndirectLighting: switchRule('affectIndirectLighting', isBoolean, 'true or false'),
   maxDrawDistance: ruledSwitch('maxDrawDistance', OBJECT_SWITCH_RULES.maxDrawDistance),
+  renderOrder: switchRule('renderOrder', isFiniteNumber, 'a finite number'),
 }
 
 /** The name of a switch as a node's property. */

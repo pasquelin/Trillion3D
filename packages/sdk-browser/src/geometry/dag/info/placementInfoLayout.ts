@@ -25,7 +25,9 @@ import {
  * a page's index adds to reach its cluster record, `pageBase` the packed rank of the placement's
  * first page (`DagCutLinks.pageBase`); `customDepth` the object's custom depth word (`customDepthWord`,
  * `../../../../../sdk-core/src/contracts/customDepthAbi.ts`): its request, stencil value and write mask, which the custom depth's emission reads
- * through the `placement` of a drawn cluster. It sits in the padding of the record, which does not grow.
+ * through the `placement` of a drawn cluster. It sits in the padding of the record, which does not grow; `depthLayer`, the last
+ * word, is the placement's coplanar layer among the placed objects it shares a plane with (`../../../placement/coplanar/`),
+ * which the decode adds to its clusters' own: the record still does not grow.
  */
 export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ['deform', 'u32'],
@@ -37,6 +39,7 @@ export const PLACEMENT_INFO = fieldLayout('PlacementInfo', [
   ['infoShift', 'u32'],
   ['pageBase', 'u32'],
   ['customDepth', 'u32'],
+  ['depthLayer', 'u32'],
 ] as const)
 
 /** Words of a record, and its bytes. */

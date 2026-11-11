@@ -59,7 +59,8 @@ fn rqAnswer(k:u32,best:RqHit){
  query[at+${RAY_HIT.at.normal}u]=bitcast<u32>(normal.x);
  query[at+${RAY_HIT.at.normal + 1}u]=bitcast<u32>(normal.y);
  query[at+${RAY_HIT.at.normal + 2}u]=bitcast<u32>(normal.z);
- query[at+${RAY_HIT.at.distance}u]=bitcast<u32>(best.distance);
+ // The walk compared distances its coplanar layers took down (\`rqLift\`): the hit's own is written.
+ query[at+${RAY_HIT.at.distance}u]=bitcast<u32>(best.distance/rqLift(best.placement));
 }
 @compute @workgroup_size(WORKGROUP_THREADS) fn traceRays(@builtin(global_invocation_id) g:vec3u,@builtin(num_workgroups) n:vec3u){
  let k=flatIndex(g,n,WORKGROUP_THREADS);
