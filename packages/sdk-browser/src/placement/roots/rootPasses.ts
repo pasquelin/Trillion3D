@@ -89,13 +89,17 @@ export function askRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** Starts, with what no frame waits for (`startProgramsAhead`), the kernels of the tree the cut —
- *  that one made for the first roots included — follows, or keeps asleep in its room: its leaves'
- *  and its refit's, of its width now, after every program the first image binds. The tree fits
- *  once both landed and keeps its open boxes meanwhile: a tree that wakes, or whose leaves widen in
+ *  that one made for the first roots included — follows, or keeps asleep in its room, and of the
+ *  tree of a cut made beside it, landed and not adopted yet (`GrowthInFlight.ready`): their leaves'
+ *  and their refit's, of their width now, after every program the first image binds. A tree fits
+ *  once both landed and keeps its open boxes meanwhile: a tree that wakes, whose leaves widen in
  *  place as a placement takes an assembly's group (`writeRootParentWords`) at whatever frame the
- *  world's quiet window lands on, holds no image. */
+ *  world's quiet window lands on, or that the adopted cut brings, holds no image. */
 export function startRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rootsRun(rt)) return
   const cut = rt.run.gpuSelection ?? rt.growth?.spare
   if (cut?.treeFollowed) startTreeKernels(device, cut.treeParented)
+  const beside = rt.growth?.ready
+  if (beside && !beside.inPlace && beside.cut.treeFollowed)
+    startTreeKernels(device, beside.cut.treeParented)
 }
