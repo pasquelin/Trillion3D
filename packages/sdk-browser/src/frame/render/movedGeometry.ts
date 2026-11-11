@@ -9,6 +9,7 @@ import {
 } from '../../../../math/src/geometry/box.ts'
 import { boxUnionBatch } from '../../../../math/src/batch/batch.ts'
 
+import { entryOf } from '../../../../math/src/sequence/counts.ts'
 import { extendSpan } from '../../../../math/src/sequence/span.ts'
 import { holdReach } from '../../deformation/halfFloat.ts'
 import { markRootEntries } from './movedRoot.ts'
@@ -66,13 +67,15 @@ export function rootLocalBound(out: Float64Array, root: ClusterRoot<PageRec>) {
 }
 
 const span = { from: 0, to: -1 }
+/** A page list's union, made at its first boxes (`takeBoxes`). */
+const newUnion = () => new Float64Array(BOX_VALUES)
 /** Root `root` takes its pages' boxes of `boxes` (`BOX_VALUES` a page, page `k` its `k`-th), and
  *  widens `span` to the pages whose box moved; their union is kept (`movedPagesBox`). A record its
  *  placements share takes its box once — every placement's rows then follow the span. */
 function takeBoxes(root: ClusterRoot<PageRec>, boxes: Float64Array) {
   const first = root.pages[0]
   if (!first) return
-  const union = movedUnions.get(first) ?? new Float64Array(BOX_VALUES)
+  const union = entryOf(movedUnions, first, newUnion)
   boxEmpty(union, 0)
   for (let k = 0, b = 0; k < root.pages.length; k++, b += BOX_VALUES) {
     const rec = root.pages[k]
@@ -94,7 +97,6 @@ function takeBoxes(root: ClusterRoot<PageRec>, boxes: Float64Array) {
     }
     extendSpan(span, k)
   }
-  movedUnions.set(first, union)
 }
 
 /** Root `rank`'s vertices moved: its pages `from` to `to` lie in other boxes, and its vertices lie
@@ -168,9 +170,15 @@ export function noteRewritten(
   span.from = Infinity
   span.to = -1
   boxEmpty(moved, 0)
+  // The placements of a primitive share its page list (`rootsOf`,
+  // `../../geometry/selection/collect.ts`): roots in a row on one list take its boxes once.
+  let taken: readonly PageRec[] | undefined
   for (const rank of drawing) {
     const root = roots[rank]
-    if (boxes) takeBoxes(root, boxes)
+    if (boxes && root.pages !== taken) {
+      takeBoxes(root, boxes)
+      taken = root.pages
+    }
     if (still) continue
     promoted = promote(rt, rank) || promoted
     boxTransform(local, 0, box, 0, root.world.elements)
