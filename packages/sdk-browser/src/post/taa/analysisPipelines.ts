@@ -336,7 +336,8 @@ async function twinStages(device: GPUDevice, layouts: AnalysisLayouts, modules: 
 
 /** The programs an analysis of `shape` runs beyond those made with the pass (`twinStages`), asked
  *  where its targets are made: of a history that resurrects, where it has frames to; the shading
- *  rejection on the render texels, where its step is 1, of the histories it runs. */
+ *  rejection of its step alone, the one its images bind (`stagesOf`) — the grid's of a history that
+ *  resurrects, or the render texels' (`fine`) of the histories it runs. */
 const shapeStagesOf =
   (
     resurrected: Awaited<ReturnType<typeof twinStages>>['resurrected'],
@@ -344,10 +345,9 @@ const shapeStagesOf =
   ) =>
   ({ sequence, step }: Pick<AnalysisShape, 'sequence' | 'step'>) => {
     const resurrects = sequence.storage > 1
-    const stages: (PreparedStage | undefined)[] = resurrects
-      ? [resurrected.reproject, ...Object.values(resurrected.reject)]
-      : []
+    const stages: (PreparedStage | undefined)[] = resurrects ? [resurrected.reproject] : []
     if (step === 1) stages.push(...fine.all(false), ...(resurrects ? fine.all(true) : []))
+    else if (resurrects) stages.push(...Object.values(resurrected.reject))
     return stages
   }
 
