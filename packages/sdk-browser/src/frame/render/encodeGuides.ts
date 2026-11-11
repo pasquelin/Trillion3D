@@ -34,17 +34,20 @@ const drawnJitter = new Float64Array(2)
 const viewer: GuideViewer = { camera: undefined, key: {} }
 
 /** The guide pass, made by the first ask — prepare's, or a frame entry's — that finds the world
- *  holding a guide, shown or not, of any camera, its code arrived (a world that holds none fetches
- *  none, `frameFamilies`): its pipeline compiled before a camera or a show draws one
- *  (`../loop/framePipelines.ts`). A growth of its buffers the memory budget refuses is said by
- *  name (`onContentRefused`, `content-refused`). */
+ *  holding a guide, shown or not, of any camera: its code fetched then, no frame waiting for it while
+ *  every guide is hidden (`frameFamilies` waits for it once one is shown), and its pipeline started
+ *  once it arrived, before a camera or a show draws one (`createGuidePrograms`; a world that holds
+ *  none fetches none); asked once one is shown, the frames held where it has not landed — the last
+ *  resort. A growth of its buffers the memory budget refuses is said by name (`onContentRefused`,
+ *  `content-refused`). */
 export function askGuidePass(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu, context } = rt
-  if (gpu.guides || !context.guides?.vertexCount) return
-  // Their code, which a frame that shows one waits for (`../../session/host/families.ts`).
-  gpu.guides = families.guides
+  if (!context.guides?.vertexCount) return
+  // Their code, fetched here, which only a frame that shows one waits for (`../../session/host/families.ts`).
+  gpu.guides ??= families.guides
     .get()
     ?.createWebgpuGuidePass(device, (reason) => context.onContentRefused?.('guides', reason))
+  if (gpu.guides && context.guides.visibleInstances(viewerCamera(rt))) gpu.guides.askShown()
 }
 
 /** The guide pass over the composed image (`createWebgpuGuidePass`). */
