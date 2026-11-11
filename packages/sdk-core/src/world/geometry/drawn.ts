@@ -9,6 +9,8 @@ import { POINT_VERTICES, points } from './drawnPoints.ts'
 import { flatten } from './drawnFlat.ts'
 import { deforms, drawnDeformation, type DrawnDeformation } from './drawnDeformation.ts'
 import { readPoints, readsStored } from './bounds.ts'
+import { drawnGroups, leftOutGroups, type LineReading } from './corners.ts'
+
 /** The triangles a mesh draws, as the page cutter reads them. `lines` says they are line quads
  *  (`quads`), which every raster widens on screen by the surface's `lineWidth`; a dashed line's
  *  quads carry their distance along the line in the first coordinate of `uvs`. */
@@ -52,26 +54,26 @@ function drawTriangles(
   const position = geometry.attributes.position
   if (!position || position.count === 0) return null
   const p = pointsToRead(readPoints(position))
-  const corners = drawnCorners(geometry, position.count)
   if (reading === 'points') {
-    const drawn = solids(points(gather(p, 3, corners), (options.size ?? 1) / 2))
+    const dots = drawnGroups(geometry, 'points')
+    const drawn = solids(points(gather(p, 3, dots), (options.size ?? 1) / 2))
     if (!drawn) return null
     // Each drawn vertex comes from the corner whose octahedron it is.
     const sources = Uint32Array.from(
       { length: drawn.positions.length / 3 },
-      (_, v) => corners[Math.floor(v / POINT_VERTICES)],
+      (_, v) => dots[Math.floor(v / POINT_VERTICES)],
     )
     return sourced(drawn, sources, geometry, position.count, traced)
   }
   if (reading === 'lineStrip' || reading === 'lineLoop' || reading === 'lineSegments') {
-    const loop = reading === 'lineLoop' && corners.length > 2
-    const drawn = quads(p, lineCorners(corners, reading), options.dashed, loop)
+    const drawn = lineQuads(p, geometry, reading, options.dashed)
     return drawn && sourced(drawn.drawn, drawn.sources, geometry, position.count, traced)
   }
-  if (corners.length < 3) return null
+  const triangles = drawnGroups(geometry, 'triangles')
+  if (!triangles.length) return null
   if (options.wireframe) {
     // Every edge of the drawn triangles once, however many of them share it (`edgesOf`).
-    const segments = [...edgesOf(geometry, corners, false).values()].flatMap(({ a, b }) => [a, b])
+    const segments = [...edgesOf(geometry, triangles, false).values()].flatMap(({ a, b }) => [a, b])
     const drawn = quads(p, segments, options.dashed)
     return drawn && sourced(drawn.drawn, drawn.sources, geometry, position.count, traced)
   }
@@ -80,7 +82,7 @@ function drawTriangles(
     normals: readList(geometry, 'normal', 3, position.count),
     uvs: readList(geometry, 'uv', 2, position.count),
     colors: readList(geometry, 'color', 4, position.count),
-    indices: wholeTriangles(corners),
+    indices: new Uint32Array(triangles),
   }
   if (options.flat) return flatten(drawn, traced)
   return { ...drawn, normals: drawn.normals ?? computeNormals(drawn.positions, drawn.indices) }
@@ -107,25 +109,6 @@ function pointsToRead(points: ArrayLike<number>) {
   return points
 }
 
-/** The corners of the whole triangles of `corners`, a trailing partial one left out. */
-function wholeTriangles(corners: readonly number[]) {
-  const indices = new Uint32Array(corners.length - (corners.length % 3))
-  for (let i = 0; i < indices.length; i++) indices[i] = corners[i]
-  return indices
-}
-
-/** The corners drawn: the index, or every vertex in order, within the geometry's `drawRange`,
- *  clamped to what exists. */
-function drawnCorners(geometry: Geometry, vertices: number) {
-  const index = geometry.index?.array
-  const { start, count } = geometry.drawRange
-  const from = Math.max(0, Math.floor(start))
-  const to = Math.min(index ? index.length : vertices, from + count)
-  return Array.from({ length: Math.max(0, to - from) }, (_, i) =>
-    index ? index[from + i] : from + i,
-  )
-}
-
 /** The `width` numbers of `list` for each vertex of `sources`, in order. */
 function gather(list: ArrayLike<number>, width: number, sources: ArrayLike<number>) {
   const out: number[] = []
@@ -149,23 +132,22 @@ function sourced(
   return drawn
 }
 
-/** The segments a line reading draws, as `[a, b]` corner pairs: each pair of `lineSegments`,
- *  each step of `lineStrip`, and `lineLoop` closed from its last corner back to its first. */
-export function lineCorners(
-  corners: readonly number[],
-  reading: 'lineSegments' | 'lineStrip' | 'lineLoop',
+/** The quads of the segments `reading` draws of `geometry` (`drawnGroups`); a loop draws closed
+ *  when it has more than one segment and none left out. */
+function lineQuads(
+  p: ArrayLike<number>,
+  geometry: Geometry,
+  reading: LineReading,
+  dashed?: boolean,
 ) {
-  const segments: number[] = []
-  const step = reading === 'lineSegments' ? 2 : 1
-  for (let i = 0; i + 1 < corners.length; i += step) segments.push(corners[i], corners[i + 1])
-  if (reading === 'lineLoop' && corners.length > 2)
-    segments.push(corners[corners.length - 1], corners[0])
-  return segments
+  const segments = drawnGroups(geometry, reading)
+  const loop = reading === 'lineLoop' && segments.length > 2 && !leftOutGroups(geometry, reading)
+  return quads(p, segments, dashed, loop)
 }
 
 /** Two triangles per segment; normal signs widen endpoints on screen, UVs retain dash distance.
  *  `sources` holds the vertex each corner sits on. */
-function quads(p: ArrayLike<number>, segments: number[], dashed = false, loop = false) {
+function quads(p: ArrayLike<number>, segments: ArrayLike<number>, dashed = false, loop = false) {
   const positions: number[] = [],
     normals: number[] = [],
     uvs: number[] = [],

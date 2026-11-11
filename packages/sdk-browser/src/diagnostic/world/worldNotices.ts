@@ -2,6 +2,9 @@ import { createDiagnosticChannel } from '../events/channel.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import type { EngineDiagnostic } from '../events/types.ts'
 import { effectTargetExcess, type BudgetCanvas } from '../../session/memory/memoryBudget.ts'
+import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
+import { missingVertices } from '../../../../sdk-core/src/world/geometry/corners.ts'
 
 /** The page channels open now (`diagnostic.createChannel`): every world notice reaches each,
  *  until the function `subscribe` returned is called. */
@@ -10,10 +13,13 @@ export const worldNoticeListeners = createListeners<[notice: EngineDiagnostic]>(
 /** A world's channel (`createWorldNotices`): what its tables folded is said there once. */
 export type WorldNotices = ReturnType<typeof createWorldNotices>
 
+/** How a notice names `mesh`: its name, or its type where it has none. */
+export const noticeName = (mesh: Object3D) => mesh.name || `(unnamed ${mesh.type})`
+
 /**
  * A world's diagnostic channel (`createDiagnosticChannel`): what the world itself has to say of
  * the scene a page built, delivered off the frame to the page channels open at the time. A
- * notice is said once per world and kind, never per frame.
+ * notice is said once per world and kind, or item, never per frame.
  */
 export function createWorldNotices() {
   const channel = createDiagnosticChannel((notice) => worldNoticeListeners.emit(notice), {
@@ -21,6 +27,7 @@ export function createWorldNotices() {
     detail: 'summary',
   })
   const said = new Set<string>()
+  const saidOf = new WeakSet<object>()
   const say = (kind: string, message: string, context: Record<string, unknown> = {}) =>
     channel.emit({ phase: kind, message, context })
   return {
@@ -31,6 +38,13 @@ export function createWorldNotices() {
       if (said.has(kind)) return
       said.add(kind)
       say(kind, message, context)
+    },
+    /** Whether this world says something of `item` now: true the first time it is asked, false
+     *  ever after. */
+    onceOf(item: object) {
+      if (saidOf.has(item)) return false
+      saidOf.add(item)
+      return true
     },
     close: () => channel.close(),
   }
@@ -53,6 +67,26 @@ export function noticeFolds(
           `once and give it to every mesh that wears it`,
         { kind, count },
       )
+}
+
+/**
+ * A mesh whose geometry's index names a vertex it does not hold (`missingVertices`), said by name on
+ * `geometry-missing-vertices` with `leftOut`, how many corners of the whole index name none,
+ * whatever the mesh's primitive and draw range: the points, segments or triangles holding one are
+ * left out. Said once per world and spell of the index naming one (the verdict object).
+ */
+export function noticeMissingVertices(notices: Pick<WorldNotices, 'onceOf' | 'say'>, mesh: Mesh) {
+  const { geometry } = mesh,
+    verdict = missingVertices(geometry)
+  if (!verdict || !notices.onceOf(verdict)) return
+  const name = noticeName(mesh),
+    leftOut = verdict.missing,
+    vertices = geometry.attributes.position?.count ?? 0
+  notices.say(
+    'geometry-missing-vertices',
+    `Mesh "${name}": ${leftOut} corners of its index name no vertex of its ${vertices} positions: the points, segments or triangles holding one are left out`,
+    { kind: 'warning', mesh: name, leftOut },
+  )
 }
 
 /**

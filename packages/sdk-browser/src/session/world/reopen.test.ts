@@ -7,7 +7,7 @@ import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { createGpuPresenter } from '../../gpu/core/presentation.ts'
 import { markWebgpuLost } from '../../frame/io/lost.ts'
-import { worldNoticeListeners } from '../../diagnostic/world/worldNotices.ts'
+import { heardOn } from '../../diagnostic/world/worldNotices.fixture.ts'
 import type { MeasuredWorld } from '../explorer.ts'
 import { Scene } from './scene.ts'
 import { awaitViewPages } from './session.ts'
@@ -50,19 +50,10 @@ function displayFrames() {
   }
 }
 
-/** The notices said so far under `phase`. */
-function said(phase: string) {
-  const heard: Record<string, unknown>[] = []
-  const stop = worldNoticeListeners.subscribe((notice) => {
-    if (notice.phase === phase) heard.push(notice.context ?? {})
-  })
-  return { heard, stop }
-}
-
 test('a lost device reopens the session, every frame between shows the last image, then one is drawn', async (t) => {
   t.mock.method(console, 'error', () => {})
   const frames = displayFrames(),
-    reopens = said('session-reopen')
+    reopens = heardOn('session-reopen')
   const { canvas, seen, encoder } = watchedCanvas()
   const { device } = fakeDevice()
   let opened = 0,

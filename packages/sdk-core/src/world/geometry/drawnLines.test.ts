@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawnTriangles, lineCorners } from './drawn.ts'
+import { drawnTriangles } from './drawn.ts'
+import { drawnGroups, type LineReading } from './corners.ts'
 import { BufferAttribute } from '../buffer/attribute.ts'
 import { Geometry } from './geometry.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
@@ -10,11 +11,15 @@ const attr = (values: number[], width: number) =>
 
 const position = (values: number[]) => new BufferAttribute(new Float32Array(values), 3)
 
+/** The segments `reading` draws of an index `corners`, its vertices unbounded: no positions. */
+const segments = (corners: number[], reading: LineReading) =>
+  Array.from(drawnGroups(new Geometry().setIndex(corners), reading))
+
 test('line modes keep unpaired tails out and trace skinned endpoint permutations', () => {
-  assert.deepEqual(lineCorners([4, 2, 7, 9, 3], 'lineSegments'), [4, 2, 7, 9])
-  assert.deepEqual(lineCorners([4, 2], 'lineLoop'), [4, 2])
-  assert.deepEqual(lineCorners([4, 2, 7], 'lineLoop'), [4, 2, 2, 7, 7, 4])
-  assert.deepEqual(lineCorners([4], 'lineStrip'), [])
+  assert.deepEqual(segments([4, 2, 7, 9, 3], 'lineSegments'), [4, 2, 7, 9])
+  assert.deepEqual(segments([4, 2], 'lineLoop'), [4, 2])
+  assert.deepEqual(segments([4, 2, 7], 'lineLoop'), [4, 2, 2, 7, 7, 4])
+  assert.deepEqual(segments([4], 'lineStrip'), [])
   const g = new Geometry().setAttribute('position', attr([0, 0, 0, 3, 4, 0], 3))
   g.morphAttributes.position = [attr([1, 1, 1, 4, 5, 1], 3)]
   const drawn = drawnTriangles(g, 'lineSegments', { dashed: true })!

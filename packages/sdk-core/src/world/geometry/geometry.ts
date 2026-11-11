@@ -7,6 +7,7 @@ import { Box3 } from '../math/box3.ts'
 import { Sphere } from '../math/volumes.ts'
 import { Matrix4 } from '../math/matrix4.ts'
 import { computeNormals } from './normals.ts'
+import { ALL_CORNERS, normalCorners, refusedGroups, releaseIndex } from './corners.ts'
 import { readPoints, spanBox, spanSphere } from './bounds.ts'
 import { transformVertices } from './transform.ts'
 
@@ -28,7 +29,8 @@ export class Geometry extends Releasable {
   morphAttributes: Record<string, VertexAttribute[]> = {}
   /** True when a morph target holds displacements, not positions. */
   morphTargetsRelative = false
-  /** Which vertices make each triangle, three numbers per triangle; `null` reads them in order. */
+  /** Which vertices make each triangle, three numbers per triangle; `null` reads them in order.
+   *  Set through `setIndex`: a write of the field itself is told to no reader of the geometry. */
   index: BufferAttribute | null = null
   /** Index ranges drawn with `material[materialIndex]` when a mesh carries several. */
   readonly groups: { start: number; count: number; materialIndex: number }[] = []
@@ -55,16 +57,17 @@ export class Geometry extends Releasable {
   version = 0
   /** `'dynamic'`: uploaded in place, never cut again. What the page declared, never written by the
    *  engine: one changed on consecutive frames is drawn dynamic by the world that saw it while it
-   *  is, and cut static once, with its coarser levels, once unchanged for half a second to a second;
-   *  its next change turns it dynamic at once. */
+   *  is, and cut static once, with its coarser levels, once unchanged for half a second to a
+   *  second; its next change turns it dynamic at once. */
   usage: 'static' | 'dynamic' = 'static'
-  /** The box a dynamic geometry's vertices move in, when declared: a rewrite within it is written in
-   *  place, one past it serves the same pages in a larger box. Culling reads each page's own
+  /** The box a dynamic geometry's vertices move in, when declared: a rewrite within it is written
+   *  in place, one past it serves the same pages in a larger box. Culling reads each page's own
    *  vertices, never this box. */
   maxBounds: Box3 | null = null
   /** Who draws this geometry: every mesh holding it hears its changes. */
   readonly _listeners = createListeners()
-  /** Who built it, the world or the application: whether its normalised lists read as stored (`readsStored`). */
+  /** Who built it, the world or the application: whether its normalised lists read as stored
+   *  (`readsStored`). */
   _owner: 'world' | 'host' = 'world'
   /** Tells every holder the geometry changed; the bounds are forgotten when its positions did. */
   _changed(moved = true) {
@@ -100,7 +103,9 @@ export class Geometry extends Releasable {
   }
   /** Sets which vertices make each triangle. */
   setIndex(index: BufferAttribute | ArrayLike<number> | null) {
-    this.index = index === null || index instanceof BufferAttribute ? index : indexList(index)
+    const next = index === null || index instanceof BufferAttribute ? index : indexList(index)
+    releaseIndex(this, next)
+    this.index = next
     if (this.index) this.index._onChange = () => this._changed(false)
     return this._changed(false)
   }
@@ -120,11 +125,12 @@ export class Geometry extends Releasable {
     this.groups.length = 0
     return this._changed(false)
   }
-  /** Smooth normals: each vertex averages the faces that share it, weighted by their area. */
+  /** Smooth normals: each vertex averages the faces that share it, weighted by their area; a
+   *  triangle naming a vertex the positions do not hold adds nothing (`normalCorners`). */
   computeVertexNormals() {
     const position = this.attributes.position
     if (!position) return this
-    const normals = computeNormals(readPoints(position), this.index?.array ?? null)
+    const normals = computeNormals(readPoints(position), normalCorners(this))
     return this.setAttribute('normal', new BufferAttribute(normals, 3))
   }
   /** Measures the box around every vertex, and every shape a morph target gives it, and keeps
@@ -185,10 +191,12 @@ export class Geometry extends Releasable {
     copy.recipe = this.recipe && { type: this.recipe.type, args: [...this.recipe.args] }
     return copy
   }
-  /** A geometry drawing the same triangles with no index: every corner a vertex of its own. */
+  /** A geometry drawing the same corners with no index: every corner of the index, in order, a
+   *  vertex of its own, and its draw range as it is. Refused where a corner names no vertex
+   *  (`refusedGroups`): the copy would hold a vertex that does not exist. */
   toNonIndexed() {
-    const order = this.index?.array
-    if (!order) return this.clone()
+    if (!this.index) return this.clone()
+    const order = refusedGroups(this, 'points', ALL_CORNERS, 'A geometry copied without its index')
     const copy = this.shaped((attribute) => ownAttribute(attribute, order))
     copy.groups.length = 0
     return copy

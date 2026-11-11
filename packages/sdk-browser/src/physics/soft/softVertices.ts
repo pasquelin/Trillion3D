@@ -5,6 +5,7 @@ import { BODY_INDEX } from '../../../../sdk-core/src/physics/layout.ts'
 import { SOFT_STATE_WORDS } from '../../../../sdk-core/src/physics/soft/softLayout.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { computeNormals } from '../../../../sdk-core/src/world/geometry/normals.ts'
+import { normalCorners } from '../../../../sdk-core/src/world/geometry/corners.ts'
 import type { Bodied } from '../bodies/bodied.ts'
 import type { createPhysicsBodies } from '../bodies/bodies.ts'
 import type { TickRecords } from '../protocol.ts'
@@ -17,9 +18,11 @@ let drawing: Mesh | null = null
 export const drawnBySoft = (node: object) => node === drawing
 
 /** Draws `mesh` where its soft body is: its geometry's positions, and its float normals
- *  when it carries some, rewritten in place from `vertices`, one simulated place per vertex. */
+ *  when it carries some, rewritten in place from `vertices`, one simulated place per vertex; the
+ *  normals made of every triangle that names a vertex, whatever the draw range (`normalCorners`). */
 function drawSoft(mesh: Mesh, vertices: Float32Array) {
-  const { position, normal } = mesh.geometry.attributes
+  const { geometry } = mesh,
+    { position, normal } = geometry.attributes
   if (position?.kind !== 'attribute' || position.array.length !== vertices.length) return
   drawing = mesh
   try {
@@ -28,7 +31,7 @@ function drawSoft(mesh: Mesh, vertices: Float32Array) {
     const normals = normal?.kind === 'attribute' ? normal.array : null
     const floats = normals instanceof Float32Array || normals instanceof Float64Array
     if (!floats || normals.length !== vertices.length) return
-    computeNormals(vertices, mesh.geometry.index?.array ?? null, normals)
+    computeNormals(vertices, normalCorners(geometry), normals)
     normal!.needsUpdate = true
   } finally {
     drawing = null

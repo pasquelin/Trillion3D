@@ -6,6 +6,7 @@
  * reads this; none reads the source mesh again.
  */
 import type { Geometry } from '../geometry/geometry.ts'
+import { ALL_CORNERS, refusedGroups, triangleSpan } from '../geometry/corners.ts'
 import type { VertexAttribute } from '../buffer/attribute.ts'
 import type { BufferTypedArray } from '../buffer/elements.ts'
 import type { SplineAxis } from './splineTypes.ts'
@@ -22,7 +23,8 @@ type CopiedList = {
   readonly normalized: boolean
 }
 
-/** One run of triangles of the source drawn with one material (`Geometry.groups`). */
+/** One material run of the source: where its corners start in `SourceShape.index`, their count
+ *  and its material. */
 type Run = { readonly start: number; readonly count: number; readonly materialIndex: number }
 
 export type SourceShape = {
@@ -42,9 +44,10 @@ export type SourceShape = {
   readonly normals: Float64Array | null
   /** Each tangent, four numbers: forward, side, up and its handedness; `null` where it has none. */
   readonly tangents: Float64Array | null
-  /** Its triangles, three vertices each, run after run. */
+  /** The corners every segment repeats: its whole triangles, three vertices each, where it has no
+   *  groups; else the corners of each material run, one run after another. */
   readonly index: Uint32Array
-  /** Its material runs, by triangle corner; `null` for one material. */
+  /** Its material runs (`Run`); `null` where it has no groups. */
   readonly runs: readonly Run[] | null
   readonly copied: readonly CopiedList[]
 }
@@ -68,22 +71,32 @@ function readList(list: VertexAttribute, width: number) {
   return list.readInto(new Float32Array(list.count * width), 0, width, 0, list.count, width, 0)
 }
 
-/** The triangles of `geometry` as the source draws them: its index, or its vertices in order. */
-function trianglesOf(geometry: Geometry, count: number) {
-  const index = geometry.index
-  const order = index
-    ? Uint32Array.from(index.array)
-    : Uint32Array.from({ length: count }, (_, i) => i)
-  return order.subarray(0, order.length - (order.length % 3))
-}
+/** A spline mesh's source, as a refusal names it. */
+const SOURCE = "A spline mesh's source"
 
-/** The material runs of `geometry`, clipped to its triangles; `null` where it has none. */
-function runsOf(geometry: Geometry, corners: number) {
-  if (!geometry.groups.length) return null
-  return geometry.groups.map(({ start, count, materialIndex }) => {
-    const from = Math.min(start, corners)
-    return { start: from, count: Math.min(count, corners - from), materialIndex }
+/** The corners every segment of `geometry` repeats, and its material runs (`SourceShape`): every
+ *  whole triangle where it has no groups; else the corners each group covers of its whole
+ *  triangles (`triangleSpan`), one run after another. Refused where a corner read names no vertex
+ *  (`refusedGroups`): a corner no run covers is not read. */
+function trianglesOf(geometry: Geometry): Pick<SourceShape, 'index' | 'runs'> {
+  if (!geometry.groups.length) {
+    const index = new Uint32Array(refusedGroups(geometry, 'triangles', ALL_CORNERS, SOURCE))
+    return { index, runs: null }
+  }
+  const read = geometry.groups.map((group, r) => {
+    const { from, to } = triangleSpan(geometry, group),
+      what = `${SOURCE}, in its material run ${r},`
+    return refusedGroups(geometry, 'points', { start: from, count: to - from }, what)
   })
+  const index = new Uint32Array(read.reduce((sum, corners) => sum + corners.length, 0))
+  let at = 0
+  const runs = geometry.groups.map(({ materialIndex }, r) => {
+    const run = { start: at, count: read[r].length, materialIndex }
+    index.set(read[r], at)
+    at += read[r].length
+    return run
+  })
+  return { index, runs }
 }
 
 /** `geometry`'s lists the curve does not bend, owned copies of their stored numbers. */
@@ -111,6 +124,7 @@ function rowsOf(along: Float64Array) {
 
 /** `geometry` read as a spline mesh lays it along its curve (`SourceShape`). */
 export function readSource(geometry: Geometry, forward: SplineAxis, up: SplineAxis): SourceShape {
+  const triangles = trianglesOf(geometry)
   const { f, u, s, sign } = axesOf(forward, up)
   const position = geometry.attributes.position
   if (!position?.count) throw new RangeError('A spline mesh is laid from a source with vertices')
@@ -120,13 +134,13 @@ export function readSource(geometry: Geometry, forward: SplineAxis, up: SplineAx
   for (let v = 0; v < count; v++) {
     const [along, out] = [p[v * 3 + f], sign * p[v * 3 + s]]
     if (!Number.isFinite(along + out + p[v * 3 + u]))
-      throw new RangeError(`A spline mesh's source has a vertex not finite: ${v}`)
+      throw new RangeError(`${SOURCE} has a vertex not finite: ${v}`)
     ;[fMin, fMax] = [Math.min(fMin, along), Math.max(fMax, along)]
     ;[sMin, sMax] = [Math.min(sMin, out), Math.max(sMax, out)]
   }
   const length = fMax - fMin
   if (!(length > 0))
-    throw new RangeError(`A spline mesh's source has no length along its forward axis "${forward}"`)
+    throw new RangeError(`${SOURCE} has no length along its forward axis "${forward}"`)
   const middle = (sMin + sMax) / 2
   const along = Float64Array.from({ length: count }, (_, v) => (p[v * 3 + f] - fMin) / length)
   const side = Float64Array.from({ length: count }, (_, v) => sign * p[v * 3 + s] - middle)
@@ -144,10 +158,9 @@ export function readSource(geometry: Geometry, forward: SplineAxis, up: SplineAx
     }
     return out
   }
-  const index = trianglesOf(geometry, count)
   return {
     ...{ count, length, width: sMax - sMin, ...rowsOf(along), side, up: height },
-    ...{ normals: frame(normal, 3), tangents: frame(tangent, 4), index },
-    ...{ runs: runsOf(geometry, index.length), copied: copiedOf(geometry) },
+    ...{ normals: frame(normal, 3), tangents: frame(tangent, 4), ...triangles },
+    copied: copiedOf(geometry),
   }
 }
