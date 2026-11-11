@@ -55,7 +55,9 @@ export function createWorkerLink(
   const wake = () => {
     // Woken from rest, the simulation stands where the frames' clock does: nothing moved since.
     if (!s.live) s.reached = clock.steps
-    ;[s.live, s.sent, s.redraw] = [true, true, true]
+    s.live = true
+    s.sent = true
+    s.redraw = true
     s.wakes++
     s.revision++
   }
@@ -71,7 +73,10 @@ export function createWorkerLink(
      *  messages. */
     rested(heard: number, at: number) {
       s.reached = Math.max(s.reached, at)
-      if (heard === s.wakes) [s.live, s.redraw] = [false, true]
+      if (heard === s.wakes) {
+        s.live = false
+        s.redraw = true
+      }
       s.revision++
     },
     /** The fraction of a step the frame's time stands at (`along`), as everything is drawn. */
