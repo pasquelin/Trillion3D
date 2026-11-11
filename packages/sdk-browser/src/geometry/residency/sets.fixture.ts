@@ -4,6 +4,7 @@ import { createCutDelta, type CutDelta } from '../cut/adoption/delta.ts'
 import { createGroupClosure } from '../cut/groupClosure.ts'
 import { createWebgpuPageTracking, type WebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import { createWebgpuResidencySets } from './sets.ts'
+import { heapInts } from '../../wasm/arenaInts.ts'
 
 export const rec = (url: string, level: number) => ({ url, level }) as unknown as PageRec
 
@@ -16,6 +17,8 @@ export const setsOver = (
   createWebgpuResidencySets({
     ...{ tracking, bootstrapKey },
     packedPages: packed,
+    packedOf: (rec) => packed.indexOf(rec),
+    lists: heapInts,
   })
 
 /** The residency sets over `packed`, the catalogue in cut order, with `cover` pinned. `cut` applies
