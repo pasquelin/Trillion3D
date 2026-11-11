@@ -140,14 +140,14 @@ export function compiledModel(declared: readonly CookedBody[] = []) {
   return model
 }
 
-/** `model` as a partitioned model (`LoadedModel._cells`) whose cells draw the source nodes
+/** `model` as a partitioned model (`LoadedModel._collides`) whose cells draw the source nodes
  *  `streamed`: it holds each only while a cell is placed for it (`place`, until `leave`), and every
  *  other node, which the core draws, always. */
 export function cellsOf(model: object, streamed: readonly number[]) {
   const drawn = new Set<number>()
   let changes = 0
   Object.assign(model, {
-    _cells: () => ({
+    _collides: () => ({
       get changes() {
         return changes
       },

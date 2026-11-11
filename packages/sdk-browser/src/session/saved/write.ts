@@ -19,7 +19,7 @@ import { LIGHT_FUNCTION_DEFAULTS } from '../../../../sdk-core/src/scene/light/li
 import { settingsSet as contactShadowSettingsSet } from '../../../../sdk-core/src/world/light/lightContactShadowSettings.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Color } from '../../../../sdk-core/src/world/math/color.ts'
-import type { LoadedModel } from '../world/models/loadedModel.ts'
+import { nodesWithoutCollision, type LoadedModel } from '../world/models/loadedModel.ts'
 import { isHelper, isInternal } from '../world/helperMark.ts'
 import { savedPhysics } from './physics.ts'
 import {
@@ -233,16 +233,23 @@ function saveNode(o: Object3D, tables: Tables): SavedNode {
   }
   if (mesh.isMesh) saveMesh(saved, mesh, tables)
   if (lamp.isLight) saved.light = saveLight(lamp, tables)
-  if (model.isLoadedModel)
-    saved.model = {
-      url: model.record.manifestUrl,
-      ...(model.collision === false && { collision: false as const }),
-    }
+  if (model.isLoadedModel) saved.model = savedModel(model)
   if (volume.isWaterExclusionVolume) {
     saved.waterExclusion = { mode: volume.mode, bodies: [] }
     tables.volumes.push([saved, volume])
   }
   return saved
+}
+
+/** A compiled model by its address, and what of it does not collide: all of it, or its nodes set
+ *  aside, by rank. */
+function savedModel(model: LoadedModel): NonNullable<SavedNode['model']> {
+  const aside = nodesWithoutCollision(model)
+  return {
+    url: model.record.manifestUrl,
+    ...(model.collision === false && { collision: false as const }),
+    ...(aside.length > 0 && { noCollision: aside }),
+  }
 }
 
 /** A light's kind, colours, numbers and aim, and each setting it holds against its default. */
