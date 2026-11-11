@@ -191,6 +191,9 @@ const WRITES = [
   'sdk-browser/src/physics/session/sessionFrame.ts s.moving',
   'sdk-browser/src/physics/tiles/tileSchedule.ts this.moving',
   'sdk-browser/src/placement/compose/gpuComposeFrame.ts state.moving',
+  'sdk-browser/src/session/world/controls/pawnHands.ts hold.parked',
+  'sdk-browser/src/session/world/controls/pawnHands.ts hold.parked',
+  'sdk-browser/src/session/world/controls/pawnHands.ts hold.parked',
   'sdk-core/src/scene/light/shadow/changes.ts readBox.moving',
   'sdk-core/src/scene/light/shadow/changes.ts store.moving[box]',
 ].sort()
