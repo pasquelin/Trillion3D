@@ -8,7 +8,7 @@ import { createVelocity } from './velocity.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { createShapeMemo } from './historyShape.ts'
-import { TAA_LEVEL_KNOBS } from './levels.ts'
+import { TAA_LEVEL_KNOBS, type AnalysisStep, type AnalysisWork } from './levels.ts'
 import { spatialAntiAliasingShader } from './spatialAntiAliasingWgsl.ts'
 import { reprojectShader } from './reprojectWgsl.ts'
 import { analysisBytesPerPixel } from './analysisTargets.ts'
@@ -51,14 +51,17 @@ test('a device that refuses the wave programs runs the plain ones', async () => 
   temporal.dispose()
 })
 
-// The same on the render texels (the step 1, `fine`): its wave pipeline refused, the shading
-// rejection runs the plain one, the pass's chain whole — it never stops waiting for the one refused.
-test('on the render texels too, a refused wave rejection runs the plain one', async () => {
-  const { device, computePasses } = refusingWaves()
+/** The shading rejections an image of `work` binds on the grid of `step` of the device `made`, once
+ *  the programs it asks have settled (`untilAsked`): each one's module and step; and whether the
+ *  pass's chain runs whole. */
+async function rejectionsBound(
+  { device, computePasses }: ReturnType<typeof fakeDevice>,
+  step: AnalysisStep,
+  work: AnalysisWork,
+) {
   const temporal = await createTemporalAntialiasing(device, createVelocity(device))
-  const shape = taaShape(8, 4, 'high'),
-    work = TAA_LEVEL_KNOBS.high.thinWork
-  temporal.resize(shape, 8, 4, 1)
+  const shape = taaShape(8, 4, 'high')
+  temporal.resize(shape, 8, 4, step)
   const encode = () =>
     temporal.encode(
       device.createCommandEncoder(),
@@ -69,17 +72,45 @@ test('on the render texels too, a refused wave rejection runs the plain one', as
       work,
     )
   await untilAsked(device, encode)
-  assert.ok(temporal.ready(taaInputs(), taaSlices(shape), work, false), 'the chain runs')
+  const ready = temporal.ready(taaInputs(), taaSlices(shape), work, false)
   computePasses.length = 0
   encode()
   const rejections = computePasses.flatMap(({ commands }) =>
     commandArgs(commands, 'setPipeline')
       .map(([pipeline]) => pipeline as { constants?: { STEP?: number }; module: { label: string } })
       .filter(({ module }) => module.label.startsWith('TAA_REJECT_SHADING'))
-      .map(({ module, constants }) => `${module.label} ${constants?.STEP}`),
+      .map(({ module, constants }) => `${module.label} ${constants?.STEP ?? 2}`),
   )
-  assert.deepEqual(rejections, ['TAA_REJECT_SHADING 1'])
   temporal.dispose()
+  return { ready, rejections }
+}
+
+// The same on the render texels (the step 1, `fine`): its wave pipeline refused, the shading
+// rejection runs the plain one, the pass's chain whole — it never stops waiting for the one refused.
+test('on the render texels too, a refused wave rejection runs the plain one', async () => {
+  const { ready, rejections } = await rejectionsBound(
+    refusingWaves(),
+    1,
+    TAA_LEVEL_KNOBS.high.thinWork,
+  )
+  assert.ok(ready, 'the chain runs')
+  assert.deepEqual(rejections, ['TAA_REJECT_SHADING 1'])
+})
+
+// A wave rejection in 16 bits the driver refuses runs the 16-bit one, the variant `LESSER` names for
+// it, not the plain one: on the grid, whose family made with the pass leaves it out (`variants`),
+// and on the render texels, whose pipeline is refused as an image asks it (`stagesOf`).
+test('a refused wave rejection in 16 bits runs the 16-bit one, on the grid and on the render texels', async () => {
+  for (const [step, work] of [
+    [2, TAA_LEVEL_KNOBS.high.work],
+    [1, TAA_LEVEL_KNOBS.high.thinWork],
+  ] as const) {
+    const made = fakeDevice({ features: ['subgroups', 'shader-f16'] })
+    grantSubgroups(made.device)
+    refusePipelines(made.device, (d) => !!d.label?.includes('_F16 wave'))
+    const { rejections } = await rejectionsBound(made, step, work)
+    assert.deepEqual(rejections, [`TAA_REJECT_SHADING_F16 ${step}`], `step ${step}`)
+  }
 })
 
 // The same for the packed formats' programs: one the driver refuses leaves the core's formats, for
