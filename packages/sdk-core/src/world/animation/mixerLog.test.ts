@@ -87,3 +87,30 @@ test('a fade out that ends while the rich update is on its way stops its action 
   assert.deepEqual(late.told, loaded.told, 'its end after the events')
   close(late.root.position.x, loaded.root.position.x, 'its move')
 })
+
+test("a clock that lands on a 'once' action's end ends it, told once, a lone listener of its end too; a repeat's that passes its end plays on — the rich update on its way as there", () => {
+  for (const late of [true, false]) {
+    const s = slides(late),
+      world = late ? 'on its way' : 'there',
+      ended: string[] = [],
+      wave = s.mixer.clipAction(
+        animation.clip('wave', 1, [animation.numberTrack('.renderOrder', [0, 1], [0, 10])]),
+      )
+    for (const action of [s.walk, wave]) {
+      action.loop = 'once'
+      action.onFinished = () => ended.push(action.clip.name)
+      action.play()
+    }
+    s.run.play()
+    s.mixer.update(0.5)
+    s.mixer.update(0.5)
+    const playing = [s.walk.playingNow, wave.playingNow, s.run.playingNow]
+    assert.deepEqual(playing, [false, false, true], `at their end exactly, ${world}`)
+    s.mixer.update(0.5)
+    assert.equal(s.run.playingNow, true, `the repeat into its next lap, ${world}`)
+    installRich()
+    s.mixer.update(0)
+    assert.deepEqual(ended, ['walk', 'wave'], `each told once, ${world}`)
+    close(s.run.time, 1.5, `the repeat's clock, ${world}`)
+  }
+})
