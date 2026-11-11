@@ -31,6 +31,7 @@ import type { RagdollAsset } from '../../../../../sdk-core/src/physics/ragdoll/r
 import type { Ragdoll, RagdollOptions } from '../../../physics/ragdoll/ragdollTypes.ts'
 import { families } from '../../host/families.ts'
 import type { ModelCell } from './modelCellRead.ts'
+import type { ModelSurface } from '../../../foliage/modelSurface.ts'
 
 /** A model's scene as its record shows it: the graph its loader built, without the world roots it
  *  opened, which the model keeps to itself for its world's sessions, nor the ragdoll its tables
@@ -211,6 +212,18 @@ export class LoadedModel extends Object3D {
    */
   ragdoll(asset?: RagdollAsset, options?: RagdollOptions): Promise<Ragdoll> {
     return families.ragdoll.load().then(({ makeRagdoll }) => makeRagdoll(this, asset, options))
+  }
+  /**
+   * Its collision surface (`ModelSurface`): the triangles its cook's colliders are made of, every
+   * collider at each node that places it, in its own frame — a mesh's collision cut, within its
+   * tolerance of what is drawn —, read once for every placement of its model and held from then on
+   * for `world.raycastNow` and `world.overlapNow`, which test it at once. Its code is a family of its
+   * own, fetched on the first call. Refused (`MODEL_SURFACE`) for a model compiled with no cook or
+   * cooked before its tiles held their surfaces.
+   * @example const { positions, indices } = await rock.surface() // the triangles a fill covers
+   */
+  surface(): Promise<ModelSurface> {
+    return families.modelSurface.load().then(({ modelSurface }) => modelSurface(this))
   }
   /** Its material slots by rank — each table material one of its meshes wears, with its name —
    *  and what this placement wears in each (`setMaterial`), `null` for its file's. */
