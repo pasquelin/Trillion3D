@@ -13,6 +13,7 @@ import {
 import type { Model } from '../physics/tiles/tilePlace.ts'
 import { heldSurface, type HeldSurface } from './modelSurface.ts'
 import { boxOverlap, rayBoxEntry, rayHit, type OrientedBox } from './surfaceTree.ts'
+import { helperRoots } from '../session/world/helperMark.ts'
 
 /** What `world.raycastNow` and `world.overlapNow` may be told; every field is optional. */
 export interface SurfaceQueryOptions {
@@ -22,6 +23,9 @@ export interface SurfaceQueryOptions {
   skip?: readonly Object3D[]
   /** The farthest a ray's hit may lie, in world units, above 0; unset, any. */
   reach?: number
+  /** The helper marks are met too — a light's helper, a terrain's grass —; passed by otherwise, as
+   *  `world.raycast` passes them. */
+  helpers?: boolean
 }
 
 /** What a model's surface answers a ray (`world.raycastNow`). */
@@ -73,12 +77,15 @@ function shown(node: Object3D) {
 }
 
 /** The models of `models` a query tests, each with the surface it holds: shown, among `objects`
- *  when named, none `skip` names, its surface read (`model.surface()`). */
+ *  when named, none `skip` names nor a helper mark unless asked (`helpers`, as `world.raycast`
+ *  passes them), its surface read (`model.surface()`). */
 function* tested(models: Iterable<Model>, options: SurfaceQueryOptions) {
+  const helpers = options.helpers ? [] : helperRoots()
   for (const model of models) {
     if (!shown(model)) continue
     if (options.objects && !under(model, options.objects)) continue
     if (options.skip && under(model, options.skip)) continue
+    if (helpers.length && under(model, helpers)) continue
     const held = heldSurface(model)
     if (held) yield { model, held }
   }
