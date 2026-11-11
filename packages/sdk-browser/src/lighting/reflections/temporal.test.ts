@@ -82,14 +82,14 @@ test('the jitter of either image never reads as a dynamic surface’s own motion
 })
 
 test('a still view reads its history at the pixel’s centre whatever the jitter of either image', () => {
-  const { temporalHistoryNdc } = shaderRun<{ temporalHistoryNdc: (clip: number[]) => Vec2 }>(
+  const { stillPast } = shaderRun<{ stillPast: (clip: number[]) => Vec2 }>(
     wgslModule(REFLECTION_TEMPORAL_WGSL),
-    ['temporalHistoryNdc'],
+    ['stillPast'],
     { reflectionView: { jitter: [0.03, -0.02, -0.01, 0.04] } },
   )
   // The pixel's point lies at its centre `here` in this image less this image's jitter; the last image, the camera still, shows it there plus its own.
   const clip = [(here[0] - 0.03 + -0.01) * 2, (here[1] + 0.02 + 0.04) * 2, 0.5, 2]
-  near(temporalHistoryNdc(clip), here, 'the pixel centre')
+  near(stillPast(clip), here, 'the pixel centre')
 })
 
 test('the transparents’ front surface has no vector: no own motion', () => {

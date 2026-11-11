@@ -32,7 +32,7 @@ import {
   PROBE_PIXEL_BINDINGS,
   bindingTable,
 } from './screenProbeLayout.ts'
-import { spVectors } from './vectorsWgsl.ts'
+import { STILL_PAST_WGSL, spVectors } from './vectorsWgsl.ts'
 import { SP_THIN_FEATURE, SP_FIXED_TOLERANCE } from './traceFeatureWgsl.ts'
 
 /** The screen trace's bindings: the probes' records and pixels, the ray words, the last image's pixels (their depths, the ones it
@@ -98,25 +98,20 @@ fn spRayDirection(atlas:vec2u,t:vec2u,index:u32)->vec3f{
 
 /**
  * WHERE A HIT WAS IN THE LAST IMAGE, and what it moved by: the device position its surface's vector names
- * (`spMotionOf`) — for a surface that does not move by itself, where the camera's motion alone puts it, without the change of
- * sub-pixel jitter between the two images (`ReflectionView.jitter`), as the vectors, drawn without it, give a moving one: a still hit
- * is read at the pixel it was found at (the reference's `GetHistoryScreenPosition`, whose `ClipToPrevClip` holds no jitter). The march
- * puts a hit where the ray enters the pixel whose depth it met, on that pixel's edge; moved by the jitter's change, it would fall
- * back, about one image in two, into the pixel the ray came from, the surface the ray passed in front of, and take that light. Then
- * its texel (held in the image, as a clamped point read is), the clip position it is expected at there (a moving hit's
+ * (`spMotionOf`) — for a surface that does not move by itself, the pixel it was found at, where the camera's motion alone carries
+ * it (`stillPast`). Then its texel (held in the image, as a clamped point read is), the clip position it is expected at there (a moving hit's
  * depth moved with it, `spStoodClip`), whether the
  * hit is kept there (its vignette over the noise: a share of them dropped as the hit nears the edge, in this image and in the last).
  */
 export const SP_HIT_HISTORY = wgslBlock(
   'SP_HIT_HISTORY',
-  [ndcToPixel, pixelToNdc, screenEdgeVignette],
+  [STILL_PAST_WGSL, ndcToPixel, pixelToNdc, screenEdgeVignette],
   `struct SpHistoryHit{texel:vec2i,expected:vec4f,speed:f32,kept:bool,}
 fn spHitHistory(H:vec3f,hitPoint:vec3f,noise:f32)->SpHistoryHit{
  var out=SpHistoryHit(vec2i(0),vec4f(0.0),0.0,false);
  let expected=reflectionView.radianceViewProj*vec4f(hitPoint,1.0);
  if(expected.w<=0.0){return out;}
- let jitter=reflectionView.jitter;
- let motion=spMotionOf(vec2i(floor(H.xy)),hitPoint,expected.xy/expected.w-jitter.zw+jitter.xy);
+ let motion=spMotionOf(vec2i(floor(H.xy)),hitPoint,stillPast(expected));
  let stood=spStoodClip(motion,hitPoint,expected);
  if(stood.w<=0.0){return out;}
  let last=vec2i(reflectionView.radiance.xy)-vec2i(1);

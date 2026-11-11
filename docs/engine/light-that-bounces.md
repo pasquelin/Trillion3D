@@ -239,6 +239,17 @@ lobe share in the band where its ray gives way (`reflectionRoughnessFadeLength`)
 the share no ray answered from reflection target alpha (`reflectionLeftShare`). Environment alone
 answers transparents and the part of a ray scene did not settle, sky light's where one shines.
 
+A hit's history under jitter: a still hit is read in the last lit image at the pixel it was found
+at, carried there by the camera's motion alone, the change of sub-pixel jitter between the two
+images taken out (`stillPast`, `bounce/screen/vectorsWgsl.ts`; the reference's
+`GetHistoryScreenPosition` and `ReprojectHit`, whose `ClipToPrevClip` holds no jitter); a hit on a
+surface that moves by itself, at that pixel less its vector, drawn without jitter. The march puts a
+hit on the edge of the pixel it enters, and the change of jitter would move it back, one image in
+two, into the pixel the ray came from: a surface the depth test turns away or another light. The
+trace's hits (`reflectionPast`), the lit image's check of a scene hit (`reflectionLitHolds`) and a
+translucent surface's march (`translucentScreen`) read it, as the screen probes' hits
+(`spHitHistory`) and the reflections' histories (`temporalHistory`, `rttHistoryOf`) do.
+
 Scene stage of a ray the screen left (`sceneTrace.ts`, `reflectionSceneTrace`) marches the global
 distance field (`gdfTrace`, [Distance fields](distance-fields.md#distance-fields)) from where
 screen stopped knowing the ray, less four half voxels of the clipmap holding that point, to longest

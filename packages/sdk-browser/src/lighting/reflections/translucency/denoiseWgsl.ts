@@ -13,6 +13,7 @@ import {
 import { ACCUMULATION_WGSL } from '../../../post/taa/accumulationWgsl.ts'
 import { YCOCG_WGSL } from '../../../post/taa/ycocgWgsl.ts'
 import { WORLD_AT_WGSL } from '../../deferred/worldAtWgsl.ts'
+import { STILL_PAST_WGSL } from '../../bounce/screen/vectorsWgsl.ts'
 import { REFLECTION_CONSTANTS_WGSL } from '../constantsWgsl.ts'
 import { REFLECTION_DISC_WGSL } from '../resolveWgsl.ts'
 import { REFLECTION_TEXEL_WGSL } from '../texelWgsl.ts'
@@ -164,7 +165,7 @@ fn rttHistoryOf(point:vec3f,surface:bool,N:vec3f,V:vec3f,noise:f32)->RttHistory{
  let clip=reflectionView.radianceViewProj*vec4f(point,1.0);
  if(clip.w<=0.0){return held;}
  let size=view.viewport.xy;
- let screen=ndcToPixel(clip.xy/clip.w-reflectionView.jitter.zw+reflectionView.jitter.xy,size);
+ let screen=ndcToPixel(stillPast(clip),size);
  if(any(screen<vec2f(0.0))||any(screen>size)){return held;}
  let at=clamp(screen,vec2f(0.51),size-vec2f(0.51))-vec2f(0.5);
  let corner=vec2i(floor(at));
@@ -350,6 +351,7 @@ const TEMPORAL_BLOCKS = [
   REFLECTION_TEXEL_WGSL,
   ACCUMULATION_WGSL,
   YCOCG_WGSL,
+  STILL_PAST_WGSL,
   ndcToPixel,
   interleavedGradientNoise,
   makeFinite,
