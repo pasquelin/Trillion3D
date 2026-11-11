@@ -514,6 +514,32 @@ fn vsmTreeGroups()->vec2u{
  return groups;
 }
 var<workgroup> classHeld:atomic<u32>;
+/** A workgroup a group of the placement tree, a thread a member \`openCell\` deposits: the group's
+ *  class, the union of its members' (\`vsmDescentMemberClass\`). The first group's first thread says
+ *  the classes are made, once the walk down the tree reached its groups and their words fit. */
+@compute @workgroup_size(WORKGROUP_THREADS) fn ${VSM_DESCENT_ENTRY.classes}(@builtin(workgroup_id) at:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lane:u32){
+ if(!hasTree()){return;}
+ let groups=vsmTreeGroups();
+ let t=groups.x+at.x+at.y*n.x;
+ let live=t<groups.y;
+ if(live&&lane<treeWord(t,${NODE_CHILD_COUNT}u)){atomicOr(&classHeld,vsmDescentMemberClass(treeWord(t,${NODE_FIRST_CHILD}u)+lane));}
+ workgroupBarrier();
+ if(lane!=0u||!live){return;}
+ atomicStore(&work[classWord(t)],atomicLoad(&classHeld));
+ if(t==groups.x&&treeWord(t,${NODE_KIND}u)==TREE_GROUP){atomicStore(&work[classBase()],1u);}
+}
+/** Once the groups' classes are made, a workgroup a cell of the tree — every node before its groups
+ *  —: the union of the classes of the groups under it, its class. */
+@compute @workgroup_size(WORKGROUP_THREADS) fn ${VSM_DESCENT_ENTRY.cellClasses}(@builtin(workgroup_id) at:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lane:u32){
+ if(!hasTree()){return;}
+ let t=at.x+at.y*n.x;
+ let live=t<vsmTreeGroups().x;
+ var under=vec2u(0u);
+ if(live){under=vsmTreeGroupsUnder(t,t);}
+ for(var g=under.x+lane;g<under.y;g+=WORKGROUP_THREADS){atomicOr(&classHeld,atomicLoad(&work[classWord(g)]));}
+ workgroupBarrier();
+ if(lane==0u&&live){atomicStore(&work[classWord(t)],atomicLoad(&classHeld));}
+}
 `
 
 const descentHiddenText = /* wgsl */ `
@@ -606,32 +632,6 @@ const descentKernelsText = () => /* wgsl */ `
  let r=i%slots;
  if(hasTree()){prepareTreeRoots(r);return;}
  openRoot(r,r);
-}
-/** A workgroup a group of the placement tree, a thread a member \`openCell\` deposits: the group's
- *  class, the union of its members' (\`vsmDescentMemberClass\`). The first group's first thread says
- *  the classes are made, once the walk down the tree reached its groups and their words fit. */
-@compute @workgroup_size(WORKGROUP_THREADS) fn ${VSM_DESCENT_ENTRY.classes}(@builtin(workgroup_id) at:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lane:u32){
- if(!hasTree()){return;}
- let groups=vsmTreeGroups();
- let t=groups.x+at.x+at.y*n.x;
- let live=t<groups.y;
- if(live&&lane<treeWord(t,${NODE_CHILD_COUNT}u)){atomicOr(&classHeld,vsmDescentMemberClass(treeWord(t,${NODE_FIRST_CHILD}u)+lane));}
- workgroupBarrier();
- if(lane!=0u||!live){return;}
- atomicStore(&work[classWord(t)],atomicLoad(&classHeld));
- if(t==groups.x&&treeWord(t,${NODE_KIND}u)==TREE_GROUP){atomicStore(&work[classBase()],1u);}
-}
-/** Once the groups' classes are made, a workgroup a cell of the tree — every node before its groups
- *  —: the union of the classes of the groups under it, its class. */
-@compute @workgroup_size(WORKGROUP_THREADS) fn ${VSM_DESCENT_ENTRY.cellClasses}(@builtin(workgroup_id) at:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lane:u32){
- if(!hasTree()){return;}
- let t=at.x+at.y*n.x;
- let live=t<vsmTreeGroups().x;
- var under=vec2u(0u);
- if(live){under=vsmTreeGroupsUnder(t,t);}
- for(var g=under.x+lane;g<under.y;g+=WORKGROUP_THREADS){atomicOr(&classHeld,atomicLoad(&work[classWord(g)]));}
- workgroupBarrier();
- if(lane==0u&&live){atomicStore(&work[classWord(t)],atomicLoad(&classHeld));}
 }
 /** Once a pass of the descent ran, the main pass or the post pass: the pages it listed (held to the
  *  room) for the casters' kernel, from the first this pass listed, and the casters found so far. */
