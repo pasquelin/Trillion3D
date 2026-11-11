@@ -70,6 +70,9 @@ Differences from the reference (which sorts under a raster-ordered view WebGPU l
   said once per device; it is lifted when the extent changes, or after `60` images with the pool spent the whole time (the count of nodes stops at the pool, so a spent
   pool is the sign that more is wanted) or no buffer is held, and the engine asks again, the samples too where they were lowered. The first buffers
   of a view are a grant the frame loop waits for, as it waits for its targets: the frame is held and a capture waits, instead of showing the layers unsorted.
+  When the translucency targets' extent changes (a scale step), no frame waits again (#1576): buffers laid out for more pixels serve an image of
+  fewer, keeping as many samples, while its own are made aside, and the buffers of a larger extent are made before the targets that bring it are
+  swapped in, the buffers in place serving the targets in place meanwhile.
 - The binding limit: the engine asks the adapter for its maximum storage-buffer binding and buffer size, so the cap is the adapter's own, read
   from the device; the engine does not state a figure. At that limit the pool buffer holds `limit / 24` nodes less the slots it owns, and the slots
   are split over the head buffer and the pool buffer so that the samples asked fit (`oitSplit`). For a limit of `2 GiB` and `4` samples: at
