@@ -190,6 +190,31 @@ test('a size asked while another waits out its refusal is asked at once, never a
   }
 })
 
+// The budget knows ahead what a set made in place of those in place leaves: one it cannot hold even then is refused before any is released.
+test('a step up the budget cannot hold once those in place are released keeps them: said, drawn in, none held (#1576)', async () => {
+  const s = await session()
+  try {
+    s.rt.views.main.scale.set({ min: 0.5, max: 0.5 })
+    await s.frames(3)
+    const half = renderAllocation(DISPLAY[0], 0.5)
+    assert.equal(s.rt.gpu.allocatedSize[0], half)
+    // No room beside them, and too little in place of them for the targets of three quarters.
+    s.box.limit = s.ledger.bytes + 2 ** 20
+    s.rt.views.main.scale.set({ min: 0.75, max: 0.75 })
+    const held: boolean[] = [],
+      drawnIn: number[] = []
+    await s.frames(4, (asked) => {
+      held.push(asked || s.rt.run.heldEmpty)
+      drawnIn.push(s.rt.gpu.allocatedSize[0])
+    })
+    assert.deepEqual(held, [false, false, false, false], 'no frame held')
+    assert.deepEqual(drawnIn, Array(4).fill(half), 'drawn in those in place')
+    assert.equal(s.said('frame-targets-refused').length, 1, 'the refusal said, once')
+  } finally {
+    await s.dispose()
+  }
+})
+
 test('targets that do not fit beside those in place are made in the frame, those released first', async () => {
   const s = await session()
   try {
