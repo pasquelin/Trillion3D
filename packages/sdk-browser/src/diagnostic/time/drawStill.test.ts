@@ -2,7 +2,8 @@
 // every session of its world draws each image its views would hold still, after the hold's own
 // decision (`holdWebgpuFrame`, reason `forced`), timed; an image the hold draws keeps its reason;
 // closed, the view is held again. With none, every frame decision is the hold's, as with no reader. On the red quad, prepared on a device that
-// times its passes, at a fixed render scale, no channel listened: nothing but a reader samples.
+// times its passes, at a fixed render scale, no channel listened: nothing but a reader samples, and the frame pace
+// once a frame came late (`framePace.ts` `wantsCosts`), which the wall clock decides — a loaded machine's.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
@@ -146,7 +147,8 @@ test('with no reader that draws a still view, every frame decision is the one ma
   const [decided, oracle] = [await frames(timed, 160), await frames(alone, 160)]
   assert.deepEqual(decided, oracle)
   assert.deepEqual(oracle.at(-1), STILL, 'the sequence reaches the held view')
-  assert.ok(sampled(timed) > 0 && sampled(alone) === 0, 'the reader timed its images')
+  // Its every image, past the few the pace samples where frames came late.
+  assert.ok(sampled(timed) > sampled(alone), 'the reader timed its images')
   assert.equal(timed.timing.forced.every, NEVER)
   reader.close()
 })
