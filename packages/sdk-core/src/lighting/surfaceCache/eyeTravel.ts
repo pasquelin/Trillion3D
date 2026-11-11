@@ -111,6 +111,11 @@ export const heldUntil = (travel: EyeTravel, room: number) =>
 /** No answer held at an index: none is ever passed. */
 const NONE = Infinity
 
+/** @internal While on, every image gives every answer again, in one walk of them all (`createWatch`'s `due`): the
+ *  walk of every placement and every card at each image the held answers are drawn against
+ *  (`tests/gpu/lighting/cache-walk.gpu.ts`). */
+export const everyAnswerAgain = { on: false }
+
 /** A watch's buckets: 0 holds the answers held until its base reading, `b` above it those held until a reading that
  *  first differs from the base at bit `b - 1`; readings are whole numbers up to `MAX_READING`, 2^52. */
 const BUCKETS = 54
@@ -230,7 +235,7 @@ export function createWatch() {
      *  to be given again, in one walk. */
     due(travel: EyeTravel, due: { add(index: number): unknown }) {
       const { reading } = travel
-      if (epoch === travel.epoch) {
+      if (epoch === travel.epoch && !everyAnswerAgain.on) {
         if (!(reading > base)) return false
         const top = bucketOf(reading, base)
         let passed = 0
