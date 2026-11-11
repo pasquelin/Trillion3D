@@ -169,3 +169,35 @@ test('the layer-0 slots drawn without a depth output name the same triangles on 
   )
   assert.ok(software(dropped) >= LEAST_SOFTWARE, `fight: ${software(dropped)} software pixels`)
 })
+
+// Two different surfaces laid exactly in one plane, in two slots (the earlier one-sided, the later two-sided): over the pixels both
+// cover, how many the earlier slot wins, and how many change winner between two sub-pixel offsets of the camera — square-on to the
+// plane as `tie` (tilt 0.2, 0.4 rad) and oblique (30°, 20°), as before the stage and with it. A measure, printed.
+test('two coplanar surfaces: the earlier slot’s wins and the winners a sub-pixel offset changes', async () => {
+  const page = (await loadPage(
+    resolve(import.meta.dirname, 'ownDepthPage.ts'),
+    'visibilityOwnDepth',
+  )) as typeof import('./ownDepthPage.ts')
+  const tilts = { tie: [0.2, 0.4], 'tie-oblique': [0.52, 0.35] } as const
+  const cases = Object.values(tilts).flatMap((tilt) =>
+    [true, false].map((kept) => ({ tilt: [...tilt] as [number, number], kept })),
+  )
+  const errors: string[] = []
+  const out: Uint8Array[][] = await runOnDawn(page.coplanarRun, cases, errors)
+  assert.deepEqual(errors, [])
+  cases.forEach(({ kept }, k) => {
+    const [a, b] = out[k]
+    let overlap = 0,
+      earlier = 0,
+      changed = 0
+    for (let i = 0; i < a.length; i++) {
+      if (a[i]) overlap++
+      if (a[i] === 1) earlier++
+      if (a[i] && b[i] && a[i] !== b[i]) changed++
+    }
+    const world = Object.keys(tilts)[k >> 1]
+    console.log(
+      JSON.stringify({ world, path: kept ? 'kept' : 'dropped', overlap, earlier, changed }),
+    )
+  })
+})
