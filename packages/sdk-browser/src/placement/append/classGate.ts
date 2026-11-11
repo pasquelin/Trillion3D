@@ -50,6 +50,7 @@ export async function compiledClasses(
  * (`withEmissiveAo`), the session's keys with its own and the displaced classes the image tessellates —
  * every class the frame entry that hears it switches to (`askShadeClasses`), which then finds them
  * compiled and holds no frame.
+ * @internal Read by classGate.test.ts.
  */
 export function joiningClasses(
   vis: Pick<WebgpuPagesRuntime['vis'], 'shadeClasses' | 'shadeCensus' | 'writesEmissiveAo'>,
