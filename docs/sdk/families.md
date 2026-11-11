@@ -51,9 +51,10 @@ half floats given infinite or NaN are kept so too, the page's array left as give
 picture is kept. A storage that is not the
 format's, and floats given to a data map (normal, roughness, …), are refused by name where the
 texture is filled. A session whose half-float pool holds BC6H blocks (cooked half-float chains, on a
-device of BC formats) keeps them, and refuses by name the floats a colour map is given — one such map
-would take every cooked chain to texels, eight times their bytes —; the sky module's backdrop
-(`scene.sky = { backdrop: { map } }`) holds its picture apart and takes them in any session.
+device of BC formats) keeps them, and encodes the floats a colour map is given into BC6H blocks on the
+GPU as they go up (mode 11, as Unreal adapts a texture into such a pool) — no chain taken to texels,
+eight times their bytes, nothing refused; the sky module's backdrop (`scene.sky = { backdrop: { map }
+}`) holds its picture apart and takes them as they are in any session.
 
 One rule reads a texture's values wherever it is a colour — a material's colour map, a sky
 material's, the sky module's backdrop —: bytes are a picture's colours, decoded from sRGB, whatever

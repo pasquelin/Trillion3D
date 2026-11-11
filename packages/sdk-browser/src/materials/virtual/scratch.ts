@@ -19,6 +19,10 @@ import {
 import { mipLevelCountFor } from '../texture/tiles.ts'
 import { textureBytesOf } from '../../gpu/core/textureBytes.ts'
 import { videoWithoutFrame } from '../texture/imageExtent.ts'
+import type { TilePlace } from '../texture/tiles.ts'
+import { createScratchBlocks } from './scratchBlocks.ts'
+import { BC6H_POOL, workingFormat } from '../texture/bc6hEncoder.ts'
+import { copyTailFromTexture, copyTileFromTexture, type TileRegion } from './write.ts'
 
 /**
  * Working texture of a host texture: the whole source, transferred once, and its mip chain built
@@ -28,7 +32,9 @@ import { videoWithoutFrame } from '../texture/imageExtent.ts'
  * colour texture —, a format the pool's copies take (they differ in `-srgb` alone). A picture
  * copy into `rgba8unorm` stores the picture's bytes, as into its sRGB twin. Raw texels of half
  * floats or floats fill a chain of the colour atlas's half-float pool, in its own format
- * (`rgba16float`, or `rgba32float` where the pool is), their light past white kept.
+ * (`rgba16float`, or `rgba32float` where the pool is), their light past white kept; where that pool
+ * holds BC6H blocks, a chain of half floats whose levels are encoded into BC6H blocks after each
+ * reduction, which the tiles are copied from (`scratchBlocks.ts`).
  *
  * This is the path of a texture WITHOUT a cooked chain — one a host decoded itself, or a test
  * scene that gives its texels in memory. It costs the whole source every time a tile of that
@@ -61,6 +67,22 @@ export type TileScratch = {
   /** The command buffer that turned its picture was submitted: a static picture's raw texels
    *  (`turn`) are let go. A live texture never settles: it keeps them for its next picture. */
   settle(): void
+  /** Level `level`'s `region` copied into its cell `place` of `pool`, in `encoder`. */
+  copyTile(
+    encoder: GPUCommandEncoder,
+    pool: GPUTexture,
+    place: TilePlace,
+    level: number,
+    region: TileRegion,
+  ): void
+  /** Levels `tail` to `last` copied into the tail's cell `place` of `pool`, in `encoder`. */
+  copyTail(
+    encoder: GPUCommandEncoder,
+    pool: GPUTexture,
+    place: TilePlace,
+    tail: number,
+    last: number,
+  ): void
   destroy(): void
 }
 
@@ -111,8 +133,7 @@ type Raw = { texture?: GPUTexture; turn?: { raw: GPUTexture; flags: number } }
  * The raw texels of `map` as they go up into a working texture of format `into`, none for a
  * picture: bytes (`textureRgba`, RGBA8) or half floats and floats (`textureFloats`), each in its own
  * format. Texels the gate refuses are refused by name (`texelsRefusal`), and so are floats bound
- * for a chain of bytes — a data map's, or a colour map's in a session whose half-float pool holds
- * BC6H blocks: only a half-float pool of texels takes them.
+ * for a chain of bytes — a data map's: only the colour atlas has a half-float pool.
  */
 function rawTexelsOf(map: Texture, into: GPUTextureFormat) {
   const rgba = textureRgba(map),
@@ -123,7 +144,7 @@ function rawTexelsOf(map: Texture, into: GPUTextureFormat) {
   if (rgba) return { ...rgba, format: 'rgba8unorm' as const, channels: 4 }
   if (!floatMipFormat(into))
     throw new Error(
-      `texel format ${map.format.toUpperCase()} needs a half-float pool of texels: a data map, or a session whose pool holds BC6H blocks, has none`,
+      `texel format ${map.format.toUpperCase()} is held by a colour map's half-float pool alone`,
     )
   return textureFloats(map)
 }
@@ -224,9 +245,11 @@ function reductionReady(device: GPUDevice, format: GPUTextureFormat, raw: Raw): 
 }
 
 export function createTileScratch(device: GPUDevice, options: ScratchOptions): TileScratch {
-  const { width, height, format, map } = options
-  const descriptor = scratchDescriptor(options)
+  const { width, height, map } = options
+  const format = workingFormat(options.format)
+  const descriptor = scratchDescriptor({ ...options, format })
   const texture = device.createTexture(descriptor)
+  const blocks = options.format === BC6H_POOL ? createScratchBlocks(device, texture) : undefined
   /** Its raw texels, made at the first picture that asks a turn and kept while it lives. */
   const raw: Raw = {}
   let stale = true,
@@ -242,7 +265,7 @@ export function createTileScratch(device: GPUDevice, options: ScratchOptions): T
     stale = false
     const { turn } = raw
     raw.turn = undefined
-    return { texture, format, width, height, turn }
+    return { texture, format, width, height, turn, ...(blocks && { blocks: blocks.encode }) }
   }
   const reduce = (encoder?: GPUCommandEncoder) => generateMaterialMips(device, [chain()], encoder)
   /** A static picture turned and submitted: its raw texels are let go. */
@@ -253,6 +276,7 @@ export function createTileScratch(device: GPUDevice, options: ScratchOptions): T
   }
   const destroy = () => {
     texture.destroy()
+    blocks?.destroy()
     raw.texture?.destroy()
     raw.texture = raw.turn = undefined
   }
@@ -275,8 +299,16 @@ export function createTileScratch(device: GPUDevice, options: ScratchOptions): T
       return stale
     },
     chain,
-    ready: () => reductionReady(device, format, raw),
+    ready: () => reductionReady(device, format, raw) && (!blocks || blocks.ready()),
     settle,
+    copyTile: (encoder, pool, place, level, region) =>
+      blocks
+        ? blocks.copyTile(encoder, pool, place, level, region)
+        : copyTileFromTexture(encoder, pool, place, texture, level, region),
+    copyTail: (encoder, pool, place, tail, last) =>
+      blocks
+        ? blocks.copyTail(encoder, pool, place, tail, last)
+        : copyTailFromTexture(encoder, pool, place, texture, [width, height], tail, last),
     destroy,
   }
 }

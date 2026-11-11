@@ -12,9 +12,9 @@ import type { TextureBlockFormat } from '../../../../sdk-core/src/texture/previe
  * texels of half floats or floats a page gave a colour map fill the half-float pool where it holds
  * texels, held there as half floats, as Unreal holds an HDR texture (`PF_FloatRGBA`); where the
  * compiled scene's chains hold it in BC6H blocks, one such map does not take every chain off its
- * blocks — eight times the bytes of the pool —: it is refused by name where it fills
- * (`../../materials/virtual/scratch.ts`), as a data map's floats are. The pool keeps 32 bits only for
- * the cooked chains that keep them (`hdr32Of`).
+ * blocks — eight times the bytes of the pool —: it is encoded into them on the GPU, as Unreal adapts a
+ * texture into such a pool (`../../materials/virtual/scratchBlocks.ts`). The pool keeps 32 bits only
+ * for the cooked chains that keep them (`hdr32Of`).
  */
 export const sessionEncoding = (
   block: TextureBlockFormat | undefined,

@@ -238,8 +238,9 @@ test('floats named as another storage, or of another count, are refused by name'
     assert.throws(() => upload(texture.data(...texels), [2, 2], 'rgba16float'), { message })
 })
 
-// The colour atlas's half-float lane holds texels or BC6H blocks: a page's floats need texels.
-test('a page’s floats take the colour atlas’s half-float lane of texels, read as they are', () => {
+// The colour atlas's half-float lane holds texels or BC6H blocks: a page's floats take it either way,
+// as they are or encoded into its blocks (`scratchBlocks.ts`).
+test('a page’s floats take the colour atlas’s half-float lane, of texels or of BC6H blocks', () => {
   const floats = texture.data(new Float32Array(16), 2, 2, 'rgba32f'),
     bytes = texture.data(new Uint8Array(16), 2, 2)
   const halfLane = poolEncoding('bc7')
@@ -250,7 +251,7 @@ test('a page’s floats take the colour atlas’s half-float lane of texels, rea
   assert.equal(asData.lane, 'lossless', 'a data map has no float pool: refused where it fills')
   const blocks = poolEncoding('bc7', true)
   const [, inBlocks] = tileCatalogue([floats], () => undefined, blocks, 'color')
-  assert.equal(inBlocks.lane, 'lossless', 'BC6H blocks take no page texels')
+  assert.deepEqual([inBlocks.lane, inBlocks.tap], ['hdr', blocks.tapOf('hdr')], 'encoded into them')
 })
 
 /** The float kernels of `storage` run on the CPU over `source` (rows of RGBA texels). */

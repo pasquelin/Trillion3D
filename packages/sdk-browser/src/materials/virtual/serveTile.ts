@@ -11,7 +11,7 @@ import type { WebgpuTileAtlas } from './atlas/atlasTypes.ts'
 import type { createScratches } from './scratchBuilds.ts'
 import type { TileKey } from './page/pageTable.ts'
 import type { TileTexture } from './tileTexture.ts'
-import { copyTileFromTexture, tileRegion, writeTileTexels } from './write.ts'
+import { tileRegion, writeTileTexels } from './write.ts'
 
 /** A tile served: `waiting`, its bytes are not there yet, it will come back; `refused`, the pool
  *  is full for this view, or the level does not fit beside the pages kept, nothing will come — and
@@ -121,6 +121,6 @@ export function serveHost(
   if (!place) return 'refused'
   scratches.read(id)
   const { pool, region } = tileTarget(atlas, key)
-  copyTileFromTexture(encoder(), pool, place, scratch.texture, key.level, region)
+  scratch.copyTile(encoder(), pool, place, key.level, region)
   return 'served'
 }

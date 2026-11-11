@@ -17,6 +17,9 @@ export type MipChain = {
    *  level reads it: what `writeTexture` put in `raw`, a texture of the picture's size in the
    *  texels' own format (`rgba8unorm`, `rgba16float`, `rgba32float`). */
   turn?: { raw: GPUTexture; flags: number }
+  /** Encodes what its levels are copied into a pool of blocks from, in the pass, once they are
+   *  built (`../virtual/scratchBlocks.ts`). */
+  blocks?: (pass: GPUComputePassEncoder) => void
 }
 
 /** A chain of a batch: its texture and size, its levels and its first uniform block. */

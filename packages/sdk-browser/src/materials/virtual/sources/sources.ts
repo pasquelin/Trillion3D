@@ -11,7 +11,6 @@ import { writtenImages } from '../../texture/liveImages.ts'
 import type { TileKey } from '../page/pageTable.ts'
 import type { TileCounters } from '../counters.ts'
 import { serveBaked, serveHost, type Served, type TileAsk } from '../serveTile.ts'
-import { copyTailFromTexture } from '../write.ts'
 import type { TileTexture } from '../tileTexture.ts'
 import type { Texture } from '../../../../../sdk-core/src/texture/contract.ts'
 import type { TextureLevelStore } from '../../texture/levelReader.ts'
@@ -83,15 +82,7 @@ function copyTail(sources: Sources, atlas: WebgpuTileAtlas, slot: number, place:
   withScratch(sources, atlas, slot, (scratch) => {
     if (scratch.stale) scratch.reduce()
     const encoder = sources.device.createCommandEncoder({ label: 'Trillion3D texture tail' })
-    copyTailFromTexture(
-      encoder,
-      atlas.poolOf(slot).texture,
-      place,
-      scratch.texture,
-      [layout.width, layout.height],
-      layout.tail,
-      layout.last,
-    )
+    scratch.copyTail(encoder, atlas.poolOf(slot).texture, place, layout.tail, layout.last)
     sources.device.queue.submit([encoder.finish()])
   })
 }
@@ -170,8 +161,8 @@ function refreshHost(sources: Sources, atlas: WebgpuTileAtlas, slot: number) {
   const { source } = entry
   if (source.kind !== 'host') return false
   let copied = 0
-  sources.scratches.refresh(atlas, slot, scratchId(atlas, slot), (encoder, texture) => {
-    copied = copyLiveTexture(encoder, atlas, slot, texture)
+  sources.scratches.refresh(atlas, slot, scratchId(atlas, slot), (encoder, scratch) => {
+    copied = copyLiveTexture(encoder, atlas, slot, scratch)
   })
   if (!writtenImages.has(source.map)) return true
   sources.counters.refreshed += copied

@@ -5,7 +5,8 @@ import { sourceSize } from '../texture/pictureSize.ts'
 import { videoWithoutFrame } from '../texture/imageExtent.ts'
 import { liveImages } from '../texture/liveImages.ts'
 import { tailSlotOf, tileKeyOf, tileSlotOf } from './ids.ts'
-import { copyTailFromTexture, copyTileFromTexture, tileRegion } from './write.ts'
+import { tileRegion } from './write.ts'
+import type { TileScratch } from './scratch.ts'
 
 /** True when a texture's source still has the size its tiles were laid out at, and is the one its
  *  record asks: a cooked chain, read from the cache, always has its size, but no longer fits a
@@ -38,7 +39,7 @@ export function copyLiveTexture(
   encoder: GPUCommandEncoder,
   atlas: WebgpuTileAtlas,
   slot: number,
-  source: GPUTexture,
+  source: Pick<TileScratch, 'copyTile' | 'copyTail'>,
 ) {
   const { layout } = atlas.textures[slot]
   const pool = atlas.poolOf(slot)
@@ -51,25 +52,16 @@ export function copyLiveTexture(
       const { level, tx, ty } = tileKeyOf(id)
       const [width, height] = previewLevelSize(layout.width, layout.height, level)
       copied++
-      copyTileFromTexture(
+      source.copyTile(
         encoder,
         pool.texture,
         pool.placeOf(index),
-        source,
         level,
         tileRegion(width, height, tx, ty),
       )
     } else if (tailOf === slot) {
       copied++
-      copyTailFromTexture(
-        encoder,
-        pool.texture,
-        pool.placeOf(index),
-        source,
-        [layout.width, layout.height],
-        layout.tail,
-        layout.last,
-      )
+      source.copyTail(encoder, pool.texture, pool.placeOf(index), layout.tail, layout.last)
     }
   }
   return copied
