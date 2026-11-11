@@ -1,7 +1,7 @@
 import { createCubemapPipelines } from './cubemapPipelines.ts'
 import { sameHeld, type SkyLightBackdrop, type SkyLightInputs } from './captureInputs.ts'
 import { encodeRealTime, type FaceDrawer } from './captureRealTime.ts'
-import { copyFaces, copyOf, type CubemapHolds } from './cubemapCopy.ts'
+import { copyFaces, type CubemapHolds } from './cubemapCopy.ts'
 import { cubemapKey } from './cubemapKey.ts'
 import { newCaptureState, oweCubes } from './schedule.ts'
 import type { SkyLightTargets } from './targets.ts'
@@ -43,7 +43,7 @@ export function encodePicture(
 ) {
   const { shared } = h
   const made = (shared.pipelines ??= createCubemapPipelines(shared.device, shared.failed))
-  if (!copyOf(picture, made).ready) return
+  if (!made.copyPanorama.ask().ready) return
   const key = cubemapKey(picture.view, picture.turn, t, input, 1)
   const landing = !sameHeld(h.key, key) || !h.sliced
   if (landing) {
