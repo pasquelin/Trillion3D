@@ -41,12 +41,12 @@ pub(crate) struct ClipsByNode {
 }
 
 impl ClipsByNode {
-    /// The clips of `animations` a channel of which drives the pose of one of `nodes` nodes — none
-    /// that holds its clip's length alone (`driving`) —; `Err` when a clip's channels are no array.
+    /// The clips of `animations` a channel of which drives the pose of one of `nodes` nodes; `Err`
+    /// when a clip's channels are no array.
     pub(super) fn of(animations: &[Value], nodes: usize) -> Result<Self> {
         let mut driven: Vec<(usize, usize)> = Vec::new();
         for (rank, animation) in animations.iter().enumerate() {
-            for channel in super::super::driving(animation)? {
+            for channel in values(animation, "channels")? {
                 let path = channel.pointer("/target/path").and_then(Value::as_str);
                 let poses = path.is_some_and(|path| PATHS[..POSE_PATHS].contains(&path));
                 if let Some(node) =

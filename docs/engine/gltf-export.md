@@ -87,9 +87,10 @@ lists are left out of the document, as glTF requires.
   child. The clip keeps its `duration`, glTF's length being its last key: a track ending earlier is
   held to it (a cubic spline's last out-tangent flattened, as the engine holds it), keys past it
   are cut there (a cubic spline's key there taking the curve's slope, so its last segment bends as
-  it did), and a clip none of whose tracks moves a node's pose holds its root's translation from 0
-  to its end on a channel marked as holding the length alone (`extras.clipLength`), which the
-  compiler makes no track of. A node a clip moves posed by a matrix that shears, which no parts
+  it did), and a clip none of whose tracks is written — one of events alone — keeps its length on
+  a translation channel of no node from 0 to its end (glTF's `target.node` undefined), which moves
+  nothing: the compiler keeps its last key as the clip's length and makes no track of it, three.js
+  (`GLTFLoader`) and Blender skip it. A node a clip moves posed by a matrix that shears, which no parts
   hold, is written by the parts read from it and told (`matrix-shear`); a mirror is a negative
   scale, kept. The clip's events are the animation's `extras.events`, `{ name, time }` and a
   window's `duration` ([Clip events](../compiler/clip-events.md#clip-events)), which the compiler
@@ -139,8 +140,7 @@ track glTF has no channel for (`animation-track`, by `field`: another field, a n
 key of another width than the path's or the mesh's written targets, no key, a cubic spline of one
 key, key times not strictly increasing from 0, a second track on a node's path), a track with keys
 past its clip's end (`animation-keys`: cut there), an event the compiler would leave out
-(`animation-event`, by `field`: `events[i]`), a clip with no channel and no node to hold its
-length on (`animation-empty`: an export of no node), and a node a clip moves posed by a shearing
+(`animation-event`, by `field`: `events[i]`), and a node a clip moves posed by a shearing
 matrix (`matrix-shear`: the shear lost).
 
 Proof: `session/saved/gltf/*.test.ts` read each file back by the container's rules and hold its

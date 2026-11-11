@@ -98,7 +98,7 @@ async function documentOf(root: Object3D, options: GltfExportOptions) {
   await Promise.all(meshes.map((mesh) => mesh.geometry.loadVertices()))
   const context = exportContext(new GltfWriter(), exported, children)
   // The nodes a channel moves are known before the walk: it writes them by their parts.
-  const clips = bindClips(context, root, tops, options.animations ?? [])
+  const clips = bindClips(context, root, options.animations ?? [])
   writeScene(context, tops, options.camera)
   writeAnimations(context, clips)
   return { ...(await context.writer.finish()), skipped: context.skipped }

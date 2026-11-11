@@ -9,8 +9,7 @@ import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { light } from '../../../../../sdk-core/src/world/light/light.ts'
 import { animation } from '../../../../../sdk-core/src/world/animation/family.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
-import type { Clip } from '../../../../../sdk-core/src/world/animation/clip.ts'
-import { accessorValues, asFloats, readGlb } from './glb.fixture.ts'
+import { accessorValues, asFloats, readGlb, told } from './glb.fixture.ts'
 
 /** A group named `name`. */
 const named = (name: string) => {
@@ -18,10 +17,6 @@ const named = (name: string) => {
   node.name = name
   return node
 }
-
-/** What `skipped` says, as `[clip, reason, field]`. */
-const told = (skipped: { item: unknown; reason: string; field?: string }[]) =>
-  skipped.map(({ item, reason, field }) => [(item as Clip).name, reason, field ?? null])
 
 test('a node a clip moves is written by its parts: under a moved parent, posed by a matrix, a turned light', async () => {
   const scene = new Scene(),
@@ -132,7 +127,7 @@ test('a clip binds under the root of the mixer that plays it, as that mixer bind
   assert.deepEqual(held.nodes![0].matrix?.slice(12, 15), [5, 0, 0])
 })
 
-test('a clip keeps its length: tracks held or cut to its duration, a clip of events alone on its root', async () => {
+test('a clip keeps its length: tracks held or cut to its duration, one of events alone on no node', async () => {
   const scene = new Scene(),
     hip = named('hip')
   scene.add(hip)
@@ -176,14 +171,23 @@ test('a clip keeps its length: tracks held or cut to its duration, a clip of eve
   assert.deepEqual(cubic.slice(24), [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], 'held, flat')
   assert.deepEqual(json.animations![0].extras, { events: walk.events })
   const [ticked] = json.animations![1].samplers
-  assert.deepEqual(json.animations![1].channels[0].target.path, 'translation')
-  assert.deepEqual(json.animations![1].channels[0].extras, { clipLength: true }, 'its length alone')
+  // Its length on a channel of no node, which moves nothing: readers skip it.
+  assert.deepEqual(json.animations![1].channels[0].target, { path: 'translation' }, 'of no node')
   assert.ok(
-    json.animations![0].channels.every((channel) => !channel.extras),
-    'a track’s, unmarked',
+    json.animations![0].channels.every(({ target }) => target.node !== undefined),
+    'a track’s on its node',
   )
   assert.deepEqual(accessorValues(json, bin, ticked.input), [0, 0.5])
+  assert.deepEqual(accessorValues(json, bin, ticked.output), [0, 0, 0, 0, 0, 0])
   assert.deepEqual(json.animations![1].extras, { events: [{ name: 'tick', time: 0.25 }] })
+})
+
+test('a clip of events alone is written by an export of no node, its length on no node', async () => {
+  const beat = animation.clip('beat', 0.5, [], { events: [{ name: 'tick', time: 0.25 }] })
+  const { glb, skipped } = await new Scene().exportGlb(undefined, { animations: [beat] })
+  const { json } = readGlb(glb)
+  assert.deepEqual(told(skipped), [], 'none left out')
+  assert.deepEqual(json.animations![0].channels, [{ sampler: 0, target: { path: 'translation' } }])
 })
 
 test('a clip of no length writes its tracks’ keys as they are, none held nor cut', async () => {

@@ -141,8 +141,6 @@ export function clipsOf(tables: PreparedSceneTables, nodes: readonly Object3D[])
       duration = Math.max(duration, channel.times[channel.times.length - 1] ?? 0)
     }
     const name = declared.name || `animation_${rank}`
-    return declared.events?.length
-      ? { name, duration, tracks, events: declared.events }
-      : { name, duration, tracks }
+    return { name, duration, tracks, ...(declared.events && { events: declared.events }) }
   })
 }

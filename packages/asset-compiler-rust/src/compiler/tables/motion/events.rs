@@ -5,33 +5,12 @@
 //! (`"events"`), only for a clip that has one; one at or past the clip's end is moved onto it, as
 //! Unreal's `UAnimSequenceBase::ClampNotifiesAtEndOfSequence` does. An event laid out otherwise is
 //! left out and told (`ANIMATION_EVENT_IGNORED`): the clip, its other events and the job go on.
-//! A clip of events alone keeps its length on a channel marked as holding it (`holds_length`),
-//! which drives no node (`driving`).
+//! A clip of events alone keeps its length on a channel of no node, which the tables read its
+//! length off and play not (`super::channels`).
 use super::*;
 
 /// The key of an animation's `extras` its events lie under.
 const EVENTS_EXTRA: &str = "events";
-
-/// Where a channel marks itself as holding its clip's length alone, its `extras.clipLength` — a
-/// clip of events the engine's glTF export wrote (`session/saved/gltf/animations.ts`): its last key
-/// is the clip's length, and it drives nothing, neither a channel of the tables nor a pose of the
-/// banks, which would pull its node to rest beside a clip that moves it, nor a node the scene moves.
-const LENGTH_EXTRA: &str = "/extras/clipLength";
-
-/// Whether animation channel `channel` holds its clip's length alone (`LENGTH_EXTRA` true): what
-/// `driving` leaves out, and the tables read the clip's length off (`channels`).
-pub(super) fn holds_length(channel: &Value) -> bool {
-    channel.pointer(LENGTH_EXTRA).and_then(Value::as_bool) == Some(true)
-}
-
-/// The channels of `animation` that drive a node, in its order — none that holds the clip's length
-/// alone (`holds_length`) —; `Err` when they are no array: the one walk of a clip's channels of
-/// every reader of what moves — the banks' (`ClipsByNode::of`), the nodes a document moves
-/// (`moved`), which the partition and the banks' HLOD hold still, and a world's walk (`walk.rs`).
-pub(crate) fn driving(animation: &Value) -> Result<impl Iterator<Item = &Value> + '_> {
-    let channels = values(animation, "channels")?;
-    Ok(channels.iter().filter(|channel| !holds_length(channel)))
-}
 
 /// The events of `animation`, rank `rank` in its document, by time — those of one time in the
 /// file's order —, each `{"name", "time"}` at the clip's `length` at most, with `"duration"` for a
@@ -85,11 +64,9 @@ fn clip_event(event: &Value, length: f64) -> std::result::Result<(f64, Value), &
     Ok((time, read))
 }
 
-/// `value` as seconds: a number of 0 or more.
+/// `value` as seconds: a number of 0 or more (`finite`, the compiler's reading of a number).
 fn seconds(value: Option<&Value>) -> Option<f64> {
-    value
-        .and_then(Value::as_f64)
-        .filter(|s| s.is_finite() && *s >= 0.0)
+    finite(value).filter(|s| *s >= 0.0)
 }
 
 /// The warning of an event of `animation` (rank `rank`) left out: the one at `at` in its list, or
@@ -101,24 +78,4 @@ fn told(animation: &Value, rank: usize, at: Option<usize>, why: &str) -> Value {
         name_of(animation)
     );
     json!({"code": "ANIMATION_EVENT_IGNORED", "animation": rank, "message": message})
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-    use std::collections::BTreeSet;
-
-    // Behaviour: a channel holding its clip's length alone moves no node — a clip of events on the
-    // mixer's root leaves that root and the mesh under it still, so the partition places them and
-    // a skin banked there keeps its HLOD (`still_nodes`, `bank.rs`) —; one marked otherwise moves
-    // its node.
-    #[test]
-    fn a_channel_holding_the_length_alone_moves_no_node() {
-        let target = |node: usize| json!({"node": node, "path": "translation"});
-        let g = json!({"nodes": [{"children": [1]}, {"mesh": 0}, {}],
-            "animations": [{"channels": [
-                {"sampler": 0, "target": target(0), "extras": {"clipLength": true}},
-                {"sampler": 0, "target": target(2), "extras": {"clipLength": 1}}]}]});
-        assert_eq!(super::super::moved(&g), BTreeSet::from([2]));
-    }
 }

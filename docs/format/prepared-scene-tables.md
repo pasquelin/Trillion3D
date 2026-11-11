@@ -34,11 +34,11 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
   `duration` (seconds above 0) only for a window; an unaware reader reads a clip with no event.
   Writes `rust/compiler/tables/motion/events.rs:clip_events`; reads
   `browser/scene/host/prepared/motion.ts:clipsOf`.
-- An animation's `length`: only a clip whose glTF animation holds a channel marked as keeping its
-  length alone (the channel's `extras.clipLength` true,
-  [Clip events](../compiler/clip-events.md#clip-events)) has it: the last key of all its
-  channels, that one's included (an `f32`'s shortest decimal), that channel left out of
-  `channels`; an unaware reader reads a clip as long as its channels. Writes
+- An animation's `length`: only a clip a channel of which outlasts those of `channels` has it —
+  one of no node, which `channels` leaves out (a clip of events alone,
+  [Clip events](../compiler/clip-events.md#clip-events)) —: the last key of all its glTF
+  animation's channels (an `f32`'s shortest decimal); an unaware reader reads a clip as long as
+  its channels. Writes
   `rust/compiler/tables/motion.rs:animation_table`; reads
   `browser/scene/host/prepared/motion.ts:clipsOf`.
 - Versions: `SCENE_TABLES_VERSION` 11, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,

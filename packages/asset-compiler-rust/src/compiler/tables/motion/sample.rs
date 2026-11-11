@@ -21,9 +21,9 @@ pub(super) type Trs = ([f64; 3], [f64; 4], [f64; 3]);
 /// `PATHS` order, each none where the clip leaves that part to the node's rest pose.
 pub(super) type Posed<'c> = [Option<&'c Channel>; POSE_PATHS];
 
-/// A clip read for sampling: its channels, each read once from its sampler's accessors, none that
-/// holds its length alone (`super::channels`), the channels posing each node it moves (by rank
-/// among `channels`), its duration — its last key over every channel, that one's included, as the
+/// A clip read for sampling: its channels that move a node, each read once from its sampler's
+/// accessors (`super::channels`), the channels posing each node it moves (by rank among
+/// `channels`), its duration — its last key over every channel, one of no node included, as the
 /// runtime measures a clip — and the rate its bank samples it at (`bake_rate`).
 pub(super) struct Clip {
     channels: Vec<Channel>,
@@ -178,9 +178,9 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// A document of one node and one clip, whose one channel translates the node from 0 to 1.5 s
-    /// and carries `extras`, and its binary.
-    fn one_channel(extras: Value) -> (Value, Vec<u8>) {
+    /// A document of one node and one clip, whose one channel aimed at `target` translates from 0
+    /// to 1.5 s, and its binary.
+    fn one_channel(target: Value) -> (Value, Vec<u8>) {
         let floats: [f32; 8] = [0.0, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
         let bin: Vec<u8> = floats.iter().flat_map(|f| f.to_le_bytes()).collect();
         let g = json!({
@@ -194,27 +194,25 @@ mod tests {
                 {"bufferView": 1, "componentType": 5126, "type": "VEC3", "count": 2}
             ],
             "animations": [{"samplers": [{"input": 0, "output": 1}],
-                "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"},
-                    "extras": extras}]}]
+                "channels": [{"sampler": 0, "target": target}]}]
         });
         (g, bin)
     }
 
-    // Behaviour: a channel its file marks as holding its clip's length alone (`extras.clipLength`,
-    // a clip of events the engine's glTF export wrote) poses no node of a bank's clip, its last key
-    // the clip's duration all the same, as the tables read it; one marked otherwise poses its node.
+    // Behaviour: a channel of no node (glTF's `target.node` undefined: a clip of events the
+    // engine's glTF export wrote) poses no node of a bank's clip, its last key the clip's duration
+    // all the same, as the tables read it; one aimed at the node poses it.
     #[test]
-    fn a_channel_holding_the_length_alone_poses_nothing_and_keeps_the_duration() {
+    fn a_channel_of_no_node_poses_nothing_and_keeps_the_duration() {
         let cases = [
-            (json!({"clipLength": true}), false),
-            (json!({"clipLength": 1}), true),
-            (json!({}), true),
+            (json!({"path": "translation"}), false),
+            (json!({"node": 0, "path": "translation"}), true),
         ];
-        for (extras, poses) in cases {
-            let (g, bin) = one_channel(extras.clone());
+        for (target, poses) in cases {
+            let (g, bin) = one_channel(target.clone());
             let clip = Clip::read(&g, &bin, 0).expect("the clip read");
-            assert_eq!(clip.posed(0).is_some(), poses, "{extras}");
-            assert_eq!(clip.duration, 1.5, "{extras}");
+            assert_eq!(clip.posed(0).is_some(), poses, "{target}");
+            assert_eq!(clip.duration, 1.5, "{target}");
         }
     }
 }

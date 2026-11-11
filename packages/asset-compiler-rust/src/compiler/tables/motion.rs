@@ -10,7 +10,6 @@ use super::*;
 
 pub(crate) mod bank;
 mod events;
-pub(crate) use events::driving;
 mod frame;
 mod rate;
 mod sample;
@@ -61,14 +60,12 @@ struct Channel {
     values: Vec<f32>,
 }
 
-/// A clip as every reader takes it (`channels`): its channels that move a node, its last key over
-/// every channel — glTF's length of it, one holding the length alone (`events::holds_length`)
-/// included —, and whether one held it.
+/// A clip as every reader takes it (`channels`): its channels that move a node, and its last key
+/// over every channel — glTF's length of it, one of no node included (a clip of events alone).
 #[derive(Default)]
 struct Channels {
     moving: Vec<Channel>,
     last: f32,
-    held: bool,
 }
 
 /// A float as the shortest decimal that reads back to the same `f32`.
@@ -139,10 +136,9 @@ pub(super) fn skin_table(g: &Value, bin: &[u8]) -> Result<Vec<Value>> {
 
 /// Every animation of the document, each channel with the node it moves, the path it drives, its
 /// interpolation and its keys: times in seconds, then the values, `CUBICSPLINE` ones as the
-/// specification lays them — in-tangent, value, out-tangent per key —, none that holds its length
-/// alone (`events::holds_length`), whose last key the clip keeps as its `"length"`; and its events
-/// by time, for one that has any (`events.rs`), each at its length at most, each its file lays out
-/// otherwise told in `ignored`.
+/// specification lays them — in-tangent, value, out-tangent per key —, and its `"length"` where a
+/// channel of no node outlasts them (`channels`); and its events by time, for one that has any
+/// (`events.rs`), each at its length at most, each its file lays out otherwise told in `ignored`.
 pub(super) fn animation_table(
     g: &Value,
     bin: &[u8],
@@ -167,9 +163,13 @@ pub(super) fn animation_table(
                 .collect();
             let mut clip = json!({"name": name_of(animation), "channels": tabled});
             // The clip's length as the table writes a key (`short`) and the loader reads it
-            // (`clipsOf`): its last key, or a `"length"` where a channel held it alone.
+            // (`clipsOf`): the last key of its channels, or a `"length"` where one of no node
+            // outlasts them.
             let length = short(read.last).as_f64().unwrap_or(0.0);
-            if read.held {
+            let played = (read.moving.iter())
+                .filter_map(|channel| channel.times.last().copied())
+                .fold(0.0, f32::max);
+            if read.last > played {
                 clip["length"] = json!(length);
             }
             let events = events::clip_events(animation, rank, length, ignored);
@@ -182,28 +182,35 @@ pub(super) fn animation_table(
 }
 
 /// The channels of `animation` that move a node of the document's `nodes`, in its order, each
-/// read once from its sampler (`clip_channel`), none that holds the clip's length alone
-/// (`events::holds_length`), whose last key counts all the same: the one reading of a clip, the
-/// animation table's and the banks'.
+/// read once from its sampler (`clip_channel`), and the last key of all its channels, one of no
+/// node included (`last_key`): the one reading of a clip, the animation table's and the banks'.
 fn channels(g: &Value, bin: &[u8], animation: &Value, nodes: usize) -> Result<Channels> {
     let samplers = values(animation, "samplers")?;
     let mut read = Channels::default();
     for channel in values(animation, "channels")? {
-        // A channel with no node drives something outside the node graph: nothing to play.
+        // A channel with no node drives something outside the node graph: nothing to play, its
+        // last key the clip's length all the same (a clip of events alone, `events.rs`).
         let Some(target) = channel.pointer("/target/node") else {
+            if let Some(last) = last_key(g, bin, samplers, channel) {
+                read.last = read.last.max(last);
+            }
             continue;
         };
         let one = clip_channel(g, bin, samplers, channel, target, nodes)?;
         if let Some(&last) = one.times.last() {
             read.last = read.last.max(last);
         }
-        if events::holds_length(channel) {
-            read.held = true;
-        } else {
-            read.moving.push(one);
-        }
+        read.moving.push(one);
     }
     Ok(read)
+}
+
+/// The last key time of the sampler `channel` reads, finite; none where it reads none — a channel
+/// of no node is left out, never refused: what drives outside the node graph is not the tables'.
+fn last_key(g: &Value, bin: &[u8], samplers: &[Value], channel: &Value) -> Option<f32> {
+    let sampler = samplers.get(crate::support::json::as_usize(channel.get("sampler")?)?)?;
+    let times = f32s(g, bin, sampler.get("input")?, "sampler.input").ok()?;
+    times.last().copied().filter(|time| time.is_finite())
 }
 
 fn clip_channel(
@@ -255,11 +262,11 @@ fn required<'a>(owner: &'a Value, field: &str) -> Result<&'a Value> {
         .ok_or_else(|| invalid(format!("sampler.{field} is required")))
 }
 
-/// The nodes a channel of an animation targets, whatever it drives (`driving`: none holding its
-/// clip's length alone): their pose, or what hangs under them, is not the one the table declares.
+/// The nodes a channel of an animation targets, whatever it drives: their pose, or what hangs
+/// under them, is not the one the table declares.
 pub(crate) fn moved(g: &Value) -> BTreeSet<usize> {
     let animations = g["animations"].as_array().into_iter().flatten();
-    let channels = animations.flat_map(|a| driving(a).into_iter().flatten());
+    let channels = animations.flat_map(|a| a["channels"].as_array().into_iter().flatten());
     channels.filter_map(channel_node).collect()
 }
 
