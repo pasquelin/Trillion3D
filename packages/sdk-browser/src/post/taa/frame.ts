@@ -27,7 +27,7 @@ import type { TaaInputs } from './inputs.ts'
 import { followVelocity, keepImage, readVelocityInputs } from './velocityFrame.ts'
 import { taaViewCode } from '../../visibility/shader/shadeMode.ts'
 import { analysisStepOf, taaKnobs, type AnalysisStep, type AnalysisWork } from './levels.ts'
-import { workOf } from './imageWork.ts'
+import { drawnWork, workOf } from './imageWork.ts'
 import {
   TEMPORAL_RULES,
   THIN_GEOMETRY_SHADING_RANGES,
@@ -73,7 +73,11 @@ export function measureBeforeTranslucency(
   if (!temporal?.frame.active || !vis.visView || !vis.pageTable || !gpu.surfaces) return
   if (measuredAt.get(temporal) === run.frame) return
   resolveSettingsStamped(TEMPORAL_RULES, rt.context, settings)
-  const work = workOf(taaKnobs(gpu.temporalLevel, settings), taaViewCode(run.diagnostic), settings)
+  const work = imageWorkOf(
+    rt,
+    temporal,
+    workOf(taaKnobs(gpu.temporalLevel, settings), taaViewCode(run.diagnostic), settings),
+  )
   if (!work.flicker && !work.thin) return
   const scale = 2 ** settings.temporalShadingExposureOffset
   measured.ids = vis.visView
@@ -282,6 +286,16 @@ function fitHistory(rt: WebgpuPagesRuntime, temporal: Temporal, step: AnalysisSt
   return shape
 }
 
+/** The analysis this image draws of the one `asked` (`drawnWork`), its targets made for its grid's
+ *  step by the first to read them — the measures taken before the translucency, else the pass —, so
+ *  that both read the targets of one step (`fitHistory`). */
+function imageWorkOf(rt: WebgpuPagesRuntime, temporal: Temporal, asked: AnalysisWork) {
+  const work = drawnWork(rt, temporal, asked),
+    step = analysisStepOf(work)
+  if (temporal.shading.step !== step) fitHistory(rt, temporal, step)
+  return work
+}
+
 /** What the uniform of an image says besides the camera and the settings: the history's shape and
  *  frames, the level's knobs and analysis, the view, the pre-exposures, and whether a placement moved. */
 interface ImageTerms {
@@ -396,7 +410,7 @@ export function encodeTaaPass(
   const pre = preExposureOf(rt)
   const knobs = taaKnobs(gpu.temporalLevel, settings),
     viewCode = taaViewCode(run.diagnostic)
-  const work = workOf(knobs, viewCode, settings),
+  const work = imageWorkOf(rt, temporal, workOf(knobs, viewCode, settings)),
     restart = analysisRestarts(state, work)
   const shape = fitHistory(rt, temporal, analysisStepOf(work))
   // The frames this image reads and writes in the history, which starts again with the analysis.

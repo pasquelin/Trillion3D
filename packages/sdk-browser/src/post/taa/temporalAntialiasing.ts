@@ -9,13 +9,13 @@ import { createTaaFilterHistory } from './layers.ts'
 import { createHistoryUpdate } from './historyUpdate.ts'
 import { createHistoryResolve } from './historyResolve.ts'
 import { createTaaAnalysis } from './analysis.ts'
-import type { AnalysisStep, AnalysisWork } from './levels.ts'
+import { analysisStepOf, type AnalysisStep, type AnalysisWork } from './levels.ts'
 import { createShapeMemo, isUpscaled, sameShape, type HistoryShape } from './historyShape.ts'
 import { createFrameRing, type FrameSlices } from './historyFrames.ts'
 import { postSamplers } from '../../gpu/core/postSamplers.ts'
 import { ComputeRun } from '../../gpu/core/lazyComputePass.ts'
 import { createStandIns } from './frameStandIns.ts'
-import { chainReady } from '../../lighting/deferred/fullscreen.ts'
+import { chainCompiled, chainReady } from '../../lighting/deferred/fullscreen.ts'
 import { defaultExecution, type TaaExecution } from './waveOps.ts'
 import { uniformBuffer } from '../../gpu/core/uniformBlock.ts'
 
@@ -237,6 +237,20 @@ function passMembers(
         ...analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
         ...update.stages(inputs, half, run),
       ),
+    /** Whether every program an image of the analysis `work` asks of the history made is compiled —
+     *  those its targets ask where they are made for its step (`shapeStages`), and those it runs
+     *  (`stages`) as `run` executes it, of a history that resurrects too where this one does, of
+     *  translucency drawn smaller where `reduced` —, each started where it was not and none asked:
+     *  no frame waits for them (`chainCompiled`). The analysis an image swaps to once they are
+     *  (`drawnWork`). */
+    compiled: (work: AnalysisWork, reduced: boolean, run: TaaExecution) => {
+      const { sequence } = history.shape!
+      return chainCompiled(
+        ...analysis.shapeStages({ sequence, step: analysisStepOf(work) }),
+        ...analysis.stages(work, false, run, reduced),
+        ...(sequence.storage > 1 ? analysis.stages(work, true, run, reduced) : []),
+      )
+    },
     encode: createTaaEncoding({ analysis, update, history }, execution, standIns),
     /** Releases the targets with the frame targets, history gone, until the next `resize`. */
     release: targets.drop,

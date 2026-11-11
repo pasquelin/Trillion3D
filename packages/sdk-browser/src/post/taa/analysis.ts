@@ -435,10 +435,10 @@ export async function createTaaAnalysis(
       return targets.views
     },
     /** Makes the targets at `w × h` for the history `shape`, the former ones dropped (the histories
-     *  start empty), and asks the programs it runs beyond the pass's own (`askFor`). */
+     *  start empty), and asks the programs it runs beyond the pass's own (`shapeStages`). */
     allocate(w: number, h: number, shape: AnalysisShape) {
       targets.allocate(w, h, shape)
-      programs.askFor(shape)
+      for (const stage of programs.shapeStages(shape)) stage?.ask()
     },
     /** Asks the nearest velocity that also flattens the motion of a blur of `variant`, where the
      *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
@@ -448,6 +448,9 @@ export async function createTaaAnalysis(
      *  geometry's relaxation where its detection runs (`thin`, `stagesOf`): what the first image of a
      *  scene whose layers are drawn apart binds, compiled ahead of it, and nothing it does not. */
     startReduced: createReducedStart(programs),
+    /** The programs an analysis of `shape` runs beyond the pass's own, asked where its targets are
+     *  made (`allocate`). */
+    shapeStages: programs.shapeStages,
     /** The programs the analysis of `work` runs for an image (`stagesOf`): the chain's, each step
      *  reading what the one before wrote. */
     stages: (work: AnalysisWork, resurrects: boolean, run: TaaExecution, reduced: boolean) =>
