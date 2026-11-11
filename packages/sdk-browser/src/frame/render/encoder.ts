@@ -106,6 +106,36 @@ function takePart(rt: WebgpuPagesCore, device: GPUDevice, encoder: GPUCommandEnc
   return reached
 }
 
+/**
+ * The queue takes the image whose last part is `encoder` (`takePart`): the parts a cut held before it
+ * first, each on its own in the order they were opened (`cutImage`), then `encoder`. The first part
+ * the queue does not take stops the image there — the parts after it would run without what it
+ * wrote — and its answer is the image's. Whatever happened, each held part is settled before the
+ * answer is given, in the order they were opened, ahead of the last part (`submitColorCopy`): one
+ * the queue took commits what its passes advanced (`settleSubmitted`), one never asked is dropped.
+ * An image that was not cut is `takePart` of `encoder`.
+ */
+function takeImage(rt: WebgpuPagesCore, device: GPUDevice, encoder: GPUCommandEncoder) {
+  const held = heldBefore.get(encoder)
+  if (!held) return takePart(rt, device, encoder)
+  heldBefore.delete(encoder)
+  let taken: boolean | 'refused' = true
+  try {
+    for (let at = 0; at < held.length && taken === true; at++)
+      taken = takePart(rt, device, held[at]!)
+    if (taken === true) taken = takePart(rt, device, encoder)
+  } finally {
+    runAll(
+      held.map((part) => () => {
+        const reached = answers.get(part)
+        if (reached === undefined) abandonPart(rt, part)
+        else settleSubmitted(rt, device, part, reached)
+      }),
+    )
+  }
+  return taken
+}
+
 /** Whether this image's texture feedback is read back: not a capture's, nor an image without the
  *  target — a scene that wears no texture, the feedback A/B's arm without it. The reduction, its
  *  copy and the readback's mapping all ask it. */
@@ -133,8 +163,47 @@ export function withRenderEncoder<T>(
 export const openFrameEncoder = (rt: WebgpuPagesCore, device: GPUDevice) =>
   (rt.timing.frameEncoder = createImagePart(rt, device))
 
-/** Drops the open command buffer and settles the selection whose readback would have ridden in it.
- *  The passes it held never ran. */
+/** The parts a cut image holds before its last, by that last part (`cutImage`): open, in the order
+ *  they were opened. None for an image that was not cut. */
+const heldBefore = new WeakMap<GPUCommandEncoder, GPUCommandEncoder[]>()
+
+/**
+ * THE CUT OF AN IMAGE (`imageCut.ts`): the image's command buffer so far, `encoder` — the frame's —,
+ * is held open, and the image goes on in a new part, returned, which the frame's encoder names from
+ * then on. Once the image is whole, its parts are submitted one by one in the order they were
+ * opened, its last at the end (`takeImage`): every write the encode asked of the queue lands ahead of
+ * the first part, as it landed ahead of the image's one buffer, the commands run in the order they
+ * were encoded, and each part is a command buffer of its own — none runs as long as the whole image.
+ * An encoder that is not the frame's is not cut: `encoder` itself. The new part is made before
+ * anything changes: one that cannot be made leaves the image as it was.
+ */
+export function cutImage(rt: WebgpuPagesCore, device: GPUDevice, encoder: GPUCommandEncoder) {
+  if (encoder !== rt.timing.frameEncoder) return encoder
+  const next = createImagePart(rt, device)
+  const held = heldBefore.get(encoder) ?? []
+  heldBefore.delete(encoder)
+  held.push(encoder)
+  heldBefore.set(next, held)
+  return (rt.timing.frameEncoder = next)
+}
+
+/** The part of the image `encoder` goes on in: the frame's last part where a cut held `encoder`
+ *  (`cutImage`), else `encoder` itself. */
+export function imagePart(rt: WebgpuPagesCore, encoder: GPUCommandEncoder) {
+  const last = rt.timing.frameEncoder
+  return last && heldBefore.get(last)?.includes(encoder) ? last : encoder
+}
+
+/** The parts held before `last` dropped unsubmitted with it (`abandonPart`): none ran. */
+function dropHeld(rt: WebgpuPagesCore, last: GPUCommandEncoder) {
+  const held = heldBefore.get(last)
+  if (!held) return
+  heldBefore.delete(last)
+  runAll(held.map((part) => () => abandonPart(rt, part)))
+}
+
+/** Drops the open command buffer — with the parts a cut held before it (`cutImage`) — and settles the
+ *  selection whose readback would have ridden in it. The passes they held never ran. */
 export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   const { timing } = rt
   const dropped = timing.frameEncoder
@@ -145,6 +214,7 @@ export function abandonFrameEncoder(rt: WebgpuPagesCore) {
   // Each release runs whatever another threw; the first error is thrown once all ran.
   runAll([
     () => cardCaptureDropped(rt.run),
+    () => dropHeld(rt, dropped),
     () => dropSubmitted(dropped),
     () => settleFrameSelection(timing, false),
     () => settleTimedImage(rt, dropped, false, true),
@@ -308,83 +378,74 @@ export function submitPart(rt: WebgpuPagesCore, device: GPUDevice, encoder: GPUC
   return reached
 }
 
-export function submitColorCopy(
+/** What leaves with the image ahead of its submit: the display colour presented, unless `presented`
+ *  (`presentDisplay`); the texture feedback where it is `published` — the target where pixels posted
+ *  their requests reduced to counts, copied to their readback then zeroed. */
+function leaveWithImage(
   rt: WebgpuPagesCore,
-  device: GPUDevice,
   encoder: GPUCommandEncoder,
-  height: number,
-  width: number,
-  presented = false,
+  presented: boolean,
+  published: boolean,
 ) {
-  const { run, gpu, timing, capture } = rt
-  const owned = encoder === timing.frameEncoder
-  // Whatever ended before the queue took the commands, they are neither run nor kept (`submitCommands`);
-  // the timer image of an image the queue refused is dropped, as an abandoned one's — whether the
-  // encoder was the frame's or a timed part beside it, and whether the submit threw or the queue took nothing.
-  let reached = false
-  let asked = false
-  const published = feedbackPublished(rt)
-  const main = rt.views.active === rt.views.main
-  // What the image retired as it was encoded goes on every exit, a throw or a refusal included (`settleSubmitted`).
-  try {
-    try {
-      if (!presented) presentDisplay(rt, encoder)
-      // Texture image feedback leaves with the image: the target where pixels posted their requests is
-      // reduced to counts, copied to their readback then zeroed.
-      if (published)
-        rt.vis.textures?.publishRequests(
-          encoder,
-          run.feedbackWritten ? gpu.feedbackView : undefined,
-          gpu.targetSize,
-          run.textureConverging,
-        )
-      asked = true
-      // Submit is timed alone: the encode that precedes it no longer carries it.
-      const submitStart = cpuNow()
-      const taken = takePart(rt, device, encoder)
-      if (taken === 'refused') throw ledgerRefusal(device)
-      reached = taken
-      timing.lastQueueSubmitMs = msSince(submitStart)
-    } finally {
-      if (!reached) {
-        // A throw before the queue was asked leaves the encoder open: it is dropped with its timer image (`takePart` did both once asked).
-        // The frame's encoder is settled (dropped), whether the submit threw, the queue took nothing or the device refused: it is not the frame's any more and its selection did not leave.
-        runAll([
-          () => {
-            if (!asked && !owned) abandonPart(rt, encoder)
-          },
-          () => {
-            if (owned) abandonFrameEncoder(rt)
-          },
-          // A timed part beside no frame encoder is the image's last: it closes the image with the parts that reached the queue, as the owned path does.
-          () => {
-            if (!owned && !timing.frameEncoder) settleTimedImage(rt, encoder, false, true)
-          },
-        ])
-      }
-    }
-    // An image the queue refused (a released session's) ran nothing: it is in flight for no one, reads
-    // nothing back and counts for no image. What it replaced as it was encoded goes as safely.
-    if (reached && main) {
-      // The image is in flight until the device has run it: the loop paces itself on that count, one
-      // a frame — the main view's image; the views drawn beside it follow it in the queue.
-      run.gpuFramesInFlight++
-      // Kept for the loop's own feedback wait (`pendingWebgpuFrame`): one device call a frame.
-      run.submittedDone = device.queue.onSubmittedWorkDone()
-      run.submittedAt = queueSubmits(device)
-      void run.submittedDone.finally(() => run.gpuFramesInFlight--)
-    }
-  } finally {
-    settleSubmitted(rt, device, encoder, reached)
-  }
-  if (!reached) return
-  // The frame's encoder is submitted: it is not the frame's any more and its selection left, before anything that reads back or inspects can throw.
-  if (owned) {
-    timing.frameEncoder = undefined
-    settleFrameSelection(timing, true)
-  }
-  // The timed image closes as soon as the queue is confirmed to have taken the image, before anything that reads back, inspects or traces; its number is the timing samples' own.
-  // Each step runs whatever another threw, so a closing that throws strands no readback; the first error is thrown once all ran.
+  const { run, gpu } = rt
+  if (!presented) presentDisplay(rt, encoder)
+  if (published)
+    rt.vis.textures?.publishRequests(
+      encoder,
+      run.feedbackWritten ? gpu.feedbackView : undefined,
+      gpu.targetSize,
+      run.textureConverging,
+    )
+}
+
+/** An image whose last part, `encoder`, the queue did not take: a throw before the queue was `asked`
+ *  leaves the encoder open — it is dropped with its timer image (`takePart` did both once asked). The
+ *  frame's encoder (`owned`) is settled (dropped), whether the submit threw, the queue took nothing
+ *  or the device refused: it is not the frame's any more and its selection did not leave. */
+function dropUnsent(
+  rt: WebgpuPagesCore,
+  encoder: GPUCommandEncoder,
+  asked: boolean,
+  owned: boolean,
+) {
+  runAll([
+    () => {
+      if (!asked && !owned) abandonPart(rt, encoder)
+    },
+    () => {
+      if (owned) abandonFrameEncoder(rt)
+    },
+    // A timed part beside no frame encoder is the image's last: it closes the image with the parts that reached the queue, as the owned path does.
+    () => {
+      if (!owned && !rt.timing.frameEncoder) settleTimedImage(rt, encoder, false, true)
+    },
+  ])
+}
+
+/** The main view's image is in flight until the device has run it: the loop paces itself on that
+ *  count, one a frame — the views drawn beside it follow it in the queue. */
+function countInFlight(run: WebgpuPagesCore['run'], device: GPUDevice) {
+  run.gpuFramesInFlight++
+  // Kept for the loop's own feedback wait (`pendingWebgpuFrame`): one device call a frame.
+  run.submittedDone = device.queue.onSubmittedWorkDone()
+  run.submittedAt = queueSubmits(device)
+  void run.submittedDone.finally(() => run.gpuFramesInFlight--)
+}
+
+/** The image the queue took, closed: the timed image as soon as the queue is confirmed to have taken
+ *  it, before anything that reads back, inspects or traces — its number is the timing samples' own —,
+ *  then its readbacks, the inspection asked, its revision and its trace. Each step runs whatever
+ *  another threw, so a closing that throws strands no readback; the first error is thrown once all
+ *  ran. */
+function closeSubmitted(
+  rt: WebgpuPagesCore,
+  encoder: GPUCommandEncoder,
+  width: number,
+  height: number,
+  published: boolean,
+  main: boolean,
+) {
+  const { run, capture } = rt
   runAll([
     () => sampleSubmitted(rt, encoder, width, height),
     () => submittedReadbacks(rt, published),
@@ -396,4 +457,50 @@ export function submitColorCopy(
     () => void run.imageRevision++,
     () => traceSubmit(rt, width, height),
   ])
+}
+
+export function submitColorCopy(
+  rt: WebgpuPagesCore,
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  height: number,
+  width: number,
+  presented = false,
+) {
+  const { run, timing } = rt
+  const owned = encoder === timing.frameEncoder
+  // Whatever ended before the queue took the commands, they are neither run nor kept (`submitCommands`);
+  // the timer image of an image the queue refused is dropped, as an abandoned one's — whether the
+  // encoder was the frame's or a timed part beside it, and whether the submit threw or the queue took nothing.
+  let reached = false
+  let asked = false
+  const published = feedbackPublished(rt)
+  const main = rt.views.active === rt.views.main
+  // What the image retired as it was encoded goes on every exit, a throw or a refusal included (`settleSubmitted`).
+  try {
+    try {
+      leaveWithImage(rt, encoder, presented, published)
+      asked = true
+      // Submit is timed alone: the encode that precedes it no longer carries it.
+      const submitStart = cpuNow()
+      const taken = takeImage(rt, device, encoder)
+      if (taken === 'refused') throw ledgerRefusal(device)
+      reached = taken
+      timing.lastQueueSubmitMs = msSince(submitStart)
+    } finally {
+      if (!reached) dropUnsent(rt, encoder, asked, owned)
+    }
+    // An image the queue refused (a released session's) ran nothing: it is in flight for no one, reads
+    // nothing back and counts for no image. What it replaced as it was encoded goes as safely.
+    if (reached && main) countInFlight(run, device)
+  } finally {
+    settleSubmitted(rt, device, encoder, reached)
+  }
+  if (!reached) return
+  // The frame's encoder is submitted: it is not the frame's any more and its selection left, before anything that reads back or inspects can throw.
+  if (owned) {
+    timing.frameEncoder = undefined
+    settleFrameSelection(timing, true)
+  }
+  closeSubmitted(rt, encoder, width, height, published, main)
 }
