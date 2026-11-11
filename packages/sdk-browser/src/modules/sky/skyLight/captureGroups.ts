@@ -204,7 +204,9 @@ export function groupsFor(
   skyAndFogGroups(device, made, holds, t, input)
   depthGroupsFor(device, made, holds, t, input.skyMeshes)
   const picture = input.backdrop?.view
-  if (picture && holds.backdropGroup?.for !== picture)
+  // None handed: the group of the last picture let go with it.
+  if (!picture) holds.backdropGroup = undefined
+  else if (holds.backdropGroup?.for !== picture)
     holds.backdropGroup = {
       for: picture,
       group: device.createBindGroup({
