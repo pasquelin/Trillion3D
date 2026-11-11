@@ -1,6 +1,6 @@
 # The frame, in order
 
-One WebGPU image is one command buffer, encoded in this order:
+One WebGPU image is one command buffer, encoded in this order — but for a cold image (below):
 
 | Stage | Code |
 | - | - |
@@ -25,3 +25,21 @@ One WebGPU image is one command buffer, encoded in this order:
 | Composition, presentation, submission | `lighting/deferred/deferred.ts`, `src/frame/render/encoder.ts` |
 
 `src/frame/render/surfaceLighting.ts` encodes the stages from the light buffer on.
+
+## A cold image, cut at its heavy stages
+
+A world's first images do at once what its later ones spread or never do again: the global distance
+field composited whole, the cards asked, every shadow page drawn from nothing. In one command buffer
+that work can run past what the system lets a command buffer hold the GPU — macOS ends it
+(`kIOGPUCommandBufferCallbackErrorImpactingInteractivity`) and the device is lost. An image is cold
+while it is withheld (the view still loading, nothing shown), and from its shadow plan on while that
+plan draws the virtual shadow maps into a cache that holds no frame yet (`src/frame/render/imageCut.ts`).
+A cold image is cut before the distance fields and after them, after the cards' capture and after the
+shadow maps (`encodeDirectLights`) — up to five command buffers, the shadow maps' first fill alone in
+one —, all encoded first, then submitted one by one in order with its last part (`cutImage`,
+`takeImage` in `src/frame/render/encoder.ts`). Every write the encode asked of the queue
+lands ahead of the first part, as ahead of the one buffer, and the commands run in the order they were
+encoded: the image is the same. A part the queue does not take stops the image there; an image
+abandoned drops all its parts. A settled world submits one command buffer an image, as before. The
+reference splits a command list past a count of commands for the same reason
+(`D3D12.MaxCommandsPerCommandList`, "too many commands in a single command list can cause TDRs").

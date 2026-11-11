@@ -4,6 +4,7 @@ import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { clearValueOf } from '../../../../sdk-core/src/world/math/packedColour.ts'
 import { directTiles } from './directTiles.ts'
 import { encodeDirectLights } from './encodeLights.ts'
+import { imagePart } from './encoder.ts'
 import { encodeShadingFurnace } from '../../lighting/deferred/furnaceFrame.ts'
 import { encodeLightShapes } from '../../lighting/lightShape/frame.ts'
 import { prepareLocalFog } from './encodeLocalFog.ts'
@@ -453,6 +454,8 @@ function prepareLighting(
   encodeLightPower(rt, encoder, cam.eye, preExposureOf(rt))
   encodeMarkedLayers(rt, device, encoder, blendRuns)
   const air = encodeDirectLights(rt, device, encoder, cam, viewProj, inverseViewProj, blendRuns)
+  // A cold image goes on in the part its last cut opened (`imageCut.ts`).
+  encoder = imagePart(rt, encoder)
   const direct = directTiles()
   // The local fog volumes of the view in the light buffer just pushed, and the buffer of their lists,
   // made before any group binds the fog's resources.
@@ -505,7 +508,8 @@ function drawVolumesAndOverLit(
 }
 
 /** Lights the surfaces into the HDR target, draws the forward transparents over it, and composes the
- *  display image at its size; returns whether it landed on the presented swap-chain view. */
+ *  display image at its size; returns whether it landed on the presented swap-chain view. A cold
+ *  image ends in the part its last cut opened, which the caller submits (`imagePart`, `imageCut.ts`). */
 export function encodeSurfaceLighting(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
@@ -531,6 +535,8 @@ export function encodeSurfaceLighting(
   // the lit image otherwise goes through the display chain as the lit image does (`showsRaw`).
   const raw = showsRaw(run.diagnostic)
   const { air, direct, blendKey } = prepareLighting(rt, device, encoder, cam, overrides)
+  // The part the lighting goes on in: the last a cold image was cut into (`imageCut.ts`).
+  encoder = imagePart(rt, encoder)
   // A path-traced view draws its own lit image: the lighting is set up all the same, and drawn first only where the tracer draws beside it (the wiper).
   const traced = preparePathTracing(rt, device, encoder, cam)
   lightSurfaces(rt, encoder, clear, raw, direct, !traced || traced.wiper)
