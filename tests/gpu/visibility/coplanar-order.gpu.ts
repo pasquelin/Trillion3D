@@ -17,14 +17,22 @@ const TILTS: [number, number][] = [
   [0.2, 0.4],
   [0.52, 0.35],
 ]
-/** Each path, cut and tilt, with equal orders then the earlier's higher: the later's sheet, then the earlier's, on top. */
+/** Each path, cut and tilt, with equal orders then the earlier's higher: the later's sheet, then the earlier's, on top. At the
+ *  second tilt the later sheet takes the row of a mesh removed after the earlier was placed: its rank under the earlier's, its
+ *  serial after — the serial decides, never the row. */
 const CASES: CoplanarCase[] = [true, false].flatMap((wide) =>
   [false, true].flatMap((fine) =>
     TILTS.flatMap((tilt) =>
       [
         [0, 0],
         [1, 0],
-      ].map((orders) => ({ wide, fine, tilt, orders: orders as [number, number] })),
+      ].map((orders) => ({
+        wide,
+        fine,
+        tilt,
+        orders: orders as [number, number],
+        reused: tilt === TILTS[1],
+      })),
     ),
   ),
 )
@@ -43,7 +51,7 @@ test('two sheets of one plane: the upper takes every overlap pixel, the pick and
   CASES.forEach((c, k) => {
     const r = readings[k]
     const upper = c.orders[0] > c.orders[1] ? 1 : 2
-    const name = `${c.wide ? 'wide' : 'narrow'} ${c.fine ? 'software' : 'hardware'} tilt ${c.tilt} orders ${c.orders}`
+    const name = `${c.wide ? 'wide' : 'narrow'} ${c.fine ? 'software' : 'hardware'} tilt ${c.tilt} orders ${c.orders}${c.reused ? ' reused row' : ''}`
     const counts = r.winners.map((w) => [1, 2, 3].map((v) => w.filter((x) => x === v).length))
     let changed = 0
     for (let i = 0; i < r.winners[0].length; i++)
