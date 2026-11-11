@@ -165,6 +165,32 @@ test('the why tab counts by view role, the counted names first, the others greye
   stop()
 })
 
+test("the why tab shows the main view's images held empty by answer, the answer holding it, and the programs asked late with the last one's label", async () => {
+  const { world, frame } = instrumentedWorld()
+  const { collector, stop } = collectorOver(world, frame)
+  frame(false, {
+    heldEmptyByAnswer: { pipelines: 2, 'targets in flight': 1 },
+    heldOn: 'pipelines',
+    programsAskedLate: 2,
+    lastProgramAskedLate: 'a shape program',
+  })
+  collector.report(true, 'why')
+  await opening()
+  const rows = collector.report(true, 'why')!.sections.find((one) => one.id === 'why')!.rows
+  const row = (key: string) => rows.find((one) => one.key === key)!
+  const held = row('why.heldEmpty')
+  assert.deepEqual(
+    [held.value, held.children![0].key, held.children![0].value, row('why.heldOn').text],
+    [3, 'answer.pipelines', 2, 'pipelines'],
+  )
+  assert.deepEqual(
+    [row('why.programsAskedLate').value, row('why.programsAskedLate').text],
+    [2, '2 (a shape program)'],
+    'the count shown with the label, never replaced by it',
+  )
+  stop()
+})
+
 test('a paused display reads no window: its figures stay as they stood', async (t) => {
   let now = 0
   t.mock.method(performance, 'now', () => now)
