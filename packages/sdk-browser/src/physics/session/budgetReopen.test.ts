@@ -5,6 +5,7 @@
 // the physics by name. A value past its bounds is refused at the write, nothing opened.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { MIB } from '../../../../math/src/constants.ts'
 import { CAST_WORDS, EVENT } from '../../../../sdk-core/src/physics/layout.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
@@ -125,6 +126,8 @@ test('envelopes past their bounds are refused at the write, by member and whole,
       ...[
         ['threads', 0],
         ['memoryBytes', -1],
+        // Under the module's own bytes: refused here, not by the session it would open.
+        ['memoryBytes', 16 * MIB],
         ['memoryBytes', 2 ** 32 + 1],
         ['decorative', -1],
       ],

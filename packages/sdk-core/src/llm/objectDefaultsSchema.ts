@@ -2607,7 +2607,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           },
           memoryBytes: {
             type: 'integer',
-            minimum: 0,
+            minimum: 33554432,
             maximum: 4294967296,
             default: 134217728,
             unit: 'bytes',
@@ -2743,7 +2743,7 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           },
           memoryBytes: {
             type: 'integer',
-            minimum: 0,
+            minimum: 33554432,
             maximum: 4294967296,
             default: 134217728,
             unit: 'bytes',
