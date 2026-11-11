@@ -51,18 +51,12 @@ private:
   bool failed = false;
 };
 
-/// A thing's run-time state, written by its `SaveState` into `bytes`, or read back by its
-/// `RestoreState` from `count` bytes at `data`, not copied: a read past the end fails and reads
-/// zeros, as `BlobIn`'s.
-class StateBlob final : public JPH::StateRecorder {
+/// A thing's run-time state read back by its `RestoreState` from `count` bytes at `data`, not
+/// copied: a read past the end fails and reads zeros, as `BlobIn`'s.
+class StateIn final : public JPH::StateRecorder {
 public:
-  StateBlob() = default;
-  StateBlob(const uint8_t *data, size_t count) : data(data), count(count) {}
-  std::vector<uint8_t> bytes;
-  void WriteBytes(const void *from, size_t written) override {
-    const uint8_t *start = static_cast<const uint8_t *>(from);
-    bytes.insert(bytes.end(), start, start + written);
-  }
+  StateIn(const uint8_t *data, size_t count) : data(data), count(count) {}
+  void WriteBytes(const void *, size_t) override { failed = true; }
   void ReadBytes(void *out, size_t wanted) override {
     if (at + wanted > count) {
       failed = true;
@@ -79,6 +73,27 @@ private:
   const uint8_t *data = nullptr;
   size_t count = 0, at = 0;
   bool failed = false;
+};
+
+/// A thing's run-time state, written by its `SaveState` straight onto the end of `into`: its byte
+/// count in the word it starts with, then its bytes padded to whole words — no buffer of its own.
+class StateWords final : public JPH::StateRecorder {
+public:
+  explicit StateWords(std::vector<uint32_t> &words) : into(words), head(words.size()) { into.push_back(0); }
+  void WriteBytes(const void *from, size_t written) override {
+    const size_t at = 4 * (head + 1) + bytes;
+    bytes += written;
+    into.resize(head + 1 + (bytes + 3) / 4, 0);
+    std::memcpy(reinterpret_cast<uint8_t *>(into.data()) + at, from, written);
+    into[head] = uint32_t(bytes);
+  }
+  void ReadBytes(void *out, size_t wanted) override { std::memset(out, 0, wanted); }
+  bool IsEOF() const override { return false; }
+  bool IsFailed() const override { return false; }
+
+private:
+  std::vector<uint32_t> &into;
+  size_t head, bytes = 0;
 };
 
 /// The bytes a `SaveState` writes, counted and kept nowhere: whether a thing made here holds as

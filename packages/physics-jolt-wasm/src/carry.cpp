@@ -11,8 +11,6 @@
 
 #include <Jolt/Physics/Body/BodyLock.h>
 
-#include <cstring>
-
 using namespace JPH;
 
 namespace trillion {
@@ -71,14 +69,14 @@ bool restoreWorld(uint32_t, StateRecorder &in) {
   return true;
 }
 
-/// Appends the state `save` writes of the thing `id` names: its byte count, then its bytes.
+/// Appends the state `save` writes of the thing `id` names, straight onto the carry buffer
+/// (`StateWords`): its byte count, then its bytes; a lone 0 for one not found, which writes none.
 template <class Save> void put(Save save, uint32_t id) {
-  StateBlob blob;
-  if (!save(id, blob)) return words.push_back(0);
-  const size_t bytes = blob.bytes.size(), at = words.size() + 1;
-  words.push_back(uint32_t(bytes));
-  words.resize(at + (bytes + 3) / 4, 0);
-  std::memcpy(words.data() + at, blob.bytes.data(), bytes);
+  const size_t head = words.size();
+  StateWords out(words);
+  if (save(id, out)) return;
+  words.resize(head + 1);
+  words[head] = 0;
 }
 
 /// Reads the state at word `at` of the carry buffer into the thing `id` names, `at` moved past
@@ -94,7 +92,7 @@ template <class Save, class Restore> void take(Save save, Restore restore, uint3
   if (bytes == 0 || at > words.size()) return;
   StateCount now;
   if (!save(id, now) || now.bytes != bytes) return;
-  StateBlob kept(reinterpret_cast<const uint8_t *>(entry), bytes);
+  StateIn kept(reinterpret_cast<const uint8_t *>(entry), bytes);
   restore(id, kept);
 }
 
