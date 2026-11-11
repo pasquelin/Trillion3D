@@ -1,7 +1,7 @@
 // Telemetry: frame intervals, against its oracle. The hexadecimal digest left
 // this bench: `toHex` has no engine caller (`sha256Hex` writes its own loop).
 import { frameStatistics } from '../../../packages/sdk-core/src/diagnostic/frameStatistics.ts'
-import { UNMEASURED } from '../../../packages/sdk-browser/src/diagnostic/world/metrics.ts'
+import { UNMEASURED } from '../../../packages/sdk-browser/src/diagnostic/world/unmeasured.ts'
 import { EngineProfiler } from '../../../packages/sdk-browser/src/diagnostic/time/telemetry.ts'
 import { measure } from '../../core/measure.ts'
 import { rapport } from '../../core/report.ts'
