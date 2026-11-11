@@ -152,7 +152,8 @@ function open(
   waterTime = 0,
   carried: Carry | null = null,
 ) {
-  if (!s.wanted || s.session) return
+  // None opens — turned off meanwhile (a pair's leave its end told) —: none takes the carry in.
+  if (!s.wanted || s.session) return void carried?.release()
   try {
     const session = createPhysicsSession(
       s.root,

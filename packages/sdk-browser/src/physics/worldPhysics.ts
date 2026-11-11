@@ -121,8 +121,8 @@ const sessionOptions = (s: PhysicsState) => ({
    *  the new one's first step; every contact pair left first and found again, the steps asked and
    *  the water's time handed on, a scene query asked meanwhile answered. Written again before the
    *  new one stepped, the same world goes on. Not carried: the contacts' and joints' last
-   *  impulses, a ragdoll's reflexes and balance, a body frozen beyond the simulation range, a soft
-   *  body made at another scale since, a body not made yet. Written whole, the given keys over the
+   *  impulses, a ragdoll's reflexes and balance, a body frozen beyond the simulation range, a body
+   *  made at another scale since, a body not made yet. Written whole, the given keys over the
    *  current ones, one session opened for them all.
    *  @defaultValue {"bodies": 16384, "decorative": 1024, "ragdolls": 8, "memoryBytes": 134217728,
    *  "bodyPairs": 65536, "contactConstraints": 32768, "contactEvents": 4096, "threads": 8,
