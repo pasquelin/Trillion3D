@@ -7,9 +7,10 @@ use crate::ranks::{mark_ranks, RankPass, RankTables};
 use crate::wasm::math::{view, view_mut, view_or_empty};
 
 /// Marks one pass of the retained ranks into `marked` and returns their count: the bootstrap,
-/// shown and cut lists, packed pages back to back at `lists`, their three lengths at `lens`, then
-/// the bundles of each page of the cut (`mark_ranks`). Every table is 32-bit words, a rank -1 for
-/// none:
+/// shown and cut lists of packed pages, then the bundles of each page of the cut (`mark_ranks`).
+/// `lists` is a block of three words, the byte offset of each list in that order, and `lens` their
+/// three lengths: each list is read where it lives, anywhere in memory, and one of length 0 may
+/// have any offset. Every table is 32-bit words, a rank -1 for none:
 /// - by packed page, `pages` of them: `rank_of`, and the per-page table `page_starts`
 ///   (`pages + 1` words) over `page_ranks`;
 /// - by rank, `capacity` of them: the rank table `starts` (`capacity + 1` words) over `ranks`, and
@@ -20,8 +21,9 @@ use crate::wasm::math::{view, view_mut, view_or_empty};
 ///
 /// # Safety
 /// Every offset must lie in a live `arena_alloc` reservation of the size it states, `marked`,
-/// `passes` and `closed` apart from every other; the lists name pages below `pages`, and the
-/// starts are offsets within their tables.
+/// `passes` and `closed` apart from every other; the three lists must overlap none of these three
+/// blocks the kernel writes, and name pages below `pages`; the starts are offsets within their
+/// tables.
 #[no_mangle]
 pub unsafe extern "C" fn ranks_mark(
     rank_of: u32,
@@ -54,14 +56,13 @@ pub unsafe extern "C" fn ranks_mark(
         page_ranks: view_or_empty(page_ranks, page_starts[pages] as usize),
     };
     let lens: &[u32] = view(lens, 3);
-    let lists: &[u32] = view_or_empty(lists, lens.iter().sum::<u32>() as usize);
-    let (bootstrap, rest) = lists.split_at(lens[0] as usize);
-    let (shown, cut) = rest.split_at(lens[1] as usize);
+    let at: &[u32] = view(lists, 3);
+    let list = |k: usize| view_or_empty::<u32>(at[k], lens[k] as usize);
     let pass = RankPass {
         passes: view_mut(passes, capacity),
         closed: view_mut(closed, capacity),
         marked: view_mut(marked, capacity),
         pass,
     };
-    mark_ranks(&tables, [bootstrap, shown, cut], pass) as u32
+    mark_ranks(&tables, [list(0), list(1), list(2)], pass) as u32
 }
