@@ -4,7 +4,7 @@ import type { GpuCut } from '../../gpu/core/selection.ts'
 import type { GpuPageCache } from '../pages/pool/pages.ts'
 import { createGroupClosure } from '../cut/groupClosure.ts'
 import { createWebgpuResidencyQueue } from './queue.ts'
-import type { QueueOptions } from './queueState.ts'
+import { freshCuts, type QueueOptions } from './queueState.ts'
 import { rec, world } from './sets.fixture.ts'
 
 /** A readback asking for packed pages `pages`, a new object as each landing is. */
@@ -50,4 +50,18 @@ test('a streaming page the update stops requesting moves to the end of the use o
   assert.deepEqual(order(), [unit(0), unit(1), unit(2)], 'requested: left where they stand')
   queue.queueCuts({ cuts: [readback([2])], first: null })
   assert.deepEqual(order(), [unit(1), unit(2), unit(0)], 'the one let go: last used now')
+})
+
+test('the readbacks an update reads, the capture’s first, are lists the queue holds, written at each landing', () => {
+  const s = { readFirst: null as GpuCut | null, readCuts: [] as GpuCut[], readAll: [] as GpuCut[] }
+  const [capture, a, b] = [0, 1, 2].map((id) => ({ id }) as unknown as GpuCut)
+  const read = freshCuts(s, { cuts: [a], first: capture })
+  assert.deepEqual(read, [capture, a])
+  assert.equal(freshCuts(s, { cuts: [a], first: capture }), undefined, 'the same: none read again')
+  assert.equal(freshCuts(s, { cuts: [b, a], first: capture }), read, 'a landing: the same list')
+  assert.deepEqual(read, [capture, b, a])
+  const views = freshCuts(s, { cuts: [b], first: null })
+  assert.deepEqual(views, [b])
+  assert.equal(freshCuts(s, { cuts: [a], first: null }), views, 'no capture: the same list too')
+  assert.deepEqual(views, [a])
 })
