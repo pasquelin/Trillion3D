@@ -50,11 +50,7 @@ export function createDenseKeySet(mirror?: unknown[]) {
       if (count === list.length) keys.list = list = resized(list, count + 1)
       rank.set(key, count + 1)
       list[count] = key
-      if (mirror) mirror[count] = value
-      if (words) {
-        words.ints.view[count] = word
-        words.count = count + 1
-      }
+      placeBeside(mirror, words, count, value, word)
       keys.count = ++count
       if (mirror) mirror.length = count
       keys.byteLength = rank.byteLength + list.byteLength
@@ -71,16 +67,7 @@ export function createDenseKeySet(mirror?: unknown[]) {
         list[index] = last
         rank.set(last, index + 1)
       }
-      if (mirror) {
-        mirror[index] = mirror[count]
-        mirror.length = count
-      }
-      const words = keys.words
-      if (words) {
-        const view = words.ints.view
-        view[index] = view[count]
-        words.count = count
-      }
+      fillBeside(mirror, keys.words, index, count)
       keys.byteLength = rank.byteLength + list.byteLength
       return true
     },
@@ -93,6 +80,41 @@ export function createDenseKeySet(mirror?: unknown[]) {
     },
   }
   return keys
+}
+
+/** What an added member brings beside it at `at`, the list's last place: `value` into the mirror,
+ *  `word` into the words, which count it (`DenseKeySet.add`). */
+function placeBeside(
+  mirror: unknown[] | undefined,
+  words: KeyWords | null,
+  at: number,
+  value: unknown,
+  word: number,
+) {
+  if (mirror) mirror[at] = value
+  if (words) {
+    words.ints.view[at] = word
+    words.count = at + 1
+  }
+}
+
+/** The mirror's and the words' entry at `count`, the last member's, moved into the place `index` a
+ *  removal left, both cut to `count` (`DenseKeySet.remove`). */
+function fillBeside(
+  mirror: unknown[] | undefined,
+  words: KeyWords | null,
+  index: number,
+  count: number,
+) {
+  if (mirror) {
+    mirror[index] = mirror[count]
+    mirror.length = count
+  }
+  if (words) {
+    const view = words.ints.view
+    view[index] = view[count]
+    words.count = count
+  }
 }
 
 /** Keys listed densely for a GPU list read a thread a key, with the places of the list written
