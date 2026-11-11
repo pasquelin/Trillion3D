@@ -6,7 +6,7 @@ import { ensureGpuRaster } from '../render/encodeVisSetup.ts'
 import { askPrimeHiz } from '../render/primeHiz.ts'
 import { askComposedPlacements } from '../../placement/compose/gpuComposeFrame.ts'
 import { askVisibleStages } from '../render/visibleTables.ts'
-import { askRootPasses } from '../../placement/roots/rootPasses.ts'
+import { askRootPasses, startRootPasses } from '../../placement/roots/rootPasses.ts'
 import { askBlendReach } from '../../blend/askReach.ts'
 import { startFrontStages } from '../../blend/frontPass.ts'
 import { startObjectShadowStage } from '../../blend/objectShadow/objectShadowDraw.ts'
@@ -126,7 +126,7 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * the guide pass once a guide is shown, the particles' routed draw, the seed of the share the
  * transparents write, the decode and the bins of the visible clusters, the transparent
  * entries' pass once a transparent table is made, the kernels
- * composing placements once a parent links placements, the roots' boxes and the tree's leaves — these
+ * composing placements once a parent links placements, the roots' boxes — these
  * five once the session's cut is adopted or made for its first roots, never queued ahead of its
  * compiles —, the
  * lobe code of a lobed surface (`askLobedPrograms`), the bounce's probes once a lamp, a sky light or a surface that gives light rigs them (`askBounce`), the per-light path's projection and lit pipelines (`askPerLightLights`), the transparent pass's responsiveness,
@@ -279,13 +279,16 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
  * surface cache's capture shades with, the displaced classes of the scene's displaced surfaces, the
  * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
  * of their object shadows, the temporal pass's steps over smaller translucency, the water's subgroup
- * tile list —, started after every program a frame binds was asked: by each frame entry, and by
- * prepare once those the first image binds landed (`finishPreparation`), so they never delay it; the
- * image that first needs one finds it made.
+ * tile list, the kernels of the tree the cut follows —, started after every program a frame binds
+ * was asked: by each frame entry, and by prepare once those the first image binds landed
+ * (`finishPreparation`), so they never delay it; the image that first needs one finds it made.
  */
 export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   if (!device || rt.run.lost) return
+  // The tree's kernels, once the cut its roots' passes run beside is adopted or made for the first
+  // roots, as their asks (`askAll`).
+  if (rt.run.gpuSelection || rt.growth?.spare) startRootPasses(rt, device)
   startCardClasses(rt)
   startDisplacedClasses(rt)
   startLobedProgram(rt)

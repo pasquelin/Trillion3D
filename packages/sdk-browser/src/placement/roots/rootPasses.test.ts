@@ -1,6 +1,6 @@
 // The roots' pass settles its command buffer whatever the end of its compute pass or the drop of the encoder throws
 // (`rootPasses.ts`): an encoder left open would hold every resource retired meanwhile. A cut's tree
-// has its kernels compiled ahead, no frame waiting for them (`askRootPasses`).
+// has its kernels compiled ahead, no frame waiting for them (`startRootPasses`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -8,7 +8,7 @@ import { destroyRetired, onSettled, retire } from '../../gpu/core/frameRetire.ts
 import { createImagePart } from '../../frame/render/encoder.ts'
 import { NO_INDEX } from '../../../../math/src/constants.ts'
 import { sendRootWorlds } from './rootWorlds.ts'
-import { askRootPasses, rootsOnGpu } from './rootPasses.ts'
+import { rootsOnGpu, startRootPasses } from './rootPasses.ts'
 import { heldCompiles, pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { LEAF_STRIDE_CONSTANT } from '../../geometry/dag/placement/placementTree.ts'
 import { TREE_LEAVES_PASS, TREE_REFIT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
@@ -73,18 +73,18 @@ test('a roots pass whose encoder cannot be dropped reports the release and keeps
   assert.deepEqual(f.failures, ['roots-pass-end-failed', 'roots-pass-abandon-failed'])
 })
 
-test("a frame's entry compiles the kernels of its cut's tree, its leaves' and its refit's of its width, no frame waiting for them: the tree fits once they landed, keeping its open boxes meanwhile", async () => {
+test("what no frame waits for compiles the kernels of its cut's tree, its leaves' and its refit's of its width: the tree fits once they landed, keeping its open boxes meanwhile", async () => {
   const tree: ReadonlySet<string> = new Set([TREE_LEAVES_PASS, TREE_REFIT_PASS])
-  /** The kernels of the tree a frame's entry compiles for a cut whose leaves are wide or not —
-   *  each pass's label and width —, and those the frames wait for. */
+  /** The kernels of the tree started ahead for a cut whose leaves are wide or not — each pass's
+   *  label and width —, and those the frames wait for. */
   async function asked(parented: boolean) {
     const fake = fakeDevice(),
       device = fake.device as unknown as GPUDevice
     const rt = {
       layout: { selectionRoots: [{}] },
       run: { gpuSelection: { treeFollowed: true, treeParented: parented } },
-    } as never as Parameters<typeof askRootPasses>[0]
-    askRootPasses(rt, device)
+    } as never as Parameters<typeof startRootPasses>[0]
+    startRootPasses(rt, device)
     const held = heldCompiles(device)
       .filter((label) => tree.has(label))
       .sort()
