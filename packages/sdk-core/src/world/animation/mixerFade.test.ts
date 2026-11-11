@@ -246,3 +246,12 @@ test("a 'once' action its clock takes past its end forgets its fade and its blen
   mixer.update(0.05)
   close(arm.position.x, 10, 'and no blend out left from the montage')
 })
+
+test('a fade over infinite seconds never moves: its action counts what it counted, a stopped one nothing, as Unreal blends over no end', () => {
+  const { arm, mixer, ten } = rig()
+  const action = mixer.clipAction(ten).fadeIn(Infinity)
+  mixer.update(0.1)
+  mixer.update(0.1)
+  assert.deepEqual([action.playingNow, counts(action)], [true, 0])
+  close(arm.position.x, 0, 'nothing of it written')
+})
