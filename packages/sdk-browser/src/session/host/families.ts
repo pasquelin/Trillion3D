@@ -2,7 +2,6 @@ import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { onDemand } from './onDemand.ts'
 import { createListeners } from '../../../../sdk-core/src/runtime/listeners.ts'
 import { requireSdkWasm } from '../../wasm/sdkWasm.ts'
-import { mathBatchModule } from '../../geometry/decode/batchState.ts'
 
 /** Who hears a family's final refusal (`FAMILY_LOAD_FAILED`): each open world, on its error
  *  channel (`world.diagnostic.error`, `world/handles.ts`), until it closes. */
@@ -22,14 +21,8 @@ const family = <M>(name: string, load: () => Promise<M>) =>
  */
 export const families = {
   /** The engine's renderer: the page raster and every pass it draws with (`../engine/factory.ts`).
-   *  It arrives once the SDK module has, checked against the batches' contract: the tables of a
-   *  catalogue of ranks live in its arena from the engine's making and every growth after
-   *  (`../../geometry/streaming/hostRanks.ts`), and a page whose meshes are cut in the page worker
-   *  or recalled from the cut store never loads it on the main thread otherwise. */
-  webgpu: family('WebGPU renderer', async () => {
-    await mathBatchModule()
-    return import('../../frame/backend/webgpuCode.ts')
-  }),
+   *  The SDK module the engine's tables live in is the engine's making's (`../prepare.ts`). */
+  webgpu: family('WebGPU renderer', () => import('../../frame/backend/webgpuCode.ts')),
   /** The explorer session's opening (`../explorer.ts`, with its preparation and engine), fetched when a world opens its first session. */
   session: family('session', () => import('../../session/explorer.ts')),
   /** The physics session and its worker (`../../physics/worldPhysics.ts`). */

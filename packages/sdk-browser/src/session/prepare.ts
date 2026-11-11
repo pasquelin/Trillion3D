@@ -16,7 +16,7 @@ import { loadPreparedScene } from '../scene/drive/loadScene.ts'
 import { MAIN_THREAD_FRAME_MS } from './engine/common.ts'
 import { createFrameBudget } from '../geometry/integration/frameBudget.ts'
 import { sessionFamilies } from './familyUse.ts'
-import { loadEngine, webgpuEngine } from './engine/factory.ts'
+import { loadEngineCode, webgpuEngine } from './engine/factory.ts'
 import type { ExplorerSession } from './session.ts'
 import type { ViewCamera } from '../camera/world.ts'
 import type { SceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
@@ -161,10 +161,10 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   // name before anything is read for it.
   const { capabilities, gpuDevice } = await probeExplorerCapabilities(session)
   resources.gpuDevice = gpuDevice
-  // The WebGPU page raster on the device granted above: its renderer is its own chunk (#1353),
-  // loaded beside the scene. A measured page's factory (`options.engine`) carries its own code.
+  // The WebGPU page raster on the device granted above: its renderer, its own chunk (#1353), and
+  // the SDK module load beside the scene; a page's own factory carries its code (`loadEngineCode`).
   const factory = options.engine ?? webgpuEngine
-  const renderer = options.engine ? undefined : loadEngine()
+  const engineCode = loadEngineCode(options.engine)
   // The queue first, the scene loaded through it beside the pages it preloads: their longest
   // wait, not their sum. The queue is the opening's until the session takes it (`resources`).
   // Both branches stop once the opening fails (`failedOpening`): what lands later is released.
@@ -190,7 +190,7 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   const cameraState = await frameFirstView(session, inputs, loadedScene, pageSources)
   // The frame's one main-thread clock: cells, arrivals, the engine's row records and texture tiles.
   const frameBudget = createFrameBudget(MAIN_THREAD_FRAME_MS)
-  await renderer // the engine is built once its renderer has arrived
+  await engineCode // the engine is built once its code and the SDK module have arrived
   const { viewport, context, engine, hostBytes } = await prepareExplorerEngine(session, {
     ...{ source, pageSources, gpuDevice, factory, base, frameBudget },
     lights: inputs.lights,
