@@ -3,9 +3,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
-import { oitBuffersAhead, oitBuffersAwaited, oitBuffersOf } from './oitResources.ts'
+import { oitBuffersAhead, oitBuffersAwaited, oitBuffersOf, oitBytesAhead } from './oitResources.ts'
 import { PIXELS, SAMPLES, headsOf, session, settle, started } from './oitResources.fixture.ts'
-import { swapAsideTargets } from '../../frame/prepare/targetsAside.ts'
+import { asksAside, swapAsideTargets } from '../../frame/prepare/targetsAside.ts'
+import { installGpuDeviceLedger } from '../../gpu/core/deviceLedger.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
 /** One image of `pixels` pixels: a new encoder, the buffers asked for it, the device's answers awaited. */
@@ -161,6 +162,44 @@ test('a set granted aside is not swapped in while the buffers of its extent are 
     } as unknown as WebgpuPagesRuntime
     assert.equal(swapAsideTargets(rt, s.gpu.device), false, 'not swapped in')
     assert.equal(gpu.targetGrant, aside, 'the set waits aside, its buffers asked')
+  } finally {
+    s.finish()
+  }
+})
+
+// The room for a second set of targets beside those in place is the room for their sorted translucency's buffers too, asked with them.
+test('targets of a larger extent are asked aside only where the room holds the sorted buffers of their extent too (#1576)', async () => {
+  const s = session(Infinity)
+  try {
+    await started(s)
+    const box = { limit: Infinity },
+      ledger = installGpuDeviceLedger(s.gpu.device, { limit: () => box.limit })
+    const view = {}
+    const rt = {
+      gpu: Object.assign(s.owner, {
+        targetGrant: undefined,
+        hdrTexture: {},
+        displaySize: [200, 100],
+        device: s.gpu.device,
+      }),
+      views: { active: view, main: view },
+      capture: { capturing: false },
+      vis: { visView: {}, blendPipelines: { oit: {} } },
+      context: {},
+      blendState: { filtersDisplay: true, blendGpu: [{}] },
+    } as unknown as WebgpuPagesRuntime
+    const asked = { width: 200, height: 100, renderWidth: 200, renderHeight: 100, apart: false }
+    const requestedBytes = 1_000_000,
+      buffers = oitBytesAhead(s.gpu.device, s.owner, 200 * 100, SAMPLES)
+    assert.ok(buffers > 0, 'the buffers in place hold fewer pixels')
+    box.limit = ledger.bytes + requestedBytes + buffers
+    assert.equal(
+      asksAside(rt, { ...asked, requestedBytes }),
+      true,
+      'room for both and their buffers',
+    )
+    box.limit -= 1
+    assert.equal(asksAside(rt, { ...asked, requestedBytes }), false, 'no room for their buffers')
   } finally {
     s.finish()
   }
