@@ -13,9 +13,11 @@ import {
   NO_MASK_NOISE_WGSL,
   maskDitherWgsl,
   maskGraphWgsl,
+  masksReadCopies,
   maskNoiseWgsl,
 } from './maskGraphWgsl.ts'
 import type { MaskAlphaDecl } from '../../materials/virtual/wgsl.ts'
+import { INSTANCE_FADE_WGSL } from '../../materials/graph/program.ts'
 
 /**
  * Geometry of a page as the GPU reads it: the description of a cluster, the uniform of its draw
@@ -150,15 +152,29 @@ export const maskKeepWgsl = (
   if (dices && masks.programs.some((program) => program.displaces)) deps.push(graphHeightWgsl)
   if (dither) deps.push(maskDitherWgsl(masks))
   if (maskAlpha.readsPixel) deps.push(dither ? maskNoiseWgsl(masks) : NO_MASK_NOISE_WGSL)
-  return wgslBlock(name, deps, maskKeepText(graphs, dither, maskAlpha.readsPixel))
+  const copies = graphs && masksReadCopies(masks)
+  if (copies) deps.push(INSTANCE_MASK_WGSL)
+  return wgslBlock(name, deps, maskKeepText(graphs, dither, maskAlpha.readsPixel, copies))
 }
+
+/** A copy's random number and the share its fade takes away, set from the drawn cluster's record
+ *  before the cutout test reads a graph's mask that reads them (`mgInstance`, `maskGraphWgsl.ts`):
+ *  the fade measured from the image's eye to the centre of the copy's bounds, as the opaque resolve
+ *  measures it. */
+const INSTANCE_MASK_WGSL = wgslBlock(
+  'INSTANCE_MASK_WGSL',
+  [INSTANCE_FADE_WGSL],
+  `fn instanceMask(page:PageInfo){
+ mgInstance=vec2f(page.random,mgInstanceFadeOut(page.fade,(page.world*vec4f(page.wpoCentre,1.0)).xyz,graphFrame.eye.xyz));
+}`,
+)
 
 /** The test of `maskKeepWgsl`: a surface that wears a graph is cut by the graph's mask
  *  (`maskGraphWgsl.ts`) before the map's alpha is looked at (`graphs`); a surface that asks for a
  *  dither (`dither`) is cut at its value plus the blue noise (`maskDithered`). In a module that does
  *  either, `maskKeepAt` is the test given the pixel the dither needs (a raster that knows it) and
  *  `maskKeep` the one without. */
-const maskKeepText = (graphs: boolean, dither: boolean, readsPixel: boolean) => {
+const maskKeepText = (graphs: boolean, dither: boolean, readsPixel: boolean, copies: boolean) => {
   // The pixel the camera's read strays across, none where the raster does not know it.
   const pixel = readsPixel ? (graphs || dither ? ',pixel' : ',vec2f(-1.0)') : ''
   // The test of an alpha against the surface's threshold, and of a graph's value (its mask less the clip).
@@ -176,7 +192,7 @@ const maskKeepText = (graphs: boolean, dither: boolean, readsPixel: boolean) => 
  // A dashed line's gap (\`lineDash\`): its distance along the line rides the first coordinate.
  // Without an alpha test, its threshold is zero and the gaps are all it cuts.
  if(!lineDash(uv.x,m.dash)){return false;}
-${graphs ? ` if(m.graph!=0u){return ${graphTest('maskGraphValue(m,uv,ddx,ddy)')};}\n` : ''} if(m.cut<=0.0){return true;}
+${graphs ? ` if(m.graph!=0u){${copies ? 'instanceMask(page);' : ''}return ${graphTest('maskGraphValue(m,uv,ddx,ddy)')};}\n` : ''} if(m.cut<=0.0){return true;}
  let coverage=saturate(m.opacity);
  // A row that reads no colour is cut by its base map alone, never by an interpolated one, which
  // need not round back to one exactly. Without a map, its opacity still cuts it.

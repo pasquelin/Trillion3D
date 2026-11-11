@@ -1,0 +1,94 @@
+// A copy of a model's instances carries its random number and fade group in its placement's record
+// (`PlacementInfo.random`, `customDepth`), made from its row: a row whose copy's data changed marks
+// its record and draws the image again, though nothing moved; a row written as it was, or carrying
+// none, marks nothing. A new scale of the view's distances sends the fade groups' table again
+// (`copyFades.ts`), a few words, and makes no record again.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Matrix4 } from '../../../sdk-core/src/world/math/matrix4.ts'
+import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import { runtime, selectionRoot } from '../gpu/core/transformShear.fixture.ts'
+import { createPlacementRows, growPlacementRows, placementWorld } from './rows/rows.ts'
+import { seatInstanceData } from '../session/world/models/copyData.ts'
+import { updateWebgpuPlacements } from './webgpuPlacements.ts'
+import { uploadPlacementTables } from '../frame/render/placementTables.ts'
+import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
+import { families } from '../session/host/families.ts'
+import { fadeGroupOf } from '../session/world/models/copyFades.ts'
+import type { ModelInstances } from '../session/world/models/modelInstances.ts'
+
+test('a row whose copy’s data changed marks its record and draws the image again; no other row does', () => {
+  const rows = createPlacementRows(1)
+  rows.matrices.set(new Matrix4().elements)
+  rows.live[0] = 1
+  const root = selectionRoot(new Object3D(), [-1, 0, -1, 1, 1, 1], {
+    of: () => placementWorld(rows, 0),
+  } as never)
+  Object.assign(root, { placement: { rows, index: 0 } })
+  const { rt, layout, run } = runtime(new Object3D(), [root])
+  Object.assign(rt.blendState, { blendGpu: [] })
+  rt.lights.mobility.ensure(1, () => root.world.elements)
+  const marked: number[] = []
+  Object.assign(layout, {
+    clusters: { placementInfo: { mark: (rank: number) => marked.push(rank) } },
+  })
+  const drawn: number[] = []
+  run.gate.engineMovedInPlace = (cause: number) => void drawn.push(cause)
+  const follow = () => updateWebgpuPlacements(rt, rows, 0, 0)
+  follow()
+  assert.deepEqual([marked, drawn.length], [[], 0], 'a row of no copy, still')
+  seatInstanceData(rows, 0, 0.25, 2)
+  follow()
+  assert.deepEqual(marked, [0])
+  assert.equal(drawn.length, 1, 'drawn again though nothing moved')
+  seatInstanceData(rows, 0, 0.25, 2)
+  follow()
+  assert.deepEqual([marked, drawn.length], [[0], 1], 'written as it was: nothing')
+  seatInstanceData(rows, 0, 0.25, 5)
+  follow()
+  assert.deepEqual(marked, [0, 0], 'a new fade group: made again')
+})
+
+test('a new scale of the view’s distances sends the fade groups again and makes no record again', async () => {
+  globalThis.GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 } as never
+  await families.modelCopies.load()
+  fadeGroupOf({ instanceStartCullDistance: 10, maxDrawDistance: 20 } as ModelInstances)
+  const wholes: boolean[] = []
+  const placementInfo = {
+    ensure() {},
+    capacity: 1,
+    outputWords: 0,
+    flush: (_device: unknown, _buffer: unknown, _outputs: unknown, whole: boolean) =>
+      void wholes.push(whole),
+  }
+  const context = { cutViewDistanceScale: 1 }
+  const rt = {
+    vis: {},
+    run: { gpuSelection: {} },
+    layout: { selectionRoots: [], clusters: { placementInfo } },
+    context,
+  } as unknown as WebgpuPagesRuntime
+  const sent: number[] = []
+  const device = {
+    createBuffer: ({ size }: { size: number }) => ({ size }),
+    queue: { writeBuffer: (_: unknown, _at: number, data: Uint32Array) => sent.push(data.length) },
+  } as unknown as GPUDevice
+  for (const scale of [1, 1, 2, 2]) {
+    context.cutViewDistanceScale = scale
+    uploadPlacementTables(rt, device)
+  }
+  assert.deepEqual(wholes, [true, false, false, false], 'whole once, at the first image')
+  assert.equal(sent.length, 2, 'the fade groups sent at the first image and at the new scale')
+})
+
+test('a growth keeps the rows whose copy moved; a blended row’s copies write their items at the next image', () => {
+  const rows = createPlacementRows(1)
+  seatInstanceData(rows, 0, 0.25, 2)
+  const grown = growPlacementRows(rows, 8)
+  assert.deepEqual([...grown.instanceMoved!], [0], 'still to make its record from')
+  grown.blended = true
+  const { rt } = runtime(new Object3D(), [])
+  Object.assign(rt.blendState, { blendGpu: [], proxiesMoved: false })
+  updateWebgpuPlacements(rt, grown, 0, 0)
+  assert.deepEqual([rt.blendState.proxiesMoved, grown.instanceMoved!.size], [true, 0])
+})

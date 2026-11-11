@@ -5,7 +5,6 @@
 // JavaScript, field by field (`PAGE_INFO`, `CLUSTER_INFO`, `PLACEMENT_INFO`).
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { MATRIX_VALUES } from '../../../../math/src/batch/strides.ts'
-import { toHalf } from '../../../../math/src/float/half.ts'
 import { WORKGROUP_THREADS, dispatchGrid } from '../../gpu/dispatch/grid.ts'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
 import { DIAGNOSTIC_DRAWN_AS_WGSL } from '../../diagnostic/see/colors.ts'
@@ -22,7 +21,9 @@ import {
 import { CLUSTER_INFO } from '../../geometry/dag/info/clusterInfoLayout.ts'
 import {
   NO_OUTPUTS,
+  PLACEMENT_COPY,
   PLACEMENT_EVALUATE,
+  PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO,
@@ -61,6 +62,7 @@ export type DecodeBytes = {
   outputs: Uint8Array
   pages: Uint8Array
   work: Uint8Array
+  fades: Uint8Array
   args: Uint8Array
 }
 
@@ -113,7 +115,8 @@ export function replayDecode(bytes: DecodeBytes, pass: number) {
     placements = viewOf(bytes.placements),
     outputs = viewOf(bytes.outputs).u,
     pages = viewOf(bytes.pages),
-    work = viewOf(bytes.work).u
+    work = viewOf(bytes.work).u,
+    fades = viewOf(bytes.fades).u
   const drawnAs = shaderRun<{ diagnosticDrawnAs(word: number, drawn: number): number }>(
     DIAGNOSTIC_DRAWN_AS_WGSL,
     ['diagnosticDrawnAs'],
@@ -181,17 +184,16 @@ export function replayDecode(bytes: DecodeBytes, pass: number) {
     pages.u[out + page.wpo] = moves
       ? (wpo | ((switches & PLACEMENT_VELOCITY) !== 0 ? WPO_ROW_VELOCITY : 0)) >>> 0
       : 0
+    const copy = (switches & PLACEMENT_COPY) !== 0
     for (let k = 0; k < 3; k++)
-      pages.f[out + page.wpoCentre + k] = moves ? placements.f[p + place.wpoCentre + k] : 0
+      pages.f[out + page.wpoCentre + k] = moves || copy ? placements.f[p + place.wpoCentre + k] : 0
     pages.f[out + page.wpoDisableSq] = moves ? placements.f[p + place.wpoDisableSq] : 0
     pages.f[out + page.wpoMost] = moves
       ? Math.max(placements.f[p + place.wpoMost], infoFloats[c + cluster.wpoMost])
       : 0
-    pages.f[out + page.random] = placements.f[p + place.random]
-    pages.u[out + page.fade] =
-      (toHalf(placements.f[p + place.fadeStart]) |
-        (toHalf(placements.f[p + place.fadeScale]) << 16)) >>>
-      0
+    const fade = copy ? placements.u[p + place.customDepth] >>> PLACEMENT_FADE_SHIFT : 0
+    pages.f[out + page.random] = copy ? placements.f[p + place.random] : 0
+    pages.u[out + page.fade] = fade < fades.length ? fades[fade]! : 0
     if (deformOutput !== 0 && deformCount !== 0 && info[c + cluster.indexCount] !== 0) {
       const k = work[DEFORM.at + DEFORM.count]++
       work[DEFORM.at + DEFORM.list + k] = v

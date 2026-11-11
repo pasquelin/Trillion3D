@@ -46,9 +46,9 @@ export const flipWorld =
  * frame learns that
  * poses moved — the worlds go up in one write at the next image, and the shadow pages the change
  * touched are drawn again: their moving casters only, once the placements are known to move
- * (`../lighting/shadows/casters/mobility.ts`); the record of a root whose rows carry a copy's
- * random number and fade is made again (`PlacementRows.instanceData`). No table is resized and
- * nothing is prepared again.
+ * (`../lighting/shadows/casters/mobility.ts`); the record of a root whose copy's random number or
+ * fade group changed is made again, and that alone (`PlacementRows.instanceMoved`), the image
+ * drawn again though nothing moved. No table is resized and nothing is prepared again.
  */
 export const updateWebgpuPlacements = (
   rt: WebgpuPagesRuntime,
@@ -79,13 +79,14 @@ export function updateWebgpuPlacementRuns(
       : mobility.holds(rank, world, layout.selectionRoots[rank]?.localBox)
         ? MOVE_NONE
         : mobility.move(rank, world, true)
+  // A copy's data changed where nothing moved: the image is drawn again all the same.
+  let seated = false
   const follow = (rank: number, distant: boolean, reseated: boolean) => {
     // A row seated on another mesh is another primitive: it arrives anew (`mobility.reseat`).
     if (reseated) mobility.reseat(rank)
     moveRootRows(rt, layout.selectionRoots[rank], rank)
     if (distant) shadowsFollowDrawDistance(rt, rank)
-    // A copy's random number and fade lie in its placement's record, made again from its row.
-    if (rows.instanceData) layout.clusters.placementInfo.mark(rank)
+    if (remakeCopy(rt, rows, rank)) seated = true
   }
   let moved = false
   for (let r = 0; r < runs; r++) {
@@ -108,10 +109,28 @@ export function updateWebgpuPlacementRuns(
     linked = true
     return rank >= 0 || !!rows.blended
   })
+  followBlendedCopies(rt, rows)
   // Blend items posed by these rows read them in place: the frame only has to be drawn again,
   // and their boxes follow at its world refresh (`refreshBlendWorlds`).
-  if (!moved && !linked && !rows.blended) return
+  if (!moved && !linked && !seated && !rows.blended) return
   // Poses moved and rows were parked or taken: no node entered or left the source graph, so
   // the watched set stands (`frame/gate/gateCore.ts`), and the host index already holds its worlds.
   run.gate.engineMovedInPlace(CAUSE.placementsMoved)
+}
+
+/** The record of root `rank` made again from its row where its copy's random number or fade group
+ *  changed (`PlacementRows.instanceMoved`): whether it was, the image then drawn again, still or not. */
+function remakeCopy(rt: WebgpuPagesRuntime, rows: PlacementRows, rank: number) {
+  const index = rt.layout.selectionRoots[rank]?.placement?.index
+  if (index === undefined || !rows.instanceMoved?.delete(index)) return false
+  rt.layout.clusters.placementInfo.mark(rank)
+  return true
+}
+
+/** A blended row's copies whose data changed: their items' records follow at the next image
+ *  (`writeItemCopy`), no root reading them. */
+function followBlendedCopies(rt: WebgpuPagesRuntime, rows: PlacementRows) {
+  if (!rows.blended || !rows.instanceMoved?.size) return
+  rows.instanceMoved.clear()
+  rt.blendState.proxiesMoved = true
 }

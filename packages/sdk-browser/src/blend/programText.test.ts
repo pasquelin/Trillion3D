@@ -41,7 +41,15 @@ import type { ContractKey } from '../lighting/deferred/contractCuts.ts'
 // Retaken (with the module) when the lobe extension came to hold the coat normal's second scale per
 // frame (`PhysicalInfo.coatNormalScale`, three scales, the graph's law zero in `physicalAt`): the
 // text changed there and nowhere else, the old digests coming back with those edits undone.
-const VERTEX = '29d456dabaf20ef5f078d1a1550860ac5a3dda9a7a331e8d8b1af4de56aff33d'
+// Retaken (with the module) when the page record took a copy's random number and fade into the last
+// two words of its padding (`PageInfo.random`, `fade`, `../visibility/pageInfo.ts`) and a graph's
+// context the two fields it reads them into (`instanceRandom`, `instanceFadeOut`): the texts
+// changed in those declarations alone, the old digests coming back with them taken out.
+// Retaken (with the module) when the item's record took what a copy of a model's instances gives
+// its graph (`BlendItem.random`, `fade`): the texts changed in its declaration alone — a module whose
+// graphs read no copy hands over three barycentric weights as before, and reads neither word —, the
+// old digests coming back with it taken out.
+const VERTEX = '15d612b88c154242d23f190d5cda472995ba1f69ef808258d3400e4f33f95ea4'
 // Retaken when the blend module took that vertex, the per-material responsiveness it writes for
 // the temporal pass where its material asks one, and the stored tangents' frame in a
 // module of its own (`tangentFrameWgsl.ts`) for the normal map and the lobes both, and then the
@@ -172,7 +180,8 @@ const VERTEX = '29d456dabaf20ef5f078d1a1550860ac5a3dda9a7a331e8d8b1af4de56aff33d
 // (`VsmProjectionLight.sourceWord`, the 1286 review's packed bias word, L LOW): a classic view's
 // bias word whose bits are a NaN's or a subnormal's reaches the trace whole; the soft rays read
 // the same float through `bitcast<f32>`.
-const BLEND = 'd9b09346cc8bcc0729c8da3e9a45f66cdc690192de3cb262aa2ed6518bee6095'
+// Retaken when the item carried a copy's words (see `VERTEX`).
+const BLEND = 'db633191e45fcf76e11a21b8cf3e58d106999aae8a5428b7f3074c093889b54e'
 
 const CUTS = ['narrow', 'unshadowed', 'rectless', 'sunless', 'localless', 'lobeless'] as const
 /** Every contract key: bit `k` of the rank sets `CUTS[k]`. */

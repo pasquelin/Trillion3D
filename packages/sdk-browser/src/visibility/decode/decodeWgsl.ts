@@ -13,7 +13,9 @@ import { VISIBLE_LAYOUT_WGSL } from '../../geometry/dag/visible/layout.ts'
 import { CLUSTER_INFO } from '../../geometry/dag/info/clusterInfoLayout.ts'
 import {
   NO_OUTPUTS,
+  PLACEMENT_COPY,
   PLACEMENT_EVALUATE,
+  PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
   PLACEMENT_HOLDOUT,
   PLACEMENT_INFO,
@@ -28,7 +30,8 @@ import { VIS_WORK_WGSL } from './contract.ts'
 
 /** The decode's bindings, group 0, in their order: the list of visible clusters, the cluster
  *  records, the roots' worlds in doubles, the placements' records and the deformed results of their
- *  pages, then what it writes: the decoded clusters and the work buffer. Seven storage buffers. */
+ *  pages, then what it writes: the decoded clusters and the work buffer, then the copies' fade
+ *  groups (\`copyFades.ts\`). Eight storage buffers, the least a stage is granted. */
 const DECODE_BINDING = {
   visible: 0,
   info: 1,
@@ -37,6 +40,7 @@ const DECODE_BINDING = {
   outputs: 4,
   pages: 5,
   work: 6,
+  fades: 7,
 } as const
 const B = DECODE_BINDING
 
@@ -48,7 +52,7 @@ const PLAN_BINDING = { visible: 0, work: 1, args: 2 } as const
 const DECODE_STRUCTS = wgslBlock(
   'DECODE_STRUCTS',
   [],
-  `${CLUSTER_INFO.wgsl}\n${PLACEMENT_INFO.wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES })}`,
+  `${CLUSTER_INFO.wgsl}\n${PLACEMENT_INFO.wgsl}\n${wgslConsts({ NO_OUTPUTS, FLAG_HOLDOUT, PLACEMENT_EVALUATE, PLACEMENT_HOLDOUT, PLACEMENT_PAGE_MARKS, PLACEMENT_VELOCITY, PLACEMENT_HLOD_SHIFT, PLACEMENT_FADE_SHIFT, PLACEMENT_COPY, WPO_ROW_ALWAYS, WPO_ROW_VELOCITY, ROOT_WORLD_VALUES: MATRIX_VALUES })}`,
 )
 
 /**
@@ -113,6 +117,7 @@ const DECODE_BINDINGS_TEXT = `@group(0) @binding(${B.visible}) var<storage,read>
 @group(0) @binding(${B.outputs}) var<storage,read> outputs:array<u32>;
 @group(0) @binding(${B.pages}) var<storage,read_write> pages:array<PageInfo>;
 @group(0) @binding(${B.work}) var<storage,read_write> work:array<atomic<u32>>;
+@group(0) @binding(${B.fades}) var<storage,read> fades:array<u32>;
 /** The pass this pipeline decodes: 0 for the main pass, 1 for the post pass. */
 override PASS:u32;
 /** The world of root \`w\` in single precision, as the columns of its matrix. */
@@ -172,8 +177,15 @@ const DECODE_KERNEL_TEXT = `@compute @workgroup_size(WORKGROUP_THREADS) fn decod
  page.wpoCentre=select(vec3f(0.0),p.wpoCentre,moves);
  page.wpoDisableSq=select(0.0,p.wpoDisableSq,moves);
  page.wpoMost=select(0.0,max(p.wpoMost,c.wpoMost),moves);
- page.random=p.random;
- page.fade=pack2x16float(vec2f(p.fadeStart,p.fadeScale));
+ // A copy's random number, the centre of its bounds its fade is measured to, and its fade group's
+ // start and scale (\`fades\`, the view's scale in them; group 0 holds none, and so does a group past
+ // the table): read for a copy alone, its switch in the word read already.
+ if((p.switches&PLACEMENT_COPY)!=0u){
+  page.random=p.random;
+  page.wpoCentre=p.wpoCentre;
+  let fade=p.customDepth>>PLACEMENT_FADE_SHIFT;
+  if(fade!=0u&&fade<arrayLength(&fades)){page.fade=fades[fade];}
+ }
  pages[v]=page;
  if(page.deformOutput!=0u&&page.deformCount!=0u&&page.indexCount!=0u){
   let k=atomicAdd(&work[DEFORM_COUNT],1u);

@@ -9,8 +9,8 @@ import { decodePlanSource, decodeSource } from './decodeWgsl.ts'
 
 /** What the decode reads and writes, buffer by buffer in the bindings' order (`DECODE_BINDING`):
  *  the list of visible clusters and the cluster records the cut holds, the roots' worlds, the
- *  placements' records and results, the decoded clusters, and the work buffer; and the dispatch
- *  arguments the plan writes (`args`, `DECODE_ARGS_BYTES`). */
+ *  placements' records and results, the decoded clusters, the work buffer and the copies' fade
+ *  groups (`fades`); and the dispatch arguments the plan writes (`args`, `DECODE_ARGS_BYTES`). */
 export type DecodeInputs = {
   visible: GPUBuffer
   info: GPUBuffer
@@ -19,6 +19,7 @@ export type DecodeInputs = {
   outputs: GPUBuffer
   pages: GPUBuffer
   work: GPUBuffer
+  fades: GPUBuffer
   args: GPUBuffer
 }
 
@@ -32,6 +33,7 @@ const KINDS = [
   'read-only-storage',
   'storage',
   'storage',
+  'read-only-storage',
 ] as const satisfies readonly GPUBufferBindingType[]
 /** The plan's: the list read, the work buffer and the arguments written. */
 const PLAN_KINDS = [
@@ -88,6 +90,7 @@ function createDecodeGroups(
     next[4] = inputs.outputs
     next[5] = inputs.pages
     next[6] = inputs.work
+    next[7] = inputs.fades
     next.length = KINDS.length
     if (held.identity.moved())
       held.group = device.createBindGroup({
@@ -100,6 +103,7 @@ function createDecodeGroups(
           inputs.outputs,
           inputs.pages,
           inputs.work,
+          inputs.fades,
         ]),
       })
     return held.group!

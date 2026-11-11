@@ -52,22 +52,41 @@ every copy.
 
 What each copy carries to its surfaces' graphs, as the reference's instanced static mesh:
 
-- `instancingRandomSeed` (a whole 32-bit number but 0; `InstancingRandomSeed`): copy `i` draws the
+- `instancingRandomSeed` (a whole 32-bit number; `InstancingRandomSeed`): copy `i` draws the
   `i`-th number in `[0, 1)` of the sequence it starts (`FRandomStream.GetFraction`), which a graph
-  reads as `perInstanceRandom()`. By default the model's address and the object's rank among its
-  placements mixed: the same in every world built alike. Written, every copy is written again.
+  reads as `perInstanceRandom()`. 0, the default, as the reference's, seeds the copies anew: the
+  model's address and the object's rank among its placements mixed, the same in every world built
+  alike. Written, every copy is written again.
 - `enableDensityScaling` (`false`; `bEnableDensityScaling`): copy `i` is drawn only where its random
   number is not above the world's foliage density (`world.foliage.foliageDensityScale`, the
   `foliage` quality group's: 0, 0.4, 0.8, then 1), as the reference keeps an instance under
   `foliage.DensityScale`; a new density writes those copies again.
-- `instanceStartCullDistance` (0, none) and `setCullDistances(start, end)` (`SetCullDistances`, `end`
+- `instanceStartCullDistance` (0) and `setCullDistances(start, end)` (`SetCullDistances`, `end`
   written to `maxDrawDistance`): a graph reads `perInstanceFadeAmount()`, 1 nearer than the start, 0
-  at the end, both at the view distance's scale — an offset shrinking a copy by it, or its colour,
-  fades it out before it is culled. Any other value than a distance of 0 m or more is refused
-  (`INVALID_INSTANCES`).
+  at the end, the eye's distance taken to the centre of the copy's bounds, both at the view distance's
+  scale — an offset shrinking a copy by it, its colour or its mask fades it out before it is culled;
+  no fade without an end, as the reference's. Any other value than a distance of 0 m or more is
+  refused (`INVALID_INSTANCES`).
 
-Cost: each copy's number and fade, three floats a row (`PlacementRows.instanceData`) and three words
-of its placement's record, made again with its rows' writes; a world with no copies makes no column.
+Cost: each copy's number and its object's fade group, two floats a row (`PlacementRows.instanceData`)
+and no word more in its placement's record (the number in its last free word, the group above the
+custom depth's bits, a switch saying it is a copy), written where they change; the groups — one a
+pair of distances — are a table of a word each per world, sent again at a new view distance scale
+alone. A world with no copies makes no column, and its page downloads none of this code. What a
+frame of a world with no copies pays for them, counted:
+
+- the decode reads a copy's number and group, and the group's word, for a copy alone: behind the
+  copy's switch, in the word it reads already — no load more for any other placement;
+- a translucent stage hands a copy's values over in a fourth lane of its barycentric weights only
+  where one of its graphs reads them: three lanes, as before, everywhere else;
+- the scene trace's table holds five words a placement for them, read by the rays' masks and the
+  path tracer, only once the world draws copies: none before;
+- the path tracer's hit record keeps its six `vec4u`; a hit of a copy writes its two words in a
+  `vec4u` of its own past every record, which a shade reads only where its graph does — the
+  buffer's 16 bytes a path are room, never read nor written for a hit of no copy;
+- a translucent item's record grows from 28 to 32 words (16 bytes an item): no stage of a module
+  whose graphs read no copy reads them.
+
 The drawn cluster's record holds them in words it already padded. A pixel reads them only where its
 graph does.
 

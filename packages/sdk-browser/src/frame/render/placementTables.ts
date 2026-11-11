@@ -6,6 +6,8 @@ import type { WebgpuPagesCore, WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { retire } from '../../gpu/core/frameRetire.ts'
 import { grownLength } from '../../../../math/src/sequence/resized.ts'
 import { viewDistanceFactor } from '../../../../sdk-core/src/contracts/cutOptions.ts'
+import { families } from '../../session/host/families.ts'
+import { boundsCentre } from './offsetReach.ts'
 
 /**
  * What the placements' records are made from (`../../geometry/clusters/placementInfo.ts`), read
@@ -27,7 +29,7 @@ export function placementSource(rt: WebgpuPagesCore): PlacementInfoSource {
     outputs: (rank) => layout.selectionRoots[rank]?.deformationOutputs,
     pageCount: (rank) => layout.selectionRoots[rank]?.pages.length ?? 0,
     row: (rank) => layout.selectionRoots[rank]?.placement,
-    instanceDistanceScale: () => viewDistanceFactor(rt),
+    centre: (rank, into) => boundsCentre(layout.selectionRoots[rank], into),
   }
 }
 
@@ -64,20 +66,56 @@ export function uploadPlacementTables(rt: WebgpuPagesRuntime, device: GPUDevice)
         size: grownLength(held?.outputs.size ?? 0, wantOutputs),
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
       }),
+      fades: held?.fades ?? fadeBuffer(device, NO_FADES.byteLength),
     }
     whole = true
   }
   const gpu = vis.placementGpu!
-  // A cut made again names its pages by other indices: every record is made again for it. So is
-  // every record at a new scale of the instances' distances, which a copy's fade is held at.
-  const scale = viewDistanceFactor(rt)
-  whole ||= cutHeld.get(gpu) !== run.gpuSelection || scaleHeld.get(gpu) !== scale
+  // A cut made again names its pages by other indices: every record is made again for it.
+  whole ||= cutHeld.get(gpu) !== run.gpuSelection
   cutHeld.set(gpu, run.gpuSelection)
-  scaleHeld.set(gpu, scale)
   host.flush(device, gpu.buffer, gpu.outputs, whole)
+  sendFades(rt, device, gpu)
   return true
 }
 
-/** The cut each table of records was last made for, and the instances' distance scale. */
-const cutHeld = new WeakMap<object, object>(),
-  scaleHeld = new WeakMap<object, number>()
+/** The cut each table of records was last made for. */
+const cutHeld = new WeakMap<object, object>()
+
+/** No copy's fade group: the table's word 0, none. */
+const NO_FADES = new Uint32Array(1)
+
+const fadeBuffer = (device: GPUDevice, size: number) =>
+  device.createBuffer({
+    label: 'Trillion3D copies fade groups',
+    size,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  })
+
+/** The copies' fade groups at the view's distance scale (`copyFades.ts`), the one table the
+ *  decode, the translucent items and the path tracer read; none before the copies' family arrived. */
+export const copyFadesOf = (rt: WebgpuPagesCore) =>
+  families.modelCopies.arrived
+    ? families.modelCopies.get()?.fadeTable(viewDistanceFactor(rt), rt)
+    : undefined
+
+/** The fade groups' table each buffer last held (`copyFades.ts`). */
+const fadesHeld = new WeakMap<GPUBuffer, Uint32Array>()
+
+/** The copies' fade groups at the view's distance scale sent where they are another table than the
+ *  buffer holds — a group made or let go, a new scale —, the buffer grown when short; none before
+ *  the copies' family arrived. A few words: no record is made again. */
+function sendFades(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  gpu: NonNullable<WebgpuPagesRuntime['vis']['placementGpu']>,
+) {
+  const table = copyFadesOf(rt) ?? NO_FADES
+  if (fadesHeld.get(gpu.fades) === table) return
+  if (gpu.fades.size < table.byteLength) {
+    retire(device, gpu.fades)
+    gpu.fades = fadeBuffer(device, grownLength(gpu.fades.size, table.byteLength))
+  }
+  device.queue.writeBuffer(gpu.fades, 0, table)
+  fadesHeld.set(gpu.fades, table)
+}

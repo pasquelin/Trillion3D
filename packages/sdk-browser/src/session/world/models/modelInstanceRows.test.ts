@@ -27,7 +27,7 @@ function copies(capacity: number) {
   const world = worldPoses(capacity + 1)
   const draws = { rowed: [], world }
   const writer = (links?: PlacementLink[]) =>
-    instanceRowsWriter(draws, grass, true, () => true, 1, links)
+    instanceRowsWriter(draws, grass, true, () => true, links)
   return { grass, world, draws, writer }
 }
 

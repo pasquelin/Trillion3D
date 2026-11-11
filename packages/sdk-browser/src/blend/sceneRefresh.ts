@@ -6,6 +6,7 @@ import {
   ITEM_NEEDS,
   itemHlodBits,
   writeBlendItemRecord,
+  writeItemCopy,
 } from './items.ts'
 import { keepBlendPlan, refreshBlendPlan } from './plan/plan.ts'
 import { refreshBlendWorlds } from './worlds.ts'
@@ -89,6 +90,7 @@ function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUB
   for (let i = 0; i < items.length; i++) {
     const item = items[i]
     const needs = writeBlendItemRecord(packed, blendState.itemInts, i, item, vis)
+    writeItemCopy(packed, blendState.itemInts, i * BLEND_ITEM_WORDS, item, blendState.copyFades)
     item.lobed = (needs & ITEM_NEEDS.lobed) !== 0
     const pass = needs >> ITEM_NEEDS.passShift
     // A sky surface is a layer of none: the sky pass draws it, ahead of the layers (`expansionViews.ts`), and the passes and
@@ -128,9 +130,9 @@ function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUB
   queue.writeBuffer(buffer, 0, packed.buffer, 0, packed.byteLength)
 }
 
-/** The poses alone: each item whose matrix or HLOD 0 actor bit moved writes them, and the span from
- *  the first moved to the last is sent — none when nothing moved. Returns whether an item's surface
- *  was written since the plan read it. */
+/** The poses alone: each item whose matrix, HLOD 0 actor bit or copy's words (`writeItemCopy`) moved
+ *  writes them, and the span from the first moved to the last is sent — none when nothing moved.
+ *  Returns whether an item's surface was written since the plan read it. */
 function writeBlendPoses(
   blendState: WebgpuPagesRuntime['blendState'],
   queue: GPUQueue,
@@ -152,7 +154,8 @@ function writeBlendPoses(
     const proxied =
       ((ints[flags] & ~(ITEM_HLOD.mask << ITEM_HLOD.shift)) | itemHlodBits(items[i])) >>> 0
     const still = sameMatrixFloat32(packed, pose, base)
-    if (still && proxied === ints[flags]) continue
+    const copied = writeItemCopy(packed, ints, base, items[i], blendState.copyFades)
+    if (still && proxied === ints[flags] && !copied) continue
     packed.set(pose, base)
     ints[flags] = proxied
     if (first < 0) first = i
