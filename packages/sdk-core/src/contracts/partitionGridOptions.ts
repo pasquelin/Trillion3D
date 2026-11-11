@@ -6,10 +6,12 @@
  */
 import {
   DEFAULT_PARTITION_GRID_NAME,
+  DEFAULT_SPATIAL_HASH_GRID_NAME,
   PARTITION_GRID_FIELD,
   PARTITION_GRID_NAME_FORBIDDEN,
   PARTITION_GRID_NAME_KEY,
   PARTITION_GRIDS_FIELD,
+  type PartitionScheme,
 } from './compilerAbi.ts'
 import { isFiniteNumber } from '../../../math/src/scalar/reals.ts'
 import { fieldsOf, refusal, type Refuse } from './nameMatch.ts'
@@ -254,9 +256,11 @@ export const isGridName = (value: unknown): value is string =>
   ![...value].some((char) => PARTITION_GRID_NAME_FORBIDDEN.includes(char))
 
 /**
- * The streaming grids the compiler reads for `option`: none when left out.
+ * The streaming grids the compiler reads for `option` under `scheme`: none when left out.
  * @param option - One or more grids, each the settings of `partitionGrid` under a `name`, the
- * first the default grid, whose name may be left out (the reference's, `MainPartition`).
+ * first the default grid, whose name may be left out (the reference's default grid's of the
+ * scheme: `MainPartition` under `hashSet`, `MainGrid` under `spatialHash`).
+ * @param scheme - The partition's scheme.
  * @returns The compiler's form (`PartitionGridsWire`), `undefined` for none.
  * @throws TypeError naming the entry and what it takes when one is wrong: a name missing, no grid
  * name (`isGridName`) or one another grid has (names are told apart without regard to case, as
@@ -264,7 +268,8 @@ export const isGridName = (value: unknown): value is string =>
  * partition's — that a later grid names unlike the first's.
  */
 export function resolvePartitionGrids(
-  option?: PartitionGridsOption | null,
+  option: PartitionGridsOption | null | undefined,
+  scheme: PartitionScheme,
 ): PartitionGridsWire | undefined {
   if (option === undefined || option === null) return undefined
   if (!Array.isArray(option) || option.length === 0)
@@ -288,7 +293,9 @@ export function resolvePartitionGrids(
         `${PARTITION_GRID_NAME_KEY} must be a text with none of ${PARTITION_GRID_NAME_FORBIDDEN}, ` +
           `got ${JSON.stringify(name)}`,
       )
-    const key = String(name ?? DEFAULT_PARTITION_GRID_NAME).toLowerCase()
+    const unnamed =
+      scheme === 'spatialHash' ? DEFAULT_SPATIAL_HASH_GRID_NAME : DEFAULT_PARTITION_GRID_NAME
+    const key = String(name ?? unnamed).toLowerCase()
     if (told.has(key))
       refuse(`${PARTITION_GRID_NAME_KEY} ${JSON.stringify(name)} names a grid already`)
     told.add(key)

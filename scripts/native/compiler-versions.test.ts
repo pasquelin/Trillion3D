@@ -75,12 +75,22 @@ test('the versions a cache declares are read from its files', () => {
       worldRoots: { version: 5 },
       geometryPages: { formatVersion: 7 },
     })
+    write(`${key}/scene-tables.json`, { version: 3, partition: { version: 15 } })
     assert.deepEqual(cacheVersions(root), {
       cacheFormat: '11',
       compiler: '1.0.0',
       geometryPages: '7',
       worldRoots: '5',
+      sceneTables: '3',
+      partition: '15',
     })
+    // A page of the partition's index answers to its version.
+    const base = record('develop', { 'scene/scene-page-<sha>.json': 'a' }, { partition: '13' })
+    const next = record('branch', { 'scene/scene-page-<sha>.json': 'b' }, { partition: '15' })
+    assert.deepEqual(
+      [...classify(base, next, differences(base, next)).allowed.keys()],
+      ['partition v13 → v15'],
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

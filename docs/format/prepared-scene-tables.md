@@ -26,7 +26,7 @@ are not here: [`lights.json`](lightsjson.md#lightsjson) reads lights, and no nod
   `parent` (part rank, -1 for the root), `role`, `side` (-1 left, 1 right, 0 middle), `center`,
   `rotation` (`x, y, z, w`, the capsule's axis the turned `+Y`), `radius`, `halfHeight`, `mass`, and
   `joint` `{ "position", "twistAxis", "planeAxis", "normalHalfCone", "planeHalfCone", "twistMin",
-  "twistMax" }`, each in its bone's frame at rest, its scale left out, in metres and radians, every
+"twistMax" }`, each in its bone's frame at rest, its scale left out, in metres and radians, every
   number an `f32`'s shortest decimal. Writes `rust/compiler/tables/ragdoll.rs:ragdoll_table`; reads
   `core/scene/core/tableRagdoll.ts:readTableRagdoll`.
 - Versions: `SCENE_TABLES_VERSION` 11, `NODE_TABLE_VERSION` 7, `MATERIAL_TABLE_VERSION` 6,
@@ -103,7 +103,7 @@ by, its grid and level, and its main grid when not the first (`rust/hlod/cells.r
     `extras.assemblyPart`, the assembly mesh's rank, giving it that assembly's tangents, voxel settings
     and voxelization. A placeholder no instance can join builds no compiled primitive (`source.gltf`
     keeps it, the manifest does not list it).
-- Versions: `PARTITION_VERSION` 13, `CELL_VERSION` 4 (`rust/compiler/tables/partition.rs`,
+- Versions: `PARTITION_VERSION` 15, `CELL_VERSION` 4 (`rust/compiler/tables/partition.rs`,
   `core/scene/core/tablePartition.ts`, `core/scene/core/tableCell.ts`).
   - 6: a cell record adds `grid`, `bounds`, `hlod`; the root `hlod`.
   - 8: every grid is a square grid over the world. A cell's `bounds` is its grid cell's square on the
@@ -134,6 +134,12 @@ by, its grid and level, and its main grid when not the first (`rust/hlod/cells.r
     grid's); flag bit `2` is set on a main grid only when a cell file or an HLOD 0 cell lies on it. An
     HLOD 0 cell of a non-instanced layer lies on the main grid of the cell its objects are in
     (`hlod[2]`).
+  - 15 / 16 (several main grids): the root's `hlod` adds `names`, per grid, main first, its name
+    — what a streaming source targets it by (`rust/hlod/grids.rs`, `Grids::names`): a main grid's the
+    job's (a first the job leaves unnamed `MainPartition` under `hashSet`, `MainGrid` under
+    `spatialHash`), a `hashSet` HLOD grid's `main:layer` (its first layer), a `spatialHash` one's
+    `HLOD<level>_<cell side>m_<loading range>m`, a fraction of a metre printed. A root of 15 or 16
+    names every grid; one of 13 or 14, which a runtime reads too, names none.
   - Cell 4: every cell node names its `sourceNode`.
 - Writes `rust/compiler/tables/partition.rs:partition`,
   `rust/compiler/tables/partition/pages.rs:write_page`.
@@ -219,6 +225,7 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   A world actor is its id, in the order of its first object in the scene: its UTF-8 in the pool
   from the word it names, four bytes a word, the last word's unused bytes zeros, and its length in
   bytes.
+
 - Table versions:
   - 15: a cell in no layer follows its range (`CHAIN_ACTOR`). 16: a cluster may hold a voxel
     page. 17: its head is six words, its bricks five, its voxels twelve bytes
@@ -256,8 +263,7 @@ page (`browser/geometry/hlod/worldRootPages.ts`, `PageRec.streamUrl`).
   - 38: the distances a cell's closing measures come from a triangle's normal packed in double
     precision, so a long thin triangle gives the CPU's. Layout is 36's.
   - 39 (`WORLD_ROOTS_VERSION`): each HLOD cell names the objects it holds itself and their world
-    actors, the header the world actors' count, each world actor its id: header 68 bytes, HLOD cell
-    140. A table of 36 to 38 still reads, its cells naming no object and no world actor. The DAG
+    actors, the header the world actors' count, each world actor its id: header 68 bytes, HLOD cell 140. A table of 36 to 38 still reads, its cells naming no object and no world actor. The DAG
     is laid out as 36's.
 - DAG layout (versions 36 to 39): a 24-byte header (magic, version, cluster count, group count, pool
   length, node count), 188-byte clusters, 64-byte groups, 128-byte culling nodes, then a `u32` pool.

@@ -22,6 +22,7 @@ import type { PageBody } from '../../geometry/partition/cellIndex.ts'
 import type { WorldStreaming } from '../../../../sdk-core/src/contracts/worldStreamingOptions.ts'
 import type { HlodCellView } from '../../geometry/hlod/hlodCellView.ts'
 import type { CellPrimeIo } from '../../geometry/partition/cellsPrime.ts'
+import type { PartitionFeed, SourceRecord } from '../../geometry/partition/sourceFeed.ts'
 
 /** The streaming source a camera is, written into `view`: where its eye stands in the world — the
  *  source's location the grids' ranges are read from — and where it looks, unit, its `-z`: the
@@ -71,7 +72,7 @@ export async function primePartitions(
   streamer: PageStreaming,
   owned: boolean,
   signal?: AbortSignal,
-  { streaming, running }: Pick<CellPrimeIo, 'streaming' | 'running'> = {},
+  { streaming, running, partition }: Pick<CellPrimeIo, 'streaming' | 'running' | 'partition'> = {},
 ) {
   const { eye } = viewOf(camera)
   const io = {
@@ -83,6 +84,7 @@ export async function primePartitions(
     forget: streamer.forget,
     streaming,
     running,
+    partition,
   }
   const bytes = await Promise.all(partitions.map((cells) => cells.prime(eye, io, owned)))
   return sum(bytes)
@@ -105,6 +107,10 @@ type Inputs = {
   /** The HLOD cell the view shows alone or over the rest as it stands at each frame
    *  (`world.diagnostic.hlodCell`); absent, none. */
   hlodCell?: () => HlodCellView | null
+  /** The world's streaming sources and what hears its cells, read at each frame; the word on the
+   *  streaming's completion is given back to it (`PartitionFeed.complete`). Absent, the camera
+   *  streams alone. */
+  partition?: PartitionFeed
 }
 
 type CellIo = Parameters<PartitionCells['frame']>[1]
@@ -145,6 +151,7 @@ function cellIo(
     get hlodCell() {
       return inputs.hlodCell?.()
     },
+    partition: inputs.partition,
     get initialLoad() {
       return backend.initialLoad()
     },
@@ -325,6 +332,42 @@ const visiting =
     if (cells.blocking) run.blocks = true
   }
 
+/** Whether every partition `cells` follows streamed what the world's sources `records` wish —
+ *  every source, the camera's among them, when none are given (`PartitionCells.streamed`) —, under
+ *  the session's settings as they stand, a file whose read the streamer refused for good waiting
+ *  for nothing. */
+function streamedAll(
+  cells: ReadonlySet<PartitionCells>,
+  inputs: Pick<Inputs, 'streamer' | 'partition' | 'camera' | 'streaming'>,
+  records?: readonly SourceRecord[],
+) {
+  const { streamer, partition, camera } = inputs
+  const failed = (url: string) => streamer.failed(url)
+  // The camera where it stands now, and the settings as they stand: one moved or written since the
+  // frame waits for one.
+  const view = records ? undefined : viewOf(camera)
+  const settings = inputs.streaming?.()
+  for (const one of cells)
+    if (!one.streamed(partition!.revision, records, failed, view, settings)) return false
+  return true
+}
+
+/** The world's feed told how this session answers its queries — whether its cells streamed, what
+ *  they told —, through `live`, which the session's step holds: once the session is gone, the feed
+ *  holds none of it, its answers none (`PartitionFeed.complete`, `replay`). */
+function answerQueries(live: { cells: ReadonlySet<PartitionCells>; inputs: Inputs }) {
+  const feed = live.inputs.partition
+  if (!feed) return
+  const held = new WeakRef(live)
+  feed.complete = (records) => {
+    const now = held.deref()
+    return now && streamedAll(now.cells, now.inputs, records)
+  }
+  feed.replay = (tell) => {
+    for (const one of held.deref()?.cells ?? []) one.replay(tell)
+  }
+}
+
 /**
  * The step a frame runs before it draws, over the partitions the session follows: those it was
  * opened with and those that join it while it runs (`follow`), until they leave (`leave`). The
@@ -357,11 +400,14 @@ export function createPartitionFrame(inputs: Inputs) {
     cells.frame(seen.eye, io(cells), budget, seen.axis, seen.up),
   )
   const ending: StepEnd = { asks, backend, close: (one) => one.close(io(one)) }
+  // The world asks this session, the one that draws now, whether the sources' cells streamed.
+  const live = { cells: followed.cells, inputs }
+  answerQueries(live)
   const step = () => {
     run.reads.length = 0
     run.later.clear()
     run.blocks = false
-    if (followed.cells.size) viewOf(camera, seen)
+    if (live.cells.size) viewOf(camera, seen)
     let walked = false
     try {
       // One stepped then left within the step blocks no more; none joining was weighed.

@@ -55,7 +55,7 @@ function partitionJoins(
  *  shows (`SessionState.hlodCell`) as they stand. */
 function cellFrame(
   prepared: PreparedExplorer,
-  renew: ExplorerSession['options']['onPartitionOutgrown'],
+  { onPartitionOutgrown: renew, partition }: ExplorerSession['options'],
   engine: Engine,
   state: Pick<SessionState, 'hlodCell'>,
 ) {
@@ -71,6 +71,7 @@ function cellFrame(
     budget: frameBudget,
     streaming: () => resolveWorldStreaming(prepared.context, streamingNow),
     hlodCell: () => state.hlodCell,
+    partition,
   })
 }
 
@@ -104,7 +105,7 @@ export function createSessionFrame(session: ExplorerSession, inputs: Inputs) {
     ...{ camera, streamer, streaming, engine, hostBytes },
     drawViews: options.drawViews,
   })
-  const followCells = cellFrame(prepared, options.onPartitionOutgrown, engine, state)
+  const followCells = cellFrame(prepared, options, engine, state)
   // The partitions the session opened with are followed as any that join after: the frame alone
   // holds them, and lets go of each once it leaves (#1286).
   followCells.follow(inputs.partitions)

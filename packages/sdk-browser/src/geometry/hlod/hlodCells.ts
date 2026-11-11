@@ -5,7 +5,11 @@
  * Each HLOD grid streams its cells within its loading range: a cell above HLOD 0 is wished while
  * the view's shape for its grid's range meets the bounds it streams by (`StreamingSource.meets`),
  * or while a wished cell of a grid that asks it pulls it in (`hlodPulls.ts`) — an HLOD 0 cell as
- * the plan finds it (`../partition/plan.ts`). A cell's actor is content of the
+ * the plan finds it (`../partition/plan.ts`). While the sources split, a cell wished by none that
+ * asks the cells activated is only loaded (`dormant`, told `CELL_TOLD.dormant`): as the
+ * reference's loaded cell, nothing in it is drawn — its own content, and the actors of its children
+ * — though it loads as an activated one does; it keeps its last state once wished no more. A
+ * cell's actor is content of the
  * cell it lies in, its parent in the chain: held while that parent loads or has loaded — from its
  * turn to load (`LoadSlots`) until it is wished no more —, or is still visible until it is made
  * invisible, a cell unloaded only once hidden; always for an actor always loaded — built by a
@@ -47,6 +51,7 @@ import type { StreamingSource } from '../partition/source.ts'
 import { cellUnit } from '../partition/unitKeys.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { CELL_TOLD } from '../dag/worlds/worldFollow.ts'
+import { BOX_VALUES } from '../../../../math/src/geometry/box.ts'
 import { CELL_DRAW, cellChildren } from '../dag/worlds/worldLinks.ts'
 import { standInDraw } from './hlodSolo.ts'
 import type { HlodCellView } from './hlodCellView.ts'
@@ -63,10 +68,11 @@ interface ChainState {
   slots: Pick<LoadSlots, 'loads' | 'priorityOf'>
   /** The cells above HLOD 0 the view wishes (`hlodWishes.ts`). */
   wishes: ReturnType<typeof createWishes> | undefined
-  /** Per cell: wished, every cell file of an HLOD 0 cell placed, one of them refused for good, its
-   *  actor's roots held, its turn to load come while it stays wished, its actor's reads done, and
-   *  the word it was last told (`CELL_TOLD`). */
+  /** Per cell: wished, only loaded, every cell file of an HLOD 0 cell placed, one of them refused
+   *  for good, its actor's roots held, its turn to load come while it stays wished, its actor's
+   *  reads done, and the word it was last told (`CELL_TOLD`). */
   wished: Uint8Array
+  dormant: Uint8Array
   placed: Uint8Array
   lost: Uint8Array
   loadedNow: Uint8Array
@@ -180,6 +186,7 @@ function untell(s: ChainState) {
 /** `cell` told what it is now. */
 const told = (s: ChainState, cell: number) => {
   let word = s.wished[cell] ? CELL_TOLD.wished : 0
+  if (s.dormant[cell]) word |= CELL_TOLD.dormant
   if (s.placed[cell]) word |= CELL_TOLD.placed
   if (s.lost[cell]) word |= CELL_TOLD.lost
   if (s.holds.failed(cell)) word |= CELL_TOLD.failed
@@ -224,16 +231,25 @@ const retell = (s: ChainState, cells: WorldCells | undefined, at: number) => {
   }
 }
 
-/** The HLOD 0 cells the plan met, their words read and the cells that changed told. */
+/** The HLOD 0 cells the plan met, their words read and the cells that changed told: one wished
+ *  only loaded while it is not activated, one wished no more keeping its last state. */
 const readLeaves = (s: ChainState, leaves: ReadonlyMap<number, LeafWish>) => {
-  const { wished, placed, lost, leavesOn } = s
+  const { wished, dormant, placed, lost, leavesOn } = s
   for (const [cell, leaf] of leaves) {
     const wish = Number(leaf.wished),
+      sleeps = leaf.wished ? Number(!leaf.activated) : dormant[cell],
       placedNow = Number(leaf.placed),
       gone = Number(leaf.lost)
     if (wish || placedNow || gone) leavesOn.add(cell)
-    if (wished[cell] === wish && placed[cell] === placedNow && lost[cell] === gone) continue
+    if (
+      wished[cell] === wish &&
+      dormant[cell] === sleeps &&
+      placed[cell] === placedNow &&
+      lost[cell] === gone
+    )
+      continue
     wished[cell] = wish
+    dormant[cell] = sleeps
     placed[cell] = placedNow
     lost[cell] = gone
     tell(s, cell)
@@ -309,6 +325,21 @@ const startCells = (s: ChainState) => {
   settle(s)
 }
 
+/** Whether every cell above HLOD 0 wished now that `meets` meets — its bounds on its grid — has
+ *  its children's actors held and read. */
+const upperStreamed = (
+  s: ChainState,
+  grids: readonly PartitionGrid[],
+  meets: (bounds: ArrayLike<number>, at: number, grid: PartitionGrid) => boolean,
+) => {
+  if (!s.chain) return true
+  const { bounds, grid } = s.chain
+  for (const [, [now]] of s.wishes!.lists)
+    for (const cell of now)
+      if (s.unlanded[cell] > 0 && meets(bounds, BOX_VALUES * cell, grids[grid[cell]])) return false
+  return true
+}
+
 /** Every cell let go: its roots, its actor's rows, and what it was told. */
 const closeAll = (s: ChainState) => {
   const { holds, actorRows } = s
@@ -317,6 +348,7 @@ const closeAll = (s: ChainState) => {
   untell(s)
   for (const state of [
     s.wished,
+    s.dormant,
     s.placed,
     s.lost,
     s.loadedNow,
@@ -361,6 +393,7 @@ function createChainState(
     slots,
     wishes: undefined,
     wished: new Uint8Array(count),
+    dormant: new Uint8Array(count),
     placed: new Uint8Array(count),
     lost: new Uint8Array(count),
     loadedNow: new Uint8Array(count),
@@ -397,7 +430,7 @@ export function createHlodCells(
   grids: readonly PartitionGrid[],
   source: StreamingSource,
   slots: Pick<LoadSlots, 'loads' | 'priorityOf'>,
-  pulls?: Pick<HlodPulls, 'on' | 'pulled'>,
+  pulls?: Pick<HlodPulls, 'on' | 'pulled' | 'lit'>,
   actorRows?: ActorRows,
 ) {
   const s = createChainState(world, holds, grids, slots, actorRows)
@@ -407,6 +440,7 @@ export function createHlodCells(
     createWishes(chain, grids, source, pulls, {
       wished: s.wished,
       started: s.started,
+      dormant: s.dormant,
       tell: s.tell,
       weighChildren: s.weigh,
     })
@@ -436,5 +470,15 @@ export function createHlodCells(
     lend(cut: WorldCells | undefined) {
       s.cut = cut
     },
+    /** The cells whose actors are loaded, whether each is held and read — none failed —, and
+     *  whether the cut lent draws it for its cell: what the cell events read
+     *  (`../partition/cellEvents.ts`); the chain they stand in. */
+    actors: s.loadedCells as ReadonlySet<number>,
+    landed: (cell: number) => s.landedNow[cell] === 1 && !holds.failed(cell),
+    draws: (cell: number) => !!s.cut?.draws(s.instance, cell),
+    chain,
+    /** Whether every cell above HLOD 0 wished now that `meets` meets has its children's actors held
+     *  and read (`upperStreamed`): what a query of the streaming's completion reads. */
+    streamed: (meets: Parameters<typeof upperStreamed>[2]) => upperStreamed(s, grids, meets),
   }
 }

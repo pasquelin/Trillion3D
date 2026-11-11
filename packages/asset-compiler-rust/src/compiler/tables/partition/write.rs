@@ -27,7 +27,8 @@ const GRID_FLAT_UNLIKE: u32 = 4;
 /// layer; the index pages it by the bounds holding both. The root adds the box around the cells'
 /// content (`content`, six `f64` bit patterns), whether the first grid
 /// lies flat, every grid — the main ones first, how many they are (`mains`) when more than one,
-/// the pages then of the next version —, what each square grid whose wished cells pull in the
+/// the pages then of the next version —, each grid's name (`names`, `Grids::names`), what each
+/// square grid whose wished cells pull in the
 /// coarser ones overlapping them finds those by (`CellGrid::coarser`), and the HLOD 0 cells'
 /// count.
 pub(super) fn write_cells(
@@ -69,7 +70,8 @@ pub(super) fn write_cells(
     root["content"] = json!(box_bits(cells.iter().map(|cell| &cell.content)));
     root["scheme"] = json!(partition.scheme.name());
     root["flat"] = json!(grids.main(0).grid.flat());
-    root["hlod"] = json!({"grids": listed, "cells": format!("{:08x}", leaves), "coarser": coarser});
+    root["hlod"] = json!({"grids": listed, "names": grids.names, "cells": format!("{:08x}", leaves),
+        "coarser": coarser});
     if grids.mains > 1 {
         root["hlod"]["mains"] = json!(grids.mains);
     }

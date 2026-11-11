@@ -26,6 +26,18 @@
 //!   holds is always loaded.
 //!
 //! An actor built by a layer not spatially loaded is always loaded, on no grid.
+//!
+//! Each grid has a name a streaming source targets it by (`Grids::names`), as the reference's
+//! runtime grids have: a main grid the job's (`partitionGrids`) — the first, unnamed, the default
+//! grid's of its scheme, `MainPartition` or `MainGrid` (`PartitionScheme::main_grid_name`) —, an
+//! HLOD grid of `hashSet` its main grid's and its first layer's, `main:layer`, as the reference's
+//! hash set names the grid of an HLOD setup (`ResolveRuntimeGridNameForHLODLayer`, a setup named
+//! after its layer), and one of `spatialHash` `HLOD<level>_<cell side>m_<loading range>m`, as the
+//! reference's spatial hash names its HLOD grids (`GetHLODGridName`). The reference prints whole
+//! metres, the centimetres it holds truncated; here a side or a range of a fraction of a metre
+//! prints that fraction (`25.6m`), so that two grids a truncation would merge keep two names. No
+//! main grid's name holds a `:` (`PARTITION_GRID_NAME_FORBIDDEN`): no `hashSet` HLOD grid is named
+//! as one.
 use crate::compiler::args::{GridSettings, PartitionScheme, StreamBounds};
 use crate::compiler::tables::partition::grid::{CellGrid, Coord};
 use crate::compiler::tables::partition::loose::LooseGrid;
@@ -62,9 +74,11 @@ impl GridSpec {
 }
 
 /// The partition's grids — the main ones first, then one per key a spatially loaded layer names,
-/// in their order — and, for each main grid, the grid each layer's actors lie on.
+/// in their order —, their names, and, for each main grid, the grid each layer's actors lie on.
 pub(crate) struct Grids {
     pub list: Vec<GridSpec>,
+    /// Each grid's name, in `list`'s order (the module's).
+    pub names: Vec<String>,
     /// How many of the first grids are main ones.
     pub mains: usize,
     of_layer: Vec<Vec<Option<usize>>>,
@@ -148,9 +162,11 @@ impl Grids {
         };
         Self::keyed(
             (hlod, levels),
-            mains,
+            (mains, all),
             |main, l| owners[main] && all[main].loose.lists(&l.name),
-            key,
+            (key, |main: usize, l: &HlodLayer, _| {
+                format!("{}:{}", all[main].name, l.name)
+            }),
             |(main, level, _, cell, range)| GridSpec {
                 main: Some(main),
                 level,
@@ -186,11 +202,15 @@ impl Grids {
         };
         // Its HLOD grids are the layers', whichever main grid owns an object: every chain
         // reaches them.
+        let name = |_: usize, _: &HlodLayer, (level, cell, range): (usize, u64, u64)| {
+            let [cell, range] = [cell, range].map(f64::from_bits);
+            format!("HLOD{level}_{cell}m_{range}m")
+        };
         Self::keyed(
             (hlod, levels),
-            mains,
+            (mains, all),
             |_, _| true,
-            key,
+            (key, name),
             |(level, cell, range)| GridSpec {
                 main: None,
                 level,
@@ -202,16 +222,20 @@ impl Grids {
         )
     }
 
-    /// `mains`, then one grid per key `key` gives a spatially loaded layer of `hlod` at its level
-    /// (`levels`) in the chain of a main grid, where `has` says the chain has grids for the layer,
-    /// in the keys' order, each as `spec` makes it; each main grid's layers' actors on the grid of
-    /// their key, none for a layer not spatially loaded, without grids on that main grid, or no
-    /// object's chain reaches.
+    /// `mains`, the main grids `all` set, then one grid per key `key` gives a spatially loaded
+    /// layer of `hlod` at its level (`levels`) in the chain of a main grid, where `has` says the
+    /// chain has grids for the layer, in the keys' order, each as `spec` makes it, named as `name`
+    /// names it for the first layer, in the job's order, of the first main grid whose chain keys a
+    /// layer so; each main grid's layers' actors on the grid of their key, none for a layer not
+    /// spatially loaded, without grids on that main grid, or no object's chain reaches.
     fn keyed<K: Ord + Copy>(
         (hlod, levels): (&Hlod, &[Option<usize>]),
-        mains: Vec<GridSpec>,
+        (mains, all): (Vec<GridSpec>, &[GridSettings]),
         has: impl Fn(usize, &HlodLayer) -> bool,
-        key: impl Fn(usize, &HlodLayer, usize) -> K,
+        (key, name): (
+            impl Fn(usize, &HlodLayer, usize) -> K,
+            impl Fn(usize, &HlodLayer, K) -> String,
+        ),
         spec: impl Fn(K) -> GridSpec,
     ) -> Self {
         let count = mains.len();
@@ -231,11 +255,24 @@ impl Grids {
             .collect();
         let mut list = mains;
         list.extend(keys.iter().map(|&k| spec(k)));
+        let mut names: Vec<String> = all.iter().map(|g| g.name.clone()).collect();
+        names.resize(list.len(), String::new());
+        for (main, row) in rows.iter().enumerate() {
+            for (l, k) in hlod.layers.iter().zip(row) {
+                if let Some(k) = k {
+                    let named = &mut names[at[k]];
+                    if named.is_empty() {
+                        *named = name(main, l, *k);
+                    }
+                }
+            }
+        }
         let of_layer: Vec<Vec<Option<usize>>> = (rows.iter())
             .map(|row| row.iter().map(|k| k.map(|k| at[&k])).collect())
             .collect();
         Self {
             list,
+            names,
             mains: count,
             of_layer,
         }

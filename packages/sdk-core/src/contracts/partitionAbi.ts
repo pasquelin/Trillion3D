@@ -44,8 +44,12 @@ export const PARTITION_GRID_NAME_KEY = 'name'
  *  holding one can never be matched. Read by the grids' names and by `runtimeGrid`. */
 export const PARTITION_GRID_NAME_FORBIDDEN = ':.'
 /** The name of the first grid when its entry names none, and of the only grid of a job naming no
- *  `partitionGrids`: the reference's first partition's. */
+ *  `partitionGrids`, under `hashSet`: the reference's first partition's
+ *  (`UWorldPartitionRuntimeHashSet`). */
 export const DEFAULT_PARTITION_GRID_NAME = 'MainPartition'
+/** The same under `spatialHash`: the reference's first grid's
+ *  (`UWorldPartitionRuntimeSpatialHash::SetDefaultValues`). */
+export const DEFAULT_SPATIAL_HASH_GRID_NAME = 'MainGrid'
 /** The schemes: `hashSet`, the reference's default, a loose hierarchical grid each cell of which
  *  streams by its content; `spatialHash`, the older square grid over the world each cell of which
  *  streams by its square (`partitionOptions.ts` resolves a job's). Here, with the ABI, so that a

@@ -49,6 +49,7 @@ export const FAMILY_MODULES = {
   fields: ['sdk-browser/src/api/fieldsCode.js'],
   pawn: ['sdk-browser/src/camera/pawn/pawnCode.js'],
   headless: ['sdk-browser/src/api/headlessCode.js'],
+  partition: ['sdk-browser/src/api/partitionCode.js'],
 }
 export type Family = keyof typeof FAMILY_MODULES
 

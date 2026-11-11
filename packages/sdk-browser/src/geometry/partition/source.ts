@@ -2,7 +2,9 @@
  * THE VIEW AS THE STREAMING SOURCE OF A PARTITIONED SCENE, as the partition's scheme says
  * (`TablePartition.scheme`).
  *
- * The camera is the scene's one streaming source (`createStreamingSource`), its shape set by the
+ * The camera is the scene's default streaming source (`createStreamingSource`) — each shape of a
+ * page's own source is one too, its shape's settings written over the session's, and every source
+ * answers at once as one (`sourceSet.ts`) —, its shape set by the
  * session's streaming settings (`WorldStreaming`, `WORLD_STREAMING_SETTINGS`): at its eye, seen
  * from above while the grid lies flat (`PartitionGrid.flat`) or the settings force the ground
  * (`force2D`), its up axis dropped, a circle of each grid's own loading range scaled
@@ -170,7 +172,12 @@ export function createStreamingSource(
     /** The view stands at `eye` looking along the unit `axis`, heading `aim` on the ground — the
      *  axis, but for a view looking straight down or up (`aimOf`) — and moving at `velocity`
      *  metres per second, all in the cells' frame. */
-    set(at: ArrayLike<number>, axis: ArrayLike<number>, aim = axis, velocity = NO_VELOCITY) {
+    set(
+      at: ArrayLike<number>,
+      axis: ArrayLike<number>,
+      aim = axis,
+      velocity: ArrayLike<number> = NO_VELOCITY,
+    ) {
       if (movePose(pose, loose, settingsMoved(), at, axis, aim)) revision++
       rank.axisFor(axis, velocity)
     },
@@ -198,4 +205,24 @@ export function createStreamingSource(
   }
 }
 
-export type StreamingSource = ReturnType<typeof createStreamingSource>
+/** The eyes the walks read besides the camera's, in the cells' frame, `x y z` each, `count` of
+ *  them, and whether the camera's own counts (`sourceSet.ts`). */
+export type SourceEyes = { view: boolean; eyes: Float64Array; count: number }
+
+/** A source as the plan, the walks and the HLOD cells read it: the camera's, or every source at
+ *  once (`sourceSet.ts`), which ranks a cell by the sources that meet it on its `grid`, walks the
+ *  eyes of the page's sources beside the camera's (`others`; none, the camera's alone), and says
+ *  whether some ask the cells activated and some only loaded (`splits`) — each cell then activated
+ *  by those that meet it (`activates`); none, every cell is in the one state they ask. */
+export type StreamingSource = Omit<ReturnType<typeof createStreamingSource>, 'ranked'> & {
+  ranked(
+    bounds: ArrayLike<number>,
+    at: number,
+    range: number,
+    out: LoadingCell,
+    grid: Reached & Pick<PartitionGrid, 'flat' | 'name'>,
+  ): LoadingCell
+  readonly others?: SourceEyes
+  readonly splits?: boolean
+  activates?: ReturnType<typeof createStreamingSource>['meets']
+}

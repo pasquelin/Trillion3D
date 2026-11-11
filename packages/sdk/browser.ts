@@ -1,6 +1,7 @@
 export * from './common/index.ts'
 export * from './browser/contracts.ts'
 export * from './browser/diagnostic.ts'
+export * from './browser/api.ts'
 export * from './browser/engine.ts'
 export * from './browser/fluids.ts'
 export * from './browser/geometry.ts'

@@ -14,6 +14,7 @@ export type WorldSourceField = Extract<
   | 'worldStreamingTargetState'
   | 'worldStreamingPriority'
   | 'worldStreamingUseVelocity'
+  | 'worldStreamingCameraSource'
 >
 
 /** What each of them means (`../contracts/worldStreamingOptions.ts`). */
@@ -35,7 +36,9 @@ export const WORLD_SOURCE_MEANINGS: Readonly<Record<WorldSourceField, string>> =
   worldStreamingTargetState:
     'What the view asks of the cells it reaches: activated, to load and draw them; loaded, to load them and keep them placed in memory without activating them: no cell file, HLOD 0 actor nor HLOD actor a cell holds draws, none of the rows a scene compiled without HLOD places either, and none holds the images back. The actors always loaded — held by no cell — stay activated and drawn.',
   worldStreamingPriority:
-    "The view's priority as a streaming source, a whole number from 0 (the highest) to 255 (the lowest), 128 by default: the cells of the source of the highest priority load first. A scene has one view, so every cell it wishes has this one priority and no order changes; a change of it makes the cells wished again.",
+    "The view's priority as a streaming source, a whole number from 0 (the highest) to 255 (the lowest), 128 by default: a cell wished by several sources ranks by the highest of their priorities, before its level and its distance, so the cells of the source of the highest priority load first. With the view the one source, no order changes; a change of it makes the cells wished again.",
   worldStreamingUseVelocity:
     "Whether the view's average velocity — over its last frames, none after a jump of more than 100 m or an idle of more than 5 s — is added to the axis a loose grid's cells are sorted along: a cell ahead of where the view is going loads before one ahead of where it looks; false by default.",
+  worldStreamingCameraSource:
+    "Whether the camera is a streaming source, as the reference's player controller is by default: true, the cells within each grid's range of the view load; false, the cells stream around the page's own sources alone (world.partition(), addSource) — none at all while it adds none —, and so do a terrain's components.",
 }

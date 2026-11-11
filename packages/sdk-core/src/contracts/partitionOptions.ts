@@ -120,7 +120,7 @@ export function partitionJobFields({
   } = {}
   const scheme = resolvePartitionScheme(partitionScheme)
   const grid = resolvePartitionGrid(partitionGrid)
-  const grids = resolvePartitionGrids(partitionGrids)
+  const grids = resolvePartitionGrids(partitionGrids, scheme ?? DEFAULT_PARTITION_SCHEME)
   if (grid !== undefined && grids !== undefined)
     refusal(PARTITION_GRIDS_FIELD)(
       `${PARTITION_GRID_FIELD} and ${PARTITION_GRIDS_FIELD} both name the grids: name them once`,

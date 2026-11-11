@@ -22,16 +22,18 @@ fn same_name(a: &str, b: &str) -> bool {
     (a.chars().flat_map(char::to_lowercase)).eq(b.chars().flat_map(char::to_lowercase))
 }
 
-/// The name of the grid at rank `at` of the list, `name` the entry's own, `field` naming the
-/// entry: the reference's first partition's when the first entry names none; `Err` for a name
-/// that is not a text or no grid name, or one a later entry leaves out.
+/// The name of the grid at rank `at` of the list of a partition of `scheme`, `name` the entry's
+/// own, `field` naming the entry: the reference's default grid's of that scheme when the first
+/// entry names none (`PartitionScheme::main_grid_name`); `Err` for a name that is not a text or
+/// no grid name, or one a later entry leaves out.
 fn grid_name(
     name: Option<&Value>,
     (at, field): (usize, &str),
+    scheme: PartitionScheme,
 ) -> std::result::Result<String, String> {
     let Some(name) = name else {
         return match at {
-            0 => Ok(DEFAULT_PARTITION_GRID_NAME.to_string()),
+            0 => Ok(scheme.main_grid_name().to_string()),
             _ => Err(format!(
                 "{field}: {PARTITION_GRID_NAME_KEY} is required: only the first grid may leave it out"
             )),
@@ -75,7 +77,7 @@ impl PartitionGrid {
                 return Err(refusal);
             }
             let name = fields.remove(PARTITION_GRID_NAME_KEY);
-            let name = grid_name(present(name.as_ref()), (at, &field))?;
+            let name = grid_name(present(name.as_ref()), (at, &field), scheme)?;
             if grids.iter().any(|grid| same_name(&grid.name, &name)) {
                 return Err(format!(
                     "{field}: {PARTITION_GRID_NAME_KEY} {name:?} names a grid already: names are \
@@ -182,6 +184,27 @@ mod tests {
         let square = read(square).expect("reads");
         assert!(matches!(square.scheme, PartitionScheme::SpatialHash));
         assert_eq!(square.grids[0].cell_size, 64.0);
+    }
+
+    // Behaviour: the first grid a job leaves unnamed is named as the reference names the default
+    // grid of its scheme: `MainPartition` under `hashSet`, `MainGrid` under `spatialHash`.
+    #[test]
+    fn the_default_grid_is_named_as_its_scheme_names_it() {
+        for (scheme, name) in [("hashSet", "MainPartition"), ("spatialHash", "MainGrid")] {
+            for grids in [
+                json!({}),
+                json!({"partitionGrid": true}),
+                json!({"partitionGrid": {"cellSize": 64.0}}),
+                json!({"partitionGrids": [{"cellSize": 64.0}, {"name": "Far"}]}),
+            ] {
+                let mut job = grids.as_object().cloned().expect("a job");
+                job.insert("partitionScheme".into(), json!(scheme));
+                let read = PartitionGrid::read(&job).expect("reads");
+                assert_eq!(read.grids[0].name, name, "{scheme} {grids}");
+            }
+        }
+        let named = json!({"partitionScheme": "spatialHash", "partitionGrids": [{"name": "City"}]});
+        assert_eq!(read(named).expect("reads").grids[0].name, "City");
     }
 
     #[test]

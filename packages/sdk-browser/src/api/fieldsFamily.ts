@@ -7,17 +7,30 @@ import type {
   FieldValue,
 } from '../../../sdk-core/src/world/fields/fieldTypes.ts'
 import type { PhysicsByName } from '../physics/physicsByName.ts'
+import type { PartitionGridByName } from './gridByName.ts'
+import type { PartitionSourceByName } from './sourceByName.ts'
 import { families } from '../session/host/families.ts'
 import type { WorldSettingsByName } from '../session/world/settingsByName.ts'
 
 // What a write by name is asked of, its classes the browser entry's alone, and the running physics'
-// fields by name.
+// and a grid's fields by name.
 export type { FieldOwnerOf, FieldTarget }
 export type {
   PhysicsByName,
   PhysicsFieldInput,
   PhysicsFieldValue,
 } from '../physics/physicsByName.ts'
+export type {
+  PartitionGridByName,
+  PartitionGridFieldInput,
+  PartitionGridFieldValue,
+} from './gridByName.ts'
+export type {
+  PartitionSourceByName,
+  PartitionSourceFieldInput,
+  PartitionSourceFieldValue,
+  PartitionSourceFields,
+} from './sourceByName.ts'
 
 /**
  * The fields by name, loaded (`fields()`): a field named at run time — by a form, a saved file, an
@@ -60,6 +73,10 @@ export interface Fields {
   readonly settings: WorldSettingsByName
   /** A world's running physics' fields by name (`PhysicsByName`). */
   readonly physics: PhysicsByName
+  /** A partitioned model's grid's live fields by name (`PartitionGridByName`): its loading range. */
+  readonly partitionGrid: PartitionGridByName
+  /** A page's streaming source's settings by name (`PartitionSourceByName`): one each of its rules. */
+  readonly partitionSource: PartitionSourceByName
 }
 
 /**

@@ -1,8 +1,9 @@
 /**
  * WHICH CELLS OF A PARTITIONED SCENE ARE WISHED, AND WHICH WAIT TO LOAD: the partition's
- * streaming policy over its cell files, one loading range per grid around the camera.
+ * streaming policy over its cell files, one loading range per grid around its streaming sources —
+ * the camera, and the page's own (`sourceSet.ts`), each walked from its eye.
  *
- * Each grid streams its cells within its loading range of the camera, as the compiled root names
+ * Each grid streams its cells within its loading range of a source, as the compiled root names
  * them (`TablePartition.hlod.grids`, `compiler/tables/partition/grid.rs`): a cell is wished while
  * the view's shape for that range meets the bounds it streams by — the box around its content, or
  * its square, as the partition's scheme says (`StreamingSource.meets`) —, tested in 2D, its up
@@ -39,10 +40,17 @@ import { cellUnit, fileOfUnit, fileUnit, isFileUnit } from './unitKeys.ts'
 /** What a world DAG says of an HLOD 0 cell: whether it keeps it visible (`../hlod/hlodCells.ts`). */
 type LeafHolds = { visible(leaf: number): boolean }
 
-/** An HLOD 0 cell met this frame: whether it is wished, whether it is placed whole, and whether a
- *  cell file of it is refused for good — it is then never placed whole. */
+/** The chain's pulls of the HLOD 0 cells (`../hlod/hlodPulls.ts`): whether a cell is pulled in, the
+ *  sources missing it, and whether an activated cell pulls it in. */
+type ChainPulls = { pulled(cell: number): boolean; lit(cell: number): boolean }
+
+/** An HLOD 0 cell met this frame: whether it is wished, whether a source that asks the cells
+ *  activated wishes it — while the sources split; every wished one otherwise —, whether it is
+ *  placed whole, and whether a cell file of it is refused for good — it is then never placed
+ *  whole. */
 export type LeafWish = {
   readonly wished: boolean
+  readonly activated: boolean
   readonly placed: boolean
   readonly lost: boolean
 }
@@ -50,6 +58,7 @@ export type LeafWish = {
  *  there, and the frame it was last met. */
 type Leaf = {
   wished: boolean
+  activated: boolean
   placed: boolean
   lost: boolean
   cells: number[]
@@ -62,6 +71,7 @@ type Leaf = {
 /** An HLOD 0 cell not yet met by any frame, on `grid` at `rung`. */
 const unmetLeaf = (grid: number, rung: number): Leaf => ({
   wished: false,
+  activated: false,
   placed: false,
   lost: false,
   cells: [],
@@ -89,7 +99,7 @@ function createRanker(source: StreamingSource) {
       cell.extent = (bounds[at + 3] - bounds[at]) / 2
       cell.level = level
       cell.priority = grid.priority
-      return source.ranked(bounds, at, grid.range, cell)
+      return source.ranked(bounds, at, grid.range, cell, grid)
     },
   }
 }
@@ -100,8 +110,12 @@ export type Ranker = ReturnType<typeof createRanker>
 interface Plan {
   index: Pick<CellIndex, 'near' | 'cell'>
   source: StreamingSource
+  /** Whether the sources split this frame (`StreamingSource.splits`), and the main grid cells those
+   *  that activate meet then (`out.activated`). */
+  split: boolean
+  activatedOwn: Map<number, ArrayLike<number>>
   pulls: readonly (CoarserPull | null)[]
-  chain: { pulled(cell: number): boolean } | undefined
+  chain: ChainPulls | undefined
   leaves: Map<number, Leaf>
   pageDistances: Map<IndexPage, number>
   /** On the main grids that pull: the cells met this frame at each key, and the squares they
@@ -115,6 +129,9 @@ interface Plan {
     leaves: Map<number, Leaf>
     alone: Map<number, ArrayLike<number>>
     main: Map<number, ArrayLike<number>>
+    /** Of the cells of `main`, those a source asking the cells activated wishes: `main` itself
+     *  while the sources do not split, every wished cell in the one state they ask. */
+    activated: ReadonlyMap<number, ArrayLike<number>>
     waiting: LoadingCell[]
     ranker: Ranker
     /** The HLOD 0 cells whose visibility alone keeps a placed file (`leaving`). */
@@ -134,7 +151,7 @@ interface Plan {
   steps: {
     visit: (cell: number, square: ArrayLike<number>, box: ArrayLike<number> | null) => void
     unread: (page: IndexPage, distance: number) => void
-    pull: (main: number, cell: number) => void
+    pull: (main: number, cell: number, lit: boolean) => void
     nearest: (a: IndexPage, b: IndexPage) => number
   }
 }
@@ -152,10 +169,15 @@ const visit = (
   const record = p.index.cell(cell),
     { main } = record
   // A file no HLOD 0 cell covers streams by its main grid's own range whatever level is forced.
-  const wished = p.source.meets(square, 0, p.grids[main], !!record.hlod && !!leafBox)
+  const covered = !!record.hlod && !!leafBox
+  const wished = p.source.meets(square, 0, p.grids[main], covered)
   if (wished) out.main.set(cell, square)
+  // Activated while a source that asks it meets it, the sources splitting (`GetStreamingCells`).
+  const lit = wished && p.split && p.source.activates!(square, 0, p.grids[main], covered)
+  if (lit) p.activatedOwn.set(cell, square)
   if (p.pulls[main]) {
-    p.mainPulls.meet(main, coarserKey(record.grid[0], record.grid[1], record.grid[2]), cell, wished)
+    const key = coarserKey(record.grid[0], record.grid[1], record.grid[2])
+    p.mainPulls.meet(main, key, cell, wished, lit)
     p.squares.set(cell, square)
   }
   const hlod = record.hlod
@@ -173,17 +195,29 @@ const visit = (
     met.rung = rung
     met.bounds = leafBox
     met.wished = p.source.meets(leafBox, 0, p.grids[grid]) || !!p.chain?.pulled(h)
+    // Activated as a main cell is: by a source that asks it, or pulled in by an activated cell.
+    met.activated =
+      met.wished &&
+      (!p.split || p.source.activates!(leafBox, 0, p.grids[grid]) || !!p.chain?.lit(h))
   }
   met.cells.push(cell)
 }
 
-/** `cell`, met at coordinates a wished cell of main grid `main` pulls in, wished: its main grid
- *  cell, and its file of no layer or its HLOD 0 cell on that main grid. */
-const pulledIn = (p: Plan, main: number, cell: number) => {
-  p.out.main.set(cell, p.squares.get(cell)!)
+/** `cell`, met at coordinates a wished cell of main grid `main` pulls in — an activated one when
+ *  `lit`, which only the sources splitting tell —, wished: its main grid cell, and its file of no
+ *  layer or its HLOD 0 cell on that main grid — activated with them while the sources do not split,
+ *  else as the cells that pull it are. */
+const pulledIn = (p: Plan, main: number, cell: number, lit: boolean) => {
+  const square = p.squares.get(cell)!
+  p.out.main.set(cell, square)
+  if (lit) p.activatedOwn.set(cell, square)
   const leaf = p.index.cell(cell).hlod
-  if (!leaf || !p.layered) p.out.alone.set(cell, p.squares.get(cell)!)
-  else if (leaf[2] === main) p.leaves.get(leaf[0])!.wished = true
+  if (!leaf || !p.layered) p.out.alone.set(cell, square)
+  else if (leaf[2] === main) {
+    const wish = p.leaves.get(leaf[0])!
+    wish.wished = true
+    wish.activated ||= !p.split || lit
+  }
 }
 
 const awaited = (p: Plan, leaf: Leaf) => {
@@ -250,11 +284,16 @@ const planFrame = (
   ranker.restart()
   out.alone.clear()
   out.main.clear()
+  p.split = !!p.source.splits
+  if (p.split) p.activatedOwn.clear()
+  out.activated = p.split ? p.activatedOwn : out.main
   p.pageDistances.clear()
   p.mainPulls.restart()
   p.squares.clear()
   const reach = placedReach(partitionGrids, p.source, p.pulls)
-  p.index.near(eye, reach, keepRadius(reach), placed, p.steps.visit, p.steps.unread)
+  const { visit, unread } = p.steps
+  p.index.near(eye, reach, keepRadius(reach), placed, visit, unread, p.source.others)
+  // A cell pulled in takes the state of those that pull it: activated while one of them is.
   p.mainPulls.pull(p.steps.pull)
   settleLeaves(p, placed, failed)
   for (const [cell, square] of out.alone) {
@@ -302,13 +341,16 @@ function createPlanState(
   index: Pick<CellIndex, 'near' | 'cell'>,
   source: StreamingSource,
   pulls: readonly (CoarserPull | null)[],
-  chain?: { pulled(cell: number): boolean },
+  chain?: ChainPulls,
 ) {
   const leaves = new Map<number, Leaf>()
   const ranker = createRanker(source)
+  const main = new Map<number, ArrayLike<number>>()
   const p: Plan = {
     index,
     source,
+    split: false,
+    activatedOwn: new Map<number, ArrayLike<number>>(),
     pulls,
     chain,
     leaves,
@@ -321,7 +363,8 @@ function createPlanState(
       pages: [] as IndexPage[],
       leaves,
       alone: new Map<number, ArrayLike<number>>(),
-      main: new Map<number, ArrayLike<number>>(),
+      main,
+      activated: main,
       waiting: [] as LoadingCell[],
       ranker,
       holds: [] as number[],
@@ -338,7 +381,7 @@ function createPlanState(
         p.out.pages.push(page)
         p.pageDistances.set(page, distance)
       },
-      pull: (main, cell) => pulledIn(p, main, cell),
+      pull: (main, cell, lit) => pulledIn(p, main, cell, lit),
       nearest: (a, b) => nearestPage(p, a, b),
     },
   }
@@ -353,8 +396,9 @@ function createPlanState(
  * the placed cells that leave (`leave`), the index pages to open within the walk, nearest first
  * (`pages`), each HLOD 0 cell met (`leaves`), the cell files of no layer whose cell is wished, with
  * the square it streams by (`alone`), the cells whose main grid cell is wished with the square they
- * stream by — their rows draw the source meshes, the others their HLOD 0 actor (`main`) —, and the
- * units wished and not loaded (`waiting`, each on a record of `ranker`, freed at the next frame),
+ * stream by (`main`), those of them a source asking the cells activated wishes — their rows draw
+ * the source meshes, the others their HLOD 0 actor or nothing (`activated`, `framePlanning.ts`) —,
+ * and the units wished and not loaded (`waiting`, each on a record of `ranker`, freed at the next frame),
  * and the HLOD 0 cells that keep placed files only while visible (`holds`).
  * The HLOD actors off (`layers` false), every cell file streams on the main grid alone. Once the
  * load slots took the frame's units, `files` gives the cell files to read and place: those of each
@@ -364,14 +408,15 @@ function createPlanState(
  *
  * On a main grid whose wished cells pull in the coarser ones overlapping them (`pulls`,
  * `coarser.ts`), each cell met at the coordinates a wished one pulls is wished too, its HLOD 0
- * cell on that grid with it; an HLOD 0 cell on an HLOD grid is wished while the chain's cells pull
- * it in (`chain`, `../hlod/hlodPulls.ts`).
+ * cell on that grid with it, activated while an activated one pulls it; an HLOD 0 cell on an HLOD
+ * grid is wished while the chain's cells pull it in, activated while an activated one does
+ * (`chain`, `../hlod/hlodPulls.ts`).
  */
 export function createCellPlan(
   index: Pick<CellIndex, 'near' | 'cell'>,
   source: StreamingSource,
   pulls: readonly (CoarserPull | null)[] = [],
-  chain?: { pulled(cell: number): boolean },
+  chain?: ChainPulls,
 ) {
   const p = createPlanState(index, source, pulls, chain)
   const { out } = p

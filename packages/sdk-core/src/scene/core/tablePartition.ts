@@ -28,11 +28,12 @@ import {
 } from './tablePages.ts'
 import { maxOf, minOf } from '../../../../math/src/sequence/lists.ts'
 
-/** The version of the partition and of its pages this runtime reads: 13, the one that names per
- *  grid whether cell files stream on it (`PartitionGrid.files`), and 14, which adds several main
- *  grids (`PartitionGrid.main`). What each version changed is listed in `docs/FORMAT.md` (the
- *  partition's versions). */
-const PARTITION_VERSION = 13
+/** The version of the partition and of its pages this runtime reads: 15, the one that names each
+ *  grid (`PartitionGrid.name`), and 16, which adds several main grids (`PartitionGrid.main`); and
+ *  13 and 14 before them, whose grids have no name. What each version changed is listed in
+ *  `docs/FORMAT.md` (the partition's versions). */
+const PARTITION_VERSION = 15,
+  UNNAMED_VERSION = 13
 /** The bits of a grid's flags in the root: a load blocks on its slow streaming, cell files stream
  *  on it, and it lies flat unlike the root's `flat`, the first grid's. */
 const GRID_BLOCKS = 1,
@@ -48,7 +49,7 @@ const GRID_DIGITS = 16 + 16 + 3 * 8,
 const CELL_PAGES: PageKind = {
   prefix: 'scene-page-',
   version: PARTITION_VERSION,
-  alsoVersions: [PARTITION_VERSION + 1],
+  alsoVersions: [PARTITION_VERSION + 1, UNNAMED_VERSION, UNNAMED_VERSION + 1],
   records: 'cells',
   unsupported: 'UNSUPPORTED_SCENE_TABLES',
   invalid: 'INVALID_SCENE_TABLES',
@@ -113,6 +114,9 @@ export type PartitionGrid = {
   main: boolean
   /** Whether it lies flat: a cell of it is tested from above, its up axis dropped (`source.ts`). */
   flat: boolean
+  /** Its name, what a streaming source targets it by (`hlod/grids.rs`, `Grids::names`); none in a
+   *  root of a version before 15. */
+  name?: string
 }
 
 /** What a square grid whose wished cells pull in the coarser cells overlapping them finds those
@@ -176,16 +180,18 @@ export type TablePartitionRoot = {
    *  then its priority, its HLOD level and its flags (`GRID_BLOCKS`…) in eight each; per grid
    *  whose wished cells pull in the coarser ones its centre on the ground as `f64` bits, sixteen
    *  each, then its finest level's cells per side in eight, `null` for any other; the HLOD 0
-   *  cells' count in eight; and how many of the first grids are main ones, if more than one. */
+   *  cells' count in eight; how many of the first grids are main ones, if more than one; and each
+   *  grid's name, from version 15 on — never before. */
   hlod: {
     grids: readonly string[]
+    names?: readonly string[]
     coarser: readonly (string | null)[]
     cells: string
     mains?: number
   }
 }
 /** Whether the HLOD part of a root is shaped: its grids, the coarser ones each grid pulls in, the
- *  cell count and the count of main grids. */
+ *  cell count, the count of main grids and, from version 15 on, each grid's name. */
 function hlodShaped(root: Partial<TablePartitionRoot>) {
   const grids = root.hlod?.grids,
     coarser = root.hlod?.coarser
@@ -197,6 +203,12 @@ function hlodShaped(root: Partial<TablePartitionRoot>) {
     coarser.length === grids.length &&
     coarser.every((grid) => grid === null || hexes([grid], COARSER_DIGITS)) &&
     hexes([root.hlod?.cells], 8) &&
+    // Its names, one a grid, each a text, from the version that names them; none before.
+    (root.version! >= PARTITION_VERSION
+      ? Array.isArray(root.hlod?.names) &&
+        root.hlod.names.length === grids.length &&
+        root.hlod.names.every((name) => typeof name === 'string')
+      : root.hlod?.names === undefined) &&
     // The count of main grids, if the root says it, is one of the grids it lists.
     (root.hlod?.mains === undefined ||
       (Number.isInteger(root.hlod.mains) &&
@@ -238,9 +250,11 @@ export function tablePartition(root: TablePartitionRoot): TablePartition {
   const parents = [...new Set(pages.flatMap((slot) => slot.parents))].sort((a, b) => a - b)
   const cube = float64(root.cube)
   const mains = root.hlod.mains ?? 1
+  const names = root.hlod.names
   const grids: PartitionGrid[] = root.hlod.grids.map((grid, at) => {
     const [priority, level, flags] = eights(grid.slice(32))
     return {
+      ...(names && { name: names[at] }),
       cell: float64(grid.slice(0, 16)),
       range: float64(grid.slice(16, 32)),
       priority,

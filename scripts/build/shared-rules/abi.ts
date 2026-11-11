@@ -182,12 +182,14 @@ pub const DEFAULT_PARTITION_PRIORITY: u32 = ${compiler.DEFAULT_PARTITION_PRIORIT
 pub const MAX_PARTITION_PRIORITY: u32 = ${compiler.MAX_PARTITION_PRIORITY};
 pub const DEFAULT_PARTITION_BLOCK_ON_SLOW_STREAMING: bool = ${partition.DEFAULT_PARTITION_BLOCK_ON_SLOW_STREAMING};
 /// The job field naming several streaming grids, the command line's flag holding it as JSON, the
-/// key of a grid's name, the characters it may not hold, and the first grid's default name.
+/// key of a grid's name, the characters it may not hold, and the first grid's default name under
+/// hashSet, then under spatialHash.
 pub const PARTITION_GRIDS_FIELD: &str = ${JSON.stringify(compiler.PARTITION_GRIDS_FIELD)};
 pub const PARTITION_GRIDS_OPTION: &str = ${JSON.stringify(compiler.PARTITION_GRIDS_OPTION)};
 pub const PARTITION_GRID_NAME_KEY: &str = ${JSON.stringify(compiler.PARTITION_GRID_NAME_KEY)};
 pub const PARTITION_GRID_NAME_FORBIDDEN: &str = ${JSON.stringify(compiler.PARTITION_GRID_NAME_FORBIDDEN)};
 pub const DEFAULT_PARTITION_GRID_NAME: &str = ${JSON.stringify(compiler.DEFAULT_PARTITION_GRID_NAME)};
+pub const DEFAULT_SPATIAL_HASH_GRID_NAME: &str = ${JSON.stringify(compiler.DEFAULT_SPATIAL_HASH_GRID_NAME)};
 /// The job field naming the world partition's scheme, the command line's flag holding it, a bare
 /// name, the schemes and the default one, the reference's.
 pub const PARTITION_SCHEME_FIELD: &str = ${JSON.stringify(partition.PARTITION_SCHEME_FIELD)};
