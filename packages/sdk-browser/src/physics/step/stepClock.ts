@@ -50,7 +50,8 @@ export function createStepClock(step: number) {
      *  is owed — paused, the steps asked of it alone —, the clock never past the page's step
      *  `limit`: there it waits, the time beyond dropped. Returns the steps it adds. */
     frame(seconds: number, limit = Infinity) {
-      ;[drawn.step, drawn.owed] = [steps - 1, owed]
+      drawn.step = steps - 1
+      drawn.owed = owed
       clock.advanced = 0
       if (clock.paused) return takeAsked(limit)
       asked = 0
