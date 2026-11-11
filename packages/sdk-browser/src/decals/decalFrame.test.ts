@@ -1,7 +1,8 @@
 // The decals in a frame, on the tests' device: each decal the view holds faded then laid over the
 // surfaces' base and normal layers, in the order of its sortOrder, one outside the view never
 // drawn, the emission added to the lit image once lit, and an image whose programs compile drawn
-// again; a program no decal wears let go, and a uniform made again let go with its group.
+// again, and one whose graph reads the time but while the world's clock stands; a program no decal
+// wears let go, and a uniform made again let go with its group.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -15,6 +16,8 @@ import type { UniformBlock } from '../gpu/core/uniformBlock.ts'
 import { decalsWaiting, encodeDecalEmission, encodeDecals } from './decalFrame.ts'
 import { createDecalGpu } from './decalGpu.ts'
 import { usableDecalProgram } from './decalProgram.ts'
+import { material } from '../../../sdk-core/src/world/material/index.ts'
+import { STANDING_ASKS } from '../diagnostic/why/names.ts'
 
 /** A frame of `store` on the tests' device: its runtime, its camera and its encoder's records. */
 function frame(store: ReturnType<typeof createSceneDecalStore>) {
@@ -82,6 +85,22 @@ test('the decals the view holds are faded then laid in their order, the emission
   // A view whose resolve paints a diagnostic lays none.
   ;(rt.run as { diagnostic: string }).diagnostic = 'xray'
   assert.equal(encode(), 0)
+})
+
+test('a decal whose graph reads the time draws the view again, but while a reference stands the world’s clock', async () => {
+  const g = material.graph('deferredDecal')
+  g.output('baseColor', g.multiply(g.constant(1, 0, 0), g.time()))
+  const store = createSceneDecalStore()
+  store.add({ id: 'pulse', matrix: placed(0), graph: g })
+  const { device, rt, cam } = frame(store)
+  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
+  encode()
+  await landed()
+  assert.equal(encode(), 2, 'faded then laid')
+  assert.equal(decalsWaiting(rt), true, 'the time moves its image')
+  Object.assign(rt.run, { gate: { hold: { asks: STANDING_ASKS } } })
+  assert.equal(encode(), 2, 'still drawn')
+  assert.equal(decalsWaiting(rt), false, 'the world’s clock stands: nothing waits')
 })
 
 test('a program no decal wears any more is let go, here and on the device; one still worn is kept', async () => {
