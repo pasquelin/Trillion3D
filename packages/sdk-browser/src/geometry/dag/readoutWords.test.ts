@@ -43,6 +43,24 @@ test('the sorted lists of a readback equal the native sort, around the size wher
   }
 })
 
+test('a list read by its count is sorted without a view of it, whatever its count', () => {
+  const subarray = Uint32Array.prototype.subarray
+  let views = 0
+  Uint32Array.prototype.subarray = function (this: Uint32Array, ...range) {
+    views++
+    return subarray.apply(this, range)
+  }
+  try {
+    for (const n of [0, 1, 2, 100, 4999, 5000, 7000]) {
+      const counted = Uint32Array.from({ length: n + 3 }, (_, at) => (at * 2654435761) >>> 0)
+      sortCounted(counted, n)
+    }
+  } finally {
+    Uint32Array.prototype.subarray = subarray
+  }
+  assert.equal(views, 0)
+})
+
 test('a list is read up to its cap, and a list longer than what was read is cut to what is there', () => {
   const ranks = shapes['the whole 32 bits'](randomOf(2), 9000)
   const ints = new Uint32Array(SELECTION_HEADER_WORDS + 9000)
