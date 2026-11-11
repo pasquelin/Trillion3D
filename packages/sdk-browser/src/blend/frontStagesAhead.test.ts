@@ -13,18 +13,22 @@ test('the front stages are started ahead where the scene holds a transparent, th
     const counts = sets.get(key)!
     return { start: () => void counts.started++, ask: () => void counts.asked++ }
   }
+  // The stand-ins the test changes, held as plain values: the runtime's types read `water` as
+  // read-only and a transparent as a whole item, of which the stage reads only the count.
+  const blendPipelines = { front: setOf, water: undefined as { exclusion: boolean } | undefined },
+    blendGpu: object[] = []
   const rt = {
     gpu: { reflection: { front: { wanted: true }, settings: () => ({ frontLayer: true }) } },
-    vis: { blendPipelines: { front: setOf, water: undefined as object | undefined } },
-    blendState: { blendGpu: [] as object[], frontLit: false, frontOutputs: 1, waterItems: [] },
+    vis: { blendPipelines },
+    blendState: { blendGpu, frontLit: false, frontOutputs: 1, waterItems: [] },
     context: {},
   } as unknown as Parameters<typeof startFrontStages>[0]
   startFrontStages(rt)
   assert.equal(sets.size, 0, 'a scene without a transparent: none')
-  rt.blendState.blendGpu.push({} as never)
+  blendGpu.push({})
   startFrontStages(rt)
   assert.deepEqual([...sets], [['1', { started: 1, asked: 0 }]], 'its stage started, not asked')
-  rt.vis.blendPipelines!.water = { exclusion: true } as never
+  blendPipelines.water = { exclusion: true }
   startFrontStages(rt)
   assert.deepEqual(sets.get('1 cut'), { started: 1, asked: 0 }, 'the water’s cut set too')
 })
