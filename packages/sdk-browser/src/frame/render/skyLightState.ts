@@ -79,30 +79,15 @@ export const effectiveSkyLightColor = (
 ) =>
   skyLightColor(source.part, skyLighting, skyLightColorScale(source) * carried, capturePreExposure)
 
-/** The words a backdrop's picture is told the rays by: one a picture view, held weakly, and the
- *  last given. */
-const pictureWords = new WeakMap<GPUTextureView, number>()
-let lastPictureWord = 0
-
-/** The word of the backdrop's picture `view`, 0 for none: another picture is another sky. */
-function pictureWord(view: GPUTextureView | undefined) {
-  if (!view) return 0
-  let word = pictureWords.get(view)
-  if (word === undefined) pictureWords.set(view, (word = ++lastPictureWord))
-  return word
-}
-
-/** What the rays read of `source`, as a word, none for no light: its colour, where its cube comes from and whether it has one, the
- *  backdrop's picture the cube is made of (another picture; not a write, a turn or the intensity, which its capture follows as it
- *  follows the sky), its lower hemisphere and its clouds, the share of the cube it blends to. A cube made again says so as it lands
- *  (`createSkyLightCapture`). */
+/** What the rays read of `source`, as a word, none for no light: its colour, where its cube comes from and whether it has one, its
+ *  lower hemisphere and its clouds, the share of the cube it blends to. A cube made again says so as it lands, once
+ *  (`createSkyLightCapture`): another picture of the backdrop restarts the rays as its cube shows it, not as it is handed. */
 const lightOf = (source: SkyLightSource | undefined) =>
   source
     ? [
         ...effectiveSkyLightColor(source, true),
         skyLightSource(source.part),
         !source.cubemap,
-        pictureWord(source.backdrop?.view),
         ...lowerHemisphereOf(source.part.light),
         source.part.light.lowerHemisphereIsSolidColor,
         !source.clouds,
