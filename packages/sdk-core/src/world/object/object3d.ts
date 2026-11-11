@@ -277,7 +277,10 @@ export class Object3D extends TransformNode {
     return this
   }
   /** Frees it and all below it now, not when collected; off its world. Each node of it is told
-   *  first (`_destroying`), while it still stands where it stood. */ override destroy() {
+   *  first (`_destroying`), while it still stands where it stood. A node already destroyed is
+   *  refused by name (`STALE_SCENE_NODE`) before any is told: what a node let go is not let go
+   *  twice. */ override destroy() {
+    this.assertAlive()
     this.traverse((node) => node._destroying())
     this.removeFromParent()
     this.traverse((node) => {
