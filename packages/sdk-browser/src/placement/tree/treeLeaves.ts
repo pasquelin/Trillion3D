@@ -41,9 +41,12 @@ const treeKernels = (device: GPUDevice, parented: boolean) => [
 ]
 
 /** Those kernels compiled ahead, no frame waiting for them: a tree fits once both landed and keeps
- *  its open boxes meanwhile, which no plane rejects (`../../geometry/dag/tree/treeFollow.ts`). */
-export const startTreeKernels = (device: GPUDevice, parented: boolean) =>
-  void chainCompiled(...treeKernels(device, parented))
+ *  its open boxes meanwhile, which no plane rejects (`../../geometry/dag/tree/treeFollow.ts`). Each
+ *  frame's entry starts them: no list is made. */
+export function startTreeKernels(device: GPUDevice, parented: boolean) {
+  leafKernel(parented)(device).start()
+  treeRefitKernel(device, parented).start()
+}
 
 /** Settles once those kernels landed or were refused, no frame waiting for them: what a cut made
  *  beside the running one waits for before its adoption (`../growth/grownCutStart.ts`). */
