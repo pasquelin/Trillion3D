@@ -26,6 +26,13 @@ const memoryOf = (memory: ReturnType<typeof createScaleMemory>) => ({
   liftMemoryCap: memory.lift,
 })
 
+/** The scale the page asked last (`set`), none for the default, read through the control. */
+const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
+  get asked() {
+    return follow.asked
+  },
+})
+
 /**
  * THE FRAME LOOP'S RENDER SCALE: the dynamic resolution (`dynamicResolution.ts`), one controller
  * per session.
@@ -72,13 +79,6 @@ const memoryOf = (memory: ReturnType<typeof createScaleMemory>) => ({
  * of the engine's image just drawn; `pacing`, whether the frame pace wants the GPU times of the
  * images (`../framePace.ts`), which a fixed scale then samples.
  */
-/** The scale the page asked last (`set`), none for the default, read through the control. */
-const askedOf = (follow: { readonly asked: RenderScale | undefined }) => ({
-  get asked() {
-    return follow.asked
-  },
-})
-
 export function createScaleControl(option: RenderScale | undefined, maxFrameRate?: number) {
   const display = currentDisplay(),
     refresh = createRefreshClock(FALLBACK_REFRESH_MS),
