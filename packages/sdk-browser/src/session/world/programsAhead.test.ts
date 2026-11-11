@@ -18,6 +18,7 @@ import { createWorldEffects } from '../../../../sdk-core/src/world/effect/defaul
 import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import { BACKEND } from '../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { engineWorld } from './engineWorld.fixture.ts'
+import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 
 /**
  * The one family still asked behind the first image, by name: the surface cache's — its kernels, the
@@ -48,9 +49,10 @@ const DESKTOP = { maxStorageTexturesPerShaderStage: 8 }
 const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms))
 
 /** Every pipeline `device` compiles off the thread, by the frame it was asked in (`frame`, -1 before
- *  the first) and its name: its label, else its module's, and its entry point. */
+ *  the first), its name — its label, else its module's, and its entry point — and whether a compile
+ *  the frames wait for was in flight as it was asked (`held`). */
 function ledgerOf(device: GPUDevice) {
-  const asked: { frame: number; name: string }[] = []
+  const asked: { frame: number; name: string; held: boolean }[] = []
   const at = { frame: -1 }
   const creates = device as unknown as Record<string, (descriptor: never) => unknown>
   for (const kind of ['createComputePipelineAsync', 'createRenderPipelineAsync']) {
@@ -65,6 +67,7 @@ function ledgerOf(device: GPUDevice) {
       asked.push({
         frame: at.frame,
         name: `${capture}${label || stage?.module.label || '?'} ${stage?.entryPoint ?? ''}`,
+        held: pipelinesCompiling(device),
       })
       return create(descriptor)
     }
@@ -98,7 +101,7 @@ test('a world drawn, moved, shown a transparent and stepped in scale asks no pro
   world.scene.add(light.hemisphere({ color: '#bcd4ff', groundColor: '#5a4a3c', intensity: 1 }))
   const { asked, at } = ledgerOf(world.gpu.device)
   let first = -1
-  const heldAfter: number[] = []
+  const held: number[] = []
   /** One frame as the page leads it: `change` made before it, its image read. */
   const frame = async (change: () => void = () => {}) => {
     change()
@@ -107,7 +110,7 @@ test('a world drawn, moved, shown a transparent and stepped in scale asks no pro
     const metrics = world.runtime.render() as FrameMetrics | null
     if (first < 0 && metrics && SHOWN.has(metrics.frameVerdict ?? 'drawn') && world.draws(cube))
       first = at.frame
-    else if (first >= 0 && metrics?.frameVerdict === 'heldOnAnswer') heldAfter.push(at.frame)
+    else if (metrics?.frameVerdict === 'heldOnAnswer') held.push(at.frame)
     await Promise.all([pause(FRAME_MS), world.runtime.settled()])
   }
   while (first < 0 && at.frame < 120) await frame()
@@ -117,23 +120,23 @@ test('a world drawn, moved, shown a transparent and stepped in scale asks no pro
   for (let step = 0; step < 12; step++) await frame(() => void camera.position.x--)
   // The pane comes into view.
   for (let step = 0; step < 8; step++) await frame(() => camera.lookAt(6, 1, 8))
+  assert.ok(world.draws(pane), 'the pane is drawn')
   // A step of the render scale, and back.
   const session = world.runtime.explorer!
   for (const scale of [0.5, 1])
     for (let step = 0; step < 8; step++) await frame(() => session.setRenderScale(scale))
   assert.deepEqual([world.said.refused, world.said.failed], [[], []], 'nothing refused')
-  // What no frame waits for queues behind what the first image binds: the chain's kinds after its lit programs.
-  const order = (pattern: RegExp) =>
-    asked.flatMap(({ frame: asked, name }, at) => (asked < 0 && pattern.test(name) ? [at] : []))
-  const lit = order(/^(DIRECT|BOUNCE)_/),
-    blur = order(/^Trillion3D motion blur /)
-  assert.ok(lit.length && blur.length, 'both asked at prepare')
-  assert.ok(Math.min(...blur) > Math.max(...lit), 'the first image’s programs are asked first')
+  // What no frame waits for — the classes of the cards' capture first — is asked once every program
+  // the first image binds landed: none of those is in flight then, nor asked after, and it holds none.
+  const ahead = asked.findIndex(({ name }) => name.startsWith('card classes '))
+  assert.ok(ahead > 0, 'the classes of the cards’ capture are asked at prepare')
+  const behind = asked.slice(ahead).filter(({ frame, held }) => frame < 0 && held)
+  assert.deepEqual(behind, [], 'asked behind every program the first image binds, holding none')
   const after = asked
     .filter(({ frame: asked, name }) => asked > first && !BEHIND.test(name))
     .map(({ name }) => name)
   assert.deepEqual(after, [], 'no program asked after the first image')
-  assert.deepEqual(heldAfter, [], 'no frame after the first image held empty')
+  assert.deepEqual(held, [], 'no frame held empty, before the first image or after it')
   const inFrames = asked
     .filter(({ frame: asked, name }) => asked >= 0 && !askedByFrames(name))
     .map(({ name }) => name)
