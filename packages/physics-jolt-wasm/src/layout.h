@@ -2,6 +2,7 @@
 //   packages/sdk-core/src/physics/layout.ts
 //   packages/sdk-core/src/physics/options.ts
 //   packages/sdk-core/src/physics/soft/softLayout.ts
+//   packages/sdk-core/src/physics/soft/soft.ts
 //   packages/sdk-core/src/physics/vehicle/vehicleLayout.ts
 //   packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts
 //   packages/sdk-core/src/physics/layoutDigest.ts
@@ -62,7 +63,7 @@ constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 338490708u;
+constexpr uint32_t LAYOUT_DIGEST = 1404126450u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).
@@ -118,7 +119,7 @@ constexpr uint32_t EVENT_WORDS = 7;
 constexpr uint32_t CHARACTER_WORDS = 13;
 constexpr uint32_t CHARACTER_MOVE_WORDS = 6;
 constexpr uint32_t CHARACTER_STATE_WORDS = 9;
-constexpr uint32_t SOFT_WORDS = 24;
+constexpr uint32_t SOFT_WORDS = 26;
 constexpr uint32_t SOFT_VERTEX_WORDS = 4;
 constexpr uint32_t SOFT_STATE_WORDS = 2;
 constexpr uint32_t VEHICLE_WORDS = 42;
@@ -160,5 +161,11 @@ constexpr float SHAPE_DENSITY = 1000.0f;
 /// m/s² of Earth's pull, the least a soft body or a brake is held against (options.ts
 /// GRAVITY_PRESETS.earth).
 constexpr float STANDARD_GRAVITY = 9.8f;
+
+/// The share of its rest volume a soft volume's skin keeps within at the pressure it holds, and
+/// the solver's substeps of a soft body per step: what that pressure is reckoned by at any fixed
+/// step (soft.ts SOFT_MAX_SWELL, SOFT_SUBSTEPS, `heldPressure`).
+constexpr float SOFT_MAX_SWELL = 0.1f;
+constexpr uint32_t SOFT_SUBSTEPS = 5;
 
 }  // namespace trillion
