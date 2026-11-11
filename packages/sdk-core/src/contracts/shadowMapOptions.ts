@@ -8,6 +8,7 @@ import {
   numberSetting as number,
   positiveSetting as positive,
   textSetting as text,
+  inUnit,
 } from './settingRules.ts'
 
 /** The most rays a light traces. */
@@ -77,7 +78,7 @@ const BIAS_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     nonNegative('shadowNormalBias', 0.5),
     nonNegative('shadowMaxDofResolutionBias', 1),
     nonNegative('shadowScreenRayLength', 0.015),
-    nonNegative('shadowSubsurfaceMinSourceAngle', 5),
+    inUnit(nonNegative('shadowSubsurfaceMinSourceAngle', 5), 'degrees'),
     flag('shadowOnePassProjection', true),
     flag('clusteredDeferredShading', false),
     flag('shadowForcePerLightMaskClear', false),
@@ -109,7 +110,7 @@ const BIAS_AND_CACHE_RULES = /* @__PURE__ */ (() =>
 /** The soft shadow rays, and the resolution biases. */
 const FILTERING_AND_LOD_RULES = /* @__PURE__ */ (() =>
   [
-    positive('shadowSmrtMaxRayAngleFromLight', 0.03),
+    inUnit(positive('shadowSmrtMaxRayAngleFromLight', 0.03), 'radians'),
     nonNegative('shadowSmrtExtrapolateMaxSlopeLocal', 0.05),
     nonNegative('shadowSmrtExtrapolateMaxSlopeDirectional', 5),
     nonNegative('shadowSmrtTexelDitherScaleLocal', 2),

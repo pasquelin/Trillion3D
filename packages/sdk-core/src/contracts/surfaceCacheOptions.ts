@@ -12,6 +12,7 @@ import {
   rulesOf,
   type SettingOptions,
   type SettingValues,
+  inUnit,
 } from './settingRules.ts'
 
 /** The most lights a tile keeps: a tile's lights are counted in arrays of this size, and the setting is held to it
@@ -122,7 +123,7 @@ const RAY_CULLING_RULES = /* @__PURE__ */ (() =>
   rulesOf([
     integer('rayTracingCulling', 3, [0, 3]),
     nonNegative('rayTracingCullingRadius', 30000),
-    nonNegative('rayTracingCullingAngle', 1),
+    inUnit(nonNegative('rayTracingCullingAngle', 1), 'degrees'),
     flag('rayTracingCullingUseMinDrawDistance', true),
     flag('rayTracingCullingUseDistanceToBox', true),
     flag('rayTracingExcludeSky', true),

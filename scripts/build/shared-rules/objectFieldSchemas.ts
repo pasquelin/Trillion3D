@@ -48,8 +48,18 @@ const bounds = (rule: SettingRule | undefined): Partial<JsonSchemaProperty> =>
     ? { ...(rule.kind === 'int' ? { type: 'integer' } : {}), ...ruleBounds(rule) }
     : {}
 
+/** What `field` is counted in: its rule's unit (`range`), or its declaration's (`@unit`); both
+ *  refused, a unit declared twice. */
+function unitOf(field: DrawnField, range: SettingRule | undefined) {
+  const ruled = range && 'unit' in range ? range.unit : undefined
+  if (ruled && field.unit)
+    throw new Error(`${field.name}: its unit is its rule's (${ruled}), not its @unit tag's too`)
+  const unit = ruled ?? field.unit
+  return unit ? { unit } : {}
+}
+
 /** The schema of `field`: its kind, a colour's `format` its rule's (`'color'` where it has none),
- *  bounded by `range` where it has one. */
+ *  bounded by `range` where it has one, and its unit (`unitOf`). */
 export function fieldSchema(
   field: DrawnField,
   rule?: SettingRule,
@@ -76,6 +86,7 @@ export function fieldSchema(
   return {
     ...kind,
     ...bounds(range),
+    ...unitOf(field, range),
     ...(field.optional ? { nullable: true } : {}),
     ...(field.readOnly ? { readOnly: true } : {}),
   }

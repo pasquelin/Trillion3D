@@ -20,16 +20,17 @@ import { sameValues } from '../../../../math/src/matrix/matrixElements.ts'
  */
 export interface HeadSettings {
   /** Radians turned per pixel of pointer motion; `null` (the default) is half a turn per surface
-   *  height (`trackLook`). @defaultValue null */
+   *  height (`trackLook`). @defaultValue null @unit radiansPerPixel */
   lookSpeed: number | null
   /**
    * Lowest the head looks, in radians below the horizon counted negative (0 is the horizon);
    * by default just short of straight down. Raise it so a walker never looks into its own body.
    * @defaultValue -1.5707953267948966
+   * @unit radians
    */
   minPitch: number
   /** Highest the head looks, in radians above the horizon; by default just short of the zenith.
-   *  @defaultValue 1.5707953267948966 */
+   *  @defaultValue 1.5707953267948966 @unit radians */
   maxPitch: number
 }
 

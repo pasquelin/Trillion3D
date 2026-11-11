@@ -7,6 +7,7 @@
  * never reads the schema drops it.
  */
 import type { JsonSchemaProperty } from './types.ts'
+import type { SettingRule, SettingUnit } from '../contracts/settingRules.ts'
 import { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
 import { DEFAULT_TEMPORAL_AA_LEVEL, TEMPORAL_AA_LEVELS } from '../contracts/compilerAbi.ts'
 import {
@@ -17,10 +18,13 @@ import {
   type SettingPlace,
 } from '../runtime/settingFamilies.ts'
 
-/** One setting of the registry: where it stands, and its schema. */
+/** One setting of the registry: where it stands, its schema, and its unit. */
 export interface WorldSettingSchema extends SettingPlace {
-  /** Its kind, default, bounds or names, and meaning. */
+  /** Its kind, default, bounds or names, and meaning, as the explorer's options publish it. */
   readonly property: JsonSchemaProperty
+  /** What it is counted in, its rule's (`SettingRule.unit`), as Unreal's `meta=(Units=…)`: what a
+   *  form shows beside it and converts for its reader. Absent, a plain number, or no number. */
+  readonly unit?: SettingUnit
 }
 
 /** The schema of the three settings the registry declares outside the families: the geometric
@@ -48,12 +52,15 @@ export const WORLD_SETTINGS_SCHEMA: Readonly<Record<string, WorldSettingSchema>>
       const byGroup: Readonly<Record<string, object>> = groups ?? { [group!]: rules }
       // A family that spreads over several groups (the sky's quality) places each rule in its own.
       for (const [named, own] of Object.entries(byGroup))
-        for (const field of Object.keys(own))
+        for (const [field, rule] of Object.entries(own as Readonly<Record<string, SettingRule>>)) {
+          const unit = 'unit' in rule ? rule.unit : undefined
           schema[field] = {
             family: family as FamilyName,
             group: named as SettingPlace['group'],
             property: EXPLORER_OPTIONS_SCHEMA.properties[field]!,
+            ...(unit && { unit }),
           }
+        }
     }
     const own = ownProperties()
     for (const [name, place] of Object.entries(WORLD_SETTING_PLACES))

@@ -97,7 +97,7 @@ export interface PhysicsBodyOptions {
   damping?: { linear?: number; angular?: number }
   /** Fastest the body spins, rad/s: a faster spin is cut to it each step; above 0. Set when the
    *  body is made. 20π by default, ten turns a second (Unreal's 3,600°/s).
-   *  @defaultValue 62.83185307179586 */
+   *  @defaultValue 62.83185307179586 @unit radiansPerSecond */
   maxAngularVelocity?: number
   /**
    * A dynamic body's centre of mass moved off its shape's by this offset, `[x, y, z]` metres in the

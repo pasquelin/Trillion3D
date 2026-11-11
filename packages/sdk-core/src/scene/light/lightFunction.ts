@@ -1,5 +1,10 @@
 import { EngineError } from '../../contracts/cache.ts'
-import { nonNegativeSetting, positiveSetting, rulesOf } from '../../contracts/settingRules.ts'
+import {
+  nonNegativeSetting,
+  positiveSetting,
+  rulesOf,
+  inUnit,
+} from '../../contracts/settingRules.ts'
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import type { SceneLight } from './contracts.ts'
@@ -26,7 +31,10 @@ export const LIGHT_FUNCTION_RULES = /* @__PURE__ */ (() =>
       'lightFunctionDisabledBrightness',
       LIGHT_FUNCTION_DEFAULTS.disabledBrightness,
     ),
-    nonNegativeSetting('lightFunctionConeAngle', LIGHT_FUNCTION_DEFAULTS.coneAngle),
+    inUnit(
+      nonNegativeSetting('lightFunctionConeAngle', LIGHT_FUNCTION_DEFAULTS.coneAngle),
+      'degrees',
+    ),
   ]))()
 
 /** The widest cone, in degrees, a rectangle's light function opens: the reference clamps to it. */

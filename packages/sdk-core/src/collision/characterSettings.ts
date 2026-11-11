@@ -81,7 +81,7 @@ export interface CharacterSettings extends CharacterMovementSettings {
    *  @defaultValue 0.45 */
   stepHeight: number
   /** Character only: steepest floor stood on, radians from level; acos(0.71), 44.765°, by default.
-   *  @defaultValue 0.7812981174487247 */
+   *  @defaultValue 0.7812981174487247 @unit radians */
   maxSlope: number
   /** Character only: metres the eye rises and falls each step at a jog; 0.035 by default, 0 keeps it level.
    *  @defaultValue 0.035 */

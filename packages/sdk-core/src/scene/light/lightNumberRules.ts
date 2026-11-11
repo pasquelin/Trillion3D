@@ -15,6 +15,7 @@ import {
   numberSetting,
   positiveSetting,
   rulesOf,
+  inUnit,
 } from '../../contracts/settingRules.ts'
 import { HALF_PI } from '../../../../math/src/constants.ts'
 import { ATMOSPHERE_SUN_INDICES, LIGHT_SETTINGS } from './contracts.ts'
@@ -44,10 +45,19 @@ export const LIGHT_NUMBER_RULES = /* @__PURE__ */ (() =>
     positiveSetting('radialExponent', LIGHT_SETTINGS.radialExponent),
     countSetting('forwardShadingPriority', 0, 0),
     integerSetting('atmosphereSunIndex', 0, [0, ATMOSPHERE_SUN_INDICES.length - 1]),
-    below('angularRadius', LIGHT_SETTINGS.sunAngularRadius, HALF_PI, 'radians from 0 below π/2'),
-    below('softAngle', 0, 180, 'degrees from 0 below 180'),
-    below('innerConeAngle', DEFAULT_INNER_CONE_ANGLE, HALF_PI, 'radians from 0 below π/2'),
-    below('outerConeAngle', DEFAULT_OUTER_CONE_ANGLE, HALF_PI, 'radians above 0 below π/2', true),
+    inUnit(
+      below('angularRadius', LIGHT_SETTINGS.sunAngularRadius, HALF_PI, 'radians from 0 below π/2'),
+      'radians',
+    ),
+    inUnit(below('softAngle', 0, 180, 'degrees from 0 below 180'), 'degrees'),
+    inUnit(
+      below('innerConeAngle', DEFAULT_INNER_CONE_ANGLE, HALF_PI, 'radians from 0 below π/2'),
+      'radians',
+    ),
+    inUnit(
+      below('outerConeAngle', DEFAULT_OUTER_CONE_ANGLE, HALF_PI, 'radians above 0 below π/2', true),
+      'radians',
+    ),
     positiveSetting('width', RECT_SIDE),
     positiveSetting('height', RECT_SIDE),
   ]))()
