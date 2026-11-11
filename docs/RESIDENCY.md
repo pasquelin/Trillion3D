@@ -79,6 +79,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
 | Cluster records; visible list | `geometry/clusters/clusterResidency.ts`, `geometry/clusters/infoWrite.ts`,
 `geometry/dag/visible/visibleGrowth.ts`, `geometry/dag/visible/layout.ts` |
 | Root cover pins | `geometry/residency/pinUpdater.ts`, `pages/pool/eviction.ts` |
+| What the host keeps, by request rank | `frame/io/hostLists.ts`, `geometry/streaming/hostRanks.ts`, `rankClosures.ts` |
 
 - A view asks for a LEAF of the culling tree (clusters of one group; consecutive packed pages) in one
   three-word request: first page, page count, priority. Readout holds one request per leaf; its two
@@ -162,6 +163,15 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   connection closed is opened again; a thread without IndexedDB keeps nothing.
 - A streaming page is never a victim while a started or resident page depends on it. Visible-cluster
   list: 12 bytes a cluster.
+- What the host's page cache keeps after an image — the root cover, the drawn list, the cut and the
+  bundles each cut record is installed after — is a set of request ranks published as a delta
+  (`frame/io/hostLists.ts`, `retainedRanks`). It reads flat tables made when the catalogue opens and
+  grown with it: a rank's bundles as request ranks, offsets and ranks by rank (`rankClosures.ts`; 4
+  bytes a rank and 4 a bundle of a rank), the marks and the marked list sized by the ranks. A moved
+  frame reads each list record's rank once and each cut rank's bundles once, as integers, and makes
+  no list; a rank whose records name different bundles is closed from its records. A held cut walks
+  nothing. A readback's request lists, and a shadow or card descent's, are lists read by a count,
+  grown to the longest read and never cut (`dag/uniforms.ts`, `residency/descentRequests.ts`).
 - The nine settings are world, session and render options; `explorer.setStreaming` changes them
   from the next update.
 
