@@ -64,7 +64,7 @@ function writeHeader(
  *  the journal names. */
 function atlasHeaders(
   atlas: WebgpuTileAtlas,
-  journal: ReadonlySet<Texture>,
+  journal: Set<Texture>,
   filtering: () => StreamedFiltering,
 ) {
   const { textures } = atlas
@@ -72,16 +72,22 @@ function atlasHeaders(
    *  none yet for a slot appended after open. */
   const seen: number[] = []
   /** The record's `version` each slot's places were last written at, or its source last weighed:
-   *  a slot appended after open was pinned from the picture it has when first visited. */
+   *  a slot is first pinned at the one its entry was drawn at (`TileTexture.version`). */
   const pictures: number[] = []
   const { identities, slots, hold } = createHolds()
   const visit = (slot: number, force: boolean, copies?: TileCopies) => {
-    const { texture } = textures[slot]
+    const entry = textures[slot],
+      { texture } = entry
     if (!texture) return 0
     let result = 0
     if (identities[slot] !== texture) {
       hold(slot, texture)
-      pictures[slot] = texture.version
+      // Pinned at the picture its entry was drawn from: one moved since — given live while a
+      // session opened or took the slot, its write made before the journal opened, or emptied from
+      // it while the record held no slot — is journaled, for the next follow that copies to hand
+      // on (a force visit never empties the journal).
+      pictures[slot] = entry.version ?? texture.version
+      if (pictures[slot] !== texture.version) journal.add(texture)
       seen[slot] = -1
     }
     // A picture moved: a host one copied again, a cooked chain's gone live given a new slot — by
@@ -132,18 +138,19 @@ function atlasHeaders(
  * written since the last, and nothing else — one write among ten thousand textures visits one
  * slot. A slot's header is rewritten only when its record's counters moved past the ones it was
  * last written at. `force` visits every slot not seen yet: the first time, and each slot a growth
- * appended. The result is a mask of `HEADERS_WRITTEN` and `HEADERS_SWITCHED`. The same visit hands `copies` each host-image slot
- * whose picture moved since — a new version of its record —, for its places in the pool to be
- * copied again, and each cooked slot whose record's picture moved, which takes a new slot if that
- * picture went live (`../live.ts`, `pictureFits`); one copied counts as a written header. `filtering` is what the headers are written
- * under, read each image: the anisotropy ceiling (`virtualTextureMaxAnisotropy`) and whether the
- * reads take taps (`virtualTextureAnisotropicFiltering`); when either moves, every header is written
- * again, once.
+ * appended. The result is a mask of `HEADERS_WRITTEN` and `HEADERS_SWITCHED`. The same visit hands
+ * `copies` each host-image slot whose picture moved since — a new version of its record, or since
+ * its entry was drawn for a slot visited the first time —, for its places in the pool to be copied
+ * again, and each cooked slot whose record's picture moved, which takes a new slot if that picture
+ * went live (`../live.ts`, `pictureFits`); one copied counts as a written header. `filtering` is
+ * what the headers are written under, read each image: the anisotropy ceiling
+ * (`virtualTextureMaxAnisotropy`) and whether the reads take taps
+ * (`virtualTextureAnisotropicFiltering`); when either moves, every header is written again, once.
  */
 export function samplingHeaders(
   color: WebgpuTileAtlas,
   data: WebgpuTileAtlas,
-  journal: ReadonlySet<Texture> & { clear(): void },
+  journal: Set<Texture>,
   filtering: () => StreamedFiltering,
 ) {
   const colour = atlasHeaders(color, journal, filtering),

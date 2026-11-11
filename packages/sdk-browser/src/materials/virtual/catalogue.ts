@@ -26,9 +26,13 @@ const hostLane = (map: Texture, kind: 'color' | 'data'): PoolLane =>
  * comes with the cache and not with an option, so a whole chain wins whatever the host asked of
  * the loader and no level the compiler baked is regenerated. The host texture is the
  * source only where the cache carries no whole chain — an image the cook skipped, texels the
-      lane,
-      tap: encoding.tapOf(lane),
-      source: chain ? { kind: 'host', map, cooked: true } : { kind: 'host', map },
+ * page itself built —; then in the lossless lane, the only one a host image can fill, or, for raw
+ * texels of half floats or floats in the colour atlas, the half-float one (`hostLane`). So is a
+ * texture whose picture went live over its chain (`liveImages`, `LoadedModel.setImage`): its entry
+ * says a chain waits for it (`cooked`), which it reads again once its picture is given back. Each
+ * entry keeps its record's `version` at the draw: a picture moved before its slot is first followed
+ * is followed then (`sampling/samplingHeaders.ts`). Slot 0 is a white texel, what a material
+ * without a map reads.
  */
 export function tileCatalogue(
   maps: readonly Texture[],
@@ -50,6 +54,7 @@ export function tileCatalogue(
       return {
         layout,
         texture: map,
+        version: map.version,
         lane: encoding.laneOf(chain),
         tap: encoding.tapOf(
           encoding.laneOf(chain),
@@ -67,6 +72,7 @@ export function tileCatalogue(
     return {
       layout: tileLayout(width, height),
       texture: map,
+      version: map.version,
       lane,
       tap: encoding.tapOf(lane),
       source: chain ? { kind: 'host', map, cooked: true } : { kind: 'host', map },

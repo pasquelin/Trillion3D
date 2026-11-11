@@ -4,7 +4,9 @@
 // back, it reads its chain from a new slot again, its live slot and working texture let go. Each
 // new slot, and each copy in place, moves the scene in place, as a material written: a path traced
 // image starts over, whoever wrote the picture. A model's image given a page's canvas through
-// `setImage` takes the same path, its canvas copied by the device's image copy.
+// `setImage` takes the same path, its canvas copied by the device's image copy. A picture given
+// while a session opens — after its catalogue, before its pages hold a slot — is drawn by its next
+// follow; one given as its device is lost, by the session opened again from its first image.
 import '../../wasm/sdkWasm.fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -33,14 +35,22 @@ const chain: TexturePreview = {
   ...previewLevels(4, 4, 9),
 }
 
-/** A session of the quad wearing `map`, whose cache holds `chain` for it, and the pictures its
- *  device copied (`copyExternalImageToTexture`). */
-async function session(map: Texture) {
+/** A session of the quad wearing `map`, whose cache holds `chain` for it, the pictures its device
+ *  copied (`copyExternalImageToTexture`) and its loss; `during` runs once as it opens, after its
+ *  catalogue and before its pages hold a slot: as the textures wait on the previews' tails. */
+async function session(map: Texture, during?: () => void) {
   installGpuGlobals()
-  const { device, imageCopies } = fakeDevice(BACKEND)
+  const { device, imageCopies, lose } = fakeDevice(BACKEND)
   const scene = quadScene()
   Object.assign(scene.material as PageSurface, { map })
   const textureCaches = createTextureCaches(createPageCache())
+  const { ensureLevels } = textureCaches
+  textureCaches.ensureLevels = (...args) => {
+    const once = during
+    during = undefined
+    once?.()
+    return ensureLevels(...args)
+  }
   const metadata = { key: 'k', texturePreviews: [chain] }
   textureCaches.add([{ ranks: new Map([[map, 0]]), metadata, base: 'file:///cache/' }])
   const refused: string[] = []
@@ -59,7 +69,7 @@ async function session(map: Texture) {
     scene.geometry.dispose()
     scene.material.dispose()
   }
-  return { rt, refused, close, imageCopies }
+  return { rt, refused, close, imageCopies, lose }
 }
 
 /** The frame's follow of the texture records, and every slot it asked taken or refused. */
@@ -197,5 +207,40 @@ test("a model's image given a canvas through setImage takes a slot of it, the ca
   } finally {
     model.destroy()
     await close()
+  }
+})
+
+test('a picture given live while a session opens, after its catalogue, is drawn by its next follow, nothing refused', async () => {
+  const map = G.dataTexture(new Uint8Array(4), 1, 1)
+  const { rt, refused, close } = await session(map, () => {
+    showLive(map)
+    map.image = square(8)
+  })
+  try {
+    await follow(rt)
+    assert.deepEqual(held(rt, map).source, { kind: 'host', map, cooked: true }, 'its picture')
+    assert.deepEqual(refused, [])
+  } finally {
+    liveImages.delete(map)
+    await close()
+  }
+})
+
+test("a picture given live as its session's device is lost is drawn by the session opened again from its first image", async () => {
+  const map = G.dataTexture(new Uint8Array(4), 1, 1)
+  const lost = await session(map)
+  assert.equal(held(lost.rt, map).source.kind, 'bytes', 'opened on its chain')
+  showLive(map)
+  map.image = square(8)
+  lost.lose({ reason: 'unknown', message: 'device-lost' })
+  await new Promise((settle) => setImmediate(settle))
+  await lost.close()
+  const again = await session(map)
+  try {
+    assert.deepEqual(held(again.rt, map).source, { kind: 'host', map, cooked: true })
+    assert.deepEqual([...lost.refused, ...again.refused], [])
+  } finally {
+    liveImages.delete(map)
+    await again.close()
   }
 })
