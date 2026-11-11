@@ -11,6 +11,7 @@ import { installRich } from './mixerRich.ts'
 import { Blends } from './blend.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import {
+  drained,
   heldWalk,
   lateAndLoadedOf,
   logged,
@@ -146,7 +147,7 @@ test('the updates logged are walked in the order their clocks walked them, a see
   s.mixer.update(0.5)
   installRich()
   s.mixer.update(0)
-  assert.deepEqual([s.mixer._log, s.mixer._pending], [undefined, false], 'nothing left logged')
+  assert.ok(drained(s.mixer), 'nothing left logged')
 })
 
 test('a montage played again goes on blending out from where its clock stands', () => {

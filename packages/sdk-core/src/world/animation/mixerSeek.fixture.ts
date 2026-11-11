@@ -5,8 +5,8 @@
 import { animation } from './family.ts'
 import { Mixer, richUpdate, type Action } from './mixer.ts'
 import { installRich } from './mixerRich.ts'
-import type { Log } from './mixerLog.ts'
-import type { ClipMoment, Track } from './clip.ts'
+import { logOf } from './mixerLog.ts'
+import type { Clip, ClipMoment, Track } from './clip.ts'
 import { Object3D } from '../object/object3d.ts'
 import type { Skeleton } from './skeleton.ts'
 
@@ -71,6 +71,10 @@ function walkTracks(names = ['Root', 'Hips', 'Arm'], held = false) {
 }
 export const walk = animation.clip('walk', 1, walkTracks())
 export const heldWalk = animation.clip('held walk', 1, walkTracks(undefined, true))
+
+/** The action of `clip` on `rig`'s mixer, taking root motion. */
+export const rootAction = ({ mixer }: Rig, clip: Clip) =>
+  Object.assign(mixer.clipAction(clip), { rootMotion: true })
 
 /** Every bone's position and quaternion, in order. */
 export const pose = ({ bones }: Rig) =>
@@ -149,4 +153,10 @@ export function slideAction(
 }
 
 /** What `mixer` has logged for the rich update (`Mixer._log`): its records, headed groups. */
-export const logged = (mixer: Mixer) => (mixer._log as Log | undefined)?.actions.length ?? 0
+export const logged = (mixer: Mixer) => logOf(mixer)?.actions.length ?? 0
+
+/** How many groups `mixer` has logged for the rich update. */
+export const groupsOf = (mixer: Mixer) => logOf(mixer)?.groups ?? 0
+
+/** Whether `mixer` is left nothing for the rich update: no log, no fade (`Mixer._pending`). */
+export const drained = (mixer: Mixer) => mixer._log === undefined && !mixer._pending

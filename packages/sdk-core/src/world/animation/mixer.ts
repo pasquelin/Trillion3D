@@ -33,13 +33,13 @@ import {
   advance,
   closeGroup,
   fadedWeight,
+  logFor,
+  logOf,
   logPosed,
   moveHeld,
-  newLog,
   openGroup,
   stepFades,
   walksClip,
-  type Log,
 } from './mixerLog.ts'
 import { Vector3 } from '../math/vector3.ts'
 import { Quaternion } from '../math/quaternion.ts'
@@ -383,13 +383,14 @@ export class Mixer {
    *  keeps the mixer on that update until a still one is published. */
   declare _rich: { moved: boolean } | undefined
   /** @internal What it made while the rich update is on its way and leaves that update to walk, in
-   *  the order it made it (`mixerLog.ts`'s `Log`, typed loosely as `_rich`): each update's group —
-   *  its fade outs' ends, then the stretch of each action whose clock it moved that listens or
-   *  takes root motion, with its weight and its end —, and each seek's a layer or a mask waits on,
-   *  the actions it posed and their times. The first rich update walks them in order (`walkLog`):
-   *  each seek posed again, each update's events, ends and root motion, its moves summed, as Unreal
-   *  sums its ticks'. An update that moved nothing logs nothing; one that goes on from the one
-   *  before folds into it, so a log left waiting stays as long as its actions. */
+   *  the order it made it (`mixerLog.ts`'s `Log`, typed loosely as `_rich`, read by `logOf`): each
+   *  update's group — its fade outs' ends, then the stretch of each action whose clock it moved
+   *  that listens or takes root motion, with its weight, its layer and its end —, and each seek's a
+   *  layer or a mask waits on, the actions it posed and their times. The first rich update walks
+   *  them in order (`walkLog`): each seek posed again, each update's events, ends and root motion,
+   *  its moves summed, as Unreal sums its ticks'. An update that moved nothing logs nothing, a seek
+   *  of the actions the seek before posed replaces it, and every other keeps its group, up to 256
+   *  groups; past them they merge two by two. */
   declare _log: object | undefined
   /** @internal Whether it has seeks or updates logged for the rich update (`_log`), or a fade runs
    *  or holds short of all of it (`Action._fade`): what that update alone plays. Set by what makes
@@ -410,7 +411,9 @@ export class Mixer {
     this._wake()
   }
   /** The root motion its last update took (`Action.rootMotion`), still when none: what a page
-   *  gives its character. */
+   *  gives its character. The first update once the update of layers, masks and root motion
+   *  arrived adds the moves of the updates it missed; a seek takes none, as Unreal's
+   *  `SetPosition`. */
   readonly rootMotion: RootMotion = { position: new Vector3(), quaternion: new Quaternion() }
   /** Whether each update moves and turns `root` by the root motion it took. */
   applyRootMotion = false
@@ -594,27 +597,27 @@ export class Mixer {
     // A frame asked, and the mixer walked by it: a seek of an idle world is posed once it arrived.
     playing.add(this)
     this.root._link?.pose(this.root)
+    // A seek posed now, while no layer or mask plays and no seek waits, is left nothing.
     const plain = this.#laysPlain(),
-      log = (this._log ??= newLog()) as Log
-    let head = -1
+      log = seeking && plain && !logOf(this)?.seeks ? null : logFor(this),
+      head = log ? openGroup(log, seeking ? SEEK : UPDATE) : -1
     if (!seeking) {
       // Left to that update from now on only by what this one leaves it.
       this._pending = false
-      head = openGroup(log, UPDATE)
       stepFades(this, this.#actions, seconds, log)
-    } else if (!plain || log.seeks > 0) head = openGroup(log, SEEK)
+    }
     for (const action of this.#actions) {
       // A seek moves no clock nor fade; an action that stopped or ended on an earlier update is
       // posed no more, one ending on this one a last time.
       if (!action.playingNow) continue
-      if (!seeking) moveHeld(log, action, seconds)
-      else if (head >= 0) logPosed(log, action)
+      if (log && seeking) logPosed(log, action)
+      else if (log) moveHeld(log, action, seconds)
       if (!plain) continue
       action.unbindStale()
       sampleTracks(action, this.#blends, action.clipTime(), fadedWeight(action), rootTakeOf(action))
     }
-    if (head >= 0) closeGroup(log, head)
-    if (log.actions.length > 0) this._pending = true
+    if (log) closeGroup(log, head)
+    if (log && log.actions.length > 0) this._pending = true
     if (plain) this.#blends.write()
     return true
   }
