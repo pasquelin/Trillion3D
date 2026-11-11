@@ -7,6 +7,7 @@ import { unsettledMask, unsettledReasons } from './unsettled.ts'
 import { drawsEveryImage, everyImageTerms } from './everyImage.ts'
 import { settledRt } from './hold.fixture.ts'
 import { EVERY_IMAGE_TERMS } from '../../diagnostic/why/names.ts'
+import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 
 const FACE = { skyMeshCapture: { depthBuffer: true, empty() {} } },
   CUSTOM_DEPTH = { customDepthCapture: {} }
@@ -47,7 +48,7 @@ test('a view that draws no light is drawn again by what it draws moving, never b
   assert.equal(drawsEveryImage(depth), -1)
   assert.deepEqual(everyImageTerms(depth), [])
   // An opaque graph that reads the time moves the custom depth, not the sky.
-  for (const rt of [face, depth]) Object.assign(rt.vis, { graphsAnimated: true })
+  for (const rt of [face, depth]) Object.assign(rt.vis, { graphsAnimated: WORLD_TIME })
   assert.equal(drawsEveryImage(face), -1)
   assert.equal(EVERY_IMAGE_TERMS[drawsEveryImage(depth)], 'graphsAnimated')
   assert.deepEqual(everyImageTerms(depth), ['graphsAnimated'])

@@ -22,7 +22,11 @@ import { createWorldPhysics } from '../../../packages/sdk-browser/src/physics/wo
 import { WORLD_PHYSICS_RULES } from '../../../packages/sdk-browser/src/physics/worldPhysicsOptions.ts'
 import { partitionOf } from '../../../packages/sdk-browser/src/api/partitionCode.ts'
 import { STREAMING_SOURCE_RULES } from '../../../packages/sdk-core/src/contracts/streamingSourceOptions.ts'
-import { WorldListener } from '../../../packages/sdk-browser/src/audio/listener.ts'
+import { LISTENER_RULES, WorldListener } from '../../../packages/sdk-browser/src/audio/listener.ts'
+import {
+  WORLD_CLOCK_RULES,
+  WorldClock,
+} from '../../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
 import { reverbDistances } from '../../../packages/sdk-browser/src/audio/attenuation.ts'
 import { resolvedMobility } from '../../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
 import { nodeCasting } from '../../../packages/sdk-browser/src/visibility/shader/castingMark.ts'
@@ -255,6 +259,14 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
     plain: null,
     kinds: () => [],
     make: () => ({ object: new WorldListener({} as never), release() {} }),
+    ranges: [LISTENER_RULES],
+  },
+  // A world's clock before its first frame: no second lived.
+  WorldClock: {
+    plain: null,
+    kinds: () => [],
+    make: () => ({ object: new WorldClock(() => 0), release() {} }),
+    ranges: [WORLD_CLOCK_RULES],
   },
   SoundClassMix: settings(audio.MIX),
   CharacterSettings: spread(HUMAN_BODY),

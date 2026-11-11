@@ -20,6 +20,7 @@ import { shadingFlagsOfNumber } from '../materials/surface/pixelModel.ts'
 import { blendGraphFlagsWgsl } from './graphFlagsWgsl.ts'
 import { PHYSICAL_MAP_FIELDS } from '../visibility/materialType.ts'
 import { graphLoadWgsl } from '../materials/graph/tableValues.ts'
+import { clocksReadBy } from '../materials/graph/clocks.ts'
 import { MATERIAL_RECORD } from '../materials/table/materialLayout.ts'
 import { materialTableWgsl } from '../materials/table/materialWgsl.ts'
 import { requestLoopFn } from '../materials/virtual/requestWgsl.ts'
@@ -286,8 +287,11 @@ export function graphProgramsOf(
   return [...found.values()].sort((a, b) => a.id - b.id)
 }
 
-/** Whether a program of the transparent pass among `ids` — those a pass's modules hold the functions of
- *  (`BlendPipelines.graphs`) — reads the time: its fragments change from one image to the next with
- *  nothing else moving, so the image is never held. */
+/** What the program of the transparent pass of id `id` reads, none where no program is. */
+const usesOfBlend = (id: number) => programsOf('blend')[id - 1]?.compiled.uses
+
+/** The clocks the programs of the transparent pass among `ids` — those a pass's modules hold the
+ *  functions of (`BlendPipelines.graphs`) — read (`timeReadOf`), 0 for none: their fragments change
+ *  from one image to the next where one moved (`clockMoves`). */
 export const blendGraphsAnimated = (ids: readonly number[] | undefined) =>
-  !!ids?.some((id) => programsOf('blend')[id - 1]?.compiled.uses.time)
+  clocksReadBy(ids, usesOfBlend)

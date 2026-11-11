@@ -4,7 +4,7 @@ import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { compileGraph, type CompiledGraph } from '../../materials/graph/compile.ts'
-import type { GraphClocks } from '../../materials/graph/clocks.ts'
+import { timeReadOf, type GraphClocks } from '../../materials/graph/clocks.ts'
 import { fallbackOf } from '../../materials/graph/program.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../../materials/graph/kept.ts'
 import { FULLSCREEN_VERTEX } from '../../gpu/shader/fullscreenTriangle.ts'
@@ -23,8 +23,9 @@ export interface GraphSlot {
   readonly compiled: CompiledGraph
   /** The bytes of a slot's parameters. */
   readonly bytes: number
-  /** Whether the graph reads the time: its slot is drawn again at each image. */
-  readonly animated: boolean
+  /** The clocks the graph reads (`timeReadOf`), 0 for none: its slot is drawn again at each image,
+   *  and asks one where a clock moved (`clockMoves`). */
+  readonly animated: number
   /** Whether the graph reads a texture: its program binds the colour atlas. */
   readonly textured: boolean
 }
@@ -48,7 +49,7 @@ function compiledSlotOf(
       return {
         compiled,
         bytes: HEAD_BYTES + compiled.slots.bytes,
-        animated: compiled.uses.time,
+        animated: timeReadOf(compiled.uses),
         textured: compiled.uses.textures,
       }
     },

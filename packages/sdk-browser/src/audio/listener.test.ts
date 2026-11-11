@@ -55,8 +55,32 @@ test('a sound plays only in a world: added it starts, taken off it stops', async
 
 test("the listener's fields are checked, and a world disposed asks nothing more", async () => {
   const world = audioWorld()
-  assert.throws(() => (world.listener.volume = -1), /listener.volume/)
-  assert.throws(() => (world.listener.timeScale = Number.NaN), /listener.timeScale/)
+  const { listener } = world
+  assert.deepEqual(
+    [
+      listener.node,
+      listener.volume,
+      listener.paused,
+      listener.timeScale,
+      listener.maxVoices,
+      listener.occlusionTraces,
+      listener.hrtf,
+    ],
+    [null, 1, false, 1, 32, 8, false],
+    'the camera’s ears, each field at its rule’s default',
+  )
+  assert.throws(() => (world.listener.volume = -1), {
+    name: 'TypeError',
+    message: 'world.listener.volume must be a finite number of at least 0, not -1.',
+  })
+  assert.throws(() => (world.listener.timeScale = Number.NaN), {
+    name: 'TypeError',
+    message: /^world\.listener\.timeScale must be/,
+  })
+  assert.throws(() => (world.listener.hrtf = 1 as never), {
+    name: 'TypeError',
+    message: 'world.listener.hrtf must be true or false, not 1.',
+  })
   world.listener.maxVoices = 7.8
   assert.equal(world.listener.maxVoices, 7)
   world.listener._dispose()
@@ -91,7 +115,13 @@ test('a listener node destroyed hands the ears back to the camera, as the refere
 
 test('a class mix that is not finite, or below 0, is refused by its name', () => {
   const world = audioWorld()
-  assert.throws(() => world.listener.mixClass('music', { volume: Number.NaN }), /mixClass/)
-  assert.throws(() => world.listener.mixClass('music', { pitch: -1 }), /mixClass/)
-  assert.throws(() => world.listener.mixClass('music', { fadeTime: Infinity }), /mixClass/)
+  for (const [field, value] of [
+    ['volume', Number.NaN],
+    ['pitch', -1],
+    ['fadeTime', Infinity],
+  ] as const)
+    assert.throws(() => world.listener.mixClass('music', { [field]: value }), {
+      name: 'TypeError',
+      message: `world.listener.mixClass('music').${field} must be a finite number of at least 0, not ${value}.`,
+    })
 })

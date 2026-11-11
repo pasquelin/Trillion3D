@@ -8,6 +8,7 @@ import { lightFunctionsWaiting } from '../../lighting/lightFunction/frame.ts'
 import { sunFogWaiting } from '../../lighting/fog/sunFunction/frame.ts'
 import { lightProfilesWaiting } from '../../lighting/lightProfile/frame.ts'
 import { ambientCubemapPending } from '../../lighting/deferred/ambientCubemapFrame.ts'
+import { heterogeneousVolumesPlaying } from '../../lighting/heterogeneousVolumes/liveShadingState.ts'
 import { lightShapesAnimating } from '../../lighting/lightShape/frame.ts'
 import { surfaceCacheBusy } from '../../lighting/surfaceCache/frame.ts'
 import { pathTracingAccumulating } from '../../lighting/pathTracing/frameState.ts'
@@ -23,6 +24,7 @@ import { taaConverged, taaForgettingImages, taaHistoryImages } from '../../post/
 import { noteProgress } from '../../diagnostic/why/image.ts'
 import { imagesSinceChange } from '../render/noiseFrame.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
+import { clockMoves } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnostic/why/names.ts'
 
 /**
@@ -30,13 +32,15 @@ import { ALL_ASKS, EVERY_IMAGE_TERMS, type EveryImageTerm } from '../../diagnost
  * and effects that may still require drawing this quiet source; a surface cache that has captures
  * left (`surfaceCacheBusy`); a path-traced view with samples left to gather or a denoiser to run
  * (`pathTracingAccumulating`); a hair debug view (`hairDebugShown`); a surface — opaque or
- * translucent — or a fog object whose graph reads the time; a sky light whose cubemap is still
+ * translucent — or a fog object whose graph reads a clock that moved (`clockMoves`: the real time,
+ * or the world's while it is not paused); a heterogeneous volume that plays on while the world's time
+ * moves (`heterogeneousVolumesPlaying`); a sky light whose cubemap is still
  * being written (`skyCubemapsPending`), or whose capture has not shown the sky meshes that moved
  * (`skyCaptureOwed`); an ambient cubemap whose mips are (`ambientCubemapPending`); clouds that
  * drift or have not settled (`cloudsMoved`); and a view whose film grain is drawn: its pattern
- * follows the image's number (`finishAnimated`); a post-process material whose graph reads the
- * time; a decal whose program compiles, whose textures are not read at full detail or whose graph
- * reads the time (`decalsWaiting`). The temporal pass running (`taaConverging`) and the
+ * follows the image's number (`finishAnimated`); a post-process material whose graph reads a
+ * clock that moved; a decal whose program compiles, whose textures are not read at full detail or whose graph
+ * reads a clock that moved (`decalsWaiting`). The temporal pass running (`taaConverging`) and the
  * frame-difference view are terms of the list too: `drawsEveryImage` names each by its index among
  * `EVERY_IMAGE_TERMS` (`../../diagnostic/why/names.ts`).
  */
@@ -48,16 +52,17 @@ const TESTS: Record<EveryImageTerm, (rt: WebgpuPagesRuntime) => boolean | undefi
   guides: guidesMoved,
   hairDebug: hairDebugShown,
   effects: effectsMoved,
-  postProcessMaterialsAnimated: blendablesAnimated,
+  postProcessMaterialsAnimated: (rt) => clockMoves(rt, blendablesAnimated(rt)),
   particles: particlesMoved,
   lightFunctions: lightFunctionsWaiting,
   fogSunLightFunction: sunFogWaiting,
   lightProfiles: lightProfilesWaiting,
   ambientCubemap: ambientCubemapPending,
   lightShapes: lightShapesAnimating,
-  graphsAnimated: (rt) => rt.vis.graphsAnimated,
-  blendGraphsAnimated: (rt) => blendGraphsAnimated(rt.vis.blendPipelines?.graphs),
-  fogVolumeAnimated: (rt) => rt.gpu.fogVolume?.gpu?.animated,
+  graphsAnimated: (rt) => clockMoves(rt, rt.vis.graphsAnimated),
+  blendGraphsAnimated: (rt) => clockMoves(rt, blendGraphsAnimated(rt.vis.blendPipelines?.graphs)),
+  fogVolumeAnimated: (rt) => clockMoves(rt, rt.gpu.fogVolume?.gpu?.animated ?? 0),
+  heterogeneousVolumesPlaying,
   decals: decalsWaiting,
   clouds: cloudsMoved,
   skyCubemaps: skyCubemapsPending,

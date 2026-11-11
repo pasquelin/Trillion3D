@@ -33,7 +33,8 @@ All methods share speeds, transition, range, bias, compensation curve, jumps.
 (`heldExposureOf`: number or manual) or meter last readback (`gpu/core/readbackRing.ts`, a few
 images late, 1 until one returns) into `PreExposure.exposure` (`held` = exposure meter writes). On GPU, meter exposure buffer is the
 one source: `shown` word → composition view uniform and finishing's, grey → finishing's, words →
-readback. View whose exposure still moves redraws (`exposureMoving`, `frame/loop/unsettled.ts`).
+readback. View whose exposure still adapts redraws while its world's time moves (`exposureAdapting`), and
+whose exposure settings changed redraws even paused (`exposureChanged`, `frame/loop/unsettled.ts`).
 View lit by no declared lamp shows albedo as is (`UNLIT_COMPOSITIONS`): no exposure, no curve. In
 lit view `scene.background` is exposed like any pixel
 ([The background](the-display-finishing.md#the-display-finishing)).

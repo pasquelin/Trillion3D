@@ -18,6 +18,7 @@ import { createParticleSet } from '../emitterSet.ts'
 import { STEP } from './stepLayout.ts'
 import { rateShare } from './qualityShare.ts'
 import { createWebgpuParticles } from './webgpuParticles.ts'
+import { WorldClock } from '../../session/world/frames/worldClock.ts'
 
 /** A share of each level but `max`'s. */
 const SHARE = { smooth: 0.25, balanced: 0.5, fine: 0 }
@@ -107,6 +108,7 @@ test('the world sets the effects level at its frames on each pool that spawns a 
     reads = 0
   const set = createParticleSet(pools, {
     quality: { get: (group) => (reads++, group === 'effects' ? level : 'max') },
+    clock: new WorldClock(() => 0),
     beforeFrame: (hook) => (hooks.push(hook), () => {}),
     onFrame: () => () => {},
     invalidate: () => {},

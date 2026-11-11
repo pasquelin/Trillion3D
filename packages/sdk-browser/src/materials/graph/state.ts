@@ -25,7 +25,10 @@ export const NEIGHBOURS = ['mgNeighbour[0]', 'mgNeighbour[1]'] as const
 /** What the nodes reached read from the world: set while a graph is compiled. `sets` is the mask of
  *  the texture coordinate sets read, bit `i` the set `i`. */
 export interface Uses {
+  /** Whether the world's time is read (`GraphClocks.time`): a `time` node, a panner, a rotator. */
   time: boolean
+  /** Whether the real time is read (`GraphClocks.realTime`): a `time` node with `ignorePause`. */
+  realTime: boolean
   position: boolean
   normal: boolean
   colour: boolean
@@ -57,6 +60,7 @@ export function singleSetOf(sets: number, what: string) {
 /** A `Uses` with nothing read. */
 export const noUses = (): Uses => ({
   time: false,
+  realTime: false,
   position: false,
   normal: false,
   colour: false,
@@ -69,6 +73,7 @@ export const noUses = (): Uses => ({
 /** `from`'s reads united into `into`: the booleans or-ed, the sets of coordinates united. */
 export function mergeUses(into: Uses, from: Uses) {
   into.time ||= from.time
+  into.realTime ||= from.realTime
   into.position ||= from.position
   into.normal ||= from.normal
   into.colour ||= from.colour

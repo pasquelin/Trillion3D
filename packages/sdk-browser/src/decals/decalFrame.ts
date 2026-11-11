@@ -21,7 +21,8 @@ import {
 } from './decalGpu.ts'
 import { decalMasks, usableDecalProgram, type DecalProgram } from './decalProgram.ts'
 import { DECAL_GIVEN, DECAL_VIEW } from './decalWgsl.ts'
-import { clockStands } from '../diagnostic/why/names.ts'
+import { clockMoves } from '../materials/graph/clocks.ts'
+import { viewState } from '../frame/backend/state/viewState.ts'
 
 /**
  * THE DECALS IN THE FRAME (`../../../sdk-core/src/scene/decal/contracts.ts`): once the opaque
@@ -29,8 +30,9 @@ import { clockStands } from '../diagnostic/why/names.ts'
  * the scene the view's frustum holds is laid over them, in the order of its `sortOrder`; once they
  * are lit, the emissions are added to the lit image (`encodeDecalEmission`). A decal outside the
  * frustum costs a test of its eight corners; a scene without decals costs nothing. A decal whose
- * program compiles, whose texture has not joined the colour atlas or whose graph reads the time
- * leaves the image to be drawn again (`decalsWaiting`). A view whose resolve paints a diagnostic
+ * program compiles or whose texture has not joined the colour atlas leaves the image to be drawn
+ * again; one in view whose graph reads a clock asks the next hold to draw it again where that clock
+ * moved since the view's last image (`decalsWaiting`). A view whose resolve paints a diagnostic
  * draws none. A program no decal of the scene wears any more is let go, its pipelines with it.
  */
 
@@ -44,8 +46,17 @@ const DECAL_TEXTURE_REFUSAL = {
 const states = new WeakMap<GPUDevice, WeakMap<object, DecalGpu>>()
 /** The draws of each runtime's last image that add an emission, for `encodeDecalEmission`. */
 const emitting = new WeakMap<object, { scene: DecalScene; draws: DecalDraw[] }>()
-/** The runtimes whose last image left a decal undrawn, not read at full detail, or moving. */
-const waiting = new WeakSet<object>()
+/** What an image left of its decals for the next hold (`decalsWaiting`): whether a decal waits —
+ *  undrawn, or not read at full detail —, and the clocks the graphs of those in view read
+ *  (`timeReadOf`), 0 for none. */
+interface Left {
+  waiting: boolean
+  animated: number
+}
+/** What each view's last image left of its decals (`viewState`): its own, which a view drawn beside
+ *  it never overwrites; made at the first image of the view that holds decals, reset in place at
+ *  each. */
+const left = viewState<Left>(() => {})
 /** The views of the surfaces' base and normal layers, by their texture. */
 const layerViews = new WeakMap<GPUTexture, readonly [GPUTextureView, GPUTextureView]>()
 
@@ -54,9 +65,23 @@ const toWorld = new Float64Array(16),
   toUnit = new Float64Array(16),
   inverseViewProj = new Float64Array(16)
 
-/** Whether a decal of the last image waits for its program, its textures or the clock: the image
- *  is drawn again, never held. */
-export const decalsWaiting = (rt: WebgpuPagesRuntime) => waiting.has(rt)
+/** Whether a decal of the last image waits for its program or its textures, or one in view reads a
+ *  clock that moved since the view's last image (`clockMoves`: not a paused world's, nor while a
+ *  reference stands them), asked by the hold itself: the image is drawn again, never held. */
+export function decalsWaiting(rt: WebgpuPagesRuntime) {
+  const last = left.get(rt.gpu)
+  return !!last && (last.waiting || clockMoves(rt, last.animated))
+}
+
+/** The view's record of its decals (`left`), made at its first image that holds decals. */
+function leftOf(rt: WebgpuPagesRuntime) {
+  let last = left.get(rt.gpu)
+  if (!last) left.set(rt.gpu, (last = { waiting: false, animated: 0 }))
+  return last
+}
+
+/** `last` told a decal waits: none is drawn of it this image. */
+const wait = (last: Left) => void (last.waiting = true)
 
 function gpuOf(device: GPUDevice, store: object) {
   let byStore = states.get(device)
@@ -178,28 +203,28 @@ function writeGiven(rt: WebgpuPagesRuntime, draw: DecalDraw, decal: ResolvedDeca
 }
 
 /** The draw of `decal`, which wears `program`, this image, none where it is outside the view,
- *  refused, or not ready; `pending` hears what waits. */
+ *  refused, or not ready; `last` hears what waits and the clocks its graph reads. */
 function drawOf(
   rt: WebgpuPagesRuntime,
   gpu: DecalGpu,
   decal: ResolvedDecal,
   program: DecalProgram | undefined,
-  pending: () => void,
+  last: Left,
 ): DecalDraw | undefined {
   if (!program) return undefined
   decalToWorld(toWorld, decal.matrix, decal.boundsMin, decal.boundsMax)
   const pixels = decalScreenExtent(viewProj, toWorld, rt.gpu.targetSize[0], rt.gpu.targetSize[1])
   if (!pixels) return undefined
   invertMatrix4(toUnit, toWorld)
-  // A graph that reads the time draws the view again, but while a reference stands the world's clock (`clockStands`).
-  if (program.animated && !clockStands(rt)) pending()
-  if (!gpu.ready(program, stagesOf(program, decal))) return (pending(), undefined)
+  // The clocks its graph reads, which the next hold asks whether they moved (`decalsWaiting`).
+  last.animated |= program.animated
+  if (!gpu.ready(program, stagesOf(program, decal))) return wait(last)
   const textures = program.graph ? program.graph.slots.current(decal.graph as MaterialGraph) : []
-  if (!texturesWarm(rt, textures, pixels)) pending()
+  if (!texturesWarm(rt, textures, pixels)) wait(last)
   const maps = program.textured ? mapsOf(rt) : undefined
-  if (program.textured && !maps) return (pending(), undefined)
+  if (program.textured && !maps) return wait(last)
   const draw: DecalDraw = { program, given: gpu.given(decal.id, program.bytes), maps }
-  return writeGiven(rt, draw, decal) ? draw : (pending(), undefined)
+  return writeGiven(rt, draw, decal) ? draw : wait(last)
 }
 
 /**
@@ -214,7 +239,12 @@ export function encodeDecals(
 ) {
   const store = rt.context.sceneDecals
   emitting.delete(rt)
-  waiting.delete(rt)
+  // The view's record of its last image, reset: an image that draws no decal leaves nothing.
+  const held = left.get(rt.gpu)
+  if (held) {
+    held.waiting = false
+    held.animated = 0
+  }
   const { surfaces, depthView } = rt.gpu
   // A scene that held decals and holds none lets their uniforms and programs go.
   if (store && !store.count) states.get(device)?.get(store)?.keep(NONE, NONE)
@@ -229,9 +259,10 @@ export function encodeDecals(
   for (const program of programs) if (program) worn.add(program.key)
   gpu.keep(new Set(decals.map((decal) => decal.id)), worn)
   const laid: DecalDraw[] = [],
-    lit: DecalDraw[] = []
+    lit: DecalDraw[] = [],
+    last = leftOf(rt)
   for (const [at, decal] of decals.entries()) {
-    const draw = drawOf(rt, gpu, decal, programs[at], () => waiting.add(rt))
+    const draw = drawOf(rt, gpu, decal, programs[at], last)
     if (!draw) continue
     if (lays(draw.program)) laid.push(draw)
     if (emits(draw.program, decal)) lit.push(draw)

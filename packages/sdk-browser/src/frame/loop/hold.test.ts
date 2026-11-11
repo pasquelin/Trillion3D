@@ -30,6 +30,7 @@ import { directLightResources } from '../prepare/contractLight.ts'
 import { heldCompiles, track } from '../../lighting/deferred/compileLedger.ts'
 import { advanceImageNumber } from './imageNumber.ts'
 import { ALL_ASKS, CAUSE, STANDING_ASKS } from '../../diagnostic/why/names.ts'
+import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 
 installGpuGlobals()
@@ -260,7 +261,7 @@ test('while the world’s clock stands, an established view is held through a te
   // A material graph that animates (a term), the beauty image's exposure still adapting on the
   // world's seconds (a work).
   const clocked = {
-    graphsAnimated: (rt: WebgpuPagesRuntime) => void (rt.vis.graphsAnimated = true),
+    graphsAnimated: (rt: WebgpuPagesRuntime) => void (rt.vis.graphsAnimated = WORLD_TIME),
     exposure: (rt: WebgpuPagesRuntime) => {
       rt.run.diagnostic = 'beauty'
       rt.gpu.exposure = { moving: true, changed: () => false } as never

@@ -1,5 +1,8 @@
 import type { SparseVolumeEntry } from './sparseVolumeFile.ts'
-import { advanceHeterogeneousVolumeFrame } from '../../../../sdk-core/src/scene/heterogeneousVolume/playback.ts'
+import {
+  advanceHeterogeneousVolumeFrame,
+  playsOn,
+} from '../../../../sdk-core/src/scene/heterogeneousVolume/playback.ts'
 import { multiplyMatrix4 } from '../../../../math/src/matrix/matrix4.ts'
 import { invertMatrix4 } from '../../../../math/src/matrix/matrix4Inverse.ts'
 import { VECTOR_FORMAT } from '../../post/taa/velocityWgsl.ts'
@@ -36,6 +39,7 @@ import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { publishHeterogeneousCamera } from './cameraMap.ts'
 import { publishHeterogeneousShadowBuffer } from './volumeShadowRead.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
 
 /** The pipelines of a program, by the slot they fill. */
 type PipelineSlot = 'cache' | 'march' | 'beer' | 'ao' | 'existence' | 'dilate' | 'bake' | 'avsm'
@@ -88,7 +92,8 @@ export interface SceneState {
   closed: boolean
   /** The frames uploaded, by volume slot and frame index. */
   uploads: Map<string, Upload>
-  /** The frame each playing volume shows and the clock of its last advance: one animation for the whole scene, whatever the number of views. */
+  /** The frame each playing volume shows and the world's time of its last advance (`playbackSeconds`), NaN before the first: one animation for the whole
+   *  scene, whatever the number of views. */
   frames: Map<string, number>
   lastClock: number
   sampler?: GPUSampler
@@ -137,6 +142,9 @@ export interface State {
   /** The maps of the lights packed in one buffer for the passes that apply the lights (`beerShadowMapPack.ts`), none where there is none. */
   packedMaps?: GPUBuffer
   pack?: PackResources
+  /** The clocks the volumes the view's last image placed read (`timeReadOf`): the world's time where one plays on (`placementOf`'s
+   *  `moving`), 0 for none; the hold draws the view again where it moved since (`heterogeneousVolumesPlaying`). */
+  animated: number
 }
 
 /** The views' states, by the view's key (`viewKey`), and the scenes', by the runtime. */
@@ -166,7 +174,7 @@ export const sceneOf = (rt: WebgpuPagesRuntime, device: GPUDevice) => {
         uploads: new Map(),
         standBeerOut: new Map(),
         frames: new Map(),
-        lastClock: 0,
+        lastClock: NaN,
       }),
     )
   return scene
@@ -543,8 +551,23 @@ export function ensureStandIns(held: State, device: GPUDevice, beerFormat: GPUTe
   })
 }
 
+/** The world's seconds the playing volumes advance at an image of `clocks`, the world's time its own
+ *  (`GraphClocks.time`, never the real one): since the last image that placed one (`lastClock`, set
+ *  to it where this one `places` one), none at the first, never back. As Unreal's
+ *  `UHeterogeneousVolumeComponent::TickComponent` steps its frame by the world's delta, a paused
+ *  world's volume stands, a dilated one plays slower, and a sleep of the page leaps nothing. */
+export function playbackSeconds(
+  scene: { lastClock: number },
+  clocks: { time: number },
+  places: boolean,
+) {
+  const last = scene.lastClock
+  if (places) scene.lastClock = clocks.time
+  return Number.isNaN(last) ? 0 : Math.max(clocks.time - last, 0)
+}
+
 /** Where a volume is this image: the frame it shows (a playing volume carries on from the one it showed), its voxels' way to the world
- *  and back, and its bounds. */
+ *  and back, its bounds, and whether it plays on (`moving`, `playsOn`): playing at a pace, looping or short of its end. */
 export function placementOf(
   held: State,
   sparse: SparseVolumes,
@@ -562,6 +585,7 @@ export function placementOf(
     dt,
   )
   held.scene.frames.set(volume.id, shown)
+  const moving = playsOn(volume, frameCount, shown)
   const index = Math.min(Math.floor(shown), frameCount - 1)
   // The volume's voxels to the world: the frame's own transform, then the object's.
   const toWorld = new Float64Array(16)
@@ -575,5 +599,24 @@ export function placementOf(
   const bounds = heterogeneousVolumeBounds(entry.resolution, volume.pivotAtCentroid)
   const centre = bounds.min.map((m, i) => (m + bounds.max[i]) / 2) as [number, number, number]
   const extent = bounds.min.map((m, i) => (bounds.max[i] - m) / 2) as [number, number, number]
-  return { volume, entry, index, toWorld, toLocal, centre, extent }
+  return { volume, entry, index, toWorld, toLocal, centre, extent, moving }
 }
+
+/** `volumes` placed for this image (`placementOf`), the clocks they read written in `held` (`State.animated`): the world's time where one
+ *  plays on, 0 for none — what the hold asks whether it moved since the view's last image (`heterogeneousVolumesPlaying`). */
+export function placeVolumes(
+  held: State,
+  sparse: SparseVolumes,
+  volumes: readonly ResolvedHeterogeneousVolume[],
+  dt: number,
+) {
+  const placed = volumes.map((volume) => placementOf(held, sparse, volume, dt))
+  held.animated = placed.some((item) => item.moving) ? WORLD_TIME : 0
+  return placed
+}
+
+/** Whether a volume the view's last image placed plays on and the world's time moved since (`clockMoves`): its frame steps by the world's
+ *  time, as Unreal's `UHeterogeneousVolumeComponent` ticks every frame; a paused world's stands, and a view that draws no volume asks
+ *  nothing. */
+export const heterogeneousVolumesPlaying = (rt: WebgpuPagesRuntime) =>
+  clockMoves(rt, states.get(viewKey(rt.gpu))?.animated ?? 0)

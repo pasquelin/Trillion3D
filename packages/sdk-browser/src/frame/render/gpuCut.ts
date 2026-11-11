@@ -229,9 +229,15 @@ function encodeImage(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice, cam: EngineCa
   if (run.gpuMetricsReady) run.submittedTriangles = run.selectedTriangles
   recordGpuCutTiming(rt)
   traceGpuCutFrame(rt, cam)
+  // An encode that submitted nothing drew no image.
+  if (run.imageRevision === imageBeforeEncode) return
+  // The world's time the view's image was drawn at, stamped once it is submitted — never for a
+  // frame that drew none —: every pass of the next image, and the hold, compare the time with the
+  // view's last image (`worldTimeMoved`).
+  run.drawnTime = run.graphClocks.time
   // The image was encoded and submitted in full: it alone allows a hold, and only if the previous
   // one was already identical to it.
-  if (run.imageRevision !== imageBeforeEncode) keepWebgpuFrame(rt)
+  keepWebgpuFrame(rt)
 }
 
 /** A send that failed, said by its caller: the image is skipped, never a lost device — only

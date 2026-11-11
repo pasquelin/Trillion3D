@@ -1,7 +1,9 @@
-// The key that lets the depth pass skip its redraw (`atlasesAsDrawn`): every input that changes what the atlases hold must break it.
+// The key that lets the depth pass skip its redraw (`atlasesAsDrawn`): every input that changes what the atlases hold must break it — a graph
+// that reads a clock only where that clock moved since the view's last image (`atlasGraphsMove`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { atlasesAsDrawn, type DrawnKey } from './objectShadowDraw.ts'
+import { atlasGraphsMove, atlasesAsDrawn, type DrawnKey } from './objectShadowDraw.ts'
+import { WORLD_TIME } from '../../materials/graph/clocks.ts'
 
 const PIPELINE = {}
 const ATLAS = {}
@@ -40,4 +42,18 @@ test('an animated graph, a new pipeline, a moved water volume or any other input
   assert.equal(atlasesAsDrawn(state, { ...now, resources: 10 }), false, 'a texture that landed')
   assert.equal(atlasesAsDrawn(state, { ...now, atlas: {} }), false, 'the atlas texture')
   assert.equal(atlasesAsDrawn({ ...state, castingEpoch: 3 }, now), false, 'the casting')
+})
+
+test('a graph that reads the world’s time moves the atlases while that time moves, never a paused world’s', () => {
+  let now = 2
+  const rt = {
+    context: { worldClock: () => now },
+    run: { drawnTime: 2 },
+    vis: { graphsAnimated: WORLD_TIME },
+  }
+  assert.equal(atlasGraphsMove(rt), false, 'paused since the view’s last image: drawn as they were')
+  now = 2.016
+  assert.equal(atlasGraphsMove(rt), true, 'the time moved: drawn again')
+  rt.vis.graphsAnimated = 0
+  assert.equal(atlasGraphsMove(rt), false, 'no graph reads a clock')
 })

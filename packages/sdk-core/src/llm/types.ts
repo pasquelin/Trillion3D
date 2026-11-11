@@ -127,6 +127,7 @@ export type ObjectDefaultsType =
   | 'SoundAmbientZone'
   | 'AudioVolume'
   | 'WorldListener'
+  | 'WorldClock'
   | 'SoundClassMix'
   | 'CharacterSettings'
   | 'HeadSettings'

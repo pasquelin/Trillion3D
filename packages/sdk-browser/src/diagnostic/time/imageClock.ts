@@ -14,8 +14,8 @@ export interface ImageClock {
   readonly startMs: number
 }
 
-/** A world's clock, started now, or at `startMs` (the world's own start: one start for its frames' time and its images'). */
-export const createImageClock = (startMs = frameStart()): ImageClock => ({ images: 0, startMs })
+/** A world's clock of its images, started now. */
+export const createImageClock = (): ImageClock => ({ images: 0, startMs: frameStart() })
 
 /** The time of the image under way on `clock` since the world started, whole ms, at the display
  *  frame it belongs to: the one precision every record of it keeps. */

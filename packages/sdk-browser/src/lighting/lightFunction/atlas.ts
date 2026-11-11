@@ -16,10 +16,11 @@ import {
 import { createAtlasTexture, fitAtlasTexture, type AtlasTexture } from './atlasTexture.ts'
 import type { AtlasShape, LightFunctionPlan } from './plan.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
-import { clockStands } from '../../diagnostic/why/names.ts'
+import { clockMoves } from '../../materials/graph/clocks.ts'
 
-/** What tells whether the world's clock stands (`clockStands`): the runtime. */
-type ClockOf = Parameters<typeof clockStands>[0]
+/** What tells whether a clock a slot reads moved since the view's last image (`clockMoves`): the
+ *  runtime. */
+type ClockOf = Parameters<typeof clockMoves>[0]
 
 /** What the atlas keeps of a slot it drew: the material, its version, the format it was drawn in,
  *  the slots of its textures in the colour atlas (empty for none) and whether they were read at the
@@ -37,7 +38,8 @@ type Drawn = {
 type Due = { index: number; key: string; places: number[]; warm: boolean }
 
 /** What the atlas holds: its texture, its programs, the slots it drew, the buffer of their
- *  parameters (one aligned stride a slot) and whether the last image left a slot undrawn or moving. */
+ *  parameters (one aligned stride a slot), whether the last image left a slot undrawn and the
+ *  clocks its slots read. */
 interface Atlas {
   readonly device: GPUDevice
   readonly texture: AtlasTexture
@@ -51,6 +53,8 @@ interface Atlas {
   stride: number
   changes: number
   waiting: boolean
+  /** The clocks the graphs of the last plan's slots read (`timeReadOf`), 0 for none. */
+  animated: number
 }
 
 /** The parameters buffer, one aligned slot a material of the plan, `bytes` the most any takes. */
@@ -68,9 +72,9 @@ function fitGiven(atlas: Atlas, count: number, bytes: number) {
 }
 
 /** The slots to draw: new ones, those whose material was written, those whose textures are not yet
- *  read at the detail the slot shows, and those that read the time. Sets `waiting` for a slot not
- *  ready, or animated but while a reference stands the world's clock of `rt` (`clockStands`): such an
- *  image is drawn again. */
+ *  read at the detail the slot shows, and those that read a clock that moved since the view's last
+ *  image of `rt` (`clockMoves`) — not a paused world's. Sets `waiting` for a slot not ready: such an
+ *  image is drawn again; and `animated`, the clocks the slots read. */
 function dueSlots(
   atlas: Atlas,
   plan: LightFunctionPlan,
@@ -81,13 +85,14 @@ function dueSlots(
   rt: ClockOf,
 ) {
   atlas.waiting = false
+  atlas.animated = 0
   const due: Due[] = []
   plan.slots.forEach(({ material }, index) => {
     const places = lightFunctionTextures(material).map((texture) => maps.slotOf(texture))
     const missing = places.includes(undefined)
     const key = places.join(',')
     const warm = maps.warm(material, at.slot)
-    const animated = !!usableGraphSlot(material)?.animated
+    const animated = usableGraphSlot(material)?.animated ?? 0
     const kept = atlas.drawn.get(index)
     const same =
       kept?.material === material &&
@@ -95,8 +100,9 @@ function dueSlots(
       kept.format === format &&
       kept.places === key &&
       (kept.warm || !warm) &&
-      !animated
-    atlas.waiting ||= missing || !warm || (animated && !clockStands(rt))
+      !clockMoves(rt, animated)
+    atlas.waiting ||= missing || !warm
+    atlas.animated |= animated
     if (!missing && (fresh || !same)) due.push({ index, key, places: places as number[], warm })
   })
   return due
@@ -200,7 +206,8 @@ function encodeAtlas(
 /**
  * THE LIGHT FUNCTION ATLAS: one texture of slots in a square, one slot a material, drawn by the
  * material's own program — its graph's emission, else its colour and map — when it is new, has been
- * written, has a texture not yet read at the detail its slot shows, or reads the time; below the
+ * written, has a texture not yet read at the detail its slot shows, or reads a clock that moved;
+ * below the
  * slots, the table of entries, written when the plan changes (`layout.ts`). The frame reads `view`;
  * the graphs of the slots read the image's `clocks`.
  */
@@ -217,6 +224,7 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
     stride: Math.max(GIVEN_BYTES, align),
     changes: 0,
     waiting: false,
+    animated: 0,
   }
   return {
     /** Starts the compile of the program of `material`; the frames wait for it. */
@@ -226,9 +234,9 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
     /**
      * Fits the atlas to `plan` and draws the slots that need it: new ones, those whose material was
      * written, those whose textures are not yet read at the detail the slot shows, and those that
-     * read the time. A slot whose program is not compiled yet, or whose textures have not joined the
-     * colour atlas, is left for the next image. While a reference stands the world's clock
-     * (`clockStands`), a slot that reads the time keeps no image waiting.
+     * read a clock that moved since the view's last image of `rt` (`clockMoves`): a paused world's
+     * slot stands. A slot whose program is not compiled yet, or whose textures have not joined the
+     * colour atlas, is left for the next image.
      */
     encode(
       encoder: GPUCommandEncoder,
@@ -244,9 +252,14 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
       return atlas.texture.view
     },
     /** Whether a texture of a material a light wears was not read at the detail its slot shows at the
-     *  last image, or a slot moves with the time: such an image is drawn again, never held. */
+     *  last image, or a slot was left undrawn: such an image is drawn again, never held. */
     get waiting() {
       return atlas.waiting
+    },
+    /** The clocks the slots of the last image's plan read (`timeReadOf`), 0 for none: the hold draws
+     *  the view again where one moved since its last image (`clockMoves`). */
+    get animated() {
+      return atlas.animated
     },
     /** How many times the atlas changed — its table written, a slot drawn —: what caches the light it gave
      *  (the bounce's probes) is traced again when it moved. */

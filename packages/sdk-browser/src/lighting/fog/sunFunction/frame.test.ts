@@ -1,6 +1,8 @@
-// The sun's light function for the volumetric fog on the tests' device: a function whose graph
-// reads the time leaves the image waiting, drawn again, but while a reference stands the world's
-// clock (`clockStands`).
+// The sun's light function for the volumetric fog on the tests' device, in the frame's order — the
+// image's clocks taken, the function encoded, the image's time stamped once drawn
+// (`clockedView`), the next hold asking (`sunFogWaiting`): a function whose graph reads the world's
+// time draws the view again while that time moved since the view's last image — neither paused nor
+// while a reference stands it (`clockMoves`) —; a world resumed after a paused image draws it again.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -10,12 +12,13 @@ import type { ResolvedVolumetricFog } from '../../../../../sdk-core/src/scene/co
 import type { EngineCamera } from '../../../camera/engineCamera.ts'
 import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
 import { STANDING_ASKS } from '../../../diagnostic/why/names.ts'
+import { clockedView } from '../../../materials/graph/clocks.fixture.ts'
 import { encodeSunFogFunction, sunFogWaiting } from './frame.ts'
 
 /** The compiles of the pipelines asked land. */
 const landed = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-test('a sun whose light function reads the time keeps the image waiting, but while a reference stands the world’s clock', async () => {
+test('a sun whose light function reads the world’s time keeps the image waiting while it moves, neither paused nor while a reference stands it', async () => {
   const graph = material.graph('lightFunction')
   graph.output('emissive', graph.multiply(graph.constant(1, 1, 1), graph.time()))
   const pulse = material.lightFunction({ graph })
@@ -27,7 +30,7 @@ test('a sun whose light function reads the time keeps the image waiting, but whi
   const rt = {
     context: {},
     gpu: { targetSize: [64, 64] },
-    run: { frame: 1, graphClocks: { time: 0, realTime: 0 } },
+    run: { frame: 1 },
     views: { active: { overrides: { lightFunctions: true } } },
     lights: {
       store: {
@@ -49,12 +52,24 @@ test('a sun whose light function reads the time keeps the image waiting, but whi
   } as unknown as EngineCamera
   const medium = { farEnd: 100 } as ResolvedVolumetricFog
   const { device } = fakeDevice({ limits: { maxTextureDimension2D: 8192 } })
-  const encode = () => encodeSunFogFunction(rt, device, device.createCommandEncoder(), cam, medium)
-  encode()
+  const view = clockedView(rt)
+  const image = () =>
+    view.image(() => encodeSunFogFunction(rt, device, device.createCommandEncoder(), cam, medium))
+  image()
   await landed()
-  encode()
-  assert.equal(sunFogWaiting(rt), true, 'the time moves its image')
+  image()
+  assert.equal(sunFogWaiting(rt), false, 'drawn: the time stood since the view’s last image')
+  view.step()
+  assert.equal(sunFogWaiting(rt), true, 'the time moved: the view is drawn again')
+  image()
+  assert.equal(sunFogWaiting(rt), false, 'the world is paused: nothing waits')
+  view.step()
+  assert.equal(sunFogWaiting(rt), true, 'resumed')
   Object.assign(rt.run, { gate: { hold: { asks: STANDING_ASKS } } })
-  encode()
   assert.equal(sunFogWaiting(rt), false, 'the world’s clock stands: nothing waits')
+  Object.assign(rt.run, { gate: undefined })
+  Object.assign(rt.views.active.overrides, { lightFunctions: false })
+  image()
+  view.step()
+  assert.equal(sunFogWaiting(rt), false, 'a view that draws no light function: nothing asks')
 })

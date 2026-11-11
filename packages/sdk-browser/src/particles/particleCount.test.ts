@@ -13,6 +13,7 @@ import { createWebgpuParticles } from './gpu/webgpuParticles.ts'
 import { STEP } from './gpu/stepLayout.ts'
 import { createParticleSet } from './emitterSet.ts'
 import { PARTICLES_PASS } from '../diagnostic/time/stage/passLabels.ts'
+import { WorldClock } from '../session/world/frames/worldClock.ts'
 
 /** Two pools stepping on the fake device, the first counted, their pipelines landed. */
 async function counting() {
@@ -193,6 +194,7 @@ test('reading a handle’s live particles counts its pool from then on', () => {
   const pools: ParticlePool[] = []
   const set = createParticleSet(pools, {
     quality: { get: () => 'max' },
+    clock: new WorldClock(() => 0),
     beforeFrame: () => () => {},
     onFrame: () => () => {},
     invalidate: () => {},

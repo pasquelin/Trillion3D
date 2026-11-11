@@ -51,7 +51,7 @@ import { cloudTraceFrameOf } from './skyModuleGate.ts'
 import { fogReadOf } from './localFogGpu.ts'
 import { waterWanted } from '../../blend/water/waterTargets.ts'
 import { waterViewOf } from '../../blend/water/waterView.ts'
-import { clockStands } from '../../diagnostic/why/names.ts'
+import { WORLD_TIME, clockMoves } from '../../materials/graph/clocks.ts'
 
 /**
  * THE CLOUDS IN THE VIEW'S IMAGE, drawn after the sky and the haze on the surfaces and before the
@@ -90,9 +90,9 @@ function drawnPart(rt: WebgpuPagesRuntime): CloudPart | undefined {
 }
 
 /** Whether the clouds of the last image of this view change over time with nothing else moving: they
- *  drift with the wind by the world's clock — a paused world drifts none: the clock must have moved
- *  since the last image drawn —, a storm flashes, and a cut leaves the rebuilding unfinished. A held
- *  frame would freeze them. */
+ *  drift with the wind and a storm flashes by the world's clock — a paused world's stands: the clock
+ *  must have moved since the view's last image (`clockMoves`) —, and a cut leaves the rebuilding
+ *  unfinished. A held frame would freeze them. */
 export function cloudsMoved(rt: WebgpuPagesRuntime) {
   const view = rt.gpu.clouds
   if (!view?.last.drawn) return false
@@ -100,9 +100,7 @@ export function cloudsMoved(rt: WebgpuPagesRuntime) {
   if (!part) return false
   const { wind, stormAmount } = part.material
   const drifts = (wind[0] !== 0 || wind[1] !== 0 || wind[2] !== 0) && wind[3] !== 0
-  const clockMoved = rt.run.graphClocks.time !== view.last.time
-  // What moves by the clock alone leaves the view held while a reference stands the world's clock (`clockStands`).
-  const timed = ((drifts && clockMoved) || stormAmount !== 0) && !clockStands(rt)
+  const timed = (drifts || stormAmount !== 0) && clockMoves(rt, WORLD_TIME)
   return timed || view.last.images < SETTLE_IMAGES
 }
 
@@ -433,8 +431,5 @@ function encodeClouds(
       ? { stage: 'translucency', compose: composition.compose }
       : { stage: 'water', ...composition }
   view.last.drawn = !!frame
-  if (frame) {
-    view.last.preExposure = preExposureOf(rt).now
-    view.last.time = rt.run.graphClocks.time
-  }
+  if (frame) view.last.preExposure = preExposureOf(rt).now
 }

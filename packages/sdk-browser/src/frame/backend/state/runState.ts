@@ -149,6 +149,7 @@ function runLoop(
   | 'ranksHeld'
   | 'gate'
   | 'graphClocks'
+  | 'drawnTime'
   | 'shading'
   | 'frameHeld'
   | 'heldEmpty'
@@ -173,6 +174,7 @@ function runLoop(
     ranksHeld: { epoch: -1, cut: -1, limited: false },
     gate: createFrameGateCore(HOLD_SIGNATURE_VALUES, why),
     graphClocks: newGraphClocks(),
+    drawnTime: NaN,
     shading: new Float64Array(SHADING.length),
     frameHeld: false,
     heldEmpty: false,

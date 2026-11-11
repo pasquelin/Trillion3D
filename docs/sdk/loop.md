@@ -102,9 +102,12 @@ world.onFrame(({ metrics }) => {
 })
 ```
 
-`world.beforeFrame(hook)` runs `hook({ delta, time })` before each drawn frame, after physics and
-clips advanced; `world.onFrame(hook)` runs after. A camera following a moving body belongs in
-`beforeFrame` (in `onFrame` it is a frame late).
+`world.beforeFrame(hook)` runs `hook({ delta, realDelta, time })` before each drawn frame, after
+physics and clips advanced; `world.onFrame(hook)` runs after. A camera following a moving body
+belongs in `beforeFrame` (in `onFrame` it is a frame late). `delta` is the world's seconds since the
+last frame and `time` its seconds since it began: both on the world's clock. `realDelta` is the real
+seconds since the last frame whatever that clock (Unreal's `FApp::GetDeltaTime`): what a page's own
+camera or interface steps by while the world is paused or dilated.
 
 ```js
 world.beforeFrame(() => {
@@ -129,3 +132,47 @@ are cut, after the pipelines of a material of a new kind compiled —, never a f
 matrix)` moves a node by its `object.name`, world pose brought into its parent's space. An
 asynchronous render failure stops automatic work, emits `INTERACTIVE_RENDER_FAILED` and is
 reported via `reportError`.
+
+## The world's clock
+
+`world.clock` is the world's time (Unreal's `UWorld::TimeSeconds`), the one clock every clocked part
+of the world steps by: a material graph's `time` node and the exposure's adaptation, the clips and
+animation graphs, the sequences, the particles (born and in flight), the physics, a pawn's
+controller, the hooks' `delta` and `time`, and the world's sounds. Each frame's real seconds — the
+display's interval, one running interval after the loop slept, or the fixed time step — are mapped
+through it:
+
+| Member               | Does                                                                                                                                                                                                                         | Unreal                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `time`               | the world's seconds at its last frame, read only                                                                                                                                                                             | `GetTimeSeconds`                                        |
+| `paused`             | `true` stands every clocked part; the world is still drawn, its camera moved by the page or a gesture, the image's own clock (a graph's `time` with `ignorePause`, the temporal noise) runs on; a sound marked `ui` plays on | `SetGamePaused`                                         |
+| `timeDilation`       | world seconds a real second lives, from `0.0001` to `20` (0.25: slow motion, a sound's pitch with it)                                                                                                                        | `AWorldSettings::TimeDilation`, `SetGlobalTimeDilation` |
+| `onChange(listener)` | tells each pause, resume and dilation; returns its remover                                                                                                                                                                   |                                                         |
+
+A change asks a frame; a world whose clock is never touched pays a product a frame for it. Each
+part's own clock still multiplies it: `world.physics.paused` and `timeScale`, a particle effect's
+`paused` and `timeScale`, an action's `timeScale`, `world.listener.paused` and `timeScale`. The time
+only moves on: there is no seek of the world's time, as in Unreal — a sequence seeks its own head
+(`sequence.seek`), a sound its own (`sound.seek`).
+
+A paused world's image is held once settled, as any still view: what moves by the world's time — a
+material graph's `time`, a fog volume's, a decal's or a light function's graph, drifting or flashing
+clouds, the exposure's adaptation, a heterogeneous volume's playback — stands, and asks no image
+until the time moves again; resumed, it asks the next image at once. What runs on the real time draws on: a graph's `time` node with `ignorePause`, a light
+shape fading, the film grain.
+
+The camera's controller steps on the real time where `world.controls.realTime` says so (Unreal's
+`bTickEvenWhenPaused` and `bIgnoreTimeDilation`, as its debug camera sets them): `null`, the
+default, is its kind's — a camera's controller (`'orbit'`, `'fly'`, `'firstPerson'`, `'trackball'`,
+`'panZoom'`) moves while the world is paused and at the real pace whatever its dilation; a pawn's
+(`'character'`, `'vehicle'`, a possessed `'pawn'`) stands and slows with its world.
+
+```js
+pauseButton.onclick = () => (world.clock.paused = !world.clock.paused)
+world.clock.timeDilation = 0.25 // bullet time
+// A sound the page plays itself follows the world's.
+world.clock.onChange(({ paused, timeDilation }) => {
+  music.playbackRate.value = timeDilation
+  paused ? context.suspend() : context.resume()
+})
+```
