@@ -37,7 +37,7 @@ const color = { color: true } as unknown as GPUTextureView,
   depth = { depth: true } as unknown as GPUTextureView,
   hdr = { hdr: true } as unknown as GPUTextureView
 
-test('a world that holds no guide makes no pass; a hidden one has it compiled before it shows, and it encodes nothing', async () => {
+test('a world that holds no guide makes no pass; a hidden one has it compiled before it shows, no frame held, and it encodes nothing', async () => {
   const { device, encoder, renderPipelines, buffers, writes, passDescriptors } = recorder()
   const guides = createGuideSet()
   const rt = { context: { guides }, gpu: {}, run: {} } as never as Parameters<
@@ -51,6 +51,7 @@ test('a world that holds no guide makes no pass; a hidden one has it compiled be
   askGuidePass(rt, device)
   const pass = rt.gpu.guides!
   assert.ok(pass, 'a guide held, hidden: the pass is made')
+  assert.equal(pipelinesCompiling(device), false, 'its pipeline started, no frame waiting for it')
   await pipelinesSettled(device)
   assert.equal(renderPipelines.length, 1, 'its pipeline compiled before a guide is shown')
   assert.equal(
@@ -65,7 +66,11 @@ test('guides draw over the display target, depth read and never written', async 
     recorder()
   const guides = createGuideSet(),
     pass = createWebgpuGuidePass(device)
-  assert.equal(pipelinesCompiling(device), true, 'its pipeline compiles off the frame from now')
+  assert.equal(
+    pipelinesCompiling(device),
+    false,
+    'its pipeline compiles off the frame from now, no frame held',
+  )
   await pipelinesSettled(device)
   guides.lines({ positions: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0] })
   assert.equal(
