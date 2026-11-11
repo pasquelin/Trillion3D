@@ -265,9 +265,10 @@ function seatDresses(state: DressState, members: ReadonlySet<LoadedModel>, sessi
 
 /** `createPlacedMaterials`'s `handOver`: each waiting placement that can wear its dress in
  *  `session` is shown in it, its rows written whole; one a refusal keeps from it is left in what
- *  it wears. True while one still waits. */
+ *  it wears. True while one still waits. A frame where none waits walks nothing: a walk of an empty
+ *  table makes its iterator still. */
 function handDressesOver(state: DressState, dt: number, session?: ModelSession) {
-  if (!session) return false
+  if (!session || !state.waiting.size) return false
   for (const model of state.waiting.keys()) {
     const dress = state.wanted.get(model)
     const now = model._alive && dress ? readiness(state, model, dress, session, dt) : 'refused'
