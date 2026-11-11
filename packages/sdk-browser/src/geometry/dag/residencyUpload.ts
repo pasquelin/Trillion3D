@@ -200,8 +200,8 @@ function heldSender(device: GPUDevice, target: Partial<HeldTarget>, held: HeldOp
   return () => {
     const slots = held.takeSlots(),
       placements = held.takePlacements()
-    if (!target.output || !target.frames || !target.heldSlots)
-      return slots.length > 0 || placements.length > 0
+    const moved = slots.length > 0 || placements.length > 0
+    if (!moved || !target.output || !target.frames || !target.heldSlots) return moved
     const { output, frames } = target
     const at = (heldOpenAt(target as HeldTarget).base + SELECTION_HEADER_WORDS) * 4
     const send = bufferRangeTarget(device, output, at)
@@ -209,6 +209,6 @@ function heldSender(device: GPUDevice, target: Partial<HeldTarget>, held: HeldOp
     writeRanges(send, slots, slots.length, source)
     for (const w of placements) frames.writeWord(w, HELD_BY_WORD, held.heldBy(w))
     if (placements.length) frames.flushWords()
-    return slots.length > 0 || placements.length > 0
+    return true
   }
 }
