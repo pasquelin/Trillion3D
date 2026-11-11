@@ -23,10 +23,12 @@ import {
   disposeOit,
   askOitBuffers,
   oitBuffersAhead,
+  oitBytesAhead,
   oitBuffersOf,
   oitCombinePipelines,
   oitCombineCompiled,
   oitPassGroups,
+  type OitAhead,
   type OitBuffers,
 } from './oitResources.ts'
 
@@ -70,45 +72,54 @@ const oitAsked = (rt: WebgpuPagesRuntime) =>
   read(rt, 'oitSortedPixelsEnable') && (read(rt, 'oitPassType') & OIT_PASS_SEPARATE) !== 0
 
 /**
- * At a frame's entry, the sorted translucency's first buffers asked of the device where the image will sort (`prepareOit`'s conditions that are known before the draw: the setting, the
- * stage compiled, a layer among the items, the targets made), so the frame that discovers the need is held on the answer (`deviceAnswer`) like those after it. The display filter is
- * known at the draw alone: the buffers asked for an image it filters are kept for the next one that sorts.
+ * At a frame's entry, the sorted translucency's first buffers asked of the device where the scene's content says the image will sort (#1576): the setting, the stage among
+ * the layers' programs, a layer among the items, the targets made — as the object shadows' first table is asked once the scene holds a caster. While the combination still
+ * compiles, they are asked ahead and no frame waits for them; once the image sorts (`prepareOit`'s conditions known before the draw), the frame that would sort with none is held on the
+ * answer (`deviceAnswer`) like those after it, never drawn unsorted. The display filter is known at the draw alone: the buffers asked for an image it filters are kept for the
+ * next one that sorts.
  */
 export function askOit(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const { gpu } = rt
-  if (!oitAsked(rt) || !rt.vis.blendPipelines?.oit || !rt.blendState.blendGpu.length) return
-  if (!gpu.translucency || !oitCombineCompiled(device)) return
+  if (!sortsOn(rt) || !rt.blendState.blendGpu.length || !gpu.translucency) return
   const [width, height] = gpu.translucency.extent
   if (width * height <= 1) return
-  askOitBuffers(
-    device,
-    gpu,
-    width * height,
-    oitSampleCount(read(rt, 'oitMaxSampleCount')),
-    rt.diag.engineDiagnostic,
-  )
+  const sorts = oitCombineCompiled(device)
+  askOitBuffers(device, gpu, width * height, samplesOf(rt), rt.diag.engineDiagnostic, sorts)
 }
+
+/** The samples a pixel keeps, as the project asks them. */
+const samplesOf = (rt: WebgpuPagesRuntime) => oitSampleCount(read(rt, 'oitMaxSampleCount'))
+
+/** Whether the image sorts its layers on `device` (`prepareOit`): their buffers then follow the targets' extent. */
+const sortsOn = (rt: WebgpuPagesRuntime) => oitAsked(rt) && !!rt.vis.blendPipelines?.oit
 
 /**
  * Whether the sorted translucency's buffers serve the translucency targets `next` about to be swapped in (`swapAsideTargets`): asked ahead
- * where they do not (`oitBuffersAhead`), the buffers in place serving the targets in place meanwhile (#1576). Always where the image sorts
- * nothing, or `next` holds no translucency targets.
+ * where they do not (`oitBuffersAhead`), the buffers in place serving the targets in place meanwhile; refused, the swap is (#1576). Ready
+ * where the image sorts nothing, or `next` holds no translucency targets. `fresh`, the set just asked: a refusal before is forgotten.
  */
 export function oitReadyFor(
   rt: WebgpuPagesRuntime,
   device: GPUDevice,
   next: { extent: readonly [number, number] } | undefined,
-) {
-  if (!next || !oitAsked(rt) || !rt.vis.blendPipelines?.oit) return true
+  fresh = false,
+): OitAhead {
+  if (!next || !sortsOn(rt)) return 'ready'
   const [width, height] = next.extent
   return oitBuffersAhead(
     device,
     rt.gpu,
     width * height,
-    oitSampleCount(read(rt, 'oitMaxSampleCount')),
+    samplesOf(rt),
     rt.diag.engineDiagnostic,
+    fresh,
   )
 }
+
+/** The bytes the sorted translucency's buffers take beside those in place for translucency targets of `pixels` pixels (`oitBytesAhead`):
+ *  what a set of targets of that extent asks room for with it (`asksAside`). */
+export const oitBytesFor = (rt: WebgpuPagesRuntime, device: GPUDevice, pixels: number) =>
+  sortsOn(rt) ? oitBytesAhead(device, rt.gpu, pixels, samplesOf(rt)) : 0
 
 /**
  * Prepares the draw's sorting: the buffer for the targets' pixels (made again when their extent or the fragments kept change, or the pool is short of the demand counted), its parameters
@@ -140,7 +151,7 @@ export function prepareOit(
     rt.gpu,
     encoder,
     extentWidth * extentHeight,
-    oitSampleCount(read(rt, 'oitMaxSampleCount')),
+    samplesOf(rt),
     rt.diag.engineDiagnostic,
   )
   if (!buffers) return undefined

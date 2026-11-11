@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dropSubmitted } from '../../gpu/core/frameRetire.ts'
 import { oitBuffersAhead, oitBuffersAwaited, oitBuffersOf } from './oitResources.ts'
-import { PIXELS, SAMPLES, session, settle, started } from './oitResources.fixture.ts'
+import { PIXELS, SAMPLES, headsOf, session, settle, started } from './oitResources.fixture.ts'
 
 /** One image of `pixels` pixels: a new encoder, the buffers asked for it, the device's answers awaited. */
 async function imageAt(s: ReturnType<typeof session>, pixels: number) {
@@ -36,11 +36,11 @@ test('the buffers of a larger extent are asked ahead of its swap, the buffers in
   try {
     const held = await started(s)
     const ahead = () => oitBuffersAhead(s.gpu.device, s.owner, PIXELS * 2, SAMPLES, s.diagnose)
-    assert.equal(ahead(), false, 'asked: the swap waits')
+    assert.equal(ahead(), 'asked', 'asked: the swap waits')
     assert.equal(oitBuffersAwaited(s.owner), undefined, 'no image waits')
     const before = await imageAt(s, PIXELS)
     assert.equal(before.buffers, held, 'the targets in place draw with the buffers in place')
-    assert.equal(ahead(), true, 'granted, kept for the swap')
+    assert.equal(ahead(), 'ready', 'granted, kept for the swap')
     const swapped = await imageAt(s, PIXELS * 2)
     assert.equal(swapped.buffers?.pixels, PIXELS * 2, 'the image swapped in sorts at once')
     assert.equal(swapped.awaited, undefined)
@@ -53,16 +53,84 @@ test('buffers asked ahead for a swap that never came go, and those in place grow
   const s = session(Infinity)
   try {
     await started(s)
-    assert.equal(oitBuffersAhead(s.gpu.device, s.owner, PIXELS * 2, SAMPLES, s.diagnose), false)
+    assert.equal(oitBuffersAhead(s.gpu.device, s.owner, PIXELS * 2, SAMPLES, s.diagnose), 'asked')
     for (let k = 0; k < 3; k++) await imageAt(s, PIXELS)
     const pools = s.gpu.destroyed.length
     await imageAt(s, PIXELS)
     assert.equal(s.gpu.destroyed.length, pools, 'nothing more is let go')
     assert.equal(
       oitBuffersAhead(s.gpu.device, s.owner, PIXELS * 2, SAMPLES, s.diagnose),
-      false,
+      'asked',
       'asked again: the grant kept for it went',
     )
+  } finally {
+    s.finish()
+  }
+})
+
+// A view at rest draws no image: nothing adopts a growth granted for the extent in place. The buffers asked ahead never wait for one.
+test('a growth granted for the extent in place gives way to the buffers asked ahead: the swap comes with no image drawn (#1576)', async () => {
+  const s = session(Infinity)
+  try {
+    const held = await started(s)
+    held.own.nodes = 400_000
+    await s.image()
+    const ahead = () => oitBuffersAhead(s.gpu.device, s.owner, PIXELS * 2, SAMPLES, s.diagnose)
+    const answers = []
+    for (let frame = 0; frame < 4; frame++) {
+      answers.push(ahead())
+      await settle()
+    }
+    assert.deepEqual(
+      answers,
+      ['asked', 'ready', 'ready', 'ready'],
+      'ready at the frame after the ask',
+    )
+  } finally {
+    s.finish()
+  }
+})
+
+/** The bytes of the pool made for buffers asked ahead for twice the pixels, on a device that refuses none. */
+async function aheadPoolBytes() {
+  const s = session(Infinity)
+  try {
+    await started(s)
+    const sizes: number[] = []
+    const create = s.gpu.device.createBuffer.bind(s.gpu.device)
+    Object.assign(s.gpu.device, {
+      createBuffer(descriptor: GPUBufferDescriptor) {
+        if (descriptor.label === 'Trillion3D sorted translucency pool') sizes.push(descriptor.size)
+        return create(descriptor)
+      },
+    })
+    oitBuffersAhead(s.gpu.device, s.owner, PIXELS * 2, SAMPLES, s.diagnose)
+    await settle()
+    return Math.max(...sizes)
+  } finally {
+    s.finish()
+  }
+}
+
+test('buffers asked ahead that the device grants smaller than wanted are refused for the swap: none kept, those in place keep their limits (#1576)', async () => {
+  const limit = (await aheadPoolBytes()) - 1
+  const s = session(Infinity)
+  try {
+    const held = await started(s)
+    // The pool asked ahead is refused, its half granted: an image at the new extent would sum the fragments past it.
+    s.refusing.limit = limit
+    const heads = headsOf(s)
+    const ahead = (fresh = false) =>
+      oitBuffersAhead(s.gpu.device, s.owner, PIXELS * 2, SAMPLES, s.diagnose, fresh)
+    assert.equal(ahead(), 'asked')
+    await settle()
+    assert.equal(ahead(), 'refused', 'never swapped in')
+    assert.ok(heads.made() > 0 && heads.destroyed() === heads.made(), 'nothing made for it stays')
+    assert.equal(held.own.cap, Infinity, 'the pool in place may grow as before')
+    assert.equal(held.own.refusal, undefined, 'no refusal stands for the buffers in place')
+    assert.equal((await imageAt(s, PIXELS)).buffers, held, 'the buffers in place serve on')
+    s.refusing.limit = Infinity
+    assert.equal(ahead(true), 'asked', 'a set asked again asks them again')
   } finally {
     s.finish()
   }
