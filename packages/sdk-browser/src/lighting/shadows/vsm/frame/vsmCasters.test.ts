@@ -35,7 +35,7 @@ const LIMITS = {
 
 /** What a 256 × 144 world of the red quad allocates after four images under the sun — casting
  *  or not (`sunCasts`) —, the quad casting or not (`quadCasts`): its bytes, the shadows', and the
- *  radiance cache's atlases of an update (`UPDATE_ATLAS`). */
+ *  rest: its bytes less the shadows' and the radiance cache's update atlases (`UPDATE_ATLAS`). */
 async function previewBytes(sunCasts: boolean, quadCasts: boolean) {
   installGpuGlobals()
   const sceneLights = createSceneLightStore()
@@ -62,11 +62,9 @@ async function previewBytes(sunCasts: boolean, quadCasts: boolean) {
       Object.entries(gpuAllocatedByLabel ?? {})
         .filter(([label]) => named(label))
         .reduce((sum, [, bytes]) => sum + bytes, 0)
-    return {
-      total: gpuAllocatedBytes ?? 0,
-      shadow: bytesOf((label) => label.startsWith('vsm.')),
-      update: bytesOf((label) => UPDATE_ATLAS.test(label)),
-    }
+    const total = gpuAllocatedBytes ?? 0,
+      shadow = bytesOf((label) => label.startsWith('vsm.'))
+    return { total, shadow, rest: total - shadow - bytesOf((label) => UPDATE_ATLAS.test(label)) }
   } finally {
     await backend.dispose()
     scene.geometry.dispose()
@@ -86,8 +84,8 @@ test('a small preview allocates no shadow maps while nothing casts into them', a
     // Nothing else grown in their place: the world less what an update sized, at most the casting
     // one's less its shadows too.
     assert.ok(
-      preview.total - preview.update <= casting.total - casting.shadow - casting.update,
-      `${(preview.total - preview.update) / MIB} MiB, under the casting quad's less its shadows: ${(casting.total - casting.shadow - casting.update) / MIB} MiB`,
+      preview.rest <= casting.rest,
+      `${preview.rest / MIB} MiB, under the casting quad's less its shadows: ${casting.rest / MIB} MiB`,
     )
     assert.ok(preview.total < 320 * MIB, `${preview.total / MIB} MiB in all`)
   }
