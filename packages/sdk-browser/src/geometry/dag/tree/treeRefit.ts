@@ -44,16 +44,14 @@ export function createTreeRefit(
   })
   /** A level's own parameters past its ids (`Params`): what it fits and the level below it. */
   const extra = new Uint32Array(REFIT_PARAM_WORDS - 2)
-  // Compiled off the thread as the tree is followed, no frame waiting for it: a fit waits for it,
-  // the tree keeping meanwhile its open boxes, which no plane rejects.
-  const kernel = refitKernel(parented)(device).start()
+  // Started by the frame entries (`startRootPasses`), never at its making: a fit waits for it.
+  const kernel = refitKernel(parented)(device)
   let program: ReturnType<typeof refitProgram> | undefined
   return {
     members,
     /** Whether each leaf holds the ball of its group above an instance's root (`leafStride`). */
     parented,
-    /** Whether the refit kernel is compiled (started now where not, no frame waiting for it): a fit
-     *  runs it or takes nothing. */
+    /** Whether the refit kernel is compiled (started where not): a fit runs it or takes nothing. */
     ready: () => chainCompiled(kernel),
     /** The groups `groups` and every node above them fit again, encoded in `encoder`: the leaves
      *  they hold are those `members` holds when it runs. */
