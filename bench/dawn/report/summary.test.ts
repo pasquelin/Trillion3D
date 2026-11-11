@@ -5,7 +5,7 @@ import type { FrameRecord } from '../capture/frames.ts'
 import { emptyWork } from '../passes/passWorkHooks.ts'
 import { benchPasses } from '../passes/benchPasses.ts'
 import { countsPerFrame, passKey, passTimes, roundNumbers, spread } from './summary.ts'
-import { heldEmpty, heldText } from './reportText.ts'
+import { heldCell, heldEmpty, heldOf, heldText, programsOf } from './reportText.ts'
 
 const counts = (submits: number) =>
   ({ ...Object.fromEntries(COUNTS.map((key) => [key, 0])), submits }) as Counts
@@ -117,6 +117,14 @@ test('a segment counts its frames held empty by answer, flags them, and lists th
   // A run file older than the field: none on the segment, or none in a play merged from one.
   assert.equal(heldEmpty(segment(undefined as never)), false, 'a run file older: none held')
   assert.equal(heldEmpty(segment([undefined as never])), false, 'a play older, merged: none held')
+  // A play merged from an older run file counted nothing: printed `?`, never a measured `0`.
+  const merged = {
+    heldEmpty: [undefined, round.heldEmpty],
+    programsAsked: [undefined, ['a']],
+  } as unknown as Parameters<typeof heldEmpty>[0]
+  assert.deepEqual(heldOf(merged).map(heldCell), ['?', '3 (pipelines 2, targets in flight 1)'])
+  assert.deepEqual(programsOf(merged), [undefined, ['a']], 'its programs: not recorded, not none')
+  assert.deepEqual(programsOf(segment(undefined as never)), [], 'a run file older: no play')
 })
 
 test('the bench timer reads every pass of each frame by label, its batches as one, absent ones as zero', () => {
