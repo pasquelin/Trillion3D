@@ -18,7 +18,8 @@ import {
 } from '../rows/rows.ts'
 import { askNodeRoom } from './growthOf.ts'
 import { DRAW_DISTANCE_STRIDE } from '../../geometry/dag/drawDistance.ts'
-import { readyOnceLanded, startGrownCut } from './grownCutStart.ts'
+import { readyBeside, startGrownCut } from './grownCutStart.ts'
+import { startTreeKernels } from '../tree/treeLeaves.ts'
 import { growing } from './growthOf.ts'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
@@ -102,36 +103,19 @@ test('a group the running cut has no node for asks for a cut with room, and no r
   )
 })
 
-test('a cut made beside the running one is set ready for its adoption once the kernels its tree binds landed, no frame waiting for them: the running cut draws meanwhile', async () => {
-  const fake = fakeDevice(),
-    device = fake.device as unknown as GPUDevice
-  // Each compile lands when let go.
-  const make = device.createComputePipelineAsync.bind(device),
-    compiling: (() => void)[] = []
-  device.createComputePipelineAsync = (descriptor) =>
-    new Promise<void>((go) => compiling.push(go)).then(() => make(descriptor))
-  const rt = {
-    gpu: { device },
-    run: { lost: false },
-    signal: new AbortController().signal,
-  } as never as WebgpuPagesRuntime
-  const growth = growing(rt),
-    cut = {
-      treeFollowed: true,
-      treeParented: true,
-      dispose: () => undefined,
-    } as never as GpuSelection
-  const landed = readyOnceLanded(rt, growth, cut, 3)
-  for (let turn = 0; turn < 8; turn++) await Promise.resolve()
-  assert.equal(growth.ready, undefined, 'not ready while its kernels compile')
+test('a cut made beside the running one is ready for its adoption at once, its tree’s kernels still compiling: none is waited for, by it or by a frame', () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  // No compile lands: the kernels its tree binds stay in flight.
+  device.createComputePipelineAsync = () => new Promise(() => undefined)
+  startTreeKernels(device, true)
+  const growth = growing({} as WebgpuPagesRuntime),
+    cut = { treeFollowed: true, treeParented: true } as never as GpuSelection
+  readyBeside(growth, cut, 3)
+  assert.deepEqual(growth.ready, { cut, roots: 3 }, 'ready at once')
   const tree = new Set([TREE_LEAVES_PASS, TREE_REFIT_PASS])
   assert.deepEqual(
     heldCompiles(device).filter((label) => tree.has(label)),
     [],
     'no frame waits for them',
   )
-  assert.equal(compiling.length, 2, "its leaves' and refit's kernels compile")
-  for (const go of compiling) go()
-  await landed
-  assert.deepEqual(growth.ready, { cut, roots: 3 }, 'ready once they landed')
 })
