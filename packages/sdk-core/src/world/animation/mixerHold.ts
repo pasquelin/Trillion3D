@@ -40,10 +40,12 @@ export function viewScene(scene: Object3D, view: (() => HoldView | null) | null)
 /** While `advanceMixers` walks a frame, each scene's view read once (`holdWalk`). */
 let walking = false
 const seen = new Map<Object3D, HoldView | null>()
-/** Starts or ends a frame's walk of the mixers: inside, a scene's view is read once. */
+/** Starts or ends a frame's walk of the mixers: inside, a scene's view is read once. An empty
+ *  record is left as it is: V8 makes a `Map` a new table at each `clear`, a frame's garbage for a
+ *  world with no mixer. */
 export function holdWalk(on: boolean) {
   walking = on
-  seen.clear()
+  if (seen.size) seen.clear()
 }
 
 /** The view registered for the scene `root` hangs under. */

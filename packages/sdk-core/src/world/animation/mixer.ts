@@ -677,6 +677,8 @@ export function playingOn(root: Object3D, other: Mixer | null = null): Mixer | n
  *  whose owners it holds (`advanceBankClocks`); true while one of their clocks still moves. */
 export function advanceMixers(scene: Object3D, seconds: number) {
   let active = advanceBankClocks(scene, seconds)
+  // No mixer playing: no walk, nothing made — a world with no clip pays nothing a frame.
+  if (playing.size === 0) return active
   // From the length found: a listener of a written pose that advances again stacks its own walk.
   const from = advancing.length,
     outer = from === 0
