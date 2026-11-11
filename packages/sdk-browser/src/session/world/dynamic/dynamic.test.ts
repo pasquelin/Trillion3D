@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { object } from '../../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../../sdk-core/src/world/geometry/index.ts'
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
-import { worldNoticeListeners } from '../../../diagnostic/world/worldNotices.ts'
+import { heardOn } from '../../../diagnostic/world/worldNotices.fixture.ts'
 import { createWorldDynamic } from './dynamic.ts'
 import type { Cut } from '../cuts.ts'
 import { dynamicWorld } from './dynamic.fixture.ts'
@@ -54,10 +54,7 @@ test('a rewrite is no move: the row of its mesh is never sent again', async () =
 
 test('a geometry changed on consecutive frames turns dynamic by itself, and says so naming its mesh', async () => {
   const world = dynamicWorld()
-  const heard: unknown[] = []
-  const stop = worldNoticeListeners.subscribe(
-    (n) => void (n.phase === 'geometry-dynamic' && heard.push(n.context)),
-  )
+  const { heard, stop } = heardOn('geometry-dynamic')
   const sheet = geometry.plane(1, 1, 4, 4),
     mesh = object.mesh(sheet, material.meshStandard({}))
   mesh.name = 'sea'
@@ -84,10 +81,7 @@ test('a geometry changed on consecutive frames turns dynamic by itself, and says
 // saw two changes a frame apart: its sheet rewritten every frame was cut static at every pass (#1286).
 test('a geometry rewritten every frame turns dynamic though the world reads it three frames late', async () => {
   const world = dynamicWorld()
-  const heard: unknown[] = []
-  const stop = worldNoticeListeners.subscribe(
-    (n) => void (n.phase === 'geometry-dynamic' && heard.push(n.context)),
-  )
+  const { heard, stop } = heardOn('geometry-dynamic')
   const sheet = geometry.plane(1, 1, 4, 4)
   world.scene.add(object.mesh(sheet, material.meshStandard({})))
   await world.frame()

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { box, cylinder, plane, sphere } from '../world/geometry/basic.ts'
 import { capsule } from '../world/geometry/round.ts'
 import type { Geometry } from '../world/geometry/geometry.ts'
+import { namingNoVertex } from '../world/geometry/corners.fixture.ts'
 import { ball, one, refusedShape, triangle, twice } from './shape.fixture.ts'
 import { SHAPE } from './layout.ts'
 import { primitive, resolveShape } from './shape.ts'
@@ -143,4 +144,23 @@ test('a dynamic body declared as triangles is refused naming the mesh: triangles
     resolveShape(box(), one, 'dynamic', { type: 'triangles' }, name)
   refusedShape(as('panel'), 'panel')
   assert.equal(refusedShape(as(), ''), refusedShape(as(''), ''), 'an unnamed mesh is named ""')
+})
+
+// A host's index may name a vertex its positions do not hold (`namingNoVertex`): the body collides
+// with the triangles that exist, as they are drawn, and the physics engine is never handed a vertex
+// it does not hold, of an index whose writes are declared.
+test('a triangle naming a vertex no position holds is left out of the collider', () => {
+  for (const [name, g] of Object.entries(namingNoVertex()))
+    assert.deepEqual([...resolveShape(g, one, 'static').indices!], [0, 1, 2], name)
+})
+
+test('a trailing corner pair makes no triangle of the collider', () => {
+  const ground = resolveShape(triangle(true).setIndex([2, 1, 0, 0, 1, 3, 2]), one, 'static')
+  assert.equal(ground.triangles, 2)
+})
+
+test('a body colliding as triangles with none to collide with is refused naming the mesh', () => {
+  const floor = (index: number[]) => () =>
+    resolveShape(triangle(true).setIndex(index), one, 'static', undefined, 'floor')
+  for (const index of [[2, 1, 4], []]) refusedShape(floor(index), 'floor')
 })

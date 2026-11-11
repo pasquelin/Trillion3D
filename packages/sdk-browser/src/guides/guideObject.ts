@@ -3,7 +3,7 @@ import { firstMaterial } from '../../../sdk-core/src/contracts/material.ts'
 import { invertMatrix4 } from '../../../math/src/matrix/matrix4Inverse.ts'
 import { multiplyMatrix4, copyMatrix4 } from '../../../math/src/matrix/matrix4.ts'
 import { pointAt } from '../../../sdk-core/src/world/geometry/bounds.ts'
-import { lineCorners } from '../../../sdk-core/src/world/geometry/drawn.ts'
+import { drawnGroups } from '../../../sdk-core/src/world/geometry/corners.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Mesh } from '../../../sdk-core/src/world/object/mesh.ts'
 import type { Material } from '../../../sdk-core/src/world/material/material.ts'
@@ -38,34 +38,27 @@ const inverse = new Float64Array(16),
 
 /** The positions of `mesh`'s corners `read`, in the frame `frame` takes them to, three numbers
  *  each. */
-function placedCorners(mesh: Mesh, read: readonly number[], frame: Float64Array) {
+function placedCorners(mesh: Mesh, read: ArrayLike<number>, frame: Float64Array) {
   const position = mesh.geometry.attributes.position!
   const ends = new Float64Array(read.length * 3)
-  read.forEach((v, k) => {
-    const [x, y, z] = pointAt(position, v, point)
+  for (let k = 0; k < read.length; k++) {
+    const [x, y, z] = pointAt(position, read[k], point)
     transformAffinePoint(ends, frame, x, y, z, k * 3)
-  })
+  }
   return ends
 }
 
-/** The corners `mesh` is drawn with: its index, or every vertex in turn. */
-const cornersOf = (mesh: Mesh, count: number) =>
-  mesh.geometry.index
-    ? Array.from(mesh.geometry.index.array)
-    : Array.from({ length: count }, (_, i) => i)
-
-/** The triangles of the triangle mesh `mesh`, nine numbers each, in the frame `frame` (a matrix
- *  of sixteen) takes its positions to: what a guide of its faces draws, and what a pick on it
- *  meets (`../transform/transformPick.ts`). */
+/** The triangles the triangle mesh `mesh` draws (`drawnGroups`), nine numbers each, in the frame
+ *  `frame` (a matrix of sixteen) takes its positions to: what a guide of its faces draws, and what
+ *  a pick on it meets (`../transform/transformPick.ts`). */
 export function meshTriangles(mesh: Mesh, frame: Float64Array) {
-  const corners = cornersOf(mesh, mesh.geometry.attributes.position?.count ?? 0)
-  return placedCorners(mesh, corners.slice(0, corners.length - (corners.length % 3)), frame)
+  return placedCorners(mesh, drawnGroups(mesh.geometry, 'triangles'), frame)
 }
 
-/** The piece of `mesh`, its positions in the frame `local` takes them to: its corners read as its
- *  primitive reads them — segments, dots (two equal ends), or triangles when `faces` is asked, as
- *  opaque as a `transparent` material's `opacity` —, none for a mesh of no position or a primitive
- *  not drawn so. */
+/** The piece of `mesh`, its positions in the frame `local` takes them to: the segments, dots (two
+ *  equal ends) or, when `faces` is asked, triangles its primitive draws (`drawnGroups`), the
+ *  triangles as opaque as a `transparent` material's `opacity`; none for a mesh of no position or
+ *  a primitive not drawn so. */
 function meshPiece(mesh: Mesh, width: number, size: number, faces: boolean) {
   const solid = mesh.primitive === 'triangles'
   if (mesh.primitive === 'sprite' || (solid && !faces)) return undefined
@@ -85,11 +78,9 @@ function meshPiece(mesh: Mesh, width: number, size: number, faces: boolean) {
       opacity,
     }
   }
-  const corners = cornersOf(mesh, position.count)
+  const drawn = drawnGroups(mesh.geometry, mesh.primitive)
   const points = mesh.primitive === 'points'
-  const read = points
-    ? corners.flatMap((c) => [c, c])
-    : lineCorners(corners, mesh.primitive as 'lineSegments' | 'lineStrip' | 'lineLoop')
+  const read = points ? Array.from({ length: drawn.length * 2 }, (_, k) => drawn[k >> 1]) : drawn
   const ends = placedCorners(mesh, read, local)
   const color = (firstMaterial(mesh.material) as Material).color.getHex()
   return {
@@ -104,8 +95,8 @@ function meshPiece(mesh: Mesh, width: number, size: number, faces: boolean) {
  * What `guides.add` draws of `object`: one piece per line or point mesh of its subtree, hidden
  * nodes left out —
  * per triangle mesh too where `faces` is asked —, its positions in `object`'s own frame (the
- * mesh's pose relative to it applied), in the colour of its first material. `lineCorners` reads
- * its segments and `pointAt` its positions as the scene path reads them.
+ * mesh's pose relative to it applied), in the colour of its first material. `drawnGroups` reads
+ * its corners and `pointAt` its positions as the scene path reads them.
  */
 export function objectPieces(
   object: Object3D,
