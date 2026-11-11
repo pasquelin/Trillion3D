@@ -92,10 +92,9 @@ function askRich() {
  *  what the rich update alone folds (`mixerRich.ts`). */
 export const laysOver = (action: Action) => action.layer || action.bones || action.trackWeights
 
-/** Whether `action`, playing, asks more of its mixer than a weighted blend: a layer, a mask, root
- *  motion, a listener, a blend out or a window of its clip still open, which its next move closes
- *  (`walksClip`). A fade is its mixer's to tell (`Mixer._pending`): a plain
- *  update reads none of its fields. */
+/** Whether `action`, playing, asks more of its mixer than a weighted blend: a layer, a mask, a walk
+ *  of its clip (`walksClip`), a listener of its end or a blend out. A fade is its mixer's to tell
+ *  (`Mixer._pending`): a plain update reads none of its fields. */
 const asksRich = (action: Action) =>
   laysOver(action) || walksClip(action) || action.onFinished || action._blendOut >= 0
 
@@ -136,9 +135,9 @@ export class Action {
    *  @defaultValue null */
   onEvent: ((name: string, action: Action) => void) | null = null
   /** Told each window of its clip `onEvent` opened as it closes, with its name — once a move or a
-   *  seek leaves the clock outside it, or as the action stops, fades out, is scrubbed
-   *  (`Mixer.evaluate`), falls to a weight that counts for nothing or loses its listener in a graph:
-   *  Unreal's `NotifyEnd`.
+   *  seek leaves the clock outside it, or as the action stops, fades out, is paused (`playingNow`
+   *  false: by its mixer's next update), is scrubbed (`Mixer.evaluate`), falls to a weight that
+   *  counts for nothing or loses its listener in a graph: Unreal's `NotifyEnd`.
    *  @defaultValue null */
   onEventEnd: ((name: string, action: Action) => void) | null = null
   /** Told each lap its time starts again: a repeat's start, a ping-pong's turn. */
@@ -161,8 +160,8 @@ export class Action {
   /** @internal Its take of its mixer's root bone (`rootTake.ts`'s `RootTake`), typed loosely
    *  as `_mask`; `undefined` until it takes root motion. */
   declare _root: object | undefined
-  /** @internal The windows of its clip open now, its first `_opened`, in the order they opened
-   *  (`actionEvents.ts`): made the first time one opens, so an action whose clip has none never
+  /** @internal The windows of its clip open now (`ClipWindow`, spelled out: the public types name
+   *  no internal alias), its first `_opened`, in the order they opened (`actionEvents.ts`): made the first time one opens, so an action whose clip has none never
    *  makes it, and never shrunk, so neither an opening nor a close makes anything once it holds
    *  the most open at once. */
   declare _open: (ClipEvent & { readonly duration: number })[] | undefined
@@ -621,10 +620,12 @@ export class Mixer {
   }
   /** Whether a driver holds it, its last root motion moved — a still one is published by the rich
    *  update first —, a seek or an update logged waits or a fade runs (`_pending`), which that update
-   *  alone plays, or a playing action asks it. */
+   *  alone plays, a playing action asks it, or one not playing holds a window of its clip open,
+   *  which that update closes. */
   #asksRich() {
     if (this._drivers.length > 0 || this._rich?.moved || this._pending) return true
-    for (const action of this.#actions) if (action.playingNow && asksRich(action)) return true
+    for (const action of this.#actions)
+      if (action._opened || (action.playingNow && asksRich(action))) return true
     return false
   }
   /**

@@ -9,19 +9,24 @@
 // middle, a fade in, a weight back above the threshold, a blend's new leader. Once the move is done,
 // each window open that does not hold the clock where it stands is closed (`leaveWindows`), the
 // diff of Unreal's `ActiveAnimNotifyState`: a window a repeat's seam passes through stays open. A
-// listener that stops the action ends what the move tells, as a montage Unreal stops gathers no
-// more notifies (`FAnimMontageInstance::Advance` runs while `bPlaying`). An action that counts for
-// nothing tells none and overlaps no window, as Unreal fires a notify at its weight threshold and
-// above alone. The windows open are kept on the action, the first `Action._opened` of
-// `Action._open`, made the first time one opens and never shrunk: a clip with none makes nothing,
-// nor does a close. The core mixer reaches the closes through `richUpdate.leave`: only this family
-// opens a window.
+// listener that stops the action ends the move, as a montage Unreal stops advances no more
+// (`FAnimMontageInstance::Advance` runs while `bPlaying`). An action that counts for nothing tells
+// none and overlaps no window, as Unreal fires a notify at its weight threshold and above alone.
+// The windows open are kept on the action, the first `Action._opened` of `Action._open`, made the
+// first time one opens and never shrunk: a clip with none makes nothing, nor does a close. The
+// core mixer reaches the closes through `richUpdate.leave`: only this family opens a window.
 import type { Action } from './mixer.ts'
-import { isWindow, windowEnd, type ClipEvent } from './clip.ts'
+import type { ClipEvent, ClipWindow } from './clip.ts'
 import { clamp } from '../../../../math/src/scalar/reals.ts'
 
-/** A window of a clip: an event that lasts (`isWindow`). */
-type ClipWindow = ClipEvent & { readonly duration: number }
+/** Whether `event` is a window (a notify state): it lasts, its `duration` above 0. */
+export const isWindow = (event: ClipEvent): event is ClipWindow => (event.duration ?? 0) > 0
+
+/** Where the window `event` (`ClipEvent.duration`) of a clip of `length` seconds ends: at the
+ *  clip's end at most, as Unreal clamps a notify state to its sequence — before its start for one
+ *  opening past that end, which no clock enters. */
+const windowEnd = (event: ClipWindow, length: number) =>
+  Math.min(event.time + event.duration, length)
 
 /** The weight by its fade an action tells its events from: Unreal's `ZERO_ANIMWEIGHT_THRESH`, a
  *  notify's default `TriggerWeightThreshold`, which a notify passes at that weight and above
@@ -38,6 +43,15 @@ export const tellsEvents = (action: Action) =>
 /** Whether a listener stopped `action` during a move it began playing (`was`): a graph's leader
  *  moves before it plays, so a clock not playing alone says nothing. */
 export const stopped = (action: Action, was: boolean) => was && !action.playingNow
+
+/** The lap of a clip `d` seconds long, repeated, a clock at `time` stands in, as its pose reads it
+ *  (`clipTimeOf`): `Math.floor(time / d)`, but the lap before where that quotient rounds up onto a
+ *  lap the clock has not reached — the pose then at the end of the lap before —, so the walk of a
+ *  move, the close of its windows and the pose stand on the same side of a seam. */
+export function lapOf(time: number, d: number) {
+  const lap = Math.floor(time / d)
+  return time - lap * d < 0 ? lap - 1 : lap
+}
 
 /** Whether a stretch of the clock from `a` to `b` crosses the instant `t`: forward at `a ≤ t < b`,
  *  backward at `b < t ≤ a` — one where the clock starts is told, one where it arrives waits for the
@@ -66,8 +80,8 @@ function isOpen(action: Action, event: ClipEvent) {
  * `a` to `b`, going `back` or forward, does not meet — for `b` = `a`, that does not hold the clock
  * there —, in the order they opened, told to `onEventEnd`, as Unreal ends each notify state its
  * frame no longer gathers: each taken out of `_open` in place, the later ones moved down, before it
- * is told. No time — a stop, a scrub, a graph's leader let go, a move that tells nothing — closes
- * them all.
+ * is told. No time — a stop, a pause, a scrub, a graph's leader let go, a move that tells nothing —
+ * closes them all.
  */
 export function endWindows(action: Action, back = false, a = NaN, b = a) {
   const windows = action._open!,
@@ -87,45 +101,19 @@ export function endWindows(action: Action, back = false, a = NaN, b = a) {
 
 /** Closes the windows of `action`'s clip open that do not hold its clock where it stands at `to`
  *  seconds of its time (`endWindows`), its time going `back` there or forward: at the clip time of
- *  `to` by its loop mode, the clip's clock going the other way in a ping-pong's turned lap; all of
- *  them for no time (`NaN`). The end of a move that tells its events (`actionTime.ts`), going its
- *  own way, and of a seek, going the way the action plays: a window it lands in stays open, as
- *  Unreal's `SetPosition` sets the time alone and the next frame keeps each notify state its range
- *  meets. */
+ *  `to` by its loop mode, in the lap its pose reads (`lapOf`), the clip's clock going the other
+ *  way in a ping-pong's turned lap; all of them for no time (`NaN`). The end of a move that tells
+ *  its events (`actionTime.ts`), going its own way, and of a seek, going the way the action plays:
+ *  a window it lands in stays open, as Unreal's `SetPosition` sets the time alone and the next
+ *  frame keeps each notify state its range meets. */
 export function leaveWindows(action: Action, to: number, back: boolean) {
   if (!action._opened) return
   const d = action.clip.duration
   if (action.loop === 'once') return endWindows(action, back, clamp(to, 0, d))
-  const lap = Math.floor(to / d),
+  const lap = lapOf(to, d),
     at = to - lap * d,
     turned = action.loop === 'pingpong' && lap % 2 !== 0
   endWindows(action, turned !== back, turned ? d - at : at)
-}
-
-/** The window of `action`'s clip a stretch from `a` to `b` meets, not open, that the clock enters
- *  next after the window `after` (`null` for the first): forward at its start, the earliest; going
- *  `back` at its end, the latest — by the list's order at one time —; none once there is none. Each
- *  comes once a stretch, so a listener closing the window it is told of never opens it again. */
-function entered(action: Action, a: number, b: number, back: boolean, after: ClipWindow | null) {
-  const events = action.clip.events!,
-    length = action.clip.duration,
-    meets = back ? meetsBackward : meetsForward,
-    from = after ? events.indexOf(after) : -1,
-    last = !after ? Infinity : back ? windowEnd(after, length) : -after.time
-  let next: ClipWindow | null = null,
-    entry = -Infinity
-  for (let k = 0; k < events.length; k++) {
-    const event = events[k]
-    if (!isWindow(event)) continue
-    const end = windowEnd(event, length),
-      at = back ? end : -event.time
-    const later = at < last || (at === last && k > from)
-    if (later && at > entry && meets(event.time, end, a, b) && !isOpen(action, event)) {
-      next = event
-      entry = at
-    }
-  }
-  return next
 }
 
 /** Opens the window `event` on `action`, written after the open ones (`Action._opened`), into the
@@ -136,14 +124,60 @@ function open(action: Action, event: ClipWindow) {
   action.onEvent?.(event.name, action)
 }
 
+/** The rank in `action`'s clip's events of the window a stretch backward from `a` to `b` meets,
+ *  not open, that the clock enters next — at its end, the latest — after the window of end `last`
+ *  and rank `after` (`Infinity` and -1 for the first), by the list's order at one end; -1 once
+ *  there is none. Each comes once a stretch, so a listener closing the window it is told of never
+ *  opens it again. */
+function enteredBack(action: Action, a: number, b: number, last: number, after: number) {
+  const events = action.clip.events!,
+    length = action.clip.duration
+  let next = -1,
+    entry = -Infinity
+  for (let k = 0; k < events.length; k++) {
+    const event = events[k]
+    if (!isWindow(event)) continue
+    const end = windowEnd(event, length)
+    const later = end < last || (end === last && k > after)
+    if (later && end > entry && meetsBackward(event.time, end, a, b) && !isOpen(action, event)) {
+      next = k
+      entry = end
+    }
+  }
+  return next
+}
+
+/** Opens each window of `action`'s clip a stretch from `a` to `b`, going `back` or forward, meets
+ *  and that is not open, in the order the clock enters them: forward by the list's — its events by
+ *  time, each entered at its start —, backward at their end, the latest first (`enteredBack`); up
+ *  to a listener stopping the action it found playing (`was`). */
+function openWindows(action: Action, a: number, b: number, back: boolean, was: boolean) {
+  const events = action.clip.events!,
+    length = action.clip.duration
+  if (!back) {
+    for (let k = 0; k < events.length && !stopped(action, was); k++) {
+      const event = events[k]
+      if (!isWindow(event) || !meetsForward(event.time, windowEnd(event, length), a, b)) continue
+      if (!isOpen(action, event)) open(action, event)
+    }
+    return
+  }
+  let last = Infinity,
+    k = -1
+  while (!stopped(action, was) && (k = enteredBack(action, a, b, last, k)) >= 0) {
+    const window = events[k] as ClipWindow
+    last = windowEnd(window, length)
+    open(action, window)
+  }
+}
+
 /**
  * Tells the events of `action`'s clip a stretch of its clock from clip time `a` to `b` meets,
  * either way, in Unreal's order: each instant it crosses (`crosses`) — forward in the clock's
  * order, backward from the latest down —; then each window open it does not meet closed
- * (`endWindows`); then each window it meets that is not open opened (`open`), in the order the
- * clock enters them (`entered`). A listener stopping the action it found playing (`was`,
- * `stopped`) ends the telling. Who closes the windows the stretch leaves is the move
- * (`leaveWindows`).
+ * (`endWindows`); then each window it meets that is not open opened (`openWindows`). A listener
+ * stopping the action it found playing (`was`, `stopped`) ends the telling. Who closes the windows
+ * the stretch leaves is the move (`leaveWindows`).
  */
 export function tellEvents(action: Action, a: number, b: number, closed: boolean, was: boolean) {
   const events = action.clip.events!,
@@ -155,10 +189,6 @@ export function tellEvents(action: Action, a: number, b: number, closed: boolean
     action.onEvent?.(event.name, action)
     if (stopped(action, was)) return
   }
-  endWindows(action, back, a, b)
-  let next = entered(action, a, b, back, null)
-  while (next && !stopped(action, was)) {
-    open(action, next)
-    next = entered(action, a, b, back, next)
-  }
+  if (action._opened) endWindows(action, back, a, b)
+  openWindows(action, a, b, back, was)
 }

@@ -4,8 +4,9 @@
 // `onLoop`, `onFinished`), a fade (`fadeIn`, `fadeOut`, a montage's blend out), or a driver ticked
 // ahead of it (`animation.graph`) — or one of its actions holds a window of its clip open, which
 // it closes once its clock leaves it or it stops playing (`actionEvents.ts`). A mixer that asks
-// none of them never comes here (`Mixer.update`): its update is the one it always was. Nothing here is made per frame: the order, the layers' sums,
-// the root's blends and its move are kept. The CDN core holds none of it: the animation graph's
+// none of them never comes here (`Mixer.update`): its update is the one it always was. Nothing
+// here is made per frame: the order, the layers' sums, the root's blends and its move are kept.
+// The CDN core holds none of it: the animation graph's
 // family carries it, and installs it (`installRich`) once it arrived — before it, a mixer that asks
 // it logs what its clocks pass and its seeks (`mixerLog.ts`) and its world's frame waits for it
 // (`mixer.ts`); the ragdoll's family too, whose get-up plays a montage (`ragdollGetUp.ts`).
@@ -21,7 +22,7 @@ import { laysOver, richUpdate, type Action, type Mixer } from './mixer.ts'
 import { boundFor, sampleTracks, slotOf, trackValue } from './actionSlots.ts'
 import { maskOf } from './actionMask.ts'
 import { dispatch, moveAction, tell, walkStretch } from './actionTime.ts'
-import { leaveWindows } from './actionEvents.ts'
+import { endWindows, leaveWindows } from './actionEvents.ts'
 import {
   END,
   ENDED,
@@ -130,11 +131,15 @@ function insertBy<T>(order: T[], keys: number[], item: T, key: number) {
   keys[at] = key
 }
 
-/** The playing actions, the lowest layer first, in their order within a layer (`insertBy`). */
+/** The playing actions, the lowest layer first, in their order within a layer (`insertBy`). One
+ *  not playing that holds windows of its clip open — a pause between two updates — closes them
+ *  (`endWindows`), as Unreal ends the notify states of a montage paused, whose frame gathers none. */
 function ordered({ order, keys }: RichState, actions: ReadonlySet<Action>) {
   order.length = 0
   keys.length = 0
-  for (const action of actions) if (action.playingNow) insertBy(order, keys, action, action.layer)
+  for (const action of actions)
+    if (action.playingNow) insertBy(order, keys, action, action.layer)
+    else if (action._opened) endWindows(action)
   return order
 }
 

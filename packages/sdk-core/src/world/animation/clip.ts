@@ -35,6 +35,10 @@ export interface ClipEvent extends ClipMoment {
   readonly duration?: number
 }
 
+/** A window of a clip (a notify state): an event that lasts, its `duration` above 0
+ *  (`actionEvents.ts`'s `isWindow`). */
+export type ClipWindow = ClipEvent & { readonly duration: number }
+
 /** A named animation: tracks played together. */ export interface Clip {
   /** The clip's name. */ readonly name: string
   /** How long the clip lasts, in seconds. */ readonly duration: number
@@ -77,11 +81,4 @@ export function clipTimeOf(clip: Clip, loop: 'once' | 'repeat' | 'pingpong', tim
 }
 
 /** Whether `event` is a window (a notify state): it lasts, its `duration` above 0. */
-export const isWindow = (event: ClipEvent): event is ClipEvent & { readonly duration: number } =>
-  (event.duration ?? 0) > 0
-
-/** Where the window `event` (`ClipEvent.duration`) of a clip of `length` seconds ends: at the
- *  clip's end at most, as Unreal clamps a notify state to its sequence — before its start for one
- *  opening past that end, which no clock enters. */
-export const windowEnd = (event: ClipEvent & { readonly duration: number }, length: number) =>
-  Math.min(event.time + event.duration, length)
+export const isWindow = (event: ClipEvent): event is ClipWindow => (event.duration ?? 0) > 0
