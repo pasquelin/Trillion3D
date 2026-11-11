@@ -12,13 +12,6 @@
 import type { WorldRoots } from '../../../../sdk-core/src/manifest/worldRoots.ts'
 import { CELL_DRAW } from '../dag/worlds/worldLinks.ts'
 
-/** One HLOD cell of the world's chain shown (`world.diagnostic.hlodCell`), a hit's `hlod` as it is
- *  (`Intersection.hlod`) or more: `cell` its rank in the chain (`WorldRoots.chain`); `level` the
- *  HLOD level of the stand-in shown — 0 an HLOD 0 cell's own rows where its actor is of a level
- *  above, any other (-1 the object itself) or none its actor —; `over` drawn over what the
- *  distance rule draws, else alone. */
-export type HlodCellView = { cell: number; level?: number; over?: boolean }
-
 /** The cell `view` shows, as a follower takes it (`WorldCells.solo`): its rank, what it draws
  *  (`CELL_DRAW`) and whether over the rest; `cell` -1 for none. */
 export type HlodSolo = { cell: number; draw: number; over: boolean }
@@ -44,26 +37,3 @@ export const alongside = (solo: HlodSolo) => solo.cell < 0 || solo.over
  *  shown (`alongside`), else nothing; the cell shown its stand-in besides. */
 export const soloWord = (solo: HlodSolo, cell: number, word: number) =>
   (alongside(solo) ? word : 0) | (cell === solo.cell ? solo.draw : 0)
-
-/** Whether `n` is a whole number from `from`. */
-const whole = (n: unknown, from: number) => Number.isInteger(n) && (n as number) >= from
-
-/**
- * `view` as the world keeps it (`world.diagnostic.hlodCell`): a copy of its fields, `null` for
- * none.
- * @throws TypeError naming the field when `cell` is not a whole number from 0, `level` one from
- * -1, or `over` not a boolean.
- */
-export function hlodCellView(view: HlodCellView | null | undefined): HlodCellView | null {
-  if (view === null || view === undefined) return null
-  const { cell, level, over } = view
-  const bad = !whole(cell, 0)
-    ? ['cell', 'a whole number from 0']
-    : level !== undefined && !whole(level, -1)
-      ? ['level', 'a whole number from -1']
-      : over !== undefined && typeof over !== 'boolean'
-        ? ['over', 'a boolean']
-        : undefined
-  if (bad) throw new TypeError(`world.diagnostic.hlodCell.${bad[0]}: ${bad[1]}`)
-  return { cell, ...(level !== undefined && { level }), ...(over !== undefined && { over }) }
-}
