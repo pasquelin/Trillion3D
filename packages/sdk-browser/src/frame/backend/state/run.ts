@@ -77,7 +77,8 @@ export interface WebgpuRunState extends WebgpuBudgetState {
   asideCut: AsideCut | undefined
   shown: PageRec[]
   /** The packed rank of each shown page, rank by rank: one record serves many placements. The main
-   *  view's is a copy, made with its `shown`; a view aside's is its drawn difference's own. */
+   *  view's is a copy, made with its `shown` into the arena; a view aside's is its drawn
+   *  difference's own, in the arena too: the retained ranks' kernel reads it in place. */
   shownPacked: RankList
   desired: PageRec[]
   /** The packed rank of each desired page, rank by rank: the difference that writes `desired`
