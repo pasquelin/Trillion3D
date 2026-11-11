@@ -24,8 +24,7 @@ import { createPageCache } from '../../geometry/streaming/pageCache.ts'
 import type { PageSurface } from '../../geometry/pages/surface.ts'
 import type { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import type { TexturePreview } from '../../../../sdk-core/src/texture/previewContracts.ts'
-import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
-import { LoadedModel } from '../../session/world/models/loadedModel.ts'
+import { loadedModel } from '../../session/world/models/models.fixture.ts'
 
 /** The chain the cook baked for the quad's map: 4 × 4, whole in the sidecar. */
 const chain: TexturePreview = {
@@ -177,16 +176,9 @@ test("a model's image given a canvas through setImage takes a slot of it, the ca
   const map = G.dataTexture(new Uint8Array(4), 1, 1)
   const { rt, refused, close, imageCopies } = await session(map)
   // The model whose scene built the quad's map over its image 0, as a compile's load files it.
-  const model = new LoadedModel({
-    base: 'file:///cache/',
-    manifestUrl: 'file:///cache/manifest.json',
-    metadataUrl: 'file:///cache/clusters.json',
-    metadata: { primitives: [], texturePreviews: [chain] } as never,
-    scene: {
-      source: new Group(),
-      partitions: [],
-      textureCaches: [{ ranks: new Map([[map, 0]]), shown: new Map([[map, 0]]) }],
-    } as never,
+  const { loaded: model } = loadedModel([], {
+    textureCaches: [{ ranks: new Map([[map, 0]]), shown: new Map([[map, 0]]) }],
+    texturePreviews: [chain],
   })
   let asked = 0
   model._link = { image: () => void asked++ } as never
