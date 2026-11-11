@@ -31,10 +31,19 @@ const settings = {
 const CUBE = meshCardsFromBounds(0, [-0.5, -0.5, -0.5, 0.5, 0.5, 0.5])
 const SLAB = meshCardsFromBounds(1, [-3, -0.1, -1, 3, 0.1, 1])
 
-/** Places `id` at `(x, y, z)` metres scaled by `k`, of the mesh `cards`, emissive or translucent as told. */
-function put(cache: SurfaceCache, id: number, at: Vec3, k: number, kind = 0, cards = CUBE) {
+/** Places `id` at `(x, y, z)` metres scaled by `k`, of the mesh `cards`, emissive or translucent as told; sheared, its
+ *  cards are refused (`buildMeshCards`) and it is marked as one that can have none. */
+function put(
+  cache: SurfaceCache,
+  id: number,
+  at: Vec3,
+  k: number,
+  kind = 0,
+  cards = CUBE,
+  sheared = false,
+) {
   setPlacement(cache, id, {
-    world: [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, at[0], at[1], at[2], 1],
+    world: [k, 0, 0, 0, sheared ? k : 0, k, 0, 0, 0, 0, k, 0, at[0], at[1], at[2], 1],
     cards,
     emissive: kind === 1,
     opaqueOrMasked: kind !== 2,
@@ -42,7 +51,7 @@ function put(cache: SurfaceCache, id: number, at: Vec3, k: number, kind = 0, car
 }
 
 /** `count` placements of seed `seed` over 300 metres, one in eight a copy of the one before at its place — one
- *  distance for both —, a lamp or glass now and then. */
+ *  distance for both —, a lamp or glass now and then, one in sixteen sheared. */
 function world(seed: number, count: number) {
   const random = lcgRandom(seed)
   const cache = createSurfaceCache(settings)
@@ -53,7 +62,15 @@ function world(seed: number, count: number) {
       at = [(random() - 0.5) * 300, random() * 4, (random() - 0.5) * 300]
       k = 0.2 + random() * 8
     }
-    put(cache, id, at, k, Math.floor(random() * 10) % 6, random() < 0.3 ? SLAB : CUBE)
+    put(
+      cache,
+      id,
+      at,
+      k,
+      Math.floor(random() * 10) % 6,
+      random() < 0.3 ? SLAB : CUBE,
+      id % 16 === 3,
+    )
   }
   return cache
 }
@@ -191,6 +208,10 @@ test('the rows hold the placements as they stand: made, moved, given cards, robb
     flags.some((flag) => flag & VISIBLE) &&
       flags.some((flag) => flag & GROUP_FLAGS.placed && !(flag & VISIBLE)),
   )
+  assert.ok(
+    flags.some((flag) => flag & GROUP_FLAGS.placed && !(flag & GROUP_FLAGS.validMeshCards)),
+    'a sheared placement refused its cards',
+  )
 })
 
 /** What the rays asked of `cache` at image `i`: a page one level finer than its coarsest of a few cards in the atlas,
@@ -237,20 +258,26 @@ test('an image grows no list of the cull or the law once they hold the most it l
   }
   // The waiting mesh cards' two lists, the one read and the one written, change places each image.
   const waiting = () => new Set([cache.law.waiting, cache.law.next])
-  // A first pass of the flight grows the lists to the most it lists; a second lists no more.
-  for (let i = 0; i < 280; i++) image(i)
+  // Three passes of the flight grow the lists to the most it lists; a fourth lists no more.
+  for (let i = 0; i < 420; i++) image(i)
   const held = lists()
   const lengths = held.map((list) => list.length)
   const pair = waiting()
   const served = cache.law.served
+  // The finer pages' requests are held objects, written again: none made by an image past the first pass.
+  const requests = cache.law.finer.slice()
   let finer = 0
-  for (let i = 280; i < 420; i++) {
+  for (let i = 420; i < 560; i++) {
     image(i)
     finer += cache.stats.hiResPagesToAdd
     assert.deepEqual(waiting(), pair, 'the waiting lists are the ones held')
     assert.equal(cache.law.served, served, 'the served list is the one held')
   }
   assert.ok(finer > 0, 'the rays asked for finer pages')
+  assert.ok(requests.length > 0)
+  cache.law.finer.forEach((request, at) =>
+    assert.equal(request, requests[at], `the finer page request ${at} is the one held`),
+  )
   lists().forEach((list, at) => {
     assert.equal(list, held[at], `list ${at} is the one held`)
     assert.equal(list.length, lengths[at], `list ${at} keeps its room`)
