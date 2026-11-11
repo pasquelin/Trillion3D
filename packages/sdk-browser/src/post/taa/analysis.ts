@@ -320,16 +320,16 @@ function createFusedAsk(device: GPUDevice, programs: Pipelines) {
   }
 }
 
-/** The analysis's `startReduced`, which keeps what was started ahead, one bit an execution and
- *  whether its history resurrects, as `createFusedAsk` does. */
+/** The analysis's `startReduced`, which keeps what was started ahead, one bit an execution, whether
+ *  the thin geometry detection runs and whether its history resurrects, as `createFusedAsk` does. */
 function createReducedStart(programs: Pipelines) {
   let startedReduced = 0
-  return (run: TaaExecution, resurrects: boolean) => {
+  return (run: TaaExecution, resurrects: boolean, thin: boolean) => {
     const variant = variantOf(run),
-      asked = 1 << (2 * variant + Number(resurrects))
+      asked = 1 << (4 * variant + 2 * Number(thin) + Number(resurrects))
     if (startedReduced & asked) return
     startedReduced |= asked
-    programs.reduced('relaxation', false, variant).start()
+    if (thin) programs.reduced('relaxation', false, variant).start()
     programs.reduced('reject', false, variant).start()
     if (resurrects) programs.reduced('reject', true, variant).start()
   }
@@ -422,8 +422,9 @@ export async function createTaaAnalysis(
      *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
     askFused: createFusedAsk(device, programs),
     /** Starts the compile of the steps that read translucency drawn smaller than the image
-     *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`: what the
-     *  first image of a scene whose layers are drawn apart binds, compiled ahead of it. */
+     *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`, the thin
+     *  geometry's relaxation where its detection runs (`thin`, `stagesOf`): what the first image of a
+     *  scene whose layers are drawn apart binds, compiled ahead of it, and nothing it does not. */
     startReduced: createReducedStart(programs),
     /** The programs the analysis of `work` runs for an image (`stagesOf`): the chain's, each step
      *  reading what the one before wrote. */
