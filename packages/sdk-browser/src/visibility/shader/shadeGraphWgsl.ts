@@ -16,7 +16,11 @@ import {
   outputCall,
   type OutputCall,
 } from '../../materials/graph/outputsOf.ts'
-import { VIEW_FORWARD_WGSL } from '../../materials/graph/program.ts'
+import {
+  INSTANCE_FADE_WGSL,
+  instanceContext,
+  VIEW_FORWARD_WGSL,
+} from '../../materials/graph/program.ts'
 import { graphLoadWgsl } from '../../materials/graph/tableValues.ts'
 import { SPECULAR_FLAG_MASK, specularFlag } from '../../materials/surface/surfaceSpecular.ts'
 import { PIXEL_MODEL } from '../../materials/surface/pixelModel.ts'
@@ -76,6 +80,7 @@ const pixelWgsl = (g: CompiledGraph) =>
     [
       graphLoadWgsl(g, SHADE_BINDINGS.material),
       VIEW_FORWARD_WGSL,
+      ...(g.uses.instance ? [INSTANCE_FADE_WGSL] : []),
       ...(g.functions.specular ? [specularFlag] : []),
     ],
     `var<private> mgPixel:MgContext;
@@ -112,7 +117,7 @@ function prologue(g: CompiledGraph) {
  mgPixel.vertexNormal=unitOrZero(t.n0*bary.x+t.n1*bary.y+t.n2*bary.z);
  mgPixel.pixelNormal=mgPixel.vertexNormal;
  mgPixel.viewForward=mgViewForward(uni.viewProj,uni.eye,mgPixel.world);
-${g.uses.colour ? VERTEX_COLOR : ''}${NEIGHBOUR_WEIGHTS(' ')}${
+${g.uses.instance ? instanceContext('mgPixel', 'page', 'mgPixel.origin', 'uni.eye') : ''}${g.uses.colour ? VERTEX_COLOR : ''}${NEIGHBOUR_WEIGHTS(' ')}${
     neighbours
       ? ` ${near('0', 'ddx', 'bx')}
  ${near('1', 'ddy', 'by')}

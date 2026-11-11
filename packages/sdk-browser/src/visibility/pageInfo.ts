@@ -58,6 +58,11 @@ export const PAGE_INFO = fieldLayout('PageInfo', [
   // copies, since every bit of the row flags is taken. It fills the padding of the record's last four
   // words, so the record does not grow.
   ['marks', 'u32'],
+  // What its placement gives a copy of a model's instances (`PlacementInfo.random`,
+  // `fadeStart`, `fadeScale`): its random number, and its fade as two half floats, the start and
+  // the scale; 0 for any other placement. They fill the last two words of the padding.
+  ['random', 'f32'],
+  ['fade', 'u32'],
 ] as const)
 
 /** The level a row's diagnostic word holds (`pageDiagnosticWord`), a transparent instance's as an

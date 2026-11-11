@@ -29,6 +29,10 @@ export const MATERIAL_NODE_DESCRIPTIONS: Readonly<Record<NodeKind, string>> = {
   worldPosition: 'The world position of the point shaded.',
   cameraPosition: 'The position of the camera.',
   objectPosition: 'The position of the object (of the light, in a light function).',
+  perInstanceRandom:
+    'The random number in [0, 1) of the copy of a model’s instances drawn, its own at every image; 0 on any other object.',
+  perInstanceFadeAmount:
+    'How much of the copy of a model’s instances drawn its fade leaves: 1 nearer than its start cull distance, 0 at its end; 1 on any other object.',
   vertexNormal: 'The normal of the vertex, in the world.',
   pixelNormal: 'The normal of the pixel, in the world.',
   vertexColor:

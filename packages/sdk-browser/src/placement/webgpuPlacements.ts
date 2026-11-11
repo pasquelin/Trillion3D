@@ -46,7 +46,9 @@ export const flipWorld =
  * frame learns that
  * poses moved — the worlds go up in one write at the next image, and the shadow pages the change
  * touched are drawn again: their moving casters only, once the placements are known to move
- * (`../lighting/shadows/casters/mobility.ts`). No table is resized and nothing is prepared again.
+ * (`../lighting/shadows/casters/mobility.ts`); the record of a root whose rows carry a copy's
+ * random number and fade is made again (`PlacementRows.instanceData`). No table is resized and
+ * nothing is prepared again.
  */
 export const updateWebgpuPlacements = (
   rt: WebgpuPagesRuntime,
@@ -82,6 +84,8 @@ export function updateWebgpuPlacementRuns(
     if (reseated) mobility.reseat(rank)
     moveRootRows(rt, layout.selectionRoots[rank], rank)
     if (distant) shadowsFollowDrawDistance(rt, rank)
+    // A copy's random number and fade lie in its placement's record, made again from its row.
+    if (rows.instanceData) layout.clusters.placementInfo.mark(rank)
   }
   let moved = false
   for (let r = 0; r < runs; r++) {
