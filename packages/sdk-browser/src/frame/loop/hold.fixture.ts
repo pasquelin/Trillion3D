@@ -24,7 +24,7 @@ import { createRootOffsets } from '../render/rootOffsets.ts'
 import { taaForgettingImages } from '../../post/taa/landing.ts'
 import { createWhyRecord } from '../../diagnostic/why/record.ts'
 import { VIEW_ROLE } from '../../diagnostic/why/names.ts'
-import { newHeldCensus } from '../backend/state/runState.ts'
+import { newHeldCensus } from '../../diagnostic/why/heldCensus.ts'
 
 /** No simple light: a store's own, which a test may fill. */
 const noSimpleLights = () => ({ capacity: 0, count: 0 })
