@@ -279,9 +279,9 @@ function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
  * surface cache's capture shades with, the displaced classes of the scene's displaced surfaces, the
  * lobed lit program of its lobed surfaces, the front stages of its transparents and the depth stage
  * of their object shadows, the temporal pass's steps over smaller translucency, the water's subgroup
- * tile list —, started after every program a
- * frame binds was asked: by each frame entry, and by prepare once those the first image binds landed
- * (`finishPreparation`), so they never delay it; the image that first needs one finds it made.
+ * tile list —, started after every program a frame binds was asked: by each frame entry, and by
+ * prepare once those the first image binds landed (`finishPreparation`), so they never delay it; the
+ * image that first needs one finds it made.
  */
 export function startProgramsAhead(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
