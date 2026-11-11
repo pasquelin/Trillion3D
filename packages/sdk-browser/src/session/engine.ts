@@ -22,7 +22,10 @@ import {
 import { unmetered } from '../geometry/cluster/byteMeter.ts'
 import type { MeshDistanceField } from '../../../sdk-core/src/lighting/distanceFieldFile.ts'
 import type { MeshCards } from '../../../sdk-core/src/lighting/meshCardsFile.ts'
-import { createSceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
+import {
+  createSceneLightStore,
+  type SceneLightStore,
+} from '../../../sdk-core/src/scene/light/store.ts'
 import { createSceneFogVolumeStore } from '../../../sdk-core/src/scene/volume/store.ts'
 import { createSceneDecalStore } from '../../../sdk-core/src/scene/decal/store.ts'
 import { createScenePlanarReflectionStore } from '../../../sdk-core/src/scene/planarReflection/store.ts'
@@ -52,6 +55,8 @@ type Inputs = {
   gpuDevice?: GPUDevice
   /** What builds the session's engine: the WebGPU page raster's factory. */
   factory: EngineFactory
+  /** The page's own lights, declared into the store before the engine prepares (`ExplorerSource.lights`). */
+  lights?: (store: SceneLightStore) => void
   /** Manifest url base: what locates the scene's own files. */
   base: string
   frameBudget?: EngineContext['frameBudget']
@@ -62,14 +67,20 @@ type Inputs = {
 /** One light store per session, one of the objects voxelised into the fog's volume
  *  (`sceneVolumes`), one of the decals (`sceneDecals`) and one of the local fog volumes
  *  (`sceneLocalFog`): the engine reads them and the
- *  host writes them, with the lights the
+ *  host writes them, with the page's own lights (`declare`) and those the
  *  source file carried declared before the engine: the `auto` view knows from its first frame
  *  that it has a source, and no engine prepares on an empty store that would then be pushed. A
  *  cache without this product declares none. What the compiler named without being able to fix
  *  it — a DAG that is not mounted — is said at open too: a fact of the cache. */
-async function sessionLights(session: ExplorerSession, base: string) {
+async function sessionLights(
+  session: ExplorerSession,
+  base: string,
+  declare?: (store: SceneLightStore) => void,
+) {
   const { options, scope, metadata, signal, diagnose } = session
   const sceneLights = createSceneLightStore()
+  // The page's own, then the file's: the preparation reads every light the first image is lit by.
+  declare?.(sceneLights)
   let importedLightIds: string[] = []
   if (explorerSwitch(options, 'importedLights')) {
     const imported = await loadImportedLights(base, signal)
@@ -259,7 +270,7 @@ export async function prepareExplorerEngine(session: ExplorerSession, inputs: In
   const failed = new AbortController()
   const reading = signalWith(failed.signal, session.signal)
   const [lights, distanceFields, meshCards, volumetricLightmap] = await Promise.all([
-    sessionLights(session, inputs.base),
+    sessionLights(session, inputs.base, inputs.lights),
     readDistanceFields(session.metadata, inputs.base, reading, unmetered, readRange),
     readMeshCards(session.metadata, inputs.base, reading, unmetered),
     readVolumetricLightmap(session.metadata, inputs.base, reading, unmetered, readRange),
