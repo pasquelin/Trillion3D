@@ -27,6 +27,7 @@ import {
   type SavedTerrain,
 } from './format.ts'
 import { legacySky, type LegacySkyLight } from './legacySky.ts'
+import { readAside } from './modelAside.ts'
 
 /** What reading a scene needs of the scene it fills: its root, its load door, its surroundings. */
 type Target = Object3D & {
@@ -280,7 +281,7 @@ export async function readScene(scene: Target, json: unknown, camera?: Camera) {
       const load = scene.load(saved.model.url, { collision: saved.model.collision })
       loads.push(load)
       const model = await load
-      for (const rank of saved.model.noCollision ?? []) model.setNodeCollision(rank, false)
+      readAside(model, saved.model.noCollision)
       o = model
     } else if (saved.waterExclusion) {
       o = new WaterExclusionVolume()
