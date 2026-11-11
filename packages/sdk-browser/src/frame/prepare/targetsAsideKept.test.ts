@@ -139,26 +139,34 @@ test('a scale step whose grant comes late draws every frame at the old scale, th
 // A view at rest holds its frames still and the loop idles (`frameHeld`, `isStillFrame`): the funding in flight is the view's grant made
 // aside (`asidePending`), so a held frame is never the still one and the loop asks on till the targets made after it are drawn. The final
 // image does not depend on when the funding lands.
-test('a funding in flight keeps the loop asking: the targets made once it lands are drawn, whenever it lands (#1576)', async () => {
-  const s = await session()
+test('a still view whose funding lands late draws on the targets made after it, then rests, whenever it lands (#1576)', async () => {
+  // No temporal pass: the quad rests within a few frames.
+  const s = await session(0, { temporalAntialiasing: false })
   try {
+    assert.equal((await s.loop(16)).at(-1)?.still, true, 'the view rests first')
     // No room for a second set (`asksAside`): the targets are funded beside the frames, then made.
     s.box.limit = s.ledger.bytes + Math.floor(s.ledger.bytes / 8)
     let fund = () => {}
     s.rt.run.funding.refreshing = startGrant(new Promise<void>((settle) => (fund = settle)))
     s.rt.views.main.scale.set({ min: 0.75, max: 0.75 })
-    const widths: number[] = []
-    for (let frame = 0; frame < 6; frame++) {
-      await s.frames(1)
-      widths.push(s.rt.gpu.allocatedSize[0])
-      assert.equal(asidePending(s.rt), true, `frame ${frame}: the funding is the view's grant`)
-    }
-    assert.deepEqual(widths, Array(6).fill(DISPLAY[0]), 'in the targets in place meanwhile')
+    const meanwhile = await s.loop(6)
+    assert.deepEqual(
+      meanwhile.map(({ verdict, width, still }) => [verdict, width, still]),
+      Array(6).fill(['still', DISPLAY[0], false]),
+      'the image in place shown again, never said still: the loop asks on',
+    )
+    assert.equal(asidePending(s.rt), true, "the funding is the view's grant")
     fund()
-    await s.frames(2)
-    assert.equal(s.rt.gpu.allocatedSize[0], ASKED, 'made once it landed, and drawn')
-    assert.equal(asidePending(s.rt), false, 'nothing more owed: the view may rest')
-    assert.equal(s.rt.gpu.targetGrant, undefined)
+    await new Promise((settle) => setTimeout(settle))
+    const after = await s.loop(16)
+    assert.equal(after.at(-1)?.still, true, `then it rests: ${JSON.stringify(after)}`)
+    const drawn = after.filter(({ verdict }) => verdict !== 'still')
+    assert.ok(drawn.length > 0, 'drawn on the targets made once it landed')
+    assert.ok(
+      after.every(({ width }) => width === ASKED),
+      'every frame after it on the new targets',
+    )
+    assert.equal(s.rt.gpu.targetGrant, undefined, 'nothing more owed')
   } finally {
     await s.dispose()
   }
