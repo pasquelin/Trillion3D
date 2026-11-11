@@ -145,6 +145,28 @@ test('targets refused aside keep those in place: said, drawn in, the size steppe
   }
 })
 
+test('targets refused aside at a scale that cannot step down keep those in place, asked again after their wait alone (#1576)', async () => {
+  const s = await session(Infinity)
+  try {
+    // Fixed bounds: no eighth below them to step down to.
+    s.rt.views.main.scale.set({ min: 0.75, max: 0.75 })
+    const held: boolean[] = [],
+      drawnIn: number[] = []
+    await s.frames(5, (asked) => {
+      held.push(asked || s.rt.run.heldEmpty)
+      drawnIn.push(s.rt.gpu.allocatedSize[0])
+    })
+    assert.deepEqual(held, [false, false, false, false, false], 'no frame held')
+    assert.deepEqual(drawnIn, Array(5).fill(DISPLAY[0]), 'drawn in those in place')
+    assert.equal(s.said('frame-targets-refused').length, 1, 'said once, not asked every frame')
+    assert.equal(s.said('render-scale-capped').length, 0, 'no step down')
+    const grant = s.rt.gpu.targetGrant
+    assert.ok(grant?.mode === 'aside' && grant.retryAt !== undefined, 'the refusal waits aside')
+  } finally {
+    await s.dispose()
+  }
+})
+
 test('targets that do not fit beside those in place are made in the frame, those released first', async () => {
   const s = await session()
   try {
