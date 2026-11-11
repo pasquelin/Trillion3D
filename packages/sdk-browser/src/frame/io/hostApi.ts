@@ -40,8 +40,9 @@ export function refreshSimpleLights(rt: WebgpuPagesRuntime) {
   rt.capture.capturedRevision = -1
   // Every view that shows the lights draws them again: the drawn one, the main one and those drawn beside it.
   const { main, active, persistent } = rt.views
-  for (const view of new Set([main, active, ...persistent]))
-    breakHeldFrame(rt, view, CAUSE.simpleLights)
+  breakHeldFrame(rt, main, CAUSE.simpleLights)
+  if (active !== main) breakHeldFrame(rt, active, CAUSE.simpleLights)
+  for (const view of persistent) if (view !== active) breakHeldFrame(rt, view, CAUSE.simpleLights)
 }
 
 /**
