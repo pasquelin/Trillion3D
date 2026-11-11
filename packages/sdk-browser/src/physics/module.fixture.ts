@@ -28,17 +28,19 @@ import type { JoltThreadStart, SpawnJoltThread } from './joltThreads.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 
 /** A committed module started for the tests: 64 bodies and 64 MB unless told otherwise, in fixed
- *  steps of `step` seconds (`startJolt`). */
+ *  steps of `step` seconds, a contact bouncing past `restitutionThreshold` m/s² times the step
+ *  (`startJolt`). */
 export async function startModule(
   budget: Partial<PhysicsBudget> = {},
   pool: { count: number; spawn: SpawnJoltThread } | null = null,
   step = PHYSICS_STEP,
+  restitutionThreshold = DEFAULT_RESTITUTION_THRESHOLD,
 ) {
   const file = pool ? './joltPhysicsThreads.wasm' : './joltPhysics.wasm'
   const bytes = await readFile(new URL(file, import.meta.url))
   const full = { ...DEFAULT_PHYSICS_BUDGET, bodies: 64, memoryBytes: 64 << 20, ...budget }
   const opened = await openJolt(bytes, full.memoryBytes, pool)
-  const jolt = startJolt(opened, full, pool?.count ?? 1, step, DEFAULT_RESTITUTION_THRESHOLD)
+  const jolt = startJolt(opened, full, pool?.count ?? 1, step, restitutionThreshold)
   /** A diagnostic count the module keeps since it started. */
   const count = (name: string) => () => (opened.exports[name] as () => number)()
   /** The joints visited by the gear linking, the step's breaking, and the bodies placed against

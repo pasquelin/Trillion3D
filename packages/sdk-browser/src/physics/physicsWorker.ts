@@ -140,6 +140,7 @@ function handle(message: ToPhysics) {
   // An ignore set holds for the queries after it, which it is posted before.
   else if (message.type === 'ignore') jolt!.ignoreSet(message.set, message.ids)
   else if (message.type === 'water') water.set(message.water, message.at)
+  else if (message.type === 'restitution') jolt!.restitution(message.threshold)
   else {
     heard++
     if (message.type === 'commands') {

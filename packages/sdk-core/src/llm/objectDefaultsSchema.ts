@@ -480,6 +480,8 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
     { type: 'PhysicsFields', field: 'paused', default: false },
     { type: 'PhysicsFields', field: 'timeScale', default: 1 },
     { type: 'PhysicsFields', field: 'simulationRange', default: null },
+    { type: 'PhysicsFields', field: 'fixedStep', default: 0.016666666666666666 },
+    { type: 'PhysicsFields', field: 'restitutionThreshold', default: 10 },
     { type: 'PartitionSourceFields', field: 'enabled', default: true },
     { type: 'PartitionSourceFields', field: 'targetState', default: 'activated' },
     { type: 'PartitionSourceFields', field: 'priority', default: 128 },
@@ -2520,14 +2522,14 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       step: {
         type: 'number',
         description:
-          "Seconds of one fixed step: the simulation's clock, whatever the display's rate. Read once, when the physics starts. 1/60 by default (`PHYSICS_STEP`).",
+          "Seconds of one fixed step: the simulation's clock, whatever the display's rate. Live as `world.physics.fixedStep` (`step()` advances by it), a write that differs opening the session again. 1/60 by default (`PHYSICS_STEP`).",
         exclusiveMinimum: 0,
         nullable: true,
       },
       restitutionThreshold: {
         type: 'number',
         description:
-          'The acceleration below which a contact does not bounce, m/s²: a landing slower than it times the step rebounds not at all. Read once, when the physics starts. 10 by default (`DEFAULT_RESTITUTION_THRESHOLD`).',
+          'The acceleration below which a contact does not bounce, m/s²: a landing slower than it times the step rebounds not at all. Live as `world.physics.restitutionThreshold`, read by the next step. 10 by default (`DEFAULT_RESTITUTION_THRESHOLD`).',
         minimum: 0,
         nullable: true,
       },
@@ -2554,6 +2556,18 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
           'Metres around the camera within which bodies are simulated (frozen past it, as they were, and no collision tile fetched); `null` follows `camera.far`.',
         exclusiveMinimum: 0,
         nullable: true,
+      },
+      fixedStep: {
+        type: 'number',
+        description:
+          "Seconds of one fixed step (`WorldPhysicsOptions.step`, which `step()` advances by): the simulation's clock, whatever the display's rate. Written live, a step that differs opens the session again, every body made again where its last step left it, moving as it moved.",
+        exclusiveMinimum: 0,
+      },
+      restitutionThreshold: {
+        type: 'number',
+        description:
+          'The acceleration below which a contact does not bounce, m/s² (`WorldPhysicsOptions.restitutionThreshold`): a landing slower than it times the step rebounds not at all. Written live, the next step reads it, no body made again.',
+        minimum: 0,
       },
     },
     PartitionSourceFields: {

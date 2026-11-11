@@ -65,6 +65,7 @@ interface JoltExports {
   jolt_ragdolls(): number
   jolt_ragdoll_words(): number
   jolt_concurrency(count: number): number
+  jolt_restitution(restitutionThreshold: number): number
 }
 
 /** Bytes of the physics module's per-step scratch allocator, taken from the memory budget. */
@@ -303,6 +304,15 @@ export function startJolt(
     active: () => jolt.jolt_active_count(),
     /** Bounds the jobs a step splits its work into (`createThreadTuner`); returns the bound. */
     concurrency: (count: number) => jolt.jolt_concurrency(count),
+    /** The restitution threshold, m/s², from the next step on (`jolt_restitution`); the page checks
+     *  it first (`restitutionThresholdOf`), so one the module refuses is a fault. */
+    restitution(threshold: number) {
+      if (jolt.jolt_restitution(threshold) !== 0)
+        throw new EngineError(
+          'PHYSICS_FAILED',
+          `Physics: restitution threshold ${threshold} refused.`,
+        )
+    },
     ...queries,
     /** Leaves a full event buffer held back: the next step sends them first. */
     owedLeaves: () => jolt.jolt_owed_leaves(),

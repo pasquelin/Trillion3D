@@ -231,7 +231,8 @@ export const MAKERS: Readonly<Record<ObjectType, Maker>> = {
       const physics = createWorldPhysics(runtime, new Object3D(), () => camera.perspective())
       return { object: physics.handle, release: () => physics.dispose() }
     },
-    ranges: [WORLD_PHYSICS_RULES],
+    // The option `step` is the member `fixedStep`: the one rule its setter holds it to.
+    ranges: [WORLD_PHYSICS_RULES, { fixedStep: WORLD_PHYSICS_RULES.step }],
   },
   // A page's streaming source's settings by name, off a fresh source of a world holding no model.
   PartitionSourceFields: {

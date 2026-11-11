@@ -4,11 +4,18 @@ import type { WorldPhysics } from './worldPhysics.ts'
 
 /** The running physics' fields by name (`Fields.physics`): the world's own members
  *  (`world.physics.enabled`…), as their declarations type and say them — what the LLM kit
- *  publishes (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields`). The options read once, when the
- *  physics starts (`WorldPhysicsOptions`' `step`, `restitutionThreshold`), are none of them. */
+ *  publishes (`OBJECT_DEFAULTS_SCHEMA.fields.PhysicsFields`) —, the options its session starts with
+ *  among them (`fixedStep`, the option `step`; `restitutionThreshold`; `budget`), each written live
+ *  as its member is. */
 export type PhysicsFields = Pick<
   WorldPhysics,
-  'enabled' | 'paused' | 'timeScale' | 'simulationRange'
+  | 'enabled'
+  | 'paused'
+  | 'timeScale'
+  | 'simulationRange'
+  | 'fixedStep'
+  | 'restitutionThreshold'
+  | 'budget'
 >
 /** A field of the running physics a form names. */
 export type PhysicsField = keyof PhysicsFields
@@ -24,8 +31,8 @@ export type PhysicsFieldInput<N extends string> = N extends PhysicsField
 /**
  * A world's running physics' fields by name (`Fields.physics`), as a form or a saved file names
  * them: each read and written through its own member, the one `world.physics.timeScale = 0.5`
- * reaches — the same bounds refused, the same frame asked. A field read once, when the physics
- * starts (`step`, `restitutionThreshold`, `budget`), is `createWorld`'s, never one of these.
+ * reaches — the same bounds refused, the same frame asked; an option the session starts with
+ * (`fixedStep`, `budget`) opens it again, as its member does.
  */
 export interface PhysicsByName {
   /**
@@ -36,11 +43,14 @@ export interface PhysicsByName {
    */
   get<N extends string>(world: World, field: KnownName<N, PhysicsField>): PhysicsFieldValue<N>
   /**
-   * Writes the field `field` of `world`'s running physics at once, through its member.
+   * Writes the field `field` of `world`'s running physics at once, through its member: `budget`
+   * whole, its given keys over the defaults.
    * @throws TypeError for anything but a world `createWorld` made, naming a field the running
    *   physics has none of, or a value of another kind; RangeError for a number out of the field's
-   *   bounds, as its member throws one; Error on a disposed world.
+   *   bounds, as its member throws one; EngineError `PHYSICS_BUDGET` for a key that is no budget;
+   *   Error on a disposed world.
    * @example byName.physics.set(world, 'simulationRange', 200)
+   * byName.physics.set(world, 'fixedStep', 1 / 120)
    */
   set<N extends string>(
     world: World,
