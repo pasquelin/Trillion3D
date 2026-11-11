@@ -150,14 +150,17 @@ test('the steps that read translucency drawn smaller than the image are started 
   temporal.dispose()
 })
 
-test('the steps that read translucency drawn smaller are started on the grid step the targets hold, under the key that step binds: its image finds them made, compiling nothing more', async () => {
-  for (const step of [1, 2] as const) {
-    const { gpu, temporal } = await landedPass(step)
-    const rt = {
-      gpu: { temporal, translucency: { reduced: {} } },
-      blendState: { blendGpu: [{}] },
-      context: {},
-    } as unknown as WebgpuPagesRuntime
+test('the steps that read translucency drawn smaller are started on the grid step the targets hold, under the key that step binds, again where the step changes: its image finds them made, compiling nothing more', async () => {
+  const { gpu, temporal } = await landedPass(2)
+  const rt = {
+    gpu: { temporal, translucency: { reduced: {} } },
+    blendState: { blendGpu: [{}] },
+    context: {},
+  } as unknown as WebgpuPagesRuntime
+  // The step the targets hold changes during the session, as a swap remakes them (`drawnWork`).
+  for (const step of [2, 1] as const) {
+    temporal.resize(taaShape(8, 4), 8, 4, step)
+    while (pipelinesCompiling(gpu.device)) await gpu.land()
     const before = gpu.compiled.async
     startTaaReach(rt, gpu.device)
     // The rejection, resurrecting too, and the relaxation where the thin geometry detection runs.
@@ -175,6 +178,6 @@ test('the steps that read translucency drawn smaller are started on the grid ste
     }
     assert.equal(gpu.compiled.async, started, `step ${step}: the programs bound are those started`)
     assert.equal(pipelinesCompiling(gpu.device), false, `step ${step}: no frame waits`)
-    temporal.dispose()
   }
+  temporal.dispose()
 })
