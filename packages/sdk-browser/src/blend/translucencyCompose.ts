@@ -290,7 +290,8 @@ function composeSet(
     draws = first === 4 ? 1 : 2
   // The two draws of a pair are one composition (the scale, then the add): none is encoded, and the
   // layers stay unsettled, while one compiles.
-  if (count && !chainReady(...pipelines.slice(first, first + draws))) return 0
+  if (count && !chainReady(pipelines[first], draws === 2 ? pipelines[first + 1] : undefined))
+    return 0
   settle(set)
   if (!count) return 0
   const colour = composeColour[count - 1]
