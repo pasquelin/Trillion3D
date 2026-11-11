@@ -50,6 +50,9 @@ type RuntimeNeeds = {
   flying: () => Promise<unknown> | undefined
   /** Moves what the frame steps ahead of the draw: controls, clips, physics. */
   step: () => void
+  /** The world's controls' loop (`ControlsLoop`): its frames wait for the pawn family while they
+   *  do, never for another world's. */
+  pawns: () => { readonly waiting: boolean }
 }
 
 /** The objects the world names one by one — an outline's, a camera's hidden or only shown ones —:
@@ -117,6 +120,14 @@ const worldDisplay = (state: RuntimeNeeds['state'], modules: RuntimeNeeds['modul
   atmosphere: modules.sky.resolved?.atmosphere,
 })
 
+/** Whether the world's controls wait for the pawn family, read at each frame through `pawns`: they
+ *  are made after the world's runtime. */
+const waitingOf = (pawns: RuntimeNeeds['pawns']) => ({
+  get waiting() {
+    return pawns().waiting
+  },
+})
+
 /** The session runtime of a world (`runtime.ts`), opened with its options of the moment. */
 export function worldRuntimeOf(parts: RuntimeNeeds) {
   const { canvas, options, device, scene, state, frames, switches, pools, diagnostic } = parts
@@ -143,6 +154,7 @@ export function worldRuntimeOf(parts: RuntimeNeeds) {
         ...switches.animation,
         ...switches.shading,
         ...sessionPools(pools),
+        pawns: waitingOf(parts.pawns),
         // The session's own loop runs the world's frame: its prologue and epilogue, as `render`.
         beforeFrame: () => runtime.beforeFrame(parts.step),
         worldClock: frames.clock,
