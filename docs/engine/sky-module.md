@@ -59,9 +59,14 @@ slices — one state machine, `schedule.ts` —, each filtered cube keeping the 
 drawn at, its light carried to the intensity of now where it is read (`readCaptured`'s `scale`: a drag
 same-frame, exact at rest, as Unreal's `SkyLight` intensity is applied where the cube is read); a
 picture handed, written, turned, scaled or taken back
-owes the view the cube that shows it (`oweCubes`), and another picture restarts the rays. A specified
-cubemap given no cube copies it in its place (`copyPanoramaFaceMain`, `captureCubemap.ts`), as the HDRI
-Backdrop gives its light its cubemap: whole in a frame for another picture, turn or write, at 1, the
+owes the view the cube that shows it (`oweCubes`), and another picture restarts the rays; what its faces
+read over it — the light's part and place, the pre-exposure, the scene's lights (`LightStore.epoch`:
+the sun, the fog, the atmosphere), the fog, the clouds and their time, the sky meshes' image — is held
+from frame to frame (`captureLook.ts`), its move owing the cubes too, and a capture whose look holds,
+its cubes made whole, is not stepped: a camera that moves costs nothing. A specified cubemap given no
+cube copies it in its place (`copyPanoramaFaceMain`, `capturePicture.ts`), as the HDRI Backdrop gives
+its light its cubemap, on the same steps (`encodeRealTime`): whole in a frame for another picture or
+turn, a write (a film's frame) over the frames on the slices, the ready cube read meanwhile, at 1, the
 intensity carried by the light's colour from the frame it moves in (`skyLightColorScale`, as Unreal's
 `GetEffectiveLightColor` reads the light's intensity), read alike by the programs, the fog, the rays'
 restart and the bounce's big change of the lighting; another picture or turn lands (`skyEpoch`), a

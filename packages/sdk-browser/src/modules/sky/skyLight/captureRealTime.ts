@@ -1,24 +1,39 @@
-import type { createFaceDrawer } from './captureFaces.ts'
 import { filter, harmonics, mipChain, type FilterStage } from './captureFilter.ts'
 import type { SkyLightInputs } from './captureInputs.ts'
 import { CUBE_FACES } from './layout.ts'
 import { advanceCapture, workIndex, type CaptureState } from './schedule.ts'
 import type { SkyLightTargets } from './targets.ts'
 
-/** This frame's step of the real-time capture, on the steps `schedule.ts` says: all at once, or one
- *  slice of the sky, the clouds, the mips, the filter or the harmonics. The cube whose sky faces are
- *  drawn keeps the backdrop's intensity they were drawn at (`CaptureState.scales`). */
+/** What draws the faces of a cube: the sky (`withSky`) and the clouds (`withClouds`) of faces `first`
+ *  to `end` — the real-time capture's (`createFaceDrawer`), or a picture's copy (`capturePicture.ts`). */
+export interface FaceDrawer {
+  draw(
+    encoder: GPUCommandEncoder,
+    t: SkyLightTargets,
+    first: number,
+    end: number,
+    withSky: boolean,
+    withClouds: boolean,
+    input: SkyLightInputs,
+  ): void
+}
+
+/** This frame's step of a cube made on the real-time capture's steps, on the steps `schedule.ts`
+ *  says: all at once, or one slice of the sky, the clouds, the mips, the filter or the harmonics,
+ *  sliced where `timeSlice` (the light's `skyLightTimeSlicing` by default). The cube whose sky faces
+ *  are drawn keeps the backdrop's intensity they were drawn at (`CaptureState.scales`). */
 export function encodeRealTime(
   stage: FilterStage,
-  faces: ReturnType<typeof createFaceDrawer>,
+  faces: FaceDrawer,
   state: CaptureState,
   encoder: GPUCommandEncoder,
   t: SkyLightTargets,
   input: SkyLightInputs,
+  timeSlice = input.part.quality.skyLightTimeSlicing,
 ) {
   const { quality } = input.part
   const step = advanceCapture(state, {
-    timeSlice: quality.skyLightTimeSlicing,
+    timeSlice,
     facesPerFrame: quality.skyLightFacesPerFrame,
     mips: t.mips,
   })
