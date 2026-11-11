@@ -8,6 +8,7 @@ import { askComposedPlacements } from '../../placement/compose/gpuComposeFrame.t
 import { askVisibleStages } from '../render/visibleTables.ts'
 import { askRootPasses } from '../../placement/roots/rootPasses.ts'
 import { askBlendReach } from '../../blend/askReach.ts'
+import { startFrontStages } from '../../blend/frontPass.ts'
 import { askOit } from '../../blend/oit/oitPass.ts'
 import { askEntryCorners } from '../../blend/transparent/entryCorners.ts'
 import { wantsEmissiveAo } from '../prepare/emissiveAoLayer.ts'
@@ -106,12 +107,17 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * (`askFogVolume`), the translucency lighting volume's once a blended surface is lit from it
  * (`askTranslucencyVolume`), the screen probes' kernels once the level casts them (`askScreenProbes`), the blue noise the shadows and the probes read (`askBlueNoise`), the automatic exposure's measure once an image
  * lit by declared lamps asks it (`askExposure`), the local exposure's passes once its settings
- * ask them (`askFinish`), the programs an effect pass that draws needs — the bloom's convolution
- * (`askEffectPrograms`) —, the velocity stage's program once a pass reads the motion
+ * ask them and the compositions that finish the image (`askFinish`), the programs an effect pass that
+ * draws needs — the bloom's convolution, the motion blur's fused velocity (`askEffectPrograms`) — and
+ * the kinds of the chain (`startEffectChain`), the front stages the scene's transparents reach
+ * (`startFrontStages`), the velocity stage's program once a pass reads the motion
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
  * each compiled off the thread (`PreparedPipeline.ask`): the frame is held while one compiles
- * (`deviceAnswering`), showing the previous image, never compiling one itself. Prepare asks them
- * the same way before the first frame. A session lost, or not prepared, asks nothing.
+ * (`deviceAnswering`), showing the previous image, never compiling one itself; one that a stand-in
+ * draws the same image without, or that only a later image binds, is started, no frame held. Every
+ * ask is keyed by the options and what the scene holds, never by what is in view: prepare asks them
+ * the same way before the first frame, and a frame after the first image finds them asked
+ * (`../../session/world/programsAhead.test.ts`). A session lost, or not prepared, asks nothing.
  */
 export function askFramePipelines(rt: WebgpuPagesRuntime) {
   if (rt.gpu.device) {
@@ -219,6 +225,7 @@ function askAll(rt: WebgpuPagesRuntime) {
   askLobedPrograms(rt, device)
   askBounce(rt, device)
   askBlendReach(rt)
+  startFrontStages(rt)
   askOit(rt, device)
   askAtmosphere(rt, device)
   askFogVolume(rt, device)

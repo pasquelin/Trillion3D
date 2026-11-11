@@ -20,6 +20,51 @@ const FRONT_RUNS_PLAIN: BlendRuns = { reflected: false, nearFirst: true }
 const FRONT_RUNS_WATER: BlendRuns = { reflected: false, nearFirst: true, water: 'only' }
 
 /**
+ * What the front pass of the scene's transparents writes (`FrontOutputs`), read off the scene and the
+ * settings, never off the image's runs: none where the scene holds no transparent, the view wants no
+ * front layer, or no feature reads what it writes (`encodeFrontPass`). The reflecting surface is
+ * written only where the trace answers the front layer (`ReflectionSettings.frontLayer`) or the
+ * sampled lighting lights it (`sampledLightsFrontLayer`, which also takes its base colour, of every
+ * lit model): else the covering depth alone, which the depth pyramid folds in. The traced
+ * translucency's denoiser reads the layer's normal and roughness.
+ */
+function frontOutputsOf(rt: WebgpuPagesRuntime): FrontOutputs | undefined {
+  const { gpu, blendState } = rt,
+    reflection = gpu.reflection
+  if (!reflection?.front.wanted || !rt.vis.blendPipelines || !blendState.blendGpu.length) return
+  const { frontLayer } = reflection.settings(rt.context, waterFrontOf(rt))
+  const sampledFront = lightsFrontLayer(rt)
+  if (
+    !frontLayer &&
+    !sampledFront &&
+    !readHizSetting(rt, 'hizFoldTransparents') &&
+    !tracesTranslucent(rt) &&
+    !tracedTranslucencyTraced(rt)
+  )
+    return
+  return blendState.frontLit && sampledFront
+    ? 3
+    : frontLayer || tracedTranslucencyTraced(rt)
+      ? (Math.max(blendState.frontOutputs, 1) as FrontOutputs)
+      : 0
+}
+
+/** At prepare and each frame's entry: the front stages the scene's transparents reach compiled
+ *  ahead (`frontOutputsOf`), the water's cut set too, no frame waiting for them — the image that
+ *  first draws a transparent finds them made, whenever one comes into view. */
+export function startFrontStages(rt: WebgpuPagesRuntime) {
+  const outputs = frontOutputsOf(rt),
+    pipelines = rt.vis.blendPipelines
+  if (outputs === undefined || !pipelines) return
+  startStage(pipelines.front(outputs))
+  if (pipelines.water?.exclusion) startStage(pipelines.front(outputs, true))
+}
+
+/** A stage's compile started once, no frame waiting for it: nothing once it is compiled. */
+const startStage = (stage: { ready: boolean; prepare(): Promise<unknown> }) =>
+  void (stage.ready || stage.prepare().catch(() => undefined))
+
+/**
  * The transparents' front pass (`../lighting/reflections/frontLayer.ts`), the one producer of the nearest
  * transparent depth, after the transparents were prepared (`prepareBlend`) and bound (`bindBlend`), and
  * before the depth pyramid that folds it in and the trace that reads it: the opaque depth copied into the
@@ -43,34 +88,13 @@ export function encodeFrontPass(
   const { gpu, vis, run, blendState } = rt,
     reflection = gpu.reflection,
     hiz = vis.gpuHiz
-  if (
-    !reflection?.front.wanted ||
-    !hiz ||
-    !gpu.depthTexture ||
-    !vis.blendPipelines ||
-    !blendState.runCount ||
-    reflection.front.drawn === frontStamp(run.frame)
-  )
-    return
+  if (!hiz || !gpu.depthTexture || !blendState.runCount) return
+  if (reflection?.front.drawn === frontStamp(run.frame)) return
+  const outputs = frontOutputsOf(rt)
+  if (outputs === undefined || !reflection || !vis.blendPipelines) return
   const { frontLayer } = reflection.settings(rt.context, waterFrontOf(rt))
-  const sampledFront = lightsFrontLayer(rt)
-  if (
-    !frontLayer &&
-    !sampledFront &&
-    !readHizSetting(rt, 'hizFoldTransparents') &&
-    !tracesTranslucent(rt) &&
-    !tracedTranslucencyTraced(rt)
-  )
-    return
-  // The reflecting surface is written only where the trace answers the front layer (`ReflectionSettings.frontLayer`) or the sampled lighting lights it
-  // (`sampledLightsFrontLayer`, which also takes its base colour, of every lit model): else the covering depth alone, which the depth pyramid folds in.
-  // The traced translucency's denoiser reads the layer's normal and roughness.
-  const outputs: FrontOutputs =
-    blendState.frontLit && sampledFront
-      ? 3
-      : frontLayer || tracedTranslucencyTraced(rt)
-        ? (Math.max(blendState.frontOutputs, 1) as FrontOutputs)
-        : 0
+  // Started ahead with the scene's transparents (`startFrontStages`): asked here only where one is
+  // still compiling, the frames held as the last resort.
   const set = vis.blendPipelines.front(outputs)
   if (!set.ready) return set.ask()
   // The water's items are drawn apart where the programs cut its surface inside an exclusion volume: their stage reads the volumes' table.
