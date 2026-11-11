@@ -7,7 +7,7 @@ import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import type { Material } from '../../../../../sdk-core/src/world/material/material.ts'
 import { Texture } from '../../../../../sdk-core/src/world/texture/texture.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
-import { shininessRoughness } from '../../../materials/surface/surfaceModel.ts'
+import { shininessRoughness } from '../../../materials/surface/surfaceFamilyModel.ts'
 import { decodePng } from '../../../../../sdk-node/src/image/png.mts'
 import { readGlb } from './glb.fixture.ts'
 

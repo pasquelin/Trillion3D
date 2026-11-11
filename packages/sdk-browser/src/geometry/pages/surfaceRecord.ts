@@ -27,7 +27,7 @@ import { DEFAULT_IOR, DEFAULT_SHININESS } from '../../../../sdk-core/src/world/m
 import { DEFAULT_TRANSLUCENCY_LIGHTING } from '../../../../sdk-core/src/world/constants/index.ts'
 import { Releasable } from '../../../../sdk-core/src/runtime/releasable.ts'
 import { SURFACE_MODEL } from '../../materials/surface/surfaceModelWord.ts'
-import { familyModel, shininessRoughness } from '../../materials/surface/surfaceModel.ts'
+import { familyModel, shininessRoughness } from '../../materials/surface/surfaceFamilyModel.ts'
 import {
   litFamily,
   metalRoughFamily,
