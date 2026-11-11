@@ -1,7 +1,8 @@
 import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
 import { joined } from '../../../../sdk-core/src/runtime/joined.ts'
+import { createSparseInts } from '../../geometry/cut/sparseInts.ts'
 import type { FlatFaces } from './flatFaces.ts'
-import { createPlacedFaces, type PlacedFaces } from './placedFaces.ts'
+import { bucketOf, createPlacedFaces, GRID_LEVELS, type PlacedFaces } from './placedFaces.ts'
 import {
   createCoplanarQueue,
   grownWords,
@@ -29,21 +30,27 @@ export type CoplanarFlush = { deepest: number; clamped: number }
 /** Told of each placement whose layer changed. */
 type Changed = (rank: number) => void
 
-/** The entries of the placed faces: each its placement, the next of that placement's, its bucket's neighbours and number. */
+/** The entries of the placed faces: each its placement, the next of that placement's, its bucket's neighbours and number, and
+ *  its neighbours in its grid level's list. */
 type ByEntry = {
   owner: Int32Array
   next: Int32Array
   before: Int32Array
   after: Int32Array
-  key: Float64Array
+  key: Int32Array
+  levelBefore: Int32Array
+  levelAfter: Int32Array
 }
 
 /** What the detector holds between calls. */
 interface Detector {
   readonly source: CoplanarSource
   readonly faces: PlacedFaces
-  /** Bucket number to its first entry: the plane map. */
-  readonly buckets: Map<number, number>
+  /** Bucket number (`bucketOf`) to its first entry plus one: the plane map. */
+  readonly buckets: ReturnType<typeof createSparseInts>
+  /** Each grid level's first entry, and how many entries it holds. */
+  readonly levelHead: Int32Array
+  readonly levelCount: Int32Array
   readonly ranks: RankWords
   entry: ByEntry
   readonly queue: CoplanarQueue
@@ -51,23 +58,28 @@ interface Detector {
   /** The placements to look at again at the next flush. */
   dirty: Int32Array
   dirtyCount: number
-  /** One placement's neighbours (`neighbours`), and the bucket numbers of one entry. */
+  /** One placement's neighbours (`neighbours`), the plane parts of the bucket numbers of one entry, and the cells it reaches. */
   found: Int32Array
   foundCount: number
-  readonly keys: Float64Array
+  readonly keys: Uint32Array
+  readonly cells: Float64Array
   /** How many placements hold each layer above 0: the deepest is the last counted. */
   readonly holding: Int32Array
+  /** What the last flush did. */
+  readonly done: CoplanarFlush
 }
 
 const fitEntry = (s: Detector, e: number) => {
   if (e < s.entry.owner.length) return
-  const { owner, next, before, after, key } = s.entry
+  const { owner, next, before, after, key, levelBefore, levelAfter } = s.entry
   s.entry = {
     owner: grownWords(owner, e + 1),
     next: grownWords(next, e + 1),
     before: grownWords(before, e + 1),
     after: grownWords(after, e + 1),
     key: grownWords(key, e + 1),
+    levelBefore: grownWords(levelBefore, e + 1),
+    levelAfter: grownWords(levelAfter, e + 1),
   }
 }
 
@@ -79,22 +91,45 @@ const markDirty = (s: Detector, r: number) => {
   s.dirty[s.dirtyCount++] = r
 }
 
-/** The placements whose faces lie in one plane with a face of `r`, shown the same way, and overlap it: into `found`. */
+/** Entry `g` met by entry `e` of placement `r`: its placement into `found`, once a walk (`stamp`), when it lies in one plane
+ *  with `e`, shown the same way, and overlaps it. */
+function meet(s: Detector, r: number, e: number, g: number, stamp: number) {
+  const { ranks, faces } = s
+  const y = s.entry.owner[g]
+  if (y === r || ranks.mark[3 * y + 2] === stamp) return
+  if (!faces.coplanar(e, g) || !faces.overlap(e, g)) return
+  ranks.mark[3 * y + 2] = stamp
+  s.found = grownWords(s.found, s.foundCount + 1)
+  s.found[s.foundCount++] = y
+}
+
+/** The placements whose faces lie in one plane with a face of `r`, shown the same way, and overlap it: into `found`. Each
+ *  grid level holding entries is looked in, in the buckets of the cells a face of `r` reaches — or, where those cells outnumber
+ *  the level's entries (a ground looking for the tiles on it), along the level's list. */
 function neighbours(s: Detector, r: number) {
-  const { ranks, entry, faces, keys } = s
+  const { ranks, entry, faces, keys, cells, buckets } = s
   const stamp = ++ranks.stamp
   s.foundCount = 0
   for (let e = ranks.head[r]; e >= 0; e = entry.next[e]) {
     const count = faces.planeKeys(e, keys)
-    for (let k = 0; k < count; k++)
-      for (let g = s.buckets.get(keys[k]) ?? -1; g >= 0; g = entry.after[g]) {
-        const y = entry.owner[g]
-        if (y === r || ranks.mark[3 * y + 2] === stamp) continue
-        if (!faces.coplanar(e, g) || !faces.overlap(e, g)) continue
-        ranks.mark[3 * y + 2] = stamp
-        s.found = grownWords(s.found, s.foundCount + 1)
-        s.found[s.foundCount++] = y
+    for (let level = 0; level < GRID_LEVELS; level++) {
+      const held = s.levelCount[level]
+      if (!held) continue
+      if (faces.reach(e, level, cells) * count > held) {
+        for (let g = s.levelHead[level]; g >= 0; g = entry.levelAfter[g]) meet(s, r, e, g, stamp)
+        continue
       }
+      for (let k = 0; k < count; k++)
+        for (let x = cells[0]; x <= cells[3]; x++)
+          for (let y = cells[1]; y <= cells[4]; y++)
+            for (let z = cells[2]; z <= cells[5]; z++)
+              for (
+                let g = buckets.get(bucketOf(keys[k], level, x, y, z)) - 1;
+                g >= 0;
+                g = entry.after[g]
+              )
+                meet(s, r, e, g, stamp)
+    }
   }
 }
 
@@ -110,29 +145,44 @@ function unplace(s: Detector, r: number) {
   for (let e = ranks.head[r]; e >= 0; e = entry.next[e]) {
     const before = entry.before[e],
       after = entry.after[e]
+    // The bucket's first entry is held plus one: the last one out writes 0, which removes the bucket.
     if (before >= 0) entry.after[before] = after
-    else if (after >= 0) buckets.set(entry.key[e], after)
-    else buckets.delete(entry.key[e])
+    else buckets.set(entry.key[e], after + 1)
     if (after >= 0) entry.before[after] = before
+    const level = s.faces.level(e),
+      above = entry.levelBefore[e],
+      below = entry.levelAfter[e]
+    if (above >= 0) entry.levelAfter[above] = below
+    else s.levelHead[level] = below
+    if (below >= 0) entry.levelBefore[below] = above
+    s.levelCount[level]--
     s.faces.release(e)
   }
   ranks.head[r] = -1
 }
 
-/** Entry `e` of placement `r` into its own bucket. */
+/** Entry `e` of placement `r` into the bucket of its plane, level and cell, and into its level's list. */
 function link(s: Detector, r: number, e: number) {
   fitEntry(s, e)
-  const { entry, buckets, ranks, keys } = s
+  const { entry, buckets, ranks, keys, cells } = s
   entry.owner[e] = r
   entry.next[e] = ranks.head[r]
   ranks.head[r] = e
   s.faces.planeKeys(e, keys)
-  const first = buckets.get(keys[0]) ?? -1
-  entry.key[e] = keys[0]
+  const level = s.faces.home(e, cells)
+  const key = bucketOf(keys[0], level, cells[0], cells[1], cells[2])
+  const first = buckets.get(key) - 1
+  entry.key[e] = key
   entry.before[e] = -1
   entry.after[e] = first
   if (first >= 0) entry.before[first] = e
-  buckets.set(keys[0], e)
+  buckets.set(key, e + 1)
+  const head = s.levelHead[level]
+  entry.levelBefore[e] = -1
+  entry.levelAfter[e] = head
+  if (head >= 0) entry.levelBefore[head] = e
+  s.levelHead[level] = e
+  s.levelCount[level]++
 }
 
 /** The faces of `r` placed where it stands, as its material shows them — a two-sided face once each way —, into the map. */
@@ -183,9 +233,11 @@ function findLayer(s: Detector, r: number, changed: Changed, out: CoplanarFlush)
   if (moved || ranks.mark[3 * r] === s.queue.flush) pushAbove(s, r)
 }
 
-/** The marked placements looked at again, then the layers of those they reach found in order. */
+/** The marked placements looked at again, then the layers of those they reach found in order: what it did, in the detector's
+ *  one answer (`done`), read before the next flush. */
 function flush(s: Detector, changed: Changed): CoplanarFlush {
-  const out = { deepest: 0, clamped: 0 }
+  const out = s.done
+  out.deepest = out.clamped = 0
   if (!s.dirtyCount) return out
   for (let i = 0; i < s.dirtyCount; i++) settle(s, s.dirty[i])
   // Every order is final now: the queued placements go to the heap, and come out lowest first.
@@ -209,15 +261,18 @@ function flush(s: Detector, changed: Changed): CoplanarFlush {
  * function of the placements' faces, orders and serials alone: every order of arrival gives the same.
  *
  * Run when a placement is placed, moved, shown, hidden or ordered again (`place`, `move`, then `flush`), never per image:
- * a placement's neighbours are the entries of the plane map's buckets its faces lie in or near — those of one plane, shown one
- * way —, its work the faces of its planes and the placements above it whose layer moves. Nothing allocates once its tables
- * hold the placements. A layer past `MAX_DEPTH_LAYER` is held there, and counted (`CoplanarFlush.clamped`).
+ * a placement's neighbours are the entries of the plane map's buckets its faces reach — those of one plane, shown one way, in
+ * the cells of each grid level its faces' boxes reach (`placedFaces.ts`) —, its work the faces of its planes and the placements
+ * above it whose layer moves, never the whole plane: ten thousand crates on one floor cost a crate's moves its own cells. Nothing
+ * allocates once its tables hold the placements. A layer past `MAX_DEPTH_LAYER` is held there, and counted (`CoplanarFlush.clamped`).
  */
 export function createCoplanarLayers(source: CoplanarSource) {
   const s: Detector = {
     source,
     faces: createPlacedFaces(),
-    buckets: new Map(),
+    buckets: createSparseInts(),
+    levelHead: new Int32Array(GRID_LEVELS).fill(-1),
+    levelCount: new Int32Array(GRID_LEVELS),
     ranks: {
       serial: new Float64Array(0),
       order: new Float64Array(0),
@@ -231,7 +286,9 @@ export function createCoplanarLayers(source: CoplanarSource) {
       next: new Int32Array(0),
       before: new Int32Array(0),
       after: new Int32Array(0),
-      key: new Float64Array(0),
+      key: new Int32Array(0),
+      levelBefore: new Int32Array(0),
+      levelAfter: new Int32Array(0),
     },
     queue: createCoplanarQueue(),
     serials: 0,
@@ -239,8 +296,10 @@ export function createCoplanarLayers(source: CoplanarSource) {
     dirtyCount: 0,
     found: new Int32Array(8),
     foundCount: 0,
-    keys: new Float64Array(16),
+    keys: new Uint32Array(16),
+    cells: new Float64Array(6),
     holding: new Int32Array(MAX_DEPTH_LAYER + 1),
+    done: { deepest: 0, clamped: 0 },
   }
   const fit = (r: number) => fitRanks(s.ranks, r)
   return joined({
