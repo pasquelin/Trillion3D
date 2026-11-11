@@ -30,7 +30,7 @@ export function stillMove(): Move {
 }
 
 /** What a take keeps of its bone's move (`RootTake.stretch`), made on its clock's first move. */
-type Stretch = {
+export type Stretch = {
   /** One sample of each track, read without moving the pose's own bindings. */
   scratch: [TrackBinding, TrackBinding]
   /** The bone's rotation at the clip's first key: the lock the pose keeps. */ lock: Float64Array
@@ -50,7 +50,7 @@ const scratchOf = (size: number): TrackBinding => ({
 
 /** `take`'s stretch state, made once for `action`'s clip. */
 function stretchOf(take: RootTake, action: Action): Stretch {
-  if (take.stretch) return take.stretch as Stretch
+  if (take.stretch) return take.stretch
   const made: Stretch = {
     scratch: [scratchOf(3), scratchOf(4)],
     lock: new Float64Array([0, 0, 0, 1]),
@@ -69,7 +69,7 @@ function stretchOf(take: RootTake, action: Action): Stretch {
 
 /** `take`'s move of this update (`richClock`); `null` when its clock stood still. */
 export function moveOf(take: RootTake): Move | null {
-  const stretch = take.stretch as Stretch | undefined
+  const stretch = take.stretch
   return stretch?.frame === richClock.frame ? stretch.move : null
 }
 

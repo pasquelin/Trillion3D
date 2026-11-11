@@ -6,8 +6,8 @@
 // update is the one it always was. Nothing here is made per frame: the order, the layers' sums,
 // the root's blends and its move are kept. The CDN core holds none of it: the animation graph's
 // family carries it, and installs it (`installRich`) once it arrived — before it, a mixer that asks
-// it logs what its clocks pass and its world's frame waits for it (`mixer.ts`); the ragdoll's
-// family too, whose get-up plays a montage (`ragdollGetUp.ts`).
+// it logs what its clocks pass and its seeks (`mixerLog.ts`) and its world's frame waits for it
+// (`mixer.ts`); the ragdoll's family too, whose get-up plays a montage (`ragdollGetUp.ts`).
 import {
   dotQuaternion,
   multiplyQuaternion,
@@ -15,11 +15,25 @@ import {
   rotateByQuaternion,
 } from '../../../../math/src/quaternion/quaternion.ts'
 import { Blend, type Blends } from './blend.ts'
-import { difference, sample } from './sample.ts'
-import { laysOver, richUpdate, startBlendOut, stepFade, type Action, type Mixer } from './mixer.ts'
-import { boundFor, sampleTracks, slotOf } from './actionSlots.ts'
+import { difference } from './sample.ts'
+import { laysOver, richUpdate, type Action, type Mixer } from './mixer.ts'
+import { boundFor, sampleTracks, slotOf, trackValue } from './actionSlots.ts'
 import { maskOf } from './actionMask.ts'
 import { moveAction, walkStretch } from './actionTime.ts'
+import {
+  ENDED,
+  FADED,
+  FROM,
+  KIND,
+  LOG_STRIDE,
+  SEEK,
+  TO,
+  WEIGHT,
+  fadedWeight,
+  groupEnd,
+  stepFades,
+  type Log,
+} from './mixerLog.ts'
 import { composeMove, moveIntoRoot, moveOf, richClock, stillMove, type Move } from './rootMotion.ts'
 import { rootTakeOf, type RootTake } from './rootTake.ts'
 import type { Object3D } from '../object/object3d.ts'
@@ -32,20 +46,21 @@ export type MixerDriver = {
 }
 
 /** What a mixer keeps for this update, made once (`Mixer._rich`): its playing actions by layer,
- *  the blends a layer over the base touched this update, the blends of its root motion and the
- *  move they give, the root bone found by name. */
+ *  the records of an update logged in the order it walks them (`walkUpdate`), the blends a layer
+ *  over the base touched this update, the blends of its root motion and the move they give, the
+ *  root bone found by name. */
 type RichState = {
   order: Action[]
+  records: number[]
   overs: Blend[]
   /** How many of `overs` this update touched. */ overCount: number
   held: { position: number[]; quaternion: number[] }
   position: Blend
   quaternion: Blend
   move: Move
-  /** The root motion of the updates logged while this one was on its way, summed (`walkLog`), and
-   *  whether there is any: what this update publishes ahead of its own. */
+  /** The root motion of the updates logged while this one was on its way, summed (`walkLog`): what
+   *  this update publishes ahead of its own. */
   logged: Move
-  owes: boolean
   /** Whether the last update's root motion moved; the bone it was found for and the node. */
   moved: boolean
   boneName: string | null
@@ -56,6 +71,7 @@ function richState(): RichState {
   const held = { position: [0, 0, 0], quaternion: [0, 0, 0, 1] }
   return {
     order: [],
+    records: [],
     overs: [],
     overCount: 0,
     held,
@@ -63,7 +79,6 @@ function richState(): RichState {
     quaternion: new Blend(held, 'quaternion', true, 4),
     move: stillMove(),
     logged: stillMove(),
-    owes: false,
     moved: false,
     boneName: null,
     bone: null,
@@ -78,24 +93,6 @@ export function driveMixer(mixer: Mixer, driver: MixerDriver, on: boolean) {
     at = drivers.indexOf(driver)
   if (on && at < 0) drivers.push(driver)
   if (!on && at >= 0) drivers.splice(at, 1)
-}
-
-/** Moves each playing action's fade by `seconds` (`stepFade`), a montage's blend out started first
- *  once its time left reaches it (`startBlendOut`), a fade out's end told (`onFinished`); one still
- *  running or held short of all of it keeps the mixer on this update (`Mixer._pending`). Whether a
- *  fade still runs. */
-function stepFades(mixer: Mixer, actions: ReadonlySet<Action>, seconds: number) {
-  let fading = false,
-    held = false
-  for (const action of actions) {
-    if (!action.playingNow) continue
-    startBlendOut(action)
-    if (action._fadeRate !== 0 && stepFade(action, seconds)) action.onFinished?.(action)
-    fading ||= action._fadeRate !== 0
-    held ||= action._fade !== 1
-  }
-  if (fading || held) mixer._pending = true
-  return fading
 }
 
 /** The playing actions, the lowest layer first, in their order within a layer: an insertion into
@@ -193,7 +190,7 @@ function foldOvers(state: RichState) {
  * core's write while this update is on its way shares.
  */
 function sampleAction(state: RichState, action: Action, blends: Blends, take: RootTake | null) {
-  const weight = action.weight * action._fade,
+  const weight = fadedWeight(action),
     time = action.clipTime()
   if (!laysOver(action)) return sampleTracks(action, blends, time, weight, take)
   const layer = action.layer,
@@ -207,9 +204,8 @@ function sampleAction(state: RichState, action: Action, blends: Blends, take: Ro
     if (action._mask === undefined) mask = maskOf(action)
     if (!slot || (mask && mask[t] === 0)) continue
     const w = mask ? weight * mask[t] : weight,
-      binding = slot.binding
-    const locked = take !== null && (t === take.position || t === take.quaternion)
-    const value = locked ? binding.reference! : sample(tracks[t], time, binding)
+      binding = slot.binding,
+      value = trackValue(take, t, tracks[t], binding, time)
     if (additive)
       blends.addDifference(slot.blend, difference(tracks[t], value, binding.reference!), w)
     else if (layer === 0) blends.add(slot.blend, value, w)
@@ -220,10 +216,15 @@ function sampleAction(state: RichState, action: Action, blends: Blends, take: Ro
 /** The move of a take whose clock stood still this frame. */
 const STILL = stillMove()
 
-/** Adds `action`'s root move to the root's blends, counted `weight` (below 0, none), by its layer. */
-function addRoot(state: RichState, action: Action, take: RootTake, weight: number) {
+/** Adds `action`'s root move to the root's blends, counted `weight` (below 0, none), by its layer;
+ *  the first of an update (`took` false) clears them first. Answers that one did. */
+function addRoot(state: RichState, action: Action, take: RootTake, weight: number, took: boolean) {
   const move = moveOf(take) ?? STILL,
     layer = action.layer
+  if (!took) {
+    state.position.clear()
+    state.quaternion.clear()
+  }
   weight = Math.max(0, weight)
   if (layer === 0) {
     state.position.add(move.all, weight)
@@ -232,6 +233,7 @@ function addRoot(state: RichState, action: Action, take: RootTake, weight: numbe
     addOver(state, state.position, move.all, weight, layer)
     addOver(state, state.quaternion, move.turn, weight, layer)
   }
+  return true
 }
 
 /** Writes the root motion the root's blends hold into `state.move`, seen from the root, and moves
@@ -252,11 +254,12 @@ function blendRoot(mixer: Mixer, state: RichState) {
   if (mixer.applyRootMotion) applyRoot(mixer.root, move)
 }
 
-/** Publishes this update's root motion in `mixer.rootMotion` (`blendRoot`), after the updates
- *  logged while it was on its way (`walkLog`), summed; with none `took` nor logged, a still one,
- *  once: a mixer stays on this update until it published it (`Mixer._rich`). */
-function publishRoot(mixer: Mixer, state: RichState, took: boolean) {
-  const { move, logged, owes } = state
+/** Publishes this update's root motion in `mixer.rootMotion` (`blendRoot`), after that of the
+ *  updates logged while it was on its way when they `owe` one (`walkLog`), summed; with none
+ *  `took` nor owed, a still one, once: a mixer stays on this update until it published it
+ *  (`Mixer._rich`). */
+function publishRoot(mixer: Mixer, state: RichState, took: boolean, owes: boolean) {
+  const { move, logged } = state
   if (!took && !owes && !state.moved) return
   state.moved = took || owes
   if (took) blendRoot(mixer, state)
@@ -265,7 +268,6 @@ function publishRoot(mixer: Mixer, state: RichState, took: boolean) {
     composeMove(logged, move.all, move.turn)
     move.all.set(logged.all)
     logged.all.set(STILL.all)
-    state.owes = false
   }
   const { all, turn } = move
   mixer.rootMotion.position.set(all[0], all[1], all[2])
@@ -288,22 +290,47 @@ function applyRoot(root: Object3D, { all, turn }: Move) {
 const facing = new Float64Array(4),
   stride = new Float64Array(3)
 
-/** Poses again, in order, the seeks `mixer` made while this update was on its way, each with the
- *  actions it posed at their times and those alone — what another action writes, the update after
- *  rewrites —; then gives each action back its state. */
-function replaySeeks(mixer: Mixer, actions: ReadonlySet<Action>, blends: Blends) {
-  const seeks = mixer._seeks!,
-    kept = [...actions].map((action) => [action, action.playingNow, action.time] as const)
-  mixer._seeks = undefined
-  for (let i = 0; i < seeks.length; i++) {
-    for (const action of actions) action.playingNow = false
-    for (; seeks[i] !== null; i += 2) {
-      const action = seeks[i] as Action
-      action.playingNow = true
-      action.time = seeks[i + 1] as number
-    }
-    writeRich(mixer, actions, blends, 0, true)
+/**
+ * Walks what `mixer` made while this update was on its way (`Mixer._log`), in the order it made it:
+ * each seek posed again (`poseSeek`), each update walked (`walkUpdate`). Whether an update it walked
+ * moved the root: their moves summed in `state.logged`, which this update publishes ahead of its
+ * own (`publishRoot`), as Unreal accumulates each tick's root motion
+ * (`FAnimMontageInstance::Advance`).
+ */
+function walkLog(mixer: Mixer, actions: ReadonlySet<Action>, blends: Blends, state: RichState) {
+  const log = mixer._log as Log | undefined
+  if (!log) return false
+  mixer._log = undefined
+  let owes = false
+  for (let head = 0; head < log.actions.length;) {
+    const end = groupEnd(log, head)
+    if (log.numbers[head * LOG_STRIDE + KIND] === SEEK)
+      poseSeek(mixer, actions, blends, log, head, end)
+    else owes = walkUpdate(mixer, state, log, head, end) || owes
+    head = end
   }
+  return owes
+}
+
+/** Poses again the seek whose group `head` heads in `log`, up to `end`, its actions alone at their
+ *  times — what another action writes, the update after rewrites —; then gives each action back
+ *  its state. */
+function poseSeek(
+  mixer: Mixer,
+  actions: ReadonlySet<Action>,
+  blends: Blends,
+  log: Log,
+  head: number,
+  end: number,
+) {
+  const kept = [...actions].map((action) => [action, action.playingNow, action.time] as const)
+  for (const action of actions) action.playingNow = false
+  for (let r = head + 1; r < end; r++) {
+    const action = log.actions[r]!
+    action.playingNow = true
+    action.time = log.numbers[r * LOG_STRIDE + TO]
+  }
+  writeRich(mixer, actions, blends, 0, true)
   for (const [action, playingNow, time] of kept) {
     action.playingNow = playingNow
     action.time = time
@@ -311,50 +338,59 @@ function replaySeeks(mixer: Mixer, actions: ReadonlySet<Action>, blends: Blends)
 }
 
 /**
- * Walks the updates `mixer` made while this one was on its way (`Mixer._log`), in order, as they
- * would have: each one's stretches — their events and root motion —, the ends it reached told
- * after them (`onFinished`), and its root motion blended by the weights it logged, moving the root
- * (`blendRoot`) and summed into what this update publishes (`publishRoot`), as Unreal accumulates
- * each tick's root motion (`FAnimMontageInstance::Advance`).
+ * Walks the update whose group `head` heads in `log`, up to `end`, as this update would have: its
+ * fade outs' ends told first (`onFinished`), then each action the lowest layer first (`byLayer`) —
+ * the stretch its clock passed, its events and root motion, then its end —; its root motion
+ * blended by the weights it logged moves the root (`blendRoot`) and is summed into `state.logged`.
+ * Whether it moved the root.
  */
-function walkLog(mixer: Mixer, state: RichState) {
-  const log = mixer._log
-  if (!log) return
-  mixer._log = undefined
-  for (let i = 0; i < log.length; i++) {
-    // An update of its own: each root take's move starts again (`takeStretch`).
-    richClock.frame++
-    let took = false
-    for (; log[i] !== null; i += 5) {
-      const action = log[i] as Action,
-        from = log[i + 1] as number,
-        to = log[i + 2] as number,
-        weight = log[i + 3] as number
-      if (from !== to) walkStretch(action, from, to)
-      if (log[i + 4]) action.onFinished?.(action)
-      const take = weight > 0 ? rootTakeOf(action) : null
-      if (!take) continue
-      if (!took) {
-        state.position.clear()
-        state.quaternion.clear()
-      }
-      took = true
-      addRoot(state, action, take, weight)
-    }
-    if (!took) continue
-    foldOvers(state)
-    blendRoot(mixer, state)
-    composeMove(state.logged, state.move.all, state.move.turn)
-    state.owes = true
+function walkUpdate(mixer: Mixer, state: RichState, log: Log, head: number, end: number) {
+  // An update of its own: each root take's move starts again (`takeStretch`).
+  richClock.frame++
+  const { actions, numbers } = log,
+    order = byLayer(state.records, log, head, end)
+  let took = false
+  for (let i = 0; i < order.length; i++) {
+    const r = order[i],
+      at = r * LOG_STRIDE,
+      action = actions[r]!,
+      kind = numbers[at + KIND],
+      weight = numbers[at + WEIGHT]
+    if (numbers[at + FROM] !== numbers[at + TO])
+      walkStretch(action, numbers[at + FROM], numbers[at + TO])
+    if (kind === ENDED || kind === FADED) action.onFinished?.(action)
+    const take = weight > 0 ? rootTakeOf(action) : null
+    if (take) took = addRoot(state, action, take, weight, took)
   }
+  if (!took) return false
+  foldOvers(state)
+  blendRoot(mixer, state)
+  composeMove(state.logged, state.move.all, state.move.turn)
+  return true
+}
+
+/** The records of the update whose group `head` heads in `log`, up to `end`, into `order` in the
+ *  order this update walks them: its fade outs' ends first, logged first as `stepFades` tells them
+ *  ahead of the clocks, then the lowest layer first, in their order within a layer (`ordered`). */
+function byLayer(order: number[], log: Log, head: number, end: number) {
+  const rank = (r: number) =>
+    log.numbers[r * LOG_STRIDE + KIND] === FADED ? -Infinity : log.actions[r]!.layer
+  order.length = 0
+  for (let r = head + 1; r < end; r++) {
+    let at = order.length
+    order.push(r)
+    for (; at > 0 && rank(order[at - 1]) > rank(r); at--) order[at] = order[at - 1]
+    order[at] = r
+  }
+  return order
 }
 
 /**
- * One update of `mixer`, `seconds` long: the seeks it made while this update was on its way posed
- * again, the updates it made meanwhile walked (`walkLog`), its drivers ticked, its fades moved
- * (none of it in a seek or an `evaluate`), then each playing action, the lowest layer first,
+ * One update of `mixer`, `seconds` long: the seeks and updates it made while this update was on
+ * its way walked first, in the order it made them (`walkLog`), then its drivers ticked, its fades
+ * moved (neither in a seek or an `evaluate`), each playing action, the lowest layer first,
  * advanced and sampled, the layers folded and the blends written; the root motion it took
- * published last.
+ * published last, after that of the updates walked.
  * Whether a clock, a fade or a driver still moves: an action held (`timeScale` 0), a graph on a
  * held pose, ask no frame.
  */
@@ -365,19 +401,17 @@ function writeRich(
   seconds: number,
   seeking: boolean,
 ) {
-  if (mixer._seeks) replaySeeks(mixer, actions, blends)
   const state = (mixer._rich ??= richState()) as RichState
   // Nothing logged nor fading, nothing read: an update's one read of what it is left (`_pending`).
-  if (!seeking && mixer._pending) {
-    walkLog(mixer, state)
-    mixer._pending = false
-  }
+  const owes = mixer._pending && walkLog(mixer, actions, blends, state)
   richClock.frame++
   let moving = false
   if (!seeking) {
+    // Left to this update from now on only by what its drivers and fades leave it (`stepFades`).
+    mixer._pending = false
     for (let i = 0; i < mixer._drivers.length; i++)
       moving = mixer._drivers[i]._drive(seconds) || moving
-    moving = stepFades(mixer, actions, seconds) || moving
+    moving = stepFades(mixer, actions, seconds, null) || moving
   }
   let took = false
   const order = ordered(state.order, actions)
@@ -389,17 +423,11 @@ function writeRich(
     moving ||= action.playingNow && action.timeScale !== 0
     const take = rootTakeOf(action)
     sampleAction(state, action, blends, take)
-    if (!take) continue
-    if (!took) {
-      state.position.clear()
-      state.quaternion.clear()
-    }
-    took = true
-    addRoot(state, action, take, action.weight * action._fade)
+    if (take) took = addRoot(state, action, take, fadedWeight(action), took)
   }
   foldOvers(state)
   blends.write()
-  publishRoot(mixer, state, took)
+  publishRoot(mixer, state, took, owes)
   return moving
 }
 

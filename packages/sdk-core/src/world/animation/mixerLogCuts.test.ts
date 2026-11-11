@@ -1,67 +1,63 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 // While the mixers' update of layers, masks and root motion is on its way (`mixerRich.ts`), the
-// clocks move and each update logs what they passed for it (`Mixer._log`): once it arrived it walks
-// them update by update — events, root motion, then the ends —, as Unreal takes a tick's root
-// motion and notifies in that tick, so a write of an action's time or a stop drops none of it. A
-// mixer that asks none of it reads none of it.
+// clocks move and each update logs what they passed for it (`Mixer._log`, `mixerLog.ts`): once it
+// arrived it walks them update by update — events, root motion, then the ends —, as Unreal takes a
+// tick's root motion and notifies in that tick, so a cut of the clock — a write of an action's
+// time, a seek, a stop — drops none of it. A mixer that asks none of it reads none of it.
 import { animation } from './family.ts'
-import { Mixer, advanceMixers, richUpdate, type Action } from './mixer.ts'
+import { advanceMixers, richUpdate, type Action } from './mixer.ts'
 import { installRich } from './mixerRich.ts'
 import { Blends } from './blend.ts'
-import { Object3D } from '../object/object3d.ts'
-import { heldWalk, onItsWay, rig } from './mixerSeek.fixture.ts'
+import { near } from '../../../../math/src/float/near.fixture.ts'
+import {
+  heldWalk,
+  lateAndLoadedOf,
+  logged,
+  onItsWay,
+  rig,
+  slideAction,
+  slideRoot,
+} from './mixerSeek.fixture.ts'
 
-const close = (actual: number, expected: number, what: string) =>
-  assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} ≠ ${expected}`)
-
-/** A root in a scene, its bone `Root` slid along x a metre a second by a one-second clip that also
- *  counts the root's `renderOrder` up to 100 and tells `early` at 0.2 s and `step` at 0.9 s, its
- *  action taking root motion and the mixer moving the root by it; what its listeners told. The
- *  rich update on its way (`late`) or there. */
-function slide(late: boolean) {
-  if (late) onItsWay()
-  else installRich()
-  const scene = new Object3D(),
-    root = new Object3D(),
-    mixer = new Mixer(root),
-    told: string[] = []
-  scene.add(root)
-  root.add(Object.assign(new Object3D(), { name: 'Root' }))
-  mixer.rootBone = 'Root'
-  mixer.applyRootMotion = true
-  const tracks = [
-    animation.vectorTrack('Root.position', [0, 1], [0, 0, 0, 1, 0, 0]),
-    animation.numberTrack('.renderOrder', [0, 1], [0, 100]),
-  ]
-  const events = [
+/** A root whose bone `Root` a one-second clip slides along x a metre a second, also counting the
+ *  root's `renderOrder` up to 100 and telling `early` at 0.2 s and `step` at 0.9 s, its action
+ *  taking root motion and the mixer moving the root by it. */
+function slide() {
+  const on = slideRoot(),
+    events = [
       { time: 0.2, name: 'early' },
       { time: 0.9, name: 'step' },
     ],
-    clip = animation.clip('slide', 1, tracks, { events }),
-    action = Object.assign(mixer.clipAction(clip), { rootMotion: true })
-  action.onEvent = (name) => told.push(name)
-  return { scene, root, mixer, clip, action, told }
+    action = slideAction(
+      on,
+      'slide',
+      1,
+      events,
+      animation.numberTrack('.renderOrder', [0, 1], [0, 100]),
+    )
+  return { ...on, clip: action.clip, action }
 }
 type Slide = ReturnType<typeof slide>
 
+/** The root's x and `renderOrder`, the action's time and what was told. */
+const reading = (s: Slide) => ({
+  x: s.root.position.x,
+  order: s.root.renderOrder,
+  time: s.action.time,
+  told: [...s.told],
+})
+
 /** `steps` played on a slide whose rich update arrives ahead of the last step, then on one that
- *  had it all along: the root's x and `renderOrder`, the action's time and what was told, each. */
+ *  had it all along: what each reads at the end (`reading`). */
 function lateAndLoaded(steps: ((s: Slide) => void)[]) {
-  return [true, false].map((late) => {
-    const s = slide(late)
-    steps.forEach((step, at) => {
-      if (late && at === steps.length - 1) installRich()
-      step(s)
-    })
-    return { x: s.root.position.x, order: s.root.renderOrder, time: s.action.time, told: s.told }
-  })
+  const { late, loaded } = lateAndLoadedOf(slide, reading, steps, steps.length - 1)
+  return [late[late.length - 1], loaded[loaded.length - 1]]
 }
 
 /** Each of `late` and `loaded`'s numbers the same. */
-function same(late: { [k: string]: unknown }, loaded: { [k: string]: unknown }, what: string) {
-  for (const key of ['x', 'order', 'time'])
-    close(late[key] as number, loaded[key] as number, `${what}: ${key}`)
+function same(late: ReturnType<typeof reading>, loaded: ReturnType<typeof reading>, what: string) {
+  for (const key of ['x', 'order', 'time'] as const) near(late[key], loaded[key], `${what}: ${key}`)
 }
 
 test("a 'once' action's end is told once the rich update arrived, after the events of the stretch that took it there, and a stop by its listener drops no move", () => {
@@ -77,22 +73,22 @@ test("a 'once' action's end is told once the rich update arrived, after the even
     (s) => void s.mixer.update(0.6),
     (s) => void s.mixer.update(0.6),
     (s) => {
-      const logged = s.mixer._log?.length
+      const before = logged(s.mixer)
       s.mixer.clipAction(s.clip, { instance: 'idle' }).seek(0.5)
-      assert.equal(s.mixer._log?.length, logged, 'a seek logs nothing')
+      assert.equal(logged(s.mixer), before, 'a seek logs nothing')
     },
     (s) => void s.mixer.update(0.1),
   ])
   assert.deepEqual(loaded.told, ['early', 'step', 'finished'])
   assert.deepEqual(late.told, loaded.told, 'in that order')
-  close(loaded.x, 1, 'the clip slid to its end')
+  near(loaded.x, 1, 'the clip slid to its end')
   same(late, loaded, 'its move landed, though stopped')
 })
 
 /** A montage of the slide in the base layer, in at once. */
 const montage = (s: Slide) => void s.mixer.playMontage(s.clip, { layer: 0, blendIn: 0 })
 
-test('a stretch owed lands though a seek, a seek kept, a write of the time, a stop, stopAll, a fade out ending or a montage played again cut the clock before the rich update arrived', () => {
+test('a stretch logged lands though a seek, a seek kept, a write of the time, a stop, stopAll, a fade out ending or a montage played again cut the clock before the rich update arrived', () => {
   const play = (s: Slide) => void s.action.play()
   const cuts: [string, (s: Slide) => void, (s: Slide) => void][] = [
     ['a seek', play, (s) => void s.action.seek(0.2)],
@@ -140,7 +136,8 @@ test('the updates logged are walked in the order their clocks walked them, a see
   ])
   assert.deepEqual(loaded.told, ['early', 'step'])
   assert.deepEqual(late.told, loaded.told)
-  const s = slide(true),
+  onItsWay()
+  const s = slide(),
     other = s.mixer.clipAction(s.clip, { instance: 'other' })
   s.action.onEvent = (name) => void (name === 'step' && other.stop())
   s.action.play()
@@ -160,8 +157,8 @@ test('a montage played again goes on blending out from where its clock stands', 
     montage,
     (s) => void s.action.seek(0),
   ])
-  close(loaded.order, 30, 'half of each')
-  close(late.order, loaded.order, 'the earlier instance at 0.6 s')
+  near(loaded.order, 30, 'half of each')
+  near(late.order, loaded.order, 'the earlier instance at 0.6 s')
 })
 
 /** Counts each read of `fields` of `action` from now on. */
@@ -211,7 +208,7 @@ test('a mixer that asks no layer, mask or root motion never takes the path writt
     )
     assert.equal(fetched, 0, 'nothing fetched')
     assert.equal(richUpdate.asked, false, 'nothing asked')
-    assert.equal(mixer._seeks, undefined, 'no seek kept')
+    assert.equal(mixer._log, undefined, 'nothing logged')
     // A fade ended, the rich update there, it is back on the plain update.
     installRich()
     action.stop().fadeIn(0.05)
