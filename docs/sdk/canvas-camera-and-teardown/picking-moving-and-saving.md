@@ -55,6 +55,45 @@
   the picture; one on the bars is left alone by the control. A cine camera keeps its film's shape by
   default ([sequencer](../sequencer.md#cine-camera)).
 
+## At once: a model's surface
+
+`world.raycast` answers once the GPU drew the ray's image; a brush that places foliage asks in the
+same call. `await model.surface()` reads a compiled model's collision surface once for every
+placement of it — the triangles its cook's colliders are made of, each collider at each node placing
+it, in the model's own frame (`positions`, `indices`, and per triangle its source `nodes` and glTF
+`materials`) — and holds it: what a fill covers, as the reference's `ApplyPaintBucket_Add` covers a
+mesh's triangles. A mesh's surface is its collision cut, within its measured tolerance of what is
+drawn; a regular grid's, the grid as drawn; a node drawing through a skin places none. The nodes
+stand where the file put them. Its code is a family of its own (`modelSurface`), fetched by the
+first call; a model compiled with no cook, or cooked before its tiles held their surfaces (physics
+cook stage 13), is refused (`MODEL_SURFACE`).
+
+Then, at once, against every surface held:
+
+- `world.raycastNow(ray, { objects, skip, reach })`: the nearest triangle the world ray meets, either
+  face — `{ object, instanceId?, point, normal, distance, triangle, node, material }`, `triangle` its
+  rank in `model.surface()` — or `null`; the reference's line trace against complex collision.
+- `world.overlapNow({ center, halfExtents, rotation? }, { objects, skip })`: the first triangle the
+  world box meets, or `null`; the reference's `OverlapBlockingTestByChannel`, which a foliage type's
+  collision with the world tests. Half extents that are no finite numbers of 0 or more are refused
+  (`INVALID_OVERLAP`).
+
+Each model shown is tested at each world it stands at: a placement at its own, a model's instances
+at each copy up to its `count` (`instanceId` the copy) — those the foliage density leaves undrawn
+too, as the reference keeps their bodies. A model whose surface was not read is passed by; before
+any was, both answer `null` and fetch nothing. Cost: a surface, one file a tile read once a model,
+and a tree a tile built a task at a time on the page (`O(n log n)`); a query, a box test a world —
+for a model's instances, a product and a sphere test a copy, an inverse for those it may meet — and
+a walk of each tree whose box it meets.
+
+```js
+const rock = await world.scene.load('assets/rock/manifest.json')
+await rock.surface()
+const hit = world.raycastNow(new Ray(brushTop, down), { reach: 200 })
+if (hit && !world.overlapNow({ center: hit.point, halfExtents: fernHalf }, { skip: [ferns] }))
+  ferns.setMatrixAt(next++, placedAt(hit.point, hit.normal))
+```
+
 ## Transform handles
 
 `controls.transform(world, options)` puts move, turn, scale handles on one object: `attach(object)`,

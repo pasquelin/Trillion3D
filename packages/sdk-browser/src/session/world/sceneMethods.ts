@@ -7,6 +7,7 @@ import type { Engine } from '../engine/types.ts'
 import type { RootTarget } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
 import type { ViewRect } from './views.ts'
+import { surfaceMethods } from './surfaceMethods.ts'
 
 /**
  * A world's moves by name, and the methods it exposes over the nodes of its scene.
@@ -87,5 +88,6 @@ export function worldSceneMethods(
     setTransform(nodeName: string, matrix: Float32Array) {
       runtime.moveNamed(nodeName, matrix)
     },
+    ...surfaceMethods(() => runtime.models),
   }
 }
