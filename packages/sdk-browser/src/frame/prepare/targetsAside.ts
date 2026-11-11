@@ -21,6 +21,7 @@ import {
   type TargetSet,
 } from './targetsSet.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
+import { oitReadyFor } from '../../blend/oit/oitPass.ts'
 
 /*
  * Targets of another render size or other members at the display's size in place are made BESIDE
@@ -119,13 +120,16 @@ const resizes = (rt: WebgpuPagesRuntime, aside: FrameSize) =>
 
 /**
  * At a frame's entry, before anything is drawn: the targets the device granted aside replace those
- * in place, which are freed — the frames before drew into them. The temporal history, the
+ * in place, which are freed — the frames before drew into them —, once the sorted translucency's
+ * buffers serve them (`oitReadyFor`). The temporal history, the
  * display's, stays; a new render size restarts the occlusion history, whose pyramid is another. Returns whether they did: this frame is then drawn,
  * never held on a display colour the new targets never had (`holdWebgpuFrame`).
  */
 export function swapAsideTargets(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const aside = asideTargets(rt)
   if (!aside?.granted || !aside.set) return false
+  // The sorted translucency's buffers of the extent swapped in are made first (#1576).
+  if (!oitReadyFor(rt, device, aside.set.gpu.translucency)) return false
   rt.gpu.targetGrant = undefined
   const { vis, run } = rt,
     resized = resizes(rt, aside),
