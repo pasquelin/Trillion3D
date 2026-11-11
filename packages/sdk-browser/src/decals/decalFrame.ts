@@ -133,6 +133,9 @@ const stagesOf = (program: DecalProgram, decal: ResolvedDecal): DecalStage[] => 
   ...(emits(program, decal) ? (['emit'] as const) : []),
 ]
 
+/** The revision of its store each decal GPU last asked the programs of (`askDecalPrograms`). */
+const askedAt = new WeakMap<DecalGpu, number>()
+
 /**
  * At prepare and each frame's entry where the view lights its surfaces: the programs of every decal
  * of the scene, for the stages each draws (`stagesOf`), asked off the frame — keyed by the store,
@@ -152,8 +155,6 @@ export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
     if (program) gpu.ready(program, stagesOf(program, decal))
   }
 }
-/** The revision of its store each decal GPU last asked the programs of (`askDecalPrograms`). */
-const askedAt = new WeakMap<DecalGpu, number>()
 
 /** The uniform of `decal`, written: its box, its plain values and its graph's. False while a
  *  texture of its graph has no place in the atlas. */
