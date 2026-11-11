@@ -14,6 +14,7 @@ import { Scene } from './scene.ts'
 import type { WorldDevice } from './sharedDevice.ts'
 import { createWorldModules } from './worldModules.ts'
 import { worldRuntimeOf } from './worldRuntime.ts'
+import { createWorldSettings } from './settings.ts'
 
 /** Turns of the event loop until `done`, a hundred at most. */
 async function until(done: () => boolean) {
@@ -65,7 +66,7 @@ function worldOn(device: WorldDevice, loading: () => Promise<unknown> | undefine
     frames: FRAMES,
     switches: {
       ...{ held: { effects: new EffectChain() }, ruled: () => ({}) },
-      ...{ decided: async () => {}, apply() {} },
+      ...{ decided: async () => {}, apply() {}, settings: createWorldSettings() },
     },
     pools: { geometryPool: 0, texturePool: 0 },
     diagnostic: { notices: createWorldNotices(), failed: assert.fail, opening() {}, apply() {} },

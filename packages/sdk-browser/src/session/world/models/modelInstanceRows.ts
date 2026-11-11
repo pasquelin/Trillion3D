@@ -24,7 +24,9 @@ import { families } from '../../host/families.ts'
  * placement's row is under the object's world (`ModelMeshSource.write`) —, live while the object
  * is shown and the mesh is none it hides of its graph (`placementHides`: a node of its own hidden,
  * or one its file hides), its source the one the object's material dresses it in, and the copy
- * among the `count` drawn, each row drawing the object the instances draw of the mesh
+ * among the `count` drawn — and, the object scaling with the foliage's density
+ * (`enableDensityScaling`), its random number not above it —, each row drawing the object the
+ * instances draw of the mesh
  * (`placedRowOf`: its switches the object's where the mesh leaves one at its default); casting as
  * that object says, none while the object's `castShadow` is `false`; drawn within the object's
  * `maxDrawDistance`, else the mesh's own, tested per copy; carrying the copy's random number and
@@ -81,6 +83,11 @@ function sourceRows(
   }
 }
 
+/** Whether a copy of random number `random` is drawn at the foliage's density `scale`: always at
+ *  1, never at 0, else where its number is not above it (the reference's `FClusterBuilder::Init`). */
+export const keptAtDensity = (random: number, scale: number) =>
+  scale >= 1 || (scale > 0 && random <= scale)
+
 /** The end of the copies that may be drawn once copies `from` to `last` were written, `end` before
  *  and `count` drawn: the count once every copy from it to `end` was written — parked —, else
  *  `end`, or past it to the last copy written drawn. */
@@ -89,9 +96,10 @@ const drawnEndAfter = (end: number, count: number, from: number, last: number) =
 
 /**
  * The writer of `model`'s copies in every source of `draws`, shown as `shown` says, each source
- * shown or parked as `shows` says of it (the material the object wears), what the object hides and
- * the sources' facts read once: `write(from, to)` writes copies `from` to `to` that may be drawn
- * and returns the last written. With `links`, each copy's rows are linked there at their locals —
+ * shown or parked as `shows` says of it (the material the object wears), at the foliage's density
+ * `density` (`keptAtDensity`, where the object scales with it), what the object hides and the
+ * sources' facts read once: `write(from, to)` writes copies `from` to `to` that may be drawn and
+ * returns the last written. With `links`, each copy's rows are linked there at their locals —
  * `S` products a copy, `S` the sources —, their matrices left to the session; otherwise written,
  * `2·S` products, one more for the world DAG's pose.
  */
@@ -100,8 +108,10 @@ export function instanceRowsWriter(
   model: ModelInstances,
   shown: boolean,
   shows: (source: ModelMeshSource) => boolean,
+  density: number,
   links?: PlacementLink[],
 ) {
+  const scale = model.enableDensityScaling ? density : 1
   const first = placementIndex(model),
     count = model.count,
     { array: matrices, count: capacity } = model.instanceMatrix,
@@ -125,7 +135,7 @@ export function instanceRowsWriter(
       copyMatrix4(copy, matrices, 0, at * MATRIX_VALUES)
       if (pose && !links) multiplyMatrix4(placed, world, copy)
       const row = first + at,
-        drawn = at < count
+        drawn = at < count && keptAtDensity(randoms[at], scale)
       for (const source of sources) {
         const local = block ? block.subarray(held, (held += 16)) : meshLocal
         multiplyMatrix4(local, copy, source.local as Float64Array)

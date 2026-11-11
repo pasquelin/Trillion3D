@@ -108,8 +108,10 @@ function watchDrawn(inputs: WorldRuntimeInputs, state: WorldRuntimeParts['state'
  *  assemblies ask the runtime by `hooks`. */
 function worldServices(inputs: WorldRuntimeInputs, hooks: AssemblyHooks) {
   const { scene } = inputs
-  const contents = createWorldContents(scene, inputs.diagnostic.notices, inputs.clock, hooks),
-    lights = createWorldLights(scene, () => inputs.modules.sky),
+  const contents = createWorldContents(scene, inputs.diagnostic.notices, inputs.clock, hooks)
+  // The copies that scale with the foliage's density are drawn at the world's (`densityScale`).
+  inputs.foliageDensity?.((scale) => void (contents.models.densityScale = scale))
+  const lights = createWorldLights(scene, () => inputs.modules.sky),
     volumes = createWorldVolumes(contents.volumes, (_mesh, error) =>
       noticeRefused(
         inputs.diagnostic.notices,

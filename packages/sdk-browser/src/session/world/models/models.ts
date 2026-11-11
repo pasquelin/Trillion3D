@@ -200,12 +200,14 @@ function placeRow(
 const NOTHING_HIDDEN: ReadonlySet<Object3D> = new Set()
 const placing = { model: undefined as LoadedModel | undefined, hides: NOTHING_HIDDEN }
 
-/** The rows of a placed `model` written from its graph (`createWorldModels`'s `pose`). */
+/** The rows of a placed `model` written from its graph (`createWorldModels`'s `pose`), a model's
+ *  instances at the foliage's density `density`. */
 function writePose(
   held: WeakMap<ModelRecord, RecordDraws>,
   model: LoadedModel,
   shown: boolean,
   dress: ModelDress | undefined,
+  density: number,
   composes?: (draws: ModelDraws, row: number) => void,
 ): ModelDraws {
   const draws = held.get(model.record)!,
@@ -215,7 +217,7 @@ function writePose(
   // A model's instances: every copy that may be drawn, its rows the CPU's (`modelInstanceRows.ts`).
   if (isModelInstances(model)) {
     const shows = (source: ModelMeshSource) => source.shows(dress)
-    instanceRowsWriter(draws, model, shown, shows)(0, model.instanceMatrix.count - 1)
+    instanceRowsWriter(draws, model, shown, shows, density)(0, model.instanceMatrix.count - 1)
     return draws
   }
   const world = model.matrixWorld.elements,
@@ -252,8 +254,7 @@ export function createWorldModels(ranks: WorldRanks) {
   const placed = new WeakSet<LoadedModel>()
   /** The variants each placement is shown in (`dress`). */
   const dresses = new WeakMap<LoadedModel, ModelDress>()
-  /** The models' instances placed while their model's one cell was still to read (`joinCells`). */
-  const waiting = new Set<ModelInstances>()
+  const copies = heldCopies()
   /** `model`'s record's draws, `model` placed. */
   const drawsOf = (model: LoadedModel) => {
     models.place(model)
@@ -272,8 +273,67 @@ export function createWorldModels(ranks: WorldRanks) {
      */
     place(model: LoadedModel, grow?: PlacementGrowth) {
       const refused = placeRow(ranks, held, placed, model, grow)
-      if (!refused && isModelInstances(model) && cellToRead(model.record)) waiting.add(model)
+      if (!refused && isModelInstances(model)) copies.add(model)
       return refused
+    },
+    /** The foliage's density the copies that scale with it are drawn at (`heldCopies`). */
+    get densityScale() {
+      return copies.density
+    },
+    set densityScale(scale: number) {
+      copies.density = scale
+    },
+    joinCells: copies.joinCells,
+    /** `model` destroyed: its rows hidden, its world never read, its row no placement's; its
+     *  record's draws, rows at its row written, or nothing for a model never placed. */
+    unplace(model: LoadedModel) {
+      const draws = held.get(model.record)
+      if (!draws || !placed.delete(model)) return undefined
+      copies.forget(model as ModelInstances)
+      const row = placementIndex(model)
+      // Its flags alone: no world is read, none written.
+      if (isModelInstances(model)) parkInstanceRows(draws, model)
+      else for (const source of grownOf(draws)) source.write(row, null, false, false)
+      return draws as ModelDraws
+    },
+    drawsOf: drawsOf as (model: LoadedModel) => ModelDraws,
+    /** `model`'s world roots: what the engine draws the world DAG from, one instance per placement
+     *  of its record, each at its placement's world — the same holds for every placement. */
+    rootsOf: (model: LoadedModel) => worldRootsOf(model, drawsOf(model)),
+    ...writeMethods(held, placed, dresses, copies),
+    ...dressMethods(held, dresses, drawsOf),
+  }
+  return models
+}
+
+/** The models' instances a world placed: those that wait for their model's one cell
+ *  (`joinCells`), and every one, which a new foliage density writes again (`density`). */
+function heldCopies() {
+  const waiting = new Set<ModelInstances>(),
+    all = new Set<ModelInstances>()
+  let density = 1
+  return {
+    add(model: ModelInstances) {
+      all.add(model)
+      if (cellToRead(model.record)) waiting.add(model)
+    },
+    forget(model: ModelInstances) {
+      all.delete(model)
+      waiting.delete(model)
+    },
+    /** The foliage's density the copies that scale with it are drawn at, 1 at first
+     *  (`world.foliage.foliageDensityScale`, `keptAtDensity`): written, each placed model's
+     *  instances that scale with it is told every copy that may be drawn written again
+     *  (`SceneLink.instances`). Cost: nothing while none scales with it. */
+    get density() {
+      return density
+    },
+    set density(scale: number) {
+      if (scale === density) return
+      density = scale
+      for (const model of all)
+        if (model.enableDensityScaling && model.count > 0)
+          model._link?.instances?.(model, 0, model.count - 1)
     },
     /**
      * Each model's instances placed while their model's one cell was still to read, that cell read
@@ -289,22 +349,18 @@ export function createWorldModels(ranks: WorldRanks) {
         joined(model, why ?? families.modelCopies.get()?.takeCellRows(model, grow))
       }
     },
-    /** `model` destroyed: its rows hidden, its world never read, its row no placement's; its
-     *  record's draws, rows at its row written, or nothing for a model never placed. */
-    unplace(model: LoadedModel) {
-      const draws = held.get(model.record)
-      if (!draws || !placed.delete(model)) return undefined
-      waiting.delete(model as ModelInstances)
-      const row = placementIndex(model)
-      // Its flags alone: no world is read, none written.
-      if (isModelInstances(model)) parkInstanceRows(draws, model)
-      else for (const source of grownOf(draws)) source.write(row, null, false, false)
-      return draws as ModelDraws
-    },
-    drawsOf: drawsOf as (model: LoadedModel) => ModelDraws,
-    /** `model`'s world roots: what the engine draws the world DAG from, one instance per placement
-     *  of its record, each at its placement's world — the same holds for every placement. */
-    rootsOf: (model: LoadedModel) => worldRootsOf(model, drawsOf(model)),
+  }
+}
+
+/** How a world's models write their rows (`createWorldModels`): a placement's pose, and a model's
+ *  instances' copies, at the foliage's density `copies` holds. */
+function writeMethods(
+  held: WeakMap<ModelRecord, RecordDraws>,
+  placed: WeakSet<LoadedModel>,
+  dresses: WeakMap<LoadedModel, ModelDress>,
+  copies: { readonly density: number },
+) {
+  return {
     /** `model`'s graph brought up to date, and its rows — its placement's in each source — written
      *  from it, shown as `shown` says and none its placement hides (`placementHides`); cost: the
      *  meshes it draws, once for each move of the model or of one of its nodes, and the nodes it
@@ -318,15 +374,15 @@ export function createWorldModels(ranks: WorldRanks) {
       composes?: (draws: ModelDraws, row: number) => void,
     ): ModelDraws | undefined {
       if (!placed.has(model)) return undefined
-      return writePose(held, model, shown, dresses.get(model), composes)
+      return writePose(held, model, shown, dresses.get(model), copies.density, composes)
     },
     /** The writer of `model`'s copies shown as `shown` says, linked into `links` when given, and
      *  its record's draws (`modelInstanceRows.ts`); nothing for one never placed. */
     copies: (model: ModelInstances, shown: boolean, links?: PlacementLink[]) =>
-      placed.has(model) ? copiesWriter(held, dresses, model, shown, links) : undefined,
-    ...dressMethods(held, dresses, drawsOf),
+      placed.has(model)
+        ? copiesWriter(held, dresses, model, shown, copies.density, links)
+        : undefined,
   }
-  return models
 }
 
 /** The writer of `model`'s copies, a placed model's instances, from its graph brought up to date,
@@ -337,6 +393,7 @@ function copiesWriter(
   dresses: WeakMap<LoadedModel, ModelDress>,
   model: ModelInstances,
   shown: boolean,
+  density: number,
   links?: PlacementLink[],
 ) {
   const draws = held.get(model.record)!,
@@ -345,7 +402,7 @@ function copiesWriter(
   const shows = (source: ModelMeshSource) => source.shows(dress)
   return {
     draws: draws as ModelDraws,
-    write: instanceRowsWriter(draws, model, shown, shows, links),
+    write: instanceRowsWriter(draws, model, shown, shows, density, links),
   }
 }
 
