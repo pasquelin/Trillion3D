@@ -19,8 +19,8 @@ Physics off: nothing fetched. First enable loads module and worker; earlier bodi
 
 ## World
 
-`createWorld(canvas, { physics: { gravity, budget, simulationRange } })`; each is also a live
-`world.physics` property.
+`createWorld(canvas, { physics: { gravity, budget, simulationRange, step, restitutionThreshold } })`;
+each is also a live `world.physics` property, `step` as `fixedStep`.
 
 | `world.physics.` | Type | Default | Refusal |
 | - | - | - | - |
@@ -30,10 +30,21 @@ Physics off: nothing fetched. First enable loads module and worker; earlier bodi
 | `step(steps)` | stands it still, then the next frames take `steps` fixed steps (1 by default), a frame's catch-up at most each: Unreal's frame advance; a world at rest takes none | — | not a whole number from 1: `RangeError` |
 | `timeScale` | number: 0.25 slow motion, 0 still | 1 | negative/infinite: `RangeError` |
 | `simulationRange` | metres around camera where bodies simulate | `null`: follows `camera.far` | not `null` or finite > 0: `RangeError` |
+| `fixedStep` | seconds of one fixed step (the option `step`); a write that differs opens the session again (below) | 1/60 | not finite > 0: `RangeError` |
+| `restitutionThreshold` | m/s²: a landing slower than it × the step does not bounce; the next step reads it (`jolt_restitution`, Jolt's `mMinVelocityForRestitution`), no body made again | 10 | negative/infinite: `RangeError` |
+| `budget` | the envelopes, live (`world.budget.physics`, [Budgets](#budgets)); written whole, the keys given over the defaults | `DEFAULT_PHYSICS_BUDGET` | not an object: `TypeError`; key: see Budgets |
 | `water` | `{ level, waves, density, linearDrag, angularDrag, current }` or `null` | `null` | wave out of range: `RangeError` |
 | `stats`, `error` | read only | — | — |
 
-**By name.** `enabled`, `paused`, `timeScale` and `simulationRange` are read and written by name
+**Options a session starts with, live.** As Unreal reads `UPhysicsSettings` again, a running
+world takes `fixedStep` and `budget` by opening its session again — the worker ended, a new one
+started on them, every body, joint, vehicle and the water kept, each body made again where its last
+step left it, moving as it moved; writes in a row open it once (`liveOptions.test.ts`) — and
+`restitutionThreshold` at the next step, in order, the session kept (`restitutionLive.test.ts`,
+`restitutionThreshold.test.ts`). Off, they wait for the next session.
+
+**By name.** `enabled`, `paused`, `timeScale`, `simulationRange`, `fixedStep`,
+`restitutionThreshold` and `budget` (whole; read back a copy) are read and written by name
 too, as a form names them, once the fields are loaded (`const byName = await fields()`):
 `byName.physics.get(world, field)`, `byName.physics.set(world, field, value)`, at the call, through
 the member itself (its `RangeError`, its frame asked); another name or a value of another kind is a
@@ -415,7 +426,10 @@ as Unreal moves every simulated body's component (`unseenBodies.test.ts`).
 
 ## Budgets
 
-`world.budget.physics` read at physics start; defaults `DEFAULT_PHYSICS_BUDGET`.
+`world.budget.physics` (`world.physics.budget`, the same object), live: a key written that differs
+opens the session again, sized by it ([World](#world)); a key that is no budget: `TypeError`
+(sealed), `PHYSICS_BUDGET` from `createWorld`; a value that is no number: `TypeError`. Defaults
+`DEFAULT_PHYSICS_BUDGET`.
 
 | Key | Default | Bounds |
 | - | - | - |

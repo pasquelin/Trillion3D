@@ -19,12 +19,16 @@ import {
   type GravityInput,
   type WorldPhysicsOptions,
 } from './worldPhysicsOptions.ts'
+import type { PhysicsBudget } from '../../../sdk-core/src/physics/options.ts'
 import {
   clock,
   clocked,
   enable,
   physicsState,
+  setBudget,
+  setFixedStep,
   setGravity,
+  setRestitutionThreshold,
   stands,
   type PhysicsState,
 } from './worldPhysicsState.ts'
@@ -60,7 +64,7 @@ const simulationControls = (s: PhysicsState) => ({
    * first — Unreal's editor advancing a paused world one frame (`bDebugFrameStepExecution`), the
    * Physics Asset editor's simulation stepped by hand. The next frames take them, as many as a
    * frame catches up at most each; a world at rest takes none, nothing in it moving.
-   * @param steps - Whole fixed steps (`WorldPhysicsOptions.step` seconds each), 1 or more.
+   * @param steps - Whole fixed steps (`fixedStep` seconds each), 1 or more.
    * @throws RangeError for a count that is not a whole number from 1.
    */
   step(steps = 1) {
@@ -78,6 +82,44 @@ const simulationControls = (s: PhysicsState) => ({
   set timeScale(scale: number) {
     s.timeScale = timeScaleOf(scale)
     clock(s)
+  },
+})
+
+/**
+ * The handle's options read when a session starts (`WorldPhysicsOptions`), written live as Unreal
+ * reads `UPhysicsSettings` again: the restitution threshold from the next step, the fixed step and
+ * the envelopes by the session opened again (`reopen`), its bodies kept.
+ */
+const sessionOptions = (s: PhysicsState) => ({
+  /** Seconds of one fixed step (`WorldPhysicsOptions.step`, which `step()` advances by): the
+   *  simulation's clock, whatever the display's rate. Written live, a step that differs opens the
+   *  session again, every body made again where its last step left it, moving as it moved.
+   *  @defaultValue 0.016666666666666666 */
+  get fixedStep() {
+    return s.timing.step
+  },
+  set fixedStep(seconds: number) {
+    setFixedStep(s, seconds)
+  },
+  /** The acceleration below which a contact does not bounce, m/s²
+   *  (`WorldPhysicsOptions.restitutionThreshold`): a landing slower than it times the step
+   *  rebounds not at all. Written live, the next step reads it, no body made again.
+   *  @defaultValue 10 */
+  get restitutionThreshold() {
+    return s.timing.restitutionThreshold
+  },
+  set restitutionThreshold(acceleration: number) {
+    setRestitutionThreshold(s, acceleration)
+  },
+  /** The fixed envelopes, live (`world.budget.physics`, the same object): a key written that
+   *  differs opens the session again, sized by them, every body made again where its last step
+   *  left it. Written whole, the given keys over the defaults, as `createWorld` takes them
+   *  (`WorldPhysicsOptions.budget`). */
+  get budget(): PhysicsBudget {
+    return s.budget
+  },
+  set budget(budget: Partial<PhysicsBudget>) {
+    setBudget(s, budget)
   },
 })
 
@@ -211,27 +253,33 @@ export function createWorldPhysics(
     s.session?.writer.gravity(s.gravity.elements)
     s.invalidate()
   })
-  const handle = joined({ ...s.joints.methods }, simulationControls(s), worldControls(s), {
-    /**
-     * What a sphere, box or capsule meets at a place, between two steps: the bodies it overlaps or
-     * touches, met by the rule two bodies meet by (`PhysicsBodyOptions.collision`). The physics
-     * must be on.
-     * @example
-     * const { hits, blocking } = await world.physics.overlap(
-     *   { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } },
-     *   { at: door.position, channel: { objectType: 'pawn' }, mode: 'blocking' },
-     * )
-     */
-    overlap: async (shape: OverlapShape, options: OverlapOptions) =>
-      physicsOverlap(queried(), shape, options),
-  })
+  const handle = joined(
+    { ...s.joints.methods },
+    simulationControls(s),
+    sessionOptions(s),
+    worldControls(s),
+    {
+      /**
+       * What a sphere, box or capsule meets at a place, between two steps: the bodies it overlaps or
+       * touches, met by the rule two bodies meet by (`PhysicsBodyOptions.collision`). The physics
+       * must be on.
+       * @example
+       * const { hits, blocking } = await world.physics.overlap(
+       *   { type: 'box', halfExtents: { x: 1, y: 1, z: 1 } },
+       *   { at: door.position, channel: { objectType: 'pawn' }, mode: 'blocking' },
+       * )
+       */
+      overlap: async (shape: OverlapShape, options: OverlapOptions) =>
+        physicsOverlap(queried(), shape, options),
+    },
+  )
   setGravity(s, settings.gravity ?? 'earth')
   const viewOriginCast = createViewOriginCast(() => s.session)
   if (options) handle.enabled = true
   linkPhysics(s)
   return {
     handle,
-    /** The fixed envelopes, `world.budget.physics`: read once when the physics starts. */
+    /** The fixed envelopes, `world.budget.physics`, live (`world.physics.budget`). */
     budget: s.budget,
     /** Sets the frame's time, `seconds` of the world's time after the last frame
      *  (`FrameInfo.delta`), at its start: what the frame draws reads it (`frames/frames.ts`). */
@@ -272,5 +320,6 @@ const characterSource = (s: PhysicsState) => ({
 })
 
 /** The world's physics (`world.physics`): off until enabled; its gravity, clock (`paused`,
- *  `timeScale`), simulated range, water, joints and vehicles, stats and last error. */
+ *  `timeScale`), the options its session starts with (`fixedStep`, `restitutionThreshold`,
+ *  `budget`), simulated range, water, joints and vehicles, stats and last error. */
 export type WorldPhysics = ReturnType<typeof createWorldPhysics>['handle']

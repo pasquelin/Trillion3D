@@ -18,17 +18,19 @@ export type GravityInput = GravityPreset | { x: number; y: number; z: number }
 /** What `createWorld(canvas, { physics })` accepts beyond `true`. */
 export interface WorldPhysicsOptions {
   /** The world's gravity: a preset or a vector. @defaultValue "earth" */ gravity?: GravityInput
-  /** Fixed envelopes, read once when the physics starts; each left out, `DEFAULT_PHYSICS_BUDGET`'s. */
+  /** Fixed envelopes, each left out `DEFAULT_PHYSICS_BUDGET`'s; live as `world.physics.budget`
+   *  (`world.budget.physics`), a write that differs opening the session again. */
   budget?: Partial<PhysicsBudget>
   /** Metres around the camera within which bodies are simulated (`world.physics.simulationRange`);
    *  `null` follows `camera.far`. @defaultValue null */
   simulationRange?: number | null
-  /** Seconds of one fixed step: the simulation's clock, whatever the display's rate. Read once,
-   *  when the physics starts. 1/60 by default (`PHYSICS_STEP`). @defaultValue 0.016666666666666666 */
+  /** Seconds of one fixed step: the simulation's clock, whatever the display's rate. Live as
+   *  `world.physics.fixedStep` (`step()` advances by it), a write that differs opening the session
+   *  again. 1/60 by default (`PHYSICS_STEP`). @defaultValue 0.016666666666666666 */
   step?: number
   /** The acceleration below which a contact does not bounce, m/s²: a landing slower than it times
-   *  the step rebounds not at all. Read once, when the physics starts.
-   *  10 by default (`DEFAULT_RESTITUTION_THRESHOLD`). @defaultValue 10 */
+   *  the step rebounds not at all. Live as `world.physics.restitutionThreshold`, read by the next
+   *  step. 10 by default (`DEFAULT_RESTITUTION_THRESHOLD`). @defaultValue 10 */
   restitutionThreshold?: number
 }
 

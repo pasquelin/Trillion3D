@@ -224,18 +224,29 @@ export const DEFAULT_PHYSICS_BUDGET: Readonly<PhysicsBudget> = Object.freeze({
   softVertices: 16384,
 })
 
+/** `value` as the budget `key`: a number, refused by name (`TypeError`) otherwise; its bounds are
+ *  the module's, which a session refuses as it starts (`PHYSICS_BUDGET`). */
+export function physicsBudgetValue(key: string, value: unknown): number {
+  if (typeof value !== 'number')
+    throw new TypeError(`Physics budget "${key}" must be a number, not ${String(value)}.`)
+  return value
+}
+
 /**
  * `budget` over the defaults, sealed: a key that is no budget — one removed, as `triangles` — is
- * refused by name, never ignored, whether passed here or added to `world.budget.physics` later.
+ * refused by name, never ignored, whether passed here or added to `world.budget.physics` later, and
+ * a value that is no number too (`physicsBudgetValue`).
  */
 export function physicsBudgetOf(budget: Partial<PhysicsBudget> = {}): PhysicsBudget {
-  for (const key of Object.keys(budget))
+  for (const [key, value] of Object.entries(budget)) {
     if (!(key in DEFAULT_PHYSICS_BUDGET))
       throw new EngineError(
         'PHYSICS_BUDGET',
         `Physics budget "${key}" does not exist (world.budget.physics.${key}).`,
         { budget: key },
       )
+    physicsBudgetValue(key, value)
+  }
   return Object.seal({ ...DEFAULT_PHYSICS_BUDGET, ...budget })
 }
 

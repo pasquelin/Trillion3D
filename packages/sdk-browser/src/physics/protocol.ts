@@ -34,6 +34,9 @@ export type ToPhysics =
   /** The body of water the bodies float in (`fluids/buoyancy.ts`), or none; its waves start at 0 s
    *  when the page's clock stands `at` steps from its start. */
   | { type: 'water'; water: WaterSpec | null; at: number }
+  /** The acceleration below which a contact does not bounce, m/s², from the next step on
+   *  (`jolt_restitution`): the world's `restitutionThreshold` written live. */
+  | { type: 'restitution'; threshold: number }
   /** Scene queries (`CAST_WORDS` each), answered against the last step by a `cast` reply. */
   | { type: 'cast'; id: number; query: Uint32Array }
   /** Ignore set `set` written (`jolt_ignore_set`): the engine ids, sorted, the queries after it

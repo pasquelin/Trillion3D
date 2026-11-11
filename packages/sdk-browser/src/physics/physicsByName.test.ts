@@ -60,7 +60,7 @@ test('a field or a value the running physics does not take is refused by name, n
   const set = (field: string, value: unknown) => () => byName.physics.set(world, field, value)
   assert.throws(
     set('step', 0.01),
-    /^TypeError: physics: no field step: one of enabled, paused, timeScale, simulationRange$/,
+    /^TypeError: physics: no field step: one of enabled, paused, timeScale, simulationRange, fixedStep, restitutionThreshold, budget$/,
   )
   assert.throws(set('timeScale', '2'), /^TypeError: physics\.timeScale: must be a number/)
   assert.throws(set('paused', 1), /^TypeError: physics\.paused: must be a boolean/)
@@ -86,13 +86,46 @@ test('a literal name and its value are checked by TypeScript, a name read at run
   const { world, handle } = physics()
   const scale: number = byName.physics.get(world, 'timeScale')
   assert.equal(scale, 1)
-  // @ts-expect-error -- read once when the physics starts: no field of the running physics
-  assert.throws(() => byName.physics.set(world, 'restitutionThreshold', 5))
+  // @ts-expect-error -- the option `step` is the running physics' `fixedStep`
+  assert.throws(() => byName.physics.set(world, 'step', 1 / 120))
   // @ts-expect-error -- a switch takes no number
   assert.throws(() => byName.physics.set(world, 'paused', 0))
   const read: Record<string, unknown> = JSON.parse('{"field":"simulationRange","value":80}')
   byName.physics.set(world, String(read.field), read.value)
   assert.equal(handle.simulationRange, 80)
+})
+
+test('the options a session starts with, by name, are their members’ writes, refused as they are; budget whole, read back a copy', () => {
+  const typed = physics()
+  const named = physics()
+  typed.handle.fixedStep = 1 / 120
+  byName.physics.set(named.world, 'fixedStep', 1 / 120)
+  typed.handle.restitutionThreshold = 2
+  byName.physics.set(named.world, 'restitutionThreshold', 2)
+  typed.handle.budget = { bodies: 512 }
+  byName.physics.set(named.world, 'budget', { bodies: 512 })
+  for (const field of ['fixedStep', 'restitutionThreshold', 'budget'] as const)
+    assert.deepEqual(byName.physics.get(named.world, field), typed.handle[field], field)
+  const read = byName.physics.get(named.world, 'budget')
+  assert.notEqual(read, named.handle.budget, 'a copy')
+  read.bodies = 1
+  assert.equal(named.handle.budget.bodies, 512, 'the copy writes nothing')
+  const set = (field: string, value: unknown) => () => byName.physics.set(named.world, field, value)
+  assert.throws(set('fixedStep', 0), /^RangeError: physics\.step must be/, 'its member’s bounds')
+  assert.throws(set('restitutionThreshold', -1), /^RangeError: physics\.restitutionThreshold/)
+  assert.throws(set('budget', 512), /^TypeError: physics\.budget: must be an object/)
+  assert.throws(set('budget', [512]), /^TypeError: physics\.budget must be an object/, 'its member')
+  assert.throws(set('budget', null), /^TypeError: physics\.budget must be an object/)
+  assert.throws(
+    set('budget', { bodies: '512' }),
+    /^TypeError: Physics budget "bodies" must be a number/,
+  )
+  assert.throws(set('budget', { triangles: 8 }), /Physics budget "triangles" does not exist/)
+  assert.deepEqual(
+    [named.handle.fixedStep, named.handle.restitutionThreshold, named.handle.budget.bodies],
+    [1 / 120, 2, 512],
+    'nothing written',
+  )
 })
 
 test('a disposed world’s running physics refuses a write by name at the call, as its settings do: no physics woken', () => {

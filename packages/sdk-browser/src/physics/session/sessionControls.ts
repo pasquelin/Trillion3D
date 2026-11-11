@@ -81,6 +81,11 @@ export function createSessionControls(c: SessionParts) {
         if (mesh?.physics.type === 'dynamic') writer.wake(mesh.physics._index)
       for (const slot of bodies.nested.keys()) writer.wake(slot)
     },
+    /** The restitution threshold, m/s², from the worker's next step on: posted in order, after
+     *  the steps sent before it. */
+    setRestitutionThreshold(threshold: number) {
+      worker.postMessage({ type: 'restitution', threshold })
+    },
     /** Simulated seconds the water's waves have run at the time the last frame drew: the
      *  waves buoyancy met there. */
     waterTime: () => clock.since(s.waterAt),
