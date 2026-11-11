@@ -20,8 +20,8 @@ import type { SdkWasm } from './sdkWasm.ts'
  *
  * A block carries its own type: `Float64Array` for matrices, boxes, spheres and errors,
  * `Float32Array` for what already arrives in single precision, `Uint32Array` for flags, ids and
- * counters, `Int32Array` for ranks that hold -1 for none. A variable-size output is declared as two blocks — a one-word counter, a list at its
- * maximum size — and is reread with `list()`.
+ * counters, `Int32Array` for ranks that hold -1 for none. A variable-size output is declared as
+ * two blocks — a one-word counter, a list at its maximum size — and is reread with `list()`.
  */
 
 /** Version of the buffer and lot contract. A module that yields anything else is refused. */

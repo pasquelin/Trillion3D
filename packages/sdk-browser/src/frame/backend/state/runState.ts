@@ -102,7 +102,8 @@ function runDraws(): Pick<
 
 /** The pages the cut shows and wants, and the scratch lists beside them. The shown pages' packed
  *  ranks are copied into the arena, where the retained ranks' kernel reads them; the desired ones
- *  name the asked difference's own list, in the arena too (`../../../geometry/cut/adoption/publication.ts`). */
+ *  name the asked difference's own list, in the arena too
+ *  (`../../../geometry/cut/adoption/publication.ts`). */
 function runPages(): Pick<WebgpuRunState, 'shown' | 'shownPacked' | 'desired' | 'desiredPacked'> {
   return {
     shown: [],
