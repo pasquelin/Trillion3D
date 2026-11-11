@@ -81,15 +81,14 @@ const SHIFT = DISTANCE_FIELD_KERNEL_ECHO_SHIFT
 const ECHO_MASK = DISTANCE_FIELD_KERNEL_ECHO_MASK
 const DOUBTFUL = DISTANCE_FIELD_KERNEL_DOUBTFUL
 
-/** The echo of the point `item` — its four floats' bits mixed —, as the kernel forms it from the point it read (`second` of
+/** The echo of a point from `bits`, its four floats' bits, mixed, as the kernel forms it from the point it read (`second` of
  *  `field.wgsl`), so a value measured at another point, or written at another voxel's place, is never taken. */
-function echoOfPoint(item: Float32Array) {
-  const [x, y, z, w] = new Uint32Array(item.buffer, item.byteOffset, 4)
+function echoOfBits(bits: Uint32Array) {
   const mixed =
-    (Math.imul(x, 0x9e3779b1) ^
-      Math.imul(y, 0x85ebca77) ^
-      Math.imul(z, 0xc2b2ae3d) ^
-      Math.imul(w, 0x27d4eb2f)) >>>
+    (Math.imul(bits[0], 0x9e3779b1) ^
+      Math.imul(bits[1], 0x85ebca77) ^
+      Math.imul(bits[2], 0xc2b2ae3d) ^
+      Math.imul(bits[3], 0x27d4eb2f)) >>>
     0
   return ((mixed ^ (mixed >>> 15)) >>> 0) & ECHO_MASK
 }
@@ -255,6 +254,7 @@ export function voxelJobOf({ words, doubt, origin, touched, mips }: PreparedFiel
   let frame: Frame
   const position: Vec3 = [0, 0, 0]
   const point = new Float32Array(4)
+  const pointBits = new Uint32Array(point.buffer)
   const pointOf = (at: number, into: Float32Array, k: number) => {
     const brick = Math.floor(at / BRICK_VOXELS)
     if (brick !== held) {
@@ -276,7 +276,7 @@ export function voxelJobOf({ words, doubt, origin, touched, mips }: PreparedFiel
     },
     echoOf(at) {
       pointOf(at, point, 0)
-      return echoOfPoint(point)
+      return echoOfBits(pointBits)
     },
     mipOf: (at) => touched[Math.floor(at / BRICK_VOXELS)].mip,
   }
