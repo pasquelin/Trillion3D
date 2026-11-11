@@ -20,7 +20,6 @@ import {
 } from '../backend/state/view.ts'
 import { viewRenderer } from '../backend/state/viewRenderer.ts'
 import { taaRenderProjection } from '../../post/taa/frame.ts'
-import { isAsked } from '../../diagnostic/time/gpu/cadence.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { screenSpaceFrameInputs } from '../../lighting/screenSpaceTracing/stage.ts'
 import { releaseShadowDenoise } from '../../lighting/shadows/denoise/shadowDenoiseFrame.ts'
@@ -125,6 +124,7 @@ function createHeld(
     overrides: mirroredOverrides((encoder, lit, drawn, allocated, depth) => {
       const held = state.held.get(id)
       if (!held) return
+      const cam = rt.run.gate.cam
       encodePlanarPrefilter(
         device,
         encoder,
@@ -132,7 +132,8 @@ function createHeld(
         held.gpu,
         held.reflection,
         held.plane,
-        drawnMirrorView(rt, rt.run.gate.cam, drawnView),
+        // Drawn steady, as in every play, the camera's own; a lent jitter, the projection it shifted.
+        held.jitter.grid[0]! > 0 ? drawnMirrorView(rt, cam, drawnView) : cam,
         lit,
         depth,
         drawn,
@@ -175,27 +176,30 @@ export function drawnMirrorView(
 
 /**
  * The jitter the main view's owner lends it (`ViewOverrides.jitter`, a reference capture's sample) given to the mirrored view of `held` drawn at
- * `size`: the same offset in the mirrored view's own pixels, its horizontal turned as its image is (`mirror.ts`, read flipped back by the
+ * `drawnWidth × drawnHeight`: the same offset in the mirrored view's own pixels, its horizontal turned as its image is (`mirror.ts`, read flipped back by the
  * composite); none where the main view is drawn steady. A move draws the mirrored view again, never its held image.
  * @internal
  */
 export function followMainJitter(
   rt: WebgpuPagesRuntime,
   held: Pick<Held, 'jitter' | 'view'>,
-  size: readonly number[],
+  drawnWidth: number,
+  drawnHeight: number,
 ) {
   const lent = rt.views.main.overrides.jitter
-  const lends = !!lent && lent.grid[0]! > 0
   const { offset, grid } = held.jitter
+  // None lent nor followed, as in every play: nothing to do.
+  if (!lent && !grid[0]) return
+  const lends = !!lent && lent.grid[0]! > 0
   const x = lends ? -lent.offset[0]! : 0,
     y = lends ? lent.offset[1]! : 0,
-    width = lends ? size[0]! : 0
+    width = lends ? drawnWidth : 0
   if (offset[0] !== x || offset[1] !== y || grid[0] !== width)
     breakHeldFrame(rt, held.view, CAUSE.mirrorJitterMoved)
   offset[0] = x
   offset[1] = y
   grid[0] = width
-  grid[1] = lends ? size[1]! : 0
+  grid[1] = lends ? drawnHeight : 0
 }
 
 /** Gives the mirrored view of `held` up: its view leaves the persistent ones, and its GPU resources are freed once the device has answered what the view asked. */
@@ -233,7 +237,7 @@ function drawMirrored(
     held.failed = false
   }
   if (held.failed) return
-  followMainJitter(rt, held, [width, height])
+  followMainJitter(rt, held, width, height)
   mirroredCameraMatrix(camera.matrix.elements as Float64Array, main.world, plane)
   const fov = widenedField(main.projection, main.aspect, reflection.extraFov)
   if (camera.fov !== fov) camera.fov = fov
@@ -244,10 +248,8 @@ function drawMirrored(
   run.frameHeld = true
   try {
     viewRenderer().render(rt, view, camera, index)
-    // An image the mirrored view drew is not the one the main view composited: the main view is drawn again — unless its draws are
-    // forced (a reference capture's, a measurement's), which draw it anyway: breaking its hold then would count each forced image a
-    // change of its view, its noise and its histories started again every image, a still view never held.
-    if (!isAsked(rt.timing.forced)) breakMainHeld(rt, CAUSE.reflectionDrawn)
+    // An image the mirrored view drew is not the one the main view composited: the main view is drawn again.
+    breakMainHeld(rt, CAUSE.reflectionDrawn)
   } catch (error) {
     rt.diag.diagnosticFailure('planar-reflection-failed', error)
     held.failed = true
