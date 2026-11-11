@@ -29,8 +29,8 @@ export function buildHostScratch(
         : 'MATERIAL_DATA_TEXTURE_UNAVAILABLE',
   })
   counters.scratches++
-  // A texel of the pool's format: four bytes, eight in half floats, sixteen in floats.
-  counters.uploadedBytes += layout.width * layout.height * formatTexelCost(format)
+  // A texel of its working texture: four bytes, eight in half floats, sixteen in floats.
+  counters.uploadedBytes += layout.width * layout.height * formatTexelCost(scratch.texture.format)
   return scratch
 }
 
@@ -117,7 +117,7 @@ function refreshLive(
   atlas: WebgpuTileAtlas,
   slot: number,
   id: number,
-  copy: (encoder: GPUCommandEncoder, texture: GPUTexture) => void,
+  copy: (encoder: GPUCommandEncoder, scratch: TileScratch) => void,
 ) {
   const encoder = device.createCommandEncoder({ label: 'Trillion3D live texture' })
   const held = st.entries.get(id)
@@ -134,7 +134,7 @@ function refreshLive(
     st.liveBytes += scratch.bytes
     st.entries.set(id, { state: 'live', scratch })
   }
-  copy(encoder, scratch.texture)
+  copy(encoder, scratch)
   device.queue.submit([encoder.finish()])
 }
 
@@ -210,7 +210,7 @@ export function createScratches(
       atlas: WebgpuTileAtlas,
       slot: number,
       id: number,
-      copy: (encoder: GPUCommandEncoder, texture: GPUTexture) => void,
+      copy: (encoder: GPUCommandEncoder, scratch: TileScratch) => void,
     ) {
       refreshLive(st, device, build, atlas, slot, id, copy)
     },

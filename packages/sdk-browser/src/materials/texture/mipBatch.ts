@@ -29,8 +29,9 @@ const batchBuffers = heldBuffers()
 /** Generates the mip chains of 2D textures: every channel the mean of the four texels, colours
  * in linear light. A batch is one uniform write and one compute pass, in `encoder` when given —
  * which its owner submits before any other batch rewrites the held uniforms —, else in a submit of
- * its own: level by level across the chains. Commands are submitted without being awaited: the
- * device queue runs them in order, therefore before any copy that will read a level. */
+ * its own: level by level across the chains, then the blocks of the chains a pool of blocks takes
+ * (`MipChain.blocks`). Commands are submitted without being awaited: the device queue runs them in
+ * order, therefore before any copy that will read a level. */
 export function generateMaterialMips(
   device: GPUDevice,
   chains: MipChain[],
@@ -45,7 +46,19 @@ export function generateMaterialMips(
     places.push({ chain, levels, first: blocks })
     blocks += levels
   }
-  if (!places.length) return
+  const encoded = chains.filter((chain) => chain.blocks)
+  if (!places.length && !encoded.length) return
+  const own = encoder ?? device.createCommandEncoder()
+  const pass = own.beginComputePass(PASS)
+  if (places.length) encodeByLevel(pass, chainsGroups(device, places, blocks))
+  // The blocks of a chain's levels, once they are built.
+  for (const chain of encoded) chain.blocks!(pass)
+  pass.end()
+  if (!encoder) device.queue.submit([own.finish()])
+}
+
+/** The groups of `places`, their uniforms — `blocks` blocks — written into the held buffer. */
+function chainsGroups(device: GPUDevice, places: readonly ChainPlace[], blocks: number) {
   const shared = sharedGpuDevice(device)
   const slots = uniformSlots(device.limits, blocks, BLOCK_WORDS)
   const packed = packBlocks(places, blocks, slots)
@@ -56,14 +69,9 @@ export function generateMaterialMips(
     GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   )
   device.queue.writeBuffer(uniforms, 0, packed)
-  const groups = places.map((place) =>
+  return places.map((place) =>
     chainGroups(device, shared, place, { uniforms, stride: slots.stride }),
   )
-  const own = encoder ?? device.createCommandEncoder()
-  const pass = own.beginComputePass(PASS)
-  encodeByLevel(pass, groups)
-  pass.end()
-  if (!encoder) device.queue.submit([own.finish()])
 }
 
 /**

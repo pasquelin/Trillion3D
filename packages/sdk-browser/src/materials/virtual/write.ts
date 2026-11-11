@@ -56,7 +56,7 @@ export const regionOrigin = (place: TilePlace, region: TileRegion): GPUOrigin3D 
   return [ox + region.dx, oy + region.dy, place.layer]
 }
 /** Origin of the `rank`-th queue level in its cell, border included. */
-const tailOrigin = (place: TilePlace, rank: number): GPUOrigin3D => [
+export const tailOrigin = (place: TilePlace, rank: number): GPUOrigin3D => [
   place.x * TILE_PITCH + TILE_BORDER + tailOffset(rank),
   place.y * TILE_PITCH + TILE_BORDER,
   place.layer,
