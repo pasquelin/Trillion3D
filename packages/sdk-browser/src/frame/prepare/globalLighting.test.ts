@@ -168,8 +168,8 @@ test('a backdrop’s intensity moves the indirect light as the sky light’s own
   const other = { ...shown, view: {} as GPUTextureView }
   assert.equal(
     captured.image({ part: realTime, position: [0, 0, 0], backdrop: other }).restarted,
-    true,
-    'another picture is another sky: the rays start again',
+    false,
+    'another picture restarts the rays once, as its cube lands (`encodeSkyCapture`), not as it is handed',
   )
   assert.equal(backdrop.rt.bounce.skyColour, light.rt.bounce.skyColour)
   assert.deepEqual(backdrop.image(skySource(1, 1)), { restarted: false, discarded: false }, 'still')
