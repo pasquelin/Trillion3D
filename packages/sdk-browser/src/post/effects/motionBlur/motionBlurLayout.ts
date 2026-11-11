@@ -1,6 +1,6 @@
 import { fieldLayout } from '../../../gpu/core/fieldLayout.ts'
 import { ceilDiv } from '../../../../../math/src/scalar/integers.ts'
-import { listBytes } from '../../../gpu/dispatch/list.ts'
+import { listBytes } from '../../../gpu/dispatch/listBytes.ts'
 import { textureBytesOf } from '../../../gpu/core/textureBytes.ts'
 import { HDR_FORMAT } from '../../../scene/targetFormats.ts'
 import { HALF_IMAGE_FORMAT, halfSize } from '../../filters/levelSizes.ts'
