@@ -81,29 +81,37 @@ export function readPasses(
 }
 
 /** What each of a frame's passes shares with the others, by its own timestamps: `sharedMs`, the
- *  part of its span another pass also ran in (overlaps counted once); `withMs`, by the index of
- *  each other pass its span meets, the length they share. A pass with no timestamp shares nothing.
- *  Pure: the booking (`readPasses`) keeps the time of a shared stretch for the pass encoded first;
- *  this says who else ran in it. */
+ *  part of its span another pass also ran in (overlaps counted once); `withMs`, the other passes its
+ *  span meets, each by its index with the length they share. A pass with no timestamp or of no
+ *  length shares nothing. Pure: the booking (`readPasses`) keeps the time of a shared stretch for
+ *  the pass encoded first; this says who else ran in it. One sweep in the order the passes began,
+ *  each set against the passes still running: a frame's passes mostly run one after another. */
 export function overlapsOf(passes: readonly Pick<TimedPass, 'beginMs' | 'spanMs'>[]) {
-  return passes.map(({ beginMs, spanMs }, i) => {
-    const endMs = beginMs + spanMs,
-      met: [number, number][] = [],
-      withMs = new Map<number, number>()
-    passes.forEach((other, j) => {
-      const from = Math.max(beginMs, other.beginMs),
-        to = Math.min(endMs, other.beginMs + other.spanMs)
-      // NaN (a pass with no timestamp, either side) fails the comparison: nothing shared.
-      if (j === i || !(to > from)) return
-      met.push([from, to])
-      withMs.set(j, to - from)
-    })
-    const sharedMs = coveredLength(
-      met,
-      ([from]) => from,
-      ([, to]) => to,
-      0,
-    )
-    return { sharedMs, withMs }
-  })
+  const endOf = (i: number) => passes[i].beginMs + passes[i].spanMs
+  const met = passes.map(() => [] as [other: number, from: number, to: number][])
+  let running: number[] = []
+  const began = passes.flatMap(({ beginMs }, i) => (Number.isFinite(beginMs) ? [i] : []))
+  for (const i of began.sort((a, b) => passes[a].beginMs - passes[b].beginMs)) {
+    const begin = passes[i].beginMs
+    if (!(endOf(i) > begin)) continue
+    running = running.filter((j) => endOf(j) > begin)
+    // Each pass still running began no later: they share from this one's begin.
+    for (const j of running) {
+      const to = Math.min(endOf(i), endOf(j))
+      met[i].push([j, begin, to])
+      met[j].push([i, begin, to])
+    }
+    running.push(i)
+  }
+  return met.map((shared) => ({
+    sharedMs: shared.length
+      ? coveredLength(
+          shared,
+          ([, from]) => from,
+          ([, , to]) => to,
+          0,
+        )
+      : 0,
+    withMs: shared.map(([other, from, to]) => [other, to - from] as const),
+  }))
 }
