@@ -32,15 +32,15 @@ test('the mirrored view takes the main view’s lent offset in its own pixels, i
   const still = pixelOf(taaRenderMatrix(rt, cam), point, 6, 3)
   lent.offset.set([0.25, -0.375])
   lent.grid.set([8, 4])
-  followMainJitter(rt, held, [6, 3])
+  followMainJitter(rt, held, 6, 3)
   const moved = pixelOf(taaRenderMatrix(rt, cam), point, 6, 3)
   assert.ok(Math.abs(moved[0]! - still[0]! + 0.25) < 1e-12, 'x: the offset, turned as the image is')
   assert.ok(Math.abs(moved[1]! - still[1]! + 0.375) < 1e-12, 'y: the offset, in its own pixels')
   assert.deepEqual(broken, [CAUSE.mirrorJitterMoved], 'its held image not shown again')
-  followMainJitter(rt, held, [6, 3])
+  followMainJitter(rt, held, 6, 3)
   assert.equal(broken.length, 1, 'the same offset keeps it')
   lent.grid.fill(0)
-  followMainJitter(rt, held, [6, 3])
+  followMainJitter(rt, held, 6, 3)
   assert.deepEqual(
     pixelOf(taaRenderMatrix(rt, cam), point, 6, 3),
     still,
@@ -55,7 +55,7 @@ test('the composite reads the mirrored image through the projection it was drawn
   const point = [0.3, -0.2, -0.5, 1]
   lent.offset.set([0.25, -0.375])
   lent.grid.set([8, 4])
-  followMainJitter(rt, held, [6, 3])
+  followMainJitter(rt, held, 6, 3)
   const into = { world: [] as ArrayLike<number>, projection: new Float64Array(16), near: 0 }
   const read = drawnMirrorView(rt, { ...cam, world: new Float64Array(16), near: 0.1 }, into)
   // The camera at the origin: its view is the identity, so the composite's read is its projection's.
