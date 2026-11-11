@@ -31,7 +31,8 @@ import { takeComposed } from '../compose/gpuComposeState.ts'
 
 const PASS: GPUComputePassDescriptor = { label: TREE_LEAVES_PASS }
 
-/** The leaves kernel, made once a device for each width of leaf (`leafStride`). */
+/** The leaves kernel, made once a device for each width of leaf (`leafStride`).
+ *  @internal Read by treeLeaves.test.ts, treeKernelsAhead.test.ts and growth.test.ts. */
 export const leafKernel = leafKernels(TREE_LEAVES_PASS, TREE_LEAVES_WGSL)
 
 /** The kernels a tree of leaves `parented` binds on `device`, its leaves' and its refit's, started
