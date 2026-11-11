@@ -1,4 +1,5 @@
 import type { WaterBodyOptions } from '../../../../sdk-core/src/fluids/waterBody.ts'
+import type { SavedAside } from './modelAside.ts'
 import type { OffsetSwitchValues } from '../../../../sdk-core/src/world/object/offsetSwitches.ts'
 import type { SceneFog } from '../../../../sdk-core/src/scene/core/fog.ts'
 import type { ResolvedAtmosphere } from '../../../../sdk-core/src/scene/core/atmosphere.ts'
@@ -208,9 +209,10 @@ export interface SavedNode extends SavedPose, OffsetSwitchValues {
     }
   }
   /** A compiled model, by the manifest address it was loaded from: never inlined; `collision`
-   *  false when it is decoration (`LoadedModel.collision`), `noCollision` the ranks of its file's
-   *  nodes set to collide with nothing (`LoadedModel.setNodeCollision`), where there are any. */
-  model?: { url: string; collision?: false; noCollision?: number[] }
+   *  false when it is decoration (`LoadedModel.collision`), `noCollision` its file's nodes set to
+   *  collide with nothing (`LoadedModel.setNodeCollision`), by rank and name, where there are any:
+   *  a file compiled again finds each by its name where its rank names another (`readAside`). */
+  model?: { url: string; collision?: false; noCollision?: SavedAside[] }
   /** A mesh's body, as `mesh.physics` declares it. */
   physics?: PhysicsOption
   /** A terrain, as what makes it again. */
