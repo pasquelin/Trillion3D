@@ -23,9 +23,10 @@ export const DISPLAY: [number, number] = [3456, 2234],
 
 /** The quad at dynamic resolution on the display, its targets first made at the display's size (a
  *  maximum of 1: the default fraction of so dense a display is about half), on a device that
- *  refuses the `HDR` target `ASKED` wide `refusals` times, under a ledger whose limit `box` holds;
- *  `frames` draws and says, at each, whether a grant held it. */
-export async function session(refusals = 0) {
+ *  refuses the `HDR` target `ASKED` wide `refusals` times, under a ledger whose limit `box` holds,
+ *  `context` added to the session's; `frames` draws and says, at each, whether a grant held it;
+ *  `loop` draws as a loop does, till the view is still, and says each frame. */
+export async function session(refusals = 0, context: Record<string, unknown> = {}) {
   const gpu = refusing(
     'createTexture',
     HDR,
@@ -48,6 +49,7 @@ export async function session(refusals = 0) {
     renderScale: { max: 1 },
     onDiagnostic: (event) => events.push(event),
     diagnosticDetail: 'summary',
+    ...context,
   })
   const frames = async (count: number, seen: (asked: boolean) => void = () => {}) => {
     for (let k = 0; k < count; k++) {
@@ -55,6 +57,17 @@ export async function session(refusals = 0) {
       seen(frameTargetsAwaited(rt))
       await flushWebgpuPages(rt, { image: false })
     }
+  }
+  // As a loop asks them: the next frame only while the page is not told the view is still (`frameHeld`).
+  const loop = async (count: number) => {
+    const seen: { verdict: string; width: number; still: boolean }[] = []
+    for (let k = 0; k < count && !seen.at(-1)?.still; k++) {
+      renderWebgpuPages(rt, camera())
+      const { frameVerdict: verdict, frameHeld: still } = rt.run
+      seen.push({ verdict, width: rt.gpu.allocatedSize[0], still })
+      await flushWebgpuPages(rt, { image: false })
+    }
+    return seen
   }
   const live = (label: string) =>
     gpu.textures.filter((t) => !!t.label?.startsWith(label) && !gpu.destroyed.includes(t))
@@ -67,5 +80,5 @@ export async function session(refusals = 0) {
   await prepareWebgpuBackend(rt, gpu.device)
   await frames(2)
   const said = (phase: string) => events.filter((event) => event.phase === phase)
-  return { rt, gpu, box, ledger, frames, live, said, dispose }
+  return { rt, gpu, box, ledger, frames, loop, live, said, dispose }
 }
