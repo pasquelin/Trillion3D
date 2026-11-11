@@ -27,7 +27,8 @@ export interface SurfaceCacheFrameMetrics {
   refreshed: number
   waiting: number
   /** The placements that wanted mesh cards and had none, the cards that wanted a level, the finer
-   *  pages the feedback asked for, and the texels the cards the law keeps would take. */
+   *  pages the feedback asked for that an update serves (`servesFinePage`), and the texels the cards
+   *  the law keeps would take. */
   meshCardsToAdd: number
   lockedCardsToUpdate: number
   hiResPagesToAdd: number

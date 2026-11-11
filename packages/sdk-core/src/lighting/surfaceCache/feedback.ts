@@ -4,7 +4,7 @@ import { clamp } from '../../../../math/src/scalar/reals.ts'
 import type { SurfaceCacheSettings } from '../../contracts/surfaceCacheOptions.ts'
 import { MAX_RES_LEVEL, MIN_RES_LEVEL, distanceBin, mipDesc } from './cardResolution.ts'
 import { cardDistance } from './cardScene.ts'
-import { mipOf, type Vec3 } from './cardTypes.ts'
+import { mipOf, servesFinePage, type Vec3 } from './cardTypes.ts'
 import { surfaceCacheFrozen } from './lightingMath.ts'
 import { isMapped, type SurfaceCache, type SurfaceRequest } from './state.ts'
 
@@ -116,6 +116,8 @@ export function feedbackRequests(
     const bin = distanceBin(distance)
     histogram[bin]++
     requests.push({ card: cardIndex, resLevel, localPage, bin })
-    cache.stats.hiResPagesToAdd++
+    // Counted as work left only where the update serves it (`servesFinePage`): a page of a card the view does not keep, or under the card's coarsest
+    // level, is asked by the rays every image and dropped by every update — counted, it kept a still view drawing for ever.
+    if (servesFinePage(card, resLevel)) cache.stats.hiResPagesToAdd++
   }
 }
