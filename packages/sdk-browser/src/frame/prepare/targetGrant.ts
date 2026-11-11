@@ -1,6 +1,7 @@
 import { grantPending, startGrant } from '../../gpu/core/errorScope.ts'
 import { throwIfStopped } from '../io/lost.ts'
 import { refusalNow } from '../../gpu/core/refusal.ts'
+import { ledgerRoom } from '../../gpu/core/deviceLedger.ts'
 import { releaseTargets, targetsFit, targetsHold } from './targets.ts'
 import { frameExtraBytes, frameTargetAllocation } from './targetAllocation.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -241,17 +242,20 @@ function refused(
 function keepsPrevious(rt: WebgpuPagesRuntime, size: FrameSize) {
   const { gpu } = rt,
     apart = displayApart(gpu)
+  // At another display size, only a loop of the engine's own draws the exact one once the targets
+  // land: a loop the page leads may stop on the image drawn meanwhile.
   if (gpu.displaySize[0] !== size.width || gpu.displaySize[1] !== size.height)
-    return drawnAtAnotherSize(rt, apart)
+    return rt.context.ownLoop && drawnAtAnotherSize(rt, apart)
   return targetsHold(rt, apart)
 }
 
 /**
- * The targets `asked` while those in place stay drawn into (`keepsPrevious`): the pools funded first
- * beside the frames, never holding one — the funding in flight is the run's (`poolFundingPending`),
- * which the next frames ask on after —; then made aside where the device has room for both, else
- * at once in place of them (`askNow`), as a native renderer remakes its scene textures. A funding
- * refused leaves those in place (`refusedBeside`).
+ * The targets `asked` while those in place stay drawn into (`keepsPrevious`), as `grantTargets` asks
+ * them the held way: the pools funded first — after a funding in flight —, once, then the targets
+ * made in the same chain (`makeBeside`). Meanwhile the funding is the view's grant made aside: the
+ * frames draw on in those in place, and the loop asks on till the targets made land and are drawn
+ * (`asidePending`), a still view's too. A funding refused leaves those in place: said, its size
+ * stepped down or asked again after its wait (`refusedAside`).
  */
 function askBeside(
   rt: WebgpuPagesRuntime,
@@ -259,47 +263,76 @@ function askBeside(
   asked: HeldTargets,
   view: WebgpuView,
 ) {
-  const pending = poolFundingPending(rt)
-  if (pending) return pending
+  const pending = poolFundingPending(rt),
+    fund = () => onView(rt, view, () => fundFrameTargets(rt, asked, asked.requestedBytes))
   let funding: Promise<void> | undefined
   try {
-    funding = onView(rt, view, () => fundFrameTargets(rt, asked, asked.requestedBytes))
+    funding = pending ? pending.then(fund) : fund()
   } catch (error) {
-    return refusedBeside(rt, asked, view, 'gpu-error', error)
+    funding = Promise.reject(error)
   }
-  if (funding) {
-    const refuse = (error: unknown) => refusedBeside(rt, asked, view, 'budget', error)
-    rt.run.funding.refreshing = startGrant(funding.catch(refuse))
-    return rt.run.funding.refreshing.done
-  }
-  if (asksAside(rt, asked)) return makeTargetsAside(rt, device, asked, refusedAside(rt))
-  try {
-    return askNow(rt, device, asked, view)
-  } catch (error) {
-    // Made in place of those, which went first: refused as the device's refusals are.
-    refused(rt, asked, view, 'gpu-error', error)
-  }
+  if (!funding) return makeBeside(rt, device, asked, view)
+  const record: AsideTargets = { ...asked, mode: 'aside', granted: false, dropped: false }
+  // Still the view's grant: no release dropped it, nothing was asked since, the session lives.
+  const ours = () => viewGpu(rt, view).targetGrant === grant && !record.dropped && !stopped(rt)
+  const grant = startGrant(
+    funding.then(
+      () => {
+        if (!ours()) return
+        viewGpu(rt, view).targetGrant = undefined
+        return makeBeside(rt, device, asked, view)
+      },
+      (error: unknown) => void (ours() && refusedAside(rt, view)(record, error, 'budget')),
+    ),
+    record,
+  )
+  // Two fundings never move the pools at once (`poolFundingPending`).
+  rt.run.funding.refreshing = startGrant(funding.catch(() => {}))
+  viewGpu(rt, view).targetGrant = grant
+  return grant.done
 }
 
 /**
- * Targets refused while those in place stay (`keepsPrevious`): said by name, nothing released, the
- * refusal kept on `view` as its grant made aside — which holds no frame (`frameTargetsAwaited`) —
- * and the size steps down, or is asked again after its wait (`stepDownAfterRefusal`).
+ * The targets `asked`, funded, made while those in place stay (`askBeside`): aside where the device
+ * has room for both (`asksAside`), else at once in place of them (`askNow`), as a native renderer
+ * remakes its scene textures — unless the budget cannot hold them once those are released: those
+ * then stay, the size refused (`refusedBeside`), never released for a set the budget refuses.
+ */
+function makeBeside(
+  rt: WebgpuPagesRuntime,
+  device: GPUDevice,
+  asked: HeldTargets,
+  view: WebgpuView,
+) {
+  return onView(rt, view, () => {
+    if (asksAside(rt, asked)) return makeTargetsAside(rt, device, asked, refusedAside(rt, view))
+    if (asked.requestedBytes > ledgerRoom(device) + rt.gpu.targetBytes)
+      return refusedBeside(rt, asked, view, 'budget')
+    try {
+      return askNow(rt, device, asked, view)
+    } catch (error) {
+      // Made in place of those, which went first: refused as the device's refusals are.
+      refused(rt, asked, view, 'gpu-error', error)
+    }
+  })
+}
+
+/**
+ * Targets refused while those in place stay (`keepsPrevious`), before any was made: said by name,
+ * nothing released, the refusal kept on `view` as its grant made aside — which holds no frame
+ * (`frameTargetsAwaited`) — and the size steps down, or is asked again after its wait
+ * (`stepDownAfterRefusal`).
  */
 function refusedBeside(
   rt: WebgpuPagesRuntime,
   asked: AskedTargets,
   view: WebgpuView,
   reason: string,
-  error?: unknown,
 ) {
   if (stopped(rt)) return
-  const record: AsideTargets = { ...asked, mode: 'aside', granted: false, dropped: false },
-    gpu = viewGpu(rt, view)
-  // A grant asked since — targets made aside, room come back — is answered for itself.
-  if (gpu.targetGrant) return refuseTargets(rt, sizesOf(record), reason, error)
-  gpu.targetGrant = startGrant(Promise.resolve(), record)
-  refusedAside(rt, view)(record, error, reason)
+  const record: AsideTargets = { ...asked, mode: 'aside', granted: false, dropped: false }
+  viewGpu(rt, view).targetGrant = startGrant(Promise.resolve(), record)
+  refusedAside(rt, view)(record, undefined, reason)
 }
 
 /** What a set refused aside on `view` does — the device's refusal, or a throw —: said by name, and
