@@ -180,6 +180,9 @@ const worldOf = (w: Writes, parent: Object3D) => {
 
 const newComposed = (): Composed => ({ slots: new Map(), pending: new Map() })
 const newLinks = (): PlacementLink[] => []
+/** No row: a parent's world sent alone (`composeWebgpuPlacements`, `settleAlone`), a slot made
+ *  for a parent holding none, every slot given back. */
+const NO_LINKS: readonly PlacementLink[] = []
 
 /** The slots of the parents of `opened`, each made with every row `held` holds under it. */
 const openSlots = (w: Writes, opened: Set<Object3D>, held: Iterable<readonly Placement[]>) => {
@@ -188,7 +191,7 @@ const openSlots = (w: Writes, opened: Set<Object3D>, held: Iterable<readonly Pla
   const { slots } = w.frame.composed!
   for (const parent of opened) {
     const made = {}
-    compose(made, worldOf(w, parent), groups.get(parent) ?? [], true)
+    compose(made, worldOf(w, parent), groups.get(parent) ?? NO_LINKS, true)
     slots.set(parent, made)
   }
 }
@@ -254,7 +257,7 @@ const followWrites = (
     opening.clear()
     for (const parent of w.parents) {
       const slot = slots.get(parent)
-      if (slot) frame.compose(slot, worldOf(w, parent), [], false)
+      if (slot) frame.compose(slot, worldOf(w, parent), NO_LINKS, false)
       else opening.add(parent)
     }
     if (opening.size) openSlots(w, opening, held)
@@ -298,7 +301,7 @@ export function createPlacementWrites(
     close() {
       const { compose, composed } = w.frame
       if (compose && composed) {
-        for (const slot of composed.slots.values()) compose(slot, w.slotWorld, [], true)
+        for (const slot of composed.slots.values()) compose(slot, w.slotWorld, NO_LINKS, true)
         w.composed.delete(compose)
       }
       w.parents.clear()
