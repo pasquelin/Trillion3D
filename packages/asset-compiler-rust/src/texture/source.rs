@@ -76,13 +76,31 @@ pub(crate) fn with_image_bytes<T>(
 /// step reads it: the cache key names the linked ones (`compiler::cache::identity`), the bake
 /// addresses its files by it. Every image the scene cites by URI is in —
 /// identity covers an unused one too, absent or not —, and every image an atlas texture of a used
-/// material reads. `None` is an image whose bytes do not read, or one no step reads.
-pub(crate) struct ImageShas(Vec<Option<String>>);
+/// material reads. `None` is an image whose bytes do not read, or one no step reads. Beside them,
+/// by the path the job names them by, the images the job's material graphs read
+/// (`with_graph_images`).
+pub(crate) struct ImageShas(Vec<Option<String>>, BTreeMap<String, Option<String>>);
+
+/// The fingerprint of each of `uris`, an image a material graph of the job reads
+/// (`GraphBake::images`), by its path under `image_root`, side by side on the caller's pool;
+/// `None` for one whose bytes do not read: what the job's key and an HLOD cell's read of it.
+pub(crate) fn graph_image_shas(
+    uris: &BTreeSet<&str>,
+    image_root: &Path,
+) -> BTreeMap<String, Option<String>> {
+    (uris.par_iter())
+        .map(|&uri| {
+            let image = serde_json::json!({ "uri": uri });
+            let sha = with_image_bytes(&Value::Null, &[], image_root, &image, |b, _| Ok(hash(b)));
+            (uri.to_owned(), sha.ok())
+        })
+        .collect()
+}
 
 impl ImageShas {
     /// The table of a scene no step reads an image of.
     #[cfg(test)]
-    pub(crate) const EMPTY: &'static Self = &Self(Vec::new());
+    pub(crate) const EMPTY: &'static Self = &Self(Vec::new(), BTreeMap::new());
 
     /// Hashes the images side by side on the caller's pool, each from its borrowed bytes — a
     /// slice of the mapped binary or file —, never copied.
@@ -93,7 +111,7 @@ impl ImageShas {
         used_materials: &BTreeSet<usize>,
     ) -> Self {
         let Some(images) = g.get("images").and_then(Value::as_array) else {
-            return Self(Vec::new());
+            return Self(Vec::new(), BTreeMap::new());
         };
         let textures = g.get("textures").and_then(Value::as_array);
         let read: BTreeSet<usize> = super::collect::atlas_textures(g, used_materials)
@@ -112,7 +130,21 @@ impl ImageShas {
                         .ok()
                 })
                 .collect(),
+            BTreeMap::new(),
         )
+    }
+
+    /// The table with the fingerprint of each of `uris`, an image a material graph of the job
+    /// reads (`GraphBake::images`), by its path under `image_root`, side by side on the caller's
+    /// pool; `None` for one whose bytes do not read.
+    pub(crate) fn with_graph_images(mut self, uris: &BTreeSet<&str>, image_root: &Path) -> Self {
+        self.1 = graph_image_shas(uris, image_root);
+        self
+    }
+
+    /// The fingerprint of the image a material graph reads at `uri`, when it was read.
+    pub(crate) fn graph_image(&self, uri: &str) -> Option<&str> {
+        self.1.get(uri)?.as_deref()
     }
 
     /// The fingerprint of image `index`, when it was read.

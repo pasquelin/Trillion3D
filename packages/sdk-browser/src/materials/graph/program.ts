@@ -55,7 +55,7 @@ export const VIEW_FORWARD_WGSL = wgslFn(
 
 /** The contexts a footprint's neighbours are read in (`NEIGHBOURS`): the point a pixel to the right
  *  and the point a pixel below, which the host fills before it calls an output. */
-const NEIGHBOURS_WGSL = wgslBlock(
+export const NEIGHBOURS_WGSL = wgslBlock(
   'MG_NEIGHBOURS_WGSL',
   [GRAPH_CONTEXT],
   'var<private> mgNeighbour:array<MgContext,2>;',
@@ -246,7 +246,7 @@ export const isCompiled = (
 
 /** The helper that reads an absolute level of the colour atlas, written only for a graph that reads
  *  a texture (it needs the atlas's declarations): shared by every graph of a program. */
-const sampleLevelWgsl = (sample: WgslDecl) =>
+export const sampleLevelWgsl = (sample: WgslDecl) =>
   wgslBlock(
     'MG_SAMPLE_LEVEL_WGSL',
     [sample],

@@ -38,13 +38,20 @@ const LAYER_GAP: f64 = 16.0 * f32::EPSILON as f64;
 /// shaders address every section alike (`scene.wgsl`'s `bases`); a capture's shell nodes and
 /// corners' and its views' bases, a tile's laid triangles'; whether a translucent source is seen
 /// through, the layer gap's bits (`LAYER_GAP`, a tile's `Traceable::tie`), the textures'
-/// anisotropy clamp and what a tile bakes —; its surfaces' records, their maps naming the chains
-/// by rank in `chains`.
+/// anisotropy clamp and what a tile bakes; the centre the positions are taken about —; its
+/// surfaces' records, their maps naming the chains by rank in `chains`.
 pub(super) struct Scene {
     pub words: Vec<u32>,
     pub head: [[u32; 4]; HEAD_RECORDS],
     pub surfaces: Vec<u32>,
     pub chains: Vec<Arc<Texels>>,
+}
+
+/// The head's record of the centre `origin` the scene's positions are taken about, in single
+/// precision: what a graph's place adds back to a point (`graph.wgsl`'s `graph_point`).
+pub(super) fn centre(origin: [f64; 3]) -> [u32; 4] {
+    let [x, y, z] = origin.map(float);
+    [x, y, z, 0]
 }
 
 /// A capture's views about `origin` (`layout::VIEW_RECORDS`): each one's eye and near plane's
@@ -83,11 +90,13 @@ fn pack_shell(out: &mut Vec<u32>, flat: &Flat, origin: [f64; 3]) -> crate::Resul
 
 impl Scene {
     /// The shell `flat` over `sources`, read through `views` of them, a translucent source seen
-    /// through when `seen_through`, their rays walking the tree `nodes` over them.
+    /// through when `seen_through`, their rays walking the tree `nodes` over them, a source drawn
+    /// by a graph read through it where the program reads `graphs` (`pack_surfaces`).
     pub fn captured(
         flat: &Flat,
         sources: &Sources,
         (nodes, views, seen_through): (&[Node], &Views, bool),
+        graphs: bool,
     ) -> crate::Result<Self> {
         let mesh = &sources.mesh;
         let origin = mesh.centre;
@@ -111,8 +120,9 @@ impl Scene {
             [0, nodes_at, corners_at, attributes_at],
             [shell_nodes, shell_corners, views_at, 0],
             [u32::from(seen_through), gap, views.anisotropy as u32, 0],
+            centre(origin),
         ];
-        let (surfaces, chains) = pack_surfaces(sources, (false, false));
+        let (surfaces, chains) = pack_surfaces(sources, (false, false), graphs);
         Ok(Self {
             words,
             head,

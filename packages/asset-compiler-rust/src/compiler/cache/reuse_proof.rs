@@ -1,7 +1,8 @@
 //! Proof that a cached folder is whole before `reuse.rs` keeps it: every product of the
 //! folder against the fingerprint the manifest recorded, every cell against the record its tables'
 //! pages hold, every page and sidecar of the manifest against its slot, every object it names against its
-//! content-addressed name, every baked texture level it names by its presence.
+//! content-addressed name, every baked texture level it names by its presence. A folder whose HLOD
+//! left out a material graph its device did not compile is never kept (`check_graphs`).
 use super::reuse::{Check, Reused};
 use crate::compiler::pages::manifest::read_manifest;
 use crate::*;
@@ -25,6 +26,7 @@ pub(crate) fn prove(
     // (`object_descriptors`), the chains by the sidecar columns (`baked_chains`), each sidecar proven as its page is read, and read once: the digests and
     // levels proven are what prune keeps.
     let paged = read_manifest(directory, &root)?;
+    check_graphs(&paged.manifest)?;
     let levels = super::prune::baked_chains(&paged).map_err(|e| e.message)?;
     let manifest = paged.manifest;
     let mut objects = BTreeMap::new();
@@ -86,6 +88,20 @@ fn check_head(manifest: &Value, key: &str, scope: &str) -> Check<u32> {
         ));
     }
     Ok(format)
+}
+
+/// Refuses a folder whose HLOD left out a material graph its device did not compile
+/// (`hlod::chain::graphs::GRAPHS_LEFT_OUT`): the product is that device's, not the job's — a run
+/// on a device compiling the graph bakes it —, so it is built again, as Unreal saves a material's
+/// shader map to its derived data cache only once it compiled (`ShaderCompiler.cpp`).
+fn check_graphs(manifest: &Value) -> Check<()> {
+    let left_out = &manifest["worldRoots"][crate::hlod::chain::graphs::GRAPHS_LEFT_OUT];
+    match left_out.as_array().is_some_and(|names| !names.is_empty()) {
+        true => Err(format!(
+            "its HLOD left out the graphs of {left_out}, which its device did not compile"
+        )),
+        false => Ok(()),
+    }
 }
 
 /// One file to prove: where it is, what it must hash to, its recorded size when

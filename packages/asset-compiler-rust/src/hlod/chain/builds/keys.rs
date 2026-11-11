@@ -75,15 +75,17 @@ impl Tree<'_, '_> {
         held
     }
 
-    /// The fingerprint of an object of `cell`'s own, `i`.
-    fn own(&self, i: usize, print: &mut Fingerprint) {
+    /// The fingerprint of an object of `cell`'s own, `i`, its material as a cell of a layer
+    /// baking its materials reads it where `bakes`, else as one keeping them does
+    /// (`Sources::material`).
+    fn own(&self, i: usize, print: &mut Fingerprint, bakes: bool) {
         let instance = &self.instances[i];
         print.bytes(&self.covers[&instance.source()]);
         instance.matrix.iter().for_each(|&v| {
             print.f64(v);
         });
         print.option(instance.material);
-        let material = self.store.sources.materials.get(&instance.material);
+        let material = self.store.sources.material(&instance.material, bakes);
         print.bytes(material.map_or(&[][..], |m| &m[..]));
         print.flag(instance.instanced);
         print
@@ -96,8 +98,9 @@ impl Tree<'_, '_> {
         print.flag(assigned.instanced);
     }
 
-    /// The content of `cell`, its children's in `contents` already (`content`).
-    fn content(&self, cell: usize, contents: &[Option<[u8; 32]>]) -> [u8; 32] {
+    /// The content of `cell`, its children's in `contents` already (`content`), each object's
+    /// material read as `own` reads it where `bakes`.
+    fn content(&self, cell: usize, contents: &[Option<[u8; 32]>], bakes: bool) -> [u8; 32] {
         let held = &self.held[cell];
         let of = |i: usize| &self.instances[held[i].0];
         let all = 0..held.len();
@@ -109,7 +112,7 @@ impl Tree<'_, '_> {
         for (((&(i, below), node), mesh), source) in held.iter().zip(nodes).zip(meshes).zip(sources)
         {
             match below {
-                None => self.own(i, print.flag(false)),
+                None => self.own(i, print.flag(false), bakes),
                 Some(child) => {
                     print.flag(true).size(self.birth[child]);
                 }
@@ -147,9 +150,12 @@ fn heights(children: &[Vec<usize>]) -> Vec<usize> {
         .collect()
 }
 
-/// The content of every cell of `tree` over `instances`, each height's cells side by side once the
-/// heights below are done.
-fn contents(instances: &[Instance], tree: &[HlodNode], store: &CellStore) -> Vec<[u8; 32]> {
+/// What every content of `tree` over `instances` reads (`Tree`).
+fn tree_of<'a, 'b>(
+    instances: &'a [Instance<'b>],
+    tree: &[HlodNode],
+    store: &'a CellStore<'a>,
+) -> Tree<'a, 'b> {
     let (mut children, mut birth) = (vec![Vec::new(); tree.len()], vec![0; tree.len()]);
     for (cell, node) in tree.iter().enumerate() {
         if let Some(parent) = node.parent {
@@ -165,20 +171,27 @@ fn contents(instances: &[Instance], tree: &[HlodNode], store: &CellStore) -> Vec
         .map(|(address, cover)| (address, cover.fingerprint()))
         .collect();
     let held = Tree::held(instances, tree);
-    let tree_of = Tree {
+    Tree {
         instances,
         held,
         children,
         birth,
         covers,
         store,
-    };
+    }
+}
+
+/// The content of every cell of `tree_of`, each object's material read as a cell of a layer baking
+/// its materials reads it where `bakes` (`Tree::own`), each height's cells side by side once the
+/// heights below are done.
+fn contents(tree_of: &Tree, bakes: bool) -> Vec<[u8; 32]> {
+    let count = tree_of.held.len();
     let heights = heights(&tree_of.children);
-    let mut contents: Vec<Option<[u8; 32]>> = vec![None; tree.len()];
+    let mut contents: Vec<Option<[u8; 32]>> = vec![None; count];
     for height in 0..=heights.iter().copied().max().unwrap_or(0) {
-        let cells: Vec<usize> = (0..tree.len()).filter(|&c| heights[c] == height).collect();
+        let cells: Vec<usize> = (0..count).filter(|&c| heights[c] == height).collect();
         let done: Vec<[u8; 32]> = (cells.par_iter())
-            .map(|&cell| tree_of.content(cell, &contents))
+            .map(|&cell| tree_of.content(cell, &contents, bakes))
             .collect();
         for (cell, content) in cells.into_iter().zip(done) {
             contents[cell] = Some(content);
@@ -210,17 +223,28 @@ fn job_key(
 }
 
 /// The key of each job of `jobs`, in their order, over the chain `tree` of `instances` whose
-/// layers are `layers` (`job_key`).
+/// layers are `layers` (`job_key`): a job of a layer baking its materials keys the contents that
+/// read the graphs drawing them, any other those that read none — a graph edited builds no cell of
+/// a layer keeping its materials again.
 pub(super) fn job_keys(
     instances: &[Instance],
     tree: &[HlodNode],
     (jobs, layers): (&[JobCell], &[HlodLayer]),
     store: &CellStore,
 ) -> Vec<String> {
-    let contents = contents(instances, tree, store);
+    let tree_of = tree_of(instances, tree, store);
+    let baked = contents(&tree_of, true);
+    let kept = store
+        .sources
+        .reads_graphs()
+        .then(|| contents(&tree_of, false));
     (jobs.iter())
         .map(|&(cell, recipe, _)| {
             let layer = &layers[tree[cell].actor.expect("a cell whose layer builds actors")];
+            let contents = match &kept {
+                Some(kept) if !crate::hlod::flatten::bakes(layer) => kept,
+                _ => &baked,
+            };
             job_key((&tree[cell], recipe, layer), &contents[cell], store)
         })
         .collect()

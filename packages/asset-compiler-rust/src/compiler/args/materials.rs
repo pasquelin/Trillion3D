@@ -16,15 +16,22 @@
 //! by its exact name (a boolean), then its own `extras`' `sky` (`SKY_EXTRA`, a boolean; one that is
 //! no boolean is ignored and told as a `SKY_EXTRA_IGNORED` warning), then `false`.
 //!
+//! A material's graph (`materials.<name>.graph`, `graphs.rs`) is read by its exact name too: the
+//! HLOD bakes run it where they read the material; the images the graphs read are fingerprinted
+//! with the scene's (`graph_images`).
+//!
 //! A job naming none of the options compiles as before, its cache key unchanged. Read and checked
 //! here once; what does not read is the job's refusal (`INVALID_OPTIONS`,
 //! `validate_compile_options`), never the batch's. A material's own `extras` is the scene
 //! document's free data, not the job's: a `responsive` there that is no level is ignored, the
 //! material left at the level the rules below it give, and told as a warning
 //! (`RESPONSIVE_EXTRA_IGNORED`).
+use super::graphs::GraphBake;
 use super::name_match::{name_of, present, NameMatch, NodeNames};
 use super::*;
 use crate::compiler::validate::OPTIONS;
+use std::sync::Arc;
+mod graph_reads;
 
 /// The level `value` names among `levels`, `what` naming it: one of them by its name, `true` the
 /// level `default`, `false` the first, `off`.
@@ -61,6 +68,7 @@ pub struct MaterialOptions {
     responsive: Option<NameMatch>,
     pub(crate) named: Vec<(String, &'static str)>,
     sky_named: Vec<(String, bool)>,
+    graphs: Vec<(String, Arc<GraphBake>)>,
     identity: Map<String, Value>,
 }
 
@@ -108,6 +116,10 @@ impl MaterialOptions {
                     let sky = OPTIONS.boolean(Some(setting), &format!("{what}.{SKY_EXTRA}"))?;
                     out.sky_named.push((name.clone(), sky));
                 }
+                if let Some(setting) = present(map.get(GRAPH_SETTING)) {
+                    let graph = GraphBake::parse(setting, &format!("{what}.{GRAPH_SETTING}"))?;
+                    out.graphs.push((name.clone(), Arc::new(graph)));
+                }
             }
             out.identity.insert(MATERIALS_FIELD.into(), value.clone());
         }
@@ -124,6 +136,18 @@ impl MaterialOptions {
     /// the job names none.
     pub fn level(&self) -> Option<&'static str> {
         self.level
+    }
+
+    /// The graph the material named `name` is drawn by, none when the job names none for it.
+    pub(crate) fn graph(&self, name: &str) -> Option<&Arc<GraphBake>> {
+        (self.graphs.iter())
+            .find(|(named, _)| named == name)
+            .map(|(_, graph)| graph)
+    }
+
+    /// Every graph the job names, by material name.
+    pub(crate) fn graphs(&self) -> &[(String, Arc<GraphBake>)] {
+        &self.graphs
     }
 
     /// The match naming the objects whose materials are responsive, none when the job names none.

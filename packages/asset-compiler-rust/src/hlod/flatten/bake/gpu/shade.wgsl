@@ -1,6 +1,7 @@
 // What a source shows at a point of one of its triangles: its material's base colour, shading
 // normal, roughness, metallic, specular and emission, each texture read as `texture.wgsl` filters
-// it over the footprint the texel carries onto it; and the words a texel stores of them.
+// it over the footprint the texel carries onto it, or, for a surface drawn by a graph, its graph's
+// outputs there (`graph.wgsl`); and the words a texel stores of them.
 
 fn surface_of(t: u32) -> u32 {
     return SURFACES + scene[bases().z + t * CORNER_RECORDS].w * SURFACE_RECORDS;
@@ -114,6 +115,10 @@ fn drawn(t: u32, at: vec2f, ray: vec3f) -> bool {
     if cut.z == 0.0 {
         return true;
     }
+    if is_graph(s) {
+        let steps = triangle_steps(t, ray, across_a, across_b);
+        return graph_mask(t, at, steps, s) >= cut.x;
+    }
     let map = materials[s + 4u].x;
     var alpha = 1.0;
     if map != NONE {
@@ -125,7 +130,8 @@ fn drawn(t: u32, at: vec2f, ray: vec3f) -> bool {
 
 // What a surface shows at a point: its linear base colour, shading normal, roughness and metallic,
 // the share of what lies behind it its own layer covers (`covers`), its linear emission, its
-// specular and its base colour's alpha (factor, texture and vertex colour).
+// specular, its base colour's alpha (factor, texture and vertex colour) and, drawn by a graph, its
+// occlusion (one for any other surface, whose occlusion map a tile reads apart, `occlusion_of`).
 struct Shade {
     colour: vec3f,
     normal: vec3f,
@@ -134,6 +140,7 @@ struct Shade {
     emission: vec3f,
     specular: f32,
     alpha: f32,
+    occlusion: f32,
 }
 
 // The share of a texel surface `s` covers with its own layer, the rest showing what lies behind
@@ -178,6 +185,9 @@ fn vertex_normal(t: u32, at: vec2f) -> vec3f {
 // times its map's colour — and its specular — its input times its map's alpha.
 fn shade(t: u32, at: vec2f, steps: Footprint) -> Shade {
     let s = surface_of(t);
+    if is_graph(s) {
+        return graph_shade(t, at, steps, s);
+    }
     let maps = materials[s + 4u];
     let misc = bitcast<vec4f>(materials[s + 1u]);
     var base = bitcast<vec4f>(materials[s]) * vertex_colour(t, at);
@@ -224,7 +234,7 @@ fn shade(t: u32, at: vec2f, steps: Footprint) -> Shade {
         specular = specular * filtered(more.y, wraps(s, 4u), r.uv, r.across).w;
     }
     let cover = covers(s, base.w, rough_metal.y);
-    return Shade(colour, normal, rough_metal, cover, emission, specular, base.w);
+    return Shade(colour, normal, rough_metal, cover, emission, specular, base.w, 1.0);
 }
 
 // Whether `x` is a NaN, tested on its bits, which no compiler folds away.

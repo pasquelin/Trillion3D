@@ -141,7 +141,10 @@ fn ranks(instances: &[Instance], jobs: &[JobCell]) -> Vec<u64> {
 /// Every job of `jobs` in their order: each one the compile cache kept (`kept`) as it was read,
 /// every other made of its cell's original objects alone — no job reads another's result —, as
 /// many at once as the job's room admits, the longest first (`ranks`), kept under its key (`keys`)
-/// once made and told to `tally` as it ends; with what the admission ran under.
+/// once made — but one of a layer baking its materials wearing a graph the library left out
+/// (`Library::left_out`), which a run on a device compiling it bakes: a layer keeping its
+/// materials, or a voxel one, reads no graph, its cell the same whatever the device — and told to
+/// `tally` as it ends; with what the admission ran under.
 fn built_or_kept(
     instances: &[Instance],
     (tree, jobs, keys): (&[HlodNode], &[JobCell], &[Option<String>]),
@@ -164,7 +167,9 @@ fn built_or_kept(
         let (job, started) = (todo[k], Instant::now());
         let seen = tree[jobs[job].0].seen_from;
         let made = make_job(instances, (&jobs[job], hlod_of(job), seen), builder)?;
-        if let (Some(store), Some(key)) = (builder.cells, &keys[job]) {
+        let left_out = |&i: &usize| builder.library.left_out(instances[i].material);
+        let keeps = !crate::hlod::flatten::bakes(hlod_of(job)) || !jobs[job].2.iter().any(left_out);
+        if let (Some(store), Some(key), true) = (builder.cells, &keys[job], keeps) {
             store.put(key, &made);
         }
         tally.told(job, started, false);

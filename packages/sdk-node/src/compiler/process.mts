@@ -1,4 +1,7 @@
 import { spawn, type ChildProcess, type ChildProcessByStdio } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import type { CompilerEvent } from '../../../sdk-core/src/contracts/compilerJob.ts'
 import {
@@ -49,7 +52,7 @@ function spawnFailure(error: NodeJS.ErrnoException, executable: string) {
  * Runs the native compiler once. Node only launches it, forwards events and cancellation, and reads
  * the pointer it prints; the compiled manifest is read back from disk, never streamed through here.
  */
-export function runCompiler<T>(
+function runCompiler<T>(
   args: string[],
   options: { executable?: string; signal?: AbortSignal },
   onEvent?: (event: CompilerEvent) => void,
@@ -97,4 +100,26 @@ export function runCompiler<T>(
       else finish(resolve, outcome.value)
     })
   })
+}
+
+/**
+ * Runs the native compiler on the JSON `document` handed over in a file the flag `flag` names —
+ * one job's command line (`ARGUMENTS_FILE_OPTION`), a batch (`--jobs`) —, never on its command
+ * line: a job's options grow with what they name — a material graph's translation carries its
+ * WGSL — past what a system lets a command line hold (32,767 characters on Windows, 128 KiB an
+ * argument on Linux). The file is removed once the compiler answers.
+ */
+export async function runCompilerWithFile<T>(
+  [flag, document]: [string, unknown],
+  options: { executable?: string; signal?: AbortSignal },
+  onEvent?: (event: CompilerEvent) => void,
+): Promise<T> {
+  const directory = await mkdtemp(join(tmpdir(), 'trillion3d-job-'))
+  try {
+    const file = join(directory, 'job.json')
+    await writeFile(file, JSON.stringify(document))
+    return await runCompiler<T>([flag, file], options, onEvent)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 }

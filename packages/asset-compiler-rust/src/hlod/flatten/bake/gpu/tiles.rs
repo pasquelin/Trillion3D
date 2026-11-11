@@ -6,7 +6,7 @@ use super::super::sources::Sources;
 use super::super::{Coverage, Maps};
 use super::layout::{LAID_RECORDS, MAP_ANISOTROPY, MAP_BLEND, MAP_MASK, MAP_OCCLUSION};
 use super::records::{pack_sources, SOURCE_WORD_BYTES};
-use super::scene::Scene;
+use super::scene::{centre, Scene};
 use super::surfaces::pack_surfaces;
 use crate::hlod::flatten::gpu::pack::{base, float};
 use trillion3d_page_codec::proxy::bvh::Node;
@@ -68,11 +68,12 @@ impl Scene {
     /// The tile of an entry whose triangles lie at `laid` among `sources`, the tree `nodes` over
     /// them walked by its texels' rays where `behind` — it is seen through —, baking what `maps`
     /// names; each texel's textures read at the clamp `TILE_ANISOTROPY`, a layer gap the sources'
-    /// tie.
+    /// tie; a source drawn by a graph read through it where the program reads `graphs`.
     pub fn tiled(
         (sources, nodes): (&Sources, &[Node]),
         laid: &[Laid],
         (maps, behind): (Maps, bool),
+        graphs: bool,
     ) -> crate::Result<Self> {
         let mesh = &sources.mesh;
         let mut words = Vec::new();
@@ -88,8 +89,10 @@ impl Scene {
                 TILE_ANISOTROPY,
                 baked_maps(maps),
             ],
+            centre(mesh.centre),
         ];
-        let (surfaces, chains) = pack_surfaces(sources, (maps.occlusion, maps.anisotropic()));
+        let read = (maps.occlusion, maps.anisotropic());
+        let (surfaces, chains) = pack_surfaces(sources, read, graphs);
         Ok(Self {
             words,
             head,

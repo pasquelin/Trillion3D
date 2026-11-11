@@ -47,8 +47,9 @@ pub(super) const READ_SLOT_COUNT: usize = 7;
 /// wraps (`sources::wraps_word`); its first three maps and whether it draws both faces; two
 /// transform rows per slot read; its emission and specular input; its emission and specular maps
 /// and their sets; its occlusion and anisotropy maps and their sets; the occlusion's strength, the
-/// anisotropy's strength and its rotation (`surfaces::pack_surface`).
-pub(super) const SURFACE_RECORDS: usize = SURFACE_STRENGTHS + 1;
+/// anisotropy's strength and its rotation (`surfaces::pack_surface`); its graph
+/// (`surfaces::pack_graph`).
+pub(super) const SURFACE_RECORDS: usize = SURFACE_GRAPH + 1;
 /// A surface's first transform row's record.
 pub(super) const SURFACE_TRANSFORMS: usize = 5;
 /// A surface's emission and specular input's record.
@@ -59,15 +60,22 @@ pub(super) const SURFACE_MORE: usize = SURFACE_LIT + 1;
 pub(super) const SURFACE_EXTRA: usize = SURFACE_LIT + 2;
 /// A surface's occlusion and anisotropy strengths' record.
 pub(super) const SURFACE_STRENGTHS: usize = SURFACE_LIT + 3;
+/// A surface's graph's record: its entry in the bake's program, zero for none, and its values' and
+/// its texture slots' first records (`graph.wgsl`).
+pub(super) const SURFACE_GRAPH: usize = SURFACE_STRENGTHS + 1;
+/// A texture slot of a graph (`surfaces::pack_graph`): its chain, its wraps and its UV transform's
+/// first two floats; the transform's last four.
+pub(super) const GRAPH_SLOT_RECORDS: usize = 2;
 /// A texture: its first level's record, its level count, whether it reads sRGB, its page, the
 /// finest levels it left out; then its finest level's sides.
 pub(super) const TEXTURE_RECORDS: usize = 2;
 /// The materials' head: the first texture record and a capture's view count, image side and
 /// shell offset's bits; the scene's four bases; a capture's shell tree's nodes and corners and its
 /// views, a tile's laid triangles; whether a translucent source is seen through, the step a ray
-/// goes on by past one, the textures' anisotropy clamp and the maps a tile bakes
+/// goes on by past one, the textures' anisotropy clamp and the maps a tile bakes; the centre the
+/// scene's positions are taken about, which a graph's place adds back (`graph.wgsl`)
 /// (`scene::Scene::head`, `tiles.rs`).
-pub(super) const HEAD_RECORDS: usize = 4;
+pub(super) const HEAD_RECORDS: usize = 5;
 /// The tables after the head: the 256 sRGB bytes in linear, the 256 bytes on the unit interval.
 pub(super) const TABLE_RECORDS: usize = (256 + 256) / 4;
 
@@ -108,6 +116,9 @@ pub(super) fn prelude() -> String {
         ("SURFACE_MORE", SURFACE_MORE),
         ("SURFACE_EXTRA", SURFACE_EXTRA),
         ("SURFACE_STRENGTHS", SURFACE_STRENGTHS),
+        ("SURFACE_GRAPH", SURFACE_GRAPH),
+        ("GRAPH_SLOT_RECORDS", GRAPH_SLOT_RECORDS),
+        ("CENTRE", HEAD_RECORDS - 1),
         ("LAID_RECORDS", LAID_RECORDS),
         ("MAP_OCCLUSION", MAP_OCCLUSION as usize),
         ("MAP_ANISOTROPY", MAP_ANISOTROPY as usize),

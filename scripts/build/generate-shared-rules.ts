@@ -4,7 +4,8 @@
 // (`packages/math/src/float/hypot.ts`) into the physics module's C++, the compiler's cache formats and
 // defaults and the family refusal's public code (`shared-rules/abi.ts`), the frame a normal map
 // read through a UV transform bends in into the HLOD bake's WGSL (`shared-rules/bakeFrame.ts`,
-// the engine's own WGSL printed whole). The physics word layouts
+// the engine's own WGSL printed whole), and so the context a material graph's bake reads
+// (`shared-rules/bakeGraph.ts`). The physics word layouts
 // (`packages/sdk-core/src/physics/layout.ts`) go into the physics module's C++ the same way. The
 // page format's constants, the DAG's cluster size and the page encoder's ABI words are written once
 // in Rust (`packages/page-codec-wasm`, `dag.rs`) and printed into the TypeScript readers
@@ -27,6 +28,7 @@ import { dirname, join } from 'node:path'
 import prettier from 'prettier'
 import { compilerAbiRust, familyLoadFailedId } from './shared-rules/abi.ts'
 import { bakeFrameWgsl } from './shared-rules/bakeFrame.ts'
+import { bakeGraphsJson, bakeGraphWgsl } from './shared-rules/bakeGraph.ts'
 import { displacementBakeAbiRust } from './shared-rules/displacementBake.ts'
 import { distanceFieldAbiRust } from './shared-rules/distanceField.ts'
 import { distanceFieldKernelTs } from './shared-rules/distanceFieldKernel.ts'
@@ -49,7 +51,7 @@ import { waveModelHeader, waveTermsWgsl } from './shared-rules/waves.ts'
 
 /** `text` as the repository formats a file of `path`'s kind. */
 async function formatted(path: string, text: string) {
-  if (path.endsWith('.ts')) {
+  if (path.endsWith('.ts') || path.endsWith('.json')) {
     const config = await prettier.resolveConfig(join(REPOSITORY_ROOT, path))
     return prettier.format(text, { ...config, filepath: join(REPOSITORY_ROOT, path) })
   }
@@ -86,6 +88,8 @@ const outputs: Record<string, () => string> = {
   'packages/asset-compiler-rust/src/volumetric_lightmap/bake/abi.rs': lightmapBakeAbiRust,
   'packages/asset-compiler-rust/src/compiler/tables/ragdoll/abi.rs': ragdollAbiRust,
   'packages/asset-compiler-rust/src/hlod/flatten/bake/gpu/frame.wgsl': bakeFrameWgsl,
+  'packages/asset-compiler-rust/src/hlod/flatten/bake/gpu/graph_context.wgsl': bakeGraphWgsl,
+  'packages/asset-compiler-rust/src/tests/graphs.json': bakeGraphsJson,
   'packages/sdk-browser/src/session/host/familyLoadFailedId.ts': familyLoadFailedId,
   'packages/sdk-core/src/llm/materialNodeDescriptions.ts': materialNodeDescriptionsTs,
   'packages/sdk-core/src/llm/objectDefaultsSchema.ts': objectDefaultsTs,

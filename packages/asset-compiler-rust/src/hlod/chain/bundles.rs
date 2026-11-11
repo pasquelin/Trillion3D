@@ -97,5 +97,6 @@ pub(super) fn pack_world(
         dag: dag_bytes,
         report,
         ray_tracing: None,
+        graphs_left_out: BTreeMap::new(),
     })
 }

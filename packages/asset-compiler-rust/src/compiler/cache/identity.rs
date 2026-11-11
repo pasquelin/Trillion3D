@@ -120,6 +120,20 @@ pub(crate) fn cache_key(
     {
         material["materials"] = named;
     }
+    // The images the material graphs read, only when some do: a job whose graphs read none keeps
+    // its key; the graphs' text is in `materials`.
+    let graphs = o.materials.as_ref().map_or(&[][..], |m| m.graphs());
+    let graph_images: Vec<Value> = (graphs.iter())
+        .map(|(name, graph)| (name, graph.images()))
+        .filter(|(_, images)| !images.is_empty())
+        .map(|(name, images)| {
+            let images: Vec<Option<&str>> = images.iter().map(|i| shas.graph_image(i)).collect();
+            json!({"material": name, "images": images})
+        })
+        .collect();
+    if !graph_images.is_empty() {
+        material["graphImages"] = json!(graph_images);
+    }
     // The voxelized objects, only when the job names some: a job naming none keeps its key.
     if let Some(named) = o.voxelize.as_ref().ok().and_then(VoxelizeOptions::identity) {
         material["voxelize"] = named.clone();

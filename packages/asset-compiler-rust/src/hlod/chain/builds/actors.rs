@@ -222,7 +222,11 @@ pub(super) fn merged_actors(
     let mut spent = Spent::default();
     let merging = &hlod.merging;
     let cut = (hlod.lod_selection, merging.lod_screen_size);
-    let classes = merging.collapse.then_some(builder.classes);
+    let classes = match crate::hlod::flatten::bakes(hlod) {
+        true => builder.classes,
+        false => builder.kept_classes,
+    };
+    let classes = merging.collapse.then_some(classes);
     let parts = timed(&mut spent.ms[MERGE], || {
         merge::merged(instances, members, (cut, classes))
     });

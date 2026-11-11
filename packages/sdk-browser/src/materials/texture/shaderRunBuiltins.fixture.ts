@@ -4,12 +4,12 @@ import { f32Bits, fromF32Bits } from '../../../../math/src/float/bits.ts'
 import { cross } from '../../../../math/src/vector/vectorTuple.ts'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { SCALAR } from './shaderRunOperators.fixture.ts'
-import { Mat, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
+import { Mat, Mat2Rows, Mat3, matrixProduct } from './shaderRunMatrix.fixture.ts'
 import { resources } from './shaderRunResources.fixture.ts'
 
 /** A vector: its components. A boolean vector holds booleans. */
 export type Vec = Array<number | boolean>
-type Value = number | boolean | Vec | Mat | Mat3
+type Value = number | boolean | Vec | Mat | Mat3 | Mat2Rows
 type Scalar = number | boolean
 
 const LETTERS = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3 } as Record<string, number>
@@ -41,7 +41,8 @@ export const each =
 const n = (value: Scalar) => Number(value)
 
 /** Whether `value` is a matrix (`shaderRunMatrix.fixture.ts`). */
-const isMatrix = (value: Value) => value instanceof Mat || value instanceof Mat3
+const isMatrix = (value: Value) =>
+  value instanceof Mat || value instanceof Mat3 || value instanceof Mat2Rows
 
 /** A binary operator: a matrix times a vector, otherwise component-wise. */
 function $b(op: string, a: Value, b: Value): Value {
@@ -153,6 +154,8 @@ export const builtins = {
     return v ? 31 - Math.clz32(v) : 0xffffffff
   }),
   array: (...values: unknown[]) => values.map($cp),
+  mat2x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),
+  mat3x2f: (...values: Array<number | number[]>) => Mat2Rows.of(values),
   mat3x3f: (...columns: number[][]) => new Mat3(columns),
   mat4x4f: (...values: Array<number | number[]>) => new Mat(values.flat()),
   vec2f: vector(2, float),

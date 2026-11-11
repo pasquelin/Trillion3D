@@ -23,7 +23,7 @@ pub(super) const fn sample_bytes<O>() -> (usize, usize) {
 /// to `write`, each with its texel.
 pub(super) fn run<O: bytemuck::Pod>(
     device: &'static Device,
-    (passes, pass): (&'static Passes, usize),
+    (passes, pass): (&Passes, usize),
     (scene, library): (Scene, &Pages),
     rows: &[Vec<[u32; 4]>],
     cancelled: &AtomicBool,

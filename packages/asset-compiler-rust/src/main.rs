@@ -1,5 +1,7 @@
 //! Command line front of the compiler. Hosts talk to it with three streams only:
-//! - arguments (one job) or `--jobs FILE|-` (a JSON batch) tell it what to prepare;
+//! - arguments (one job), `--args FILE` (one job's arguments, a JSON array, which a host writes
+//!   there as a job's options outgrow a command line) or `--jobs FILE|-` (a JSON batch) tell it
+//!   what to prepare;
 //! - stderr carries one JSON event per line: queued, accepted, progress, stall, complete, error, done;
 //! - stdout carries the final pointer(s), about a kilobyte each, never the compiled manifest.
 //!
@@ -16,8 +18,8 @@ use std::{
     time::Instant,
 };
 use trillion3d_compiler::{
-    compile, fit_ragdoll, implementation_hash, list_nodes, parse_compiler_args, plugins,
-    scope_pointer, shared_math::elapsed_ms, CompilerError, Options, COMPILER_VERSION,
+    command_line, compile, fit_ragdoll, implementation_hash, list_nodes, parse_compiler_args,
+    plugins, scope_pointer, shared_math::elapsed_ms, CompilerError, Options, COMPILER_VERSION,
     FIT_RAGDOLL_OPTION, FORMAT_VERSION, LIST_NODES_OPTION,
 };
 /// Per-thread heaps for the Rayon workers (`Cargo.toml`, `mimalloc`).
@@ -170,7 +172,10 @@ fn single(
 /// Returns its code rather than calling `process::exit`, which on Windows skips the exit handlers
 /// that write the profile of a build trained for profile guidance.
 fn main() -> std::process::ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = match command_line(std::env::args().skip(1).collect()) {
+        Ok(args) => args,
+        Err(usage) => return std::process::ExitCode::from(refused_args(usage) as u8),
+    };
     let cancellation = Arc::new(Cancellation {
         all: AtomicBool::new(false),
         jobs: Mutex::new(HashMap::new()),

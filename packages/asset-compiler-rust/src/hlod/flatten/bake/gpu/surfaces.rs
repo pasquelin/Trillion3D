@@ -1,17 +1,23 @@
 //! The sources' surfaces as the compute passes read them (`shade.wgsl`'s `surface_of`): one record
 //! per surface (`layout::SURFACE_RECORDS`), its maps naming the chains they read by rank in the
-//! bake's list, each chain once however many surfaces read it, how its samplers wrap them and
-//! whether it draws both faces.
-use super::super::sources::Sources;
-use super::layout::{READ_SLOT_COUNT, SURFACE_RECORDS};
+//! bake's list, each chain once however many surfaces read it, how its samplers wrap them,
+//! whether it draws both faces and the graph it is drawn by (`graph.wgsl`): its entry, then the
+//! records of its values and of its texture slots, laid after every surface's own; such a
+//! surface cut as its graph cuts it (`GraphSurface::cut`), never as its glTF material.
+use super::super::sources::{GraphSurface, Sources};
+use super::layout::{GRAPH_SLOT_RECORDS, READ_SLOT_COUNT, SURFACES, SURFACE_RECORDS};
 use crate::hlod::flatten::gpu::layout::NONE;
 use crate::hlod::flatten::gpu::pack::float;
+use crate::texture::cut::Cut;
 use crate::trace::surface::material::{
     Surface, Texels, ANISOTROPY_SLOT, EMISSION_SLOT, METAL_ROUGH_SLOT, NORMAL_SLOT, OCCLUSION_SLOT,
     SPECULAR_SLOT,
 };
 use std::collections::btree_map::{BTreeMap, Entry};
 use std::sync::Arc;
+
+// A graph's slot is the two records `pack_graph` writes.
+const _: () = assert!(GRAPH_SLOT_RECORDS == 2);
 
 /// The texture slots the passes read, in the order of a surface's maps and transform rows: base
 /// colour, metal-roughness, normal map, emission, specular, occlusion, anisotropy
@@ -26,24 +32,24 @@ const READ_SLOTS: [usize; READ_SLOT_COUNT] = [
     ANISOTROPY_SLOT,
 ];
 
-/// One surface's records (`layout::SURFACE_RECORDS`), its maps named by `chain` and wrapped as
-/// `wraps` holds them (`sources::wraps_word`, in `READ_SLOTS` order), drawing both faces when
-/// `double_sided`: its factor; its roughness, metallic, normal scale and transmission; its cut;
-/// its first three slots' sets and the wraps; its first three maps and whether it draws both
-/// faces; two transform rows per slot read; its emission and specular input; its emission and
-/// specular maps and their sets; its occlusion and anisotropy maps — those `read` names; the
-/// others none — and their sets; its occlusion's strength, its anisotropy's strength and
-/// rotation.
+/// One surface's records but its last, its graph's (`layout::SURFACE_GRAPH`), its maps named by
+/// `chain` and wrapped as `wraps` holds them (`sources::wraps_word`, in `READ_SLOTS` order),
+/// drawing both faces when `double_sided`: its factor; its roughness, metallic, normal scale and
+/// transmission; its cut, `cut`; its first three slots' sets and the wraps; its first three maps and
+/// whether it draws both faces; two transform rows per slot read; its emission and specular
+/// input; its emission and specular maps and their sets; its occlusion and anisotropy maps —
+/// those `read` names; the others none — and their sets; its occlusion's strength, its
+/// anisotropy's strength and rotation.
 fn pack_surface(
     out: &mut Vec<u32>,
-    (surface, wraps, double_sided): (&Surface, u32, bool),
+    (surface, cut, wraps, double_sided): (&Surface, Option<Cut>, u32, bool),
     read: (bool, bool),
     chain: &mut dyn FnMut(&Arc<Texels>) -> u32,
 ) {
     out.extend(surface.factor.map(float));
     let [rough, metal] = surface.rough_metal;
     out.extend([rough, metal, surface.normal_scale, surface.transmission].map(float));
-    let (cutoff, factor, cuts) = match surface.cut {
+    let (cutoff, factor, cuts) = match cut {
         Some((cutoff, factor)) => (f64::from(cutoff), f64::from(factor), 1.0),
         None => (0.0, 0.0, 0.0),
     };
@@ -86,10 +92,43 @@ fn pack_surface(
     out.extend(strengths.map(float));
 }
 
-/// The records of `sources`' surfaces, in their ranks, and the chains their maps name, each once,
-/// in the order the maps first name them. A shell reads no occlusion nor anisotropy map: `read`
-/// names which of the two a merged atlas bakes.
-pub(super) fn pack_surfaces(sources: &Sources, read: (bool, bool)) -> (Vec<u32>, Vec<Arc<Texels>>) {
+/// The graph `graph` of the surface whose graph record is `out`'s word `at`, its values' words and
+/// its texture slots appended to `out` — per slot `GRAPH_SLOT_RECORDS` records: its chain named by
+/// `chain`, `NONE` for none, its wraps and its UV transform's six floats —, and the record naming
+/// them: its entry, its values' and its slots' first records in the materials (`SURFACES` on, as
+/// the surfaces lie after the head and the tables).
+fn pack_graph(
+    out: &mut Vec<u32>,
+    (at, graph): (usize, &GraphSurface),
+    chain: &mut dyn FnMut(&Arc<Texels>) -> u32,
+) {
+    let record = |out: &Vec<u32>| (SURFACES + out.len() / 4) as u32;
+    let values = record(out);
+    out.extend(&graph.values);
+    out.resize(out.len().next_multiple_of(4), 0);
+    let slots = record(out);
+    for slot in &graph.slots {
+        let [a, b, c, d, e, f] = slot.transform.map(f32::to_bits);
+        out.extend([
+            slot.texels.as_ref().map_or(NONE, &mut *chain),
+            slot.wraps,
+            a,
+            b,
+        ]);
+        out.extend([c, d, e, f]);
+    }
+    out[at..at + 4].copy_from_slice(&[graph.entry, values, slots, 0]);
+}
+
+/// The records of `sources`' surfaces, in their ranks, then their graphs' (`pack_graph`) where the
+/// program reads `graphs` — each surface a graph draws cut as the graph cuts it —, and the chains
+/// their maps and graphs name, each once, in the order they first name them. A shell reads no
+/// occlusion nor anisotropy map: `read` names which of the two a merged atlas bakes.
+pub(super) fn pack_surfaces(
+    sources: &Sources,
+    read: (bool, bool),
+    graphs: bool,
+) -> (Vec<u32>, Vec<Arc<Texels>>) {
     let mut rank: BTreeMap<usize, u32> = BTreeMap::new();
     let mut chains = Vec::new();
     let mut chain = |texels: &Arc<Texels>| match rank.entry(Arc::as_ptr(texels) as usize) {
@@ -101,11 +140,23 @@ pub(super) fn pack_surfaces(sources: &Sources, read: (bool, bool)) -> (Vec<u32>,
     };
     let surfaces = &sources.mesh.surfaces;
     let mut out = Vec::with_capacity(surfaces.len() * SURFACE_RECORDS * 4);
+    let worn = (sources.graphs.iter()).map(|graph| graph.as_deref().filter(|_| graphs));
     let named = (surfaces.iter())
         .zip(&sources.wraps)
-        .zip(&sources.double_sided);
-    for ((surface, &wraps), &both) in named {
-        pack_surface(&mut out, (surface, wraps, both), read, &mut chain);
+        .zip(&sources.double_sided)
+        .zip(worn.clone());
+    let mut records = Vec::with_capacity(surfaces.len());
+    for (((surface, &wraps), &both), graph) in named {
+        let cut = graph.map_or(surface.cut, |graph| graph.cut);
+        pack_surface(&mut out, (surface, cut, wraps, both), read, &mut chain);
+        records.push(out.len());
+        // The graph record, its entry zero for a surface drawn as its material holds it.
+        out.extend([0; 4]);
+    }
+    for (at, graph) in records.into_iter().zip(worn) {
+        if let Some(graph) = graph {
+            pack_graph(&mut out, (at, graph), &mut chain);
+        }
     }
     (out, chains)
 }

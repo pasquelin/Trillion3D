@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs'
 import { currentCompilerExecutable } from '../../packages/sdk-node/src/compiler/executable.mts'
 import { compilerArguments } from '../../packages/sdk-core/src/contracts/compilerArguments.ts'
 import { DEFAULT_RAM_BUDGET_MB } from '../../packages/sdk-core/src/contracts/compilerAbi.ts'
+import { withBakedGraphs } from '../../packages/sdk-browser/src/materials/graph/bake/bakedMaterials.ts'
 import type { HlodOptions } from '../../packages/sdk-core/src/contracts/hlodOptions.ts'
 import type { JobOptions } from '../../packages/sdk-core/src/contracts/jobOptions.ts'
 import { runChecked } from '../check/run.ts'
@@ -27,8 +28,8 @@ export function requireNativeCompiler(): void {
 }
 
 /** One `full` compile of `source` into `cache`, both relative to `cwd`, with the job's options
- *  — its HLOD and the others the SDK's jobs name (`JobOptions`) —, each a flag as the SDK's own
- *  compile writes it. */
+ *  — its HLOD and the others the SDK's jobs name (`JobOptions`), its material graphs translated
+ *  (`withBakedGraphs`) —, each a flag as the SDK's own compile writes it. */
 export interface FullCompile extends JobOptions {
   cwd: string
   source: string
@@ -49,7 +50,10 @@ export interface FullCompile extends JobOptions {
   executable?: string
 }
 
-/** Compiles one full cache with the native compiler; throws when it cannot start or fails. */
+/** Compiles one full cache with the native compiler; throws when it cannot start or fails. Its
+ *  arguments stay on the command line, which every compiler reads — the CI fingerprints
+ *  `develop`'s compiler through this very function (`compiler-hashes.ts`) —: a job naming a graph
+ *  whose code outgrows it goes through the SDK's `prepare`, which hands them over in a file. */
 export function compileFullCache({
   cwd,
   source,
@@ -77,7 +81,7 @@ export function compileFullCache({
         resourceBaseUrl: resourceBase,
         simplification,
       },
-      { hlod, ...options },
+      withBakedGraphs({ hlod, ...options }),
     ),
     { cwd, stdio },
   )

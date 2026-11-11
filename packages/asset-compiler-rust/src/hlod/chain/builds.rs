@@ -74,13 +74,16 @@ pub(crate) type Built = (
 );
 
 /// What builds the world: the job's cancel check, its progress events, the source materials and
-/// each one's class among equivalent ones (`flatten::merge::classes`), the job, its HLOD and the
-/// bytes the process may hold resident while the actors are made (`Room::Measured`).
+/// each one's class among equivalent ones (`flatten::merge::classes`) — a material a graph draws
+/// apart from a plain one for a layer baking its materials, not for one keeping them
+/// (`kept_classes`), which reads no graph —, the job, its HLOD and the bytes the process may hold
+/// resident while the actors are made (`Room::Measured`).
 pub(crate) struct Builder<'a> {
     pub checkpoint: &'a (dyn Fn() -> Result<()> + Sync),
     pub progress: &'a (dyn Fn(Value) + Sync),
     pub library: &'a Library,
     pub classes: &'a crate::hlod::flatten::merge::Classes,
+    pub kept_classes: &'a crate::hlod::flatten::merge::Classes,
     /// The sky property of each material of the source scene, by its glTF rank
     /// (`MaterialOptions::sky_flags`): an actor made of sky materials alone wears a sky material.
     pub sky: &'a [bool],

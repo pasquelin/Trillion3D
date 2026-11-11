@@ -12,6 +12,8 @@ pub(crate) mod fallback;
 #[cfg(test)]
 mod incremental;
 #[cfg(test)]
+mod kept;
+#[cfg(test)]
 mod lays;
 #[cfg(test)]
 pub(crate) mod lowered;
@@ -158,7 +160,7 @@ pub(crate) fn built_with<T>(
     let materials: BTreeSet<Option<u64>> = instances.iter().map(|i| i.material).collect();
     let source = (&json!({}), &[][..], Path::new("."));
     let library = Library::new(source, &materials, (&o, 0)).expect("the library");
-    let classes = crate::hlod::flatten::merge::classes(source.0, &materials, &[]);
+    let classes = crate::hlod::flatten::merge::classes(source.0, &materials, (&[], &[]));
     run(&builder((&library, &classes), (&o, &hlod), None))
 }
 
@@ -182,6 +184,7 @@ pub(crate) fn builder<'a>(
         progress: &untold,
         library,
         classes,
+        kept_classes: classes,
         sky: &[],
         o,
         hlod,

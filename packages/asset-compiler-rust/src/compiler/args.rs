@@ -19,6 +19,7 @@ pub fn machine_threads() -> usize {
         .min(MAX_THREADS)
 }
 
+pub(crate) mod graphs;
 mod hair_strands;
 mod lightmap_bake;
 mod materials;
@@ -29,7 +30,7 @@ mod partition;
 mod ragdoll;
 pub(crate) mod reader;
 mod texture_formats;
-mod usage;
+pub(crate) mod usage;
 mod voxelize;
 pub use crate::hlod::options::{marked, Hlod, HlodBuilder, HlodLayer, HlodLodSelection};
 pub use hair_strands::HairOptions;

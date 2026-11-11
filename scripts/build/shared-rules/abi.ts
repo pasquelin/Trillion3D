@@ -46,6 +46,9 @@ pub const FORMAT_VERSION: u32 = ${FORMAT_VERSION};
 pub const CLUSTERED_BLEND_FORMAT_VERSION: u32 = ${CLUSTERED_BLEND_FORMAT_VERSION};
 /// The flag before a job's command line that lists its source's nodes rather than compiling it.
 pub const LIST_NODES_OPTION: &str = ${JSON.stringify(compiler.LIST_NODES_OPTION)};
+/// The flag naming the file that holds a job's arguments, a JSON array, in place of its command
+/// line, which a job's options outgrow.
+pub const ARGUMENTS_FILE_OPTION: &str = ${JSON.stringify(compiler.ARGUMENTS_FILE_OPTION)};
 /// The flag before a job's command line that fits its source's ragdoll rather than compiling it,
 /// \`=\` and a JSON list of node ranks after it making their bones parts too.
 pub const FIT_RAGDOLL_OPTION: &str = ${JSON.stringify(compiler.FIT_RAGDOLL_OPTION)};
@@ -155,6 +158,15 @@ pub const RESPONSIVE_LEVELS: ${rustStrings(compiler.RESPONSIVE_LEVELS)};
 pub const DEFAULT_RESPONSIVE_LEVEL: &str = ${JSON.stringify(compiler.DEFAULT_RESPONSIVE_LEVEL)};
 pub const SKY_EXTRA: &str = ${JSON.stringify(compiler.SKY_EXTRA)};
 pub const MATERIAL_SETTINGS: ${rustStrings(compiler.MATERIAL_SETTINGS)};
+/// The setting naming the graph a material is drawn by, the fields of its translation, of each of
+/// its compiles and of each texture it reads, how a texture wraps, and the clip a mask is cut at
+/// where its material names none (\`graphBakeAbi.ts\`).
+pub const GRAPH_SETTING: &str = ${JSON.stringify(compiler.GRAPH_SETTING)};
+pub const GRAPH_BAKE_KEYS: ${rustStrings(compiler.GRAPH_BAKE_KEYS)};
+pub const GRAPH_VARIANT_KEYS: ${rustStrings(compiler.GRAPH_VARIANT_KEYS)};
+pub const GRAPH_TEXTURE_KEYS: ${rustStrings(compiler.GRAPH_TEXTURE_KEYS)};
+pub const GRAPH_WRAPS: ${rustStrings(compiler.GRAPH_WRAPS)};
+pub const DEFAULT_OPACITY_MASK_CLIP: f64 = ${compiler.DEFAULT_OPACITY_MASK_CLIP};
 /// The job field naming the voxelized objects, the command line's flag holding it as JSON, and the
 /// key of a glTF mesh's \`extras\` asking for voxels.
 pub const VOXELIZE_FIELD: &str = ${JSON.stringify(compiler.VOXELIZE_FIELD)};

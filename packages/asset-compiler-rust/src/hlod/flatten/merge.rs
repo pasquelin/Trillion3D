@@ -67,19 +67,29 @@ pub(crate) type Section = (Option<u64>, Geometry);
 pub(crate) type Classes = BTreeMap<Option<u64>, Option<u64>>;
 
 /// Each of `materials` of `g` with the first of them by rank holding the same definition — every
-/// field but its name and its extras, and its sky property (`sky`, by rank): a sky material is
-/// never equivalent to a plain one, so that a merged mesh keeps the property —: equivalent
-/// materials, one material under two names, share that first one's class. glTF's default
-/// material, and one `g` does not define, is its own.
-pub(crate) fn classes(g: &Value, materials: &BTreeSet<Option<u64>>, sky: &[bool]) -> Classes {
+/// field but its name and its extras, with what the job adds to it by rank: its sky property
+/// (`sky`) and the graph drawing it (`graphs`, as the job names it, `Null` for none), so that a
+/// sky material, or one a graph draws, is never equivalent to a plain one and a merged mesh keeps
+/// what it wears —: equivalent materials, one material under two names, share that first one's
+/// class. glTF's default material, and one `g` does not define, is its own.
+pub(crate) fn classes(
+    g: &Value,
+    materials: &BTreeSet<Option<u64>>,
+    (sky, graphs): (&[bool], &[Value]),
+) -> Classes {
     let definition = |id: Option<u64>| {
-        let mut material = g.pointer(&format!("/materials/{}", id?))?.clone();
+        let rank = id? as usize;
+        let mut material = g.pointer(&format!("/materials/{rank}"))?.clone();
         let fields = material.as_object_mut()?;
         fields.remove("name");
         fields.remove("extras");
         fields.insert(
             "sky".into(),
-            Value::Bool(sky.get(id? as usize).copied().unwrap_or(false)),
+            Value::Bool(sky.get(rank).copied().unwrap_or(false)),
+        );
+        fields.insert(
+            "graph".into(),
+            graphs.get(rank).cloned().unwrap_or(Value::Null),
         );
         Some(material)
     };

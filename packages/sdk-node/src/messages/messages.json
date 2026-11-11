@@ -2592,6 +2592,22 @@
       "action": "Name one of the job's layers in the mark, add that layer to the job's `hlod`, or remove the mark."
     },
     {
+      "id": "T3D-W244",
+      "code": "graph-node-frozen",
+      "level": "warn",
+      "message": "A material graph's HLOD bake reads nodes at a fixed value; the note names the world actor, the material and the nodes.",
+      "cause": "The graph (`materials[name].graph`) reads the time, the camera, the pixel normal or the object's position: its HLOD bakes the time at zero, the camera at the world's origin looking along the surface's normal, the pixel normal as the vertex normal and the object at the world's origin, as Unreal bakes a material; the objects themselves keep drawing the graph live",
+      "action": "None needed when a still HLOD is right; otherwise keep the moving part out of the graph's baked outputs, or the object out of the HLOD (`hlodInclude: false`)."
+    },
+    {
+      "id": "T3D-W245",
+      "code": "graph-material-refused",
+      "level": "warn",
+      "message": "A material graph does not compile and its HLOD bakes the material as its glTF holds it; the note names the world actor, the material, and the node or the device's reason where there is one.",
+      "cause": "The job's host refused the graph (`materials[name].graph`): a node that does not compile on a surface, a texture node naming no image in `textures`, or a texture's settings the engine does not read; or the graph's code does not compile on the job's device, alone or in the program of every graph of the job, which a run that builds HLOD cells checks — the compile cache then keeps neither the product nor the cells baking it, so a run on a device compiling it bakes it",
+      "action": "Fix the node the note names, or name the image the texture node reads, then compile again; for code the job's device refuses, compile the job on a machine whose GPU compiles it."
+    },
+    {
       "id": "T3D-E109",
       "code": "INVALID_WORLD",
       "level": "error",

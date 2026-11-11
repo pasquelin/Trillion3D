@@ -11,6 +11,9 @@ import {
   LIST_NODES_OPTION,
 } from '../contracts/compilerAbi.ts'
 import { compilerArguments, type CompilerJob } from '../contracts/compilerArguments.ts'
+import { GRAPH_SETTING } from '../contracts/materialAbi.ts'
+import type { MaterialsOption } from '../contracts/materialOptions.ts'
+import { isRecord } from '../contracts/nameMatch.ts'
 import type {
   CompilationPointer,
   CompilationResult,
@@ -83,16 +86,34 @@ export function prepareArguments(
  *  image address, so it needs no `resourceBaseUrl`. */
 export type ListOptionsOf<O> = Omit<O, 'resourceBaseUrl'> & { resourceBaseUrl?: string }
 
+/** `materials` with no material's `graph`: a node list and a ragdoll's fit bake nothing, so the
+ *  host translates no graph for them and the compiler reads none. */
+function withoutGraphs(materials?: MaterialsOption): MaterialsOption | undefined {
+  if (!isRecord(materials)) return materials
+  const kept = Object.entries(materials).map(([name, settings]) => [
+    name,
+    isRecord(settings)
+      ? Object.fromEntries(Object.entries(settings).filter(([key]) => key !== GRAPH_SETTING))
+      : settings,
+  ])
+  return Object.fromEntries(kept) as MaterialsOption
+}
+
 /** The compiler's command line for the node list (`LIST_NODES_OPTION`) of the job `job` — or what
  *  another `flag` that reads the source without compiling it asks, its ragdoll's fit
- *  (`fitRagdollFlag`) —: its compile's (`prepareArguments`), with or without a `resourceBaseUrl`. */
+ *  (`fitRagdollFlag`) —: its compile's (`prepareArguments`), with or without a `resourceBaseUrl`,
+ *  its materials drawn by no graph (`withoutGraphs`). */
 export function listArguments(
   job: PrepareJob,
   options: ListOptionsOf<Omit<PrepareOptions, 'executable' | 'onProgress'>>,
   error: CompilerErrorOf,
   flag = LIST_NODES_OPTION,
 ): string[] {
-  const named = { ...options, resourceBaseUrl: options.resourceBaseUrl || './' }
+  const named = {
+    ...options,
+    resourceBaseUrl: options.resourceBaseUrl || './',
+    materials: withoutGraphs(options.materials),
+  }
   return [flag, ...prepareArguments(job, named, error)]
 }
 

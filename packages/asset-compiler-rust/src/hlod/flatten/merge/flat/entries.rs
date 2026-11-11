@@ -7,11 +7,14 @@ use crate::hlod::flatten::merge::Part;
 use crate::hlod::flatten::Library;
 use std::collections::BTreeMap;
 
-/// Each entry's share of a binned atlas: its material's largest texture in texels — at least
-/// 64 × 64 —, over the sum of every entry's.
+/// Each entry's share of a binned atlas: its material's largest texture in texels — an image its
+/// graph reads among them, for a material a graph draws; at least 64 × 64 —, over the sum of
+/// every entry's.
 pub(super) fn weights(materials: &[Option<u64>], library: &Library) -> Vec<f64> {
     let largest = |material: Option<u64>| {
         let surface = library.surface(material);
+        let graph = library.graph(material);
+        let read = (graph.iter().flat_map(|graph| &graph.slots)).filter_map(|s| s.texels.as_ref());
         [
             &surface.colour,
             &surface.metal_rough,
@@ -20,6 +23,7 @@ pub(super) fn weights(materials: &[Option<u64>], library: &Library) -> Vec<f64> 
         ]
         .into_iter()
         .flatten()
+        .chain(read)
         .map(|texels| {
             let (width, height, _) = texels.levels()[0];
             (width * height) as f64
@@ -91,6 +95,7 @@ mod tests {
     use crate::hlod::flatten::bake::Maps;
     use crate::hlod::flatten::Sides;
     use crate::hlod::options::HlodUvMethod;
+    use serde_json::json;
 
     fn part(material: Option<u64>, mesh: usize, mirrored: bool) -> Part {
         Part {
@@ -164,5 +169,27 @@ mod tests {
             grounds_of(&refs, &seen, (false, |p| p.mesh == 4)),
             [Ground::Quad, meshes[1]]
         );
+    }
+
+    // Behaviour: a material a graph draws is weighed by the images its graph reads, as a plain
+    // material reading the same image is — never the least share for a glTF naming no texture.
+    #[test]
+    fn a_graph_material_is_weighed_by_the_images_its_graph_reads() {
+        let dir = crate::tests::directories::scratch("bake-graph", "weights");
+        let texel = |x, y| image::Rgba(crate::tests::graphs::tinted(x, y));
+        let picture = image::RgbaImage::from_fn(256, 256, texel);
+        (picture.save_with_format(dir.join("tinted.png"), image::ImageFormat::Png))
+            .expect("the image is written");
+        let plain = json!({"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}});
+        let materials = json!([plain, {"name": "tinted"}, {}]);
+        let graphs = [("tinted", "tinted")];
+        let library = crate::tests::graphs::library(&dir, (&["tinted.png"], materials), &graphs);
+        let shares = weights(&[Some(0), Some(1), Some(2)], &library);
+        assert_eq!(shares[0], shares[1], "{shares:?}");
+        assert!(
+            shares[2] < shares[1] / 8.0,
+            "the least share untextured: {shares:?}"
+        );
+        std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 }

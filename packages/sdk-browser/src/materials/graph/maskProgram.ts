@@ -1,4 +1,5 @@
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
+import { DEFAULT_OPACITY_MASK_CLIP } from '../../../../sdk-core/src/contracts/graphBakeAbi.ts'
 import { rasterOutput, rasterRegistry, rasterValues, type RasterProgram } from './outputProgram.ts'
 import type { PixelProgram } from './pixelProgram.ts'
 
@@ -26,11 +27,8 @@ const masks = rasterRegistry('opacityMask', {
  *  evaluate. */
 export const maskOf = masks.ofProgram
 
-/** The value of the clip a material that names none takes, and its `alphaTest` where above 0. */
-const DEFAULT_OPACITY_MASK_CLIP = 0.3333
-
 /** The clip value of a surface's mask: the one it names, else its `alphaTest` where above 0 (a glTF
- *  material keeps its `alphaCutoff`), else the default. */
+ *  material keeps its `alphaCutoff`), else the default (`DEFAULT_OPACITY_MASK_CLIP`). */
 export const maskClipValue = (surface: { opacityMaskClipValue?: number; alphaTest?: number }) =>
   surface.opacityMaskClipValue ??
   ((surface.alphaTest ?? 0) > 0 ? surface.alphaTest! : DEFAULT_OPACITY_MASK_CLIP)

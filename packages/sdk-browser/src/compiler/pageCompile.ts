@@ -48,6 +48,7 @@ import type { HostEnd, HostJob } from './compilerHost.ts'
 import type { HostIn, HostOut } from './compilerHostWorker.ts'
 import { memoryLimits } from './wasmLimits.ts'
 import { errorText } from '../../../sdk-core/src/runtime/errorText.ts'
+import { withBakedGraphs } from '../materials/graph/bake/bakedMaterials.ts'
 
 /** The folders the sources and the cache lie in, in the module's files. */
 const INPUT = '/input/'
@@ -179,6 +180,13 @@ function pageJob<O extends BrowserListOptions>(source: BrowserSource, options: O
   return [job, { ...options, threads: options.threads ?? pageThreads() }] as const
 }
 
+/** The command line of `prepareInBrowser`'s job (`pageJob`), its material graphs translated as
+ *  the Node adapter translates them (`withBakedGraphs`). */
+export function pagePrepareArguments(source: BrowserSource, options: BrowserPrepareOptions) {
+  const [job, named] = pageJob(source, options)
+  return prepareArguments(job, withBakedGraphs(named), engineError)
+}
+
 /** The answer of the module run in the page over `source` and the cache `options` hand it, on the
  *  command line `line` makes once the page holds what a run needs (`refusal`), and the cache
  *  folder it ended with; the error a refusal of its inputs, a stop, a failure of its streams or
@@ -234,7 +242,7 @@ export async function prepareInPage(
   options: BrowserPrepareOptions,
 ): Promise<BrowserCompilation> {
   const { answer, files } = await answerInPage<CompilationPointer>(source, options, () =>
-    prepareArguments(...pageJob(source, options), engineError),
+    pagePrepareArguments(source, options),
   )
   const pointer = readyAnswer(answer, engineError)
   const manifest = await readCompiledManifest(pointer.url, async (url) => {

@@ -58,3 +58,14 @@ pub(super) fn gather<'a>(
     }
     instances
 }
+
+/// The fallback mesh of each mesh of the published scene that has one, by published rank.
+pub(super) fn fallbacks_of(published: &Value) -> BTreeMap<u64, u64> {
+    let meshes = published["meshes"].as_array().into_iter().flatten();
+    (meshes.enumerate())
+        .filter_map(|(rank, mesh)| {
+            let source = crate::compiler::source::fallback::of(mesh)?;
+            Some((source as u64, rank as u64))
+        })
+        .collect()
+}

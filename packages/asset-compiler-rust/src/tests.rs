@@ -7,6 +7,7 @@ mod fixture_shapes;
 pub(crate) mod fixtures;
 pub(crate) mod golden;
 mod golden_digest;
+pub(crate) mod graphs;
 use base::*;
 use directories::scratch;
 use fixtures::*;
