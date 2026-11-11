@@ -17,10 +17,7 @@ import type { VsmLayout } from '../layout.ts'
 import { vsmPixelOfWgsl } from './projectionEntryWgsl.ts'
 import { PER_LIGHT_MASK_FORMAT } from './maskFormat.ts'
 import { PER_LIGHT_RECORD_WGSL } from './perLightRecord.ts'
-import {
-  VSM_PROJECTION_OPAQUE_WGSL,
-  VSM_PROJECTION_PIXEL_WGSL,
-} from './projectionPixelWgsl.ts'
+import { VSM_PROJECTION_OPAQUE_WGSL, VSM_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
 import {
   VSM_PROJECTION_REGION_WGSL,
   VSM_PROJECTION_SUBSURFACE_WGSL,
