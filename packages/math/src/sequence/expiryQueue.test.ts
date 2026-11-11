@@ -34,6 +34,21 @@ test('a reading lists the indices it passed, and those alone; most of them at on
   assert.equal(queue.expire(1000, due), 0, 'cleared: nothing held')
 })
 
+test('a reading counts each index it walks once: those it passed, and the others of the bucket it fell in', () => {
+  const queue = createExpiryQueue()
+  const listed: number[] = []
+  // Over 0, the reading 6 falls in the bucket of 5 and 7; 1 lies in one below it, 1000 in one above it.
+  queue.hold(0, 5)
+  queue.hold(1, 7)
+  queue.hold(2, 1000)
+  queue.hold(3, 1)
+  assert.equal(queue.expire(6, { add: (index) => listed.push(index) }), 3, '1, 5 and 7 walked')
+  assert.deepEqual(
+    listed.sort((a, b) => a - b),
+    [0, 3],
+  )
+})
+
 test('a reading lists what a scan of every key held lists, its keys up to the most a double counts', () => {
   const random = lcgRandom(11)
   const queue = createExpiryQueue()
