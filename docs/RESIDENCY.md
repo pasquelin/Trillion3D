@@ -174,7 +174,7 @@ budgets: [SDK.md](sdk/memory-budgets.md#memory-budgets); raster drawing the cut:
   bundles is closed from its records. A held cut walks nothing. A readback's request lists, and a
   shadow or card descent's, are lists read by a count, grown to the longest read and never cut
   (`dag/uniforms.ts`, `residency/descentRequests.ts`); the readbacks the streaming reads are
-  written into lists it holds (`residency/queue.ts`, `freshCuts`).
+  written into lists it holds (`residency/queueState.ts`, `freshCuts`).
 - The nine settings are world, session and render options; `explorer.setStreaming` changes them
   from the next update.
 
