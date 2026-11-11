@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MAX_DEPTH_LAYER } from '../../../../sdk-core/src/lod/depthLayer.ts'
+import { appendAll } from '../../../../math/src/sequence/lists.ts'
 import { flatFaces, type FlatFaces } from './flatFaces.ts'
 import { createCoplanarLayers, type CoplanarFlush } from './coplanarLayers.ts'
 import { objectOffsetRow } from '../../geometry/rows/page/offsetRow.ts'
@@ -64,9 +65,12 @@ test('a flat face table keeps one group a plane: a quad one, a box six, each mas
         p[axis] = side
         p[u] = a
         p[v] = b
-        box.push(...p)
+        appendAll(box, p)
       }
-      index.push(...(side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((k) => base + k))
+      appendAll(
+        index,
+        (side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((k) => base + k),
+      )
     }
   assert.equal(flatFaces(box, index).count, 6)
 })
