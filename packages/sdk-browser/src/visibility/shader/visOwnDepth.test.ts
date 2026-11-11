@@ -1,8 +1,8 @@
 // #1568: on a device without the 64-bit atomic maximum, a slot of coplanar layer 0 draws with the stage that writes no depth
 // (`VIS_OWN_DEPTH_FRAGMENT`): it writes the identifier alone, so the GPU tests a fragment before it runs, the rasterizer's own depth
 // standing for the key `visKey(z, 0)`, the bits of `z` in [0, 1] — run here from the shipped text (`shaderRun`). On the device the
-// rasterizer's depth is within one unit in the last place of the fragment's `z`, the identifiers the same
-// (`tests/gpu/visibility/own-depth.gpu.ts`).
+// rasterizer's depth is within one unit in the last place of the fragment's `z`, the identifiers the same but where two surfaces of
+// one plane with no layer between them fight, as they did before (`tests/gpu/visibility/own-depth.gpu.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { functionsOf } from '../../materials/texture/shaderRule.fixture.ts'
