@@ -172,7 +172,7 @@ test('a fatal worker error ends the session: physics off, the error kept, nothin
   }
 })
 
-test('a budget raised while the physics runs waits for the next session', async () => {
+test('a budget raised while the physics runs opens the session again, sized by it', async () => {
   const saved = globalThis.Worker,
     log = console.error
   globalThis.Worker = class {
@@ -187,15 +187,18 @@ test('a budget raised while the physics runs waits for the next session', async 
       budget: { bodies: 1 },
     })
     await loaded()
-    physics.budget.bodies = 4
     for (let i = 0; i < 2; i++) {
       const crate = new Mesh(box(), new Material('meshStandard'))
       crate.physics = 'dynamic'
       scene.add(crate)
     }
     physics.frame()
-    assert.equal(physics.handle.stats.bodies, 1, 'the session keeps the budget it started with')
+    assert.equal(physics.handle.stats.bodies, 1, 'the session holds what its budget holds')
     assert.equal(physics.handle.error?.code, 'PHYSICS_BUDGET')
+    physics.budget.bodies = 4
+    await loaded()
+    physics.frame()
+    assert.equal(physics.handle.stats.bodies, 2, 'opened again on it: both made')
     physics.dispose()
   } finally {
     globalThis.Worker = saved

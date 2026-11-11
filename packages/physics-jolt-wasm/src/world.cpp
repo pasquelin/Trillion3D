@@ -113,6 +113,19 @@ static void dropDiverged() {
   }
 }
 
+/// Whether `threshold` is a restitution threshold: a finite number of m/s² from 0.
+static bool isThreshold(float threshold) { return threshold >= 0 && std::isfinite(threshold); }
+
+/// A contact bounces past `threshold` m/s² times the fixed step of approach: the speed the page's
+/// own contacts read (`contacts.cpp`, `softContacts.cpp`) and Jolt's, which reads
+/// `mMinVelocityForRestitution` at each step's contacts.
+static void setRestitution(float threshold) {
+  instance.restitutionSpeed = threshold * instance.fixedStep;
+  PhysicsSettings settings = instance.system->GetPhysicsSettings();
+  settings.mMinVelocityForRestitution = instance.restitutionSpeed;
+  instance.system->SetPhysicsSettings(settings);
+}
+
 }  // namespace trillion
 
 using trillion::world;
@@ -129,10 +142,9 @@ uint32_t jolt_init(uint32_t maxBodies, uint32_t bodyPairs, uint32_t contactConst
                    uint32_t tempBytes, uint32_t threads, float step, float restitutionThreshold) {
   trillion::World &w = world();
   if (w.system || maxBodies > trillion::INDEX_MASK || !(step > 0 && std::isfinite(step)) ||
-      !(restitutionThreshold >= 0 && std::isfinite(restitutionThreshold)))
+      !trillion::isThreshold(restitutionThreshold))
     return 1;
   w.fixedStep = step;
-  w.restitutionSpeed = restitutionThreshold * step;
   RegisterDefaultAllocator();
   Factory::sInstance = new Factory();
   RegisterTypes();
@@ -158,9 +170,7 @@ uint32_t jolt_init(uint32_t maxBodies, uint32_t bodyPairs, uint32_t contactConst
   w.system->SetCombineRestitution([](const Body &a, const SubShapeID &sa, const Body &b, const SubShapeID &sb) {
     return 0.5f * (trillion::restitutionAt(a, sa) + trillion::restitutionAt(b, sb));
   });
-  PhysicsSettings settings = w.system->GetPhysicsSettings();
-  settings.mMinVelocityForRestitution = w.restitutionSpeed;
-  w.system->SetPhysicsSettings(settings);
+  trillion::setRestitution(restitutionThreshold);
   w.system->SetContactListener(&w.listener);
   w.system->SetBodyActivationListener(&w.listener);
   w.system->SetSoftBodyContactListener(&w.listener);
@@ -213,6 +223,15 @@ uint32_t jolt_step(uint32_t commandWords, float dt) {
   const uint32_t posed = trillion::writePoses();
   trillion::dropDiverged();
   return posed;
+}
+
+/// Sets the restitution threshold, m/s², from the next step on (the world's `restitutionThreshold`
+/// written live): no body is made again. Returns 0, or 1 before `jolt_init` or for a threshold that
+/// is not a finite number from 0, nothing changed.
+uint32_t jolt_restitution(float restitutionThreshold) {
+  if (!world().system || !trillion::isThreshold(restitutionThreshold)) return 1;
+  trillion::setRestitution(restitutionThreshold);
+  return 0;
 }
 
 /// Bounds the jobs a step splits its work into at `count`, from 1 to the threads the world was
