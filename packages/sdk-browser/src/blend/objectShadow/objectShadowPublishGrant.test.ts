@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installGpuGlobals } from '../../../../../tests/kit/fakeDevice/globals.ts'
 import {
+  objectShadowReadResources,
   objectShadowTableAwaited,
   publishObjectShadowRead,
   releaseObjectShadowRead,
@@ -196,6 +197,53 @@ test('the table grows before it is full: the images it holds are served while it
     const more = input(4 * 16384, () => 0)
     nextFrame(s)
     assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, more))
+    assert.equal(objectShadowTableAwaited(s.rt), undefined)
+  } finally {
+    releaseObjectShadowRead({})
+  }
+})
+
+/** The fixture's runtime given a scene of one root whose blended surface asks its shadow, and casts where `casting` says
+ *  (`objectShadowCastersOf`). */
+function scene(s: Setup, casting: boolean) {
+  const node = { castShadow: casting, castsShadowMaps: true }
+  Object.assign(s.rt as object, {
+    context: {},
+    blendState: {
+      blendGpu: [{ drawSource: { node }, surface: { transparentShadow: true, transparent: true } }],
+    },
+    layout: {
+      selectionRoots: [{ pages: [{ drawSource: { node } }], localBox: [0, 0, 0, 1, 1, 1] }],
+    },
+  })
+}
+
+// #1576: known ahead, made ahead: the first table is asked once the scene holds a caster, before any image has records.
+test('the first table is made ahead once the scene holds a caster: the first image with records waits for nothing', async () => {
+  const s = setup('texture', 1)
+  try {
+    const tables = () =>
+      (s.created as { label?: string }[]).filter(({ label }) => label?.endsWith('packed table'))
+    scene(s, false)
+    assert.ok(objectShadowReadResources(s.rt, s.device), 'the stand-ins, no caster yet')
+    assert.equal(tables().length, 0, 'no caster, no table')
+    scene(s, true)
+    nextFrame(s)
+    objectShadowReadResources(s.rt, s.device)
+    assert.equal(tables().length, 1, 'asked ahead')
+    assert.equal(objectShadowTableAwaited(s.rt), undefined, 'no image waits for it')
+    await settle()
+    nextFrame(s)
+    assert.ok(
+      publishObjectShadowRead(
+        s.rt,
+        s.device,
+        s.encoder,
+        s.frame,
+        input(2, () => 0),
+      ),
+      'the first records are served at once',
+    )
     assert.equal(objectShadowTableAwaited(s.rt), undefined)
   } finally {
     releaseObjectShadowRead({})
