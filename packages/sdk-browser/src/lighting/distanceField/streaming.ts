@@ -1,5 +1,5 @@
 import { retire } from '../../gpu/core/frameRetire.ts'
-import { splitDouble } from '../../../../math/src/float/splitDouble.ts'
+import { writeSplitDouble } from '../../../../math/src/float/splitDouble.ts'
 import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clipmapExtent } from '../../../../sdk-core/src/lighting/globalDistanceField.ts'
@@ -74,11 +74,9 @@ function fillBlock(
   const outer = clipmapExtent(settings, clipmaps - 1)
   const inner = clipmapExtent(settings, Math.max(Math.floor(clipmaps / 2) - 1, 0))
   for (let k = 0; k < 3; k++) {
-    const [high, low] = splitDouble(-origin[k])
     words[at.mip1Extent + k] = outer
     words[at.mip2Extent + k] = inner
-    words[at.translationHigh + k] = high
-    words[at.translationLow + k] = low
+    writeSplitDouble(words, at.translationHigh + k, at.translationLow + k, -origin[k])
   }
 }
 
