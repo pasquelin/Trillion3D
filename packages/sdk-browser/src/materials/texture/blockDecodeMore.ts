@@ -1,6 +1,6 @@
 import { PREVIEW_BLOCK_BYTES } from '../../../../sdk-core/src/texture/previewFormat.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
-import { blockGrid, decodeBc4Channel, WEIGHTS } from './blockDecode.ts'
+import { blockGrid, decodeBc4Channel, loadBlock, mix, read, WEIGHTS } from './blockDecode.ts'
 
 /**
  * The layouts a texture's compression setting adds to the stored family (`texture/setting.rs`),
@@ -49,13 +49,17 @@ export function decodeRawLevel(
 ) {
   const { across, down } = blockGrid(blocks, width, height, RAW_BLOCK_BYTES)
   const { texel, pitch, out } = levelBuffer(across, down, single)
+  const alpha = codec === 'a8'
   for (let by = 0; by < down; by++)
     for (let bx = 0; bx < across; bx++)
       for (let t = 0; t < 16; t++) {
         const value = blocks[(by * across + bx) * RAW_BLOCK_BYTES + t]
         const at = (by * 4 + (t >> 2)) * pitch + (bx * 4 + (t & 3)) * texel
         if (single) out[at] = value
-        else out.set([value, value, value, codec === 'a8' ? value : 255], at)
+        else {
+          out[at] = out[at + 1] = out[at + 2] = value
+          out[at + 3] = alpha ? value : 255
+        }
       }
   return out
 }
@@ -196,16 +200,15 @@ const signExtend = (value: number, bits: number) => {
 }
 const HALF_ONE = toHalf(1)
 
-/** Reads bits of a 16-byte block from `at`, the first in the lowest. */
-function reader(bytes: Uint8Array, offset: number) {
-  let place = 0
-  return (count: number) => {
-    let value = 0
-    for (let i = 0; i < count; i++, place++)
-      value |= ((bytes[offset + (place >> 3)] >> (place & 7)) & 1) << i
-    return value
-  }
-}
+/** The four endpoints of each channel of the block being read (`loadBlock`). */
+const ep = [
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+  [0, 0, 0, 0],
+]
+/** Channel `c` of a texel of `subset` at weight `w`, from the block's endpoints. */
+const channel = (c: number, subset: number, w: number) =>
+  (mix(ep[c][subset * 2], ep[c][subset * 2 + 1], w) * 31) >> 6
 
 /** Parsed once: a mode's fields as [channel, endpoint, bits, shift]. */
 const PARSED = new Map<Mode, [number, number, number, number][]>()
@@ -232,7 +235,7 @@ function decodeBc6hBlock(
   at: number,
   pitch: number,
 ) {
-  const read = reader(bytes, offset)
+  loadBlock(bytes, offset)
   let id = read(2)
   if (id & 2) id |= read(3) << 2
   const m = MODES[id]
@@ -241,9 +244,14 @@ function decodeBc6hBlock(
     for (let t = 0; t < 16; t++) writeTexel(out, at + (t >> 2) * pitch + (t & 3) * 8, 0, 0, 0)
     return
   }
-  const ep = [0, 1, 2].map(() => [0, 0, 0, 0])
-  for (const [channel, endpoint, count, shift] of fieldsOf(m))
-    ep[channel][endpoint] |= read(count) << shift
+  ep[0].fill(0)
+  ep[1].fill(0)
+  ep[2].fill(0)
+  const fields = fieldsOf(m)
+  for (let k = 0; k < fields.length; k++) {
+    const field = fields[k]
+    ep[field[0]][field[1]] |= read(field[2]) << field[3]
+  }
   const subsets = m.partition ? 2 : 1
   for (let i = 1; i < subsets * 2; i++)
     for (let c = 0; c < 3; c++) {
@@ -261,9 +269,8 @@ function decodeBc6hBlock(
     const subset = m.partition ? (PARTITIONS[part] >> t) & 1 : 0
     const anchor = t === 0 || (m.partition && subset === 1 && t === ANCHORS[part])
     const w = weights[read(anchor ? indexBits - 1 : indexBits)]
-    const channel = (c: number) =>
-      (((ep[c][subset * 2] * (64 - w) + ep[c][subset * 2 + 1] * w + 32) >> 6) * 31) >> 6
-    writeTexel(out, at + (t >> 2) * pitch + (t & 3) * 8, channel(0), channel(1), channel(2))
+    const texel = at + (t >> 2) * pitch + (t & 3) * 8
+    writeTexel(out, texel, channel(0, subset, w), channel(1, subset, w), channel(2, subset, w))
   }
 }
 
