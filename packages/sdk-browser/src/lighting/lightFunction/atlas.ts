@@ -16,6 +16,10 @@ import {
 import { createAtlasTexture, fitAtlasTexture, type AtlasTexture } from './atlasTexture.ts'
 import type { AtlasShape, LightFunctionPlan } from './plan.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { clockStands } from '../../diagnostic/why/names.ts'
+
+/** What tells whether the world's clock stands (`clockStands`): the runtime. */
+type ClockOf = Parameters<typeof clockStands>[0]
 
 /** What the atlas keeps of a slot it drew: the material, its version, the format it was drawn in,
  *  the slots of its textures in the colour atlas (empty for none) and whether they were read at the
@@ -46,10 +50,7 @@ interface Atlas {
   givenSlots: number
   stride: number
   changes: number
-  /** A slot of the last image not ready, or not read at the detail it shows: the image is drawn again. */
   waiting: boolean
-  /** A slot of the last image reads the time: the image is drawn again while a clock runs. */
-  animated: boolean
 }
 
 /** The parameters buffer, one aligned slot a material of the plan, `bytes` the most any takes. */
@@ -68,7 +69,8 @@ function fitGiven(atlas: Atlas, count: number, bytes: number) {
 
 /** The slots to draw: new ones, those whose material was written, those whose textures are not yet
  *  read at the detail the slot shows, and those that read the time. Sets `waiting` for a slot not
- *  ready and `animated` for one that reads the time: such an image is drawn again. */
+ *  ready, or animated but while a reference stands the world's clock of `rt` (`clockStands`): such an
+ *  image is drawn again. */
 function dueSlots(
   atlas: Atlas,
   plan: LightFunctionPlan,
@@ -76,8 +78,9 @@ function dueSlots(
   format: AtlasFormat,
   maps: LightFunctionMaps,
   fresh: boolean,
+  rt: ClockOf,
 ) {
-  atlas.waiting = atlas.animated = false
+  atlas.waiting = false
   const due: Due[] = []
   plan.slots.forEach(({ material }, index) => {
     const places = lightFunctionTextures(material).map((texture) => maps.slotOf(texture))
@@ -93,8 +96,7 @@ function dueSlots(
       kept.places === key &&
       (kept.warm || !warm) &&
       !animated
-    atlas.waiting ||= missing || !warm
-    atlas.animated ||= animated
+    atlas.waiting ||= missing || !warm || (animated && !clockStands(rt))
     if (!missing && (fresh || !same)) due.push({ index, key, places: places as number[], warm })
   })
   return due
@@ -175,11 +177,12 @@ function encodeAtlas(
   at: AtlasShape,
   format: AtlasFormat,
   maps: LightFunctionMaps,
+  rt: ClockOf,
 ) {
   const { fresh, wrote } = fitAtlasTexture(atlas.texture, plan, at)
   if (fresh) atlas.drawn.clear()
   if (wrote) atlas.changes++
-  const due = dueSlots(atlas, plan, at, format, maps, fresh)
+  const due = dueSlots(atlas, plan, at, format, maps, fresh, rt)
   const { view } = atlas.texture
   if (!due.length || !view) return
   const widest = maxOf(plan.slots.map(({ material }) => usableGraphSlot(material)?.bytes ?? 0))
@@ -214,7 +217,6 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
     stride: Math.max(GIVEN_BYTES, align),
     changes: 0,
     waiting: false,
-    animated: false,
   }
   return {
     /** Starts the compile of the program of `material`; the frames wait for it. */
@@ -225,7 +227,8 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
      * Fits the atlas to `plan` and draws the slots that need it: new ones, those whose material was
      * written, those whose textures are not yet read at the detail the slot shows, and those that
      * read the time. A slot whose program is not compiled yet, or whose textures have not joined the
-     * colour atlas, is left for the next image.
+     * colour atlas, is left for the next image. While a reference stands the world's clock
+     * (`clockStands`), a slot that reads the time keeps no image waiting.
      */
     encode(
       encoder: GPUCommandEncoder,
@@ -233,21 +236,17 @@ export function createLightFunctionAtlas(device: GPUDevice, clocks: GraphClocks)
       at: AtlasShape,
       format: AtlasFormat,
       maps: LightFunctionMaps,
+      rt: ClockOf,
     ) {
-      encodeAtlas(atlas, encoder, plan, at, format, maps)
+      encodeAtlas(atlas, encoder, plan, at, format, maps, rt)
     },
     get view() {
       return atlas.texture.view
     },
     /** Whether a texture of a material a light wears was not read at the detail its slot shows at the
-     *  last image, or a slot was not ready: such an image is drawn again, never held. */
+     *  last image, or a slot moves with the time: such an image is drawn again, never held. */
     get waiting() {
       return atlas.waiting
-    },
-    /** Whether a slot of the last image moves with the time: such an image is drawn again while a
-     *  clock runs. */
-    get animated() {
-      return atlas.animated
     },
     /** How many times the atlas changed — its table written, a slot drawn —: what caches the light it gave
      *  (the bounce's probes) is traced again when it moved. */

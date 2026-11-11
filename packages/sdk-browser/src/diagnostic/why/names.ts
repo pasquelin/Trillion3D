@@ -70,14 +70,10 @@ export const EVERY_IMAGE_TERMS = [
   'blendGraphsAnimated',
   'fogVolumeAnimated',
   'decals',
-  'cloudsSettling',
+  'clouds',
   'skyCubemaps',
   'skyCaptureOwed',
   'finishAnimated',
-  'lightFunctionsAnimated',
-  'fogSunLightFunctionAnimated',
-  'decalsAnimated',
-  'cloudsAnimated',
 ] as const
 /** One term of `EVERY_IMAGE_TERMS`. */
 export type EveryImageTerm = (typeof EVERY_IMAGE_TERMS)[number]
@@ -128,12 +124,14 @@ export type DrawnBecause = (typeof DRAWN_BECAUSE)[number]
 /**
  * Whether each reason the hold draws an image by (`DRAWN_BECAUSE`) is owed to a clock alone: true for
  * a term that draws a still view again only because time passes — a graph that reads the time (a
- * surface's, a translucent one's, a fog volume's, a light function's, a decal's, a post material's),
- * the grain, living particles, a light shape fading, clouds drifting or flashing —, for the exposure
+ * surface's, a translucent one's, a fog volume's, a post material's), the grain, living particles, a
+ * light shape fading —, for the exposure
  * adapting on the world's seconds (`exposure`) and for the draws a measurement forces (`forced`: a
  * reader that draws a still view, `drawStill`); false for the
- * work that ends — a history, a load, a compile, a settle, a revision — and for a diagnostic view
- * that draws every image whatever the clock. While the world's clock stands nothing of the first
+ * work that ends — a history, a load, a compile, a settle, a revision —, for a term of such work
+ * that also draws for a clock, whose clock leaves it while the world's stands (a decal's, a light
+ * function's, the fog sun's, the clouds': `clockStands`), and for a diagnostic view that draws every
+ * image whatever the clock. While the world's clock stands nothing of the first
  * kind changes the image: the hold of a reference capture asks only the second
  * (`STANDING_ASKS`, `../../frame/reference/referenceStand.ts`). Typed by every name: a new reason
  * is classified where it is added.
@@ -157,14 +155,10 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   blendGraphsAnimated: true,
   fogVolumeAnimated: true,
   decals: false,
-  cloudsSettling: false,
+  clouds: false,
   skyCubemaps: false,
   skyCaptureOwed: false,
   finishAnimated: true,
-  lightFunctionsAnimated: true,
-  fogSunLightFunctionAnimated: true,
-  decalsAnimated: true,
-  cloudsAnimated: true,
   lost: false,
   capturing: false,
   capturePending: false,
@@ -221,8 +215,15 @@ const asksOf = (standing: boolean): HoldAsks => ({
   ),
 })
 
+/** Whether the world's clock stands for a reference capture (\`STANDING_ASKS\`): a term of work that
+ *  also draws for a clock — a decal's, a light function's or the fog sun's graph that reads the time,
+ *  clouds drifting or flashing — leaves that clock out of it then, read only where the term animates,
+ *  so the hold waits for its work alone and a play reads nothing more. */
+export const clockStands = (rt: { run: { gate?: { hold?: { asks: HoldAsks } } } }) =>
+  rt.run.gate?.hold?.asks === STANDING_ASKS
+
 /** Everything the hold asks, and what it asks while the world's clock stands (a reference
- *  capture's, `../../frame/reference/referenceStand.ts`). */
+ *  capture's, \`../../frame/reference/referenceStand.ts\`). */
 export const ALL_ASKS = asksOf(false)
 export const STANDING_ASKS = asksOf(true)
 
@@ -262,7 +263,6 @@ export const WHY_CAUSES = [
   'reflectionDrawn',
   'reflectionChanged',
   'customDepthMoved',
-  'mirrorJitterMoved',
   'referenceReleased',
   'shadowSettings',
   'shadowOrigin',

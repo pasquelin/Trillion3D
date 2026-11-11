@@ -50,7 +50,7 @@ world.onFrame(({ metrics }) => {
 to the bit); `heldOnAnswer` (a compile or a buffer the device owes); `targetsAwaited` (targets not
 granted); `swapped` (drawn into targets swapped in); `noiseFinal` (the last image before a still
 view holds); `withheld` (drawn, not shown before the view loaded). `metrics.drawnBecause` names the
-one reason the hold drew it by (`null` held): a term that draws a quiet view every image (`cloudsAnimated`,
+one reason the hold drew it by (`null` held): a term that draws a quiet view every image (`clouds`,
 `taaConverging`, `frameDifference`, …), else the first unsettled work (`texturesPending`,
 `noisePhase`, …), else the view's `firstImage`, the revision that moved (`scene`, `view`,
 `resources`), `confirming` (the image after a change, which proves it settled) or `unstable` (the
