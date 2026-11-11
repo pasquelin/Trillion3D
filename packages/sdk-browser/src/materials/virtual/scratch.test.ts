@@ -108,7 +108,7 @@ test('texels the RGBA8 working texture cannot be filled from are refused by name
     ['texel storage holds 8 values, not 2×2 RGB', new Uint8Array(8), 2, 2, 'rgb'],
     ['texel storage holds 3 values, not 2×2 R', new Uint8Array(3), 2, 2, 'r'],
     [
-      "texel format RGBA32F is held by a colour map's half-float pool of texels alone",
+      "texel format RGBA32F is held by a colour map's half-float pool alone",
       new Float32Array(16),
       2,
       2,
