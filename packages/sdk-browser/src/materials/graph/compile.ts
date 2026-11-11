@@ -204,6 +204,7 @@ function compileFlat(graph: MaterialGraph, options: CompileOptions): CompiledGra
     ask: request && ask ? { body: ask, request } : undefined,
     sample: uses.textures ? options.sample : undefined,
     noise: uses.noise,
+    vectorNoise: uses.vectorNoise,
   })
   return {
     wgsl: block,

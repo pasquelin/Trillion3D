@@ -178,8 +178,7 @@ export type { EvictionOrder } from './geometry/pages/pool/eviction.ts'
 export type { PageHome, PageHomes, PageUnit, PageUnitsOf } from './geometry/pages/pool/homes.ts'
 export type { GrownPages } from './geometry/pages/pool/resize.ts'
 export type { RootSlots } from './geometry/pages/pool/placement.ts'
-// The animation banks a mesh's track (`Mesh.bank`) names and the clock they play by, and the setting
-// rules the run-time options are resolved by: named where the public signatures carry them.
+// The animation banks a track names (`Mesh.bank`), their clock and the run-time options' rules.
 export type {
   AnimationBanks,
   BankBake,
@@ -194,9 +193,8 @@ export type {
   SettingRange,
   SettingValues,
 } from '../../sdk-core/src/contracts/settingRules.ts'
-// The sun's shadow settings (`world.shadows`, `WorldOptions`): their rules; and those of a light's own
-// shadows (`LightParameters`): the shadow distance it names and its default, the rules and the
-// options of the rest.
+// The sun's shadow settings (`world.shadows`, `WorldOptions`): their rules; and a light's own shadows'
+// (`LightParameters`): the shadow distance it names and its default, the rules and options of the rest.
 export { SHADOW_RULES, type ShadowOptions } from '../../sdk-core/src/contracts/shadowOptions.ts'
 export {
   LIGHT_SHADOW_RULES,
@@ -225,8 +223,7 @@ export { createJob } from '../../sdk-core/src/runtime/jobs/jobs.ts'
 export type { JobProgress, JobSnapshot, JobStatus } from '../../sdk-core/src/runtime/jobs/jobs.ts'
 export { detectCapabilities, type GpuCapabilities } from './api/capability/capabilities.ts'
 export type { PathRun } from './camera/path.ts'
-// The camera controllers a session hands out: their contract is public because
-// `explorer.controls()` and its four siblings return it (`docs/SDK.md`, "Camera controllers").
+// The camera controllers `explorer.controls()` and its four siblings return (`docs/SDK.md`).
 export type { ChangeListener, PivotCameraControls } from './camera/controls/types.ts'
 export type { GestureChord, PivotGestures } from './camera/controls/gestures.ts'
 export type { OrbitCameraControls } from './camera/controls/orbitControls.ts'
@@ -241,9 +238,7 @@ export type { Pawn, PawnInput, PawnTarget } from './camera/pawn/pawn.ts'
 export type { PawnCameraControls } from './camera/pawn/pawnControls.ts'
 export type { TrackballCameraControls } from './camera/controls/trackballControls.ts'
 export type { PanZoomCameraControls } from './camera/controls/panZoomControls.ts'
-
-/** Named by signatures of the public API (the profiler, the world's settings, the proxies a scene lends,
- *  a surface's displacement): exported so a caller can name what it is handed. */
+/** Named by signatures of the public API: exported so a caller can name what it is handed. */
 export type { ModuleName } from './session/world/worldModules.ts'
 export type { WorldImageSettings } from './session/world/worldImageTypes.ts'
 export type { WorldSceneSettings } from './session/world/worldSceneTypes.ts'
@@ -255,13 +250,19 @@ export type {
   ParameterValue,
   Pin,
 } from '../../sdk-core/src/world/material/graph/graph.ts'
-export type { NodeKind, NodeProp } from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
+export type {
+  NodeKind,
+  NodeProp,
+  NoiseFunction,
+  VectorNoiseFunction,
+} from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
 export type {
   MipMode,
   NoiseOptions,
   PannerOptions,
   RotatorOptions,
   TextureSampleOptions,
+  VectorNoiseOptions,
 } from '../../sdk-core/src/world/material/graph/inputs.ts'
 export type { Wire } from '../../sdk-core/src/world/material/graph/wired.ts'
 export type { CollectionValue } from '../../sdk-core/src/world/material/graph/collections.ts'
