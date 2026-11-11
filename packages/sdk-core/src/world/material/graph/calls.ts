@@ -1,6 +1,7 @@
 import { EngineError } from '../../../contracts/cache.ts'
 import type { Texture } from '../../texture/texture.ts'
 import type { GraphNode, ParameterValue, Pin } from './graph.ts'
+import type { NodeKind } from './nodeSpecs.ts'
 import { InputGraph } from './inputs.ts'
 import type { MaterialFunction } from './functions.ts'
 import { followCollection, type ParameterCollection } from './collections.ts'
@@ -150,3 +151,8 @@ export function assertSavable(
       parameter,
     })
 }
+
+/** Whether `graph` holds a node of `kind`, in the functions it calls among them. */
+export const holdsNode = (graph: CallGraph, kind: NodeKind): boolean =>
+  graph.nodes.some((node) => node.kind === kind) ||
+  [...graph.functions.values()].some((fn) => holdsNode(fn, kind))

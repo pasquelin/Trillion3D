@@ -5,7 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { material } from '../index.ts'
 import { MaterialGraph } from './api.ts'
-import { flattenCalls, holdsNode } from './flatten.ts'
+import { holdsNode } from './calls.ts'
+import { flattenCalls } from './flatten.ts'
 
 /** A function that doubles its input `color` and gives the input itself as `same`. */
 function doubler() {
