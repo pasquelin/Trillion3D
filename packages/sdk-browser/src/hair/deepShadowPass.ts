@@ -130,9 +130,11 @@ interface DeepExtra {
   readonly stride: number
   readonly frontView: GPUTextureView
   readonly layersView: GPUTextureView
-  readonly groups: Record<string, GPUBindGroup>
-  /** The view's buffers the allocation's group names: it is made again when either is another. */
-  allocateOver?: readonly [GPUBuffer, GPUBuffer]
+  /** The allocation's group (`allocateGroups`). */
+  readonly allocateGroup: ReturnType<typeof allocateGroups>
+  /** Each slot's group of the nearest depth and of the layers, made once. */
+  readonly frontGroups: GPUBindGroup[]
+  readonly layersGroups: GPUBindGroup[]
   readonly frontPass: GPURenderPassDescriptor & {
     depthStencilAttachment: GPURenderPassDepthStencilAttachment
   }
@@ -215,7 +217,9 @@ function ensureDeepShadow(
         stride,
         frontView,
         layersView,
-        groups: {},
+        allocateGroup: allocateGroups(),
+        frontGroups: [],
+        layersGroups: [],
         frontPass: {
           label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow front depth`,
           colorAttachments: [],
@@ -345,19 +349,31 @@ function writeDeepSlots(
   return writeDeepLightMaps(device, set, frame, slots, used)
 }
 
-/** The bind group `name` of the set for `pipeline`, made once. */
-const deepGroup = (
-  device: GPUDevice,
-  set: DeepSet,
-  name: string,
-  pipeline: GPUComputePipeline | GPURenderPipeline,
-  entries: GPUBindGroupEntry[],
-  group: number,
-) =>
-  (set.groups[name] ??= device.createBindGroup({
-    layout: pipeline.getBindGroupLayout(group),
-    entries,
-  }))
+/** A set's allocation group over the camera's view block and the macro groups' boxes: made again
+ *  where either is another buffer (`boundGroups`). */
+const allocateGroups = () =>
+  boundGroups<GPUBuffer, GPUBuffer, DeepResources>(1, (device, pipeline, view, boxes, set) =>
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: sequentialEntries([
+        { buffer: set.params },
+        { buffer: view },
+        { buffer: set.lights },
+        { buffer: boxes },
+        { buffer: set.viewInfos },
+        { buffer: set.viewBlocks },
+      ]),
+    }),
+  )
+
+/** Slot `slot`'s view block in `set`: binding 0 of both phases' group. */
+const slotView = (set: DeepSet, slot: number): GPUBindGroupEntry => ({
+  binding: 0,
+  resource: { buffer: set.viewBlocks, offset: slot * set.stride, size: HAIR_VIEW_WORDS * 4 },
+})
+
+/** The two draws of a slot: the nearest depth, then the layers. */
+const PHASES = ['front', 'layers'] as const
 
 /** The views of the slots' lights, allocated in one pass. */
 function encodeDeepAllocate(
@@ -368,32 +384,13 @@ function encodeDeepAllocate(
   frame: HairDeepShadowFrame,
 ) {
   const { viewBuffer, bounds } = frame
-  const over = set.allocateOver
-  if (over?.[0] !== viewBuffer || over[1] !== bounds.macroAabb) {
-    delete set.groups.allocate
-    set.allocateOver = [viewBuffer, bounds.macroAabb]
-  }
   const allocate = encoder.beginComputePass({
     label: `${HAIR_STRANDS_PASS_PREFIX}deep shadow allocate`,
   })
   allocate.setPipeline(allocatePipeline)
   allocate.setBindGroup(
     0,
-    deepGroup(
-      device,
-      set,
-      'allocate',
-      allocatePipeline,
-      sequentialEntries([
-        { buffer: set.params },
-        { buffer: viewBuffer },
-        { buffer: set.lights },
-        { buffer: bounds.macroAabb },
-        { buffer: set.viewInfos },
-        { buffer: set.viewBlocks },
-      ]),
-      0,
-    ),
+    set.allocateGroup(device, allocatePipeline, viewBuffer, bounds.macroAabb, set),
   )
   allocate.dispatchWorkgroups(1)
   allocate.end()
@@ -410,16 +407,12 @@ function encodeDeepSlotViews(
 ) {
   const { stride } = set
   const resolution = frame.settings.resolution
-  const blockBytes = HAIR_VIEW_WORDS * 4
   slots.forEach(({ macro }, slot) => {
     const instances = frame.groupInstances[macro] ?? []
-    const view = (): GPUBindGroupEntry => ({
-      binding: 0,
-      resource: { buffer: set.viewBlocks, offset: slot * stride, size: blockBytes },
-    })
-    for (const phase of ['front', 'layers'] as const) {
+    for (const phase of PHASES) {
       const pipeline = phase === 'front' ? pipelines.front : pipelines.layers
       const descriptor = phase === 'front' ? set.frontPass : set.layersPass
+      const groups = phase === 'front' ? set.frontGroups : set.layersGroups
       // The first slot clears the atlas, the others add to what is there.
       const first = slot === 0
       if (phase === 'front') {
@@ -434,23 +427,20 @@ function encodeDeepSlotViews(
       pass.setPipeline(pipeline)
       pass.setBindGroup(
         1,
-        deepGroup(
-          device,
-          set,
-          `${phase}${slot}`,
-          pipeline,
-          phase === 'front'
-            ? [view()]
-            : [
-                view(),
-                { binding: 1, resource: set.frontView },
-                {
-                  binding: 2,
-                  resource: { buffer: set.layerDepths, offset: slot * stride, size: 16 },
-                },
-              ],
-          1,
-        ),
+        (groups[slot] ??= device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(1),
+          entries:
+            phase === 'front'
+              ? [slotView(set, slot)]
+              : [
+                  slotView(set, slot),
+                  { binding: 1, resource: set.frontView },
+                  {
+                    binding: 2,
+                    resource: { buffer: set.layerDepths, offset: slot * stride, size: 16 },
+                  },
+                ],
+        })),
       )
       for (const instance of instances) {
         pass.setBindGroup(0, instance.group(pipeline))
