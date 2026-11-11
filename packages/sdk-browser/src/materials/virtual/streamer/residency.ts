@@ -94,8 +94,9 @@ function mergedFiltering(seats: ReadonlySet<Seat>) {
   }
 }
 
-/** The pixels each slot filled in every seat's last feedback, summed into maps held from image to
- *  image: what the residency bias weighs the textures by (`../residencyBias.ts`). One seat: its own. */
+/** The pixels each slot filled in every seat's last feedback, summed into a slot coverage of each
+ *  atlas kept from image to image: what the residency bias weighs the textures by
+ *  (`../residencyBias.ts`). One seat: its own. */
 function mergedCoverage(seats: ReadonlySet<Seat>) {
   const merged = new Map<WebgpuTileAtlas, ReturnType<typeof createSlotCoverage>>()
   return (atlas: WebgpuTileAtlas): SlotCoverage => {
