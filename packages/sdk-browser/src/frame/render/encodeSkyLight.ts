@@ -111,6 +111,7 @@ function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs 
     width: skyLightCubeWidth(source.part, gpu.device.limits.maxTextureDimension2D),
     preExposure: capturePreExposure(rt),
     frame: rt.run.frame,
+    lit: rt.lights.store.epoch,
     position: source.position,
     air: around?.air,
     cubemap: source.cubemap,

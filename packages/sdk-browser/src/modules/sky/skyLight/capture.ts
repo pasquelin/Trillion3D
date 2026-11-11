@@ -4,6 +4,7 @@ import { cloudsCompiled } from './captureClouds.ts'
 import { createCubemapCapture } from './captureCubemap.ts'
 import { createFaceDrawer, skyCompiled } from './captureFaces.ts'
 import { createFollower } from './captureFollow.ts'
+import { createSkyLook } from './captureLook.ts'
 import { createSceneCapture, type SceneCaptureHost } from './captureScene.ts'
 import { createFilterStage } from './captureFilter.ts'
 import { encodeRealTime } from './captureRealTime.ts'
@@ -88,8 +89,9 @@ export function createSkyLightCapture(
   const parts = captureParts(device, failed, shape, landed),
     { made, stage, cubemap, ready } = parts
   let state = newCaptureState()
-  // What the faces were last handed of the backdrop: another is a sky that moved.
+  // What the faces were last handed of the backdrop, and what they read over it: another is a sky that moved.
   let pictured: SkyLightInputs['backdrop']
+  const look = createSkyLook()
   const followed = createFollower(device, made, restart)
   const targets = () => followed.targets
   const scene = createSceneCapture(device, failed, stage, cubemap.pipelines, targets, landed)
@@ -106,10 +108,11 @@ export function createSkyLightCapture(
   return {
     /** What the capture reads moved (a face of the sky meshes): `oweCubes`. */
     owe: () => oweCubes(state),
-    /** Whether the ready cube may not show what the capture reads yet, while it steps: one that cannot
-     *  owes no frame until it does again. */
+    /** Whether the ready cube may not show what the capture reads yet, while it steps — a real-time
+     *  one, or the backdrop's picture's cube made over the frames —: one that cannot owes no frame
+     *  until it does again. */
     get owed() {
-      return state.owed > 0 && stepped
+      return (state.owed > 0 && stepped) || cubemap.owed
     },
     /** Asks the program the light of `part` reads the backdrop's picture with — a real-time
      *  capture's face, a specified cubemap's copy —: the sky module shows one, whose picture is
@@ -126,10 +129,15 @@ export function createSkyLightCapture(
     /** This frame's work on `encoder`, once a frame. */
     encode(encoder: GPUCommandEncoder, input: SkyLightInputs) {
       const { t, now } = followed.follow(input)
-      // The backdrop's picture handed, taken back or moved: the next cube holds it whole.
-      if (input.backdrop !== pictured) {
-        pictured = input.backdrop
-        if (now === 'realTime') oweCubes(state)
+      const handed = input.backdrop !== pictured
+      pictured = input.backdrop
+      const moved = look.moved(input)
+      if (now === 'realTime') {
+        // The backdrop's picture handed, taken back or moved, or what lies over it: the next cube holds it whole.
+        if (handed || (input.backdrop && moved)) oweCubes(state)
+        // A sky of the backdrop whose look holds, its cubes made whole of it, is captured no more: a
+        // camera that moves costs nothing, as a copied picture's (`captureLook.ts`).
+        if (input.backdrop && state.complete && state.owed === 0) return
       }
       stepped = encodeFrame(parts, state, encoder, t, now, input)
     },
