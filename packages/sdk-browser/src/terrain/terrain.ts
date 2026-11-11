@@ -70,6 +70,10 @@ const states = new WeakMap<Terrain, TerrainState>()
 /** The state of `terrain`. */
 export const stateOf = (terrain: Terrain) => states.get(terrain)!
 
+/** The state of `land` where it is a terrain, none for anything else: what grows on a terrain reads
+ *  (`grass/grassCode.ts`, through the terrain's family), no member of the node's public shape. */
+export const heldStateOf = (land: unknown) => states.get(land as Terrain)
+
 /**
  * A TERRAIN, the reference's landscape: a height field cut into components, each drawn as a mesh
  * of the level of detail its screen size asks (`lod.ts`), its sides stitched to its neighbours'
@@ -256,10 +260,6 @@ export class Terrain extends Group {
     state.detach?.()
     state.detach = null
     this.removeFromParent()
-  }
-  /** @internal What it holds between frames, which what grows on it reads (`grass/grassCode.ts`). */
-  _state() {
-    return stateOf(this)
   }
   /** @internal What a saved scene writes of it (`../session/saved/write.ts`, `savedTerrain`). */
   _saved() {

@@ -18,13 +18,22 @@ const running = {
 const decodeInputs = {} as DecodeInputs
 const binInputs = {} as BinInputs
 
+/** The decode a session runs: the copies' variant once it draws a copy and the variant is compiled
+ *  (`WebgpuVisState.gpuCopyDecode`), else the decode of a session that draws none — a copy drawn the
+ *  while without its random number and fade, never a frame held. */
+const decodeOf = ({ vis }: WebgpuPagesRuntime) =>
+  vis.drawsCopies && vis.gpuCopyDecode?.ready ? vis.gpuCopyDecode : vis.gpuDecode!
+
 const deformClusters = (run: ComputeRun) =>
   running.rt!.vis.deformationCode?.encodeDeformedClusters(running.rt!, run)
 
 const steps: BinningSteps = {
   ready() {
     const { vis } = running.rt!
-    return chainReady(...vis.gpuDecode!.chain(running.pass), ...vis.binStages!.chain(running.pass))
+    return chainReady(
+      ...decodeOf(running.rt!).chain(running.pass),
+      ...vis.binStages!.chain(running.pass),
+    )
   },
   clear: (encoder) => running.rt!.vis.gpuBins!.clear(encoder),
   decode(compute) {
@@ -40,7 +49,7 @@ const steps: BinningSteps = {
     decodeInputs.pages = vis.pageTable!
     decodeInputs.work = bins.workBuffer
     decodeInputs.args = bins.argsBuffer
-    vis.gpuDecode!.encode(compute, running.pass, decodeInputs)
+    decodeOf(running.rt!).encode(compute, running.pass, decodeInputs)
   },
   bins(compute) {
     const { vis, run } = running.rt!

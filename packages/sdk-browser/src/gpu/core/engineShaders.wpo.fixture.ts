@@ -64,16 +64,14 @@ function texturedGraph() {
   return g
 }
 
-/** A graph whose offset reads the vertex colour and what a copy of a model's instances carries:
- *  the green of the colour along the normal, shrunk by the copy's fade and its random number. The
- *  transparent pass has no varying for the colour, so only the opaque programs hold this graph. */
+/** A graph whose offset reads the vertex colour: the green of it along the normal. The transparent
+ *  pass has no varying for the colour, so only the opaque programs hold this graph. */
 function colouredGraph() {
   const g = material.graph('surface')
   g.output('baseColor', g.constant(1, 0, 0))
-  const copy = g.multiply(g.perInstanceFadeAmount(), g.perInstanceRandom())
   g.output(
     'worldPositionOffset',
-    g.multiply(g.multiply(g.vertexNormal(), g.componentMask(g.vertexColor(), 'g')), copy),
+    g.multiply(g.vertexNormal(), g.componentMask(g.vertexColor(), 'g')),
   )
   return g
 }

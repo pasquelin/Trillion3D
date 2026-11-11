@@ -13,8 +13,14 @@ import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
 import { Ray } from '../../../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../../../sdk-core/src/world/math/vector3.ts'
+import { transformPointRow } from '../../../../../math/src/vector/vector.ts'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
-import { rowDrawDistance, type PlacementRows } from '../../../placement/rows/rows.ts'
+import {
+  INSTANCE_DATA_STRIDE,
+  rowCopyCentre,
+  rowDrawDistance,
+  type PlacementRows,
+} from '../../../placement/rows/rows.ts'
 import { rowCell, rowPlacement } from '../../../geometry/partition/rowCells.ts'
 import { SHADOWLESS_ROOT } from '../../../visibility/shader/castingMark.ts'
 import type { Engine } from '../../engine/types.ts'
@@ -249,8 +255,22 @@ test('each copy’s random number and its object’s fade group reach the rows o
   copies.setCullDistances(10, 30)
   models.pose(copies, true)
   const placed = nodes[0]!.mesh.links[2]!.placements!
-  const data = (copy: number) => [0, 1].map((k) => placed.instanceData?.[2 * rows[copy]! + k] ?? 0)
+  const data = (copy: number) =>
+    [0, 1].map((k) => placed.instanceData?.[INSTANCE_DATA_STRIDE * rows[copy]! + k] ?? 0)
   const [a, b, c] = [0, 1, 2].map(data)
   assert.ok(a![0]! > 0 && b![0]! > 0 && a![0] !== b![0], `each copy its own number: ${a} ${b}`)
   assert.ok(a![1]! > 0 && a![1] === b![1] && b![1] === c![1], 'its object’s fade group')
+  // Each row carries the whole copy's centre in its node's frame: placed by the row, the centre of
+  // the model's box placed by the copy.
+  const { min, max } = copies.bounds
+  const model = [(min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2]
+  for (const copy of [0, 1, 2]) {
+    const row = rows[copy]!,
+      world = placed.matrices.subarray(16 * row, 16 * row + 16),
+      [x, y, z] = rowCopyCentre({ rows: placed, index: row }, [0, 0, 0])
+    const at = [0, 1, 2].map((k) => transformPointRow(world, k, x, y, z))
+    // The copy's world: its object 5 m up, the copy 20 m a copy along x.
+    const expected = [model[0]! + 20 * copy, model[1]! + 5, model[2]!]
+    at.forEach((v, k) => assert.ok(Math.abs(v - expected[k]!) < 1e-3, `copy ${copy}: ${at}`))
+  }
 })

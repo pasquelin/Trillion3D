@@ -121,6 +121,12 @@ export function graphClassKey(program: SurfaceProgram, features: number) {
 export const graphClassOf = (key: number): GraphClass | undefined =>
   key >= FEATURE_CLASS_KEYS ? classes[key - FEATURE_CLASS_KEYS] : undefined
 
+/** Whether a class of graph the resolve holds reads what a copy of a model's instances carries
+ *  (`Uses.instance`): the path tracer's hits then carry a copy's words, in a session that draws
+ *  copies (`../../lighting/pathTracing/frame.ts`). */
+export const classesReadCopies = () =>
+  classes.some((made) => made?.program.compiled.uses.instance === true)
+
 /** What tells the pipelines of a key apart over time: the class the key stands for now, since a key
  *  released is taken by another class; the key itself for one of the features. */
 export const classIdentity = (key: number): unknown => graphClassOf(key) ?? key

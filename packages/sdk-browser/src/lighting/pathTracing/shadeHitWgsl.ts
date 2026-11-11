@@ -62,7 +62,7 @@ import {
   PT_IOR_RANGE,
   PT_MATERIAL_FLAG,
 } from './hitMaterialWgsl.ts'
-import { PT_HIT_KIND, PT_HIT_LOAD_WGSL } from './hitRecordWgsl.ts'
+import { PT_HIT_COPY_LOAD_WGSL, PT_HIT_KIND, PT_HIT_WGSL } from './hitRecordWgsl.ts'
 import { PT_RIS_WGSL } from './risWgsl.ts'
 import { strongIntegerHash } from '../sobolScramblingWgsl.ts'
 import { PT_QUEUE_WGSL } from './queueWgsl.ts'
@@ -167,8 +167,13 @@ fn shadeHit(h:PtHit,pixel:vec2f)->SurfaceOut{
  var ddy=vec2f(0.0);
 `
 
-/** The conversion of the resolve's surface to the path tracer's material record. */
-const MATERIAL_OF_SURFACE = `fn ptMaterialOfSurface(s:SurfaceOut,model:u32)->PtHitMaterial{
+/** The conversion of the resolve's surface to the path tracer's material record, and the entry that shades the hits of one class;
+ *  where its graph reads what a copy carries in a session that draws copies (`copies`), the hit's copy words read with it (`ptLoadCopy`). */
+const hitEntry = (
+  opacity: string,
+  weighted: boolean,
+  copies: boolean,
+) => `fn ptMaterialOfSurface(s:SurfaceOut,model:u32)->PtHitMaterial{
  var m:PtHitMaterial;
  let flags=s.flags;
  let kind=flags&7u;
@@ -195,15 +200,7 @@ const MATERIAL_OF_SURFACE = `fn ptMaterialOfSurface(s:SurfaceOut,model:u32)->PtH
  m.depth=thinOpacity;
  if((flags&${PHYSICAL_SURFACE_FLAG}u)!=0u){m.fuzz=hitLobes.cloth;m.fuzzColor=hitLobes.fuzz;}
  return m;
-}`
-
-/** What a hit gives a copy's graph: the copy words its trace measured (`ptLoadCopy`). */
-const HIT_COPY = { random: 'h.random', fadeOut: 'h.fadeOut' }
-
-/** The entry that shades the hits of one class, after the conversion of their surface
- *  (`MATERIAL_OF_SURFACE`); where its graph reads what a copy carries (`copies`), the hit's copy words
- *  are read with it (`ptLoadCopy`). */
-const hitEntry = (opacity: string, weighted: boolean, copies: boolean) => `${MATERIAL_OF_SURFACE}
+}
 override HIT_CLASS:u32=0u;
 @compute @workgroup_size(64,1,1)
 fn ${PT_SHADE_ENTRY}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) n:vec3u,@builtin(local_invocation_index) lane:u32){
@@ -211,9 +208,9 @@ fn ${PT_SHADE_ENTRY}(@builtin(workgroup_id) wg:vec3u,@builtin(num_workgroups) n:
  let at=(wg.y*n.x+wg.x)*64u+lane;
  if(at>=ptRoundCount(bounce)){return;}
  let index=atomicLoad(&ptQueue[ptRoundList(bounce)+at]);
- let head=ptLoadHead(index);
+ let head=ptHits[index*6u+5u];
  if(ptHitKind(head)!=${PT_HIT_KIND.surface}u||ptHitClass(head)!=HIT_CLASS){return;}
- ${copies ? 'var' : 'let'} h=ptLoadHit(index);${copies ? '\n let copy=ptLoadCopy(index,head);\n h.random=copy.x;\n h.fadeOut=copy.y;' : ''}
+ ${copies ? 'var' : 'let'} h=ptUnpackHit(array<vec4u,6>(ptHits[index*6u],ptHits[index*6u+1u],ptHits[index*6u+2u],ptHits[index*6u+3u],ptHits[index*6u+4u],head));${copies ? HIT_COPY_TEXT : ''}
  let pixel=vec2f(ptView.tile.xy+vec2u(index%ptView.tile.z,index/ptView.tile.z));
  thinOut=vec3f(0.0);
  thinOpacity=0.0;${
@@ -234,10 +231,21 @@ ${opacity} let packed=ptPackHitMaterial(ptMaterialOfSurface(surface,pixelModelOf
  }
 }`
 
-/** The declarations of the hits' shade: the bindings of the resolve it keeps (the maps' pools, sampler, uniform and the surfaces' records), the paths' own, and the class's overrides. */
-const shadeHitDecl = (request: WgslDecl) =>
+/** What a hit gives a copy's graph in a session that draws copies: the copy words its trace measured (`ptLoadCopy`). */
+const HIT_COPY_TEXT = `
+ let copy=ptLoadCopy(index,head);
+ h.random=copy.x;
+ h.fadeOut=copy.y;`
+
+/** What a hit gives a copy's graph (`shadeGraph`): its copy words in a session that draws copies, zeros in one that draws none. */
+const HIT_COPY = { random: 'h.random', fadeOut: 'h.fadeOut' },
+  HIT_NO_COPY = { random: '0.0', fadeOut: '0.0' }
+
+/** The declarations of the hits' shade: the bindings of the resolve it keeps (the maps' pools, sampler, uniform and the surfaces' records), the paths' own, and the class's overrides; the
+ *  hit's record as the copies' variant reads it, its copy words beside (`copies`). */
+const shadeHitDecl = (request: WgslDecl, copies: boolean) =>
   wgslBlock(
-    `SHADE_HIT_DECL(${request.name})`,
+    `SHADE_HIT_DECL(${request.name}${copies ? ',copies' : ''})`,
     [
       PAGE_INFO_STRUCT_WGSL,
       SHADE_UNI_WGSL,
@@ -253,7 +261,7 @@ const shadeHitDecl = (request: WgslDecl) =>
       request,
       SURFACE_MODEL_SHADE_WGSL,
       PT_VIEW_WGSL,
-      PT_HIT_LOAD_WGSL,
+      copies ? PT_HIT_COPY_LOAD_WGSL : PT_HIT_WGSL,
       PT_HIT_MATERIAL_WGSL,
     ],
     `${tileDeclarations(SHADE_BINDINGS.color, 'color')}
@@ -318,13 +326,16 @@ const withoutClosureTail = (g: ShadeGraph, weighted: boolean): ShadeGraph =>
  * colour interpolated at the hit, no derivative (the texture is read at its finest, as the reference's path tracer reads it), the shading normal the triangle carries (turned to the ray's side, so the resolve's face test is one), and a
  * normal map's frame built from the texture coordinates (no tangents are stored). The pass runs over the paths of the bounce (the queue's list) and shades those whose hit is a surface of its class
  * (HIT_CLASS, its class key); where the view's pixels hold several closures (`weighted`) a material of several has the hit choose one of them by resampling on their weights and the record carries the weight of the choice (`ptHitMaterialStride`); the features of the class are the resolve's overrides (CLASS_KEY), the graph's program, if any, its own module.
+ * A graph that reads what a copy of a model's instances carries reads the hit's copy words in a session that draws copies (`copies`, `PT_COPY_HIT_WGSL`), zeros in one that draws none:
+ * every other graph's program is the same in both.
  */
-export const shadeHitProgram = (graph?: CompiledGraph, weighted = false) => {
+export const shadeHitProgram = (graph?: CompiledGraph, weighted = false, copies = false) => {
+  const reads = copies && !!graph?.uses.instance
   const o: ShadeOptions = {
     voxel: false,
     displaced: false,
     // A hit shades the first closure of a material of several (its blend and normal stay, the closure writer's coverages and stores, which need the resolve's own locals and declarations, do not) and adds the emission of the others, as the reference's hit sums the emission of every BSDF weighed by its coverage (PathTracingMaterialHitShader.usf:385-389).
-    graph: graph && withoutClosureTail(shadeGraph(graph, HIT_COPY), weighted),
+    graph: graph && withoutClosureTail(shadeGraph(graph, reads ? HIT_COPY : HIT_NO_COPY), weighted),
     screenFace: '1.0',
   }
   const body = HIT_HEAD() + SURFACE_READS(o) + SURFACE_NORMALS(o) + SURFACE_TAIL(o)
@@ -332,9 +343,9 @@ export const shadeHitProgram = (graph?: CompiledGraph, weighted = false) => {
   const opacity = graph?.functions.opacity
     ? ` hitVolume.w=${heldOutputs(graph, outputCall(graph, 'mgPixel,mgGiven')).opacity};\n`
     : ''
-  return wgslProgram(`${body}\n${hitEntry(opacity, weighted, !!graph?.uses.instance)}`, [
+  return wgslProgram(`${body}\n${hitEntry(opacity, weighted, reads)}`, [
     ...(weighted ? [SLAB_CHOICE_WGSL] : []),
-    shadeHitDecl(o.graph ? o.graph.request : SHADE_REQUEST_WGSL),
+    shadeHitDecl(o.graph ? o.graph.request : SHADE_REQUEST_WGSL, reads),
     ...(o.graph ? [o.graph.decl] : []),
     NORMAL_VIEW_COLOR_WGSL,
     PT_QUEUE_WGSL,

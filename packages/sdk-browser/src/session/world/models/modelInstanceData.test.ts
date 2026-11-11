@@ -13,6 +13,7 @@ import { ModelInstances } from './modelInstances.ts'
 import { families } from '../../host/families.ts'
 import { fadeTable } from './copyFades.ts'
 import { copyData } from './copyData.ts'
+import { rowSwitches } from './placedRows.ts'
 
 await families.modelCopies.load()
 
@@ -26,7 +27,7 @@ function copies() {
   return { grass, models, rows, told }
 }
 
-/** The data row `row` of `rows` carries: its random number and its fade group. */
+/** The data row `row` of `rows` carries: its random number, its fade group and the copy's centre. */
 const dataAt = (rows: PlacementRows, row: number) => [
   ...rows.instanceData!.subarray(INSTANCE_DATA_STRIDE * row, INSTANCE_DATA_STRIDE * (row + 1)),
 ]
@@ -104,8 +105,20 @@ test('the copies destroyed give their rows back carrying no copy’s data, each 
   models.unplace(grass)
   assert.deepEqual(
     [1, 2, 3].flatMap((row) => dataAt(rows, row)),
-    Array(6).fill(0),
+    Array(3 * INSTANCE_DATA_STRIDE).fill(0),
   )
   // Their records are made again for the rows' next owner, which carries none.
   assert.deepEqual([...(rows.instanceMoved ?? [])].sort(), [1, 2, 3])
+})
+
+test('a copy’s cached shadow keeps the fade it was drawn with, as the reference’s (`Auto`); its object asking `always` declares every copy’s row each image', () => {
+  const { grass, models, rows } = copies()
+  grass.setCullDistances(10, 20)
+  models.pose(grass, true)
+  // The switch the shadow scheduler reads of each copy's row (`followOffsets`, `rowSwitches`).
+  const caches = () => [1, 2, 3].map((row) => rowSwitches(rows.sources![row] as never).shadowCache)
+  assert.deepEqual(caches(), ['auto', 'auto', 'auto'], 'no page drawn again for a fade')
+  grass.shadowCacheInvalidation = 'always'
+  models.pose(grass, true)
+  assert.deepEqual(caches(), ['always', 'always', 'always'])
 })

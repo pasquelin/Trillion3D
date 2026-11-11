@@ -1,3 +1,4 @@
+import { readsCopies } from './copyLane.ts'
 import { NO_RASTERS, type GraphRasters } from '../materials/graph/graphRasters.ts'
 import type { WpoSet } from '../materials/graph/wpoProgram.ts'
 import { blendWpo } from '../visibility/shader/wpoSets.ts'
@@ -603,6 +604,7 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
   const pipelines: BlendModePipelines = {
     mask: set.routed.mask,
     graphs: setup.graphs.map((program) => program.id),
+    copies: readsCopies(setup.graphs),
     reads: setup.reads,
     scene: setup.scene,
     translucencyVolume: setup.translucencyVolume,

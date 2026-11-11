@@ -1,3 +1,4 @@
+import { noteCopyMoved } from './copyMoves.ts'
 import { moveRootRows } from '../frame/render/movedRoot.ts'
 import type { WebgpuPagesRuntime } from '../frame/backend/runtime.ts'
 import { followPlacementRows, MOVE_NONE, rootRankOfRow } from './update.ts'
@@ -118,12 +119,16 @@ export function updateWebgpuPlacementRuns(
   run.gate.engineMovedInPlace(CAUSE.placementsMoved)
 }
 
-/** The record of root `rank` made again from its row where its copy's random number or fade group
- *  changed (`PlacementRows.instanceMoved`): whether it was, the image then drawn again, still or not. */
+/** The record of root `rank` made again from its row where its copy's random number, fade group or
+ *  centre changed (`PlacementRows.instanceMoved`), the rank noted for the scene trace's copy words
+ *  (`copyMoves.ts`): whether it was, the image then drawn again, still or not. None is looked for
+ *  while no row of `rows` moved. */
 function remakeCopy(rt: WebgpuPagesRuntime, rows: PlacementRows, rank: number) {
+  if (!rows.instanceMoved?.size) return false
   const index = rt.layout.selectionRoots[rank]?.placement?.index
-  if (index === undefined || !rows.instanceMoved?.delete(index)) return false
+  if (index === undefined || !rows.instanceMoved.delete(index)) return false
   rt.layout.clusters.placementInfo.mark(rank)
+  noteCopyMoved(rt.vis.copyMoves, rank)
   return true
 }
 

@@ -67,7 +67,7 @@ ${header} let mtx=invTranspose3Prep(worldMatrix3(world));
  ctx.world=(world*vec4f(local,1.0)).xyz;ctx.eye=eye;ctx.origin=world[3].xyz;
  ctx.vertexNormal=${normal};ctx.pixelNormal=ctx.vertexNormal;ctx.vertexColor=${colour};
  ctx.time=time;ctx.realTime=realTime;
-${uses.instance ? instanceContext('ctx', recordCopy('page', 'world', 'eye')) : ''}${neighbours} var offset=mgWorldPositionOffset${suffix}(ctx,mgLoad${suffix}(first));
+${uses.instance ? instanceContext(recordCopy('page', 'world', 'eye')) : ''}${neighbours} var offset=mgWorldPositionOffset${suffix}(ctx,mgLoad${suffix}(first));
  if(page.wpoMost>0.0){offset=clamp(offset,vec3f(-page.wpoMost),vec3f(page.wpoMost));}
  return select(vec3f(0.0),mtx.scale*(offset*mtx.adj),mtx.regular);
 }`

@@ -43,7 +43,6 @@ import {
   capsuleComposeShader,
   capsuleUpsampleShader,
 } from '../../lighting/capsuleShadows/upsampleWgsl.ts'
-import { maskGraphPrograms } from './engineShaders.mask.fixture.ts'
 
 const MODES: readonly CapsuleMode[] = ['directional', 'point', 'indirect', 'skylight']
 const shadow = capsuleHooks('capsuleParams.depth')
@@ -64,8 +63,6 @@ export const CAPSULE_SHADOW_SHADERS: Record<string, string> = {
   CAPSULE_LIGHT_DIRECTION_SKY: lightDirectionShader(false),
   SELF_SHADOW_MERGE: selfShadowMergeProgram(),
   RAY_TRACED_SHADOW: rayTracedProgram(),
-  // The shadow rays cut by masks a copy's fade cuts: the scene trace's any-hit test over the copy words.
-  RAY_TRACED_SHADOW_COPY_MASKS: rayTracedProgram(maskGraphPrograms()),
   RAY_TRACED_MERGE: rayTracedMergeProgram(),
   RAY_TRACED_AMBIENT_OCCLUSION: rayTracedAoProgram(),
   SHADOW_DENOISE_INJEST: shadowInjestWgsl(),

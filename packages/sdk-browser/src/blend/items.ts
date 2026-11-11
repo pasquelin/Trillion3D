@@ -24,7 +24,7 @@ import { translucencyPassCode } from './translucencyPasses.ts'
 import { marksResponsive } from './responsive.ts'
 import { maskClipValue } from '../materials/graph/maskProgram.ts'
 import type { Geometry } from '../../../sdk-core/src/world/geometry/geometry.ts'
-import { rowFadeGroup, rowRandom } from '../placement/rows/rows.ts'
+import { rowCopyCentre, rowFadeGroup, rowRandom } from '../placement/rows/rows.ts'
 
 /**
  * Record of a transparent item: what a blend draw reads about IT, and nothing that depends on the
@@ -51,21 +51,34 @@ const BLEND_ITEM_FIELDS = [
   ['wpo', 'u32'],
   ['wpoDisableSq', 'f32'],
   ['wpoMost', 'f32'],
-  // What a copy of a model's instances gives its graph (`copyLane.ts`): its random number, and its
-  // fade group's word at the view's scale (`copyFades.ts`), none for any other item. The record has
-  // no other word free: it grows to 32 words, read by a module whose graphs read a copy alone.
-  ['random', 'f32'],
   ['wpoCentre', 'vec3f'],
   // The clip value of its surface's opacity mask: a layer under it marks its pixels responsive
   // (`blendResponsive`).
   ['opacityClip', 'f32'],
-  ['fade', 'u32'],
 ] as const
 const LAYOUT = fieldLayout('BlendItem', BLEND_ITEM_FIELDS)
 
-/** Each field's first word in the record: constants, read by the writer as literal offsets were. */
-const ITEM = LAYOUT.at
+/** The record of the programs whose graphs read what a copy of a model's instances carries
+ *  (`copyLane.ts`): the same fields at the same words, and the copy's random number in the word the
+ *  record leaves free before its centre, its fade group's word at the view's scale (`copyFades.ts`)
+ *  past its end — none for any other item. No word is free for the second: the record grows to 32
+ *  words, for the programs of a session one of whose graphs reads them alone (`blendItemWords`). */
+const COPY_LAYOUT = fieldLayout('BlendItem', [
+  ...BLEND_ITEM_FIELDS.slice(0, 8),
+  ['random', 'f32'],
+  ...BLEND_ITEM_FIELDS.slice(8),
+  ['fade', 'u32'],
+] as const)
+
+/** Each field's first word in the record: constants, read by the writer as literal offsets were —
+ *  the same in both records, the copy's own in the copies' record alone. */
+const ITEM = COPY_LAYOUT.at
+/** The words of a record (`BLEND_ITEM_FIELDS`). */
 export const BLEND_ITEM_WORDS = LAYOUT.words
+/** The words of a record the programs read: the copies' record (`COPY_LAYOUT`) where a graph of
+ *  theirs reads what a copy carries (`copies`), else the record it ever was. */
+export const blendItemWords = (copies: boolean | undefined) =>
+  copies ? COPY_LAYOUT.words : LAYOUT.words
 /** The flags' word in a record. */
 export const ITEM_FLAGS_WORD = ITEM.flags
 /** The material word's place in a record. */
@@ -158,16 +171,17 @@ function itemOffsetRow(item: BlendGpuItem) {
 export const lobedSurface = (mat: BlendGpuItem['surface'], closures?: number) =>
   hasPhysicalLobes(mat) || channelsOf(mat, SURFACE_MAP_FIELDS) !== 0 || readsExtraUv(mat, closures)
 
-/** Writes an item's record at its rank. `floats` and `ints` are two views of the same buffer.
- *  Returns what it needs (`ITEM_NEEDS` bits). */
+/** Writes an item's record at its rank, `words` a record (`blendItemWords`). `floats` and `ints` are
+ *  two views of the same buffer. Returns what it needs (`ITEM_NEEDS` bits). */
 export function writeBlendItemRecord(
   floats: Float32Array,
   ints: Uint32Array,
   index: number,
   item: BlendGpuItem,
   tables: BlendAtlasTables,
+  words = BLEND_ITEM_WORDS,
 ) {
-  const base = index * BLEND_ITEM_WORDS,
+  const base = index * words,
     // Read as its owner wrote it last: a surface rewritten in place is read here (#335).
     mat = item.surface,
     // The lobed programs carry a UV set past the first (`vertexWgsl.ts`): a lobe's maps, every
@@ -207,23 +221,42 @@ export function writeBlendItemRecord(
   )
 }
 
-/** Writes what a copy of a model's instances gives an item's graph into its record at `base`: its
- *  random number and its fade group's word in `fades`, the copies' table at the view's scale
- *  (`PlacementRows.instanceData`); none for an item of no copy. Returns whether either moved. */
+/** Scratch: a copy's centre. */
+const centre = new Float32Array(3)
+
+/** Writes what a copy of a model's instances gives an item's graph into its copies' record
+ *  (`COPY_LAYOUT`) at `base`: its random number, its fade group's word in `fades`, the copies' table
+ *  at the view's scale, and for a copy that fades the centre of the whole copy its fade is measured
+ *  to (`PlacementRows.instanceData`); none for an item of no copy. Returns whether a word moved. */
 export function writeItemCopy(
   floats: Float32Array,
   ints: Uint32Array,
   base: number,
   { placement }: BlendGpuItem,
-  fades: Uint32Array | undefined,
+  fades: Uint32Array,
 ) {
-  const random = rowRandom(placement),
-    fade = fades?.[rowFadeGroup(placement)] ?? 0
-  if (floats[base + ITEM.random] === random && ints[base + ITEM.fade] === fade) return false
+  const random = Math.fround(rowRandom(placement)),
+    fade = fades[rowFadeGroup(placement)] ?? 0
+  let moved = floats[base + ITEM.random] !== random || ints[base + ITEM.fade] !== fade
   floats[base + ITEM.random] = random
   ints[base + ITEM.fade] = fade
-  return true
+  if (!fade) return moved
+  rowCopyCentre(placement, centre)
+  for (let a = 0; a < 3; a++) {
+    moved ||= floats[base + ITEM.wpoCentre + a] !== centre[a]
+    floats[base + ITEM.wpoCentre + a] = centre[a]!
+  }
+  return moved
 }
+
+/** Whether `item` is a copy of a model's instances: its row carries a random number or a fade group
+ *  (`PlacementRows.instanceData`). */
+export const itemIsCopy = ({ placement }: BlendGpuItem) =>
+  rowRandom(placement) !== 0 || rowFadeGroup(placement) !== 0
 
 /** WGSL declaration of the record, made of its table (`BLEND_ITEM_FIELDS`). */
 export const BLEND_ITEM_WGSL = wgslBlock('BLEND_ITEM_WGSL', [], LAYOUT.wgsl)
+
+/** WGSL declaration of the copies' record (`COPY_LAYOUT`), in place of `BLEND_ITEM_WGSL` in the
+ *  programs whose graphs read what a copy carries. */
+export const BLEND_COPY_ITEM_WGSL = wgslBlock('BLEND_COPY_ITEM_WGSL', [], COPY_LAYOUT.wgsl)

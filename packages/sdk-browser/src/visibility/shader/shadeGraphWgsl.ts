@@ -120,7 +120,7 @@ function prologue(g: CompiledGraph, copy: CopyExpressions) {
  mgPixel.vertexNormal=unitOrZero(t.n0*bary.x+t.n1*bary.y+t.n2*bary.z);
  mgPixel.pixelNormal=mgPixel.vertexNormal;
  mgPixel.viewForward=mgViewForward(uni.viewProj,uni.eye,mgPixel.world);
-${g.uses.instance ? instanceContext('mgPixel', copy) : ''}${g.uses.colour ? VERTEX_COLOR : ''}${NEIGHBOUR_WEIGHTS(' ')}${
+${g.uses.instance ? instanceContext(copy) : ''}${g.uses.colour ? VERTEX_COLOR : ''}${NEIGHBOUR_WEIGHTS(' ')}${
     neighbours
       ? ` ${near('0', 'ddx', 'bx')}
  ${near('1', 'ddy', 'by')}

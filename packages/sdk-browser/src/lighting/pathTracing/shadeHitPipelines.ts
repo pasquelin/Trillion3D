@@ -30,7 +30,7 @@ export const PT_SHADE_RESOURCE_BINDINGS: ReadonlySet<number> = new Set([
  * the same bindings) and the paths' (group 1: the parameters, the queue, the hits and the materials) —, and for a class key the pipeline that shades the hits of that class, its features the resolve's overrides, the module
  * of a graph's program shared by every class of the program, each prepared off the frame.
  */
-const hitShadePipelinesMade = (device: GPUDevice, weighted: boolean) => {
+const hitShadePipelinesMade = (device: GPUDevice, weighted: boolean, copies = false) => {
   const b = SHADE_BINDINGS
   const resources = device.createBindGroupLayout({
     label: 'Trillion3D path tracer hit shade resources',
@@ -78,7 +78,7 @@ const hitShadePipelinesMade = (device: GPUDevice, weighted: boolean) => {
         compiled.key,
         (module = device.createShaderModule({
           label: 'Trillion3D path tracer hit shade graph',
-          code: shadeHitProgram(compiled, weighted),
+          code: shadeHitProgram(compiled, weighted, copies),
         })),
       )
     return module
@@ -106,6 +106,25 @@ export const hitShadePipelinesOf = oncePerDevice((device: GPUDevice) =>
 )
 
 /** The same pipelines for a view whose pixels hold several closures: the shade of a hit chooses one closure of its material and writes the weight of the choice beside the record (`ptHitMaterialStride`). */
-export const weightedHitShadePipelinesOf = oncePerDevice((device: GPUDevice) =>
+const weightedHitShadePipelinesOf = oncePerDevice((device: GPUDevice) =>
   hitShadePipelinesMade(device, true),
 )
+
+/** The pipelines of a session whose hits carry a copy's words (`ptHitBytes`): a graph that reads what a copy carries reads them (`shadeHitProgram`'s `copies`), every
+ *  other the same program as `hitShadePipelinesOf`'s. */
+const copyHitShadePipelinesOf = oncePerDevice((device: GPUDevice) =>
+    hitShadePipelinesMade(device, false, true),
+  ),
+  weightedCopyHitShadePipelinesOf = oncePerDevice((device: GPUDevice) =>
+    hitShadePipelinesMade(device, true, true),
+  )
+
+/** The shade's pipelines for a view whose pixels hold several closures or not (`weighted`), its hits carrying a copy's words or not (`copies`). */
+export const shadePipelinesFor = (device: GPUDevice, weighted: boolean, copies: boolean) =>
+  (copies
+    ? weighted
+      ? weightedCopyHitShadePipelinesOf
+      : copyHitShadePipelinesOf
+    : weighted
+      ? weightedHitShadePipelinesOf
+      : hitShadePipelinesOf)(device)

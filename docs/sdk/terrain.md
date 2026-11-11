@@ -214,6 +214,8 @@ The nearest grows first, one column of its grid a step, in the world's terrain b
 or holes over a component grows its pieces again, written into the copies they had where those
 hold them, as the reference's instanced mesh updates its instances; outgrown, made anew with a
 quarter more room, the copies before drawn until the new ones are: never an image without them.
+A frame the terrain works walks the components within the farthest grow band of each eye and the
+pieces whose copies stand, never every piece of the terrain.
 
 ## Costs
 

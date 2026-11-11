@@ -113,7 +113,7 @@ function contextOf({ compiled }: SurfaceProgram, lobes: boolean) {
  ctx.world=in.view;ctx.eye=uni.eye.xyz;ctx.origin=vec3f(0.0);
  ctx.viewForward=mgViewForward(uni.viewProj,uni.eye.xyz,in.view);
  ctx.vertexNormal=unitOrZero(in.normal.xyz);ctx.pixelNormal=ctx.vertexNormal;
-${compiled.uses.colour ? ' ctx.vertexColor=in.color;\n' : ''}${compiled.uses.instance ? ' let copy=blendCopyOf(in.bary.w);ctx.instanceRandom=copy.x;ctx.instanceFadeOut=copy.y;\n' : ''} ctx.time=uni.time;ctx.realTime=uni.realTime;
+${compiled.uses.colour ? ' ctx.vertexColor=in.color;\n' : ''}${compiled.uses.instance ? ' mgInstance=blendCopyOf(in.bary.w);\n' : ''} ctx.time=uni.time;ctx.realTime=uni.realTime;
 `
 }
 

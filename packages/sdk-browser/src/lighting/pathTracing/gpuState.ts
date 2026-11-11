@@ -8,7 +8,7 @@ import { PT_CLOUD_BYTES, PT_CLOUD_MAP_FORMAT } from './cloudMediumWgsl.ts'
 import { PT_LIGHT_TABLE_WORDS } from './lightTable.ts'
 import { PT_GRID_DATA_WIDTH } from './lightGridWgsl.ts'
 import { PT_LIGHT_FLOATS, PT_LIGHT_MAXIMUM } from './lightRecords.ts'
-import { PT_HIT_BYTES } from './hitRecordWgsl.ts'
+import { ptHitBytes } from './hitRecordWgsl.ts'
 import { ptHitMaterialSlotBytes } from './hitMaterialWgsl.ts'
 import { PT_STATE_BYTES } from './pathWgsl.ts'
 import {
@@ -68,7 +68,7 @@ export const airBytesOf = (airSide: number) =>
   volumeTablesBytes(airSide, 0) + (airSide > 0 ? airParameterBytes(airSide) : 0)
 
 /** The bytes the path tracer asks of the device's budget for a view of `size` traced in tiles of `tile`: the accumulated images (two of each, the variance with its chain), the camera normals,
- *  the paths' states and queue, the dispatch blocks, the lights, the light grid and its lists, and the sky's tables. */
+ *  the paths' states, hits (with a copy's words where the hits carry them, `copies`) and queue, the dispatch blocks, the lights, the light grid and its lists, and the sky's tables. */
 export function pathTracingBytes(
   size: readonly [number, number],
   tile: number,
@@ -80,6 +80,7 @@ export function pathTracingBytes(
   skySize: number,
   tables = 0,
   weighted = false,
+  copies = false,
 ) {
   const pixels = size[0] * size[1]
   const chain = Array.from(
@@ -95,7 +96,7 @@ export function pathTracingBytes(
   const sky = skyTableBytes(skySize)
   return Math.ceil(
     images +
-      paths * (PT_STATE_BYTES + PT_HIT_BYTES + ptHitMaterialSlotBytes(weighted)) +
+      paths * (PT_STATE_BYTES + ptHitBytes(copies) + ptHitMaterialSlotBytes(weighted)) +
       queueWords(bounceLevels, paths) * 4 +
       bounceLevels * PT_STEPS * 12 +
       blockCount * PT_VIEW_STRIDE +
@@ -112,7 +113,7 @@ export class PathTracingGpu {
   readonly images: readonly [PathTracingImages, PathTracingImages]
   readonly cameraNormals: GPUTexture
   readonly states: GPUBuffer
-  /** What each path's ray met this bounce (`PT_HIT_BYTES` a path) and the material the shade of the hits gave it (`ptHitMaterialSlotBytes`: the layout with the weight of the slab only where the view's pixels hold several closures). */
+  /** What each path's ray met this bounce (`ptHitBytes` a path: a copy's words past the records where the hits carry them) and the material the shade of the hits gave it (`ptHitMaterialSlotBytes`: the layout with the weight of the slab only where the view's pixels hold several closures). */
   readonly hits: GPUBuffer
   readonly materials: GPUBuffer
   /** The surfaces the cut's placements wear (`hitPlacements.ts`), made again when it outgrows. */
@@ -181,6 +182,7 @@ export class PathTracingGpu {
     skySize: number,
     airSide: number,
     weighted = false,
+    copies = false,
   ) {
     this.device = device
     this.size = size
@@ -228,7 +230,7 @@ export class PathTracingGpu {
     this.cameraNormals = texture('camera normals', PT_AOV_FORMAT)
     const paths = tile * tile
     this.states = buffer('states', paths * PT_STATE_BYTES, GPUBufferUsage.STORAGE)
-    this.hits = buffer('hits', paths * PT_HIT_BYTES, GPUBufferUsage.STORAGE)
+    this.hits = buffer('hits', paths * ptHitBytes(copies), GPUBufferUsage.STORAGE)
     this.materials = buffer(
       'hit materials',
       paths * ptHitMaterialSlotBytes(weighted),

@@ -17,11 +17,12 @@ import {
  *
  * `deform` is the float-pool record of the placement's deformation plus one (`PageInfo.deform`);
  * `switches` the object's offset switches (`PLACEMENT_EVALUATE`, `PLACEMENT_VELOCITY`, its marks and
- * lighting channels), whether it is a copy (`PLACEMENT_COPY`) and, from
+ * lighting channels) and, from
  * `PLACEMENT_HLOD_SHIFT`, the HLOD index the placement draws as (`drawnAsHlod`); `wpoDisableSq`,
  * `wpoCentre` and `wpoMost` the words of the object's offset (`../../rows/page/offsetRow.ts`), the centre
- * — of its bounds, in its primitive's space — written for a copy that fades too, which the fade is
- * measured to as the reference measures it to an instance's bounds;
+ * — of the whole copy's bounds, in its primitive's space (`PlacementRows.instanceData`) — written for
+ * a copy that fades, which the fade of each of its meshes is measured to as the reference measures it
+ * to an instance's `LocalBoundsCenter`;
  * `outputs` the first of the placement's deformed results in the outputs' buffer (two words a page
  * of the placement, `NO_OUTPUTS` for a placement that deforms none of its pages); `infoShift` what
  * a page's index adds to reach its cluster record, `pageBase` the packed rank of the placement's
@@ -72,12 +73,8 @@ export const PLACEMENT_CHANNELS_SHIFT = Math.log2(PLACEMENT_NO_CONTACT_SHADOW) +
 /** The object casts an indirect capsule shadow (`Object3D.castCapsuleIndirectShadow`): its pages carry the bit in `PageInfo.marks`, above the channels. */
 export const PLACEMENT_CAPSULE_INDIRECT_CASTER =
   1 << (PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT)
-/** The placement is a copy of a model's instances that carries a random number or a fade group
- *  (`random`, `customDepth`), above the capsule caster's bit: the decode reads them for it alone, and
- *  a world of no copy reads no word more. */
-export const PLACEMENT_COPY = PLACEMENT_CAPSULE_INDIRECT_CASTER << 1
-/** The HLOD index the placement draws as, from the bit above the copy's. */
-export const PLACEMENT_HLOD_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT + 2
+/** The HLOD index the placement draws as, from the bit above the capsule caster's. */
+export const PLACEMENT_HLOD_SHIFT = PLACEMENT_CHANNELS_SHIFT + LIGHTING_CHANNEL_COUNT + 1
 /** The bits of the placement's switches the lighting channels take. */
 export const PLACEMENT_CHANNELS_MASK = ALL_LIGHTING_CHANNELS_MASK << PLACEMENT_CHANNELS_SHIFT
 /** The lighting channels an object's bits hold, stored (`PLACEMENT_CHANNELS_MASK`; zero is the default). */

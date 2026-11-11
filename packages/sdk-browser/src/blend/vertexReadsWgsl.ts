@@ -1,6 +1,6 @@
 import { SCENE_VS_OUT_WGSL } from './sceneEntry.ts'
 import { BLEND_BINDINGS } from '../gpu/bind/bindLayout.ts'
-import { BLEND_ITEM_WGSL } from './items.ts'
+import { BLEND_COPY_ITEM_WGSL, BLEND_ITEM_WGSL } from './items.ts'
 import { BLEND_VIEW_WGSL } from './viewLayout.ts'
 import { PAGE_INFO_STRUCT_WGSL, normalAtlasWgsl } from '../visibility/shader/pageWgsl.ts'
 import { PAGE_NORMAL_WGSL } from '../visibility/shader/pageGeometryWgsl.ts'
@@ -27,13 +27,33 @@ export const VERTEX_READS_WGSL = wgslBlock(
     PAGE_INFO_STRUCT_WGSL,
     PAGE_NORMAL_WGSL,
   ],
-  `@group(0) @binding(${BLEND_BINDINGS.indices}) var<storage, read> indices:array<u32>;
+  vertexReadsText(),
+)
+
+/** `VERTEX_READS_WGSL` over the copies' records (`BLEND_COPY_ITEM_WGSL`): the programs of a session
+ *  one of whose graphs reads what a copy of a model's instances carries. */
+export const VERTEX_READS_COPY_WGSL = wgslBlock(
+  'VERTEX_READS_COPY_WGSL',
+  [
+    BLEND_VIEW_WGSL,
+    BLEND_COPY_ITEM_WGSL,
+    materialTableWgsl(BLEND_BINDINGS.material),
+    normalAtlasWgsl(BLEND_BINDINGS.normals),
+    PAGE_INFO_STRUCT_WGSL,
+    PAGE_NORMAL_WGSL,
+  ],
+  vertexReadsText(),
+)
+
+/** The bindings `VERTEX_READS_WGSL` declares. */
+function vertexReadsText() {
+  return `@group(0) @binding(${BLEND_BINDINGS.indices}) var<storage, read> indices:array<u32>;
 @group(0) @binding(${BLEND_BINDINGS.positions}) var<storage, read> positions:array<f32>;
 @group(0) @binding(${BLEND_BINDINGS.uvs}) var<storage, read> uvs:array<f32>;
 @group(0) @binding(${BLEND_BINDINGS.uniform}) var<uniform> uni:BlendView;
 @group(0) @binding(${BLEND_BINDINGS.items}) var<storage,read> items:array<BlendItem>;
-`,
-)
+`
+}
 
 /** The instances, cluster spans and identities the stage reads, and its line and sprite rules. The buffer of
  *  the spans holds the identity words after them, four to an element, the entries being four fifths of its

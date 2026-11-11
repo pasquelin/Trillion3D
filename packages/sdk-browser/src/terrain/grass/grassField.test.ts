@@ -193,3 +193,42 @@ test('a piece outgrown twice before its new copies draw lets those go at once: n
   step()
   assert.deepEqual(firstPiece(node), [third], 'the first let go in the frame that draws the third')
 })
+
+test('a frame walks the components within an eye’s reach and the pieces that stand, never every piece', () => {
+  // 256 components of 16 m, painted, seen from above the first: the grass reaches 13 m (its band
+  // past a 10 m end), four components of it.
+  const { terrain, frame, state } = bareTerrain({
+    components: [16, 16],
+    grain: 16,
+    layers: [{ name: 'grass' }],
+  })
+  terrain.writeWeights(0, { x: 0, z: 0, width: 257, depth: 257 }, new Array(257 * 257).fill(1))
+  frame([8, 1, 8])
+  const { loaded } = loadedModel(meshLinks(1))
+  const grass = checkedGrass(
+    { layer: 0, varieties: [{ model: loaded, density: 25, endCullDistance: 10 }] },
+    terrain.layers,
+  )
+  const field = createField(state, grass, 1, new Group(), () => true)
+  assert.equal(field.pieces.length, 256)
+  // Each look at a piece counted: its copies, read first by every test of it.
+  let looks = 0
+  for (const piece of field.pieces) {
+    let grown = piece.grown
+    Object.defineProperty(piece, 'grown', {
+      get: () => (looks++, grown),
+      set: (value) => void (grown = value),
+    })
+  }
+  const clock = createFrameBudget(0, { now: () => 0 })
+  clock.open()
+  clock.pause()
+  fieldFrame(field, clock)
+  // The four pieces within reach, a few looks each — every piece's walk would look 512 times.
+  assert.ok(looks > 0 && looks <= 16, `the pieces within reach alone: ${looks}`)
+  // A frame that lets go walks the pieces that stand, none other.
+  looks = 0
+  field.worked = -1
+  fieldFrame(field, clock)
+  assert.ok(looks <= 16 + 2 * field.standing.size, `${looks} looks`)
+})

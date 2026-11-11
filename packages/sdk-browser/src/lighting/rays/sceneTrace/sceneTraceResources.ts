@@ -21,6 +21,7 @@ import { sceneMaskNone } from './sceneMaskNone.ts'
 import type { SceneMaskResources } from './sceneMaskWgsl.ts'
 import { SCENE_CULL_FLAGS, SCENE_CULL_MODE } from './sceneCullWgsl.ts'
 import { SCENE_COPY_WORDS, type TracedCopyReader } from './sceneCopyWgsl.ts'
+import { copiesWriter } from './sceneCopyWords.ts'
 import {
   SCENE_CULL_WORDS,
   SCENE_TRACE_CELL_DRAWN,
@@ -156,7 +157,7 @@ const tableWords = (file: RayTracing, shape: TableShape): SceneTraceWords => ({
   table: tableAt(file, shape).end,
 })
 
-/** Where the parts of the table begin, in words, and where it ends: the file's records, the corners' attributes and their cutout coordinates, the HLOD actors' material words (what the file sizes), then the placements' records, the cells' words, the culling words, the placements' materials and their copy words, `NO_INDEX` where the shape holds none (what the shape sizes). */
+/** Where the parts of the table begin, in words, and where it ends: the file's records, the corners' attributes and their cutout coordinates, the HLOD actors' material words (what the file sizes), then the placements' records, the cells' words, the culling words, the placements' materials and their copy words where the shape holds them (what the shape sizes; `stCopyOf` finds where they begin from the parameters). */
 function tableAt(file: RayTracing, shape: TableShape) {
   const cornerWord = file.records.length,
     maskWord = cornerWord + file.corners.length,
@@ -176,7 +177,7 @@ function tableAt(file: RayTracing, shape: TableShape) {
     cullWord,
     worldWord,
     materialWord,
-    copyWord: shape.copies ? copyWord : NO_INDEX,
+    copyWord,
     end: Math.max(copyWord + SCENE_COPY_WORDS * shape.copies, 1),
   }
 }
@@ -243,39 +244,6 @@ function cellWordsWriter(device: GPUDevice, table: GPUBuffer, at: number, shape:
     if (words.every((word, rank) => word === written[rank])) return
     written.set(words)
     device.queue.writeBuffer(table, at * 4, words)
-  }
-}
-
-/** The writer of the placements' copy words (`SCENE_COPY_WORDS` a placement, `sceneCopies.ts`) into `table` from the word `at`, room
- *  for `count` (none: nothing written): made again only when the roots, their count or the reader's stamp moved, and written when they
- *  differ from the words last written — `changed` then, what an accumulation over the traced image restarts at. */
-function copiesWriter(
-  device: GPUDevice,
-  table: GPUBuffer,
-  at: number,
-  count: number,
-  changed: () => void,
-) {
-  const words = new Uint32Array(count * SCENE_COPY_WORDS),
-    floats = new Float32Array(words.buffer),
-    written = new Uint32Array(words.length)
-  const seen: unknown[] = [],
-    next: unknown[] = []
-  return <Root>(roots: readonly Root[], read?: TracedCopyReader<Root>) => {
-    if (!count || !read) return
-    next[0] = roots
-    next[1] = roots.length
-    read.stamp.forEach((part, k) => (next[2 + k] = part))
-    if (remember(seen, next)) return
-    words.fill(0)
-    const placed = Math.min(roots.length, count)
-    for (let rank = 0; rank < placed; rank++)
-      read(roots[rank]!, words, floats, rank * SCENE_COPY_WORDS)
-    // A fresh buffer is zero, as `written` begins.
-    if (words.every((word, k) => word === written[k])) return
-    written.set(words)
-    device.queue.writeBuffer(table, at * 4, words)
-    changed()
   }
 }
 
@@ -550,7 +518,6 @@ function paramsWriter(device: GPUDevice, params: GPUBuffer, file: RayTracing, wh
     words[P.actorWord] = where.actorWord
     words[P.worldWord] = where.worldWord
     words[P.worlds] = worlds
-    words[P.copyWord] = where.copyWord
     if (written?.every((word, at) => word === words[at])) return
     written ??= new Uint32Array(words.length)
     written.set(words)

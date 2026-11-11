@@ -15,7 +15,7 @@ import { shaderRun } from '../texture/shaderRun.fixture.ts'
 
 /** How a surface's graph is compiled for its shading. */
 const OPTIONS = { sample: COLOR_SAMPLE_WGSL, derivatives: 'neighbours' } as const
-import { GRAPH_CONTEXT, INSTANCE_FADE_WGSL, instanceContext, recordCopy } from './program.ts'
+import { GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL, instanceContext, recordCopy } from './program.ts'
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
 import { toHalf } from '../../../../math/src/float/half.ts'
@@ -24,9 +24,9 @@ import { Mat } from '../texture/shaderRunMatrix.fixture.ts'
 
 test('a surface reads the copy’s random number and the share its fade leaves from its context', () => {
   const random = body((g) => g.perInstanceRandom())
-  assert.match(random, /ctx\.instanceRandom/)
+  assert.match(random, /mgInstance\.x/)
   const fade = body((g) => g.perInstanceFadeAmount())
-  assert.match(fade, /\(1\.0-ctx\.instanceFadeOut\)/, 'zero taken away where no copy is named')
+  assert.match(fade, /\(1\.0-mgInstance\.y\)/, 'zero taken away where no copy is named')
   const g = material.graph('surface')
   g.output('baseColor', g.multiply(g.constant(1, 1, 1), g.perInstanceRandom()))
   const compiled = compileGraph(g, OPTIONS)
@@ -88,10 +88,9 @@ test('the resolve and the offset read a copy’s fade to the centre of its bound
     wgslModule(
       wgslBlock(
         'COPY_CONTEXT_RUN',
-        [PAGE_INFO_STRUCT_WGSL, GRAPH_CONTEXT, INSTANCE_FADE_WGSL],
+        [PAGE_INFO_STRUCT_WGSL, GRAPH_INSTANCE_WGSL, INSTANCE_FADE_WGSL],
         `fn copyOf(page:PageInfo,eye:vec3f)->vec2f{
- var ctx:MgContext;
-${instanceContext('ctx', recordCopy('page', 'page.world', 'eye'))} return vec2f(ctx.instanceRandom,ctx.instanceFadeOut);
+${instanceContext(recordCopy('page', 'page.world', 'eye'))} return mgInstance;
 }`,
       ),
     ),

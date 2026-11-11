@@ -74,15 +74,21 @@ test('the vertex stage writes the lane where a graph reads it, none elsewhere; t
   const copies = vertex([other, program])
   assert.ok(copies.includes('out.bary=vec4f(cornerBarycentric(local%3u),blendCopyLane(it));'))
   assert.match(copies, /@location\(6\) bary:vec4f/)
+  // Its items read through the copies' record (32 words); a module whose graphs read none, through
+  // the record of 28 words it ever read.
+  assert.match(copies, /random:f32,wpoCentre:vec3f,opacityClip:f32,fade:u32,\}/)
   // A module whose graphs read none: the three weights, no fourth lane, no word of the copy read.
   for (const none of [vertex([other]), vertex([])]) {
     assert.ok(none.includes('out.bary=cornerBarycentric(local%3u);'))
     assert.match(none, /@location\(6\) bary:vec3f/)
-    assert.doesNotMatch(none, /fn blendCopyLane|fn mgInstanceFadeOut|it\.random|it\.fade/)
+    assert.doesNotMatch(
+      none,
+      /fn blendCopyLane|fn mgInstanceFadeOut|it\.random|it\.fade|random:f32/,
+    )
   }
   assert.match(
     wgslSource(blendGraphs([program], true).decl),
-    /let copy=blendCopyOf\(in\.bary\.w\);ctx\.instanceRandom=copy\.x;ctx\.instanceFadeOut=copy\.y;/,
+    /mgInstance=blendCopyOf\(in\.bary\.w\);/,
   )
 })
 
@@ -99,15 +105,14 @@ test('a translucent offset reads a copy’s random number and fade from its item
     assert.ok(isProgram(program))
     const offsets = blendWpo(graphRastersOf([surface]), [program])
     assert.equal(offsets.programs.length, 1, 'the offset held')
-    return wgslModule(blendVertexWgsl(true, undefined, NO_VERTEX_WORDS, offsets, true))
+    return wgslModule(
+      blendVertexWgsl(true, undefined, withCopies(NO_VERTEX_WORDS, [program]), offsets, true),
+    )
   }
   const copies = offsetBy((g) => g.perInstanceRandom())
   // The page the offset is evaluated over takes the item's words, as the decode gives the raster's.
   assert.match(copies, /page\.random=it\.random;page\.fade=it\.fade;/)
-  assert.match(
-    copies,
-    /ctx\.instanceRandom=page\.random;ctx\.instanceFadeOut=mgInstanceFadeOut\(page\.fade,/,
-  )
+  assert.match(copies, /mgInstance=vec2f\(page\.random,mgInstanceFadeOut\(page\.fade,/)
   assert.doesNotMatch(
     offsetBy((g) => g.time()),
     /it\.random|it\.fade/,

@@ -63,29 +63,44 @@ What each copy carries to its surfaces' graphs, as the reference's instanced sta
   `foliage.DensityScale`; a new density writes those copies again.
 - `instanceStartCullDistance` (0) and `setCullDistances(start, end)` (`SetCullDistances`, `end`
   written to `maxDrawDistance`): a graph reads `perInstanceFadeAmount()`, 1 nearer than the start, 0
-  at the end, the eye's distance taken to the centre of the copy's bounds, both at the view distance's
-  scale — an offset shrinking a copy by it, its colour or its mask fades it out before it is culled;
-  no fade without an end, as the reference's. Any other value than a distance of 0 m or more is
-  refused (`INVALID_INSTANCES`).
+  at the end, the eye's distance taken to the centre of the whole copy's bounds — every mesh of a
+  copy of several (a tree's trunk and crown) measured to that one point, the reference's instance
+  `LocalBoundsCenter` —, both at the view distance's scale — an offset shrinking a copy by it, its colour or its mask fades it out before Shadows: a copy's cached shadow pages keep the fade they were drawn with, as the reference's
+  (`ShadowCacheInvalidationBehavior` `Auto` invalidates for a transform or an offset, never for a
+  fade); `copies.shadowCacheInvalidation = 'always'` draws its pages again every image, as the
+  reference's `Always`.
 
-Cost: each copy's number and its object's fade group, two floats a row (`PlacementRows.instanceData`)
-and no word more in its placement's record (the number in its last free word, the group above the
-custom depth's bits, a switch saying it is a copy), written where they change; the groups — one a
-pair of distances — are a table of a word each per world, sent again at a new view distance scale
-alone. A world with no copies makes no column, and its page downloads none of this code. What a
-frame of a world with no copies pays for them, counted:
+Cost: each copy's row carries five floats (`PlacementRows.instanceData`: its number, its object's
+fade group, and the whole copy's centre in the row's mesh frame, found once a mesh of a write); its
+placement's record takes no word more (the number in its last free word, the group above the custom
+depth's bits); the groups — one a pair of distances — are a table of a word each per world, sent
+again at a new view distance scale alone. A page that places no copy downloads none of this code.
 
-- the decode reads a copy's number and group, and the group's word, for a copy alone: behind the
-  copy's switch, in the word it reads already — no load more for any other placement;
-- a translucent stage hands a copy's values over in a fourth lane of its barycentric weights only
-  where one of its graphs reads them: three lanes, as before, everywhere else;
-- the scene trace's table holds five words a placement for them, read by the rays' masks and the
-  path tracer, only once the world draws copies: none before;
-- the path tracer's hit record keeps its six `vec4u`; a hit of a copy writes its two words in a
-  `vec4u` of its own past every record, which a shade reads only where its graph does — the
-  buffer's 16 bytes a path are room, never read nor written for a hit of no copy;
-- a translucent item's record grows from 28 to 32 words (16 bytes an item): no stage of a module
-  whose graphs read no copy reads them.
+**A world that draws no copy runs the programs, records and bindings it ran before copies**,
+chosen per world (`WebgpuVisState.drawsCopies`, from the first record of a copy made): the decode of
+seven buffers, the path tracer's 96-byte hits, the scene trace's parameters and table, a translucent
+item's 28 words, every graph's context. The only text that moved is the name two words of padding
+take in the drawn cluster's and the placement's record structs (`PageInfo.random`, `fade`;
+`PlacementInfo.random`): no byte more, no instruction more. Once a world draws a copy:
+
+- the decode binds an eighth buffer, the fade groups' table, and reads a copy's number, group word
+  and centre for a record that names a number or a group alone; its variant compiles as soon as the
+  copies' code arrives, and until it is ready the copies draw with neither, never a frame held;
+- the scene trace's table holds five words a placement past its materials (number, group word,
+  centre), written for the ranks a copy moved or a root came, an accumulation restarting only where
+  a word changed; a ray's mask reads them only for a mask whose graph reads a copy
+  (`maskReadsCopy`);
+- where a graph reads a copy, the path tracer's hits take 112 bytes a path, the trace writes a
+  copy's two words past every record and the shade of such a graph alone reads them;
+- a raster's cutout test gives a mask the drawn cluster's copy values only where that mask's graph
+  reads them (`maskReadsCopy`);
+- where a translucent graph reads a copy, every translucent item's record takes 32 words (16 bytes
+  more), and a stage whose graphs read one hands a copy's values over in a fourth lane of its
+  barycentric weights.
+
+A graph that reads a copy holds the values in a private of its own (`mgInstance`), not in its
+context: a graph that reads none compiles as before.
+raphs read no copy reads them.
 
 The drawn cluster's record holds them in words it already padded. A pixel reads them only where its
 graph does.

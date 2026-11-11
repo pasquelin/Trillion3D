@@ -16,6 +16,10 @@ import { createTerrain } from '../terrainCode.ts'
 import type { TerrainGrassOptions } from './grassOptions.ts'
 import { createGrass } from './grassCode.ts'
 import { isHelper } from '../../session/world/helperMark.ts'
+import { families } from '../../session/host/families.ts'
+
+// The terrain's family, as a page that made a terrain holds it: what grows on it reads its state there.
+await families.terrain.load()
 
 /**
  * A world of four components of 16 metres along x, painted with its one layer, its camera 1 m

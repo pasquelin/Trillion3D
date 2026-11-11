@@ -5,7 +5,6 @@ import type { RootOffsetRow } from '../rows/page/offsetRow.ts'
 import { deformCountWord, deformOutputWord } from '../../deformation/outputs.ts'
 import {
   NO_OUTPUTS,
-  PLACEMENT_COPY,
   PLACEMENT_EVALUATE,
   PLACEMENT_FADE_SHIFT,
   PLACEMENT_HLOD_SHIFT,
@@ -36,9 +35,13 @@ export type PlacementInfoSource = {
   /** The row placement `rank` reads, none for a placement of no row: a copy of a model's instances
    *  carries its random number and its fade group there (`PlacementRows.instanceData`). */
   row(rank: number): PlacementOf | undefined
-  /** The centre of placement `rank`'s bounds in its primitive's space, into `into`: what a copy's
-   *  fade is measured to. */
+  /** The centre of the whole copy placement `rank` belongs to in its primitive's space, into
+   *  `into` (`rowCopyCentre`): what a copy's fade is measured to, every mesh of the copy at the
+   *  same point. */
   centre(rank: number, into: Float64Array): void
+  /** Told at each record made of a copy of a model's instances (one that carries a random number or
+   *  a fade group): the session draws copies from then on (`WebgpuVisState.drawsCopies`). */
+  drawsCopy(): void
 }
 
 /** What the tables hold: the records' words and floats, the results, and what is to be sent. */
@@ -90,15 +93,15 @@ const make = (s: InfoTables, rank: number) => {
     velocity = object?.velocity ?? true
   words[base + at.deform] = source.deformWord(rank)
   // A copy of a model's instances: its random number, and its fade group above the custom depth's
-  // bits, its fade measured to the centre of its bounds (`PlacementRows.instanceData`).
+  // bits, its fade measured to the centre of the whole copy (`PlacementRows.instanceData`).
   const row = source.row(rank),
     group = rowFadeGroup(row),
     random = rowRandom(row)
+  if (random || group) source.drawsCopy()
   words[base + at.switches] =
     (evaluate ? PLACEMENT_EVALUATE : 0) |
     (velocity ? PLACEMENT_VELOCITY : 0) |
     ((object?.bits ?? 0) & PLACEMENT_OBJECT_BITS) |
-    (random || group ? PLACEMENT_COPY : 0) |
     (source.hlod(rank) << PLACEMENT_HLOD_SHIFT)
   floats[base + at.wpoDisableSq] = (object?.disable ?? 0) ** 2
   floats[base + at.wpoMost] = object?.most ?? 0

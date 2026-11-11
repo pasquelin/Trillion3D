@@ -230,6 +230,9 @@ export interface BlendModePipelines extends RankedPipelines {
   readonly objectShadowCut: boolean
   /** The variant the programs were made for (`BlendVariant`), the verdict `followBlendWorld` compares with the world; its object shadow switch asked is whatever the device grants. */
   readonly world: BlendVariant
+  /** Whether a graph of the programs reads what a copy of a model's instances carries (`readsCopies`): every program then reads the items'
+   *  copies' records (`blendItemWords`), which the records are laid out for. */
+  readonly copies: boolean
   /** How the programs read their object's shadow where the device grants it: the layouts the pass binds are those of the variant's verdict (`blendLayoutsFor`). */
   readonly objectShadowRead?: ObjectShadowAtlasRead
   /** What the program draws its transmissive items with, none in a scene that transmits nothing

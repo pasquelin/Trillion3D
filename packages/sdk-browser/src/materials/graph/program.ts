@@ -31,7 +31,7 @@ import { constantOf, forceCast, wgslType } from './value.ts'
 export const GRAPH_CONTEXT = wgslStruct(
   'MgContext',
   [],
-  'struct MgContext{uvs:array<vec2f,8>,world:vec3f,eye:vec3f,origin:vec3f,vertexNormal:vec3f,pixelNormal:vec3f,vertexColor:vec4f,viewForward:vec3f,time:f32,realTime:f32,instanceRandom:f32,instanceFadeOut:f32,}',
+  'struct MgContext{uvs:array<vec2f,8>,world:vec3f,eye:vec3f,origin:vec3f,vertexNormal:vec3f,pixelNormal:vec3f,vertexColor:vec4f,viewForward:vec3f,time:f32,realTime:f32,}',
 )
 
 /**
@@ -55,7 +55,7 @@ export const VIEW_FORWARD_WGSL = wgslFn(
 
 /**
  * The share of a copy of a model's instances its fade takes away at `eye`
- * (`MgContext.instanceFadeOut`, one less the reference's `PerInstanceFadeAmount`), from the drawn
+ * (`mgInstance.y`, one less the reference's `PerInstanceFadeAmount`), from the drawn
  * cluster's record (`PageInfo.fade`), measured to the centre of the copy's bounds `at`, as the
  * reference measures it to an instance's (`LocalBoundsCenter`): `saturate((d − start) · scale)`,
  * the fade's start and scale the two half floats of `fade` (its group's, `copyFades.ts`), both
@@ -84,10 +84,21 @@ export const recordCopy = (page: string, world: string, eye: string): CopyExpres
   fadeOut: `mgInstanceFadeOut(${page}.fade,(${world}*vec4f(${page}.wpoCentre,1.0)).xyz,${eye})`,
 })
 
-/** The statements that give the context `ctx` of a graph that reads a copy's (`Uses.instance`) its
- *  random number and fade, `copy`. */
-export const instanceContext = (ctx: string, copy: CopyExpressions) =>
-  ` ${ctx}.instanceRandom=${copy.random};${ctx}.instanceFadeOut=${copy.fadeOut};
+/** What a copy of a model's instances carries to a graph that reads it (`Uses.instance`): its random
+ *  number and the share its fade takes away (`perInstanceRandom`, `perInstanceFadeAmount`), set by
+ *  the graph's host before it calls an output (`instanceContext`), zeros where none is set. A private
+ *  of its own rather than a member of `MgContext`: a graph that reads no copy declares the context
+ *  as it ever was. */
+export const GRAPH_INSTANCE_WGSL = wgslBlock(
+  'GRAPH_INSTANCE_WGSL',
+  [],
+  'var<private> mgInstance:vec2f=vec2f(0.0);',
+)
+
+/** The statement that gives a graph that reads a copy's values (`Uses.instance`) the copy's random
+ *  number and fade, `copy` (`GRAPH_INSTANCE_WGSL`). */
+export const instanceContext = (copy: CopyExpressions) =>
+  ` mgInstance=vec2f(${copy.random},${copy.fadeOut});
 `
 
 /** The contexts a footprint's neighbours are read in (`NEIGHBOURS`): the point a pixel to the right
@@ -308,6 +319,8 @@ export interface BlockParts {
   readonly noise?: boolean
   /** Whether a node of the graph calls the vector noise functions. */
   readonly vectorNoise?: boolean
+  /** Whether a node of the graph reads what a copy carries (`GRAPH_INSTANCE_WGSL`). */
+  readonly instance?: boolean
 }
 
 /** The block that declares the values a graph reads, the functions of its outputs and, when it reads
@@ -318,7 +331,8 @@ export function programBlock(parts: BlockParts): WgslDecl {
   const blends = functions.some((f) => f.name === 'closureBlend')
   const text = `struct ${valuesStruct(suffix)}{v:array<vec4f,${Math.max(slots.vectors.length, 1)}>,t:array<vec4u,${slots.textureRows}>,}${blends ? `\n${blendStruct(suffix)}` : ''}
 ${functions.map((f) => outputText(f, suffix)).join('\n')}${ask ? `\n${askText(ask.body, suffix)}` : ''}`
-  return wgslBlock(`materialGraph(${hash}${suffix})`, dependencies(parts), text)
+  const instance = functions.some((f) => f.uses.instance)
+  return wgslBlock(`materialGraph(${hash}${suffix})`, dependencies({ ...parts, instance }), text)
 }
 
 /** The structure of the values a graph reads, alone: what a pass that evaluates some outputs of the
@@ -349,6 +363,7 @@ export const outputBlock = (
         sample: output.uses.textures ? sample : undefined,
         noise: output.uses.noise,
         vectorNoise: output.uses.vectorNoise,
+        instance: output.uses.instance,
       }),
     ],
     outputText(output, suffix),
@@ -361,9 +376,11 @@ function dependencies({
   sample,
   noise,
   vectorNoise,
-}: Pick<BlockParts, 'derivatives' | 'ask' | 'sample' | 'noise' | 'vectorNoise'>) {
+  instance,
+}: Pick<BlockParts, 'derivatives' | 'ask' | 'sample' | 'noise' | 'vectorNoise' | 'instance'>) {
   return [
     GRAPH_CONTEXT,
+    ...(instance ? [GRAPH_INSTANCE_WGSL] : []),
     ...(derivatives === 'neighbours' ? [NEIGHBOURS_WGSL] : []),
     ...(sample ? [sample, sampleLevelWgsl(sample)] : []),
     ...(ask ? [ask.request] : []),

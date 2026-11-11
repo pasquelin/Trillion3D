@@ -7,6 +7,7 @@ import {
   TRI_MATERIAL_SHIFT,
   TRI_RESPONSIVE_SHIFT,
   VERTEX_LISTS_WGSL,
+  VERTEX_READS_COPY_WGSL,
   VERTEX_READS_WGSL,
   WORDS,
   vsOutWgsl,
@@ -161,7 +162,7 @@ export const blendVertexWgsl = (
       PAGE_GEOMETRY_WGSL,
       NORMAL_TRANSFORM_WGSL,
       unitOrZero,
-      VERTEX_READS_WGSL,
+      copies ? VERTEX_READS_COPY_WGSL : VERTEX_READS_WGSL,
       ...layout.read,
       VERTEX_LISTS_WGSL,
       vsOutWgsl(layout.uv, layout.ids, clipping, clouds.extras, clouds.ordered, copies),
@@ -182,7 +183,7 @@ export const blendVertexWgsl = (
       ...(moved ? [wpoGraphWgsl(wpo)] : []),
       ...(copies ? [BLEND_COPY_LANE_WGSL] : []),
     ],
-    `${blendVertexStage(layout, clipping, clouds, moved ? offsetPage(layout.page, wpo) : '', graphs, copies)}${clipping === 'pixel' ? BLEND_CLIPPED : ''}`,
+    `${blendVertexStage(layout, clipping, clouds, moved ? offsetPage(layout.page, wpo, copies) : '', graphs, copies)}${clipping === 'pixel' ? BLEND_CLIPPED : ''}`,
   )
 }
 
@@ -191,8 +192,8 @@ export const blendVertexWgsl = (
  *  `pagePosition` reads the offset from, and where an offset reads what a copy of a model's instances
  *  carries, the copy's random number and fade, as the raster's decode gives them; a record without an
  *  offset program has none. */
-const offsetPage = (layoutPage: string, wpo: WpoSet) =>
-  `page.world=it.world;page.wpo=it.wpo;page.wpoDisableSq=it.wpoDisableSq;page.wpoCentre=it.wpoCentre;page.wpoMost=it.wpoMost;${layoutPage ? '' : 'page.material=it.material;'}${wpo.programs.some((program) => program.uses.instance) ? 'page.random=it.random;page.fade=it.fade;' : ''}`
+const offsetPage = (layoutPage: string, wpo: WpoSet, copies: boolean) =>
+  `page.world=it.world;page.wpo=it.wpo;page.wpoDisableSq=it.wpoDisableSq;page.wpoCentre=it.wpoCentre;page.wpoMost=it.wpoMost;${layoutPage ? '' : 'page.material=it.material;'}${copies && wpo.programs.some((program) => program.uses.instance) ? 'page.random=it.random;page.fade=it.fade;' : ''}`
 
 /** The cluster's span, the corners of its triangle and its facing; a padding lane reads none. */
 const VERTEX_PAGE = ` let span=clusterSpans[slot.y];

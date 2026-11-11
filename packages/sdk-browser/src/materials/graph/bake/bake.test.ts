@@ -146,6 +146,15 @@ test('what depends on the time or the camera reads its frozen value: the camera 
   assert.ok(told.includes('pixel normal'), told.join())
 })
 
+test('what a copy of a model’s instances carries reads none, as on a mesh that is no copy: a random number of 0, nothing faded', () => {
+  const g = material.graph('surface')
+  g.output('roughness', g.add(g.perInstanceRandom(), g.constant(0.25)))
+  g.output('metallic', g.perInstanceFadeAmount())
+  const shade = run(baked(g).drawn, [0.5, 0.5])
+  assert.deepEqual(near(shade.roughness), [0.25], 'the random number is 0')
+  assert.deepEqual(near(shade.metallic), [1], 'nothing faded')
+})
+
 test('a graph of closures bakes the one closure its tree folds into, as Unreal bakes a simplified material', () => {
   for (const blended of [true, false]) {
     const g = material.graph('surface')

@@ -1,0 +1,58 @@
+// The programs of a session that draws copies of models' instances whose graphs read what a copy
+// carries (`perInstanceRandom`, `perInstanceFadeAmount`): every other entry of the inventory is a
+// session's that draws none, its texts those it compiled before copies (`copyPadding.fixture.ts`).
+import { material } from '../../../../sdk-core/src/world/material/index.ts'
+import { graphRastersOf } from '../../materials/graph/graphRasters.ts'
+import { isProgram, programOf } from '../../materials/graph/surfaceProgram.ts'
+import { cameraMasks, shadowMasks } from '../../visibility/shader/maskSets.ts'
+import { rasterSource } from '../../visibility/raster/shader.ts'
+import { shadeShader } from '../../visibility/shader/shadeWgsl.ts'
+import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
+import { sceneMaskProgramsOf } from '../../lighting/rays/sceneTrace/sceneMaskPrograms.ts'
+import { rayTracedProgram } from '../../lighting/shadows/rayTraced/rayTracedWgsl.ts'
+import { ptFinishProgram, ptTraceProgram } from '../../lighting/pathTracing/traceProgram.ts'
+import { shadeHitProgram } from '../../lighting/pathTracing/shadeHitWgsl.ts'
+import { blendShader } from '../../blend/shader.ts'
+import { blendFrontShader } from '../../blend/frontStageWgsl.ts'
+
+/** The outputs of masked foliage: its mask its copy's fade. */
+function foliageRasters() {
+  const foliage = material.graph('surface')
+  foliage.output('baseColor', foliage.constant(0, 1, 0))
+  foliage.output('opacityMask', foliage.perInstanceFadeAmount())
+  const rasters = graphRastersOf([{ graph: foliage }])
+  if (!rasters.pixelPrograms.length) throw new Error('the foliage fixture does not compile')
+  return rasters
+}
+
+/** A surface whose graph reads what a copy carries — its colour by its random number, its roughness
+ *  and opacity by its fade —, opaque or transparent. */
+function copyGraph(transparent = false) {
+  const g = material.graph('surface')
+  g.output('baseColor', g.multiply(g.constant(1, 1, 1), g.perInstanceRandom()))
+  g.output(transparent ? 'opacity' : 'roughness', g.perInstanceFadeAmount())
+  const program = programOf({ graph: g, transparent })
+  if (!isProgram(program)) throw new Error('the copy graph fixture does not compile')
+  return program
+}
+
+/** The programs of a session that draws copies, each over graphs that read what a copy carries. */
+export function copyShaders(): Record<string, string> {
+  const rasters = foliageRasters()
+  const rays = sceneMaskProgramsOf(rasters, true)
+  const blended = [copyGraph(true)]
+  return {
+    DECODE_SHADER_COPIES: decodeSource(true),
+    RASTER_MASKED_COPIES: rasterSource(cameraMasks(rasters)),
+    RASTER_MASKED_SHADOW_COPIES: rasterSource(shadowMasks(rasters)),
+    SHADE_GRAPH_COPIES: shadeShader({ graph: copyGraph().compiled }),
+    RAY_TRACED_SHADOW_COPY_MASKS: rayTracedProgram(rays),
+    PT_TRACE_COPY_MASKS: ptTraceProgram(rays),
+    PT_TRACE_COPIES: ptTraceProgram(rays, false, true),
+    PT_FINISH_COPY_MASKS: ptFinishProgram(rays),
+    PT_SHADE_HITS_COPIES: shadeHitProgram(copyGraph().compiled, false, true),
+    PT_SHADE_HITS_COPY_GRAPH: shadeHitProgram(copyGraph().compiled),
+    BLEND_GRAPH_COPIES: blendShader({}, { graphs: blended }),
+    FRONT_STAGE_GRAPH_COPIES: blendFrontShader(2, undefined, blended),
+  }
+}

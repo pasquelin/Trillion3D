@@ -10,6 +10,9 @@ import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
 import type { ModelCaptureOptions } from './modelCapture.ts'
 import { capturedRows } from './rows.ts'
 
+/** What `capture.model` frames a model's image by: its size and the direction it is seen along. */
+export type { ModelCaptureOptions } from './modelCapture.ts'
+
 /** The size of a capture, in pixels. */
 export type CaptureSize = {
   /** Width of the image, in pixels. */

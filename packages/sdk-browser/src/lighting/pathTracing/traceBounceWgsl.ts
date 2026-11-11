@@ -8,7 +8,13 @@ import { strongIntegerHash } from '../sobolScramblingWgsl.ts'
 import { pixelToNdc, unprojectPoint } from '../../../../math/src/wgsl/projection.ts'
 import { SCENE_MASK_END, sceneMaskWgsl } from '../rays/sceneTrace/sceneMaskWgsl.ts'
 import { sceneHitCornersWgsl } from '../rays/sceneTrace/sceneHitCornersWgsl.ts'
-import { PT_HIT_KIND, PT_HIT_STORE_WGSL } from './hitRecordWgsl.ts'
+import {
+  PT_COPY_HIT_WGSL,
+  PT_COPY_STORE_TEXT,
+  PT_COPY_VEC_WGSL,
+  PT_HIT_KIND,
+  PT_HIT_WGSL,
+} from './hitRecordWgsl.ts'
 import { SCENE_COPY_WGSL } from '../rays/sceneTrace/sceneCopyWgsl.ts'
 import { PT_T_MAX_WGSL } from './lightsWgsl.ts'
 import { PT_AIR_FLAG } from './airMediumWgsl.ts'
@@ -36,22 +42,25 @@ export const PT_TRACE_STAGE_BINDINGS = {
  * surfaces off, traces nothing and ends the path; where the air is traced the ray goes through it up to the nearest of the surface and the planet, through the clouds in the way too where they are traced (`clouds`, `ptVolumeTrack`), the throughput the walk begins with kept for the lamps' light of the volume (`PtPath.segment`, `pathTracingVolumeMISMode`); bounce 0 sends the camera's ray through the pixel point the path's jitter gives, ignoring the back faces of the surfaces as the raster does (the view of the kind of hit keeps them); every ray goes through the scene (`stTrace`, asking the barycentric
  * weights) and what it meets is given its attributes at the point (`stHitSurface`: texture coordinate, shading normal, vertex colour; the material is read at the finest of its textures, as the reference reads it with no derivative) and the surface its placement wears (`ptPlacements`, `PT_PLACEMENT_WORDS` a placement, its class by whether the triangle has attributes). A ray that meets
  * nothing escapes. Only the camera's ray meets a sky mesh (`ST_MEET_SKY`): the rays of the later bounces and the shadow rays go through it, to the sky light and to the miss, so the sky is not counted twice; none follows `rayTracingExcludeSky` (`ST_PATH_RAY`).
+ * Where the session draws copies of models' instances whose graphs read them (`copies`), a hit also carries its copy's random number and fade from the eye
+ * (`stCopyOf`, measured to the centre of the whole copy as the raster's resolve measures it), past its record (`PT_COPY_HIT_WGSL`); a session that draws none
+ * runs this program without a word of them.
  */
 export const PT_TRACE_BOUNCE_WGSL = (
   scene: { group: number; first: number },
   programs: SceneMaskPrograms = NO_SCENE_MASKS,
   clouds = false,
+  copies = false,
 ) =>
   wgslBlock(
-    `PT_TRACE_BOUNCE_WGSL(${scene.group},${scene.first},${sceneMaskKey(programs)}${clouds ? ',clouds' : ''})`,
+    `PT_TRACE_BOUNCE_WGSL(${scene.group},${scene.first},${sceneMaskKey(programs)}${clouds ? ',clouds' : ''}${copies ? ',copies' : ''})`,
     [
       PT_VIEW_WGSL,
       PT_ROUND_WGSL,
       PT_VIEW_FLAGS_WGSL,
       strongIntegerHash,
       PT_STATE_WGSL,
-      PT_HIT_STORE_WGSL,
-      SCENE_COPY_WGSL,
+      ...(copies ? [PT_COPY_HIT_WGSL, PT_COPY_VEC_WGSL, SCENE_COPY_WGSL] : [PT_HIT_WGSL]),
       PT_T_MAX_WGSL,
       PT_AIR_WGSL,
       ...(clouds ? [PT_CLOUD_MARCH_WGSL] : []),
@@ -62,9 +71,26 @@ export const PT_TRACE_BOUNCE_WGSL = (
     ],
     `@group(${scene.group}) @binding(${scene.first + PT_TRACE_STAGE_BINDINGS.placements}) var<storage,read> ptPlacements:array<u32>;
 @group(${scene.group}) @binding(${scene.first + PT_TRACE_STAGE_BINDINGS.hits}) var<storage,read_write> ptHits:array<vec4u>;
-${PT_CAMERA_RAY_TEXT}
-${ptTraceAirText(clouds)}
-${PT_SURFACE_HIT_TEXT}
+fn ptCameraRay(at:vec2f)->vec3f{
+ let ndc=pixelToNdc(at,vec2f(ptView.image.xy));
+ let near=unprojectPoint(ptView.inverseViewProjection,vec3f(ndc,1.0));
+ let far=unprojectPoint(ptView.inverseViewProjection,vec3f(ndc,0.5));
+ return normalize(far-near);
+}
+fn ptCameraOrigin(at:vec2f)->vec3f{
+ let ndc=pixelToNdc(at,vec2f(ptView.image.xy));
+ return unprojectPoint(ptView.inverseViewProjection,vec3f(ndc,1.0))-ptView.eye.xyz;
+}
+fn ptStoreHit(index:u32,h:PtHit){
+ let words=ptPackHit(h);
+ for(var k=0u;k<6u;k++){ptHits[index*6u+k]=words[k];}${copies ? PT_COPY_STORE_TEXT : ''}
+}
+/** The hit of a path that has ended: nothing, which the shade and the finish of the bounce leave alone. */
+fn ptEndHit(index:u32){
+ var h:PtHit;
+ h.kind=${PT_HIT_KIND.ended}u;
+ ptStoreHit(index,h);
+}
 fn ptTraceBounce(path:ptr<function,PtPath>,bounce:u32,pixel:vec2i,index:u32){
  let maxBounces=ptView.seeds.y;
  // A later round of a bounce goes on along the ray that went through a surface: only the first round sends the camera's ray.
@@ -84,69 +110,36 @@ fn ptTraceBounce(path:ptr<function,PtPath>,bounce:u32,pixel:vec2i,index:u32){
   (*path).origin=ptCameraOrigin(at);
  }
  let hit=stTrace(StRay((*path).origin,(*path).direction,0.0,PT_T_MAX,select(ST_MEET_TRANSLUCENT,0u,ptSkipsTranslucent())|select(0u,ST_CULL_BACK,bounce==0u&&!ptKeepsBackFaces())|ST_PATH_RAY|select(0u,ST_MEET_SKY,bounce==0u)|ST_BARYCENTRIC));
- if(ptAirOn()&&ptTraceAir(path,hit,bounce,index)){return;}
+ if(ptAirOn()){
+  // The air: the planet is a surface to the rays that the air has scattered (and to the camera's where the setting says), and the ray goes through the air up to the nearest of it, the surface and the planet.
+  let ray=ptAirRayOf((*path).origin,(*path).direction);
+  let span=ptAirSpan(ray);
+  var reach=select(PT_T_MAX,hit.distance,hit.hit);
+  let sees=(*path).scatter==PT_SCATTER_VOLUME||(ptAtmo.options.x&${PT_AIR_FLAG.ground}u)!=0u;
+  let ground=sees&&span.ground>0.0&&span.ground<reach;
+  if(ground){reach=span.ground;}
+  // The throughput the walk begins with: the lamps light the stretch of the volume from it.
+  if(ptAirVolumeLights()){(*path).segment=(*path).throughput;}
+  ${clouds ? 'ptVolumeTrack' : 'ptAirTrack'}(path,ray,(*path).origin,(*path).direction,span.near,min(span.far,reach),bounce==0u,bounce==maxBounces);
+  if(ground){
+   let centre=vec3f(ray.q.x,ray.q.y+ptAirBottom(),ray.q.z)+(*path).direction*(reach*0.001);
+   h.kind=${PT_HIT_KIND.surface}u;
+   h.position=(*path).origin+(*path).direction*reach;
+   h.distance=reach;
+   h.geoNormal=normalize(centre);
+   h.normal=h.geoNormal;
+   h.front=true;
+   h.classKey=${PT_GROUND_CLASS}u;
+   ptStoreHit(index,h);
+   return;
+  }
+ }
  if(!hit.hit){
   h.kind=${PT_HIT_KIND.escaped}u;
   h.distance=PT_T_MAX;
   ptStoreHit(index,h);
   return;
  }
- ptStoreSurfaceHit(path,hit,index);
-}`,
-  )
-
-/** The camera's ray through the pixel point `at`: its direction, and its origin relative to the eye; and the hit of a path that has
- *  ended — nothing, which the shade and the finish of the bounce leave alone. */
-const PT_CAMERA_RAY_TEXT = `fn ptCameraRay(at:vec2f)->vec3f{
- let ndc=pixelToNdc(at,vec2f(ptView.image.xy));
- let near=unprojectPoint(ptView.inverseViewProjection,vec3f(ndc,1.0));
- let far=unprojectPoint(ptView.inverseViewProjection,vec3f(ndc,0.5));
- return normalize(far-near);
-}
-fn ptCameraOrigin(at:vec2f)->vec3f{
- let ndc=pixelToNdc(at,vec2f(ptView.image.xy));
- return unprojectPoint(ptView.inverseViewProjection,vec3f(ndc,1.0))-ptView.eye.xyz;
-}
-/** The hit of a path that has ended: nothing, which the shade and the finish of the bounce leave alone. */
-fn ptEndHit(index:u32){
- var h:PtHit;
- h.kind=${PT_HIT_KIND.ended}u;
- ptStoreHit(index,h);
-}`
-
-/** The air of a bounce (\`ptTraceAir\`, where the air is traced): the planet is a surface to the rays that the air has scattered
- *  (and to the camera's where the setting says), and the ray goes through the air — through the clouds too where they are traced
- *  (\`clouds\`) — up to the nearest of it, the surface \`hit\` and the planet; true where the planet is the nearest, its hit written. */
-const ptTraceAirText = (
-  clouds: boolean,
-) => `fn ptTraceAir(path:ptr<function,PtPath>,hit:StHit,bounce:u32,index:u32)->bool{
- let ray=ptAirRayOf((*path).origin,(*path).direction);
- let span=ptAirSpan(ray);
- var reach=select(PT_T_MAX,hit.distance,hit.hit);
- let sees=(*path).scatter==PT_SCATTER_VOLUME||(ptAtmo.options.x&${PT_AIR_FLAG.ground}u)!=0u;
- let ground=sees&&span.ground>0.0&&span.ground<reach;
- if(ground){reach=span.ground;}
- // The throughput the walk begins with: the lamps light the stretch of the volume from it.
- if(ptAirVolumeLights()){(*path).segment=(*path).throughput;}
- ${clouds ? 'ptVolumeTrack' : 'ptAirTrack'}(path,ray,(*path).origin,(*path).direction,span.near,min(span.far,reach),bounce==0u,bounce==ptView.seeds.y);
- if(!ground){return false;}
- let centre=vec3f(ray.q.x,ray.q.y+ptAirBottom(),ray.q.z)+(*path).direction*(reach*0.001);
- var h:PtHit;
- h.kind=${PT_HIT_KIND.surface}u;
- h.position=(*path).origin+(*path).direction*reach;
- h.distance=reach;
- h.geoNormal=normalize(centre);
- h.normal=h.geoNormal;
- h.front=true;
- h.classKey=${PT_GROUND_CLASS}u;
- ptStoreHit(index,h);
- return true;
-}`
-
-/** The hit of a path's ray on a surface (\`ptStoreSurfaceHit\`): its attributes at the point (\`stHitSurface\`), the surface its
- *  placement wears (\`ptPlacements\`, its class by whether the triangle has attributes) and what its copy carries (\`stCopyOf\`). */
-const PT_SURFACE_HIT_TEXT = `fn ptStoreSurfaceHit(path:ptr<function,PtPath>,hit:StHit,index:u32){
- var h:PtHit;
  let surface=stHitSurface(hit);
  h.kind=${PT_HIT_KIND.surface}u;
  h.position=(*path).origin+(*path).direction*hit.distance;
@@ -165,11 +158,7 @@ const PT_SURFACE_HIT_TEXT = `fn ptStoreSurfaceHit(path:ptr<function,PtPath>,hit:
  let at=hit.placement*${PT_PLACEMENT_WORDS}u;
  h.material=ptPlacements[at];
  h.flags=select(ptPlacements[at+2u],ptPlacements[at+1u],h.attributed);
- h.classKey=select(ptPlacements[at+4u],ptPlacements[at+3u],h.attributed);
- // A copy's random number and its fade from the eye, measured to the centre of its bounds as the raster's resolve measures it (\`stCopyOf\`).
- let copy=stCopyOf(hit.placement);
- h.random=copy.x;
- h.fadeOut=copy.y;
+ h.classKey=select(ptPlacements[at+4u],ptPlacements[at+3u],h.attributed);${copies ? COPY_HIT_TEXT : ''}
  // The views whose value only the trace knows keep it in the row flags and are shaded as no class: the hash of the instance (with the triangle's or the record's), or the object's lighting channels.
  let capture=ptCapture();
  if(capture!=0u){
@@ -181,4 +170,12 @@ const PT_SURFACE_HIT_TEXT = `fn ptStoreSurfaceHit(path:ptr<function,PtPath>,hit:
   h.flags=bits;
  }
  ptStoreHit(index,h);
-}`
+}`,
+  )
+
+/** What a copy's hit carries in the copies' variant: its random number and its fade from the eye, measured to the centre of the whole
+ *  copy as the raster's resolve measures it (`stCopyOf`). */
+const COPY_HIT_TEXT = `
+ let copy=stCopyOf(hit.placement);
+ h.random=copy.x;
+ h.fadeOut=copy.y;`

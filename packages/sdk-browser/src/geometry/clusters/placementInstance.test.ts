@@ -1,22 +1,20 @@
 // A copy of a model's instances gives its placement's record its random number
 // (`PLACEMENT_INFO.at.random`) and its object's fade group above the custom depth's bits
 // (`PLACEMENT_FADE_SHIFT`, the reference's `InstancingFadeOutParams` of a primitive), with the
-// centre of its bounds its fade is measured to (`wpoCentre`), in the 48 bytes the record held: a
-// placement of no copy carries none, its switch (`PLACEMENT_COPY`) saying so. The decode copies the
-// random, and its group's word of the table the session sends (`fades`), into the drawn cluster's
-// record (`PageInfo.random`, `PageInfo.fade`, two half floats), for a copy alone.
+// centre of the whole copy its fade is measured to (`wpoCentre`), in the 48 bytes the record held:
+// a placement of no copy carries none. The decode of a session that draws copies copies the random,
+// and its group's word of the table the session sends (`fades`), into the drawn cluster's record
+// (`PageInfo.random`, `PageInfo.fade`, two half floats), for a copy alone; the decode of a session
+// that draws none is the decode it ever was, binding no table more.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placementWords } from './placementInfo.fixture.ts'
+import { createPlacementInfo } from './placementInfo.ts'
 import { createPlacementRows } from '../../placement/rows/rows.ts'
 import { seatInstanceData } from '../../session/world/models/copyData.ts'
 import { fromHalf, toHalf } from '../../../../math/src/float/half.ts'
 import { decodeSource } from '../../visibility/decode/decodeWgsl.ts'
-import {
-  PLACEMENT_COPY,
-  PLACEMENT_FADE_SHIFT,
-  PLACEMENT_INFO_BYTES,
-} from '../dag/info/placementInfoLayout.ts'
+import { PLACEMENT_FADE_SHIFT, PLACEMENT_INFO_BYTES } from '../dag/info/placementInfoLayout.ts'
 
 /** Three placements: the first of no row, the second a copy of fade group 3 drawing 0.25, the
  *  third a copy of no fade drawing 0.75. */
@@ -65,21 +63,19 @@ test('the half floats the decode reads keep a fade within a part in two thousand
   }
 })
 
-test('the decode reads a copy’s random, centre and group’s word for a copy alone, by its switch: a placement of no copy reads no word more', () => {
-  const placed = copies()
-  assert.deepEqual(
-    placementWords(NONE, 'switches', placed).map((word) => (word & PLACEMENT_COPY) !== 0),
-    [false, true, true],
-    'a copy’s switch, any other none',
-  )
-  const text = decodeSource()
+test('the copies’ decode reads a copy’s random, centre and group’s word for a copy alone; a session of no copy runs the decode it ever ran', () => {
+  const plain = decodeSource(),
+    copies = decodeSource(true)
   const copy =
-    /if\(\(p\.switches&PLACEMENT_COPY\)!=0u\)\{\s*page\.random=p\.random;\s*page\.wpoCentre=p\.wpoCentre;\s*let fade=p\.customDepth>>PLACEMENT_FADE_SHIFT;\s*if\(fade!=0u&&fade<arrayLength\(&fades\)\)\{page\.fade=fades\[fade\];\}\s*\}/
-  assert.match(text, copy)
-  // Outside the copy's branch, the placement's words the decode read before a copy carried any,
-  // and no word of the fades' table: counted.
+    / let fade=p\.customDepth>>17u;\s*if\(p\.random!=0\.0\|\|fade!=0u\)\{\s*page\.random=p\.random;\s*page\.wpoCentre=p\.wpoCentre;\s*if\(fade!=0u&&fade<arrayLength\(&fades\)\)\{page\.fade=fades\[fade\];\}\s*\}\n/
+  const binding = '@group(0) @binding(7) var<storage,read> fades:array<u32>;\n'
+  assert.match(copies, copy)
+  assert.ok(copies.includes(binding), 'the copies’ decode binds the fade groups')
+  assert.equal(copies.replace(copy, '').replace(binding, ''), plain, 'nothing else differs')
+  // The decode of a session that draws no copy: the placement's words the decode read before a
+  // copy carried any, and no table of fade groups.
   const read = (source: string) => [...new Set(source.match(/\bp\.\w+/g))].sort()
-  assert.deepEqual(read(text.replace(copy, '')), [
+  assert.deepEqual(read(plain), [
     'p.deform',
     'p.infoShift',
     'p.outputs',
@@ -89,5 +85,24 @@ test('the decode reads a copy’s random, centre and group’s word for a copy a
     'p.wpoDisableSq',
     'p.wpoMost',
   ])
-  assert.doesNotMatch(text.replace(copy, ''), /fades\[/)
+  assert.doesNotMatch(plain, /fades|PLACEMENT_FADE_SHIFT|page\.random|page\.fade/)
+})
+
+test('a record of a copy tells the session it draws copies; a record of none tells nothing', () => {
+  const info = createPlacementInfo()
+  let told = 0
+  const rows = createPlacementRows(3)
+  seatInstanceData(rows, 1, 0.25, 0)
+  const placed = [undefined, { rows, index: 1 }, { rows, index: 2 }]
+  info.bind({
+    ...{ deformWord: () => 0, offsets: () => undefined, hlod: () => 0, infoShift: () => 0 },
+    ...{ pageBase: () => 0, outputs: () => undefined, pageCount: () => 0, centre: () => {} },
+    row: (rank) => placed[rank],
+    drawsCopy: () => void told++,
+  })
+  info.markAll(3)
+  const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
+  const buffer = { size: 3 * PLACEMENT_INFO_BYTES } as GPUBuffer
+  info.flush(device, buffer, buffer, true)
+  assert.equal(told, 1, 'the copy’s record alone')
 })
