@@ -3,9 +3,10 @@
 // lighting channels and a shadowed point lamp — some four thousand four hundred placements, so the
 // placement tree takes several cells above its groups. The same play runs on two engines, each on a
 // device of its own: one as it ships, whose shadow views visit a cell only where a page they draw can
-// need what it holds (`traversalWgsl.ts`, `vsmDescentCellDraws`), and one whose classes are never
-// made — its shader module's word that says them made is never written, every cell untested, the
-// descent of before. (The prefiltered distant shadow redraws its suns' maps every frame and its
+// need what it holds (`traversalWgsl.ts`, `vsmDescentCellDraws`), and one under the diagnostic GPU
+// variant `descent-cells-untested`, whose class kernels are never dispatched — every cell untested, the
+// descent of before. Neither opens a world: the proof draws each frame itself, and nothing it draws
+// reads a clock. (The prefiltered distant shadow redraws its suns' maps every frame and its
 // history never holds, so no held image compares two engines: its levels' cell test is proved on its
 // shipped text, `descentCellPages.test.ts`.) After
 // each step both read their pages back by their virtual address: what the pool holds under each
@@ -28,9 +29,6 @@ import { HELD_WITHIN, image, untilHeld } from '../../kit/device/sceneImageProof.
 import { runtimeKeepingEngine } from '../../kit/device/pagesRuntime.ts'
 import * as K from '../../kit/device/sharedSceneProof.ts'
 
-/** The statement of the descent's classes kernel that says this frame made them: the engine without
- *  it judges every cell untested. */
-export const CLASSES_MADE = 'atomicStore(&work[classBase()],1u);'
 /** The descent's count of what it rejects, and its test of a cell (`placementTreeWgsl.ts`): both
  *  engines count the cells alone. */
 const COUNTED = 'atomicAdd(&out.frustumRejected,1u);',
@@ -127,23 +125,23 @@ async function pagesDigest(device: GPUDevice, runtime: WebgpuPagesRuntime | unde
 /** What a step left: its pages' digest, its image's, and the cells its shadow views rejected. */
 type Step = { pages: string; image: string; cells: number }
 
-/** A device's engine: the descent modules it patched, those whose classes it never makes, and its
- *  descent's latest readout (`vsm.descent.out`). */
-type DescentEngine = { patched: number; unmade: number; out?: GPUBuffer }
+/** A device's engine: the descent modules it patched, its descent's latest readout
+ *  (`vsm.descent.out`), and the diagnostic GPU variant it opens under, none as it ships. */
+type DescentEngine = {
+  patched: number
+  out?: GPUBuffer
+  variant?: 'descent-cells-untested'
+}
 
-/** `device` made an engine's: its descent's modules count the cells alone (`COUNTED`), and, where
- *  `classes` is false, never make the classes; its descent's readout kept as it is made. */
-function patchDevice(device: GPUDevice, classes: boolean): DescentEngine {
-  const engine: DescentEngine = { patched: 0, unmade: 0 }
+/** `device` made an engine's, under `variant`: its descent's modules count the cells alone (`COUNTED`);
+ *  its descent's readout kept as it is made. */
+function patchDevice(device: GPUDevice, variant?: DescentEngine['variant']): DescentEngine {
+  const engine: DescentEngine = { patched: 0, variant }
   const create = device.createShaderModule.bind(device)
   device.createShaderModule = (descriptor) => {
     if (!descriptor.code.includes(CELL_TEST)) return create(descriptor)
     engine.patched++
-    let code = descriptor.code.replaceAll(COUNTED, '').replace(CELL_TEST, CELL_TEST + COUNTED)
-    if (!classes && code.includes(CLASSES_MADE)) {
-      engine.unmade++
-      code = code.replace(CLASSES_MADE, '')
-    }
+    const code = descriptor.code.replaceAll(COUNTED, '').replace(CELL_TEST, CELL_TEST + COUNTED)
     return create({ ...descriptor, code })
   }
   const buffer = device.createBuffer.bind(device)
@@ -184,6 +182,7 @@ async function play(device: GPUDevice, events: unknown[], engine: DescentEngine)
       maxResidentPages: 100000,
       viewport: [...VIEWPORT],
       shadowMaxPhysicalPages: 1024,
+      diagnosticGpuVariant: engine.variant,
     } as Parameters<typeof K.engine>[3],
     factory,
   )
@@ -214,7 +213,7 @@ async function play(device: GPUDevice, events: unknown[], engine: DescentEngine)
     await moveFrames(backend, frame)
     for (let k = 1; k <= STILL; k++) await frame(`still ${k}`)
     await held('stopped, held')
-    return { steps, patched: engine.patched, unmade: engine.unmade }
+    return { steps, patched: engine.patched, variant: engine.variant }
   } finally {
     await K.release(backend, canvas, prepared)
   }
@@ -232,11 +231,14 @@ async function moveFrames(backend: Engine, frame: (name: string) => Promise<void
   }
 }
 
-/** A play's steps and its descent modules: patched to count cells, and those whose classes were
- *  never made. */
-export type DescentPlay = { steps: Record<string, Step>; patched: number; unmade: number }
+/** A play's steps, its descent modules patched to count cells, and the variant its engine opened under. */
+export type DescentPlay = {
+  steps: Record<string, Step>
+  patched: number
+  variant: DescentEngine['variant']
+}
 export type DescentPagesProof = {
-  /** The engine as it ships, and the one whose classes are never made. */
+  /** The engine as it ships, and the one whose class kernels are never dispatched. */
   cells: DescentPlay
   untested: DescentPlay
 }
@@ -244,11 +246,11 @@ export type DescentPagesProof = {
 /** Both engines, each on a device of its own: a compiled kernel is the device's. */
 export const run = () =>
   runOnDevice<DescentPagesProof>(async (device, events, result) => {
-    const shipped = patchDevice(device, true)
+    const shipped = patchDevice(device)
     const other = await openGpuDevice()
     if (!other) throw new Error('no second device')
     try {
-      const untested = patchDevice(other.device, false)
+      const untested = patchDevice(other.device, 'descent-cells-untested')
       result.cells = await play(device, events, shipped)
       result.untested = await play(other.device, events, untested)
     } finally {

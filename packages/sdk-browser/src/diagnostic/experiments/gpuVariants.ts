@@ -4,7 +4,8 @@
  * same order, same sort — with two declared exceptions: the doubled cut re-encodes its
  * selection, and `geometry-one-pass` drops the second visibility pass; their durations do not
  * subtract like the others. The rendered image therefore DIFFERS from the
- * production image by construction: none is an optimisation, none is measured in fidelity,
+ * production image by construction — but `descent-cells-untested`'s, the witness of an exact
+ * shortcut —: none is an optimisation, none is measured in fidelity,
  * and no production path turns one on. The only way is `diagnosticGpuVariant` of
  * `openMeasuredWorld`, refused outside `diagnosticDetail: 'trace'`.
  */
@@ -37,4 +38,9 @@ export const DIAGNOSTIC_GPU_VARIANTS = [
   'resolve-flat',
   /** Surface resolve reads only the visibility buffer, with no material and no atlas. */
   'resolve-ids',
+  /** The shadow descent's class kernels are not dispatched (`lighting/shadows/vsm/frame/vsmRasterScene.ts`):
+   *  every cell of the placement tree stays untested and is opened as its views' maps allow — the production
+   *  pages and image to the bit, the descent pages' proof's witness (`tests/gpu/vsm/descent-pages.gpu.ts`) —,
+   *  the descent's duration without its class rejection. */
+  'descent-cells-untested',
 ] as const

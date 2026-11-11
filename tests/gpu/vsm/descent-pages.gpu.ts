@@ -4,7 +4,8 @@
 // (`NaniteInstanceHierarchyCulling.usf` 118-125, 184-199): no cluster drawn into a page is lost. The
 // page (`descentPagesPage.ts`) plays a field of casters in two lighting channels, a mover and a
 // caster at a lamp, under two shadowed suns and a shadowed point lamp, on two devices: the engine as
-// it ships, and one whose cells all stay untested. At each step — the view held, a slide that asks pages beside cached
+// it ships, and one under the diagnostic GPU variant `descent-cells-untested`, whose cells all stay
+// untested. At each step — the view held, a slide that asks pages beside cached
 // ones, the first frame after it, each frame of a moving caster and of it stopped, the view held
 // again — both pools hold the same words under every mapped page, both layers, and both images are
 // one; the engine as it ships rejects cells the other opens.
@@ -30,8 +31,8 @@ test('the shadow pages hold the same depths whether a view visits every cell or 
   const { cells: shipped, untested: other } = result
   assert.ok(shipped && other, 'both plays ran')
   assert.ok(shipped.patched > 0 && other.patched > 0, 'both descents count their cells')
-  assert.equal(shipped.unmade, 0, 'the engine as it ships')
-  assert.ok(other.unmade > 0, 'the other one compiled its descent without its classes')
+  assert.equal(shipped.variant, undefined, 'the engine as it ships')
+  assert.equal(other.variant, 'descent-cells-untested', 'the other one dispatches no class kernel')
   assert.deepEqual(Object.keys(shipped.steps), Object.keys(other.steps))
   let rejected = 0,
     before = 0

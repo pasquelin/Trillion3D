@@ -52,10 +52,15 @@ export function vsmRasterScene(
     packedPages: casters.rows,
     // The width of the residency bits the cold records follow, not the pages held (`CutTables.pages`).
     pageCount: tables.pages,
-    // The shadow views' descent over the cut's hierarchy (`../traversal/`).
+    // The shadow views' descent over the cut's hierarchy (`../traversal/`). Under the diagnostic variant
+    // `descent-cells-untested` its tree has no shape: the class kernels are not dispatched, and every cell
+    // stays untested.
     descent: {
       tables: { ...tables.views, cold: tables.cold, previous: cut.previous },
-      info: tables.descent,
+      info:
+        rt.context.diagnosticGpuVariant === 'descent-cells-untested'
+          ? { ...tables.descent, tree: undefined }
+          : tables.descent,
     },
     info: cut.info,
     rootWords: casters.rootWords,
