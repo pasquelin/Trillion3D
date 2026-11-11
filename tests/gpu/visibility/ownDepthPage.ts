@@ -1,12 +1,15 @@
-// The hardware raster's stage whose depth is the rasterizer's own (`VIS_OWN_DEPTH_FRAGMENT`), on a real world runtime on Dawn, on a
-// device without the 64-bit atomic maximum (the page address's switch, `trillion3dGpuFeaturesOff`): the hardware raster then writes
-// its identifiers and the scene's depth itself. A posed world with overdraw — a wall, a floor whose triangles cross the near plane,
-// two opaque boxes before the wall, one through the other —, a cutout sheet before them (a graph's `opacityMask`, stripes along its
-// first texture axis), the edges of the near box as lines (coplanar layer 1, their depth raised over the faces they outline), and, in
-// the case `offset`, a sheet through the far box whose graph wires a `pixelDepthOffset` (pushed away along its second texture axis).
-// Each world is drawn until held, then its targets are read back: the hardware raster's identifiers, the scene's depth and the
-// visibility (both rasters merged). `kept` opens the world with no own-depth stage made (`ownDepthStages`): every slot writes its
-// depth key as before.
+// The hardware raster's stage that writes no depth (`VIS_OWN_DEPTH_FRAGMENT`), on a real world runtime on Dawn, on a device without
+// the 64-bit atomic maximum (the page address's switch, `trillion3dGpuFeaturesOff`): the hardware raster then writes its identifiers
+// and the scene's depth itself. The scenes (`populate`): a posed world with overdraw — a wall, a floor whose triangles cross the near
+// plane, two opaque boxes before the wall, one through the other —, a cutout sheet before them (a graph's `opacityMask`, stripes along
+// its first texture axis) and the edges of the near box as lines (coplanar layer 1, their depth raised over the faces they outline);
+// with a sheet through the far box whose graph wires a `pixelDepthOffset` (`offset`); with finely cut sheets the software raster
+// draws (`software`); a world built to tie, coplanar surfaces over each other in slots of their own, hardware against hardware and
+// the pushed sheet on a coplanar one (`tie`); and coplanar sheets of the software raster over hardware ones (`fight`), whose ties the
+// export gives to the greater identifier, a row the cull's appends number. Each world is drawn until held, then its targets are read back: the hardware
+// raster's identifiers, the scene's depth and the visibility (both rasters merged). `kept` opens the world with every own-depth
+// pipeline the engine asks made with the stage that writes its depth key instead (`VIS_FRAGMENT`, the same constants): the slots
+// draw as before the stage existed.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import { ceilDiv } from '../../../packages/math/src/scalar/integers.ts'
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
@@ -18,27 +21,29 @@ import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
 import { math } from '../../../packages/sdk-core/src/world/math/index.ts'
 import { readGpuBuffer } from '../../../packages/sdk-browser/src/gpu/core/readback.ts'
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
-import { ownDepthStages } from '../../../packages/sdk-browser/src/visibility/passes/pipelines.ts'
-import { VIS_OWN_DEPTH_FRAGMENT } from '../../../packages/sdk-browser/src/visibility/shader/visWgsl.ts'
+import {
+  VIS_FRAGMENT,
+  VIS_OWN_DEPTH_FRAGMENT,
+} from '../../../packages/sdk-browser/src/visibility/shader/visWgsl.ts'
 import { hookAfter, type Proto } from '../../../bench/dawn/page/hook.ts'
 import { animationFrame } from '../../kit/device/frame.ts'
 import { settleBy } from '../world/proofWorld.ts'
 
-/** The image's size: every box edge projects past the hardware threshold, so the boxes, the wall and the sheets draw by the hardware
- *  raster. */
-const SIZE = { width: 256, height: 192 }
 /** The most frames a world is given to open its session. */
 const OPENING_FRAMES = 1200
 
-/** A world's case: with the sheet whose depth its graph moves (`offset`), and with the own-depth stages made or not (`kept`: not). */
-export type OwnDepthCase = { offset: boolean; kept: boolean }
+/** A world's scene (`populate`). */
+export type OwnDepthScene = 'plain' | 'offset' | 'software' | 'tie' | 'fight'
+/** A world's case: its scene, and the own-depth stages drawn or not (`kept`: their slots draw with the stage that writes its key). */
+export type OwnDepthCase = { scene: OwnDepthScene; kept: boolean }
 
-/** What a world read: its three targets as words (row-major, render size), the own-depth pipelines the device made while it opened,
- *  whether its device had the 64-bit word, and the errors it raised. */
+/** What a world read: its three targets as words (row-major, render size), the own-depth pipelines the device made while it opened
+ *  (none in a `kept` world: the engine asked them, the page made them with the stage that writes its key), whether its device had the
+ *  64-bit word, and the errors it raised. */
 export type OwnDepthReading = {
-  ids: number[]
-  depth: number[]
-  visibility: number[]
+  ids: Uint32Array
+  depth: Uint32Array
+  visibility: Uint32Array
   size: [number, number]
   ownDepth: { opaque: number; cutout: number }
   wide: boolean
@@ -49,20 +54,30 @@ export type OwnDepthReading = {
 const WITHOUT_WIDE_ATOMICS = `?trillion3dGpuFeaturesOff=${FEATURE.wideAtomics}`
 /** What the devices made and raised, whichever world asked them (one device may serve two worlds in turn): the own-depth pipelines
  *  (their fragment's entry point), an opaque slot's (its mask test compiled out) and a cutout slot's; the newest texture of each
- *  label; the errors. Hooked on the prototypes: an adapter asked for before this page loaded opens its devices the same way. */
+ *  label; the errors. Hooked on the prototypes: an adapter asked for before this page loaded opens its devices the same way. While
+ *  a `kept` world opens (`keeping`), an own-depth pipeline asked is made with the stage that writes its key, its constants kept. */
 const made = { opaque: 0, cutout: 0 }
 const textures = new Map<string, GPUTexture>()
 const raised: string[] = []
+let keeping = false
 {
-  const count = (_: object, [descriptor]: never[]) => {
-    const { fragment } = descriptor as GPURenderPipelineDescriptor
-    if (fragment?.entryPoint !== VIS_OWN_DEPTH_FRAGMENT) return
-    if (fragment.constants?.MASKED === 0) made.opaque++
-    else made.cutout++
-  }
   const device = GPUDevice.prototype as unknown as Proto
-  hookAfter(device, 'createRenderPipeline', count)
-  hookAfter(device, 'createRenderPipelineAsync', count)
+  for (const name of ['createRenderPipeline', 'createRenderPipelineAsync']) {
+    const original = device[name]
+    device[name] = function (this: object, ...args: never[]) {
+      const descriptor = args[0] as GPURenderPipelineDescriptor
+      const { fragment } = descriptor
+      if (fragment?.entryPoint !== VIS_OWN_DEPTH_FRAGMENT) return original.apply(this, args)
+      if (keeping)
+        return original.call(this, {
+          ...descriptor,
+          fragment: { ...fragment, entryPoint: VIS_FRAGMENT },
+        } as never)
+      if (fragment.constants?.MASKED === 0) made.opaque++
+      else made.cutout++
+      return original.apply(this, args)
+    }
+  }
   hookAfter(device, 'createTexture', (_, [descriptor], texture) => {
     const label = (descriptor as GPUTextureDescriptor).label
     if (label) textures.set(label, texture as GPUTexture)
@@ -77,9 +92,17 @@ const raised: string[] = []
   )
 }
 
-/** A standard surface of `color`, drawn by both faces where it is a sheet (`wire` given), its `graph` wired by `wire`. */
-function surface(color: string, wire?: (g: ReturnType<typeof material.graph>) => void) {
-  const standard = material.meshStandard({ color, roughness: 0.8, side: wire ? 'double' : 'front' })
+/** A standard surface of `color`, drawn by both faces where it is a sheet (`wire` given) or `double`, its `graph` wired by `wire`. */
+function surface(
+  color: string,
+  wire?: (g: ReturnType<typeof material.graph>) => void,
+  double = !!wire,
+) {
+  const standard = material.meshStandard({
+    color,
+    roughness: 0.8,
+    side: double ? 'double' : 'front',
+  })
   if (wire) {
     const g = material.graph('surface')
     g.output('baseColor', g.constant(0.6, 0.5, 0.4))
@@ -89,53 +112,109 @@ function surface(color: string, wire?: (g: ReturnType<typeof material.graph>) =>
   return standard
 }
 
-/** The scene of `offset`. */
-function populate(world: ReturnType<typeof createWorld>, offset: boolean) {
-  const wall = object.mesh(geometry.plane(9, 7), surface('#8090a0'))
-  wall.position.set(0, 0, -3)
-  const far = object.mesh(geometry.box(1.6, 1.6, 1.6), surface('#c04040'))
-  far.position.set(-0.7, -0.1, -1.4)
-  far.rotation.set(0.3, 0.5, 0)
-  const near = object.mesh(geometry.box(1.2, 1.2, 1.2), surface('#40c040'))
-  near.position.set(0.35, 0.15, -0.9)
-  near.rotation.set(-0.2, 0.9, 0.1)
-  // The near box's edges on its faces: lines draw on coplanar layer 1.
-  const edges = object.lineSegments(
-    geometry.edges(geometry.box(1.2, 1.2, 1.2)),
-    material.line({ color: '#ffffff', linewidth: 3 }),
+/** A mesh of `shape` and `paint` at `position`, turned by `rotation`, added to `world`. */
+function place(
+  world: ReturnType<typeof createWorld>,
+  shape: Parameters<typeof object.mesh>[0],
+  paint: Parameters<typeof object.mesh>[1],
+  position: [number, number, number],
+  rotation: [number, number, number] = [0, 0, 0],
+) {
+  const mesh = object.mesh(shape, paint)
+  mesh.position.set(...position)
+  mesh.rotation.set(...rotation)
+  world.scene.add(mesh)
+  return mesh
+}
+
+/** A sheet whose graph pushes its depth away by up to forty centimetres along its second texture axis: its depth is its graph's. */
+const pushed = () =>
+  surface('#4060e0', (g) =>
+    g.output('pixelDepthOffset', g.multiply(g.componentMask(g.texCoord(), 'g'), g.constant(0.4))),
   )
-  edges.position.copy(near.position)
-  edges.rotation.copy(near.rotation)
-  // Stripes: kept where the fraction of six times the first texture axis is at least the clip (a third).
-  const cutout = object.mesh(
-    geometry.plane(2.4, 1.6),
-    surface('#e0e040', (g) =>
+
+/** The scene of `scene`: the wall and the floor in every one. */
+function populate(world: ReturnType<typeof createWorld>, scene: OwnDepthScene) {
+  place(world, geometry.plane(9, 7), surface('#8090a0'), [0, 0, -3])
+  // A floor that runs under the camera and behind it: its triangles cross the near plane, cut there.
+  place(world, geometry.plane(30, 30).rotateX(-HALF_PI), surface('#606060'), [0, -1.2, 0])
+  if (scene === 'tie') {
+    // Hardware against hardware: two sheets of one plane, crossed, each of two triangles, one drawn by both faces — a slot of its
+    // own, so the depth test's tie goes to the later slot, as in every world.
+    place(world, geometry.plane(1.6, 1), surface('#c04040'), [-0.9, 0.3, -1.5], [0.2, 0.4, 0])
+    place(
+      world,
+      geometry.plane(1, 1.6),
+      surface('#40c040', undefined, true),
+      [-0.9, 0.3, -1.5],
+      [0.2, 0.4, 0],
+    )
+    // The pushed sheet on a sheet of its plane (a cutout slot): where its push is nought, they tie.
+    place(world, geometry.plane(1.4, 1.4), surface('#e040e0'), [0.9, -0.2, -1.6], [-0.3, -0.3, 0])
+    place(world, geometry.plane(1.4, 1.4), pushed(), [0.9, -0.2, -1.6], [-0.3, -0.3, 0])
+    // A finely cut strip over the floor, from under the camera (the hardware raster's, near) to the wall (the software one's): its
+    // seams between the rasters.
+    place(
+      world,
+      geometry.plane(1.5, 12, 96, 768).rotateX(-HALF_PI),
+      surface('#40e0e0'),
+      [0.6, -1.1, -3],
+    )
+  } else if (scene === 'fight') {
+    // Software against hardware: a finely cut sheet on the wall, and a finely cut strip on the floor, from under the camera to the
+    // wall, coplanar.
+    place(world, geometry.plane(2.4, 1.8, 240, 180), surface('#e0e040'), [1.2, 0.8, -3])
+    place(
+      world,
+      geometry.plane(1.5, 12, 96, 768).rotateX(-HALF_PI),
+      surface('#40e0e0', undefined, true),
+      [0.6, -1.2, -3],
+    )
+  } else {
+    place(world, geometry.box(1.6, 1.6, 1.6), surface('#c04040'), [-0.7, -0.1, -1.4], [0.3, 0.5, 0])
+    const near = place(
+      world,
+      geometry.box(1.2, 1.2, 1.2),
+      surface('#40c040'),
+      [0.35, 0.15, -0.9],
+      [-0.2, 0.9, 0.1],
+    )
+    // The near box's edges on its faces: lines draw on coplanar layer 1.
+    const edges = object.lineSegments(
+      geometry.edges(geometry.box(1.2, 1.2, 1.2)),
+      material.line({ color: '#ffffff', linewidth: 3 }),
+    )
+    edges.position.copy(near.position)
+    edges.rotation.copy(near.rotation)
+    world.scene.add(edges)
+    // Stripes: kept where the fraction of six times the first texture axis is at least the clip (a third).
+    const stripes = surface('#e0e040', (g) =>
       g.output(
         'opacityMask',
         g.frac(g.multiply(g.componentMask(g.texCoord(), 'r'), g.constant(6))),
       ),
-    ),
-  )
-  cutout.position.set(0.2, -0.2, 0.2)
-  cutout.rotation.set(0.15, -0.35, 0)
-  // A floor that runs under the camera and behind it: its triangles cross the near plane, cut there.
-  const floor = object.mesh(geometry.plane(30, 30).rotateX(-HALF_PI), surface('#606060'))
-  floor.position.set(0, -1.2, 0)
-  for (const mesh of [wall, floor, far, near, edges, cutout]) world.scene.add(mesh)
-  if (offset) {
-    // Through the far box, pushed away by up to forty centimetres along its second texture axis: its depth is its graph's.
-    const pushed = object.mesh(
-      geometry.plane(2.2, 2.2),
-      surface('#4060e0', (g) =>
-        g.output(
-          'pixelDepthOffset',
-          g.multiply(g.componentMask(g.texCoord(), 'g'), g.constant(0.4)),
-        ),
-      ),
     )
-    pushed.position.set(-0.6, 0.1, -1.3)
-    pushed.rotation.set(-HALF_PI / 3, 0.2, 0)
-    world.scene.add(pushed)
+    place(world, geometry.plane(2.4, 1.6), stripes, [0.2, -0.2, 0.2], [0.15, -0.35, 0])
+    // Through the far box.
+    if (scene === 'offset')
+      place(world, geometry.plane(2.2, 2.2), pushed(), [-0.6, 0.1, -1.3], [-HALF_PI / 3, 0.2, 0])
+    // Finely cut, before the wall and over the floor, from under the camera to the wall: the software raster draws them where their
+    // triangles project small, the hardware one near.
+    if (scene === 'software') {
+      place(
+        world,
+        geometry.plane(2, 1.5, 200, 150),
+        surface('#e0a040'),
+        [1.4, 0.9, -2.5],
+        [0, -0.3, 0],
+      )
+      place(
+        world,
+        geometry.plane(1.5, 12, 96, 768).rotateX(-HALF_PI),
+        surface('#40e0e0'),
+        [-1.6, -1.1, -3],
+      )
+    }
   }
   world.scene.add(light.hemisphere({ color: '#ffffff', groundColor: '#404040', intensity: 1 }))
   world.camera.set({ position: [0.3, 0.4, 3], target: [-0.1, 0, -1], fov: 50 })
@@ -193,22 +272,22 @@ async function readTargets(
   if (!words) throw new Error('the targets were not read back')
   const n = width * height
   return {
-    ids: Array.from(words.subarray(0, n)),
-    depth: Array.from(words.subarray(n, 2 * n)),
-    visibility: Array.from(words.subarray(2 * n)),
+    ids: words.slice(0, n),
+    depth: words.slice(n, 2 * n),
+    visibility: words.slice(2 * n),
     size: [width, height] as [number, number],
   }
 }
 
 /** One world of `kind`, held, its targets read. */
-export async function shot({ offset, kept }: OwnDepthCase): Promise<OwnDepthReading> {
+export async function shot({ scene, kept }: OwnDepthCase): Promise<OwnDepthReading> {
   const before = { ...made },
     errors = raised.length,
     address = location.search
-  ownDepthStages.made = !kept
+  keeping = kept
   location.search = WITHOUT_WIDE_ATOMICS
+  // The bench's display size.
   const canvas = document.createElement('canvas')
-  canvas.style.cssText = `width:${SIZE.width}px;height:${SIZE.height}px;display:block`
   document.body.append(canvas)
   const world = createWorld(canvas, {
     interactive: false,
@@ -219,7 +298,7 @@ export async function shot({ offset, kept }: OwnDepthCase): Promise<OwnDepthRead
   try {
     await world.ready
     world.scene.background = math.color('#000000')
-    populate(world, offset)
+    populate(world, scene)
     let opened = false
     for (let i = 0; i < OPENING_FRAMES && !opened; i++) {
       await animationFrame()
@@ -267,7 +346,7 @@ export async function shot({ offset, kept }: OwnDepthCase): Promise<OwnDepthRead
       errors: raised.slice(errors),
     }
   } finally {
-    ownDepthStages.made = true
+    keeping = false
     location.search = address
     world.dispose()
     canvas.remove()
