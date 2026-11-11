@@ -1,26 +1,93 @@
-//! The `mod name;` declarations of a Rust source, read past its comments and its strings.
+//! What a Rust source names, read past its comments and its strings: the modules it declares
+//! (`mod name;`) and the files it embeds (`include!`, `include_str!`, `include_bytes!`).
 
 use super::cfg::{gate, Cfg};
 use super::code::{blanked, word};
 use super::normal;
 use std::path::{Path, PathBuf};
 
-/// A `mod name;` of a source: the module it names — a file under `#[path]`, else the path of
-/// `name.rs` and `name/` without extension — and whether no build of the compiler compiles it, by
-/// its `#[cfg]` gates or those of an inline module around it.
+/// What a declaration names.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind {
+    /// A module, `mod name;`.
+    Module,
+    /// A file an `include…!` embeds, by a literal path.
+    Embed,
+    /// A file an `include…!` embeds by a path that is no literal, which the hash cannot name.
+    Unread,
+}
+
+/// A `mod name;` or an `include…!` of a source: the module it names — a file under `#[path]`, else
+/// the path of `name.rs` and `name/` without extension —, or the file it embeds (none when
+/// `Unread`), and whether no build of the compiler compiles it, by its `#[cfg]` gates or those of
+/// an inline module around it.
 pub struct Declaration {
     pub module: PathBuf,
     pub exact: bool,
     pub unbuilt: bool,
+    pub kind: Kind,
 }
 
 impl Declaration {
+    /// Whether `file` is the module or under its folder.
     pub fn covers(&self, file: &Path) -> bool {
         match self.exact {
             true => file == self.module,
             false => file == self.module.with_extension("rs") || file.starts_with(&self.module),
         }
     }
+
+    /// Whether `file` is the module's own file, not one under its folder.
+    pub fn names(&self, file: &Path) -> bool {
+        match self.exact {
+            true => file == self.module,
+            false => file == self.module.with_extension("rs") || file == self.module.join("mod.rs"),
+        }
+    }
+}
+
+/// The file an `include…!` whose name ends at `from` embeds: its path when a lone literal,
+/// `Err(())` when it is no literal; `None` when no macro call follows, or the call embeds the
+/// build's own output (a path built from `OUT_DIR`).
+fn embed(code: &[char], from: usize, strings: &[(usize, String)]) -> Option<Result<String, ()>> {
+    let skip = |at: usize| (at..code.len()).find(|&i| !code[i].is_whitespace());
+    let bang = skip(from)?;
+    let open = skip(bang + 1)?;
+    if code[bang] != '!' || !matches!(code[open], '(' | '[' | '{') {
+        return None;
+    }
+    let mut depth = 0;
+    let end = (open..code.len()).find(|&i| {
+        depth += match code[i] {
+            '(' | '[' | '{' => 1,
+            ')' | ']' | '}' => -1,
+            _ => 0,
+        };
+        depth == 0
+    })?;
+    let inside: Vec<&String> = strings
+        .iter()
+        .filter(|(at, _)| (open..end).contains(at))
+        .map(|(_, text)| text)
+        .collect();
+    if inside.iter().any(|text| *text == "OUT_DIR") {
+        return None;
+    }
+    // A lone literal, plain or raw, a trailing comma allowed: its inside is blanked, so what is
+    // left of it is its quotes, its `r` and its hashes.
+    let shape: String = code[open + 1..end]
+        .iter()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    let shape = shape.strip_suffix(',').unwrap_or(&shape);
+    let fence = shape.strip_prefix('r').unwrap_or(shape);
+    let hashes = fence.len() - fence.trim_start_matches('#').len();
+    let literal = fence == format!("{0}\"\"{0}", "#".repeat(hashes)) && inside.len() == 1;
+    Some(if literal {
+        Ok(inside[0].clone())
+    } else {
+        Err(())
+    })
 }
 
 /// What the attributes in `head` say: the `#[path]` string, if any, and whether no build of the
@@ -131,10 +198,39 @@ pub fn declarations(file: &Path, text: &str) -> Vec<Declaration> {
                         module,
                         exact: path.is_some(),
                         unbuilt,
+                        kind: Kind::Module,
                     });
                 }
                 at = then.map_or(code.len(), |i| i + 1);
                 item = at;
+                continue;
+            }
+            // A word, read whole: an `include…!` embeds a file from this file's folder.
+            'i' if !(at > 0 && word(code[at - 1])) => {
+                let end = (at..code.len())
+                    .find(|&i| !word(code[i]))
+                    .unwrap_or(code.len());
+                let name: String = code[at..end].iter().collect();
+                let embedded = matches!(name.as_str(), "include" | "include_str" | "include_bytes")
+                    .then(|| embed(&code, end, &strings))
+                    .flatten();
+                if let Some(path) = embedded {
+                    let inner = scopes.iter().rev().find_map(Option::as_ref);
+                    out.push(Declaration {
+                        module: path
+                            .as_ref()
+                            .map(|path| normal(&here.join(path)))
+                            .unwrap_or_default(),
+                        exact: true,
+                        unbuilt: inner.is_some_and(|scope| scope.unbuilt),
+                        kind: if path.is_ok() {
+                            Kind::Embed
+                        } else {
+                            Kind::Unread
+                        },
+                    });
+                }
+                at = end;
                 continue;
             }
             _ => {

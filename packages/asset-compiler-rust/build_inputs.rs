@@ -1,8 +1,9 @@
 //! The compiler's Rust inputs: its own sources and those of every crate it links from the
 //! repository, the code no build of the compiler compiles left out — tests, the browser's kernels'
-//! ABI. The build hashes this list and the binary prints it (`trillion3d-compiler --build-inputs`):
-//! a launch calls a binary stale when a file of it is newer
-//! (`packages/sdk-node/src/compiler/freshness.mts`), exactly when its hash would move.
+//! ABI —, and the files that code embeds (its shaders, the message catalogue). The build hashes
+//! this list and the binary prints it (`trillion3d-compiler --build-inputs`): a launch calls a
+//! binary stale when a file of it is newer (`packages/sdk-node/src/compiler/freshness.mts`),
+//! exactly when its hash would move.
 
 #[path = "build_inputs/cfg.rs"]
 mod cfg;
@@ -16,7 +17,7 @@ mod manifest;
 #[path = "build_inputs/tests.rs"]
 mod tests;
 
-use declarations::declarations;
+use declarations::{declarations, Declaration, Kind};
 
 use std::{
     fs, io,
@@ -93,8 +94,11 @@ fn rust_files(directory: &Path, into: &mut Vec<PathBuf>) -> io::Result<()> {
 /// those no build of the compiler compiles — those named as tests, the modules declared under a
 /// `#[cfg]` no compiler build meets (`#[cfg(test)]`, the browser's target
 /// `all(target_arch = "wasm32", target_os = "unknown")`, `any` of both), and every module such a
-/// file declares, to the last. A gate is what makes leaving a module out sound: a compiler build
-/// cannot name a module its gate takes away.
+/// file declares, to the last; a file one compiled declaration names (a `#[path]`) stays. A gate is
+/// what makes leaving a module out sound: a compiler build cannot name a module its gate takes
+/// away. Then the files the compiled code embeds (`include_str!` and its kin), which may lie
+/// outside `src` and be named more than once; one embedded by a path that is no literal is an
+/// error, the hash could not name it.
 pub fn production_sources(crate_dir: &Path, into: &mut Vec<PathBuf>) -> io::Result<()> {
     let src = normal(&crate_dir.join("src"));
     let mut files = Vec::new();
@@ -119,18 +123,35 @@ pub fn production_sources(crate_dir: &Path, into: &mut Vec<PathBuf>) -> io::Resu
         })
         .collect();
     loop {
+        let gone = |(by, named): &(usize, Declaration)| named.unbuilt || unbuilt[*by];
+        let modules = || {
+            declared
+                .iter()
+                .filter(|(_, named)| named.kind == Kind::Module)
+        };
         let grown: Vec<usize> = (0..files.len())
             .filter(|&at| !unbuilt[at])
             .filter(|&at| {
-                declared.iter().any(|(by, module)| {
-                    (module.unbuilt || unbuilt[*by]) && module.covers(&files[at])
-                })
+                let file = &files[at];
+                modules().any(|named| gone(named) && named.1.covers(file))
+                    && !modules().any(|named| !gone(named) && named.1.names(file))
             })
             .collect();
         if grown.is_empty() {
             break;
         }
         grown.into_iter().for_each(|at| unbuilt[at] = true);
+    }
+    for (by, named) in &declared {
+        if named.kind == Kind::Module || named.unbuilt || unbuilt[*by] {
+            continue;
+        }
+        if named.kind == Kind::Unread {
+            let file = files[*by].display();
+            let message = format!("{file} embeds a file by a path that is no literal");
+            return Err(io::Error::other(message));
+        }
+        into.push(named.module.clone());
     }
     into.extend(
         files

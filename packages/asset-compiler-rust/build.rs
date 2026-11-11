@@ -183,7 +183,9 @@ fn main() -> std::io::Result<()> {
         PathBuf::from(CARGO_CONFIG),
     ]);
     files.extend(PHYSICS_INPUTS.map(|input| Path::new(PHYSICS).join(input)));
+    // A shader several sources embed is one input.
     files.sort();
+    files.dedup();
     // The whole source directories are watched, not each file in turn: a module added after the
     // previous build is in no per-file watch list, so the build script would not rerun and the
     // next build would keep the previous implementation hash — a cache key that stays still while
