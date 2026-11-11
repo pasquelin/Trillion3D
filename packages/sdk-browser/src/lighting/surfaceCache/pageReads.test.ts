@@ -69,3 +69,22 @@ test('a page not in the atlas, one on its way back, one never captured owe nothi
   assert.equal(cache.recapture.size, 1)
   assert.equal(cache.recapture.keyOf(3), 2, 'its request keeps its frame')
 })
+
+test('a page copied, from another card or from its own finer pages, is owed a capture of its own at once, once, an earlier ask behind it', () => {
+  const reads = createPageReads()
+  const cache = cacheOf([0, 0, 0])
+  reads.captured(0, 0)
+  reads.asked([0])
+  reads.copied(cache, 0)
+  reads.copied(cache, 1)
+  assert.deepEqual(
+    owed(cache).sort(),
+    [0, 1],
+    'what its source read is not its to know: asked again at once',
+  )
+  reads.owe(cache, () => 0)
+  assert.deepEqual(owed(cache), [], 'the copy stands for the ask of the capture before it')
+  cache.recapture.add(3, 2)
+  reads.copied(cache, 2)
+  assert.equal(cache.recapture.keyOf(2), 3, 'one already asked keeps its place')
+})

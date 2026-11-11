@@ -25,6 +25,16 @@ export function createPageReads() {
       tiles[page] = landed
       asking.delete(page)
     },
+    /**
+     * The page `page` took its texels from another card's (`surfaceCacheAllowCardSharing`) or from its own finer pages
+     * (`surfaceCacheAllowCardDownsampleFromSelf`): what they read is not its to know — its source's asks map images after that capture, a
+     * downsample's source pages are freed by the copy, and a landing its source read may have been followed already —, so it is asked to
+     * be captured on its own at once, once: the copy shows until then, and its own capture's reads stand for it after.
+     */
+    copied(cache: SurfaceCache, page: number) {
+      asking.delete(page)
+      if (!cache.recapture.has(page)) cache.recapture.add(cache.frame, page)
+    },
     /** The capture of the pages `pages` asked the streaming for clusters it lacked. */
     asked(pages: readonly number[]) {
       for (const page of pages) asking.add(page)
