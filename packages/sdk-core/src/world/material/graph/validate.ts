@@ -1,4 +1,10 @@
-import { NODE_SPECS, NOISE_FUNCTIONS, SPARSE_ADDRESS_MODES, SPARSE_MIP_MODES } from './nodeSpecs.ts'
+import {
+  NODE_SPECS,
+  NOISE_FUNCTIONS,
+  SPARSE_ADDRESS_MODES,
+  SPARSE_MIP_MODES,
+  VECTOR_NOISE_FUNCTIONS,
+} from './nodeSpecs.ts'
 import type { GraphNode, GraphStore } from './graph.ts'
 import { graphError } from './valueType.ts'
 import { isSceneTextureId } from '../postProcessMaterial.ts'
@@ -72,11 +78,20 @@ function validateSparseVolume(node: GraphNode) {
   }
 }
 
+/** The functions each noise node takes (`noiseFunction`). */
+const NOISE_NODE_FUNCTIONS: Readonly<Partial<Record<string, readonly string[]>>> = {
+  noise: NOISE_FUNCTIONS,
+  vectorNoise: VECTOR_NOISE_FUNCTIONS,
+}
+
 /** A node's own settings: its noise function, desaturation weights, parameter name and coordinate set. */
 function validateProps(node: GraphNode) {
   const { kind, id, props } = node
-  if (kind === 'noise' && !(NOISE_FUNCTIONS as readonly unknown[]).includes(props.noiseFunction))
-    throw graphError(`noise has no function '${String(props.noiseFunction)}'`, { node: id })
+  const functions = Object.hasOwn(NOISE_NODE_FUNCTIONS, kind)
+    ? NOISE_NODE_FUNCTIONS[kind]
+    : undefined
+  if (functions && !(functions as readonly unknown[]).includes(props.noiseFunction))
+    throw graphError(`${kind} has no function '${String(props.noiseFunction)}'`, { node: id })
   if ((kind === 'sceneTexture' || kind === 'sceneTextureSize') && !isSceneTextureId(props.id))
     throw graphError(`${kind} has no scene texture '${String(props.id)}'`, { node: id })
   if (kind === 'desaturation' && (props.luminance as readonly number[]).length !== 3)

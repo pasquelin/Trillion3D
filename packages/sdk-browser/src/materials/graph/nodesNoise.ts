@@ -55,7 +55,22 @@ function noise(s: State, n: GraphNode): Value {
   return s.e.local('flex', `mgNoise(${call.join(',')})`)
 }
 
+/** A vector noise at a position (`mgVectorCellnoise`, `mgVectorVoronoi`): the cell's random colour,
+ *  three components, or the nearest jittered point and its distance, four; the node's properties are
+ *  literals of the call. */
+function vectorNoise(s: State, n: GraphNode): Value {
+  const p = n.props as Record<string, number | boolean | string>
+  s.uses.vectorNoise = true
+  const position = positionOf(s, n).code
+  const tiling = `${String(p.tiling)},${wgslF32(p.tileSize as number)}`
+  if (p.noiseFunction === 'cellnoise')
+    return s.e.local('f3', `mgVectorCellnoise(${position},${tiling})`)
+  const quality = `${Math.trunc(p.quality as number)}i`
+  return s.e.local('f4', `mgVectorVoronoi(${position},${quality},${tiling})`)
+}
+
 /** The nodes that make a noise, by kind. */
 export const NOISE_HANDLERS: Partial<Record<NodeKind, (s: State, node: GraphNode) => Value>> = {
   noise,
+  vectorNoise,
 }
