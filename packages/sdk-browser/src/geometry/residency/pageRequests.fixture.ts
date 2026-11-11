@@ -141,13 +141,14 @@ function stepAsks(world: RequestWorld, random: Random, asks: Ask[], size: number
 
 /** The readback of `asks`, a new object as each landing is: a view's names its pages, increasing
  *  (`pageIds`); a descent's names none (`requestsOnly`). Its lists are read by their counts, as a
- *  reader's are: past them lies what an earlier read left, here the same requests asked again a
- *  thousand higher. */
+ *  reader's are: past them lies what an earlier read left, here the requests asked a page lower —
+ *  or higher, from the first —, a thousand higher, and the pages they name. */
 function readbackOf(asks: readonly Ask[], view: boolean, truncated = false): GpuCut {
-  const pageIds = view
-    ? asks.flatMap(({ page, count }) => Array.from({ length: count }, (_, k) => page + k))
-    : []
-  const stale = asks.concat(asks)
+  const named = (list: readonly Ask[]) =>
+    list.flatMap(({ page, count }) => Array.from({ length: count }, (_, k) => page + k))
+  const pageIds = view ? named(asks) : []
+  const moved = asks.map((ask) => ({ ...ask, page: ask.page > 0 ? ask.page - 1 : ask.page + 1 }))
+  const stale = asks.concat(moved)
   return {
     result: {
       requests: {
@@ -156,7 +157,7 @@ function readbackOf(asks: readonly Ask[], view: boolean, truncated = false): Gpu
         priorities: stale.map((ask, at) => ask.priority + (at < asks.length ? 0 : 1000)),
         count: asks.length,
       },
-      pageIds: pageIds.sort((a, b) => a - b).concat(pageIds),
+      pageIds: pageIds.sort((a, b) => a - b).concat(view ? named(moved) : []),
       pageCount: pageIds.length,
       truncated,
     },
