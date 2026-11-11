@@ -169,25 +169,43 @@ function physicsFrame(
   return moving || (held && !!session && !s.paused && s.timeScale > 0 && drawn!.crest > 0)
 }
 
+/** The session a query asks (`physicsRaycast`, `physicsOverlap`): the running one, none while the
+ *  physics is off; in a headless world, none ever, its read refused for that reason. */
+const queriedOf = (s: PhysicsState, headless?: { refusal: () => Error }) =>
+  headless
+    ? (): never => {
+        throw headless.refusal()
+      }
+    : () => s.session
+
+/** What the world's physics reads of its runtime: the frame it asks, and the session drawing now,
+ *  whose engine takes the physics step's CPU bound. */
+type PhysicsRuntime = {
+  invalidate(): void
+  readonly explorer: {
+    readonly engine: Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera'>
+  } | null
+}
+
 /**
  * The world's physics, `world.physics`: off until enabled, and then the physics engine in a worker. The
  * worker and its WebAssembly are fetched on first use; bodies set before are queued. Every body
- * is an ordinary mesh with `physics` set (`mesh.physics`).
+ * is an ordinary mesh with `physics` set (`mesh.physics`). A `headless` world's physics starts no
+ * session: on or off, it holds its fields and simulates nothing, and a query asked of it is refused
+ * for its reason (`headless.refusal`). Unreal's test world makes a physics scene that does not
+ * simulate (`ShouldSimulatePhysics(false)`); here the session is the simulation, Jolt in a worker,
+ * so a world that simulates nothing starts none, its fields its own.
  */
 export function createWorldPhysics(
-  runtime: {
-    invalidate(): void
-    /** The session drawing now: its engine takes the physics step's CPU bound. */
-    readonly explorer: {
-      readonly engine: Pick<Engine, 'cpuStep' | 'setViewOriginCast' | 'drawnCamera'>
-    } | null
-  },
+  runtime: PhysicsRuntime,
   root: Object3D,
   camera: () => Camera,
   options: boolean | WorldPhysicsOptions = false,
+  headless?: { refusal: () => Error },
 ) {
   const settings = typeof options === 'object' ? options : {}
-  const s = physicsState(() => runtime.invalidate(), root, settings)
+  const s = physicsState(() => runtime.invalidate(), root, settings, !headless)
+  const queried = queriedOf(s, headless)
   listen(s.gravity, () => {
     s.session?.writer.gravity(s.gravity.elements)
     s.invalidate()
@@ -223,10 +241,13 @@ export function createWorldPhysics(
      *   { at: door.position, channel: { objectType: 'pawn' }, mode: 'blocking' },
      * )
      */
-    overlap: (shape: OverlapShape, options: OverlapOptions) =>
-      physicsOverlap(s.session, shape, options),
-    /** The running session, for the queries asked of it (`physicsRaycast`). */
+    overlap: async (shape: OverlapShape, options: OverlapOptions) =>
+      physicsOverlap(queried(), shape, options),
+    /** The running session. */
     session: () => s.session,
+    /** The running session, for the queries asked of it (`physicsRaycast`): none in a headless
+     *  world, whose read is refused. */
+    queried,
   }
 }
 

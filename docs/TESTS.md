@@ -19,15 +19,15 @@ Benchmarks live under `bench/`: `bench/core/` (measure, report, diff, baseline),
 
 ## 2. The Commands
 
-| Command | What it runs |
-| - | - |
-| `pnpm test` | every `*.test.ts` under `packages/`, `tests/`, `bench/`, `scripts/` |
-| `pnpm run check:changed` | `validate`'s gates and the unit tests the changed files reach |
-| `pnpm run validate` | every gate, as CI runs it |
-| `pnpm run test:gpu` | the GPU proofs on Dawn |
-| `pnpm run test:chrome` | the Chrome proofs |
-| `pnpm run test:mutation` | mutation measurement of `packages/sdk-core/src` |
-| `pnpm run perf:all` | every benchmark of `bench/perf/`, then the aggregated report |
+| Command                  | What it runs                                                        |
+| ------------------------ | ------------------------------------------------------------------- |
+| `pnpm test`              | every `*.test.ts` under `packages/`, `tests/`, `bench/`, `scripts/` |
+| `pnpm run check:changed` | `validate`'s gates and the unit tests the changed files reach       |
+| `pnpm run validate`      | every gate, as CI runs it                                           |
+| `pnpm run test:gpu`      | the GPU proofs on Dawn                                              |
+| `pnpm run test:chrome`   | the Chrome proofs                                                   |
+| `pnpm run test:mutation` | mutation measurement of `packages/sdk-core/src`                     |
+| `pnpm run perf:all`      | every benchmark of `bench/perf/`, then the aggregated report        |
 
 `check:changed` (`scripts/check/check-changed.ts`) compares with `develop` (`TRILLION3D_BASE_REF`
 overrides) and runs the affected unit tests (`scripts/check/affected-tests.ts`); a documentation-only
@@ -43,6 +43,77 @@ of `scripts/check/validate-steps.ts`; the `unit` group is sharded (`TRILLION3D_T
 ### Unit and Integration Tests
 
 No graphics device. A test checks a result, never the literal text of a generated shader or report.
+
+### A Headless World
+
+A test that needs a world but no image — this repository's, or one of an application built on the
+engine — makes a headless one: `createWorld`'s own world, ticked by its page, drawing, sounding and
+simulating nothing. It stands where Unreal's test world stands (`FTestWorldWrapper::CreateTestWorld`,
+made by `UWorld::CreateWorld(Type, false)` and ticked by hand by `TickTestWorld`), with one
+difference that a GPU decides: Unreal's keeps its render scene, drawn on the null RHI where no GPU
+is, and a physics scene that does not simulate (`ShouldSimulatePhysics(false)`); this engine's
+render scene is a session on a WebGPU device, so a world holding none opens none, and its
+physics session is the simulation itself (Jolt in a worker), so it starts none. It is public, in
+the browser entry and the CDN bundle, its code a family fetched by the first `headless()`
+([Entry points](sdk/entry-points.md)).
+
+```ts
+// In Node (node:test, vitest), the browser entry built as one module; a bundler takes `trillion3d`.
+import { fields, headless } from 'trillion3d/module'
+
+const { createWorld } = await headless() // loads the family once: the same object at every call
+const byName = await fields()
+const world = createWorld(null, {
+  physics: { step: 1 / 120, gravity: 'moon', simulationRange: 80 },
+  quality: { preset: 'fine' },
+  fixedTimeStep: 1000 / 60, // each tick lives 1/60 s
+})
+byName.physics.set(world, 'timeScale', 0.5) // as world.physics.timeScale = 0.5
+world.bounce = false // the page's layer, over the preset's
+world.quality.set('indirectLight', 'preset') // gives the group back: bounce reads the preset's
+world.render() // one tick: clock, controller, clips, sequences, beforeFrame and onFrame hooks
+world.dispose()
+```
+
+`trillion3d` under Node's own resolution is the compiler's face (`prepare`, `prepareMany`), typed
+for Node alone, with no DOM or WebGPU types; `trillion3d/module` is the browser entry built as one
+module (`dist/trillion3d.module.js`), which runs in Node as it is, typed by the browser
+declarations — the same module an application's own build of the browser entry makes.
+
+- **What it is.** The world `createWorld` makes — the same members, settings by rule, quality
+  layers, physics fields and refusals; `fields().settings` and `.physics` take it as any world.
+  Its `createWorld` takes `createWorld`'s arguments, so it stands in its place where an application
+  makes its world (`{ ...engine, createWorld }`).
+- **Its tick.** It has no loop of its own: `render()` lives one frame at once — its clock, on the
+  wall clock or `fixedTimeStep` ms a frame, its controller, its clips, mixers and sequences, its
+  `beforeFrame` hooks, then its `onFrame` hooks, whose metrics measure nothing — exactly as a
+  world's frame does, drawing nothing and simulating no physics. Its controller steps as a world's
+  own loop steps it (`controls.autoUpdate`); where its page leads it (`interactive: false`), the
+  page steps it (`controls.update`), as in a world that draws: `render()` never does.
+  `invalidate()` asks nothing.
+- **What it never does.** It holds no device and asks none (no `navigator.gpu`; `world.ready`
+  resolves at once), runs no hardware benchmark, opens no session and prepares nothing of its
+  scene for one: `awaitPages` resolves at once, `world.renderScale` reads 1, `world.raycast`
+  answers `null`, and a capture, a session's material, an inspection (`world.diagnostic.inspect`)
+  or an exact ray, which asks the physics' session, is refused by name (`HEADLESS_WORLD`).
+  Its physics starts no session: `world.physics` holds its fields, on or off, loads no Jolt and
+  starts no worker. Its sound plays nothing, as Unreal's world that allows no audio playback: the
+  listener and the sounds hold their settings, no audio family is fetched, no `AudioContext` made.
+  A `device` option is refused.
+- **Its canvas.** The one given, whose size it reads and whose events its controls hear; none
+  (`null`), a canvas of its own, 300 × 150, in no document: Node needs no DOM.
+- **Its cost.** It opens synchronously, in a few milliseconds (the median of fifty under 100 ms,
+  in Node, from the bundle, none past a second however loaded the machine), and `dispose` lets go
+  of everything it took: no timer, listener or worker is left, and a disposed world is collected
+  (`packages/sdk-browser/src/api/headless.test.ts`). The family is one chunk of under 1 kB gzip,
+  never in the CDN core: what a headless world is made with in place of a device — its device,
+  its refusal, its frame — is the family's, handed to `createWorld`'s opening.
+
+The proofs: `packages/sdk-browser/src/api/headless.test.ts` (opening, disposal, what is never
+asked), `headlessFields.test.ts` (every physics and setting field, by name and typed, the preset's
+layers), `headlessTick.test.ts` (a tick against a world's frame, its controller against a world's
+own loop and a page that leads it), and
+`tests/integration/headless-world.test.ts` (the package by its name in Node, after `pnpm run build`).
 
 ### Mutation Measurement
 

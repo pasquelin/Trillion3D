@@ -78,13 +78,7 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
     schedule()
   }
   const frame = worldFrame(parts, apply)
-  // A scene holding something that has drawn nothing says why, once (`openWatch.ts`).
-  watchFirstFrame(() => {
-    if (inputs.drawn() || state.disposed || !scene.children.length) return null
-    return state.explorer
-      ? 'its session is open and draws nothing'
-      : `no session has opened, ${state.closed}`
-  })
+  watchDrawn(inputs, state)
   scene._link = createWorldLink({
     ...{ contents, lights, invalidate, relight, repicture, schedule },
     sky: inputs.modules.scene,
@@ -92,6 +86,18 @@ export function createWorldRuntime(inputs: WorldRuntimeInputs) {
   // What the world draws each mesh from now (`drawnFrom.ts`), beside what it reads of its runtime.
   const drawn = (mesh: Mesh) => drawnFrom(contents.seats, mesh)
   return Object.assign(runtimeHandle(parts, reopens, frame, relight), { drawnFrom: drawn })
+}
+
+/** A scene holding something that has drawn nothing says why, once (`openWatch.ts`); a headless
+ *  world, which draws nothing by its nature, says nothing. */
+function watchDrawn(inputs: WorldRuntimeInputs, state: WorldRuntimeParts['state']) {
+  if (inputs.headless) return
+  watchFirstFrame(() => {
+    if (inputs.drawn() || state.disposed || !inputs.scene.children.length) return null
+    return state.explorer
+      ? 'its session is open and draws nothing'
+      : `no session has opened, ${state.closed}`
+  })
 }
 
 /** The scene's contents, lights, volumes, decals and background, each fed by the one scene; its
@@ -133,6 +139,7 @@ function worldResolution(parts: WorldRuntimeParts, reopens: WorldReopens, apply:
     invalidate()
   }
   return async () => {
+    if (inputs.headless) return // no session to prepare the scene for
     await inputs.ready().catch(() => {})
     try {
       while (!state.disposed) {
@@ -169,7 +176,8 @@ function worldFrame(parts: WorldRuntimeParts, apply: () => void) {
     inputs.frame(metrics)
   }
   const draw = (ahead?: () => void) => {
-    if (!state.explorer) return null
+    // A headless world's frame is lived by its parts: stepped, its hooks run, no image.
+    if (!state.explorer) return inputs.headless?.lived(() => beforeFrame(ahead), afterDraw) ?? null
     beforeFrame(ahead) // what it applies may close the session: that frame has no image
     if (!state.explorer) return null
     const metrics = state.explorer.render()
@@ -186,8 +194,7 @@ function runtimeHandle(
   { beforeFrame, afterDraw, draw }: ReturnType<typeof worldFrame>,
   relight: () => void,
 ) {
-  const { inputs, state, contents, track } = parts
-  const { canvas } = inputs
+  const { state, contents, track } = parts
   return joined({
     beforeFrame,
     afterDraw,
@@ -223,22 +230,35 @@ function runtimeHandle(
      *  none can open (`drawableOf`). What every wait for the world's image goes through. */
     drawable: () => drawableOf(parts, reopens, () => beforeFrame()),
     /** A frame, `ahead` stepping first: drawn now, or once the world can (`frames/askedFrame.ts`). */
-    render: askedFrame({
-      // The session opening — the first one, asked by this frame if need be —, the families the
-      // frame draws with on their way, or a wait for pages drawing its images (`familyUse.ts`).
-      waits: () =>
-        state.explorer
-          ? state.explorer.frameWaits()
-          : (parts.resolves.running ?? reopens.running ?? firstOpening(parts, reopens)),
-      draw,
-      closed: () => state.disposed,
-      // Drawn past the page's call: said, and reported as an uncaught error is (`interactive.ts`).
-      failed(error) {
-        console.error('[trillion3d] A frame asked by world.render() failed', error)
-        canvas.ownerDocument?.defaultView?.reportError?.(error)
-      },
-    }),
+    render: askedRender(parts, reopens, draw),
     dispose: () => disposeRuntime(parts),
+  })
+}
+
+/** The frame a page asks (`world.render`), drawn by `draw` once nothing it waits for is on its way:
+ *  the session opening — the first one, asked by this frame if need be —, the families the frame
+ *  draws with, or a wait for pages drawing its images (`familyUse.ts`); a headless world's frame
+ *  waits for nothing, and is lived at once. */
+function askedRender(
+  parts: WorldRuntimeParts,
+  reopens: WorldReopens,
+  draw: ReturnType<typeof worldFrame>['draw'],
+) {
+  const { inputs, state } = parts
+  return askedFrame({
+    waits: () =>
+      state.explorer
+        ? state.explorer.frameWaits()
+        : inputs.headless
+          ? null
+          : (parts.resolves.running ?? reopens.running ?? firstOpening(parts, reopens)),
+    draw,
+    closed: () => state.disposed,
+    // Drawn past the page's call: said, and reported as an uncaught error is (`interactive.ts`).
+    failed(error) {
+      console.error('[trillion3d] A frame asked by world.render() failed', error)
+      inputs.canvas.ownerDocument?.defaultView?.reportError?.(error)
+    },
   })
 }
 

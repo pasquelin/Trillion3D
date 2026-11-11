@@ -128,6 +128,10 @@ export const families = {
    *  `fields()`, which loads it once (`../../api/fieldsFamily.ts`), as Unreal keeps a property's
    *  editor metadata out of a shipping build. */
   fields: family('fields', () => import('../../api/fieldsCode.ts')),
+  /** The headless worlds (`../../api/headlessCode.ts`): a world that draws and simulates nothing,
+   *  behind `headless()`, which loads it once (`../../api/headlessFamily.ts`), as Unreal keeps its
+   *  automation out of a shipping build. */
+  headless: family('headless worlds', () => import('../../api/headlessCode.ts')),
   /** The geometry page install passes, their WGSL and the batches that run them
    *  (`../../geometry/pages/install/installCode.ts`), fetched with the page cache and awaited before
    *  its first page is staged. */

@@ -58,6 +58,12 @@ const material = createWorld('material-preview', { device, controls: 'orbit' })
 const particles = createWorld('particles-preview', { device, controls: 'orbit' })
 ```
 
+**A world with no GPU.** `(await headless()).createWorld(canvasOrNull, options)` makes the same
+world, ticked by its page (`render()`): no device, no session, no physics session, no sound — its
+settings, quality layers, physics fields, clips and hooks held and run as any world's, in Node with
+no DOM (`import { headless } from 'trillion3d/module'`), for a test or a tool
+([a headless world](../TESTS.md#a-headless-world)).
+
 A world allocates what it draws: no shadow maps while no light casts or every mesh says
 `castShadow = false` (a 256 × 144 preview of such a mesh: 315 MiB on the tests' device, 1197 MiB
 before), geometry and texture pools the size of the scene's pages
