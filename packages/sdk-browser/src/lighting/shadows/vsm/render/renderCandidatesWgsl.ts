@@ -270,30 +270,17 @@ const CASTER_RESIDENT_WORDS_WGSL = wgslFn(
 )
 
 /** The binding of the placements' records in the candidates of a session that draws copies of
- *  models' instances (`copyCullWgsl.ts`): a session that draws none binds none. */
+ *  models' instances that fade (`copyCullWgsl.ts`): a session that draws none binds none. */
 export const VSM_RENDER_COPIES_BINDING = 8
-
-/** Where placement `w`, its world `pose` at the main view's eye, is culled from that eye by its draw
- *  distances in a session that draws copies: its whole copy's centre (`copyCullPoint`) carried by
- *  that world for a copy that fades, as the camera's cut measures it; `object`, where the ball of
- *  its object lies, for any other. */
-const VSM_RENDER_CULL_POINT_WGSL = wgslFn(
-  'vsmRenderCullPoint',
-  [copyRecordsWgsl(0, VSM_RENDER_COPIES_BINDING)],
-  `fn vsmRenderCullPoint(w:u32,pose:mat4x4f,object:vec3f)->vec3f{
- let copy=copyCullPoint(w);
- return select(object,(pose*vec4f(copy.xyz,1.0)).xyz,copy.w!=0.0);
-}`,
-)
 
 /**
  * What a candidates kernel reads — group 0: 0 params (uniform, dynamic), 1 the clusters' records, 2
  * the placements' words, 3 the placements' world boxes, 4 the list of casters it writes, 5 the
  * candidates (rw), 6 the counters (rw atomic), 7 the clusters' edges, and 8 the placements' records
- * in a session that draws copies (`VSM_RENDER_COPIES_BINDING`); group 1 the cut's tables (`VSM_RENDER_WORLD_WGSL`).
- * Its text as a session that draws no copy of a model's instances runs it, or (`copies`) one that
- * draws some: there, a copy that fades is measured from the main view's eye to its whole copy's
- * centre, as the camera's cut measures it (`DAG_DRAW_DISTANCE_COPIES_WGSL`).
+ * in a session that draws copies that fade (`VSM_RENDER_COPIES_BINDING`); group 1 the cut's tables (`VSM_RENDER_WORLD_WGSL`).
+ * Its text as a session that draws no copy of a model's instances that fades runs it, or (`copies`)
+ * one that draws some: there, a copy that fades is measured from the main view's eye to its whole
+ * copy's centre (`copyCullCentre`), as the camera's cut measures it (`DAG_DRAW_DISTANCE_COPIES_WGSL`).
  */
 const vsmRenderCastersWgsl = (copies: boolean) =>
   wgslBlock(
@@ -323,7 +310,7 @@ const vsmRenderCastersWgsl = (copies: boolean) =>
       DAG_AXIS_SCALES_WGSL,
       ROOT_WORDS_WGSL,
       LIGHTING_CHANNELS_WGSL,
-      ...(copies ? [VSM_RENDER_CULL_POINT_WGSL] : []),
+      ...(copies ? [copyRecordsWgsl(0, VSM_RENDER_COPIES_BINDING)] : []),
     ],
     `
 ${CLUSTER_INFO.wgsl}
@@ -448,7 +435,7 @@ fn vsmRenderCaster(i:u32,w:u32){
  let own=cluster.sphere;
  let ownRel=(pose*vec4f(own.xyz,1.0)).xyz;
  let object=vsmRenderObject(w,vec4f(ownRel,own.w*stretch+reach),reach);
- if(vsmRenderOutsideDrawDistance(w,${copies ? 'vsmRenderCullPoint(w,pose,object.xyz)' : 'object.xyz'})){return;}
+ if(vsmRenderOutsideDrawDistance(w,${copies ? 'copyCullCentre(w,pose,object.xyz)' : 'object.xyz'})){return;}
  let flipped=matrixWindingCw(pose)!=((record.flags&${FLAG_BACK}u)!=0u);
  var page:PageInfo;
  page.flags=record.flags;
@@ -512,7 +499,7 @@ fn vsmRenderCaster(i:u32,w:u32){
 export const VSM_RENDER_CASTERS_ENTRY = 'vsmRenderCandidates'
 /** The casters of the frame (`vsmRenderCastersWgsl`): one thread a page the descent listed, from
  *  the first it listed in the running pass (`VSM_RENDER_COUNT_LISTED_FIRST`, none in the main
- *  pass) up to its end; `copies`, in a session that draws copies of models' instances. */
+ *  pass) up to its end; `copies`, in a session that draws copies of models' instances that fade. */
 export const vsmRenderCandidatesWgsl = (copies = false) =>
   wgslProgram(
     `

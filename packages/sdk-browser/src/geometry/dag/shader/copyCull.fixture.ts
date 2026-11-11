@@ -120,8 +120,8 @@ export function castersOut(view: CullView) {
   const params = { drawDistances: 3, viewDistanceScale: 1 }
   const kernel = shaderRun<{
     vsmRenderOutsideDrawDistance(w: number, delta: number[]): boolean
-    vsmRenderCullPoint(w: number, pose: Mat, object: number[]): number[]
-  }>(vsmRenderCandidatesWgsl(true), ['vsmRenderOutsideDrawDistance', 'vsmRenderCullPoint'], {
+    copyCullCentre(w: number, pose: Mat, fallback: number[]): number[]
+  }>(vsmRenderCandidatesWgsl(true), ['vsmRenderOutsideDrawDistance', 'copyCullCentre'], {
     params,
     markOf: () => INSTANCE,
     framesWord: farWord(view),
@@ -134,10 +134,7 @@ export function castersOut(view: CullView) {
       pose,
       [0, 1, 2].map((a) => 0.5 * (TREE[w].low[a] + TREE[w].high[a])),
     )
-    return kernel.vsmRenderOutsideDrawDistance(
-      w,
-      kernel.vsmRenderCullPoint(w, new Mat(pose), object),
-    )
+    return kernel.vsmRenderOutsideDrawDistance(w, kernel.copyCullCentre(w, new Mat(pose), object))
   }
 }
 
