@@ -79,8 +79,6 @@ async function sessionLights(
 ) {
   const { options, scope, metadata, signal, diagnose } = session
   const sceneLights = createSceneLightStore()
-  // The page's own, then the file's: the preparation reads every light the first image is lit by.
-  declare?.(sceneLights)
   let importedLightIds: string[] = []
   if (explorerSwitch(options, 'importedLights')) {
     const imported = await loadImportedLights(base, signal)
@@ -93,6 +91,9 @@ async function sessionLights(
         scope,
       })
   }
+  // Then the page's own, in the order the first frame wrote them after the file's: the preparation
+  // reads every light the first image is lit by.
+  declare?.(sceneLights)
   const dagWarnings = dagWarningsDiagnostic(metadata)
   if (dagWarnings)
     diagnose(dagWarnings.phase, dagWarnings.message, {
