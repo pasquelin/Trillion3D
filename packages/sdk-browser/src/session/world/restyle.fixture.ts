@@ -2,6 +2,7 @@
 // `dressNextFrame.test.ts`): a device whose pipelines compile over frames, as a browser's do, and the
 // frames led from a change on, each read for the look the display shows.
 import assert from 'node:assert/strict'
+import type { TestContext } from 'node:test'
 import type { FrameMetrics, FrameVerdict } from '../../../../sdk-core/src/contracts/metrics.ts'
 import type { engineWorld } from './engineWorld.fixture.ts'
 
@@ -9,9 +10,9 @@ import type { engineWorld } from './engineWorld.fixture.ts'
 const FRAME_MS = 16
 /** The frames a pipeline the device is asked compiles over. */
 export const COMPILE_FRAMES = 4
-/** The longest gap between two frames on a device whose compiles are held: what else the frame
- *  before asked lands within it. */
-const HELD_GAP_MS = 200
+/** What the process holds for its own output — `node --test` reports through a pipe, a terminal
+ *  through a TTY —: no work. */
+const OUTPUT: ReadonlySet<string> = new Set(['PipeWrap', 'TTYWrap'])
 /** The verdicts of a frame whose image the display shows (`FrameMetrics.frameVerdict`). */
 const SHOWN: ReadonlySet<FrameVerdict> = new Set(['drawn', 'swapped', 'noiseFinal'])
 
@@ -37,21 +38,38 @@ export async function running(world: World, drawn: () => boolean) {
 
 /**
  * Every pipeline `world`'s mock device builds from now on compiles over `COMPILE_FRAMES` frames, as
- * a browser compiles off the thread: `step` lands, at a frame's entry, those asked that many frames
- * before; `pending` counts those still compiling; `modules` holds the code of each shader module
- * made since.
+ * a browser compiles off the thread: `frame` lands, at a frame's entry, those asked that many frames
+ * before, then draws it; `pending` counts those still compiling; `modules` holds the code of each
+ * shader module made since. `gap` ends the gap after a frame: once the work the frame asked settled,
+ * or once it waits on a compile held here alone.
  */
-export function compilingDevice(world: World) {
+export function compilingDevice(t: TestContext, world: World) {
   const device = world.gpu.device as unknown as Record<string, (descriptor: never) => unknown>
-  const waiting: { due: number; land: () => void }[] = []
-  const held = { frame: 0, modules: [] as string[] }
+  // `between`: asked by the work between two frames, not by a frame's own drawing.
+  const waiting: { due: number; land: () => void; between: boolean }[] = []
+  const held = { frame: 0, drawing: false, modules: [] as string[] }
   for (const name of ['createComputePipelineAsync', 'createRenderPipelineAsync']) {
     const make = device[name].bind(device)
     device[name] = (descriptor: never) =>
-      new Promise<void>((land) => waiting.push({ due: held.frame + COMPILE_FRAMES, land })).then(
-        () => make(descriptor),
-      )
+      new Promise<void>((land) =>
+        waiting.push({ due: held.frame + COMPILE_FRAMES, land, between: !held.drawing }),
+      ).then(() => make(descriptor))
   }
+  // A digest runs on a thread of which the process lists no handle (a cut's content key).
+  const { subtle } = globalThis.crypto
+  const digest = subtle.digest.bind(subtle)
+  let digesting = 0
+  t.mock.method(subtle, 'digest', (...args: Parameters<SubtleCrypto['digest']>) => {
+    digesting++
+    return digest(...args).finally(() => digesting--)
+  })
+  /** Whether nothing runs but a compile held here: no timer, task, message or digest in flight —
+   *  read from a timer's callback, its own done —, and a compile the work between frames asked
+   *  waits for its frame. */
+  const onCompileAlone = () =>
+    !digesting &&
+    process.getActiveResourcesInfo().every((kind) => OUTPUT.has(kind)) &&
+    waiting.some(({ between }) => between)
   const module = device.createShaderModule.bind(device)
   device.createShaderModule = (descriptor: never) => (
     held.modules.push((descriptor as GPUShaderModuleDescriptor).code),
@@ -64,11 +82,26 @@ export function compilingDevice(world: World) {
     get modules(): readonly string[] {
       return held.modules
     },
-    /** The entry of frame `frame`: the compiles due land. */
-    step(frame: number) {
+    /** Frame `frame` drawn by `draw`, the compiles due landed at its entry. */
+    frame<T>(frame: number, draw: () => T) {
       held.frame = frame
       for (let at = waiting.length - 1; at >= 0; at--)
         if (waiting[at].due <= frame) waiting.splice(at, 1)[0].land()
+      held.drawing = true
+      try {
+        return draw()
+      } finally {
+        held.drawing = false
+      }
+    },
+    /** Settles with `settled`, or once what it waits on is a compile held here alone
+     *  (`onCompileAlone`): that compile lands at a frame's entry. */
+    async gap(settled: Promise<void>) {
+      let done = false
+      const alone = async () => {
+        while (!done && !onCompileAlone()) await pause(1)
+      }
+      await Promise.race([settled, alone()]).finally(() => (done = true))
     },
   }
 }
@@ -91,8 +124,8 @@ export type Looks = () => { before: boolean; after: boolean }
 
 /**
  * `frames` frames led as a page leads them, `change` made before the first; each read by `looks`
- * once drawn. The gap between two frames holds the work the frame before asked (`runtime.settled`),
- * `HELD_GAP_MS` at most on a device whose compiles land at frames (`compiles`).
+ * once drawn. The gap between two frames holds the work the frame before asked (`runtime.settled`);
+ * on a device whose compiles land at frames (`compiles`), until that work waits on one of them alone.
  */
 export async function ledFrames(
   world: World,
@@ -104,8 +137,8 @@ export async function ledFrames(
   const led: Frame[] = []
   for (let frame = 0; frame < frames; frame++) {
     if (frame === 0) change()
-    compiles?.step(frame)
-    const metrics = world.runtime.render() as FrameMetrics | null
+    const render = () => world.runtime.render() as FrameMetrics | null
+    const metrics = compiles ? compiles.frame(frame, render) : render()
     const { before, after } = looks()
     const look = after ? 'after' : before ? 'before' : 'none'
     led.push({
@@ -114,12 +147,8 @@ export async function ledFrames(
       drawn: +before + +after,
       compiling: compiles?.pending ?? 0,
     })
-    // A join may ask a compile within the gap and wait on it: the gap ends then all the same.
     const settled = world.runtime.settled()
-    await Promise.all([
-      pause(FRAME_MS),
-      compiles ? Promise.race([settled, pause(HELD_GAP_MS)]) : settled,
-    ])
+    await Promise.all([pause(FRAME_MS), compiles ? compiles.gap(settled) : settled])
   }
   return led
 }
