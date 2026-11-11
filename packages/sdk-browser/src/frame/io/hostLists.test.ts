@@ -8,7 +8,7 @@ import type { PageRec } from '../../geometry/selection/types.ts'
 import { createCutDelta } from '../../geometry/cut/adoption/delta.ts'
 import { createCutPending } from '../../geometry/cut/adoption/pending.ts'
 import { createHostRankDelta } from '../../geometry/streaming/hostRanks.ts'
-import { packedList } from '../../geometry/streaming/hostRanks.fixture.ts'
+import { arenaList, packedList } from '../../geometry/streaming/hostRanks.fixture.ts'
 import { createRankList } from '../../geometry/cut/adoption/copyRanks.ts'
 import { arenaInts } from '../../wasm/arenaInts.ts'
 import { pendingUrls, retainedRanks } from './hostLists.ts'
@@ -39,7 +39,7 @@ function banc() {
   const delta = createCutDelta(packedPages, desired, desiredPacked, arenaInts)
   // Past the page budget the pool accepts only 'c', already loaded: 'd' to 'f' are refused.
   const wantedPages = [packedPages[2]],
-    wantedPacked = packedList({ ints: arenaInts(), count: 0 }, [2])
+    wantedPacked = arenaList([2])
   const hostRanks = createHostRankDelta(6, ['a', 'b', 'c', 'd', 'e', 'f'], [])
   hostRanks.place(packedPages, (packed) => packedPages[packed], bootstrap)
   const cutPending = createCutPending(
