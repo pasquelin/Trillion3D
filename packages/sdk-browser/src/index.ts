@@ -96,7 +96,7 @@ export type { PlacementLink } from './placement/compose/gpuCompose.ts'
 export type { DrawAssociations, DrawRanks, DrawSource } from './geometry/selection/drawSource.ts'
 export type { CellRows } from './geometry/partition/cellDecode.ts'
 export type { CellBudget, CellFrameIo, CellPrimeIo } from './geometry/partition/cellsPrime.ts'
-export type { HlodCellView } from './geometry/hlod/hlodSolo.ts'
+export type { HlodCellView } from './geometry/hlod/hlodCellView.ts'
 export type { PlacementGrowth } from './placement/engineSceneUpdates.ts'
 /** The meshes a page draws, wearing the engine's surface records (`geometry/pages/pageMesh.ts`). */
 export type { PageMaterials, PageMesh } from './geometry/pages/pageMesh.ts'

@@ -10,7 +10,7 @@ import { createLoadSlots } from '../partition/loadSlots.ts'
 import { createStreamingSource } from '../partition/source.ts'
 import { CELL_DRAW } from '../dag/worlds/worldLinks.ts'
 import type { WorldCells } from '../dag/worlds/worldCells.ts'
-import type { HlodCellView } from './hlodSolo.ts'
+import type { HlodCellView } from './hlodCellView.ts'
 
 /** A grid of loading range `range` at HLOD level `level`. */
 const grid = (range: number, level: number) => ({

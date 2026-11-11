@@ -6,7 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { followedScene } from './worldScene.fixture.ts'
 import { CELL_DRAW, placementDraws } from './worldLinks.ts'
-import { hlodCellView, standInDraw } from '../../hlod/hlodSolo.ts'
+import { hlodCellView } from '../../hlod/hlodCellView.ts'
+import { standInDraw } from '../../hlod/hlodSolo.ts'
 
 /** The world of three HLOD 0 cells followed (`followedScene`): the distance rule draws the first
  *  cell's placements and the two others' actors. */

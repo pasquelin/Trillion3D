@@ -48,7 +48,8 @@ import { cellUnit } from '../partition/unitKeys.ts'
 import type { PartitionGrid } from '../../../../sdk-core/src/scene/core/tablePartition.ts'
 import { CELL_TOLD } from '../dag/worlds/worldFollow.ts'
 import { CELL_DRAW, cellChildren } from '../dag/worlds/worldLinks.ts'
-import { standInDraw, type HlodCellView } from './hlodSolo.ts'
+import { standInDraw } from './hlodSolo.ts'
+import type { HlodCellView } from './hlodCellView.ts'
 import { CHAIN_ACTOR, type WorldRoots } from '../../../../sdk-core/src/manifest/worldRoots.ts'
 
 /** What `createHlodCells` follows: the per-cell flags and the work queues its steps share. */
