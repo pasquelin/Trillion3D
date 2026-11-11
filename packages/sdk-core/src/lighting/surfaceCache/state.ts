@@ -185,11 +185,12 @@ interface MeshCardsLaw {
   waitingCount: number
   next: Int32Array
   /** The image's requests in the order they are cut, the first `requestCount` of `requests` (written in place, never
-   *  made shorter: an image makes no list), among them the finer pages the feedback asked for (`finer`); the cards it
-   *  takes out of the atlas, the requests in each bin, and the requests it serves. */
+   *  made shorter: an image makes no list), among them the finer pages the feedback asked for (the first of
+   *  `finer`, held and written again by each image); the cards it takes out of the atlas, the requests in each bin,
+   *  and the requests it serves. */
   readonly requests: SurfaceRequest[]
   requestCount: number
-  readonly finer: SurfaceRequest[]
+  readonly finer: HeldRequest[]
   readonly hide: number[]
   readonly histogram: Int32Array
   readonly served: SurfaceRequest[]
