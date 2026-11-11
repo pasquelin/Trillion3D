@@ -172,7 +172,7 @@ export function enable(s: PhysicsState, on: boolean) {
  *  it moved (`_detach` keeps its velocities) —, as Unreal reads `UPhysicsSettings` again: what one
  *  step a session was opened at cannot change in it. None running — off, or starting — there is
  *  nothing to end, and the session to come reads them all. */
-export function reopen(s: PhysicsState) {
+function reopen(s: PhysicsState) {
   if (!s.session) return
   s.session.dispose()
   s.session = null
