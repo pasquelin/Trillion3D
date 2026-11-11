@@ -257,8 +257,9 @@ function judgeDue(cache: SurfaceCache, view: CardView, limits: CardLimits) {
   }
   stats.answersRead += read
   for (let at = 0; at < due.count; at++) {
-    if (!(table.flags[due.list[at]] & GROUP_FLAGS.placed)) continue
-    judge(cache, due.list[at], limits, addTranslucent)
+    const id = due.list[at]
+    if (!(table.flags[id] & GROUP_FLAGS.placed)) continue
+    judge(cache, id, limits, addTranslucent)
     stats.placementsCulled++
   }
   sortByOrder(adds.list, adds.count, table.orders)
@@ -292,9 +293,9 @@ export function cullPlacements(cache: SurfaceCache, view: CardView, limits: Card
   addNearest(cache)
 }
 
-/** Lists in `culling.nearest` the places in `adds` of its `count` nearest, by the distances their rows hold, the
- *  nearest first and those at one distance in the order of `adds`: the start of a stable sort of `adds` by distance,
- *  each kept where its distance comes past those listed, the last let go. How many. */
+/** Lists in `culling.nearest` the `count` nearest of `adds`, by the distances their rows hold, the nearest first and
+ *  those at one distance in the order of `adds`: the start of a stable sort of `adds` by distance, each kept where
+ *  its distance comes past those listed, the last let go. How many. */
 function listNearest(culling: SurfaceCache['culling'], count: number) {
   const { adds, table } = culling
   const { list } = adds
@@ -303,17 +304,18 @@ function listNearest(culling: SurfaceCache['culling'], count: number) {
   const { nearest } = culling
   let listed = 0
   for (let at = 0; at < adds.count && count > 0; at++) {
-    const distance = distances[list[at]]
-    if (listed === count && !(distance < distances[list[nearest[listed - 1]]])) continue
+    const id = list[at]
+    const distance = distances[id]
+    if (listed === count && !(distance < distances[nearest[listed - 1]])) continue
     let low = 0,
       high = listed
     while (low < high) {
       const mid = (low + high) >> 1
-      if (distances[list[nearest[mid]]] > distance) high = mid
+      if (distances[nearest[mid]] > distance) high = mid
       else low = mid + 1
     }
     nearest.copyWithin(low + 1, low, listed === count ? listed - 1 : listed)
-    nearest[low] = at
+    nearest[low] = id
     if (listed < count) listed++
   }
   return listed
@@ -327,8 +329,7 @@ export function addNearest(cache: SurfaceCache) {
   const { adds } = culling
   cache.stats.meshCardsToAdd = adds.count
   const count = listNearest(culling, Math.min(adds.count, 2 * maxCapturesPerFrame(cache.settings)))
-  for (let at = 0; at < count; at++)
-    addMeshCards(cache, cache.placements.get(adds.list[culling.nearest[at]])!)
+  for (let at = 0; at < count; at++) addMeshCards(cache, cache.placements.get(culling.nearest[at])!)
   adds.clear()
 }
 

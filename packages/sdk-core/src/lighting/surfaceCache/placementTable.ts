@@ -70,9 +70,9 @@ export function writeRow(table: PlacementTable, placement: Placement) {
   table.flags[id] = groupFlags(placement) | (placement.visible ? VISIBLE : 0)
 }
 
-/** Forgets the row of the placement `id`: it is no placement any more. */
+/** Forgets the row of the placement `id`, written when it was made (`writeRow`): it is no placement any more. */
 export function clearRow(table: PlacementTable, id: number) {
-  if (id < table.flags.length) table.flags[id] = 0
+  table.flags[id] = 0
 }
 
 /** Whether the placement `a` was made before `b`, by their rows. */
