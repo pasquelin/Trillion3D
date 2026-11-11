@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BODY_INDEX, FILTER_WORDS, MOTION, OP } from '../../../../sdk-core/src/physics/layout.ts'
-import type { CookedBody } from '../../../../sdk-core/src/physics/cooked.ts'
 import { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { createCookedBodies } from './cookedBodies.ts'
 import { createNodeFollower } from '../followNode.ts'
@@ -11,12 +10,12 @@ import { createPhysicsPoses } from '../poses.ts'
 import { moversOf } from '../tiles/tilePlace.ts'
 import { cookedParts } from '../tiles/tileShapes.fixture.ts'
 import {
-  cooked,
+  crate,
+  crateAndLift,
   landed,
+  lift,
   modelStreamer,
-  place,
   streamedModel,
-  tile,
 } from '../tiles/tiles.fixture.ts'
 import { poseRecord } from '../worker.fixture.ts'
 
@@ -26,23 +25,10 @@ const moversIn = (bodies: ReturnType<typeof modelStreamer>['bodies']) => {
   const out = [9, 9, 9, 9, 9, 9, 9, 9]
   return out.slice(0, moversOf(bodies.slots, bodies.state.velocity, out))
 }
-/** Node 0's dynamic crate, two metres up, and node 1 kinematic, each placed by its own tile. */
-const crate = {
-  ...{ node: 0, motion: { mass: 5 }, shape: { type: 'box', box: { size: [1, 1, 1] } } },
-  ...{ position: [0, 2, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
-} as CookedBody
-const lift = {
-  ...crate,
-  node: 1,
-  motion: { isKinematic: true },
-  position: [10, 0, 0],
-} as CookedBody
-const collider = { tiles: [tile()], material: null }
-const file = { ...cooked([collider, collider], [place(0), place(1)]), bodies: [crate, lift] }
 const close = (a: ArrayLike<number>, b: number[]) => b.every((v, i) => Math.abs(a[i] - v) < 1e-6)
 
 test('a declared dynamic body simulates, and its compiled node is drawn where it is simulated', async () => {
-  const streamed = await streamedModel(file, new Uint8Array(4), {}, 1, [crate, lift])
+  const streamed = await streamedModel(crateAndLift, new Uint8Array(4), {}, 1, [crate, lift])
   const { tiles, scene, model, writer, bodies, errors } = streamed
   const [node, still] = model.children
   tiles.update([0, 0, 0], 1000)
@@ -86,7 +72,7 @@ test('a declared dynamic body simulates, and its compiled node is drawn where it
 })
 
 test('a model with no dynamic body moves no node and wants no ground for one', async () => {
-  const alone = { ...file, bodies: [lift] }
+  const alone = { ...crateAndLift, bodies: [lift] }
   const { tiles, bodies, writer } = await streamedModel(alone, new Uint8Array(4), {}, 1, [lift])
   tiles.update([0, 0, 0], 1000)
   await landed()
@@ -99,7 +85,7 @@ test('a model with no dynamic body moves no node and wants no ground for one', a
 })
 
 test('a model moved before its body’s tick is drawn carries its node, never back where it was', async () => {
-  const streamed = await streamedModel(file, new Uint8Array(4), {}, 1, [crate, lift])
+  const streamed = await streamedModel(crateAndLift, new Uint8Array(4), {}, 1, [crate, lift])
   const { tiles, scene, model, writer, bodies } = streamed
   const [node] = model.children
   tiles.update([0, 0, 0], 1000)
@@ -120,7 +106,7 @@ test('a model moved before its body’s tick is drawn carries its node, never ba
 })
 
 test('a page moving a compiled node puts its body there, not back where its last tick left it', async () => {
-  const streamed = await streamedModel(file, new Uint8Array(4), {}, 1, [crate, lift])
+  const streamed = await streamedModel(crateAndLift, new Uint8Array(4), {}, 1, [crate, lift])
   const { tiles, model, writer, bodies } = streamed
   const [node] = model.children
   tiles.update([0, 0, 0], 1000)

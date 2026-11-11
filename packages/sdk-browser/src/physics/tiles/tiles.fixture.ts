@@ -216,3 +216,21 @@ export async function streamedModel(
   await landed()
   return { ...streamer, fetched }
 }
+
+/** Node 0's dynamic crate, two metres up, and node 1 kinematic, each placed by its own tile. */
+export const crate = {
+  ...{ node: 0, motion: { mass: 5 }, shape: { type: 'box', box: { size: [1, 1, 1] } } },
+  ...{ position: [0, 2, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+} as CookedBody
+export const lift = {
+  ...crate,
+  node: 1,
+  motion: { isKinematic: true },
+  position: [10, 0, 0],
+} as CookedBody
+const collider = { tiles: [tile()], material: null }
+/** The cooked model of the crate and the lift. */
+export const crateAndLift = {
+  ...cooked([collider, collider], [place(0), place(1)]),
+  bodies: [crate, lift],
+}
