@@ -54,6 +54,29 @@ type Landed = {
 /** What a copy is tagged with: the ranks of its readout and the image it was taken at. */
 type Copy = { readonly listCap: number; readonly frame: number }
 
+/** What an owner's descent holds before anything landed. */
+const landedNone = (): Landed => ({
+  at: 0,
+  peak: 0,
+  followed: 0,
+  scratches: [createDagOutputScratch(), createDagOutputScratch()] as const,
+  turn: 0,
+  readbacks: { cuts: [], first: null },
+})
+
+/** The cut `own` asks for at image `frame`: with `holdImages`, its last that asked anything, that many images at most. */
+const landedOf = (own: Landed | undefined, frame: number, holdImages: number) =>
+  own?.cut && (!holdImages || frame - own.at <= holdImages) ? own.cut : undefined
+
+/** `handed` with `cut` behind it, written into `own`'s list: no update makes one. */
+function readbacksBehind(own: Landed, handed: ViewReadbacks, cut: GpuCut): ViewReadbacks {
+  const { readbacks } = own
+  writeCuts(readbacks.cuts, handed.cuts, 0)
+  readbacks.cuts.push(cut)
+  readbacks.first = handed.first
+  return readbacks
+}
+
 /**
  * The ways back of a kind of descent, one an owner, their buffers under `label`. A descent that runs each image gives its
  * last copy. One that runs now and then gives, with `holdImages`, its last copy that asked anything, for that many images at
@@ -62,14 +85,7 @@ type Copy = { readonly listCap: number; readonly frame: number }
 export function descentRequests(label: string, holdImages = 0) {
   const rings = ownedReadbacks<Landed, Copy>(
     { label, bytes: 4, count: REQUESTS_IN_FLIGHT },
-    () => ({
-      at: 0,
-      peak: 0,
-      followed: 0,
-      scratches: [createDagOutputScratch(), createDagOutputScratch()] as const,
-      turn: 0,
-      readbacks: { cuts: [], first: null },
-    }),
+    landedNone,
     (own, mapped, { listCap, frame }) => {
       own.peak = Math.max(own.peak, new Uint32Array(mapped)[listWords(listCap) + PEAK_NODES] ?? 0)
       if (holdImages && !new Uint32Array(mapped, 0, 1)[OUT_COUNT]) return
@@ -78,9 +94,6 @@ export function descentRequests(label: string, holdImages = 0) {
       own.at = frame
     },
   )
-  /** The cut `own` asks for at image `frame`. */
-  const landedOf = (own: Landed | undefined, frame: number) =>
-    own?.cut && (!holdImages || frame - own.at <= holdImages) ? own.cut : undefined
   return {
     /** The copy of the owner's readout `out` of `listCap` ranks at image `frame`, on `device`: another device, a new ring. */
     encode(
@@ -113,19 +126,14 @@ export function descentRequests(label: string, holdImages = 0) {
       return { from, to: own.peak }
     },
     /** The cut the owner asks for at image `frame`, as the streaming reads a cut's. */
-    landed: (owner: object, frame = 0) => landedOf(rings.peek(owner), frame),
+    landed: (owner: object, frame = 0) => landedOf(rings.peek(owner), frame, holdImages),
     /** The views' readbacks `handed` with the cut the owner asks for at image `frame` behind them, written into the list the
      *  owner holds: the streaming compares the cuts of a list, never the list (`freshCuts`, `./queue.ts`), and reads them within
      *  the update. */
     behind(owner: object, handed: ViewReadbacks, frame = 0): ViewReadbacks {
       const own = rings.peek(owner),
-        cut = landedOf(own, frame)
-      if (!own || !cut) return handed
-      const { readbacks } = own
-      writeCuts(readbacks.cuts, handed.cuts, 0)
-      readbacks.cuts.push(cut)
-      readbacks.first = handed.first
-      return readbacks
+        cut = landedOf(own, frame, holdImages)
+      return own && cut ? readbacksBehind(own, handed, cut) : handed
     },
   }
 }
