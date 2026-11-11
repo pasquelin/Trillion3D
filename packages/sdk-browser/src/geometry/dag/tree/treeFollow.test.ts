@@ -17,7 +17,7 @@ import { TREE_REFIT_PASS } from '../../../diagnostic/time/stage/passLabels.ts'
 import { BACKEND } from '../../../../../../tests/kit/fakeDevice/fakeRecords.ts'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
-import { pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
+import { heldCompiles, pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import { hostStretches } from '../hostStretches.fixture.ts'
 
 /** A field of `side`² placements cut on a mock device, its tree followed by the run itself
@@ -187,4 +187,25 @@ test('a cut whose leaves are narrow takes no group above an instance’s root; a
   const wide = await followed(40, { now: true }, true)
   assert.equal(wide.selection.treeParented, true)
   assert.equal(wide.selection.rootParentWorld(70, { error: 6.5, sphere: [1, 2, 3, 4] }), true)
+})
+
+test('a tree asleep in its room has its refit compiled from the first, no frame waiting for it: no pass binds it until an append wakes it; a seated tree is followed', async () => {
+  installGpuGlobals()
+  const roots = placementField(2, 6),
+    packed = packDagSelection(roots, { ...dagRootCounts(roots), worlds: 1024 })
+  assert.ok(packed.roomTree && !packed.placementTree, 'its tree sleeps in its room')
+  const gpu = fakeDevice({ ...BACKEND, packed })
+  const resources = (await createDagResources(gpu.device, packed))!
+  const selection = createDagRuntime(resources, {
+    roots: hostStretches(packed).roots,
+    leaves: { ready: () => true, encode: () => undefined },
+  })
+  assert.equal(selection.treeAsleep, true)
+  assert.ok(!heldCompiles(gpu.device).includes(TREE_REFIT_PASS), 'no frame waits for its refit')
+  await pipelinesSettled(gpu.device)
+  assert.ok(
+    gpu.computePipelines.some(({ label }) => label === TREE_REFIT_PASS),
+    'its refit compiled ahead',
+  )
+  assert.equal((await followed(40)).selection.treeAsleep, false)
 })

@@ -91,13 +91,8 @@ export function createTreeRefit(
 /** The refit kernel of a device, made once for each width of leaf. */
 const refitKernel = leafKernels(TREE_REFIT_PASS, TREE_REFIT_WGSL)
 
-/** The refit kernel of leaves `parented` asked of `device` before a tree is followed: the one a cut
- *  wakes in its room (`PackedDag.roomTree`) fits at once. */
-export const askTreeRefit = (device: GPUDevice, parented: boolean) =>
-  void refitKernel(parented)(device).ask()
-
 /** The refit kernel of leaves `parented` compiled ahead on `device`, no frame waiting for it: the one
- *  a tree whose leaves widen fits by (`../../../placement/roots/rootPasses.ts`, `askRootPasses`). */
+ *  a tree asleep in its room (`PackedDag.roomTree`) fits by once an append wakes it. */
 export const startTreeRefit = (device: GPUDevice, parented: boolean) =>
   void refitKernel(parented)(device).start()
 
