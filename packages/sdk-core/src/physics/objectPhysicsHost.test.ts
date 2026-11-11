@@ -175,6 +175,20 @@ test('the velocity is read from the last step that wrote the slot; detached, the
   assert.equal(other.asleep, false, 'only 1 is asleep')
 })
 
+test('a handler set twice is one, and a remover called again takes no other off', () => {
+  const body = new ObjectPhysics('dynamic'),
+    hear = () => {}
+  const off = body.on('contact', hear)
+  body.on('contact', hear)
+  off()
+  assert.equal(body.listens, false, 'set twice, taken off once: none left')
+  const offEnter = body.on('enter', () => {})
+  off()
+  assert.equal(body.listens, true, 'a remover called again leaves the others')
+  offEnter()
+  assert.equal(body.listens, false)
+})
+
 test('contact handlers hear their own event; the host hears the first and the last of them', () => {
   const body = new ObjectPhysics('dynamic'),
     { value, calls } = host()
