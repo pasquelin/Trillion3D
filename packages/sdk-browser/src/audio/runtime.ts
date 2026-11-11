@@ -149,11 +149,8 @@ export class WorldAudio extends WorldHearing {
     const { state } = this
     if (key === 'volume') return this.mix.setVolume(state.volume)
     if (key === 'occlusionTraces') return
-    this.clock.set(state.paused || state.timeScale === 0, state.timeScale)
-    for (const voice of this.voices) {
-      voice.hold(HOLD.world, this.worldHolds(voice.sound) !== 0)
-      voice.pan(state.hrtf)
-    }
+    this.paced()
+    for (const voice of this.voices) voice.pan(state.hrtf)
     this.hearAll()
   }
   /** The world's sound clock, in seconds (`clock.ts`). */

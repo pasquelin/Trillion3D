@@ -123,24 +123,25 @@ const meterInput = {} as MeterInput
  *  else from the image clock. */
 const clockOf = (rt: WebgpuPagesRuntime) => rt.run.graphClocks.time
 
-/** Whether the view's exposure is still moving toward what its image asks, or its settings have
- *  changed since the last image, so a view that rests is drawn again
- *  (`../../frame/loop/unsettled.ts`). A view with no meter has none to wait for, nor a view that
- *  shows raw values or is not lit, which `encodeExposure` does not meter: a setting changed there
- *  would stay changed. */
-export function exposureMoving(rt: WebgpuPagesRuntime) {
+/** The view's meter where it meters: none for a view with no meter, nor one that shows raw values
+ *  or is not lit, which `encodeExposure` does not meter — a setting changed there would stay
+ *  changed. */
+const meteredBy = (rt: WebgpuPagesRuntime) => {
   const meter = rt.gpu.exposure
-  if (!meter || !wantsContractLighting(rt) || showsRaw(rt.run.diagnostic)) return false
-  return meter.moving || meter.changed(exposureSettings(rt), exposureCurvesOf(rt), meterMaskOf(rt))
+  return meter && wantsContractLighting(rt) && !showsRaw(rt.run.diagnostic) ? meter : undefined
 }
 
+/** Whether the view's exposure is still adapting toward what its image asks, its settings aside: a
+ *  view that rests is drawn again while its world's time moves (`../../frame/loop/unsettled.ts`). */
+export const exposureAdapting = (rt: WebgpuPagesRuntime) => !!meteredBy(rt)?.moving
+
 /** Whether the exposure's settings, curve or mask have changed since the last image, its
- *  adaptation left aside: what a reference's hold asks of it while the world's clock stands, which
- *  never moves the adaptation on (`../../frame/loop/unsettled.ts`). */
+ *  adaptation left aside: a view that rests is drawn again for them, a paused world's too, and a
+ *  reference's hold while the world's clock stands, which never moves the adaptation on
+ *  (`../../frame/loop/unsettled.ts`). */
 export function exposureChanged(rt: WebgpuPagesRuntime) {
-  const meter = rt.gpu.exposure
-  if (!meter || !wantsContractLighting(rt) || showsRaw(rt.run.diagnostic)) return false
-  return meter.changed(exposureSettings(rt), exposureCurvesOf(rt), meterMaskOf(rt))
+  const meter = meteredBy(rt)
+  return !!meter?.changed(exposureSettings(rt), exposureCurvesOf(rt), meterMaskOf(rt))
 }
 
 /**

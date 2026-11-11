@@ -334,6 +334,21 @@ export function settingFits(rule: SettingRule, value: unknown) {
   )
 }
 
+/** `value` written to the member `name` of `what` (`world.clock`), refused where its rule in
+ *  `rules` does not take it (`settingFits`) with a `TypeError` naming the member and what the rule
+ *  takes: the one check of a world member's setters, which a write by name goes through too. */
+export function memberSetting<R extends SettingRules, T>(
+  rules: R,
+  what: string,
+  name: keyof R & string,
+  value: T,
+) {
+  const rule = rules[name]
+  if (!settingFits(rule, value))
+    throw new TypeError(`${what}.${name} must be ${settingTakes(rule)}, not ${String(value)}.`)
+  return value
+}
+
 /** The `value` a job names for the setting `name` under `rule`, `undefined` where it names none
  *  (left out or `null`); `refuse`d, `name` first, when `rule` does not take it. */
 export function namedSetting(
@@ -474,13 +489,14 @@ const namedRules = (rules: SettingRules) => {
 
 /** Every setting of `rules` read from `options` by its field (`resolveSetting`), each its default
  *  when they hold none, by the name `rules` give it — its field for rules by field —, written in
- *  `into`, which is returned: a reading each frame reuses one object. */
-export function resolveSettingsInto<T extends SettingRules>(
+ *  `into`, which is returned as it is typed, fields of its own beside them: a reading each frame
+ *  reuses one object. */
+export function resolveSettingsInto<T extends SettingRules, V extends SettingValues<T>>(
   rules: T,
   options: FieldOptions<T>,
-  into: SettingValues<T>,
+  into: V,
   within?: string,
-) {
+): V {
   const held = options as Readonly<Record<string, SettingValue | null | undefined>>
   const out = into as Record<string, SettingValue>
   for (const [name, rule] of namedRules(rules))

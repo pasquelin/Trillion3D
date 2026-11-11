@@ -6,8 +6,12 @@ import { readPostProcessMaterialSetting } from '../../../../sdk-core/src/contrac
 import { HDR_FORMAT, DISPLAY_FORMAT } from '../../scene/targetFormats.ts'
 import { preExposureOf } from '../../post/exposure/pre.ts'
 import { usablePostProgram } from '../../post/materials/postProgram.ts'
+import { clocksReadBy } from '../../materials/graph/clocks.ts'
 import type { PostCall } from '../../post/materials/postMaterials.ts'
-import type { ChainedBlendable } from '../../../../sdk-core/src/world/effect/blendables.ts'
+import type {
+  ChainedBlendable,
+  WeightedBlendable,
+} from '../../../../sdk-core/src/world/effect/blendables.ts'
 import { webgpuEffects } from './effectsFrame.ts'
 import { beautyImage } from '../prepare/lit.ts'
 import { customDepthOf } from './encodeCustomDepth.ts'
@@ -230,10 +234,14 @@ export function encodeDisplayBlendables(
   return draws + 1
 }
 
-/** Whether a blendable's graph reads the time: a quiet view is then drawn again at each frame (`drawsEveryImage`). */
+/** What the graph of a blendable's material reads, none where it has none, or none usable yet. */
+const usesOfBlendable = ({ material }: WeightedBlendable) =>
+  usablePostProgram(material)?.graph?.uses
+
+/** The clocks the blendables' graphs read (`timeReadOf`), 0 for none: a quiet view is drawn again
+ *  at each frame where one moved (`drawsEveryImage`, `clockMoves`). */
 export function blendablesAnimated(rt: WebgpuPagesRuntime) {
   const chain = rt.context.effects?.blendables
-  if (!chain?.size || !materialsOn(rt)) return false
-  for (const { material } of chain.entries) if (usablePostProgram(material)?.animated) return true
-  return false
+  if (!chain?.size || !materialsOn(rt)) return 0
+  return clocksReadBy(chain.entries, usesOfBlendable)
 }

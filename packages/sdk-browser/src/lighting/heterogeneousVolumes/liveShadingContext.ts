@@ -28,7 +28,9 @@ import {
   ensureStandIns,
   compiledOf,
   dropHeld,
-  placementOf,
+  type placementOf,
+  placeVolumes,
+  playbackSeconds,
   bufferOf,
   dropIdleScene,
   releaseViewVolumes,
@@ -130,6 +132,7 @@ function heldStateOf(rt: WebgpuPagesRuntime, phase: 'shadows' | 'image') {
     buffers: new Map(),
     steps: new Map(),
     maps: [],
+    animated: 0,
   }
   states.set(viewKey(gpu), held)
   scene.holders.add(viewKey(gpu))
@@ -230,11 +233,10 @@ function placedVolumes(
     sparse: SparseVolumes
     values: Iterable<ResolvedHeterogeneousVolume>
     eye: ArrayLike<number>
-    clocks: { realTime: number }
+    clocks: { time: number }
   },
   settings: Settings,
 ) {
-  const dt = Math.max(c.clocks.realTime - (c.held.scene.lastClock || c.clocks.realTime), 0)
   const volumes = [...c.values].filter(
     (volume) => volume.visible && volume.graph && c.sparse.volumeOfNode(volume.source),
   )
@@ -243,8 +245,8 @@ function placedVolumes(
     return length3(m[12] - c.eye[0], m[13] - c.eye[1], m[14] - c.eye[2])
   }
   if (settings('heterogeneousVolumesDepthSort')) volumes.sort((a, b) => distance(a) - distance(b))
-  if (volumes.length) c.held.scene.lastClock = c.clocks.realTime
-  return volumes.map((volume) => placementOf(c.held, c.sparse, volume, dt))
+  const dt = playbackSeconds(c.held.scene, c.clocks, volumes.length > 0)
+  return placeVolumes(c.held, c.sparse, volumes, dt)
 }
 
 /** The holdout the volumes that hold out add to, cleared once before the first of them: where the alpha holdout is in effect, a volume holds out and the

@@ -11,6 +11,8 @@ import type { PartitionGridByName } from './gridByName.ts'
 import type { PartitionSourceByName } from './sourceByName.ts'
 import { families } from '../session/host/families.ts'
 import type { WorldSettingsByName } from '../session/world/settingsByName.ts'
+import type { WORLD_CLOCK_RULES, WorldClock } from '../session/world/frames/worldClock.ts'
+import type { LISTENER_RULES, WorldListener } from '../audio/listener.ts'
 
 // What a write by name is asked of, its classes the browser entry's alone, and the running physics'
 // and a grid's fields by name.
@@ -42,6 +44,29 @@ export type {
  */
 export interface Fields {
   /**
+   * Writes the field `name` of the world's clock (`world.clock`: `paused`, `timeDilation`) by its
+   * name, through its member: the same rule and the same `TypeError` as the typed write.
+   * @throws TypeError naming a field it takes none of, or a value its field does not take.
+   * @example byName.set(world.clock, 'timeDilation', 0.25)
+   */
+  set<N extends keyof typeof WORLD_CLOCK_RULES>(
+    target: WorldClock,
+    name: N,
+    value: WorldClock[N],
+  ): void
+  /**
+   * Writes the field `name` of the world's listener (`world.listener`: `volume`, `paused`,
+   * `timeScale`, `maxVoices`, `occlusionTraces`, `hrtf`) by its name, through its member: the same
+   * rule and the same `TypeError` as the typed write.
+   * @throws TypeError naming a field it takes none of, or a value its field does not take.
+   * @example byName.set(world.listener, 'volume', 0.5)
+   */
+  set<N extends keyof typeof LISTENER_RULES>(
+    target: WorldListener,
+    name: N,
+    value: WorldListener[N],
+  ): void
+  /**
    * Writes the field `name` of `target` — a material, a light, a mesh or an effect pass
    * (`world.effects`: a bloom, a depth of field, a motion blur, an outline; one of its `passes`,
    * whose class is read at run time, takes any pass's names, its own checked there) — by its name,
@@ -59,6 +84,17 @@ export interface Fields {
     name: KnownName<N, FieldName<FieldOwnerOf<T>>>,
     value: FieldInput<FieldOwnerOf<T>, N>,
   ): void
+  /**
+   * The field `name` of the world's clock (`world.clock`: `time`, `paused`, `timeDilation`) by its
+   * name, as its member reads it.
+   * @throws TypeError naming a field it takes none of.
+   */
+  get<N extends 'time' | keyof typeof WORLD_CLOCK_RULES>(target: WorldClock, name: N): WorldClock[N]
+  /**
+   * The field `name` of the world's listener (`world.listener`) by its name, as its member reads it.
+   * @throws TypeError naming a field it takes none of.
+   */
+  get<N extends keyof typeof LISTENER_RULES>(target: WorldListener, name: N): WorldListener[N]
   /**
    * The field `name` of `target` by its name, as `set` takes it back: a colour its linear
    * `[r, g, b]`, a list or a set of switches a copy, a field left unset `null`.

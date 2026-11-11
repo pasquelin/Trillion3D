@@ -10,8 +10,9 @@ import { drawsNoLight } from '../backend/state/viewOverrides.ts'
 import { translucencyVolumeSettling } from '../../lighting/translucency/frame.ts'
 import { translucencyGiSettling } from '../../lighting/translucencyGi/frame.ts'
 import { texturesVerifying } from '../../materials/virtual/imageWord.ts'
-import { exposureChanged, exposureMoving } from '../../post/exposure/frame.ts'
+import { exposureAdapting, exposureChanged } from '../../post/exposure/frame.ts'
 import { finishMoving } from '../../post/finish/frame.ts'
+import { worldTimeMoved } from '../../materials/graph/clocks.ts'
 import { ALL_ASKS, UNSETTLED_REASONS, type UnsettledReason } from '../../diagnostic/why/names.ts'
 import { bitNames } from '../../diagnostic/why/naming.ts'
 import { litByLamps, litProbes } from '../prepare/lit.ts'
@@ -94,12 +95,17 @@ function loadMask(rt: WebgpuPagesRuntime) {
   // An HLOD switch waiting on its actor's warm-up switches on a later cut: a still view keeps
   // drawing till it has (`../prepare/hlodWarm.ts`).
   if (run.gpuSelection?.world?.warming) mask |= BIT.hlodWarming
-  // The automatic exposure still moving toward what the image asks (`exposureMoving`), or the
-  // finishing's settings or composition not yet shown (`finishMoving`). While the world's clock
-  // stands (a reference's hold), which never moves the adaptation on, only the exposure's or the
-  // finishing's settings not yet shown (`exposureChanged`): a reason of its own, `finishing`.
+  // The automatic exposure still adapting toward what the image asks (`exposureAdapting`) or its
+  // settings not yet shown (`exposureChanged`), or the finishing's settings or composition not yet
+  // shown (`finishMoving`). While the world's clock stands (a reference's hold), which never moves
+  // the adaptation on, only the exposure's or the finishing's settings not yet shown: a reason of
+  // its own, `finishing`. A paused world's adaptation stands with its time (`worldTimeMoved`), as
+  // Unreal's eye adaptation steps by the world's delta: only its settings not yet shown are asked
+  // then. The settings' test, which lists the curves anew, is left while the adaptation draws.
   if (run.gate.hold.asks === ALL_ASKS) {
-    if (exposureMoving(rt) || finishMoving(rt)) mask |= BIT.exposure
+    const moved = worldTimeMoved(rt)
+    if ((moved && exposureAdapting(rt)) || finishMoving(rt)) mask |= BIT.exposure
+    else if (exposureChanged(rt)) mask |= moved ? BIT.exposure : BIT.finishing
   } else if (exposureChanged(rt) || finishMoving(rt)) mask |= BIT.finishing
   return mask
 }

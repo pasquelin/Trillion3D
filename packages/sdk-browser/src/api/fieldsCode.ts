@@ -3,10 +3,9 @@
  * the reflection data of the engine's objects — the tables of their fields' names, kinds and
  * bounds, printed from their declarations and rules — and the checks a write by name passes before
  * the write a page's code makes, at the call: an object's (a material, a light, a mesh, an effect
- * pass), a world's settings, its running physics', a partitioned model's grid's and a page's
- * streaming source's. As Unreal keeps
- * a property's editor metadata out of a shipping build: a page that names no field never downloads
- * it.
+ * pass), a world's members' (`world.clock`, `world.listener`), its settings, its running physics',
+ * a partitioned model's grid's and a page's streaming source's. As Unreal keeps a property's
+ * editor metadata out of a shipping build: a page that names no field never downloads it.
  */
 import { refusal } from '../../../sdk-core/src/contracts/nameMatch.ts'
 import { FIELD_OWNER_CLASSES } from '../../../sdk-core/src/world/fields/fieldOwners.ts'
@@ -17,6 +16,10 @@ import { getGrid, setGrid } from './gridByNameCode.ts'
 import { getSource, setSource } from './sourceByNameCode.ts'
 import { getSetting, setSetting } from '../session/world/settingsByNameCode.ts'
 import { worldPartsOf } from '../session/world/session.ts'
+import { WORLD_CLOCK_RULES, WorldClock } from '../session/world/frames/worldClock.ts'
+import { LISTENER_RULES, WorldListener } from '../audio/listener.ts'
+import { knownName } from '../../../sdk-core/src/world/fields/fieldWrite.ts'
+import { ruleFields } from '../../../sdk-core/src/contracts/settingRules.ts'
 import type { Fields } from './fieldsFamily.ts'
 
 /** Each type the table names with its class (`FIELD_OWNER_CLASSES`). */
@@ -26,9 +29,41 @@ const OWNERS = Object.entries(FIELD_OWNER_CLASSES) as [FieldOwner, abstract new 
 function ownerOf(target: unknown): FieldOwner {
   for (const [type, made] of OWNERS) if (target instanceof made) return type
   return refusal('fields')(
-    'a material, a light, a mesh or an effect pass of the effect family takes fields by name; ' +
-      "a world's settings and physics are Fields.settings and Fields.physics",
+    'a material, a light, a mesh, an effect pass of the effect family, world.clock or ' +
+      "world.listener takes fields by name; a world's settings and physics are Fields.settings " +
+      'and Fields.physics',
   )
+}
+
+/** A world's members whose fields are taken by name through their own members — the same rules,
+ *  the same errors as a page's typed write, the setter's own —: each with the fields written, its
+ *  rules' (`WORLD_CLOCK_RULES`, `LISTENER_RULES`), and read, the clock's `time` besides, those the
+ *  LLM kit publishes of it (`OBJECT_DEFAULTS_SCHEMA.fields`), and what a refusal of a name calls it. */
+export const MEMBER_FIELDS = /* @__PURE__ */ (() => {
+  const clock = ruleFields(WORLD_CLOCK_RULES),
+    listener = ruleFields(LISTENER_RULES)
+  return [
+    { made: WorldClock, what: 'world.clock', written: clock, read: ['time', ...clock] },
+    { made: WorldListener, what: 'world.listener', written: listener, read: listener },
+  ] as const
+})()
+
+/** The world's member `target` is (`MEMBER_FIELDS`), none for any other target. */
+const memberOf = (target: unknown) => MEMBER_FIELDS.find(({ made }) => target instanceof made)
+
+/** Writes `target`'s field `name`: a member's through its setter, its name refused where it takes
+ *  none of it; an object's by its table (`writeField`). */
+function setField(target: object, name: unknown, value: unknown) {
+  const member = memberOf(target)
+  if (!member) return writeField(target, ownerOf(target), name, value)
+  ;(target as Record<string, unknown>)[knownName(name, member.written, member.what)] = value
+}
+
+/** `target`'s field `name`: a member's as its getter reads it, an object's by its table. */
+function getField(target: object, name: unknown) {
+  const member = memberOf(target)
+  if (!member) return readField(target, ownerOf(target), name)
+  return (target as Record<string, unknown>)[knownName(name, member.read, member.what)]
 }
 
 /** The parts of `world`, `what` naming the call that refuses anything but a world `createWorld`
@@ -38,9 +73,8 @@ const partsOf = (world: unknown, what: string) =>
 
 /** The fields by name (`Fields`), each call checked and written — or read — at once. */
 export const fields = {
-  set: (target: object, name: unknown, value: unknown) =>
-    writeField(target, ownerOf(target), name, value),
-  get: (target: object, name: unknown) => readField(target, ownerOf(target), name),
+  set: setField,
+  get: getField,
   settings: {
     set: (world: object, family: unknown, field: unknown, value: unknown) =>
       setSetting(partsOf(world, 'settings'), family, field, value),

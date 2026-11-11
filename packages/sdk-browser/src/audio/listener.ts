@@ -8,10 +8,18 @@ import type { WorldAudio } from './runtime.ts'
 import type { AudioNeeds, ListenerState } from './worldHearing.ts'
 import type { SoundClassMix } from './mix.ts'
 import { createTracer, type SoundTraceHit, type TracePoint } from './trace.ts'
+import {
+  flagSetting,
+  memberSetting,
+  nonNegativeSetting,
+  resolveSettingsInto,
+  ruleFields,
+  rulesOf,
+} from '../../../sdk-core/src/contracts/settingRules.ts'
 
-/** What the world's listener is made with: its camera and frames, and the physics and engine its
- *  line-of-sight queries ask. */
-export type ListenerNeeds = Pick<AudioNeeds, 'camera' | 'frames'> & {
+/** What the world's listener is made with: its camera, frames and clock, and the physics and engine
+ *  its line-of-sight queries ask. */
+export type ListenerNeeds = Pick<AudioNeeds, 'camera' | 'frames' | 'clock'> & {
   physics: () => PhysicsSession | null
   engine: () => Engine | undefined
   /** The world is headless (`worldParts`): as Unreal's world that allows no audio playback
@@ -20,14 +28,33 @@ export type ListenerNeeds = Pick<AudioNeeds, 'camera' | 'frames'> & {
   silent?: boolean
 }
 
-/** Checks `value` is a finite number of at least `least`, by `field`'s name. */
-function counted(field: string, value: number, least: number) {
-  if (!(value >= least) || !Number.isFinite(value))
-    throw new RangeError(`listener.${field} must be a finite number ≥ ${least}, not ${value}.`)
-  return value
-}
-/** The numbers of a class's mix, each a finite number of 0 or more. */
-const MIXED = ['volume', 'pitch', 'fadeTime'] as const
+/** What the listener's fields take — a level, a pace and two counts, each a finite number of 0 or
+ *  more, and two switches —: its setters' one rule, a write by name's too, and the bounds the LLM
+ *  kit publishes of it. */
+export const LISTENER_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    nonNegativeSetting('volume', 1),
+    flagSetting('paused', false),
+    nonNegativeSetting('timeScale', 1),
+    nonNegativeSetting('maxVoices', 32),
+    nonNegativeSetting('occlusionTraces', 8),
+    flagSetting('hrtf', false),
+  ]))()
+/** What a class's mix takes (`mixClass`): a level, a pitch and a fade, each a finite number of 0 or
+ *  more. */
+const MIX_RULES = /* @__PURE__ */ (() =>
+  rulesOf([
+    nonNegativeSetting('volume', 1),
+    nonNegativeSetting('pitch', 1),
+    nonNegativeSetting('fadeTime', 0),
+  ]))()
+/** The fields of a class's mix (`MIX_RULES`), each checked where a mix names it. */
+const MIX_FIELDS = /* @__PURE__ */ ruleFields(MIX_RULES)
+
+/** `value` as the listener's `name`, refused by name with a `TypeError` where its rule
+ *  (`LISTENER_RULES`) does not take it (`memberSetting`). */
+const ruled = <T>(name: keyof typeof LISTENER_RULES, value: T) =>
+  memberSetting(LISTENER_RULES, 'world.listener', name, value)
 
 /**
  * THE WORLD'S EARS (`world.listener`): where the world is heard from, how loud, at what pace, with
@@ -36,18 +63,13 @@ const MIXED = ['volume', 'pitch', 'fadeTime'] as const
  * (`SoundPlayer`): it keeps which volumes stand in the world and, once a sound has to sound, fetches
  * the audio family (`audio/audioCode.ts`), makes the page's one `AudioContext` and hands everything
  * to the world's sound (`WorldAudio`), every ask made meanwhile replayed in its order. Nothing of
- * the sound runs before a world plays a sound.
+ * the sound runs before a world plays a sound. A field written a value its rule does not take
+ * (`LISTENER_RULES`), typed or by name, is refused with a `TypeError` naming it.
  */
 export class WorldListener {
-  private readonly state: ListenerState = {
-    node: null,
-    volume: 1,
-    paused: false,
-    timeScale: 1,
-    maxVoices: 32,
-    occlusionTraces: 8,
-    hrtf: false,
-  }
+  /** Its fields: no node — the camera's ears —, the others at their rules' defaults
+   *  (`LISTENER_RULES`). */
+  private readonly state = resolveSettingsInto(LISTENER_RULES, {}, { node: null } as ListenerState)
   private readonly volumes: AudioVolume[] = []
   private readonly classes = new Map<string, SoundClassMix>()
   private audio: WorldAudio | null = null
@@ -76,23 +98,25 @@ export class WorldListener {
     return this.state.volume
   }
   set volume(volume: number) {
-    this.write('volume', counted('volume', volume, 0))
+    this.write('volume', ruled('volume', volume))
   }
   /** Whether every sound of the world is held where it stands in its buffer, to go on from there
-   *  once set back, the sounds marked `ui` excepted: a game's pause. @defaultValue false */
+   *  once set back, the sounds marked `ui` excepted: the sounds alone. The game's pause is the
+   *  world's clock's (`world.clock.paused`), which holds them as well. @defaultValue false */
   get paused() {
     return this.state.paused
   }
   set paused(paused: boolean) {
-    this.write('paused', paused)
+    this.write('paused', ruled('paused', paused))
   }
-  /** The pace of every sound of the world but the `ui` ones, its pitch with it: 0.5 is a slow
-   *  motion an octave down, 0 stands still like `paused`. @defaultValue 1 */
+  /** The pace of every sound of the world but the `ui` ones, its pitch with it, times the world's
+   *  clock's dilation (`world.clock.timeDilation`): 0.5 is a slow motion an octave down, 0 stands
+   *  still like `paused`. @defaultValue 1 */
   get timeScale() {
     return this.state.timeScale
   }
   set timeScale(scale: number) {
-    this.write('timeScale', counted('timeScale', scale, 0))
+    this.write('timeScale', ruled('timeScale', scale))
   }
   /** How many sounds the world plays at once: past it, the quietest of the lowest priority are held
    *  silent, their time running on, and come back where they would be once they rank again.
@@ -101,7 +125,7 @@ export class WorldListener {
     return this.state.maxVoices
   }
   set maxVoices(count: number) {
-    this.write('maxVoices', Math.floor(counted('maxVoices', count, 0)))
+    this.write('maxVoices', Math.floor(ruled('maxVoices', count)))
   }
   /** How many occlusion traces the world asks a frame at most, the sounds due taken in turn.
    *  @defaultValue 8 */
@@ -109,7 +133,7 @@ export class WorldListener {
     return this.state.occlusionTraces
   }
   set occlusionTraces(count: number) {
-    this.write('occlusionTraces', Math.floor(counted('occlusionTraces', count, 0)))
+    this.write('occlusionTraces', Math.floor(ruled('occlusionTraces', count)))
   }
   /** Whether the sounds are placed round the head by its response (HRTF), finer and dearer, rather
    *  than by equal power. @defaultValue false */
@@ -117,11 +141,11 @@ export class WorldListener {
     return this.state.hrtf
   }
   set hrtf(on: boolean) {
-    this.write('hrtf', on)
+    this.write('hrtf', ruled('hrtf', on))
   }
   /** The world's sound clock, in seconds: the audio hardware's time since the world's first sound,
-   *  times `timeScale`, still while `paused`. A sequence's head may run on it. Read only; 0 before
-   *  any sound. @defaultValue 0 */
+   *  times `timeScale` and the world's clock's dilation, still while `paused` or the world's clock
+   *  is. A sequence's head may run on it. Read only; 0 before any sound. @defaultValue 0 */
   get time() {
     return this.audio?.time() ?? 0
   }
@@ -129,11 +153,13 @@ export class WorldListener {
    * Mixes a class of sounds (`sound.soundClass`): every sound of the class at `volume`, eased over
    * `fadeTime` seconds, and at `pitch`; a field left out keeps the class's.
    * @param name - The class, as the sounds name it. @param mix - Its level, pitch and fade.
+   * @throws TypeError naming a number that is not finite or is below 0.
    */
   mixClass(name: string, mix: SoundClassMix) {
-    for (const field of MIXED) {
+    for (const field of MIX_FIELDS) {
       const value = mix[field]
-      if (value !== undefined) counted(`mixClass('${name}').${field}`, value, 0)
+      if (value !== undefined)
+        memberSetting(MIX_RULES, `world.listener.mixClass('${name}')`, field, value)
     }
     this.classes.set(name, { ...this.classes.get(name), ...mix })
     this.audio?.mixClass(name, mix)
@@ -171,9 +197,9 @@ export class WorldListener {
     )
   }
   private needsOf(context: BaseAudioContext): AudioNeeds {
-    const { camera, frames } = this.needs,
+    const { camera, frames, clock } = this.needs,
       { state, volumes, tracer } = this
-    return { camera, frames, context, state, volumes, tracer, player: this._player }
+    return { camera, frames, clock, context, state, volumes, tracer, player: this._player }
   }
   /** The family arrived: the world's sound made, the classes mixed, the asks replayed. */
   private arrived(audio: WorldAudio) {

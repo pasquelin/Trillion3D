@@ -37,7 +37,7 @@ test('the streaming keeps the eyes it had through the frame a mixer’s event ch
     floorPhysics(),
   )
   const loop = controlsLoop(controls)
-  const frames = createWorldFrames(undefined, 0, 1000 / 60),
+  const frames = createWorldFrames(undefined, 1000 / 60),
     scene = new Object3D()
   // The physics' frame records where it streams.
   const streamed: Streamed[] = [],

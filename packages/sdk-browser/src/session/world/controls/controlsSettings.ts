@@ -24,6 +24,8 @@ export const CONTROL_SETTINGS = {
   ...ARM_DEFAULTS,
   // The handle's own: whether a press sets the orbit's pivot to the point under the pointer (`pointerPivot.ts`).
   pivotAtPointer: false,
+  // Whether the controller steps on the real seconds, `null` its kind's (`stepsRealTime`).
+  realTime: null as boolean | null,
   onLand: null as ((impact: number) => void) | null,
   onJump: null as (() => void) | null,
   input: null as CharacterControlInput | null,

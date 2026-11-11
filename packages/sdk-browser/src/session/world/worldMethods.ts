@@ -20,11 +20,25 @@ import { worldPartition } from '../../api/partitionFamily.ts'
 function worldListener({ scene, frames, state, physics, runtime, headless }: WorldParts) {
   const engine = () => runtime.explorer?.engine
   const camera = () => state.camera
-  const needs = { camera, frames, physics: physics.session, engine, silent: !!headless }
+  const clock = frames.worldClock
+  const needs = { camera, frames, clock, physics: physics.session, engine, silent: !!headless }
   const listener = new WorldListener(needs)
   // The runtime linked the scene before the world's methods are made (`worldParts`).
   playSoundsThrough(scene._link!, listener._player)
   return listener
+}
+
+/** The world's clock (`world.clock`), each change of it heard by its own parts: the physics stands
+ *  with its pause, the sounds with the listener's (`WorldHearing`), and the next frame is asked,
+ *  which draws the world at its time. */
+function worldClock({ frames, physics, diagnostic, invalidate }: WorldParts) {
+  const clock = frames.worldClock
+  clock.onChange(() => {
+    physics.hold(clock.paused)
+    stampCause(diagnostic.why, CAUSE.invalidate)
+    invalidate()
+  })
+  return clock
 }
 
 /** The world's particle emitters (`createParticleSet`), stepping with its frames, spawning at its
@@ -34,6 +48,7 @@ const worldParticles = ({ switches, frames, runtime, headless }: WorldParts) =>
     switches.held.particles,
     {
       quality: switches.quality,
+      clock: frames.worldClock,
       beforeFrame: frames.before,
       onFrame: frames.add,
       invalidate: runtime.ask,
@@ -68,6 +83,9 @@ export function worldMethods(parts: WorldParts) {
      *  loading range, each cell's events, the streaming's completion; the same at every call, its
      *  code fetched by the first. @example const partition = await world.partition() */
     partition: () => worldPartition(parts),
+    /** The world's clock: its time, its pause and its dilation, which every clocked part
+     *  of it steps by (`WorldClock`). */
+    clock: worldClock(parts),
     ...worldMaterialMethods(live, invalidate, parts.headless),
     /** The object a canvas point or a world ray meets, and a node reached by its name
      *  (`worldSceneMethods`): the world's methods over the nodes of its scene. */

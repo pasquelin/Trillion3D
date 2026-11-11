@@ -61,7 +61,7 @@ test('the world clock sums the seconds the steps integrated: a pause of the loop
 test('a world on a fixed time step lives the step each frame, whatever the wall clock', (t) => {
   let now = 1000
   t.mock.method(performance, 'now', () => now)
-  const frames = createWorldFrames(undefined, 1000, 20)
+  const frames = createWorldFrames(undefined, 20)
   const seen: number[][] = []
   frames.add((frame) => seen.push([frame.delta, frame.time]))
   // A loop that runs late, a pause of five seconds, two frames in one display frame: each frame
@@ -80,7 +80,7 @@ test('a world on a fixed time step lives the step each frame, whatever the wall 
   ])
   // The time is the steps counted times the step, never a sum that drifts: an hour of sixtieths is
   // an hour, within the step's own rounding.
-  const sixtieths = createWorldFrames(undefined, 0, 1000 / 60)
+  const sixtieths = createWorldFrames(undefined, 1000 / 60)
   for (let frame = 0; frame <= 60 * 3600; frame++) sixtieths.advance()
   assert.ok(Math.abs(sixtieths.clock() - 3600) < 1e-9, `${sixtieths.clock()}`)
 })

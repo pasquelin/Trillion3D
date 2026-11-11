@@ -40,7 +40,7 @@ export function canvasOf(device: GPUDevice) {
  * A world its page leads (`interactive: false`), built in code — its side files none —, on the
  * engine's own session over a mock device `gpu` made with `device`'s options (`BACKEND`: pipelines
  * built at the call): `opening` hears the source of each opening before the session opens on it;
- * `heard`, where given, the engine's diagnostics (`onDiagnostic`); `clock`, the world's clock of a
+ * `heard`, where given, the engine's diagnostics (`onDiagnostic`); `clock`, the frames' clock of a
  * world on a fixed time step (`WorldRuntimeInputs.clock`), else the wall clock; `given`, options the
  * session opens with beside the page's own; `camera`, the page's camera, a perspective one at the origin
  * where none is given. `said` keeps every content the session left out

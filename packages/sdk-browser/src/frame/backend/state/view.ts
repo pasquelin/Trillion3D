@@ -54,6 +54,8 @@ export const VIEW_RUN_KEYS = [
   // stays the frame's whatever a view beside it drew.
   'frameVerdict',
   'drawnBecause',
+  // The world's time its last image was drawn at: a term that moves by it asks the view its own.
+  'drawnTime',
 ] as const satisfies readonly (keyof WebgpuRunState)[]
 /** The frame targets' members of the GPU group: what a view holds and what a target set made
  *  beside the runtime's (`../../prepare/targetsSet.ts`) trades whole. */

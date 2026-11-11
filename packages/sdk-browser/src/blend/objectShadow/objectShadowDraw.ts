@@ -28,6 +28,7 @@ import { WATER_GROUP } from '../water/waterLayout.ts'
 import { objectShadowClipMatrix } from './objectShadowClip.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { publishObjectShadowRead, releaseObjectShadowRead } from './objectShadowSelf.ts'
+import { clockMoves } from '../../materials/graph/clocks.ts'
 
 import {
   OBJECT_SHADOW_DRAW_BINDING,
@@ -373,6 +374,12 @@ export interface DrawnKey {
   readonly water: number
 }
 
+/** @internal Whether a graph the atlases are drawn with moves them at this image (`DrawnKey.animated`): one that reads a clock that moved
+ *  since the view's last image (`clockMoves`, `WebgpuVis.graphsAnimated`) — not a paused world's, nor while a reference stands it. */
+export const atlasGraphsMove = (
+  rt: Parameters<typeof clockMoves>[0] & { vis: { graphsAnimated: number } },
+) => clockMoves(rt, rt.vis.graphsAnimated)
+
 /** @internal Whether the atlases are as the last image drew them, so that nothing is drawn or copied again: no graph reads time, and the hold's epoch, the scene, the resources, the casting, the atlas texture, the draw pipeline and the water volumes' revision are the same. */
 export const atlasesAsDrawn = (
   state: Pick<
@@ -437,11 +444,11 @@ export function encodeObjectShadowDepths(
   const scene = run.gate.revisions.scene
   const resources = run.gate.revisions.resources
   const water = blendPipelines.objectShadowCut ? waterExclusionRevision(rt, device) : 0
-  // The atlases as the last image drew them (the same subjects, light frames, slots, casting, scene, resources, atlas texture, pipeline and water volumes, no graph reading time): nothing is
+  // The atlases as the last image drew them (the same subjects, light frames, slots, casting, scene, resources, atlas texture, pipeline and water volumes, no graph reading a clock that moved): nothing is
   // drawn or copied again, the records are made as ever. The hold's tuple is taken once, after the decision.
   if (
     atlasesAsDrawn(state, {
-      animated: !!vis.graphsAnimated,
+      animated: atlasGraphsMove(rt),
       epoch: frame.hold.epoch,
       heldDrawn: objectShadowHeldDrawn(frame),
       scene,

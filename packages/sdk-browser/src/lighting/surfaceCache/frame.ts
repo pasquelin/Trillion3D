@@ -87,6 +87,7 @@ import { createLandingFollow } from './landingFollow.ts'
 import { SQRT3 } from '../../../../math/src/constants.ts'
 import type { SurfaceHitReads } from './hitWgsl.ts'
 import { createSurfaceTables, type SurfaceTables } from './tables.ts'
+import { surfacesChanged } from './surfacesChanged.ts'
 
 /**
  * THE SURFACE CACHE IN THE FRAME. A session whose cache carries the meshes' cards
@@ -767,7 +768,7 @@ function updateImage(
   const gpuDriven = gpuDrivenOf(device, state)
   const cards = cardsChanged(rt, state)
   const work = updateSurfaceCache(cache, state.settings, {
-    surfacesChanged: rt.vis.graphsAnimated || cards,
+    surfacesChanged: surfacesChanged(rt, cards),
     origins: eyes,
     orthographic,
     reach,

@@ -223,7 +223,7 @@ export function worldControlsHandle(
     settings,
     () => loop.fit(),
   )
-  const loop = createControlsLoop(state, rebuild)
+  const loop = createControlsLoop(state, rebuild, settings)
   const rebind = () => {
     bind(state.current as Record<string, unknown> | null)
     invalidate()

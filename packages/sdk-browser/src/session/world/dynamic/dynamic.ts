@@ -126,7 +126,7 @@ export type DynamicState = {
   /** The resources whose vertices lie away from where their pages are bounded: a new session
    *  hears where. */
   reaching: Set<Cut>
-  /** The world's clock its rest reads (`../quietWindow.ts`), none for the wall clock. */
+  /** The clock its frames live, its rest reads (`../quietWindow.ts`), none for the wall clock. */
   clock: (() => number) | undefined
   /** The world is gone (`createWorldDynamic.dispose`). */
   disposed: boolean

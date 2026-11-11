@@ -23,6 +23,8 @@ import { physicsState } from '../../packages/sdk-browser/src/physics/worldPhysic
 import { createWorldPhysics } from '../../packages/sdk-browser/src/physics/worldPhysics.ts'
 import { Camera } from '../../packages/sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../packages/sdk-core/src/world/object/object3d.ts'
+import { WorldClock } from '../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
+import { WorldListener } from '../../packages/sdk-browser/src/audio/listener.ts'
 import { fieldPasses } from '../../packages/sdk-core/src/world/fields/fieldOwners.ts'
 import { FIELD_RANGES, mergedRules } from '../../packages/sdk-core/src/world/fields/fieldRanges.ts'
 
@@ -31,7 +33,14 @@ const PASSES = fieldPasses()
 
 /** A type whose bounds are tried. */
 type Bounded =
-  'Light' | 'Mesh' | 'Material' | 'WorldPhysicsOptions' | 'PhysicsFields' | keyof typeof PASSES
+  | 'Light'
+  | 'Mesh'
+  | 'Material'
+  | 'WorldPhysicsOptions'
+  | 'PhysicsFields'
+  | 'WorldClock'
+  | 'WorldListener'
+  | keyof typeof PASSES
 
 /** What a value is tried as, and whether the check should take it. */
 type Probe = readonly [value: number, takes: boolean]
@@ -200,6 +209,28 @@ test('the physics world’s published bounds are the ones its options and its ru
     ['timeScale', 'simulationRange'],
   )
   assert.deepEqual(wrongProbes('PhysicsFields', running), [])
+})
+
+test('the world clock’s and listener’s published bounds are the ones their members hold them to', () => {
+  assert.deepEqual(
+    bounded('WorldClock').map(([field]) => field),
+    ['timeDilation'],
+    'Unreal’s dilations',
+  )
+  assert.deepEqual(
+    wrongProbes('WorldClock', (field) => switchTakes(() => new WorldClock(() => 0), field)),
+    [],
+  )
+  assert.deepEqual(
+    bounded('WorldListener').map(([field]) => field),
+    ['volume', 'timeScale', 'maxVoices', 'occlusionTraces'],
+  )
+  assert.deepEqual(
+    wrongProbes('WorldListener', (field) =>
+      switchTakes(() => new WorldListener({} as never), field),
+    ),
+    [],
+  )
 })
 
 test('a light’s cone by name is its member’s: one past a right angle taken, as its record clamps it, published so', async () => {

@@ -49,12 +49,18 @@ export interface MeasuredWorldOptions extends SettingOptions {
   partition?: import('../geometry/partition/sourceFeed.ts').PartitionFeed
   /** Called after every frame the session draws, with that frame's metrics. */
   onFrame?: (metrics: import('../../../sdk-core/src/contracts/metrics.ts').FrameMetrics) => void
-  /** The world's time, in seconds, read at each image: the sum of the seconds the world's clips and
-   *  controllers integrated, a pause of the loop counted as one running interval, and what the
-   *  automatic exposure adapts on and the `time` of a material graph reads — what the world did not
-   *  live, a frame the loop slept through, they do not either. Set by the world that draws the
-   *  session; absent, the engine runs on its own image clock (a bench or a test with no world). */
+  /** The world's time, in seconds, read at each image (`world.clock.time`): the seconds the world's
+   *  clips and controllers integrated, a pause of the loop counted as one running interval, none
+   *  while the world's clock is paused, each scaled by its dilation; what the automatic exposure
+   *  adapts on and the `time` of a material graph reads — what the world did not live, a frame the
+   *  loop slept through, they do not either. Set by the world that draws the session; absent, the
+   *  engine runs on its own image clock (a bench or a test with no world). */
   worldClock?: () => number
+  /** The real seconds the world's frames lived, read at each image: `worldClock` before its pause
+   *  and dilation (`world.clock`), what the image's own clock reads on a fixed time step or in
+   *  reference mode (`EngineContext.worldImageClock`), running on while the world is paused. Set
+   *  by the world that draws the session; absent, the wall clock. */
+  realClock?: () => number
   /** The world's record of why each image was drawn or held (`world.diagnostic.why`), the same one
    *  across the sessions the world opens; absent, nothing is recorded. */
   why?: WhyRecord
@@ -157,8 +163,8 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** Test setting: the noise's image index and the temporal antialiasing's sample no longer advance, so every image is drawn on the same phase of the sequences and two views of one pose
    *  compare. Everything else keeps running. Off by default. */
   freezeTemporalSequences?: boolean
-  /** Test setting, set by a world on the reference's fixed time step (`WorldOptions.fixedTimeStep`), whose clock
-   *  (`worldClock`) then lives this many milliseconds a frame: the updates the engine steps by its own image clock read
+  /** Test setting, set by a world on the reference's fixed time step (`WorldOptions.fixedTimeStep`), whose frames
+   *  (`realClock`) then live this many milliseconds each: the updates the engine steps by its own image clock read
    *  that clock instead. Unset by default: the wall clock. */
   fixedTimeStep?: number
   /** Time every step of the frame and publish `explorer.stageProfile()`. Off by default. */

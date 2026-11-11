@@ -10,7 +10,7 @@ import { hills } from './terrain.fixture.ts'
 
 /** The levels a terrain of 4 × 4 components chose at its first frame, seen from 80 units up
  *  through a 50° camera overscanned by `overscan`, on a 400 pixel canvas. The world runs every step
- *  given it before a frame, as a world does: the terrains' clock opens first (`worldClock`, the
+ *  given it before a frame, as a world does: the terrains' clock opens first (`terrainBudget`, the
  *  whole frame until one is drawn), then the terrain builds in it. */
 function levelsSeen(overscan: number) {
   const camera = new Camera('perspective', { fov: 50, overscan })

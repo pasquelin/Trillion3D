@@ -3,6 +3,7 @@ import type { DecalBlend } from '../../../sdk-core/src/world/material/decalMater
 import type { ResolvedDecal } from '../../../sdk-core/src/scene/decal/contracts.ts'
 import { compileGraph, type CompiledGraph } from '../materials/graph/compile.ts'
 import { compileKept, isRefusal, type GraphRefusal } from '../materials/graph/kept.ts'
+import { timeReadOf } from '../materials/graph/clocks.ts'
 import { DECAL_COLOR_SAMPLE, DECAL_GIVEN, decalWgsl } from './decalWgsl.ts'
 
 /** The targets of the surfaces a decal writes, each a channel of one of the two it is drawn on:
@@ -27,8 +28,9 @@ export interface DecalProgram {
   readonly writes: DecalWrites
   /** The bytes of a decal's uniform: `DECAL_GIVEN`, then the graph's values. */
   readonly bytes: number
-  /** Whether the graph reads the time: the image is drawn again at each frame. */
-  readonly animated: boolean
+  /** The clocks the graph reads (`timeReadOf`), 0 for none: the image is drawn again at each frame
+   *  where one moved (`clockMoves`). */
+  readonly animated: number
   /** Whether the graph reads a texture: the pass binds the colour atlas. */
   readonly textured: boolean
 }
@@ -47,7 +49,7 @@ const plain = (blend: DecalBlend): DecalProgram => {
     graph: undefined,
     writes: { base: true, metal: false, normal: false, rough: false, emissive: true },
     bytes: DECAL_GIVEN.words * 4,
-    animated: false,
+    animated: 0,
     textured: false,
   }
 }
@@ -76,7 +78,7 @@ function programOfGraph(graph: MaterialGraph, blend: DecalBlend): DecalProgram {
       emissive: !!f.emissive,
     },
     bytes: DECAL_GIVEN.words * 4 + compiled.slots.bytes,
-    animated: compiled.uses.time,
+    animated: timeReadOf(compiled.uses),
     textured: compiled.uses.textures,
   }
 }

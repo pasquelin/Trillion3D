@@ -239,15 +239,14 @@ function passResources(device: GPUDevice) {
 }
 
 /** What the last image left, to tell the next whether it continues it: the camera cut it was drawn
- *  at, the allocated size, the pre-exposure its light was written with, how many images follow a cut, whether
- *  it drew, and the world's clock it was drawn at (what a wind drifts the clouds by). */
+ *  at, the allocated size, the pre-exposure its light was written with, how many images follow a cut, and
+ *  whether it drew. */
 const emptyLast = () => ({
   revision: undefined as number | undefined,
   sizes: '',
   preExposure: 1,
   images: 0,
   drawn: false,
-  time: undefined as number | undefined,
 })
 
 /**

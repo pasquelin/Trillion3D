@@ -28,7 +28,7 @@ world.listener.node = hero.getObjectByName('head'); // heard from the head, not 
 | - | - | - |
 | `node` | `null`, the camera | the node whose place and turn the sounds are heard from; its `-z` ahead, `+y` up |
 | `volume` | 1 | the level of everything the world plays |
-| `paused` | `false` | holds every sound where it stands in its buffer (`ui` sounds play on): a game's pause |
+| `paused` | `false` | holds every sound where it stands in its buffer (`ui` sounds play on): the sounds alone, the game's pause being `world.clock.paused` |
 | `timeScale` | 1 | the pace and pitch of every sound but the `ui` ones; 0 stands still like `paused` |
 | `maxVoices` | 32 | sounds played at once; the quietest of the lowest priority past it are held virtual |
 | `occlusionTraces` | 8 | occlusion traces asked a frame at most |
@@ -36,8 +36,12 @@ world.listener.node = hero.getObjectByName('head'); // heard from the head, not 
 | `time` | 0 | the world's sound clock, seconds (read only) |
 
 `mixClass(name, { volume, pitch, fadeTime })` mixes every sound whose `soundClass` is `name`: its
-level eased over `fadeTime` seconds, its pitch at once; a number that is not finite, or below 0, is
-refused by name. `trace(from, to)` is the line-of-sight query ([Occlusion](#occlusion)). Two worlds
+level eased over `fadeTime` seconds, its pitch at once. A field of the listener or a number of a mix
+written a value it does not take — a number not finite or below 0, a switch not `true` or `false` —
+is refused with a `TypeError` naming it (`world.listener.volume must be a finite number of at least
+0, not -1.`), written typed or by name (`fields()`, which publishes the same bounds). A breaking
+change: a number was refused with a `RangeError` before the world's clock came (#1286), and a
+switch was not checked. `trace(from, to)` is the line-of-sight query ([Occlusion](#occlusion)). Two worlds
 of a page mix apart: each has its own master, buses and reverbs, and its own listener; they meet at
 the speakers. A sound plays in the world it stands in: one moved to another before its start was
 played plays there alone.
@@ -118,10 +122,12 @@ before it stops (the reference's stop fade of 512 frames), one started inside it
 seek crossing from the one to the other. A fade asked during another starts where that one stands;
 a sound whose buffer or placing changes is made again in place, keeping its group's slot and its
 fade, and a loop switched off goes on from where it stands to its end.
-`world.listener.paused` holds every sound of the world but the `ui` ones; `timeScale` paces them and
-their pitch (0.5: slow motion, an octave down); `time` is the world's sound clock, the audio
-hardware's seconds since the world's first sound, times `timeScale`, still while paused — a pause or a
-pace set before that first sound included.
+The world's clock (`world.clock`, [Loop](loop.md)) holds every sound of the world but the `ui` ones
+while `paused`, and paces them and their pitch by its `timeDilation` (0.5: slow motion, an octave
+down). `world.listener.paused` and `timeScale` do the same for the sounds alone, the listener's pace
+multiplying the clock's; `time` is the world's sound clock, the audio hardware's seconds since the
+world's first sound, times both paces, still while either is paused — a pause or a pace set before
+that first sound included.
 
 **A sequencer track drives a `Sound` as its voice**, made with `autoplay: false` on the node the track
 binds (or on the scene with `attenuation: null` for a 2D sound):
@@ -133,7 +139,7 @@ binds (or on the scene with `attenuation: null` for a 2D sound):
 | the head leaves the section | `sound.stop()` | stops it |
 | each frame | `sound.volume = v`, `sound.pitch = p` | written to its nodes only where they changed; no allocation |
 | desync check | `sound.clock` | the world's sound clock now: the head's seconds since the last play or seek against the clock's, re-sought past half a second |
-| the game pauses or slows | `world.listener.paused`, `world.listener.timeScale` | every sound held or paced, the track's included |
+| the game pauses or slows | `world.clock.paused`, `world.clock.timeDilation` | every sound held or paced, the track's included, its head with them |
 
 A `Sound` thus satisfies `{ play(offset): void; stop(): void; seek(offset): void; volume: number; pitch: number; readonly clock: number }`
 with no adapter. Its `time` runs at its pitch — the track's pitch curve, its class's, the pace and

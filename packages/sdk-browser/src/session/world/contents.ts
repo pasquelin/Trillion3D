@@ -170,7 +170,7 @@ type ContentsState = {
   seatEpoch: number
   /** The loaded models it lists, watched for their destroy (`createModelWatch`). */
   watch: ReturnType<typeof createModelWatch>
-  /** The world's clock, none for the wall clock (`createWorldContents`). */
+  /** The clock its frames live, none for the wall clock (`createWorldContents`). */
   clock: (() => number) | undefined
   /** When the last hand-over that left a mesh or a dress waiting ran (`handOver`). */
   handed: number | undefined
@@ -407,7 +407,7 @@ function joinNew(state: ContentsState, grow?: ModelSession) {
  */
 function handOver(state: ContentsState, session?: ModelSession) {
   session?.joinLanded?.()
-  // Counted on the world's clock while a mesh, a dress or a leaver waits (`stepSpan`): read then
+  // Counted on its frames' clock while a mesh, a dress or a leaver waits (`stepSpan`): read then
   // alone.
   const waits = state.batches.moving || state.dressing.waiting || state.leavings.length > 0
   const t = waits ? (state.clock?.() ?? cpuNow()) : 0,
@@ -451,7 +451,7 @@ function letGoEmptied(state: ContentsState, session?: ModelSession) {
 /**
  * Each mesh given another batch is handed over to its new row once `session` draws it with every
  * page resident (`seats.ts`, `handOver`): its new row written shown and the one it leaves parked in
- * the same write, its assemblies told the batch it now draws from. Counted on the world's clock,
+ * the same write, its assemblies told the batch it now draws from. Counted on its frames' clock,
  * `dt` since its last step (`stepSpan`). True while one waits on a frame.
  */
 function handMovesOver(state: ContentsState, dt: number, session?: ModelSession) {

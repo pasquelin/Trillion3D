@@ -178,9 +178,8 @@ function builtParts(
   const invalidate = () => runtime.invalidate()
   const diagnostic = diagnosticOf(options, invalidate, () => runtime, headless)
   taken.push({ dispose: () => diagnostic.close() }) // it hears every family's refusal until closed
-  // Steps cause images (`world.diagnostic.why`); the world's time starts with its images' clock.
-  const { why, time } = diagnostic,
-    frames = createWorldFrames(why, time.clock.startMs, options.fixedTimeStep)
+  // Steps cause images (`world.diagnostic.why`); the world's time starts at its first step.
+  const frames = createWorldFrames(diagnostic.why, options.fixedTimeStep)
   const pools = worldPools(options)
   const state = startingState()
   const { device, benchmark } = worldDrawing(options, headless, () => runtime)

@@ -25,6 +25,7 @@ import {
   enable,
   physicsState,
   setGravity,
+  stands,
   type PhysicsState,
 } from './worldPhysicsState.ts'
 
@@ -166,7 +167,7 @@ function physicsFrame(
   }
   const drawn = clocked(s),
     held = s.carry.frame(drawn)
-  return moving || (held && !!session && !s.paused && s.timeScale > 0 && drawn!.crest > 0)
+  return moving || (held && !!session && !stands(s) && s.timeScale > 0 && drawn!.crest > 0)
 }
 
 /** The session a query asks (`physicsRaycast`, `physicsOverlap`): the running one, none while the
@@ -236,6 +237,13 @@ export function createWorldPhysics(
      *  (`FrameInfo.delta`), at its start: what the frame draws reads it (`frames/frames.ts`). */
     time(seconds: number) {
       s.session?.time(seconds)
+    },
+    /** The world's clock paused or resumed (`world.clock.paused`): the simulation stands as a pause
+     *  of its own stands it — only the steps a page asks (`step`) taken, what was written run in
+     *  place —, Unreal's paused world ticking no physics scene. */
+    hold(held: boolean) {
+      s.held = held
+      clock(s)
     },
     /** Runs the frame's physics (`physicsFrame`), its tiles streamed around the view target's
      *  `eyes` where `world.controls` give them: whether a body is still on its way, or waves still

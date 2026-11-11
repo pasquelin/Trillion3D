@@ -35,11 +35,11 @@ function texCoord(s: State, n: GraphNode) {
 
 function time(s: State, n: GraphNode): Value {
   const { ignorePause, overridePeriod, period } = n.props as Record<string, number | boolean>
-  s.uses.time = true
-  const clock = `${s.context}.${ignorePause ? 'realTime' : 'time'}`
-  if (!overridePeriod) return { type: 'flex', code: clock }
+  const clock = ignorePause ? 'realTime' : 'time'
+  s.uses[clock] = true
+  if (!overridePeriod) return { type: 'flex', code: `${s.context}.${clock}` }
   if (period === 0) return flex(0)
-  return s.e.local('flex', `(${clock}%${constantOf('flex', [period as number]).code})`)
+  return s.e.local('flex', `(${s.context}.${clock}%${constantOf('flex', [period as number]).code})`)
 }
 
 /** `coordinate` slid by the speed times the time, along u and then v. */

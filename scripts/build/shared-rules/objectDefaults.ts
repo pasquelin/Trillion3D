@@ -2,7 +2,7 @@
 // held as Unreal's class default objects hold them: each kind made fresh by the engine's own code
 // (`objectMakers.ts`) — every member of `material` that makes a material, every member of `light`,
 // a camera of each projection, a mesh of each primitive, a spline mesh of a box, a sound, an audio
-// volume, a listener, a body of `{}`, the physics world's state of `{}` and a fresh world's running
+// volume, a listener, a world's clock, a body of `{}`, the physics world's state of `{}` and a fresh world's running
 // physics (its fields by name, `PhysicsFields`), the sound settings as the audio reads `{}`, a
 // character's body, head and arm as its controller is made, each effect pass of no option —, and
 // each field the declarations draw (`../../sdkApi/object-fields.ts`) read off it, printed into the LLM kit's
@@ -170,7 +170,8 @@ import type { ObjectDefaultsSchema } from './types.ts'
  * The default and the schema of every field a form draws of the engine's objects — a material, a
  * light, a camera, a mesh, a spline mesh, a physics body's options, the physics world's, the running
  * physics' fields by name (\`PhysicsFields\`, \`Fields.physics\`: the options read once are not),
- * a sound and its settings, an audio volume, the listener, a sound class's mix, a character's body,
+ * a sound and its settings, an audio volume, the listener, a sound class's mix, the world's clock
+ * (\`world.clock\`), a character's body,
  * head and spring arm (\`world.controls\` of kind \`character\`), each effect pass
  * (\`world.effects\`) —, per kind: what a fresh object of each kind holds, as Unreal's class default
  * objects hold it, read off the objects the engine's own factories make (\`material[kind]()\`,

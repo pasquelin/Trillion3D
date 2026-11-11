@@ -1,7 +1,8 @@
 /**
  * THE WORLD'S SOUND CLOCK, in seconds: the audio hardware's time (`AudioContext.currentTime`) since
- * the world's first sound, times the world's `timeScale`, standing still while it is paused. A
- * change of pace or pause takes effect from the moment it is made: the time already lived is kept.
+ * the world's first sound, times the listener's `timeScale` and the world's clock's dilation,
+ * standing still while either is paused. A change of pace or pause takes effect from the moment it
+ * is made: the time already lived is kept.
  * It stands still too until the page is first touched, the browser holding every context till then.
  */
 export function createClock(context: BaseAudioContext) {

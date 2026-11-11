@@ -9,6 +9,7 @@ import { NOT_DRAWN, type FrameInfo } from '../session/world/frames/frames.ts'
 import { families } from '../session/host/families.ts'
 import type { PhysicsSession } from '../physics/session/session.ts'
 import type { Engine } from '../session/engine/types.ts'
+import { WorldClock } from '../session/world/frames/worldClock.ts'
 import { WorldListener } from './listener.ts'
 import { FakeContext } from './fakeAudio.fixture.ts'
 
@@ -22,11 +23,14 @@ export const pageContext = async () =>
 /** What a test may give the world: its physics or its engine, for the line-of-sight queries. */
 export type WorldGiven = { physics?: PhysicsSession; engine?: Engine }
 
-/** A world's sound: its scene, camera, listener, the frames it runs by hand. */
+/** A world's sound: its scene, camera, listener and clock, the frames it runs by hand. */
 export function audioWorld(given: WorldGiven = {}) {
   const camera = new Camera('perspective')
   const hooks: ((frame: FrameInfo) => void)[] = []
+  let lived = 0
+  const clock = new WorldClock(() => lived)
   const listener = new WorldListener({
+    clock,
     camera: () => camera,
     frames: {
       add(hook) {
@@ -46,17 +50,21 @@ export function audioWorld(given: WorldGiven = {}) {
   } as SceneLink
   scene._link = link
   playSoundsThrough(link, listener._player)
-  const info: FrameInfo = { delta: 0, time: 0, frame: 0, metrics: NOT_DRAWN }
+  const info: FrameInfo = { delta: 0, realDelta: 0, time: 0, frame: 0, metrics: NOT_DRAWN }
   return {
     camera,
     scene,
     listener,
+    /** The world's clock (`world.clock`). */
+    clock,
     /** One drawn frame, `delta` seconds after the last: the scene's poses read, every hook run (the
      *  camera's pose is read by the audio itself, as the world's frame leaves it); then the page's
      *  audio clock moved `delta` on, as the hardware's runs till the next frame. */
     frame(delta = 1 / 60) {
       scene.updateMatrixWorld()
-      info.delta = delta
+      lived += delta
+      info.delta = clock._worldSeconds(delta)
+      info.time = clock.time
       for (const hook of [...hooks]) hook(info)
       const audio = families.audio.get()
       if (audio) (audio.pageAudioContext() as unknown as FakeContext).currentTime += delta

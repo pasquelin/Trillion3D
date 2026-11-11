@@ -1,8 +1,10 @@
 // The decals in a frame, on the tests' device: each decal the view holds faded then laid over the
 // surfaces' base and normal layers, in the order of its sortOrder, one outside the view never
 // drawn, the emission added to the lit image once lit, and an image whose programs compile drawn
-// again, and one whose graph reads the time but while the world's clock stands; a program no decal
-// wears let go, and a uniform made again let go with its group.
+// again, and one whose graph reads the world's time while it moves since the view's last image —
+// neither paused nor while a reference stands it —, which the hold itself asks: a world resumed
+// after a paused image draws it again, one out of sight asks nothing; a program no decal wears let
+// go, and a uniform made again let go with its group.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -19,6 +21,7 @@ import { createDecalGpu } from './decalGpu.ts'
 import { usableDecalProgram } from './decalProgram.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
 import { STANDING_ASKS } from '../diagnostic/why/names.ts'
+import { clockedView } from '../materials/graph/clocks.fixture.ts'
 
 /** A frame of `store` on the tests' device: its runtime, its camera and its encoder's records. */
 function frame(store: ReturnType<typeof createSceneDecalStore>) {
@@ -88,20 +91,34 @@ test('the decals the view holds are faded then laid in their order, the emission
   assert.equal(encode(), 0)
 })
 
-test('a decal whose graph reads the time draws the view again, but while a reference stands the world’s clock', async () => {
+test('a decal whose graph reads the world’s time draws the view again while it moves, neither paused nor while a reference stands it', async () => {
   const g = material.graph('deferredDecal')
   g.output('baseColor', g.multiply(g.constant(1, 0, 0), g.time()))
   const store = createSceneDecalStore()
   store.add({ id: 'pulse', matrix: placed(0), graph: g })
   const { device, rt, cam } = frame(store)
-  const encode = () => encodeDecals(rt, device, device.createCommandEncoder(), cam)
-  encode()
+  const view = clockedView(rt, rt.run.graphClocks)
+  const image = () => view.image(() => encodeDecals(rt, device, device.createCommandEncoder(), cam))
+  image()
   await landed()
-  assert.equal(encode(), 2, 'faded then laid')
-  assert.equal(decalsWaiting(rt), true, 'the time moves its image')
+  assert.equal(image(), 2, 'faded then laid')
+  assert.equal(decalsWaiting(rt), false, 'the time stood since the view’s last image')
+  view.step()
+  assert.equal(decalsWaiting(rt), true, 'the time moved: the view is drawn again')
+  assert.equal(image(), 2, 'drawn again')
+  assert.equal(decalsWaiting(rt), false, 'the world is paused: nothing waits')
+  view.step()
+  assert.equal(decalsWaiting(rt), true, 'resumed')
   Object.assign(rt.run, { gate: { hold: { asks: STANDING_ASKS } } })
-  assert.equal(encode(), 2, 'still drawn')
   assert.equal(decalsWaiting(rt), false, 'the world’s clock stands: nothing waits')
+  assert.equal(image(), 2, 'still drawn')
+  assert.equal(decalsWaiting(rt), false)
+  // The view turned away from the decal: its next image reads no clock of it.
+  Object.assign(rt.run, { gate: undefined })
+  viewProj[12] = 50
+  assert.equal(image(), 0, 'out of sight')
+  view.step()
+  assert.equal(decalsWaiting(rt), false, 'a decal out of sight asks nothing')
 })
 
 test('a program no decal wears any more is let go, here and on the device; one still worn is kept', async () => {

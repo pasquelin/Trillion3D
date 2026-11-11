@@ -6,6 +6,10 @@ import { Texture } from '../../../../sdk-core/src/world/texture/texture.ts'
 import { compileGraph } from '../../materials/graph/compile.ts'
 import { SHADOW_COLOR_SAMPLE_WGSL } from '../../materials/virtual/wgsl.ts'
 import { isRefusal } from '../../materials/graph/kept.ts'
+import { WORLD_TIME, timeReadOf } from '../../materials/graph/clocks.ts'
+import { Blendables } from '../../../../sdk-core/src/world/effect/blendables.ts'
+import { blendablesAnimated } from '../../frame/render/encodeBlendables.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { POST_GIVEN } from './postLayout.ts'
 import { postProgramOf } from './postProgram.ts'
 import { SCENE_TEXTURE_NUMBERS } from '../../materials/graph/nodesScene.ts'
@@ -31,7 +35,7 @@ test('a scene texture node reads the image by its number, and the custom stencil
     new RegExp(`ppScene\\(${SCENE_TEXTURE_NUMBERS.postProcessInput0}u,ctx\\.uvs\\[0\\],true\\)`),
   )
   assert.match(program.wgsl, new RegExp(`ppScene\\(${SCENE_TEXTURE_NUMBERS.customStencil}u,`))
-  assert.ok(!program.animated)
+  assert.equal(timeReadOf(program.graph!.uses), 0, 'it reads no clock')
   assert.equal(program.bytes, POST_GIVEN.words * 4 + program.graph!.slots.bytes)
 })
 
@@ -39,7 +43,15 @@ test('a graph that reads the time is animated', () => {
   const g = material.graph('postProcess')
   g.output('emissive', g.multiply(g.constant(1, 1, 1), g.sine(g.time(), 1)))
   const program = postProgramOf(material.postProcess({ graph: g }))
-  assert.ok(!isRefusal(program) && program.animated)
+  assert.ok(!isRefusal(program))
+  assert.equal(timeReadOf(program.graph?.uses), WORLD_TIME)
+  // The blendables read every clock their graphs read, a plain one none.
+  const chain = new Blendables()
+  const rt = { context: { effects: { blendables: chain } } } as unknown as WebgpuPagesRuntime
+  chain.add(material.postProcess())
+  assert.equal(blendablesAnimated(rt), 0, 'a plain material reads no clock')
+  chain.add(material.postProcess({ graph: g }))
+  assert.equal(blendablesAnimated(rt), WORLD_TIME)
 })
 
 test('a texture read, a world position and a scene texture of another domain are refused', () => {

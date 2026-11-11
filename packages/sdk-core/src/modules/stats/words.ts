@@ -2588,6 +2588,7 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
     "A transparent material's graph animates.",
   ),
   'term.fogVolumeAnimated': word('animated fog', 'A fog volume animates.'),
+  'term.heterogeneousVolumesPlaying': word('playing volumes', 'A heterogeneous volume plays.'),
   'term.decals': word('decals', 'A decal compiles, streams its textures or animates.'),
   'term.clouds': word('clouds', 'The clouds move.'),
   'term.skyCubemaps': word('sky cubemaps', 'The sky cubemaps blend.'),

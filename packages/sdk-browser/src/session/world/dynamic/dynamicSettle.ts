@@ -31,11 +31,11 @@ import type { DynamicState } from './dynamic.ts'
 import { QUIET_MS, later, quietNow, type QuietTimer } from '../quietWindow.ts'
 
 /** A geometry the world turned dynamic: its version when a step last saw it change, at `at` on the
- *  world's clock. */
+ *  clock its frames live. */
 type Turned = { version: number; at: number }
 
 /** What the rest holds of a world: what it reads of it (`parts`, its dynamic geometry), the
- *  geometries it turned, and the timer that steps them on the world's clock (`later`). */
+ *  geometries it turned, and the timer that steps them on its frames' clock (`later`). */
 type Rest = QuietTimer & { parts: DynamicState; turned: Map<Geometry, Turned> }
 
 /** Each world's rest, made by its first geometry turned. */

@@ -127,6 +127,7 @@ function optionContext(session: ExplorerSession) {
     ownLoop: explorerSwitch(options, 'interactive'),
     pixelRatio: () => pixelRatioOf(options),
     worldClock: options.worldClock,
+    realClock: options.realClock,
     why: options.why,
     time: options.time,
     maxTextureTransferBytesPerFrame: options.maxTextureTransferBytesPerFrame,

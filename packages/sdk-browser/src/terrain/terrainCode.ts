@@ -113,8 +113,8 @@ const centre = new Float64Array(3),
   way = new Float64Array(3)
 
 /** The budget a world's terrains build in (`builds.ts`), and how many of them spend it. */
-type WorldClock = { clock: FrameClock; terrains: number; stop: () => void }
-const clocks = new WeakMap<World, WorldClock>()
+type TerrainBudget = { clock: FrameClock; terrains: number; stop: () => void }
+const clocks = new WeakMap<World, TerrainBudget>()
 
 /**
  * The one budget `world`'s terrains build in, made with its first: the engine's main-thread share
@@ -122,7 +122,7 @@ const clocks = new WeakMap<World, WorldClock>()
  * Until the world drew its first frame nothing is on screen to keep smooth, and it is the whole
  * frame, as a session's own clock is (`../geometry/integration/frameBudget.ts`, `widen`).
  */
-function worldClock(world: World) {
+function terrainBudget(world: World) {
   let held = clocks.get(world)
   if (!held) {
     const clock = createFrameBudget(MAIN_THREAD_FRAME_MS)
@@ -139,7 +139,7 @@ function worldClock(world: World) {
 }
 
 /** One terrain of `world` let go: the last one takes its budget with it. */
-function dropClock(world: World, held: WorldClock) {
+function dropClock(world: World, held: TerrainBudget) {
   if (--held.terrains > 0) return
   held.stop()
   clocks.delete(world)
@@ -149,14 +149,14 @@ function dropClock(world: World, held: WorldClock) {
  * A terrain of `options` in `world`: added to its scene, its levels and its streaming followed at
  * each frame the world draws — before the frame, its levels from every view it draws, its
  * components streamed by the world's streaming sources (`readSources`, `frame.ts`), its builds in
- * the world's terrain budget (`worldClock`); still views and sources cost a comparison each.
+ * the world's terrain budget (`terrainBudget`); still views and sources cost a comparison each.
  * `terrain.dispose()` lets it go.
  */
 export function createTerrain(world: World, options: TerrainOptions) {
   const terrain = new Terrain(options, (mesh) => drawnFromIn(world, mesh))
   const views: HeldView[] = []
   const sources = { views: true, points: new Float64Array(0), count: 0 }
-  const held = worldClock(world)
+  const held = terrainBudget(world)
   const stop = world.beforeFrame(() => {
     const state = stateOf(terrain)
     held.clock.resume()

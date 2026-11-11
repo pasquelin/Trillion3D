@@ -149,7 +149,7 @@ test('a pawn taken in a mixer’s event, between the controls’ step and the ca
   installRich()
   const run = (inEvent: boolean) => {
     const { camera, controls, loop } = world()
-    const frames = createWorldFrames(undefined, 0, 1000 / 60),
+    const frames = createWorldFrames(undefined, 1000 / 60),
       scene = new Object3D(),
       root = new Object3D()
     scene.add(root)

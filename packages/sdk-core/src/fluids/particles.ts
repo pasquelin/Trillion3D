@@ -88,6 +88,9 @@ export class ParticlePool {
   /** The world's effects quality level (`world.quality`), set at each of its frames: the renderer
    *  spawns its share of the rate at it (`ParticleSpawn.qualityShare`). */
   effects: QualityLevel = 'max'
+  /** Whether its world's clock is paused (`world.clock.paused`), set as it changes: its clock
+   *  stands as `paused` stands it — nothing born, none in flight moved, the image held. */
+  held = false
 
   /** `shape` checked already (`poolShape`); `origin` and `orientation`, the emitter's place and turn
    *  as the page gave them (`place`). */
@@ -180,10 +183,11 @@ export class ParticlePool {
     return this.culled && (this.spawn.cull?.reaction ?? 'asleepAndClear') === 'asleepAndClear'
   }
 
-  /** Whether its clock stands: `paused`, a time scale of 0, or culled to `'pause'`. */
+  /** Whether its clock stands: `paused`, a time scale of 0, its world's clock paused (`held`), or
+   *  culled to `'pause'`. */
   get stands() {
     const { paused, timeScale, cull } = this.spawn
-    return !!paused || timeScale === 0 || (this.culled && cull?.reaction === 'pause')
+    return !!paused || timeScale === 0 || this.held || (this.culled && cull?.reaction === 'pause')
   }
 
   /** A frame of the world `seconds` long begins: where the emitter stands is kept (`stood`), and

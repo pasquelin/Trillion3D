@@ -73,6 +73,7 @@ export const EVERY_IMAGE_TERMS = [
   'graphsAnimated',
   'blendGraphsAnimated',
   'fogVolumeAnimated',
+  'heterogeneousVolumesPlaying',
   'decals',
   'clouds',
   'skyCubemaps',
@@ -126,10 +127,12 @@ export type DrawnBecause = (typeof DRAWN_BECAUSE)[number]
  * work that ends — a history, a load, a compile, a settle, a revision —, for a term of such work
  * that also draws for a clock, whose clock leaves it while the world's stands (a decal's, a light
  * function's, the fog sun's, the clouds': `clockStands`), and for a diagnostic view that draws every
- * image whatever the clock. While the world's clock stands nothing of the first
- * kind changes the image: the hold of a reference capture asks only the second
- * (`STANDING_ASKS`, `../../frame/reference/referenceStand.ts`). Typed by every name: a new reason
- * is classified where it is added.
+ * image whatever the clock. While a reference capture stands both clocks, the world's and the
+ * image's, nothing of the first kind changes the image: its hold asks only the second
+ * (`STANDING_ASKS`, `../../frame/reference/referenceStand.ts`). A paused world stands its time alone:
+ * each term that moves by it asks no image while it did not move since the view's last one
+ * (`clockMoves`, `worldTimeMoved`), one on the real time — a light shape fading, the grain, a graph
+ * with `ignorePause` — draws on. Typed by every name: a new reason is classified where it is added.
  */
 export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   taaConverging: false,
@@ -149,6 +152,7 @@ export const CLOCK_ONLY: { readonly [Name in DrawnBecause]: boolean } = {
   graphsAnimated: true,
   blendGraphsAnimated: true,
   fogVolumeAnimated: true,
+  heterogeneousVolumesPlaying: true,
   decals: false,
   clouds: false,
   skyCubemaps: false,
