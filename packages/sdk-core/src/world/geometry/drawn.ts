@@ -51,7 +51,7 @@ function drawTriangles(
   const traced = deforms(geometry)
   const position = geometry.attributes.position
   if (!position || position.count === 0) return null
-  const p = Array.from(readPoints(position))
+  const p = pointsToRead(readPoints(position))
   const corners = drawnCorners(geometry, position.count)
   if (reading === 'points') {
     const drawn = solids(points(gather(p, 3, corners), (options.size ?? 1) / 2))
@@ -80,7 +80,7 @@ function drawTriangles(
     normals: readList(geometry, 'normal', 3, position.count),
     uvs: readList(geometry, 'uv', 2, position.count),
     colors: readList(geometry, 'color', 4, position.count),
-    indices: Uint32Array.from(corners.slice(0, corners.length - (corners.length % 3))),
+    indices: wholeTriangles(corners),
   }
   if (options.flat) return flatten(drawn, traced)
   return { ...drawn, normals: drawn.normals ?? computeNormals(drawn.positions, drawn.indices) }
@@ -96,6 +96,22 @@ export function readList(g: Geometry, name: string, width: number, n: number, ou
   if (!a || a.count < n) return null
   out ??= new Float32Array(n * width)
   return a.readInto(out, 0, width, 0, n, width, 1, readsStored(g, a))
+}
+
+/** `points` read in place, or a plain-array copy of them where one is NaN. The copy's one purpose:
+ *  a NaN reaches the drawn positions as a plain array holds it (a signalling NaN made quiet), not
+ *  with the source's own bits, which a typed array's copy keeps. Only read: it may be the
+ *  attribute's own array. */
+function pointsToRead(points: ArrayLike<number>) {
+  for (let i = 0; i < points.length; i++) if (Number.isNaN(points[i])) return Array.from(points)
+  return points
+}
+
+/** The corners of the whole triangles of `corners`, a trailing partial one left out. */
+function wholeTriangles(corners: readonly number[]) {
+  const indices = new Uint32Array(corners.length - (corners.length % 3))
+  for (let i = 0; i < indices.length; i++) indices[i] = corners[i]
+  return indices
 }
 
 /** The corners drawn: the index, or every vertex in order, within the geometry's `drawRange`,
@@ -149,7 +165,7 @@ export function lineCorners(
 
 /** Two triangles per segment; normal signs widen endpoints on screen, UVs retain dash distance.
  *  `sources` holds the vertex each corner sits on. */
-function quads(p: number[], segments: number[], dashed = false, loop = false) {
+function quads(p: ArrayLike<number>, segments: number[], dashed = false, loop = false) {
   const positions: number[] = [],
     normals: number[] = [],
     uvs: number[] = [],
