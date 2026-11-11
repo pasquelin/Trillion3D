@@ -15,7 +15,7 @@ import { writeWebgpuVisibilityUniforms } from '../../visibility/passes/uniforms.
 import { binningSteps, writeBinOptions } from '../../visibility/passes/binning.ts'
 import { RASTER_PASS_MAIN, RASTER_PASS_POST } from '../../visibility/raster/contract.ts'
 import { skyLightSubmitted } from './encodeSkyLight.ts'
-import { submitColorCopy, withRenderEncoder } from './encoder.ts'
+import { imagePart, submitColorCopy, withRenderEncoder } from './encoder.ts'
 import { encodeSurfaceLighting } from './surfaceLighting.ts'
 import type { GpuRasterInput } from '../../visibility/raster/types.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
@@ -56,7 +56,8 @@ export function encodeEmptySurfaces(
     EMPTY.colorAttachments = surfaceColorAttachments(gpu.surfaces!)
     encoder.beginRenderPass(EMPTY).end()
     const presented = encodeSurfaceLighting(rt, device, encoder, cam)
-    submitColorCopy(rt, device, encoder, height, width, presented)
+    // A cold image is submitted from its last part (`imageCut.ts`).
+    submitColorCopy(rt, device, imagePart(rt, encoder), height, width, presented)
   })
   // A captured scene that is due is drawn between this image and the next.
   skyLightSubmitted(rt)
