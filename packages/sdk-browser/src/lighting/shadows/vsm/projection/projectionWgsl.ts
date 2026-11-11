@@ -35,10 +35,7 @@ import { PHYSICAL_LOBES_FORMAT } from '../../../../materials/surface/physicalLob
 import { LOBE_AXIS_WGSL } from '../../../lobeAxisWgsl.ts'
 import { subsurfaceDensity } from '../../../subsurfaceDensity.ts'
 import { isFirstPerson } from '../../../../materials/surface/surfaceModel.ts'
-import {
-  VSM_PROJECTION_OPAQUE_WGSL,
-  VSM_PROJECTION_PIXEL_WGSL,
-} from './projectionPixelWgsl.ts'
+import { VSM_PROJECTION_OPAQUE_WGSL, VSM_PROJECTION_PIXEL_WGSL } from './projectionPixelWgsl.ts'
 import { VSM_PROJECTION_SUBSURFACE_WGSL, vsmProjectionRegionWgsl } from './projectionRegionWgsl.ts'
 import {
   VSM_PROJECTION_PIXEL_OF_WGSL,

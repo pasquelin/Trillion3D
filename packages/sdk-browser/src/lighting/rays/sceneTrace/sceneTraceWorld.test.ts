@@ -125,10 +125,7 @@ test('a placement of the world DAG is the directory at its instance; a cell’s 
   // The words of the culling follow the cells' words: two instances of three cells.
   assert.equal(written[P.cullWord], 4 + 4 + 6)
   // The ranks of the world DAG's placements follow them: a tree holds none of them, so a ray tries them from this list.
-  assert.deepEqual(
-    [written[P.worldWord], written[P.worlds]],
-    [4 + 4 + 6 + 4 * SCENE_CULL_WORDS, 2],
-  )
+  assert.deepEqual([written[P.worldWord], written[P.worlds]], [4 + 4 + 6 + 4 * SCENE_CULL_WORDS, 2])
 })
 
 test('a world root the table has no room for in its cells’ words, or a file with no directory, is not traced', (t) => {

@@ -73,7 +73,8 @@ test('the cut is a bit of the key, kept by the twin and served by the very same 
   assert.equal(twinOf(set) & set, twinOf(set))
   assert.notEqual(twinOf(set), twinOf(cutsIn(FULL_CONTRACT)))
   for (const own of servingOf(set)) assert.equal(keyOf(false, own).closures, true)
-  for (const own of servingOf(cutsIn(FULL_CONTRACT))) assert.equal(keyOf(false, own).closures, false)
+  for (const own of servingOf(cutsIn(FULL_CONTRACT)))
+    assert.equal(keyOf(false, own).closures, false)
 })
 
 test('the toon data keeps the ramp once on the pixel and the closure loop beside it, each closure adding its toon light by its coverage', () => {
