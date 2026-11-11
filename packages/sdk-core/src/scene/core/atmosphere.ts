@@ -40,7 +40,6 @@ import {
   resolveSettings,
   rulesOf,
   vectorSetting,
-  inUnit,
 } from '../../contracts/settingRules.ts'
 
 /** The ozone layer: a tent of absorbing gas, `peak` of its density at `altitude`, down to none
@@ -155,7 +154,7 @@ export const ATMOSPHERE_RULES = /* @__PURE__ */ (() =>
     nonNegativeSetting('aerialPerspectiveDistanceScale', 1),
     nonNegativeSetting('aerialPerspectiveStartDepth', 0.1),
     nonNegativeSetting('heightFogContribution', 1),
-    inUnit(numberSetting('minSunElevation', -90, [-90, 90]), 'degrees'),
+    numberSetting('minSunElevation', -90, [-90, 90]),
     numberSetting('sampleCountScale', 1, atLeast(LEAST_SAMPLE_SCALE)),
     flagSetting('inMainView', true),
     flagSetting('holdout', false),

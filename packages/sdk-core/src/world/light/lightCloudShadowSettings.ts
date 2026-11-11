@@ -45,9 +45,11 @@ declare module './light.ts' {
     cloudShadowOnAtmosphereStrength: number
     /** How much of the clouds' shade the surfaces take, from 0; 1. @defaultValue 1 */
     cloudShadowOnSurfaceStrength: number
-    /** Added to the depth where the cloud begins, in kilometres; 0. @defaultValue 0 */
+    /** Added to the depth where the cloud begins, in kilometres; 0. @defaultValue 0
+     *  @unit kilometres */
     cloudShadowDepthBiasKm: number
-    /** The radius round the camera the map covers, in kilometres, from 1; 150. @defaultValue 150 */
+    /** The radius round the camera the map covers, in kilometres, from 1; 150. @defaultValue 150
+     *  @unit kilometres */
     cloudShadowExtentKm: number
     /** The factor on the map's 512 texels a side, from 0.25; 1. @defaultValue 1 */
     cloudShadowResolutionScale: number

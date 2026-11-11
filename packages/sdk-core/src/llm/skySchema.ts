@@ -8,7 +8,8 @@
  */
 import type { JsonSchemaProperty } from './types.ts'
 import { ruleProperties } from './settingProperties.ts'
-import { ruleFormats } from './schemaParts.ts'
+import { ruleFormats, withUnits } from './schemaParts.ts'
+import { SKY_UNITS } from './skyUnits.ts'
 import { lightShaftProperties } from './lightShaftSchema.ts'
 import { CLOUD_SHADOW_LIGHT_MEANINGS, SUN_LIGHT_MEANINGS } from './skySunMeanings.ts'
 import { SKY_LIGHT_MEANINGS } from './skyLightMeanings.ts'
@@ -93,31 +94,40 @@ const sunProperties = () =>
 
 /** The sky module's fields, part by part, each by its name: kind, default, bounds or names, and
  *  meaning; a colour a person picks marked `format: 'color'`, a coefficient or a scale per channel
- *  `format: 'linear-rgb'`. Built by a call marked pure: a bundle that
- *  never reads it drops it and its meanings. */
+ *  `format: 'linear-rgb'`, a number counted in a unit marked it (`unit`, `SKY_UNITS`). Built by a
+ *  call marked pure: a bundle that never reads it drops it and its meanings. */
 export const SKY_SCHEMA: Readonly<
   Record<
     'atmosphere' | 'sun' | 'skyLight' | 'heightFog' | 'clouds' | 'backdrop',
     Record<string, JsonSchemaProperty>
   >
 > = /* @__PURE__ */ (() => ({
-  atmosphere: partProperties(ATMOSPHERE_RULES, ATMOSPHERE_MEANINGS, {
-    ozoneLayer: [OZONE_LAYER_RULES, OZONE_LAYER_MEANINGS],
-  }),
-  sun: sunProperties(),
-  skyLight: ruled(SKY_LIGHT_RULES, SKY_LIGHT_MEANINGS),
+  atmosphere: withUnits(
+    partProperties(ATMOSPHERE_RULES, ATMOSPHERE_MEANINGS, {
+      ozoneLayer: [OZONE_LAYER_RULES, OZONE_LAYER_MEANINGS],
+    }),
+    SKY_UNITS.atmosphere,
+  ),
+  sun: withUnits(sunProperties(), SKY_UNITS.sun),
+  skyLight: withUnits(ruled(SKY_LIGHT_RULES, SKY_LIGHT_MEANINGS), SKY_UNITS.skyLight),
   // The level's fog, denser and lower than the component's (`HEIGHT_FOG_LEVEL`): what a part that
   // names neither field draws.
-  heightFog: atLevel(
-    partProperties(HEIGHT_FOG_RULES, HEIGHT_FOG_MEANINGS, {
-      directional: [FOG_DIRECTIONAL_RULES, FOG_DIRECTIONAL_MEANINGS],
-      skyLightScattering: [FOG_SKY_LIGHT_RULES, FOG_SKY_LIGHT_MEANINGS],
-    }),
-    HEIGHT_FOG_LEVEL,
+  heightFog: withUnits(
+    atLevel(
+      partProperties(HEIGHT_FOG_RULES, HEIGHT_FOG_MEANINGS, {
+        directional: [FOG_DIRECTIONAL_RULES, FOG_DIRECTIONAL_MEANINGS],
+        skyLightScattering: [FOG_SKY_LIGHT_RULES, FOG_SKY_LIGHT_MEANINGS],
+      }),
+      HEIGHT_FOG_LEVEL,
+    ),
+    SKY_UNITS.heightFog,
   ),
-  clouds: {
-    ...ruled(CLOUD_RULES, CLOUD_MEANINGS),
-    ...ruled(CLOUD_MATERIAL_RULES, CLOUD_MATERIAL_MEANINGS),
-  },
-  backdrop: ruled(BACKDROP_RULES, BACKDROP_MEANINGS),
+  clouds: withUnits(
+    {
+      ...ruled(CLOUD_RULES, CLOUD_MEANINGS),
+      ...ruled(CLOUD_MATERIAL_RULES, CLOUD_MATERIAL_MEANINGS),
+    },
+    SKY_UNITS.clouds,
+  ),
+  backdrop: withUnits(ruled(BACKDROP_RULES, BACKDROP_MEANINGS), SKY_UNITS.backdrop),
 }))()

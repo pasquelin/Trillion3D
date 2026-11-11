@@ -33,12 +33,12 @@ declare module './light.ts' {
      *  in place with `set`. */
     readonly lightFunctionScale: Vector3
     /** The distance in metres from the eye past which the light function has faded over a fifth of
-     *  it to `lightFunctionDisabledBrightness`; 1000. @defaultValue 1000 */
+     *  it to `lightFunctionDisabledBrightness`; 1000. @defaultValue 1000 @unit metres */
     lightFunctionFadeDistance: number
     /** The brightness of the light where its light function is faded out; 0.5. @defaultValue 0.5 */
     lightFunctionDisabledBrightness: number
     /** A rectangle's light function cone, its half-angle in degrees, at most 89; 0, the default,
-     *  lays it flat on the face's plane. @defaultValue 0 */
+     *  lays it flat on the face's plane. @defaultValue 0 @unit degrees */
     lightFunctionConeAngle: number
   }
 }

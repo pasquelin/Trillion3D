@@ -8,7 +8,6 @@ import {
   positiveSetting,
   type SettingRule,
   type SettingRules,
-  inUnit,
 } from '../../contracts/settingRules.ts'
 import { MATERIAL_RULES } from '../material/material.ts'
 import { OBJECT_CAPSULE_SHADOW_RULES } from '../../contracts/capsuleShadowOptions.ts'
@@ -39,8 +38,7 @@ const NODE = [OBJECT_SWITCH_RULES, OBJECT_CAPSULE_SHADOW_RULES]
  *  member's, what a write by name takes and the LLM kit publishes. */
 const LIGHT_OWN = /* @__PURE__ */ (() => {
   const { outerConeAngle, innerConeAngle: _inner, ...rest } = LIGHT_NUMBER_RULES
-  const outer = positiveSetting('outerConeAngle', outerConeAngle.default)
-  return { ...rest, outerConeAngle: inUnit(outer, outerConeAngle.unit) }
+  return { ...rest, outerConeAngle: positiveSetting('outerConeAngle', outerConeAngle.default) }
 })()
 
 /** Each type's rules, by field: a material's its member holds its numbers to (`MATERIAL_RULES`); a

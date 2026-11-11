@@ -1,5 +1,5 @@
 import { RAGDOLL_RULES as rules, type RagdollWire } from '../contracts/ragdollAbi.ts'
-import { ruleSchema } from './schemaParts.ts'
+import { ruleSchema, withUnits } from './schemaParts.ts'
 import type { JsonSchemaProperty } from './types.ts'
 
 /** The settings of the ragdoll (`ragdollOptions.ts`). Each one's kind and bounds are its rule's
@@ -35,13 +35,24 @@ const settings: Record<keyof RagdollWire, JsonSchemaProperty> = /* @__PURE__ */ 
   ),
 }))()
 
-/** The job's `ragdoll` option (`ragdollOptions.ts`, `resolveRagdoll`): the ragdoll a compile fits,
- *  where `RAGDOLL_SCHEMA` (`ragdollSchema.ts`) describes the runtime's. */
-export const ragdollOption: JsonSchemaProperty = /* @__PURE__ */ (() => ({
+/** The `ragdoll` option of the settings `properties`. */
+const optionOf = (properties: Record<string, JsonSchemaProperty>): JsonSchemaProperty => ({
   description:
     "The ragdoll fitted to a skinned model, as Unreal's Create Physics Asset makes one: a capsule for each bone that counts, its joint to its parent part with limits by its role (pelvis, spine, chest, neck, head, arms, legs), and its mass, which the runtime reads as model.skeleton.ragdoll. true or none fits it with every default, false fits none, an object names the settings it changes.",
   anyOf: [
     { type: 'boolean', description: 'true fits it with every default, false fits none.' },
-    { type: 'object', description: 'The settings.', properties: settings },
+    { type: 'object', description: 'The settings.', properties },
   ],
-}))()
+})
+
+/** The job's `ragdoll` option (`ragdollOptions.ts`, `resolveRagdoll`): the ragdoll a compile fits,
+ *  where `RAGDOLL_SCHEMA` (`ragdollSchema.ts`) describes the runtime's. A tool's parameter, plain
+ *  JSON Schema. */
+export const ragdollOption: JsonSchemaProperty = /* @__PURE__ */ (() => optionOf(settings))()
+
+/** The same option as a form reads it (`RAGDOLL_SCHEMA.fit.ragdoll`): each number counted in a
+ *  unit marked it, as Unreal's `meta=(Units=…)` — the sizes in metres, the mass in kilograms. */
+export const ragdollFormOption: JsonSchemaProperty = /* @__PURE__ */ (() =>
+  optionOf(
+    withUnits(settings, { minBoneSize: 'metres', minWeldSize: 'metres', mass: 'kilograms' }),
+  ))()

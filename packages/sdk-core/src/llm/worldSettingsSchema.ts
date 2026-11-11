@@ -2,13 +2,14 @@
  * The schema of the world's settings registry, by the names `world.quality.levels()` gives them:
  * each setting with the family it belongs to, the quality group whose levels write it, and its
  * kind, default, bounds and meaning — a family's settings as the explorer's options publish them
- * (`EXPLORER_OPTIONS_SCHEMA`, `ruleProperties`), the three the registry declares outside the
- * families (`WORLD_SETTING_PLACES`) with their own. Built by a call marked pure: a bundle that
- * never reads the schema drops it.
+ * (`EXPLORER_OPTIONS_SCHEMA`, `ruleProperties`), each with its unit where it counts in one
+ * (`SETTING_FIELD_UNITS`), the three the registry declares outside the families
+ * (`WORLD_SETTING_PLACES`) with their own. Built by a call marked pure: a bundle that never reads
+ * the schema drops it.
  */
 import type { JsonSchemaProperty } from './types.ts'
-import type { SettingRule, SettingUnit } from '../contracts/settingRules.ts'
 import { EXPLORER_OPTIONS_SCHEMA } from './explorerOptionsSchema.ts'
+import { settingProperty } from './settingUnits.ts'
 import { DEFAULT_TEMPORAL_AA_LEVEL, TEMPORAL_AA_LEVELS } from '../contracts/compilerAbi.ts'
 import {
   SETTING_FAMILIES,
@@ -18,13 +19,11 @@ import {
   type SettingPlace,
 } from '../runtime/settingFamilies.ts'
 
-/** One setting of the registry: where it stands, its schema, and its unit. */
+/** One setting of the registry: where it stands, and its schema. */
 export interface WorldSettingSchema extends SettingPlace {
-  /** Its kind, default, bounds or names, and meaning, as the explorer's options publish it. */
+  /** Its kind, default, bounds or names, and meaning, as the explorer's options publish it, and
+   *  the unit it is counted in (`unit`, `SETTING_FIELD_UNITS`) where it counts in one. */
   readonly property: JsonSchemaProperty
-  /** What it is counted in, its rule's (`SettingRule.unit`), as Unreal's `meta=(Units=…)`: what a
-   *  form shows beside it and converts for its reader. Absent, a plain number, or no number. */
-  readonly unit?: SettingUnit
 }
 
 /** The schema of the three settings the registry declares outside the families: the geometric
@@ -52,15 +51,12 @@ export const WORLD_SETTINGS_SCHEMA: Readonly<Record<string, WorldSettingSchema>>
       const byGroup: Readonly<Record<string, object>> = groups ?? { [group!]: rules }
       // A family that spreads over several groups (the sky's quality) places each rule in its own.
       for (const [named, own] of Object.entries(byGroup))
-        for (const [field, rule] of Object.entries(own as Readonly<Record<string, SettingRule>>)) {
-          const unit = 'unit' in rule ? rule.unit : undefined
+        for (const field of Object.keys(own))
           schema[field] = {
             family: family as FamilyName,
             group: named as SettingPlace['group'],
-            property: EXPLORER_OPTIONS_SCHEMA.properties[field]!,
-            ...(unit && { unit }),
+            property: settingProperty(field),
           }
-        }
     }
     const own = ownProperties()
     for (const [name, place] of Object.entries(WORLD_SETTING_PLACES))

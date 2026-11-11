@@ -132,7 +132,7 @@ export class Material {
   /** The scale on the opacity of the shadow the surface casts when its object casts a volumetric translucent shadow (`castVolumetricTranslucentShadow`): above 1 darker than the opacity says, below 1 lighter; 0.5 by default; none (`undefined`) is drawn at the default. @defaultValue 0.5 */ translucentShadowDensityScale:
     number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentShadowDensityScale
     .default as number
-  /** Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres; 100 by default; none (`undefined`) is drawn at the default. @defaultValue 100 */ translucentShadowStartOffset:
+  /** Where the shadow the surface casts as a translucent object shadow starts along the light, in centimetres; 100 by default; none (`undefined`) is drawn at the default. @defaultValue 100 @unit centimetres */ translucentShadowStartOffset:
     number | undefined = MATERIAL_TRANSLUCENT_SHADOW_RULES.translucentShadowStartOffset
     .default as number
   /** The scale on the density of its object's shadow a surface reads of the sun's, when it lights from the translucency volume; 2 by default; none (`undefined`) is drawn at the default. @defaultValue 2 */ translucentSelfShadowDensityScale:
@@ -154,12 +154,12 @@ export class Material {
   ] = [...TRANSLUCENT_MULTIPLE_SCATTERING_EXTINCTION_DEFAULT]
   /** Whether a double-sided see-through surface is drawn in two passes, its back faces then its front faces. @defaultValue false */ twoSidedPasses = false
   /** Whether the roughness is raised to at least the one the change of the vertex normal across the pixel gives it. @defaultValue false */ normalCurvatureToRoughness = false
-  /** The greatest distance in metres along each axis the `worldPositionOffset` output may move a vertex, which also grows the bounds of the surface's clusters; 0 holds nothing and grows nothing. @defaultValue 0 */ maxWorldPositionOffset = 0
+  /** The greatest distance in metres along each axis the `worldPositionOffset` output may move a vertex, which also grows the bounds of the surface's clusters; 0 holds nothing and grows nothing. @defaultValue 0 @unit metres */ maxWorldPositionOffset = 0
   /** Whether the `worldPositionOffset` output is evaluated whatever the object's switch (`Object3D.evaluateWorldPositionOffset`) and its distance (`worldPositionOffsetDisableDistance`) say. @defaultValue false */ alwaysEvaluateWorldPositionOffset = false
   /** How far, in metres, the height of the surface — its graph's `displacement` output, or its
    *  `displacementMap` — moves it along its normal where it is 1 above where it is
    *  `displacementCenter`: the displaced height is `(height - displacementCenter) *
-   *  displacementMagnitude`. @defaultValue 4 */
+   *  displacementMagnitude`. @defaultValue 4 @unit metres */
   displacementMagnitude = 4
   /** The height (`displacement` output or `displacementMap`) that leaves the surface where it is,
    *  from 0 to 1. @defaultValue 0.5 */
@@ -179,7 +179,7 @@ export class Material {
   /** How a see-through surface reads the shadow of the local lights that reach it, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the light's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Needs `translucentLocalLightShadow`, or the project switch `shadowTranslucentLocalLights`, for the lights to be shadowed at all. @defaultValue 0 */ translucentLocalLightShadowQuality = 0
   /** How a see-through surface reads the sun's shadow, from 0 to 1: above 0 the full trace the opaque surfaces get, at 0 one sample of the sun's map (unless the project switch `shadowTranslucentQuality` traces every translucent surface). Left unset, a transmissive surface takes the trace, a blended one the sample. @defaultValue null */ declare translucentDirectionalLightShadowQuality?: number
   /** Physics matter preset of the bodies wearing it; unset, the default matter: 1000 kg/m³, friction 0.7, restitution 0.3. @defaultValue null */ declare physics?: PhysicsMaterialPreset
-  /** kg/m³, for a body's mass; unset, the preset's, else 1000. @defaultValue null */ declare density?: number
+  /** kg/m³, for a body's mass; unset, the preset's, else 1000. @defaultValue null @unit kilogramsPerCubicMetre */ declare density?: number
   /** Physics friction; unset, the preset's, else 0.7. @defaultValue null */ declare friction?: number
   /** Physics restitution; unset, the preset's, else 0.3. @defaultValue null */ declare restitution?: number
   /** The graph wired into this material's outputs (`material.graph(domain)`), or none: its

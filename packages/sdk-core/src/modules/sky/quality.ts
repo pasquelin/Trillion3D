@@ -10,7 +10,6 @@ import {
   rulesOf,
   type SettingOptions,
   type SettingValues,
-  inUnit,
 } from '../../contracts/settingRules.ts'
 import { IMAGE_EFFECTS_RULES, INDIRECT_LIGHT_RULES } from './qualityLight.ts'
 import { INT32, INT32_FROM_ZERO, TABLE_SIDE } from './qualityRanges.ts'
@@ -120,7 +119,7 @@ const CLOUD_SHADOW_RULES = /* @__PURE__ */ (() =>
     number('cloudShadowMapHorizonMultiplier', 2, atLeast(1)),
     integer('cloudShadowMapSpatialFiltering', 1, INT32),
     number('cloudShadowMapNewFrameWeight', 1, ANY_NUMBER),
-    inUnit(number('cloudShadowMapLightRotationCutDegrees', 10, ANY_NUMBER), 'degrees'),
+    number('cloudShadowMapLightRotationCutDegrees', 10, ANY_NUMBER),
     number('cloudShadowMapSnapKm', 20, ANY_NUMBER),
     flag('cloudShadowMapSnapToPixelGrid', true),
     flag('cloudShadowMapDebug', false),

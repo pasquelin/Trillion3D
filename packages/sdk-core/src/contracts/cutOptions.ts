@@ -10,7 +10,6 @@ import {
   numberSetting as number,
   rulesOf,
   type SettingOptions,
-  inUnit,
 } from './settingRules.ts'
 
 /**
@@ -64,9 +63,9 @@ export const CUT_RULES = /* @__PURE__ */ (() =>
     nonNegative('cutViewDistanceScale', 1),
     flag('cutViewDistanceApplySecondaryScale', false),
     nonNegative('cutViewDistanceSecondaryScale', 1),
-    inUnit(number('cutViewDistanceFovMinAngle', 45, FIELD_OF_VIEW_ANGLES), 'degrees'),
+    number('cutViewDistanceFovMinAngle', 45, FIELD_OF_VIEW_ANGLES),
     nonNegative('cutViewDistanceFovMinAngleScale', 1),
-    inUnit(number('cutViewDistanceFovMaxAngle', 90, FIELD_OF_VIEW_ANGLES), 'degrees'),
+    number('cutViewDistanceFovMaxAngle', 90, FIELD_OF_VIEW_ANGLES),
     nonNegative('cutViewDistanceFovMaxAngleScale', 1),
     // The one setting read once, when the session opens: the project switch that picks the programs'
     // text (`../../../sdk-browser/src/gpu/core/clipDistances.ts`, `clippingFor`).

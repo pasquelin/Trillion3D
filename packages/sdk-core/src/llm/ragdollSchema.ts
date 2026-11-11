@@ -5,7 +5,8 @@
  * `DEFAULT_PHYSICS_BUDGET`), as `SKY_SCHEMA` and `STRUCTURED_FIELDS_SCHEMA` publish theirs.
  */
 import type { JsonSchemaProperty } from './types.ts'
-import { ragdollOption } from './ragdollOptionSchema.ts'
+import { ragdollFormOption } from './ragdollOptionSchema.ts'
+import { withUnits } from './schemaParts.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
 import {
   RAGDOLL_CONTROLS,
@@ -74,7 +75,7 @@ const JOINT: Record<string, JsonSchemaProperty> = {
 }
 
 /** One part of a ragdoll's asset (`RagdollPart`). */
-const PART: Record<string, JsonSchemaProperty> = {
+const PART_FIELDS: Record<string, JsonSchemaProperty> = {
   bone: {
     type: 'integer',
     minimum: 0,
@@ -128,6 +129,23 @@ const PART: Record<string, JsonSchemaProperty> = {
   },
 }
 
+/** One part of a ragdoll's asset (`PART_FIELDS`), each number counted in a unit marked it, as
+ *  Unreal's `meta=(Units=…)`: its capsule's and its joint's place and size in metres, its mass in
+ *  kilograms, its joint's limits in radians. */
+const PART = withUnits(PART_FIELDS, {
+  center: 'metres',
+  radius: 'metres',
+  halfHeight: 'metres',
+  mass: 'kilograms',
+  joint: {
+    position: 'metres',
+    normalHalfCone: 'radians',
+    planeHalfCone: 'radians',
+    twistMin: 'radians',
+    twistMax: 'radians',
+  },
+})
+
 /** A colour of the guides (`RAGDOLL_GUIDE_COLOURS`) meaning `description`. */
 const guideColour = (
   name: keyof typeof RAGDOLL_GUIDE_COLOURS,
@@ -172,10 +190,10 @@ export const RAGDOLL_SCHEMA = {
     ),
   },
   recover: {
-    seconds: control(
-      'recover',
-      'Seconds the drawn pose blends back into the animation over, eased.',
-    ),
+    seconds: {
+      ...control('recover', 'Seconds the drawn pose blends back into the animation over, eased.'),
+      unit: 'seconds',
+    },
   },
   reflexes: {
     balance: reflex(
@@ -225,7 +243,7 @@ export const RAGDOLL_SCHEMA = {
   },
   fit: {
     ragdoll: {
-      ...ragdollOption,
+      ...ragdollFormOption,
       description:
         "The settings ragdoll.refit and ragdoll.fitPart fit with, a compile's ragdoll option: the compiler itself fits the model's sources in the page, the very rules of a compile. fitPart makes its bone a part whatever its size or name, from the vertices it holds and those of the bones below it that hold none, as Unreal's editor adds a body to a bone.",
     },

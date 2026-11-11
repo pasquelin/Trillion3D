@@ -36,7 +36,7 @@ Fundamental principles and architecture of Trillion3D:
 5. Fields by name:
    - Load the fields once, with the fields() call of the browser entry; from then on every read and write by name is synchronous: set(target, name, value) and get(target, name) on a material, a light, a mesh or an effect pass of world.effects (a bloom, a depth of field, a motion blur, an outline), a set of switches such as lightingChannels written whole, settings.set(world, family, field, value) and settings.get(world, family, field) on a world's settings, physics.set(world, field, value) and physics.get(world, field) on its running physics.
    - Every write is immediate, so the last write wins, typed or by name. A wrong name or value throws at the call, naming what is taken; a disposed world refuses a write.
-   - The names, kinds, bounds and units (unit: an angle's radians or degrees, metres, seconds…, the value kept in it): OBJECT_DEFAULTS_SCHEMA.fields (the running physics' in PhysicsFields, the options its session starts with among them: fixedStep, restitutionThreshold, budget), WORLD_SETTINGS_SCHEMA and WORLD_OPTION_PLACES.`)()
+   - The names, kinds, bounds and units (unit, inside each property: metres, centimetres, an angle's radians or degrees, seconds, kilograms…, the value kept in it; none for a count, a factor or a ratio): OBJECT_DEFAULTS_SCHEMA.fields (the running physics' in PhysicsFields, the options its session starts with among them: fixedStep, restitutionThreshold, budget, each envelope bounded), WORLD_SETTINGS_SCHEMA and WORLD_OPTION_PLACES.`)()
 
 /**
  * Generates the ready-to-use expert system prompt to prime an LLM.

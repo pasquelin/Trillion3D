@@ -94,7 +94,16 @@ test('the schema gives every reflex its bounds and default, every event, the get
 
 test("the schema gives the settings a ragdoll is fitted with and its guides' colours", () => {
   const { fit, guides } = RAGDOLL_SCHEMA
-  assert.deepEqual(fit.ragdoll.anyOf, ragdollOption.anyOf, "a compile's ragdoll option")
+  const unitless = JSON.parse(
+    JSON.stringify(fit.ragdoll.anyOf, (key, value) => (key === 'unit' ? undefined : value)),
+  )
+  assert.deepEqual(unitless, ragdollOption.anyOf, "a compile's ragdoll option, its units aside")
+  const settings = fit.ragdoll.anyOf![1]!.properties!
+  assert.deepEqual(
+    [settings.minBoneSize!.unit, settings.minWeldSize!.unit, settings.mass!.unit],
+    ['metres', 'metres', 'kilograms'],
+  )
+  assert.ok(!JSON.stringify(ragdollOption).includes('"unit"'), "a compile tool's parameter, plain")
   assert.deepEqual(Object.keys(guides), Object.keys(RAGDOLL_GUIDE_COLOURS))
   for (const [name, colour] of Object.entries(RAGDOLL_GUIDE_COLOURS))
     assert.equal(guides[name as keyof typeof guides].default, colour, name)

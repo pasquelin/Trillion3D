@@ -17,6 +17,8 @@ import {
   type Fields,
 } from './particleSchemaKit.ts'
 import { LOOK } from './particleLookSchema.ts'
+import { withUnits } from './schemaParts.ts'
+import type { UnitTable } from './fieldUnits.ts'
 import { PARTICLE_FLOORS as F, PARTICLE_TOPS } from '../fluids/particleBounds.ts'
 
 const OFFSET = vector("Where the shape's centre lies from the emitter, in its frame.", [0, 0, 0])
@@ -181,7 +183,7 @@ const FORCES: Fields = {
 }
 
 /** Every field of `ParticleEmitterSpec`: the pool's, the spawn's, and each module's. */
-export const PARTICLE_EMITTER_SCHEMA = object(
+const EMITTER = object(
   'A particle emitter and its pool: spawned, moved and drawn on the GPU; every field but the seed can be changed while it lives (`handle.update`), the pool’s keeping its live particles.',
   {
     capacity: {
@@ -296,3 +298,36 @@ export const PARTICLE_EMITTER_SCHEMA = object(
   },
   ['capacity'],
 )
+
+/** The unit each field of an emitter that counts in one is counted in (`withUnits`), as Unreal's
+ *  `meta=(Units=…)`: a rate per second — births, frames, a share lost —, a frequency per metre and
+ *  a factor count in none. */
+const PARTICLE_UNITS: UnitTable = {
+  shape: { radius: 'metres', height: 'metres' },
+  warmup: 'seconds',
+  lifetime: 'seconds',
+  speed: 'metresPerSecond',
+  spread: 'radians',
+  origin: 'metres',
+  acceleration: 'metresPerSecondSquared',
+  softness: 'metres',
+  size: 'metres',
+  rotation: 'radians',
+  spin: 'radiansPerSecond',
+  stretch: 'seconds',
+  mesh: { positions: 'metres' },
+  normalSpeed: 'metresPerSecond',
+  wind: { velocity: 'metresPerSecond' },
+  curlNoise: { strength: 'metresPerSecondSquared', pan: 'metresPerSecond' },
+  attractor: { strength: 'metresPerSecondSquared' },
+  vortex: { speed: 'radiansPerSecond', pull: 'metresPerSecondSquared' },
+  collision: { radiusBias: 'metres', depthBounds: 'metres' },
+  cull: { distance: 'metres', radius: 'metres', outsideView: 'seconds' },
+}
+
+/** Every field of `ParticleEmitterSpec` (`EMITTER`), each number counted in a unit marked it
+ *  (`PARTICLE_UNITS`). */
+export const PARTICLE_EMITTER_SCHEMA = {
+  ...EMITTER,
+  properties: withUnits(EMITTER.properties, PARTICLE_UNITS),
+}

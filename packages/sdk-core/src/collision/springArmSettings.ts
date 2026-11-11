@@ -27,17 +27,17 @@ export interface ArmReach {
   armLength: number
   /** The camera moved off the arm's end in the arm's frame, `[right, up, back]` metres (Unreal's
    *  `SocketOffset`, on our axes): `[0.5, 0, 0]` looks over the right shoulder; none by default.
-   *  @defaultValue [0, 0, 0] */
+   *  @defaultValue [0, 0, 0] @unit metres */
   armOffset: readonly [number, number, number]
   /** The arm's origin moved in the world, `[x, y, z]` metres, turning with nothing (Unreal's
    *  `TargetOffset`): an aim above the head that the arm does not swing; none by default.
-   *  @defaultValue [0, 0, 0] */
+   *  @defaultValue [0, 0, 0] @unit metres */
   armTargetOffset: readonly [number, number, number]
   /** Where the arm hangs, a point in its parent's frame, metres (Unreal's arm's relative location):
    *  `null` (the default) is the character's eye — lowered with a crouched body — or a pawn's
    *  body's origin; for a character, the frame is its feet turned by its yaw alone, so a point
    *  before the eyes stays there whatever the pitch, and lowers by as much as the eye on a crouch.
-   *  @defaultValue null */
+   *  @defaultValue null @unit metres */
   armPivot: readonly [number, number, number] | null
   /** The node the arm hangs from in place of the body: a bone of the character's model
    *  (`model.bone('head')`), a socket, any node, read where the frame draws it, after the
@@ -74,7 +74,7 @@ export interface ArmCollision {
    *  `armProbeChannel`; true by default (Unreal's `bDoCollisionTest`). @defaultValue true */
   armCollision: boolean
   /** Radius of the sphere swept along the arm, metres: how far off a wall the camera stops; 0.12
-   *  by default (Unreal's `ProbeSize`). @defaultValue 0.12 */
+   *  by default (Unreal's `ProbeSize`). @defaultValue 0.12 @unit metres */
   armProbeRadius: number
   /** The collision channel the arm's sphere is swept in, what blocks it stopping the camera;
    *  `'camera'` by default (Unreal's `ProbeChannel`, `ECC_Camera`). @defaultValue "camera" */
@@ -91,7 +91,7 @@ export interface ArmLag {
    *  `CameraLagSpeed`). @defaultValue 10 */
   armLagSpeed: number
   /** With `armLag`: farthest the origin lags behind its pivot, metres; 0 (the default) holds none
-   *  (Unreal's `CameraLagMaxDistance`). @defaultValue 0 */
+   *  (Unreal's `CameraLagMaxDistance`). @defaultValue 0 @unit metres */
   armLagMaxDistance: number
   /** Whether the arm's rotation lags behind the look or its parent (Unreal's
    *  `bEnableCameraRotationLag`); false by default. @defaultValue false */
@@ -105,7 +105,7 @@ export interface ArmLag {
   armLagSubstepping: boolean
   /** The longest sub-step of a lag, seconds, at least 1/200 at each write (Unreal floors it once, as
    *  the arm registers); 1/60 by default (Unreal's `CameraLagMaxTimeStep`).
-   *  @defaultValue 0.016666666666666666 */
+   *  @defaultValue 0.016666666666666666 @unit seconds */
   armLagMaxTimeStep: number
   /** Whether a lagging arm draws, through the world's guides, its pivot in green, where its lag
    *  holds it in yellow and the line between, red while `armLagMaxDistance` holds it (Unreal's

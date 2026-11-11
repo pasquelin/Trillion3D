@@ -37,7 +37,7 @@ export class MotionBlur extends EffectPass {
     this.write({ amount: value })
   }
   /** The longest streak, in percent of the image's width, from 0 to 100; 0 is off.
-   *  @defaultValue 5 */
+   *  @defaultValue 5 @unit percent */
   get max() {
     return this.held.max
   }

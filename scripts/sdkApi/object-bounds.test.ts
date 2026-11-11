@@ -1,9 +1,10 @@
 // Every bound the LLM kit publishes of an object's numbers (`OBJECT_DEFAULTS_SCHEMA.fields`) is one
 // the engine's own checks hold: a light's validation (`validateSceneLight`) or a node's switch takes
 // a value at each bound, or just inside an open one, and refuses one just past it — the bounds read
-// from the rules those checks read (`FIELD_RANGES`, `WORLD_PHYSICS_RULES`), never a copy of them. A
-// material's are its declared rules', which its write by name refuses past; an effect pass's the
-// ones its members resolve each write by, a list's numbers each.
+// from the rules those checks read (`FIELD_RANGES`, `WORLD_PHYSICS_RULES`, the physics budget's
+// `PHYSICS_BUDGET_RULES`), never a copy of them. A material's are its declared rules', which its
+// write by name refuses past; an effect pass's the ones its members resolve each write by, a list's
+// numbers each.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { OBJECT_DEFAULTS_SCHEMA } from '../../packages/sdk-core/src/llm/objectDefaultsSchema.ts'
@@ -22,6 +23,7 @@ import { fields } from '../../packages/sdk-browser/src/api/fieldsFamily.ts'
 import { physicsState } from '../../packages/sdk-browser/src/physics/worldPhysicsState.ts'
 import { createWorldPhysics } from '../../packages/sdk-browser/src/physics/worldPhysics.ts'
 import { Camera } from '../../packages/sdk-core/src/world/camera/camera.ts'
+import { DEFAULT_PHYSICS_BUDGET } from '../../packages/sdk-core/src/physics/options.ts'
 import { Object3D } from '../../packages/sdk-core/src/world/object/object3d.ts'
 import { WorldClock } from '../../packages/sdk-browser/src/session/world/frames/worldClock.ts'
 import { WorldListener } from '../../packages/sdk-browser/src/audio/listener.ts'
@@ -231,6 +233,37 @@ test('the world clock’s and listener’s published bounds are the ones their m
     ),
     [],
   )
+})
+
+test('the physics budget is published whole, each envelope its default and the bounds its writes hold', () => {
+  const runtime = { invalidate() {}, explorer: null }
+  const handle = () =>
+    createWorldPhysics(runtime, new Object3D(), () => new Camera('perspective')).handle
+  // An option the world is made with, and the live member a write by name reaches.
+  const writes = {
+    WorldPhysicsOptions: (budget: object) => physicsState(() => {}, new Object3D(), { budget }),
+    PhysicsFields: (budget: object) => void (handle().budget = budget),
+  }
+  for (const [type, write] of Object.entries(writes)) {
+    const { properties = {} } = OBJECT_DEFAULTS_SCHEMA.fields[type as Bounded].budget!
+    const keys = Object.keys(DEFAULT_PHYSICS_BUDGET)
+    assert.deepEqual(Object.keys(properties), keys, `${type}: every envelope, in its order`)
+    for (const key of keys) {
+      const schema = properties[key]!
+      assert.equal(
+        schema.default,
+        DEFAULT_PHYSICS_BUDGET[key as keyof typeof DEFAULT_PHYSICS_BUDGET],
+      )
+      assert.equal(schema.type, 'integer', `${type}.budget.${key}: a whole number`)
+      for (const [value, expected] of probes(schema))
+        assert.equal(
+          passes(() => write({ [key]: value })),
+          expected,
+          `${type}.${key} at ${value}`,
+        )
+    }
+    assert.equal(properties.memoryBytes!.unit, 'bytes')
+  }
 })
 
 test('a light’s cone by name is its member’s: one past a right angle taken, as its record clamps it, published so', async () => {

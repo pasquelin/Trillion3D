@@ -17,7 +17,6 @@ import {
   rulesOf,
   type SettingOptions,
   type SettingValues,
-  inUnit,
 } from '../contracts/settingRules.ts'
 
 import {
@@ -241,7 +240,7 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     positive('screenProbeHistoryDistanceThreshold', 0.01),
     positive('screenProbeHistoryDistanceThresholdForFoliage', 0.03),
     flag('screenProbeRejectBasedOnNormal', false),
-    inUnit(number('screenProbeNormalThreshold', 45, [0, 180]), 'degrees'),
+    number('screenProbeNormalThreshold', 45, [0, 180]),
     positive('screenProbeRelativeSpeedThreshold', 0.005),
     positive('screenProbeFastUpdateFraction', 0.1),
     number('screenProbeMaxFastUpdate', 0.9, [0, 1]),
@@ -251,7 +250,7 @@ const TRACE_AND_CACHE_RULES = /* @__PURE__ */ (() =>
     // 0.005, under the reference's 0.1: in a street the light comes from along the wall, where a surface's cosine is small, and a direction with no ray gives none; at 0.07 a wall still loses 6 % (declared, 2026-11-01).
     number('screenProbeMinPdfToTrace', 0.005, [0, 1]),
     nonNegative('screenProbeSpatialFilterPositionWeightScale', 1000),
-    inUnit(number('screenProbeSpatialFilterMaxHitAngle', 10, [0.01, 180]), 'degrees'),
+    number('screenProbeSpatialFilterMaxHitAngle', 10, [0.01, 180]),
     count('screenProbeDisocclusionMaxFrames', 4, 0),
     number('screenProbeDisocclusionFraction', 0.4, [0, 1]),
     positive('screenProbeHistoryDepthTestThickness', 0.005),
@@ -277,10 +276,7 @@ const RADIANCE_CACHE_RULES = /* @__PURE__ */ (() =>
     number('screenProbeTranslucencyReflectionsClipmapFadeSize', 4, [0.001, 16]),
     flag('screenProbeRadianceCacheSpatialFilter', true),
     flag('screenProbeRadianceCacheSortTraceTiles', false),
-    inUnit(
-      positive('screenProbeRadianceCacheFilterHitAngle', 0.2, 'a finite number of radians above 0'),
-      'radians',
-    ),
+    positive('screenProbeRadianceCacheFilterHitAngle', 0.2, 'a finite number of radians above 0'),
     choice('screenProbeRadianceCacheTraceTiles', 'automatic', RADIANCE_TRACE_TILES),
     nonNegative('screenProbeRadianceCacheSupersampleTileBrdfThreshold', 0.1),
     nonNegative('screenProbeRadianceCacheDownsampleDistance', 40),
@@ -349,7 +345,7 @@ const RESERVOIR_GATHER_RULES = /* @__PURE__ */ (() =>
     integer('reservoirGatherSpatialResamplingNumPasses', 2, [0, 16]),
     integer('reservoirGatherSpatialResamplingNumSamples', 4, [0, 64]),
     nonNegative('reservoirGatherSpatialResamplingKernelRadius', 0.05),
-    inUnit(number('reservoirGatherResamplingAngleThreshold', 25, [0, 180]), 'degrees'),
+    number('reservoirGatherResamplingAngleThreshold', 25, [0, 180]),
     nonNegative('reservoirGatherResamplingDepthErrorThreshold', 0.01),
     nonNegative('reservoirGatherSpatialResamplingOcclusionScreenTraceDistance', 0.2),
     nonNegative('reservoirGatherMaxRayIntensity', 100),
