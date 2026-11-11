@@ -22,6 +22,34 @@ test('a tile left waiting for its bytes is asked again by the next pass and land
   assert.deepEqual(pump(4), { served: 0, pending: 0 })
 })
 
+test('a tile waiting for its bytes is asked again though a pass stops on its budget before its ask: the next pass lands it', () => {
+  let bytesIn = false
+  const { pump, landed, wanted, asked } = pumpOf(40, (tx, _, held) =>
+    tx === 39 && !bytesIn ? 'waiting' : (held.add(tx), 'served'),
+  )
+  wanted.from = 39
+  pump(1)
+  assert.equal(asked.length, 1, 'its read launched, asked for the next pass')
+  // A burst the feedback names spends the pass's budget before its asks.
+  wanted.from = 0
+  wanted.to = 33
+  bytesIn = true
+  assert.deepEqual(
+    pump(2),
+    { served: 32, pending: 2 },
+    'the burst stops the pass: the re-ask not reached is pending',
+  )
+  assert.ok(!landed.has(39))
+  assert.deepEqual(
+    asked.map((request) => request.key.tx),
+    [39],
+    'and asked again by the next pass',
+  )
+  wanted.from = wanted.to = 0
+  pump(3)
+  assert.ok(landed.has(39), 'its bytes in, it lands though no feedback named it again')
+})
+
 test('a pool smaller than the demand settles: what it refuses is neither pending nor asked again, and a still view stops hearing and verifying within a round', () => {
   const room = 10
   const { pump, landed, counters, wanted, asked } = pumpOf(40, (tx, _, held) =>
