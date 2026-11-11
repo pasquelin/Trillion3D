@@ -30,15 +30,15 @@ function session() {
 /** A schedule over the placements of `file`'s tiles in a model at the origin, the bodies the
  *  models declare and the resident tiles stand-ins: the schedule, the opening, the tiles, the
  *  calls of `hold` and the placements built and removed, and `remove`, which takes one out for
- *  good; `holds` throws on its `throwAt`-th call. */
-function scheduled(file: ReturnType<typeof cooked>) {
+ *  good; `holds` throws on its `throwAt`-th call, and holds the nodes `declaredHolds` names. */
+function scheduled(file: ReturnType<typeof cooked>, declaredHolds = (_node: number) => false) {
   const { bodies, shapes, calls: held, model } = session()
   const calls = Object.assign(held, { built: [] as Placed[], removed: 0, throwAt: 0 })
   const opening = { placed: placedOf(model, file as never, shapes) }
   const tiles = new Set(opening.placed.map((p) => p.shape))
-  const holds = () => {
+  const holds = (_model: Model, node: number) => {
     if (--calls.throwAt === 0) throw new Error('refused')
-    return false
+    return declaredHolds(node)
   }
   const remove = (p: Placed) => {
     calls.removed++
@@ -148,4 +148,14 @@ test('a placement lives with the cells that draw its node: none is wanted while 
   schedule.admit(100, 10)
   schedule.start()
   assert.deepEqual(built(), [0, 1, 2], 'its cell placed, its placement is wanted')
+})
+
+test('a placement a declared body holds keeps the nearness it had: the waiting order stands', () => {
+  const { opening, want } = scheduled(repeated(3), (node) => node === 1)
+  const held = opening.placed.filter((p) => p.instance.node === 1)
+  for (const p of held) p.near = 1234.5
+  want()
+  assert.ok(held.length > 0)
+  for (const p of held) assert.equal(p.near, 1234.5, 'not written by the update that evicts it')
+  for (const p of opening.placed) if (p.instance.node !== 1) assert.notEqual(p.near, 1234.5)
 })

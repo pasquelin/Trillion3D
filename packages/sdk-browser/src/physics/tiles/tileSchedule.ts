@@ -50,6 +50,8 @@ export class TileSchedule {
   private tileCount = 0
   private readonly movers: number[] = []
   private moving = 0
+  /** How near the placement `collect` reads is wanted (`wantedNear`). */
+  private readonly near = new Float64Array(1)
   private pass = 0
   /** The placements the last `admit` let in: the front of `wanted`; of them, those `ready` for a
    *  body on a restored tile (`tileKeeps.ts`). */
@@ -166,13 +168,14 @@ export class TileSchedule {
       placed[kept++] = p
       if (
         (cells && !cells.holds(p.instance.node)) ||
-        !wantedNear(p, eye, range, this.movers, this.moving) ||
+        !wantedNear(p, eye, range, this.movers, this.moving, this.near) ||
         parts.declared.holds(p.model, p.instance.node)
       ) {
         parts.resident.evict(p)
         continue
       }
-      const near = p.near
+      const near = this.near[0]
+      p.near = near
       this.wanted[this.wants++] = p
       if (shape.seen !== this.pass) {
         shape.seen = this.pass

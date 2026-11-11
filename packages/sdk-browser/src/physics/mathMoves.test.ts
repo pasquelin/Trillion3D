@@ -74,6 +74,7 @@ test('a mover reach on length3 decides every tile nearness the old one decided',
   const velocity = new Float32Array(6),
     node = new Object3D(),
     movers: number[] = [],
+    near = new Float64Array(1),
     tile = { id: -1, box: new Float64Array(6) } as unknown as Placed
   const spans = edgeValues(-50, 50)
   for (let i = 1; i <= HALTON_SWEEP; i++) spans.push(haltonSpan(i, 2, -50, 50))
@@ -99,8 +100,8 @@ test('a mover reach on length3 decides every tile nearness the old one decided',
       const at = speed * haltonSpan(k, 7, 0.5, 1.5)
       tile.box.set([at, 0, 0, at, 0, 0])
       ;(tile as { id: number }).id = id
-      const now = wantedNear(tile, [1e9, 0, 0], 0, movers, count) ? tile.near : Infinity
-      const then = wantedNear(tile, [1e9, 0, 0], 0, old, count) ? tile.near : Infinity
+      const now = wantedNear(tile, [1e9, 0, 0], 0, movers, count, near) ? near[0] : Infinity
+      const then = wantedNear(tile, [1e9, 0, 0], 0, old, count, near) ? near[0] : Infinity
       assert.ok(Object.is(now, then), `nearness ${i}`)
     }
   }
