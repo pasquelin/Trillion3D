@@ -519,9 +519,13 @@ async function granted<R extends { destroy(): void }>(device: GPUDevice, make: (
   }
 }
 
+/** The share of a table the rows may fill before its successor is asked (#1576): a table is made
+ *  with room for a third more than the rows asked. */
+const GROW_AHEAD = 0.75
+
 /**
- * Asks the device, aside from the frame, for a packed table of `rows` rows (grown by half again over `held` rows, whole layers past one), under an out-of-memory scope and tentatively on the memory
- * budget. The table is adopted at the start of an image once granted (`adoptTable`), never used before, and the one the view had is retired only then: a table the layers cannot hold, or the device
+ * Asks the device, aside from the frame, for a packed table of `rows` rows and room for a third more (grown by half again over `held` rows at least, whole layers past one), under an out-of-memory
+ * scope and tentatively on the memory budget; `ahead`, grown before the rows need it (`growsAhead`), the table in place serving them. The table is adopted at the start of an image once granted (`adoptTable`), never used before, and the one the view had is retired only then: a table the layers cannot hold, or the device
  * refuses, leaves the one the view had. One is asked at a time. A refusal records the size that failed, is told once a device as a `gpu-out-of-memory` diagnostic, and is not asked again at that many rows
  * or more; fewer rows are asked exactly, before any margin.
  */
@@ -532,19 +536,23 @@ function askTable(
   rows: number,
   storage: boolean,
   held: number,
+  ahead = false,
 ) {
   if (kit.pending) return
   const retry = kit.refused > 0 && kit.refusedStorage === storage
   if (retry && rows >= kit.refused) return
-  const made = packedTableSize(rows, retry ? 0 : held, device.limits.maxTextureArrayLayers)
+  // Past a refusal, the exact rows; else room for a third more, the share it grows ahead at.
+  const room = retry ? rows : Math.ceil(rows / GROW_AHEAD)
+  const made = packedTableSize(room, retry ? 0 : held, device.limits.maxTextureArrayLayers)
   const refuse = (why: string, failed: number) => {
     kit.refused = failed
     kit.refusedStorage = storage
     if (refusals.has(device)) return
-    refusals.add(device)
+    // Grown ahead, the table in place serves on: said, and a refusal of a table the records need is said too.
+    if (!ahead) refusals.add(device)
     rt.diag.engineDiagnostic(
       'gpu-out-of-memory',
-      `Translucent object shadows: ${why}, the surfaces take no shadow of their own`,
+      `Translucent object shadows: ${why}, ${ahead ? 'the table in place serves on' : 'the surfaces take no shadow of their own'}`,
       outOfMemoryContext('shadow', failed * ROW_BYTES),
     )
   }
@@ -588,6 +596,20 @@ function askTable(
       refuse('the device could not make the table', made.rows)
     },
   )
+}
+
+/**
+ * Whether the table in place, which holds the image's `rows`, is grown ahead of need: past
+ * `GROW_AHEAD` of its rows, while no refusal stands for its usage, and where the device holds a
+ * larger one (`packedTableSize`). Made aside at half again its rows, it serves the images till the
+ * successor is adopted, so the records outrun it only if they grow by a third within the device's
+ * answer; then, and only then, the images wait (`needed`).
+ */
+function growsAhead(device: GPUDevice, kit: Kit, rows: number, storage: boolean) {
+  if (rows <= kit.packedRows * GROW_AHEAD) return false
+  if (kit.refused > 0 && kit.refusedStorage === storage) return false
+  const layers = device.limits.maxTextureArrayLayers
+  return packedTableSize(Math.ceil(rows / GROW_AHEAD), kit.packedRows, layers).rows > kit.packedRows
 }
 
 /**
@@ -667,7 +689,8 @@ function uploadTable(
       true,
       full > kit.packedRows ? kit.packedRows : 0,
     )
-  } else if (!sized) askTable(rt, device, kit, rows, storage, kit.packedRows)
+  } else if (!sized || growsAhead(device, kit, rows, storage))
+    askTable(rt, device, kit, rows, storage, kit.packedRows, sized)
   if (!sized) {
     // The records do not fit the table in place: the images wait for the new one (the device answer), never drawn without them.
     if (kit.pending) kit.pending.needed = true

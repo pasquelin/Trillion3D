@@ -31,8 +31,13 @@ test('a table the device cannot make leaves the one the view had, and is not ask
     await adopt(s, small)
     assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, small))
     failing = true
-    const big = input(20000, () => 0)
+    // Four rows of items: past the table kept (two rows and room for a third more).
+    const big = input(4 * 16384, () => 0)
     big.casting.fill(1)
+    nextFrame(s)
+    publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, big)
+    await settle()
+    // Refused with its margin, the exact rows are asked once more (#1576), and refused too.
     nextFrame(s)
     publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, big)
     await settle()
@@ -91,8 +96,9 @@ test('a refusal records the size that failed, and the exact rows asked are tried
     await adopt(s, held)
     assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, held))
     const rows = s.created.at(-1)!.size[1]!
-    // One row more: half again over the rows held is asked first and refused, the exact rows are then asked and granted.
-    const more = input(11 * 16384, () => 0)
+    // One row more than the table: room for a third more and half again over the rows held is asked first and refused, the exact
+    // rows are then asked and granted.
+    const more = input(rows * 16384, () => 0)
     limit.rows = rows + 1
     nextFrame(s)
     assert.equal(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, more), false)
@@ -126,7 +132,7 @@ test('the frames wait for the table the records need (a device answer), until th
       publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, items),
       'adopted at the next image',
     )
-    const bigger = input(20000, () => 0)
+    const bigger = input(4 * 16384, () => 0)
     bigger.casting.fill(1)
     nextFrame(s)
     assert.equal(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, bigger), false)
@@ -158,6 +164,39 @@ test('the frame loop holds the next frames on the table the discovering frame as
     grant(null)
     await objectShadowTableAwaited(s.rt)
     assert.equal(deviceAnswering(s.rt), false, 'granted: the frames are drawn again')
+  } finally {
+    releaseObjectShadowRead({})
+  }
+})
+
+// #1576: a table past three quarters full is grown aside while it serves the images, none waiting.
+test('the table grows before it is full: the images it holds are served while its successor is made, none waits', async () => {
+  const s = setup('texture', 1)
+  try {
+    // Two rows (an item row, a record row): a table of three.
+    const items = input(2, () => 0)
+    await adopt(s, items)
+    assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, items))
+    assert.deepEqual(
+      s.created.map(({ size }) => size[1]),
+      [3],
+    )
+    // Three rows: the table holds them, past three quarters of it.
+    const fuller = input(20000, () => 0)
+    nextFrame(s)
+    assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, fuller), 'served')
+    assert.equal(objectShadowTableAwaited(s.rt), undefined, 'no image waits')
+    assert.deepEqual(
+      s.created.map(({ size }) => size[1]),
+      [3, 5],
+      'its successor asked aside, half again and a third more',
+    )
+    await settle()
+    // Five rows, past the first table: the successor, adopted at the image's start, holds them.
+    const more = input(4 * 16384, () => 0)
+    nextFrame(s)
+    assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, more))
+    assert.equal(objectShadowTableAwaited(s.rt), undefined)
   } finally {
     releaseObjectShadowRead({})
   }
