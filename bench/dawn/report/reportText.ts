@@ -3,6 +3,7 @@
 // by function, the engine's counters, and what went wrong.
 import { table } from '../../core/table.ts'
 import { MIB } from '../../../packages/math/src/constants.ts'
+import { sum } from '../../../packages/math/src/scalar/quantile.ts'
 import { REFRESH_MS } from '../capture/frames.ts'
 import type { BenchReport } from './merge.ts'
 import { insightsText, type Insights } from './insights.ts'
@@ -35,7 +36,7 @@ export const sameImages = (segment: Segment) =>
 /** A play's frames held empty (`heldEmpty`) in all, `0` with none, else with each answer's. */
 export function heldText(byAnswer: Readonly<Record<string, number>>) {
   const answers = Object.entries(byAnswer)
-  const total = answers.reduce((sum, [, n]) => sum + n, 0)
+  const total = sum(Object.values(byAnswer))
   return total ? `${total} (${answers.map(([answer, n]) => `${answer} ${n}`).join(', ')})` : '0'
 }
 
@@ -43,8 +44,9 @@ export function heldText(byAnswer: Readonly<Record<string, number>>) {
 export const heldEmpty = (segment: Segment) =>
   segment.heldEmpty.some((byAnswer) => Object.keys(byAnswer).length > 0)
 
-/** A time of `segment`, struck through when it held a frame empty (`heldEmpty`). */
-const timeCell = (segment: Segment, text: string) => (heldEmpty(segment) ? `~~${text}~~` : text)
+/** The times of `segment`, struck through when it held a frame empty (`heldEmpty`). */
+const timeCells = (segment: Segment, texts: string[]) =>
+  heldEmpty(segment) ? texts.map((text) => `~~${text}~~`) : texts
 
 export function reportText(report: BenchReport, insights?: Insights) {
   const { bench } = report
@@ -89,18 +91,17 @@ export function reportText(report: BenchReport, insights?: Insights) {
       ],
       report.segments.map((s) => [
         (s.measured ? s.name : `${s.name} (unmeasured)`) + (heldEmpty(s) ? ' HELD EMPTY' : ''),
-        timeCell(s, range(s.gpuMs)),
-        timeCell(s, perSecond(s.gpuMs?.median)),
-        timeCell(s, ms(s.engineGpuMs?.median)),
-        timeCell(s, ms(s.cpuMs?.median)),
-        timeCell(s, ms(s.wallMs?.median)),
-        timeCell(s, `${ms(s.worstGpuMs)} · ${ms(s.worstCpuMs)}`),
-        timeCell(
-          s,
+        ...timeCells(s, [
+          range(s.gpuMs),
+          perSecond(s.gpuMs?.median),
+          ms(s.engineGpuMs?.median),
+          ms(s.cpuMs?.median),
+          ms(s.wallMs?.median),
+          `${ms(s.worstGpuMs)} · ${ms(s.worstCpuMs)}`,
           s.hitchFrames
             .map((at) => (at.length ? `${at.length} at ${at.slice(0, 6).join(',')}` : '0'))
             .join(' · '),
-        ),
+        ]),
         `${percent(s.spread)} ${s.stable ? 'STABLE' : 'UNSTABLE'}`,
         sameImages(s),
         s.drawn.join(' · ') +
