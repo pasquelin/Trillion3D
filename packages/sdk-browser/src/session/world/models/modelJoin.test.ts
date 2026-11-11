@@ -229,3 +229,28 @@ test('copies whose cell lands while their model stays as it stood — lost by th
   models.joinCells = (_grow, landed) => landed(loaded as never)
   assert.doesNotThrow(() => joins.reconcile(members, session, (kept) => kept === loaded))
 })
+
+test("a join the closing session refuses leaves the model's record to the session opened meanwhile, which holds it by its open", async () => {
+  const { joins, session, said, calls, members, add } = joinWorld()
+  joins.opened([])
+  const first = model(1)
+  add(first)
+  // The session closes while it takes the model — its device lost —, and refuses it once the next
+  // one opened on it.
+  let refuse!: (reason: string) => void
+  const closing = {
+    ...session,
+    addPlacements: () => new Promise<string | undefined>((settle) => (refuse = settle)),
+  }
+  joins.reconcile(members, closing)
+  joins.opened(members)
+  refuse('the session is closed')
+  await joins.flying
+  assert.equal(await joins.record(first.record), true, 'held by the open')
+  assert.deepEqual(said, [], 'nothing said: the session that refused it is gone')
+  // A placement of it joins the next session by a row alone, never its record's content again.
+  add(placeModel(first))
+  joins.reconcile(members, session)
+  await joins.flying
+  assert.deepEqual(calls, ['grow 1→2'])
+})
