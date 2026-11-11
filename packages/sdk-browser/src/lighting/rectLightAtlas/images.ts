@@ -2,6 +2,9 @@ import type { HostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { resolveHostImage } from '../../../../sdk-core/src/contracts/hostImage.ts'
 import { refusal } from '../../../../sdk-core/src/contracts/nameMatch.ts'
 
+/** The list `takeRefreshed` hands over while no picture was refreshed: one, never written. */
+const NONE_REFRESHED: readonly HostImage[] = []
+
 /**
  * The pictures a host registered for the rectangle lights, by the id a light names them with (`SceneLight.sourceTexture`): an image
  * the engine can copy to a texture (an `ImageBitmap`, a canvas). Registering an id again with another image replaces it: the lights
@@ -32,7 +35,8 @@ export function createRectLightImages() {
       version++
     },
     /** The pictures refreshed since the last call, handed over once. */
-    takeRefreshed() {
+    takeRefreshed(): readonly HostImage[] {
+      if (!refreshed.size) return NONE_REFRESHED
       const taken = [...refreshed]
       refreshed.clear()
       return taken
