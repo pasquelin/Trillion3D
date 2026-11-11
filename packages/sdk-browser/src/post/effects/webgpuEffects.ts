@@ -53,8 +53,8 @@ export function createWebgpuEffects(
       return kinds.loading
     },
     ready: hdr.ready,
-    /** Starts the compile of the kinds of the chain's passes that draw (`MadeKinds.start`). */
-    start: (chain: readonly EffectPass[]) => kinds.start(chain),
+    /** Loads the kinds of the chain's passes that draw, the frames held on them where `held` (`MadeKinds.ask`). */
+    ask: (chain: readonly EffectPass[], held: boolean) => kinds.ask(chain, held),
     /** Resolves once every program in compilation has arrived or failed. */
     settled: kinds.settled,
     /** Bytes of every target the chain holds: the pass targets and each kind's own. */

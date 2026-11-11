@@ -76,3 +76,23 @@ test('an object that brings the first surface that emits or occludes joins with 
     'a set that writes the layer already: its own classes in it',
   )
 })
+
+test('an object that joins with the set writing the layer waits for the displaced classes the image tessellates too', async () => {
+  const image = new Map<number, ReturnType<typeof pending>>(),
+    displaced = new Map<number, ReturnType<typeof pending>>()
+  const classes = {
+    ...setOf(image),
+    displaced: (key: number) => setOf(displaced).of(key),
+  } as never
+  let entered = false
+  const gate = compiledClasses(classes, [5], false, [4]).then(() => (entered = true))
+  await Promise.resolve()
+  assert.deepEqual([...displaced.keys()], [4], 'its displaced twin is asked')
+  image.get(5)!.land()
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(entered, false, 'a displaced class still compiles')
+  displaced.get(4)!.land()
+  await gate
+  assert.equal(entered, true, 'it enters once every class the switch binds landed')
+})

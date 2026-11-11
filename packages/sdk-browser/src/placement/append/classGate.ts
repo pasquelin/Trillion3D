@@ -28,15 +28,20 @@ import { followGraphRasters } from '../../frame/prepare/lateGraphs.ts'
  * once by the frames (`takeRefusals`).
  */
 export async function compiledClasses(
-  classes: Pick<ShadeClasses, 'of' | 'cards'> | undefined,
+  classes: Pick<ShadeClasses, 'of' | 'cards' | 'displaced'> | undefined,
   keys: readonly number[],
   withCards: boolean,
+  displaced: readonly number[] = [],
 ) {
   if (!classes) return
   const cards = withCards ? classes.cards() : undefined
-  await Promise.allSettled(
-    keys.flatMap((key) => [classes.of(key).prepare(), ...(cards ? [cards.of(key).prepare()] : [])]),
-  )
+  await Promise.allSettled([
+    ...keys.flatMap((key) => [
+      classes.of(key).prepare(),
+      ...(cards ? [cards.of(key).prepare()] : []),
+    ]),
+    ...displaced.map((key) => classes.displaced(key).prepare()),
+  ])
 }
 
 /**
@@ -68,6 +73,5 @@ export async function objectClassesCompiled(rt: WebgpuPagesRuntime, pages: reado
   followGraphRasters(rt, gpu.device, joining)
   await vis.rasterRebuild
   const { classes, keys, displaced } = joiningClasses(vis, joining, displacedKeys(rt))
-  await Promise.allSettled(displaced.map((key) => classes!.displaced(key).prepare()))
-  return compiledClasses(classes, keys, !!rt.surfaceCache)
+  return compiledClasses(classes, keys, !!rt.surfaceCache, displaced)
 }

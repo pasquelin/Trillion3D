@@ -1,7 +1,8 @@
-// The nearest velocity that flattens the motion blur's motion too (`fusedDispatch`) is a program no
-// frame waits for: the blur flattens its own motion until it lands, the same motion. It is started
-// ahead, wherever the chain holds a blur that draws (`startFusedVelocity`), never first asked by a move;
-// so are the steps that read translucency drawn smaller than the image (`startTaaReach`).
+// The nearest velocity that flattens the motion blur's motion too (`fusedDispatch`) has no stand-in:
+// the blur's own flattening picks other texels. It is asked, the frames held, wherever the chain holds
+// a blur that draws, in the form of the view's projection (`askFusedVelocity`), at prepare, never first
+// by a move. The steps that read translucency drawn smaller than the image are started ahead
+// (`startTaaReach`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
@@ -15,7 +16,7 @@ import {
   TILE_FORMAT,
   type FusedFlatten,
 } from '../effects/motionBlur/motionBlurLayout.ts'
-import { startFusedVelocity } from '../effects/motionBlur/fusedAsk.ts'
+import { askFusedVelocity } from '../effects/motionBlur/fusedAsk.ts'
 import { EffectChain } from '../../../../sdk-core/src/world/effect/chain.ts'
 import { createKindSettings } from '../effects/kindSettings.ts'
 import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
@@ -55,53 +56,57 @@ function flattenOf(device: GPUDevice): FusedFlatten {
   }
 }
 
-test('a moving image whose fused velocity still compiles is drawn with the blur’s own flattening, no frame held', async () => {
+test('a moving image whose fused velocity is not compiled is held: the blur’s own flattening is another image', async () => {
   const { gpu, temporal } = await landedPass()
   const flatten = flattenOf(gpu.device)
   const image = () =>
     temporal.encode(gpu.device.createCommandEncoder(), taaInputs({ flatten }), [8, 4], taaSlices())
   const before = gpu.compiled.async
   image()
-  assert.equal(gpu.compiled.async, before + 1, 'its compile is started by the image that needs it')
-  assert.equal(flatten.written, false, 'the blur flattens its own motion meanwhile')
-  assert.equal(pipelinesCompiling(gpu.device), false, 'and no frame waits for the compile')
+  assert.equal(gpu.compiled.async, before + 1, 'its compile is asked, the last resort')
+  assert.equal(pipelinesCompiling(gpu.device), true, 'the frames wait for it')
+  assert.equal(flatten.written, false)
   await gpu.land()
-  flatten.written = false
   image()
   assert.equal(flatten.written, true, 'landed, the nearest velocity flattens the motion')
   temporal.dispose()
 })
 
-test('a chain that holds a blur starts the fused velocity ahead: both forms before a camera is named, its own after', async () => {
+test('a chain that holds a blur asks the fused velocity ahead, held, in the one form of the view’s projection', async () => {
   const { gpu, temporal } = await landedPass()
   const cam = { perspective: 1 }
   const effects = new EffectChain().add(effect.bloom())
-  const rt = {
-    gpu: { temporal, kindSettings: createKindSettings() },
-    context: { effects },
-    lights: { store: { unlit: false } },
-    capture: { capturing: false },
-    run: { diagnostic: 'beauty', lastCamera: undefined as object | undefined, gate: { cam } },
-  } as unknown as WebgpuPagesRuntime
-  const started = () => gpu.compiled.async
-  const before = started()
-  startFusedVelocity(rt)
-  assert.equal(started(), before, 'a chain without a blur asks none')
+  const rtOf = (orthographicView: boolean) =>
+    ({
+      gpu: { temporal, kindSettings: createKindSettings() },
+      context: { effects, orthographicView },
+      lights: { store: { unlit: false } },
+      capture: { capturing: false },
+      run: { diagnostic: 'beauty', lastCamera: undefined as object | undefined, gate: { cam } },
+    }) as unknown as WebgpuPagesRuntime
+  const rt = rtOf(false)
+  const asked = () => gpu.compiled.async
+  const before = asked()
+  askFusedVelocity(rt)
+  assert.equal(asked(), before, 'a chain without a blur asks none')
   effects.add(effect.motionBlur())
-  startFusedVelocity(rt)
-  assert.equal(started(), before + 2, 'the perspective’s form and the orthographic one')
-  assert.equal(pipelinesCompiling(gpu.device), false, 'started, never held')
-  startFusedVelocity(rt)
-  assert.equal(started(), before + 2, 'asked once')
+  askFusedVelocity(rt)
+  assert.equal(asked(), before + 1, 'the form of the first view’s projection alone')
+  assert.equal(pipelinesCompiling(gpu.device), true, 'held: the first image waits for it')
+  askFusedVelocity(rt)
+  assert.equal(asked(), before + 1, 'asked once')
   await gpu.land()
   const flatten = flattenOf(gpu.device)
   temporal.encode(gpu.device.createCommandEncoder(), taaInputs({ flatten }), [8, 4], taaSlices())
   assert.equal(flatten.written, true, 'the first move finds it compiled')
-  // A view of two directions, through a named perspective camera: its own form alone.
-  Object.assign(rt.context, { motionBlurDirections: 2 })
-  rt.run.lastCamera = {} as never
-  startFusedVelocity(rt)
-  assert.equal(started(), before + 3, 'the camera’s form alone')
+  // A view framed through an orthographic camera flattens into floats: its own form.
+  askFusedVelocity(rtOf(true))
+  assert.equal(asked(), before + 2, 'the orthographic form')
+  // A named camera's own projection, once a frame drew through it.
+  rt.run.lastCamera = {}
+  cam.perspective = 0
+  askFusedVelocity(rt)
+  assert.equal(asked(), before + 2, 'the orthographic form, asked already')
   temporal.dispose()
 })
 
@@ -121,6 +126,16 @@ test('the steps that read translucency drawn smaller than the image are started 
   assert.equal(pipelinesCompiling(gpu.device), false, 'started, never held')
   await gpu.land()
   const run = executionOf(rt, gpu.device)
+  const plain = await landedPass()
+  plain.temporal.startReduced(run, false)
+  const started = plain.gpu.compiled.async
+  plain.temporal.startReduced(run, true)
+  assert.equal(
+    plain.gpu.compiled.async,
+    started + 1,
+    'a history that resurrects later: its step too',
+  )
+  plain.temporal.dispose()
   const inputs = taaInputs({ reducedTranslucency: true })
   assert.equal(temporal.ready(inputs, taaSlices(), FULL_ANALYSIS, false, run), true)
   assert.equal(pipelinesCompiling(gpu.device), false, 'the image that binds them finds them made')

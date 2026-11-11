@@ -3,6 +3,7 @@ import type { EffectKind, EffectPass } from '../../../../sdk-core/src/world/effe
 import { EFFECT_KINDS } from './kindRules.ts'
 import { countKinds } from './targets.ts'
 import { type Kinds, WEBGPU_KINDS } from './webgpuKinds.ts'
+import { track } from '../../lighting/deferred/compileLedger.ts'
 
 /** What `settled` answers while nothing compiles: shared, no promise is made for it. */
 const SETTLED = Promise.resolve<unknown[]>([])
@@ -26,7 +27,9 @@ export type Stage = ReturnType<typeof createStage>
  */
 export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
   const made: Partial<Kinds> = {},
-    pending = new Map<EffectKind, Promise<void>>()
+    pending = new Map<EffectKind, Promise<void>>(),
+    // Each kind's arrival, made and its own programs landed, one promise a load: what a held ask tracks.
+    arrivals: Partial<Record<EffectKind, Promise<unknown>>> = {}
   let failed = false,
     disposed = false
   const load = <K extends EffectKind>(kind: K) => {
@@ -46,6 +49,13 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
       },
     )
     pending.set(kind, loaded)
+  }
+  /** The arrival of `kind` — made, then its own programs —, none once both landed. */
+  const arrivalOf = (kind: EffectKind) => {
+    const loading = pending.get(kind)
+    return loading
+      ? (arrivals[kind] ??= loading.then(() => made[kind]?.arriving))
+      : made[kind]?.arriving
   }
   const anyArriving = () => {
     for (const kind of EFFECT_KINDS) if (made[kind]?.arriving) return true
@@ -75,10 +85,14 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
         }
       return ready
     },
-    /** Starts the compile of the kinds of `passes` not made yet, no stage's count touched: asked
-     *  ahead of the image that draws them (`startEffectChain`). */
-    start(passes: readonly EffectPass[]) {
-      for (const pass of passes) if (!made[pass.kind]) load(pass.kind)
+    /** Loads the kinds of `passes` not made yet, no stage's count touched (`askEffectChain`);
+     *  `held`, the frames of the device wait until each, its own programs too, arrived (`track`):
+     *  what the first image binds, asked at prepare. */
+    ask(passes: readonly EffectPass[], held: boolean) {
+      for (const { kind } of passes) {
+        if (!made[kind]) load(kind)
+        if (held) track(device, arrivalOf(kind), true, `effect kind ${kind}`)
+      }
     },
     /** Bytes of what every kind made holds. */
     get bytes() {

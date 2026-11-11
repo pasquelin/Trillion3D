@@ -50,7 +50,7 @@ export function askVelocity(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /**
- * At prepare and each frame's entry: the temporal pass's steps that read translucency drawn smaller
+ * By each frame entry, and by prepare once the first image's programs landed (`startProgramsAhead`): the temporal pass's steps that read translucency drawn smaller
  * than the image (`TaaAnalysis.startReduced`), started where the scene holds a transparent and its
  * layers are made smaller than the image (`TranslucencyTargets.reduced`), as the settings execute
  * them, of a history that resurrects where its frames do — never first by the image whose share

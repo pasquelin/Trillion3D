@@ -241,9 +241,9 @@ function createMeasures(device: GPUDevice, layouts: AnalysisLayouts, pipelines: 
 }
 
 /** The nearest velocity that flattens the motion blur's motion into `inputs.flatten`, marked
- *  written: once its program has compiled and the device binds the textures it writes. Until then
- *  the blur flattens its motion itself, the same motion: the program compiles off the frame, asked
- *  ahead where the chain holds a blur (`startFusedVelocity`), and no frame waits for it. */
+ *  written: once its program has compiled — asked at prepare where the chain holds a blur
+ *  (`askFusedVelocity`), else here, the frames held until it lands: the blur's own flattening picks
+ *  other texels, another image — and the device binds the textures it writes. */
 function fusedDispatch(
   device: GPUDevice,
   programs: Pipelines,
@@ -253,8 +253,7 @@ function fusedDispatch(
 ): FusedDispatch | undefined {
   const { flatten } = inputs
   if (!flatten || !fusedVelocityFits(device.limits, flatten.variant)) return undefined
-  const fused = programs.fused(flatten.variant).start()
-  const pipeline = fused.ready ? fused.get() : undefined
+  const pipeline = programs.fused(flatten.variant).get()
   if (!pipeline) return undefined
   flatten.written = true
   return { pipeline, group: groups.fused(inputs, t, flatten) }
@@ -368,9 +367,9 @@ export async function createTaaAnalysis(
     groups.clear()
     measures.clear()
   })
-  // What was started ahead (`startFused`, `startReduced`): a frame entry that asks again reads a set, and
-  // allocates nothing.
-  const startedFused = new Set<BlurVariant>()
+  // What was asked ahead (`askFused`, `startReduced`): the programs are found by a string key
+  // (`lazily`), so a frame entry that asks again reads these instead, and allocates nothing.
+  const askedFused = new Set<BlurVariant>()
   let startedReduced = 0
   return joined({
     get bytes() {
@@ -397,13 +396,12 @@ export async function createTaaAnalysis(
       targets.allocate(w, h, shape)
       if (shape.sequence.storage > 1) programs.askResurrection()
     },
-    /** Starts the compile of the nearest velocity that also flattens the motion of a blur of
-     *  `variant`, where the device binds what it writes: no frame waits for it, the blur flattening
-     *  its own motion meanwhile (`fusedDispatch`). */
-    startFused(variant: BlurVariant) {
-      if (startedFused.has(variant)) return
-      startedFused.add(variant)
-      if (fusedVelocityFits(device.limits, variant)) programs.fused(variant).start()
+    /** Asks the nearest velocity that also flattens the motion of a blur of `variant`, where the
+     *  device binds what it writes, the frames held until it lands (`fusedDispatch`). */
+    askFused(variant: BlurVariant) {
+      if (askedFused.has(variant)) return
+      askedFused.add(variant)
+      if (fusedVelocityFits(device.limits, variant)) programs.fused(variant).ask()
     },
     /** Starts the compile of the steps that read translucency drawn smaller than the image
      *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`: what the

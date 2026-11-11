@@ -17,7 +17,7 @@ import { prepareDirectLights, prepareShadowPipelines } from './lights.ts'
 import { grantWebgpuPagesCache } from './cache.ts'
 import { type WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
-import { askFramePipelines } from '../loop/framePipelines.ts'
+import { askFramePipelines, startProgramsAhead } from '../loop/framePipelines.ts'
 import { createShadeCensus } from '../../visibility/passes/shadeCensus.ts'
 
 /** A step of prepare: refused once the backend closed or the device was lost
@@ -126,7 +126,7 @@ export async function finishPreparation(
   const { gpu, run, diag, capabilities, services } = rt
   // What the first frame binds, asked as a frame entry asks it (`askFramePipelines`): compiled
   // beside the steps below, awaited at the end. What no frame waits for is started last, below.
-  askFramePipelines(rt, false)
+  askFramePipelines(rt, true)
   await step('direct lights', () => prepareDirectLights(rt, gpuDevice))
   await sideBySide([
     () => step('shadow pipelines', () => prepareShadowPipelines(rt, gpuDevice)),
@@ -134,20 +134,22 @@ export async function finishPreparation(
     async () => {
       await prepareGpuCut(rt, gpuDevice, step)
       // The passes beside the cut, asked once it is adopted: compiled behind it, awaited at the end.
-      askFramePipelines(rt, false)
+      askFramePipelines(rt, true)
       await step('coverage bootstrap', () => services.bootstrapState.ensure())
     },
   ])
   // Last, the lit program of the first step; one that failed is said, and lets the unlit view by.
   await gpu.deferred?.litReady
   // What the first frame binds of the lit program once it landed — the compositions that finish its
-  // image —, asked as a frame entry asks it, then what no frame waits for (`startAhead`): queued behind
-  // every program the first image binds, compiled beside what is still in flight.
-  askFramePipelines(rt)
+  // image —, asked as a frame entry asks it.
+  askFramePipelines(rt, true)
   // And the compiles the first frame binds, those asked (`held`): it compiles none, nor is held.
   // A candidate only started (`started`) holds neither prepare nor a frame: it compiles on behind
   // the first images, and the pass that binds it draws once it landed.
   await pipelinesSettled(gpuDevice, true)
+  // Then what no frame waits for (`startProgramsAhead`), issued once every program the first image
+  // binds landed: it never shares the compiler with them.
+  startProgramsAhead(rt)
   diag.engineDiagnostic('render-capabilities', 'Render paths ready', {
     surfaceVersion: gpu.surfaces?.version ?? null,
     deferredLighting: !!gpu.deferred,

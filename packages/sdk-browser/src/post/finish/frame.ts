@@ -34,6 +34,7 @@ import type { FinishInput } from './finishParams.ts'
 import { askLocalPrograms, localProgramsReady } from './local.ts'
 import { filmSettings } from './settings.ts'
 import { askToneTable, toneMoving } from './toneFrame.ts'
+import { track } from '../../lighting/deferred/compileLedger.ts'
 
 /** What the finishing's uniform is written from, refilled at each image. */
 const written: FinishInput = {
@@ -65,14 +66,16 @@ export function composesFinish(rt: WebgpuPagesRuntime) {
 
 /** Asks the programs an image needs of `device` off the frame: the tone table's baking once a lit
  *  image reads it, the local exposure's once its settings ask for it, the frame held until they
- *  landed (`../../frame/loop/framePipelines.ts`); and starts the compositions that finish the image,
- *  no frame waiting for them (an image drawn before they land is drawn without the finishing, then
- *  again, `finishedGroup`). */
-export function askFinish(rt: WebgpuPagesRuntime, device: GPUDevice) {
+ *  landed (`../../frame/loop/framePipelines.ts`); and the compositions that finish the lit image,
+ *  once its program is composed: at prepare (`held`) the first image waits for them, drawn whole,
+ *  never without its dither or vignette and then again; at a frame's entry — a lit program composed
+ *  since — started, the image drawn without the finishing until they land (`finishedGroup`). */
+export function askFinish(rt: WebgpuPagesRuntime, device: GPUDevice, held: boolean) {
   askToneTable(rt, device)
   if (!wanted(rt)) return
   askLocalExposure(rt, device)
-  rt.gpu.deferred?.startFinish(rt.diag.diagnosticFailure)
+  const finishing = rt.gpu.deferred?.finishCompile(rt.diag.diagnosticFailure)
+  if (held) track(device, finishing, true, 'finishing compositions')
 }
 
 /** The local exposure's programs once its settings ask for it, on the beauty image, lit or not yet (`askGlobalPasses`). */

@@ -13,7 +13,8 @@ import type { EngineCamera } from '../camera/engineCamera.ts'
 import { collectUntil } from '../../../sdk-core/src/runtime/collect.fixture.ts'
 import { sessionHandle } from '../gpu/core/sessionHandle.ts'
 import type { UniformBlock } from '../gpu/core/uniformBlock.ts'
-import { decalsWaiting, encodeDecalEmission, encodeDecals } from './decalFrame.ts'
+import { askDecalPrograms, decalsWaiting, encodeDecalEmission, encodeDecals } from './decalFrame.ts'
+import { heldCompiles, pipelinesSettled } from '../lighting/deferred/compileLedger.ts'
 import { createDecalGpu } from './decalGpu.ts'
 import { usableDecalProgram } from './decalProgram.ts'
 import { material } from '../../../sdk-core/src/world/material/index.ts'
@@ -158,4 +159,16 @@ test('a decal whose uniform changes size lets go of the old uniform and of its g
   assert.equal(lay(grown), 2)
   // Was: the old uniform's group and its key stayed held, one set at each such edit.
   assert.ok(await collectUntil(() => gone.deref() === undefined), 'the old uniform let go')
+})
+
+test('the programs of every decal of the scene are asked at prepare, the one out of view too: the image it comes into view in holds none', async () => {
+  const store = createSceneDecalStore()
+  store.add({ id: 'away', matrix: placed(40), emissive: [2, 2, 2] })
+  const { device, rt } = frame(store)
+  const before = heldCompiles(device).length
+  askDecalPrograms(rt, device)
+  assert.equal(heldCompiles(device).length, before + 3, 'its fade, lay and emission, out of view')
+  await pipelinesSettled(device)
+  askDecalPrograms(rt, device)
+  assert.equal(heldCompiles(device).length, before, 'landed, nothing more asked')
 })
