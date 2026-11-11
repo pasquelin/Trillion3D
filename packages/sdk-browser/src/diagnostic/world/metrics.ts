@@ -7,6 +7,7 @@ import type { MeasuredWorldOptions } from '../../session/options.ts'
 import type { Engine } from '../../session/engine/types.ts'
 import type { EngineMetrics } from './metricKeys.ts'
 import type { PageStreaming } from '../../geometry/streaming/pageStreamer.ts'
+import { UNMEASURED } from './unmeasured.ts'
 
 type State = () => {
   loaded: number
@@ -151,80 +152,6 @@ function publishEngineMetrics(into: FrameMetrics, from: EngineMetrics) {
   publishTextureMetrics(into, from)
   publishShadowMetrics(into, from)
   publishLitMetrics(into, from)
-}
-
-/** The host sample before any frame: every measurement `null` — not held —, none zero but the
- *  frame time and the counts the open carries in. */
-export const UNMEASURED: FrameMetrics = {
-  rafIntervalMs: null,
-  displayRefreshMs: null,
-  cpuFrameMs: 0,
-  cpuSelectNodesTested: null,
-  cpuSubmitMs: null,
-  drawCalls: null,
-  clusters: null,
-  selectedTriangles: null,
-  residentPages: null,
-  geometryAllocationBytes: null,
-  vramBytes: null,
-  pageLoads: 0,
-  pageBytesRead: 0,
-  pagesDetached: null,
-  cacheEvictions: null,
-  occluded: null,
-  postHidden: null,
-  residencyRequestsWalked: null,
-  residencyUnitsWalked: null,
-  voxelStepsMean: null,
-  voxelStepsMax: null,
-  gpuPassMs: null,
-  gpuFrameMs: null,
-  gpuHostGapMs: null,
-  gpuIdleMs: null, // device idle between two images (#1451)
-  gpuTimer: null,
-  tessellationLoss: null,
-  gpuDeviceLost: null,
-  uncoveredTriangles: null,
-  drawnTriangles: null,
-  lightsActive: null,
-  shadowVsmLights: null,
-  shadowVsmMaps: null,
-  shadowVsmPagesRequested: null,
-  shadowVsmPagesAllocated: null,
-  shadowVsmPagesCached: null,
-  shadowVsmPagesRendered: null,
-  shadowVsmPagesEmpty: null,
-  shadowVsmPagesWpoConsidered: null,
-  shadowVsmFreePages: null,
-  shadowVsmLodBias: null,
-  shadowVsmRootsNoted: null,
-  shadowVsmRootsBoxed: null,
-  shadowVsmProjectionPasses: null,
-  shadowVsmOverflowFlags: null,
-  shadowVsmInvalidationMs: null,
-  shadowVsmMarkingMs: null,
-  shadowVsmPageManagementMs: null,
-  shadowVsmRenderMs: null,
-  shadowVsmProjectionMs: null,
-  shadowPoolBytes: null,
-  shadowResolutionBias: null,
-  tileLightPoolReserved: null,
-  tileLightPoolCapacity: null,
-  tileLightPoolOverflowed: null,
-  gpuLightListsMs: null,
-  gpuShadowsMs: null,
-  gpuLightingMs: null,
-  bounce: null,
-  reflections: null,
-  surfaceCache: null,
-  ambientOcclusion: null,
-  toneTable: null,
-  texturePoolBytes: null,
-  texturePoolFormat: null,
-  textureResidentBytes: null,
-  textureBytesLastFrame: null,
-  pagesChecked: null,
-  pageCheckMs: null,
 }
 
 /** The host sample of `engine`'s frames: `fillMetrics` copies the last frame's into it. */
