@@ -1,4 +1,10 @@
 import { hypot3 } from '../../../../math/src/float/hypot.ts'
+import { clipPixelX, clipPixelY } from '../../../../math/src/projection/clip.ts'
+import {
+  transformHomogeneousPoint,
+  transformPointRow,
+  transformPointRowOf,
+} from '../../../../math/src/vector/vector.ts'
 import { CONTACT_SHADOW_VIEW_RULES } from '../../../../sdk-core/src/contracts/contactShadowOptions.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
@@ -32,13 +38,20 @@ const contactView: ContactShadowView = { ...NO_CONTACT_SHADOW_VIEW }
 const shadowView = { ...NO_LIGHT_SHADOW_VIEW, dynamicShadows: true }
 const intensities = new Float32Array(3)
 
-/** A point's clip position without the divide by w: `viewProjection` (column-major) times `(x, y, z, w)`. */
-function clipOf(m: ArrayLike<number>, x: number, y: number, z: number, w: number) {
-  return [0, 1, 2, 3].map((k) => m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k] * w) as [
-    number,
-    number,
-    number,
-    number,
+/** A direction's clip position: `viewProjection` (column-major) times `(x, y, z, 0)`, each row
+ *  summed as `transformPointRowOf` sums, its translation's term the entry times 0 (a NaN or a −0
+ *  of it kept). */
+function directionClip(
+  m: ArrayLike<number>,
+  x: number,
+  y: number,
+  z: number,
+): [number, number, number, number] {
+  return [
+    transformPointRowOf(m[0], m[4], m[8], m[12] * 0, x, y, z),
+    transformPointRowOf(m[1], m[5], m[9], m[13] * 0, x, y, z),
+    transformPointRowOf(m[2], m[6], m[10], m[14] * 0, x, y, z),
+    transformPointRowOf(m[3], m[7], m[11], m[15] * 0, x, y, z),
   ]
 }
 
@@ -66,18 +79,17 @@ function reachOf(
   let x1 = -Infinity
   let y1 = -Infinity
   for (let corner = 0; corner < 8; corner++) {
-    const clip = clipOf(
-      m,
-      position[0] + (corner & 1 ? range : -range),
-      position[1] + (corner & 2 ? range : -range),
-      position[2] + (corner & 4 ? range : -range),
-      1,
-    )
-    if (clip[3] <= 0) return { min: [0, 0], max: [width - 1, height - 1] }
-    x0 = Math.min(x0, (0.5 + 0.5 * (clip[0] / clip[3])) * width)
-    x1 = Math.max(x1, (0.5 + 0.5 * (clip[0] / clip[3])) * width)
-    y0 = Math.min(y0, (0.5 - 0.5 * (clip[1] / clip[3])) * height)
-    y1 = Math.max(y1, (0.5 - 0.5 * (clip[1] / clip[3])) * height)
+    const x = position[0] + (corner & 1 ? range : -range),
+      y = position[1] + (corner & 2 ? range : -range),
+      z = position[2] + (corner & 4 ? range : -range),
+      w = transformPointRow(m, 3, x, y, z)
+    if (w <= 0) return { min: [0, 0], max: [width - 1, height - 1] }
+    const sx = clipPixelX(transformPointRow(m, 0, x, y, z), w, width),
+      sy = clipPixelY(transformPointRow(m, 1, x, y, z), w, height)
+    x0 = Math.min(x0, sx)
+    x1 = Math.max(x1, sx)
+    y0 = Math.min(y0, sy)
+    y1 = Math.max(y1, sy)
   }
   const min: [number, number] = [Math.max(0, Math.floor(x0)), Math.max(0, Math.floor(y0))]
   const max: [number, number] = [
@@ -111,7 +123,7 @@ function marchedLights(
       suns.push({
         id: light.id,
         rank,
-        projection: clipOf(cam.viewProjection, -x, -y, -z, 0),
+        projection: directionClip(cam.viewProjection, -x, -y, -z),
         ...full,
       })
     } else if (lane.kind !== 'directional' && light.position && light.range) {
@@ -121,7 +133,13 @@ function marchedLights(
       locals.push({
         id: light.id,
         rank,
-        projection: clipOf(cam.viewProjection, x, y, z, 1),
+        projection: transformHomogeneousPoint<Marched['projection']>(
+          [0, 0, 0, 0],
+          cam.viewProjection,
+          x,
+          y,
+          z,
+        ),
         ...reach,
         distance: hypot3(x - cam.eye[0], y - cam.eye[1], z - cam.eye[2]),
       })
