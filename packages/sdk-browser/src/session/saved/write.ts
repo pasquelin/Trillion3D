@@ -19,7 +19,8 @@ import { LIGHT_FUNCTION_DEFAULTS } from '../../../../sdk-core/src/scene/light/li
 import { settingsSet as contactShadowSettingsSet } from '../../../../sdk-core/src/world/light/lightContactShadowSettings.ts'
 import type { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import type { Color } from '../../../../sdk-core/src/world/math/color.ts'
-import { nodesWithoutCollision, type LoadedModel } from '../world/models/loadedModel.ts'
+import type { LoadedModel } from '../world/models/loadedModel.ts'
+import { savedAside } from './modelAside.ts'
 import { isHelper, isInternal } from '../world/helperMark.ts'
 import { savedPhysics } from './physics.ts'
 import {
@@ -242,9 +243,9 @@ function saveNode(o: Object3D, tables: Tables): SavedNode {
 }
 
 /** A compiled model by its address, and what of it does not collide: all of it, or its nodes set
- *  aside, by rank. */
+ *  aside, by rank and name (`savedAside`). */
 function savedModel(model: LoadedModel): NonNullable<SavedNode['model']> {
-  const aside = nodesWithoutCollision(model)
+  const aside = savedAside(model)
   return {
     url: model.record.manifestUrl,
     ...(model.collision === false && { collision: false as const }),
