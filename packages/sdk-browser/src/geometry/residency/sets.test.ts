@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { check, frame, keysOf, queueOf, scene } from './sets.fixture.ts'
+import { lcgRandom } from '../../../../math/src/sequence/random.ts'
 
 test('the incremental sets answer what the whole-set version answered, image after image', () => {
   const world = scene()
@@ -82,5 +83,50 @@ test('the pin step hears of the root cover alone: its pages at open, then each h
   assert.deepEqual(
     [sets.coverEntering.count, [...keysOf(sets.coverLeaving)]],
     [0, [tracking.keyOf(page)]],
+  )
+})
+
+test('past the budget, the wanted packed pages follow the wanted records through takes and drops in any order', () => {
+  const world = scene()
+  const { sets, tracking, packed, bootstrapKey } = world
+  const next = lcgRandom(1580),
+    draw = (n: number) => Math.floor(next() * n)
+  let most = 0
+  for (let step = 0; step < 400; step++) {
+    const op = next(),
+      wanted = tracking.wanted
+    if (op < 0.1) {
+      // A cut over a pool of fewer slots than it asks: the pool takes some, the cut drops others.
+      const cut = packed.map((_, id) => id).filter(() => next() < 0.5)
+      frame(world, cut, 1 + draw(8))
+    } else if (op < 0.85) {
+      const page = packed[draw(packed.length)]
+      if (!bootstrapKey[tracking.keyOf(page)]) sets.take(tracking.keyOf(page), page)
+    } else if (wanted.count) sets.drop(wanted.list[draw(wanted.count)])
+    const mirror = sets.wantedPacked
+    assert.equal(mirror.count, wanted.count, `step ${step}: count`)
+    const want = tracking.wantedPages.map((page) => packed.indexOf(page))
+    assert.deepEqual([...mirror.ints.view.subarray(0, mirror.count)], want, `step ${step}`)
+    most = Math.max(most, wanted.count)
+  }
+  // The mirror grew past its first room (8) while it held entries.
+  assert.ok(most > 8, `${most} wanted at most`)
+})
+
+test('a take refused leaves the wanted records and their packed pages as they were', () => {
+  const { sets, tracking, packed } = scene()
+  sets.take(tracking.keyOf(packed[2]), packed[2])
+  assert.throws(() => sets.take(tracking.keyOf(packed[4])), /RESIDENCY_WANTED_UNPLACED/)
+  sets.take(tracking.keyOf(packed[6]), packed[6])
+  const mirror = sets.wantedPacked
+  assert.deepEqual(
+    [
+      tracking.wantedPages.map((page) => packed.indexOf(page)),
+      [...mirror.ints.view.subarray(0, mirror.count)],
+    ],
+    [
+      [2, 6],
+      [2, 6],
+    ],
   )
 })
