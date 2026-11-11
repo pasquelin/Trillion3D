@@ -9,10 +9,14 @@ import {
  * textures its placement wears (`texturesLanded`, `./capture/objectTextures.ts`), and whether the descent of its capture asked the
  * streaming for clusters it lacked (`takeCardAsks`, `./capture/cardRequests.ts`), drawing their parents. A capture that asked
  * nothing lacked nothing: no page that lands changes what it draws. Once what landed settles (`landingFollow.ts`), a page whose
- * capture asked, or whose textures took tiles since, is asked to be captured again (`SurfaceCache.recapture`, the reference's pages
- * to recapture, `LumenMeshCards.cpp` `InvalidateSurfaceCache`); one that read nothing that landed holds what it shows. The
- * reference's captures ask the streaming for nothing (`LumenSceneRendering.cpp`, `bUpdateStreaming` off) and its refresh draws every
- * page again for ever; here the cards of a still view cost nothing once what they read stands.
+ * capture asked, or whose textures took tiles since, is asked to be captured again (`SurfaceCache.recapture`, the reference's
+ * `PagesToRecaptureHeap`, `LumenMeshCards.cpp:1165-1191` `InvalidateSurfaceCache`); one that read nothing that landed holds what it
+ * shows. Two deliberate divergences from the reference. Its card captures ask the streaming for nothing: their culling configuration
+ * is zeroed (`LumenSceneRendering.cpp:2965`, `FConfiguration CullingConfig = { 0 }`), so `bUpdateStreaming`, which has the raster
+ * output its streaming requests (`NaniteCullRaster.cpp:4108`), is off, and its refresh draws every page again for ever; ours ask
+ * (a building seen only in a reflection), and the cards of a still view cost nothing once what they read stands. And a page asked
+ * again keeps its place, where `InvalidateSurfaceCache` moves a present page to the current frame (`LumenMeshCards.cpp:1184-1188`,
+ * `Update`): a page whose reads land again before its capture would else go behind every page asked since, and wait while asks come.
  */
 export function createPageReads(cache: SurfaceCache) {
   /** By page, the tiles landed of its placement's textures when it was last captured. */
