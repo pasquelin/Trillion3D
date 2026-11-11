@@ -51,11 +51,16 @@
   `frame/loop/framePipelines.ts`); no wait on a readback; no allocation in a steady frame; no work in
   a held frame (a view without temporal accumulation where nothing moved, `frame/loop/hold.ts`); no
   bounce pass once converged.
-- **No garbage in a frame**: a number crossing a call the optimiser does not inline is boxed, so a
-  loop run every frame calls no function chosen at run time and writes a distance where it is kept
-  rather than returns it (`physics/tiles/tilePlace.ts`, `wantedNear`); a walk run every frame reads
-  its lists by index, makes its callbacks once (`physics/followNode.ts`) and walks a `Map` by its
-  keys, never by its pairs — measured by `frame/scale/scaleControlAlloc.fixture.ts`.
+- **No garbage in a frame**: what lives across frames is kept with a count; a number crossing a
+  call the optimiser does not inline is boxed, so a loop run every frame calls no function chosen
+  at run time and hands a distance in a typed scratch rather than returns it
+  (`physics/tiles/tilePlace.ts`, `wantedNear`); a walk run every frame reads its lists by index,
+  walks a `Map` by `forEach` with a step made once (never by its pairs or an iterator), makes its
+  callbacks once (`physics/followNode.ts`), sorts in place through a kept scratch
+  (`math/src/sequence/stableSort.ts`: the built-in sort makes work arrays at each call) and keeps
+  a table by slot in typed arrays rather than a map emptied each frame
+  (`materials/virtual/slotCoverage.ts`) — each proved in bytes by
+  `frame/scale/scaleControlAlloc.fixture.ts`.
 - **The jitter stays in the image**: the cut reads it only in the render matrix its boxes are
   projected with and the frustum planes of that matrix (a box the raster covers in the half pixel it
   moves is never rejected before it), never in a level of detail or a request; the stochastic terms
