@@ -171,33 +171,49 @@ test('the frame loop holds the next frames on the table the discovering frame as
 })
 
 // #1576: a table past three quarters full is grown aside while it serves the images, none waiting.
-test('the table grows before it is full: the images it holds are served while its successor is made, none waits', async () => {
+test('the table grows before it is full: once its free rows fall under what one image brought, its successor is made while it serves, none waits (#1576)', async () => {
   const s = setup('texture', 1)
   try {
-    // Two rows (an item row, a record row): a table of three.
-    const items = input(2, () => 0)
-    await adopt(s, items)
-    assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, items))
-    assert.deepEqual(
-      s.created.map(({ size }) => size[1]),
-      [3],
+    const rows = () => s.created.map(({ size }) => size[1])
+    // Two rows (an item row, a record row): a table of two, no room beyond them.
+    await adopt(
+      s,
+      input(2, () => 0),
     )
-    // Three rows: the table holds them, past three quarters of it.
+    assert.deepEqual(rows(), [2])
+    // Three rows, past it: the image waits for a table of three. One image brought a row.
     const fuller = input(20000, () => 0)
-    nextFrame(s)
+    await adopt(s, fuller)
+    assert.deepEqual(rows(), [2, 3], 'grown to the rows, half again over two')
+    // The table of three holds the three rows, its free rows (none) under what an image brings: its successor is asked aside.
     assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, fuller), 'served')
     assert.equal(objectShadowTableAwaited(s.rt), undefined, 'no image waits')
-    assert.deepEqual(
-      s.created.map(({ size }) => size[1]),
-      [3, 5],
-      'its successor asked aside, half again and a third more',
-    )
+    assert.deepEqual(rows(), [2, 3, 5], "the rows and the next image's, half again over three")
     await settle()
-    // Five rows, past the first table: the successor, adopted at the image's start, holds them.
+    // Five rows, past the table in place: its successor, adopted at the image's start, holds them.
     const more = input(4 * 16384, () => 0)
     nextFrame(s)
     assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, more))
     assert.equal(objectShadowTableAwaited(s.rt), undefined)
+  } finally {
+    releaseObjectShadowRead({})
+  }
+})
+
+test('a table whose records do not grow keeps no room: nothing is asked beyond its rows (#1576)', async () => {
+  const s = setup('texture', 1)
+  try {
+    const items = input(2, () => 0)
+    await adopt(s, items)
+    for (let image = 0; image < 3; image++) {
+      assert.ok(publishObjectShadowRead(s.rt, s.device, s.encoder, s.frame, items))
+      nextFrame(s)
+    }
+    assert.deepEqual(
+      s.created.map(({ size }) => size[1]),
+      [2],
+      'one table, of the rows alone',
+    )
   } finally {
     releaseObjectShadowRead({})
   }
