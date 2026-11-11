@@ -8,6 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PHYSICS_STEP } from '../../../../sdk-core/src/physics/options.ts'
+import { ASLEEP_BIT, BODY_INDEX, POSE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import {
   PART_POSE_WORDS,
   RAGDOLL_STATE_WORDS,
@@ -152,7 +153,7 @@ test('a ragdoll carried mid-fall into a fresh module falls on, each part at the 
   const opened = sessionOf(b, told)
   // The same ragdoll is this world's own: its parts by their rank.
   const owner = b.made()[0].ragdoll
-  const bodies = carry.bodies.map(({ rank }) => ({ owner, rank }))
+  const bodies = carry.bodies.map(({ rank, scale }) => ({ owner, rank, scale }))
   opened.carried = { ...carry, bodies, answer: { words, character: null }, answered: true }
   carryIn(opened)
   const taken = told[0] as Extract<ToPhysics, { type: 'carry' }>
@@ -168,4 +169,25 @@ test('a ragdoll carried mid-fall into a fresh module falls on, each part at the 
     assert.ok(kept[1] < -2, `part ${k} falls at ${kept[1]} m/s`)
     assert.ok(gap(carried, kept) < 0.05, `part ${k}: ${carried} against ${kept}`)
   })
+})
+
+test('a body carried asleep is told asleep by the new module’s first step, where it rests', async () => {
+  const a = await flatRig()
+  const crate = a.cube(0, 0.5, 0)
+  a.run(240)
+  const words = a.jolt.carryOut(Uint32Array.of(engineIdOf(a.bodies, crate)), new Uint32Array(0))
+  // Made awake 2 m up in the fresh module, its carried state read in after the commands.
+  const b = await flatRig()
+  const again = b.cube(0, 2, 0)
+  b.run(0)
+  b.jolt.carryIn(words, Uint32Array.of(engineIdOf(b.bodies, again)), new Uint32Array(0))
+  const count = b.jolt.step(b.writer.take(), PHYSICS_STEP)
+  const poses = b.jolt.poses(count)
+  const at = Array.from({ length: count }, (_, r) => r * POSE_WORDS).find(
+    (r) => (poses[r] & ~ASLEEP_BIT & BODY_INDEX) === again.physics!._index,
+  )
+  assert.ok(at !== undefined, 'its pose sent at the first step')
+  assert.ok((poses[at] & ASLEEP_BIT) !== 0, 'asleep')
+  const y = new Float32Array(poses.buffer, poses.byteOffset + (at + 2) * 4, 1)[0]
+  assert.ok(Math.abs(y - 0.5) < 0.01, `where it rested: ${y}`)
 })

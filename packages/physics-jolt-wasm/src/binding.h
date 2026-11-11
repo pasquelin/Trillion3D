@@ -140,6 +140,14 @@ struct World {
 
 World &world();
 
+/// The slot whose body engine id `engine` names, or null: past the slots, free, or another body's
+/// since (its generation moved on).
+inline Slot *slotOf(uint32_t engine) {
+  std::vector<Slot> &slots = world().slots;
+  const uint32_t index = engine & INDEX_MASK;
+  return index < slots.size() && slots[index].used && slots[index].engine == engine ? &slots[index] : nullptr;
+}
+
 /// Executes `words` command words; returns false (with `world().error` set) on the first failure.
 bool runCommands(const uint32_t *words, uint32_t count);
 /// The page's leave for every pair a body being removed was in; its later removal is ignored.
