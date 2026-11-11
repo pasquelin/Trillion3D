@@ -80,6 +80,7 @@ function send(
   count: number,
   join?: RangeRule,
 ) {
+  if (!count) return
   const n = coalesceRanges(changed, count, ranges, join ?? writeRule(rule, 1, count))
   for (let r = 0; r < n; r++) {
     const first = ranges[2 * r]
