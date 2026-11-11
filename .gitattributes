@@ -14,3 +14,13 @@ scripts/check/english-baseline.json linguist-generated
 tests/fixtures/formats/**/expected.json linguist-generated
 # A generated scene source, as in .prettierignore
 tests/fixtures/scenes/mountain-terrain/** linguist-generated
+# The compiler's hashed inputs, checked out with LF line ends on every host: a CR LF checkout
+# (Windows' core.autocrlf) would hash other bytes for the same tree (packages/asset-compiler-rust/build.rs).
+*.rs text eol=lf
+*.wgsl text eol=lf
+*.toml text eol=lf
+**/Cargo.lock text eol=lf
+packages/sdk-node/src/messages/messages.json text eol=lf
+packages/physics-jolt-wasm/CMakeLists.txt text eol=lf
+packages/physics-jolt-wasm/cook/*.cpp text eol=lf
+packages/physics-jolt-wasm/src/*.h text eol=lf

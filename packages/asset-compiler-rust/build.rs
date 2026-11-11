@@ -198,7 +198,7 @@ fn main() -> std::io::Result<()> {
     // to call it stale.
     let inputs: Vec<String> = files
         .iter()
-        .map(|path| path.display().to_string())
+        .map(|path| build_inputs::listed(path))
         .collect();
     fs::write(output.join("implementation_inputs.txt"), inputs.join("\n"))?;
     // The crate folders those inputs are in, each ending in `/`: where a launch looks for a newer
@@ -206,12 +206,14 @@ fn main() -> std::io::Result<()> {
     let crates: String = [PathBuf::from(".")]
         .iter()
         .chain(&dependencies)
-        .map(|folder| format!("{}/\n", folder.display()))
+        .map(|folder| format!("{}/\n", build_inputs::listed(folder)))
         .collect();
     fs::write(output.join("implementation_crates.txt"), crates)?;
-    for path in files {
+    // Each path as listed, `/` between its parts on every host; each file's bytes as checked out,
+    // its line ends pinned to LF (`.gitattributes`).
+    for (path, name) in files.iter().zip(&inputs) {
         println!("cargo:rerun-if-changed={}", path.display());
-        digest.update(path.to_string_lossy().as_bytes());
+        digest.update(name.as_bytes());
         digest.update([0]);
         digest.update(fs::read(path)?);
     }
