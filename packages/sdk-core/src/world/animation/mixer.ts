@@ -28,8 +28,6 @@ import { hangsUnder } from '../object/hangsUnder.ts'
 import { aloneOf, boundOf, sampleTracks, writesOf } from './actionSlots.ts'
 import { rootTakeOf } from './rootTake.ts'
 import {
-  SEEK,
-  UPDATE,
   advance,
   closeGroup,
   fadedWeight,
@@ -384,13 +382,15 @@ export class Mixer {
   declare _rich: { moved: boolean } | undefined
   /** @internal What it made while the rich update is on its way and leaves that update to walk, in
    *  the order it made it (`mixerLog.ts`'s `Log`, typed loosely as `_rich`, read by `logOf`): each
-   *  update's group — its fade outs' ends, then the stretch of each action whose clock it moved
-   *  that listens or takes root motion, with its weight, its layer and its end —, and each seek's a
-   *  layer or a mask waits on, the actions it posed and their times. The first rich update walks
-   *  them in order (`walkLog`): each seek posed again, each update's events, ends and root motion,
-   *  its moves summed, as Unreal sums its ticks'. An update that moved nothing logs nothing, a seek
-   *  of the actions the seek before posed replaces it, and every other keeps its group, up to 256
-   *  groups; past them they merge two by two. */
+   *  update's group — its root bone, its fade outs' ends, then the stretch of each action whose
+   *  clock it moved that listens or takes root motion, with its weight, its layer, its end and its
+   *  loop, listeners and root motion as they stood —, and each seek's a layer or a mask waits on,
+   *  the actions it posed and their times. The first rich update walks them in order (`walkLog`):
+   *  each seek posed again, each update's events, ends and root motion, its moves summed, as Unreal
+   *  sums its ticks'. An update that moved nothing logs nothing, a seek of the actions the seek
+   *  before posed replaces it, and every other keeps its group, up to 256 groups, walked exactly;
+   *  past them each folds into the last, its stretches joined to those they go on from — past 4096
+   *  records to any of their action's —, each event and end it holds told once (`fold`). */
   declare _log: object | undefined
   /** @internal Whether it has seeks or updates logged for the rich update (`_log`), or a fade runs
    *  or holds short of all of it (`Action._fade`): what that update alone plays. Set by what makes
@@ -412,8 +412,8 @@ export class Mixer {
   }
   /** The root motion its last update took (`Action.rootMotion`), still when none: what a page
    *  gives its character. The first update once the update of layers, masks and root motion
-   *  arrived adds the moves of the updates it missed; a seek takes none, as Unreal's
-   *  `SetPosition`. */
+   *  arrived adds the moves of the updates it missed; a seek takes none and leaves it as it stands,
+   *  as Unreal's `SetPosition`. */
   readonly rootMotion: RootMotion = { position: new Vector3(), quaternion: new Quaternion() }
   /** Whether each update moves and turns `root` by the root motion it took. */
   applyRootMotion = false
@@ -600,7 +600,7 @@ export class Mixer {
     // A seek posed now, while no layer or mask plays and no seek waits, is left nothing.
     const plain = this.#laysPlain(),
       log = seeking && plain && !logOf(this)?.seeks ? null : logFor(this),
-      head = log ? openGroup(log, seeking ? SEEK : UPDATE) : -1
+      head = log ? openGroup(log, this) : -1
     if (!seeking) {
       // Left to that update from now on only by what this one leaves it.
       this._pending = false
@@ -616,7 +616,7 @@ export class Mixer {
       action.unbindStale()
       sampleTracks(action, this.#blends, action.clipTime(), fadedWeight(action), rootTakeOf(action))
     }
-    if (log) closeGroup(log, head)
+    if (log) closeGroup(log, head, seeking)
     if (log && log.actions.length > 0) this._pending = true
     if (plain) this.#blends.write()
     return true
