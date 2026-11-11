@@ -104,7 +104,8 @@ export function compilingDevice(t: TestContext, world: World) {
       let done = false
       const alone = async () => {
         const end = performance.now() + fails
-        while (!done && !onCompileAlone()) {
+        // A test ended — timed out included — polls no more: its process may exit.
+        while (!done && !t.signal.aborted && !onCompileAlone()) {
           if (performance.now() > end)
             throw new Error(
               `a frame gap ends never: ${JSON.stringify({ handles: process.getActiveResourcesInfo(), digesting, compiles: waiting.length })}`,
