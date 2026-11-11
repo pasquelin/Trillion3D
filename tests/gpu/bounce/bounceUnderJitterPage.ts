@@ -29,7 +29,7 @@ const KERNEL = `@group(0) @binding(0) var history:texture_2d<u32>;
 export async function run() {
   const lit = await openWorld({ factor: 4 }, lampWorld(true), {
     screenProbeReferenceMode: true,
-  } as never)
+  })
   flat(lit.world)
   const steadyHeld = await held(lit.world)
   const rt = lit.runtime()!
