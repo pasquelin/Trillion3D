@@ -13,6 +13,7 @@ import { sameDecisions } from './fullWalk.fixture.ts'
 import { lawSlack } from './planMemo.ts'
 import { setPlacement } from './placements.ts'
 import { createSurfaceCache, type SurfaceCache } from './state.ts'
+import { updateSurfaceCache } from './update.ts'
 
 const settings = {} as SettingValues<typeof SURFACE_CACHE_RULES>
 resolveSettingsInto(SURFACE_CACHE_RULES, {}, settings)
@@ -133,6 +134,41 @@ test('an eye that goes away is told, though the one left did not move', () => {
         ]
       : [[0, 170, 0]]
   sameDecisions(oneBox(40), 80, play(eyes))
+})
+
+test('a placement whose axes stand a hair off a right angle asks the law again once its eye left the slack in its space', () => {
+  // An x axis 9e-5 off the y axis, a placement still (`cardScene.ts`): a step of the eye along x and y together is
+  // longer in the space of its mesh cards than in the world, by some 4.5e-5 of it.
+  const k = 4
+  const world = [k, k * 9e-5, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1]
+  const view = (eye: Vec3) => ({ origins: [eye], orthographic: false, reach: 60000 })
+  const start: Vec3 = [-900, -900, 150]
+  const along = [Math.SQRT1_2, Math.SQRT1_2, 0]
+  let beyond = 0
+  for (let step = 0; step <= 100; step++) {
+    const cache = createSurfaceCache(settings)
+    setPlacement(cache, 0, { world, cards: UNIT_CARDS })
+    for (let i = 0; i < 40; i++) updateSurfaceCache(cache, settings, view(start))
+    const { lawSlack: slack, rotation: r } = cache.meshCards.at(0)
+    assert.ok(slack > 1 && slack < Infinity, `asked, its answers held for ${slack} cm`)
+    // From 1e-4 short of the slack to the slack itself, by millionths of it.
+    const go = slack * (1 - 1e-4 + step * 1e-6)
+    updateSurfaceCache(
+      cache,
+      settings,
+      view([start[0] - go * along[0], start[1] - go * along[1], 150]),
+    )
+    let travel = 0
+    for (let row = 0; row < 3; row++)
+      travel += (go * (r[row * 3] * along[0] + r[row * 3 + 1] * along[1])) ** 2
+    if (Math.sqrt(travel) <= slack) continue
+    beyond++
+    assert.ok(
+      cache.stats.cardsAsked > 0,
+      `a step of ${go} cm, ${Math.sqrt(travel)} in its space past ${slack}`,
+    )
+  }
+  assert.ok(beyond > 20, `${beyond} steps past the slack in its space`)
 })
 
 test("a card's slack is a span over which the law says one level", () => {
