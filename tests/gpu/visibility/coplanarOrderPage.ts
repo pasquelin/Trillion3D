@@ -14,12 +14,14 @@ import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/sessio
 import { FEATURE } from '../../../packages/sdk-browser/src/gpu/core/gpuCaps.ts'
 import { settleBy } from '../world/proofWorld.ts'
 
-/** A world's case: its path, its sheets' cut, their orders (earlier, later) and their tilt (radians about x, then y). */
+/** A world's case: its path, its sheets' cut, their orders (earlier, later), their tilt (radians about x, then y), and whether
+ *  the later sheet takes the row of a mesh removed after the earlier was placed — a rank under the earlier's, a serial after. */
 export type CoplanarCase = {
   wide: boolean
   fine: boolean
   orders: [number, number]
   tilt: [number, number]
+  reused: boolean
 }
 
 /** What a world read: per offset, the overlap's pixels the earlier and the later sheet won (the earlier's rank 1, the later's 2,
@@ -98,16 +100,28 @@ export async function coplanar(c: CoplanarCase): Promise<CoplanarReading> {
     world.scene.add(wall)
     const cut = (a: number, b: number) =>
       c.fine ? [Math.round(a * 100), Math.round(b * 100)] : [1, 1]
-    const sheet = (w: number, h: number, color: string, order: number) => {
-      const mesh = object.mesh(geometry.plane(w, h, ...cut(w, h)), unlit(color))
+    const look = (w: number, h: number, color: string) => ({
+      shape: geometry.plane(w, h, ...cut(w, h)),
+      paint: unlit(color),
+    })
+    const sheet = ({ shape, paint }: ReturnType<typeof look>, order: number) => {
+      const mesh = object.mesh(shape, paint)
       mesh.position.set(...CENTRE)
       mesh.rotation.set(c.tilt[0], c.tilt[1], 0)
       mesh.renderOrder = order
       world.scene.add(mesh)
       return mesh
     }
-    const earlier = sheet(1.6, 1, '#ff0000', c.orders[0])
-    const later = sheet(1, 1.6, '#00ff00', c.orders[1])
+    const [red, green] = [look(1.6, 1, '#ff0000'), look(1, 1.6, '#00ff00')]
+    // A mesh of the later's shape and paint placed first, removed once the earlier is: the later takes its row.
+    const first = c.reused ? sheet(green, 0) : undefined
+    const earlier = sheet(red, c.orders[0])
+    if (first) {
+      await held(world)
+      world.scene.remove(first)
+      await held(world)
+    }
+    const later = sheet(green, c.orders[1])
     const winners: number[][] = []
     for (const [jx, jy] of JITTERS) {
       const [dx, dy] = [jx * PIXEL_METRES, jy * PIXEL_METRES]
