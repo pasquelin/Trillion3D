@@ -81,19 +81,18 @@ export const rootsOnGpu = (rt: WebgpuPagesRuntime): RootsOnGpu => ({
 
 /** Asks the kernels the roots' passes bind at a frame's entry (`../../frame/loop/framePipelines.ts`):
  *  the root boxes pass once there is a root, or a cut made for the first (`GrowthInFlight.spare`),
- *  the tree's leaves once its cut — that one included — has a tree, or one asleep in its room: the
- *  image whose roots wake it waits on no compile. A tree whose leaves hold no group's ball yet has
- *  the wide kernels, its leaves' and its refit's, compiled ahead, no frame waiting for them: a
- *  placement that takes an assembly's group (`writeRootParentWords`) — when the world's quiet window
- *  merges its cell (`../../session/world/assemblies/`), at whatever frame that falls on — widens the
- *  leaves from the frame it does, in place or by a cut made that can, and that frame waits on none. */
+ *  the tree's leaves once its cut — that one included — follows a tree. A tree asleep in its room
+ *  binds no kernel until an append wakes it: its leaves' and its refit's, of its width now, compile
+ *  ahead, no frame waiting for them — its leaves widened in place, as a placement takes an
+ *  assembly's group (`writeRootParentWords`) at whatever frame the world's quiet window lands on,
+ *  included —, and the image whose roots wake it finds them compiled. */
 export function askRootPasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!rt.layout.selectionRoots.length && !rt.growth?.spare) return
   rootBoxesKernel(device).ask()
   const cut = rt.run.gpuSelection ?? rt.growth?.spare
   if (!cut?.treeFollowed) return
-  leafKernel(cut.treeParented)(device).ask()
-  if (cut.treeParented) return
-  leafKernel(true)(device).start()
-  startTreeRefit(device, true)
+  const leaves = leafKernel(cut.treeParented)(device)
+  if (!cut.treeAsleep) return void leaves.ask()
+  leaves.start()
+  startTreeRefit(device, cut.treeParented)
 }
