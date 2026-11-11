@@ -56,10 +56,11 @@ export function createExplorerPlacedObjectApi({
       for (const node of nodes) {
         const kind = kinds[node.type]
         if (!kind || !shown(node)) continue
-        const id = held.get(node)?.id ?? `world-${node.type}-${++next}`
+        const was = held.get(node)
+        const id = was?.id ?? `world-${node.type}-${++next}`
         try {
           kind.put({ ...node.settings, id, matrix: [...node.matrixWorld.elements] })
-          held.set(node, { id, kind })
+          if (was?.kind !== kind) held.set(node, { id, kind })
         } catch (error) {
           if (!said.has(node)) noticeRefused(notices, node.type, (error as Error).message)
           said.add(node)
