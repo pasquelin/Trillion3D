@@ -5,6 +5,10 @@
 
 use crate::ranks::{mark_ranks, RankPass, RankTables};
 use crate::wasm::math::{view, view_mut, view_or_empty};
+use core::ops::Range;
+
+/// Bytes of a page of linear memory.
+const PAGE_BYTES: u64 = 65_536;
 
 /// Marks one pass of the retained ranks into `marked` and returns their count: the bootstrap,
 /// shown and cut lists of packed pages, then the bundles of each page of the cut (`mark_ranks`).
@@ -16,14 +20,17 @@ use crate::wasm::math::{view, view_mut, view_or_empty};
 /// - by rank, `capacity` of them: the rank table `starts` (`capacity + 1` words) over `ranks`, and
 ///   `tabled`; the stamps `passes` and `closed`, and `marked`, kept from one pass to the next.
 ///
-/// `pass` is never 0 nor a stamp an earlier pass left (`RankPass::pass`). A table of no rank marks
-/// none.
+/// `pass` is any stamp but 0 and those an earlier pass left (`RankPass::pass`). A table of no rank
+/// or of no page marks none.
+///
+/// Before it reads a list, the kernel traps on a list that is not aligned to its words, starts at
+/// address 0, runs past the memory or overlaps `passes`, `closed` or `marked`, and on those three
+/// overlapping one another: a wrong offset the host hands is never read as pages.
 ///
 /// # Safety
-/// Every offset must lie in a live `arena_alloc` reservation of the size it states, `marked`,
-/// `passes` and `closed` apart from every other; the three lists must overlap none of these three
-/// blocks the kernel writes, and name pages below `pages`; the starts are offsets within their
-/// tables.
+/// Every offset must lie in a live `arena_alloc` reservation of the size it states — `lists` and
+/// `lens` three words each, each of the three lists one of at least `lens[k]` words —; the lists
+/// name pages below `pages`, and the starts are offsets within their tables.
 #[no_mangle]
 pub unsafe extern "C" fn ranks_mark(
     rank_of: u32,
@@ -41,8 +48,18 @@ pub unsafe extern "C" fn ranks_mark(
     capacity: u32,
     marked: u32,
 ) -> u32 {
-    if capacity == 0 {
+    if capacity == 0 || pages == 0 {
         return 0;
+    }
+    let lens: &[u32] = view(lens, 3);
+    let at: &[u32] = view(lists, 3);
+    let written = [passes, closed, marked].map(|offset| words(offset, capacity));
+    for (k, block) in written.iter().enumerate() {
+        assert!(written[k + 1..].iter().all(|other| apart(block, other)));
+    }
+    for (&offset, &len) in at.iter().zip(lens) {
+        let list = words(offset, len);
+        assert!(written.iter().all(|block| apart(&list, block)));
     }
     let (pages, capacity) = (pages as usize, capacity as usize);
     let starts: &[u32] = view(starts, capacity + 1);
@@ -55,8 +72,6 @@ pub unsafe extern "C" fn ranks_mark(
         page_starts,
         page_ranks: view_or_empty(page_ranks, page_starts[pages] as usize),
     };
-    let lens: &[u32] = view(lens, 3);
-    let at: &[u32] = view(lists, 3);
     let list = |k: usize| view_or_empty::<u32>(at[k], lens[k] as usize);
     let pass = RankPass {
         passes: view_mut(passes, capacity),
@@ -65,4 +80,21 @@ pub unsafe extern "C" fn ranks_mark(
         pass,
     };
     mark_ranks(&tables, [list(0), list(1), list(2)], pass) as u32
+}
+
+/// The bytes of `count` words at `offset`, a trap unless they are aligned, start past address 0
+/// and end inside the memory, without wrapping; none for no word, whatever `offset` holds.
+fn words(offset: u32, count: u32) -> Range<u64> {
+    if count == 0 {
+        return 0..0;
+    }
+    let end = u64::from(offset) + 4 * u64::from(count);
+    let memory = core::arch::wasm32::memory_size::<0>() as u64 * PAGE_BYTES;
+    assert!(offset != 0 && offset % 4 == 0 && end <= memory);
+    u64::from(offset)..end
+}
+
+/// Whether two byte ranges share no byte: an empty one shares none.
+fn apart(a: &Range<u64>, b: &Range<u64>) -> bool {
+    a.is_empty() || b.is_empty() || a.end <= b.start || b.end <= a.start
 }
