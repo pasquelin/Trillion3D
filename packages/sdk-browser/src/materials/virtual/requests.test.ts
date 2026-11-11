@@ -131,6 +131,31 @@ test('the requests are records reused from one feedback to the next', () => {
   )
 })
 
+test('a feedback longer than a run is served in the built-in sort’s order, through the engine’s sort alone', () => {
+  // 16 requests sort by insertion alone; 40, with weights tied, merge through the kept scratch.
+  const counts = Array.from({ length: 40 }, (_, i) => ((i * 7919) % 13) + 1)
+  const order = [...counts.keys()].sort((a, b) => counts[b] - counts[a])
+  const { queue } = requests([hits(counts), hits(counts)], atlas(40))
+  const sort = Array.prototype.sort
+  let sorts = 0
+  Array.prototype.sort = function <T>(this: T[], ...args: [((a: T, b: T) => number)?]) {
+    sorts++
+    return sort.apply(this, args)
+  }
+  try {
+    // A second feedback alike: served from the records and the scratch the first left.
+    for (const take of [1, 2])
+      assert.deepEqual(
+        served(queue.take(take)).map((r) => r.key.tx),
+        order,
+        `feedback ${take}`,
+      )
+  } finally {
+    Array.prototype.sort = sort
+  }
+  assert.equal(sorts, 0, 'never the built-in sort, which makes its work arrays at each call')
+})
+
 test('a tile is as urgent as the pixels that named it times one more than its level', () => {
   const placed = [
     { level: 0, tx: 0, ty: 0 },
