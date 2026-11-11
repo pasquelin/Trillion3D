@@ -2,7 +2,7 @@
 // cards' (`classGate.ts`), its graphs' among them (`../../session/world/restyleNextFrame.test.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { compiledClasses } from './classGate.ts'
+import { compiledClasses, joiningClasses } from './classGate.ts'
 
 /** A class pipeline whose compile the test lands or refuses. */
 function pending() {
@@ -53,5 +53,26 @@ test('a session without a cache asks no card; a refused compile does not keep th
     await compiledClasses(undefined, [3], true),
     undefined,
     'no class set: nothing to wait for',
+  )
+})
+
+test('an object that brings the first surface that emits or occludes joins with the set writing that layer, the session’s classes with its own', () => {
+  const layered = { name: 'layered' }
+  const session = { name: 'plain', withEmissiveAo: () => layered }
+  const vis = { shadeClasses: session, shadeCensus: { keys: [1, 2] }, writesEmissiveAo: false }
+  assert.deepEqual(
+    joiningClasses(vis as never, { keys: [2, 7], emits: true }, [4]),
+    { classes: layered, keys: [1, 2, 7], displaced: [4] },
+    'every class the frame entry that hears it switches to, compiled before it enters',
+  )
+  assert.deepEqual(
+    joiningClasses(vis as never, { keys: [7], emits: false }, [4]),
+    { classes: session, keys: [7], displaced: [] },
+    'one that emits nothing joins with its own classes',
+  )
+  assert.deepEqual(
+    joiningClasses({ ...vis, writesEmissiveAo: true } as never, { keys: [7], emits: true }, [4]),
+    { classes: session, keys: [7], displaced: [] },
+    'a set that writes the layer already: its own classes in it',
   )
 })
