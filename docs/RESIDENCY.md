@@ -263,8 +263,8 @@ Contract: `packages/sdk-core/src/contracts/metrics.ts`.
   a still view (scene and view unchanged) on the two images after a pass that landed tiles with none
   left on their way, or after the pool grew (`hearsEveryPixel`): a pixel names one missing pick at a
   time, and its next one is named at once, not a round of the rows (512 images) later. A tile left
-  waiting for its bytes is asked again each pass until it lands (`pump.ts`), never left for the
-  feedback to name again.
+  waiting for its bytes is asked again each pass until it lands (`pump.ts`), a pass that stopped on
+  its budget before the ask keeping it for the next, never left for the feedback to name again.
 - A place unread for 16 images is free; least recently read leaves first, over the following 31
   images, finer level first within an image.
 - A pool with places above 95% in use or pinned adds a level offset to every atlas read (at most 4
