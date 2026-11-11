@@ -55,17 +55,23 @@ type Fit = {
   frames: GPUTextureView
   dirty: ReturnType<typeof createChangedRuns>
   groups: Set<number>
+  /** The set the next groups gather in: it trades places with `groups` at each fit, so a fit that
+   *  throws has let its groups go all the same. */
+  spare: Set<number>
   written: Int32Array<ArrayBuffer>
   whole: boolean
 }
 
 /** What moved fitted again, its leaves written first, in a command buffer of its own. */
 function fitMoved(f: Fit) {
-  const { tree, groups } = f
+  const { tree } = f
   const placements = f.dirty.count ? f.dirty.take() : undefined
-  if (!placements?.length && !groups.size) return
-  const fit = new Set(groups)
-  groups.clear()
+  if (!placements?.length && !f.groups.size) return
+  // The groups named so far are this fit's; the next ones gather in the other set, emptied.
+  const fit = f.groups
+  f.groups = f.spare
+  f.groups.clear()
+  f.spare = fit
   let count = 0
   if (placements) f.written = resized(f.written, placements.length)
   for (const w of placements ?? []) {
@@ -105,6 +111,19 @@ function groupOfPlacement(tree: Tree, w: number) {
   return slot === NO_INDEX ? -1 : Math.floor(slot / TREE_SPAN)
 }
 
+/** What a follower fits before its first sync: nothing moved yet, every group of the tree named —
+ *  the first cut fits every group —, and every leaf written at the first fit. */
+const firstFit = (
+  given: Pick<Fit, 'device' | 'tree' | 'refit' | 'leaves' | 'nodes' | 'frames'>,
+): Fit => ({
+  ...given,
+  dirty: createChangedRuns(),
+  groups: new Set<number>(Array.from({ length: given.tree.levels.at(-1)!.count }, (_, g) => g)),
+  spare: new Set<number>(),
+  written: new Int32Array(8),
+  whole: true,
+})
+
 /** The follower of `packed`'s tree on `resources`; none without a tree. A member of the run
  *  (`../runtime/runtime.ts`): its operations tell it what moved, and every cut fits the tree again first
  *  (`sync`). */
@@ -123,18 +142,14 @@ export function createTreeFollower(
     frames = resources.frames.rows.view
   if (!tree) return undefined
   const refit = createTreeRefit(device, packed, tree, { tree: treeTable.view, frames })
-  const fitting: Fit = {
+  const fitting = firstFit({
     device,
     tree,
     refit,
     leaves,
     nodes: resources.cutTables.nodes.view,
     frames,
-    dirty: createChangedRuns(),
-    groups: new Set<number>(Array.from({ length: tree.levels.at(-1)!.count }, (_, g) => g)),
-    written: new Int32Array(8),
-    whole: true,
-  }
+  })
   const touch = (w: number) => touchPlacement(fitting, w)
   return {
     /** Whether the leaves hold the balls of the groups above instances' roots (`leafStride`). */
