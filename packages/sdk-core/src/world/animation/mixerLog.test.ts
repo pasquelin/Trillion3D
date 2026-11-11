@@ -7,13 +7,12 @@ import assert from 'node:assert/strict'
 // motion blended by the weights it had and their moves summed, as Unreal sums its ticks' root
 // motion.
 import { animation } from './family.ts'
-import { installRich } from './mixerRich.ts'
 import type { Track } from './clip.ts'
 import { near } from '../../../../math/src/float/near.fixture.ts'
 import {
+  drained,
   lateAndLoadedOf,
   logged,
-  onItsWay,
   slideAction,
   slideRoot,
   type SlideRoot,
@@ -21,10 +20,8 @@ import {
 
 /** A root whose bone `Root` two one-second clips slide along x, the walk 1.5 m a second and the run
  *  4, each telling its start at 0.1 s and its end at 0.9 s, their actions taking root motion and
- *  the mixer moving the root by it; what was told. The rich update on its way (`late`) or there. */
-function slides(late: boolean) {
-  if (late) onItsWay()
-  else installRich()
+ *  the mixer moving the root by it; what was told. */
+function slides() {
   const on = slideRoot(),
     events = (name: string) => [
       { time: 0.1, name: `${name} start` },
@@ -38,58 +35,88 @@ function slides(late: boolean) {
 }
 type Slides = ReturnType<typeof slides>
 
+/** The root's x and the root motion published, what was told, what is logged and whether nothing
+ *  is left to the rich update (`drained`). */
+const reading = (s: Slides) => ({
+  x: s.root.position.x,
+  motion: s.mixer.rootMotion.position.x,
+  told: [...s.told],
+  log: logged(s.mixer),
+  drained: drained(s.mixer),
+})
+
 test("the updates logged are walked one by one once the rich update arrived: each one's root motion blended by its own weights, their moves summed, as Unreal sums its ticks", () => {
-  const steps = (s: Slides) => {
-    s.walk.play()
-    for (let f = 0; f < 10; f++) s.mixer.update(0.1)
-    s.walk.stop()
-    s.run.play()
-    for (let f = 0; f < 10; f++) s.mixer.update(0.1)
+  const { late, loaded } = lateAndLoadedOf(
+    slides,
+    reading,
+    [
+      (s) => {
+        s.walk.play()
+        for (let f = 0; f < 10; f++) s.mixer.update(0.1)
+        s.walk.stop()
+        s.run.play()
+        for (let f = 0; f < 10; f++) s.mixer.update(0.1)
+      },
+      (s) => {
+        s.run.timeScale = 0
+        s.mixer.update(0.1)
+        s.run.timeScale = 1
+      },
+      (s) => void s.mixer.update(0),
+    ],
+    2,
+  )
+  assert.equal(late[0].x, 0, 'nothing moved before it arrived')
+  assert.equal(late[1].log, late[0].log, 'an update that moves no clock logs nothing')
+  near(loaded[2].x, 5.5, 'a world that had it all along: the walk, then the run')
+  near(late[2].x, 5.5, 'the same, not the mean of the two')
+  near(late[2].motion, 5.5, 'the updates missed published with its own')
+  assert.deepEqual(loaded[2].told, ['walk start', 'walk end', 'run start', 'run end'])
+  assert.deepEqual(late[2].told, loaded[2].told, 'in the order the clocks passed them')
+  assert.ok(late[2].drained, 'nothing left')
+})
+
+test("the moves walked once the rich update arrived on a seek are the next update's to publish, as Unreal's SetPosition consumes no root motion: read after each update, they sum as in a world that had it all along", () => {
+  type Summing = Slides & { sum: number }
+  const update = (s: Summing) => {
+    s.mixer.update(0.1)
+    s.sum += s.mixer.rootMotion.position.x
   }
-  const late = slides(true)
-  steps(late)
-  assert.equal(late.root.position.x, 0, 'nothing moved before it arrived')
-  const before = logged(late.mixer)
-  late.run.timeScale = 0
-  late.mixer.update(0.1)
-  assert.equal(logged(late.mixer), before, 'an update that moves no clock logs nothing')
-  late.run.timeScale = 1
-  installRich()
-  late.mixer.update(0)
-  const loaded = slides(false)
-  steps(loaded)
-  near(loaded.root.position.x, 5.5, 'a world that had it all along: the walk, then the run')
-  near(late.root.position.x, 5.5, 'the same, not the mean of the two')
-  near(late.mixer.rootMotion.position.x, 5.5, 'the updates missed published with its own')
-  assert.deepEqual(loaded.told, ['walk start', 'walk end', 'run start', 'run end'])
-  assert.deepEqual(late.told, loaded.told, 'in the order the clocks passed them')
-  assert.deepEqual([late.mixer._log, late.mixer._pending], [undefined, false], 'nothing left')
+  const { late, loaded } = lateAndLoadedOf(
+    (): Summing => ({ ...slides(), sum: 0 }),
+    (s) => [s.sum, s.root.position.x],
+    [(s) => void s.walk.play(), update, update, update, (s) => void s.walk.seek(0.5), update],
+    4,
+  )
+  near(loaded[5], [0.6, 0.6], 'four updates of 0.15 m')
+  near(late[5], loaded[5], 'the three missed published by the update after the seek')
 })
 
 test('a fade out that ends while the rich update is on its way stops its action there, and is told once it arrived, after the events its clock passed before it', () => {
-  const play = (s: Slides) => {
-    s.walk.onFinished = () => s.told.push('walk finished')
-    s.walk.play()
-    s.mixer.update(0.5)
-    s.walk.fadeOut(0.1)
-    s.mixer.update(0.1)
-  }
-  const late = slides(true)
-  play(late)
-  assert.deepEqual([late.walk.playingNow, late.told], [false, []], 'stopped, nothing told yet')
-  installRich()
-  late.mixer.update(0)
-  const loaded = slides(false)
-  play(loaded)
-  assert.deepEqual(loaded.told, ['walk start', 'walk finished'])
-  assert.deepEqual(late.told, loaded.told, 'its end after the events')
-  near(late.root.position.x, loaded.root.position.x, 'its move')
+  const { late, loaded } = lateAndLoadedOf(
+    slides,
+    (s) => ({ ...reading(s), playing: s.walk.playingNow }),
+    [
+      (s) => {
+        s.walk.onFinished = () => s.told.push('walk finished')
+        s.walk.play()
+        s.mixer.update(0.5)
+        s.walk.fadeOut(0.1)
+        s.mixer.update(0.1)
+      },
+      (s) => void s.mixer.update(0),
+    ],
+    1,
+  )
+  assert.deepEqual([late[0].playing, late[0].told], [false, []], 'stopped, nothing told yet')
+  assert.deepEqual(loaded[1].told, ['walk start', 'walk finished'])
+  assert.deepEqual(late[1].told, loaded[1].told, 'its end after the events')
+  near(late[1].x, loaded[1].x, 'its move')
 })
 
 test("a clock that lands on a 'once' action's end ends it, told once, a lone listener of its end too; a repeat's that passes its end plays on — the rich update on its way as there", () => {
-  for (const late of [true, false]) {
-    const s = slides(late),
-      world = late ? 'on its way' : 'there',
+  const ending = () => {
+    const s = slides(),
       ended: string[] = [],
       wave = s.mixer.clipAction(
         animation.clip('wave', 1, [animation.numberTrack('.renderOrder', [0, 1], [0, 10])]),
@@ -100,16 +127,33 @@ test("a clock that lands on a 'once' action's end ends it, told once, a lone lis
       action.play()
     }
     s.run.play()
-    s.mixer.update(0.5)
-    s.mixer.update(0.5)
-    const playing = [s.walk.playingNow, wave.playingNow, s.run.playingNow]
-    assert.deepEqual(playing, [false, false, true], `at their end exactly, ${world}`)
-    s.mixer.update(0.5)
-    assert.equal(s.run.playingNow, true, `the repeat into its next lap, ${world}`)
-    installRich()
-    s.mixer.update(0)
-    assert.deepEqual(ended, ['walk', 'wave'], `each told once, ${world}`)
-    near(s.run.time, 1.5, `the repeat's clock, ${world}`)
+    return { ...s, wave, ended }
+  }
+  const { late, loaded } = lateAndLoadedOf(
+    ending,
+    (s) => ({
+      playing: [s.walk.playingNow, s.wave.playingNow, s.run.playingNow],
+      ended: [...s.ended],
+      time: s.run.time,
+    }),
+    [
+      ({ mixer }) => {
+        mixer.update(0.5)
+        mixer.update(0.5)
+      },
+      ({ mixer }) => void mixer.update(0.5),
+      ({ mixer }) => void mixer.update(0),
+    ],
+    2,
+  )
+  for (const [world, reads] of [
+    ['on its way', late],
+    ['there', loaded],
+  ] as const) {
+    assert.deepEqual(reads[0].playing, [false, false, true], `at their end exactly, ${world}`)
+    assert.equal(reads[1].playing[2], true, `the repeat into its next lap, ${world}`)
+    assert.deepEqual(reads[2].ended, ['walk', 'wave'], `each told once, ${world}`)
+    near(reads[2].time, 1.5, `the repeat's clock, ${world}`)
   }
 })
 
