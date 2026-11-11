@@ -273,9 +273,9 @@ const rejectionConstants = (resurrects: boolean, step: AnalysisStep) =>
     ? { ...(resurrects && { RESURRECTION: 1 }), ...(step === 1 && { STEP: 1 }) }
     : undefined
 
-/** The variant that does what each does with less (`variants`): the plain one for the 16-bit and the
- *  wave ones, the 16-bit one for the wave in 16 bits — the one a variant whose pipeline a driver
- *  refused runs (`stagesOf`). */
+/** The variant that does what each does with less: the plain one for the 16-bit and the wave ones,
+ *  the 16-bit one for the wave in 16 bits — the one that stands in for a member a family leaves out
+ *  (`variants`), and the one a variant whose pipeline a driver refused runs (`stagesOf`). */
 export const LESSER = [0, 0, 0, 1] as const
 
 /** The shading rejection on the render texels (`STEP` 1, `analysisStepOf`), made off the frame from
@@ -292,7 +292,8 @@ function fineStagesOf(
     new Map<GPUShaderModule, PreparedStage>(),
     new Map<GPUShaderModule, PreparedStage>(),
   ]
-  const members = variants(modules)
+  const members = variants(modules),
+    distinct = [...new Set(members)]
   const stageOf = (resurrects: boolean, module: GPUShaderModule) =>
     entryOf(held[Number(resurrects)], module, () => {
       const constants = rejectionConstants(resurrects, 1)
@@ -301,8 +302,7 @@ function fineStagesOf(
   return {
     of: (resurrects: boolean, variant: number) => stageOf(resurrects, members[variant]),
     /** Those of every module, for a history that `resurrects` or not. */
-    all: (resurrects: boolean) =>
-      Array.from(new Set(members), (module) => stageOf(resurrects, module)),
+    all: (resurrects: boolean) => distinct.map((module) => stageOf(resurrects, module)),
   }
 }
 
@@ -482,9 +482,12 @@ export const variantOf = ({ half, wave }: TaaExecution) =>
   Number(half) + 2 * Number(!!rejectionWaveOf(wave))
 
 /** The members of a family by variant: where a program is left out (a device that does not run it,
- *  a driver that refuses it) the one that does what it does with less. */
-const variants = <T>({ plain, half = plain, wave = plain, waveHalf = half }: Family<T>) =>
-  [plain, half, wave, waveHalf] as const
+ *  a driver that refuses it) the one that does what it does with less (`LESSER`). */
+const variants = <T>({ plain, half, wave, waveHalf }: Family<T>) => {
+  const members: [T, T | undefined, T | undefined, T | undefined] = [plain, half, wave, waveHalf]
+  for (const [at, lesser] of LESSER.entries()) members[at] ??= members[lesser]
+  return members as readonly [T, T, T, T]
+}
 
 /** The pipeline of each dispatch of `DISPATCHES`, in their order, as `DispatchStages` orders them. */
 function dispatchStages({
