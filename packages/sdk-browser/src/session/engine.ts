@@ -57,6 +57,8 @@ type Inputs = {
   factory: EngineFactory
   /** The page's own lights, declared into the store before the engine prepares (`ExplorerSource.lights`). */
   lights?: (store: SceneLightStore) => void
+  /** Whether the camera the first view is framed through draws an orthographic box (`EngineContext.orthographicView`). */
+  orthographic?: boolean
   /** Manifest url base: what locates the scene's own files. */
   base: string
   frameBudget?: EngineContext['frameBudget']
@@ -219,6 +221,7 @@ function engineContext(
     volumetricLightmapData: volumetricLightmap?.data,
     readVolumetricLightmapCell: volumetricLightmap?.readCell,
     frameBudget: inputs.frameBudget,
+    orthographicView: inputs.orthographic,
   })
 }
 

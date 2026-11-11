@@ -61,8 +61,21 @@ export function displacedKeys(rt: WebgpuPagesRuntime): readonly number[] {
 }
 const NONE: readonly number[] = []
 
+/** By each frame entry, and by prepare once the programs the first image binds landed
+ *  (`startProgramsAhead`): the displaced pipelines of every class a displaced surface of the scene
+ *  draws under (`ShadeCensus.displaced`), started where the view tessellates, whichever rows are
+ *  resident — the row a move streams in finds its own made, and its entry's ask
+ *  (`askDisplacedClasses`) holds no frame. */
+export function startDisplacedClasses(rt: WebgpuPagesRuntime) {
+  const classes = rt.vis.shadeClasses,
+    census = rt.vis.shadeCensus
+  if (!classes || !census || !tessellationWanted(rt)) return
+  for (const key of census.displaced) classes.displaced(key).start()
+}
+
 /** Asks, off the frame, the displaced pipelines of the classes the image tessellates, and answers
- *  whether they are all compiled: the frame is held on them (`PreparedPipeline.ask`). */
+ *  whether they are all compiled: the frame is held on them (`PreparedPipeline.ask`), the last
+ *  resort where one started ahead (`startDisplacedClasses`) has not landed. */
 export function askDisplacedClasses(rt: WebgpuPagesRuntime) {
   const classes = rt.vis.shadeClasses
   let ready = true

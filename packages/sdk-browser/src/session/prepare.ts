@@ -194,6 +194,7 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   const { viewport, context, engine, hostBytes } = await prepareExplorerEngine(session, {
     ...{ source, pageSources, gpuDevice, factory, base, frameBudget },
     lights: inputs.lights,
+    orthographic: !!cameraState.camera.orthographic,
     draws: loadedScene.draws,
     textureCaches: loadedScene.textureCaches,
     worldRoots: loadedScene.worldRoots,

@@ -4,6 +4,7 @@ import type { ContractKey } from '../../lighting/deferred/contractCuts.ts'
 import type { PreparedPipeline } from '../../lighting/deferred/fullscreen.ts'
 import type { WaterPipelines } from './waterPipelines.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
+import { readSingleLayerWaterSetting } from '../../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import {
   forwardFieldSun,
   type ForwardFieldSun,
@@ -27,6 +28,16 @@ import {
  *  has the pipelines for it. */
 const drawsWater = (rt: WebgpuPagesRuntime) =>
   waterWanted(rt) && !!rt.vis.blendPipelines && !!rt.blendState.runCount
+
+/** By each frame entry, and by prepare once the programs the first image binds landed
+ *  (`startProgramsAhead`): the subgroup variant of the water's tile list, started where the scene
+ *  holds water, its programs cut it (`WaterPipelines`), the setting asks it and the device grants
+ *  subgroups. No frame waits for it: the plain list draws the same tiles meanwhile (`listTiles`). */
+export function startWaterWaved(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  if (!rt.vis.blendPipelines?.water || !waterWanted(rt)) return
+  if (readSingleLayerWaterSetting(rt, 'singleLayerWaterWaveOps'))
+    waterScenePipelines(device).waved()?.start()
+}
 
 /** Everything the passes of one image of water share: the runtime, the encoder, the scene's targets, the
  *  water's own targets, programs and groups, the settings read once, and the choices they make. */

@@ -1,22 +1,43 @@
-// The water's tile list as subgroups (`singleLayerWaterWaveOps`) is started with the water's programs,
-// and a frame that lists the tiles while it compiles lists them with the plain list, the same tiles:
-// no frame waits for it.
+// The water's tile list as subgroups (`singleLayerWaterWaveOps`) is started ahead where the scene
+// holds water and the setting asks it (`startWaterWaved`), never by the water's held preparation, and
+// a frame that lists the tiles while it compiles lists them with the plain list, the same tiles: no
+// frame waits for it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gatedDevice } from '../../lighting/deferred/gatedDevice.fixture.ts'
 import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
 import { waterScenePipelines } from './waterSceneStages.ts'
 import { encodeTileList } from './waterPassPhases.ts'
-import type { WaterFrame } from './waterFrame.ts'
+import { startWaterWaved, type WaterFrame } from './waterFrame.ts'
+import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
-test('the subgroup tile list is started with the water’s programs, and a frame lists with the plain one meanwhile, held by none', async () => {
-  const ahead = gatedDevice({ features: ['subgroups'] })
-  void waterScenePipelines(ahead.device).prepare()
-  assert.equal(
-    waterScenePipelines(ahead.device).waved()!.pending,
-    true,
-    'the preparation starts the subgroup list',
-  )
+/** A runtime whose programs cut water, its scene holding `items` water items, its setting `waveOps`. */
+const waterRt = (waveOps: boolean, items = 1) =>
+  ({
+    vis: { blendPipelines: { water: {} } },
+    blendState: { waterItems: Array.from({ length: items }, () => ({})) },
+    context: { singleLayerWaterWaveOps: waveOps },
+  }) as unknown as WebgpuPagesRuntime
+
+test('the subgroup tile list is started ahead where the scene holds water and its setting asks it, never by the held preparation', async () => {
+  const gpu = gatedDevice({ features: ['subgroups'] })
+  const stages = waterScenePipelines(gpu.device)
+  const before = gpu.compiled.async
+  void stages.prepare()
+  assert.equal(stages.waved()!.pending, false, 'the held preparation leaves it out')
+  const held = gpu.compiled.async - before
+  startWaterWaved(waterRt(false), gpu.device)
+  startWaterWaved(waterRt(true, 0), gpu.device)
+  assert.equal(stages.waved()!.pending, false, 'its setting off, or a scene without water: none')
+  startWaterWaved(waterRt(true), gpu.device)
+  assert.equal(stages.waved()!.pending, true, 'started')
+  assert.equal(gpu.compiled.async - before, held + 1, 'after the held ones')
+  assert.equal(pipelinesCompiling(gpu.device), false, 'held by none')
+  await gpu.land()
+  assert.equal(stages.waved()!.ready, true, 'landed')
+})
+
+test('a frame lists the tiles with the plain list while the subgroup one compiles, held by none', async () => {
   // A device whose plain list landed and whose subgroup list was never asked: the frame asks it.
   const gpu = gatedDevice({ features: ['subgroups'] })
   const stages = waterScenePipelines(gpu.device)

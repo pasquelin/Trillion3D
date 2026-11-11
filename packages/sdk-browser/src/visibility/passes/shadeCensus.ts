@@ -13,6 +13,7 @@ import {
 } from '../../geometry/rows/page/pageRowMaterial.ts'
 import { emptySurfaceRow, rowFlags, surfaceRow } from '../../geometry/rows/surfaceRow.ts'
 import { hasLightingLobes } from '../../materials/surface/physicalLobes.ts'
+import { FLAG_DISPLACED } from '../types.ts'
 import type { GraphSurface } from '../../materials/graph/surfaceProgram.ts'
 import type { Geometry } from '../../../../sdk-core/src/world/geometry/geometry.ts'
 
@@ -52,25 +53,31 @@ function wornSurfaces(
   return worn
 }
 
-/** The resolve classes the worn surfaces draw under, sorted into `keys`, which `seen` dedupes:
+/** The resolve classes the worn surfaces draw under, sorted into `keys`, which `seen` dedupes, and
+ *  those of them a displaced surface draws under, which the tessellation can take, into `displaced`:
  *  from the same material fields, geometry and atlas slots the rows will carry
- *  (`../../geometry/rows/page/pageRowWriter.ts`), one surface and geometry at a time. Both are refilled in place. */
+ *  (`../../geometry/rows/page/pageRowWriter.ts`), one surface and geometry at a time. All are refilled in place. */
 function classKeys(
   worn: ReadonlyMap<PageSurface, number>,
   layers: MaterialLayers,
   seen: Set<number>,
   keys: number[],
+  displaced: Set<number>,
 ) {
   const block = emptyGeometryBlock(),
     row = emptySurfaceRow()
   seen.clear()
+  displaced.clear()
   keys.length = 0
   for (const [mat, geometries] of worn) {
     // What the surface brings to its rows, once for every geometry it is worn on.
     surfaceRow(mat, layers, row)
     for (let bits = 0; bits < GEOMETRIES; bits++)
-      if (geometries & (1 << bits))
-        seen.add(rowFlags(row, blockOf(bits, block), layers.textures).classKey)
+      if (geometries & (1 << bits)) {
+        const { flags, classKey } = rowFlags(row, blockOf(bits, block), layers.textures)
+        seen.add(classKey)
+        if (flags & FLAG_DISPLACED) displaced.add(classKey)
+      }
   }
   for (const key of seen) keys.push(key)
   return keys.sort((a, b) => a - b)
@@ -98,7 +105,8 @@ export function createShadeCensus(
   layers: MaterialLayers,
 ) {
   const seen = new Set<number>(),
-    keys: number[] = []
+    keys: number[] = [],
+    displaced = new Set<number>()
   let worn = wornSurfaces(allPages, geometryBlocks),
     emits = someWorn(worn, surfaceEmitsOrOccludes),
     lights: boolean | undefined,
@@ -114,9 +122,16 @@ export function createShadeCensus(
     },
     /** The classes of the last census, sorted. */
     get keys(): readonly number[] {
-      if (!counted) classKeys(worn, layers, seen, keys)
+      if (!counted) classKeys(worn, layers, seen, keys, displaced)
       counted = true
       return keys
+    },
+    /** The classes of the last census a displaced surface draws under (`FLAG_DISPLACED`): those the
+     *  tessellation can take, whichever rows are resident (`startDisplacedClasses`). */
+    get displaced(): ReadonlySet<number> {
+      if (!counted) classKeys(worn, layers, seen, keys, displaced)
+      counted = true
+      return displaced
     },
     /** Whether a surface of the last census can emit or occlude. */
     get emits() {
@@ -150,7 +165,7 @@ export function createShadeCensus(
       stale = rewear = false
       emits = someWorn(worn, surfaceEmitsOrOccludes)
       lights = lobed = undefined
-      classKeys(worn, layers, seen, keys)
+      classKeys(worn, layers, seen, keys, displaced)
       counted = true
       revision++
       return true

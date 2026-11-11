@@ -11,7 +11,7 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import { readTemporalSetting } from '../../../../sdk-core/src/contracts/temporalOptions.ts'
 
 /** The world's effect chain on the GPU, made at the first ask that needs it — prepare's
- *  (`startEffectChain`), else an image's — once its code arrived (`../../session/host/families.ts`);
+ *  (`askEffectChain`), else an image's — once its code arrived (`../../session/host/families.ts`);
  *  none before. */
 export function webgpuEffects(rt: WebgpuPagesRuntime, device: GPUDevice) {
   return (rt.gpu.effects ??= families.effects
@@ -24,19 +24,20 @@ export function webgpuEffects(rt: WebgpuPagesRuntime, device: GPUDevice) {
 }
 
 /** The passes of the chain that draw, rewritten by each ask: a frame allocates none. */
-const starting: EffectPass[] = []
+const asking: EffectPass[] = []
 
 /**
  * At prepare and each frame's entry, where the image shows the chain (`effectsShown`): the chain made
- * on the GPU and the compile of the kinds of its passes that draw started, so the first image that
- * draws them finds them made rather than starting them. Nothing waits for them: until they arrive the
- * image is drawn without the chain, as it always was (`WebgpuEffects.loading`).
+ * on the GPU and the kinds of its passes that draw loaded. At prepare (`held`) the first image waits
+ * for them, drawn whole, never without its bloom and then again; at a frame's entry — a pass the
+ * world added since — they are started, the image drawn without the chain until they arrive, as
+ * before (`WebgpuEffects.loading`).
  */
-export function startEffectChain(rt: WebgpuPagesRuntime, device: GPUDevice) {
+export function askEffectChain(rt: WebgpuPagesRuntime, device: GPUDevice, held: boolean) {
   const chain = rt.context.effects
   if (!chain?.size || !effectsShown(rt)) return
-  const passes = rt.gpu.kindSettings.drawn(chain.passes, rt.context, starting)
-  if (passes.length) webgpuEffects(rt, device)?.start(passes)
+  const passes = rt.gpu.kindSettings.drawn(chain.passes, rt.context, asking)
+  if (passes.length) webgpuEffects(rt, device)?.ask(passes, held)
 }
 
 /** What the passes on the lit and on the resolved image read of the frame, rewritten by each image: an

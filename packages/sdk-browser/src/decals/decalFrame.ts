@@ -133,6 +133,22 @@ const stagesOf = (program: DecalProgram, decal: ResolvedDecal): DecalStage[] => 
   ...(emits(program, decal) ? (['emit'] as const) : []),
 ]
 
+/**
+ * At prepare and each frame's entry where the view lights its surfaces: the programs of every decal
+ * of the scene, for the stages each draws (`stagesOf`), asked off the frame — keyed by the store,
+ * never by the frustum, so the image a decal first comes into view in finds them made. The frames
+ * wait for them (`DecalGpu.ready`): a decal's draw has no stand-in.
+ */
+export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const store = rt.context.sceneDecals
+  if (!store?.count || !drawsLit(rt.run.diagnostic)) return
+  const gpu = gpuOf(device, store)
+  for (const decal of store.values) {
+    const program = usableDecalProgram(decal)
+    if (program) gpu.ready(program, stagesOf(program, decal))
+  }
+}
+
 /** The uniform of `decal`, written: its box, its plain values and its graph's. False while a
  *  texture of its graph has no place in the atlas. */
 function writeGiven(rt: WebgpuPagesRuntime, draw: DecalDraw, decal: ResolvedDecal) {

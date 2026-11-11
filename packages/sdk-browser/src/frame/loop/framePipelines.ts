@@ -28,10 +28,16 @@ import { askDeviceNoise } from '../prepare/blueNoiseAsk.ts'
 import { askExposure } from '../../post/exposure/frame.ts'
 import { askFinish } from '../../post/finish/frame.ts'
 import { askEffectPrograms } from '../../post/effects/stagePlan.ts'
-import { startEffectChain } from '../render/effectsFrame.ts'
+import { askEffectChain } from '../render/effectsFrame.ts'
 import { askVelocity, startTaaReach } from '../../post/taa/velocityFrame.ts'
-import { startFusedVelocity } from '../../post/effects/motionBlur/fusedAsk.ts'
-import { askDisplacedClasses, displacedKeys } from '../../visibility/tessellation/prismFrame.ts'
+import { askFusedVelocity } from '../../post/effects/motionBlur/fusedAsk.ts'
+import {
+  askDisplacedClasses,
+  displacedKeys,
+  startDisplacedClasses,
+} from '../../visibility/tessellation/prismFrame.ts'
+import { startWaterWaved } from '../../blend/water/waterFrame.ts'
+import { askDecalPrograms } from '../../decals/decalFrame.ts'
 import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
 import { takeGraphRefusals } from '../../materials/graph/kept.ts'
 import { releaseGraphClasses } from '../../materials/graph/surfaceClasses.ts'
@@ -88,15 +94,18 @@ function askShadeClasses(rt: WebgpuPagesRuntime, device: GPUDevice) {
   }
 }
 
-/** The resolve classes the surface cache's capture shades with (`ShadeClasses.cards`), started for every
- *  class of the census before the cache stands, where the scene carries cards (`sceneHoldsCards`): the
- *  cache's first capture finds them made, and its entry's ask (`askShadeClasses`) holds no frame. */
+/** The resolve classes the surface cache's capture shades with (`ShadeClasses.cards`), started for
+ *  every class of the census before the cache stands, where the scene carries cards
+ *  (`sceneHoldsCards`) and the options demand the cache — the bounce's probes read it at their hits
+ *  (`demandSurfaceCache`) —, of the set the frames switch to (`askShadeClasses`): the cache's first
+ *  capture finds them made, and its entry's ask holds no frame. */
 function startCardClasses(rt: WebgpuPagesRuntime) {
   const { vis } = rt,
     census = vis.shadeCensus,
     classes = vis.shadeClasses
-  if (rt.surfaceCache || !census || !classes || !sceneHoldsCards(rt)) return
-  const cards = classes.cards()
+  if (rt.surfaceCache || !rt.bounce.wanted || !census || !classes || !sceneHoldsCards(rt)) return
+  const layered = (wantsEmissiveAo(rt) || vis.emissiveAoShown) && !vis.writesEmissiveAo
+  const cards = (layered ? classes.withEmissiveAo() : classes).cards()
   for (const key of census.keys) cards.of(key).start()
 }
 
@@ -126,15 +135,16 @@ function askBlueNoise(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * draws needs — the bloom's convolution (`askEffectPrograms`) —, the velocity stage's program once a pass reads the motion
  * (`askVelocity`), the visibility raster once the targets it spans are made —,
  * each compiled off the thread (`PreparedPipeline.ask`): the frame is held while one compiles
- * (`deviceAnswering`), showing the previous image, never compiling one itself; one that a stand-in
- * draws the same image without, or that only a later image binds, is started last, no frame held
- * (`startAhead`; prepare's first asks leave them out, `ahead` false, so they queue behind every program
- * the first image binds). Every ask is keyed by the options and what the scene holds, never by what is
- * in view: prepare asks them the same way before the first frame, and a frame after the first image
- * finds them asked (`../../session/world/programsAhead.test.ts`). A session lost, or not prepared,
- * asks nothing.
+ * (`deviceAnswering`), showing the previous image, never compiling one itself. At prepare
+ * (`preparing`) the first image waits for the kinds of the effect chain and the compositions that
+ * finish it too, drawn whole; one that a stand-in draws the same image without, or that only a later
+ * image binds, is started by each frame entry, no frame held, and by prepare once every program the
+ * first image binds landed (`startProgramsAhead`). Every ask is keyed by the options and what the
+ * scene holds, never by what is in view: prepare asks them the same way before the first frame, and
+ * a frame after the first image finds them asked (`../../session/world/programsAhead.test.ts`). A
+ * session lost, or not prepared, asks nothing.
  */
-export function askFramePipelines(rt: WebgpuPagesRuntime, ahead = true) {
+export function askFramePipelines(rt: WebgpuPagesRuntime, preparing = false) {
   if (rt.gpu.device) {
     const refused = takeRefusals(rt.gpu.device)
     if (refused) {
@@ -149,7 +159,7 @@ export function askFramePipelines(rt: WebgpuPagesRuntime, ahead = true) {
   stampAsked(rt)
   // The lit program's tables are decided here, once for the frame, before any ask reads them.
   planLitTables(rt)
-  askAll(rt, ahead)
+  askAll(rt, preparing)
 }
 
 /** What the last ask saw: the image and cut it was asked at, the three revisions, and what the asks
@@ -216,7 +226,7 @@ export function askFramePipelinesMoved(rt: WebgpuPagesRuntime) {
   askFramePipelines(rt)
 }
 
-function askAll(rt: WebgpuPagesRuntime, ahead: boolean) {
+function askAll(rt: WebgpuPagesRuntime, preparing: boolean) {
   const device = rt.gpu.device
   if (!device || rt.run.lost) return
   for (const reason of takeGraphRefusals())
@@ -248,26 +258,33 @@ function askAll(rt: WebgpuPagesRuntime, ahead: boolean) {
   askBlueNoise(rt, device)
   askScreenProbes(rt, device)
   askExposure(rt, device)
-  askFinish(rt, device)
+  askFinish(rt, device, preparing)
   askEffectPrograms(rt, device)
+  askEffectChain(rt, device, preparing)
   askVelocity(rt, device)
+  askFusedVelocity(rt)
+  askDecalPrograms(rt, device)
   if (rt.gpu.depthView) ensureGpuRaster(rt, device)
   // The primed pyramid's targets and kernel, once a view asks one (`hizPrime`).
   askPrimeHiz(rt)
-  if (ahead) startAhead(rt, device)
+  if (!preparing) startProgramsAhead(rt)
 }
 
 /**
- * The programs no frame waits for that the options and the scene's content reach — the effect chain's
- * kinds, the front stages of its transparents and the depth stage of their object shadows, the motion
- * blur's fused velocity, the temporal pass's steps over smaller translucency —, started after every program a frame binds was asked: queued behind
- * them, they never delay the first image, and the image that first needs one finds it made.
+ * The programs no frame waits for that the options and the scene's content reach — the classes the
+ * surface cache's capture shades with, the displaced classes of the scene's displaced surfaces, the
+ * front stages of its transparents and the depth stage of their object shadows, the temporal pass's
+ * steps over smaller translucency, the water's subgroup tile list —, started after every program a
+ * frame binds was asked: by each frame entry, and by prepare once those the first image binds landed
+ * (`finishPreparation`), so they never delay it; the image that first needs one finds it made.
  */
-function startAhead(rt: WebgpuPagesRuntime, device: GPUDevice) {
+export function startProgramsAhead(rt: WebgpuPagesRuntime) {
+  const device = rt.gpu.device
+  if (!device || rt.run.lost) return
   startCardClasses(rt)
-  startEffectChain(rt, device)
+  startDisplacedClasses(rt)
   startFrontStages(rt)
   startObjectShadowStage(rt)
-  startFusedVelocity(rt)
   startTaaReach(rt, device)
+  startWaterWaved(rt, device)
 }

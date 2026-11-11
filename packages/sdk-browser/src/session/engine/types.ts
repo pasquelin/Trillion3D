@@ -369,6 +369,10 @@ export interface EngineContext extends SettingOptions {
   /** The display's numbers a camera's post-process sets over the world's, with its weight: held
    *  by the context of the view drawn from that camera alone (`../../frame/render/cameraPost.ts`). */
   cameraDisplay?: CameraDisplay
+  /** Whether the camera the session's first view is framed through draws an orthographic box
+   *  (`ViewCamera.orthographic`): the form of the programs a view's projection keys, asked at
+   *  prepare before a frame names its camera (`askFusedVelocity`). */
+  orthographicView?: boolean
   /** The reader of the primitives' acceleration structures (`rayTracing.bin`), none for a cache whose primitives built none, called
    *  by the first image whose rays want them (`../../lighting/rays/sceneTrace/runtimeRays.ts`, `askRayTracing`). */
   rayTracingFile?: RayTracingReader

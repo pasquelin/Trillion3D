@@ -346,11 +346,11 @@ function lightingOf({ view, placeholders, tone, variants, statics, litReady }: L
      *  what it needs, and `sink` hears why it cannot. */
     composesFinish: (sink: (phase: string, error: unknown) => void) =>
       composerOf().compositions.composesFinish(sink),
-    /** Starts the compile of the lit program's finishing compositions once that program is composed
-     *  (`composesFinish`), whether a frame bound it yet or not: asked ahead of the image that
-     *  finishes (`askFinish`). */
-    startFinish: (sink: (phase: string, error: unknown) => void) =>
-      void statics.litComposed()?.compositions.composesFinish(sink),
+    /** The compile of the lit program's finishing compositions once that program is composed
+     *  (`Compositions.finishCompile`), whether a frame bound it yet or not: asked ahead of the image
+     *  that finishes (`askFinish`); none once they are compiled. */
+    finishCompile: (sink: (phase: string, error: unknown) => void) =>
+      statics.litComposed()?.compositions.finishCompile(sink),
     /** Composes the lit image, or the one handed in (`composePass`). */
     compose: composePass(composerOf, view),
     dispose() {

@@ -220,19 +220,25 @@ export async function createCompositions(
     if (!pipelines) throw new Error('the finishing compositions are not compiled')
     return pipelines
   }
+  /** The compile of the pipelines that finish the image, started at the first call; `sink` hears
+   *  why they cannot be, as a failure of the phase `finish-composition-unavailable`. None for a
+   *  program with none of them, nor once they are compiled. */
+  const finishCompile = (sink: (phase: string, error: unknown) => void) => {
+    if (!sources.finish || finished) return undefined
+    return (finishing ??= compileAll(true).then(
+      (pipelines) => void (finished = pipelines),
+      (error) => sink('finish-composition-unavailable', error),
+    ))
+  }
   return {
     /** Each input's layout: the group a frame composes with is made on it. */
     layouts,
-    /** True once the pipelines that finish the image are compiled: the first call compiles them,
-     *  and `sink` hears why they cannot be, as a failure of the phase
-     *  `finish-composition-unavailable`; a program with none of them never composes. Until then
-     *  the image is drawn without the finishing. */
+    finishCompile,
+    /** True once the pipelines that finish the image are compiled: the first call compiles them
+     *  (`finishCompile`); a program with none of them never composes. Until then the image is
+     *  drawn without the finishing. */
     composesFinish(sink: (phase: string, error: unknown) => void) {
-      if (!sources.finish) return false
-      finishing ??= compileAll(true).then(
-        (pipelines) => void (finished = pipelines),
-        (error) => sink('finish-composition-unavailable', error),
-      )
+      finishCompile(sink)
       return !!finished
     },
     ...choosing(every, dropped),
