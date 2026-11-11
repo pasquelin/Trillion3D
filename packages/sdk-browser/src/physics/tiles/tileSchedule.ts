@@ -2,6 +2,7 @@ import type { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { createPhysicsBodies } from '../bodies/bodies.ts'
 import type { createModelBodies } from '../modelBodies.ts'
 import { partitionBy } from '../../../../math/src/select.ts'
+import { sortStable } from '../../../../math/src/sequence/stableSort.ts'
 import type { SharedShapes } from '../sharedShapes.ts'
 import { createTileKeeps } from './tileKeeps.ts'
 import { createTileReads } from './tileReads.ts'
@@ -49,6 +50,8 @@ export class TileSchedule {
   private wants = 0
   private readonly tiles: TileShape[] = []
   private tileCount = 0
+  /** The merges of the sort of `tiles` (`sortStable`), kept from update to update. */
+  private readonly sorting: TileShape[] = []
   private readonly movers: number[] = []
   private moving = 0
   /** How near the placement `collect` reads is wanted (`wantedNear`). */
@@ -84,7 +87,7 @@ export class TileSchedule {
     this.eye = NO_EYE
     // Sorted alone, the U tiles of this update: the list cut to them.
     this.tiles.length = this.tileCount
-    this.tiles.sort(byNear)
+    sortStable(this.tiles, this.tileCount, byNear, this.sorting)
   }
   /**
    * Lets in the placements wanted within `free` bytes of the share and `slots` bodies: the bytes
