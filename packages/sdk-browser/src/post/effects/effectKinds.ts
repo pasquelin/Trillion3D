@@ -75,6 +75,11 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
         }
       return ready
     },
+    /** Starts the compile of the kinds of `passes` not made yet, no stage's count touched: asked
+     *  ahead of the image that draws them (`startEffectChain`). */
+    start(passes: readonly EffectPass[]) {
+      for (const pass of passes) if (!made[pass.kind]) load(pass.kind)
+    },
     /** Bytes of what every kind made holds. */
     get bytes() {
       let bytes = 0
