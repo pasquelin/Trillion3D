@@ -13,6 +13,8 @@ export interface SkyModuleExtras {
   readonly cubemap?: GPUTexture
   readonly cubemapScale?: number
   readonly blend?: SkyLightSource['blend']
+  /** What the sky light reads of the backdrop, where the module shows one (`followSkyBackdrop`). */
+  readonly backdrop?: SkyLightSource['backdrop']
   /** What the capture traces the clouds with (`SkyLightInputs.clouds`), built over the clouds part. */
   readonly captureClouds?: SkyLightSource['clouds']
   /** What draws the scene aside for a captured scene: the engine. */
@@ -53,7 +55,7 @@ export function skyLightSourceOf(
   sky: ResolvedSky | undefined,
   extras: Pick<
     SkyModuleExtras,
-    'position' | 'cubemap' | 'cubemapScale' | 'blend' | 'captureClouds' | 'scene'
+    'position' | 'cubemap' | 'cubemapScale' | 'blend' | 'captureClouds' | 'scene' | 'backdrop'
   >,
 ): SkyLightSource | undefined {
   const part = skyLightInScene(sky)
@@ -66,5 +68,6 @@ export function skyLightSourceOf(
     blend: extras.blend,
     clouds: sky?.clouds ? extras.captureClouds : undefined,
     scene: extras.scene,
+    backdrop: extras.backdrop,
   }
 }

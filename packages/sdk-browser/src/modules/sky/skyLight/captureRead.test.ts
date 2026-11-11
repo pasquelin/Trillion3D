@@ -14,10 +14,11 @@ const TARGETS = {
 } as unknown as SkyLightTargets
 const NO_CUBEMAP = { done: false } as never
 const NO_SCENE = { done: false } as never
+const NO_BACKDROP = { done: false } as never
 const OPTIONS = { timeSlice: true, facesPerFrame: 2, mips: 8 }
 
 const read = (state = newCaptureState()) =>
-  readCaptured(TARGETS, 'realTime', state, NO_CUBEMAP, NO_SCENE)
+  readCaptured(TARGETS, 'realTime', state, NO_CUBEMAP, NO_SCENE, NO_BACKDROP)
 
 test('a real-time capture is read only once its first cube has been drawn whole', () => {
   const state = newCaptureState()
@@ -42,4 +43,18 @@ test('a capture started again (a cube made again) reads nothing until it is draw
   assert.equal(read(restarted), undefined)
   advanceCapture(restarted, OPTIONS)
   assert.ok(read(restarted))
+})
+
+test('a backdrop is read once its cube is made, at the filtered cube its capture made last', () => {
+  const state = newCaptureState()
+  advanceCapture(state, OPTIONS)
+  const pictured = (done: boolean, ready = 0) =>
+    readCaptured(TARGETS, 'backdrop', state, NO_CUBEMAP, NO_SCENE, { done, ready } as never)
+  assert.equal(
+    pictured(false),
+    undefined,
+    'a cube of the picture not made: no sky, whatever the slices',
+  )
+  assert.equal(pictured(true)?.layer, 0)
+  assert.equal(pictured(true, 1)?.layer, 1, 'a cube made over the frames, into the other')
 })

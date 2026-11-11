@@ -1,10 +1,9 @@
 import type { VolumetricFogValues } from '../../../../sdk-core/src/contracts/volumetricFogOptions.ts'
-import { skyLightColor } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import type { ResolvedHeightFog } from '../../../../sdk-core/src/scene/core/fogHeight.ts'
 import type { SkyLightFogUse } from '../../lighting/fog/viewBlock.ts'
 import { cachedLightingPreExposureOf } from '../../post/exposure/frame.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import { skyLightReady, skyLightStateOf } from './skyLightState.ts'
+import { effectiveSkyLightColor, skyLightReady, skyLightStateOf } from './skyLightState.ts'
 
 /** The number the real-time capture is written multiplied by: the cached lighting's pre-exposure, one for
  *  every image and every view (`cachedLightingPreExposureOf`). */
@@ -39,7 +38,7 @@ export function skyLightFogOf(
     strength,
     roughness,
     mips: ready.mips,
-    colour: skyLightColor(state.source!.part, true, ready.colorScale, capturePreExposure(rt)),
+    colour: effectiveSkyLightColor(state.source!, true, capturePreExposure(rt)),
     cube: ready.cubes[ready.layer],
   }
 }

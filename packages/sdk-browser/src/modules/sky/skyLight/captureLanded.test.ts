@@ -64,3 +64,34 @@ test('a capture that fails says nothing landed', async () => {
   assert.equal(landings(), 0)
   capture.dispose()
 })
+
+test('a captured scene is captured again for another backdrop picture alone, never as it turns, scales or plays', async () => {
+  const { capture, input, landings } = capturing('capturedScene')
+  let drawn = 0
+  const host = { captureHdrViews: async () => void drawn++ }
+  const picture = {} as GPUTextureView
+  /** A frame whose backdrop shows `view` at `frame`: a new object, as each move makes one. */
+  const at = (frame: number, view = picture) => ({
+    ...input,
+    backdrop: {
+      view,
+      version: frame,
+      turn: [Math.sin(frame), Math.cos(frame)] as const,
+      scale: 1 + frame,
+    },
+  })
+  // A frame: the look, the capture where one is due, and a turn of the loop the programs compile in.
+  const frame = async (seen: ReturnType<typeof at>) => {
+    if (capture.sceneDue(seen)) await capture.captureScene(host as never, seen)
+    await new Promise((done) => setImmediate(done))
+  }
+  for (let tries = 0; !drawn && tries < 20; tries++) await frame(at(0))
+  assert.equal(drawn, 1, 'the first look captures, once its programs are compiled')
+  for (let n = 1; n <= 40; n++) await frame(at(n))
+  assert.equal(drawn, 1, 'its writes, turns and intensities capture nothing')
+  assert.equal(landings(), 1, 'nor tell the rays a new light')
+  await frame(at(41, {} as GPUTextureView))
+  assert.equal(drawn, 2, 'another picture is captured')
+  assert.equal(landings(), 2)
+  capture.dispose()
+})

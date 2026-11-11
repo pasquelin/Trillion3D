@@ -11,6 +11,7 @@ import { CLOUD_SHADOW_LIGHT_RULES } from '../modules/sky/cloudShadow.ts'
 import { SKY_LIGHT_RULES } from '../modules/sky/skyLight.ts'
 import { CLOUD_RULES } from '../modules/sky/clouds.ts'
 import { CLOUD_MATERIAL_RULES } from '../modules/sky/cloudMaterial.ts'
+import { BACKDROP_RULES } from '../modules/sky/backdrop.ts'
 import {
   ATMOSPHERE_RULES,
   OZONE_LAYER_RULES,
@@ -34,6 +35,7 @@ const RULED = {
   sun: [SUN_LIGHT_RULES, LIGHT_SHAFT_LIGHT_RULES, CLOUD_SHADOW_LIGHT_RULES],
   skyLight: [SKY_LIGHT_RULES],
   clouds: [CLOUD_RULES, CLOUD_MATERIAL_RULES],
+  backdrop: [BACKDROP_RULES],
 } as const
 
 /** The atmosphere of a scene that names none of its fields: every default. */

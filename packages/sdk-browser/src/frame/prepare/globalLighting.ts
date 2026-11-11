@@ -1,9 +1,8 @@
 import { intensityOf, lightColour } from '../../../../sdk-core/src/scene/light/fields.ts'
 import { contactShadowOfLight } from '../../../../sdk-core/src/scene/light/lightContactShadow.ts'
 import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
-import { skyLightColor } from '../../../../sdk-core/src/modules/sky/skyLight.ts'
 import { readSurfaceCacheSetting } from '../../../../sdk-core/src/contracts/surfaceCacheOptions.ts'
-import { heldSkyLight } from '../render/skyLightHeld.ts'
+import { effectiveSkyLightColor, skyLightStateOf } from '../render/skyLightState.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -31,16 +30,19 @@ const changedGreatly = (before: number, now: number) => {
 }
 
 /**
- * The colours of the sun and of the sky light this image against the last: a change of either by more than four times, up or down, is
- * a big change of the lighting, and the probes it left are of a lighting that was. Where the setting
- * allows (`surfaceCachePropagateGlobalLightingChange`), the cache the probes hold is discarded and the image traces every probe it reads at no
- * budget (`probes.discard`), and the screen probes read no history in it (`bounce.historyLost`). The colours are kept either way.
+ * The colours of the sun and of the sky light this image against the last — the sky light's as it
+ * gives it (`effectiveSkyLightColor`: a backdrop's intensity, a cubemap's rescale, as Unreal's
+ * `UpdateGlobalLightingState` reads `GetEffectiveLightColor`): a change of either by more than four
+ * times, up or down, is a big change of the lighting, and the probes it left are of a lighting that
+ * was. Where the setting allows (`surfaceCachePropagateGlobalLightingChange`), the cache the probes
+ * hold is discarded and the image traces every probe it reads at no budget (`probes.discard`), and
+ * the screen probes read no history in it (`bounce.historyLost`). The colours are kept either way.
  */
 export function followGlobalLighting(rt: WebgpuPagesRuntime, probes: { discard(): void }) {
   const { bounce, lights } = rt
-  const part = heldSkyLight(rt)
+  const { source } = skyLightStateOf(rt)
   const sun = sunColourOf(lights.store)
-  const sky = part ? maxOf(skyLightColor(part, true)) : 0
+  const sky = source ? maxOf(effectiveSkyLightColor(source, true)) : 0
   const changed = changedGreatly(bounce.sunColour, sun) || changedGreatly(bounce.skyColour, sky)
   bounce.sunColour = sun
   bounce.skyColour = sky

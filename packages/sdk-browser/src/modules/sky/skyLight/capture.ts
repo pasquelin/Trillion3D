@@ -2,6 +2,7 @@ import type { skyLightSource } from '../../../../../sdk-core/src/modules/sky/sky
 import type { AirShape } from '../../../lighting/atmosphere/shape.ts'
 import { cloudsCompiled } from './captureClouds.ts'
 import { createCubemapCapture } from './captureCubemap.ts'
+import { createBackdropCapture } from './captureBackdrop.ts'
 import { createFaceDrawer, skyCompiled } from './captureFaces.ts'
 import { createFollower } from './captureFollow.ts'
 import { createSceneCapture, type SceneCaptureHost } from './captureScene.ts'
@@ -17,7 +18,8 @@ import { readCaptured } from './readCaptured.ts'
 const isReady = (pipeline: { readonly ready: boolean }) => pipeline.ready
 
 /** What every frame of the capture draws with: its pipelines, its filter, its faces' drawer, the
- *  specified cubemap's capture, and whether every pipeline is compiled (`ready`, its list made once). */
+ *  specified cubemap's and the backdrop's captures, and whether every pipeline is compiled (`ready`,
+ *  its list made once). */
 function captureParts(
   device: GPUDevice,
   failed: (error: unknown) => void,
@@ -27,11 +29,13 @@ function captureParts(
   const made = createSkyLightPipelines(device, failed, shape)
   const stage = createFilterStage(device, made.pipelines)
   const listed = Object.values(made.pipelines)
+  const cubemap = createCubemapCapture(device, failed, stage, landed)
   return {
     made,
     stage,
     faces: createFaceDrawer(device, made),
-    cubemap: createCubemapCapture(device, failed, stage, landed),
+    cubemap,
+    backdrop: createBackdropCapture(device, stage, cubemap.pipelines, landed),
     ready: () => listed.every(isReady),
   }
 }
@@ -46,7 +50,7 @@ type CaptureParts = ReturnType<typeof captureParts>
  *  real-time capture waits for the clouds' program and the shaded sky's. Whether a real-time capture
  *  stepped (none else does). */
 function encodeFrame(
-  { made, stage, faces, cubemap }: CaptureParts,
+  { made, stage, faces, cubemap, backdrop }: CaptureParts,
   state: CaptureState,
   encoder: GPUCommandEncoder,
   t: SkyLightTargets,
@@ -54,6 +58,10 @@ function encodeFrame(
   input: SkyLightInputs,
 ) {
   stage.slot = 0
+  if (now === 'backdrop') {
+    backdrop.encode(encoder, t, input)
+    return false
+  }
   if (now === 'specifiedCubemap') {
     cubemap.encode(encoder, t, input)
     return false
@@ -67,12 +75,13 @@ function encodeFrame(
  * THE SKY LIGHT'S CAPTURE, encoded a frame at a time: the sky and the clouds drawn into the faces
  * of a cube (`captureFaces.ts`), the cube's mips, the cube filtered by roughness, and the diffuse
  * light summed into harmonics (`captureFilter.ts`), on the steps and in the order `schedule.ts`
- * says; or, for a specified cubemap, the host's cube taken to the same (`captureCubemap.ts`).
+ * says; or, for a specified cubemap, the host's cube taken to the same (`captureCubemap.ts`), and for
+ * the sky module's backdrop, its picture (`captureBackdrop.ts`).
  * A captured scene (`'capturedScene'`) is drawn between two frames: the owner asks `sceneDue` once a
  * frame and, when it is, awaits `captureScene` after the frame is submitted (`captureScene.ts`);
  * `recapture` asks one. Nothing is wired into a frame: the owner calls `encode` once a frame,
  * before the passes that read the light, and reads the ready cube and the harmonics through `read`.
- * `landed` is told when a specified cubemap's or a captured scene's cube is made: a light the rays have not read. A
+ * `landed` is told when a specified cubemap's, a backdrop's or a captured scene's cube is made: a light the rays have not read. A
  * real-time capture's cubes follow the same sky, and say what moved by `owed`.
  */
 export function createSkyLightCapture(
@@ -90,10 +99,11 @@ export function createSkyLightCapture(
   // Whether the last frame that encoded the capture stepped it: a program refused may not let it (`owed`).
   let stepped = true
 
-  /** The capture starts again: the slices, the specified cubemap's capture and the scene's. */
+  /** The capture starts again: the slices, the specified cubemap's, the backdrop's and the scene's. */
   function restart() {
     state = newCaptureState()
     cubemap.reset()
+    parts.backdrop.reset()
     scene.forget()
   }
 
@@ -105,6 +115,14 @@ export function createSkyLightCapture(
     get owed() {
       return state.owed > 0 && stepped
     },
+    /** Whether the light's cube does not show the backdrop as it is yet, while it is made over the
+     *  frames (`captureBackdrop.ts`): the rays read it as it comes, no light is owed. */
+    get backdropOwed() {
+      return parts.backdrop.owed
+    },
+    /** Asks the copy of a backdrop's picture to compile: the sky module shows one, whose picture
+     *  is still going up. */
+    prepareBackdrop: () => void cubemap.pipelines(),
     /** Whether every pipeline is compiled: until then a frame encodes nothing. */
     get ready() {
       return ready()
@@ -125,11 +143,11 @@ export function createSkyLightCapture(
     captureScene: (host: SceneCaptureHost, input: SkyLightInputs) => scene.run(host, input),
     /** Asks a capture of the scene at the next look: the host's `recapture`. */
     recapture: () => scene.recapture(),
-    /** What the lighting reads: the ready filtered cube with its mips, the harmonics' buffer and
-     *  the rescale of a cubemap written to fit the half float that goes into the light's colour
-     *  (`skyLightColor`'s `cubemapScale`, 1 for the rest); none before the first frame, and none
-     *  while a specified cubemap or a scene is not captured yet. */
-    read: () => readCaptured(followed.targets, followed.source, state, cubemap, scene),
+    /** What the lighting reads: the ready filtered cube with its mips and the harmonics' buffer
+     *  (`readCaptured`); none before the first frame, and none while a specified cubemap or a
+     *  scene is not captured yet. */
+    read: () =>
+      readCaptured(followed.targets, followed.source, state, cubemap, scene, parts.backdrop),
     dispose: () => followed.destroy(),
   }
 }

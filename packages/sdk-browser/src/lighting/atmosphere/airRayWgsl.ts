@@ -1,5 +1,5 @@
 import { wgslBlock } from '../../../../math/src/wgsl/decl.ts'
-import { unprojectPoint } from '../../../../math/src/wgsl/projection.ts'
+import { unprojectPoint, ndcRayDir, ndcRayStart } from '../../../../math/src/wgsl/projection.ts'
 
 /**
  * WHERE THE RAY OF A PIXEL STARTS ON THE PLANET, and along which direction: the one place the air's
@@ -18,7 +18,8 @@ import { unprojectPoint } from '../../../../math/src/wgsl/projection.ts'
  * for the point and the planet's kilometres for its place.
  *
  * - `airStart(ndc)`: where the ray of the pixel of the normalised device coordinates `ndc` leaves the
- *   scene, metres: the eye, or an orthographic view's point of the pixel on the near plane;
+ *   scene, metres: the eye, or an orthographic view's point of the pixel on the near plane — a view's
+ *   ray by its one rule (`ndcRayStart`, `ndcRayDir`), which the sky module's backdrop reads too;
  * - `airRayOf(scene, dir)`: the ray that leaves the scene point `scene` along the unit `dir`;
  * - `airRay(ndc)`: the ray of the pixel `ndc`;
  * - `AirRay.scene`: where it leaves, scene metres; `origin`: the same on the planet, kilometres from
@@ -26,7 +27,7 @@ import { unprojectPoint } from '../../../../math/src/wgsl/projection.ts'
  */
 export const AIR_RAY_WGSL = wgslBlock(
   'AIR_RAY_WGSL',
-  [unprojectPoint],
+  [unprojectPoint, ndcRayStart, ndcRayDir],
   `
 struct AirRay{scene:vec3f,origin:vec3f,dir:vec3f,height:f32,}
 fn airUnproject(ndc:vec2f,z:f32)->vec3f{return unprojectPoint(frame.inverseViewProj,vec3f(ndc,z));}
@@ -42,12 +43,9 @@ fn airRayOf(scene:vec3f,dir:vec3f)->AirRay{
  }
  return ray;
 }
-fn airStart(ndc:vec2f)->vec3f{
- if(frame.eye.w==0.0){return airUnproject(ndc,1.0);}
- return frame.eye.xyz;
-}
+fn airStart(ndc:vec2f)->vec3f{return ndcRayStart(frame.inverseViewProj,frame.eye,ndc);}
 fn airRay(ndc:vec2f)->AirRay{
  let begin=airStart(ndc);
- return airRayOf(begin,normalize(airUnproject(ndc,0.5)-begin));
+ return airRayOf(begin,ndcRayDir(frame.inverseViewProj,begin,ndc));
 }`,
 )
