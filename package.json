@@ -100,6 +100,8 @@
     "check:sdk-facade": "node scripts/sdkApi/generate-sdk-facade.ts --check",
     "generate:shared-rules": "node scripts/build/generate-shared-rules.ts",
     "check:shared-rules": "node scripts/build/generate-shared-rules.ts --check",
+    "generate:material-reads": "node scripts/build/generate-material-reads.ts",
+    "check:material-reads": "node scripts/build/generate-material-reads.ts --check",
     "compile:caches": "node scripts/native/scene-caches.ts",
     "check:english": "node scripts/check/check-english.ts",
     "check:bundle-size": "node scripts/check/check-bundle-size.ts",

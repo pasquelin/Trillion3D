@@ -1,10 +1,8 @@
-import type { Blending } from '../../../sdk-core/src/world/constants/index.ts'
 import {
-  BLEND_EQUATIONS,
-  OVER,
   composesWithBackground,
-  weighsByAlpha,
-} from '../materials/surface/materialBlending.ts'
+  type Blending,
+} from '../../../sdk-core/src/world/constants/index.ts'
+import { BLEND_EQUATIONS, OVER, weighsByAlpha } from '../materials/surface/materialBlending.ts'
 
 /**
  * WebGPU's variants of the one blend table (`../materials/surface/materialBlending.ts`), which the

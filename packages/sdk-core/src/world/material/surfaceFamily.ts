@@ -21,6 +21,20 @@ export const KIND_FAMILIES: Readonly<Record<string, SurfaceFamily>> = {
   meshDepth: 'depth',
 }
 
+/** The surface kinds outside `KIND_FAMILIES`: lit as a standard surface, or a physical one by their
+ *  parameters (`material.meshStandard`, `meshPhysical`, `meshToon`, `shader`). */
+const PHYSICAL_KINDS: readonly string[] = ['meshStandard', 'meshPhysical', 'meshToon', 'shader']
+
+/** The family a surface of `kind` is declared in, a physical one beyond `KIND_FAMILIES`; none for a
+ *  kind of another domain (a volume, a light function, a post-process or decal material) or no kind
+ *  at all. */
+export const surfaceFamilyOf = (kind: string): SurfaceFamily | undefined =>
+  Object.hasOwn(KIND_FAMILIES, kind)
+    ? KIND_FAMILIES[kind]
+    : PHYSICAL_KINDS.includes(kind)
+      ? 'physical'
+      : undefined
+
 /** Whether a family carries the metal-rough parameters: a standard or a physical one. */
 export const metalRoughFamily = (family: SurfaceFamily) =>
   family === 'standard' || family === 'physical'
@@ -29,6 +43,16 @@ export const metalRoughFamily = (family: SurfaceFamily) =>
  *  model; a shadow catcher reads their shadows. */
 export const litFamily = (family: SurfaceFamily) =>
   family === 'lambert' || metalRoughFamily(family) || family === 'phong' || family === 'shadow'
+
+/** The families that draw the material's colour, and so can wear a graph: a normal, depth, matcap or
+ *  shadow surface shows something other than what a graph computes. */
+export const GRAPH_FAMILIES: ReadonlySet<SurfaceFamily> = new Set<SurfaceFamily>([
+  'basic',
+  'standard',
+  'physical',
+  'lambert',
+  'phong',
+])
 
 /** The maps a surface's model may leave unread, by name. */
 export const DECLARED_MAPS = ['gradientMap', 'map', 'normalMap'] as const

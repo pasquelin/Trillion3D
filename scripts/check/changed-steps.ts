@@ -45,16 +45,25 @@ export type ChangedStep =
   | (typeof TREE_GATES)[number]
   | 'rust'
   | 'golden'
+  | 'check:material-reads'
   | 'tests'
+
+/** The script that prints what each kind of material reads, and the table it prints:
+ *  `check:changed` runs its check where a change reaches the script or touches the table
+ *  (`probed`). */
+export const MATERIAL_READS_SCRIPT = 'scripts/build/generate-material-reads.ts'
+export const MATERIAL_READS_TABLE = 'packages/sdk-core/src/llm/materialReads.ts'
 
 /**
  * The steps of `check:changed`, in order, for the `changed` paths (deleted ones included), of which
- * `existing` still exist; `tests` is the number of unit tests the change selects.
+ * `existing` still exist; `tests` is the number of unit tests the change selects, and `probed`
+ * whether the change reaches the probe of what each kind of material reads (`MATERIAL_READS_SCRIPT`).
  */
 export function changedSteps(
   changed: readonly string[],
   existing: readonly string[],
   tests: number,
+  probed = false,
 ): ChangedStep[] {
   const code = isCodeChange(changed)
   const steps: ChangedStep[] = code ? ['compile:caches', 'check:lines'] : []
@@ -76,6 +85,8 @@ export function changedSteps(
   // A reference value changed: the crates' golden tests that read it hold it to the Rust; the
   // TypeScript ones, among the unit tests, hold the twins to it (`../native/golden-checks.ts`).
   if (changed.some((file) => GOLDEN.test(file))) steps.push('golden')
+  // Its probe takes minutes: run only where a change reaches its code by a chain of imports.
+  if (probed) steps.push('check:material-reads')
   if (tests) steps.push('tests')
   return steps
 }

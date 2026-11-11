@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { composesWithBackground } from '../../../../sdk-core/src/world/constants/index.ts'
 import {
   BLEND_EQUATIONS,
   BLEND_MODES,
-  composesWithBackground,
   drawnBlending,
   modulatesScene,
   weighsByAlpha,

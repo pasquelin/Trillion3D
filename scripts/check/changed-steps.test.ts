@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { changedSteps, gateScript } from './changed-steps.ts'
+import { changedSteps, gateScript, MATERIAL_READS_SCRIPT } from './changed-steps.ts'
 import { TREE_GATES } from './validate-steps.ts'
 import { goldenChecks } from '../native/golden-checks.ts'
 
@@ -24,6 +24,16 @@ test('the native step follows the files the crates build from or read', () => {
   assert.ok(!steps.includes('rust') && steps.includes('golden'))
   const typescript = 'packages/math/src/index.ts'
   assert.ok(!changedSteps([typescript], [typescript], 0).includes('rust'))
+})
+
+// Behaviour: the probe of what each kind of material reads, minutes long, runs where a change reaches
+// it, before the tests, and nowhere else.
+test('the material reads are checked where a change reaches their probe alone', () => {
+  const file = 'packages/sdk-browser/src/materials/table/materialRecord.ts'
+  assert.ok(!changedSteps([file], [file], 3).includes('check:material-reads'))
+  const steps = changedSteps([file], [file], 3, true)
+  assert.ok(steps.indexOf('check:material-reads') < steps.indexOf('tests'))
+  assert.ok(existsSync(MATERIAL_READS_SCRIPT))
 })
 
 // Behaviour: a changed reference value runs the golden tests that read it — the crates whose

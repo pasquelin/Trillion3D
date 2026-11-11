@@ -27,6 +27,7 @@
 //   scripts/build/shared-rules/objectMakers.ts
 // Edit the source, then run `pnpm run generate:shared-rules`.
 import type { ObjectDefaultsSchema } from './types.ts'
+import { MATERIAL_READS } from './materialReads.ts'
 
 // A printed table: a light and a mesh each list a node's fields, rows of their own read off one
 // declaration, never code copied.
@@ -49,6 +50,8 @@ import type { ObjectDefaultsSchema } from './types.ts'
  * each field's kind, names, bounds and meaning, read from its declaration as Unreal's reflection
  * reads a property's: what the fields by name read and write, loaded once (`await fields()`),
  * then at the call (`set(target, name, value)`, `get(target, name)`), the last write winning.
+ * `reads` gives what each kind of material reads of those fields and of its maps
+ * (`MATERIAL_READS`).
  */
 export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
   types: {
@@ -3894,5 +3897,6 @@ export const OBJECT_DEFAULTS_SCHEMA: ObjectDefaultsSchema = {
       },
     },
   },
+  reads: { Material: MATERIAL_READS },
 }
 // jscpd:ignore-end

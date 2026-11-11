@@ -10,7 +10,8 @@ const THIN_FILM = 'the engine has no thin-film lobe'
 const SPECULAR_COLOUR = "a dielectric's reflectance takes no colour"
 const FACTOR_ONLY = 'it is read as a factor, with no map'
 
-/** @internal Each parameter no surface draws, and why. Read by notDrawn.test.ts. */
+/** Each parameter no surface draws, and why: what the table of the materials' reads names not drawn
+ *  (`MATERIAL_READS.notDrawn`, `scripts/build/shared-rules/materialReads.ts`). */
 export const NOT_DRAWN: Readonly<Record<string, string>> = {
   iridescence: THIN_FILM,
   iridescenceMap: THIN_FILM,
