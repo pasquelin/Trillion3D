@@ -3,7 +3,7 @@
 // file:line and the cause the numbers prove. Built from the merged report, the machine's limits
 // and the engine's own sources: no number here that was not measured or read.
 import type { Bottleneck } from './bottlenecks.ts'
-import { gainOf, rankBottlenecks, topGains } from './bottlenecks.ts'
+import { gainOf, keptRows, rankBottlenecks, topGains } from './bottlenecks.ts'
 import type { BenchReport } from './merge.ts'
 import type { PassSource } from '../passes/passSource.ts'
 import { mib, ms } from './reportText.ts'
@@ -137,26 +137,27 @@ export function insightsText(insights: Insights, machine: BenchReport['machine']
           'where',
         ],
         // A pass booked nothing may still have run for long beside another: its own span ranks it.
-        ranking
-          .filter((b) => b.workMs >= 0.01 || b.spanMs >= 0.01)
-          .sort((a, b) => b.spanMs - a.spanMs)
-          .slice(0, 25)
-          .map((b) => [
-            b.name,
-            ms(b.workMs, 3),
-            ms(b.spanMs, 3),
-            ms(b.sharedMs, 3),
-            b.misread || '—',
-            ms(b.waitMs, 3),
-            `${ms(b.floorMs, 3)}–${ms(b.floorMaxMs, 3)}`,
-            ms(b.gainMs, 3),
-            b.cause,
-            b.encoded.groups || '—',
-            b.encoded.invocations ? b.encoded.invocations.toExponential(1) : '—',
-            mib(b.encoded.boundBytes),
-            mib(b.encoded.attachBytes),
-            where(b),
-          ]),
+        keptRows(
+          ranking.filter((b) => b.workMs >= 0.01),
+          ranking.filter((b) => b.spanMs >= 0.01),
+          25,
+          (b) => b.spanMs,
+        ).map((b) => [
+          b.name,
+          ms(b.workMs, 3),
+          ms(b.spanMs, 3),
+          ms(b.sharedMs, 3),
+          b.misread || '—',
+          ms(b.waitMs, 3),
+          `${ms(b.floorMs, 3)}–${ms(b.floorMaxMs, 3)}`,
+          ms(b.gainMs, 3),
+          b.cause,
+          b.encoded.groups || '—',
+          b.encoded.invocations ? b.encoded.invocations.toExponential(1) : '—',
+          mib(b.encoded.boundBytes),
+          mib(b.encoded.attachBytes),
+          where(b),
+        ]),
       ),
       '',
     ]),

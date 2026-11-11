@@ -2,7 +2,7 @@
 import type { BenchReport } from './merge.ts'
 import { mib, ms, percent } from './reportText.ts'
 import { table } from '../../core/table.ts'
-import { misreadOf } from './bottlenecks.ts'
+import { keptRows, misreadOf } from './bottlenecks.ts'
 
 type Segment = BenchReport['segments'][number]
 
@@ -49,35 +49,35 @@ export function segmentDetail(segment: Segment) {
         'misread',
         'timer',
       ],
-      benchPasses
-        .filter(
-          (pass) => pass.median >= 0.01 || pass.p95 >= 0.05 || pass.spanMs >= 0.01 || pass.doubtful,
-        )
-        .sort((a, b) => b.spanMeanMs - a.spanMeanMs)
-        .slice(0, 40)
-        .map((pass) => [
-          pass.name,
-          pass.kind,
-          pass.stage,
-          ms(pass.mean, 3),
-          ms(pass.median, 3),
-          ms(pass.p95, 3),
-          ms(pass.max, 3),
-          percent(pass.share),
-          ms(pass.waitMs, 3),
-          ms(pass.spanMs, 3),
-          ms(pass.spanMeanMs, 3),
-          ms(pass.sharedMs, 3),
-          pass.overlaps.map((other) => `${other.name} ${ms(other.ms)}`).join(' · ') || '—',
-          misreadOf(pass) || '—',
-          pass.lost
-            ? `LOST ${pass.lost}`
-            : pass.unknown
-              ? `unknown ${pass.unknown}`
-              : pass.empty
-                ? `empty ${pass.empty}`
-                : 'ok',
-        ]),
+      keptRows(
+        benchPasses.filter((pass) => pass.median >= 0.01 || pass.p95 >= 0.05 || pass.doubtful),
+        benchPasses.filter((pass) => pass.spanMeanMs >= 0.01),
+        40,
+        (pass) => pass.spanMeanMs,
+      ).map((pass) => [
+        pass.name,
+        pass.kind,
+        pass.stage,
+        ms(pass.mean, 3),
+        ms(pass.median, 3),
+        ms(pass.p95, 3),
+        ms(pass.max, 3),
+        percent(pass.share),
+        ms(pass.waitMs, 3),
+        ms(pass.spanMs, 3),
+        ms(pass.spanMeanMs, 3),
+        ms(pass.sharedMs, 3),
+        // A run file older than own spans names no overlap.
+        (pass.overlaps ?? []).map((other) => `${other.name} ${ms(other.ms)}`).join(' · ') || '—',
+        misreadOf(pass) || '—',
+        pass.lost
+          ? `LOST ${pass.lost}`
+          : pass.unknown
+            ? `unknown ${pass.unknown}`
+            : pass.empty
+              ? `empty ${pass.empty}`
+              : 'ok',
+      ]),
     ),
     '',
     passTotals
