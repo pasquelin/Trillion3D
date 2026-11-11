@@ -94,7 +94,7 @@ const sessionOptions = (s: PhysicsState) => ({
   /** Seconds of one fixed step (`WorldPhysicsOptions.step`, which `step()` advances by): the
    *  simulation's clock, whatever the display's rate. Written live, a step that differs opens the
    *  session again, every body made again where its last step left it, moving as it moved.
-   *  @defaultValue 0.016666666666666666 */
+   *  @defaultValue 0.016666666666666666 @unit seconds */
   get fixedStep() {
     return s.timing.step
   },
@@ -104,7 +104,7 @@ const sessionOptions = (s: PhysicsState) => ({
   /** The acceleration below which a contact does not bounce, m/s²
    *  (`WorldPhysicsOptions.restitutionThreshold`): a landing slower than it times the step
    *  rebounds not at all. Written live, the next step reads it, no body made again.
-   *  @defaultValue 10 */
+   *  @defaultValue 10 @unit metresPerSecondSquared */
   get restitutionThreshold() {
     return s.timing.restitutionThreshold
   },
@@ -114,7 +114,10 @@ const sessionOptions = (s: PhysicsState) => ({
   /** The fixed envelopes, live (`world.budget.physics`, the same object): a key written that
    *  differs opens the session again, sized by them, every body made again where its last step
    *  left it. Written whole, the given keys over the defaults, as `createWorld` takes them
-   *  (`WorldPhysicsOptions.budget`). */
+   *  (`WorldPhysicsOptions.budget`).
+   *  @defaultValue {"bodies": 16384, "decorative": 1024, "ragdolls": 8, "memoryBytes": 134217728,
+   *  "bodyPairs": 65536, "contactConstraints": 32768, "contactEvents": 4096, "threads": 8,
+   *  "softVertices": 16384} */
   get budget(): PhysicsBudget {
     return s.budget
   },
@@ -128,7 +131,8 @@ function worldControls(s: PhysicsState) {
   const stopped = emptyPhysicsStats()
   return {
     /** Metres around the camera within which bodies are simulated (frozen past it, as they were,
-     *  and no collision tile fetched); `null` follows `camera.far`. @defaultValue null */
+     *  and no collision tile fetched); `null` follows `camera.far`. @defaultValue null
+     *  @unit metres */
     get simulationRange(): number | null {
       return s.range
     },
