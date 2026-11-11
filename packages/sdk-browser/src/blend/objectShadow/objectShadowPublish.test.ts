@@ -136,8 +136,8 @@ test('the rectangles lie side by side along a shelf of the table, not one row ru
   assert.equal(words[at(1, 44)], words[at(0, 44)])
   assert.equal(words[at(0, 45)], 0)
   assert.equal(words[at(1, 45)], 5)
-  // The table holds one rectangle's rows (2 planes of 8), not two.
-  assert.equal(s.created[0]!.size[1], 1 + 1 + 16)
+  // The table holds one rectangle's rows (2 planes of 8), not two, and room for a third more (#1576).
+  assert.equal(s.created[0]!.size[1], Math.ceil((1 + 1 + 16) / 0.75))
   releaseObjectShadowRead({})
 })
 
