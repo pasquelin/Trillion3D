@@ -4,6 +4,7 @@ import { sharedGpuDevice } from '../../gpu/core/sessionHandle.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
 import { preparedPipelines } from '../../gpu/core/preparedPipelines.ts'
 import type { PoolEncoding } from './blockFormats.ts'
+import { BC6H_POOL, bc6hEncoder, workingFormat } from './bc6hEncoder.ts'
 import { computeBufferEntry, computeTextureEntry } from '../../gpu/core/computeBindings.ts'
 import type { Texture } from '../../../../sdk-core/src/texture/contract.ts'
 
@@ -126,8 +127,9 @@ const turnsOf = (format: GPUTextureFormat) =>
 /** Compiles off the thread what a host texture's mips take in the atlases `kinds` — their
  *  reductions, in the pool format of the lossless lane, which a host image fills, and of the
  *  half-float lane where `floats` (a host picture of half floats or floats, `../virtual/catalogue.ts`),
- *  and the turns of their raw texels —, before any such texture reduces; resolves once all have, a
- *  refused one asked again where it is used. */
+ *  half floats and their BC6H encoder where that pool holds BC6H blocks (`bc6hEncoder.ts`), and the
+ *  turns of their raw texels —, before any such texture reduces; resolves once all have, a refused
+ *  one asked again where it is used. */
 export const prepareHostReductions = (
   device: GPUDevice,
   encoding: PoolEncoding,
@@ -135,15 +137,18 @@ export const prepareHostReductions = (
   floats = false,
 ) => {
   const formats = kinds.map((kind) => encoding.formatOf(kind, 'lossless'))
-  if (floats) formats.push(encoding.formatOf('color', 'hdr'))
-  return Promise.all(
-    formats.flatMap((format) => [
+  const hdr = encoding.formatOf('color', 'hdr')
+  if (floats) formats.push(workingFormat(hdr))
+  const encoder = floats && hdr === BC6H_POOL ? [bc6hEncoder(device).stage.prepare()] : []
+  return Promise.all([
+    ...encoder,
+    ...formats.flatMap((format) => [
       materialOf(device, format).pipeline.prepare(),
       ...turnsOf(format).map((flags) =>
         materialProgram(sharedGpuDevice(device), storageOf(format)).turns.of(flags).prepare(),
       ),
     ]),
-  ).then(
+  ]).then(
     () => {},
     () => {},
   )
