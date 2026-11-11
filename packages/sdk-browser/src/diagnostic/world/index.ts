@@ -28,8 +28,14 @@ export const diagnostic = {
         unlisten()
         close()
       },
-      // Each observer is handed its own copy, named by its phase.
-      observe(fn: (d: { kind: string; message: string }) => void) {
+      /**
+       * Hands `fn` each thing the channel tells, a copy of its own: its `kind` (the step it
+       * happened in), its `message` for a person to read and its `context`, the facts about it.
+       * @param fn - Called with each one.
+       */
+      observe(
+        fn: (d: { kind: string; message: string; context: Record<string, unknown> }) => void,
+      ) {
         return observers.subscribe((d) => fn({ ...d, kind: d.phase }))
       },
     })
