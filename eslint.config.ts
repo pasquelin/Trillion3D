@@ -1,6 +1,7 @@
 import { localFileGlobs } from './scripts/git/repository-files.ts'
 import { MATHS_FORMS, MATHS_HOME, MATHS_ORACLES } from './scripts/lint/lint-maths.ts'
 import { UNBOUNDED_SPREADS } from './scripts/lint/lint-spread.ts'
+import { INDEX_READERS, RAW_INDEX } from './scripts/lint/lint-corners.ts'
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import globals from 'globals'
@@ -33,6 +34,16 @@ export default tseslint.config(
     files: ['**/*.{ts,mts}'],
     ignores: [MATHS_HOME, ...MATHS_ORACLES],
     rules: { 'no-restricted-syntax': ['error', ...MATHS_FORMS, ...UNBOUNDED_SPREADS] },
+  },
+  {
+    // A geometry's index read raw outside the gate (`scripts/lint/lint-corners.ts`), refused in the
+    // engine's runtime sources — the maths, which hold no geometry, and the tests apart — but in the
+    // files that read it as the host built it. It replaces the entries above there, so it lists them.
+    files: ['packages/*/src/**/*.{ts,mts}'],
+    ignores: [MATHS_HOME, ...MATHS_ORACLES, ...INDEX_READERS],
+    rules: {
+      'no-restricted-syntax': ['error', ...RAW_INDEX, ...MATHS_FORMS, ...UNBOUNDED_SPREADS],
+    },
   },
   ...tseslint.configs.recommended,
   {
@@ -72,6 +83,7 @@ export default tseslint.config(
           message:
             'A data field or a function, never an accessor: it puts the object in dictionary mode.',
         },
+        ...RAW_INDEX,
         ...MATHS_FORMS,
         ...UNBOUNDED_SPREADS,
       ],
