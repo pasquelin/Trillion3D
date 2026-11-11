@@ -4,10 +4,11 @@
 // plane, two opaque boxes before the wall, one through the other —, a cutout sheet before them (a graph's `opacityMask`, stripes along
 // its first texture axis) and the edges of the near box as lines (coplanar layer 1, their depth raised over the faces they outline);
 // with a sheet through the far box whose graph wires a `pixelDepthOffset` (`offset`); with finely cut sheets the software raster
-// draws (`software`); a world built to tie, coplanar surfaces over each other in slots of their own, hardware against hardware and
-// the pushed sheet on a coplanar one (`tie`); and coplanar sheets of the software raster over hardware ones (`fight`), whose ties the
-// export gives to the greater identifier, a row the cull's appends number. Each world is drawn until held, then its targets are read back: the hardware
-// raster's identifiers, the scene's depth and the visibility (both rasters merged). `kept` opens the world with every own-depth
+// draws (`software`); a world built to tie where something separates the surfaces, the pushed sheet on a sheet of its plane and a
+// strip cut by both rasters (`tie`); and coplanar sheets of the software raster over hardware ones (`fight`), whose ties the export
+// gives to the greater identifier, a row the cull's appends number. Each world is drawn until held, then its targets are read back:
+// the hardware raster's identifiers, the scene's depth and the visibility (both rasters merged). Two crossed sheets of one plane
+// with nothing between them, hardware against hardware, are measured apart (`coplanar`). `kept` opens the world with every own-depth
 // pipeline the engine asks made with the stage that writes its depth key instead (`VIS_FRAGMENT`, the same constants): the slots
 // draw as before the stage existed.
 import { HALF_PI } from '../../../packages/math/src/constants.ts'
@@ -139,17 +140,8 @@ function populate(world: ReturnType<typeof createWorld>, scene: OwnDepthScene) {
   // A floor that runs under the camera and behind it: its triangles cross the near plane, cut there.
   place(world, geometry.plane(30, 30).rotateX(-HALF_PI), surface('#606060'), [0, -1.2, 0])
   if (scene === 'tie') {
-    // Hardware against hardware: two sheets of one plane, crossed, each of two triangles, one drawn by both faces — a slot of its
-    // own, so the depth test's tie goes to the later slot, as in every world.
-    place(world, geometry.plane(1.6, 1), surface('#c04040'), [-0.9, 0.3, -1.5], [0.2, 0.4, 0])
-    place(
-      world,
-      geometry.plane(1, 1.6),
-      surface('#40c040', undefined, true),
-      [-0.9, 0.3, -1.5],
-      [0.2, 0.4, 0],
-    )
-    // The pushed sheet on a sheet of its plane (a cutout slot): where its push is nought, they tie.
+    // The pushed sheet on a sheet of its plane, a later slot (a cutout one) that writes its own depth: where its push is nought,
+    // they tie.
     place(world, geometry.plane(1.4, 1.4), surface('#e040e0'), [0.9, -0.2, -1.6], [-0.3, -0.3, 0])
     place(world, geometry.plane(1.4, 1.4), pushed(), [0.9, -0.2, -1.6], [-0.3, -0.3, 0])
     // A finely cut strip over the floor, from under the camera (the hardware raster's, near) to the wall (the software one's): its
@@ -360,8 +352,8 @@ export async function run(cases: OwnDepthCase[]) {
   return readings
 }
 
-/** A coplanar measure's case: the two crossed sheets of `tie` tilted by `tilt` (radians about x, then y), drawn as before the stage
- *  (`kept`) or with it. */
+/** A coplanar measure's case: two crossed sheets of one plane, in two slots, tilted by `tilt` (radians about x, then y), drawn as
+ *  before the stage (`kept`) or with it. */
 export type CoplanarCase = { tilt: [number, number]; kept: boolean }
 /** The camera's sub-pixel offsets, in pixels at the sheets' distance (about 4.6 m, 7.1 mm a pixel). */
 const JITTERS: [number, number][] = [
