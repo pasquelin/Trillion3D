@@ -5,9 +5,7 @@ import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { length3 } from '../../../../math/src/vector/vector.ts'
 import { placedSphere } from '../../../../math/src/geometry/sphere.ts'
 import { framingFromBounds } from '../../camera/framing.ts'
-import { readySessionOf } from '../../session/world/session.ts'
-import type { Engine } from '../../session/engine/types.ts'
-import { topRowFirst } from './index.ts'
+import { capturedRows } from './rows.ts'
 
 /** A model's box in its own frame, as a loaded model holds it (`LoadedModel.bounds`). */
 type Boxed = Object3D & {
@@ -89,16 +87,10 @@ export function framingCamera(model: Boxed, aspect: number, direction = ORBIT) {
  * history are untouched. A model the world does not show (`visible`, a camera's `hidden` list
  * apart) draws nothing: a page keeps a model out of its own view by its camera's `hidden` list.
  */
-export async function captureModel(world: object, model: Boxed, options: ModelCaptureOptions = {}) {
+export function captureModel(world: object, model: Boxed, options: ModelCaptureOptions = {}) {
   const width = options.width ?? 256,
     height = options.height ?? width
-  const session = await readySessionOf(world)
-  const engine = (session as unknown as { engine?: Engine }).engine
-  if (!engine) throw new EngineError('INVALID_CAPTURE', 'the world draws with no engine', {})
   const d = options.direction
   const camera = framingCamera(model, width / height, d && [d.x, d.y, d.z])
-  await session.frameWaits()
-  ;(world as { render?: () => void }).render?.()
-  const bottomUp = await engine.captureColorView(camera, { width, height })
-  return { width, height, data: topRowFirst(bottomUp, width, height) }
+  return capturedRows(world, width, height, (session) => session.captureView(width, height, camera))
 }
