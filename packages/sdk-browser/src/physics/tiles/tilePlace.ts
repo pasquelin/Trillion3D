@@ -141,13 +141,21 @@ export function placedOf(
  *  `instance`, as position, turn, scale (scratch shared by every caller, the answer included: read
  *  them at once). */
 export function tilePose(model: Model, instance: Omit<CookedInstance, 'collider'>) {
-  const { position: t, rotation: r, scale: s } = instance
-  position.set(t[0], t[1], t[2])
-  local.compose(position, turn.set(r[0], r[1], r[2], r[3]), size.set(s[0], s[1], s[2]))
+  writeOver(position.elements, instance.position)
+  writeOver(turn.elements, instance.rotation)
+  writeOver(size.elements, instance.scale)
+  local.compose(position, turn, size)
   place
     .multiplyMatrices(resolveCameraWorld(model).matrixWorld, local)
     .decompose(position, turn, size)
   return posed
+}
+
+/** `to` written with `from`'s first numbers in place, as a vector's `set` writes them but telling
+ *  no owner — the scratch has none —: numbers handed one by one to a call the optimiser keeps apart
+ *  are boxed, a move after another. */
+function writeOver(to: Float64Array, from: ArrayLike<number>) {
+  for (let i = 0; i < to.length; i++) to[i] = from[i]
 }
 
 /** Places a tile's world box from its pose. */
