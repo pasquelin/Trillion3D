@@ -171,4 +171,8 @@ test('the programs of every decal of the scene are asked at prepare, the one out
   await pipelinesSettled(device)
   askDecalPrograms(rt, device)
   assert.equal(heldCompiles(device).length, before, 'landed, nothing more asked')
+  // A decal of another program the scene gains later: asked at the entry after.
+  store.add({ id: 'over', matrix: placed(41), blend: 'alphaComposite' })
+  askDecalPrograms(rt, device)
+  assert.equal(heldCompiles(device).length, before + 2, 'its fade and lay, the store moved')
 })

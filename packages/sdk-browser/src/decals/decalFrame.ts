@@ -137,17 +137,23 @@ const stagesOf = (program: DecalProgram, decal: ResolvedDecal): DecalStage[] => 
  * At prepare and each frame's entry where the view lights its surfaces: the programs of every decal
  * of the scene, for the stages each draws (`stagesOf`), asked off the frame — keyed by the store,
  * never by the frustum, so the image a decal first comes into view in finds them made. The frames
- * wait for them (`DecalGpu.ready`): a decal's draw has no stand-in.
+ * wait for them (`DecalGpu.ready`): a decal's draw has no stand-in. Asked once a revision of the
+ * store (`askedAt`): an ask again of one asked starts nothing, so an entry walks no decal until the
+ * store moves.
  */
 export function askDecalPrograms(rt: WebgpuPagesRuntime, device: GPUDevice) {
   const store = rt.context.sceneDecals
   if (!store?.count || !drawsLit(rt.run.diagnostic)) return
   const gpu = gpuOf(device, store)
+  if (askedAt.get(gpu) === store.revision) return
+  askedAt.set(gpu, store.revision)
   for (const decal of store.values) {
     const program = usableDecalProgram(decal)
     if (program) gpu.ready(program, stagesOf(program, decal))
   }
 }
+/** The revision of its store each decal GPU last asked the programs of (`askDecalPrograms`). */
+const askedAt = new WeakMap<DecalGpu, number>()
 
 /** The uniform of `decal`, written: its box, its plain values and its graph's. False while a
  *  texture of its graph has no place in the atlas. */
