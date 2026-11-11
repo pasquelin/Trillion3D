@@ -1,5 +1,5 @@
 // The first image of a pass finds what its step of the analysis grid asks made before it: the
-// targets at that step (`analysisStepAsked`, read by `ensureTaaTargets`) and the programs of the
+// targets at that step (`analysisStepMade`, read by `ensureTaaTargets`) and the programs of the
 // shading rejection on the render texels, asked with them; it remakes no target, drops no history
 // and is drawn at the jitter sample the pass starts at, as every image after it at the next.
 import test from 'node:test'
@@ -11,6 +11,8 @@ import { createTemporalAntialiasing } from './temporalAntialiasing.ts'
 import { createVelocity } from './velocity.ts'
 import { ensureTaaTargets } from './prepare.ts'
 import type { FrameSize } from '../../frame/backend/state/renderScale.ts'
+import { pipelinesCompiling } from '../../lighting/deferred/compileLedger.ts'
+import { measureBeforeTranslucency } from './frame.ts'
 
 const turns = async (count: number) => {
   for (let i = 0; i < count; i++) await new Promise((done) => setImmediate(done))
@@ -36,6 +38,66 @@ test('the analysis made at a step has its programs asked with its targets: its f
     assert.equal(fineMade(computePipelines), made, `step ${step}: none made at its first image`)
     temporal.dispose()
   }
+})
+
+/** The steps of the targets of the images a pass draws after the thin geometry detection is turned
+ *  on at run time — a compile landing between two of them —, translucency drawn smaller where
+ *  `reduced`; each image is drawn, none waiting for a program, its measures taken before the
+ *  translucency on the targets the pass reads. */
+async function stepsAfterThinTurnedOn(reduced: boolean) {
+  const { rt, device, frame } = runtime()
+  const temporal = await createTemporalAntialiasing(device, createVelocity(device))
+  rt.gpu.temporal = temporal as never
+  if (reduced)
+    rt.gpu.translucency = {
+      phase: 'shown',
+      colorView: {},
+      reduced: { apart: true },
+      drawn: [32, 16],
+    } as never
+  const size: FrameSize = { width: 64, height: 32, renderWidth: 64, renderHeight: 32, apart: false }
+  ensureTaaTargets(rt, size)
+  // The images before: their programs made, the translucency's smaller ones of a history that
+  // resurrects included (at its first frames to resurrect from).
+  for (let i = 0; i < 8; i++) (frame(true), await turns(5))
+  let encoded = 0
+  const encode = temporal.encode
+  temporal.encode = (...args) => (encoded++, encode(...args))
+  Object.assign(rt.context, { temporalThinGeometry: true })
+  const steps: number[] = []
+  for (let image = 0; image < 8; image++) {
+    measureBeforeTranslucency(rt, device.createCommandEncoder(), {} as GPUTextureView)
+    const measured = temporal.shading.step
+    frame(true)
+    assert.equal(temporal.shading.step, measured, `image ${image}: measured on the pass's targets`)
+    assert.equal(encoded, image + 1, `image ${image} drawn`)
+    assert.equal(pipelinesCompiling(device), false, `image ${image}: no frame waits for a program`)
+    steps.push(temporal.shading.step)
+    if (image % 2) await turns(1)
+  }
+  temporal.dispose()
+  return steps
+}
+
+/** The steps the targets of the images of `steps` changed to. */
+const swapsOf = (steps: number[]) => steps.filter((step, k) => k > 0 && step !== steps[k - 1])
+
+// A step asked at run time — the thin geometry detection turned on — holds no image: the images go
+// on with the step the targets hold until the programs of the step asked are compiled, then the
+// targets are made again for it, once.
+test('the thin geometry detection turned on at run time holds no image: the step swaps once, its programs compiled', async () => {
+  const steps = await stepsAfterThinTurnedOn(false)
+  assert.equal(steps[0], 2, 'the first image after it draws the step the targets hold')
+  assert.equal(steps.at(-1), 1, 'the last the step asked')
+  assert.deepEqual(swapsOf(steps), [1], `one swap: ${steps}`)
+})
+
+// The same with translucency drawn smaller than the image: its own programs of the step asked
+// (`reduced`) are compiled before the swap too.
+test('turned on while translucency is drawn smaller, the swap waits for its programs too', async () => {
+  const steps = await stepsAfterThinTurnedOn(true)
+  assert.equal(steps.at(-1), 1)
+  assert.deepEqual(swapsOf(steps), [1], `one swap: ${steps}`)
 })
 
 test("the first eight images at the step 1 are drawn at the pass's first eight jitter samples", async () => {

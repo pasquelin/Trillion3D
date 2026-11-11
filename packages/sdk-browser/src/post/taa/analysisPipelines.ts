@@ -304,9 +304,9 @@ function fineStagesOf(
   }
   return {
     of,
-    ask(resurrects: boolean) {
-      for (const module of new Set(members)) stageOf(resurrects, module).ask()
-    },
+    /** Those of every module, for a history that `resurrects` or not. */
+    all: (resurrects: boolean) =>
+      Array.from(new Set(members), (module) => stageOf(resurrects, module)),
   }
 }
 
@@ -334,23 +334,21 @@ async function twinStages(device: GPUDevice, layouts: AnalysisLayouts, modules: 
   return { resurrected, fine: fineStagesOf(device, layouts.rejectShading, reject) }
 }
 
-/** Asks, compiled off the thread, the programs an analysis of `shape` runs beyond those made with
- *  the pass (`twinStages`): of a history that resurrects, where it has frames to; the shading
+/** The programs an analysis of `shape` runs beyond those made with the pass (`twinStages`), asked
+ *  where its targets are made: of a history that resurrects, where it has frames to; the shading
  *  rejection on the render texels, where its step is 1, of the histories it runs. */
-const shapeAsksOf =
+const shapeStagesOf =
   (
     resurrected: Awaited<ReturnType<typeof twinStages>>['resurrected'],
     fine: ReturnType<typeof fineStagesOf>,
   ) =>
   ({ sequence, step }: Pick<AnalysisShape, 'sequence' | 'step'>) => {
     const resurrects = sequence.storage > 1
-    if (resurrects) {
-      resurrected.reproject.ask()
-      for (const stage of Object.values(resurrected.reject)) stage?.ask()
-    }
-    if (step !== 1) return
-    fine.ask(false)
-    if (resurrects) fine.ask(true)
+    const stages: (PreparedStage | undefined)[] = resurrects
+      ? [resurrected.reproject, ...Object.values(resurrected.reject)]
+      : []
+    if (step === 1) stages.push(...fine.all(false), ...(resurrects ? fine.all(true) : []))
+    return stages
   }
 
 /** The dispatches that read the translucency, made again for layers drawn smaller (`lazyStagesOf`). */
@@ -469,7 +467,7 @@ async function computePipelines(
     /** The programs made at the first ask: the nearest velocity's that also flatten the motion of a blur of a variant (`fused`) and
      *  those of the steps that read translucency drawn smaller than the image (`reduced`). */
     ...lazyStagesOf(device, layouts, formats, half, wave),
-    askFor: shapeAsksOf(resurrected, fine),
+    shapeStages: shapeStagesOf(resurrected, fine),
   }
 }
 
@@ -529,7 +527,7 @@ export async function createAnalysisPipelines(
   formats: AnalysisFormats,
 ) {
   const compiled = await computePipelines(device, layouts, formats)
-  const { measures, fused, reduced, fine, askFor } = compiled
+  const { measures, fused, reduced, fine, shapeStages } = compiled
   return {
     stages: dispatchStages(compiled),
     /** The shading rejection on the render texels, at the first ask (`fineStagesOf`). */
@@ -539,6 +537,6 @@ export async function createAnalysisPipelines(
     fused,
     /** The programs of the steps that read translucency drawn smaller than the image (`reducedStagesOf`). */
     reduced,
-    askFor,
+    shapeStages,
   }
 }

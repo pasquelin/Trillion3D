@@ -7,7 +7,7 @@ import { textureBytesBeside } from '../io/besidePools.ts'
 import { vertexBytesOf } from '../io/metrics.ts'
 import { taaTargetBytes } from '../../post/taa/historyTargets.ts'
 import { wantedShapeOf } from '../../post/taa/historyShape.ts'
-import { analysisStepAsked } from '../../post/taa/imageWork.ts'
+import { analysisStepMade } from '../../post/taa/imageWork.ts'
 import { layerHistoryBytes } from '../../post/taa/layers.ts'
 import { DISPLAY_LAYER_BYTES_PER_PIXEL } from '../../blend/display/displayFilter.ts'
 import { frameExtraBytes, frameTargetAllocation } from './targetAllocation.ts'
@@ -56,7 +56,7 @@ function frameMadeBytes(rt: WebgpuPagesRuntime, size: FrameSize) {
     : undefined
   return (
     (shape
-      ? taaTargetBytes(size, shape, analysisStepAsked(rt, gpu.temporalLevel)) +
+      ? taaTargetBytes(size, shape, analysisStepMade(rt, temporal!, gpu.temporalLevel)) +
         (filters ? layerHistoryBytes(shape) : 0)
       : 0) + (filters ? size.renderWidth * size.renderHeight * DISPLAY_LAYER_BYTES_PER_PIXEL : 0)
   )
