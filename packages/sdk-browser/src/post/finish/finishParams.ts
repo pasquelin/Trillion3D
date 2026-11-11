@@ -3,7 +3,8 @@ import { ceilDiv } from '../../../../math/src/scalar/integers.ts'
 import { putVec4 } from '../../gpu/core/fieldLayout.ts'
 import { luminanceReading, reachOf, writeLuminanceReading } from '../exposure/meterParams.ts'
 import { halfOf } from '../filters/levelSizes.ts'
-import { FINISH, GRID_EMPTY, GRID_TILE } from './finishLayout.ts'
+import { FINISH, GRID_EMPTY } from './finishLayout.ts'
+import { GRID_TILE } from './finishSizes.ts'
 import { writeFilmParams, type FilmInput } from './filmParams.ts'
 
 const AT = FINISH.at

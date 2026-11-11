@@ -6,12 +6,6 @@ import {
   computeUniformEntry,
 } from '../../gpu/core/computeBindings.ts'
 
-/** Cells deep of the local exposure's grid: the log luminance's 32 bands. */
-export const GRID_DEPTH = 32
-/** Half-size pixels one tile of the grid covers on a side. */
-export const GRID_TILE = 64
-/** The level of the scene's chain whose luminance is blurred: the fifth, 1/32 of the image. */
-export const BLURRED_LEVEL = 4
 /** The weight under which a cell of the grid, stored over `GRID_TILE²`'s 64th, holds no pixel the
  *  grid can be trusted on: a thousandth of a pixel. */
 export const GRID_EMPTY = 0.001 / 64

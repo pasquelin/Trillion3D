@@ -3,11 +3,8 @@ import { unorm8 } from '../../../../math/src/color/color.ts'
 import { mulberry32 } from '../../../../math/src/sequence/random.ts'
 import { TAU } from '../../../../math/src/constants.ts'
 import { saturate } from '../../../../math/src/scalar/reals.ts'
+import { GRAIN_BYTES, GRAIN_CHANNELS as CHANNELS, GRAIN_TEXTURE_SIDE } from './finishSizes.ts'
 
-/** Side of the grain's texture, in texels. */
-export const GRAIN_TEXTURE_SIDE = 128
-/** Channels of a texel: the grain's three, and a coverage that is read by nothing. */
-const CHANNELS = 4
 /** The seed of the texture's draws: a texture is the same on every run and every machine. */
 const GRAIN_SEED = 0x6772616e
 
@@ -147,9 +144,6 @@ export function grainTexels(): GrainTexels {
   const [dr, dg, db] = sums.map((sum) => count / sum)
   return (cached = { bytes, decode: [dr, dg, db] })
 }
-
-/** Bytes the grain's texture holds. */
-export const GRAIN_BYTES = GRAIN_TEXTURE_SIDE * GRAIN_TEXTURE_SIDE * CHANNELS
 
 /**
  * The grain's texture, uploaded, and the sampler that repeats it bilinearly, made at the first
