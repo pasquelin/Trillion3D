@@ -1,6 +1,6 @@
 import type { PageRec } from '../selection/types.ts'
 import type { CutDelta, IdDelta } from '../cut/adoption/delta.ts'
-import { createDenseKeySet } from '../cut/adoption/denseKeys.ts'
+import { createDenseKeySet, type KeyWords } from '../cut/adoption/denseKeys.ts'
 import { createKeyUnion } from '../cut/adoption/keyUnion.ts'
 import { createPageCatalogue, type PageList } from '../selection/catalogue.ts'
 import { createCoverHolders } from './coverHolders.ts'
@@ -34,39 +34,28 @@ interface Sets {
   /** The drawn clusters above the finest level (`applyDrawn`), a placement's each: none when the
    *  image draws the finest level everywhere. */
   drawnCoarse: number
-  /** The packed page of each wanted record (`tracking.wantedPages`), in its order: what the
-   *  retained ranks read past the page budget (`../streaming/hostRanks.ts`). */
-  wantedPacked: { ints: Ints; count: number }
+  /** The packed page of each wanted record (`tracking.wantedPages`), in its order — the wanted
+   *  set's words —: what the retained ranks read past the page budget (`../streaming/hostRanks.ts`). */
+  wantedPacked: KeyWords
 }
 
 const isCoarse = (page: PageRec) => (page.level ?? 0) > 0
 
 /** Taken on by the pool is what makes the image hold a page; let go, the page goes. Its packed
- *  page joins the wanted list's, beside its record: placed and given room first, so a refusal
- *  leaves both lists as they were. */
+ *  page joins the wanted list's words beside its record (`DenseKeySet.words`), moved with it. */
 function takeKey(s: Sets, key: number, page?: PageRec) {
   const { wanted } = s.options.tracking
   if (wanted.has(key)) return
-  const at = wanted.count,
-    packed = page && s.options.packedOf(page)
+  const packed = page && s.options.packedOf(page)
   if (packed === undefined) throw new Error(`RESIDENCY_WANTED_UNPLACED: key ${key}`)
-  const { ints } = s.wantedPacked
-  ints.fit(at + 1, at)
-  wanted.add(key, page)
-  ints.view[at] = packed
-  s.wantedPacked.count = wanted.count
+  wanted.add(key, page, packed)
   s.acceptedRevision++
   s.keep.retain(key, page)
 }
 
-/** Let go: the wanted list's last member takes its place, packed page and record alike. */
+/** Let go: the wanted list's last member takes its place, its record and packed page with it. */
 function dropKey(s: Sets, key: number) {
-  const { wanted } = s.options.tracking,
-    at = wanted.indexOf(key)
-  if (!wanted.remove(key)) return
-  const view = s.wantedPacked.ints.view
-  view[at] = view[wanted.count]
-  s.wantedPacked.count = wanted.count
+  if (!s.options.tracking.wanted.remove(key)) return
   s.acceptedRevision++
   s.keep.release(key)
 }
@@ -132,6 +121,7 @@ function createSetsState(options: SetsOptions): Sets {
     drawnCoarse: 0,
     wantedPacked: { ints: options.lists(), count: 0 },
   }
+  tracking.wanted.words = s.wantedPacked
   return s
 }
 
