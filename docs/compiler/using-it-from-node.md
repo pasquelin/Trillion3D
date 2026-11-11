@@ -49,8 +49,9 @@ summary as `message` events.
 
 Executable: `options.executable`, else installed platform package's, else `TRILLION3D_COMPILER_BIN`,
 else the checkout's build, refused with `COMPILER_STALE` while a file its build hashed (list
-`--build-inputs` prints, asked once per build), or the physics cook and message catalogue it reads
-beside them, is newer (`pnpm run build:native`). A machine no package serves fails with
+`--build-inputs` prints, asked once per build: the sources a build of it compiles, the shaders and
+message catalogue they embed, the physics cook's sources) is newer (`pnpm run build:native`). A
+machine no package serves fails with
 `COMPILER_PLATFORM_UNSUPPORTED`, a missing package with `COMPILER_EXECUTABLE_MISSING`
 (`packages/sdk-node/src/compiler/executable.mts`).
 
