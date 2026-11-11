@@ -94,9 +94,11 @@ a grid whose texel is a quad of 2 × 2 render texels, a quarter of the work, whe
 detection does not run (the default); where it runs — the setting asks it, or an analysis view is
 shown — the grid is the render texels themselves, since what that detection finds is thinner than a
 texel. The step is a pipeline constant of the one program (`STEP`). The targets are made, and
-counted, at the step the next image asks (`analysisStepAsked`), and the programs of the step 1 are
+counted, at the step the next image draws (`analysisStepMade`), and the programs of the step 1 are
 asked with them, off the frame: the first image remakes nothing and runs at once. A change of step
-during the session makes the analysis's targets again and restarts the history.
+during the session (the detection turned on, an analysis view) holds no image: the images go on at
+the step the targets hold while the programs of the new one compile, then the targets are made
+again for it once and the history restarts there (`drawnWork`).
 
 - A grid texel reads its quad pooled: the image's colour as the mean of its four texels (four loads,
   the image is bound unfiltered), the translucency and the flicker luma as their mean (one bilinear
