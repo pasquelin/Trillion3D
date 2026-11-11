@@ -132,10 +132,11 @@ export function encodeShadedTiles(f: WaterFrame) {
 
 function listTiles(f: WaterFrame, kernels: GPUBindGroup) {
   const { encoder, targets, stages } = f
-  // The subgroup variant, compiled at its first ask: the plain list until it is ready.
-  const waved = f.settings.singleLayerWaterWaveOps ? stages.waved() : undefined
+  // The subgroup variant, started with the water's programs (`waterSceneStages.ts`): the plain list,
+  // the same tiles, until it is ready, no frame waiting for it.
+  const waved = f.settings.singleLayerWaterWaveOps ? stages.waved()?.start() : undefined
   const marks = stages.marks.get(),
-    lists = (waved?.ready ? waved : (waved?.ask(), stages.lists)).get()
+    lists = (waved?.ready ? waved : stages.lists).get()
   const dispatchArgs = stages.dispatch.get()
   if (!marks || !lists || !dispatchArgs) return 0
   encoder.clearBuffer(targets.tileMask)
