@@ -19,9 +19,16 @@ import {
 import { askNodeRoom } from './growthOf.ts'
 import { DRAW_DISTANCE_STRIDE } from '../../geometry/dag/drawDistance.ts'
 import { startGrownCut } from './grownCutStart.ts'
+import { leafKernel } from '../tree/treeLeaves.ts'
+import { treeRefitKernel } from '../../geometry/dag/tree/treeRefit.ts'
+import { startRootPasses } from '../roots/rootPasses.ts'
 import { growing } from './growthOf.ts'
 import { placedSession } from './webgpuGrowth.fixture.ts'
 import { noBudget, settled } from '../../geometry/partition/cells.fixture.ts'
+import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
+import { heldCompiles } from '../../lighting/deferred/compileLedger.ts'
+import { TREE_LEAVES_PASS, TREE_REFIT_PASS } from '../../diagnostic/time/stage/passLabels.ts'
+import type { GpuSelection } from '../../gpu/core/selection.ts'
 import type { GrowthInFlight } from './webgpuGrowth.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 
@@ -135,4 +142,26 @@ test('a cut a frame entry makes beside the running one is ready for its adoption
   } finally {
     await session.dispose()
   }
+})
+
+test('the kernels of the tree a cut made beside the running one follows are started ahead, of its width, by the frame entries, and none is waited for', () => {
+  const device = fakeDevice().device as unknown as GPUDevice
+  // No compile lands: the kernels its tree binds stay in flight.
+  device.createComputePipelineAsync = () => new Promise(() => undefined)
+  const rt = { layout: { selectionRoots: [{}] }, run: {} } as unknown as WebgpuPagesRuntime,
+    cut = { treeFollowed: true, treeParented: true } as never as GpuSelection
+  growing(rt).ready = { cut, roots: 2 }
+  startRootPasses(rt, device)
+  const kernels = [leafKernel(true)(device), treeRefitKernel(device, true)]
+  assert.deepEqual(
+    kernels.map((kernel) => kernel.pending),
+    [true, true],
+    'its leaves’ and its refit’s, started before its adoption',
+  )
+  const tree = new Set([TREE_LEAVES_PASS, TREE_REFIT_PASS])
+  assert.deepEqual(
+    heldCompiles(device).filter((label) => tree.has(label)),
+    [],
+    'no frame waits for them',
+  )
 })
