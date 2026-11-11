@@ -23,7 +23,7 @@ import type { Camera } from '../../../sdk-core/src/world/camera/camera.ts'
 import { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
 import type { Bodied } from './bodies/bodied.ts'
 import { framesOf } from './joints/jointFrames.ts'
-import { moversOf, nearness, type Placed } from './tiles/tilePlace.ts'
+import { moversOf, wantedNear, type Placed } from './tiles/tilePlace.ts'
 import { createPhysicsView } from './view.ts'
 
 /** What the last VIEW command carried. */
@@ -99,8 +99,9 @@ test('a mover reach on length3 decides every tile nearness the old one decided',
       const at = speed * haltonSpan(k, 7, 0.5, 1.5)
       tile.box.set([at, 0, 0, at, 0, 0])
       ;(tile as { id: number }).id = id
-      const now = nearness(tile, [1e9, 0, 0], 0, movers, count)
-      assert.ok(Object.is(now, nearness(tile, [1e9, 0, 0], 0, old, count)), `nearness ${i}`)
+      const now = wantedNear(tile, [1e9, 0, 0], 0, movers, count) ? tile.near : Infinity
+      const then = wantedNear(tile, [1e9, 0, 0], 0, old, count) ? tile.near : Infinity
+      assert.ok(Object.is(now, then), `nearness ${i}`)
     }
   }
 })
