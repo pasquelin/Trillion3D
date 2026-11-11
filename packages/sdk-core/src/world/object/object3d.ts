@@ -314,15 +314,19 @@ export class Object3D extends TransformNode {
     for (const child of this.children.slice()) this.remove(child)
     return this
   }
-  /** Calls `fn` on this node and all below it. */ traverse(fn: (node: Object3D) => void) {
+  /** Calls `fn` on this node and all below it, each list of children read by index: a walk run
+   *  every frame makes no iterator. */
+  traverse(fn: (node: Object3D) => void) {
     fn(this)
-    for (const child of this.children) child.traverse(fn)
+    const children = this.children
+    for (let i = 0; i < children.length; i++) children[i].traverse(fn)
   }
-  /** Calls `fn` on each visible node from here down. */
+  /** Calls `fn` on each visible node from here down, by index as `traverse`. */
   traverseVisible(fn: (node: Object3D) => void) {
     if (!this.visible) return
     fn(this)
-    for (const child of this.children) child.traverseVisible(fn)
+    const children = this.children
+    for (let i = 0; i < children.length; i++) children[i].traverseVisible(fn)
   }
   /** The first node below with this name. */ getObjectByName(name: string): Object3D | undefined {
     return findByName(this, name)
