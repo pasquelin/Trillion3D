@@ -24,9 +24,12 @@ export type Ints = {
 
 const NONE = new Int32Array(0)
 
-/** A list on the heap, `length` integers of room. */
-export function heapInts(length = 8): Ints {
-  let view = new Int32Array(length)
+/** The room a list on the heap starts with. */
+const HEAP_ROOM = 8
+
+/** A list on the heap, `HEAP_ROOM` integers of room until a `fit` asks more. */
+export function heapInts(): Ints {
+  let view = new Int32Array(HEAP_ROOM)
   return {
     get view() {
       return view
