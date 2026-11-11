@@ -27,13 +27,15 @@ function wordsOf(channel: CollisionChannel) {
 /**
  * The sweep of a spring arm (`ArmProbe`, `CharacterBody.probe`): one query written in place, in the
  * channel each sweep names, through the body `self` names when it is asked — the character's capsule,
- * a pawn's body —; `cast` posts it to the worker (`PhysicsSession.castTo`), the answers waiting
+ * a pawn's one body — or, where `through` names one, every body of an ignore set — a pawn's several
+ * (`pawnBodies.ts`) —; `cast` posts it to the worker (`PhysicsSession.castTo`), the answers waiting
  * in the order the worker answers them: the first in a slot of its own, those after it — an arm
  * asks again only once answered — in a queue, so a sweep a frame allocates nothing.
  */
 export function createArmProbe(
   cast: (query: Uint32Array, answer: (hit: Uint32Array) => void) => void,
   self: () => number,
+  through?: () => number,
 ): ArmProbe & NonNullable<CharacterBody['probe']> {
   const query = new Uint32Array(CAST_WORDS),
     floats = castFloats(query),
@@ -60,6 +62,7 @@ export function createArmProbe(
       written = channel
     }
     writeCast(query, from, direction, reach, self(), sphere, floats)
+    if (through) query[CAST_AT.ignoredSet] = through()
     if (first) after.push(answer)
     else first = answer
     cast(query, heard)

@@ -11,6 +11,7 @@
 #include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Collision/ObjectLayer.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -92,6 +93,20 @@ public:
 
 private:
   uint32_t engine;
+};
+
+/// Every body but those of an ignore set (`jolt_ignore_set`): the bodies a query passes through, as
+/// Unreal's `FCollisionQueryParams` ignores an actor's components — a pawn's own, wherever its arm
+/// sweeps. `engines` is sorted.
+class IgnoredBodies final : public JPH::BodyFilter {
+public:
+  explicit IgnoredBodies(const std::vector<uint32_t> &engines) : engines(engines) {}
+  bool ShouldCollideLocked(const JPH::Body &body) const override {
+    return !std::binary_search(engines.begin(), engines.end(), uint32_t(body.GetUserData()));
+  }
+
+private:
+  const std::vector<uint32_t> &engines;
 };
 
 /// The channel of a query and the answers it gives, read from five words: `channel, block low,
