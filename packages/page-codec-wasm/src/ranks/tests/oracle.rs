@@ -14,6 +14,13 @@ fn rank_word(page: &Page) -> i32 {
     page.rank.map_or(-1, |rank| rank as i32)
 }
 
+/// A page's rank as a slot of a table of `capacity` ranks: none without a rank or past the table.
+fn slot(page: &Page, capacity: usize) -> Option<usize> {
+    page.rank
+        .map(|rank| rank as usize)
+        .filter(|&rank| rank < capacity)
+}
+
 /// The rank table of `pages` up to `capacity`, as the host makes it (`rankClosures.ts`): a rank
 /// is tabled when its pages name the same bundles by rank, its entry their bundles; an untabled
 /// rank, or one no page names, has an empty entry.
@@ -27,11 +34,7 @@ fn closures(pages: &[Page], capacity: usize) -> Closures {
     let mut entry: Vec<Option<Vec<i32>>> = vec![None; capacity];
     let mut disagree = vec![false; capacity];
     for page in pages {
-        let Some(rank) = page
-            .rank
-            .map(|rank| rank as usize)
-            .filter(|&r| r < capacity)
-        else {
+        let Some(rank) = slot(page, capacity) else {
             continue;
         };
         let own: Vec<i32> = page.deps.iter().map(|&d| rank_word(&pages[d])).collect();
@@ -74,22 +77,22 @@ pub(super) fn reference(pages: &[Page], c: &Closures, lists: [&[u32]; 3]) -> Vec
     }
     for &page in lists[2] {
         let rec = &pages[page as usize];
-        let rank = rank_word(rec);
-        if in_table(rank) && c.tabled[rank as usize] != 0 {
-            let (from, to) = (c.starts[rank as usize], c.starts[rank as usize + 1]);
-            if from == to || closed[rank as usize] {
+        let rank = slot(rec, capacity);
+        if let Some(rank) = rank.filter(|&rank| c.tabled[rank] != 0) {
+            let (from, to) = (c.starts[rank], c.starts[rank + 1]);
+            if from == to || closed[rank] {
                 continue;
             }
-            closed[rank as usize] = true;
+            closed[rank] = true;
             for &bundle in &c.ranks[from as usize..to as usize] {
                 mark(bundle, &mut marked);
             }
         } else {
-            if rec.deps.is_empty() || (in_table(rank) && closed[rank as usize]) {
+            if rec.deps.is_empty() || rank.is_some_and(|rank| closed[rank]) {
                 continue;
             }
-            if in_table(rank) {
-                closed[rank as usize] = true;
+            if let Some(rank) = rank {
+                closed[rank] = true;
             }
             for &dep in &rec.deps {
                 mark(rank_word(&pages[dep]), &mut marked);
@@ -136,11 +139,7 @@ impl Host {
         self.page_starts = vec![0];
         self.page_ranks.clear();
         for page in pages {
-            let tabled = page
-                .rank
-                .map(|rank| rank as usize)
-                .is_some_and(|rank| rank < capacity && self.closures.tabled[rank] != 0);
-            if !tabled {
+            if !slot(page, capacity).is_some_and(|rank| self.closures.tabled[rank] != 0) {
                 let bundles = page.deps.iter().map(|&d| rank_word(&pages[d]));
                 self.page_ranks.extend(bundles);
             }
