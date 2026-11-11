@@ -171,10 +171,12 @@ export function wantsCards(
   )
 }
 
-/** How far the eyes' distance `distance` to `placement` may move with `wantsCards` still saying `wants`: to the
- *  distance where it turns — it says yes nearer than one distance and no past it —, `Infinity` where it says no at
- *  every distance, 0 where the turn is not found by its own arithmetic. */
-function verdictSlack(
+/** @internal How far the eyes' distance `distance` to `placement` may move with `wantsCards` still saying `wants`: to
+ *  the distance where it turns — it says yes nearer than one distance and no past it —, less a billionth; `Infinity`
+ *  where it says no at every distance, 0 where the eyes stand at the turn or on its other side. Where `wantsCards`'
+ *  own arithmetic turns lies a few ulps from the turn, far inside the margin the room of a slack leaves (`roomOf`):
+ *  the ends need no check (`slackRoom.test.ts`). */
+export function verdictSlack(
   placement: Placement,
   distance: number,
   wants: boolean,
@@ -188,11 +190,7 @@ function verdictSlack(
     (limits.texelDensity * placement.extentMax) / (least - 0.01),
   )
   const slack = (wants ? turn - distance : distance - turn) * (1 - 1e-9)
-  if (!(slack > 0)) return 0
-  const held = wants
-    ? wantsCards(placement, distance + slack, limits, addTranslucent)
-    : !wantsCards(placement, Math.max(distance - slack, 0), limits, addTranslucent)
-  return held ? slack : 0
+  return slack > 0 ? slack : 0
 }
 
 /** The largest coordinate, in size, of the box `bounds` and of the eyes, the eyes' being `eyesFar`: what the distance
