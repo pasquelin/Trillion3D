@@ -59,7 +59,7 @@ const histograms = new Uint32Array(PASSES * DIGITS)
 /** The first `n` ranks of `run` sorted as integers by three passes of eleven bits, least
  *  significant first: a pass whose digit is the same for every rank is skipped. Returns the buffer
  *  that holds the result in its first `n` words, `run` or the spare, so no pass copies back. */
-function radixSorted(run: Uint32Array, n = run.length) {
+function radixSorted(run: Uint32Array, n: number) {
   if (spare.length < n) spare = new Uint32Array(Math.max(n, 2 * spare.length))
   histograms.fill(0)
   for (let i = 0; i < n; i++) {
@@ -91,10 +91,18 @@ function radixSorted(run: Uint32Array, n = run.length) {
   return from
 }
 
+/** The buffer that holds the first `n` ranks of `run` in increasing order in its first `n` words:
+ *  `run` sorted in place by the native sort, or the radix sort's result. */
+function sortedRun(run: Uint32Array, n: number) {
+  if (n >= RADIX_FROM) return radixSorted(run, n)
+  if (n > 1) (n === run.length ? run : run.subarray(0, n)).sort()
+  return run
+}
+
 /** `run` sorted as integers, copied into `into`, cut to its length. */
 function sortedInto(run: Uint32Array, into: number[]) {
   const n = run.length,
-    sorted = n < RADIX_FROM ? (run.sort(), run) : radixSorted(run)
+    sorted = sortedRun(run, n)
   for (let i = 0; i < n; i++) into[i] = sorted[i]
   into.length = n
   return into
@@ -102,11 +110,7 @@ function sortedInto(run: Uint32Array, into: number[]) {
 
 /** The first `count` ranks of `list` rewritten in increasing order, in place: no list is made. */
 export function sortCounted(list: Uint32Array, count: number) {
-  if (count < RADIX_FROM) {
-    list.subarray(0, count).sort()
-    return
-  }
-  const sorted = radixSorted(list, count)
+  const sorted = sortedRun(list, count)
   if (sorted !== list) for (let i = 0; i < count; i++) list[i] = sorted[i]
 }
 

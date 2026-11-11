@@ -24,7 +24,7 @@ export type RankClosures = {
   count: number
 }
 
-/** The dependency ranks of `rec`, each `-1` when the bundle has no rank. */
+/** A bundle's request rank, `-1` when it has none. */
 const rankOf = (dependency: Ranked) => dependency.requestIndex ?? -1
 
 /** Whether `rec` names the same bundles, by rank, as `ranks` holds from `from` to `to`. */
@@ -61,10 +61,10 @@ export const createRankClosures = (): RankClosures => ({
  */
 export function tableClosures(c: RankClosures, records: readonly Ranked[], count: number) {
   const held = c.count
-  if (count <= held) return checkHeld(c, records)
+  checkHeld(c, records)
+  if (count <= held) return
   const lists: (readonly Ranked[] | undefined)[] = new Array(count - held)
   const disagree = new Uint8Array(count - held)
-  checkHeld(c, records)
   for (let i = 0; i < records.length; i++) {
     const rank = records[i].requestIndex
     if (rank === undefined || rank < held || rank >= count) continue

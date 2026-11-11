@@ -6,15 +6,14 @@
 // records without a rank or past the table, and a catalogue grown midway.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHostRankDelta, type Ranked } from './hostRanks.ts'
+import { createHostRankDelta } from './hostRanks.ts'
+import type { Ranked } from './rankClosures.ts'
 import { createCutDelta } from '../cut/adoption/delta.ts'
 import { lcgRandom } from '../../../../math/src/sequence/random.ts'
+import { countedList as read } from '../../gpu/core/selection.fixture.ts'
 
 type Lists = { bootstrap: readonly Ranked[]; shown: readonly Ranked[]; cut: readonly Ranked[] }
 type Listed = { entered: number[]; exited: number[]; held: number[] }
-
-const read = (list: ArrayLike<number>, count: number) =>
-  Array.from({ length: count }, (_, at) => list[at])
 
 /** The walk before the table, as it stood: the reference. */
 function referenceRanks(count: number) {

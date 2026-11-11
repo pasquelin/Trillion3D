@@ -9,8 +9,6 @@ import {
   type Ranked,
 } from './rankClosures.ts'
 
-export type { Ranked } from './rankClosures.ts'
-
 /** What the delta keeps: the ranks of the pass being marked, and the pass each was last marked in. */
 interface RankPass {
   /** Ranks past the table name no address: they are never marked. */
