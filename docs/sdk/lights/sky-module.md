@@ -50,9 +50,10 @@ The sky light reads it as Unreal's would: a real-time sky light (the default) ca
 sky, the height fog and the clouds over it as the view shows them, its intensity live from the frame
 it moves in (the fog and the clouds over it caught up as the next cube lands), and follows its turns,
 writes and a video's frames over the frames its capture makes a cube in, the scene's indirect light
-converging on, as under a moving sky; a specified cubemap given no `cubemap` takes it as its cube,
-as Unreal's HDRI Backdrop gives its light its cubemap, the intensity live from the frame it moves
-in; a captured scene sees it as the view does, captured again when it takes another picture, never
+converging on, as under a moving sky — and captures nothing while none of it, the fog, the clouds, the
+sun nor its place moves, however the camera does; a specified cubemap given no `cubemap` takes it as
+its cube, as Unreal's HDRI Backdrop gives its light its cubemap, the intensity live from the frame it
+moves in, its writes and a video's frames made again over the frames as a real-time capture's; a captured scene sees it as the view does, captured again when it takes another picture, never
 as it turns, scales or plays (a film, `writeRows`): those show at the next capture, as in Unreal,
 where only the light's own setters dirty it. The atmosphere's sky is not drawn behind it; the fog
 and the clouds lie over it. `needsUpdate`, `writeRows` and a video's frames show at the next image.
