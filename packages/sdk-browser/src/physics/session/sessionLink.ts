@@ -39,6 +39,8 @@ export function createSessionState() {
     received: 0,
     asked: 0,
     waterAt: 0,
+    /** The session ended (`dispose`): a query asked of it is refused at once. */
+    ended: false,
   }
 }
 
