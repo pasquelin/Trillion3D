@@ -2,8 +2,8 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** The message catalogue the compiler embeds, from its crate: read by the release build but left out
- *  of its hash on purpose (no cache byte depends on it, `messages.rs`), so not in the list it prints. */
+/** The message catalogue the compiler embeds, from its crate: a file its build hashes and lists, as
+ *  every file its code embeds (`build_inputs.rs`), named here too for a binary that cannot list. */
 const CATALOGUE = '../sdk-node/src/messages/messages.json'
 
 /** In a crate's folder, its build products and installs: never an input. */
@@ -142,8 +142,8 @@ export function sourceNewerThan(
   const { listing: read, lastGood } = listOf(binary, built.mtimeMs, ask)
   const known = read ?? lastGood
   const folders = known?.folders ?? linkedFolders(crate)
-  // The inputs outside every crate folder — the catalogue, and of the hashed files the cargo
-  // configuration and the physics cook's sources — are in no walk: each, newer, is enough.
+  // The hashed files outside every crate folder — the catalogue, the cargo configuration and the
+  // physics cook's sources — are in no walk: each, newer, is enough.
   const inside = (file: string) =>
     folders.some((folder) =>
       folder === '.' ? !file.startsWith('../') : file.startsWith(`${folder}/`),
