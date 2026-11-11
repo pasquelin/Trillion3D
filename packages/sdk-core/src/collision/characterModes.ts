@@ -43,6 +43,17 @@ export const MIN_TICK = 1e-6
 
 const length = (v: Float64Array) => length3(v[0], v[1], v[2])
 
+/** A step's push and the velocity it began with, then braking's start and its reverse push:
+ *  rewritten by each step, so no step allocates. */
+const ACCEL = new Float64Array(3),
+  BEFORE = new Float64Array(3),
+  OLD = new Float64Array(3),
+  REVERSE = new Float64Array(3)
+
+/** Whether `velocity` runs over `limit`, a one-percent tolerance on the squares. */
+const exceeds = (velocity: Float64Array, limit: number) =>
+  velocity[0] ** 2 + velocity[1] ** 2 + velocity[2] ** 2 > limit * limit * OVER_SQUARED
+
 /** Brakes `velocity` for `dt` seconds by `friction` and a constant `deceleration`, in sub-steps. */
 function brake(
   velocity: Float64Array,
@@ -56,8 +67,12 @@ function brake(
   friction = Math.max(0, friction * Math.max(0, brakingFrictionFactor))
   deceleration = Math.max(0, deceleration)
   if (friction === 0 && deceleration === 0) return
-  const old = Float64Array.from(velocity)
-  const reverse = deceleration === 0 ? [0, 0, 0] : velocity.map((v) => (-deceleration * v) / speed)
+  const old = OLD,
+    reverse = REVERSE
+  for (let k = 0; k < 3; k++) {
+    old[k] = velocity[k]
+    reverse[k] = deceleration === 0 ? 0 : (-deceleration * velocity[k]) / speed
+  }
   const step = clamp(brakingSubStepTime, BRAKING_STEP_RANGE[0], BRAKING_STEP_RANGE[1])
   for (let left = dt; left >= MIN_TICK;) {
     // Zero friction brakes at a constant rate: no sub-step needed.
@@ -94,13 +109,15 @@ export function stepVelocity(
   const friction = Math.max(0, move.friction)
   const analog = Math.min(1, length3(wish[0], wish[1], wish[2]))
   const top = Math.max(move.maxSpeed * analog, move.minSpeed ?? 0)
-  const accel = wish.map((w) => w * rules.maxAcceleration * control)
+  const accel = ACCEL
+  for (let k = 0; k < 3; k++) accel[k] = wish[k] * rules.maxAcceleration * control
   const noWish = length3(accel[0], accel[1], accel[2]) === 0
-  const exceeds = (limit: number) =>
-    velocity[0] ** 2 + velocity[1] ** 2 + velocity[2] ** 2 > limit * limit * OVER_SQUARED
-  const over = exceeds(top)
+  const over = exceeds(velocity, top)
   if (noWish || over) {
-    const before = Float64Array.from(velocity)
+    const before = BEFORE
+    before[0] = velocity[0]
+    before[1] = velocity[1]
+    before[2] = velocity[2]
     brake(velocity, friction, move.braking, dt, rules)
     // Braking does not take a body that began over the top speed under it.
     if (
@@ -123,7 +140,7 @@ export function stepVelocity(
     for (let k = 0; k < 3; k++) velocity[k] *= hold
   }
   if (!noWish) {
-    const limit = exceeds(top) ? length(velocity) : top
+    const limit = exceeds(velocity, top) ? length(velocity) : top
     for (let k = 0; k < 3; k++) velocity[k] += accel[k] * dt
     const speed = length(velocity)
     if (speed > limit) for (let k = 0; k < 3; k++) velocity[k] *= limit / speed
