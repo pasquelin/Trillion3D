@@ -112,6 +112,33 @@ test('a fade of no seconds is done by the next update, as a montage stopped with
   assert.equal(action.playingNow, true, 'and stands there, playing')
 })
 
+test('a fade of seconds below 0 or NaN is one of no time, as Unreal keeps no blend time below 0', () => {
+  const { arm, mixer, ten, twenty } = rig()
+  let ended = 0
+  const action = mixer.clipAction(ten).fadeIn(NaN)
+  action.onFinished = () => ended++
+  mixer.update(0.1)
+  assert.deepEqual([action.playingNow, counts(action), ended], [true, 1, 0], 'in at once')
+  close(arm.position.x, 10)
+  action.fadeOut(-1)
+  mixer.update(0)
+  assert.deepEqual([action.playingNow, ended], [false, 1], 'out at once, told')
+  const other = mixer.clipAction(twenty).fadeIn(-1)
+  mixer.update(0)
+  assert.deepEqual([other.playingNow, counts(other)], [true, 1], 'a stopped one in at once')
+  other.fadeOut(NaN)
+  mixer.update(0)
+  assert.equal(other.playingNow, false, 'out at once')
+  // A montage of no blend out is still one, which the next of its layer blends out.
+  const first = mixer.playMontage(ten, { blendIn: 0, blendOut: NaN })
+  mixer.update(0.1)
+  const second = mixer.playMontage(twenty, { blendIn: 0, blendOut: -1 })
+  mixer.update(0.1)
+  mixer.playMontage(ten, { instance: 'third', blendIn: 0 })
+  mixer.update(0.1)
+  assert.deepEqual([first.playingNow, second.playingNow], [false, false], 'each out by the next')
+})
+
 test('a montage in the base layer, in at once, still blends out over its last seconds', () => {
   const { mixer, twenty } = rig()
   const montage = mixer.playMontage(twenty, { layer: 0, blendIn: 0, blendOut: 0.4 })

@@ -186,12 +186,12 @@ export class Action {
   /** The mixer that plays it. */ readonly mixer: Mixer
   /** The clip it plays. */ readonly clip: Clip
   /** @internal The factor its fade takes its weight by (1 with no fade), and how fast it moves, per
-   *  second: up to 1 above 0, down to 0 below; 0, still; `NaN` or infinite, there at the next
-   *  update. */
+   *  second: up to 1 above 0, down to 0 below; 0, still; infinite, there at the next update;
+   *  `NaN`, a fade of no time to where it stands. */
   _fade = 1
   /** @internal */ _fadeRate = 0
   /** @internal A montage's blend out (`Mixer.playMontage`): the seconds before its end it fades
-   *  out over, none below 0; -1, no blend out. */
+   *  out over, 0 or more; -1, none: not a montage. */
   _blendOut = -1
   /** @internal Its mask as `actionMask.ts` read it, typed loosely so that no internal record
    *  reaches the public types; `undefined` until read, and once a track of it binds a node. */
@@ -303,7 +303,8 @@ export class Action {
     this.mixer._wake()
   }
   /** Fades in over `seconds`: its weight counts from its fade's factor now — 0 for a stopped
-   *  action, which starts playing — up to all of it, linearly (Unreal's montage blend in). */
+   *  action, which starts playing — up to all of it, linearly (Unreal's montage blend in). Seconds
+   *  below 0 or `NaN` are none, as Unreal's `FAlphaBlend::SetBlendTime`. */
   fadeIn(seconds: number) {
     if (!this.playingNow) {
       this._fade = 0
@@ -312,7 +313,8 @@ export class Action {
     return this.#fadeTo(1, seconds)
   }
   /** Fades out over `seconds`, linearly, then stops (`onFinished`); a stopped action stays so.
-   *  A fade of no time is there at the next update, as Unreal's montage stopped with no blend. */
+   *  A fade of no time — 0, below or `NaN` — is there at the next update, as Unreal's montage
+   *  stopped with no blend. */
   fadeOut(seconds: number) {
     return this.playingNow ? this.#fadeTo(0, seconds) : this
   }
@@ -322,10 +324,11 @@ export class Action {
     other.fadeIn(seconds)
     return this
   }
-  /** Heads the fade to `to`, 0 or 1, over `seconds`: none of them, a rate the next update ends
-   *  the fade at (`mixerRich.ts`). */
+  /** Heads the fade to `to`, 0 or 1, over `seconds`: none of them — 0, below or `NaN`, as
+   *  Unreal's `FAlphaBlend::SetBlendTime` keeps no time below 0 —, a rate the next update ends the
+   *  fade at (`stepFade`). */
   #fadeTo(to: number, seconds: number) {
-    this._fadeRate = (to - this._fade) / seconds
+    this._fadeRate = (to - this._fade) / (seconds > 0 ? seconds : 0)
     this.mixer._wake()
     askRich()
     this.mixer._pending = true
@@ -424,8 +427,10 @@ export interface RootMotion {
 export interface MontageOptions {
   /** The layer it plays in over the base pose (`Action.layer`), its slot: 1. */ layer?: number
   /** The bones it moves (`Action.bones`): all of them. */ bones?: readonly string[] | null
-  /** Seconds it fades in over: 0.25, Unreal's. */ blendIn?: number
-  /** Seconds before its end it fades out over: 0.25, Unreal's. */ blendOut?: number
+  /** Seconds it fades in over: 0.25, Unreal's; below 0 or `NaN`, none. */ blendIn?: number
+  /** Seconds before its end it fades out over: 0.25, Unreal's; below 0 or `NaN`, none: it counts
+   *  whole until its end. */
+  blendOut?: number
   /** Its speed (`Action.timeScale`): 1. */ timeScale?: number
   /** Which action of the clip plays it (`Mixer.clipAction`). */ instance?: unknown
 }
@@ -510,7 +515,8 @@ export class Mixer {
   playMontage(clip: Clip, options: MontageOptions = {}): Action {
     const action = this.clipAction(clip, options),
       layer = options.layer ?? 1,
-      blendIn = options.blendIn ?? 0.25
+      blendIn = options.blendIn ?? 0.25,
+      blendOut = options.blendOut ?? 0.25
     for (const other of this.#actions)
       if (
         other.playingNow &&
@@ -524,7 +530,8 @@ export class Mixer {
     action.bones = options.bones ?? null
     action.loop = 'once'
     action.timeScale = options.timeScale ?? 1
-    action._blendOut = options.blendOut ?? 0.25
+    // None below 0 or `NaN`: still a montage, which the next of its layer blends out.
+    action._blendOut = blendOut > 0 ? blendOut : 0
     // Blended in over no time, it counts whole at once, a seek of it too, as Unreal's montage.
     return blendIn > 0 ? action.fadeIn(blendIn) : action.play()
   }
