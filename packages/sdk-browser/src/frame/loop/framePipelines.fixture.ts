@@ -20,13 +20,16 @@ export function armed() {
   return { ...gpu, rt }
 }
 
-/** A census whose classes and emission the test sets, taken anew once moved. */
+/** A census whose classes and emission the test sets, taken anew once moved: no class a displaced
+ *  surface draws under, no surface that carries a lobe. */
 export function census(keys: number[], emits = false) {
   let stale = false
   return {
     keys,
+    displaced: new Set<number>(),
     emits,
     lights: false,
+    lobed: false,
     surfaces: [] as GraphSurface[],
     revision: 0,
     moved: () => void (stale = true),
