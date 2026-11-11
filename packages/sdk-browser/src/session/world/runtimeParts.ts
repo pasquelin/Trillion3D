@@ -19,6 +19,7 @@ import { pageHidden, pageShown } from './pageLeave.ts'
 import type { WorldRootsHold } from '../../geometry/hlod/worldRoots.ts'
 import { drawnWorldRoots } from '../../geometry/hlod/drawnChain.ts'
 import { modelWorldRoots, type LoadedModel } from './models/loadedModel.ts'
+import type { SceneLightStore } from '../../../../sdk-core/src/scene/light/store.ts'
 
 /** The state a world runtime starts in: no session, its scene not read yet, its lights owed. */
 export const startingRuntimeState = (): WorldRuntimeState => ({
@@ -97,6 +98,19 @@ function closeForPlan(parts: WorldRuntimeParts) {
   return built
 }
 
+/**
+ * The page's lights, its environment and the lit view written into the store of a session about to
+ * prepare (`ExplorerSource.lights`), as the frame's apply writes them through the session: its
+ * preparation compiles the programs the lit first image binds beside the others, never at the first
+ * frames. The sync keeps what it stored, so the first frame's finds nothing to write again; the
+ * rectangles' pictures and the sky module's parts, the engine's, are handed at that frame.
+ */
+function declareLights({ inputs, lights }: WorldRuntimeParts, store: SceneLightStore) {
+  store.setView('lit')
+  const api = { addLight: store.add, setLight: store.set, removeLight: store.remove }
+  store.setEnvironment({ ...inputs.display(), irradiance: lights.sync(api) })
+}
+
 /** The session opened on `built`, with the options it opens under; none, said, when it fails. */
 async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof buildWorldSource>) {
   const { inputs, state, placeCamera, moveNamed } = parts
@@ -133,6 +147,7 @@ async function openSession(parts: WorldRuntimeParts, built: ReturnType<typeof bu
       ...built.source,
       placeCamera,
       moveNamed,
+      lights: (store) => declareLights(parts, store),
     }))
     return { explorer, options }
   } catch (error) {

@@ -19,6 +19,7 @@ import { sessionFamilies } from './familyUse.ts'
 import { loadEngine, webgpuEngine } from './engine/factory.ts'
 import type { ExplorerSession } from './session.ts'
 import type { ViewCamera } from '../camera/world.ts'
+import type { SceneLightStore } from '../../../sdk-core/src/scene/light/store.ts'
 
 /** What a session owns as it opens, released by whoever ends it: by its failure path before the
  *  runtime exists (`explorer.ts`), by the runtime's disposal after. */
@@ -49,11 +50,16 @@ export type ExplorerSource = {
   /** Moves a node of the page's own scene by name, when the session draws a world built in code
    *  (`world/runtime.ts`): its engines hold that scene as rows, not as named nodes. */
   moveNamed?: (nodeName: string, matrix: Float32Array) => void
+  /** Declares the page's own lights, its environment and the lit view into the session's store
+   *  before its engine prepares (`world/runtimeParts.ts`): the preparation compiles the programs
+   *  the lit first image binds beside the others, never at the first frames (`engine.ts`). */
+  lights?: (store: SceneLightStore) => void
 }
 
 export type Inputs = {
   scene?: ExplorerSource['scene']
   placeCamera?: ExplorerSource['placeCamera']
+  lights?: ExplorerSource['lights']
   manifestUrl: string
   metadataUrl: string
   base: string
@@ -187,6 +193,7 @@ export async function prepareExplorer(session: ExplorerSession, inputs: Inputs) 
   await renderer // the engine is built once its renderer has arrived
   const { viewport, context, engine, hostBytes } = await prepareExplorerEngine(session, {
     ...{ source, pageSources, gpuDevice, factory, base, frameBudget },
+    lights: inputs.lights,
     draws: loadedScene.draws,
     textureCaches: loadedScene.textureCaches,
     worldRoots: loadedScene.worldRoots,
