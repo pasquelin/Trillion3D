@@ -64,7 +64,7 @@ async function drawnMesh(t: TestContext, shape: Geometry) {
   const mesh = object.mesh(shape, material.meshStandard())
   world.scene.add(mesh)
   await running(world, () => world.draws(mesh))
-  return { world, mesh, compiles: compilingDevice(world) }
+  return { world, mesh, compiles: compilingDevice(t, world) }
 }
 
 /** `change` made to the drawn mesh of a world holding `shape`: the frames led, each read for the
