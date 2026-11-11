@@ -1,36 +1,42 @@
 import { wgslFn } from '../../../../../math/src/wgsl/decl.ts'
-import { NO_INDEX } from '../../../../../math/src/wgsl/constants.ts'
 import { INSTANCE_FADE_WGSL } from '../../../materials/graph/program.ts'
+import { TRACED_MATERIAL_WORDS } from '../../reflections/translucency/materialWords.ts'
 
-/** The words a placement takes in the scene trace's table from `stParams.copyWord`, where the
- *  session draws copies of models' instances: its random number, its fade group's word at the view's
- *  scale (`copyFades.ts`) and the centre of its bounds in its primitive's space — zeros for a
- *  placement of no copy, and the centre for a copy of no fade. */
+/** The words a placement takes in the scene trace's table past the placements' material words, where the session draws copies of
+ *  models' instances (`WebgpuVisState.drawsCopies`): its random number, its fade group's word at the view's scale (`copyFades.ts`)
+ *  and the centre of the whole copy in its primitive's space, which every mesh of the copy measures its fade to — zeros for a
+ *  placement of no copy, and the centre's for a copy of no fade. The centre is the copy's, not the primitive's (its root's box in the
+ *  trace's geometry), so that a copy's meshes fade as one. */
 export const SCENE_COPY_WORDS = 5
 
-/** The copy words of a root written at `at` of `words` (`floats` the same words), with the `stamp`
- *  of what they depend on besides the roots: while the roots and the stamp stand, the words made
- *  from them stand. */
+/** The copy words of a root written at `at` of `words` (`floats` the same words), with the `stamp` of what they depend on besides the
+ *  roots — a whole table to write again where it moved — and the ranks whose words moved since (`moved`, from the reader's mark): while
+ *  the roots and the stamp stand, only those are written again. */
 export type TracedCopyReader<Root> = ((
   root: Root,
   words: Uint32Array,
   floats: Float32Array,
   at: number,
-) => void) & { readonly stamp: readonly unknown[] }
+) => void) & {
+  readonly stamp: readonly unknown[]
+  /** The ranks whose copy words moved past `mark`, and the mark they reach; none where the marks were let go (the table is then
+   *  written whole). */
+  moved(mark: number): { readonly ranks: readonly number[]; readonly mark: number } | undefined
+}
 
 /**
- * `stCopyOf(placement)`: the random number of placement `placement`'s copy and the share its fade
- * takes away (`perInstanceRandom`, `perInstanceFadeAmount`), read from its copy words
- * (`SCENE_COPY_WORDS` from `stParams.copyWord`): the fade measured from the trace's eye to the
- * centre of its bounds placed by its world, as the raster's resolve measures it from the image's;
- * zeros where the table holds no copy words. The host lists the scene trace.
+ * `stCopyOf(placement)`: the random number of placement `placement`'s copy and the share its fade takes away (`perInstanceRandom`,
+ * `perInstanceFadeAmount`), read from its copy words (`SCENE_COPY_WORDS`, past the placements' material words: where they begin
+ * follows from the words the parameters name, `materialWord` and the room of the placements between `placementWord` and
+ * `cellsWord`): the fade measured from the trace's eye to the centre of the whole copy placed by its world, as the raster's resolve
+ * measures it from the image's. In the programs of a session that draws copies alone, whose table holds the words; the host lists
+ * the scene trace.
  */
 export const SCENE_COPY_WGSL = wgslFn(
   'stCopyOf',
-  [INSTANCE_FADE_WGSL, NO_INDEX],
+  [INSTANCE_FADE_WGSL],
   `fn stCopyOf(placement:u32)->vec2f{
- if(stParams.copyWord==NO_INDEX){return vec2f(0.0);}
- let at=stParams.copyWord+placement*${SCENE_COPY_WORDS}u;
+ let at=stParams.materialWord+${TRACED_MATERIAL_WORDS}u*(stParams.cellsWord-stParams.placementWord)+placement*${SCENE_COPY_WORDS}u;
  let random=bitcast<f32>(stTable[at]);
  let fade=stTable[at+1u];
  if(fade==0u){return vec2f(random,0.0);}

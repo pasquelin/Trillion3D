@@ -16,7 +16,6 @@ import { DN_VISUALIZE_PROGRAMS } from '../../lighting/pathTracing/denoiseVisuali
 import { PT_NORMAL_SPACE_WGSL } from '../../lighting/pathTracing/normalSpaceWgsl.ts'
 import { shadeHitProgram } from '../../lighting/pathTracing/shadeHitWgsl.ts'
 import { ptFinishProgram, ptTraceProgram } from '../../lighting/pathTracing/traceProgram.ts'
-import { copyGraph, maskGraphPrograms } from './engineShaders.mask.fixture.ts'
 
 export const PATH_TRACING_SHADERS: Record<string, string> = {
   PT_TRACE: ptTraceProgram(),
@@ -28,11 +27,6 @@ export const PATH_TRACING_SHADERS: Record<string, string> = {
   PT_CLOUD_MAP: PT_CLOUD_MAP_WGSL,
   PT_SHADE_HITS: shadeHitProgram(),
   PT_SHADE_HITS_CLOSURES: shadeHitProgram(undefined, true),
-  // Over masks a copy's fade cuts (masked foliage): the any-hit test reads the placements' copy words,
-  // and a shade whose graph reads a copy loads the hit's.
-  PT_TRACE_COPY_MASKS: ptTraceProgram(maskGraphPrograms()),
-  PT_FINISH_COPY_MASKS: ptFinishProgram(maskGraphPrograms()),
-  PT_SHADE_HITS_COPY: shadeHitProgram(copyGraph()),
   PT_ARGS: PT_ARGS_WGSL,
   PT_AIR_DEPTH: PT_AIR_DEPTH_WGSL,
   PT_ACCUMULATE: PT_ACCUMULATE_WGSL,

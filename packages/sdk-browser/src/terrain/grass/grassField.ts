@@ -47,6 +47,11 @@ export type GrassField = {
   readonly grass: CheckedGrass
   readonly node: Group
   pieces: FieldPiece[]
+  /** The pieces of each component, by its rank: what a walk of the components within an eye's
+   *  reach reads (`nearestWanted`), never every piece. */
+  byRank: FieldPiece[][]
+  /** The pieces whose copies stand (`grown` not `undefined`): the only ones a frame lets go. */
+  readonly standing: Set<FieldPiece>
   growing: Growing | null
   /** The terrain's frames worked at and writes last looked at (`TerrainState.worked`). */
   worked: number
@@ -108,8 +113,29 @@ export function createField(
   const pieces = piecesOf(terrain.data, grass, density)
   return {
     ...{ terrain, grass, node, pieces, growing: null, worked: -1, revision: -1, pending: true },
-    ...{ leaving: [], drawn },
+    ...{
+      byRank: byRankOf(terrain.data, pieces),
+      standing: new Set<FieldPiece>(),
+      leaving: [],
+      drawn,
+    },
   }
+}
+
+/** `pieces` by their component's rank (`GrassField.byRank`). */
+function byRankOf(data: TerrainSamples, pieces: readonly FieldPiece[]) {
+  const { componentsX, componentsZ } = data.grid
+  const byRank = Array.from({ length: componentsX * componentsZ }, (): FieldPiece[] => [])
+  for (const piece of pieces) byRank[piece.rank]!.push(piece)
+  return byRank
+}
+
+/** `piece`'s copies from now on: those grown, `null` grown and none kept, `undefined` let go — the
+ *  field's standing pieces following. */
+function setGrown(field: GrassField, piece: FieldPiece, grown: ModelInstances | null | undefined) {
+  piece.grown = grown
+  if (grown === undefined) field.standing.delete(piece)
+  else field.standing.add(piece)
 }
 
 /** The outgrown copies whose piece's new ones the world draws now let go — in the frame that draws
@@ -152,13 +178,13 @@ const discarded = ({ terrain, grass }: GrassField, piece: FieldPiece, scale: num
   eyeDistance(terrain, piece) * scale >
   DISCARD_BAND * grass.varieties[piece.variety].endCullDistance
 
-/** The pieces `field` lets go (`discarded`); the one growing dropped too when it is, or when its
- *  component was written since it began. */
+/** The pieces `field` lets go (`discarded`), among those whose copies stand alone; the one growing
+ *  dropped too when it is, or when its component was written since it began. */
 function letGo(field: GrassField, scale: number) {
-  for (const piece of field.pieces) {
-    if (piece.grown === undefined || !discarded(field, piece, scale)) continue
+  for (const piece of field.standing) {
+    if (!discarded(field, piece, scale)) continue
     piece.grown?.destroy()
-    piece.grown = undefined
+    setGrown(field, piece, undefined)
   }
   const { growing } = field
   if (
@@ -169,21 +195,56 @@ function letGo(field: GrassField, scale: number) {
     field.growing = null
 }
 
+/** The farthest a variety of `grass` grows from an eye, in the world's metres: its grow band past its
+ *  end cull distance. */
+const reachOf = (grass: CheckedGrass) =>
+  grass.varieties.reduce((most, v) => Math.max(most, GROW_BAND * v.endCullDistance), 0)
+
 /** The nearest piece to grow: not grown, or grown before a write of its component, within its grow
- *  band of an eye; none when every such piece is grown. */
-function nearestWanted({ terrain, grass, pieces }: GrassField, scale: number) {
-  let best: FieldPiece | undefined,
-    nearest = Infinity
-  for (const piece of pieces) {
-    if (piece.grown !== undefined && piece.revision === terrain.data.revisions[piece.rank]) continue
-    const distance = eyeDistance(terrain, piece) * scale
-    const end = grass.varieties[piece.variety].endCullDistance
-    if (distance <= GROW_BAND * end && distance < nearest) {
-      best = piece
-      nearest = distance
-    }
+ *  band of an eye; none when every such piece is grown. The components within the farthest band of
+ *  an eye (`reachOf`, in the terrain's metres at its world `scale`) are walked alone, each once. */
+function nearestWanted(field: GrassField, scale: number) {
+  const { terrain, grass, byRank } = field
+  const { grain, quad, componentsX, componentsZ } = terrain.data.grid,
+    metres = grain * quad,
+    reach = reachOf(grass) / Math.max(scale, 1e-9)
+  const best = { piece: undefined as FieldPiece | undefined, distance: Infinity }
+  const seen = new Set<number>()
+  const { views, viewCount } = terrain
+  const span = (at: number, count: number) =>
+    [
+      Math.max(0, Math.floor((at - reach) / metres)),
+      Math.min(count - 1, Math.floor((at + reach) / metres)),
+    ] as const
+  for (let v = 0, o = 2; v < viewCount; v++, o += 5) {
+    const [x0, x1] = span(views[o]!, componentsX),
+      [z0, z1] = span(views[o + 2]!, componentsZ)
+    for (let cz = z0; cz <= z1; cz++)
+      for (let cx = x0; cx <= x1; cx++) {
+        const rank = cz * componentsX + cx
+        if (seen.has(rank)) continue
+        seen.add(rank)
+        for (const piece of byRank[rank] ?? []) nearer(field, piece, scale, best)
+      }
   }
-  return best
+  return best.piece
+}
+
+/** `best` made `piece` where it is wanted — not grown, or grown before a write of its component —
+ *  within its grow band of an eye, and nearer than `best`. */
+function nearer(
+  { terrain, grass }: GrassField,
+  piece: FieldPiece,
+  scale: number,
+  best: { piece: FieldPiece | undefined; distance: number },
+) {
+  if (piece.grown !== undefined && piece.revision === terrain.data.revisions[piece.rank]) return
+  const distance = eyeDistance(terrain, piece) * scale
+  const end = grass.varieties[piece.variety].endCullDistance
+  if (distance <= GROW_BAND * end && distance < best.distance) {
+    best.piece = piece
+    best.distance = distance
+  }
 }
 
 /**
@@ -204,7 +265,7 @@ function place(field: GrassField, { piece, revision }: Growing, matrices: Float3
     before.count = count
     return
   }
-  piece.grown = null
+  setGrown(field, piece, null)
   if (!count) return
   const copies = new ModelInstances(v.model, Math.min(piece.cells ** 2, Math.ceil(count * SLACK)))
   copies.setMatrices(matrices)
@@ -213,7 +274,7 @@ function place(field: GrassField, { piece, revision }: Growing, matrices: Float3
   copies.castShadow = v.castShadow
   copies.instancingRandomSeed = (piece.seed ^ GOLDEN_U32) | 0 || 1
   field.node.add(copies)
-  piece.grown = copies
+  setGrown(field, piece, copies)
   // Copies the world never drew stand for nothing: let go at once, the ones drawn before them
   // waiting for the new ones, never two of a piece's drawn together.
   if (before && !field.drawn(before)) before.destroy()
@@ -273,10 +334,11 @@ export function fieldFrame(field: GrassField, clock: FrameClock) {
 
 /** Every copy of `field` let go, the one growing dropped. */
 export function dropField(field: GrassField) {
-  for (const piece of field.pieces) {
+  for (const piece of field.standing) {
     piece.grown?.destroy()
     piece.grown = undefined
   }
+  field.standing.clear()
   field.growing = null
   field.pending = true
 }
@@ -286,4 +348,5 @@ export function dropField(field: GrassField) {
 export function fieldDensity(field: GrassField, density: number) {
   dropField(field)
   field.pieces = piecesOf(field.terrain.data, field.grass, density)
+  field.byRank = byRankOf(field.terrain.data, field.pieces)
 }

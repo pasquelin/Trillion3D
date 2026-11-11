@@ -1,6 +1,7 @@
 import { blendFrontLit } from './frontStageWgsl.ts'
 import {
   BLEND_ITEM_WORDS,
+  itemIsCopy,
   ITEM_FLAGS_WORD,
   ITEM_HLOD,
   ITEM_NEEDS,
@@ -75,6 +76,11 @@ export function refreshBlendScene(
   })
 }
 
+/** The copies' fade groups the records carry the words of: none while the session draws no copy, or
+ *  while its records are not the copies' (`blendItemWords`), whose programs read none. */
+const copyFadesOfRecords = (blendState: WebgpuPagesRuntime['blendState']) =>
+  blendState.itemWords === BLEND_ITEM_WORDS ? undefined : blendState.copyFades
+
 /** Every record written whole, the lobe and responsive switches derived from them, and what the
  *  front pass writes. */
 function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUBuffer) {
@@ -87,10 +93,15 @@ function writeBlendRecords(rt: WebgpuPagesRuntime, queue: GPUQueue, buffer: GPUB
     passes = 0
   const sky: BlendGpuItem[] = [],
     skyRanks: number[] = []
+  const words = blendState.itemWords,
+    fades = copyFadesOfRecords(blendState)
   for (let i = 0; i < items.length; i++) {
     const item = items[i]
-    const needs = writeBlendItemRecord(packed, blendState.itemInts, i, item, vis)
-    writeItemCopy(packed, blendState.itemInts, i * BLEND_ITEM_WORDS, item, blendState.copyFades)
+    const needs = writeBlendItemRecord(packed, blendState.itemInts, i, item, vis, words)
+    // A copy of a model's instances: the session draws copies from now on (`drawsCopies`), and the
+    // copies' records carry its words.
+    if (!vis.drawsCopies && itemIsCopy(item)) vis.drawsCopies = true
+    if (fades) writeItemCopy(packed, blendState.itemInts, i * words, item, fades)
     item.lobed = (needs & ITEM_NEEDS.lobed) !== 0
     const pass = needs >> ITEM_NEEDS.passShift
     // A sky surface is a layer of none: the sky pass draws it, ahead of the layers (`expansionViews.ts`), and the passes and
@@ -144,17 +155,19 @@ function writeBlendPoses(
     last = -1,
     written = false
   const ints = blendState.itemInts,
-    versions = blendState.planVersions
+    versions = blendState.planVersions,
+    words = blendState.itemWords,
+    fades = copyFadesOfRecords(blendState)
   for (let i = 0; i < items.length; i++) {
     const pose = items[i].matrix.elements,
-      base = i * BLEND_ITEM_WORDS,
+      base = i * words,
       flags = base + ITEM_FLAGS_WORD
     if (!written && items[i].surface.version !== versions[i]) written = true
     // The HLOD index its placement draws as (`ITEM_HLOD`), beside it.
     const proxied =
       ((ints[flags] & ~(ITEM_HLOD.mask << ITEM_HLOD.shift)) | itemHlodBits(items[i])) >>> 0
     const still = sameMatrixFloat32(packed, pose, base)
-    const copied = writeItemCopy(packed, ints, base, items[i], blendState.copyFades)
+    const copied = !!fades && writeItemCopy(packed, ints, base, items[i], fades)
     if (still && proxied === ints[flags] && !copied) continue
     packed.set(pose, base)
     ints[flags] = proxied
@@ -162,8 +175,8 @@ function writeBlendPoses(
     last = i
   }
   if (first < 0) return written
-  const at = first * BLEND_ITEM_WORDS * 4
-  const bytes = (last - first + 1) * BLEND_ITEM_WORDS * 4
+  const at = first * words * 4
+  const bytes = (last - first + 1) * words * 4
   queue.writeBuffer(buffer, at, packed.buffer, at, bytes)
   return written
 }

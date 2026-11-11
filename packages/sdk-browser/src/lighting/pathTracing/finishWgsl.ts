@@ -10,7 +10,7 @@ import { sceneOccludedWgsl, sceneTraceWgsl } from '../rays/sceneTrace/sceneTrace
 import { ATMOSPHERE_SLOT } from '../../../../sdk-core/src/scene/core/atmospherePack.ts'
 import { PT_AIR_PHASE_WGSL, PT_GROUND_CLASS } from './airWgsl.ts'
 import { PT_CLOUD_PHASE_WGSL } from './cloudPhaseWgsl.ts'
-import { PT_HIT_KIND, PT_HIT_WGSL } from './hitRecordWgsl.ts'
+import { PT_HIT_KIND, PT_HIT_LOAD_WGSL } from './hitRecordWgsl.ts'
 import { PT_HIT_SURFACE_WGSL, ptHitMaterialStride } from './hitMaterialWgsl.ts'
 import { PT_LIGHT_GRID_WGSL } from './lightGridWgsl.ts'
 import { PT_LIGHT_MAXIMUM } from './lightRecords.ts'
@@ -84,7 +84,7 @@ export const PT_FINISH_BOUNCE_WGSL = (
       PT_RADIANCE_WGSL,
       PT_LIGHTS_WGSL,
       PT_LIGHT_GRID_WGSL,
-      PT_HIT_WGSL,
+      PT_HIT_LOAD_WGSL,
       PT_HIT_SURFACE_WGSL,
       PT_VOLUME_LIGHTING_WGSL(clouds),
       clouds ? PT_CLOUD_PHASE_WGSL : PT_AIR_PHASE_WGSL,
@@ -182,9 +182,6 @@ fn ptHitSurface(h:PtHit,index:u32,path:ptr<function,PtPath>)->PtSurface{
  }
  s.roughness=max(s.roughness,ptView.limits.y*(*path).roughness);
  return s;
-}
-fn ptLoadHit(index:u32)->PtHit{
- return ptUnpackHit(array<vec4u,6>(ptHits[index*6u],ptHits[index*6u+1u],ptHits[index*6u+2u],ptHits[index*6u+3u],ptHits[index*6u+4u],ptHits[index*6u+5u]));
 }
 fn ptFinishBounce(path:ptr<function,PtPath>,bounce:u32,index:u32)->bool{
  let maxBounces=ptView.seeds.y;

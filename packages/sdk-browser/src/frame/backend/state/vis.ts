@@ -1,3 +1,4 @@
+import { createCopyMoves, type CopyMoves } from '../../../placement/copyMoves.ts'
 import { createMaterialTable, type MaterialTable } from '../../../materials/table/materialTable.ts'
 import type { DeformationCompute } from '../../../deformation/compute.ts'
 import type * as DeformationCode from '../../../deformation/deformationCode.ts'
@@ -121,10 +122,30 @@ export interface WebgpuVisState {
   binStages: BinStages | undefined
   gpuBins: GpuBins | undefined
   gpuDecode: GpuDecode | undefined
+  /** The decode of a session that draws copies of models' instances (`createGpuDecode`, `copies`),
+   *  made — its compile begun — once the copies' family arrived, ahead of the first copy; run in
+   *  place of `gpuDecode` once the session draws one (`drawsCopies`) and it is compiled. */
+  gpuCopyDecode: GpuDecode | undefined
+  /** Whether the session draws a copy of a model's instances, from the first record of a copy made
+   *  (`placementSource`) or the first transparent item of one written (`writeItemCopy`) on: what
+   *  chooses the copies' variants — the decode, the scene trace's copy words, the path tracer's hits.
+   *  A session that never draws one runs none of them. */
+  drawsCopies: boolean
+  /** The ranks whose copy's data moved since the session drew copies, which the scene trace's copy
+   *  words follow (`../../../placement/copyMoves.ts`). */
+  copyMoves: CopyMoves
   clusterMeasure: ClusterMeasure | undefined
   /** The placements' records and the deformed results of their pages, as the decode reads them
    *  (`../../../geometry/dag/info/placementInfoLayout.ts`, `../../render/placementTables.ts`). */
-  placementGpu: { buffer: GPUBuffer; outputs: GPUBuffer; fades: GPUBuffer } | undefined
+  placementGpu:
+    | {
+        buffer: GPUBuffer
+        outputs: GPUBuffer
+        /** The copies' fade groups (`../../render/placementTables.ts`), once the session draws a
+         *  copy: none before. */
+        fades?: GPUBuffer
+      }
+    | undefined
   /** The resolve's module the classes are made over: the other feedback variant takes its pipelines
    *  over it (`followFeedback`), the override alone differing. */
   shadeModule: GPUShaderModule | undefined
@@ -210,6 +231,9 @@ export function createWebgpuVisState(): WebgpuVisState {
     binStages: undefined,
     gpuBins: undefined,
     gpuDecode: undefined,
+    gpuCopyDecode: undefined,
+    drawsCopies: false,
+    copyMoves: createCopyMoves(),
     clusterMeasure: undefined,
     placementGpu: undefined,
     shadeModule: undefined,

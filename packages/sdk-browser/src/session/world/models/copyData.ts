@@ -1,6 +1,9 @@
 import { lcgFractions } from '../../../../../math/src/sequence/random.ts'
 import { fnv1a } from '../../../../../math/src/scalar/textHash.ts'
 import { GOLDEN_U32 } from '../../../../../math/src/constants.ts'
+import { invertMatrix4 } from '../../../../../math/src/matrix/matrix4Inverse.ts'
+import { transformPointRow } from '../../../../../math/src/vector/vector.ts'
+import { MATRIX_VALUES } from '../../../../../math/src/batch/strides.ts'
 import {
   INSTANCE_DATA_STRIDE,
   rowColumn,
@@ -38,12 +41,31 @@ function randomsOf(model: ModelInstances) {
   return values
 }
 
+/** Scratch: the inverse of a mesh's pose within its model. */
+const inverse = new Float64Array(MATRIX_VALUES)
+
+/** The centre of `model`'s box — the whole copy's, every mesh of it — in the frame of a mesh posed
+ *  by `local` within the model: what each of the copy's meshes measures its fade to, as the
+ *  reference measures an instance's to its `LocalBoundsCenter`; the mesh's origin for an empty box. */
+function centreIn(model: ModelInstances, local: ArrayLike<number>) {
+  const { min, max } = model.bounds,
+    centre = new Float64Array(3)
+  if (!(max.x >= min.x)) return centre
+  const x = (min.x + max.x) / 2,
+    y = (min.y + max.y) / 2,
+    z = (min.z + max.z) / 2
+  invertMatrix4(inverse, local)
+  for (let row = 0; row < 3; row++) centre[row] = transformPointRow(inverse, row, x, y, z)
+  return centre
+}
+
 /**
  * What a write of `model`'s copies gives each (`modelInstanceRows.ts`): its random number
- * (`randomsOf`), its object's fade group (`copyFades.ts`), and whether it is drawn at its world's
+ * (`randomsOf`), its object's fade group (`copyFades.ts`), whether it is drawn at its world's
  * foliage density (`copyDensity.ts`) — always where the object scales with none, never at 0, else
  * where its number is not above it, as the reference's cluster build keeps an instance
- * (`FClusterBuilder::Init`).
+ * (`FClusterBuilder::Init`) —, and the centre of the copy's box in a mesh's frame (`centreIn`),
+ * found once a mesh of a write.
  */
 export function copyData(model: ModelInstances) {
   const random = randomsOf(model),
@@ -53,45 +75,66 @@ export function copyData(model: ModelInstances) {
     random,
     group,
     kept: (at: number) => scale >= 1 || (scale > 0 && random[at] <= scale),
-    /** Copy `at`'s random number and fade group seated in row `row` of `rows`. */
-    seat: (rows: PlacementRows, row: number, at: number) =>
-      seatInstanceData(rows, row, random[at] ?? 0, group),
+    /** The centre of the whole copy in the frame of a mesh posed by `local` within the model. */
+    centreIn: (local: ArrayLike<number>) => centreIn(model, local),
+    /** Copy `at`'s random number and fade group seated in row `row` of `rows`, the copy's centre
+     *  `centre` in that row's mesh frame (`centreIn`). */
+    seat: (rows: PlacementRows, row: number, at: number, centre: ArrayLike<number>) =>
+      seatInstanceData(rows, row, random[at] ?? 0, group, centre),
   }
 }
 
 /** What a write of a model's copies gives each (`copyData`). */
 export type CopyData = ReturnType<typeof copyData>
 
-/** Moves with every row whose copy's data changed, in any session: what the scene trace's copy
- *  words stand by (`sceneCopies.ts`). */
-let epoch = 0
+/** No copy's centre: the origin. */
+const ORIGIN = [0, 0, 0] as const
 
-/** The count of the copies' data changes (`epoch`). */
-export const copiesEpoch = () => epoch
-
-/** Row `row` of `rows` carries `random` and `group` from now on, noted moved (`instanceMoved`). */
+/** Row `row` of `rows` carries `random`, `group` and `centre` from now on, noted moved
+ *  (`instanceMoved`). */
 function seat(
   column: Float32Array,
   rows: PlacementRows,
   row: number,
   random: number,
   group: number,
+  centre: ArrayLike<number>,
 ) {
   const at = INSTANCE_DATA_STRIDE * row
   column[at] = random
   column[at + 1] = group
+  for (let a = 0; a < 3; a++) column[at + 2 + a] = centre[a]!
   ;(rows.instanceMoved ??= new Set()).add(row)
-  epoch++
 }
 
-/** Row `row` of `rows` is a copy whose random number is `random` and whose fade group is `group`
- *  from now on (`PlacementRows.instanceData`), the row noted moved where either changed; the column
- *  is made by the first row that names any, the rows of every other placement reading 0. */
-export function seatInstanceData(rows: PlacementRows, row: number, random: number, group: number) {
+/** Whether row `at` of `column` holds `random`, `group` and `centre` already. */
+function holds(
+  column: Float32Array,
+  at: number,
+  random: number,
+  group: number,
+  centre: ArrayLike<number>,
+) {
+  if (column[at] !== Math.fround(random) || column[at + 1] !== group) return false
+  for (let a = 0; a < 3; a++) if (column[at + 2 + a] !== Math.fround(centre[a]!)) return false
+  return true
+}
+
+/** Row `row` of `rows` is a copy whose random number is `random`, whose fade group is `group` and
+ *  whose bounds centre in the row's mesh frame is `centre` from now on (`PlacementRows.instanceData`),
+ *  the row noted moved where any changed; the column is made by the first row that names a number
+ *  or a group, the rows of every other placement reading 0. */
+export function seatInstanceData(
+  rows: PlacementRows,
+  row: number,
+  random: number,
+  group: number,
+  centre: ArrayLike<number> = ORIGIN,
+) {
   const column = random || group ? rowColumn(rows, 'instanceData') : rows.instanceData
   const at = INSTANCE_DATA_STRIDE * row
-  if (!column || (column[at] === Math.fround(random) && column[at + 1] === group)) return
-  seat(column, rows, row, random, group)
+  if (!column || holds(column, at, random, group, centre)) return
+  seat(column, rows, row, random, group, centre)
 }
 
 /** Rows `from` up to `to`, excluded, carry no copy's data: a row that carried some is noted moved,
@@ -99,10 +142,9 @@ export function seatInstanceData(rows: PlacementRows, row: number, random: numbe
 function clear(rows: PlacementRows, from: number, to: number) {
   const column = rows.instanceData
   if (!column) return
-  for (let row = from; row < to; row++) {
-    const at = INSTANCE_DATA_STRIDE * row
-    if (column[at] || column[at + 1]) seat(column, rows, row, 0, 0)
-  }
+  for (let row = from; row < to; row++)
+    if (!holds(column, INSTANCE_DATA_STRIDE * row, 0, 0, ORIGIN))
+      seat(column, rows, row, 0, 0, ORIGIN)
 }
 
 /** `model` destroyed: its rows in `draws`, and those it took of its model's one cell, carry no

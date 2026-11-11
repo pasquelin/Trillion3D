@@ -27,7 +27,7 @@ import {
   SHADOW_COLOR_SAMPLE_WGSL,
 } from '../../../materials/virtual/wgsl.ts'
 import { graphFrameEntry } from '../../../visibility/shader/graphFrameWgsl.ts'
-import { maskGraphWgsl } from '../../../visibility/shader/maskGraphWgsl.ts'
+import { maskGraphWgsl, maskReadsCopyWgsl } from '../../../visibility/shader/maskGraphWgsl.ts'
 import {
   TRACED_MASK_FLAGS,
   TRACED_MASK_SET_SHIFT,
@@ -133,14 +133,19 @@ fn stMaskCorner(triangle:u32,record:u32,flags:u32,bary:vec2f,uvSet:u32,coloured:
 }`,
 )
 
-/** The mask functions of `programs` at the bindings of the any-hit test from `first` in `group`: the graphs' `opacityMask` read as the rasters read it (`maskGraphWgsl`), at the finest level, with the records and the frame of the image bound beside. */
+/** The mask functions of `programs` at the bindings of the any-hit test from `first` in `group`: the graphs' `opacityMask` read as the rasters read it (`maskGraphWgsl`), at the finest level, with the records and the frame of the image bound beside;
+ *  where the set gives a copy's words, the test of the masks that read them (`maskReadsCopy`) and the words (`stCopyOf`). */
 const sceneGraphMasks = (group: number, first: number, programs: SceneMaskPrograms) => {
   const b = sceneMaskBindings(first)
   const masks = maskSetOf(programs, b.frame, SHADOW_COLOR_SAMPLE_WGSL, '1.0', undefined, {
     group,
     table: b.table,
   })
-  return [materialTableWgsl(b.table, group), maskGraphWgsl(masks)]
+  return [
+    materialTableWgsl(b.table, group),
+    maskGraphWgsl(masks),
+    ...(programs.copies ? [maskReadsCopyWgsl(masks), SCENE_COPY_WGSL] : []),
+  ]
 }
 
 /**
@@ -152,8 +157,8 @@ const sceneGraphMasks = (group: number, first: number, programs: SceneMaskProgra
  * `first` (`sceneMaskBindings`). A surface whose mask a graph computes is cut by that mask (`maskGraphValue`, as the rasters do: the output of the graph at the hit's coordinate, no
  * derivative, less the clip value of its record, kept where not below zero) when `programs` holds its program; the record is the one the placement's words name
  * (`TRACED_MASK_FLAGS.graph`, `sceneMaskWords.ts`). A program `programs` lacks (a graph that joined the session since the kernel was made) keeps its triangles whole.
- * Where a program reads what a copy of a model's instances carries, the placement's copy words give it before its mask is read (`stCopyOf`, `sceneCopies.ts`), as a raster's
- * cutout test gives it the drawn cluster's (`instanceMask`).
+ * Where the set gives a copy's words (`SceneMaskPrograms.copies`: the session draws copies of models' instances), a mask that reads what a copy carries is given the placement's copy words
+ * before it is read (`stCopyOf`, `sceneCopies.ts`), and no other mask (`maskReadsCopy`), as a raster's cutout test gives it the drawn cluster's (`instanceMask`).
  */
 export const sceneMaskWgsl = (
   group: number,
@@ -161,11 +166,12 @@ export const sceneMaskWgsl = (
   programs: SceneMaskPrograms = NO_SCENE_MASKS,
 ) => {
   const b = sceneMaskBindings(first)
-  const graphs = programs.length > 0,
-    copies = programs.some((program) => program.uses.instance)
-  const graphTest = graphs
-    ? `${copies ? 'mgInstance=stCopyOf(placement);' : ''}return maskGraphValue(materialAt(stTable[at+${M.map}u]),uv,vec2f(0.0),vec2f(0.0))>=0.0;`
-    : 'return true;'
+  const graphs = programs.length > 0
+  const graphTest = !graphs
+    ? 'return true;'
+    : programs.copies
+      ? `let m=materialAt(stTable[at+${M.map}u]);if(maskReadsCopy(m)){mgInstance=stCopyOf(placement);}return maskGraphValue(m,uv,vec2f(0.0),vec2f(0.0))>=0.0;`
+      : `return maskGraphValue(materialAt(stTable[at+${M.map}u]),uv,vec2f(0.0),vec2f(0.0))>=0.0;`
   return wgslFn(
     'stMaskKeeps',
     [
@@ -178,7 +184,6 @@ export const sceneMaskWgsl = (
           rayTriangleBarycentric,
           maskAlphaWgsl(true, SHADOW_TILE_POOL_WGSL),
           ...(graphs ? sceneGraphMasks(group, first, programs) : []),
-          ...(copies ? [SCENE_COPY_WGSL] : []),
         ],
         `${tileDeclarations(b.color, 'color', group)}
 @group(${group}) @binding(${b.sampler}) var mapsSampler:sampler;`,

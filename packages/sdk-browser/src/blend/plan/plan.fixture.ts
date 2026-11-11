@@ -27,9 +27,10 @@ export function blendSceneOf(
 }
 
 /** `blendSceneOf` with the packed record words and an item buffer, as a mount leaves them. */
-export function blendSceneWithRecords(items: readonly BlendGpuItem[]) {
+export function blendSceneWithRecords(items: readonly BlendGpuItem[], words = BLEND_ITEM_WORDS) {
   const blendState = blendSceneOf(items)
-  blendState.itemPacked = new Float32Array(blendState.blendGpu.length * BLEND_ITEM_WORDS)
+  blendState.itemWords = words
+  blendState.itemPacked = new Float32Array(blendState.blendGpu.length * words)
   blendState.itemInts = new Uint32Array(blendState.itemPacked.buffer)
   blendState.itemBuffer = {} as GPUBuffer
   return blendState

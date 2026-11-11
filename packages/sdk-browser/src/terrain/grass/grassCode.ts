@@ -2,6 +2,7 @@ import { Group } from '../../../../sdk-core/src/world/object/object3d.ts'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { World } from '../../session/world/world.ts'
 import { worldPartsOf } from '../../session/world/session.ts'
+import { families } from '../../session/host/families.ts'
 import { markHelper, markInternal } from '../../session/world/helperMark.ts'
 import type { Terrain } from '../terrain.ts'
 import { checkedGrass, type TerrainGrassOptions } from './grassOptions.ts'
@@ -69,7 +70,8 @@ export class TerrainGrass {
  * not disposed).
  */
 export function createGrass(world: World, land: Terrain, options: TerrainGrassOptions) {
-  const state = (land as Partial<Terrain> | null)?._state?.(),
+  // The terrain's family arrived with the terrain: the state of a terrain it made, none else.
+  const state = families.terrain.get()?.heldStateOf(land),
     clock = state?.clock
   if (!state?.detach || !clock)
     throw new EngineError('INVALID_GRASS', 'Terrain grass: a terrain standing in a world', {})

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { quality } from '../quality.fixture.ts'
 import { familyOfSetting } from '../../../../../sdk-core/src/runtime/settingFamilies.ts'
 import { placedCopies } from './modelCopies.fixture.ts'
+import { INSTANCE_DATA_STRIDE } from '../../../placement/rows/rows.ts'
 import { families } from '../../host/families.ts'
 import { resultLevels } from '../../../../../sdk-core/src/runtime/benchmarkResult.ts'
 import { createWorldSettings } from '../settings.ts'
@@ -93,7 +94,9 @@ test('copies that scale with the density draw those it keeps; a new density writ
   assert.deepEqual(told, [[0, 7]])
   models.pose(grass, true)
   // Each copy's number, as its row carries it (`PlacementRows.instanceData`).
-  const randoms = [...rows.instanceData!.filter((_, at) => at % 2 === 0).subarray(1, 9)]
+  const randoms = [1, 2, 3, 4, 5, 6, 7, 8].map(
+    (row) => rows.instanceData![INSTANCE_DATA_STRIDE * row]!,
+  )
   assert.deepEqual(
     drawn(),
     [...randoms].map((random) => (random <= 0.5 ? 1 : 0)),
@@ -107,7 +110,7 @@ test('copies that scale with the density draw those it keeps; a new density writ
   // A seed whose first number is 0: that copy too is drawn at no density.
   grass.instancingRandomSeed = -1768226079
   models.pose(grass, true)
-  assert.equal(rows.instanceData![2], 0)
+  assert.equal(rows.instanceData![INSTANCE_DATA_STRIDE], 0)
   assert.deepEqual(drawn(), Array(8).fill(0), 'not even a number of 0')
   density(1)
   models.pose(grass, true)
