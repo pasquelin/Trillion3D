@@ -26,41 +26,7 @@ export type Stage = ReturnType<typeof createStage>
  * made, and the image stays without the chain.
  */
 export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
-  const made: Partial<Kinds> = {},
-    pending = new Map<EffectKind, Promise<void>>(),
-    // Each kind's arrival, made and its own programs landed, one promise a load: what a held ask tracks.
-    arrivals: Partial<Record<EffectKind, Promise<unknown>>> = {}
-  let failed = false,
-    disposed = false
-  const load = <K extends EffectKind>(kind: K) => {
-    if (failed || pending.has(kind)) return
-    const loaded = WEBGPU_KINDS[kind].create(device, fail).then(
-      (implementation) => {
-        // Arrived after the chain was disposed (a closed session, a lost device): freed, unsaid.
-        if (disposed) return implementation.dispose()
-        made[kind] = implementation
-        pending.delete(kind)
-      },
-      (error) => {
-        if (disposed) return
-        failed = true
-        pending.delete(kind)
-        fail(error)
-      },
-    )
-    pending.set(kind, loaded)
-  }
-  /** The arrival of `kind` — made, then its own programs —, none once both landed. */
-  const arrivalOf = (kind: EffectKind) => {
-    const loading = pending.get(kind)
-    return loading
-      ? (arrivals[kind] ??= loading.then(() => made[kind]?.arriving))
-      : made[kind]?.arriving
-  }
-  const anyArriving = () => {
-    for (const kind of EFFECT_KINDS) if (made[kind]?.arriving) return true
-    return false
-  }
+  const { made, pending, flags, load, arrivalOf, anyArriving } = createKindLoads(device, fail)
   return joined({
     made,
     /** True while programs compile, a kind's own after it was made included. */
@@ -77,7 +43,7 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
     ready(stage: Stage, passes: readonly EffectPass[]) {
       countKinds(passes, stage.counts)
       for (const kind of EFFECT_KINDS) stage.nth[kind] = 0
-      let ready = !failed
+      let ready = !flags.failed
       for (const kind of EFFECT_KINDS)
         if (stage.counts[kind] && !made[kind]) {
           load(kind)
@@ -101,10 +67,50 @@ export function createKinds(device: GPUDevice, fail: (error: unknown) => void) {
       return bytes
     },
     dispose() {
-      disposed = true
+      flags.disposed = true
       for (const kind of EFFECT_KINDS) made[kind]?.dispose()
     },
   })
+}
+
+/** The kinds `createKinds` made and those it loads, and how a kind is loaded: `flags.failed` once
+ *  one could not be made, `flags.disposed` once the chain was disposed. */
+function createKindLoads(device: GPUDevice, fail: (error: unknown) => void) {
+  const made: Partial<Kinds> = {},
+    pending = new Map<EffectKind, Promise<void>>(),
+    // Each kind's arrival, made and its own programs landed, one promise a load: what a held ask tracks.
+    arrivals: Partial<Record<EffectKind, Promise<unknown>>> = {},
+    flags = { failed: false, disposed: false }
+  const load = <K extends EffectKind>(kind: K) => {
+    if (flags.failed || pending.has(kind)) return
+    const loaded = WEBGPU_KINDS[kind].create(device, fail).then(
+      (implementation) => {
+        // Arrived after the chain was disposed (a closed session, a lost device): freed, unsaid.
+        if (flags.disposed) return implementation.dispose()
+        made[kind] = implementation
+        pending.delete(kind)
+      },
+      (error) => {
+        if (flags.disposed) return
+        flags.failed = true
+        pending.delete(kind)
+        fail(error)
+      },
+    )
+    pending.set(kind, loaded)
+  }
+  /** The arrival of `kind` — made, then its own programs —, none once both landed. */
+  const arrivalOf = (kind: EffectKind) => {
+    const loading = pending.get(kind)
+    return loading
+      ? (arrivals[kind] ??= loading.then(() => made[kind]?.arriving))
+      : made[kind]?.arriving
+  }
+  const anyArriving = () => {
+    for (const kind of EFFECT_KINDS) if (made[kind]?.arriving) return true
+    return false
+  }
+  return { made, pending, flags, load, arrivalOf, anyArriving }
 }
 
 /** The kinds' implementations (`createKinds`). */
