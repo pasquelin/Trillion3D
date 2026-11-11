@@ -58,8 +58,9 @@ commands that make the same things and before its first step, by Jolt's own `Sav
 new module's first step puts it. The new session sends nothing until the world is in; written again
 before its first step answered (an editor's slider writing the budget every frame), it hands the
 same carry on whole. The ended worker is kept until it answers, at most `CARRY_WAIT_MS` (2 s): past
-it, or when the world turns off meanwhile, it is let go and the new session goes on without the
-carry, said by name (`PHYSICS_FAILED`, non-fatal). Every contact pair its handlers heard `enter` of
+it — once more when the page's own thread held the bound past by more than `CARRY_LATE_MS`
+(100 ms), the answer then maybe queued behind it —, or when the world turns off meanwhile, it is let
+go and the new session goes on without the carry, said by name (`PHYSICS_FAILED`, non-fatal). Every contact pair its handlers heard `enter` of
 is told `leave` first — the session already gone from the world, so a handler that writes the budget
 there opens no second one; the new session tells `enter` again of each it finds —, the steps asked
 of a paused world and the water's time handed on. A scene query asked of the old session is answered
@@ -69,7 +70,8 @@ only when the physics is turned off (`budgetReopen.test.ts`, `budgetCarry.test.t
 `queriesEnded.test.ts`, `carryModule.test.ts`). Not carried: what Jolt warm-starts a step from —
 each contact's and joint's impulses of the last step, so the first step after solves them afresh
 —, a ragdoll's reflexes, balance and get-up, a body frozen beyond the simulation range (made again
-as the page last saw it), a soft body made at another scale since its session listed it, and a body
+as the page last saw it), a body made at another scale since its session listed it — its shape,
+centre of mass or rest another's —, and a body
 not made yet when the new session takes the carry in (still loading, or past the budget: it starts
 as made). Off, they wait for the next session. `memoryBytes` is bounded from the module's own
 32 MiB (`PHYSICS_MODULE_BYTES`): a write under it throws `RangeError`, nothing reopened.
