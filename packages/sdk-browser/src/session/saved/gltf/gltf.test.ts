@@ -7,29 +7,9 @@ import { Geometry } from '../../../../../sdk-core/src/world/geometry/geometry.ts
 import { material } from '../../../../../sdk-core/src/world/material/index.ts'
 import { BufferAttribute } from '../../../../../sdk-core/src/world/buffer/attribute.ts'
 import { Matrix4 } from '../../../../../sdk-core/src/world/math/matrix4.ts'
+import { Skeleton } from '../../../../../sdk-core/src/world/animation/skeleton.ts'
 import { helper } from '../../../api/helperFamily.ts'
-import { accessorValues, asFloats, readGlb } from './glb.fixture.ts'
-
-/** A quad of two triangles, its vertices given as each list holds them. */
-function quad() {
-  const g = new Geometry()
-  g.setAttribute(
-    'position',
-    new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3),
-  )
-  g.setAttribute(
-    'normal',
-    new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3),
-  )
-  g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2))
-  g.setAttribute(
-    'color',
-    new BufferAttribute(new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]), 3, true),
-  )
-  g.setAttribute('wear', new BufferAttribute(new Float32Array([0, 1, 2, 3, 4, 5, 6, 7]), 2))
-  g.setIndex([0, 1, 2, 0, 2, 3])
-  return g
-}
+import { accessorValues, asFloats, quad, readGlb } from './glb.fixture.ts'
 
 test('a GLB is a header, a space-padded JSON chunk, a BIN chunk, views 4-aligned', async () => {
   const scene = new Scene()
@@ -90,17 +70,45 @@ test('groups are primitives wearing their material; a shared shape is one mesh',
   assert.equal(json.materials!.length, 2)
 })
 
-test('lines and points keep their mode, an unindexed range is given its indices', async () => {
+test('lines and points keep their mode, an unindexed range is given its indices; one starting past its vertices writes nothing, told', async () => {
   const scene = new Scene()
   const g = new Geometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(12), 3))
   g.setDrawRange(1, 2)
-  scene.add(object.lineSegments(g), object.points(quad()))
-  const { json, bin } = readGlb((await scene.exportGlb()).glb)
+  const past = g.clone().setDrawRange(5, 3)
+  scene.add(object.lineSegments(g), object.points(quad()), object.mesh(past))
+  const { glb, skipped } = await scene.exportGlb()
+  const { json, bin } = readGlb(glb)
   const [lines, points] = json.meshes!.map((mesh) => mesh.primitives[0])
   assert.equal(lines.mode, 1)
   assert.equal(points.mode, 0)
   assert.deepEqual(accessorValues(json, bin, lines.indices!), [1, 2])
+  assert.deepEqual(
+    skipped.map(({ item, reason }) => [item === past, reason]),
+    [[true, 'empty-geometry']],
+  )
+})
+
+test('a mesh bent by a bone outside the export is told so before its lists and material, each wearer', async () => {
+  const scene = new Scene()
+  const g = quad()
+  g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(16), 4))
+  g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(16), 4))
+  g.morphAttributes.uv = [g.attributes.uv.clone()]
+  const worn = material.meshBasic({ side: 'back' })
+  const meshes = [0, 1].map(() => object.mesh(g, worn))
+  for (const mesh of meshes) scene.add(mesh)
+  for (const mesh of meshes) mesh.skeleton = new Skeleton([object.group()])
+  const { skipped } = await scene.exportGlb()
+  assert.deepEqual(
+    skipped.map(({ item, reason }) => [meshes.findIndex((mesh) => mesh === item), reason]),
+    [
+      [0, 'skin-outside'],
+      [-1, 'morph-targets'],
+      [-1, 'material-side'],
+      [1, 'skin-outside'],
+    ],
+  )
 })
 
 test('a range reaching index 65 535 is written on 32 bits, those beside it below on 16, each as the list holds it', async () => {
@@ -124,6 +132,27 @@ test('a range reaching index 65 535 is written on 32 bits, those beside it below
     ranges.map((rank) => json.accessors![rank].componentType),
     [5123, 5125, 5123],
     '32-bit where 65 535, which restarts a strip, is read: its range alone',
+  )
+})
+
+// Without an index, a range's corners are its vertices in order: its last decides the width.
+test('an unindexed range reaching vertex 65 535 is written on 32 bits, one ending below it on 16', async () => {
+  const scene = new Scene()
+  const g = new Geometry()
+  g.setAttribute('position', new BufferAttribute(new Float32Array(3 * 65536), 3))
+  g.addGroup(0, 65535, 0)
+  g.addGroup(1, 65535, 1)
+  scene.add(object.mesh(g, [material.meshBasic(), material.meshBasic()]))
+  const { json, bin } = readGlb((await scene.exportGlb()).glb)
+  assert.deepEqual(
+    json.meshes![0].primitives.map(({ indices }) => {
+      const corners = accessorValues(json, bin, indices!)
+      return [json.accessors![indices!].componentType, corners[0], corners.at(-1), corners.length]
+    }),
+    [
+      [5123, 0, 65534, 65535],
+      [5125, 1, 65535, 65535],
+    ],
   )
 })
 
