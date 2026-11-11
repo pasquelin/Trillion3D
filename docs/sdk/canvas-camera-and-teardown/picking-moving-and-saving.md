@@ -70,18 +70,19 @@ cook stage 13), is refused (`MODEL_SURFACE`).
 
 Then, at once, against every surface held:
 
-- `world.raycastNow(ray, { objects, skip, reach })`: the nearest triangle the world ray meets, either
+- `world.raycastNow(ray, { objects, skip, reach, helpers })`: the nearest triangle the world ray meets, either
   face — `{ object, instanceId?, point, normal, distance, triangle, node, material }`, `triangle` its
   rank in `model.surface()` — or `null`; the reference's line trace against complex collision.
-- `world.overlapNow({ center, halfExtents, rotation? }, { objects, skip })`: the first triangle the
+- `world.overlapNow({ center, halfExtents, rotation? }, { objects, skip, helpers })`: the first triangle the
   world box meets, or `null`; the reference's `OverlapBlockingTestByChannel`, which a foliage type's
   collision with the world tests. Half extents that are no finite numbers of 0 or more are refused
   (`INVALID_OVERLAP`).
 
 Each model shown is tested at each world it stands at: a placement at its own, a model's instances
 at each copy up to its `count` (`instanceId` the copy) — those the foliage density leaves undrawn
-too, as the reference keeps their bodies. A model whose surface was not read is passed by; before
-any was, both answer `null` and fetch nothing. Cost: a surface, one file a tile read once a model,
+too, as the reference keeps their bodies. A model whose surface was not read is passed by, and so
+are the helper marks — a light's helper, a terrain's grass — unless `helpers` is set, as
+`world.raycast` passes them; before any surface was read, both answer `null` and fetch nothing. Cost: a surface, one file a tile read once a model,
 and a tree a tile built a task at a time on the page (`O(n log n)`); a query, a box test a world —
 for a model's instances, a product and a sphere test a copy, an inverse for those it may meet — and
 a walk of each tree whose box it meets.

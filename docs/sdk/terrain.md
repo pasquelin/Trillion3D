@@ -202,8 +202,9 @@ drawn, never over a hole; set on the triangle of its quad as drawn, then scaled,
 up and its up laid along the triangle's normal, in the reference's order of draws. On the grid: an
 offset moves the drawn surface, not the grass, as it moves no collision. Each piece is one model's
 instances (`object.instances`) under `meadow.node`, a child of the terrain: drawn, culled and faded
-per copy on the GPU (`perInstanceRandom`, `perInstanceFadeAmount`), decoration, never saved — a
-page grows its grass again.
+per copy on the GPU (`perInstanceRandom`, `perInstanceFadeAmount`), decoration, passed by a pick
+and a query (`world.raycast`, `world.raycastNow`; `helpers` meets it) as the reference's grass is
+neither selectable nor collides, never saved — a page grows its grass again.
 
 A piece grows once a view's eye comes within 1.3 times its variety's end cull distance and its
 component is drawn, and is let go past 1.4 times (`grass.GuardBandMultiplier`,

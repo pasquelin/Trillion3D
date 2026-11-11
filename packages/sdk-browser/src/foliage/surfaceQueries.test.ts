@@ -14,6 +14,7 @@ import type { Model } from '../physics/tiles/tilePlace.ts'
 import { modelSurface } from './modelSurface.ts'
 import { overlapNow, raycastNow } from './surfaceQueries.ts'
 import { surfaceBytes } from './surface.fixture.ts'
+import { markHelper } from '../session/world/helperMark.ts'
 
 /** A 2 × 2 m floor at y 0, over x and z from -1 to 1. */
 const FLOOR = [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]
@@ -175,6 +176,23 @@ test('a model cooked before its tiles held surfaces is refused, named, and read 
   const old = model(scene, { base: 'https://models.test/old/' })
   await assert.rejects(modelSurface(old), { code: 'MODEL_SURFACE' })
   await assert.rejects(modelSurface(old), { code: 'MODEL_SURFACE' }, 'asked again, read again')
+})
+
+test('a world’s queries pass a helper mark by, as its pick does, unless asked', async (t) => {
+  served(t)
+  const scene = new Object3D()
+  const rock = model(scene, { base: 'https://models.test/marked/' })
+  scene.updateMatrixWorld(true)
+  await modelSurface(rock)
+  const models = [rock]
+  const down = new Ray(new Vector3(0.5, 10, 0), new Vector3(0, -1, 0))
+  assert.equal(raycastNow(models, down)?.node, 4, 'unmarked, met')
+  markHelper(rock)
+  assert.equal(raycastNow(models, down), null, 'a helper passed by')
+  assert.equal(raycastNow(models, down, { helpers: true })?.node, 4)
+  const box = { center: { x: 0.5, y: 4, z: 0 }, halfExtents: { x: 0.25, y: 0.25, z: 0.25 } }
+  assert.equal(overlapNow(models, box), null)
+  assert.equal(overlapNow(models, box, { helpers: true })?.node, 4)
 })
 
 test('every tile’s file is asked at once, before the first arrives; a refused one rejects the surface', async (t) => {
