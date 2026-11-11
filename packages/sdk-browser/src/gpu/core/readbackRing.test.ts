@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
-import { createReadbackRing, ReadbackRefused, SPARE_TAKES } from './readbackRing.ts'
+import { createReadbackRing, ReadbackRefused, watchRingGrowth } from './readbackRing.ts'
 
 const settled = () => new Promise((resolve) => setImmediate(resolve))
 
@@ -150,56 +150,38 @@ test('a chained ring that maps only the range a read needs reads that range, the
   )
 })
 
-/** A ring of four 16-byte buffers on a fake device, and `frames(takes)`: a frame taking `takes`
- *  buffers, each copy submitted, none read before the frame ends. */
-function paced() {
+test('the buffers a ring made while a reference capture drew are let go at its release, where free, else as their reads come home; those it held before stay, and a ring left alone keeps its burst', async () => {
   const { device, buffers, destroyed } = fakeDevice()
   const ring = createReadbackRing(device, { label: 'r', bytes: 16, count: 4 }, () => {})
-  const frame = (takes: number) => {
-    for (let k = 0; k < takes; k++) if (ring.take()) ring.submitted()
-  }
-  return { ring, frame, made: () => buffers.length, destroyed: () => destroyed.length }
-}
-
-test('a steady pace whose reads come home two at a time between two takes makes and destroys nothing once warm', async () => {
-  const { frame, made, destroyed } = paced()
-  // A frame takes one buffer; the reads come home every other frame, two at once.
-  const pace = async (frames: number) => {
-    for (let k = 0; k < frames; k++) {
-      frame(1)
-      if (k % 2) await settled()
-    }
-  }
-  await pace(2 * SPARE_TAKES)
-  const [before, gone] = [made(), destroyed()]
-  await pace(3 * SPARE_TAKES)
-  assert.deepEqual([made(), destroyed()], [before, gone])
-})
-
-test('a burst comes back to the buffers its pace takes once they were left free past SPARE_TAKES takes', async () => {
-  const { ring, frame } = paced()
-  frame(3)
+  const frame = () => void (ring.take() && ring.submitted())
+  frame()
   await settled()
-  assert.equal(ring.bytes, 48, 'three, their reads home')
-  for (let k = 0; k < SPARE_TAKES; k++) {
-    frame(1)
-    await settled()
-  }
-  assert.equal(ring.bytes, 48, 'the two left free, not yet past their takes')
-  frame(1)
-  assert.equal(ring.bytes, 16, 'past them: destroyed, the one the pace takes kept')
+  const release = watchRingGrowth(device)
+  // The samples drawn back to back: three in flight at once, two of them made for it.
+  for (let sample = 0; sample < 3; sample++) frame()
+  await settled()
+  frame()
+  assert.deepEqual([buffers.length, ring.bytes], [3, 48], 'the ring grew, one in flight')
+  release()
+  assert.equal(ring.bytes, 32, 'a free one made for it let go at once')
+  await settled()
+  assert.deepEqual([ring.bytes, destroyed.length], [16, 2], 'the one in flight as it came home')
+  for (let burst = 0; burst < 3; burst++) frame()
+  await settled()
+  assert.equal(ring.bytes, 48, 'a burst outside a capture is kept, as ever')
+  assert.equal(destroyed.length, 2)
 })
 
-test('an eager ring keeps every buffer it made at once as their reads come home', async () => {
-  const { device, buffers, destroyed } = fakeDevice()
+test('an eager ring made while a capture draws keeps what it made at its release', async () => {
+  const { device } = fakeDevice()
+  const release = watchRingGrowth(device)
   const ring = createReadbackRing(
     device,
-    { label: 'r', bytes: 16, count: 3, eager: true },
+    { label: 'r', bytes: 16, count: 2, eager: true },
     () => {},
   )
-  for (let frame = 0; frame < 4; frame++) {
-    if (ring.take()) ring.submitted()
-    await settled()
-  }
-  assert.deepEqual([buffers.length, destroyed.length, ring.bytes], [3, 0, 48])
+  if (ring.take()) ring.submitted()
+  await settled()
+  release()
+  assert.equal(ring.bytes, 32)
 })

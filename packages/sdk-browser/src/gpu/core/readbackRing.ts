@@ -36,8 +36,6 @@ interface Staging<T> {
   range?: number
   /** What the frame that took the buffer says of its copy, given back to `read`. */
   tag: T
-  /** The ring's takes since it came back free, none of them its own (`SPARE_TAKES`). */
-  idle: number
   /** The mapping's callbacks, made once with the buffer: a frame allocates no closure. */
   mapped(): void
   failed(): void
@@ -82,27 +80,18 @@ type RingOptions<T> = {
 /** What a ring's mappings share: whether it is destroyed, and the mappings in flight. */
 type RingState = { destroyed: boolean; flying: number }
 
-/** The takes of its ring a free buffer waits unused before it is destroyed: the render graph's buffer
- *  pool's, released once unused for more than 30 frames (`kFramesUntilRelease`, UE 5.8
- *  `RenderGraphResourcePool.cpp`). A burst's buffers go once the pace no longer takes them; a pace
- *  whose reads come home unevenly, two between two takes, keeps the ones it takes again.
- *  @internal */
-export const SPARE_TAKES = 30
-
-/** The staging buffer `buffer` of a ring: once mapped, read over the range it took and given back
- *  (`home`); once its mapping failed, given back. Neither past the ring's end; each tells the ring it
- *  landed. */
+/** The staging buffer `buffer` of a ring: once mapped, read over the range it took and freed; once
+ *  its mapping failed, freed. Neither frees it past the ring's end; each tells the ring it landed. */
 function stagingOf<T>(
   buffer: GPUBuffer,
   state: RingState,
   read: (mapped: ArrayBuffer, staging: GPUBuffer, tag: T) => void,
-  home: (staging: Staging<T>) => void,
+  free: Staging<T>[],
   landed: () => void,
 ) {
   const staging: Staging<T> = {
     buffer,
     tag: undefined as T,
-    idle: 0,
     mapped() {
       if (state.destroyed) return landed()
       try {
@@ -110,16 +99,61 @@ function stagingOf<T>(
         read(buffer.getMappedRange(0, staging.range), buffer, staging.tag)
       } finally {
         buffer.unmap()
-        home(staging)
+        free.push(staging)
         landed()
       }
     },
     failed() {
-      if (!state.destroyed) home(staging)
+      if (!state.destroyed) free.push(staging)
       landed()
     },
   }
   return staging
+}
+
+/** A reference capture's watch over the rings of `device` (`watchRingGrowth`): how each staging
+ *  buffer a ring made meanwhile is let go once free, and whether the capture is released. */
+type RingGrowth = { readonly device: object | undefined; grown: (() => void)[]; released: boolean }
+
+/** The watch of the reference capture drawing now, none outside one. */
+let watched: RingGrowth | undefined
+
+/**
+ * From a reference capture's take on `device` to the call it returns, its release: each staging
+ * buffer a ring made meanwhile — its samples, drawn back to back, grow the rings a burst does — is
+ * destroyed at the release where it is free, or as its read comes home after it, so every ring
+ * holds again what it held when the capture was taken. An eager ring keeps what it made for its
+ * life. Nothing of it runs in a play without a capture: no take reads it, a buffer made reads
+ * only whether one watches.
+ */
+export function watchRingGrowth(device: object | undefined) {
+  const growth: RingGrowth = { device, grown: [], released: false }
+  watched = growth
+  return () => {
+    if (watched === growth) watched = undefined
+    growth.released = true
+    releaseAll(growth.grown)
+  }
+}
+
+/** `staging`, made while `growth` watches, let go (`letGo`) at the capture's release where free,
+ *  and else as its mapping lands after it. */
+function grownDuring<T>(
+  growth: RingGrowth,
+  staging: Staging<T>,
+  letGo: (staging: Staging<T>) => void,
+) {
+  const { mapped, failed } = staging
+  const after = () => void (growth.released && letGo(staging))
+  staging.mapped = () => {
+    try {
+      mapped()
+    } finally {
+      after()
+    }
+  }
+  staging.failed = () => (failed(), after())
+  growth.grown.push(after)
 }
 
 /** The buffers of a ring: the free ones, all made, how a mapping lands, and how a free buffer of a
@@ -147,28 +181,31 @@ function createStagingPool<T>(
       // Refused — the budget, the device —: this take gets none, the next asks again.
       return undefined
     }
-    const staging = stagingOf(buffer, state, read, home, landed)
+    const staging = stagingOf(buffer, state, read, free, landed)
     all.push(staging)
     sized.bytes += buffer.size
+    if (watched?.device === device && !options.eager) grownDuring(watched, staging, letGo)
     return staging
   }
-  /** Destroys a buffer no read holds, the ring's bytes counted without it. */
-  const drop = (staging: Staging<T>) => {
+  /** A buffer made during a reference capture, once free: destroyed, the ring's bytes counted
+   *  without it (`watchRingGrowth`). */
+  const letGo = (staging: Staging<T>) => {
+    const at = free.indexOf(staging)
+    if (at < 0) return
+    free.splice(at, 1)
     all.splice(all.indexOf(staging), 1)
     sized.bytes -= staging.buffer.size
     staging.buffer.destroy()
   }
-  /** A buffer whose read came home, or whose copy was never submitted: free, unused for no take yet. */
-  const home = (staging: Staging<T>) => void ((staging.idle = 0), free.push(staging))
-  /** One take of the ring more for its free buffers (`ageFree`): an eager ring's never, made for its life. */
-  const age = () => void (options.eager || ageFree(free, drop))
   const room = () => !state.destroyed && all.length < options.count
   /** A free buffer of `bytes` at least: one held, made again when too small, or a new one. */
   const freeOf = (bytes: number) => {
     const staging = free.pop()
     if (!staging) return room() ? make(bytes) : undefined
     if (staging.buffer.size >= bytes) return staging
-    drop(staging)
+    all.splice(all.indexOf(staging), 1)
+    sized.bytes -= staging.buffer.size
+    staging.buffer.destroy()
     return make(bytes)
   }
   if (options.eager) {
@@ -176,17 +213,7 @@ function createStagingPool<T>(
     // Taken in the order made; each one read is the next taken.
     appendAll(free, all.slice().reverse())
   }
-  return { free, all, waiting, state, landed, room, freeOf, home, age }
-}
-
-/** One take of a ring more for its free buffers `free`: one left unused past `SPARE_TAKES` takes is
- *  destroyed (`drop`). */
-function ageFree<T>(free: Staging<T>[], drop: (staging: Staging<T>) => void) {
-  let kept = 0
-  for (const staging of free)
-    if (++staging.idle <= SPARE_TAKES) free[kept++] = staging
-    else drop(staging)
-  free.length = kept
+  return { free, all, waiting, state, landed, room, freeOf }
 }
 
 /** Settles the buffers taken, `pending` — `buffer` alone, else all — by `act`, in the order taken. */
@@ -228,9 +255,7 @@ async function mapThenRead<T>(
  * samples nothing.
  *
  * At most `count` buffers under `label`, each of `bytes` bytes or what a take asks — a free one too
- * small for it is made again at its size —, made when first taken, and destroyed once left free for
- * more than `SPARE_TAKES` takes of the ring: a burst grows the ring, a steady pace brings it back to
- * what it takes again. With `eager`, all are made at once and kept for the ring's life.
+ * small for it is made again at its size —, made when first taken (all at once with `eager`).
  * `read(mapped, staging, tag)` runs when a buffer maps, over the mapped range valid for that call
  * alone. With `chain`, a caller whose reads land in order is handed each read (`chain(read, tag)`)
  * to run behind its own work: the buffer is mapped only then, the read awaited there, and a mapping
@@ -248,21 +273,20 @@ export function createReadbackRing<T = number>(
     if (chain) chain(() => mapThenRead(state, landed, staging, options.used), staging.tag)
     else staging.buffer.mapAsync(mapRead()).then(staging.mapped, staging.failed)
   }
-  const back = (staging: Staging<T>) => void (state.destroyed || home(staging))
+  const back = (staging: Staging<T>) => void (state.destroyed || free.push(staging))
   // The bytes its buffers hold, a field the pool counts them in: a getter made the ring a
   // dictionary, every call on it a lookup by name.
   const ring: ReadbackRing<T> & { bytes: number } = {
     bytes: 0,
     take(tag, bytes = options.bytes) {
       if (state.destroyed) return undefined
-      age()
       const last = chain ? undefined : pending.pop()
       if (last && last.buffer.size >= bytes) {
         last.tag = tag as T
         pending.push(last)
         return last.buffer
       }
-      if (last) home(last)
+      if (last) free.push(last)
       const staging = freeOf(bytes)
       if (!staging) return undefined
       staging.tag = tag as T
@@ -283,7 +307,7 @@ export function createReadbackRing<T = number>(
       all.length = free.length = pending.length = ring.bytes = 0
     },
   }
-  const { free, all, waiting, state, landed, room, freeOf, home, age } = createStagingPool(
+  const { free, all, waiting, state, landed, room, freeOf } = createStagingPool(
     device,
     options,
     read,
