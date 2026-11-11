@@ -12,7 +12,7 @@ import type { ObjectDefault } from '../../packages/sdk-core/src/llm/types.ts'
 import { MATERIAL_BOOKKEEPING } from '../../packages/sdk-core/src/world/material/material.ts'
 import { resolvedMobility } from '../../packages/sdk-browser/src/lighting/shadows/casters/castFlags.ts'
 import { reverbDistances } from '../../packages/sdk-browser/src/audio/attenuation.ts'
-import { objectDefaults, sameRow } from '../build/shared-rules/objectDefaults.ts'
+import { objectDefaults, printedChannel, sameRow } from '../build/shared-rules/objectDefaults.ts'
 import { isTestModule, repositoryFiles, REPOSITORY_ROOT } from '../git/repository-files.ts'
 import { objectFields, type ObjectType } from './object-fields.ts'
 
@@ -36,6 +36,16 @@ test('the published defaults are what a fresh object of each kind holds', () => 
     'run `pnpm run generate:shared-rules`',
   )
   assert.deepEqual(OBJECT_DEFAULTS_SCHEMA.defaults, fresh.defaults, 'in the same order')
+})
+
+test('a colour reads alike whatever engine decoded it: its channels printed short of their last digits', () => {
+  // The outline's 0x1c channel as Node 22's and Node 26's `Math.pow` decode it from sRGB.
+  assert.equal(printedChannel(0.011612245179743887), printedChannel(0.011612245179743885))
+  const colours = OBJECT_DEFAULTS_SCHEMA.defaults.filter((row) => row.format === 'color')
+  assert.ok(colours.length > 0)
+  for (const row of colours)
+    for (const channel of row.default as number[])
+      assert.equal(channel, printedChannel(channel), `${placeOf(row)}: printed as it reads`)
 })
 
 test('a `resolved` value is what the engine’s resolver gives a fresh object, on an unset row alone', () => {

@@ -33,7 +33,7 @@ export class Outline extends EffectPass {
   readonly kind = 'outline'
   readonly stage = 'after-tone-mapping'
   /** The line's colour; a write (`outline.color.set('#fff')`) shows on the next frame.
-   *  @defaultValue [1, 0.3467040563550296, 0.011612245179743885] */
+   *  @defaultValue [1, 0.346704056355, 0.0116122451797] */
   readonly color: Color
   private chosen: readonly Object3D[]
   private width: number

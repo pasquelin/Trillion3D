@@ -35,11 +35,20 @@ import { MAKERS, type Maker } from './objectMakers.ts'
 import { header } from './statements.ts'
 import { appendAll } from '../../../packages/math/src/sequence/lists.ts'
 
-/** `value` as JSON, `where` naming it: a colour its linear `[r, g, b]`, a list of numbers as it
- *  stands, a set of switches a plain copy of it, unset `null`. */
+/** Significant digits a colour's channel is printed with: past a float's on the device (about
+ *  seven), short of the last ones a decode from sRGB leaves to the engine's `Math.pow` — Node 22
+ *  and Node 26 differ there by two units in the last place (0.0116122451797438{87,85}) —, so the
+ *  table reads alike whatever engine printed or checks it. */
+const CHANNEL_DIGITS = 12
+
+/** A colour's channel as the table prints it (`CHANNEL_DIGITS`). */
+export const printedChannel = (channel: number) => Number(channel.toPrecision(CHANNEL_DIGITS))
+
+/** `value` as JSON, `where` naming it: a colour its linear `[r, g, b]` (`printedChannel`), a list
+ *  of numbers as it stands, a set of switches a plain copy of it, unset `null`. */
 function json(value: unknown, where: string): JsonValue {
   if (value === undefined || value === null) return null
-  if (value instanceof Color) return value.toArray() as [number, number, number]
+  if (value instanceof Color) return [value.r, value.g, value.b].map(printedChannel)
   if (Array.isArray(value) && value.every(Number.isFinite)) return [...(value as number[])]
   if (isRecord(value) && Object.values(value).every((one) => typeof one === 'boolean'))
     return { ...(value as Record<string, boolean>) }
