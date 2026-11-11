@@ -235,18 +235,19 @@ function refused(
 /**
  * Whether the drawn view's targets in place are a previous state the frames go on drawing in while
  * the targets of `size` are asked (#1576): a whole set as they are (`targetsHold`), at the display's
- * size asked, or at another as while the display moves (`drawnAtAnotherSize`). An image drawn in
- * them is the one the old size gives, never one missing a target: a set that lacks a member the
- * frame now draws into is no previous state, and the held way stays for it.
+ * size asked, or at another as while the display moves (`drawnAtAnotherSize`), whatever loop leads
+ * the frames and however far the size went. An image drawn in them is the one the old size gives —
+ * at another display size, its resolution at the box's shape, where a held frame would show the
+ * image before stretched —, never one missing a target: a set that lacks a member the frame now
+ * draws into is no previous state, and the held way stays for it. Until the exact size is drawn,
+ * the page is told a frame is owed (`displayOwed`).
  */
 function keepsPrevious(rt: WebgpuPagesRuntime, size: FrameSize) {
   const { gpu } = rt,
     apart = displayApart(gpu)
-  // At another display size, only a loop of the engine's own draws the exact one once the targets
-  // land: a loop the page leads may stop on the image drawn meanwhile.
-  if (gpu.displaySize[0] !== size.width || gpu.displaySize[1] !== size.height)
-    return rt.context.ownLoop && drawnAtAnotherSize(rt, apart)
-  return targetsHold(rt, apart)
+  return gpu.displaySize[0] === size.width && gpu.displaySize[1] === size.height
+    ? targetsHold(rt, apart)
+    : drawnAtAnotherSize(rt, apart)
 }
 
 /**

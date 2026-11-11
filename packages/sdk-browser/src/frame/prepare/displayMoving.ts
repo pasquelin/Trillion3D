@@ -46,7 +46,8 @@ const atViewport = (display: readonly number[], viewport: readonly number[]) =>
  * Whether the drawn view's targets in place stay while its size moves, its scale's bounds and its
  * history with them: asked at each of its frames, so it allocates nothing and reads no clock on a
  * steady one. The size moves while it moved within `REST_MS`, or moved again at the image after a
- * move: images further apart than that, on the heaviest scenes, are still a drag. Only their size
+ * move: images further apart than that, on the heaviest scenes, are still a drag; and it stays within
+ * `DRIFT` of theirs, past which the exact size is asked, nothing asked meanwhile. Only their size
  * differs from what the frame asks: what else they hold fits (`targetsHold`), which a size refused
  * and released leaves none of. A capture, a view that follows the canvas and the engine's own
  * views, sized by it, make the exact size; a grant held, a pyramid refused beside targets in place
@@ -71,30 +72,33 @@ export function keepsTargets(rt: WebgpuPagesRuntime) {
   const now = frameStart()
   const moving = again || now - move.at < REST_MS
   if (moved) move.at = now
-  return moving && !exact && !heldTargetGrant(gpu) && drawnAtAnotherSize(rt, scalesTargets(rt))
+  return (
+    moving &&
+    !exact &&
+    !heldTargetGrant(gpu) &&
+    withinDrift(viewport[0], displaySize[0]!) &&
+    withinDrift(viewport[1], displaySize[1]!) &&
+    drawnAtAnotherSize(rt, scalesTargets(rt))
+  )
 }
 
 /**
  * Whether the drawn view's image may be drawn at its box's shape in its targets in place although
  * their display size is another, as while the display moves (`keepsTargets`): not for a capture,
- * a view at a rectangle of the canvas, or the main view while a view follows the canvas; within
- * `DRIFT` of them on both axes; and only their size differs from what the frame asks
- * (`targetsHold`, a display colour of its own as `apart` says).
+ * a view at a rectangle of the canvas, or the main view while a view follows the canvas; and only
+ * their size differs from what the frame asks (`targetsHold`, a display colour of its own as `apart`
+ * says). Drawn so, the image is the targets' resolution at the box's shape, scaled by the browser.
  */
 export function drawnAtAnotherSize(rt: WebgpuPagesRuntime, apart: boolean) {
   const {
-    gpu: { displaySize },
     views: { active, main, persistent },
     capture,
-    setup: { viewport },
   } = rt
   return (
     (active === main || active.role === VIEW_ROLE.pageView) &&
     !capture.capturing &&
     !active.rect &&
     !(active === main && persistent.some(followsTheCanvas)) &&
-    withinDrift(viewport[0], displaySize[0]!) &&
-    withinDrift(viewport[1], displaySize[1]!) &&
     targetsHold(rt, apart)
   )
 }
