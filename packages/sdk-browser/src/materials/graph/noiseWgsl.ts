@@ -33,6 +33,64 @@ const DRAW_STEPS = STREAM_STEPS.map(
 ).join('\n')
 
 /**
+ * THE LATTICE a noise's cells are laid on, which the noise (`NOISE_WGSL`) and the vector noise
+ * (`VECTOR_NOISE_WGSL`) share: a position wrapped to the tile it repeats in (`mgNoiseWrap`), and the
+ * point of a cell, jittered by the cell's hash (`mgNoiseJitter`, `VoronoiCornerSample`): on a
+ * sphere of 0.2588 a cell at quality 1 or 2, of 0.3090 at 3 — so that the cells searched hold the
+ * nearest point —, anywhere in the cell at 4.
+ */
+const NOISE_LATTICE_WGSL = wgslBlock(
+  'MG_NOISE_LATTICE_WGSL',
+  [rand3dPcg16],
+  `fn mgNoiseWrap(v:vec3f,tiling:bool,repeat:f32)->vec3f{return select(v,fract(v/repeat)*repeat,tiling);}
+fn mgNoiseJitter(cell:vec3f,quality:i32)->vec3f{
+ let r=vec3f(rand3dPcg16(vec3i(cell)))/65535.0-0.5;
+ if(quality<=2){return normalize(r)*0.2588;}
+ if(quality==3){return normalize(r)*0.3090;}
+ return r;
+}`,
+)
+
+/** The cells a Voronoi noise searches for the point nearest to `v` (`Random.ush`'s
+ *  `VoronoiNoise3D_ALU`), in the reference's order — the x offset outermost, the z innermost —, so
+ *  that of two points at one distance the later is kept as it keeps it: the 27 cells about the
+ *  lattice half a cell over at quality 3, else the 8 corners of its cell — and the 8 of the half-cell
+ *  lattice, their hash 467 over, at quality 2 —, and 24 more along the axes at quality 4, each cell's
+ *  point jittered by its hash (`mgNoiseJitter`). `near(cell, o, at, base)` keeps the nearest of `best`
+ *  and the point of `cell` at `o` from the lattice point `base`, `at` the position in that lattice: one
+ *  search, which the distance alone (`mgNoiseVoronoi`) and the point with it (`mgVectorVoronoi`)
+ *  read. */
+const voronoiSearch = (
+  near: (cell: string, o: string, at: string, base: string) => string,
+  start: string,
+) => ` let fv=fract(v);let fv2=fract(v+0.5);let iv=floor(v);let iv2=floor(v+0.5);
+ var best=${start};
+ if(quality==3){
+  for(var x=-1;x<=1;x++){for(var y=-1;y<=1;y++){for(var z=-1;z<=1;z++){
+   let o=vec3f(f32(x),f32(y),f32(z));
+   best=${near('mgNoiseWrap(iv2+o,tiling,repeat)', 'o', 'fv2', 'iv2')};
+  }}}
+ }else{
+  for(var x=0;x<=1;x++){for(var y=0;y<=1;y++){for(var z=0;z<=1;z++){
+   let o=vec3f(f32(x),f32(y),f32(z));
+   best=${near('mgNoiseWrap(iv+o,tiling,repeat)', 'o', 'fv', 'iv')};
+   if(quality==2){best=${near('mgNoiseWrap(iv2+o,tiling,repeat)+467.0', 'o', 'fv2', 'iv2')};}
+  }}}
+ }
+ if(quality>=4){
+  for(var x=-1;x<=2;x+=3){for(var y=0;y<=1;y++){for(var z=0;z<=1;z++){
+   let o=vec3f(f32(x),f32(y),f32(z));
+   best=${near('mgNoiseWrap(iv+o,tiling,repeat)', 'o', 'fv', 'iv')};
+   best=${near('mgNoiseWrap(iv+o.yzx,tiling,repeat)', 'o.yzx', 'fv', 'iv')};
+   best=${near('mgNoiseWrap(iv+o.zxy,tiling,repeat)', 'o.zxy', 'fv', 'iv')};
+  }}}
+ }`
+
+/** The nearest squared distance of `best` and a cell's point: the distance alone. */
+const nearestDistance = (cell: string, o: string, at: string) =>
+  `mgNoiseNearest(best,${cell},${o},${at},quality)`
+
+/**
  * THE NOISE FUNCTIONS of a `noise` node, six of them, each from -1 to 1, and the sum of their levels
  * (`mgNoise`). Four are made of a lattice of points whose values are hashed (`rand3dPcg16`, a
  * multiply-add step and six rounds of multiplications of the three coordinates, the top sixteen bits
@@ -55,11 +113,10 @@ const DRAW_STEPS = STREAM_STEPS.map(
  */
 export const NOISE_WGSL = wgslBlock(
   'MG_NOISE_WGSL',
-  [rand3dPcg16],
+  [rand3dPcg16, NOISE_LATTICE_WGSL],
   `const MG_NOISE_PRIMES=vec3f(19.0,47.0,101.0);
 const MG_NOISE_SHEAR=vec2f(17.0,89.0);
 fn mgNoiseRamp(t:vec3f)->vec3f{return t*t*t*(t*(t*6.0-15.0)+10.0);}
-fn mgNoiseWrap(v:vec3f,tiling:bool,repeat:f32)->vec3f{return select(v,fract(v/repeat)*repeat,tiling);}
 fn mgNoiseCorner(k:i32)->vec3f{return vec3f(f32(k&1),f32((k>>1)&1),f32(k>>2));}
 fn mgNoiseBlend(c:array<f32,8>,w:vec3f)->f32{
  let i=mix(mix(c[0],c[1],w.x),mix(c[2],c[3],w.x),w.y);
@@ -154,39 +211,12 @@ fn mgNoiseFast(p:vec3f)->f32{
  }
  return dot(at,sum.xyz)-sum.w;
 }
-fn mgNoiseJitter(cell:vec3f,quality:i32)->vec3f{
- let r=vec3f(rand3dPcg16(vec3i(cell)))/65535.0-0.5;
- if(quality<=2){return normalize(r)*0.2588;}
- if(quality==3){return normalize(r)*0.3090;}
- return r;
-}
 fn mgNoiseNearest(best:f32,cell:vec3f,o:vec3f,at:vec3f,quality:i32)->f32{
  let d=at-(o+mgNoiseJitter(cell,quality));
  return min(best,dot(d,d));
 }
 fn mgNoiseVoronoi(v:vec3f,quality:i32,tiling:bool,repeat:f32)->f32{
- let fv=fract(v);let fv2=fract(v+0.5);let iv=floor(v);let iv2=floor(v+0.5);
- var best=100.0;
- if(quality==3){
-  for(var k=0;k<27;k++){
-   let o=vec3f(f32(k%3-1),f32((k/3)%3-1),f32(k/9-1));
-   best=mgNoiseNearest(best,mgNoiseWrap(iv2+o,tiling,repeat),o,fv2,quality);
-  }
- }else{
-  for(var k=0;k<8;k++){
-   let o=mgNoiseCorner(k);
-   best=mgNoiseNearest(best,mgNoiseWrap(iv+o,tiling,repeat),o,fv,quality);
-   if(quality==2){best=mgNoiseNearest(best,mgNoiseWrap(iv2+o,tiling,repeat)+467.0,o,fv2,quality);}
-  }
- }
- if(quality>=4){
-  for(var k=0;k<8;k++){
-   let o=vec3f(select(-1.0,2.0,(k&1)==1),f32((k>>1)&1),f32(k>>2));
-   best=mgNoiseNearest(best,mgNoiseWrap(iv+o,tiling,repeat),o,fv,quality);
-   best=mgNoiseNearest(best,mgNoiseWrap(iv+o.yzx,tiling,repeat),o.yzx,fv,quality);
-   best=mgNoiseNearest(best,mgNoiseWrap(iv+o.zxy,tiling,repeat),o.zxy,fv,quality);
-  }
- }
+${voronoiSearch(nearestDistance, '100.0')}
  return sqrt(best)*2.0-1.0;
 }
 fn mgNoiseOne(kind:i32,p:vec3f,quality:i32,tiling:bool,repeat:f32)->f32{
@@ -208,5 +238,37 @@ fn mgNoise(position:vec3f,scale:f32,quality:i32,kind:i32,turbulence:bool,levels:
  }
  if(!turbulence){sum=sum*0.5+0.5;}
  return low+(high-low)*sum;
+}`,
+)
+
+/** The nearest of `best` and a cell's point, the point kept with its squared distance: the later of
+ *  two at the same distance, as the reference keeps it. */
+const nearestPoint = (cell: string, o: string, at: string, base: string) =>
+  `mgVectorNearest(best,${cell},${o},${at},quality,${base})`
+
+/**
+ * THE FUNCTIONS of a `vectorNoise` node (Unreal's `VectorNoise`), beside the noise's: a random colour
+ * for each unit cell of the lattice, each channel 0 to 1 (`mgVectorCellnoise`, `VNF_CellnoiseALU`:
+ * the hash of the cell, `rand3dPcg16`), and the point nearest to the position among the points
+ * jittered in the cells, with its distance (`mgVectorVoronoi`, `VNF_VoronoiALU`: the search of the
+ * noise's Voronoi, `voronoiSearch`, its candidate kept): every position of one Voronoi cell finds
+ * the same point, the cell's identifier — at quality 3, and for the half-cell points at 2, in the
+ * lattice half a cell over, its position plus 0.5 on each axis, as the reference returns it.
+ */
+export const VECTOR_NOISE_WGSL = wgslBlock(
+  'MG_VECTOR_NOISE_WGSL',
+  [rand3dPcg16, NOISE_LATTICE_WGSL],
+  `fn mgVectorCellnoise(v:vec3f,tiling:bool,repeat:f32)->vec3f{
+ return vec3f(rand3dPcg16(vec3i(floor(mgNoiseWrap(v,tiling,repeat)))))/65535.0;
+}
+fn mgVectorNearest(best:vec4f,cell:vec3f,o:vec3f,at:vec3f,quality:i32,base:vec3f)->vec4f{
+ let p=o+mgNoiseJitter(cell,quality);
+ let d=at-p;
+ let dist=dot(d,d);
+ return select(vec4f(base+p,dist),best,dist>best.w);
+}
+fn mgVectorVoronoi(v:vec3f,quality:i32,tiling:bool,repeat:f32)->vec4f{
+${voronoiSearch(nearestPoint, 'vec4f(0.0,0.0,0.0,100.0)')}
+ return vec4f(best.xyz,sqrt(best.w));
 }`,
 )

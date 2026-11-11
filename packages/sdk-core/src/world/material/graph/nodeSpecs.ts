@@ -49,6 +49,15 @@ export const NOISE_FUNCTIONS = [
 /** The name of a noise function of a `noise` node. */
 export type NoiseFunction = (typeof NOISE_FUNCTIONS)[number]
 
+/** The functions of a `vectorNoise` node (Unreal's `EVectorNoiseFunction`): a random colour for each
+ *  unit cell of the lattice (`cellnoise`, `VNF_CellnoiseALU`), and the point nearest among the points
+ *  jittered in the cells with its distance (`voronoi`, `VNF_VoronoiALU`) — the same point for every
+ *  position of one Voronoi cell, the cell's identifier. */
+export const VECTOR_NOISE_FUNCTIONS = ['cellnoise', 'voronoi'] as const
+
+/** The name of a function of a `vectorNoise` node. */
+export type VectorNoiseFunction = (typeof VECTOR_NOISE_FUNCTIONS)[number]
+
 /** Every kind with its inputs and defaults: the constants a node falls back to where an input is not
  *  wired are the properties named `const…`. */
 export const NODE_SPECS = {
@@ -107,6 +116,12 @@ export const NODE_SPECS = {
     levelScale: 2,
     tiling: false,
     repeatSize: 512,
+  }),
+  vectorNoise: spec(['position'], [], {
+    noiseFunction: 'cellnoise',
+    quality: 1,
+    tiling: false,
+    tileSize: 300,
   }),
   add: pair(0, 1),
   subtract: pair(1, 1),

@@ -33,6 +33,8 @@ export interface Uses {
   normal: boolean
   colour: boolean
   noise: boolean
+  /** Whether a vector noise is read (`VECTOR_NOISE_WGSL`). */
+  vectorNoise: boolean
   textures: boolean
   /** Whether a sparse volume texture is read, which the host binds the volumes of. */
   sparseVolumes: boolean
@@ -65,6 +67,7 @@ export const noUses = (): Uses => ({
   normal: false,
   colour: false,
   noise: false,
+  vectorNoise: false,
   textures: false,
   sparseVolumes: false,
   sets: 0,
@@ -78,6 +81,7 @@ export function mergeUses(into: Uses, from: Uses) {
   into.normal ||= from.normal
   into.colour ||= from.colour
   into.noise ||= from.noise
+  into.vectorNoise ||= from.vectorNoise
   into.textures ||= from.textures
   into.sparseVolumes ||= from.sparseVolumes
   into.sets |= from.sets

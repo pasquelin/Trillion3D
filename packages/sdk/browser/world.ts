@@ -178,9 +178,14 @@ export type {
   PannerOptions,
   RotatorOptions,
   TextureSampleOptions,
+  VectorNoiseOptions,
 } from '../../sdk-core/src/world/material/graph/inputs.ts'
 export { MotionBlur } from '../../sdk-core/src/world/effect/motionBlur.ts'
-export type { NodeKind, NodeProp } from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
+export type {
+  NodeKind,
+  NodeProp,
+  VectorNoiseFunction,
+} from '../../sdk-core/src/world/material/graph/nodeSpecs.ts'
 export { Outline } from '../../sdk-core/src/world/effect/outline.ts'
 export type { OutlineOptions } from '../../sdk-core/src/world/effect/outline.ts'
 export type {

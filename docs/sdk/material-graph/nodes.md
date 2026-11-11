@@ -14,7 +14,7 @@ Unwired inputs use the node's constant (default in brackets).
 | Vectors | `dot`, `cross` (float3), `normalize`, `length`, `appendVector(a, b)` (four components at most), `componentMask(x, 'rg')` |
 | Choice | `if(a, b, greater, equal, less, threshold = 0.00001)`: `greater` where `a >= b`, `less` below, `equal` within threshold |
 | Colour | `fresnel({ exponent = 5, baseReflectFraction = 0.04, normal })`, `desaturation(x, fraction?, luminance?)`, `contrast(x, amount = 1, pivot = 0.5)` |
-| Noise | `noise({ position, filterWidth = 0, noiseFunction = 'simplex', scale = 1, quality = 1, turbulence = true, levels = 6, outputMin = -1, outputMax = 1, levelScale = 2, tiling = false, repeatSize = 512, relativeToCamera = false })` |
+| Noise | `noise({ position, filterWidth = 0, noiseFunction = 'simplex', scale = 1, quality = 1, turbulence = true, levels = 6, outputMin = -1, outputMax = 1, levelScale = 2, tiling = false, repeatSize = 512, relativeToCamera = false })`, `vectorNoise({ position, noiseFunction = 'cellnoise', quality = 1, tiling = false, tileSize = 300 })` |
 
 A number for a wire is that node's constant: `g.multiply(tex, 2)`, `g.lerp(a, b, 0.25)`.
 `mipMode` `'level'` reads level `mip` (0 full size), `'bias'` adds `mip` to the footprint's level.
@@ -34,6 +34,14 @@ A number for a wire is that node's constant: `g.multiply(tex, 2)`, `g.lerp(a, b,
   - `'fastGradient'`: repeats every 15 cells;
   - `'gradientAlu'`, `'valueAlu'`: repeat every `repeatSize` where `tiling`;
   - `'voronoi'`: `quality` 1 to 4 searches 8, 16, 27, 32 cells, repeats with `tiling`.
+- **Vector noise.** `vectorNoise` (Unreal's VectorNoise) of `position` (world position, repeated every
+  65536 m, unwired), its lattice repeated every `tileSize` cells where `tiling`: `'cellnoise'` gives each
+  unit cell a random colour (rgb, 0 to 1); `'voronoi'` the nearest of the points jittered in the cells
+  (rgb) and its distance (a), searched as `noise`'s `'voronoi'` searches them — every position of one
+  Voronoi cell finds the same point, the cell's identifier (at `quality` 3, and for the half-cell
+  points at 2, its rgb is the point's position plus 0.5 on each axis, as the reference gives it):
+  `vectorNoise({ position: componentMask(vectorNoise({ noiseFunction: 'voronoi' }), 'rgb') })` colours
+  each Voronoi cell at random.
 - **Fresnel.** `fresnel` is `pow(1 - max(0, n · v), exponent) × (1 - base) + base`, `n` the pixel normal (or wire
   `normal`), `v` = `cameraVector`; the power's base is at least 0.0001. `desaturation` moves a
   colour towards `dot(colour, luminance)`, sRGB weights (0.2126, 0.7152, 0.0722), by `fraction`.

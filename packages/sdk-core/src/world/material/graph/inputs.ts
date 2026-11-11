@@ -5,6 +5,7 @@ import type {
   NoiseFunction,
   SPARSE_ADDRESS_MODES,
   SPARSE_MIP_MODES,
+  VectorNoiseFunction,
 } from './nodeSpecs.ts'
 import { MathGraph } from './math.ts'
 import type { SceneTextureId } from '../postProcessMaterial.ts'
@@ -171,6 +172,33 @@ export class InputGraph extends MathGraph {
     const { position, filterWidth, ...props } = options
     return this.wire('noise', { position, filterWidth }, given(props))
   }
+  /** A vector noise of `position` (the world position where not wired), Unreal's VectorNoise:
+   *  `cellnoise` (the default) a random colour, each channel 0 to 1, for each unit cell of the
+   *  lattice; `voronoi` the point nearest to the position among the points jittered in the cells
+   *  (rgb) and its distance (a) — every position of one Voronoi cell finds the same point, the
+   *  cell's identifier, which a `cellnoise` of it turns into a random colour for each cell. As the
+   *  reference gives it, the point is taken in the lattice half a cell over at quality 3, and for
+   *  the half-cell points at quality 2: its rgb is then the point's position plus 0.5 on each axis.
+   *  `quality`, 1 to 4, searches 8, 16, 27 or 32 cells; `tiling` repeats the lattice every
+   *  `tileSize` cells. */
+  vectorNoise(options: VectorNoiseOptions = {}) {
+    const { position, ...props } = options
+    return this.wire('vectorNoise', { position }, given(props))
+  }
+}
+
+/** The options of a vector noise: what the node's properties are (`NODE_SPECS.vectorNoise`). */
+export interface VectorNoiseOptions {
+  /** The position the noise is taken at: the world position where left out. @defaultValue null */
+  position?: Pin
+  /** The function. @defaultValue "cellnoise" */
+  noiseFunction?: VectorNoiseFunction
+  /** How many cells `voronoi` searches, 1 to 4: 8, 16, 27 and 32. @defaultValue 1 */
+  quality?: number
+  /** Whether the lattice repeats every `tileSize` cells. @defaultValue false */
+  tiling?: boolean
+  /** The cells the lattice repeats every. @defaultValue 300 */
+  tileSize?: number
 }
 
 /** The options of a noise: what the node's properties are (`NODE_SPECS.noise`). */

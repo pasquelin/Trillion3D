@@ -14,7 +14,7 @@ import { graphError } from '../../../../sdk-core/src/world/material/graph/valueT
 import { Slots } from './layout.ts'
 import { guarded, type GraphCheck } from './graphCheck.ts'
 import { blendStruct } from './closureBlend.ts'
-import { NOISE_WGSL } from './noiseWgsl.ts'
+import { NOISE_WGSL, VECTOR_NOISE_WGSL } from './noiseWgsl.ts'
 import { sampleRequest } from './nodesTexture.ts'
 import {
   noUses,
@@ -269,6 +269,8 @@ export interface BlockParts {
   readonly sample?: WgslDecl
   /** Whether a node of the graph calls the noise functions. */
   readonly noise?: boolean
+  /** Whether a node of the graph calls the vector noise functions. */
+  readonly vectorNoise?: boolean
 }
 
 /** The block that declares the values a graph reads, the functions of its outputs and, when it reads
@@ -309,6 +311,7 @@ export const outputBlock = (
         derivatives: 'neighbours',
         sample: output.uses.textures ? sample : undefined,
         noise: output.uses.noise,
+        vectorNoise: output.uses.vectorNoise,
       }),
     ],
     outputText(output, suffix),
@@ -320,12 +323,14 @@ function dependencies({
   ask,
   sample,
   noise,
-}: Pick<BlockParts, 'derivatives' | 'ask' | 'sample' | 'noise'>) {
+  vectorNoise,
+}: Pick<BlockParts, 'derivatives' | 'ask' | 'sample' | 'noise' | 'vectorNoise'>) {
   return [
     GRAPH_CONTEXT,
     ...(derivatives === 'neighbours' ? [NEIGHBOURS_WGSL] : []),
     ...(sample ? [sample, sampleLevelWgsl(sample)] : []),
     ...(ask ? [ask.request] : []),
     ...(noise ? [NOISE_WGSL] : []),
+    ...(vectorNoise ? [VECTOR_NOISE_WGSL] : []),
   ]
 }
