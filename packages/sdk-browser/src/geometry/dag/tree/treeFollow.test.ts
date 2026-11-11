@@ -19,6 +19,8 @@ import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts
 import { installGpuGlobals } from '../../../../../../tests/kit/fakeDevice/globals.ts'
 import { heldCompiles, pipelinesSettled } from '../../../lighting/deferred/compileLedger.ts'
 import { hostStretches } from '../hostStretches.fixture.ts'
+import { armed } from '../../../frame/loop/framePipelines.fixture.ts'
+import { startProgramsAhead } from '../../../frame/loop/framePipelines.ts'
 
 /** A field of `side`² placements cut on a mock device, its tree followed by the run itself
  *  (`createDagRuntime`) over a writer of leaves that records what each fit names — `ready` once
@@ -190,23 +192,30 @@ test('a cut whose leaves are narrow takes no group above an instance’s root; a
   assert.equal(wide.selection.rootParentWorld(70, { error: 6.5, sphere: [1, 2, 3, 4] }), true)
 })
 
-test('a tree has its refit compiled from the first, no frame waiting for it: asleep in its room, no pass binds it until an append wakes it; followed, a cut fits nothing until it landed, the tree keeping its open boxes', async () => {
-  installGpuGlobals()
-  const roots = placementField(2, 6),
-    packed = packDagSelection(roots, { ...dagRootCounts(roots), worlds: 1024 })
-  assert.ok(packed.roomTree && !packed.placementTree, 'its tree sleeps in its room')
-  const gpu = fakeDevice({ ...BACKEND, packed })
-  const resources = (await createDagResources(gpu.device, packed))!
-  createDagRuntime(resources, {
-    roots: hostStretches(packed).roots,
-    leaves: { ready: () => true, encode: () => undefined },
-  })
-  assert.ok(!heldCompiles(gpu.device).includes(TREE_REFIT_PASS), 'no frame waits for its refit')
-  await pipelinesSettled(gpu.device)
-  assert.ok(
-    gpu.computePipelines.some(({ label }) => label === TREE_REFIT_PASS),
-    'its refit compiled ahead',
-  )
+test('a tree has its refit compiled once `startProgramsAhead` ran, never at its cut’s making, no frame waiting for it: asleep in its room, no pass binds it until an append wakes it; followed, a cut fits nothing until it landed, the tree keeping its open boxes', async () => {
+  for (const room of [true, false]) {
+    installGpuGlobals()
+    const roots = placementField(room ? 2 : 40, 6),
+      packed = packDagSelection(roots, room ? { ...dagRootCounts(roots), worlds: 1024 } : undefined)
+    assert.equal(!!packed.roomTree && !packed.placementTree, room, 'its tree sleeps in its room')
+    const gpu = fakeDevice({ ...BACKEND, packed })
+    const resources = (await createDagResources(gpu.device, packed))!
+    const selection = createDagRuntime(resources, {
+      roots: hostStretches(packed).roots,
+      leaves: { ready: () => false, encode: () => undefined },
+    })
+    const compiled = () => gpu.computePipelines.some(({ label }) => label === TREE_REFIT_PASS)
+    await pipelinesSettled(gpu.device)
+    assert.ok(!compiled(), 'none at its cut’s making, where the first image’s programs compile')
+    const { rt } = armed()
+    Object.assign(rt.gpu, { device: gpu.device })
+    Object.assign(rt.run, { gpuSelection: selection })
+    Object.assign(rt.layout, { selectionRoots: [{}] })
+    startProgramsAhead(rt)
+    assert.ok(!heldCompiles(gpu.device).includes(TREE_REFIT_PASS), 'no frame waits for its refit')
+    await pipelinesSettled(gpu.device)
+    assert.ok(compiled(), 'its refit compiled once `startProgramsAhead` ran')
+  }
   const seated = await followed(40)
   assert.ok(
     !seated.heldAtFirst.includes(TREE_REFIT_PASS),
