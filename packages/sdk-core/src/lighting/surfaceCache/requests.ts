@@ -1,4 +1,5 @@
 import { boxPointDistance } from '../../../../math/src/geometry/boxDistance.ts'
+import { sortIndicesByKey } from '../../../../math/src/sequence/heap.ts'
 import { resized } from '../../../../math/src/sequence/resized.ts'
 import { sortStable } from '../../../../math/src/sequence/stableSort.ts'
 import { distanceSqVector3 } from '../../../../math/src/vector/vector.ts'
@@ -20,7 +21,7 @@ import { binSlack, holdLaw, lawRoom, lawSlack, noteLaw } from './planMemo.ts'
 import { INT32_MAX } from '../../contracts/settingRules.ts'
 import { surfaceCacheFrozen } from './lightingMath.ts'
 import { addMeshCards, removeMeshCards } from './placements.ts'
-import { GROUP_FLAGS, VISIBLE, sortByOrder, type PlacementTable } from './placementTable.ts'
+import { GROUP_FLAGS, VISIBLE, type PlacementTable } from './placementTable.ts'
 import { LOCKED_MIP, type SurfaceCache, type SurfaceRequest } from './state.ts'
 import { removeCardFromAtlas } from './virtualSurface.ts'
 
@@ -163,8 +164,8 @@ const leastOf = (table: PlacementTable, id: number, limits: CardLimits) =>
 const texelsOf = (table: PlacementTable, id: number, limits: CardLimits) =>
   limits.texelDensity * table.extents[id]
 
-/** Whether the placement `id`, by its row of `table`, deserves mesh cards at the eyes' distance `distance`: in range,
- *  with a face of the least resolution, opaque or masked unless `addTranslucent`. */
+/** @internal Whether the placement `id`, by its row of `table`, deserves mesh cards at the eyes' distance `distance`:
+ *  in range, with a face of the least resolution, opaque or masked unless `addTranslucent`. */
 export function wantsCards(
   table: PlacementTable,
   id: number,
@@ -262,8 +263,8 @@ function judgeDue(cache: SurfaceCache, view: CardView, limits: CardLimits) {
     judge(cache, id, limits, addTranslucent)
     stats.placementsCulled++
   }
-  sortByOrder(adds.list, adds.count, table.orders)
-  sortByOrder(removes.list, removes.count, table.orders)
+  sortIndicesByKey(adds.list, adds.count, table.orders)
+  sortIndicesByKey(removes.list, removes.count, table.orders)
 }
 
 /**
