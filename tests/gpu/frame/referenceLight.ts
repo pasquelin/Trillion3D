@@ -9,8 +9,7 @@ import { apart, box, H, image, meanApart, shown, W } from './referenceReads.ts'
  *  draws no planar mirror until #1565 —, and whether the view held before it. */
 export const mirror = (open: typeof openWorld) =>
   (async () => {
-    // No bounced light: nothing is lit but the card, which emits.
-    const lit = await open({ factor: 4 }, mirrored(0.37), { bounce: false })
+    const lit = await open({ factor: 4 }, mirrored(0.37))
     addFloorMirror(lit.world)
     flat(lit.world)
     lit.held = await held(lit.world)
