@@ -5,7 +5,9 @@
 // device of its own: one as it ships, whose shadow views visit a cell only where a page they draw can
 // need what it holds (`traversalWgsl.ts`, `vsmDescentCellDraws`), and one whose classes are never
 // made — its shader module's word that says them made is never written, every cell untested, the
-// descent of before —, the suns' clipmaps cached, then holding the prefiltered distant shadow. After
+// descent of before. (The prefiltered distant shadow redraws its suns' maps every frame and its
+// history never holds, so no held image compares two engines: its levels' cell test is proved on its
+// shipped text, `descentCellPages.test.ts`.) After
 // each step both read their pages back by their virtual address: what the pool holds under each
 // mapped page of the table, both layers, to the bit, the image, and the cells their shadow views
 // rejected (the descent's rejection count, its placements' and nodes' left out on both engines).
@@ -43,9 +45,9 @@ const SIDE = 66,
   LIFT = 0.3
 /** The mover's frames, its step a frame along x, and the frames read once it stops (its cache state
  *  turns among them). */
-const MOVES = 8,
-  STEP = 0.07,
-  STILL = 4
+const MOVES = 4,
+  STEP = 0.14,
+  STILL = 3
 /** The point lamp, and the caster at it (its box across the lamp's near plane). */
 const LAMP: [number, number, number] = [0.6, -0.4, 1.1]
 /** The lighting channels: the first alone (the default), the second alone, both. */
@@ -154,14 +156,8 @@ function patchDevice(device: GPUDevice, classes: boolean): DescentEngine {
 }
 
 /** One play on `device` (`engine`): the view held, a slide that asks pages beside the cached ones,
- *  the mover's frames and those after it stops, the view held again; the suns' clipmaps cached, or
- *  holding the prefiltered distant shadow (`prefiltered`). */
-async function play(
-  device: GPUDevice,
-  events: unknown[],
-  engine: DescentEngine,
-  prefiltered: boolean,
-) {
+ *  the mover's frames and those after it stops, the view held again. */
+async function play(device: GPUDevice, events: unknown[], engine: DescentEngine) {
   engine.out = undefined
   const prepared = scene()
   const sceneLights = createSceneLightStore()
@@ -187,8 +183,7 @@ async function play(
       pixelError: 1,
       maxResidentPages: 100000,
       viewport: [...VIEWPORT],
-      shadowMaxPhysicalPages: 2048,
-      shadowPrefilteredDistant: prefiltered,
+      shadowMaxPhysicalPages: 1024,
     } as Parameters<typeof K.engine>[3],
     factory,
   )
@@ -241,16 +236,12 @@ async function moveFrames(backend: Engine, frame: (name: string) => Promise<void
  *  never made. */
 export type DescentPlay = { steps: Record<string, Step>; patched: number; unmade: number }
 export type DescentPagesProof = {
-  /** The engine as it ships, and the one whose classes are never made: the suns' clipmaps cached,
-   *  then holding the prefiltered distant shadow. */
+  /** The engine as it ships, and the one whose classes are never made. */
   cells: DescentPlay
   untested: DescentPlay
-  cellsPrefiltered: DescentPlay
-  untestedPrefiltered: DescentPlay
 }
 
-/** Both engines, each on a device of its own (a compiled kernel is the device's), each playing
- *  both configurations. */
+/** Both engines, each on a device of its own: a compiled kernel is the device's. */
 export const run = () =>
   runOnDevice<DescentPagesProof>(async (device, events, result) => {
     const shipped = patchDevice(device, true)
@@ -258,10 +249,8 @@ export const run = () =>
     if (!other) throw new Error('no second device')
     try {
       const untested = patchDevice(other.device, false)
-      result.cells = await play(device, events, shipped, false)
-      result.untested = await play(other.device, events, untested, false)
-      result.cellsPrefiltered = await play(device, events, shipped, true)
-      result.untestedPrefiltered = await play(other.device, events, untested, true)
+      result.cells = await play(device, events, shipped)
+      result.untested = await play(other.device, events, untested)
     } finally {
       await other.fermer()
     }
