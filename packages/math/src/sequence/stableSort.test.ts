@@ -1,4 +1,5 @@
-// The stable sort orders as the built-in: ties in their order, the tail past the count untouched.
+// The stable sort orders as the built-in: ties in their order, the tail past the count untouched,
+// over arrays and typed arrays.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mulberry32 } from './random.ts'
@@ -26,4 +27,14 @@ test('a list sorts as the built-in sorts it, ties in their order, in lists of ev
       }
     }
   }
+})
+
+test('a typed array sorts through a typed scratch as long as the count, the tail untouched', () => {
+  const random = mulberry32(17)
+  const values = Int32Array.from({ length: 500 }, () => Math.floor(random() * 1000))
+  const expected = Array.from(values.subarray(0, 333)).sort((a, b) => a - b),
+    tail = Array.from(values.subarray(333))
+  sortStable(values, 333, (a, b) => a - b, new Int32Array(333))
+  assert.deepEqual(Array.from(values.subarray(0, 333)), expected)
+  assert.deepEqual(Array.from(values.subarray(333)), tail)
 })

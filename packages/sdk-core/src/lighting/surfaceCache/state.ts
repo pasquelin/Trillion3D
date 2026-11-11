@@ -144,9 +144,11 @@ interface SurfaceCacheStats {
   lockedCardsToUpdate: number
   hiResPagesToAdd: number
   /** The placements the image judged against the eyes (`cullPlacements`), and the cards it asked the law about
-   *  (`planRequests`): those whose answers the eyes' travel or a change may have moved. */
+   *  (`planRequests`): those whose answers the eyes' travel or a change may have moved; the answers its watches read
+   *  to find them, one by one (`createWatch`), none on an image that walks them all. */
   placementsCulled: number
   cardsAsked: number
+  answersRead: number
   /** The texels the cards the law keeps would take in the atlas at the levels it asks. */
   desiredTexels: number
   /** The scene operations of the last image, for the debug table: the count of the placements that wanted mesh cards (`addOps`) or lost them (`removeOps`), then the ids of the first few. */
@@ -167,9 +169,14 @@ interface PlacementCulling {
   /** The placements judged again at the next image, by id: made, moved, given mesh cards or robbed of them, and
    *  those still waiting to be given them or to lose them. */
   readonly due: IndexList
-  /** The image's placements that want mesh cards and have none, and those that have them and want none. */
+  /** The image's placements that want mesh cards and have none, the first `addCount` of `adds`, and those that have
+   *  them and want none, the first `removeCount` of `removes`: written in place, never emptied, so an image makes no
+   *  list; `sorting`, what their sorts work through (`sortStable`). */
   readonly adds: Placement[]
+  addCount: number
   readonly removes: Placement[]
+  removeCount: number
+  readonly sorting: Placement[]
 }
 
 /** What the law's asking of the mesh cards keeps between images (`planRequests`). */
@@ -177,8 +184,10 @@ interface MeshCardsLaw {
   /** The mesh cards whose answers hold until the eyes travel past them, and the odometer's epoch they were given
    *  under. */
   readonly watch: Watch
-  /** The mesh cards asked again at the next image, by index: made, moved, a card served, or gone. */
+  /** The mesh cards asked again at the next image, by index: made, moved, a card served, or gone; `sorting`, what
+   *  their sort works through (`sortStable`). */
   readonly due: IndexList
+  sorting: Int32Array
   /** The mesh cards whose cards asked for their coarsest mip when last asked, ascending, `waitingCount` of them;
    *  `next`, the list the next image writes. */
   waiting: Int32Array
@@ -191,7 +200,7 @@ interface MeshCardsLaw {
   readonly requests: SurfaceRequest[]
   requestCount: number
   readonly finer: HeldRequest[]
-  readonly hide: number[]
+  readonly hide: IndexList
   readonly histogram: Int32Array
   readonly served: SurfaceRequest[]
 }
@@ -262,20 +271,24 @@ const createCulling = (): PlacementCulling => ({
   watch: createWatch(),
   due: createMarkedList(),
   adds: [],
+  addCount: 0,
   removes: [],
+  removeCount: 0,
+  sorting: [],
 })
 
 /** A law that holds no answer: its first image asks every mesh cards. */
 const createLaw = (): MeshCardsLaw => ({
   watch: createWatch(),
   due: createMarkedList(),
+  sorting: new Int32Array(64),
   waiting: new Int32Array(64),
   waitingCount: 0,
   next: new Int32Array(64),
   requests: [],
   requestCount: 0,
   finer: [],
-  hide: [],
+  hide: createMarkedList(),
   histogram: new Int32Array(DISTANCE_BINS),
   served: [],
 })
@@ -319,6 +332,7 @@ export function createSurfaceCache(settings: SurfaceCacheSettings): SurfaceCache
       hiResPagesToAdd: 0,
       placementsCulled: 0,
       cardsAsked: 0,
+      answersRead: 0,
       desiredTexels: 0,
       addOps: new Uint32Array(SCENE_OPS_WORDS),
       removeOps: new Uint32Array(SCENE_OPS_WORDS),
