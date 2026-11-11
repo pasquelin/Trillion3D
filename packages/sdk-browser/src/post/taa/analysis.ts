@@ -399,6 +399,15 @@ export async function createTaaAnalysis(
     startFused(variant: BlurVariant) {
       if (fusedVelocityFits(device.limits, variant)) programs.fused(variant).start()
     },
+    /** Starts the compile of the steps that read translucency drawn smaller than the image
+     *  (`reduced`), as `run` executes them, of a history that resurrects where `resurrects`: what the
+     *  first image of a scene whose layers are drawn apart binds, compiled ahead of it. */
+    startReduced(run: TaaExecution, resurrects: boolean) {
+      const variant = variantOf(run)
+      programs.reduced('relaxation', false, variant).start()
+      programs.reduced('reject', false, variant).start()
+      if (resurrects) programs.reduced('reject', true, variant).start()
+    },
     /** The programs the analysis of `work` runs for an image (`stagesOf`): the chain's, each step
      *  reading what the one before wrote. */
     stages: (work: AnalysisWork, resurrects: boolean, run: TaaExecution, reduced: boolean) =>
