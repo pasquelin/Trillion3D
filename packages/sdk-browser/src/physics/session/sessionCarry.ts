@@ -16,7 +16,6 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import { engineId } from '../../../../sdk-core/src/physics/layout.ts'
 import { isSoftType } from '../../../../sdk-core/src/physics/soft/soft.ts'
 import type { Vehicle } from '../../../../sdk-core/src/physics/vehicle/vehicle.ts'
-import type { Bodied } from '../bodies/bodied.ts'
 import type { CharacterCarry } from '../character/driverCarry.ts'
 import type { FromPhysics } from '../protocol.ts'
 import { engineIdOf } from '../simulatedIds.ts'
@@ -27,10 +26,14 @@ import type { SessionParts, WantedPhysics } from './sessionParts.ts'
  *  queries and the ask itself are milliseconds of work —; past it, it is let go and the new session
  *  opens without the carry, said by name. */
 const CARRY_WAIT_MS = 2000
+/** Declared: how late, ms, the bound may run before it is taken for a page whose thread stood
+ *  still (a long task): the answer may then wait in its queue behind the bound, which is set once
+ *  more rather than let the queued world go. */
+const CARRY_LATE_MS = 100
 
 /** The things whose module state a session hands on, each by what names it in either session — a
- *  mesh or a model's moved node (`rank` 0), a ragdoll and its part's rank —, a soft body with the
- *  scale it was made at, a vehicle by itself; and what the ended module answered. */
+ *  mesh or a model's moved node (`rank` 0), a ragdoll and its part's rank —, each with the scale
+ *  it was made at, a vehicle by itself; and what the ended module answered. */
 export interface Carry {
   bodies: { owner: object; rank: number; scale: readonly number[] | null }[]
   vehicles: Vehicle[]
@@ -50,24 +53,34 @@ interface Carried {
   wanted: Pick<WantedPhysics, 'vehicles'>
 }
 
-/** The scale the soft body of `mesh` was made at in `c`; null for any other body. */
-function softScale(c: Carried, mesh: Bodied) {
-  const owner = c.bodies.slots.at(mesh.physics._index)
-  return isSoftType(mesh.physics.type) && owner && 'mesh' in owner ? (owner.scale ?? null) : null
+/** The world scale `c` made the body in slot `slot` at: a page mesh's, a model body's; null for
+ *  one that records none. */
+function madeScale(c: Carried, slot: number) {
+  const owner = c.bodies.slots.at(slot)
+  if (owner && 'mesh' in owner) return owner.scale ?? null
+  return owner && 'body' in owner ? owner.body.scale : null
 }
 
 /** Each thing of `c` whose module state is carried, by what names it in either session — a dynamic
  *  or soft mesh, a model's node a body moves, a ragdoll —: its engine ids in `c` (a ragdoll's
- *  parts by rank) and the scale a soft body was made at. Built once a session ends or opens. */
+ *  parts by rank) and the scale it was made at — a body made at another since is another body,
+ *  whose shape, centre of mass or rest the carried state is not of. Built once a session ends or
+ *  opens. */
 function ownersOf(c: Carried) {
   const owners = new Map<object, { ids: readonly number[]; scale: readonly number[] | null }>()
   for (const mesh of c.bodies.meshes)
     if (mesh && (mesh.physics.type === 'dynamic' || isSoftType(mesh.physics.type)))
-      owners.set(mesh, { ids: [engineIdOf(c.bodies, mesh)], scale: softScale(c, mesh) })
+      owners.set(mesh, {
+        ids: [engineIdOf(c.bodies, mesh)],
+        scale: madeScale(c, mesh.physics._index),
+      })
   for (const [slot, moves] of c.bodies.nested)
-    owners.set(moves.node, { ids: [engineId(slot, c.bodies.generation[slot])], scale: null })
+    owners.set(moves.node, {
+      ids: [engineId(slot, c.bodies.generation[slot])],
+      scale: madeScale(c, slot),
+    })
   for (const { ragdoll, engines } of c.ragdolls?.made() ?? [])
-    owners.set(ragdoll, { ids: engines, scale: null })
+    owners.set(ragdoll, { ids: engines, scale: [ragdoll._scale] })
   return owners
 }
 
@@ -90,8 +103,8 @@ const sameScale = (a: readonly number[] | null, b: readonly number[] | null) =>
   a === b || (!!a && !!b && a.every((value, axis) => value === b[axis]))
 
 /** The ids `c` gives the things `carry` names, in its order: `0xFFFFFFFF` (-1 written into a
- *  word) for one not made here, or a soft body made here at another scale — another rest shape,
- *  whose vertices the carried ones are not. */
+ *  word) for one not made here, or made here at another scale — another shape and centre of mass,
+ *  a soft body's other rest, which the carried state is not of. */
 function carryIds(c: Carried, { bodies }: Pick<Carry, 'bodies'>) {
   const owners = ownersOf(c)
   return Uint32Array.from(bodies, ({ owner, rank, scale }) => {
@@ -125,8 +138,10 @@ export function carryOut(c: SessionParts): Carry | null {
  * The ended session's worker heard until it answers the carry asked of it (`carry`, if any) and
  * every query asked of it before (`c.casts`), then stopped: the results of the steps sent before
  * hand their buffers back, so that it reaches them; one that fails first carries nothing and its
- * queries are refused. Past `CARRY_WAIT_MS`, or released, it is let go as if it failed, said by
- * name. Either way the world is drawn again.
+ * queries are asked of the session opened in its place. Past `CARRY_WAIT_MS` — set once more
+ * when the page's own thread held it past by `CARRY_LATE_MS`, an answer then maybe queued behind
+ * it —, or released, it is let go as if it failed, said by name. Either way the world is drawn
+ * again.
  */
 export function awaitCarry(c: SessionParts, carry: Carry | null, ended: () => EngineError) {
   const { worker } = c
@@ -137,13 +152,22 @@ export function awaitCarry(c: SessionParts, carry: Carry | null, ended: () => En
     settled = true
     clearTimeout(bound)
     if (carry && !carry.answered) [carry.answer, carry.answered] = [answer, true]
-    // Those it never answered: none once it answered them all.
+    // Those it never answered — none once it answered them all —: asked again of the session
+    // opened in its place, refused only when none runs (`ask`).
     for (const query of c.casts.values()) query.refuse(ended())
     c.casts.clear()
     worker.terminate()
     c.invalidate()
   }
-  const bound = setTimeout(() => {
+  let armed = performance.now(),
+    again = true
+  const expire = () => {
+    const late = performance.now() - armed - CARRY_WAIT_MS > CARRY_LATE_MS
+    if (late && again) {
+      ;[armed, again] = [performance.now(), false]
+      bound = setTimeout(expire, CARRY_WAIT_MS)
+      return
+    }
     settle(null)
     c.failed(
       new EngineError(
@@ -151,7 +175,8 @@ export function awaitCarry(c: SessionParts, carry: Carry | null, ended: () => En
         `Physics: the session ended on new envelopes did not hand its world on within ${CARRY_WAIT_MS} ms; the one opened in its place goes on without it.`,
       ),
     )
-  }, CARRY_WAIT_MS)
+  }
+  let bound = setTimeout(expire, CARRY_WAIT_MS)
   if (carry) carry.release = () => settle(null)
   worker.onmessage = ({ data }: MessageEvent<FromPhysics>) => {
     if (data.type === 'results')
