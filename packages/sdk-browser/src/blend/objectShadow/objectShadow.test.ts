@@ -49,15 +49,19 @@ test('the depth stage of the object shadows is started ahead where the programs 
   let started = 0,
     asked = 0
   const stage = { start: () => void started++, ask: () => void asked++ }
+  // The stand-ins the test changes, held as plain values: the runtime's types read the variant as
+  // read-only and a transparent as a whole item, of which the stage reads only the count.
+  const world = { objectShadow: false },
+    blendGpu: object[] = []
   const rt = {
-    vis: { blendPipelines: { world: { objectShadow: false }, objectShadow: stage } },
-    blendState: { blendGpu: [] as object[] },
+    vis: { blendPipelines: { world, objectShadow: stage } },
+    blendState: { blendGpu },
   } as unknown as Parameters<typeof startObjectShadowStage>[0]
   startObjectShadowStage(rt)
-  rt.vis.blendPipelines!.world.objectShadow = true
+  world.objectShadow = true
   startObjectShadowStage(rt)
   assert.equal(started, 0, 'no volumetric caster, or no transparent: none')
-  rt.blendState.blendGpu.push({} as never)
+  blendGpu.push({})
   startObjectShadowStage(rt)
   assert.deepEqual(
     [started, asked],
