@@ -279,8 +279,8 @@ const facing = new Float64Array(4),
   stride = new Float64Array(3)
 
 /** Poses again, in order, the seeks `mixer` made while this update was on its way, each with the
- *  actions it posed at their times — what another action writes, the update after rewrites —;
- *  then gives each action back its state. */
+ *  actions it posed at their times and those alone — what another action writes, the update after
+ *  rewrites —; then gives each action back its state. */
 function replaySeeks(mixer: Mixer, actions: ReadonlySet<Action>, blends: Blends) {
   const seeks = mixer._seeks!,
     kept = [...actions].map(
@@ -288,6 +288,7 @@ function replaySeeks(mixer: Mixer, actions: ReadonlySet<Action>, blends: Blends)
     )
   mixer._seeks = undefined
   for (let i = 0; i < seeks.length; i++) {
+    for (const action of actions) action.playingNow = false
     for (; seeks[i] !== null; i += 2) {
       const action = seeks[i] as Action
       action.playingNow = true
