@@ -80,9 +80,9 @@ test('a mesh is stale where the former look found it so, its casting marks writt
       )
   }
   // A hole in the sources, which `some` skips.
-  const holed = meshOf(mulberry32(9), 3, 4) as { sources: unknown[] }
-  delete holed.sources[1]
-  assert.equal(shownMoved({}, holed as PlacedMesh), shownMovedBefore({}, holed as PlacedMesh))
+  const holed = meshOf(mulberry32(9), 3, 4)
+  Reflect.deleteProperty(holed.sources!, 1)
+  assert.equal(shownMoved({}, holed), shownMovedBefore({}, holed))
 })
 
 test('ten thousand looks at a mesh create no object', () => {
