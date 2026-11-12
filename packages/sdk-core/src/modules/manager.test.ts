@@ -83,6 +83,31 @@ test('a data field of a part is a change by itself, none of its elements read, w
 // A write of one module merges and keys that module's parts alone: another one running, which no
 // source wrote since, holds the parts it had — a drag of the sky's backdrop leaves the stats as they
 // are, read through at no write of theirs.
+// A running module's update that refuses its words (a merge of two sources' words refused) throws
+// from the apply: the module is told again at the next one. Before, it was no longer written, and
+// every later apply skipped it, its old parts kept, until written again.
+test('a running module whose update threw is told again at the next apply, though nothing wrote it since', () => {
+  let refused = true
+  const told: unknown[] = []
+  const manager = createModuleManager([PICTURED], {
+    pictured: {
+      start: () => ({}),
+      stop: () => {},
+      update: (_, parts) => {
+        if (refused) throw new Error('MERGE_REFUSED')
+        told.push(parts)
+      },
+    },
+  })
+  manager.set('page', 'pictured', { backdrop: { rotation: 0 } })
+  manager.apply(undefined)
+  manager.set('page', 'pictured', { backdrop: { rotation: 90 } })
+  assert.throws(() => manager.apply(undefined), /MERGE_REFUSED/)
+  refused = false
+  manager.apply(undefined)
+  assert.equal(told.length, 1, 'told at the next apply')
+})
+
 test('a write of one module leaves the parts of another running unread, and one written since is read again', () => {
   const OTHER = defineModule({ name: 'other', enabledByDefault: true, requires: [], parts: ['p'] })
   const updates: string[] = []

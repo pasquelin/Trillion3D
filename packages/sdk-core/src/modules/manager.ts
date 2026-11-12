@@ -189,7 +189,6 @@ export function createModuleManager<Name extends string, Context, Instance>(
       for (const name of startOrder(descriptors, byName, enabled)) {
         const entry = running.get(name)
         if (entry && !written.has(name)) continue
-        written.delete(name)
         const parts = partsOf(name),
           key = partsKey(descriptorOf(name), parts)
         if (!entry) running.set(name, { instance: hooks[name].start(context, parts), parts: key })
@@ -197,6 +196,8 @@ export function createModuleManager<Name extends string, Context, Instance>(
           hooks[name].update?.(entry.instance, parts)
           entry.parts = key
         }
+        // Told: a hook that threw leaves it written, told again at the next apply.
+        written.delete(name)
       }
     },
     dispose: () => stopAll([...running.keys()]),
