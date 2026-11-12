@@ -50,8 +50,8 @@ import {
  *    its front only, a two-sided one both; the view mirrors the world (`cardWinding`);
  *  - the view's box is the card's volume: a pixel of a depth outside [0, 1] is not drawn, the depth
  *    being the engine's reversed depth, 1 at the card's outer face and 0 at its inner one.
- * The bindings are the camera raster's (`rasterLayoutEntries`), its `lists` the table of views, its
- * uniform's viewport the atlas.
+ * The bindings are the camera raster's without the image's final depth (`rasterLayoutEntries`), its
+ * `lists` the table of views, its uniform's viewport the atlas.
  */
 const cardTarget = (): ClusterRasterTarget => ({
   item: 'groupRow=select(NONE,at,at<lists[0]);',
