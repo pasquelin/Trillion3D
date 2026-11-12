@@ -68,7 +68,11 @@ test('a still eye reads no step; a room left of none holds while it is still', (
   assert.equal(heldUntil(travel, roomOf(0)), reading)
   followEyes(travel, [[1, 2, 3 + 1e-9]], limits, false)
   assert.ok(travel.reading > reading, 'the least move reads a step')
-  assert.equal(heldUntil(travel, Infinity), Infinity, 'an answer no eye can change')
+  assert.equal(
+    heldUntil(travel, Infinity),
+    2 ** 52,
+    'an answer no eye can change: held to the most the odometer reads, which it never passes',
+  )
 })
 
 test('other eyes, other limits or the translucent placements wanted move the epoch, and only they', () => {
