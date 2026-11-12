@@ -1,8 +1,8 @@
 // The program the frame's entry swaps in for the translucent layers (`askBlendReach`), and the one a layer joining the pass is prepared on
-// (`layersCompiled`), are the program the layers are drawn with (`litBlendPipelines` on the opaque resolve's key, `directLightResources`):
+// (`prepareBlendGrowth`), are the program the layers are drawn with (`litBlendPipelines` on the opaque resolve's key, `directLightResources`):
 // all of them read that key (`pickKeyOf`), which keeps the code of a reflection capture made, an ambient cubemap set or a channel the roots
 // are in — cuts the translucent programs' own key (`keyFor('blend')`) leaves out. A program swapped in on that other key serves no frame of
-// the draw's, and a still view kept the glass lit without the new light's code.
+// the draw's: its landing would leave a still view's glass lit without the new light's code.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawnQuad } from '../frame/backend/drawnQuad.fixture.ts'
@@ -12,7 +12,9 @@ import { heldReflectionCaptures } from '../frame/render/reflectionCaptureState.t
 import type { ReflectionCaptures } from '../lighting/reflectionCapture/capture.ts'
 import { cutsIn, withoutContactSet, type ContractKey } from '../lighting/deferred/contractCuts.ts'
 import { askBlendReach } from './askReach.ts'
-import { layersCompiled } from './growth.ts'
+import { prepareBlendGrowth } from './growth.ts'
+import { createBlendCopyRecord } from '../geometry/cluster/blendCopyRecord.ts'
+import { IDENTITY_WORLD } from '../session/host/matrixElements.ts'
 
 /** The blend-only quad: one translucent layer (as `oitProjectSwitch.test.ts` makes it). */
 function paneScene() {
@@ -46,7 +48,14 @@ test('a reflection capture made: the program the entry swaps in, and the one a j
   )
   programs.lit = (key, lobed) => (asked.lit.push(setOf(key, lobed)), lit(key, lobed))
   askBlendReach(rt)
-  await layersCompiled(rt, [])
+  // A layer of the pane's own surface joins the pass: its programs are prepared before it does.
+  const copy = createBlendCopyRecord(
+    undefined,
+    0,
+    IDENTITY_WORLD,
+    rt.blendState.blendGpu[0]!.surface,
+  )
+  await prepareBlendGrowth(rt, rt.gpu.device!, [copy], [])
   const drawn = setOf(directLightResources(rt), rt.blendState.lobed)
   assert.equal(drawn & CAPTURELESS, 0, 'the layers are drawn on a key that reads the capture')
   assert.deepEqual(
