@@ -109,21 +109,36 @@ async function secondWorldRow(rows: GridRow[], grid: Grid) {
   }
 }
 
-/** The sweep's part `part`: its grid opened on two views at rest, then each of its settings'
- *  rows (`settingRows`); the first part also writes a setting in a second world. */
+/** The sweep's grid, opened on two views at rest — no temporal pass, no screen probes, opaque
+ *  members and a sorted pane under a sun —, its opening the row `id`. */
+async function sweepGrid(rows: GridRow[], id: string) {
+  const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.pane()])
+  const grid = await openGrid(scene, { lights: [SUN], settings: OPENED, temporal: false })
+  await addSide(grid, { temporal: false })
+  await openedRow(rows, grid, id)
+  return grid
+}
+
+/** The sweep's part `part`: its grid opened, then each of its settings' rows (`settingRows`); the
+ *  first part also writes a setting in a second world. A row that allocated without end stopped
+ *  its session (`Grid.spentAt`): the next setting plays on a fresh one. */
 export async function settingsPart(t: TestContext, part: number) {
   t.mock.method(console, 'warn', () => {})
   t.mock.method(console, 'info', () => {})
   // A text setting may name a file: nothing is fetched.
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }))
   const rows: GridRow[] = []
-  const scene = gridScene([MEMBERS.floor(), MEMBERS.caster(), MEMBERS.pane()])
-  const grid = await openGrid(scene, { lights: [SUN], settings: OPENED, temporal: false })
+  let grid = await sweepGrid(rows, 'two views, no temporal pass, no screen probes: opened')
   try {
-    await addSide(grid, { temporal: false })
-    await openedRow(rows, grid, 'two views, no temporal pass, no screen probes: opened')
     if (part === 0) await secondWorldRow(rows, grid)
-    for (const setting of partOf(part)) await settingRows(rows, grid, setting)
+    for (const setting of partOf(part)) {
+      if (grid.spentAt) {
+        const after = `two views opened afresh after "${grid.spentAt}" allocated without end`
+        await grid.engine.dispose()
+        grid = await sweepGrid(rows, after)
+      }
+      await settingRows(rows, grid, setting)
+    }
   } finally {
     await grid.engine.dispose()
   }
