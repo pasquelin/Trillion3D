@@ -25,8 +25,9 @@ test('a graph that wires a pixelDepthOffset gives the rasters the depth of its p
   const software = rasterPixelWgsl(masks).text
   assert.match(software, /let moved=\(page\.flags&134217728u\)!=0u;/)
   assert.match(software, /key=visKey\(offsetDepth\(plane,w,push,/)
-  // A row that moves its depth reads its early-out after the offset, any other before the cutout.
-  assert.match(software, /if\(!moved&&!visPasses\(offset,key,ids\)\)\{return;\}/)
+  // A row that moves its depth reads its early-out after the offset, any other before the cutout
+  // (an opaque row's depth phase none: it writes its key straight away).
+  assert.match(software, /if\(!moved&&\(ids\|\|cutout\)&&!visPasses\(offset,key,ids\)\)\{return;\}/)
   const plain = rasterPixelWgsl(cameraMasks(NO_RASTERS)).text
   assert.doesNotMatch(plain, /offsetDepth|moved/)
   const hardware = visShader({ masks, wide: true })
