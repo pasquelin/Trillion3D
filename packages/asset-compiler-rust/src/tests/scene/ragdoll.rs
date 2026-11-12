@@ -21,8 +21,8 @@ mod mesh;
 mod root;
 mod settings;
 
-const RIGS: [Rig; 3] = [Rig::Mixamo, Rig::Mannequin, Plain];
-use Rig::Plain;
+const RIGS: [Rig; 4] = [Rig::Mixamo, Rig::Mannequin, Plain, Numbered];
+use Rig::{Numbered, Plain};
 
 /// Each node's world at rest in `body`.
 fn worlds(body: &Humanoid) -> Vec<Mat4> {
@@ -102,14 +102,69 @@ fn a_humanoid_gets_its_pelvis_spine_head_arms_and_legs_sided_whatever_its_rig() 
                 "{rig:?} {key}"
             );
         }
-        // Fingers, toes, eyes, twist and IK bones give their vertices away; a clavicle too where
-        // name says so, else it is the first part of an arm, `other`.
+        // Fingers, toes, eyes, twist, IK and second neck bones give their vertices away; a
+        // clavicle too where its name says so, else it is the first part of an arm, `other`.
         for (key, part) in &parts {
             let named = BODY.iter().any(|(k, _, _)| k == key) || key == "spine2";
-            let clavicle = rig == Plain && key.starts_with("clavicle") && part["role"] == "other";
+            let unnamed = matches!(rig, Plain | Numbered);
+            let clavicle = unnamed && key.starts_with("clavicle") && part["role"] == "other";
             assert!(named || clavicle, "{rig:?}: a part on {key}");
         }
     }
+}
+
+#[test]
+fn numbered_joints_whose_twist_bones_carry_the_limbs_make_a_human_body() {
+    // Names that say nothing, a twist bone in each upper arm's and thigh's chain: the tree gives
+    // the roles, an upper arm or a thigh of two parts counted once, the twist parts joining them.
+    let parts = parts(&humanoid(Rig::Numbered));
+    for (key, role, side) in BODY {
+        let (_, part) =
+            (parts.iter().find(|(k, _)| k == key)).unwrap_or_else(|| panic!("no part on {key}"));
+        let found = (part["role"].as_str(), part["side"].as_i64());
+        assert_eq!(found, (Some(role), Some(side)), "{key}");
+    }
+    let twists: Vec<&String> = (parts.iter().map(|(key, _)| key))
+        .filter(|key| key.starts_with("twist"))
+        .collect();
+    assert!(twists.is_empty(), "{twists:?} joined their segments");
+    // Every bone kept apart: the twist parts and the second neck part keep their segments' roles,
+    // held straight on them; the head its share of the cervical range, half its 110° of bend.
+    let kept = parts_with(&humanoid(Rig::Numbered), &every());
+    let cone = |key: &str| {
+        let (_, part) = kept.iter().find(|(k, _)| k == key).expect(key);
+        let cone = part["joint"]["planeHalfCone"].as_f64().expect("a cone");
+        (part["role"].clone(), cone.to_degrees())
+    };
+    for key in ["twistarm_l", "twistleg_r", "neck2"] {
+        let (role, cone) = cone(key);
+        assert!(role != "other" && cone <= 1.01, "{key}: {role}, {cone}°");
+    }
+    let (role, head) = cone("head");
+    assert!(
+        role == "head" && (head - 27.5).abs() < 0.01,
+        "{role}: {head}°"
+    );
+}
+
+/// The default settings but every bone with a vertex a part (`bodyForAll`).
+fn every() -> RagdollSettings {
+    RagdollSettings {
+        body_for_all: true,
+        ..RagdollSettings::default()
+    }
+}
+
+#[test]
+fn a_head_kept_with_its_eyes_is_the_head_on_names_that_say_nothing() {
+    // Blender's plain names, every bone a part: the eyes kept under the head end the chain of
+    // highest parts; the head is the part over the neck holding the most of the skin, the eyes
+    // under it `other`.
+    let parts = parts_with(&humanoid(Plain), &every());
+    let role = |key: &str| parts.iter().find(|(k, _)| k == key).expect(key).1["role"].clone();
+    let found = ["neck", "head", "eye_l", "eye_r"].map(role);
+    let want = ["neck", "head", "other", "other"].map(|role| json!(role));
+    assert_eq!(found, want);
 }
 
 #[test]

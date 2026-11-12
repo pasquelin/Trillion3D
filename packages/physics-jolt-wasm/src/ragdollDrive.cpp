@@ -17,12 +17,15 @@ using namespace JPH;
 
 namespace trillion {
 
+/// Steps a ragdoll's drive was applied since the module started (`jolt_drive_visits`): at rest
+/// and asked nothing, it is driven no more.
+uint32_t driveVisits = 0;
+
 namespace {
 
-/// A muscle of strength 1: its motor's spring, Hz, critically damped; and the torque it gives at
-/// most, in multiples of its load (`RagdollPartState::load`): it holds its limb out against three
-/// times its weight.
-constexpr float MUSCLE_HZ = 4.0f, MUSCLE_LOADS = 3.0f;
+/// A muscle of strength 1: its motor's spring, Hz, critically damped (its torque at most:
+/// `MUSCLE_LOADS`).
+constexpr float MUSCLE_HZ = 4.0f;
 /// A hold of 1 springs a part back toward its target at this frequency, Hz, critically damped,
 /// and carries its whole weight: a held part does not sag, and a hit of 5 m/s moves it some 10 cm.
 constexpr float HOLD_HZ = 3.0f;
@@ -76,6 +79,41 @@ void holdBody(Body &body, const Target &target, float hold, float carry, float d
   body.SetAngularVelocityClamped(w + springStep(turn, w, spin, omega, dt));
 }
 
+/// Holds each weapon an arm aims as one body with the part a joint the page made holds it to
+/// (`Weapon`, `Rig::carried`): toward where that part's aim carries it, as it stands from the part
+/// now, as stiffly as the part is held, its weight borne as the part's own. A hand held alone would
+/// swing a weapon many times its turning weight about the wrist rather than turn it. A weapon both
+/// hands aim is held once: by the right hand, by the left where the right's end is not held — its
+/// hold 0, or moved kinematic.
+void holdWeapons(const Rig &rig, float dt, Vec3 gravity) {
+  const Targets &t = rig.reflexes.targets;
+  const BodyLockInterfaceNoLock &locks = world().system->GetBodyLockInterfaceNoLock();
+  // The end of arm `s` that holds its weapon: aiming it, held, not kinematic; else none.
+  auto holder = [&](int s) -> const RagdollPartState * {
+    if (!(t.aims & handBit(s)) || t.weapons[s].body.IsInvalid()) return nullptr;
+    const Arm &arm = rig.reflexes.arms[s];
+    const RagdollPartState &end = rig.parts[arm.hand >= 0 ? arm.hand : arm.lower];
+    return end.driveHold > 0 && !end.driveKinematic ? &end : nullptr;
+  };
+  for (int s = 0; s < 2; ++s) {
+    const Weapon &weapon = t.weapons[s];
+    const RagdollPartState *end = holder(s);
+    if (!end || (s == 0 && t.weapons[1].body == weapon.body && holder(1))) continue;
+    const RagdollPartState &part = *end;
+    BodyLockWrite lock(locks, weapon.body);
+    if (!lock.Succeeded()) continue;
+    Body &body = lock.GetBody();
+    auto jointed = [&](const Carried &carried) { return carried.body == weapon.body; };
+    if (!body.IsDynamic() || !body.IsActive()) continue;
+    if (std::none_of(rig.carried.begin(), rig.carried.end(), jointed)) continue;
+    Quat into = part.nowTurn.Conjugated(), turn = (into * body.GetRotation()).Normalized();
+    Vec3 on = into * (Vec3(body.GetPosition()) - part.now);
+    Target target{part.aim + part.aimTurn * on, part.aimBefore + part.aimBeforeTurn * on,
+                  (part.aimTurn * turn).Normalized(), (part.aimBeforeTurn * turn).Normalized()};
+    holdBody(body, target, part.driveHold, part.carry, dt, gravity * body.GetMotionProperties()->GetGravityFactor());
+  }
+}
+
 }  // namespace
 
 void stepTargets(Rig &rig) {
@@ -104,17 +142,17 @@ void followPose(Rig &rig, float) {
 }
 
 void applyDrive(Rig &rig, float dt) {
+  ++driveVisits;
   World &w = world();
   BodyInterface &bodies = w.system->GetBodyInterfaceNoLock();
   const BodyLockInterfaceNoLock &locks = w.system->GetBodyLockInterfaceNoLock();
   Vec3 gravity = w.system->GetGravity();
   for (size_t i = 0; i < rig.parts.size(); ++i) {
-    const RagdollPartState &part = rig.parts[i];
+    RagdollPartState &part = rig.parts[i];
     BodyID id = rig.ragdoll->GetBodyID(int(i));
     EMotionType type = part.driveKinematic ? EMotionType::Kinematic : EMotionType::Dynamic;
-    if (bodies.GetMotionType(id) != type) bodies.SetMotionType(id, type, EActivation::Activate);
-    int joint = rig.settings->GetConstraintIndexForBodyIndex(int(i));
-    if (joint >= 0) driveJoint(*static_cast<SwingTwistConstraint *>(rig.ragdoll->GetConstraint(joint)), part, dt);
+    if (part.motion != type) bodies.SetMotionType(id, part.motion = type, EActivation::Activate);
+    if (part.constraint) driveJoint(*part.constraint, part, dt);
     if (part.driveKinematic) {
       // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves.
       if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);
@@ -132,8 +170,11 @@ void applyDrive(Rig &rig, float dt) {
     else
       holdBody(lock.GetBody(), {part.at, part.before, part.atTurn, part.beforeTurn}, part.driveHold, part.driveHold, dt, gravity);
   }
+  if (rig.aimed && rig.reflexes.targets.aims) holdWeapons(rig, dt, gravity);
   rig.redrive = false;
   if (rig.moving) --rig.moving;
 }
 
 }  // namespace trillion
+
+extern "C" uint32_t jolt_drive_visits() { return trillion::driveVisits; }

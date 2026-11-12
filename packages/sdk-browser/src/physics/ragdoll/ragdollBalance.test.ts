@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { RAGDOLL_STATUS as S } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
+import { made, statusOf } from './ragdollBehaviour.fixture.ts'
 import { centreOf, heard, shove } from './ragdollReflexes.fixture.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -69,8 +71,10 @@ test('thrown up off its feet, it steps from the ground alone, is pushed by no gr
   // The shove reaches its bodies before its reflexes run: that step its soles are still down.
   assert.ok(stepped <= 0, `a step from the ground at the shove at most (frame ${stepped})`)
   assert.ok(lost >= 0 && lost < 15, `no sole down, its balance went (frame ${lost}, ${told})`)
+  // In the air nothing pushes it across: its legs let go of between the two frames go with it. A
+  // leg let go of held toward rest for a frame would take a third of its 22 kg's share (some 12 %).
   const [early, late] = [across[1], across[8]]
-  assert.ok(late > 0.8 * early, `its momentum across is its own (${early} m/s, then ${late})`)
+  assert.ok(late > 0.9 * early, `its momentum across is its own (${early} m/s, then ${late})`)
 })
 
 test('legs whose root is a thigh are no legs to balance on: active, they stand as animated', async () => {
@@ -106,4 +110,64 @@ test('its balance off and nothing holding it, it falls as any active ragdoll: it
   assert.ok(told.includes('fallen'), `it fell (${told})`)
   assert.ok(told.includes('lostBalance'), `its fall began (${told})`)
   assert.ok(told.includes('gotUp'), `at rest after its fall, it got up (${told})`)
+})
+
+test('in a world with no gravity nothing weighs: its balance on, it holds its pose and answers a hit', async () => {
+  const world = await ragdollWorld()
+  world.writer.gravity([0, 0, 0])
+  const { ragdoll } = world.place()
+  world.run(2)
+  const animated = ragdoll.parts.map(({ position }) => [...position.elements])
+  ragdoll.mode = 'active'
+  world.run(120)
+  const strays = ragdoll.parts.map(({ position }, k) => gap(position.elements, animated[k]))
+  assert.ok(maxOf(strays) < 0.02, `held as animated, every part within 2 cm (${strays})`)
+  const arm = ragdoll.part('lowerArm', -1)
+  ragdoll.hit(arm.position, { x: 0, y: 0, z: -20 })
+  world.run(3)
+  const knocked = gap(arm.position.elements, animated[arm.index])
+  assert.ok(knocked > 0.04, `a hit moves its arm (${knocked.toFixed(3)} m)`)
+  world.run(120)
+  const back = maxOf(ragdoll.parts.map(({ position }, k) => gap(position.elements, animated[k])))
+  assert.ok(back < 0.02, `and it comes back to its pose (${back.toFixed(4)} m)`)
+})
+
+test('fallen, then carried to stand elsewhere, it stands there: the fall it was in is not begun again', async () => {
+  const { world, ragdoll, told } = await standing()
+  ragdoll.reflexes = { getUp: 0 }
+  shove(ragdoll, FRONT, 180)
+  world.run(180)
+  assert.ok(ragdoll.fallen, 'it fell')
+  // The game stands its actor back up 5 m aside: past a metre in a frame, its bodies go with it.
+  ragdoll.model.position.x = 5
+  const before = told.length
+  world.run(120)
+  const pelvis = ragdoll.parts[0].position
+  const after = told.slice(before)
+  assert.ok(!after.includes('lostBalance'), `its balance kept where it was carried (${after})`)
+  assert.ok(!ragdoll.fallen, 'not fallen')
+  assert.ok(pelvis.y > 0.85, `its pelvis stands (${pelvis.y.toFixed(3)} m)`)
+  assert.ok(Math.abs(pelvis.x - 5) < 0.2, `where it was carried (x ${pelvis.x.toFixed(3)} m)`)
+})
+
+test('its balance let go of in the middle of a step, it stumbles no more; its balance back, it stands', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, id } = made(world)
+  const told = heard(ragdoll)
+  ragdoll.mode = 'active'
+  world.run(30)
+  shove(ragdoll, FRONT, 40)
+  const stumbling = () => ((statusOf(world, id) ?? 0) & S.stumbling) !== 0
+  for (let f = 0; f < 60 && !stumbling(); f++) world.run(1)
+  assert.ok(stumbling(), `it stepped to catch the shove (${told})`)
+  // Held by the animation alone from here: the step it was taking is no more.
+  ragdoll.reflexes = { balance: 0 }
+  world.run(2)
+  assert.ok(!stumbling(), 'its balance off, it takes no step')
+  world.run(60)
+  ragdoll.reflexes = { balance: 1 }
+  world.run(120)
+  assert.ok(!stumbling(), 'its balance back, it stands still')
+  assert.ok(!told.includes('lostBalance') && !ragdoll.fallen, `it never fell (${told})`)
+  assert.equal(told.filter((e) => e === 'stumbled').length, 1, `one step told (${told})`)
 })

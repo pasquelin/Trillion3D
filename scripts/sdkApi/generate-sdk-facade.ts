@@ -65,11 +65,11 @@ const browserOnly = rows.filter(
 )
 // The browser facade is split like the common one, by area — the session's page words, the
 // diagnostics, the geometry's and the world's classes, the families a page loads on first use
-// (`api/`: their handles' types), the fluids' (the particles' and the water's
-// specs and modules), and the core's contracts (the compile job's
-// options, events and result `prepareInBrowser` takes and gives, the settings' options) apart from
-// the engine's other browser exports — so no generated file outgrows the line limit. A page word
-// that shadows a common contract of the same name is named explicitly in
+// (`api/`: their handles' types), the fluids' (the particles' and the water's specs and
+// modules), the physics' (bodies, joints, ragdolls), and the core's contracts (the
+// compile job's options, events and result `prepareInBrowser` takes and gives, the settings'
+// options) apart from the engine's other browser exports — so no generated file outgrows the line
+// limit. A page word that shadows a common contract of the same name is named explicitly in
 // `installed-package/browser.ts`: two star exports of one name would cancel each other, an
 // explicit one wins.
 const AREAS: readonly (readonly [string, RegExp])[] = [
@@ -79,6 +79,7 @@ const AREAS: readonly (readonly [string, RegExp])[] = [
   ['geometry', /\/sdk-browser\/src\/geometry\//],
   ['world', /\/sdk-core\/src\/world\//],
   ['fluids', /\/sdk-core\/src\/fluids\//],
+  ['physics', /\/src\/physics\//],
   ['contracts', /\/sdk-core\/src\/contracts\//],
 ]
 const browserArea = (row: ExportRow) =>

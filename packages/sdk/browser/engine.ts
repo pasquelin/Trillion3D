@@ -26,45 +26,10 @@ export type {
   ChangeListener,
   PivotCameraControls,
 } from '../../sdk-browser/src/camera/controls/types.ts'
-export {
-  channelIndex,
-  channelsMeet,
-  COLLISION_CHANNELS,
-  COLLISION_PROFILES,
-  defaultProfile,
-  resolveCollision,
-  RESPONSE,
-} from '../../sdk-core/src/physics/collisionChannels.ts'
-export type { ResolvedCollision } from '../../sdk-core/src/physics/collisionChannels.ts'
 export type { CharacterArmSettings } from '../../sdk-browser/src/camera/controls/characterArm.ts'
 export type { CharacterCameraControls } from '../../sdk-browser/src/camera/controls/characterControls.ts'
 export type { CharacterControlInput } from '../../sdk-browser/src/camera/controls/characterGiven.ts'
-export { ObjectPhysics } from '../../sdk-core/src/physics/objectPhysics.ts'
-export type {
-  ContactEvent,
-  ContactEventName,
-  PhysicsHost,
-} from '../../sdk-core/src/physics/objectPhysics.ts'
 export { controls } from '../../sdk-browser/src/guides/transform/index.ts'
-export {
-  DEFAULT_PHYSICS_BUDGET,
-  GRAVITY_PRESETS,
-  PHYSICS_BUDGET_RULES,
-  PHYSICS_MATERIALS,
-} from '../../sdk-core/src/physics/options.ts'
-export type {
-  GravityPreset,
-  PhysicsBodyOptions,
-  PhysicsBudget,
-  PhysicsHeightField,
-  PhysicsMaterialPreset,
-  PhysicsMatter,
-  PhysicsOption,
-  PhysicsPart,
-  PhysicsPrimitive,
-  PhysicsShape,
-  PhysicsType,
-} from '../../sdk-core/src/physics/options.ts'
 export type { FirstPersonCameraControls } from '../../sdk-browser/src/camera/controls/firstPersonControls.ts'
 export type { FlyCameraControls } from '../../sdk-browser/src/camera/controls/flyControls.ts'
 export { framingFromBounds } from '../../sdk-browser/src/camera/framing.ts'
@@ -82,10 +47,6 @@ export type {
 } from '../../sdk-browser/src/materials/graph/preview/previewRun.ts'
 export type { GraphProblem } from '../../sdk-browser/src/materials/graph/graphCheck.ts'
 export type { GraphReadingOptions } from '../../sdk-browser/src/materials/graph/graphCode.ts'
-export type {
-  GravityInput,
-  WorldPhysicsOptions,
-} from '../../sdk-browser/src/physics/worldPhysicsOptions.ts'
 export { GUIDE_VERTEX_CEILING } from '../../sdk-browser/src/guides/guideSet.ts'
 export type {
   GuideAddOptions,
@@ -96,81 +57,24 @@ export type {
 } from '../../sdk-browser/src/guides/guideSet.ts'
 export type { GuideShapeHandle } from '../../sdk-browser/src/guides/guideShape.ts'
 export type { HeadSettings, PersonHead } from '../../sdk-browser/src/camera/controls/look.ts'
-export type {
-  HeightFieldRegion,
-  HeightFieldWritten,
-} from '../../sdk-core/src/physics/heightFieldRegion.ts'
-export { joint, Joint } from '../../sdk-core/src/physics/joint/joint.ts'
-export type {
-  JointKind,
-  JointLimits,
-  JointMotor,
-  JointOptions,
-  SixDofAxis,
-} from '../../sdk-core/src/physics/joint/jointOptions.ts'
 export type { OrbitCameraControls } from '../../sdk-browser/src/camera/controls/orbitControls.ts'
-export type {
-  OverlapHit,
-  OverlapOptions,
-  OverlapResult,
-} from '../../sdk-browser/src/physics/overlap.ts'
-export type { OverlapShape } from '../../sdk-browser/src/physics/raycast.ts'
 export type { PanZoomCameraControls } from '../../sdk-browser/src/camera/controls/panZoomControls.ts'
 export type { ParticleHandle } from '../../sdk-browser/src/particles/emitterSet.ts'
 export type { PartitionGrid } from '../../sdk-core/src/scene/core/tablePartition.ts'
 export type { PathRun } from '../../sdk-browser/src/camera/path.ts'
 export type { Pawn, PawnInput, PawnTarget } from '../../sdk-browser/src/camera/pawn/pawn.ts'
 export type { PawnCameraControls } from '../../sdk-browser/src/camera/pawn/pawnControls.ts'
-export type {
-  PhysicsByName,
-  PhysicsField,
-  PhysicsFieldInput,
-  PhysicsFieldValue,
-} from '../../sdk-browser/src/physics/physicsByName.ts'
-export type { PhysicsStats } from '../../sdk-browser/src/physics/protocol.ts'
 export { texture } from '../../sdk-browser/src/materials/live/index.ts'
 export type { PixelImage } from '../../sdk-browser/src/materials/live/index.ts'
 export type { PlacementGrowth } from '../../sdk-browser/src/placement/engineSceneUpdates.ts'
 export type { PlacementLink } from '../../sdk-browser/src/placement/compose/gpuCompose.ts'
 export type { PlacementRows } from '../../sdk-browser/src/placement/rows/rows.ts'
 export type {
-  Ragdoll,
-  RagdollEvent,
-  RagdollGetUpClips,
-  RagdollGuides,
-  RagdollHelperColours,
-  RagdollOptions,
-  RagdollPartControl,
-  RagdollPick,
-  RagdollPickKind,
-  RagdollReflexes,
-} from '../../sdk-browser/src/physics/ragdoll/ragdollTypes.ts'
-export type {
-  RagdollAsset,
-  RagdollJoint,
-  RagdollPart,
-  RagdollRole,
-  RagdollVector,
-} from '../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
-export type { RagdollMode } from '../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
-export type { RagdollProblem } from '../../sdk-core/src/physics/ragdoll/ragdollCheck.ts'
-export type {
   ReferenceMode,
   ReferenceOptions,
 } from '../../sdk-browser/src/frame/reference/referenceMode.ts'
 export type { Releasable } from '../../sdk-core/src/runtime/releasable.ts'
 export type { RenderScale } from '../../sdk-browser/src/frame/scale/renderScaleOption.ts'
-export {
-  SOFT_AREAL_DENSITY,
-  SOFT_FOOTPRINT,
-  SOFT_LINEAR_DENSITY,
-} from '../../sdk-core/src/physics/soft/soft.ts'
-export type {
-  SoftBodyCommon,
-  SoftBodyOptions,
-  SoftSettings,
-  SoftVolumeOptions,
-} from '../../sdk-core/src/physics/soft/soft.ts'
 export type { SoundClassMix } from '../../sdk-browser/src/audio/mix.ts'
 export type { SoundTraceHit, TracePoint } from '../../sdk-browser/src/audio/trace.ts'
 export type { SpringArmSettings } from '../../sdk-core/src/collision/springArmSettings.ts'
@@ -214,24 +118,7 @@ export type {
   TransformSpace,
 } from '../../sdk-browser/src/guides/transform/transformMath.ts'
 export type { TransparentOcclusionAudit } from '../../sdk-browser/src/blend/transparent/occlusionAudit.ts'
-export { vehicle, Vehicle } from '../../sdk-core/src/physics/vehicle/vehicle.ts'
-export type {
-  VehicleDriver,
-  VehicleInput,
-  VehicleKind,
-  VehicleOptions,
-} from '../../sdk-core/src/physics/vehicle/vehicle.ts'
-export {
-  VEHICLE_SPECS,
-  VEHICLE_UNREAD_OPTIONS,
-} from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
-export type {
-  VehicleSpec,
-  VehicleSpecs,
-  VehicleUnreadOptions,
-} from '../../sdk-core/src/physics/vehicle/vehicleSpec.ts'
 export type { WorldListener } from '../../sdk-browser/src/audio/listener.ts'
-export type { WorldPhysics } from '../../sdk-browser/src/physics/worldPhysics.ts'
 export {
   createEngineCamera,
   defaultEngineCamera,

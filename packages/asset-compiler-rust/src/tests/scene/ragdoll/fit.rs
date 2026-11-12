@@ -44,12 +44,13 @@ fn bones(ragdoll: &Value) -> BTreeSet<u64> {
 
 #[test]
 fn the_fit_a_host_asks_is_the_ragdoll_its_compile_publishes() {
-    // The job's settings reach both: every bone with a vertex a part — the mannequin's 18 and its
-    // 4 twist bones —, and a body 1.82 m tall weighing `mass × (1.82 / 1.8)³`.
+    // The job's settings reach both: every bone with a vertex a part — the mannequin's 18, its
+    // second neck bone and its 4 twist bones —, and a body 1.82 m tall weighing
+    // `mass × (1.82 / 1.8)³`.
     let every = json!({"bodyForAll": true, "mass": 60});
     for (rig, job, (parts, mass)) in [
         (Rig::Mixamo, None, (None, 75.0)),
-        (Rig::Mannequin, Some(every), (Some(22), 60.0)),
+        (Rig::Mannequin, Some(every), (Some(23), 60.0)),
     ] {
         let published = compiled(rig, job.clone())["ragdoll"].clone();
         assert!(published != Value::Null, "{rig:?}: a ragdoll published");

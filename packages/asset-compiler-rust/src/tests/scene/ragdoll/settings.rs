@@ -1,7 +1,7 @@
 //! What a job's `ragdoll` settings change in the mannequin's fit, each proven by what it changes:
-//! the merge's retry, every bone a part, larger bones only, the bones a vertex counts for, the
-//! share of the vertices a radius reaches, and the bones passed over. The mass is proven where the
-//! job names it (`fit.rs`).
+//! the merge's retry, every bone a part and its twist parts' joints, larger bones only, the bones
+//! a vertex counts for, the share of the vertices a radius reaches, and the bones passed over. The
+//! mass is proven where the job names it (`fit.rs`).
 use super::*;
 
 /// The mannequin's ragdoll with the default settings but those `change` makes, its parts each with
@@ -29,10 +29,47 @@ fn settings_tune_which_bones_make_a_part() {
     let retried = ragdoll_of(&body, &at(5.0));
     assert!(retried != Value::Null && retried == ragdoll_of(&body, &at(0.01)));
     let defaults = tuned(|_| {}).len();
-    // Every bone with a vertex: the twist bones come back.
-    assert_eq!(tuned(|s| s.body_for_all = true).len(), defaults + 4);
+    // Every bone with a vertex: the twist bones and the second neck bone come back.
+    assert_eq!(tuned(|s| s.body_for_all = true).len(), defaults + 5);
     // Larger bones only: the hands and the feet join their limbs.
     assert!(tuned(|s| s.min_bone_size = 0.15).len() < defaults);
+}
+
+#[test]
+fn a_twist_part_kept_apart_turns_about_its_bone_alone() {
+    // Every bone a part: the upper arms' and the thighs' twist parts are held straight on their
+    // segment's part above — a degree each way. The mannequin's hang beside the next segment,
+    // leaves held fast, the segment's whole twist its first part's; numbered joints' carry it,
+    // the twist shared between the two.
+    let settings = RagdollSettings {
+        body_for_all: true,
+        ..RagdollSettings::default()
+    };
+    for (rig, share) in [(Rig::Mannequin, 0.0), (Rig::Numbered, 0.5)] {
+        let parts = parts_with(&humanoid(rig), &settings);
+        let joint = |key: &str| parts.iter().find(|(k, _)| k == key).expect(key).1["joint"].clone();
+        let read = |joint: &Value, field: &str| joint[field].as_f64().expect(field).to_degrees();
+        let span = |joint: &Value| read(joint, "twistMax") - read(joint, "twistMin");
+        let segments = [
+            ("twistarm_l", "upperarm_l", 160.0),
+            ("twistleg_r", "thigh_r", 80.0),
+        ];
+        for (twist, segment, whole) in segments {
+            let (own, first) = (joint(twist), joint(segment));
+            let cones = [read(&own, "planeHalfCone"), read(&own, "normalHalfCone")];
+            let spans = [span(&own), span(&first)];
+            let want = [share, 1.0 - share].map(|s| s * whole);
+            let shared = spans.iter().zip(want).all(|(s, w)| (s - w).abs() < 0.01);
+            assert!(
+                cones.iter().all(|&c| c <= 1.01) && shared,
+                "{rig:?} {twist}: {cones:?}°, {spans:?}° for {want:?}°"
+            );
+            assert!(
+                read(&first, "planeHalfCone") > 70.0,
+                "{rig:?} {segment}: its own joint"
+            );
+        }
+    }
 }
 
 #[test]

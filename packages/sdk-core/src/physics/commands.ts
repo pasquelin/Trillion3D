@@ -269,7 +269,7 @@ export class CommandWriter {
   joint(j: JointRecord) {
     const { mode, target, maxForce, axis } = j.motor
     const values = [0, 0, 0, 0, 0, 0, ...j.frameA, ...j.frameB, ...j.limits, target, maxForce]
-    this.op(OP.joint, j.id, [...values, j.breakForce, j.breakTorque, ...j.extra])
+    this.op(OP.joint, j.id, [...values, j.breakForce, j.breakTorque, j.apart ? 1 : 0, ...j.extra])
     const at = this.length - JOINT_WORDS - j.extra.length
     this.words.set([j.kind, j.a >>> 0, j.b >>> 0, mode, axis, j.extra.length], at + 2)
   }

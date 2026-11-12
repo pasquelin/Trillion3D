@@ -124,6 +124,18 @@ test('a joint whose body leaves is taken out with it, and made again when it ret
   assert.ok(gap(rig.at(bob), [0, 1, 0]) < 0.02, 'held again where it came back')
 })
 
+// Welded still in the air, a body falls asleep: taken out of its weld, it falls as one awake does.
+test('a weld taken out while its body sleeps: the body wakes and falls', async () => {
+  const rig = await jointRig()
+  const bob = rig.cube(0, 5, 0)
+  const weld = joint.fixed(bob, null)
+  rig.wanted.add(weld)
+  rig.run(120)
+  rig.wanted.delete(weld)
+  rig.run(30)
+  assert.ok(rig.at(bob)[1] < 4.8, `let go, it stays at ${rig.at(bob)[1].toFixed(3)} m, asleep`)
+})
+
 test('joint options a kind lacks are refused', () => {
   const [a, b] = [{}, {}] as never[]
   assert.throws(() => joint.fixed(a, b, { motor: { mode: 'velocity', target: 1 } }), RangeError)

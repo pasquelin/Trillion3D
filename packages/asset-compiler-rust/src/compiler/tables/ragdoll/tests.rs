@@ -1,6 +1,6 @@
-//! The skin the fit reads (`skinned.rs`, `skeleton.rs`), on the humanoid of the scene tests: a
-//! crowd's skin read once, its other skeletons left unread, and nothing walked for a model with
-//! no skin published.
+//! The skin the fit reads (`skinned.rs`, `skeleton.rs`, `frames.rs`), on the humanoid of the scene
+//! tests: a crowd's skin read once, its other skeletons left unread, no node off the skeleton
+//! composed, and nothing walked for a model with no skin published.
 use super::skinned::{read, Bone};
 use super::*;
 use crate::compiler::source::node_transform::world_matrices;
@@ -80,6 +80,19 @@ fn a_crowd_of_skeletons_reads_the_first_alone() {
         bones.iter().all(|bone| bone.node < own),
         "the first skeleton, holding as many as the others"
     );
+}
+
+#[test]
+fn a_node_off_the_skeleton_is_never_composed() {
+    // A prop beside the body whose transform does not read: the frames read the skeleton's nodes
+    // and those above them alone, and the skin reads as without it.
+    let mut body = humanoid(Rig::Mannequin);
+    let world = world_matrices(&body.gltf).expect("worlds");
+    let nodes = body.gltf["nodes"].as_array_mut().expect("nodes");
+    nodes.push(json!({"name": "Prop", "translation": "beside"}));
+    let published = BTreeMap::from([(0, 0)]);
+    let bones = read((&body.gltf, &body.bin), (&published, &world), false);
+    assert_eq!(held(&bones.expect("a skin")), vertices(&body));
 }
 
 #[test]

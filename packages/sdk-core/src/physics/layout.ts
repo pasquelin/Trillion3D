@@ -6,7 +6,7 @@
  */
 import { TAU } from '../../../math/src/constants.ts'
 
-export const PHYSICS_LAYOUT_VERSION = 27
+export const PHYSICS_LAYOUT_VERSION = 29
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
@@ -46,6 +46,14 @@ export const OP = {
   ragdollDrive: 30,
   ragdollPose: 31,
   /** A height field's region written again (`HEIGHT_FIELD_WORDS`). */ heightFieldWrite: 32,
+  /** A ragdoll's look, aim and grab targets, the weapon a hand aims with, and a bullet
+   *  (`ragdoll/ragdollLayout.ts`). */
+  ragdollTarget: 33,
+  ragdollWeapon: 34,
+  ragdollShot: 35,
+  ragdollTune: 36,
+  /** A made ragdoll's joints' limits set in place (`ragdoll/ragdollLayout.ts`). */
+  ragdollLimits: 37,
 } as const
 
 /**
@@ -214,8 +222,9 @@ export const MOTOR = { off: 0, velocity: 1, position: 2 } as const
  * Words of JOINT: `op, joint id, kind, engine id a, engine id b, motor mode, motor axis, extra
  * count`, then for `a` and for `b` its frame — `point x, y, z, axis x, y, z, normal x, y, z` in
  * that body's own frame, the world's when the engine id is `NO_INDEX` — then `limit min, limit max,
- * spring frequency, spring damping, motor target, motor max force, break force, break torque`, then the kind's
- * own `extra count` words: a swing-twist's swing half angle; a six-DOF's `min, max` per axis (`x,
+ * spring frequency, spring damping, motor target, motor max force, break force, break torque,
+ * apart` (1: its two bodies pass through each other while it holds, `JointOptions.collide` false),
+ * then the kind's own `extra count` words: a swing-twist's swing half angle; a six-DOF's `min, max` per axis (`x,
  * y, z`, then turns about them; min +∞ locks one); a path's `loop, follow, point count` and per
  * point `position, tangent, normal` in `b`'s frame; a pulley's `ratio`, `a`'s wheel and `b`'s
  * wheel in the world; a gear's or a rack and pinion's `ratio`. The motor axis is the one a
@@ -224,7 +233,7 @@ export const MOTOR = { off: 0, velocity: 1, position: 2 } as const
  * `op, joint id, mode, axis, target, max force`. After a step, the module lists the joints pulled
  * past their break force or break torque and takes them out (`jolt_broken`).
  */
-export const JOINT_WORDS = 34
+export const JOINT_WORDS = 35
 export const UNJOINT_WORDS = 2
 export const MOTOR_WORDS = 6
 

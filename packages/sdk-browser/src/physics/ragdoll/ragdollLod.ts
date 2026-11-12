@@ -10,8 +10,9 @@ import { RAGDOLL_MODE } from '../../../../sdk-core/src/physics/ragdoll/ragdollLa
 import type { Made } from './ragdollMade.ts'
 
 /** The ragdolls asked to simulate, nearest first, and each one's distance to the eye: kept from
- *  frame to frame, never shrunk, so a frame grows nothing. */
-const order: Made[] = []
+ *  frame to frame, never shrunk, so a frame grows nothing; each slot let go of once read, so it
+ *  keeps no ragdoll past the frame. */
+const order: (Made | null)[] = []
 let distances = new Float64Array(16)
 
 /** Sets which of `list` are let go of, for an eye at `eye` seeing as far as `reach`. */
@@ -41,6 +42,9 @@ export function demote(
     order[at] = made
     distances[at] = distance
   }
-  for (let i = 0; i < count; i++)
-    order[i].demoted = order[i].ragdoll._demoted = i >= budget || distances[i] > reach
+  for (let i = 0; i < count; i++) {
+    const made = order[i]!
+    made.demoted = made.ragdoll._demoted = i >= budget || distances[i] > reach
+    order[i] = null
+  }
 }

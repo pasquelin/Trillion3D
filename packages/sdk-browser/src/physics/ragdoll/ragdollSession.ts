@@ -24,17 +24,20 @@ export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
   // A ragdoll is no part of its model's cook: `model.collision` false lets go of the cook alone,
   // as Unreal's physics asset simulates apart from a component's collision preset.
   const wanted = (r: RagdollHandle) => !r._disposed && hangsUnder(r.model, c.root)
-  const drop = (m: Made) => {
-    dropMade(c, ids, m)
+  const drop = (m: Made, again: boolean) => {
+    dropMade(c, ids, m, again)
     states.forget(m)
     made.delete(m.ragdoll)
     list.splice(list.indexOf(m), 1)
   }
   return {
     reconcile() {
+      // A ragdoll whose root is destroyed goes with it: no bone of it is left to pose.
+      for (const r of liveRagdolls) if (!r.model._alive) r.dispose()
       for (let i = list.length - 1; i >= 0; i--) {
         const m = list[i]
-        if (!wanted(m.ragdoll) || m.remakes !== m.ragdoll._remakes) drop(m)
+        if (!wanted(m.ragdoll)) drop(m, false)
+        else if (m.remakes !== m.ragdoll._remakes) drop(m, true)
       }
       for (const r of liveRagdolls) {
         const m = !made.has(r) && wanted(r) ? makeMade(c, ids, r) : null
@@ -58,12 +61,12 @@ export function createSessionRagdolls(c: RagdollParts): SessionRagdolls {
         const m = owner && 'ragdoll' in owner ? made.get(owner.ragdoll as RagdollHandle) : undefined
         if (!m) continue
         // Its module took it out: let go of, and made again at the next reconcile.
-        drop(m)
+        drop(m, true)
         m.ragdoll._remade()
       }
     },
     clear() {
-      while (list.length) drop(list[list.length - 1])
+      while (list.length) drop(list[list.length - 1], false)
     },
     made: () => list,
   }

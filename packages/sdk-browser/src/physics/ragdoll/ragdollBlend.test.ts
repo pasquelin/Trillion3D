@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { OP } from '../../../../sdk-core/src/physics/layout.ts'
 import type { LoadedModel } from '../../session/world/models/loadedModel.ts'
-import { gap, localOf, ragdollWorld } from './ragdoll.fixture.ts'
+import { gap, localOf, ragdollPage, ragdollWorld } from './ragdoll.fixture.ts'
+import { ofOp, taken } from './ragdollWords.fixture.ts'
 
 /** A clip's frame `f`: the arms wave and the legs stride, written as a mixer writes them. */
 function clip(model: LoadedModel) {
@@ -66,4 +68,23 @@ test('a hit on an arm moves the upper body alone when the legs show none of thei
   }
   assert.ok(swung > 0.05, `the arm swung under the hit (${swung.toFixed(3)} m)`)
   assert.notDeepEqual(localOf(model.bone(arm.bone)!), [0.18, 0.2, 0, 0, 0, 0, 1], 'its bone moved')
+})
+
+test('a blend changed on a body at rest is drawn at the next frame (no module)', () => {
+  const page = ragdollPage()
+  const { ragdoll, model } = page.place()
+  const hips = model.bone('hips')!
+  ragdoll.mode = 'limp'
+  page.frame()
+  const id = ofOp(taken(page.writer), OP.ragdoll)[0].words[1]
+  // Its bodies lie 0.5 m below its animation, then rest: frames pass, nothing moves.
+  page.tick(id, ragdoll, 0, [0, -0.5, 0])
+  for (let f = 0; f < 3; f++) page.frame()
+  assert.ok(Math.abs(hips.position.y - 0.5) < 1e-6, `drawn on its body (${hips.position.y})`)
+  ragdoll.parts[0].blend = 0
+  page.frame()
+  assert.ok(Math.abs(hips.position.y - 1) < 1e-6, `blend 0: the animation's (${hips.position.y})`)
+  ragdoll.parts[0].blend = 0.5
+  page.frame()
+  assert.ok(Math.abs(hips.position.y - 0.75) < 1e-6, `halfway (${hips.position.y})`)
 })

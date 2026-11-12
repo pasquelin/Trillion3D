@@ -32,20 +32,28 @@ export const RAGDOLL_ROLE = {
 } as const
 
 /**
- * Words of RAGDOLL before its parts: `op, id, part count, filter` — the ragdoll's id (a slot and
- * its generation, as a vehicle's), and the filter its parts are made with (`FILTER_WORDS`).
+ * Words of RAGDOLL before its parts: `op, id, part count, filter, status` — the ragdoll's id (a
+ * slot and its generation, as a vehicle's), the filter its parts are made with (`FILTER_WORDS`),
+ * and the status it had (`RAGDOLL_STATUS`; 0 for a first make): made again where its bodies stood,
+ * one that lay at rest — rested, or fallen and asleep — lies on at rest, its bodies asleep, its
+ * fall's bits kept, nothing told again.
  */
-export const RAGDOLL_WORDS = 4
+export const RAGDOLL_WORDS = 5
 /**
  * Words of one part of RAGDOLL: `engine id, parent part (NO_INDEX for the root), mass, radius, half
  * height, centre x, y, z, rotation x, y, z, w` — its body slot and its capsule in its bone's frame
- * —, then its joint as two frames, `position, twist axis, plane axis` in its parent part's frame
- * and the same in its own, `normal half cone, plane half cone, twist min, twist max`, then its
- * frame at rest in the model (`px, py, pz, qx, qy, qz, qw`) and its frame now in the world, then
- * its role (`RAGDOLL_ROLE`, a word) and its side (-1 left, 0 middle, 1 right). A part's frame is
- * its bone's without its scale; lengths in metres, angles in radians.
+ * —, then its joint as two frames, `position, twist axis, plane axis`: in its parent part's frame,
+ * the axes turned to the middle of its swing cone (`RagdollJoint.planeCentre`, `normalCentre`),
+ * then in its own, the asset's; `normal half cone, plane half cone, twist min, twist max`; then its
+ * frame at rest — its bone's below the bones' top parent, at the root's world scale, turned as that
+ * parent stands in the world: its up the world's — (`px, py, pz, qx, qy, qz, qw`), its frame now
+ * in the world, and where the animation holds it there — its target until a RAGDOLL_POSE: its frame
+ * now, but for a ragdoll made again where its bodies stood —; then its role (`RAGDOLL_ROLE`, a
+ * word) and its side (-1 left, 0 middle, 1 right), then its joint's soft limit, `margin, frequency,
+ * damping` (`RagdollJoint.soft`; a margin of 0: none). A part's frame is its bone's without its
+ * scale; lengths in metres, angles in radians.
  */
-export const RAGDOLL_PART_WORDS = 50
+export const RAGDOLL_PART_WORDS = 60
 /** The word each field of a RAGDOLL part is at: `capsule` its radius, then its half height, centre
  *  and rotation; each joint frame its position, then its two axes. */
 export const RAGDOLL_PART_AT = {
@@ -58,19 +66,22 @@ export const RAGDOLL_PART_AT = {
   limits: 30,
   rest: 34,
   now: 41,
-  role: 48,
-  side: 49,
+  target: 48,
+  role: 55,
+  side: 56,
+  soft: 57,
 } as const
 
 /**
  * Words of RAGDOLL_DRIVE before its parts: `op, id, mode, part count`, then the strengths of the
- * reflexes the module runs (`RAGDOLL_REFLEX`, floats from 0 to 1); then per part
+ * reflexes the module runs (`RAGDOLL_REFLEX`, floats from 0 to 1) and its damping
+ * (`RAGDOLL_DAMPING`, four floats: `linear, angular, tumble, tumbleAbove`); then per part
  * `RAGDOLL_DRIVE_PART_WORDS` floats: `muscle, hold, kinematic` — its joint motor's strength (0:
  * none), its hold toward its target in the world (0 to 1), and whether the animation moves it (1)
  * rather than the simulation (0). What the page asks; the module's controller turns it into each
  * step's drive: the pose follower, or the reflexes when one of them is above 0.
  */
-export const RAGDOLL_DRIVE_WORDS = 9
+export const RAGDOLL_DRIVE_WORDS = 16
 /** The word each reflex's strength is at in RAGDOLL_DRIVE, past its head's four: the get-up is
  *  the page's (`ragdollGetUp.ts`), the others the module's (`ragdollReflexes.h`). */
 export const RAGDOLL_REFLEX = {
@@ -79,9 +90,16 @@ export const RAGDOLL_REFLEX = {
   protectHead: 6,
   writhe: 7,
   stagger: 8,
+  teeter: 9,
+  overWall: 10,
+  windmill: 11,
 } as const
-/** The reflexes' floats in RAGDOLL_DRIVE, between its head's four words and its parts. */
-export const RAGDOLL_REFLEX_FLOATS = RAGDOLL_DRIVE_WORDS - RAGDOLL_REFLEX.balance
+/** The word RAGDOLL_DRIVE's damping starts at: `linear, angular` (each part's body, 1/s),
+ *  `tumble` (the whole body's spin about its centre of mass, 1/s) and `tumbleAbove` (rad/s). */
+export const RAGDOLL_DAMPING = 12
+/** RAGDOLL_DRIVE's floats between its head's four words and its parts: the reflexes, then the
+ *  damping. */
+export const RAGDOLL_DRIVE_FLOATS = RAGDOLL_DRIVE_WORDS - RAGDOLL_REFLEX.balance
 export const RAGDOLL_DRIVE_PART_WORDS = 3
 
 /**
@@ -92,6 +110,10 @@ export const RAGDOLL_DRIVE_PART_WORDS = 3
 export const RAGDOLL_POSE_WORDS = 4
 /** Words of a part's frame in a pose or a state: `x, y, z, qx, qy, qz, qw`. */
 export const PART_POSE_WORDS = 7
+/** How far, metres, a ragdoll's root target is carried — by one RAGDOLL_POSE, or from the ragdoll
+ *  it is made again after — past which its bodies are put on the animation at once rather than
+ *  dragged across by its drive: the page moved its model. A limp one keeps where it lies. */
+export const RAGDOLL_TELEPORT = 1
 
 /**
  * The ragdolls' state after a step (`jolt_ragdolls`): per ragdoll `id, part count, status`, then
@@ -99,11 +121,18 @@ export const PART_POSE_WORDS = 7
  * written; a simulated one while it moves, and as it comes to rest.
  */
 export const RAGDOLL_STATE_WORDS = 3
-/** The bits of a ragdoll state's `status`: every part asleep; its root fallen below half its
- *  standing height under where the animation holds it; then the reflexes' — stepping to catch its
+/** The bits of a ragdoll state's `status`: every part asleep; fallen — its root below half its
+ *  standing height under where the animation holds it (not on its knees after a shot), or lying
+ *  after its fall, on the ground or still off its feet across what bears it — until it is back
+ *  within a quarter of that height, no longer lying; then the reflexes' — stepping to catch its
  *  balance (from its first step until it stands still again), its balance lost (until the
  *  animation takes it back), a hand braced on the ground in its fall, at rest after its fall
- *  (relaxed: it may get up), and lying face down then. */
+ *  (relaxed: it may get up), and lying face down then; held back at a drop's edge (while it is),
+ *  going over a low wall (from the wall met until it is past it), a hand gripping what `grab`
+ *  reached for (while one does), and down on its knees after a shot (until it falls on or
+ *  stands) —; then the left hand gripping and the right hand gripping, each while its own grip
+ *  holds, and a hand reaching for a grab's point within its reach, gripping nothing yet, at the
+ *  step the state is written after: a grip on its way. */
 export const RAGDOLL_STATUS = {
   asleep: 1,
   fallen: 2,
@@ -112,4 +141,66 @@ export const RAGDOLL_STATUS = {
   braced: 16,
   rested: 32,
   faceDown: 64,
+  teetering: 128,
+  overWall: 256,
+  gripping: 512,
+  kneeling: 1024,
+  leftGripping: 2048,
+  rightGripping: 4096,
+  reaching: 8192,
 } as const
+
+/**
+ * RAGDOLL_TARGET, what a ragdoll's head or hands are asked to reach: `op, id, kind, hands, body,
+ * x, y, z, strength, pull` — `kind` one of `RAGDOLL_TARGET`; `hands` the bits of `RAGDOLL_HAND`
+ * (`on` unset lets the target go, of the hands named for a grab); `body` the engine id of the body
+ * a grab's point is on (`NO_INDEX`: the world's), the point `x, y, z` in the world as the command
+ * is taken — in that body's frame with `local` —, carried by that body after; `strength` the pull,
+ * newtons, past which a grip lets go (0: never), and `pull` how far the gripping arms bend to lift
+ * the body, 0 to 1. A grab asked of a hand gripping that body within `grab.near` of its grip keeps
+ * it, the strength and pull asked taken. A look reads the point alone; an aim the hands and the
+ * point.
+ */
+export const RAGDOLL_TARGET_WORDS = 10
+export const RAGDOLL_TARGET = { look: 0, aim: 1, grab: 2 } as const
+/** The bits of RAGDOLL_TARGET's `hands`: the left one, the right one, whether the target is set
+ *  (unset: let go), and whether a grab's point is in the frame of the body it names. */
+export const RAGDOLL_HAND = { left: 1, right: 2, on: 4, local: 8 } as const
+
+/**
+ * RAGDOLL_WEAPON, what a hand aims with: `op, id, side, body, muzzle x, y, z, direction x, y, z,
+ * support x, y, z, supported` — `side` 0 the left hand, 1 the right; `body` the engine id of the
+ * body it holds, jointed to the hand by the page (`NO_INDEX`: none, the bare arm aims); in that
+ * body's frame, the point its line of fire leaves from, the line's direction, and where the other
+ * hand holds it when `supported` is 1.
+ */
+export const RAGDOLL_WEAPON_WORDS = 14
+
+/**
+ * RAGDOLL_SHOT, a bullet: `op, id, part, point x, y, z, impulse x, y, z, snap, spin, guts, knees,
+ * look, arms` — the part struck by its rank, the point and the impulse (N·s) in the world, then
+ * each reaction's strength from 0 to 1 (`RAGDOLL_SHOT`), and what the arms do
+ * (`RAGDOLL_SHOT_ARMS`, a word).
+ */
+export const RAGDOLL_SHOT_WORDS = 15
+export const RAGDOLL_SHOT_ARMS = { none: 0, wound: 1, brace: 2, windmill: 3, aim: 4 } as const
+
+/**
+ * RAGDOLL_TUNE, what fits a ragdoll's behaviours to its body: `op, id, count, 0`, then `count`
+ * floats — every value of `RAGDOLL_TUNING` (`ragdollTuning.ts`) in its order, each length in
+ * metres for this body (`scaledTuning`). Until one comes a ragdoll runs on the module's own table,
+ * the defaults scaled for `RAGDOLL_REFERENCE_BODY`; a count that is not the table's is refused.
+ */
+export const RAGDOLL_TUNE_WORDS = 4
+
+/**
+ * RAGDOLL_LIMITS, each joint's limits of a made ragdoll set in place on its live joint — a
+ * behaviour's change of them (`perform('limits')`, `'softLimits'`) —: `op, id, part count, 0`,
+ * then per part its four limits and its soft limit as RAGDOLL gives them (`normal half cone, plane
+ * half cone, twist min, twist max, margin, frequency, damping`; the root's read by none). Its
+ * joints' frames and their cones' middles are kept, and its bodies, their motion and its grips; no
+ * body is woken, as Unreal's `SetSwingLimit` and `SetTwistLimit` wake none: a body at rest stays
+ * at rest, the limits holding once it wakes. A count that is not the ragdoll's is refused.
+ */
+export const RAGDOLL_LIMITS_WORDS = 4
+export const RAGDOLL_LIMITS_PART_WORDS = 7

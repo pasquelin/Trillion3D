@@ -1,3 +1,4 @@
+import type { RagdollAsset } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
 import { RAGDOLL_EVENTS } from '../../../../sdk-core/src/physics/ragdoll/ragdollSpec.ts'
 import type { Clip } from '../../../../sdk-core/src/world/animation/clip.ts'
 import { Quaternion } from '../../../../sdk-core/src/world/math/quaternion.ts'
@@ -13,6 +14,9 @@ export const NO_REFLEXES: RagdollReflexes = {
   writhe: 0,
   getUp: 0,
   stagger: 0,
+  teeter: 0,
+  overWall: 0,
+  windmill: 0,
 }
 
 type World = Awaited<ReturnType<typeof ragdollWorld>>
@@ -28,15 +32,37 @@ function lowestOf(ragdoll: Ragdoll, k: number) {
   return centre.y - Math.abs(axis.y) * part.halfHeight - part.radius
 }
 
-/** `ragdoll`'s centre of mass now: its parts' capsule centres, weighed by their masses. */
+/** The least and the most a part's mass is of its parent's once Jolt evens them. */
+const MASS_RATIO = [0.8, 1.2] as const
+
+/** Each part's mass as the module runs `asset`'s, kg — evened along the chain from its root
+ *  (`RagdollSettings::Stabilize`): its ratio to the root's the product of each part-to-parent
+ *  ratio along its chain, each held within `MASS_RATIO`, the total mass kept. */
+export function evenedMasses(asset: RagdollAsset) {
+  const { parts } = asset
+  const ratios = parts.map(() => 1)
+  parts.forEach((part, k) => {
+    if (part.parent < 0) return
+    const ratio = part.mass / parts[part.parent].mass
+    ratios[k] = ratios[part.parent] * Math.min(Math.max(ratio, MASS_RATIO[0]), MASS_RATIO[1])
+  })
+  const total = parts.reduce((sum, part) => sum + part.mass, 0)
+  const unit = total / ratios.reduce((sum, ratio) => sum + ratio, 0)
+  return ratios.map((ratio) => ratio * unit)
+}
+
+/** `ragdoll`'s centre of mass now: its parts' capsule centres, weighed by their masses as the
+ *  module runs them (`evenedMasses`) — its velocity times its mass is the body's momentum. */
 export function centreOf(ragdoll: Ragdoll) {
+  const { asset } = ragdoll
+  const masses = evenedMasses(asset)
   const sum = new Vector3()
   let mass = 0
-  ragdoll.asset.parts.forEach((part, k) => {
+  asset.parts.forEach((part, k) => {
     const { position, quaternion } = ragdoll.parts[k]
     const centre = new Vector3(...part.center).applyQuaternion(quaternion).add(position)
-    sum.addScaledVector(centre, part.mass)
-    mass += part.mass
+    sum.addScaledVector(centre, masses[k])
+    mass += masses[k]
   })
   return sum.multiplyScalar(1 / mass)
 }

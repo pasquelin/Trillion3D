@@ -7,11 +7,16 @@
 #include "binding.h"
 #include "ragdollReflexes.h"
 
+#include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
 #include <Jolt/Physics/Ragdoll/Ragdoll.h>
 
 #include <vector>
 
 namespace trillion {
+
+/// The torque a muscle of strength 1 gives at most (`ragdollDrive.cpp`), in multiples of its load
+/// (`RagdollPartState::load`): it holds its limb out against three times its weight.
+constexpr float MUSCLE_LOADS = 3.0f;
 
 /// One part of a ragdoll: its body slot, its target in the world, what the page asks of it and
 /// what this step drives it by.
@@ -33,6 +38,8 @@ struct RagdollPartState {
   JPH::Quat local = JPH::Quat::sIdentity();
   float driveMuscle = 0, driveHold = 0;
   bool driveKinematic = true;
+  /// The motion type its body was last given (`applyDrive`, a shot's `freeParts`): dynamic as made.
+  JPH::EMotionType motion = JPH::EMotionType::Dynamic;
   /// The torque, N·m, its subtree's weight makes about its joint held out straight: what its
   /// muscle's strength is a multiple of (`ragdollDrive.cpp`).
   float load = 0;
@@ -43,6 +50,8 @@ struct RagdollPartState {
   /// two ends; in its parent's frame, its joint.
   uint32_t role = ROLE_OTHER;
   float side = 0, mass = 0, radius = 0;
+  /// The leg it is a part of (`Reflexes::legs`: 0 left, 1 right; -1 none), found at the make.
+  int leg = -1;
   JPH::Vec3 centre = JPH::Vec3::sZero(), joint = JPH::Vec3::sZero(), tip = JPH::Vec3::sZero();
   JPH::Vec3 bend = JPH::Vec3::sAxisX(), endA = JPH::Vec3::sZero(), endB = JPH::Vec3::sZero();
   JPH::Vec3 onParent = JPH::Vec3::sZero();
@@ -56,9 +65,28 @@ struct RagdollPartState {
   JPH::Vec3 aim = JPH::Vec3::sZero(), aimBefore = JPH::Vec3::sZero();
   JPH::Quat aimTurn = JPH::Quat::sIdentity(), aimBeforeTurn = JPH::Quat::sIdentity();
   float carry = 0;
-  /// How much a hit makes it yield, fading (`YIELD_TIME`); its turn in its parent's as it lay down.
+  /// How much a hit makes it yield, fading (`stagger.time`); its turn in its parent's in the pose it
+  /// lies in (`ragdollLying.cpp`).
   float yield = 0;
   JPH::Quat lie = JPH::Quat::sIdentity();
+  /// Its joint to its parent (null for the root), its limits — the swing's half cones about the
+  /// joint's normal axis and about its plane axis, the twist's range, radians, and the sines of
+  /// half of each half cone, the axes of the swing's ellipse — and its soft limit
+  /// (`ragdollPassive.cpp`): how far before a limit its spring begins (0: none), the spring's
+  /// rate, rad/s, and its damping ratio.
+  JPH::SwingTwistConstraint *constraint = nullptr;
+  float aboutNormal = 0, aboutPlane = 0, twistMin = 0, twistMax = 0, sineNormal = 0, sinePlane = 0;
+  float softMargin = 0, softOmega = 0, softDamping = 0;
+};
+
+/// The angle below which Jolt holds a joint's cone or twist locked (its `cLockedAngle`): a locked
+/// axis has no range to be soft in.
+constexpr float LOCKED_ANGLE = JPH::DegreesToRadians(0.5f);
+
+/// A body jointed to a part by the page (`joints.cpp`): what the body carries, its balance counts.
+struct Carried {
+  JPH::BodyID body;
+  uint32_t joint = 0;
 };
 
 struct Rig;
@@ -80,9 +108,6 @@ struct Rig {
   /// The page's id of the ragdoll (slot and generation), its mode (`RagdollMode`) and its status
   /// after the last step (`RagdollStatus`).
   uint32_t id = 0, mode = RAGDOLL_ANIMATED, status = 0;
-  /// Its model's collision group (RAGDOLL's owner): its parts' and the static bodies' its parts
-  /// never meet (ADD's owner).
-  uint32_t owner = MISS;
   /// Steps left to reach the page's last targets, and whether the parts' motion types and motors
   /// are to be set again (a new drive).
   uint32_t left = 0;
@@ -94,14 +119,31 @@ struct Rig {
   /// step), and is written once more.
   uint32_t restWrites = 0;
   bool fresh = true;
-  /// Its root's height above its lowest part at rest, metres: half of it under its target is a fall.
+  /// Its root's height above what its soles stand on at rest (`low`), metres: half of it under
+  /// its target is a fall.
   float stand = 0;
+  /// The height, in the rest pose's frame, of its parts' lowest point at rest: what its soles
+  /// stand on.
+  float low = 0;
   std::vector<RagdollPartState> parts;
   RagdollController controller = nullptr;
   /// Its reflexes (`ragdollReflexes.h`), and whether their holds reach each part's `aim` rather
   /// than the animation's target this step.
   Reflexes reflexes;
   bool aimed = false;
+  /// Its damping (RAGDOLL_DRIVE's `RAGDOLL_DAMPING`): each part's body, 1/s, as last set on it;
+  /// the whole body's spin about its centre of mass, 1/s, past `tumbleAbove` rad/s.
+  float linearDamping = -1, angularDamping = -1, tumble = 0, tumbleAbove = 0;
+  /// Whether a joint of its has a soft limit; whether its parts were measured this step
+  /// (`measureParts`) and its spin read (`bodySpin`), and whether every one slept then.
+  bool soft = false, measured = false, spun = false, asleep = false;
+  /// Made again where it lay at rest (`lieAtRest`) and not driven since: its first drive wakes none
+  /// of its bodies and starts no phase of its reflexes anew.
+  bool lies = false;
+  /// The bodies the page jointed to its parts (`carryBody`).
+  std::vector<Carried> carried;
+  /// What fits its behaviours to its body (RAGDOLL_TUNE, `RagdollTune`): lengths in metres.
+  float tuned[TUNE_COUNT] = {};
 };
 
 /// The rig whose id slot is `index`, or null.
@@ -114,5 +156,16 @@ void applyDrive(Rig &rig, float dt);
 /// Moves the rig's targets one step on (`at` toward `to`, `before` where it stood), the steps left
 /// counted down.
 void stepTargets(Rig &rig);
+/// Every rig made, by its id's slot; one with no `ragdoll` is free.
+std::vector<Rig> &allRigs();
+
+// What a ragdoll has apart from its drive (`ragdollPassive.cpp`).
+/// Sets `rig`'s damping from the four floats at `w` (`RAGDOLL_DAMPING`), each part's body's when
+/// it changed.
+void setDamping(Rig &rig, const uint32_t *w);
+/// Whether `rig` has a soft limit or a tumble's damping to apply while it moves.
+inline bool hasPassive(const Rig &rig) { return rig.soft || rig.tumble > 0; }
+/// Applies `rig`'s soft limits and its tumble's damping for a step of `dt` seconds.
+void applyPassive(Rig &rig, float dt);
 
 }  // namespace trillion

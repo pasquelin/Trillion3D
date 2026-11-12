@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { RagdollAsset, RagdollPart } from './ragdollAsset.ts'
-import { assertRagdollAsset, checkRagdollAsset } from './ragdollCheck.ts'
+import { assertRagdollAsset, checkRagdollAsset, checkRagdollTuning } from './ragdollCheck.ts'
 import { part } from './ragdollAsset.fixture.ts'
 
 /** Each problem as `part field`. */
@@ -112,4 +112,58 @@ test('the runtime refuses an asset by its first problem', () => {
   )
   assert.throws(() => assertRagdollAsset({ parts: [] }, () => true), /^RangeError: A ragdoll: /)
   assert.doesNotThrow(() => assertRagdollAsset({ parts: [part(0, -1)] }, (rank) => rank === 0))
+})
+
+test("a cone's middle within its bounds, the cone it turns within a half turn of the rest pose", () => {
+  const joint = (change: object) => part(0, -1, { joint: { ...part(0, -1).joint, ...change } })
+  const { planeCentre: _p, normalCentre: _n, ...uncentred } = part(0, -1).joint
+  assert.deepEqual(named({ parts: [part(0, -1, { joint: uncentred })] }), [], 'left out: 0')
+  assert.deepEqual(named({ parts: [joint({ planeCentre: -4 })] }), ['0 joint.planeCentre'])
+  assert.deepEqual(named({ parts: [joint({ normalCentre: Number.NaN })] }), [
+    '0 joint.normalCentre',
+  ])
+  // Within its bound, but its cone of 0.5 turned 3 past π.
+  const past = joint({ planeCentre: 3, planeHalfCone: 0.5, normalCentre: 2.5 })
+  assert.deepEqual(named({ parts: [past] }), ['0 joint.planeCentre'])
+  assert.match(checkRagdollAsset({ parts: [past] })[0].message, /past a half turn/)
+})
+
+test("a joint's soft limit: a margin and a frequency above 0, a damping from 0, each bounded", () => {
+  const soft = (change: object) =>
+    part(0, -1, {
+      joint: { ...part(0, -1).joint, soft: { ...part(0, -1).joint.soft!, ...change } },
+    })
+  assert.deepEqual(named({ parts: [soft({ margin: 0, frequency: 31, damping: -1 })] }), [
+    '0 joint.soft.margin',
+    '0 joint.soft.frequency',
+    '0 joint.soft.damping',
+  ])
+  const none = part(0, -1, { joint: { ...part(0, -1).joint, soft: 1 as never } })
+  assert.deepEqual(named({ parts: [none] }), ['0 joint.soft'])
+})
+
+test("an asset's tuning: the table's behaviours and values alone, each a number within its bounds", () => {
+  const tuned = (tuning: unknown) => ({ parts: [part(0, -1)], tuning }) as RagdollAsset
+  assert.deepEqual(named(tuned({ teeter: { drop: 0.6 }, shot: { kneelTime: 0 } })), [])
+  assert.deepEqual(
+    named(
+      tuned({
+        teeter: { drop: 20, lean: '0.1', toString: 1 },
+        hover: { height: 1 },
+        look: null,
+      }),
+    ),
+    [
+      '-1 tuning.teeter.drop',
+      '-1 tuning.teeter.lean',
+      '-1 tuning.teeter.toString',
+      '-1 tuning.hover',
+      '-1 tuning.look',
+    ],
+  )
+  assert.match(
+    checkRagdollTuning({ teeter: { drop: 20 } })[0].message,
+    /drop 20 is not from 0\.1 to 10/,
+  )
+  assert.deepEqual(named(tuned(7)), ['-1 tuning'])
 })

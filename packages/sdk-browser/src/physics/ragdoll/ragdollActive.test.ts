@@ -5,7 +5,7 @@ import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { gap, ragdollWorld } from './ragdoll.fixture.ts'
-import { NO_REFLEXES } from './ragdollReflexes.fixture.ts'
+import { heard, NO_REFLEXES } from './ragdollReflexes.fixture.ts'
 import type { Ragdoll } from './ragdollTypes.ts'
 import { maxOf } from '../../../../math/src/sequence/lists.ts'
 
@@ -70,4 +70,27 @@ test('a body striking its head lifts its arms beside it, as a hit there does', a
   const [bare, guarded] = [await struck(0), await struck(1)]
   assert.ok(bare > 0.69, `unguarded, its hands stay out (${bare.toFixed(3)} m from the head)`)
   assert.ok(guarded < bare - 0.08, `guarded, they come up (${guarded.toFixed(3)} m)`)
+})
+
+test('its animation risen 0.22 m above where it stands on its feet, it has not fallen: a fall is half its height from its soles', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll, model } = world.place()
+  const told = heard(ragdoll)
+  world.run(2)
+  ragdoll.mode = 'active'
+  world.run(30)
+  const stood = ragdoll.parts[0].position.y
+  // A quarter of its legs' length: a jump's rise, a step up it did not take.
+  model.position.y = 0.22
+  world.run(60)
+  const pelvis = ragdoll.parts[0].position.y
+  const where = `its pelvis ${pelvis.toFixed(3)} m, ${stood.toFixed(3)} before`
+  assert.ok(Math.abs(pelvis - stood) < 0.05, `it stands on the ground (${where})`)
+  assert.ok(!ragdoll.fallen, 'standing 0.22 m under its animation, it has not fallen')
+  // Standing still it comes to rest, and tells so: nothing else.
+  assert.deepEqual(
+    told.filter((event) => event !== 'settled'),
+    [],
+    'it neither stumbled nor lost its balance',
+  )
 })

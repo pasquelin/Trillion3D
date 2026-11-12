@@ -43,7 +43,7 @@ function createPoseState(rig: RagdollRig, root: Object3D) {
   const own = createFrames(2)
   const sim = { position: new Float64Array(parts * 3), quaternion: new Float64Array(parts * 4) }
   return {
-    ...{ rig, root, top: rig.nodes[0].parent ?? root },
+    ...{ rig, root, top: rig.top },
     anim: createFrames(bones),
     animWorld: createFrames(bones),
     drawWorld: createFrames(bones),

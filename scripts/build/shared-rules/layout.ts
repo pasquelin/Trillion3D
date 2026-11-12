@@ -20,6 +20,12 @@ import {
 } from '../../../packages/sdk-core/src/physics/vehicle/vehicleLayout.ts'
 import * as ragdoll from '../../../packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts'
 import { SOFT_MAX_SWELL, SOFT_SUBSTEPS } from '../../../packages/sdk-core/src/physics/soft/soft.ts'
+import {
+  RAGDOLL_REFERENCE_BODY,
+  RAGDOLL_TUNING_NAMES,
+  tuningScale,
+  tuningSpec,
+} from '../../../packages/sdk-core/src/physics/ragdoll/ragdollTuning.ts'
 import { PHYSICS_LAYOUT_DIGEST } from '../../../packages/sdk-core/src/physics/layoutDigest.ts'
 import { upper } from './printer.ts'
 import { float, header } from './statements.ts'
@@ -31,6 +37,7 @@ const SOURCES = [
   'packages/sdk-core/src/physics/soft/soft.ts',
   'packages/sdk-core/src/physics/vehicle/vehicleLayout.ts',
   'packages/sdk-core/src/physics/ragdoll/ragdollLayout.ts',
+  'packages/sdk-core/src/physics/ragdoll/ragdollTuning.ts',
   'packages/sdk-core/src/physics/layoutDigest.ts',
 ]
 
@@ -90,11 +97,29 @@ const COUNTS = {
   ...atTable('RAGDOLL_AT_', ragdoll.RAGDOLL_PART_AT),
   RAGDOLL_DRIVE_WORDS: ragdoll.RAGDOLL_DRIVE_WORDS,
   ...atTable('RAGDOLL_REFLEX_', ragdoll.RAGDOLL_REFLEX),
+  RAGDOLL_DAMPING: ragdoll.RAGDOLL_DAMPING,
   RAGDOLL_DRIVE_PART_WORDS: ragdoll.RAGDOLL_DRIVE_PART_WORDS,
   RAGDOLL_POSE_WORDS: ragdoll.RAGDOLL_POSE_WORDS,
   PART_POSE_WORDS: ragdoll.PART_POSE_WORDS,
   RAGDOLL_STATE_WORDS: ragdoll.RAGDOLL_STATE_WORDS,
+  RAGDOLL_TARGET_WORDS: ragdoll.RAGDOLL_TARGET_WORDS,
+  RAGDOLL_WEAPON_WORDS: ragdoll.RAGDOLL_WEAPON_WORDS,
+  RAGDOLL_SHOT_WORDS: ragdoll.RAGDOLL_SHOT_WORDS,
+  RAGDOLL_TUNE_WORDS: ragdoll.RAGDOLL_TUNE_WORDS,
+  RAGDOLL_LIMITS_WORDS: ragdoll.RAGDOLL_LIMITS_WORDS,
+  RAGDOLL_LIMITS_PART_WORDS: ragdoll.RAGDOLL_LIMITS_PART_WORDS,
 }
+
+/** A tuning value's name in the module: `TUNE_`, its group and its name in capitals. */
+const tuneName = (name: string) => `TUNE_${upper(name.replace('.', '_'))}`
+/** The tuning table's names, and each default in metres, seconds and radians for the reference
+ *  body. */
+const TUNES = RAGDOLL_TUNING_NAMES.map(tuneName)
+const TUNE_DEFAULTS = RAGDOLL_TUNING_NAMES.map((name) => {
+  const value = tuningSpec(name)
+  const scaled = value.default * tuningScale(value.unit, RAGDOLL_REFERENCE_BODY)
+  return `${float(Number(scaled.toPrecision(7)))}f`
+})
 
 /** The module's layout header: `Op` and `Error` with the numbers the page writes and reads, then
  *  each word count and size the layouts export. */
@@ -140,10 +165,20 @@ enum JointKind : uint32_t { ${named(layout.JOINT).join(', ')} };
 enum MotorMode : uint32_t { ${named(layout.MOTOR, 'MOTOR_').join(', ')} };
 
 /// How a ragdoll moves (ragdollLayout.ts RAGDOLL_MODE), the bits of its state's status
-/// (RAGDOLL_STATUS) and what a part is in a body (RAGDOLL_ROLE).
+/// (RAGDOLL_STATUS) and what a part is in a body (RAGDOLL_ROLE); what a RAGDOLL_TARGET sets
+/// (RAGDOLL_TARGET) for which hands (RAGDOLL_HAND), and what a shot's arms do (RAGDOLL_SHOT_ARMS).
 enum RagdollMode : uint32_t { ${named(ragdoll.RAGDOLL_MODE, 'RAGDOLL_').join(', ')} };
 enum RagdollStatus : uint32_t { ${named(ragdoll.RAGDOLL_STATUS, 'RAGDOLL_STATUS_').join(', ')} };
 enum RagdollRole : uint32_t { ${named(ragdoll.RAGDOLL_ROLE, 'ROLE_').join(', ')} };
+enum RagdollTarget : uint32_t { ${named(ragdoll.RAGDOLL_TARGET, 'RAGDOLL_TARGET_').join(', ')} };
+enum RagdollHand : uint32_t { ${named(ragdoll.RAGDOLL_HAND, 'RAGDOLL_HAND_').join(', ')} };
+enum RagdollShotArms : uint32_t { ${named(ragdoll.RAGDOLL_SHOT_ARMS, 'SHOT_ARMS_').join(', ')} };
+
+/// A ragdoll's tuning values by rank (ragdollTuning.ts RAGDOLL_TUNING, RAGDOLL_TUNE's floats), and
+/// each one's default for the reference body, lengths in metres: what a ragdoll runs on until a
+/// RAGDOLL_TUNE gives it its own.
+enum RagdollTune : uint32_t { ${TUNES.join(', ')}, TUNE_COUNT };
+constexpr float TUNE_DEFAULT[TUNE_COUNT] = { ${TUNE_DEFAULTS.join(', ')} };
 
 /// Event types: a pair of bodies started touching, or stopped (layout.ts EVENT).
 enum EventType : uint32_t { ${named(layout.EVENT, 'EVENT_').join(', ')} };
@@ -182,6 +217,10 @@ constexpr float STANDARD_GRAVITY = ${float(GRAVITY_PRESETS.earth)}f;
 /// step (soft.ts SOFT_MAX_SWELL, SOFT_SUBSTEPS, \`heldPressure\`).
 constexpr float SOFT_MAX_SWELL = ${float(SOFT_MAX_SWELL)}f;
 constexpr uint32_t SOFT_SUBSTEPS = ${SOFT_SUBSTEPS};
+/// Metres a ragdoll's root target is carried — by one pose, or from the ragdoll it is made again
+/// after — past which its bodies are put on the animation at once (ragdollLayout.ts
+/// RAGDOLL_TELEPORT).
+constexpr float RAGDOLL_TELEPORT = ${float(ragdoll.RAGDOLL_TELEPORT)}f;
 
 }  // namespace trillion
 `

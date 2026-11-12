@@ -4,6 +4,7 @@
 // replays them all once `Update` is done in one order that depends on no thread (`canonical`): a
 // pool of any size sends the single thread's events in the single thread's order.
 #include "contacts.h"
+#include "joints.h"
 #include "terrain.h"
 
 #include <Jolt/Physics/Collision/EstimateCollisionResponse.h>
@@ -135,6 +136,20 @@ void Listener::OnContactAdded(const Body &a, const Body &b, const ContactManifol
 
 ValidateResult Listener::OnContactValidate(const Body &a, const Body &b, RVec3Arg,
                                           const CollideShapeResult &result) {
+  // A pair a joint keeps apart — a body hung so from a ragdoll's part, and every part of that
+  // ragdoll —, a ragdoll's part and what its hand aims with, or the end of an arm and what it
+  // grips, never collide.
+  if (jointedApart(a, b)) return ValidateResult::RejectAllContactsForThisBodyPair;
+  if (ragdollsHold) {
+    const std::vector<Slot> &slots = world().slots;
+    const std::vector<uint32_t> &engineOf = world().engineOf;
+    uint32_t sa = engineOf[a.GetID().GetIndex()] & INDEX_MASK, sb = engineOf[b.GetID().GetIndex()] & INDEX_MASK;
+    // A body no hand holds asks no ragdoll (`Slot::held`).
+    bool partA = slots[sa].part && slots[sa].id == a.GetID(), partB = slots[sb].part && slots[sb].id == b.GetID();
+    bool heldByA = partA && slots[sb].held && ragdollHolds(sa, b.GetID());
+    bool heldByB = partB && slots[sa].held && ragdollHolds(sb, a.GetID());
+    if (heldByA || heldByB) return ValidateResult::RejectAllContactsForThisBodyPair;
+  }
   return validateTerrain(a, result.mSubShapeID1, b, result.mSubShapeID2);
 }
 

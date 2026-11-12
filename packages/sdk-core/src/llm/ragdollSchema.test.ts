@@ -3,14 +3,23 @@ import assert from 'node:assert/strict'
 import { RAGDOLL_SCHEMA } from './ragdollSchema.ts'
 import { ragdollOption } from './ragdollOptionSchema.ts'
 import type { RagdollPart } from '../physics/ragdoll/ragdollAsset.ts'
+import type { JsonSchemaProperty } from './types.ts'
 import {
   boundedReflex,
+  RAGDOLL_CENTRE_BOUNDS,
   RAGDOLL_CONTROLS,
+  RAGDOLL_DAMPING,
   RAGDOLL_EVENTS,
+  RAGDOLL_GRIP,
   RAGDOLL_GUIDE_COLOURS,
   RAGDOLL_PART_BOUNDS,
   RAGDOLL_REFLEXES,
+  RAGDOLL_SHOT,
+  RAGDOLL_SHOT_ARM_MODES,
+  RAGDOLL_SOFT_BOUNDS,
 } from '../physics/ragdoll/ragdollSpec.ts'
+import { RAGDOLL_BEHAVIOURS, RAGDOLL_STATES } from '../physics/ragdoll/ragdollBehaviours.ts'
+import { RAGDOLL_TUNING_NAMES, tuningSpec } from '../physics/ragdoll/ragdollTuning.ts'
 import { checkRagdollAsset } from '../physics/ragdoll/ragdollCheck.ts'
 import { part } from '../physics/ragdoll/ragdollAsset.fixture.ts'
 import { DEFAULT_PHYSICS_BUDGET } from '../physics/options.ts'
@@ -107,4 +116,68 @@ test("the schema gives the settings a ragdoll is fitted with and its guides' col
   assert.deepEqual(Object.keys(guides), Object.keys(RAGDOLL_GUIDE_COLOURS))
   for (const [name, colour] of Object.entries(RAGDOLL_GUIDE_COLOURS))
     assert.equal(guides[name as keyof typeof guides].default, colour, name)
+})
+
+test("the schema gives a joint's cone middle and soft limit the bounds the check refuses past", () => {
+  const joint = RAGDOLL_SCHEMA.part.joint.properties!
+  for (const [name, bound] of Object.entries(RAGDOLL_CENTRE_BOUNDS)) {
+    assert.deepEqual(
+      [joint[name].minimum, joint[name].maximum, joint[name].default],
+      [bound.minimum, bound.maximum, 0],
+    )
+    const past = { ...PART, joint: { ...PART.joint, [name]: bound.maximum + 1 } }
+    assert.deepEqual(
+      checkRagdollAsset({ parts: [past] }, ROOT).map((p) => p.field),
+      [`joint.${name}`],
+    )
+  }
+  const soft = joint.soft.properties!
+  assert.deepEqual(Object.keys(soft), Object.keys(RAGDOLL_SOFT_BOUNDS))
+  for (const [name, bound] of Object.entries(RAGDOLL_SOFT_BOUNDS))
+    assert.deepEqual(Object.fromEntries(Object.entries(soft[name]).filter(([k]) => k in bound)), {
+      ...bound,
+    })
+})
+
+test("the schema gives the damping, a shot's reactions and a grab's options the runtime's own", () => {
+  const { damping, shot, grab } = RAGDOLL_SCHEMA
+  const same = (field: JsonSchemaProperty, bound: object) =>
+    Object.fromEntries(Object.entries(field).filter(([k]) => k in bound))
+  for (const [table, fields] of [
+    [RAGDOLL_DAMPING, damping],
+    [RAGDOLL_SHOT, shot],
+    [RAGDOLL_GRIP, grab],
+  ] as [Record<string, object>, Record<string, JsonSchemaProperty>][])
+    for (const [name, bound] of Object.entries(table))
+      assert.deepEqual(same(fields[name], bound), bound, name)
+  assert.deepEqual([shot.arms.enum, shot.arms.default], [RAGDOLL_SHOT_ARM_MODES, 'wound'])
+})
+
+test('the schema lists the tuning by behaviour, each value by its bounds and unit, in its order', () => {
+  const { tuning } = RAGDOLL_SCHEMA
+  const names = Object.entries(tuning).flatMap(([group, { properties }]) =>
+    Object.keys(properties!).map((name) => `${group}.${name}`),
+  )
+  assert.deepEqual(names, RAGDOLL_TUNING_NAMES)
+  for (const name of RAGDOLL_TUNING_NAMES) {
+    const [group, value] = name.split('.'),
+      spec = tuningSpec(name)
+    const field = tuning[group].properties![value]
+    assert.deepEqual(
+      [field.default, field.minimum, field.maximum],
+      [spec.default, spec.minimum, spec.maximum],
+    )
+    assert.ok(field.description.startsWith(`${name}, in `), field.description)
+  }
+  assert.match(tuning.teeter.properties!.drop.description, /legs/)
+})
+
+test('the schema lists the catalogue’s behaviours by id and the states a ragdoll is read in', () => {
+  assert.deepEqual(
+    RAGDOLL_SCHEMA.behaviours.id.enum,
+    RAGDOLL_BEHAVIOURS.map((row) => row.id),
+  )
+  assert.deepEqual(RAGDOLL_SCHEMA.behaviours.state.enum, RAGDOLL_STATES)
+  for (const row of RAGDOLL_BEHAVIOURS)
+    assert.ok(RAGDOLL_SCHEMA.behaviours.state.enum.includes(row.ends), `${row.id}: ${row.ends}`)
 })

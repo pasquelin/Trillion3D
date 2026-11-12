@@ -40,6 +40,12 @@ impl Role {
         !matches!(self, Role::Spine | Role::Chest | Role::Other)
     }
 
+    /// Whether a bone below one named so gives its vertices to it: a skull takes its eyes, jaw,
+    /// visor and hair, a hand its fingers and what it holds, a foot its toes.
+    pub(super) fn extremity(self) -> bool {
+        matches!(self, Role::Head | Role::Hand | Role::Foot)
+    }
+
     /// Whether it lies on the body's middle, sided 0.
     pub(super) fn central(self) -> bool {
         matches!(
@@ -56,7 +62,8 @@ pub(super) enum Kind {
     Fold,
     /// A role.
     Part(Role),
-    /// A leg alone: the calf under a thigh (Mixamo's `LeftLeg`), the thigh elsewhere.
+    /// A leg alone: the calf under a thigh or a calf (Mixamo's `LeftLeg`, Maya HumanIK's
+    /// `LeftLegRoll`), the thigh elsewhere.
     Leg,
     /// A hip: the pelvis unsided, the thigh sided.
     Hip,
@@ -206,6 +213,8 @@ pub(super) fn read(name: &str) -> Named {
     let role = ROLE_PARTS.iter().find(|(part, _)| joined.contains(part));
     let kind = match role {
         _ if folds => Kind::Fold,
+        // A pelvis half (Rigify's `DEF-pelvis.L`) gives its vertices to the hips above it.
+        Some((_, Kind::Part(Role::Pelvis))) if side != 0 => Kind::Fold,
         Some(&(_, kind)) => kind,
         // A twist or roll bone no limb's name names follows its parent.
         None if kept.iter().any(|w| ["twist", "roll"].contains(w)) => Kind::Fold,
@@ -218,7 +227,7 @@ pub(super) fn read(name: &str) -> Named {
 pub(super) fn role_in(named: Named, parent: Option<Role>) -> Role {
     match named.kind {
         Kind::Part(role) => role,
-        Kind::Leg if parent == Some(Role::Thigh) => Role::Calf,
+        Kind::Leg if matches!(parent, Some(Role::Thigh | Role::Calf)) => Role::Calf,
         Kind::Leg => Role::Thigh,
         Kind::Hip if named.side != 0 => Role::Thigh,
         Kind::Hip => Role::Pelvis,

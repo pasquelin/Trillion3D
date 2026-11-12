@@ -28,9 +28,9 @@ export const checkRagdoll = (asset: RagdollAsset, root?: Object3D) =>
   root ? bindAsset(asset, skeletonOf(root)).problems : checkRagdollAsset(asset)
 
 /** `ragdoll.make` and `model.ragdoll`: `root`'s ragdoll of `asset`, a compiled model's own
- *  (`skeleton.ragdoll`) when none is given. Throws `RangeError` for a root that carries none or
- *  holds no skeleton, and for an asset no ragdoll can be made of there (`checkRagdoll`'s first
- *  problem). */
+ *  (`skeleton.ragdoll`) when none is given. Throws `RangeError` for a root that carries none,
+ *  holds no skeleton or holds a ragdoll not disposed, and for an asset no ragdoll can be made of
+ *  there (`checkRagdoll`'s first problem). */
 export function makeRagdoll(
   root: Object3D,
   asset?: RagdollAsset | null,

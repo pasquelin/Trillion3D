@@ -1,5 +1,6 @@
 // The digest of the word layouts the page and the physics module share: `layout.ts`, the soft,
-// vehicle and ragdoll layouts, the gravity presets and the shape densities, which
+// vehicle and ragdoll layouts, the ragdolls' tuning table, the gravity presets and the shape
+// densities, which
 // `scripts/build/generate-shared-rules.ts` prints into the module's `layout.h`, this digest with
 // them. The module is a committed build: one built from an older layout reads the page's words at
 // other places — a query of 19 words read as 16 wrote past its buffer, and the worker trapped for
@@ -9,13 +10,23 @@ import { fnv1a } from '../../../math/src/scalar/textHash.ts'
 import * as layout from './layout.ts'
 import { GRAVITY_PRESETS, SHAPE_DENSITY } from './options.ts'
 import * as ragdoll from './ragdoll/ragdollLayout.ts'
+import { RAGDOLL_REFERENCE_BODY, RAGDOLL_TUNING } from './ragdoll/ragdollTuning.ts'
 import * as soft from './soft/softLayout.ts'
 import * as vehicle from './vehicle/vehicleLayout.ts'
 
 /** The layouts' digest: every value they export, each module's exports in their sorted order,
  *  hashed by FNV-1a (`fnv1a`). */
 export const PHYSICS_LAYOUT_DIGEST = fnv1a(
-  JSON.stringify([layout, soft, vehicle, ragdoll, GRAVITY_PRESETS, SHAPE_DENSITY]),
+  JSON.stringify([
+    layout,
+    soft,
+    vehicle,
+    ragdoll,
+    GRAVITY_PRESETS,
+    SHAPE_DENSITY,
+    RAGDOLL_TUNING,
+    RAGDOLL_REFERENCE_BODY,
+  ]),
 )
 
 /** Whether a module's answer to `jolt_layout_digest` is the layout `digest` (the page's by default):

@@ -46,8 +46,9 @@ export interface RagdollCalls {
    * @param options - What its parts are to the other bodies.
    * @returns The ragdoll, `'animated'`.
    * @throws RangeError for a root that holds no skinned mesh, or whose skeletons give two bones
-   *   one rank; for an asset no ragdoll can be made of there (`check`'s first problem: a name no
-   *   bone bears, or several none of its part's rank, among them).
+   *   one rank; for a root that holds a ragdoll not disposed (swap its asset: `setAsset`); for an
+   *   asset no ragdoll can be made of there (`check`'s first problem: a name no bone bears, or
+   *   several none of its part's rank, among them).
    * @example const body = await ragdoll.make(figure, asset); body.fall()
    */
   make(root: Object3D, asset: RagdollAsset, options?: RagdollOptions): Promise<Ragdoll>
@@ -55,10 +56,12 @@ export interface RagdollCalls {
    * Every problem of `asset` (`checkRagdollAsset`), by part and field, the check going on past
    * each, as the Physics Asset editor validates a body: no part; a part out of the tree's order; a
    * bone name `root`'s skeleton binds none by; a bone `root`'s skeleton lacks (any rank from 0 with
-   * no root), or two parts on one bone; a role
-   * or a side none of the contract's; a radius, half height, mass, cone or twist limit past its
-   * bound (`RAGDOLL_SCHEMA`); a turn or an axis not of unit length, a plane axis not normal to the
-   * twist axis. Empty for an asset `make(root, asset)` makes a ragdoll of.
+   * no root), or two parts on one bone; a role or a side none of the contract's; a radius, half
+   * height, mass, cone or twist limit, a cone's middle or a soft limit's number past its bound
+   * (`RAGDOLL_SCHEMA`), a cone its middle turns past a half turn of the rest pose; a turn or an
+   * axis not of unit length, a plane axis not normal to the twist axis; a tuning's behaviour or
+   * value the table lacks, or a value past its bounds (`RAGDOLL_TUNING`). Empty for an asset
+   * `make(root, asset)` makes a ragdoll of.
    * @param asset - The asset to check.
    * @param root - The skeleton's root it is made for: its bones are checked against it.
    * @returns The problems, `{ part, field, message }` each: `part` -1 for the asset itself.

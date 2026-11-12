@@ -1,7 +1,8 @@
-//! The capsule fitted to a part's vertices, in its bone's frame. Its axis: the bone's, toward its
+//! The capsule fitted to a part's vertices, in its bone's frame. Its axis: one its role fixes (a
+//! limb along its bone, a trunk part across the body, `write.rs`); else the bone's, toward its
 //! child, where the vertices' principal axis — the covariance's eigenvector of largest eigenvalue,
 //! as Unreal orients a body (`ComputeCovarianceMatrix`, `ComputeEigenVector`) — lies within
-//! `SNAP` of it; else that principal axis (a pelvis, a chest, a head, a hand, a foot). Its radius:
+//! `SNAP` of it; else that principal axis (a head, a hand, a foot). Its radius:
 //! the share `radiusPercentile` of the vertices' distances to the axis, through their mean, so a
 //! few stray vertices never swell it. Its centre along the axis: the middle of the vertices'
 //! extent along it, from the first to the ninety-ninth percentile. Its length: the half height that
@@ -19,6 +20,22 @@ const AXIAL_SHARE: f64 = 0.99;
 pub(super) const MIN_RADIUS: f64 = 0.005;
 /// The sweeps of the Jacobi eigenvalue method, far more than three by three needs.
 const SWEEPS: usize = 32;
+
+/// What sets a capsule's axis: a unit axis fixed, or the unit direction toward the bone's child,
+/// when it has one, which the axis follows where the vertices lie that way.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Lead {
+    Fixed([f64; 3]),
+    Bone(Option<[f64; 3]>),
+}
+
+/// The numbers a fit sorts, held from part to part so a ragdoll's fit allocates them once.
+#[derive(Default)]
+pub(super) struct Scratch {
+    at: Vec<f64>,
+    off: Vec<f64>,
+    work: Vec<f64>,
+}
 
 /// A capsule in a bone's frame: its centre, its axis (unit; the turned y of the contract), its
 /// radius and the half length of its cylinder.
@@ -98,45 +115,66 @@ fn percentile(values: &mut [f64], share: f64) -> f64 {
     *values.select_nth_unstable_by(at, f64::total_cmp).1
 }
 
-/// The capsule fitted to `points` (in the bone's frame), following `along` — the unit direction
-/// toward the bone's child, when it has one — where the points lie that way, its radius reaching
-/// the share `share` of them; none for no point.
-pub(super) fn fit(points: &[[f64; 3]], along: Option<[f64; 3]>, share: f64) -> Option<Capsule> {
+/// `values` copied into `work`, which the percentiles then reorder.
+fn copied<'a>(work: &'a mut Vec<f64>, values: &[f64]) -> &'a mut [f64] {
+    work.clear();
+    work.extend_from_slice(values);
+    work
+}
+
+/// The capsule fitted to `points` (in the bone's frame), its axis as `lead` sets it, its radius
+/// reaching the share `share` of them; none for no point.
+pub(super) fn fit(
+    points: &[[f64; 3]],
+    lead: Lead,
+    share: f64,
+    scratch: &mut Scratch,
+) -> Option<Capsule> {
     if points.is_empty() {
         return None;
     }
     let centre = mean(points.iter().copied());
-    let principal = principal(covariance(points, centre));
-    let mut axis = match (along, principal) {
-        (Some(bone), Some(p)) if dot(bone, p).abs() >= SNAP => bone,
-        (_, Some(p)) => p,
-        (Some(bone), None) => bone,
-        (None, None) => [0.0, 1.0, 0.0],
+    let principal_axis = || principal(covariance(points, centre));
+    let mut axis = match lead {
+        Lead::Fixed(axis) => axis,
+        Lead::Bone(along) => match (along, principal_axis()) {
+            (Some(bone), Some(p)) if dot(bone, p).abs() >= SNAP => bone,
+            (_, Some(p)) => p,
+            (Some(bone), None) => bone,
+            (None, None) => [0.0, 1.0, 0.0],
+        },
     };
     // The axis points from the bone's origin into its vertices.
     if dot(axis, centre) < 0.0 {
         axis = scale(axis, -1.0);
     }
     let across = sub(centre, scale(axis, dot(centre, axis)));
-    let at: Vec<f64> = points.iter().map(|&p| dot(p, axis)).collect();
-    let off: Vec<f64> = (points.iter())
-        .map(|&p| length(sub(sub(p, scale(axis, dot(p, axis))), across)))
-        .collect();
-    let radius = percentile(&mut off.clone(), share).max(MIN_RADIUS);
-    let mut along = at.clone();
+    let Scratch { at, off, work } = scratch;
+    at.clear();
+    at.extend(points.iter().map(|&p| dot(p, axis)));
+    off.clear();
+    off.extend(
+        points
+            .iter()
+            .map(|&p| length(sub(sub(p, scale(axis, dot(p, axis))), across))),
+    );
+    let radius = percentile(copied(work, off), share).max(MIN_RADIUS);
+    let along = copied(work, at);
     let (low, high) = (
-        percentile(&mut along, 1.0 - AXIAL_SHARE),
-        percentile(&mut along, AXIAL_SHARE),
+        percentile(along, 1.0 - AXIAL_SHARE),
+        percentile(along, AXIAL_SHARE),
     );
     let middle = (low + high) / 2.0;
     // How far past the cylinder's end each vertex within the radius lies, its cap's reach taken.
-    let mut needs: Vec<f64> = (at.iter().zip(&off))
-        .filter(|(_, &o)| o <= radius)
-        .map(|(&t, &o)| (t - middle).abs() - (radius * radius - o * o).sqrt())
-        .collect();
-    let half_height = match needs.is_empty() {
+    work.clear();
+    work.extend(
+        (at.iter().zip(off.iter()))
+            .filter(|(_, &o)| o <= radius)
+            .map(|(&t, &o)| (t - middle).abs() - (radius * radius - o * o).sqrt()),
+    );
+    let half_height = match work.is_empty() {
         true => 0.0,
-        false => percentile(&mut needs, share).max(0.0),
+        false => percentile(work, share).max(0.0),
     };
     Some(Capsule {
         center: std::array::from_fn(|e| across[e] + axis[e] * middle),

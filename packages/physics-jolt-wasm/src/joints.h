@@ -37,6 +37,31 @@ Frame frameOf(const uint32_t *w, uint32_t engine);
 /// The body a joint end names, or the world when it names none (`BodyID()`); false when the slot
 /// holds no body (refused, or removed since): the joint is not made.
 bool bodyOf(uint32_t engine, JPH::BodyID &id);
+/// Whether a joint that keeps its two bodies apart (JOINT's `apart`) holds `a` off `b`: it joins
+/// them, or one of them to a part of the ragdoll the other is a part of — the whole skeleton passes
+/// through what is so hung from it. The two never collide (`contacts.cpp`). Read during the step,
+/// from any thread; a body with no such joint is answered at once.
+bool jointedApart(const JPH::Body &a, const JPH::Body &b);
+/// Whether a joint the page made holds the body in `slot` (an index of `World::slots`), to another
+/// body or to the world.
+bool jointHolds(uint32_t slot);
+/// Holds off each joint the page made on the body in `slot` while a ragdoll the level of detail
+/// paused is at either end — enabled, Jolt would wake that end through it, and the ragdoll would
+/// fall with nothing to drive it —, a body it hangs from such a part paused with it; takes the
+/// others up again. Read at each ragdoll's drive: a joint whose state stands is left as it is.
+void pauseJointsOn(uint32_t slot);
+/// The priority Jolt solves a joint on a ragdoll's part by — one the page made, a hand's grip —:
+/// above the ragdoll's own joints, which Jolt ranks from 0 at a leaf up to the root
+/// (`RagdollSettings::CalculateConstraintPriorities`) and solves lowest first. Solved after them,
+/// it holds the most exactly — cuffs stay closed, what a hand holds stays in it —, what is left
+/// over spread through the ragdoll's joints.
+constexpr uint32_t HOLD_PRIORITY = 1u << 16;
+/// The position steps Jolt solves the island of such a joint in, at least. Jolt holds a distance
+/// limit only once its ends stand past it at a step's start, so a jerk opens it within the step;
+/// each position step takes back Baumgarte's 0.2 of what is left: 2, Jolt's own, leave 64 % of
+/// it, 10 leave 11 % — as Unreal's ragdolls, solved over 6 position iterations, project what is
+/// left. Only an island holding one solves them.
+constexpr uint32_t HOLD_POSITION_STEPS = 10;
 
 /// The settings of joint kind `kind` (`jointSettings.cpp`) between the page's `b` frame `f1` and
 /// its `a` frame `f2` (a gear or a rack swaps them when `order.aFirst`). `v` is `min, max,

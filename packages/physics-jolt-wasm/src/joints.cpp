@@ -33,12 +33,19 @@ struct Joint {
   Vec3 axisA = Vec3::sZero(), axisB = Vec3::sZero();
   /** A gear's or a rack and pinion's body order and phase correction. */
   GearOrder order;
+  /** Whether its two bodies pass through each other while it holds (JOINT's `apart`). */
+  bool apart = false;
   /** Its position in the lists of its ends' slots (`a`, `b`), and in the BREAKABLE list: each is
    *  taken out where it stands (`SlotLists::removeAt`). */
   uint32_t at[2] = {0, 0}, listed = 0;
 };
 
 std::vector<Joint> joints;
+/** Each body slot's count of the joints that keep it apart from what they join: a pair of bodies
+ *  with none is let through by `jointedApart` at once; another walks its few joints. */
+std::vector<uint32_t> apartOn;
+/** The joints that keep their bodies apart: with none, `jointedApart` answers at once. */
+uint32_t apartJoints = 0;
 /** Each joint under its body ends' slots (the world's none), by index, in no order: what `link`
  *  and `dropJoints` walk — a body's few joints, filtered by kind. */
 SlotLists<uint32_t> ends;
@@ -100,11 +107,65 @@ void file(uint32_t index, bool in) {
     list(breakable, 0, joint.listed, [](Joint &o) -> uint32_t & { return o.listed; });
 }
 
+/// Tells the ragdoll a joint hangs a body from, or lets it go of: what one of its parts carries
+/// (`carryBody`) — a joint between a part and a body that is no part.
+void carry(const Joint &joint, uint32_t index, bool on) {
+  if (joint.a == MISS || joint.b == MISS) return;
+  const std::vector<Slot> &slots = world().slots;
+  if (slots[joint.a].part == slots[joint.b].part) return;
+  uint32_t part = slots[joint.a].part ? joint.a : joint.b, other = slots[joint.a].part ? joint.b : joint.a;
+  carryBody(part, slots[other].id, index, on);
+}
+
+/// Counts `joint`, which keeps its bodies apart, on its ends' slots (`on`), or counts it off.
+void countApart(const Joint &joint, bool on) {
+  apartJoints = on ? apartJoints + 1 : apartJoints - 1;
+  for (uint32_t slot : {joint.a, joint.b}) {
+    if (slot == MISS) continue;
+    if (slot >= apartOn.size()) apartOn.resize(slot + 1, 0);
+    apartOn[slot] = on ? apartOn[slot] + 1 : apartOn[slot] - 1;
+  }
+}
+
+/// Whether one of the joints that keep the body in `slot` (`body`) apart holds it off `other`: a
+/// joint to `other` itself, or to a part of the ragdoll `other` is a part of (slot `otherSlot`) —
+/// a body hung from a ragdoll's part so passes through its whole skeleton, as Unreal's attached
+/// object ignores every body of the one it is attached to.
+bool keptOff(uint32_t slot, const Body &body, uint32_t otherSlot, const Body &other) {
+  const std::vector<Slot> &slots = world().slots;
+  const Slot &held = slots[otherSlot];
+  bool part = held.part && held.used && held.id == other.GetID() && !(slots[slot].part && slots[slot].rig == held.rig);
+  for (uint32_t i : ends.at(slot)) {
+    const Joint &joint = joints[i];
+    if (!joint.apart) continue;
+    const TwoBodyConstraint &constraint = *joint.constraint;
+    if ((constraint.GetBody1() == &body && constraint.GetBody2() == &other) || (constraint.GetBody1() == &other && constraint.GetBody2() == &body))
+      return true;
+    uint32_t end = joint.a == slot ? joint.b : joint.a;
+    if (part && end != MISS && slots[end].part && slots[end].rig == held.rig) return true;
+  }
+  return false;
+}
+
 /// Takes out the joint at `index`, if any, and relinks the gears it held.
 void take(uint32_t index) {
   Joint &joint = joints[index];
   if (!joint.constraint) return;
   file(index, false);
+  carry(joint, index, false);
+  if (joint.apart) {
+    countApart(joint, false);
+    // The two bodies meet again from now on, and what one hangs from a ragdoll its other parts.
+    BodyInterface &bodies = world().system->GetBodyInterfaceNoLock();
+    for (Body *body : {joint.constraint->GetBody1(), joint.constraint->GetBody2()})
+      if (!body->IsStatic()) bodies.InvalidateContactCache(body->GetID());
+  }
+  // What it held moves on its own again, asleep or not; a part of a ragdoll the level of detail
+  // paused waits as it is — woken, its whole ragdoll would fall with nothing to drive it —, and one
+  // taken out of the world with its ragdoll is not woken.
+  for (Body *body : {joint.constraint->GetBody1(), joint.constraint->GetBody2()})
+    if (body->IsDynamic() && body->IsInBroadPhase() && !ragdollPaused(uint32_t(body->GetUserData()) & INDEX_MASK))
+      world().system->GetBodyInterfaceNoLock().ActivateBody(body->GetID());
   world().system->RemoveConstraint(joint.constraint);
   Joint gone = joint;
   joint = Joint();
@@ -134,10 +195,25 @@ void add(const uint32_t *w) {
   joint.axisA = f2.axis, joint.axisB = f1.axis;
   joint.a = w[3] == MISS ? MISS : w[3] & INDEX_MASK;
   joint.b = w[4] == MISS ? MISS : w[4] & INDEX_MASK;
+  // On a ragdoll's part, it is solved after the ragdoll's own joints and its island over more
+  // position steps; on one the level of detail paused, it waits held off (`pauseJointsOn`).
+  for (uint32_t end : {joint.a, joint.b}) {
+    if (end == MISS || !world().slots[end].part) continue;
+    joint.constraint->SetConstraintPriority(HOLD_PRIORITY);
+    joint.constraint->SetNumPositionStepsOverride(HOLD_POSITION_STEPS);
+    if (ragdollPaused(end)) joint.constraint->SetEnabled(false);
+  }
   world().system->AddConstraint(joint.constraint);
-  bodies.ActivateConstraint(joint.constraint);
+  if (joint.constraint->GetEnabled()) bodies.ActivateConstraint(joint.constraint);
   driveJoint(joint.constraint, kind, w[5], f32(w + 30), f32(w + 31), w[6]);
   file(index, true);
+  carry(joint, index, true);
+  if ((joint.apart = w[34] != 0)) {
+    countApart(joint, true);
+    // The contacts the two had are let go of, and those with the ragdoll one of them is a part of.
+    for (BodyID id : {a, b})
+      if (!id.IsInvalid()) bodies.InvalidateContactCache(id);
+  }
   if (kind == GEAR || kind == RACK_AND_PINION) link(joint);
   else relinkGearsOn(joint);
 }
@@ -158,6 +234,31 @@ uint32_t jointCommand(const uint32_t *w) {
   }
   if (joint) driveJoint(joint->constraint, joint->kind, w[2], f32(w + 4), f32(w + 5), w[3]);
   return MOTOR_WORDS;
+}
+
+bool jointedApart(const Body &a, const Body &b) {
+  // Read during the step on every thread: the joints and their counts change between steps only.
+  if (!apartJoints) return false;
+  const std::vector<uint32_t> &engineOf = world().engineOf;
+  uint32_t sa = engineOf[a.GetID().GetIndex()] & INDEX_MASK, sb = engineOf[b.GetID().GetIndex()] & INDEX_MASK;
+  bool onA = sa < apartOn.size() && apartOn[sa], onB = sb < apartOn.size() && apartOn[sb];
+  return (onA && keptOff(sa, a, sb, b)) || (onB && keptOff(sb, b, sa, a));
+}
+
+bool jointHolds(uint32_t slot) { return !ends.at(slot).empty(); }
+
+void pauseJointsOn(uint32_t slot) {
+  for (uint32_t i : ends.at(slot)) {
+    const Joint &joint = joints[i];
+    bool on = (joint.a == MISS || !ragdollPaused(joint.a)) && (joint.b == MISS || !ragdollPaused(joint.b));
+    if (joint.constraint->GetEnabled() == on) continue;
+    joint.constraint->SetEnabled(on);
+    if (on) continue;
+    // A body it hangs from the paused part — no ragdoll's part — waits asleep with it.
+    for (Body *body : {joint.constraint->GetBody1(), joint.constraint->GetBody2()})
+      if (body->IsDynamic() && !world().slots[world().engineOf[body->GetID().GetIndex()] & INDEX_MASK].part)
+        world().system->GetBodyInterfaceNoLock().DeactivateBody(body->GetID());
+  }
 }
 
 void dropJoints(uint32_t index) {

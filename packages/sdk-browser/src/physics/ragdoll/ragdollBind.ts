@@ -35,7 +35,9 @@ export function bindAsset(asset: RagdollAsset, skeleton: RagdollSkeleton) {
   const parts = (asset as { parts?: unknown } | null)?.parts
   if (!Array.isArray(parts)) return { asset, problems: checkRagdollAsset(asset, skeleton.has) }
   const unbound: RagdollProblem[] = []
+  const { tuning } = asset
   const bound: RagdollAsset = {
+    ...(tuning === undefined ? {} : { tuning }),
     parts: parts.map((part: RagdollPart, k) => {
       const at = part && typeof part === 'object' ? bindPart(part, skeleton) : part
       if (typeof at !== 'string') return at

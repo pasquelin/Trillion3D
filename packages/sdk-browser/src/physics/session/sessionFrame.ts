@@ -7,15 +7,16 @@ import type { SessionParts } from './sessionParts.ts'
 import { ragdollSessions } from './ragdollHook.ts'
 import { carryIn } from './sessionCarry.ts'
 
-/** The scene's tree or its bodies changed: they are reconciled, with the joints and vehicles —
- *  the whole scene read at the session's first, the nodes that came into it since after. */
+/** The scene's tree or its bodies changed: they are reconciled, with the ragdolls, then the joints
+ *  — one on a ragdoll's part made with it — and vehicles; the whole scene read at the session's
+ *  first, the nodes that came into it since after. */
 function reconcileBodies(c: SessionParts) {
   const { arrived } = c
   c.bodies.reconcile(c.stale, (error) => c.failed(error as EngineError), arrived)
-  c.joints.reconcile(c.wanted.joints)
-  c.vehicles.reconcile(c.wanted.vehicles)
   c.ragdolls ??= ragdollSessions.make?.(c) ?? null
   c.ragdolls?.reconcile()
+  c.joints.reconcile(c.wanted.joints)
+  c.vehicles.reconcile(c.wanted.vehicles)
   c.tiles.scan(c.root, arrived)
   c.stale.clear()
   if (arrived) arrived.length = 0

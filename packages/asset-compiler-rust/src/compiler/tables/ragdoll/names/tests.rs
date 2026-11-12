@@ -73,6 +73,11 @@ fn mannequin_and_other_rigs_names_give_their_roles_and_sides() {
         ("LeftHip", Kind::Hip, L),
         ("Armature", PART(Role::Other), 0),
         ("tail_03", PART(Role::Other), 0),
+        // Rigify's pelvis halves fold into the hips; Unity's ankle helper reads as a foot, which
+        // the fit then folds beside the foot (`select.rs`).
+        ("DEF-pelvis.L", Kind::Fold, L),
+        ("LeftAnkleMechanism", PART(Role::Foot), L),
+        ("Visor", PART(Role::Other), 0),
     ] {
         assert_eq!(named(name), (kind, side), "{name}");
     }
@@ -83,6 +88,9 @@ fn a_leg_or_a_hip_takes_its_role_from_its_place() {
     let leg = read("LeftLeg");
     assert_eq!(role_in(leg, Some(Role::Thigh)), Role::Calf);
     assert_eq!(role_in(leg, Some(Role::Pelvis)), Role::Thigh);
+    // Maya HumanIK's roll bone under the calf is the calf, which it then joins: no thigh at
+    // mid-shin.
+    assert_eq!(role_in(read("LeftLegRoll"), Some(Role::Calf)), Role::Calf);
     assert_eq!(role_in(read("Hip"), None), Role::Pelvis);
     assert_eq!(role_in(read("Hip_L"), Some(Role::Pelvis)), Role::Thigh);
     assert_eq!(Role::UpperArm.name(), "upperArm");
