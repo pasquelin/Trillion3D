@@ -6,6 +6,7 @@ import { dagReadGroupEntries } from '../../geometry/dag/shader/bindings.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { viewKey } from '../../frame/backend/state/viewKey.ts'
 import { imagesSinceChange } from '../../frame/render/noiseFrame.ts'
+import { lightingPhase } from '../surfaceCache/lighting/phase.ts'
 import { skyLightReadOf, skyLightStateOf } from '../../frame/render/skyLightState.ts'
 import { groupFor } from '../../gpu/bind/cachedGroup.ts'
 import { dispatchOn } from '../../gpu/core/computeStages.ts'
@@ -209,7 +210,7 @@ export function encodeSkyLightTraced(
   const kit = skyLightTracedKit(device)
   const { ints, floats } = kit
   const { uniforms, groups } = skyLightRuns.of(viewKey(rt.gpu), device)
-  const frame = rt.run.frame
+  const frame = lightingPhase(rt)
   // The groups of the passes that read the parameters take a slot of the pool and write the words into it; the others bind none.
   const run = (
     name: string,

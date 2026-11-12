@@ -16,8 +16,10 @@ export const BOUNCE_LEVEL = fieldLayout('BounceLevel', [
  * pre-exposure the radiance cache's light is kept under (`reach.z`, which the trace multiplies the light by) and its inverse (`reach.w`,
  * which a read of the cache multiplies by), the sizes
  * of the levels (`counts`: cells along a side, levels, cells a level, probes in the pool), the frame state
- * (`frame`: a spare word, the probes dispatched — written by the GPU: the pool's last pass puts the count of the probes it queued there
- * (`pool/poolWgsl.ts`) —, the frame counter), the eye (`eye`, the light functions' fade is measured
+ * (`frame`: the image's noise phase, which the rays, the marks and the cache's dither turn on — the lighting's (`lightingPhase`), so that
+ * a view at rest holds the canonical one whatever image the probes were rigged at —, the probes dispatched — written by the GPU: the pool's
+ * last pass puts the count of the probes it queued there (`pool/poolWgsl.ts`) —, the pool's own image count, which its stamps keep
+ * ages by), the eye (`eye`, the light functions' fade is measured
  * from), the direction the view looks along (`forward`: its xyz; its w is one under an orthographic view, where a distance to the camera is
  * measured along it, zero under a perspective one), then every level the declared count holds.
  */
@@ -83,10 +85,11 @@ export function createBounceUniform(device: GPUDevice, cascades: BounceCascades)
   return {
     buffer,
     /** Encoded-frame state: the range of the rays (`screenProbeMaxTraceDistance`), the scale of the nearest they start at (`minTraceScale`), the
-     *  pre-exposure the cache's light is kept under (`preExposure`), the frame counter, the eye, the direction an orthographic view looks along (`forward`, none under a perspective one), then the levels; the
+     *  pre-exposure the cache's light is kept under (`preExposure`), the pool's image count (`frame`) and the image's noise phase (`phase`), the eye, the direction an orthographic view looks along (`forward`, none under a perspective one), then the levels; the
      *  count of the probes queued is the GPU's to write. */
     write(
       frame: number,
+      phase: number,
       eye: ArrayLike<number>,
       reach: number,
       minTraceScale: number,
@@ -97,6 +100,7 @@ export function createBounceUniform(device: GPUDevice, cascades: BounceCascades)
       floats[G.reach + 1] = minTraceScale
       floats[G.reach + 2] = preExposure
       floats[G.reach + 3] = 1 / preExposure
+      integers[G.frame] = phase
       integers[G.frame + 1] = 0
       integers[G.frame + 2] = frame
       for (let axis = 0; axis < 3; axis++) floats[G.eye + axis] = eye[axis]
