@@ -116,7 +116,8 @@ export interface Guides {
    *   whether it is drawn in the `foreground`.
    */
   add(object: Object3D, options?: GuideAddOptions): GuideHandle
-  /** Removes every guide. */
+  /** Removes every guide the page drew; a transform control's handles (`controls.transform`) stay,
+   *  the control's to draw and take away. */
   clear(): void
 }
 
@@ -138,6 +139,13 @@ const drawnBy = new WeakMap<GuideHandle, HeldEntry>(),
 export const guideOf = (handle: GuideHandle) => drawnBy.get(handle)
 /** The guides `guides` holds now, none for a set `createGuideSet` did not make. */
 export const guidesHeld = (guides: Guides) => heldBy.get(guides)
+/** `handle` made a guide the engine draws for itself — a transform control's handles —, which a
+ *  page's `clear` leaves: what drew it takes it away (`remove`). */
+export function engineGuide<H extends GuideHandle>(handle: H) {
+  const entry = drawnBy.get(handle)
+  if (entry) entry.engine = true
+  return handle
+}
 
 /** The handle of `entry`, held in `entries`, which it names (`HeldEntry.handle`): `changed` asks
  *  for a frame, `left` gives its vertices back. */
@@ -194,8 +202,13 @@ export type GuideGroup = {
   counted: number
   camera?: object
 }
-/** A guide with the group it is packed in and the handle the page holds of it. */
-export type HeldEntry = FollowedEntry & { group: GuideGroup; handle?: GuideHandle }
+/** A guide with the group it is packed in, the handle the page holds of it, and whether the engine
+ *  drew it for itself (`engineGuide`). */
+export type HeldEntry = FollowedEntry & {
+  group: GuideGroup
+  handle?: GuideHandle
+  engine: boolean
+}
 const newGroup = (camera?: object): GuideGroup => ({
   entries: new Set(),
   stamp: 0,
@@ -240,6 +253,7 @@ function newEntry(
     node,
     group,
     handle: undefined,
+    engine: false,
   }
 }
 
@@ -357,16 +371,6 @@ function createGuideStore(onChange: () => void) {
     follow() {
       for (const entry of entries) if (entry.visible && followNode(entry)) stamp(entry)
     },
-    clear() {
-      if (!entries.size) return
-      for (const entry of entries) {
-        stamp(entry)
-        entry.group.entries.delete(entry)
-      }
-      entries.clear()
-      vertices = 0
-      onChange()
-    },
     pack: groups.pack,
     drawn: groups.drawn,
   }
@@ -401,7 +405,11 @@ export function createGuideSet(onChange: () => void = () => {}) {
       const pieces = objectPieces(object, width, size, faces)
       return open(pieces, options, poseSourceOf(object))
     },
-    clear: store.clear,
+    /** Every guide the page drew removed, each as its own `remove` does; the engine's own
+     *  (`engineGuide`) left to what drew them. */
+    clear() {
+      for (const entry of store.entries) if (!entry.engine) entry.handle!.remove()
+    },
     /** The change the views through `camera` last saw moved (`revision` moves at every change). */
     revisionFor: store.revisionFor,
     /** Instances and face corners the views through `camera` draw now, both layers', every view's
