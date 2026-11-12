@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict'
 import { HELD_FRAME_VERDICTS } from '../../../sdk-core/src/contracts/metrics.ts'
 import type { WhyImage } from '../diagnostic/why/types.ts'
-import { openingImages, tick, type Grid } from './restGrid.fixture.ts'
+import { imagesToRest, lastChanges, tick, type Grid } from './restGrid.fixture.ts'
 
 /** The ticks a settled world is stepped to prove it rests (R1). */
 export const REST_TICKS = 300
@@ -21,11 +21,15 @@ export const AFTER_TICKS = 30
 /** The images past which a view that has not rested is taken to draw for ever. */
 export const FOREVER = 120
 
-/** What one view drew over a row's ticks. */
+/** What one view drew over a row's ticks: its images, the ticks of its first and last, the ticks
+ *  that drew it more than once, the session image number of each image (`WhyImage.frame`), the
+ *  causes its images named, the reasons they were drawn by, and its last verdict. */
 export interface ViewSeen {
   drawn: number
   first: number
   last: number
+  doubled: number
+  frames: number[]
   causes: string[]
   because: string[]
   verdict: string
@@ -58,20 +62,18 @@ function tally(seen: Seen, at: number, images: readonly WhyImage[]) {
   for (const image of images) {
     const key = `${image.role}:${image.view}`
     const view = (seen.views[key] ??= {
-      drawn: 0,
-      first: -1,
-      last: -1,
-      causes: [],
-      because: [],
-      verdict: '',
+      ...{ drawn: 0, first: -1, last: -1, doubled: 0, frames: [] },
+      ...{ causes: [], because: [], verdict: '' },
     })
     view.verdict = image.verdict
     for (const cause of image.causes) added(view.causes, cause)
     if (image.verdict === 'still') continue
     still = false
     if (HELD_FRAME_VERDICTS.has(image.verdict)) continue
+    if (view.last === at) view.doubled++
     view.drawn++
     view.last = at
+    view.frames.push(image.frame)
     if (view.first < 0) view.first = at
     added(view.because, image.because)
   }
@@ -102,8 +104,9 @@ export async function observe(
 export function described(seen: Seen) {
   const views = Object.entries(seen.views).map(([key, view]) => {
     if (!view.drawn) return `${key} 0 images (last ${view.verdict})`
-    const span = `t${view.first}..t${view.last}`
-    return `${key} ${view.drawn} images ${span} because [${view.because}] causes [${view.causes}]`
+    const span = `t${view.first}..t${view.last}`,
+      twice = view.doubled ? ` (${view.doubled} ticks drew it twice)` : ''
+    return `${key} ${view.drawn} images ${span}${twice} because [${view.because}] causes [${view.causes}]`
   })
   const rest =
     seen.restFrom < 0 ? `never rests in ${seen.ticks} ticks` : `rests from t${seen.restFrom}`
@@ -192,12 +195,31 @@ export async function gridRow(
   }
 }
 
-/** R1 at the opening of `grid`, nothing drawn yet: every view rests within the opening's images
- *  (`openingImages`, `distant` lamps among its lights), then stays still `REST_TICKS` ticks. */
+/**
+ * R1 at an opening. What loads while a world opens — its first cut, its metrics, its textures, its
+ * sky — lands at images the engine records as changes of each view (`changed`, `lastChanges`): a
+ * view's convergence counts from its last one. Each view draws at most `k` images from its last
+ * change on (the change's own image included), then stays still.
+ */
+export function judgeOpening(id: string, seen: Seen, k: number, changed: Record<string, number>) {
+  const keys = Object.keys(changed).filter((key) => seen.views[key])
+  const after = (key: string) =>
+    seen.views[key].frames.filter((frame) => frame >= changed[key]).length
+  const over = keys.some((key) => after(key) > k)
+  const expected = `every view draws at most ${k} images from its last change, then still for good`
+  const made = row(id, 'R1', expected, seen, over || seen.restFrom < 0)
+  const from = keys.map(
+    (key) => `${key} changed last at image ${changed[key]}, ${after(key)} from it`,
+  )
+  return { ...made, observed: `${made.observed}; ${from.join(', ')}` }
+}
+
+/** R1 at the opening of `grid`, nothing drawn yet (`judgeOpening`, K read once it rests,
+ *  `distant` lamps among its lights), then still `REST_TICKS` ticks. */
 export async function openedRow(rows: GridRow[], grid: Grid, id: string, distant = 0) {
   await gridRow(rows, id, async () => {
     const seen = await observe(grid, () => {}, REST_TICKS)
-    return judgeRest(id, seen, openingImages(grid, distant))
+    return judgeOpening(id, seen, imagesToRest(grid, distant), lastChanges(grid))
   })
 }
 
@@ -211,6 +233,35 @@ export async function clockRow(rows: GridRow[], grid: Grid, id: string) {
       judgeNoOp(id, await observe(grid, () => (grid.clock.runs = true), REST_TICKS), 'R1'),
     grid,
   )
+}
+
+/** R2 for `apply` at rest: the views of `shows` drawn at the next tick, each resting within K
+ *  (`imagesToRest`, read after the change, `distant` lamps among the lights), no other view drawn. */
+export async function changeRow(
+  rows: GridRow[],
+  grid: Grid,
+  id: string,
+  apply: () => unknown,
+  shows: readonly string[] | 'all',
+  distant = 0,
+) {
+  await gridRow(
+    rows,
+    id,
+    async () => judgeChange(id, await observe(grid, apply), imagesToRest(grid, distant), shows),
+    grid,
+  )
+}
+
+/** R3 for `apply` at rest, `rule` naming the case: no view draws an image. */
+export async function noOpRow(
+  rows: GridRow[],
+  grid: Grid,
+  id: string,
+  apply: () => unknown,
+  rule = 'R3',
+) {
+  await gridRow(rows, id, async () => judgeNoOp(id, await observe(grid, apply), rule), grid)
 }
 
 /** A row the fake device cannot play, kept in the table with its reason, never red. */
