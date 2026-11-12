@@ -34,8 +34,8 @@ export type ParticleBlend = (typeof PARTICLE_BLENDS)[number]
 export class ParticlePool {
   /** Its shape (`ParticlePoolSpec`), as the page last set it (`reshape`): the renderer brings the
    *  pool's buffers to it at its next image. */
-  capacity: number
-  emitPerFrame: number
+  capacity = 0
+  emitPerFrame = 0
   space: ParticleSpace
   /** The emitter's place when the pool was made, or last turned to world space, in double
    *  precision: a world-space pool's positions are from it. */
@@ -70,8 +70,10 @@ export class ParticlePool {
   pending = 0
   liveFor = 0
   /** Seconds of the effect asked ahead of the next image, stepped then whatever `paused` says: its
-   *  `warmup` at creation and at each `restart`, and each `ParticleHandle.advance`. */
-  ahead: number
+   *  `warmup` at creation and at each `restart`, and each `ParticleHandle.advance`. A number from
+   *  its construction, as every number field: one left to the constructor holds `undefined` first,
+   *  and V8 then boxes every fraction written into it, an allocation each write. */
+  ahead = 0
   /** Times the pool was emptied (`restart`): the renderer clears its window when it changes. */
   restarts = 0
   /** Times its space switched (`reshape`), and the move of its particles' frame since the renderer
