@@ -15,8 +15,8 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import { assertApart, type Apart } from './appendCases.ts'
+import type { Frame } from './materialInPlacePage.ts'
 
-type Frame = { verdict: string; heldOn: string | null; box: number; compiling: number }
 type Written = { before: number; frames: Frame[]; held: Frame[]; apart: Apart; sessions: number }
 
 /** Runs `method` of the page. */
