@@ -11,8 +11,9 @@ import {
   transformPointRow,
 } from '../../../math/src/vector/vector.ts'
 import type { Model } from '../physics/tiles/tilePlace.ts'
+import type { ModelCollides } from '../session/world/models/loadedModel.ts'
 import { heldSurface, type HeldSurface } from './modelSurface.ts'
-import { boxOverlap, rayBoxEntry, rayHit, type OrientedBox } from './surfaceTree.ts'
+import { rayBoxEntry, rayHit } from './surfaceTree.ts'
 import { helperRoots } from '../session/world/helperMark.ts'
 
 /** What `world.raycastNow` and `world.overlapNow` may be told; every field is optional. */
@@ -76,18 +77,20 @@ function shown(node: Object3D) {
   return true
 }
 
-/** The models of `models` a query tests, each with the surface it holds: shown, among `objects`
- *  when named, none `skip` names nor a helper mark unless asked (`helpers`, as `world.raycast`
- *  passes them), its surface read (`model.surface()`). */
-function* tested(models: Iterable<Model>, options: SurfaceQueryOptions) {
+/** The models of `models` a query tests, each with the surface it holds and what of it collides:
+ *  shown, among `objects` when named, none `skip` names nor a helper mark unless asked (`helpers`,
+ *  as `world.raycast` passes them), its surface read (`model.surface()`), colliding (`collision`).
+ *  A tile whose node the physics does not hold (`_collides`: set aside by `setNodeCollision`, or no
+ *  placed cell drawing it) is passed by, as the physics' queries pass it. */
+export function* tested(models: Iterable<Model>, options: SurfaceQueryOptions) {
   const helpers = options.helpers ? [] : helperRoots()
   for (const model of models) {
-    if (!shown(model)) continue
+    if (!shown(model) || model.collision === false) continue
     if (options.objects && !under(model, options.objects)) continue
     if (options.skip && under(model, options.skip)) continue
     if (helpers.length && under(model, helpers)) continue
     const held = heldSurface(model)
-    if (held) yield { model, held }
+    if (held) yield { model, held, collides: model._collides?.() ?? null }
   }
 }
 
@@ -124,18 +127,18 @@ const sphere = [0, 0, 0, 0]
  * Each world `model` stands at — its own; a model's instances' at each copy up to its count (those
  * the foliage density leaves undrawn too, as the reference keeps their bodies), `index` its
  * rank, those whose sphere `near` refuses passed by before any inverse is made —, `visit` called
- * with the world in `world` and its inverse in `inverse`. Cost: per copy a product and a sphere,
- * an inverse for the copies `near` keeps.
+ * with the inverse of the world and the world. Cost: per copy a product and a sphere, an inverse
+ * for the copies `near` keeps.
  */
-function eachWorld(
+export function eachWorld(
   model: Model,
   box: ArrayLike<number>,
   near: (sphere: number[]) => boolean,
-  visit: (index: number | undefined) => void,
+  visit: (index: number | undefined, back: Float64Array, placed: Float64Array) => void,
 ) {
   if (!isCopies(model)) {
     worldOf(model, undefined)
-    return visit(undefined)
+    return visit(undefined, inverse, world)
   }
   const own = model.matrixWorld.elements as Float64Array,
     matrices = model.instanceMatrix.array
@@ -144,12 +147,12 @@ function eachWorld(
     multiplyMatrix4(world, own, copy)
     if (!near(placedSphere(sphere, world, box))) continue
     invertMatrix4(inverse, world)
-    visit(index)
+    visit(index, inverse, world)
   }
 }
 
 /** `m` applied to the point `p` (`point`) or the direction (`direction`), into `out`. */
-const point = (out: number[], m: ArrayLike<number>, p: ArrayLike<number>) => {
+export const point = (out: number[], m: ArrayLike<number>, p: ArrayLike<number>) => {
   for (let a = 0; a < 3; a++) out[a] = transformPointRow(m, a, p[0], p[1], p[2])
   return out
 }
@@ -168,9 +171,10 @@ type Best = {
   model?: Model
 }
 
-/** The ray `o + t · d`, in a model's frame, against each of its tiles nearer than `best.t`. */
+/** The ray `o + t · d`, in a model's frame, against each of its tiles nearer than `best.t` whose
+ *  node collides (`collides`, none: every node). */
 function rayAgainst(
-  held: HeldSurface,
+  { held, collides }: { held: HeldSurface; collides: ModelCollides | null },
   o: number[],
   d: number[],
   best: Best,
@@ -182,6 +186,7 @@ function rayAgainst(
   const to = [0, 0, 0],
     dir = [0, 0, 0]
   held.tiles.forEach((tile, k) => {
+    if (collides && !collides.holds(tile.node)) return
     if (rayBoxEntry(tile.box, 0, o, inv, best.t) === Infinity) return
     const hit = rayHit(
       tile.tree,
@@ -247,9 +252,9 @@ export function raycastNow(models: Iterable<Model>, ray: Ray, options: SurfaceQu
     const off = length3(x - o[0] - along * d[0], y - o[1] - along * d[1], z - o[2] - along * d[2])
     return off <= r && along + r >= 0 && along - r < best.t
   }
-  for (const { model, held } of tested(models, options))
-    eachWorld(model, held.box, near, (index) =>
-      rayAgainst(held, point(lo, inverse, o), direction(ld, inverse, d), best, model, index),
+  for (const one of tested(models, options))
+    eachWorld(one.model, one.held.box, near, (index, back) =>
+      rayAgainst(one, point(lo, back, o), direction(ld, back, d), best, one.model, index),
     )
   if (!best.held) return null
   const found = best as Required<Best>
@@ -264,96 +269,4 @@ export function raycastNow(models: Iterable<Model>, ray: Ray, options: SurfaceQu
     node: tile.node,
     material: tile.material,
   } satisfies SurfaceHit
-}
-
-/** The world box `box` as its centre, unit axes and half extents, refused unless its half extents
- *  are finite and 0 or more. */
-function orientedOf(box: OverlapBox): OrientedBox & { corners: number[][] } {
-  const { center: c, halfExtents: h, rotation: q = { x: 0, y: 0, z: 0, w: 1 } } = box
-  const half = [h.x, h.y, h.z]
-  if (!half.every((x) => x >= 0 && Number.isFinite(x)))
-    throw new EngineError('INVALID_OVERLAP', 'a box has finite half extents of 0 or more', { half })
-  const { x, y, z, w } = q
-  const axes = [
-    1 - 2 * (y * y + z * z),
-    2 * (x * y + w * z),
-    2 * (x * z - w * y),
-    2 * (x * y - w * z),
-    1 - 2 * (x * x + z * z),
-    2 * (y * z + w * x),
-    2 * (x * z + w * y),
-    2 * (y * z - w * x),
-    1 - 2 * (x * x + y * y),
-  ]
-  const centre = [c.x, c.y, c.z]
-  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((k) =>
-    [0, 1, 2].map(
-      (a) =>
-        centre[a] +
-        (k & 1 ? 1 : -1) * half[0] * axes[a] +
-        (k & 2 ? 1 : -1) * half[1] * axes[3 + a] +
-        (k & 4 ? 1 : -1) * half[2] * axes[6 + a],
-    ),
-  )
-  return { centre, axes, half, corners }
-}
-
-/** The box of the points `corners`, each taken by `m`. */
-function boundsOf(corners: number[][], m: ArrayLike<number>) {
-  const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity],
-    p = [0, 0, 0]
-  for (const corner of corners) {
-    point(p, m, corner)
-    for (let a = 0; a < 3; a++)
-      [box[a], box[3 + a]] = [Math.min(box[a], p[a]), Math.max(box[3 + a], p[a])]
-  }
-  return box
-}
-
-/** Whether two boxes, six numbers each, meet. */
-const meet = (a: ArrayLike<number>, b: ArrayLike<number>) =>
-  [0, 1, 2].every((k) => a[k] <= b[3 + k] && b[k] <= a[3 + k])
-
-/**
- * The first triangle of the surfaces the scene's models hold the box meets, at once
- * (`world.overlapNow`, the reference's `OverlapBlockingTestByChannel` against complex collision):
- * each model as `raycastNow` tests it, at each of its worlds; `null` for none. The box is tested
- * in the world, each leaf's triangles brought there, exact under any placement.
- */
-export function overlapNow(
-  models: Iterable<Model>,
-  box: OverlapBox,
-  options: SurfaceQueryOptions = {},
-): SurfaceOverlap | null {
-  const oriented = orientedOf(box)
-  let found: SurfaceOverlap | null = null
-  const toTile = new Float64Array(16),
-    toWorld = new Float64Array(16)
-  // A copy whose sphere lies past the sphere about the box is passed by.
-  const reach = length3(oriented.half[0], oriented.half[1], oriented.half[2])
-  const near = ([x, y, z, r]: number[]) =>
-    length3(x - oriented.centre[0], y - oriented.centre[1], z - oriented.centre[2]) <= r + reach
-  for (const { model, held } of tested(models, options)) {
-    eachWorld(model, held.box, near, (index) => {
-      if (found || !meet(boundsOf(oriented.corners, inverse), held.box)) return
-      for (const tile of held.tiles) {
-        multiplyMatrix4(toTile, tile.inverse as Float64Array, inverse)
-        const cull = boundsOf(oriented.corners, toTile)
-        if (!meet(cull, tile.tree.boxes)) continue
-        multiplyMatrix4(toWorld, world, tile.placement as Float64Array)
-        const rank = boxOverlap(tile.tree, cull, oriented, toWorld)
-        if (rank < 0) continue
-        found = {
-          object: model,
-          ...(index !== undefined && { instanceId: index }),
-          triangle: tile.first + rank,
-          node: tile.node,
-          material: tile.material,
-        }
-        return
-      }
-    })
-    if (found) break
-  }
-  return found
 }
