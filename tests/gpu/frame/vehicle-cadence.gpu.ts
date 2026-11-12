@@ -14,7 +14,8 @@
 //    whatever its own work's end —, no image left unshown: the car's speed read from image to image
 //    in the time the display shows them does not jump;
 //  - as many images a second as the cost allows: the pace spaces them by the GPU and CPU time of a
-//    frame and a margin, never by a whole number of refreshes past it;
+//    frame and a margin, never by a whole number of refreshes past it, nor closer than the
+//    refreshes its script time read high and the margin fill — the main thread busy till then;
 //  - the chase camera aims at the car as the frame draws it: written in `world.beforeFrame`, it
 //    reads the pose this frame draws, never the last one's.
 //
@@ -72,12 +73,19 @@ const median = (frames: readonly CadenceFrame[], key: 'gpu' | 'cpu' | 'answer') 
     0.5,
   )
 
-/** The images a second the frames were shown at, and the most their cost allows: the display's
- *  rate, or one image every GPU or CPU time of a frame — the larger — and the margin. */
+/** The images a second the frames were shown at, and the most their cost allows: one image every
+ *  GPU or CPU time of a frame — the larger — and the margin, at most every `fewest` refreshes: the
+ *  frame's script time read high (its mean and two deviations, as the pace reads it) and the
+ *  margin fit no shorter interval of the display, the main thread busy till then. */
 function rates(frames: readonly CadenceFrame[]) {
   const span = ((frames.at(-1)!.shown - frames[0].shown) * REFRESH) / 1000,
-    cost = Math.max(median(frames, 'gpu'), median(frames, 'cpu'))
-  return { shown: (frames.length - 1) / span, allowed: 1000 / Math.max(REFRESH, cost + MARGIN_MS) }
+    cost = Math.max(median(frames, 'gpu'), median(frames, 'cpu')),
+    cpus = frames.map((frame) => frame.cpu),
+    mean = cpus.reduce((sum, ms) => sum + ms, 0) / cpus.length,
+    high = mean + 2 * Math.sqrt(cpus.reduce((sum, ms) => sum + (ms - mean) ** 2, 0) / cpus.length),
+    fewest = Math.max(1, Math.ceil((high + MARGIN_MS) / REFRESH - 1e-9))
+  const allowed = 1000 / Math.max(fewest * REFRESH, cost + MARGIN_MS)
+  return { shown: (frames.length - 1) / span, allowed, fewest }
 }
 
 for (const pixelRatio of [1, 2, 3])
@@ -153,6 +161,7 @@ for (const pixelRatio of [1, 2, 3])
         cpuMs: median(frames, 'cpu'),
         imagesPerSecond: rate.shown,
         allowed: rate.allowed,
+        fewest: rate.fewest,
         strayed,
         offGrid,
         dropped,
@@ -174,7 +183,7 @@ for (const pixelRatio of [1, 2, 3])
     assert.ok(even >= STEADY * (speeds.length - 1), `even speed: ${even} of ${speeds.length - 1}`)
     assert.ok(
       rate.shown >= STEADY * rate.allowed,
-      `${rate.shown} images a second, where the cost allows ${rate.allowed}`,
+      `${rate.shown} images a second, where the cost allows ${rate.allowed} (${rate.fewest} refreshes apart at least, by the script time)`,
     )
     assert.ok(aim < 1e-4, `the camera aims at the drawn car: ${aim} rad off`)
   })

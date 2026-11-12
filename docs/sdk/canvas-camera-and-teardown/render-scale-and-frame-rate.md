@@ -70,9 +70,12 @@ last still runs — two on the device, never three. A cost in the upper part of 
 (14 ms at 120 Hz, 25 or 43 ms at 60 Hz), or a GPU time behind a CPU time that leaves it no room,
 has each image put on the canvas a refresh later, `ceil(s)` refreshes after its frame began: a
 frame begun before the last image went on the canvas encodes at once and sends its work at that
-present, the next tick (`loop/slot.ts`), its CPU time spent while it waits — where the main view is
-the only view the loop draws, its CPU time and 1 ms fit a refresh, and the fraction saves 1 ms at
-least over the whole refreshes it fits; else those whole refreshes. When more
+present, the next tick or its CPU time's end (`loop/slot.ts`), its CPU time spent while it waits —
+where the main view is the only view the loop draws and the fraction saves 1 ms at least over the
+whole refreshes it fits; else those whole refreshes, each image a refresh later there too where a
+frame begun on an idle device ends past them. The delay is chosen with the spacing and kept: it
+turns back only with 1 ms more to spare, so a cost about a bound never shows its images now one
+refresh after their frame, now the next. When more
 than a tenth of two seconds of frames come late, the spacing grows in one step to what the cost of
 the frames since the first late one fits, the next whole refresh at least, and a cost past what the
 spacing holds without its margin grows it too; none late, it comes back as soon as the two seconds'
@@ -84,7 +87,9 @@ itself and is never paced; without GPU timestamps nothing is.
 Images a second by GPU cost, the CPU's under it: unpaced (the loop before 1624fc77e9, uneven), on
 whole refreshes (81d82375cd), and now; a star, each image shown a refresh later. A light scene at
 120 Hz behind 6 ms ± 1 of CPU (8.3 ms of GPU) is shown 107 a second, where whole refreshes showed
-60: its CPU time read high and 1 ms must fit a refresh, 8.3 ms.
+60: its CPU time read high and 1 ms must fit a refresh, 8.3 ms. Behind 7.2 ms ± 1.5 (8.9 ms of
+GPU) they do not: no frame begins a refresh after another, 60 a second, each image three refreshes
+on.
 
 | cost   | 60 Hz               | 120 Hz              |
 | ------ | ------------------- | ------------------- |
