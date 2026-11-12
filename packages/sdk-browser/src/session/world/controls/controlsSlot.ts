@@ -32,8 +32,8 @@ export interface ControlsLoop {
   /** The controller in place changed — or none is, the controls disposed —: the halves that fit
    *  it, nothing advanced yet, nothing held of the one before. */
   fit(): void
-  /** Whether the controls wait for the pawn family (`ControlState.waiting`): the world's frames
-   *  wait for it while they do (`frameFamilies.ts`), as for any family the world draws with. */
+  /** Whether the controls wait for the pawn family (`ControlState.waiting`): a session opening
+   *  meanwhile loads it with its scene (`familyUse.ts`); no frame waits for it. */
   readonly waiting: boolean
 }
 
@@ -123,9 +123,9 @@ function leave(state: ControlState) {
 
 /** The controller of `state.kind`: the character kept standing, taken again (`PawnHands.resume`);
  *  or one made; or none while the pawn family it needs is on its way — asked as the controls start
- *  waiting for it, a frame asked (`invalidate`) once its round is through while they still wait:
- *  come, the frame makes it (`controlsLoop.ts`); failed, the frame waits for it and asks it again,
- *  as for any family the world draws with. */
+ *  waiting for it, a frame asked (`invalidate`) once it came while they still wait, which makes it
+ *  (`controlsLoop.ts`). No frame waits for it meanwhile; a round that failed is told once, the
+ *  controls waiting on, and asked again only as the page sets them again (`make`). */
 function take(state: ControlState, make: () => Controller | null, invalidate: () => void) {
   const resumed = state.hands?.resume() ?? null
   state.current = resumed ?? make()
