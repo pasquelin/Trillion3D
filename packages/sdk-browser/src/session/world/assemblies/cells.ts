@@ -23,6 +23,7 @@ import type { Waiting } from './waiting.ts'
 import { BOX_VALUES, boxEmpty, boxExpandByPoint } from '../../../../../math/src/geometry/box.ts'
 import { holdsNode } from '../../../../../sdk-core/src/world/material/graph/calls.ts'
 import { maxOf } from '../../../../../math/src/sequence/lists.ts'
+import { hasBody } from '../../../physics/bodies/bodied.ts'
 
 /** A cell of a group: its placements, when it last changed and its version, its merge. */
 export type Cell = {
@@ -95,14 +96,12 @@ const OWN_SWITCHES = [
 /** None stands apart. */
 const NONE_APART: ReadonlySet<Object3D> = new Set()
 
-/** Whether `mesh` or a node above it is a body the simulation moves (a raft's mast and flag), or
- *  stands `apart` — an object the world names one by one (an outline's, a camera's hidden or only
- *  shown one), whose pixels must be its own placements'. */
+/** Whether `mesh` or a node above it is a body the simulation moves (`hasBody`, not static: a
+ *  raft's mast and flag), or stands `apart` — an object the world names one by one (an outline's,
+ *  a camera's hidden or only shown one), whose pixels must be its own placements'. */
 function standsApart(mesh: Mesh, apart: ReadonlySet<Object3D>) {
-  for (let node: Object3D | null = mesh; node; node = node.parent) {
-    const body = (node as Mesh).physics
-    if ((body && body.type !== 'static') || apart.has(node)) return true
-  }
+  for (let node: Object3D | null = mesh; node; node = node.parent)
+    if ((hasBody(node) && node.physics.type !== 'static') || apart.has(node)) return true
   return false
 }
 
