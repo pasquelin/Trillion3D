@@ -106,6 +106,19 @@ test('a drag below k·dt = 0.1 reads no exponential: one three units of its last
   assert.notDeepEqual(largeOff, large, 'k·dt = 0.125')
 })
 
+test('a drag past what 32 bits tell of a step stops the particle in one, at the pull over the drag, the place it coasts exact', () => {
+  // At k·dt = 2^25 a step's share `shed/dt` taken as 1 less a number near 1 is 0: no drag at all;
+  // at k·dt = 7·2^20 it is a few units of 2^-24 off, and `v + (f·dt − v·k·dt)·shed/dt` keeps a unit
+  // of the velocity's last place where `v·e^(−k·dt)` keeps none.
+  const spec = { acceleration: [0, -9.8, 0], direction: [1, 0, 0], speed: 1.75 } as const
+  for (const drag of [2 ** 31, 7 * 2 ** 26]) {
+    const steps = path({ ...spec, drag }, 2, true)
+    assert.ok(near(steps[0].x[0] * drag, 1.75, 1e-6), `drag ${drag}: coasted ${steps[0].x[0]}`)
+    for (const { v } of steps)
+      assert.ok(v[0] === 0 && near(v[1] * drag, -9.8, 1e-5), `drag ${drag}: velocity ${v}`)
+  }
+})
+
 test('the curl noise swirls without gathering: its field has no divergence, and the seed makes another', () => {
   const emitter = new ParticleEmitter({ capacity: 1, curlNoise: { strength: 1 } })
   const { curlNoise } = shaderRun<{ curlNoise: (x: number[], seed: number) => number[] }>(
