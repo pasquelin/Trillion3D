@@ -198,6 +198,9 @@ export class RagdollHandle implements Ragdoll {
     this._recover = 0
     if (mode === this.#mode) return
     this.#mode = mode
+    // Given back to the animation, it has neither fallen nor settled and grips nothing: read so at
+    // once, not at its next frame.
+    if (mode === 'animated') this._told(0, false)
     this._asked()
   }
   get strength() {
@@ -392,8 +395,10 @@ export class RagdollHandle implements Ragdoll {
    *  settled once, asleep or at rest; a grip begun or the last one let go (`_regrip`). `reported`
    *  by the simulation, each hand's grip that fell is marked opened on its reach
    *  (`ReachControl.opened`): the module let go of it. A status cleared on the page — given back to
-   *  the animation, let go of for good — opens no grip: its grabs are asked anew as they stand. */
-  _told(status: number, reported = true) {
+   *  the animation, let go of for good — opens no grip: its grabs are asked anew as they stand.
+   *  `'animated'`, its status is none, whatever its bodies told before the module took the mode. */
+  _told(told: number, reported = true) {
+    const status = this.#mode === 'animated' ? 0 : told
     const was = this._status,
       rose = status & ~was
     this._status = status
