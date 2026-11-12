@@ -13,6 +13,8 @@
 //   comparison holds only within a tolerance.
 // - the wall the mover's step uncovered reads lit (no trail) and the wall it covered reads shadowed;
 // - both devices draw one image and one mask, word for word;
+// - over the play, each light's shadow and its light are both read (a step need not read each: a caster hides its own
+//   shadow from the camera but for a sliver at an edge);
 // - the casters' pipelines bound are the tiers the table holds:
 //   - the one-sided family's four, in the atlas, while every surface is one-sided;
 //   - both families' eight from then on, by the pool raster in the frame the atlas's two-sided tiers compile, then in
@@ -35,16 +37,23 @@ import type { ClassicAtlasProof, Step } from './classicAtlasPage.ts'
 const ONE_SIDED = [0, 1, 2, 3],
   BOTH = [0, 1, 2, 3, 4, 5, 6, 7]
 
-/** What the test reads of a step: every pixel right, each light's shadow and its light both read, the point lamp's
- *  shadow in its cube's face towards the wall (−z, the fifth) among them. */
+/** What the test reads of a step: every pixel right, the mover's shadow neither left behind nor late. */
 function assertRead(step: string, s: Step) {
   assert.deepEqual(s.wrong, { sun: 0, lamps: 0 }, `${step}: read wrong ${JSON.stringify(s.first)}`)
-  for (const light of ['sun', 'spot', 'point'] as const) {
-    const { blocked, open } = s[light]
-    assert.ok(blocked > 0 && open > 0, `${step}: ${light} ${JSON.stringify(s[light])}`)
-  }
-  assert.ok(s.point.faces[5]! > 0, `${step}: no shadow read in the lamp's face towards the wall`)
   assert.equal(s.trail.wrong + s.lead.wrong, 0, `${step}: the mover's shadow left behind or late`)
+}
+
+/** The play is not idle: each light's shadow and its light are both read, the point lamp's shadow in its cube's face
+ *  towards the wall (−z, the fifth) among them. A step need not read each: from the camera a caster hides its own
+ *  shadow but for a sliver at an edge, which the test reads only for some places of the mover. */
+function assertReadOverPlay(steps: readonly Step[]) {
+  for (const light of ['sun', 'spot', 'point'] as const) {
+    const blocked = steps.reduce((sum, s) => sum + s[light].blocked, 0)
+    const open = steps.reduce((sum, s) => sum + s[light].open, 0)
+    assert.ok(blocked > 0 && open > 0, `${light} over the play: blocked ${blocked}, open ${open}`)
+  }
+  const wall = steps.reduce((sum, s) => sum + s.point.faces[5]!, 0)
+  assert.ok(wall > 0, "no shadow read in the lamp's face towards the wall")
 }
 
 test('classic shadows stand where their lights put them, alike on two devices', async () => {
@@ -82,6 +91,7 @@ test('classic shadows stand where their lights put them, alike on two devices', 
     trail += s.trail.samples
     lead += s.lead.samples
   })
+  for (const play of [first, again]) assertReadOverPlay(names.map((step) => play.steps[step]!))
   // The test is not idle: the mover's steps uncover and cover wall it reads, and each draws another image.
   assert.ok(trail > 0 && lead > 0, `trail ${trail}, lead ${lead}`)
   const moves = names.filter((step) => /^(moved|switched)/.test(step))
