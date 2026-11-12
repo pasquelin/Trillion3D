@@ -78,11 +78,16 @@ write of it does not. A captured scene draws it in its faces and is captured aga
 alone, not as it turns, scales or plays (`captureSceneSchedule.ts`), as Unreal dirties a capture by the
 light's own setters only. Each program is made where it is wanted and not before (`backdropSky`,
 `createCubemapPipelines`' copies), its light's as soon as the part appears (`prepareBackdrop`). Known
-ahead, made ahead; arrived later, swapped in: the backdrop's programs and the sky light's hold the
-frames only before the session's first image (`backdropPass`, `askedPipelines`' `held`); made after
-it, they are started, never a frame held — the image keeps the background and the light the cube it
-had, the view drawn on (`skyBackdropPending`, `SkyLightCapture.owed`) —, and the backdrop and its
-light appear from the frame their programs land. A part holds its texture by its identity (`partsKey`, `Texture.id`): its
+ahead, made ahead; arrived later, swapped in: the backdrop's pass and the programs of the sky light's
+capture (`askedPipelines`), its tracing of the clouds among them, hold the frames only before the
+session's first image, one rule of the compile ledger (`askedWhileLoading`, `noteFirstImage`); made
+after it, they are started, never a frame held — the image keeps the background and the light the
+cube it had, the view drawn on while they compile and for the image after they land
+(`skyBackdropPending`, `SkyLightCapture.owed`) —, and the backdrop and its light appear from that
+image. A backdrop's picture is reduced by the device's shared programs, which no session's frames
+wait for: the picture shown stays until the next is built. A quality write that changes the shape
+of the air makes the capture again and keeps the last one, its cube lighting the scene, until the
+new one has a cube (`replaceCapture`, `settleCaptures`). A part holds its texture by its identity (`partsKey`, `Texture.id`): its
 writes reach the frame by its version, and the world hears that texture's writes alone for a frame
 while the sky runs, the sky's start, update and stop owning the hearing (`createWorldModules`'s
 `pictured`, `textureJournals.hear`), which a disposal leaves heard. A picture barred — refused, or
