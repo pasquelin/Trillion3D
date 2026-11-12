@@ -7,12 +7,14 @@ import { grantsStageStorage } from '../gpu/core/stageStorage.ts'
 import { OIT_STORAGE_BUFFERS } from './oit/oitResources.ts'
 import { BLEND_VIEW_SIZE } from './viewLayout.ts'
 
-/** The storage buffers the blends' fragment stage binds where they sort no layer: the eight WebGPU guarantees. */
-const BLEND_FRAGMENT_STORAGE = 8
+/** The most storage buffers a pipeline drawn over the blend group binds in its fragment stage where the layers are not sorted: the
+ *  group's eight (`blendLayoutEntries`, WebGPU's guarantee) and, in a world that holds a water exclusion volume, the volumes' table
+ *  the water's and the front's stages bind past it (`waterGroupLayout`, `waterTableLayout`). The sorted layers' collect binds ten. */
+const BLEND_FRAGMENT_STORAGE = 9
 
 /**
  * Whether `device` grants the blends' fragment stage the shadow pool's edge bounds (`BLEND_SHADOW_EDGES_BINDING`), a storage buffer
- * past those its programs bind — the eight, or the sorted translucency's ten where they sort their layers (`sorts`, `grantsOit`): their
+ * past those its pipelines bind — the nine, or the sorted translucency's ten where they sort their layers (`sorts`, `grantsOit`): their
  * trace then answers a window from the bounds before its taps, as the projection's does; else it reads every tap.
  */
 export const grantsShadowEdges = (device: Pick<GPUDevice, 'limits'>, sorts: boolean) =>
