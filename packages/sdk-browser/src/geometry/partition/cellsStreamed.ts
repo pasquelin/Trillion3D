@@ -8,8 +8,9 @@
  * setting written or the model moved since waits for a frame. Then every cell the sources tested
  * meet is in the state they ask: a cell file whose main grid cell one of them that asks it
  * activated meets shown as its main cell (`fileShows`) — placed, where those that meet it ask only
- * to load —; a wished HLOD 0 cell one meets with its files placed now, or one lost; a wished file
- * of no layer one meets placed, or refused for good; a cell above HLOD 0 one meets with its
+ * to load —, one refused for good (`failed`) waiting for nothing, a file no HLOD 0 cell covers
+ * met by its main grid's own range as the plan met it; a wished HLOD 0 cell one meets with its
+ * files placed now, or one lost; a cell above HLOD 0 one meets with its
  * children's actors held and read; and no page of the index the walk reached waits to open within
  * its reach of one of their eyes. A cell some other source wishes is not waited for. As the
  * reference skips the HLOD cells while they are off, the actors off wait for no actor. Of what
@@ -51,7 +52,6 @@ export type StreamedState = {
   planned:
     | {
         main: ReadonlyMap<number, ArrayLike<number>>
-        alone: ReadonlyMap<number, ArrayLike<number>>
         leaves: ReadonlyMap<
           number,
           LeafWish & { bounds: ArrayLike<number>; grid: number; cells: readonly number[] }
@@ -121,13 +121,15 @@ function everyCell(z: StreamedState, asked: Asked, failed: (url: string) => bool
   if (!planned) return false
   const { meets, activates } = asked
   const cut = z.blockedIn?.deref()
-  // A cell one of them activates shown; one they only load placed (`GetStreamingCells`). A file no
-  // HLOD 0 cell covers is met as the plan met it: by its main grid's own range (`plan.ts`, `visit`).
+  // A cell one of them activates shown; one they only load placed (`GetStreamingCells`); one
+  // refused for good never placed, waiting for nothing. A file no HLOD 0 cell covers is met as the
+  // plan met it: by its main grid's own range (`plan.ts`, `visit`). Every wished file of no layer is
+  // one of these cells: the plan lists it here too.
   for (const [cell, square] of planned.main) {
     const record = index.cell(cell),
       grid = grids[record.main],
       covered = !!record.hlod
-    if (!meets(square, 0, grid, covered)) continue
+    if (failed(record.url) || !meets(square, 0, grid, covered)) continue
     const lit = activates(square, 0, grid, covered)
     if (!(lit ? fileShows(z, cut, cell) : rows.held.has(cell))) return false
   }
@@ -136,11 +138,6 @@ function everyCell(z: StreamedState, asked: Asked, failed: (url: string) => bool
   for (const leaf of planned.leaves.values())
     if (leaf.wished && !leaf.lost && leaf.cells.some((cell) => !rows.held.has(cell)))
       if (meets(leaf.bounds, 0, grids[leaf.grid])) return false
-  for (const [cell, square] of planned.alone) {
-    const record = index.cell(cell)
-    if (!rows.held.has(cell) && !failed(record.url))
-      if (meets(square, 0, grids[record.main], !!record.hlod)) return false
-  }
   if (z.streaming.hlod && !z.hlod.streamed(meets)) return false
   return !pageWaits(z, asked)
 }
