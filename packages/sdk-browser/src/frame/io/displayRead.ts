@@ -1,5 +1,5 @@
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
-import type { WebgpuGpuState } from '../backend/state/gpu.ts'
+import type { CanvasOnly, WebgpuGpuState } from '../backend/state/gpu.ts'
 import { viewGpu } from '../backend/state/view.ts'
 import type { ComposeSource } from '../../lighting/deferred/deferred.ts'
 import type { ComposedImage } from '../../lighting/deferred/program.ts'
@@ -140,7 +140,7 @@ export function composingOnCanvas(
   composed: ComposedImage | undefined,
   asIs: boolean,
   source: ComposeSource,
-) {
+): CanvasOnly {
   const [first, second] = gpu.images.canvas,
     kept = gpu.canvasOnly === first ? second : first,
     words = kept.source
