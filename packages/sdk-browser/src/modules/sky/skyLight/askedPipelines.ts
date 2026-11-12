@@ -8,15 +8,19 @@ import { askedWhileLoading } from '../../../lighting/deferred/compileLedger.ts'
 import { madeOnce } from '../../../gpu/core/madeOnce.ts'
 
 /**
- * THE PIPELINES OF THE SKY LIGHT'S PASSES, each compiled at once, off the frame, its compilation's
- * failure handed to `failed`: a fullscreen draw into one colour target, a compute stage over one
- * bind group, or a stage made elsewhere (`compiled`, the clouds' tracing). Each is asked (the frames
- * wait for it), unless `swaps`: known ahead, made ahead; arrived later, swapped in — one made before
- * the session's first image is asked, the first image waiting for it, one made after it is started,
- * no frame held (`askedWhileLoading`): the light keeps the cube it had and its capture owes the view
- * frames while one compiles (`compiling`, `SkyLightCapture.owed`), and, once one landed (`landed`),
- * until a cube begun with it is whole. The sky light's capture swaps them; a planar reflection's and a
- * reflection capture's ask them.
+ * THE PIPELINES OF PASSES THAT SWAP THEM IN AS THEY LAND, each compiled at once, off the frame, its
+ * compilation's failure handed to `failed`: a fullscreen draw into one colour target, a compute
+ * stage over one bind group, or a stage made elsewhere (`compiled`, the clouds' tracing). Each is
+ * asked (the frames wait for it), unless `swaps`: known ahead, made ahead; arrived later, swapped in
+ * — one made before the session's first image is asked, the first image waiting for it, one made
+ * after it is started, no frame held (`askedWhileLoading`), the pass drawing without it, or with
+ * what it drew with, until it lands. Every caller swaps them, and hears a landing its own way: the
+ * sky light's capture reads `compiling` and `landed` at each image — the light keeps the cube it
+ * had, the view drawn on while one compiles, then until a cube begun with it is whole
+ * (`SkyLightCapture.owed`) —; the view's clouds read `compiling`, drawn on with the programs they
+ * last drew with until the new ones land (`cloudDrawnWith`); a planar reflection's and a reflection
+ * capture's read `compiling` once, when they are made, and are told once all theirs settled, every
+ * view drawn again (`createPlanarPipelines`, `createReflectionCapturePipelines`).
  */
 export function askedPipelines(
   device: GPUDevice,
