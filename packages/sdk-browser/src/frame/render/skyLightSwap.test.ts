@@ -70,6 +70,18 @@ test('two writes in a row keep the last cube read and let go of the capture betw
   assert.deepEqual(held, [next], 'one capture held: nothing leaks')
 })
 
+test('a write after the capture between two writes had its cube keeps that cube, the older one let go', () => {
+  const { state } = readyLight()
+  const first = stubCapture({}),
+    between = stubCapture({})
+  state.capture = first as never
+  replaceCapture(state)
+  state.capture = between as never
+  replaceCapture(state)
+  assert.deepEqual([first.disposed, between.disposed, state.previous], [true, false, between])
+  assert.equal(skyLightReady(state)!.cube, between.cube, 'the last cube read')
+})
+
 test('the light taken away while a capture is made again lets go of both', () => {
   const { rt, state } = readyLight()
   const first = stubCapture({}),
