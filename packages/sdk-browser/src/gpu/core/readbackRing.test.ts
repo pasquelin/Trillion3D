@@ -19,7 +19,7 @@ test('a buffer maps after its submit, is read in place and returns to the ring',
   assert.equal(ring.take(), undefined, 'both in flight: nothing this frame')
   await settled()
   assert.equal(seen.length, 2)
-  assert.equal(seen[0], (a as unknown as { getMappedRange(): ArrayBuffer }).getMappedRange())
+  assert.equal(seen[0]!.byteLength, 16, 'the range the ring mapped')
   assert.ok(ring.take(), 'a mapped buffer is free again')
   assert.equal(buffers.length, 2, 'two buffers made in all')
 })

@@ -37,11 +37,19 @@ export const boundResource = (entries: readonly BoundBuffer[], binding: number) 
 export const boundWords = (entries: readonly BoundBuffer[], binding: number) =>
   words(boundResource(entries, binding).buffer.data)
 
+/** A buffer's mapping: the range it maps, whether its writes reach the buffer at `unmap` (a
+ *  `MAP_WRITE` mapping, or the creation's), and the ranges `getMappedRange` handed out of it. */
+type Mapping = { from: number; to: number; writes: boolean; handed: [number, ArrayBuffer][] }
+
 /**
- * The buffers of `fakeDevice()`, which map as on a real device: their bytes are the mapped range;
- * mapping a destroyed buffer is a validation error on the device (`OperationError`, counted by
- * `destroyedMaps`); a mapping the destruction cuts short rejects with `AbortError`; unmapping ends the mapped range. A mapped range is the one asked (`mapAsync(mode, offset, size)`): bytes asked of `getMappedRange` outside it, while it is mapped, are an `OperationError`, as on a real device. Every mapping settles with `mapping`; `failMap` refuses every one but the explicit
- * capture's. A destroyed buffer is the one `destroyed` lists.
+ * The buffers of `fakeDevice()`, which map as on a real device: mapping a destroyed buffer is a
+ * validation error on the device (`OperationError`, counted by `destroyedMaps`); a mapping the
+ * destruction cuts short rejects with `AbortError`. A buffer is mapped once its mapping lands
+ * (`mapAsync(mode, offset, size)`), or at its creation (`mappedAtCreation`): `getMappedRange` hands
+ * a copy of the bytes it asks, which must lie in the mapped range (`OperationError` otherwise), and
+ * `unmap` writes back what a write mapping wrote there, as a device does. A buffer not mapped hands
+ * its whole store, in place: the fake's writers fill it so before a flush. Every mapping settles with `mapping`; `failMap` refuses every one but the
+ * explicit capture's. A destroyed buffer is the one `destroyed` lists.
  */
 export function fakeBuffers(
   destroyed: Array<{ label?: string }>,
@@ -50,16 +58,17 @@ export function fakeBuffers(
   const buffers: FakeBuffer[] = []
   let destroyedMaps = 0
   const gone = (buffer: FakeBuffer) => destroyed.includes(buffer)
-  const createBuffer = ({ size, usage, label }: GPUBufferDescriptor) => {
-    /** The range the last mapping asked, none while never mapped. */
-    let mapped: [number, number] | undefined
+  const createBuffer = ({ size, usage, label, mappedAtCreation }: GPUBufferDescriptor) => {
+    let mapped: Mapping | undefined = mappedAtCreation
+      ? { from: 0, to: size, writes: true, handed: [] }
+      : undefined
     const buffer: FakeBuffer = {
       label: untag(label),
       size,
       usage,
       data: new Uint8Array(size),
       destroy: () => void destroyed.push(buffer),
-      mapAsync: async (_mode?: number, offset = 0, size?: number) => {
+      mapAsync: async (mode = GPUMapMode.READ, offset = 0, size?: number) => {
         if (gone(buffer)) {
           destroyedMaps++
           throw new DOMException('destroyed', 'OperationError')
@@ -67,17 +76,23 @@ export function fakeBuffers(
         if (failMap && buffer.label !== 'Trillion3D explicit capture') throw new Error('MAP_FAILED')
         await mapping
         if (gone(buffer)) throw new DOMException('destroyed while mapping', 'AbortError')
-        // Mapped once the mapping lands: until then the buffer is read whole, as the fake's writers before a flush do.
-        mapped = [offset, offset + (size ?? buffer.size - offset)]
+        const to = offset + (size ?? buffer.size - offset)
+        mapped = { from: offset, to, writes: (mode & GPUMapMode.WRITE) !== 0, handed: [] }
       },
       getMappedRange: (offset = 0, size?: number) => {
-        // A buffer never mapped is read whole, as the fake's other readers do.
-        if (mapped && (offset < mapped[0] || offset + (size ?? buffer.size - offset) > mapped[1]))
+        if (!mapped) return buffer.data.buffer as ArrayBuffer
+        const end = offset + (size ?? buffer.size - offset)
+        if (offset < mapped.from || end > mapped.to)
           throw new DOMException('range outside the mapped range', 'OperationError')
-        return buffer.data.buffer as ArrayBuffer
+        const range = buffer.data.slice(offset, end).buffer
+        mapped.handed.push([offset, range])
+        return range
       },
-      // Unmapped, a buffer is read whole again, as the fake's other readers do.
-      unmap: () => void (mapped = undefined),
+      unmap: () => {
+        for (const [at, range] of mapped?.handed ?? [])
+          if (mapped!.writes) buffer.data.set(new Uint8Array(range), at)
+        mapped = undefined
+      },
     }
     buffers.push(buffer)
     return buffer
