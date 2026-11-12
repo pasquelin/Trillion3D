@@ -17,6 +17,7 @@ import type { Intersection } from '../api/query/types.ts'
 import type { Ray } from '../../../sdk-core/src/world/math/volumes.ts'
 import { Vector3 } from '../../../sdk-core/src/world/math/vector3.ts'
 import type { Object3D } from '../../../sdk-core/src/world/object/object3d.ts'
+import type { RagdollPartControl } from './ragdoll/ragdollTypes.ts'
 import type { PhysicsSession } from './session/session.ts'
 import { NO_INDEX } from '../../../math/src/constants.ts'
 
@@ -48,9 +49,10 @@ export interface PhysicsRaycastOptions {
   objectTypes?: readonly (CollisionChannel | number)[]
 }
 
-/** A physics hit: the object — the compiled model, or the mesh of a body —, and the glTF material
- *  of the cooked triangle hit (its collider's, `physics.json`), `-1` for a body's own shape. */
-export type PhysicsIntersection = Intersection & { material: number }
+/** A physics hit: the object — the compiled model, the mesh of a body, or the root of a ragdoll —,
+ *  the glTF material of the cooked triangle hit (its collider's, `physics.json`), `-1` for a body's
+ *  own shape, and, for a ragdoll's body, the part hit: what `ragdoll.hit` and `ragdoll.shot` take. */
+export type PhysicsIntersection = Intersection & { material: number; part?: RagdollPartControl }
 
 /** Whether `world.raycast` options ask the physics. */
 export const asksPhysics = (options: unknown): options is PhysicsRaycastOptions =>
@@ -141,6 +143,7 @@ export async function physicsRaycast(
   const body = hit[HIT_AT.body]
   const object: Object3D | null = body === NO_INDEX ? null : session.objectOf(body)
   if (!object) return null
+  const part = session.partOf(body)
   return {
     object,
     point: hitVector(hit, HIT_AT.point),
@@ -148,6 +151,7 @@ export async function physicsRaycast(
     distance: hitFloat(hit, HIT_AT.fraction) * reach,
     face: -1,
     material: session.materialOf(body),
+    ...(part && { part }),
   }
 }
 

@@ -198,6 +198,11 @@ export class RagdollHandle implements Ragdoll {
   get parts() {
     return this.#parts
   }
+  /** Its part whose body the engine id `id` names while it is made, else `null`: what a scene
+   *  query that met one of its bodies tells (`BodySlots.partOf`). */
+  _partOf(id: number): RagdollPartControl | null {
+    return this.#parts[this._engines?.indexOf(id) ?? -1] ?? null
+  }
   get mode() {
     return this.#mode
   }

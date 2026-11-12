@@ -655,6 +655,10 @@ triangle's glTF `material`), body on its shape.
   triggers included).
 - The `'character'` controls' capsule is named by `world.camera`: a hit on it names the camera,
   `ignore: world.camera` passes through it.
+- A ragdoll's body: the hit names its root (`object`) and the part met (`part`, a
+  `RagdollPartControl`, absent on any other body), which `ragdoll.hit` and `ragdoll.shot` take; an
+  overlap's hits too, one a part met. The `Ragdoll` profile ignores the visibility channel: ask
+  `{ exact: true, objectTypes: ['physicsBody'] }`.
 
 **Between steps.** A physics raycast or overlap reads the bodies where the last step left them and
 holds back no step, at any rate: a move written since waits for the frame's step, as the frame
