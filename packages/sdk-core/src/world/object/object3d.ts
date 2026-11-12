@@ -424,9 +424,9 @@ const isLight = (node: Object3D) => (node as { isLight?: boolean }).isLight === 
 
 /** Whether `body` holds its shape whole without a geometry, as a group's must: a declared
  *  primitive, a compound of them or a height field — never one read from vertices (`'hull'`,
- *  `'triangles'`), nor a soft body, whose vertices are a geometry's. */
-const declaredWhole = ({ soft, shape }: ObjectPhysics) =>
-  !soft && !!shape && shape.type !== 'hull' && shape.type !== 'triangles'
+ *  `'triangles'`). */
+const declaredWhole = ({ shape }: ObjectPhysics) =>
+  !!shape && shape.type !== 'hull' && shape.type !== 'triangles'
 
 /** A node that groups others: one body of the physics, its children moving with it, when its
  *  `physics` declares a shape. */
