@@ -28,6 +28,7 @@ import {
   dropBatch,
   handAllOver,
   handOver,
+  movesOf,
   own,
   rowsOf,
   seatIn,
@@ -120,6 +121,9 @@ export function createWorldBatches(
   const { seats } = state
   return joined({
     seats,
+    /** The seats `mesh` moves to while it is drawn from another, oldest first, hidden until one
+     *  draws (`seats.ts`, `handOver`). */
+    movesOf: (mesh: Mesh): readonly Seat[] => movesOf(state, mesh),
     unseat: (mesh: Mesh) => unseat(state, mesh),
     seat: (mesh: Mesh, cut: Cut, entry: MaterialEntry) =>
       seatOn(state, mesh, batchOf(state, cut, entry, mesh)),

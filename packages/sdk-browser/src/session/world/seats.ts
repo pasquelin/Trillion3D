@@ -163,7 +163,7 @@ function leave(state: BatchState, mesh: Mesh, handedOff = false) {
 const NO_MOVES: readonly Next[] = []
 
 /** The seats `mesh` moved to since the one it is drawn from, oldest first. */
-const movesOf = (state: BatchState, mesh: Mesh) => state.next.get(mesh) ?? NO_MOVES
+export const movesOf = (state: BatchState, mesh: Mesh) => state.next.get(mesh) ?? NO_MOVES
 
 /** `mesh`'s seat in `batch`, which it wears: the one it moves to there, else the one it is drawn
  *  from. */
