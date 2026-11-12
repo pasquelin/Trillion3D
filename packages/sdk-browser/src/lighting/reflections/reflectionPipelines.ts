@@ -93,7 +93,7 @@ export const reflectionForwardLayout = oncePerDevice((device: GPUDevice) =>
   device.createBindGroupLayout({ entries: reflectionForwardEntries(device) }),
 )
 
-/** The entries of `reflectionForwardLayout` on `device`: what a stage over it is counted by before any layout is made (`stagePastLimits`). */
+/** @internal The entries of `reflectionForwardLayout` on `device`. */
 export function reflectionForwardEntries(device: GPUDevice): GPUBindGroupLayoutEntry[] {
   const scene = grantsTranslucentReflection(device)
   const FRAGMENT = GPUShaderStage.FRAGMENT
