@@ -143,7 +143,9 @@ world.cut = {
 View settings at the reference default.
 
 - `shadowCache` (true): off, every light is drawn uncached each frame, distant lights never kept, the
-  pool has no static layer (`VsmLayout.cacheEnabled`); a change makes the set again (`heldVsm`).
+  pool has no static layer (`VsmLayout.cacheEnabled`); a change makes the set again (`heldVsm`). A
+  still view is held all the same: a frame's uncached draw is its own image's, no cause of the
+  maps' settle (`VsmSettle.cached`).
 - `shadowForceInvalidateLocal` (0): local lights uncached each frame; 1 those not distant, 2 all
   (`addVsmLocalLightShadow`).
 - `shadowCacheAllocateViaLru` (true): pool order is empty pages, then the page wanted longest ago;

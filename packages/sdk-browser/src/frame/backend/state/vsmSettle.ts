@@ -15,6 +15,11 @@ import type { VsmFramePlan } from '../../../lighting/shadows/vsm/frameSetup.ts'
  * than an invalidation (`arrivalFrame`): every light drawn uncached, the resolution bias and the
  * raster as the image asks them. A caster that moves invalidates its pages on every image it moves
  * on, so a scene that animates one never settles; it still arrives.
+ *
+ * Maps that keep no page from one frame to the next (`shadowCache` off, `cached` false) draw every
+ * light uncached on every frame, whole, for the image that shows them: neither that draw nor the
+ * pages it counts is a cause, and they settle on the other causes alone — else a still view would
+ * never be held, its maps drawn again on every frame for nothing.
  */
 export interface VsmSettle {
   /** Last frame that could draw pages not yet shown. */
@@ -32,6 +37,8 @@ export interface VsmSettle {
   readonly stamps: Map<GPUBuffer, number>
   /** The frame of the last `finishVsmFrame`. */
   frame: number
+  /** Whether the last plan's maps keep their pages from one frame to the next (`VsmCacheManager.cacheEnabled`). */
+  cached: boolean
 }
 
 export const createVsmSettle = (): VsmSettle => ({
@@ -43,12 +50,14 @@ export const createVsmSettle = (): VsmSettle => ({
   lodBias: Number.NaN,
   stamps: new Map(),
   frame: 0,
+  cached: true,
 })
 
 /**
  * Frame `frame`'s plan is done: notes a cause when it invalidated pages (`invalidations` threads),
  * starts or restarts a light uncached (`plan.uncachedDrawn`, read before the raster marked the
- * lights rendered), changes the resolution bias, or skipped its raster.
+ * lights rendered) in maps that keep their pages (`cached`), changes the resolution bias, or
+ * skipped its raster.
  */
 export function noteVsmFrame(
   settle: VsmSettle,
@@ -57,9 +66,12 @@ export function noteVsmFrame(
   invalidations: number,
   lodBias: number,
   rendered: boolean,
+  cached = true,
 ) {
   settle.frame = frame
-  const arrival = !rendered || lodBias !== settle.lodBias || plan.uncachedDrawn
+  settle.cached = cached
+  // Maps that keep nothing draw every light uncached each frame, for the image that shows it: no arrival of its own.
+  const arrival = !rendered || lodBias !== settle.lodBias || (cached && plan.uncachedDrawn)
   settle.lodBias = lodBias
   if (arrival) settle.arrivalFrame = frame
   if (arrival || invalidations > 0) settle.causeFrame = frame
@@ -97,10 +109,11 @@ export function landVsmStats(settle: VsmSettle, staging: GPUBuffer, rendered: nu
 /** Frames a device without the counters (`countersOn` false) waits after a cause. */
 const BLIND_FRAMES = 4
 
-/** True while the maps can still change what the image shows (see `VsmSettle`). */
+/** True while the maps can still change what the image shows (see `VsmSettle`): pages drawn by a
+ *  frame of maps that keep nothing are that frame's image's own, and change no later one. */
 export function vsmUnsettled(settle: VsmSettle, countersOn: boolean) {
   if (!countersOn) return settle.frame - settle.causeFrame < BLIND_FRAMES
-  return settle.landedFrame < settle.causeFrame || settle.landedRendered > 0
+  return settle.landedFrame < settle.causeFrame || (settle.cached && settle.landedRendered > 0)
 }
 
 /** True once the maps have arrived (see `VsmSettle`): drawn as the image asks them, whatever

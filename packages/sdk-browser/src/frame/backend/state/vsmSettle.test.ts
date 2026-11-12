@@ -101,3 +101,27 @@ test('without counters the maps arrive the frames a cause waits after the last c
   while (!vsmArrived(settle, false)) noteVsmFrame(settle, ++frame, planOf(), 2, 0, true)
   assert.equal(frame, 1 + 4, 'four frames after the light was drawn uncached, whatever moved since')
 })
+
+test('maps that keep no page settle once a count lands, though every frame draws its light uncached', () => {
+  const settle = createVsmSettle()
+  const staging = {} as GPUBuffer
+  // The cache off (`cached` false): each frame draws the light uncached, whole, and counts its pages.
+  for (let frame = 1; frame <= 6; frame++) {
+    noteVsmFrame(settle, frame, planOf(true), 0, 0, true, false)
+    stampVsmStats(settle, staging, frame)
+    landVsmStats(settle, staging, 4)
+  }
+  assert.ok(!vsmUnsettled(settle, true), 'a still view is held: what each frame drew it showed')
+  assert.ok(vsmArrived(settle, true))
+  noteVsmFrame(settle, 7, planOf(true), 0, 1, true, false)
+  assert.ok(vsmUnsettled(settle, true), 'the resolution bias moved: still a cause')
+})
+
+test('without counters maps that keep no page settle the frames a cause waits after the last cause', () => {
+  const settle = createVsmSettle()
+  let frame = 1
+  noteVsmFrame(settle, frame, planOf(true), 0, 0, true, false)
+  while (vsmUnsettled(settle, false) && frame < 64)
+    noteVsmFrame(settle, ++frame, planOf(true), 0, 0, true, false)
+  assert.equal(frame, 1 + 4, 'four frames after the bias was first set, whatever each frame drew')
+})
