@@ -17,7 +17,7 @@ const BLEND_FRAGMENT_STORAGE = 9
  * past those its pipelines bind — the nine, or the sorted translucency's ten where they sort their layers (`sorts`, `grantsOit`): their
  * trace then answers a window from the bounds before its taps, as the projection's does; else it reads every tap.
  */
-export const grantsShadowEdges = (device: Pick<GPUDevice, 'limits'>, sorts: boolean) =>
+const grantsShadowEdges = (device: Pick<GPUDevice, 'limits'>, sorts: boolean) =>
   grantsStageStorage(device, 'fragment', (sorts ? OIT_STORAGE_BUFFERS : BLEND_FRAGMENT_STORAGE) + 1)
 
 /** The layouts made with the shadow pool's edge bounds: the programs compiled on one declare them, the groups made on one bind them. */
@@ -61,7 +61,8 @@ const groupLayoutsOf = oncePerDeviceKey((device: GPUDevice, edges: boolean) =>
  * it is the layout without them, and those pipelines light a rectangle plain (`pictures` false). Else the two are one layout. With `edges`,
  * both hold the shadow pool's edge bounds (`grantsShadowEdges`): asked with that choice always, never without it.
  */
-export const blendGroupLayouts = (device: GPUDevice, edges: boolean) => groupLayoutsOf(device, edges)
+export const blendGroupLayouts = (device: GPUDevice, edges: boolean) =>
+  groupLayoutsOf(device, edges)
 
 /**
  * THE SAME TWO LAYOUTS FOR A SESSION THAT READS ITS OBJECT'S SHADOW (the project switch `translucentObjectShadows`, `objectShadowAtlasRead`; `sorts`: the programs bind the sorted translucency's collect group besides): each holds besides the bindings of the read (the atlas where it is sampled and the packed table, `BLEND_OBJECT_SHADOW_BINDINGS`), in the group-0 layouts of those programs alone; the default layouts above stay as they were. None on a device that
