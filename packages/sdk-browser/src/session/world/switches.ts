@@ -24,11 +24,12 @@ import {
 } from '../../../../sdk-core/src/contracts/ambientCubemapOptions.ts'
 import { renewSkyLightCubemap } from '../../../../sdk-core/src/modules/sky/skyLightCubemap.ts'
 
-/** What of the world's runtime the switches reach: its open session, whether one is open or opening
- *  (a setting decided when the world opens is then refused, `ruledSwitches`), and a frame. */
+/** What of the world's runtime the switches reach: its open session, whether a session read the
+ *  settings (a setting decided when the world opens is then refused, `ruledSwitches`; never while
+ *  an opening still waits before its read), and a frame. */
 interface SwitchedRuntime {
   readonly explorer: MeasuredWorld | null
-  readonly holdsSession?: boolean
+  readonly settingsRead?: boolean
   invalidate(): void
 }
 
@@ -313,7 +314,7 @@ export function worldSwitches(
     family.watch(
       () => runtime().explorer,
       invalidate,
-      () => !!runtime().holdsSession,
+      () => !!runtime().settingsRead,
     )
   const base: WorldBase = {
     held,

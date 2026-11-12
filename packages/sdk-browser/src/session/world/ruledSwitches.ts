@@ -54,8 +54,10 @@ function ruledSwitches<R extends Rules>(
   /** The page's `option` of `field`, as its one resolver reads it (a level also takes a switch). */
   const pageSet = (field: Field<R>, option: SettingOptions<R>[Field<R>]) =>
     registry.set(field, resolveSetting(rules[field], option as never), 'page')
-  /** Whether the world holds a session, open or opening (`watch`): one that read its settings. A
-   *  switch decided in part goes on to the session, whose writer says the part (`familyWriters`). */
+  /** Whether a session read the world's settings (`watch`): the one open, or one opening past its
+   *  read — an opening still waiting before it (the scene, a hidden page, the device) takes the
+   *  write. A switch decided in part goes on to the session, whose writer says the part
+   *  (`familyWriters`). */
   let holds = () => false
   const setOne = (field: Field<R>, option: SettingOptions<R>[Field<R>]) => {
     const rule = rules[field]
