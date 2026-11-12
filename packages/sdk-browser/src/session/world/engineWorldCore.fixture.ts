@@ -18,7 +18,9 @@ import { createWorldRuntime } from './runtime.ts'
 import { createWorldModules } from './worldModules.ts'
 import { Scene } from './scene.ts'
 
-/** A canvas whose WebGPU context presents into a mock texture of `device`. */
+/** A canvas whose WebGPU context presents into a mock texture of `device`, in a document of no
+ *  window that hears listeners as a page's does — a controller of the character or a pawn listens
+ *  on it for the keys and the pointer lock —, nothing sending it any. */
 export function canvasOf(device: GPUDevice) {
   const context = {
     configure() {},
@@ -32,7 +34,7 @@ export function canvasOf(device: GPUDevice) {
     addEventListener() {},
     removeEventListener() {},
     getContext: (kind: string) => (kind === 'webgpu' ? context : null),
-    ownerDocument: { defaultView: undefined },
+    ownerDocument: Object.assign(new EventTarget(), { defaultView: undefined }),
   } as unknown as HTMLCanvasElement
 }
 
