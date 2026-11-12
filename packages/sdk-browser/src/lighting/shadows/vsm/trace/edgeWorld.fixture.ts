@@ -80,6 +80,11 @@ for (const [key, coarser] of FALLBACKS)
 const STILL = ['surface', 'occluder', 'hole', 'edge', 'near', 'flat', 'flat'] as const
 const MOVING = ['none', 'none', 'none', 'none', 'caster', 'part'] as const
 const OCCLUDER = 0.01
+/** The kinds of tile a world draws from, in each layer (`STILL`, `MOVING` unless told). */
+type Kinds = {
+  still?: readonly (typeof STILL)[number][]
+  moving?: readonly (typeof MOVING)[number][]
+}
 
 /** A kind of `kinds` a 16×16 texels, a tile in five of another: tiles alike, as a scene's are, and edges between them. */
 function tileKinds<T>(kinds: readonly T[], random: Random) {
@@ -90,9 +95,11 @@ function tileKinds<T>(kinds: readonly T[], random: Random) {
   )
 }
 
-/** A world of the receivers' plane of `slope` (depth over UV) through 0.5 at the origin, its content drawn by `random`. */
-export function edgeWorld(seed: number, slope: readonly [number, number]) {
+/** A world of the receivers' plane of `slope` (depth over UV) through 0.5 at the origin, its content drawn by `random`
+ *  among the tiles `kinds` lets it draw. */
+export function edgeWorld(seed: number, slope: readonly [number, number], kinds: Kinds = {}) {
   const random = mulberry32(seed)
+  const [stillKinds, movingKinds] = [kinds.still ?? STILL, kinds.moving ?? MOVING]
   const surface = (u: number, v: number) => 0.5 + slope[0] * u + slope[1] * v
   /** Half a texel of the plane's climb on a map `size` texels wide: the lift the taps add. */
   const lift = (size: number) => (0.5 * (Math.abs(slope[0]) + Math.abs(slope[1]))) / size
@@ -101,8 +108,8 @@ export function edgeWorld(seed: number, slope: readonly [number, number]) {
     const plane = (x: number, y: number) =>
       surface((kx * PAGE + x + 0.5) / size, (ky * PAGE + y + 0.5) / size)
     return {
-      still: tileKinds(STILL, random),
-      moving: tileKinds(MOVING, random),
+      still: tileKinds(stillKinds, random),
+      moving: tileKinds(movingKinds, random),
       plane,
       h: lift(size),
       slices: [new Float32Array(PAGE * PAGE), new Float32Array(PAGE * PAGE)],
@@ -179,7 +186,7 @@ export function edgeWorld(seed: number, slope: readonly [number, number]) {
   const moveCasters = () => {
     const moved = pages.map(() => random() < 1 / 3)
     pages.forEach((page, index) => {
-      if (moved[index]) page.moving = tileKinds(MOVING, random)
+      if (moved[index]) page.moving = tileKinds(movingKinds, random)
     })
     draw((index) => moved[index]!)
     build((index) => (moved[index] ? W | D : W))
