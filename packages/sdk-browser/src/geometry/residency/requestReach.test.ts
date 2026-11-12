@@ -100,7 +100,7 @@ function reach(leaves: number, spread: number) {
   rebuilt.take([cut])
   return {
     ...{ reads, readsAll, walked, asked: asked.length, requested: requests.count },
-    rebuilt: w.read.all,
+    rebuiltReads: w.read.all,
   }
 }
 
@@ -118,7 +118,7 @@ test('a missing coarse streaming page is reached through the requests’ closure
     `keys read: ${small.reads} for ${small.requested} streaming pages → ${large.reads} for ${large.requested}`,
   )
   assert.ok(
-    large.readsAll <= large.rebuilt,
-    `prioritize reads the options ${large.readsAll} times, the table rebuilt from the whole cut ${large.rebuilt}`,
+    large.readsAll <= large.rebuiltReads,
+    `prioritize reads the options ${large.readsAll} times, the table rebuilt from the whole cut ${large.rebuiltReads}`,
   )
 })
