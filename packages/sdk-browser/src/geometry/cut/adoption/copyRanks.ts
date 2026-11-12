@@ -1,11 +1,12 @@
 import { heapInts, type Ints } from '../../../wasm/arenaInts.ts'
 
-/** Copies `source` into `target`, rank by rank: neither push, nor a prior clear; `target` takes
- *  `source`'s live length. A typed buffer of packed ranks is grown and never shrunk, so `count`
+/** Copies `source` into `target` from its rank `at`, rank by rank: neither push, nor a prior clear;
+ *  `target` is cut to what it holds then, the list itself kept — a list held from one image to the
+ *  next is never made in one. A typed buffer of packed ranks is grown and never shrunk, so `count`
  *  names its live ranks when it is shorter (`#1235`). */
-export function copyRanks<T>(target: T[], source: ArrayLike<T>, count = source.length) {
-  for (let i = 0; i < count; i++) target[i] = source[i]
-  target.length = count
+export function copyRanks<T>(target: T[], source: ArrayLike<T>, count = source.length, at = 0) {
+  for (let i = 0; i < count; i++) target[at + i] = source[i]
+  target.length = at + count
 }
 
 /** The packed ranks of a record list, parallel to it: `count` names the live ranks of `ids`, the

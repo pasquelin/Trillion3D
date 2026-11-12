@@ -6,6 +6,7 @@ import type { GpuPageCache } from '../pages/pool/pages.ts'
 import type { WebgpuDiagnosticChannel } from '../../diagnostic/events/frameEvents.ts'
 import type { WebgpuPageTracking } from '../rows/page/pageTracking.ts'
 import type { GroupClosure } from '../cut/groupClosure.ts'
+import { copyRanks } from '../cut/adoption/copyRanks.ts'
 import type { PageList } from '../selection/catalogue.ts'
 import type { WebgpuResidencySets } from './sets.ts'
 import {
@@ -144,15 +145,8 @@ export type ViewReadbacks = {
   readonly first: GpuCut | null
 }
 
-/** `cuts` written into `into` from `at`, `into` cut to them: the same list, its store kept — a
- *  list of readbacks held from one update to the next, never made in one. */
-export function writeCuts(into: GpuCut[], cuts: readonly GpuCut[], at: number) {
-  for (let k = 0; k < cuts.length; k++) into[at + k] = cuts[k]
-  into.length = at + cuts.length
-}
-
 /** The readbacks to read the requests of — the capture's first —, when one of them is new: written
- *  into the lists the state holds, so no update makes one (`./queue.ts`). */
+ *  into the lists the state holds (`copyRanks`), so no update makes one (`./queue.ts`). */
 export function freshCuts(
   s: Pick<QueueState, 'readFirst' | 'readCuts' | 'readAll'>,
   { cuts, first }: ViewReadbacks,
@@ -162,10 +156,10 @@ export function freshCuts(
   for (let at = 0; held && at < cuts.length; at++) held = cuts[at] === readCuts[at]
   if (held) return undefined
   s.readFirst = first
-  writeCuts(readCuts, cuts, 0)
+  copyRanks(readCuts, cuts)
   if (!first) return readCuts
   readAll[0] = first
-  writeCuts(readAll, cuts, 1)
+  copyRanks(readAll, cuts, cuts.length, 1)
   return readAll
 }
 

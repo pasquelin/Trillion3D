@@ -9,7 +9,8 @@ import { createSelectionUniforms, type GpuCut } from '../../gpu/core/selection.t
 import { OUT_COUNT, stagedOutputBytes } from '../dag/layout.ts'
 import { countWord, listWords, PEAK_NODES, priorityWord } from '../dag/readoutWords.ts'
 import { createDagOutputScratch, parseDagOutput, type DagOutputScratch } from '../dag/uniforms.ts'
-import { writeCuts, type ViewReadbacks } from './queueState.ts'
+import type { ViewReadbacks } from './queueState.ts'
+import { copyRanks } from '../cut/adoption/copyRanks.ts'
 
 /** Copies in flight at most: one a frame, each read a few frames late. */
 export const REQUESTS_IN_FLIGHT = 3
@@ -71,7 +72,7 @@ const landedOf = (own: Landed | undefined, frame: number, holdImages: number) =>
 /** `handed` with `cut` behind it, written into `own`'s list: no update makes one. */
 function readbacksBehind(own: Landed, handed: ViewReadbacks, cut: GpuCut): ViewReadbacks {
   const { readbacks } = own
-  writeCuts(readbacks.cuts, handed.cuts, 0)
+  copyRanks(readbacks.cuts, handed.cuts)
   readbacks.cuts.push(cut)
   readbacks.first = handed.first
   return readbacks
