@@ -16,6 +16,7 @@ import type { ObjectMobility } from '../../contracts/objectAbi.ts'
 import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
 import type { CustomDepthStencilWriteMask } from '../../contracts/customDepthAbi.ts'
 import type { ShadowCapsuleBody } from '../../contracts/capsuleShadowOptions.ts'
+import { EngineError } from '../../contracts/cache.ts'
 
 /** Scratch values of the pose methods below — the world reads too: none of them allocates. */
 const aim = new Vector3(),
@@ -422,4 +423,22 @@ const isLight = (node: Object3D) => (node as { isLight?: boolean }).isLight === 
 export class Group extends Object3D {
   /** Always `true`: tells a group apart. */ readonly isGroup = true as const
   /** The kind of node, `'Group'`. @defaultValue "Group" */ override type = 'Group'
+  /**
+   * Always `null`: a group has no shape of its own, so it is never a body. Setting a body on it
+   * throws `PHYSICS_FAILED` naming it, at the write, whatever it holds; its meshes are bodies of
+   * their own, and pieces that move as one are one mesh with a declared shape
+   * (`shape: { type: 'compound', parts }`).
+   * @defaultValue null
+   */
+  get physics(): null {
+    return null
+  }
+  set physics(option: unknown) {
+    if (option === null || option === undefined) return
+    throw new EngineError(
+      'PHYSICS_FAILED',
+      `The group "${this.name}" has no shape of its own and cannot be a body: set physics on a mesh, its shape from its geometry or declared (shape: { type: 'compound', parts } for pieces that move as one).`,
+      { name: this.name },
+    )
+  }
 }

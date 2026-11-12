@@ -121,6 +121,10 @@ quad, heights, materials?, quadMaterials? }` (Jolt's `HeightFieldShape`, static 
   `PHYSICS_FAILED` (mesh named).
 - **Place.** Dynamic body = direct scene child (`PHYSICS_NESTED`). `position.set` teleports dynamic,
   drives kinematic there, pushing what it meets.
+- **Group.** No shape of its own, never a body: `group.physics` reads `null`, and a body set on it
+  throws `PHYSICS_FAILED` naming it at the write, whatever it holds — never in a frame. Its meshes
+  are bodies of their own; pieces that move as one are one mesh with `shape: { type: 'compound',
+  parts }` (`groupPhysics.test.ts`).
 - **Mass, matter.** `mass` in kg, else material density × shape volume. Material `physics: 'wood' |
 'metal' | 'rubber' | 'ice' | 'stone' | 'glass'`, own `density`, `friction`, `restitution`; body
   `friction`, `restitution` override. `damping: { linear, angular }` = share
