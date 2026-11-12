@@ -10,7 +10,6 @@ import {
   RASTER_PASS_POST,
   headerWord,
   rasterEntry,
-  rasterListWords,
   type RasterPass,
 } from './contract.ts'
 import { rasterSource } from './shader.ts'
@@ -23,12 +22,10 @@ import { SMALL_BINDINGS, atlasLayoutEntries } from '../../gpu/bind/bindLayout.ts
 import { createRasterBindings, type RasterLayout } from './bindings.ts'
 import { createRasterExport } from './export.ts'
 import { createDepthSeed } from './depthSeed.ts'
+import { listsBuffer, rasterRoom } from './room.ts'
 import type { GpuRasterInput } from './types.ts'
 import { preparedComputeStage } from '../../gpu/core/computeStages.ts'
-import { pendingBuffers, type PendingGrowth } from '../../gpu/core/tableGrowth.ts'
-import { followTessellation } from '../tessellation/follow.ts'
 import type { Tessellation } from '../tessellation/tessellation.ts'
-import type { TessellationCapacity } from '../tessellation/uniform.ts'
 import { hasWideAtomics } from '../../gpu/core/wideAtomics.ts'
 import { oncePerDeviceKey } from '../../gpu/core/oncePerDevice.ts'
 import { gpuCapsOf, nativeOrPolyfill } from '../../gpu/core/gpuCaps.ts'
@@ -107,14 +104,9 @@ export type BinningSteps = {
   bins(compute: GPUComputePassEncoder): void
 }
 
-/** The members of the raster `r` that encode: the binning, the depths, the close, the growth of
- *  the lists. */
-function rasterEncoders(
-  r: Raster,
-  rasters: RasterShape['rasters'],
-  clipping: RasterShape['clipping'],
-) {
-  const { work } = r
+/** The members of the raster `r` that encode: the binning, the depths, the close. What it keeps
+ *  room in is `rasterRoom`'s (`./room.ts`). */
+function rasterEncoders(r: Raster) {
   return {
     /** The binning of `pass`: `steps` in the pass's compute passes — the decode of its clusters, the
      *  deformation between, the bins, then the tessellation's seeding and levels. The main pass's
@@ -142,11 +134,6 @@ function rasterEncoders(
       r.exported.encodeDepth(steps, input)
       return 1
     },
-    /** Keeps the tessellation of the displaced surfaces as `asked` says — its capacity, none where
-     *  the image tessellates nothing: made, its pipelines asked off the frame, made again when the
-     *  capacity moved, given back when none. */
-    followTessellation: (device: GPUDevice, asked: TessellationCapacity | undefined) =>
-      followTessellation(r, device, work, () => r.lists, asked, clipping, rasters),
     /** On a device without the 64-bit word, the software identifiers over the lists of the main
      *  pass — and of the post pass when `post` —, after the hardware raster's drawn; then the image
      *  closed: its identifiers and the scene's depth over the viewport `size`. Returns the number of
@@ -164,17 +151,6 @@ function rasterEncoders(
       r.exported.encodeClose(steps, input, size[0]!, size[1]!)
       steps.end()
       return dispatches + 1
-    },
-    /** Lists for `capacity` clusters, made now and put in place by `commit`: what the next image
-     *  reads, the groups naming them made again (`createRasterBindings`). */
-    growLists(device: GPUDevice, capacity: number): PendingGrowth {
-      const made = listsBuffer(device, capacity)
-      return pendingBuffers(device, [made], () => {
-        const old = r.lists
-        r.lists = made
-        r.capacity = capacity
-        return [old]
-      })
     },
   }
 }
@@ -206,7 +182,8 @@ function rasterApi(r: Raster, { width, height, rasters, clipping, hardware }: Ra
     get lists() {
       return r.lists
     },
-    ...rasterEncoders(r, rasters, clipping),
+    ...rasterEncoders(r),
+    ...rasterRoom(r, rasters, clipping),
     /** The tessellation held now: the shadow maps' chain runs in its buffers
      *  (`../../lighting/shadows/vsm/tessellation/shadowChain.ts`). */
     get tessellation() {
@@ -258,15 +235,6 @@ type Raster = Omit<ReturnType<typeof rasterPipelines>, 'layout'> & {
   tessellation: Tessellation | undefined
   tessellating: boolean
 }
-
-/** The passes' lists of clusters: read by the rasters and the tessellation's seeding, written by the
- *  bins, and the source of the dispatches the lists' headers name (`./contract.ts`). */
-const listsBuffer = (device: GPUDevice, capacity: number) =>
-  device.createBuffer({
-    label: 'Trillion3D raster cluster lists',
-    size: rasterListWords(capacity) * 4,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT,
-  })
 
 /** The visibility buffer — a depth key then an identifier a pixel, or one 64-bit pair, eight bytes
  *  in all — and the passes' lists of clusters: separate buffers, so that the buffer is bound to the
