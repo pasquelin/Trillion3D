@@ -2,7 +2,9 @@
 // drawn into the atlas (`classic/atlas/atlasRaster.ts`) and joined to the pool.
 // The page (`classicAtlasPage.ts`) plays a wall, four still casters and a mover under a shadowed sun, point lamp and
 // spot, on two devices. The mover steps, its surface turns two-sided at one step (from then on the table holds a
-// two-sided row), it steps on, stops, and the view holds.
+// two-sided row), it steps on and stops. A still view is read after a fixed count of frames: a classic view never
+// rests, its maps drawn again each image. Every wait is bounded in frames and named, and the page prints a line as each
+// step starts and ends, so a log names where a play stopped.
 // At every step:
 // - every wall pixel the CPU's ray test reads holds the share it gives (`classicAtlasRays.ts`), in the suns' mask and in
 //   the local lights'. That test is exact where it reads: squares parallel to the wall cast squares, and a pixel is read
@@ -15,8 +17,8 @@
 //   - the one-sided family's four, in the atlas, while every surface is one-sided;
 //   - both families' eight from then on, by the pool raster in the frame the atlas's two-sided tiers compile, then in
 //     the atlas.
-// Each step is printed as a line: its tiers, its digests on both devices, each light's pixels read, the wrong ones, and
-// the trail's and lead's pixels.
+// Each step is printed as a line: its tiers, its digests on both devices, each light's pixels read, the wrong ones, the
+// trail's and lead's pixels, and whether the engine held its frame (with the hold's reasons at a steady step it did not).
 //
 //   node bench/dawn/proofs.ts tests/gpu/shadows/classic-atlas.gpu.ts
 import test from 'node:test'
