@@ -1,5 +1,5 @@
 import type { BloomKernelImage } from '../../../../../../sdk-core/src/contracts/bloomConvolutionOptions.ts'
-import { retire } from '../../../../gpu/core/frameRetire.ts'
+import { commitOnSubmit, isSettledEncoder, retire } from '../../../../gpu/core/frameRetire.ts'
 import { BLOOM_PASS } from '../../../../diagnostic/time/stage/passLabels.ts'
 import type { KernelStats } from './kernelStats.ts'
 import type { ConvolutionPlan } from './plan.ts'
@@ -14,7 +14,9 @@ export interface KernelSpectrum {
 }
 
 /** What the convolution holds of its kernel for an image: the transform made for a kernel and a plan,
- *  and what the answer to the next ask is rewritten into, an image allocating none. */
+ *  and what the answer to the next ask is rewritten into, an image allocating none. A transform is
+ *  made once the encoder that makes it is submitted (`commitOnSubmit`): read meanwhile by the passes
+ *  after it in that encoder, it is made again by the next image where that encoder was dropped. */
 export function createSpectrumSlot(device: GPUDevice) {
   let held:
     | {
@@ -25,15 +27,19 @@ export function createSpectrumSlot(device: GPUDevice) {
         passes: number
       }
     | undefined
+  // The encoder that makes the transform held, until it is submitted.
+  let making: GPUCommandEncoder | undefined
+  const made = () => void (making = undefined)
   const reply = { buffer: undefined, passes: 0 } as KernelSpectrum
   const drop = () => {
     if (held?.buffer) retire(device, held.buffer)
-    held = undefined
+    held = making = undefined
   }
   return {
-    /** Whether what is held was made for `image` and `plan`. */
+    /** Whether what is held was made for `image` and `plan`: made, or being made in an encoder still
+     *  open. */
     holds: (image: BloomKernelImage, plan: ConvolutionPlan) =>
-      held?.image === image && held.key === plan.key,
+      held?.image === image && held.key === plan.key && (!making || !isSettledEncoder(making)),
     /** What was read of the kernel held (`holds`): the reading is the same for the same ask, whether
      *  the transform is kept or made again. */
     get stats() {
@@ -44,9 +50,11 @@ export function createSpectrumSlot(device: GPUDevice) {
       held?.buffer?.size === size
         ? held.buffer
         : device.createBuffer({ label: BLOOM_PASS, size, usage: GPUBufferUsage.STORAGE }),
-    /** Holds the transform `buffer` of `image` for `plan`, `passes` the passes that made it; the
-     *  buffer it replaces is given back unless it is this one. */
+    /** Holds the transform `buffer` of `image` for `plan`, `passes` the passes that made it in
+     *  `encoder` — none where nothing was made, a kernel with no light —; the buffer it replaces is
+     *  given back unless it is this one. */
     keep(
+      encoder: GPUCommandEncoder | undefined,
       image: BloomKernelImage,
       plan: ConvolutionPlan,
       buffer: GPUBuffer | undefined,
@@ -55,6 +63,8 @@ export function createSpectrumSlot(device: GPUDevice) {
     ) {
       if (held?.buffer && held.buffer !== buffer) retire(device, held.buffer)
       held = { image, key: plan.key, buffer, stats, passes }
+      making = encoder
+      if (encoder) commitOnSubmit(encoder, made)
     },
     /** The answer: what is held, `fresh` when it was made for this ask. */
     answer(fresh: boolean) {
