@@ -1,7 +1,7 @@
 // THE REST GRID'S SESSION: the engine's own frame entry on the kit's fake device, driven as a page's
 // world drives it at each tick of its loop — the main view's image (`webgpuPagesEngine`'s `render`:
 // the views it draws aside, then `renderWebgpuPages`), then every page view due (`renderWebgpuView`,
-// as `world.addView`'s `drawDue` does), then the flush and the device's answers. The session's
+// as `world.addView`'s `drawDue` does), then the device's answers land, no flush. The session's
 // context is tracked as a session's is (`trackSettings`, every family's settings resolved at the
 // opening, `resolvedFamilies`), and every image is recorded with its view, its verdict and the
 // causes it names by the world's own record (`world.diagnostic.why`). A tick lives one fixed step of
@@ -33,12 +33,12 @@ import { createWhyRecord } from '../diagnostic/why/record.ts'
 import { openWhy } from '../diagnostic/why/window.ts'
 import { taaForgettingImages } from '../post/taa/landing.ts'
 import { STOCHASTIC_SLOTS } from '../post/taa/frameState.ts'
-import { HOLD_WITHIN } from './loop/hold.fixture.ts'
 import type { GridScene } from './restGridScenes.fixture.ts'
 
 /** The seconds a tick lives: a 60 Hz display's frame. */
 const STEP_S = 1 / 60
-/** The device's answers a tick waits for after its flush: what a display frame's gap holds. */
+/** The turns of the event loop a tick leaves the device's answers after its images: what a display
+ *  frame's gap holds. */
 const ANSWER_TURNS = 3
 /** The main view's size, and a page view's rectangle of the main canvas: another size. */
 export const MAIN_SIZE: [number, number] = [32, 32]
@@ -144,8 +144,12 @@ export const drawnKeys = (grid: Grid) => [
   ...grid.sides.flatMap((side, index) => (side.drawn ? [sideKey(index)] : [])),
 ]
 
-/** One tick of the world: its clocks step, the main view's image, each page view due drawn at its
- *  index, the flush, then the device's answers. Returns the images it recorded, every view's. */
+/** One tick of the world, as a session's frame draws it (`createDrawFrame`,
+ *  `../schedule/draw.ts`): its clocks step, the main view's image, each page view due drawn at its
+ *  index, the CPU frame closed; then the device's answers land, as between two display frames. No
+ *  flush: that is the wait for pages (`awaitPages`), which draws the pose again inside it
+ *  (`../render/flush.ts`), never a step of a world's loop. Returns the images it recorded, every
+ *  view's. */
 export async function tick(grid: Grid) {
   const { clock } = grid
   clock.real += STEP_S
@@ -154,9 +158,21 @@ export async function tick(grid: Grid) {
   grid.sides.forEach((side, index) => {
     if (side.drawn) renderWebgpuView(grid.rt, side.view, side.camera, index)
   })
-  await grid.engine.flush()
-  for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise(setImmediate)
+  grid.engine.cpuFrameEnd()
+  for (let turn = 0; turn < ANSWER_TURNS; turn++) await new Promise((next) => setTimeout(next, 0))
   return grid.why.read()?.images ?? []
+}
+
+/** The session image number each view of `grid` last changed at, by key: the engine's own record
+ *  of it (`changedAt`, `../render/noiseFrame.ts`), from which its temporal history forgets the view
+ *  before and its noise cycles to the final image. -Infinity for a view that never changed. */
+export function lastChanges(grid: Grid) {
+  const { rt } = grid
+  const changed: Record<string, number> = { [MAIN_KEY]: rt.run.gate.hold.noise.changedAt }
+  grid.sides.forEach((side, index) => {
+    changed[sideKey(index)] = side.view.hold?.hold.noise.changedAt ?? -Infinity
+  })
+  return changed
 }
 
 /** The images that make an image of `view` final after a change: its temporal history forgetting
@@ -191,8 +207,3 @@ export function imagesToRest(grid: Grid, distant = 0) {
   const temporal = views.reduce((most, view) => Math.max(most, temporalImages(grid, view)), 0)
   return temporal + CONFIRM_IMAGES + SHADOW_IMAGES + distant * DISTANT_IMAGES
 }
-
-/** The images a world may draw from its opening before it rests: the establishment the hold
- *  fixture bounds a view's opening by (`HOLD_WITHIN`: its first images, a cycle of the noise, the
- *  final image), then K (`imagesToRest`). */
-export const openingImages = (grid: Grid, distant = 0) => HOLD_WITHIN + imagesToRest(grid, distant)

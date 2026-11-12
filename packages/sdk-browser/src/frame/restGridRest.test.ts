@@ -1,5 +1,5 @@
-// THE REST GRID, R1 — a settled world rests, scene by scene, on one view: from its opening it draws
-// at most K images (`openingImages`) and then none for `REST_TICKS` ticks, its clock standing, and
+// THE REST GRID, R1 — a settled world rests, scene by scene, on one view: from the last change of its
+// opening it draws at most K images (`judgeOpening`) and then none for `REST_TICKS` ticks, its clock standing, and
 // none either once its clock runs with nothing in view that reads it. Scenes: opaque members under a
 // sun; a lamp near the view, none distant; the same lamp distant; a translucent pane drawn sorted;
 // single-layer water; a reflection capture. A member whose graph reads the world's time — its colour
@@ -113,6 +113,9 @@ async function clockedScene(rows: GridRow[], output: ClockedOutput) {
 
 test('the rest grid, R1: a settled world draws nothing past K images on one view, its clock standing or running, scene by scene', async (t) => {
   t.mock.method(console, 'warn', () => {})
+  // Each session closed names the stand-ins made once on its device that its handle sweeps
+  // (`sessionSweep.ts`): an engine's line by design, no row of this table.
+  t.mock.method(console, 'info', () => {})
   const rows: GridRow[] = []
   for (const name of Object.keys(STILL_SCENES)) await stillScene(rows, name)
   for (const output of ['baseColor', 'opacityMask', 'worldPositionOffset'] as const)
