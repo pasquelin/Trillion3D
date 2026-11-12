@@ -46,7 +46,7 @@ export function place(
 }
 
 /** A sheet whose graph pushes its depth away by up to forty centimetres along its second texture axis: its depth is its graph's. */
-const pushed = () =>
+export const pushed = () =>
   surface('#4060e0', (g) =>
     g.output('pixelDepthOffset', g.multiply(g.componentMask(g.texCoord(), 'g'), g.constant(0.4))),
   )

@@ -54,7 +54,7 @@ const WITHOUT_WIDE_ATOMICS = `?trillion3dGpuFeaturesOff=${FEATURE.wideAtomics}`
  *  a `kept` world opens (`keeping`), an own-depth pipeline asked is made with the stage that writes its key, its constants kept. */
 const made = { opaque: 0, cutout: 0 }
 const textures = new Map<string, GPUTexture>()
-const raised: string[] = []
+export const raised: string[] = []
 let keeping = false
 {
   const device = GPUDevice.prototype as unknown as Proto
