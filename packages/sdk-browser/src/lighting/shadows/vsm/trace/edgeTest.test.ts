@@ -13,6 +13,7 @@ import { vsmLocalsProjectionWgsl, vsmSunsProjectionWgsl } from '../projection/pr
 import { edgeProofText, type EdgeProof } from './edgeProof.fixture.ts'
 import { wgslSource } from '../../../../../../math/src/wgsl/source.fixture.ts'
 import { edgeWorld, LAYOUT, LOCAL, receiverOn, SUN } from './edgeWorld.fixture.ts'
+import { VSM_LEVEL0_TEXELS, VSM_PAGE_TEXELS } from '../constants.ts'
 
 type Result = { shadowFactor: number; rayCount: number; occluderDistance: number }
 type Reads = {
@@ -128,5 +129,53 @@ test('whenever the edge test answers a window, its answer is the sixteen taps’
   for (const map of MAPS) {
     assert.ok(tallies[map]!.lit > 150, `map ${map}: ${JSON.stringify(tallies[map])}`)
     assert.ok(tallies[map]!.umbra > 150, `map ${map}: ${JSON.stringify(tallies[map])}`)
+  }
+})
+
+// The lift decides: a caster flat over each tile at the receivers' surface depth at the tile's middle, a receiver
+// lifted by two lifts and a half (`halfClimb`), its window one whole tile of the sun's level 0. The tile's depth lies
+// three lifts over the surface at the window's least corner, half a lift under the receiver's plane lifted there once
+// more: the taps read every texel lit, and the test must answer the window without a tap. Its bound with the lift
+// lets it through; the same bound without the lift does not.
+test('a window the receiver’s own lift keeps lit is answered lit by the edge test, without a tap', () => {
+  const size = VSM_LEVEL0_TEXELS
+  for (const slope of [
+    [0.1, 0.08],
+    [-0.12, 0.05],
+  ] as [number, number][]) {
+    const world = edgeWorld(1556, slope, { still: ['flat'], moving: ['none'] })
+    const reads = Object.fromEntries(
+      MODES.map((mode) => [
+        mode,
+        shaderRun<Reads>(CODE[mode].suns, ['vsmSunFiltered'], world.scope).vsmSunFiltered,
+      ]),
+    ) as Record<EdgeProof, Reads['vsmSunFiltered']>
+    // Tiles inside the level's page (125, 21), off its borders: a window's first texel is its tile's (`vsmPcfEdge`).
+    for (const [i, j] of [
+      [2, 3],
+      [7, 11],
+      [16, 20],
+      [29, 5],
+    ]) {
+      const u = (125 * VSM_PAGE_TEXELS + 4 * i + 1.75) / size,
+        v = (21 * VSM_PAGE_TEXELS + 4 * j + 1.75) / size
+      const z = world.surface(u, v) + 2.5 * world.lift(size)
+      const [tested, taps, flipped] = MODES.map((mode) =>
+        reads[mode](
+          {
+            handle: { id: SUN, tableOrigin: 0, finestMip: 0 },
+            level: { id: -1 },
+            pInMap: [0, 0, 0],
+          },
+          [u, v, z],
+          [0, 0, 1],
+          true,
+        ),
+      ) as [Result, Result, Result]
+      const at = `slope ${slope}, tile ${i},${j}`
+      assert.equal(taps.shadowFactor, 1, `${at}: the taps read it lit`)
+      assert.equal(tested.shadowFactor, 1, `${at}: the test reads it lit`)
+      assert.notEqual(flipped.shadowFactor, tested.shadowFactor, `${at}: answered without a tap`)
+    }
   }
 })
