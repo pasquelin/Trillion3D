@@ -103,6 +103,8 @@ const objectFields = (): Record<
  * `object` an object's own (`Object3D`).
  */
 export const STRUCTURED_FIELDS_SCHEMA = /* @__PURE__ */ (() => ({
+  /** The structured fields of a physics body's options (`PhysicsBodyOptions`). */
   body: bodyFields(),
+  /** The structured fields of an object's own options (`Object3D`). */
   object: objectFields(),
 }))()

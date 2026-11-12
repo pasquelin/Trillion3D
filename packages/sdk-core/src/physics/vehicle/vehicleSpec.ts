@@ -1,38 +1,40 @@
 import { DEG2RAD } from '../../../../math/src/constants.ts'
 import { minOf } from '../../../../math/src/sequence/lists.ts'
 /*
- * THE VEHICLES A BODY STARTS AS: three real machines, every number read from them or declared as
- * a game's choice, never tuned on a scene. The engine's torque is given per kilogram of the body
- * and the brakes' from its weight, so a body of any mass drives as the machine does. The tyre slip
- * curves and the wheels' inertia are the physics module's defaults. A game that knows its engine
- * in N·m gives `maxTorque` instead, the same at any mass; the wheels' radius and width are read
- * from their bounds unless `wheelRadius` and `wheelWidth` give them, as Unreal's wheel does.
+ * THE VEHICLES A BODY STARTS AS: three machines of real classes — a sports car, a street
+ * motorcycle, a battle tank —, every number read from a production machine of its class or
+ * declared as a game's choice, never tuned on a scene. The engine's torque is given per kilogram
+ * of the body and the brakes' from its weight, so a body of any mass drives as the machine does.
+ * The tyre slip curves and the wheels' inertia are the physics module's defaults. A game that knows
+ * its engine in N·m gives `maxTorque` instead, the same at any mass; the wheels' radius and width
+ * are read from their bounds unless `wheelRadius` and `wheelWidth` give them, as the reference's
+ * wheel does.
  *
- * - CAR, a Chevrolet Corvette C5, rear-wheel drive: LS1 engine, 475 N·m peak at 4,400
- *   rpm of a 6,000 rpm redline, peak power at 5,600 rpm, idling at 700 rpm; 1,470 kg at the kerb,
- *   so 0.32 N·m per kilogram. Its torque stays within 80 % of the peak from idle to the redline
- *   (the LS1's dyno curve). Tremec T-56 six-speed: 2.66, 1.78, 1.30, 1.00, 0.74, 0.50,
- *   reverse 2.90, final drive 3.42.
- * - MOTORCYCLE, a Yamaha XJ900: 84 N·m
+ * - CAR, a front-engined two-seat sports car, rear-wheel drive: a 5.7-litre V8 of 475 N·m peak
+ *   at 4,400 rpm of a 6,000 rpm redline, peak power at 5,600 rpm, idling at 700 rpm; 1,470 kg at
+ *   the kerb, so 0.32 N·m per kilogram. Its torque stays within 80 % of the peak from idle to the
+ *   redline (the engine's dyno curve). A six-speed manual gearbox: 2.66, 1.78, 1.30, 1.00, 0.74,
+ *   0.50, reverse 2.90, final drive 3.42.
+ * - MOTORCYCLE, a 900 cm³ four-cylinder street motorcycle: 84 N·m
  *   at 7,000 rpm of a 9,500 rpm redline, peak power at 9,000, idling at 1,100; 239 kg dry and a
  *   rider of 80 kg (`HUMAN_BODY.mass`), so 0.26 N·m per kilogram. Six-speed ratios, primary and
  *   final drive (1.93 × 40 / 16), read from the bike's gear table.
- * - TRACKED, an M1 Abrams: an AGT1500 gas turbine, 5,090 N·m for 61.3 t, so 0.083 N·m per
- *   kilogram; a free turbine's torque is highest at stall and about halves by its rated speed.
- *   Four forward gears and the track's final drive of 6, estimated
- *   from the Abrams.
+ * - TRACKED, a main battle tank of 61.3 t driven by a 1,500 hp gas turbine: 5,090 N·m, so 0.083
+ *   N·m per kilogram; a free turbine's torque is highest at stall and about halves by its rated
+ *   speed. Four forward gears and the track's final drive of 6, estimated
+ *   from that tank.
  * - ENGINE inertia: the physics module's default engine is 0.5 kg·m² for 500 N·m; an engine's rotating mass, and
  *   the friction its damping stands for, grow with its size, so the inertia is scaled by the
  *   engine's torque. Left at 0.5, a motorcycle's damping alone ate half its torque. It is never
- *   below Unreal's least rev-up inertia, 0.01 kg·m² (`EngineRevUpMOI`): the module divides each
- *   step by it, and an engine of no torque (`maxTorque: 0`) still turns, idling.
+ *   below the reference's least rev-up inertia, 0.01 kg·m² (`EngineRevUpMOI`): the module
+ *   divides each step by it, and an engine of no torque (`maxTorque: 0`) still turns, idling.
  * - SHIFTS: an automatic gearbox at full throttle shifts up at the engine's peak power, or at 90 %
  *   of the redline when the power peaks there (the turbine), since the governor stops the engine
  *   at it; and down below the speed the largest ratio step lands at, less a tenth, so a shift
  *   never hunts back. The module shifts up only while no driven wheel spins.
- * - SHIFT TIMES, the physics module's own (Jolt's `VehicleTransmissionSettings`): a shift takes
+ * - SHIFT TIMES, the physics module's own (its `VehicleTransmissionSettings`): a shift takes
  *   0.5 s, the clutch then takes 0.3 s to grip and 0.5 s pass before the next shift. The module's
- *   own default gearbox is five gears, 2.66 to 0.74; the Corvette's sixth, 0.50, is kept on purpose
+ *   own default gearbox is five gears, 2.66 to 0.74; the car's sixth, 0.50, is kept on purpose
  *   (a game wanting five gives `gears`). The module has no final-drive ratio on its gearbox: it
  *   is the differentials' (`finalDrive`).
  * - CLUTCH, the physics module's default values: 10 for the car, 2 for the motorcycle. A tracked hull has
@@ -51,7 +53,7 @@ import { minOf } from '../../../../math/src/sequence/lists.ts'
  * - ANTI-ROLL 1: a road car's bars range from a third of its axle's spring stiffness to twice it;
  *   a bar as stiff as its springs is within
  *   it. Each bar pushes with that stiffness in N/m (`vehicleSettings.cpp` barOf). Sensitivity, on the
- *   Corvette of the tests at 0.84 g: 2.6° of roll with no bar, 1.1° at 0.5, 0.7° at 1, 0.4° at 2.
+ *   car of the tests at 0.84 g: 2.6° of roll with no bar, 1.1° at 0.5, 0.7° at 1, 0.4° at 2.
  * - STEERING: a road car turns in a 10 to 12 m kerb-to-kerb circle, a radius of 5.5 m; a road
  *   motorcycle's full lock fits a 5.5 m circle too. The steered wheels' lock is the angle that
  *   radius asks of the vehicle's own wheelbase, `asin(wheelbase / radius)`. A hand turns the wheel
@@ -90,13 +92,14 @@ export interface VehicleSpec {
   /** The final drive's ratio (a tracked vehicle's sprocket reduction). */ finalDrive: number
   /** The gearbox shifts up past this, rpm. @unit revolutionsPerMinute */ shiftUpRPM: number
   /** And down below this, rpm. @unit revolutionsPerMinute */ shiftDownRPM: number
-  /** Seconds a shift takes, the engine driving nothing meanwhile (Jolt's `mSwitchTime`).
+  /** Seconds a shift takes, the engine driving nothing meanwhile (the physics module's
+   *  `mSwitchTime`).
    *  @defaultValue 0.5 @unit seconds */
   switchTime: number
-  /** Seconds the clutch takes to go from open to full grip after a shift (Jolt's
+  /** Seconds the clutch takes to go from open to full grip after a shift (the physics module's
    *  `mClutchReleaseTime`). @defaultValue 0.3 @unit seconds */
   clutchReleaseTime: number
-  /** Seconds to wait after the clutch is released before another shift (Jolt's
+  /** Seconds to wait after the clutch is released before another shift (the physics module's
    *  `mSwitchLatency`). @defaultValue 0.5 @unit seconds */
   switchLatency: number
   /** Clutch torque per rad/s of slip, N·m·s; cars and motorcycles only, refused on a tracked
@@ -116,7 +119,7 @@ export interface VehicleSpec {
    *  tracks, and beside `maxSteerAngle`, which gives the lock directly. @defaultValue 5.5
    *  @unit metres */
   turnRadius: number
-  /** The steered wheels' greatest angle, radians, in (0, π/2): the lock as ADS and Unreal give
+  /** The steered wheels' greatest angle, radians, in (0, π/2): the lock as the reference gives
    *  it, in place of `turnRadius`, which may not be given beside it; `null` reads the lock from
    *  `turnRadius` and the wheelbase. Refused on a tracked vehicle. @defaultValue null
    *  @unit radians */
@@ -132,7 +135,7 @@ export interface VehicleSpec {
   trackTurn: number
   /** A motorcycle's greatest lean, radians; refused on a car or a tracked vehicle. @unit radians */
   maxLean: number
-  /** Engine peak torque, N·m, whatever the body's mass (Unreal's `MaxTorque`), in place of
+  /** Engine peak torque, N·m, whatever the body's mass (the reference's `MaxTorque`), in place of
    *  `torquePerKg`, which may not be given beside it; 0 is no drive, as `torquePerKg: 0`; `null`
    *  takes `torquePerKg` times the body's mass. @defaultValue null @unit newtonMetres */
   maxTorque: number | null
@@ -176,11 +179,14 @@ const TRACK_GEARS = [4, 3, 2, 1]
 
 /** The machine each kind of vehicle starts as. */
 export interface VehicleSpecs {
-  /** A Chevrolet Corvette C5: rear-wheel drive, 0.32 N·m per kilogram, six gears. */
+  /** A front-engined two-seat sports car of 1,470 kg: rear-wheel drive, 0.32 N·m per kilogram,
+   *  six gears. */
   car: VehicleSpec
-  /** A Yamaha XJ900 and its rider: 0.26 N·m per kilogram, six gears. */
+  /** A 900 cm³ street motorcycle of 239 kg and its rider of 80 kg: rear-wheel drive, 0.26 N·m
+   *  per kilogram, six gears. */
   motorcycle: VehicleSpec
-  /** An M1 Abrams: a gas turbine, 0.083 N·m per kilogram, four gears. */
+  /** A main battle tank of 61.3 t: a gas turbine driving two tracks, 0.083 N·m per kilogram,
+   *  four gears. */
   tracked: VehicleSpec
 }
 
@@ -241,31 +247,35 @@ export const VEHICLE_SPECS: Readonly<VehicleSpecs> = Object.freeze({
 })
 
 /** The options of a kind of vehicle that it never reads, each with why. */
-export type VehicleUnreadOptions = Readonly<Partial<Record<keyof VehicleSpec, string>>>
+export type VehicleUnreadOptions = {
+  // Over the spec's own keys, never a `Record` of them: each keeps its comment in `VehicleSpec`.
+  readonly [K in keyof VehicleSpec]?: string
+}
 
 /**
  * The options each kind of vehicle never reads (`vehicleSettings.cpp`), and why: what a form leaves
- * out of a kind's fields, as Unreal's details panel hides a property its `EditCondition` closes. A
- * kind given one of its own refuses it by name (`RangeError` from `vehicle.*`), never made with the
- * option silently dropped.
+ * out of a kind's fields, as the reference's details panel hides a property its edit condition
+ * closes. A kind given one of its own refuses it by name (`RangeError` from `vehicle.*`), never made
+ * with the option silently dropped.
  */
-export const VEHICLE_UNREAD_OPTIONS: Readonly<Record<keyof VehicleSpecs, VehicleUnreadOptions>> =
-  Object.freeze({
-    car: Object.freeze({
-      trackTurn: 'it has no tracks',
-      maxLean: 'it does not lean',
-    }),
-    motorcycle: Object.freeze({
-      drive: 'its rear wheel drives',
-      trackTurn: 'it has no tracks',
-      antiRoll: 'its two wheels are in line, on no shared axle',
-    }),
-    tracked: Object.freeze({
-      clutch: 'its engine drives its tracks',
-      drive: 'the rearmost wheel of each track drives',
-      turnRadius: 'it has no steered wheels, it steers by its tracks',
-      maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
-      antiRoll: 'its wheels carry no anti-roll bars',
-      maxLean: 'it does not lean',
-    }),
-  })
+export const VEHICLE_UNREAD_OPTIONS: {
+  readonly [K in keyof VehicleSpecs]-?: VehicleUnreadOptions
+} = Object.freeze({
+  car: Object.freeze({
+    trackTurn: 'it has no tracks',
+    maxLean: 'it does not lean',
+  }),
+  motorcycle: Object.freeze({
+    drive: 'its rear wheel drives',
+    trackTurn: 'it has no tracks',
+    antiRoll: 'its two wheels are in line, on no shared axle',
+  }),
+  tracked: Object.freeze({
+    clutch: 'its engine drives its tracks',
+    drive: 'the rearmost wheel of each track drives',
+    turnRadius: 'it has no steered wheels, it steers by its tracks',
+    maxSteerAngle: 'it has no steered wheels, it steers by its tracks',
+    antiRoll: 'its wheels carry no anti-roll bars',
+    maxLean: 'it does not lean',
+  }),
+})

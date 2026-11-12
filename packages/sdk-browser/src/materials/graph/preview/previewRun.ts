@@ -22,7 +22,9 @@ import {
 
 /** A node's preview: its pixels, top row first, as display bytes and as the values computed. */
 export interface GraphNodePreview {
+  /** The width of the preview, in pixels. */
   readonly width: number
+  /** The height of the preview, in pixels. */
   readonly height: number
   /** Four bytes a pixel: the value's red, green and blue encoded sRGB, held to [0, 1], alpha
    *  255. */

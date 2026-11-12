@@ -11,6 +11,7 @@ import { pageShown } from './pageLeave.ts'
  *  own index, the work, and what they give — each group's level, `null` without a graphics
  *  index. */
 export type QualityHardware = HardwareBenchmarkResult & {
+  /** Each group's quality level, `null` without a graphics index. */
   groups: Record<QualityGroup, QualityLevel> | null
 }
 

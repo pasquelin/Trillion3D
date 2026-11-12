@@ -117,11 +117,14 @@ export function createWorldModules(host: {
     /** The page's words (`world.modules`): they hold over the scene's. A sky option no source could
      *  hold is refused before it is written, and nothing changes. */
     page: {
+      /** Sets module `name`'s page value, over the scene's; a sky option is checked first. */
       set(name: ModuleName, value: ModuleOption) {
         if (name === 'sky') checkSkyOption(value)
         write('page', name, value)
       },
+      /** Clears the page's value of module `name`, so the scene's word, if any, holds again. */
       clear: (name: ModuleName) => write('page', name, null),
+      /** Whether module `name` runs now and who decided, with each part off or its merged fields. */
       state: (name: ModuleName) => manager.state(name),
     },
     /** The world the stats module watches, once the world is made. */
