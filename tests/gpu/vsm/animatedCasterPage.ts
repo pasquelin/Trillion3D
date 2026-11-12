@@ -8,9 +8,10 @@
 //   - jump:   the pose is written once, after the world opened with the lamp at its rest place;
 //   - fresh:  the pose is set before the world's first frame, nothing ever moved.
 // After the same settle frames, the four images must be the same one: a shadow that holds a pose
-// the caster has left is a trail. (`animated-caster-trails.gpu.ts` compares them.) Where a way
-// differs, the page reads where, and plays the ways again with one part of the engine cut at a time
-// (`CUTS`): the part whose cut leaves no difference holds the pose the lamp left.
+// the caster has left is a trail. (`animated-caster-trails.gpu.ts` compares them.) Each world tells
+// what its hold drew for after the motion (`Tail`). Where a way differs, the page reads where, and
+// plays the ways again — drawn on past their hold, and with one part of the engine cut at a time —
+// (`animatedCasterResidue.ts`): each reading names a candidate cause.
 import { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { lastFrameOf, sessionOf } from '../../../packages/sdk-browser/src/session/world/session.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
@@ -24,36 +25,26 @@ import { animationFrame } from '../../kit/device/frame.ts'
 import { settleBy } from '../world/proofWorld.ts'
 import { drawnPixels } from '../../kit/device/sceneImageProof.ts'
 import {
+  WAYS,
   against,
-  whereDiffers,
+  tailOf,
+  type Case,
   type Image,
+  type Played,
   type Reading,
   type Way,
-  type Where,
 } from './animatedCasterReading.ts'
+import { residueOf, type SceneCut } from './animatedCasterResidue.ts'
 
 /** Frames the lamp moves. */
 const MOVE_FRAMES = 240
 /** The clip plays this fast, so that its stop falls inside a hop, away from its rest pose. */
 const SPEED = 1.5
-/** The ways the lamp reaches its final pose, beside the fresh lamp. */
-const WAYS: readonly Way[] = ['mixer', 'script', 'jump']
+/** The images a world of the late play is drawn on past its hold (`late`): twice the surface cache's settle at the
+ *  defaults (256 updates), so that every history its image reads has run as long again as the longest hold. */
+const LATE_IMAGES = 512
 
 type World = ReturnType<typeof createWorld>
-
-/** What a world leaves out: settings of its own (`world`), the room spot's shadow (`roomShadow` false). */
-type SceneCut = { world?: Record<string, unknown>; roomShadow?: boolean }
-
-/** The parts a residue is looked for in, each cut alone: the shadow maps' cache, the cache's stale of a box hidden in
- *  the last depth pyramid, the room spot's shadow, the indirect light (screen probes, reflections, occlusion). */
-const CUTS: Record<string, SceneCut> = {
-  shadowCache: { world: { shadowCache: false } },
-  staleHiddenBox: { world: { shadowCacheInvalidateUseHzb: false } },
-  roomShadow: { roomShadow: false },
-  indirect: {
-    world: { screenProbes: false, reflectionQuality: 'off', ambientOcclusionIntensity: 0 },
-  },
-}
 
 /** The example's desk, wall, board and the things on them. */
 function furnish(world: World) {
@@ -188,9 +179,30 @@ async function settle(world: World, canvas: HTMLCanvasElement): Promise<Image> {
   return { pixels: Uint8Array.from(await sessionOf(world).capture()), width: canvas.width }
 }
 
+/** The motion over, the image read once the view holds and what the hold drew for (`tailOf`); with `late`, the world
+ *  drawn on for `LATE_IMAGES` images past its hold (a reader that draws a still view, `drawStill`: every history the
+ *  image reads runs on as in a view that moves), and its image read once it holds again. */
+async function settleCase(world: World, canvas: HTMLCanvasElement, late: boolean): Promise<Case> {
+  const why = await world.diagnostic.why.open()
+  try {
+    const image = await settle(world, canvas)
+    const tail = tailOf(why.read())
+    if (!late) return { image, tail }
+    const drawing = await world.diagnostic.time.open({ drawStill: true })
+    try {
+      for (let i = 0; i < LATE_IMAGES; i++) await frame(world)
+    } finally {
+      drawing.close()
+    }
+    return { image, tail, late: await settle(world, canvas) }
+  } finally {
+    why.close()
+  }
+}
+
 /** One case in a fresh world under `cut`: `pose` sets the lamp before the first frame, `before` once the world opened,
  *  `drive` acts before each move frame, `observe` reads after it, `after` acts once the motion is over; the image is read
- *  once the view holds. */
+ *  once the view holds, and again past the hold with `late` (`settleCase`). */
 async function runCase(
   cut: SceneCut,
   steps: {
@@ -199,6 +211,7 @@ async function runCase(
     drive?: (hero: Object3D, frame: number) => void
     observe?: (hero: Object3D, frame: number) => void
     after?: (hero: Object3D) => void
+    late?: boolean
   },
 ) {
   const canvas = document.createElement('canvas')
@@ -213,7 +226,7 @@ async function runCase(
       steps.observe?.(hero, i)
     }
     steps.after?.(hero)
-    return await settle(world, canvas)
+    return await settleCase(world, canvas, steps.late === true)
   } finally {
     world.dispose()
     canvas.remove()
@@ -221,13 +234,14 @@ async function runCase(
 }
 
 /** The ways of `ways` under `cut`, each in a fresh world, and the fresh lamp at the pose the clip stopped on: the
- *  mixer always first, its poses the ones the others take. */
-async function playWays(cut: SceneCut, ways: readonly Way[]) {
+ *  mixer always first, its poses the ones the others take. With `late`, every world but a second fresh lamp is drawn
+ *  on past its hold (`settleCase`), and that second fresh lamp is played: the floor two worlds of one history differ by. */
+async function playWays(cut: SceneCut, ways: readonly Way[], late = false): Promise<Played> {
   // MIXER: the clip plays, each frame's pose is kept; then it stops where it stands.
   const trajectory: Pose[] = []
   let mixer: ReturnType<typeof animation.createMixer> | undefined
-  const images: Partial<Record<Way, Image>> = {}
-  images.mixer = await runCase(cut, {
+  const cases: Played['cases'] = {}
+  cases.mixer = await runCase(cut, {
     before: (hero) => {
       mixer = animation.createMixer(hero)
       const action = mixer.clipAction(hopClip())
@@ -237,63 +251,49 @@ async function playWays(cut: SceneCut, ways: readonly Way[]) {
     },
     observe: (hero) => trajectory.push(poseOf(hero)),
     after: () => mixer!.stopAll(),
+    late,
   })
   const finalPose = trajectory[trajectory.length - 1]
   // SCRIPT: the same poses, frame by frame, written by the loop; nothing else moves.
   if (ways.includes('script'))
-    images.script = await runCase(cut, { drive: (hero, i) => writePose(hero, trajectory[i]) })
+    cases.script = await runCase(cut, { drive: (hero, i) => writePose(hero, trajectory[i]), late })
   // JUMP: the final pose written once, the world opened with the lamp at rest.
   if (ways.includes('jump'))
-    images.jump = await runCase(cut, { before: (hero) => writePose(hero, finalPose) })
+    cases.jump = await runCase(cut, { before: (hero) => writePose(hero, finalPose), late })
   // FRESH: the final pose from the first frame on.
-  const fresh = await runCase(cut, { pose: finalPose })
-  return { trajectory, images, fresh }
-}
-
-/** Where each way of `images` differs from `fresh`, the mixer against the script, and the mixer and the jump played again
- *  under each cut (`CUTS`), against their own fresh lamp: the count of differing pixels, or the error that refused the cut. */
-async function residueOf(
-  images: Partial<Record<Way, Image>>,
-  fresh: Image,
-): Promise<NonNullable<Reading['residue']>> {
-  const where: Partial<Record<Way, Where>> = {}
-  for (const way of WAYS) where[way] = whereDiffers(images[way]!, fresh.pixels)
-  const cuts: NonNullable<Reading['residue']>['cuts'] = {}
-  for (const [name, cut] of Object.entries(CUTS))
-    cuts[name] = await playWays(cut, ['jump'])
-      .then((played) => ({
-        mixer: against(played.images.mixer!.pixels, played.fresh.pixels).differing,
-        jump: against(played.images.jump!.pixels, played.fresh.pixels).differing,
-      }))
-      .catch((error: unknown) => String(error))
-  return {
-    mixerAgainstScript: against(images.mixer!.pixels, images.script!.pixels),
-    where,
-    cuts,
-  }
+  cases.fresh = await runCase(cut, { pose: finalPose, late })
+  if (late) cases.fresh2 = await runCase(cut, { pose: finalPose })
+  return { trajectory, cases }
 }
 
 export async function run(): Promise<Reading> {
-  const { trajectory, images, fresh } = await playWays({}, WAYS)
-  const image = (way: Way) => images[way]!.pixels
+  const first = await playWays({}, WAYS)
+  const { trajectory, cases } = first
+  const image = (way: Way | 'fresh') => cases[way]!.image.pixels
   const reading: Reading = {
     errors: [],
     finalPose: trajectory[trajectory.length - 1],
     firstPose: trajectory[0],
     midPose: trajectory[trajectory.length >> 1],
     against: {
-      mixer: against(image('mixer'), fresh.pixels),
-      script: against(image('script'), fresh.pixels),
-      jump: against(image('jump'), fresh.pixels),
+      mixer: against(image('mixer'), image('fresh')),
+      script: against(image('script'), image('fresh')),
+      jump: against(image('jump'), image('fresh')),
     },
     drawn: {
       mixer: drawnPixels(image('mixer')),
       script: drawnPixels(image('script')),
       jump: drawnPixels(image('jump')),
-      fresh: drawnPixels(fresh.pixels),
+      fresh: drawnPixels(image('fresh')),
+    },
+    tails: {
+      mixer: cases.mixer!.tail,
+      script: cases.script!.tail,
+      jump: cases.jump!.tail,
+      fresh: cases.fresh!.tail,
     },
   }
   if (WAYS.some((way) => reading.against[way].differing > 0))
-    reading.residue = await residueOf(images, fresh)
+    reading.residue = await residueOf(first, reading.against, playWays)
   return reading
 }
