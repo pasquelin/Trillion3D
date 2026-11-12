@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { WaterSpec } from '../../../../sdk-core/src/fluids/buoyancy.ts'
 import { CommandWriter } from '../../../../sdk-core/src/physics/commands.ts'
-import { OP, SHAPE, WATER_PIECE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
+import { FLAG, OP, SHAPE, WATER_PIECE_WORDS } from '../../../../sdk-core/src/physics/layout.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Camera } from '../../../../sdk-core/src/world/camera/camera.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
@@ -33,6 +33,14 @@ test('a body above the water falls as without water', async () => {
   const high = floater(0, [0, 20, 0], 600, cube(0.5))
   const dry = await alone(high, { ...CALM, level: -100 }, 30)
   assert.deepEqual(await alone(high, CALM, 30), dry)
+})
+
+test('water lifts no sensor: a wooden one under the surface falls as without water', async () => {
+  // The module lists no piece of it for the water to lift, as it lifts none (`floatingSlot`).
+  const sensor = { ...floater(0, [0, -3, 0], 600, cube(0.5)), flags: FLAG.sensor }
+  const dry = await alone(sensor, { ...CALM, level: -100 }, 30)
+  assert.deepEqual(await alone(sensor, CALM, 30), dry)
+  assert.ok(dry.vy < -1, `it falls: ${dry.vy} m/s`)
 })
 
 test('a wooden cube rests at the draft its density gives, a lighter ball rises from it', async () => {

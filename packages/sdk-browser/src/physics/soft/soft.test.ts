@@ -119,6 +119,25 @@ test('a volume keeps within a tenth of its rest volume at the most pressure its 
     }
 })
 
+test('a pinned volume is held at what its free skin holds: a pin weighs nothing to the solver', async () => {
+  // Weightless, hung by its top: asked twice its hold, the module holds it there, reckoning its
+  // skin's mean vertex mass over its free vertices alone (`readSkin`).
+  const pinned: Volume = { pins: [0] }
+  const held = heldOf(sphere(0.5, 16, 12), pinned, PHYSICS_STEP)
+  const swollen = (pressure: number) =>
+    ball(pinned, sphere(0.5, 16, 12), { pressure, gravityScale: 0 })
+  const [kept, asked] = [await swollen(held), await swollen(2 * held)]
+  assert.ok(Math.abs(asked - kept) < 1e-3, `volume ${asked} asked ${2 * held} Pa, ${kept} held`)
+})
+
+test('a volume whose skin has no edge holds no gas: it slumps as one asked none', async () => {
+  // Its edges giving without end (`stretch: Infinity`), no edge is made: no skin holds the gas.
+  const loose: Volume = { stretch: Infinity }
+  const [asked, none] = [await ball(loose), await ball({ ...loose, pressure: 0 })]
+  assert.ok(none < 0.6, `no gas, it slumps: ${none}`)
+  assert.ok(Math.abs(asked - none) < 1e-3, `its default gas held at none: ${asked} against ${none}`)
+})
+
 test('a cloth bent stiff stands out from its pins, as stiff as the solver resolves; folding freely, it hangs', async () => {
   const reach = async (bend: number) => at(await clampedCloth(bend), 5)[2]
   // Declared rigid, its bends are held at the stiffest the solver resolves (`SOFT_BEND_FLOOR`):
