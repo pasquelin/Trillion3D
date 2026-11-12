@@ -51,8 +51,10 @@ use textures::texture_table;
 /// Version 9 names the table rank of each flattened material the world's HLOD actors wear
 /// (`hlodMaterials`, `../hlod/flatten`). Version 10 adds to the partition's root the box around what
 /// its cells hold (`content`, `partition/write.rs`). Version 11 carries the ragdoll fitted to the
-/// model's skin (`ragdoll`, `ragdoll.rs`), `null` for none.
-const SCENE_TABLES_VERSION: u32 = 11;
+/// model's skin (`ragdoll`, `ragdoll.rs`), `null` for none. Version 12 gives a clip its events
+/// (`events`, `motion/events.rs`) and, where a channel of no node outlasts its channels, its
+/// length (`length`, `motion.rs`).
+const SCENE_TABLES_VERSION: u32 = 12;
 /// The node table's version: 4 says whether each node declares itself visible
 /// (`KHR_node_visibility`), 5 names the skin a node bends its mesh by, 6 names no light, 7 says
 /// which animated nodes stream — their mesh drawn only by their cell's row, their own host mesh
