@@ -40,9 +40,11 @@ export const DAG_BINDING = {
 const B = DAG_BINDING
 
 /** The binding of the placements' records in the cut of a session that draws copies of models'
- *  instances (`copyCullWgsl.ts`, `dagSelectionShader`'s `copies`), past every other: a session that
- *  draws none binds none, its layout and its text as they were. */
-export const DAG_COPIES_BINDING = 14
+ *  instances (`copyCullWgsl.ts`, `dagSelectionShader`'s `copies`), past every other of the cut's
+ *  module, the arming kernel's 14 and 15 among them (`armWgsl.ts`, `DAG_ARM_BINDING`): no two
+ *  variables of the module share one. A session that draws none binds none, its layout and its
+ *  text as they were. */
+export const DAG_COPIES_BINDING = 16
 
 /** The bindings that are buffers; every other is a record table's view. */
 const DAG_BUFFERS = {
