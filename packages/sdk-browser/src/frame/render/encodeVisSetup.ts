@@ -10,6 +10,7 @@ import {
 } from '../../visibility/tessellation/wanted.ts'
 import { ensureWebgpuVisibilityBindings } from '../../visibility/passes/bindings.ts'
 import { encodeHardwareRaster } from '../../visibility/passes/drawer.ts'
+import { cutoutsPresent } from '../../visibility/passes/slotWalk.ts'
 import { ensureWebgpuShadeBindings } from '../../gpu/bind/shadeBindings.ts'
 import { writeWebgpuVisibilityUniforms } from '../../visibility/passes/uniforms.ts'
 import { binningSteps, writeBinOptions } from '../../visibility/passes/binning.ts'
@@ -139,7 +140,9 @@ function rasterStages(
   return {
     occluders(encoder: GPUCommandEncoder, steps: ComputeRun) {
       encodeHardwareRaster(rt, device, encoder, VISIBILITY_PRIMARY_PASS, false)
-      run.gpuComputeDispatches += raster.encodeDepth(steps, RASTER_PASS_MAIN, input)
+      // Its depth seeds the software raster's where a cutout row can leave on it before its mask.
+      const seeding = cutoutsPresent(rt) ? input : undefined
+      run.gpuComputeDispatches += raster.encodeDepth(steps, RASTER_PASS_MAIN, seeding)
     },
     rest(encoder: GPUCommandEncoder, steps: ComputeRun) {
       // Called once the cut's post pass returned: its clusters are in the list. Their decode and
@@ -151,7 +154,7 @@ function rasterStages(
         binningSteps(rt, RASTER_PASS_POST),
       )
       encodeHardwareRaster(rt, device, encoder, VISIBILITY_SECONDARY_PASS, true)
-      run.gpuComputeDispatches += raster.encodeDepth(steps, RASTER_PASS_POST, input)
+      run.gpuComputeDispatches += raster.encodeDepth(steps, RASTER_PASS_POST)
     },
     /** The depth so far, exported into the pyramid's level zero, for the primed pyramid's build,
      *  which reads it there. */
