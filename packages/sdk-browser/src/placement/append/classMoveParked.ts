@@ -23,6 +23,7 @@ import { flipWorld, updateWebgpuPlacements } from '../webgpuPlacements.ts'
 import { handOverComposed } from '../compose/gpuCompose.ts'
 import { noteKeyRecord } from '../../blend/keyRecords.ts'
 import { drawnBlendItems, transparentPassOff } from '../../blend/drawnItems.ts'
+import { readsVolume } from '../../materials/surface/blendLightSource.ts'
 import { CAUSE } from '../../diagnostic/why/names.ts'
 import { drawsAsWanted, followBlendedRows, type ClassWant } from './classMoves.ts'
 
@@ -33,8 +34,9 @@ export type Ranked = { root: ClusterRoot<PageRec>; rank: number }
  *  left the session. */
 export type Leaving = { source?: DrawSource; roots: readonly Ranked[] }
 
-/** A generation parked: its roots, ranked, and the ranks of the blend items it drew. */
-type Parked = { roots: readonly Ranked[]; items: readonly number[] }
+/** A generation parked: its roots, ranked, the ranks of the blend items it drew, and how many of
+ *  them the translucency lighting volume lit (`TransparentTable.volumeReaders`). */
+type Parked = { roots: readonly Ranked[]; items: readonly number[]; readers: number }
 
 const parked = new WeakMap<WebgpuPagesRuntime, Map<DrawSource, Parked[]>>()
 
@@ -48,16 +50,16 @@ function parkedOf(rt: WebgpuPagesRuntime, source: DrawSource) {
 }
 
 /** The items of the blend pass standing on the views of the blended roots of each of `leaving`,
- *  drawn no more — their key records written again, the pass's drawn items counted down —, by
- *  generation: one walk of the items. The last item it drew gone, the pass is turned off
- *  (`transparentPassOff`). */
+ *  drawn no more — their key records written again, the pass's drawn items counted down, and the
+ *  readers of the translucency lighting volume with them —, by generation: one walk of the items.
+ *  The last item it drew gone, the pass is turned off (`transparentPassOff`). */
 function retireItems(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
   const owner = new Map<object, number>()
   leaving.forEach(({ roots }, k) => {
     for (const { root } of roots) if (rootBlends(root)) owner.set(root.world, k)
   })
-  const items = leaving.map((): number[] => [])
-  if (!owner.size) return items
+  const parked = leaving.map(({ roots }) => ({ roots, items: [] as number[], readers: 0 }))
+  if (!owner.size) return parked
   const { blendState } = rt,
     all = blendState.blendGpu,
     drawn = drawnBlendItems(blendState)
@@ -68,10 +70,19 @@ function retireItems(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
     item.retired = true
     blendState.retiredItems++
     noteKeyRecord(blendState, rank)
-    items[k].push(rank)
+    parked[k].items.push(rank)
+    if (readsVolume(item)) parked[k].readers++
   }
+  for (const { readers } of parked) countVolumeReaders(blendState, -readers)
   if (drawn > 0 && drawnBlendItems(blendState) === 0) transparentPassOff(rt)
-  return items
+  return parked
+}
+
+/** The readers of the translucency lighting volume the table counts moved by `by`: a generation's,
+ *  counted out as it is parked and in again as it is drawn again, so the volume is wanted for
+ *  as long as a drawn item reads it, and for no retired one (`../../lighting/translucency/frame.ts`). */
+function countVolumeReaders(blendState: WebgpuPagesRuntime['blendState'], by: number) {
+  if (blendState.table) blendState.table.volumeReaders += by
 }
 
 /** The records of `roots` let go of their pages' bytes, as a released source's do. */
@@ -94,17 +105,18 @@ export function retire(rt: WebgpuPagesRuntime, leaving: readonly Leaving[]) {
       // Its deformation record written by no frame while it is parked.
       rt.vis.deformation?.retire(rank, true)
     }
-  const items = retireItems(rt, leaving)
+  const generations = retireItems(rt, leaving)
   leaving.forEach(({ source, roots }, k) => {
-    if (source) parkedOf(rt, source).push({ roots, items: items[k] })
+    if (source) parkedOf(rt, source).push(generations[k])
     else dropBytes(roots)
   })
 }
 
 /** `generation` is drawn again: its roots read by its rows — parked or taken as each says, which
  *  the follow of its rows settles (`updateWebgpuPlacements`) —, their deformation records written
- *  again from the next frame, cold, its items drawn and counted among the pass's. */
-function revive(rt: WebgpuPagesRuntime, { roots, items }: Parked) {
+ *  again from the next frame, cold, its items drawn and counted among the pass's, its readers of
+ *  the translucency lighting volume among the volume's. */
+function revive(rt: WebgpuPagesRuntime, { roots, items, readers }: Parked) {
   for (const { root, rank } of roots) {
     root.retired = false
     rootWritten(rank)
@@ -117,6 +129,7 @@ function revive(rt: WebgpuPagesRuntime, { roots, items }: Parked) {
     blendState.retiredItems--
     noteKeyRecord(blendState, rank)
   }
+  countVolumeReaders(blendState, readers)
 }
 
 /** Whether `generation` stands for every row the live `live` reads, at `source`'s rows, drawn as
