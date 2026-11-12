@@ -21,20 +21,25 @@ reflections, occlusion; diffuse and specular zero (`lighting/deferred/surfaceOve
 rewrite's program is one of the scene's, asked with the copy of its faces at the first look that
 wants them (`surfaceRewritePipeline`): before the first image the frames wait for them, after it
 they compile behind the images, the view drawn on, and the scene is captured once both landed; no
-frame is ever held for that compile, nor the capture slot taken to wait for it.
+frame after the first image is held for that compile, nor the capture slot taken to wait for it.
 
 Drawn after frame submit; `read()` = last cube made. Asked when: light created; cubemap or
 cubemap angle changes; `realTimeCapture` switches; cube remade; `recapture()`; not on colour, intensity, lower
 hemisphere, threshold or move. Static light or `affectsWorld` off: not captured. While the faces are
-drawn aside the interactive loop holds its frames (`Engine.holdsFrame`, `holdsWebgpuFrame`): an
-image of its own would be refused (`SURFACE_CAPTURE_BUSY`), and a light written into a running
-world once stopped the loop so; it draws again once the capture gave the view back. A page's own
-`world.render()` meanwhile is still refused by name. Reflection captures draw aside the same way.
+drawn aside the interactive loop holds its frames (`Engine.holdsFrame`, `holdsWebgpuFrame`) and
+draws again once the capture gave the view back. Nothing asked meanwhile is refused
+(`Engine.captureDrawing`, `frame/io/captureSlot.ts`): a page's own `world.render()` steps nothing
+and is drawn once the capture lets go, as a frame asked before the world can draw; an image asked of
+the engine draws nothing, every view keeping the image it shows; `world.awaitPages()`, a flush and a
+read of the image (`capture.buffer`, `capture.surface`, `Engine.capture`) wait for the capture and
+end on the image drawn after it, the cause `captureDue` (`world.diagnostic.why`). Reflection
+captures, and a page's own capture, draw aside the same way.
 One capture holds the engine at a time (`frame/io/captureSlot.ts`), taken in the step that checks
 it: a captured scene or a reflection capture due while another holds it — a capture aside, one
 started at the same submit, a `capture.surface` result not disposed — is not started and waits; the
-slot let go draws the views once (`captureSlotFreed`, the cause `captureDue`), whose submit starts
-it, so a still view never waits on a camera move.
+slot let go draws the views once (`captureSlotFreed`, the cause `captureDue`), whose image's look
+starts it once the step that submitted that image is over — the views drawn beside it and a capture
+the page asks after its `render()` come first —, so a still view never waits on a camera move.
 
 ```ts
 const part = resolveSkyLight({
