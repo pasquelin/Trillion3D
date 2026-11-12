@@ -51,22 +51,59 @@ import { LIGHT_SHAFT_LIGHT_RULES, type LightShaftLight } from './lightShafts.ts'
  */
 export const SUN_LIGHT_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Illuminance of the sun in lux, at least 0. Takes a finite number of at least 0.
+     *  @defaultValue 6 */
     intensity: nonNegative('intensity', 6),
+    /** Colour the sun's illuminance is multiplied by. Takes an array of 3 finite numbers, each of
+     *  at least 0. @defaultValue [1, 1, 1] */
     color: colour('color', [1, 1, 1]),
+    /** Whether the sun's colour is also multiplied by the colour of a black body at
+     *  temperatureKelvin; on for a level's sun, off for the directional light component.
+     *  @defaultValue true */
     useTemperature: flag('useTemperature', true),
+    /** Temperature in kelvin of the black body useTemperature takes the colour of, read between
+     *  1000 and 15000; 6500 is white. @defaultValue 6500 */
     temperatureKelvin: number('temperatureKelvin', DEFAULT_TEMPERATURE_KELVIN, ANY),
+    /** Apparent diameter of the sun's disk in degrees, 0 to 180: it sizes the soft shadow and the
+     *  disk drawn in the sky. Takes a number from 0 to 180. @defaultValue 0.7357 */
     angle: number('angle', 0.7357, [0, 180]),
+    /** Pitch, yaw and roll of the sun in degrees: a negative pitch shines down, the yaw turns it
+     *  about the vertical, and the roll, about the light's own axis, changes nothing. Takes an
+     *  array of 3 finite numbers. @defaultValue [-16.2856, 43.7319, 112.3607] */
     rotation: vector('rotation', [-16.2856, 43.7319, 112.3607]),
+    /** Distance in metres the sun's classic shadow cascades reach (shadowVirtualEnable off), times
+     *  the view's shadowDistanceScale; 0 draws none. Takes a finite number of at least 0.
+     *  @defaultValue 200 */
     shadowDistance: nonNegative('shadowDistance', 200),
+    /** Whether the sun casts shadows. @defaultValue true */
     castShadow: flag('castShadow', true),
+    /** Whether the sun's distance-field cascade follows its near shadows, where the scene's meshes
+     *  have distance fields; off for a level's sun, on for the component. @defaultValue false */
     distanceFieldShadows: flag('distanceFieldShadows', false),
+    /** Distance in metres the distance-field cascade ends at; a level sets 300, the component 512.
+     *  Takes a finite number of at least 0. @defaultValue 300 */
     distanceFieldShadowDistance: nonNegative('distanceFieldShadowDistance', 300),
+    /** Whether the sun's shadow also shades the air: the haze and the sky's march read it along
+     *  their rays; on for a level's sun, off for the component. @defaultValue true */
     shadowsAir: flag('shadowsAir', true),
+    /** Whether the sun's shadow also shades the volumetric fog. @defaultValue true */
     shadowsFog: flag('shadowsFog', true),
+    /** How much of the sun the volumetric fog and the clouds scatter, at least 0: 0 leaves it out
+     *  of both. Takes a finite number of at least 0. @defaultValue 1 */
     fogScattering: LIGHT_NUMBER_RULES.fogScattering,
+    /** Which of the air's two lights the sun is: 0 the first, 1 the second (a moon, or a second
+     *  sun). Takes a whole number from 0 to 1. @defaultValue 0 */
     atmosphereSunIndex: LIGHT_NUMBER_RULES.atmosphereSunIndex,
+    /** The sun's priority for the one directional light the forward readers take (the translucent
+     *  surfaces' cloud shade, the volumetric fog), a whole number of at least 0: the highest is
+     *  chosen, equals going to the brightest. Takes a whole number of at least 0. @defaultValue
+     *  0 */
     forwardShadingPriority: LIGHT_NUMBER_RULES.forwardShadingPriority,
+    /** Whether the air's transmittance toward the sun is read for each surface point, not once at
+     *  the ground. @defaultValue false */
     transmittancePerPixel: flag('transmittancePerPixel', false),
+    /** Colour the sun's disk in the sky is multiplied by; never the light the sun gives. Takes an
+     *  array of 3 finite numbers, each of at least 0. @defaultValue [1, 1, 1] */
     sunDiskTint: colour('sunDiskTint', [1, 1, 1]),
   }))()
 

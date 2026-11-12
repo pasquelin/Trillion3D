@@ -49,41 +49,75 @@ import {
  */
 export const DISTANCE_FIELD_OCCLUSION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether the dynamic sky light is occluded by the distance fields, where it casts shadows and
+     *  no screen probes light the pixels; true by default. @defaultValue true */
     distanceFieldOcclusion: flag('distanceFieldOcclusion', true),
+    /** The method, 0 off, 1 the global distance field alone, 2 the meshes' own fields too; 2 by
+     *  default. Takes a whole number from 0 to 2. @defaultValue 2 */
     distanceFieldOcclusionQuality: integer('distanceFieldOcclusionQuality', 2, [0, 2]),
+    /** Whether the meshes' own fields are traced for the first stretch of each cone, at quality 2;
+     *  true by default. @defaultValue true */
     distanceFieldOcclusionObjects: flag('distanceFieldOcclusionObjects', true),
+    /** The exponent that spaces the samples along a cone in the meshes' fields, at least 0; 0.5 by
+     *  default. Takes a finite number of at least 0. @defaultValue 0.5 */
     distanceFieldOcclusionStepExponentScale: nonNegative(
       'distanceFieldOcclusionStepExponentScale',
       0.5,
     ),
+    /** The farthest a pixel is lit by it, in centimetres, held to 65000; past it the sky is
+     *  unoccluded. Takes a finite number of at least 0. @defaultValue 20000 */
     distanceFieldOcclusionMaxViewDistance: nonNegative(
       'distanceFieldOcclusionMaxViewDistance',
       20000,
     ),
+    /** The share of the view distance past which the occlusion fades out, 0 to just under 1; 0.7 by
+     *  default. Takes a number from 0 to 0.999999. @defaultValue 0.7 */
     distanceFieldOcclusionViewFadeDistanceScale: number(
       'distanceFieldOcclusionViewFadeDistanceScale',
       0.7,
       [0, 0.999999],
     ),
+    /** The cones directions, 0 the original ones, 1 the relaxed ones; 1 by default. Takes a whole
+     *  number from 0 to 1. @defaultValue 1 */
     distanceFieldOcclusionSampleSet: integer('distanceFieldOcclusionSampleSet', 1, [0, 1]),
+    /** Whether the cones are turned by a random angle each image; false by default. @defaultValue
+     *  false */
     distanceFieldOcclusionJitterConeDirections: flag(
       'distanceFieldOcclusionJitterConeDirections',
       false,
     ),
+    /** Whether the cones' grid jitters over four images, for four times the samples once the
+     *  history has them; true by default. @defaultValue true */
     distanceFieldOcclusionUseJitter: flag('distanceFieldOcclusionUseJitter', true),
+    /** Whether a cone through a mesh's field climbs to its coarser mips away from the surface; true
+     *  by default. @defaultValue true */
     distanceFieldOcclusionTraverseMips: flag('distanceFieldOcclusionTraverseMips', true),
+    /** Whether the last image's occlusion is blended in; true by default. @defaultValue true */
     distanceFieldOcclusionUseHistory: flag('distanceFieldOcclusionUseHistory', true),
+    /** Whether the values that dropped their history are filled from the stable ones round them, at
+     *  quality 2; true by default. @defaultValue true */
     distanceFieldOcclusionHistoryStabilityPass: flag(
       'distanceFieldOcclusionHistoryStabilityPass',
       true,
     ),
+    /** The share of the last image the temporal filter keeps, at least 0; 0.85 by default. Takes a
+     *  finite number of at least 0. @defaultValue 0.85 */
     distanceFieldOcclusionHistoryWeight: nonNegative('distanceFieldOcclusionHistoryWeight', 0.85),
+    /** The distance in centimetres past which a history value is another surface's, at least 0; 30
+     *  by default. Takes a finite number of at least 0. @defaultValue 30 */
     distanceFieldOcclusionHistoryDistanceThreshold: nonNegative(
       'distanceFieldOcclusionHistoryDistanceThreshold',
       30,
     ),
+    /** How the specular light is occluded, 0 by the bent normal's length, 1 by the intersection of
+     *  the reflection cone with the unoccluded one; 1 by default. Takes a whole number from 0 to 1.
+     *  @defaultValue 1 */
     distanceFieldOcclusionSpecularMode: integer('distanceFieldOcclusionSpecularMode', 1, [0, 1]),
+    /** The strength of the specular occlusion by that intersection, at least 0.1 where it is used;
+     *  1 by default. Takes a finite number of at least 0. @defaultValue 1 */
     skyLightSpecularOcclusionStrength: nonNegative('skyLightSpecularOcclusionStrength', 1),
+    /** The room a screen tile has for the meshes that reach it, at least 1; 512 by default. Takes a
+     *  whole number of at least 1. @defaultValue 512 */
     distanceFieldOcclusionObjectsPerCullTile: count(
       'distanceFieldOcclusionObjectsPerCullTile',
       512,

@@ -22,7 +22,15 @@ import { flagSetting as flag, nonNegativeSetting as nonNegative, rulesOf } from 
  * Run-time settings, as `./settingRules.ts` says; the quality levels write none of them.
  */
 export const TRANSLUCENT_OBJECT_SHADOW_RULES = /* @__PURE__ */ (() =>
-  rulesOf({ translucentObjectShadows: flag('translucentObjectShadows', false) }))()
+  rulesOf({
+    /** Whether translucent objects cast shadows of their own opacity (false, the default): for each
+     *  light with classic shadow maps (shadowVirtualEnable off) that sets castTranslucentShadows,
+     *  each object that sets castVolumetricTranslucentShadow and casts a dynamic shadow is drawn
+     *  from the light into two float atlases that hold a Fourier series of its opacity along the
+     *  light, which the light's shadow reads to darken what lies behind the object by the opacity
+     *  it crosses (times the material's translucentShadowDensityScale). @defaultValue false */
+    translucentObjectShadows: flag('translucentObjectShadows', false),
+  }))()
 
 /** The field of the view's translucent object shadow setting. */
 export type TranslucentObjectShadowField = keyof typeof TRANSLUCENT_OBJECT_SHADOW_RULES

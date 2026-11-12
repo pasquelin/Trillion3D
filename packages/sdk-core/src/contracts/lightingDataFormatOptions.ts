@@ -15,6 +15,8 @@ export type LightingDataFormat = (typeof LIGHTING_DATA_FORMATS)[number]
  */
 export const LIGHTING_DATA_FORMAT_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** One of r11g11b10, rgba16 or rgba32; r11g11b10 by default. Takes one of 'r11g11b10',
+     *  'rgba16', 'rgba32'. @defaultValue 'r11g11b10' */
     lightingDataFormat: choice('lightingDataFormat', 'r11g11b10', LIGHTING_DATA_FORMATS),
   }))()
 

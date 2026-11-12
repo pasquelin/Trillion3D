@@ -41,16 +41,37 @@ import {
  */
 export const LIGHT_CONTACT_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The length of the contact shadow ray this light's pixels cast toward it through the scene's
+     *  depth, to find what stands against a surface in its way; 0, the default, casts none. Takes a
+     *  finite number of at least 0. @defaultValue 0 */
     contactShadowLength: nonNegative('contactShadowLength', 0),
+    /** Whether contactShadowLength is in meters (true) rather than in screen units (false, the
+     *  default). @defaultValue false */
     contactShadowLengthInWorldSpace: flag('contactShadowLengthInWorldSpace', false),
+    /** How dark the contact shadow is, from 0 (none) to 1 (the default, whole), where its ray meets
+     *  a surface that casts contact shadows: every surface but an eye. Takes a number from 0 to 1.
+     *  @defaultValue 1 */
     contactShadowCastingIntensity: number('contactShadowCastingIntensity', 1, [0, 1]),
+    /** How dark the contact shadow is, from 0 (the default, none) to 1 (whole), where its ray meets
+     *  a surface that does not cast contact shadows: an eye. Takes a number from 0 to 1.
+     *  @defaultValue 0 */
     contactShadowNonCastingIntensity: number('contactShadowNonCastingIntensity', 0, [0, 1]),
+    /** The factor on the light this light gives the scene's indirect lighting, from 0; 1, the
+     *  default, leaves it as the light's colour and intensity make it, 0 gives the indirect
+     *  lighting none. Takes a finite number of at least 0. @defaultValue 1 */
     indirectLightingIntensity: nonNegative('indirectLightingIntensity', 1),
+    /** Whether this light's shadow is found by rays through the scene's triangles instead of its
+     *  shadow maps: 'disabled' never, 'useProjectSetting' (the default) where the view's
+     *  rayTracedShadows is on, 'enabled' always. Takes one of 'disabled', 'useProjectSetting',
+     *  'enabled'. @defaultValue 'useProjectSetting' */
     castRayTracedShadow: choice(
       'castRayTracedShadow',
       'useProjectSetting',
       CAST_RAY_TRACED_SHADOW_CHOICES,
     ),
+    /** The rays each pixel casts to this light when its shadow is ray traced, from 1 (the default);
+     *  more rays soften the penumbra of a light with a size and cost as many traces. Takes a whole
+     *  number from 1 to 2147483647. @defaultValue 1 */
     rayTracedShadowSamplesPerPixel: integer('rayTracedShadowSamplesPerPixel', 1, [1, INT32_MAX]),
   }))()
 

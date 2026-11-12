@@ -84,15 +84,45 @@ export const MOTION_BLUR_SAMPLES: Readonly<Record<MotionBlurRunningLevel, number
  */
 export const MOTION_BLUR_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The quality of the motion blur, which fixes how many samples a pixel gathers along its
+     *  streak: off draws none, low 4, medium 8, high 12, veryHigh 16 (veryHigh the default). Takes
+     *  one of 'off', 'low', 'medium', 'high', 'veryHigh', true or false. @defaultValue
+     *  'veryHigh' */
     motionBlurQuality: choiceSetting('motionBlurQuality', 'veryHigh', MOTION_BLUR_LEVELS),
+    /** Whether a tile whose streak is longer, in pixels, than the samples a pixel takes is gathered
+     *  at half the resolution of the image; false by default. @defaultValue false */
     motionBlurHalfResGather: flagSetting('motionBlurHalfResGather', false),
+    /** Whether the samples of a streak that lie 3 pixels or more apart read the half-resolution
+     *  image of the temporal pass's, so that the few samples cover the whole streak without gaps;
+     *  an image the temporal pass did not resolve has none, and its samples read the full one.
+     *  @defaultValue true */
     motionBlurHalfResInput: flagSetting('motionBlurHalfResInput', true),
+    /** Whether the blur runs twice, the second pass smoothing the first one's grain and reading the
+     *  full-size image alone; costs one more pass. @defaultValue false */
     motionBlurSeparable: flagSetting('motionBlurSeparable', false),
+    /** Whether the largest motion of each tile is always spread over the tiles it crosses by
+     *  drawing it, rather than by reading the neighbours; a streak of more than three tiles of 16
+     *  pixels needs it anyway. @defaultValue false */
     motionBlurScatter: flagSetting('motionBlurScatter', false),
+    /** How many motions a tile keeps and a pixel gathers along, 1 or 2 (1 by default): with 2, a
+     *  pixel of a tile where two different motions cross is gathered along both and the gaps of
+     *  either are filled from the other; a tile with one motion is blurred as with 1. Takes a whole
+     *  number from 1 to 2. @defaultValue 1 */
     motionBlurDirections: integerSetting('motionBlurDirections', 1, [1, 2]),
+    /** The scale of the motion blur's strength (the pass's amount), from 0 to 50; 1 by default,
+     *  which leaves it as it is. Takes a number from 0 to 50. @defaultValue 1 */
     motionBlurScale: numberSetting('motionBlurScale', 1, [0, 50]),
+    /** A strength, from 0 up, that replaces the pass's amount for the whole view, the scale then
+     *  not applying; -1 by default, which leaves the pass's. Takes a number of at least -1.
+     *  @defaultValue -1 */
     motionBlurAmountOverride: numberSetting('motionBlurAmountOverride', -1, atLeast(-1)),
+    /** A longest streak, in percent of the image's width, from 0 up, that replaces the pass's max
+     *  for the whole view; -1 by default, which leaves the pass's. Takes a number of at least -1.
+     *  @defaultValue -1 */
     motionBlurMaxOverride: numberSetting('motionBlurMaxOverride', -1, atLeast(-1)),
+    /** A frame rate, a whole number from 0 to 120 (0 follows the rate the page runs at), that
+     *  replaces the pass's targetFps for the whole view; -1 by default, which leaves the pass's.
+     *  Takes a whole number from -1 to 120. @defaultValue -1 */
     motionBlurTargetFpsOverride: integerSetting('motionBlurTargetFpsOverride', -1, [-1, 120]),
   }))()
 /** The field of one setting of how the motion blur is drawn. */

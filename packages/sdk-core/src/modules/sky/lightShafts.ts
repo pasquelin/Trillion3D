@@ -45,14 +45,29 @@ export const LIGHT_SHAFT_LIGHT_DISTANCE = 87960930222.08
  */
 export const LIGHT_SHAFT_LIGHT_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Directional only: whether this light darkens the fog's inscattering where the scene hides it
+     *  (light shafts). @defaultValue false */
     shaftOcclusion: flag('shaftOcclusion', false),
+    /** Directional only: what a shaft occlusion of 0 maps to; 1 darkens nothing. @defaultValue
+     *  0.05 */
     shaftOcclusionDarkness: number('shaftOcclusionDarkness', 0.05, ANY),
+    /** Directional only: everything closer to the eye than this distance, in metres, occludes the
+     *  shafts. @defaultValue 1000 */
     shaftOcclusionDepthRange: number('shaftOcclusionDepthRange', 1000, ANY),
+    /** Directional only: a direction [x, y, z] the shafts come from instead of the light's own;
+     *  zero, the default, keeps the light's. Takes an array of 3 finite numbers. @defaultValue [0,
+     *  0, 0] */
     shaftOverrideDirection: vector('shaftOverrideDirection', [0, 0, 0]),
+    /** Whether this light adds a bloom around itself (light shafts). @defaultValue false */
     shaftBloom: flag('shaftBloom', false),
+    /** The factor on the colour the shaft bloom adds. @defaultValue 0.2 */
     shaftBloomScale: number('shaftBloomScale', 0.2, ANY),
+    /** The brightness the image must pass, after exposure, to bloom. @defaultValue 0 */
     shaftBloomThreshold: number('shaftBloomThreshold', 0, ANY),
+    /** A brightness above it, after exposure, is brought down to it. @defaultValue 100 */
     shaftBloomMaxBrightness: number('shaftBloomMaxBrightness', 100, ANY),
+    /** A linear RGB colour [R, G, B] the shaft bloom's colour is multiplied by; white by default.
+     *  Takes an array of 3 finite numbers, each of at least 0. @defaultValue [1, 1, 1] */
     shaftBloomTint: colour('shaftBloomTint', [1, 1, 1]),
   }))()
 

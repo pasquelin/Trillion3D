@@ -25,8 +25,18 @@ export const CLOSURES_MAX = 8
  */
 export const CLOSURE_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The most closures a material keeps per pixel, from 1 to 8 (4 by default). Takes a whole
+     *  number from 1 to 8. @defaultValue 4 */
     closuresPerPixel: integer('closuresPerPixel', 4, [1, CLOSURES_MAX]),
+    /** Whether a view keeps as many closures a pixel as the most any material in view has, up to
+     *  closuresPerPixel (true by default); false, every view keeps closuresPerPixel. @defaultValue
+     *  true */
     closureCountFromMaterial: flag('closureCountFromMaterial', true),
+    /** How the sampled lighting lights a pixel of several closures (false by default): false, every
+     *  closure is lit and the lights summed by the closures' weights; true, one closure is picked
+     *  at random for each pixel, all equally likely, lit alone and its light divided by the chance
+     *  of the pick, the denoiser averaging the picks over the frames (cheaper, noisier).
+     *  @defaultValue false */
     stochasticClosureLighting: flag('stochasticClosureLighting', false),
   }))()
 

@@ -65,42 +65,108 @@ export type ScreenSpaceMethod = (typeof SCREEN_SPACE_METHODS)[number]
 /** The settings of the screen-space traces by field, each with the reference's default. */
 export const SCREEN_SPACE_TRACING_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** What answers the reflections: scene (the default), the rays traced through the scene;
+     *  screen, a ray marched through the depth the image drew, which reads the last lit image where
+     *  it meets a surface; off, nothing, so a surface reflects the captures and the sky light
+     *  alone. Takes one of 'off', 'scene', 'screen', true or false. @defaultValue 'scene' */
     reflectionMethod: choice('reflectionMethod', 'scene', SCREEN_SPACE_METHODS),
+    /** What answers the indirect diffuse light: scene (the default), the screen probes and the
+     *  world's light; screen, cosine rays marched through the depth the image drew, which read the
+     *  last lit image; off, none. Takes one of 'off', 'scene', 'screen', true or false.
+     *  @defaultValue 'scene' */
     globalIlluminationMethod: choice('globalIlluminationMethod', 'scene', SCREEN_SPACE_METHODS),
+    /** The cap of the quality of the screen reflections, from 0 to 4 (3 by default): 0 turns them
+     *  off; the level they trace at is the lowest of this cap and what screenReflectionQuality
+     *  reaches (low from 0, medium from 40 and cap 2, high from 60 and cap 3, very high from 80 and
+     *  cap 4). Takes a whole number from 0 to 4. @defaultValue 3 */
     screenReflectionLevel: integer('screenReflectionLevel', 3, [0, 4]),
+    /** The view quality of the screen reflections, from 0 to 100 (50 by default, which is medium):
+     *  the level they trace at, under the cap screenReflectionLevel. Takes a number from 0 to 100.
+     *  @defaultValue 50 */
     screenReflectionQuality: number('screenReflectionQuality', 50, [0, 100]),
-    /** The share of the light the screen reflections bring back, from 0 to 100: below 1 the
-     *  trace is skipped. */
+    /** The share of the reflected light the screen reflections bring back, from 0 to 100 (100 by
+     *  default); below 1 they are not traced. Takes a number from 0 to 100. @defaultValue 100 */
     screenReflectionIntensity: number('screenReflectionIntensity', 100, [0, 100]),
+    /** The roughness at which the screen reflections have faded out, from 0.01 to 1 (0.6 by
+     *  default): a surface half as rough reflects in full, a surface this rough not at all. Takes a
+     *  number from 0.01 to 1. @defaultValue 0.6 */
     screenReflectionMaxRoughness: number('screenReflectionMaxRoughness', 0.6, [0.01, 1]),
+    /** Shows the pixels that trace a screen reflection as a checker of red and yellow instead of
+     *  the reflection (off by default). @defaultValue false */
     visualizeScreenReflections: flag('visualizeScreenReflections', false),
+    /** Whether the screen reflections' rays read the half-resolution twin of the last lit image
+     *  (off by default): cheaper, with little loss. @defaultValue false */
     screenReflectionHalfResColor: flag('screenReflectionHalfResColor', false),
+    /** Whether the screen reflections go through the temporal filter where the anti-aliasing
+     *  already accumulates in time (off by default); where it does not, the filter always runs.
+     *  @defaultValue false */
     screenReflectionTemporal: flag('screenReflectionTemporal', false),
+    /** The width in pixels of the kernel with which the temporal filter of the screen reflections
+     *  reads the current image (1 by default), from 0.01 to 100. Takes a number from 0.01 to 100.
+     *  @defaultValue 1 */
     screenReflectionFilterSize: number('screenReflectionFilterSize', 1, [0.01, 100]),
+    /** Whether that kernel is a Catmull-Rom, a little sharper, instead of a Gaussian (off by
+     *  default). @defaultValue false */
     screenReflectionCatmullRom: flag('screenReflectionCatmullRom', false),
+    /** Whether the screen reflections go through the screen denoiser instead of the temporal filter
+     *  (off by default): the trace also gives how far its rays travelled, the reflections are
+     *  reconstructed along the reflection lobe of each pixel, widened by the pre-convolution
+     *  passes, then accumulated over the images. true is on, false is off. @defaultValue false */
     screenReflectionDenoiser: flag('screenReflectionDenoiser', false),
+    /** The most samples the reflections denoiser reads in its reconstruction, from 1 to 56 (8 by
+     *  default). Takes a whole number from 1 to 56. @defaultValue 8 */
     screenReflectionDenoiserSamples: integer('screenReflectionDenoiserSamples', 8, [1, 56]),
+    /** The number of widening passes the reflections denoiser runs after its reconstruction, from 0
+     *  to 4 (1 by default). Takes a whole number from 0 to 4. @defaultValue 1 */
     screenReflectionDenoiserPreConvolution: integer(
       'screenReflectionDenoiserPreConvolution',
       1,
       [0, 4],
     ),
+    /** Whether the reflections denoiser accumulates its result over the images (on by default).
+     *  @defaultValue true */
     screenReflectionDenoiserTemporal: flag('screenReflectionDenoiserTemporal', true),
+    /** Whether the pixels that trace are marked in a stencil first and the trace drawn over them
+     *  alone (off by default). @defaultValue false */
     screenReflectionStencil: flag('screenReflectionStencil', false),
+    /** Whether the screen reflections are traced by a compute pass (off by default, a draw over the
+     *  view). @defaultValue false */
     screenReflectionCompute: flag('screenReflectionCompute', false),
+    /** Whether the pixels that trace are gathered by tiles of 8 by 8 pixels and the trace and its
+     *  composition run over those tiles alone (off by default). @defaultValue false */
     screenReflectionTiles: flag('screenReflectionTiles', false),
+    /** The roughness above which a pixel does not make its tile trace (-1 by default: the view's
+     *  screenReflectionMaxRoughness). @defaultValue -1 */
     screenReflectionTilesMaxRoughness: number('screenReflectionTilesMaxRoughness', -1, ANY_NUMBER),
+    /** The specular below which a pixel does not make its tile trace, from -0.001 to 1.001 (0 by
+     *  default). Takes a number from -0.001 to 1.001. @defaultValue 0 */
     screenReflectionTilesMinSpecular: number(
       'screenReflectionTilesMinSpecular',
       0,
       [-0.001, 1.001],
     ),
+    /** Tints the tiles that trace (off by default). @defaultValue false */
     screenReflectionTilesShow: flag('screenReflectionTilesShow', false),
+    /** The quality of the screen indirect light, from 1 to 4 (4 by default): 4, 8, 16 or 32 rays a
+     *  pixel; below 1 it is off, above 4 it is 4. Takes a whole number from -2147483648 to
+     *  2147483647. @defaultValue 4 */
     screenGiLevel: integer('screenGiLevel', 4, INT32_RANGE),
+    /** Metres (100 000 by default): a pixel of the last lit image farther than this is sky and
+     *  brings no light to the screen indirect light; 0 turns the test off. Takes a number of at
+     *  least 0. @defaultValue 100000 */
     screenGiSkyDistance: number('screenGiSkyDistance', 100000, [0, ANY_NUMBER[1]]),
+    /** Whether the screen indirect light is traced at half the size of the image (on by default).
+     *  @defaultValue true */
     diffuseIndirectHalfRes: flag('diffuseIndirectHalfRes', true),
+    /** Whether the screen indirect light goes through the screen denoiser (on by default): a
+     *  reconstruction that mixes the neighbouring pixels of the same surface, then the accumulation
+     *  over the images. @defaultValue true */
     screenGiDenoiser: flag('screenGiDenoiser', true),
+    /** The most samples the screen indirect light denoiser reads in its reconstruction, from 1 to
+     *  56 (8 by default). Takes a whole number from 1 to 56. @defaultValue 8 */
     screenGiDenoiserSamples: integer('screenGiDenoiserSamples', 8, [1, 56]),
+    /** Whether the screen indirect light denoiser accumulates its result over the images (on by
+     *  default). @defaultValue true */
     screenGiDenoiserTemporal: flag('screenGiDenoiserTemporal', true),
   }))()
 

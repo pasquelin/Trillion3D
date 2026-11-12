@@ -34,19 +34,47 @@ import {
  */
 export const CAPSULE_SHADOW_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** Whether objects cast capsule shadows (true, the default): soft shadows from spheres and
+     *  capsules fitted to the bones of a skinned object, on the scene around it, from the lights
+     *  and from the sky and indirect light. @defaultValue true */
     capsuleShadows: flag('capsuleShadows', true),
+    /** Whether the lights' capsule shadows are cast (true, the default), by the objects that set
+     *  castCapsuleDirectShadow. @defaultValue true */
     capsuleDirectShadows: flag('capsuleDirectShadows', true),
+    /** Whether the capsule shadows of the sky and the indirect light are cast (true, the default),
+     *  by the objects that set castCapsuleIndirectShadow. @defaultValue true */
     capsuleIndirectShadows: flag('capsuleIndirectShadows', true),
+    /** Whether the capsule shadows are computed at the image's resolution (true) instead of half of
+     *  it each way (false, the default): sharper, and four times the pixels. @defaultValue false */
     capsuleShadowsFullResolution: flag('capsuleShadowsFullResolution', false),
+    /** How far from a capsule, in metres, a light's capsule shadow reaches (4 by default). Takes a
+     *  finite number above 0. @defaultValue 4 */
     capsuleMaxDirectOcclusionDistance: positive('capsuleMaxDirectOcclusionDistance', 4),
+    /** How far from a capsule, in metres, the indirect capsule shadow reaches (2 by default). Takes
+     *  a finite number above 0. @defaultValue 2 */
     capsuleMaxIndirectOcclusionDistance: positive('capsuleMaxIndirectOcclusionDistance', 2),
+    /** The angle from straight up, in radians (π/3 by default), at which the indirect capsule
+     *  shadow starts to fade out, so an object does not shadow itself under a light that comes from
+     *  above. Takes a number from 0 to 3.141592653589793. @defaultValue 1.0471975511965976 */
     capsuleShadowFadeAngleFromVertical: number('capsuleShadowFadeAngleFromVertical', 60 * DEG2RAD, [
       0,
       Math.PI,
     ]),
+    /** The angle, in radians (π/8 by default), of the light source of the indirect capsule shadow
+     *  where its direction comes from the place's indirect light. Takes a finite number above 0.
+     *  @defaultValue 0.39269908169872414 */
     capsuleIndirectConeAngle: positive('capsuleIndirectConeAngle', 22.5 * DEG2RAD),
+    /** The factor (0.6 by default) on the angle of the indirect capsule shadow where its direction
+     *  comes from the sky's unoccluded direction. Takes a finite number of at least 0.
+     *  @defaultValue 0.6 */
     capsuleSkyAngleScale: nonNegative('capsuleSkyAngleScale', 0.6),
+    /** The least angle, in degrees (15 by default), of the indirect capsule shadow where its
+     *  direction comes from the sky's unoccluded direction. Takes a finite number above 0.
+     *  @defaultValue 15 */
     capsuleMinSkyAngle: positive('capsuleMinSkyAngle', 15),
+    /** How much of the indirect capsule shadow the surface of an object that casts it keeps (0.8 by
+     *  default, from 0 to 1): below 1, an object shadows its own surface less than the rest of the
+     *  scene. Takes a number from 0 to 1. @defaultValue 0.8 */
     capsuleIndirectSelfShadowingIntensity: number(
       'capsuleIndirectSelfShadowingIntensity',
       0.8,

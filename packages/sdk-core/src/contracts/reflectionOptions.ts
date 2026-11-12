@@ -183,142 +183,375 @@ const LEAST_FIRST_PERSON_HIT_DISTANCE = 1e-8
 /** The reflections' settings by field, each with the reference's default but those declared a DEVIATION; `'ultra'` the level. */
 export const REFLECTION_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** How the reflections are traced: a level sets how many rays a pixel's reflection is made of
+     *  and how the rays around it are read: medium a ray every 2x2 pixels, 3 neighbours read,
+     *  minimum weight 1, no front layer, the screen only (no scene march, no far trace, no radiance
+     *  cache); high a ray every 2x2 pixels, 3 neighbours read, minimum weight 1, the front layer
+     *  when reflectionFrontLayer asks; ultra a ray every pixel, 5 neighbours read, minimum weight
+     *  0, the front layer when reflectionFrontLayer asks; cinematic a ray every pixel, 5 neighbours
+     *  read, minimum weight 0, the transparents' front layer traced. off traces no ray: every
+     *  surface reads the world's probes alone, and the quality preset 'smooth' writes it,
+     *  'balanced' and 'fine' write high; the preset 'cinematic' writes cinematic. true is the
+     *  default level, false is off. Takes one of 'off', 'medium', 'high', 'ultra', 'cinematic',
+     *  true or false. @defaultValue 'ultra' */
     reflectionQuality: choice('reflectionQuality', DEFAULT_REFLECTION_LEVEL, REFLECTION_LEVELS),
+    /** Whether a reflected ray first looks at what the screen shows (on by default): it marches the
+     *  depth the image drew and reads the last lit image where it meets a surface. @defaultValue
+     *  true */
     reflectionScreenTraces: flag('reflectionScreenTraces', true),
+    /** Whether, where a scene trace runs, a screen hit on a surface the distance fields may hold is
+     *  asked of it first (on by default, a declared deviation from the reference, so what a
+     *  reflection shows does not follow what the camera sees); what the field does not hold or no
+     *  card lights stays what the screen shows. off takes every hit, as the reference.
+     *  @defaultValue true */
     reflectionScreenFieldlessOnly: flag('reflectionScreenFieldlessOnly', true),
+    /** The iterations of the march a reflected ray makes of the depth pyramid before the scene
+     *  answers (50 by default): a ray whose march spends them has hit nothing on the screen and
+     *  goes on to the scene from where it stopped; a ray that goes behind a surface gives the
+     *  screen up there. Takes a whole number of at least 1. @defaultValue 50 */
     reflectionScreenSteps: count('reflectionScreenSteps', 50, 1),
+    /** The number of lanes of a subgroup (32 threads) that must still be marching the depth pyramid
+     *  for the screen march of a reflected ray to go on (0 by default: never given up): when fewer
+     *  are left, the rays still marching give the screen up where they stopped and go on to the
+     *  scene. Takes a whole number of at least 0. @defaultValue 0 */
     reflectionScreenMinimumOccupancy: count('reflectionScreenMinimumOccupancy', 0, 0),
+    /** How thick a surface of the screen march is, as a share of its depth (0.005 by default): a
+     *  ray that passes behind a surface by more goes behind it, by less hits it. Takes a finite
+     *  number above 0. @defaultValue 0.005 */
     reflectionRelativeDepthThickness: positive('reflectionRelativeDepthThickness', 0.005),
+    /** How far, as a share of its depth (0.005 by default), the depth the last image holds where a
+     *  screen hit lands may lie from the depth that hit is expected at there, for the screen to
+     *  answer the hit: a hit on something the last image did not show at that place (it was hidden,
+     *  or it moved) is refused, and the ray goes on to the scene. Takes a finite number above 0.
+     *  @defaultValue 0.005 */
     reflectionHistoryDepthTestRelativeThickness: positive(
       'reflectionHistoryDepthTestRelativeThickness',
       0.005,
     ),
+    /** Whether a reflected ray that left the outermost clipmap of the global distance field looks
+     *  once more at what the screen shows, from there up to reflectionDistantScreenDistance, before
+     *  the sky answers (on by default); it needs reflectionScreenTraces. false, it goes to the sky.
+     *  @defaultValue true */
     reflectionDistantScreenTraces: flag('reflectionDistantScreenTraces', true),
+    /** The steps of that far screen trace (16 by default), taken in a straight line over the
+     *  screen, jittered by noise. Takes a whole number of at least 1. @defaultValue 16 */
     reflectionDistantScreenSteps: count('reflectionDistantScreenSteps', 16, 1),
+    /** Metres: how far that far screen trace goes along the ray from the surface (2000 by default).
+     *  Takes a finite number of metres above 0. @defaultValue 2000 */
     reflectionDistantScreenDistance: positive('reflectionDistantScreenDistance', 2000, METRES_NOTE),
+    /** Metres: how far a reflected ray marches the scene (2000 by default; a declared deviation
+     *  from the reference, whose rays stop at the indirect light's screenProbeMaxTraceDistance), as
+     *  far as the global distance field reaches, so what stands far off stays in a reflection when
+     *  the screen does not show it. Takes a finite number of metres above 0. @defaultValue 2000 */
     reflectionMaxTraceDistance: positive('reflectionMaxTraceDistance', 2000, METRES_NOTE),
+    /** How much the depth under the far screen trace may differ from the ray's, as a multiple of
+     *  the slope between its steps (2 by default): more lets it hit what it would pass in front of
+     *  or behind. Takes a finite number above 0. @defaultValue 2 */
     reflectionDistantScreenDepthThreshold: positive('reflectionDistantScreenDepthThreshold', 2),
+    /** A shift of the far screen trace's jitter, in steps (0 by default). @defaultValue 0 */
     reflectionDistantScreenOffsetBias: number('reflectionDistantScreenOffsetBias', 0, ANY_NUMBER),
+    /** Whether the rough reflections read the screen probes' radiance cache, where it is kept (true
+     *  by default): a ray from a pixel the cache covers is shortened, the rougher the pixel the
+     *  shorter, and where it meets nothing in that distance it takes the light the cache holds
+     *  along it, instead of going on to the far trace and the environment. @defaultValue true */
     reflectionRadianceCache: flag('reflectionRadianceCache', true),
+    /** Whether the cache is read through one probe of the eight round the point, drawn by the
+     *  interpolation weights (true by default), or through the eight, weighed. @defaultValue
+     *  true */
     reflectionRadianceCacheStochasticInterpolation: flag(
       'reflectionRadianceCacheStochasticInterpolation',
       true,
     ),
+    /** The roughness from which the radiance cache is read at all (0.2 by default); a pixel
+     *  smoother than it traces its whole ray. Takes a number from 0 to 1. @defaultValue 0.2 */
     reflectionRadianceCacheMinRoughness: number('reflectionRadianceCacheMinRoughness', 0.2, [0, 1]),
+    /** The roughness at which the reflected rays are shortest (0.35 by default), held to at least
+     *  the minimum. Takes a number from 0 to 1. @defaultValue 0.35 */
     reflectionRadianceCacheMaxRoughness: number(
       'reflectionRadianceCacheMaxRoughness',
       0.35,
       [0, 1],
     ),
+    /** Centimetres: the shortest a reflected ray that reads the radiance cache goes, at the maximum
+     *  roughness (1000 by default); never under the nearest the cache asks to be traced, never over
+     *  the longest. Takes a finite number of centimetres of at least 0. @defaultValue 1000 */
     reflectionRadianceCacheMinTraceDistance: nonNegative(
       'reflectionRadianceCacheMinTraceDistance',
       1000,
       CENTIMETRES_NOTE,
     ),
+    /** Centimetres: the longest a reflected ray that reads the radiance cache goes, at the minimum
+     *  roughness (5000 by default); held to the indirect light's screenProbeMaxTraceDistance. Takes
+     *  a finite number of centimetres of at least 0. @defaultValue 5000 */
     reflectionRadianceCacheMaxTraceDistance: nonNegative(
       'reflectionRadianceCacheMaxTraceDistance',
       5000,
       CENTIMETRES_NOTE,
     ),
+    /** The width of the noise added to a pixel's roughness before it is compared with the cache's
+     *  roughness bounds (0.05 by default), which spreads the change between the traced and the
+     *  cached over a range. Takes a number from 0 to 1. @defaultValue 0.05 */
     reflectionRadianceCacheRoughnessFadeLength: number(
       'reflectionRadianceCacheRoughnessFadeLength',
       0.05,
       [0, 1],
     ),
+    /** The scale of the sphere round each probe the reflections read the cache through, to correct
+     *  the parallax (10 by default, from 1 to 100000). Takes a number from 1 to 100000.
+     *  @defaultValue 10 */
     reflectionRadianceCacheReprojectionRadiusScale: number(
       'reflectionRadianceCacheReprojectionRadiusScale',
       10,
       [1, 100000],
     ),
+    /** Whether a surface the scene trace hits takes the image the screen already lit where it
+     *  agrees with the depth and faces the eye (0 by default): 0 never, 1 only where the screen is
+     *  traced, 2 always. Takes a whole number from 0 to 2. @defaultValue 0 */
     reflectionSampleSceneColor: integer('reflectionSampleSceneColor', 0, [0, 2]),
+    /** How close, as a share of its depth, a scene hit must lie to the depth the image drew to take
+     *  the lit image (0.01 by default). Takes a finite number above 0. @defaultValue 0.01 */
     reflectionSampleSceneColorDepthThickness: positive(
       'reflectionSampleSceneColorDepthThickness',
       0.01,
     ),
+    /** Degrees: how far a scene hit's face may turn from the eye and still take the lit image (85
+     *  by default); 0 only a face squarely on, 180 every face. Takes a number from 0 to 180.
+     *  @defaultValue 85 */
     reflectionSampleSceneColorNormalThreshold: number(
       'reflectionSampleSceneColorNormalThreshold',
       85,
       [0, 180],
     ),
+    /** Whether the light a reflected ray brings back is fogged along its length by the scene's
+     *  height fog (on by default), the sky over at least reflectionMinDistanceForFoggingSky, so a
+     *  reflection shows what the eye would see there. @defaultValue true */
     reflectionHeightFog: flag('reflectionHeightFog', true),
+    /** Whether a surface the scene trace hits is read on the finest page of its cards that is in
+     *  the surface cache (on by default); off, on the coarsest page, which is always resident.
+     *  @defaultValue true */
     reflectionHiResSurface: flag('reflectionHiResSurface', true),
+    /** Whether the mirror rays go through the scene's triangles after the march of the global
+     *  distance field (off by default: no WebGPU device traces rays in hardware, and walked by a
+     *  compute program they cost several milliseconds an image; on, a thin thing a mirror shows
+     *  near it keeps its shape; the hit lighting, which lights the triangles they meet, casts them
+     *  whatever this says), where the scene has acceleration structures, once the program is
+     *  compiled: those of an opaque surface of roughness 0.15 at most, near the eye, that came near
+     *  a surface after leaving their own or met one, the field's answer standing for every other
+     *  ray; off, or otherwise, every ray stays the field's. @defaultValue false */
     reflectionHardwareRayTracing: gatedFlag(
       'reflectionHardwareRayTracing',
       false,
       'rayTracingEnable',
     ),
+    /** Centimetres a reflected ray through the scene's triangles goes along itself before it can
+     *  hit (0.1 by default); used only with reflectionHardwareRayTracing. Takes a finite number of
+     *  centimetres of at least 0. @defaultValue 0.1 */
     reflectionHardwareRayTracingBias: nonNegative(
       'reflectionHardwareRayTracingBias',
       0.1,
       CENTIMETRES_NOTE,
     ),
+    /** Centimetres a reflected ray through the scene's triangles is moved off its surface along the
+     *  normal, times how far the ray leans on it (0.1 by default); used only with
+     *  reflectionHardwareRayTracing. Takes a finite number of centimetres of at least 0.
+     *  @defaultValue 0.1 */
     reflectionHardwareRayTracingNormalBias: nonNegative(
       'reflectionHardwareRayTracingNormalBias',
       0.1,
       CENTIMETRES_NOTE,
     ),
+    /** Centimetres of a ray the screen missed that the screen covers at least where the ray meets
+     *  the sphere that holds the stand-ins of the first-person objects, before the scene's
+     *  triangles take it (4 by default): the stand-ins are invisible to the camera, so the scene
+     *  trace must be able to meet them, and the screen must still cover a distance that keeps a
+     *  mesh from meeting its other copy; used only with a first-person object's stand-in in the
+     *  scene. Takes a finite number of centimetres of at least 0. @defaultValue 4 */
     reflectionHardwareRayTracingFirstPersonMinimumHitDistance: nonNegative(
       'reflectionHardwareRayTracingFirstPersonMinimumHitDistance',
       4,
       CENTIMETRES_NOTE,
     ),
+    /** Metres: the least length a ray that leaves the scene is fogged over (1000 by default), so
+     *  the fog of the sky does not depend on how far the rays go. Takes a finite number of metres
+     *  above 0. @defaultValue 1000 */
     reflectionMinDistanceForFoggingSky: positive(
       'reflectionMinDistanceForFoggingSky',
       1000,
       METRES_NOTE,
     ),
+    /** The most radiance a reflected ray brings back, in the display's white, the radiance times
+     *  the image's pre-exposure (40 by default): a ray that lights more is scaled down to it, so a
+     *  bright spot is not a firefly in the reflection. Takes a finite number above 0. @defaultValue
+     *  40 */
     reflectionMaxRayIntensity: positive('reflectionMaxRayIntensity', 40),
+    /** Whether a pixel's reflection is accumulated over the images before it (on by default); off,
+     *  it is the image's rays alone. @defaultValue true */
     reflectionTemporal: flag('reflectionTemporal', true),
+    /** The images a pixel's reflection averages at most (12 by default). Takes a whole number of at
+     *  least 1. @defaultValue 12 */
     reflectionMaxFramesAccumulated: count('reflectionMaxFramesAccumulated', 12, 1),
+    /** The width of the clamp that pulls the history back to the pixels round it, in standard
+     *  deviations (1 by default). @defaultValue 1 */
     reflectionNeighborhoodClampScale: number('reflectionNeighborhoodClampScale', 1, ANY_NUMBER),
+    /** The directions a lobe's rays are drawn from before the sequence repeats (1024 by default).
+     *  Takes a whole number of at least 1. @defaultValue 1024 */
     reflectionMaxRayDirections: count('reflectionMaxRayDirections', 1024, 1),
+    /** From 0 on, the frame index every pass of the reflections draws its noise at — the rays'
+     *  directions (modulo reflectionMaxRayDirections), the jitter of the blocks of pixels, the
+     *  interleaved noise of the march, the reuse and the history test — is this index held, for
+     *  debugging and to inspect the sampling patterns (-1 by default: it moves with the image).
+     *  Takes a whole number from -1 to 2147483647. @defaultValue -1 */
     reflectionFixedStateFrameIndex: integer('reflectionFixedStateFrameIndex', -1, [
       -1,
       INT32_RANGE[1],
     ]),
+    /** The relative depth past which a history texel is another surface (0.03 by default). Takes a
+     *  finite number above 0. @defaultValue 0.03 */
     reflectionHistoryDistanceThreshold: positive('reflectionHistoryDistanceThreshold', 0.03),
+    /** The radiance, in the display's white, past which the denoiser weighs a ray as about that
+     *  much (10 by default): lower suppresses more fireflies and bright detail; 0 turns it off.
+     *  Takes a finite number of at least 0. @defaultValue 10 */
     reflectionDenoiserTonemapRange: nonNegative('reflectionDenoiserTonemapRange', 10),
+    /** Whether the blocks of pixels a ray is traced for are kept one pixel high (off by default):
+     *  at a level that traces a ray for a block of 2 x 2 pixels they become 2 x 1, the ray's pixel
+     *  alternating in a checkerboard from row to row and image to image: half the rays of a ray
+     *  every pixel, but every row of the image keeps its own. @defaultValue false */
     reflectionDownsampleCheckerboard: flag('reflectionDownsampleCheckerboard', false),
+    /** A scale of the density of the reflections' rays (1 by default, at least 0.25), the
+     *  reference's quality of a post process volume: at 0.25 or less the level's blocks of pixels a
+     *  ray is traced for are doubled to 2 x 2 pixels; above 1 the neighbours' rays the
+     *  reconstruction reads grow with it, the level's count times the scale, up to 64. Takes a
+     *  number of at least 0.25. @defaultValue 1 */
     reflectionQualityScale: number('reflectionQualityScale', 1, atLeast(0.25)),
+    /** A bias on the roughness of the lobes the reflections trace (0.1 by default where the
+     *  reference has none, 0: none): above 0, a roughness under the bias is pulled toward a mirror
+     *  by a smoothstep (a roughness at or over the bias is kept), so 1 makes the lobes of every
+     *  surface sharper; it applies to the lobe that is traced, its tile test, its rays, its
+     *  reconstruction and its filter alike, not to the accumulation, the lights' highlights, traced
+     *  translucency or the hit lighting's later bounces. Takes a finite number of at least 0.
+     *  @defaultValue 0.1 */
     reflectionSmoothBias: nonNegative('reflectionSmoothBias', 0.1),
+    /** Whether a pixel's reflection is made of the rays round it, each weighed by how well it
+     *  samples the pixel's lobe (on by default); off, the pixel's own block alone. @defaultValue
+     *  true */
     reflectionReconstruction: flag('reflectionReconstruction', true),
+    /** Pixels: how far the reconstruction reaches for rays (8 by default). Takes a finite number of
+     *  pixels above 0. @defaultValue 8 */
     reflectionReconstructionRadius: positive(
       'reflectionReconstructionRadius',
       8,
       'a finite number of pixels above 0',
     ),
+    /** A scale of the roughness the reconstruction weighs the neighbours' rays on (1 by default):
+     *  above 1 the rays of neighbours are blurred together more, which is not physically correct;
+     *  the radius of the reconstruction keeps the surface's own roughness. Takes a finite number
+     *  above 0. @defaultValue 1 */
     reflectionReconstructionRoughnessScale: positive('reflectionReconstructionRoughnessScale', 1),
+    /** Whether a last filter blurs a pixel whose history is short by the pixels round it, across
+     *  the surface (on by default; it is a part of the temporal pass, so it does nothing while
+     *  reflectionTemporal is off). @defaultValue true */
     reflectionBilateralFilter: flag('reflectionBilateralFilter', true),
+    /** Pixels: the reach of that filter (8 by default). Takes a finite number of pixels above 0.
+     *  @defaultValue 8 */
     reflectionBilateralRadius: positive(
       'reflectionBilateralRadius',
       8,
       'a finite number of pixels above 0',
     ),
+    /** The neighbours that filter reads (4 by default), twice as many for a pixel with no history;
+     *  at most 1024. Takes a whole number of at least 0. @defaultValue 4 */
     reflectionBilateralSamples: count('reflectionBilateralSamples', 4, 0),
+    /** The images of history under which that filter boosts itself (2 by default): a pixel with
+     *  fewer reads twice as many neighbours across a wider angle of normals, and weighs them by
+     *  their luminance less; 0 turns the boost off. Takes a whole number of at least 0.
+     *  @defaultValue 2 */
     reflectionBilateralDisocclusionFrames: count('reflectionBilateralDisocclusionFrames', 2, 0),
+    /** How strictly that filter keeps a neighbour to the pixel's own surface (10000 by default): a
+     *  neighbour's weight falls as 2 to the minus this scale times the square of its distance from
+     *  the pixel's plane over the pixel's depth; larger refuses a neighbour off the plane sooner, 0
+     *  weighs every neighbour the same by depth. Takes a finite number of at least 0. @defaultValue
+     *  10000 */
     reflectionBilateralDepthWeightScale: nonNegative('reflectionBilateralDepthWeightScale', 10000),
+    /** The roughness past which a lobe casts no ray, the screen probes' rough light answering it
+     *  (0.4 by default). Takes a number from 0 to 1. @defaultValue 0.4 */
     reflectionMaxRoughnessToTrace: number('reflectionMaxRoughnessToTrace', 0.4, [0, 1]),
+    /** The same bar for a pixel of the subsurface or two-sided foliage models (-1 by default: the
+     *  level's row, 0.2 at high, 0.4 at ultra and cinematic; a value from 0 to 1 replaces it): the
+     *  roughness past which its lobe casts no ray, the screen probes' rough light answering it.
+     *  Takes a number from -1 to 1. @defaultValue -1 */
     reflectionMaxRoughnessToTraceForFoliage: number(
       'reflectionMaxRoughnessToTraceForFoliage',
       -1,
       [-1, 1],
     ),
+    /** The roughness band under reflectionMaxRoughnessToTrace over which a lobe's ray gives way to
+     *  the probes (0.1 by default), held between 0.001 and 1. Takes a finite number above 0.
+     *  @defaultValue 0.1 */
     reflectionRoughnessFadeLength: positive('reflectionRoughnessFadeLength', 0.1),
+    /** The share of a lobe's grazing normals no ray is drawn from (0.1 by default): it removes the
+     *  flicker of the dimmest, noisiest rays for a little of the lobe's energy. Takes a number from
+     *  0 to 1. @defaultValue 0.1 */
     reflectionGGXSamplingBias: number('reflectionGGXSamplingBias', 0.1, [0, 1]),
+    /** The contrast, from 0.001 to 1 (1 by default: none), the light an opaque surface reflects is
+     *  raised to about the mid grey 0.18 before the environment BRDF weighs it, so that the overall
+     *  exposure does not change: under 1 it flattens the reflections toward the grey. Takes a
+     *  number from 0.001 to 1. @defaultValue 1 */
     reflectionContrast: number('reflectionContrast', 1, [0.001, 1]),
+    /** A scale (1 by default, 0 or more) the light an opaque surface reflects is multiplied by,
+     *  before the environment BRDF weighs it: above 1 the reflections are brighter, 0 removes them.
+     *  Takes a finite number of at least 0. @defaultValue 1 */
     reflectionSpecularScale: nonNegative('reflectionSpecularScale', 1),
+    /** Whether the nearest transparent surface of a pixel — glass, water — is traced like an opaque
+     *  one, its own rays, history and filter (on by default; the reference's high quality
+     *  translucency reflections, off in its project settings): true traces it where the level
+     *  allows it (high, ultra and cinematic do; medium never), and the cinematic level traces it
+     *  whatever this says. @defaultValue true */
     reflectionFrontLayer: flag('reflectionFrontLayer', true),
+    /** The pixels a side one ray of the transparents' front layer stands for, over the opaque
+     *  trace's block (1 by default: as densely as the opaque surfaces, as the reference does; 2
+     *  casts four times fewer rays and frays a pane's reflection). Takes a whole number from 1 to
+     *  4. @defaultValue 1 */
     reflectionFrontLayerDownsample: integer('reflectionFrontLayerDownsample', 1, [1, 4]),
+    /** Whether a blended, water or transmissive surface that is not the traced front layer reads
+     *  the screen probes' radiance cache along its mirror direction (true by default, the
+     *  reference's translucency reflections from the radiance cache): where the cache covers the
+     *  fragment's point with all eight probes round it, through a cone of no width, its eight
+     *  probes weighed by the point's place between them; elsewhere, or off, it reflects the
+     *  environment through its lobe. @defaultValue true */
     reflectionTranslucencyRadianceCache: flag('reflectionTranslucencyRadianceCache', true),
+    /** The quality of the march of the last lit image a blended, water or transmissive surface
+     *  reflects after the cache or the environment (0 by default, from 0 to 4, the reference's
+     *  screen-space reflection quality): 0 turns it off, above 0 (1 to 4 alike: the steps are
+     *  fixed, as the reference's are) a march of the depth pyramid in 12 steps (not on the image
+     *  after a cut of the view, nor on the traced front layer) whose hit, faded at the borders of
+     *  both images and by saturate(2 - 6.6 x roughness), replaces what the cache or the environment
+     *  answered by the share of its alpha. Takes a whole number from 0 to 4. @defaultValue 0 */
     reflectionTranslucencyScreenQuality: integer('reflectionTranslucencyScreenQuality', 0, [0, 4]),
+    /** The share, from 0 to 1, of the sky light's diffuse light that leaks onto every surface a
+     *  reflected ray hits, whatever hides it (0 by default: none): an art-direction knob that keeps
+     *  interiors from going fully black in a reflection. Takes a number from 0 to 1. @defaultValue
+     *  0 */
     reflectionSkylightLeaking: number('reflectionSkylightLeaking', 0, [0, 1]),
+    /** The red linear channel (1 by default) of the colour that tints the skylight leaking of the
+     *  reflected hits. Takes a finite number of at least 0. @defaultValue 1 */
     reflectionSkylightLeakingTintRed: nonNegative('reflectionSkylightLeakingTintRed', 1),
+    /** The green linear channel (1 by default) of the colour that tints the skylight leaking of the
+     *  reflected hits. Takes a finite number of at least 0. @defaultValue 1 */
     reflectionSkylightLeakingTintGreen: nonNegative('reflectionSkylightLeakingTintGreen', 1),
+    /** The blue linear channel (1 by default) of the colour that tints the skylight leaking of the
+     *  reflected hits. Takes a finite number of at least 0. @defaultValue 1 */
     reflectionSkylightLeakingTintBlue: nonNegative('reflectionSkylightLeakingTintBlue', 1),
+    /** The albedo, from 0 up (0.25 by default), a hit surface is taken to have when it reflects the
+     *  leaking sky light: it scales reflectionSkylightLeaking. Takes a finite number of at least 0.
+     *  @defaultValue 0.25 */
     reflectionSkylightLeakingAverageAlbedo: nonNegative(
       'reflectionSkylightLeakingAverageAlbedo',
       0.25,
     ),
+    /** Whether the reflections count their rays — where each ended, the steps of each march — in
+     *  counters read back a few images late and published with the frame's metrics (off by default:
+     *  a diagnostic that costs atomic counts and a readback every image; off, the kernels are
+     *  compiled without the counting). @defaultValue false */
     reflectionStatistics: flag('reflectionStatistics', false),
     ...TRACED_TRANSLUCENCY_RULES,
     ...HIT_LIGHTING_RULES,

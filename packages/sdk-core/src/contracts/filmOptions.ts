@@ -115,37 +115,112 @@ export const SHARPEN_MOST = 10
  */
 export const FILM_RULES = /* @__PURE__ */ (() =>
   rulesOf({
+    /** The film grain's overall strength, 0 by default: none. Takes a finite number of at least 0.
+     *  @defaultValue 0 */
     filmGrainIntensity: nonNegative('filmGrainIntensity', 0),
+    /** The share of the film grain in the dark pixels (default 1); it is the grain's strength where
+     *  the pixel's luminance is under filmGrainShadowsMax. Takes a finite number of at least 0.
+     *  @defaultValue 1 */
     filmGrainIntensityShadows: nonNegative('filmGrainIntensityShadows', 1),
+    /** The share of the film grain in the pixels between the dark and the bright ones (default 1).
+     *  Takes a finite number of at least 0. @defaultValue 1 */
     filmGrainIntensityMidtones: nonNegative('filmGrainIntensityMidtones', 1),
+    /** The share of the film grain in the bright pixels (default 1); it is the grain's strength
+     *  where the pixel's luminance is over filmGrainHighlightsMax. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
     filmGrainIntensityHighlights: nonNegative('filmGrainIntensityHighlights', 1),
+    /** The luminance up to which a pixel is dark for the film grain (default 0.09): the dark share
+     *  fades out to nothing there. Takes a finite number of at least 0. @defaultValue 0.09 */
     filmGrainShadowsMax: nonNegative('filmGrainShadowsMax', 0.09),
+    /** The luminance from which a pixel starts to be bright for the film grain (default 0.5). Takes
+     *  a finite number of at least 0. @defaultValue 0.5 */
     filmGrainHighlightsMin: nonNegative('filmGrainHighlightsMin', 0.5),
+    /** The luminance from which a pixel is wholly bright for the film grain (default 1); it should
+     *  be over filmGrainHighlightsMin. Takes a finite number of at least 0. @defaultValue 1 */
     filmGrainHighlightsMax: nonNegative('filmGrainHighlightsMax', 1),
+    /** The width of a film grain, as a multiple of a texel (default 1): a texel is one pixel on an
+     *  image 1920 wide, and the grain grows with the image. Takes a finite number of at least 0.
+     *  @defaultValue 1 */
     filmGrainScaleX: nonNegative('filmGrainScaleX', 1),
+    /** The height of a film grain, as filmGrainScaleX is its width (default 1). Takes a finite
+     *  number of at least 0. @defaultValue 1 */
     filmGrainScaleY: nonNegative('filmGrainScaleY', 1),
+    /** The number of images after which the film grain's pattern repeats (default 97, preferably a
+     *  prime number); a whole number from 1. Takes a whole number of at least 1. @defaultValue
+     *  97 */
     filmGrainSequenceLength: count('filmGrainSequenceLength', 97, 1),
+    /** The colour fringe's intensity, in percent of the distance to the centre, 0 by default: none.
+     *  Takes a finite number of at least 0. @defaultValue 0 */
     chromaticAberration: nonNegative('chromaticAberration', 0),
+    /** How far from the centre along each axis the colour fringe starts, from 0, the centre, to 1,
+     *  the edge of the image (default 0); 1 draws nothing. Takes a number from 0 to 1.
+     *  @defaultValue 0 */
     chromaticAberrationStartOffset: number('chromaticAberrationStartOffset', 0, [0, 1]),
+    /** The colour fringe's quality: 'off' draws no fringe whatever its intensity, 'high' (default)
+     *  reads three samples a pixel. Takes one of 'off', 'high', true or false. @defaultValue
+     *  'high' */
     chromaticAberrationQuality: choice('chromaticAberrationQuality', 'high', FRINGE_LEVELS),
+    /** Caps the colour fringe: -1 (default) leaves its intensity as it is, 0 or more caps it there,
+     *  -2 forces an extreme one, 5, to look at the fringe. Takes a number of at least -2.
+     *  @defaultValue -1 */
     chromaticAberrationMax: number('chromaticAberrationMax', -1, atLeast(-2)),
+    /** The shape of the vignette's falloff: 'cosineFourthLaw' (default), the law of a lens, or
+     *  'oval', whose edge is vignetteSizeX and vignetteSizeY and whose fall is vignetteSoftness.
+     *  Takes one of 'cosineFourthLaw', 'oval'. @defaultValue 'cosineFourthLaw' */
     vignetteType: choice('vignetteType', 'cosineFourthLaw', VIGNETTE_TYPES),
+    /** The red of the colour the vignette darkens toward (default 0, black). Takes a finite number
+     *  of at least 0. @defaultValue 0 */
     vignetteColorRed: nonNegative('vignetteColorRed', 0),
+    /** The green of the colour the vignette darkens toward (default 0, black). Takes a finite
+     *  number of at least 0. @defaultValue 0 */
     vignetteColorGreen: nonNegative('vignetteColorGreen', 0),
+    /** The blue of the colour the vignette darkens toward (default 0, black). Takes a finite number
+     *  of at least 0. @defaultValue 0 */
     vignetteColorBlue: nonNegative('vignetteColorBlue', 0),
+    /** Where the vignette is brightest along the width (default 0.5, the middle); the cosine-fourth
+     *  law moves its centre by this distance from 0.5. @defaultValue 0.5 */
     vignetteCenterX: number('vignetteCenterX', 0.5, ANY),
+    /** Where the vignette is brightest along the height (default 0.5, the middle). @defaultValue
+     *  0.5 */
     vignetteCenterY: number('vignetteCenterY', 0.5, ANY),
+    /** The oval vignette's width (default 1); a smaller one narrows it. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
     vignetteSizeX: nonNegative('vignetteSizeX', 1),
+    /** The oval vignette's height (default 1). Takes a finite number of at least 0. @defaultValue
+     *  1 */
     vignetteSizeY: nonNegative('vignetteSizeY', 1),
+    /** How fast the oval vignette falls to its colour (default 5): the oval's light is its
+     *  distance's complement to this power. Takes a finite number of at least 0. @defaultValue 5 */
     vignetteSoftness: nonNegative('vignetteSoftness', 5),
+    /** The tonemapper's quality, from 0 to 5 (default 5): under 2 the vignette is off, under 4 the
+     *  film grain is. Takes a whole number from 0 to 5. @defaultValue 5 */
     tonemapperQuality: integer('tonemapperQuality', 5, [0, 5]),
+    /** The tonemapper's sharpening: below 0 (default -1) the scene's own sharpness
+     *  (environment.sharpness), 0 or more replaces it, read from 0 to 10; 1 is a unit-gain
+     *  sharpening. @defaultValue -1 */
     tonemapperSharpen: number('tonemapperSharpen', -1, ANY),
+    /** The red of the tint the scene's colour is multiplied by (default 1); the bloom's glow is not
+     *  tinted. Takes a finite number of at least 0. @defaultValue 1 */
     sceneColorTintRed: nonNegative('sceneColorTintRed', 1),
+    /** The green of the scene's tint (default 1). Takes a finite number of at least 0.
+     *  @defaultValue 1 */
     sceneColorTintGreen: nonNegative('sceneColorTintGreen', 1),
+    /** The blue of the scene's tint (default 1). Takes a finite number of at least 0. @defaultValue
+     *  1 */
     sceneColorTintBlue: nonNegative('sceneColorTintBlue', 1),
+    /** The dither that hides the display's steps: a triangular noise of one level of the display's
+     *  channel added to the colour shown. Takes a whole number from -2147483648 to 2147483647.
+     *  @defaultValue 0 */
     quantizationDitheringBits: integer('quantizationDitheringBits', 0, INT32_RANGE),
+    /** Whether the image carries an alpha channel, false by default: the colour is shown opaque and
+     *  the alpha is read by nothing. @defaultValue false */
     propagateAlpha: flag('propagateAlpha', false),
+    /** Whether the engine supports the alpha holdout, false by default; it takes effect only with
+     *  propagateAlpha on. @defaultValue false */
     primitiveAlphaHoldout: flag('primitiveAlphaHoldout', false),
+    /** Where the accumulated holdout is laid over the image's alpha: 'beforeDepthOfField'
+     *  (default), with the translucent layers, or 'afterDepthOfField', with the post stages. Takes
+     *  one of 'beforeDepthOfField', 'afterDepthOfField'. @defaultValue 'beforeDepthOfField' */
     translucencyHoldoutLocation: choice(
       'translucencyHoldoutLocation',
       'beforeDepthOfField',
