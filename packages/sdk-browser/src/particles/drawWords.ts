@@ -84,30 +84,41 @@ export const BLENDS: Record<ParticleBlend, GPUBlendState> = {
 type Vec = ArrayLike<number>
 const NO_PLANE: Vec = [0, 0, 0, 0],
   NO_FADE: Vec = [1, 1, 1, 1],
-  UNIT = [1, 1, 1],
+  UNIT = Float64Array.of(1, 1, 1),
   ONE_FRAME = [1, 1] as const
-const [clip, unclip, frame, view] = [0, 0, 0, 0].map(() => new Float64Array(16))
+const [clip, unclip, frame] = [0, 0, 0].map(() => new Float64Array(16))
 const looking = new Float64Array(3),
   turned = new Float64Array(3),
   back = new Float64Array(4)
 
 /** The vector at `at` of `v` turned back by the unit quaternion `q`, its inverse turn, into `out` —
- *  which may be `v` —: a world vector in a local-space pool's frame, read where it is turned
- *  (`rotateVectorByQuaternion`). */
+ *  which may be `v` where `at` is 0: `out` is written from its first word —: a world vector in a
+ *  local-space pool's frame, read where it is turned (`rotateVectorByQuaternion`). */
 export const turnedBack = (out: Float64Array, q: ArrayLike<number>, v: ArrayLike<number>, at = 0) =>
   rotateVectorByQuaternion(out, conjugateQuaternion(back, q), v, at)
 /** The view's right, up and forward axes in the world, the last `writeViewAxes` wrote. */
 const axes = new Float64Array(9)
 const AXIS_WORDS = [DRAW.at.right, DRAW.at.up, DRAW.at.forward]
 
+/** Writes the first `count` numbers of `from` into `out` from word `at`, one at a time: the
+ *  builtin `set` allocates for some kinds of `from`, and a frame's path allocates nothing. */
+function writeAll(out: Float32Array, at: number, from: ArrayLike<number>, count: number) {
+  for (let i = 0; i < count; i++) out[at + i] = from[i]
+}
+
+/** The camera's world matrix as `writeViewAxes` last read it, as doubles of one kind. */
+const camera = new Float64Array(16)
+
 /** Writes the view's axes into `out`, for every pool the image draws: the world directions of the
  *  camera's right and up, which a disc is spread along, and of the way it looks, along which the
- *  soft edge is measured, each of unit length, from the camera's `world` matrix. A local-space
- *  pool's words turn them into its frame (`writeDrawWords`). */
+ *  soft edge is measured, each of unit length, from the camera's `world` matrix — read once into
+ *  `camera`, whatever kind of array the view holds it in. A local-space pool's words turn them
+ *  into its frame (`writeDrawWords`). */
 export function writeViewAxes(out: Float32Array, world: Vec) {
-  writeDividedVector3From(out, DRAW.at.right, world, 0)
-  writeDividedVector3From(out, DRAW.at.up, world, 4)
-  out.set(cameraForward(looking, world), DRAW.at.forward)
+  for (let i = 0; i < 16; i++) camera[i] = world[i]
+  writeDividedVector3From(out, DRAW.at.right, camera, 0)
+  writeDividedVector3From(out, DRAW.at.up, camera, 4)
+  writeAll(out, DRAW.at.forward, cameraForward(looking, camera), 3)
   for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) axes[a * 3 + c] = out[AXIS_WORDS[a] + c]
 }
 
@@ -115,18 +126,23 @@ export function writeViewAxes(out: Float32Array, world: Vec) {
 function writeTurnedAxes(out: Float32Array, q: Float64Array) {
   for (let a = 0; a < 3; a++) {
     turnedBack(turned, q, axes, a * 3)
-    out.set(turned, AXIS_WORDS[a])
+    writeAll(out, AXIS_WORDS[a], turned, 3)
   }
 }
 
-/** The words last written as unsigned integers, a view made again only for other words. */
+/** The words last written and their view as unsigned integers; and each words' view, made once
+ *  for them: two draws' words written in turn — two worlds' — make none an image. */
 let viewed: Float32Array | undefined,
   uints: Uint32Array = new Uint32Array(0)
+const views = new WeakMap<Float32Array, Uint32Array>()
 
 /** `out`'s words as unsigned integers. */
 function uintsOf(out: Float32Array) {
-  if (viewed !== out) uints = new Uint32Array(out.buffer, out.byteOffset, (viewed = out).length)
-  return uints
+  if (viewed === out) return uints
+  let view = views.get(out)
+  if (!view) views.set(out, (view = new Uint32Array(out.buffer, out.byteOffset, out.length)))
+  viewed = out
+  return (uints = view)
 }
 
 /** Where a pool lies in its arena (`gpu/arena.ts`), as its draw's state holds it: its member, its
@@ -179,29 +195,32 @@ const inverted = new Float64Array(16).fill(Number.NaN),
 /** The two matrices `poolClip` writes, one object for every call. */
 const sight = { clip, unclip } as const
 
-/** The inverse of `viewProj`, in double precision, made again only for another matrix. */
+/** The inverse of `viewProj`, in double precision, made again only for another matrix — one whose
+ *  numbers differ, a zero's sign and a NaN told apart (`Object.is`): `inverted` then holds its
+ *  numbers, bit for bit, as doubles in one kind of array, the one every product below reads. */
 function inverseOf(viewProj: Vec) {
   let same = true
-  for (let i = 0; i < 16 && same; i++) same = inverted[i] === viewProj[i]
+  for (let i = 0; i < 16 && same; i++) same = Object.is(inverted[i], viewProj[i])
   if (!same) invertMatrix4(inverse, copyMatrix4(inverted, viewProj))
   return inverse
 }
 
 /** `pool`'s clip matrix from the image's world `viewProj` and its inverse, in double precision, from
  *  its frame — a world-space pool's anchor, a local-space pool's place and turn now —: two
- *  matrices rewritten at each call, the draw's and a colliding step's (`gpu/collisionWgsl.ts`). */
+ *  matrices rewritten at each call, the draw's and a colliding step's (`gpu/collisionWgsl.ts`),
+ *  from the image's matrix as `inverseOf` keeps it: every array read is a `Float64Array`. */
 export function poolClip(pool: ParticlePool, viewProj: Vec) {
+  const back = inverseOf(viewProj)
   if (pool.space === 'local') {
     composeMatrix4(frame, pool.origin, pool.orientation, UNIT)
-    multiplyMatrix4(clip, copyMatrix4(view, viewProj), frame)
+    multiplyMatrix4(clip, inverted, frame)
     invertMatrix4(unclip, clip)
     return sight
   }
   // `viewProj · T(o)` and its inverse `T(−o) · viewProj⁻¹`: the inverse taken once an image, each
   // pool's its rows moved by its anchor times the last.
-  const o = pool.anchor,
-    back = inverseOf(viewProj)
-  matrixAtRenderOrigin(clip, viewProj, o)
+  const o = pool.anchor
+  matrixAtRenderOrigin(clip, inverted, o)
   for (let c = 0; c < 16; c += 4) {
     for (let r = 0; r < 3; r++) unclip[c + r] = back[c + r] - o[r] * back[c + 3]
     unclip[c + 3] = back[c + 3]
@@ -228,16 +247,16 @@ export function writeDrawWords(
   if (local) writeTurnedAxes(out, pool.orientation)
   else
     for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) out[AXIS_WORDS[a] + c] = axes[a * 3 + c]
-  out.set(clip, DRAW.at.clip)
-  out.set(unclip, DRAW.at.unclip)
+  writeAll(out, DRAW.at.clip, clip, 16)
+  writeAll(out, DRAW.at.unclip, unclip, 16)
   out[DRAW.at.softness] = pool.spawn.softness
-  out.set(pool.spawn.fade ?? NO_FADE, DRAW.at.ending)
+  writeAll(out, DRAW.at.ending, pool.spawn.fade ?? NO_FADE, 4)
   out[DRAW.at.stretch] = pool.spawn.stretch ?? 0
   writeFrameWords(out, pool, born)
   // The plane in the pool's frame: its normal turned back, its offset moved to the frame's origin.
   if (local) {
     turnedBack(turned, pool.orientation, plane)
-    out.set(turned, PLANE_AT)
+    writeAll(out, PLANE_AT, turned, 3)
   } else for (let c = 0; c < 3; c++) out[PLANE_AT + c] = plane[c]
   out[PLANE_AT + 3] = plane[3] + plane[0] * o[0] + plane[1] * o[1] + plane[2] * o[2]
 }
