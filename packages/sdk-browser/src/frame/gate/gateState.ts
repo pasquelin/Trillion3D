@@ -62,13 +62,14 @@ export function gateState(holdValues: number, why?: WhyRecord): GateState {
 
 /**
  * A write of any setting the frame reads, at a still view too: every writer of the session's
- * context — each family's, by its rules (`settingWriter`), and the named ones — moves the settings'
- * revision where the value changed (`settingsWritten`, `settingsRevision`). Read once a frame entry,
- * before the hold, a revision that moved since the last moves the resources' — every view's image
- * is drawn again once, its own hold kept — and names `settingsWritten`. A family added to the table
- * is covered as it is written; a write of the value held moves nothing, and a still view pays one
- * compare. A context nothing tracks (an engine's host writing it in place) has no revision: none
- * of its writes is told here.
+ * context moves the settings' revision (`settingsWritten`, `settingsRevision`) — a family's, by its
+ * rules (`settingWriter`), where the value changed; the named ones (the exposure's curves and meter
+ * mask, the ambient cube: `api/ruleApi.ts`) at each write, the value held included, as a cube written
+ * again is meant to be captured again. Read once a frame entry, before the hold, a revision that
+ * moved since the last moves the resources' — every view's image is drawn again once, its own hold
+ * kept — and names `settingsWritten`. A family added to the table is covered as it is written; a
+ * family's write of the value held moves nothing, and a still view pays one compare. A context
+ * nothing tracks (an engine's host writing it in place) has no revision: none of its writes is told here.
  */
 function followSettings(core: GateState, context: object) {
   const revision = settingsRevision(context)

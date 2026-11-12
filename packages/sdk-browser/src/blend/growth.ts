@@ -126,7 +126,8 @@ const refusedFor = new WeakMap<WebgpuPagesRuntime, { key: string; plan: number }
 export function blendWorldLanding(rt: WebgpuPagesRuntime) {
   const device = rt.gpu.device
   if (device) followBlendWorld(rt, device)
-  return following.get(rt)
+  // A build that throws fails no barrier (`buildBlendPipelines` says it): the image is then drawn with the programs in place.
+  return following.get(rt)?.catch(() => undefined)
 }
 
 /**
