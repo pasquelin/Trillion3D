@@ -1,9 +1,11 @@
 // Page of the class move proof: the real WebGPU engine, a real device, a real reread image. A green
 // quad placed by a row, as a world places its models' meshes (`partition/rows.ts`), over a red
 // ground, at an exposure of one: the image's mean moving with the blend asks nothing of the
-// exposure. Its material is written blended at 0.5 in the running session, as the material API
-// writes it, then opaque again; every image between a write and the image that settles is read.
-// The references: the first image, and a session opened on the quad blended at 0.5.
+// exposure. Its material, additive (`blending`) — a blended copy drawn over the opaque quad would
+// brighten it, so an image with the quad twice is seen —, is written blended at 0.5 in the running
+// session, as the material API writes it, then opaque again, then blended again; every image
+// between a write and the image that settles is read. The references: the first image, and a
+// session opened on the quad blended at 0.5. The passes each phase encodes are read off the device.
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
 import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
 import {
@@ -18,6 +20,13 @@ import { write } from '../../../packages/sdk-browser/src/api/materialValues.ts'
 import type { AlphaMode } from '../../../packages/sdk-core/src/contracts/material.ts'
 import type { AlphaChange } from '../../../packages/sdk-browser/src/placement/engineSceneUpdates.ts'
 import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
+import {
+  BLEND_ORDER_PASS,
+  TRANSPARENT_COMPACTION_PASS,
+  TRANSPARENT_FRONT_PASS,
+  TRANSPARENT_OCCLUSION_PASS,
+  TRANSPARENTS_PASS,
+} from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
 import { batisseur, cameraFace, engine, release } from '../../kit/device/sharedSceneProof.ts'
 import { colorAt, HELD_WITHIN, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
@@ -26,7 +35,18 @@ import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compare
 /** Half-width of the quad. */
 const HALF = 0.4
 
-/** A red ground, and the green quad drawn by one row of a placed mesh, blended at `opacity`. */
+/** The passes of the transparents: their compaction and occlusion, order and expansion, front
+ *  layer and draws. */
+const TRANSPARENT_PASSES = new Set([
+  TRANSPARENT_COMPACTION_PASS,
+  TRANSPARENT_OCCLUSION_PASS,
+  BLEND_ORDER_PASS,
+  TRANSPARENT_FRONT_PASS,
+  TRANSPARENTS_PASS,
+])
+
+/** A red ground, and the green additive quad drawn by one row of a placed mesh, blended at
+ *  `opacity`. */
 function quadScene(opacity?: number) {
   const builder = batisseur()
   const ground = G.basicSurface({ color: 0xff2020, side: G.DOUBLE_SIDE })
@@ -34,6 +54,7 @@ function quadScene(opacity?: number) {
   const surface = G.basicSurface({
     color: 0x20ff20,
     side: G.DOUBLE_SIDE,
+    blending: 'additive',
     ...(opacity === undefined ? {} : { transparent: true, opacity }),
   })
   const quad = builder.place(surface, 'exact-clusters', HALF)
@@ -59,15 +80,37 @@ function fixedEngine(
   return engine(scene, device, (e) => events.push(e), { sceneLights })
 }
 
+/** The labels of every render and compute pass `device` encodes from now on, until `restore`. */
+function recordPasses(device: GPUDevice) {
+  const labels = new Set<string>()
+  const create = device.createCommandEncoder.bind(device)
+  device.createCommandEncoder = (descriptor) => {
+    const encoder = create(descriptor),
+      render = encoder.beginRenderPass.bind(encoder),
+      compute = encoder.beginComputePass.bind(encoder)
+    encoder.beginRenderPass = (pass) => (labels.add(pass.label ?? ''), render(pass))
+    encoder.beginComputePass = (pass) => (labels.add(pass?.label ?? ''), compute(pass))
+    return encoder
+  }
+  return { labels, restore: () => void (device.createCommandEncoder = create) }
+}
+
 /** One image drawn as a page draws it — no compile awaited —: its centre, and the images held
  *  empty so far. */
-async function frame(backend: Engine) {
-  const camera = cameraFace()
+async function frame(backend: Engine, camera = cameraFace()) {
   backend.render(camera)
   backend.cpuFrameEnd()
   await backend.flush()
   const pixels = await backend.capture()
   return { centre: colorAt(pixels, camera, 0, 0), heldEmpty: backend.metrics().imagesHeldEmpty }
+}
+
+/** The passes of the transparents `labels` hears over images drawn under a camera sliding a
+ *  hair each image — none held, each encoded —, sorted. */
+async function transparentPasses(backend: Engine, labels: Set<string>) {
+  labels.clear()
+  for (let image = 0; image < 6; image++) await frame(backend, cameraFace((image % 2) * 0.01))
+  return [...labels].filter((label) => TRANSPARENT_PASSES.has(label)).sort()
 }
 
 /** Whether two colours are one, within the steps of a reread. */
@@ -79,7 +122,8 @@ type Colours = { before: number[]; after: number[]; ground: number[] }
 
 /** The images from `mode` written on `surface` until eight show its settled colour: each centre
  *  the quad's `before` — until the first `after` —, its `after`, the ground's alone (`missing`), or
- *  none of them (`other`); and the images held empty meanwhile. */
+ *  none of them (`other`: the additive quad twice is brighter than either); and the images held
+ *  empty meanwhile. */
 async function move(
   backend: Engine,
   surface: PageSurface,
@@ -110,7 +154,37 @@ async function move(
   return seen
 }
 
+/** The moves of session `a` — into blend, out of it, into it again —, each settled image compared
+ *  with its reference, and the transparents' passes encoded before any write, blended and opaque
+ *  again. */
+async function moves(
+  a: Engine,
+  surface: PageSurface,
+  labels: Set<string>,
+  colours: { opaqueQuad: number[]; blendedQuad: number[]; ground: number[] },
+) {
+  const camera = cameraFace(),
+    { opaqueQuad, blendedQuad, ground } = colours
+  const into: Colours = { before: opaqueQuad, after: blendedQuad, ground }
+  const back: Colours = { before: blendedQuad, after: opaqueQuad, ground }
+  const first = await transparentPasses(a, labels)
+  const intoBlend = await move(a, surface, 'blend', into, 0.5)
+  const blended = await untilHeld(a, camera, undefined, HELD_WITHIN)
+  const passesBlended = await transparentPasses(a, labels)
+  const outOfBlend = await move(a, surface, 'opaque', back)
+  const opaque = await untilHeld(a, camera, undefined, HELD_WITHIN)
+  const passesOpaque = await transparentPasses(a, labels)
+  const backIntoBlend = await move(a, surface, 'blend', into, 0.5)
+  const blendedAgain = await untilHeld(a, camera, undefined, HELD_WITHIN)
+  return {
+    moved: { intoBlend, outOfBlend, backIntoBlend },
+    images: { blended, opaque, blendedAgain },
+    passes: { first, blended: passesBlended, opaque: passesOpaque },
+  }
+}
+
 async function sequence(device: GPUDevice, events: unknown[]) {
+  const { labels, restore } = recordPasses(device)
   const moving = quadScene()
   const a = fixedEngine(moving.scene, device, events)
   const opened = quadScene(0.5)
@@ -126,21 +200,20 @@ async function sequence(device: GPUDevice, events: unknown[]) {
     const opaqueQuad = at(first.settled, 0),
       blendedQuad = at(reference.settled, 0),
       ground = at(first.settled, 2 * HALF)
-    const into: Colours = { before: opaqueQuad, after: blendedQuad, ground }
-    const intoBlend = await move(a.backend, moving.surface, 'blend', into, 0.5)
-    const blended = await untilHeld(a.backend, camera, undefined, HELD_WITHIN)
-    const back: Colours = { before: blendedQuad, after: opaqueQuad, ground }
-    const outOfBlend = await move(a.backend, moving.surface, 'opaque', back)
-    const opaque = await untilHeld(a.backend, camera, undefined, HELD_WITHIN)
+    const ran = await moves(a.backend, moving.surface, labels, { opaqueQuad, blendedQuad, ground })
+    const { blended, opaque, blendedAgain } = ran.images
     return {
-      intoBlend,
-      outOfBlend,
-      held: [first.held, reference.held, blended.held, opaque.held],
+      ...ran.moved,
+      held: [first.held, reference.held, blended.held, opaque.held, blendedAgain.held],
       quadBlends: !near(opaqueQuad, blendedQuad) && !near(blendedQuad, ground),
       blendedFromOpened: compareImages(blended.settled, reference.settled).differentPixels,
       opaqueFromFirst: compareImages(opaque.settled, first.settled).differentPixels,
+      blendedAgainFromOpened: compareImages(blendedAgain.settled, reference.settled)
+        .differentPixels,
+      transparentPasses: ran.passes,
     }
   } finally {
+    restore()
     release(a.backend, a.canvas, moving.scene)
     release(b.backend, b.canvas, opened.scene)
   }

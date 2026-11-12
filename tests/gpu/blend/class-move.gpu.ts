@@ -1,13 +1,18 @@
 // #1286: a material moved into or out of the blend pass in a running WebGPU session
-// (`placement/append/classMove.ts`). A green quad placed by a row over a red ground is written
-// blended at 0.5, then opaque again (`classMovePage.ts`). On a real device:
+// (`placement/append/classMove.ts`). A green additive quad placed by a row over a red ground is
+// written blended at 0.5, then opaque again, then blended again (`classMovePage.ts`). On a real
+// device:
 //
 //  - every image between a write and the one it settles in shows the quad once: its old class until
 //    the image its new records join, its new one from then on — never the ground alone (`missing`),
-//    never anything else (`other`, which a quad drawn twice would be);
+//    never anything else (`other`): the quad twice, the additive copy over the opaque one, is
+//    brighter than either;
 //  - no image is held empty meanwhile: the new pass's programs compile while the old one draws;
-//  - blended, the image is the image of a session opened on the quad blended at 0.5, to the bit;
-//  - opaque again, it is the first image, to the bit.
+//  - blended, the image is the image of a session opened on the quad blended at 0.5, to the bit,
+//    the first time and after the move back;
+//  - opaque again, it is the first image — the session compiled opaque —, to the bit, and the
+//    transparents encode what they encoded before any write: no compaction, order, front layer
+//    nor draw of their own, which blended they encode.
 //
 //   node bench/dawn/proofs.ts tests/gpu/blend/class-move.gpu.ts
 import test from 'node:test'
@@ -26,10 +31,13 @@ interface Result extends PageProofResult {
   reading?: {
     intoBlend: Moved
     outOfBlend: Moved
+    backIntoBlend: Moved
     held: boolean[]
     quadBlends: boolean
     blendedFromOpened: number
     opaqueFromFirst: number
+    blendedAgainFromOpened: number
+    transparentPasses: { first: string[]; blended: string[]; opaque: string[] }
   }
 }
 
@@ -46,6 +54,7 @@ test('a material moved into and out of the blend pass in a running session draws
   for (const [name, moved] of Object.entries({
     into: reading.intoBlend,
     out: reading.outOfBlend,
+    back: reading.backIntoBlend,
   })) {
     assert.equal(moved.after, 8, `${name}: the new class never drew`)
     assert.equal(moved.missing, 0, `${name}: an image without the quad`)
@@ -54,4 +63,11 @@ test('a material moved into and out of the blend pass in a running session draws
   }
   assert.equal(reading.blendedFromOpened, 0, 'blended, the image differs from a session opened so')
   assert.equal(reading.opaqueFromFirst, 0, 'opaque again, the image differs from the first')
+  assert.equal(reading.blendedAgainFromOpened, 0, 'blended again, the image differs from it')
+  const { first, blended, opaque } = reading.transparentPasses
+  assert.ok(
+    blended.some((pass) => !first.includes(pass)),
+    `blended, the transparents encode no pass of their own: ${blended}`,
+  )
+  assert.deepEqual(opaque, first, 'opaque again, the transparents encode what they did before')
 })
