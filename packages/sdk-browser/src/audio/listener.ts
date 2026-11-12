@@ -145,7 +145,8 @@ export class WorldListener {
   }
   /** The world's sound clock, in seconds: the audio hardware's time since the world's first sound,
    *  times `timeScale` and the world's clock's dilation, still while `paused` or the world's clock
-   *  is. A sequence's head may run on it. Read only; 0 before any sound. @defaultValue 0 */
+   *  is. A sequence's head may run on it. Read only; 0 before any sound. @defaultValue 0
+   *  @unit seconds */
   get time() {
     return this.audio?.time() ?? 0
   }
