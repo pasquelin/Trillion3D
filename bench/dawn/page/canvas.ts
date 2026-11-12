@@ -115,6 +115,10 @@ export class FakeCanvas extends FakeElement {
   override get clientHeight() {
     return this.css.height
   }
+  /** Whether a `webgpu` context draws the canvas: its image lies in a GPU texture, not in pixels. */
+  get drawnOnGpu() {
+    return this.#contexts.has('webgpu')
+  }
   getContext(kind: string) {
     if (!this.#contexts.has(kind)) {
       // A 2D context draws nothing; a `webgpu` one draws into a GPU texture.
