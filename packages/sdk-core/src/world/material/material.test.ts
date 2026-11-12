@@ -252,7 +252,9 @@ test('a typed write is checked as a write by name, a copy never: what a material
   assert.deepEqual(made.color.toArray(), [1, 0, 0], 'a colour read once, into its own')
   assert.throws(() => (made.roughness = Number.NaN), /^TypeError: material\.roughness: must be/)
   assert.throws(() => (made.color = null as never), /^TypeError: material\.color: is never unset/)
-  made.color.set('blue')
+  // A colour's name written through the checked setter, as a page's JavaScript can, which the
+  // declared type refuses.
+  ;(made as { color: unknown }).color = 'blue'
   assert.deepEqual([made.roughness, made.color.toArray()], [1, [0, 0, 1]], 'refusals kept nothing')
   // Held past the check, written straight into it: its copy takes it as it is.
   Object.defineProperty(made, 'side', { value: 'Front', enumerable: true, writable: true })
