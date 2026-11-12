@@ -113,8 +113,11 @@ export function createWorldModules(host: {
     scene: (value: ModuleOption) => write('scene', 'sky', value),
     /** The page's words (`world.modules`): they hold over the scene's. */
     page: {
+      /** Sets the page's value of module `name`; it holds over the scene's. */
       set: (name: ModuleName, value: ModuleOption) => write('page', name, value),
+      /** Clears the page's value of module `name`, so the scene's word, if any, holds again. */
       clear: (name: ModuleName) => write('page', name, null),
+      /** The state of module `name` now, as its manager reports it. */
       state: (name: ModuleName) => manager.state(name),
     },
     /** The world the stats module watches, once the world is made. */
