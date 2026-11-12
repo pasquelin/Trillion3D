@@ -205,10 +205,11 @@ test('a source is read before the next is asked: the tracker keeps one', () => {
       instance: 7,
       flags: F.oftenMoving | F.visible | F.castShadow,
       drawDistance,
-      // Written over for each record, every field each time: the view distance's scale, and the cull
-      // point of a copy that fades alone — none here, none left by the record before
-      // (`objectRecordsCopies.test.ts` reads a copy's).
+      // Written over for each record, every field each time: the view distance's scale, whether an
+      // instance's distances cull it, and the cull point of a copy that fades alone — none here,
+      // none left by the record before (`objectRecordsCopies.test.ts` reads a copy's).
       drawScale: 1,
+      instanceDrawDistances: true,
       cullCentre: undefined,
     },
   )

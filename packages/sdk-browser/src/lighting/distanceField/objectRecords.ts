@@ -42,12 +42,21 @@ export interface ObjectSource {
   /** The placement's rank among the roots of the cut, for the passes that name a placement. */
   readonly instance: number
   readonly flags: number
-  /** The nearest and the farthest distance it is drawn at, metres; none draws it everywhere. */
-  readonly drawDistance?: { readonly min: number; readonly max: number }
+  /** The nearest and the farthest distance it is drawn at, metres, and whether it is one instance of
+   *  an instanced mesh (`perInstance`); none draws it everywhere. */
+  readonly drawDistance?: {
+    readonly min: number
+    readonly max: number
+    readonly perInstance?: boolean
+  }
   /** The view distance's scale those distances are taken at (`viewDistanceFactor`), as the cut takes
    *  them: the reference's `MaxCullDistance * ViewDistanceScale` (`DistanceFieldObjectManagement.cpp`);
    *  1 where none. */
   readonly drawScale?: number
+  /** Whether an instance's distances cull it (`cutDrawDistanceCulling`), as the cut, the scene trace's
+   *  cull and the casters read the switch; an object of its own is culled by its own whatever it
+   *  says. On where none. */
+  readonly instanceDrawDistances?: boolean
   /** The point a copy of a model's instances that fades is culled at by its draw distance — its whole
    *  copy's centre, in the world, metres — as the cut culls it (`copyCullWgsl.ts`); none for any
    *  other placement. Its bounds are centred there and grown to hold its mesh's, so that the passes
@@ -210,7 +219,11 @@ export function writeObjectRecord(
   writeTransforms(f32, d, field)
   for (let k = 0; k < 3; k++) f32[d + k] = bounds.f32[b + k]
   writeExtent(f32, d + 16, field, surfaceBiasExpand)
-  const draw = source.drawDistance
+  // An instance's distances cull it only while the host keeps their cull on, as the cut's.
+  const draw =
+    source.drawDistance?.perInstance && source.instanceDrawDistances === false
+      ? undefined
+      : source.drawDistance
   // At the view distance's scale, as the cut takes them.
   const scale = CM * (source.drawScale ?? 1)
   f32[d + 20] = draw ? (draw.min * scale) ** 2 : 0
