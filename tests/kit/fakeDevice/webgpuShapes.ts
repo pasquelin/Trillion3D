@@ -194,6 +194,7 @@ export const CALLS = {
   ...kept<Pass>('setPipeline', 'setVertexBuffer', 'setIndexBuffer', 'setScissorRect'),
   ...kept<Pass>('draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect', 'setViewport'),
   ...kept<Pass>('pushDebugGroup', 'popDebugGroup', 'insertDebugMarker', 'executeBundles', 'end'),
+  ...kept<Pass>('beginOcclusionQuery', 'endOcclusionQuery'),
   ...kept<GPUCommandEncoder>('clearBuffer', 'copyBufferToBuffer', 'resolveQuerySet'),
   ...kept<GPUQueue>('submit', 'onSubmittedWorkDone'),
   ...kept<GPUDevice>('destroy'),

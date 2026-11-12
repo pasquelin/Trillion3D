@@ -1,6 +1,7 @@
 import { createUsageScope } from './scopeRules.ts'
 import { replayBundles } from './fakeBundles.ts'
 import { taking } from './takenArgs.ts'
+import { occlusionQueries } from './fakeOcclusion.ts'
 
 /** One draw a render pass recorded: its pass (its index in `passDescriptors`), the pipeline and the
  *  groups set when it ran, its counts — an indexed one's index count as its vertex count, with its
@@ -91,6 +92,7 @@ export function renderPass(
     const made = [...(pipeline.fragment?.targets ?? [])][0]?.blend
     draws.push({ ...counts, ...stage(), ...(made && { blend: made }) })
   }
+  const queries = occlusionQueries(desc)
   const pass = {
     setPipeline(next: Pipeline) {
       pipeline = next
@@ -153,7 +155,9 @@ export function renderPass(
       })
     },
     executeBundles: (bundles: GPURenderBundle[]): void => replayBundles(pass, bundles),
-    end: () => scope.end(),
+    beginOcclusionQuery: (queryIndex: number) => queries.begin(queryIndex),
+    endOcclusionQuery: () => queries.end(),
+    end: () => (queries.closed(), scope.end()),
   }
   return taking(pass, record.commands)
 }
