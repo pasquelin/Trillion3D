@@ -99,7 +99,10 @@ function release(rt: WebgpuPagesRuntime, owing: Owed) {
   const { gpu, run } = rt,
     { canvasOnly, composedDisplay } = gpu
   if (run.lost || !gpu.device) return dropHeld(rt)
-  const composedSince = owing.kept !== canvasOnly || owing.display !== composedDisplay
+  // A frame held since composed its own image — into the same display colour where the owed one
+  // was copied from it, whatever the records say.
+  const composedSince =
+    !!owing.part || owing.kept !== canvasOnly || owing.display !== composedDisplay
   owing.due = NaN
   gpu.canvasOnly = owing.kept
   gpu.composedDisplay = owing.display
