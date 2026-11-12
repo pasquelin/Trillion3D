@@ -62,7 +62,8 @@ export const FRAME_COUNTERS = 29
  *  not derived: the meshes a burst of code-made ones hands over together, a few dozen, each walked
  *  only down to the pages its view asks. */
 export const ASK_ROWS = 64
-/** Words of their list in `work`, behind the frame counters: a placement and its root node a row. */
+/** @internal Words of their list in `work`, behind the frame counters: a placement and its root node a row.
+ *  Read by deviceRefusal.test.ts. */
 export const ASK_WORDS = 2 * ASK_ROWS
 
 /**
