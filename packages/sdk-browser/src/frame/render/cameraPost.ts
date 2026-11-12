@@ -93,7 +93,7 @@ function makeContext(base: EngineContext, settings: Made['settings'], weight: nu
   const over: Record<string, unknown> = { cameraDisplay: { weight } satisfies CameraDisplay }
   const held: Made = { base, settings, weight, over, epoch: NaN, context: base }
   blend(held)
-  held.context = trackSettings(overlaid(base, held))
+  held.context = trackSettings(overlaid(base, held), base) // every write lands on `base`
   return held
 }
 

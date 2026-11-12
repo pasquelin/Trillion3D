@@ -81,7 +81,7 @@ test('the view’s context is one object while the camera’s settings and weigh
   assert.equal(cameraContext(base, drawnFrom(page)), first)
   assert.equal(settingsRevision(first), settingsRevision(base), 'tracked: its readings are held')
   ;(base as unknown as Record<string, unknown>).exposureBias = 2
-  settingsWritten()
+  settingsWritten(base)
   assert.equal(cameraContext(base, drawnFrom(page)), first, 'the world’s settings moved: kept')
   assert.equal(read(first, 'exposureBias'), 3, 'a weight of 1: the camera’s whole')
   page.postProcessBlendWeight = 0.5
@@ -89,7 +89,7 @@ test('the view’s context is one object while the camera’s settings and weigh
   assert.notEqual(second, first, 'the weight moved')
   assert.equal(read(second, 'exposureBias'), 2.5)
   ;(base as unknown as Record<string, unknown>).exposureBias = 0
-  settingsWritten()
+  settingsWritten(base)
   assert.equal(read(second, 'exposureBias'), 1.5, 'blended again from the world’s new value')
   page.postProcessSettings = { exposureBias: 4 }
   assert.notEqual(cameraContext(base, drawnFrom(page)), second, 'the settings moved')
@@ -183,13 +183,13 @@ test('another world’s writes, every frame, never break a still view drawn in i
   assert.equal(image(), true, 'its first image')
   for (let frame = 0; frame < 4; frame++) {
     ;(other as unknown as Record<string, unknown>).exposureBias = frame
-    settingsWritten()
+    settingsWritten(other)
     assert.equal(image(), false, 'the other world’s write leaves this view’s settings')
   }
   assert.equal(breaks.mock.callCount(), 0, 'held through them all')
   assert.equal(used.exposureBias, 2)
   ;(mine as unknown as Record<string, unknown>).exposureBias = 2
-  settingsWritten()
+  settingsWritten(mine)
   assert.equal(image(), true, 'its own world’s write is read through the camera’s blend')
   assert.equal(used.exposureBias, 2.5)
   assert.equal(breaks.mock.callCount(), 0)

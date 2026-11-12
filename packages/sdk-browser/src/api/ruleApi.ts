@@ -316,19 +316,19 @@ export function createExplorerRuleApi(inputs: Inputs): ExplorerRuleApi {
       exposureCurveTable(option)
       check()
       context.exposureCurve = option
-      settingsWritten()
+      settingsWritten(context)
     },
     setLocalExposureHighlightContrastCurve(option) {
       exposureCurveScaleTable(option)
       check()
       context.localExposureHighlightContrastCurve = option
-      settingsWritten()
+      settingsWritten(context)
     },
     setLocalExposureShadowContrastCurve(option) {
       exposureCurveScaleTable(option)
       check()
       context.localExposureShadowContrastCurve = option
-      settingsWritten()
+      settingsWritten(context)
     },
     ...pictures,
     syncRectLightPictures: (used) => syncLightPictures(pictures, used),
@@ -336,13 +336,13 @@ export function createExplorerRuleApi(inputs: Inputs): ExplorerRuleApi {
       const mask = resolveExposureMeterMask(image)
       check()
       context.exposureMeterMask = mask
-      settingsWritten()
+      settingsWritten(context)
     },
     setAmbientCubemapCube(cube) {
       const resolved = resolveAmbientCubemap({ ambientCubemap: cube }).ambientCubemap
       check()
       context.ambientCubemap = resolved
-      settingsWritten()
+      settingsWritten(context)
     },
     setSoftwareRaster: (on) => raster('softwareRaster', on),
     setHardwareRasterEdgePixels: (pixels) => raster('hardwareRasterEdgePixels', pixels),
