@@ -38,7 +38,7 @@ test('the first sentence ends at a full stop a capital or a figure follows, neve
 test('a default is written as the source would: numbers and switches as they are, names quoted', () => {
   assert.equal(defaultText(0.25), '0.25')
   assert.equal(defaultText(true), 'true')
-  assert.equal(defaultText('filmic'), "'filmic'")
+  assert.equal(defaultText('filmic'), '"filmic"')
   assert.equal(defaultText([1, 0, 0]), '[1, 0, 0]')
 })
 
