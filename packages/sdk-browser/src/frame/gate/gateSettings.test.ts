@@ -32,8 +32,8 @@ function stillView(context: object) {
   const gate = createFrameGateCore(1),
     { camera } = creeRig(),
     source = new Object3D()
-  const image = () => {
-    const held = gate.enterFrame(context as never, camera, [800, 600], source, [])
+  const image = (read = context) => {
+    const held = gate.enterFrame(read as never, camera, [800, 600], source, [])
     gate.keep()
     return held
   }
@@ -79,6 +79,10 @@ test('a setting written while a second view rests draws that view again too, eac
   const mainHold = gate.useViewHold(undefined)
   main.rest()
   const sideHold = gate.useViewHold(mainHold)
+  assert.equal(main.image(), true, 'back on the main view, nothing written: still')
+  gate.useViewHold(sideHold)
+  assert.equal(main.image(), true, 'back on the second view, nothing written: still')
+  gate.useViewHold(mainHold)
   const [name, family] = Object.entries(SETTING_FAMILIES)[0]!
   const [field, rule] = Object.entries(family.rules)[0]!
   settingWriter(family.rules, context as never)(field as never, another(rule) as never)
@@ -87,10 +91,12 @@ test('a setting written while a second view rests draws that view again too, eac
   assert.equal(main.image(), false, `${name}.${field}: the second view drawn too`)
 })
 
-test('a context nothing tracks, which its host writes in place, tells no write: its frames stay still', () => {
-  const context: Record<string, unknown> = {}
-  const view = stillView(context)
+test('a context nothing tracks has no revision: a gate that reads one between two of the tracked context rests, drawing nothing for it', () => {
+  const tracked = trackSettings({}),
+    view = stillView(tracked)
   view.rest()
-  context.shadowQuality = 0
-  assert.equal(view.image(), true, 'no revision to read: still')
+  for (let image = 0; image < 3; image++) {
+    assert.equal(view.image({}), true, 'a context nothing tracks: still')
+    assert.equal(view.image(), true, 'the tracked one again, unwritten: still')
+  }
 })
