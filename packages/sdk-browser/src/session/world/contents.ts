@@ -517,7 +517,7 @@ function handOver(state: ContentsState, session?: ModelSession) {
   if (state.came.size || state.went.size) applyChanges(state, session)
   // The rows let go since leave the camera's ask list before any row is asked for: one a mesh took
   // again is asked for anew.
-  if (state.letGone.length) tellLetGone(state, session)
+  tellLetGone(state, session)
   // Counted on its frames' clock while a mesh, a dress or a change set waits (`stepSpan`): read
   // then alone.
   const waiting = state.batches.moving || state.dressing.waiting || state.leavings.length > 0
@@ -529,7 +529,7 @@ function handOver(state: ContentsState, session?: ModelSession) {
   // A change set waits on what it brought, warmed a few frames at most once all of it draws.
   const leaving = state.leavings.length > 0 && letLeaversGo(state, dt, session)
   // Those the hand-overs and the leavers let go, before any source of theirs is.
-  if (state.letGone.length) tellLetGone(state, session)
+  tellLetGone(state, session)
   if (leaving || state.hidden.size) holdCopies(state)
   // A session that cannot let go of a source keeps them all until the next opening (`plan`).
   if (session?.releasePlacements && state.batches.emptied) letGoEmptied(state, session)
@@ -542,10 +542,16 @@ function handOver(state: ContentsState, session?: ModelSession) {
 /** The rows meshes moved to and let go before their hand-over (`letGone`) leave the camera's ask
  *  list (`EngineSceneUpdates.sourceLetGo`): its cut walks them for no page any more, and a mesh that
  *  takes one again is asked for anew. A step with no session tells none; a session opened since
- *  lists none of the rows the last one let go, and is told of them as of any row it never listed. */
+ *  lists none of the rows the last one let go, and is told of them as of any row it never listed.
+ *  None let go: nothing read. */
 function tellLetGone({ letGone }: ContentsState, session?: ModelSession) {
+  if (!letGone.length) return
   const told = session?.sourceLetGo
-  for (const { batch, row } of letGone) if (told && batch.rows) told(batch.rows, row)
+  if (told)
+    for (let k = 0; k < letGone.length; k++) {
+      const { batch, row } = letGone[k]
+      if (batch.rows) told(batch.rows, row)
+    }
   letGone.length = 0
 }
 
