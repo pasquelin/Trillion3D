@@ -7,7 +7,8 @@
 // Played on the engine's own frame on the kit's device, as the rest grid plays it (`restGrid.fixture.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MAIN_KEY, imagesToRest, openGrid, type Grid } from './restGrid.fixture.ts'
+import { MAIN_KEY, openGrid, type Grid } from './restGrid.fixture.ts'
+import { imagesToRest } from './restGridHorizons.fixture.ts'
 import { observe } from './restGridRows.fixture.ts'
 import { judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
 import {
