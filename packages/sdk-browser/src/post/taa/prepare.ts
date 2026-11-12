@@ -84,10 +84,9 @@ export function setWebgpuTemporalAntialiasing(
   if (isTaaLevelOn(was) && on) {
     // Another level may ask another history: made now, the programs it needs asked before the next image.
     joinTargets(rt, gpu)
-    // That view alone draws again, its convergence counted anew as after a change of what it
-    // binds (`resourcesSeen`): no other view reads its level.
+    // Its convergence counted anew as after a change of what it binds (`resourcesSeen`).
     if (temporal) temporal.frame.resourcesSeen = -1
-    return void breakHeldFrame(rt, view, CAUSE.taaLevel)
+    return passChanged(rt, view, CAUSE.taaLevel)
   }
   dropTaaHistory(temporal?.frame)
   if (temporal) {
@@ -110,7 +109,16 @@ export function setWebgpuTemporalAntialiasing(
     for (const item of TAA_CAPABILITIES)
       if (!capabilities.unsupported.includes(item)) capabilities.unsupported.push(item)
   }
-  rt.run.gate.resourcesChanged(CAUSE.taaLevel)
+  passChanged(rt, view, CAUSE.taaLevel, true)
+}
+
+/** A view's own pass changed — rigged, set to another level, turned on or off —: that view alone
+ *  draws again, its hold broken, never a view beside it — no view reads another's pass. The main
+ *  view's turned on or off (`switched`) moves what every view reads: the frame's render scale and
+ *  the world's capabilities follow its switch. */
+function passChanged(rt: WebgpuPagesRuntime, view: WebgpuView, cause: number, switched = false) {
+  if (switched && view === rt.views.main) rt.run.gate.resourcesChanged(cause)
+  else breakHeldFrame(rt, view, cause)
 }
 
 /**
@@ -187,10 +195,9 @@ export async function rigViewTemporal(
   }
   gpu.temporal = temporal
   joinTargets(rt, gpu)
-  // The view's own image alone changes, its convergence counted anew by its new pass (`hasHistory`):
-  // its hold breaks, never another view's — no view reads another's history. A capture breaks its
-  // own as its accumulation starts (`startCaptureAccumulation`).
-  if (!aside) breakHeldFrame(rt, view, CAUSE.taaRigged)
+  // The view's own image alone changes, its convergence counted anew by its new pass (`hasHistory`).
+  // A capture breaks its own as its accumulation starts (`startCaptureAccumulation`).
+  if (!aside) passChanged(rt, view, CAUSE.taaRigged)
   return true
 }
 

@@ -9,6 +9,8 @@ import { families } from '../../session/host/families.ts'
 import { drawnQuad } from '../../frame/backend/drawnQuad.fixture.ts'
 import { addWebgpuView, removeWebgpuView } from '../../frame/backend/state/persistentView.ts'
 import { viewGpu } from '../../frame/backend/state/view.ts'
+import { camera } from '../../frame/backend/testScenes.fixture.ts'
+import { captureColorView } from '../../frame/io/colorCapture.ts'
 import { isTaaLevelOn } from './levels.ts'
 import { setWebgpuTemporalAntialiasing } from './prepare.ts'
 
@@ -26,7 +28,23 @@ test('a page view added rigs its own temporal pass and moves no revision the mai
   const { view } = await addWebgpuView(rt, { rect: { x: 4, y: 4, width: 16, height: 8 } })
   assert.ok(viewGpu(rt, view).temporal, 'the view rigged a pass of its own')
   assert.ok(!causes.includes(CAUSE.taaRigged), 'its rig moves no revision every view reads')
+  setWebgpuTemporalAntialiasing(rt, 'off', view)
+  assert.ok(!causes.includes(CAUSE.taaLevel), 'turned off, it moves none either')
   await removeWebgpuView(rt, view)
+})
+
+test('a capture of two images turns its own view’s pass off and moves no revision the main view reads', async () => {
+  const { rt } = await drawnQuad()
+  const causes: number[] = []
+  const { gate } = rt.run
+  const changed = gate.resourcesChanged.bind(gate)
+  Object.assign(gate, {
+    resourcesChanged: (cause: number) => (causes.push(cause), changed(cause)),
+  })
+  // Two images: the last drawn without the pass (`stopCaptureAccumulation`).
+  Object.assign(rt.context, { cutViewCaptureDelay: 2 })
+  await captureColorView(rt, camera(), { width: 16, height: 16 })
+  assert.ok(!causes.includes(CAUSE.taaLevel), 'the capture’s pass is its own view’s')
 })
 
 test('a view’s level changed between two levels on counts that view’s convergence anew and moves no revision another view reads', async () => {
