@@ -226,11 +226,14 @@ function pagesOf(
  * How row `row` of `rows`, hidden while a mesh waits on its hand-over to it, draws under the camera's
  * last readback (`EngineSceneUpdates.sourceAsked`): `'asked'` at once with every page resident, as
  * it always drew; else listed for the camera's cut to walk (`GpuSelection.askWorld`), then `'asked'`
- * once a readback cut after it entered asks no page of it still to land — its view's pages, not every
- * page of its primitive: nothing is prefetched —, or once the pool's budget holds the cut coarser
- * than it asks (`coverageBudgetLimited`), the image a budget allows any mesh; `'moved'` when that
- * readback's view is one the camera has left since, its asks maybe not the view's; `'waiting'`
- * before, while the list is full, or while an asked page is still to land.
+ * once a readback cut after it entered, and after its pages last landed, asks no page of it still to
+ * land — its view's pages, not every page of its primitive: nothing is prefetched —, or once the
+ * pool's budget holds the cut coarser than it asks (`coverageBudgetLimited`), the image a budget
+ * allows any mesh; `'moved'` when that readback's view is one the camera has left since, its asks
+ * maybe not the view's; `'waiting'` before, while the list is full, or while an asked page is still
+ * to land. A readback cut before its pages landed asks nothing past them: the descent reaches one
+ * level past the pages resident (`../../geometry/dag/encode.ts`, `levelsDispatched`), so the level
+ * finer than those it asked is asked only by a readback cut on them (`askRow`, `held`).
  */
 export function webgpuSourceAsked(
   rt: WebgpuPagesRuntime,
@@ -242,9 +245,9 @@ export function webgpuSourceAsked(
   const root = selectionRoots[rank]
   const base = root?.packedBase
   if (!root || base === undefined || shut(rt)) return 'waiting'
-  const left = stillToLand(rt, root.pages, base)
+  const { left, resident } = stillToLand(rt, root.pages, base)
   if (left === 'none') return 'asked'
-  const since = rt.run.gpuSelection?.askWorld(rank, true)
+  const since = rt.run.gpuSelection?.askWorld(rank, true, resident)
   const adopted = rt.views.main.cut?.adopted
   if (since === undefined || !adopted || askedUnder(adopted) < since) return 'waiting'
   if (left === 'asked' && !rt.run.coverageBudgetLimited) return 'waiting'
@@ -261,19 +264,24 @@ export function webgpuSourceSpan(rt: WebgpuPagesRuntime, rows: PlacementRows, ro
   return root && base !== undefined && !shut(rt) ? { base, count: root.pages.length } : undefined
 }
 
-/** Which of `pages`, packed from `base`, are still to land: none, only pages the image does not ask
- *  for, or one it asks for (`WebgpuResidencySets.asks`). A page given up for good has landed: no
- *  wait ends with it. */
+/** What `stillToLand` found, written at each call: a record of the module's, read at once. */
+const landing = { left: 'none' as 'none' | 'unasked' | 'asked', resident: 0 }
+
+/** Which of `pages`, packed from `base`, are still to land — none, only pages the image does not
+ *  ask for, or one it asks for (`WebgpuResidencySets.asks`) —, and how many are resident. A page
+ *  given up for good has landed: no wait ends with it. */
 function stillToLand(rt: WebgpuPagesRuntime, pages: readonly PageRec[], base: number) {
   const { clusters } = rt.layout,
     { residency, residencySets } = rt.services
-  let left: 'none' | 'unasked' = 'none'
+  landing.left = 'none'
+  landing.resident = 0
   for (let page = 0; page < pages.length; page++) {
     const rec = pages[page]
-    if ((clusters.offsetOf(base + page) >= 0 && !awaitsPageBytes(rec)) || residency.refused(rec))
-      continue
-    if (residencySets.asks(rec)) return 'asked'
-    left = 'unasked'
+    if (clusters.offsetOf(base + page) >= 0 && !awaitsPageBytes(rec)) landing.resident++
+    else if (!residency.refused(rec)) {
+      if (residencySets.asks(rec)) landing.left = 'asked'
+      else if (landing.left === 'none') landing.left = 'unasked'
+    }
   }
-  return left
+  return landing
 }

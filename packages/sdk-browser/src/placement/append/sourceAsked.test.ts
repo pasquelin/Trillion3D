@@ -1,7 +1,7 @@
 // A row a mesh waits on its hand-over to is listed for the camera's cut to walk, and draws once a
-// readback cut after it entered asks no page of it still to land, under the view in place
-// (`webgpuSourceAsked`): the pages its view asks, never every page of its primitive, none prefetched —
-// at once, as always, where every page is resident —;
+// readback cut after it entered, and after its pages last landed, asks no page of it still to land,
+// under the view in place (`webgpuSourceAsked`): the pages its view asks, never every page of its
+// primitive, none prefetched — at once, as always, where every page is resident —;
 // the budget holding the cut coarser hands it over at once; a view the camera left since says so;
 // a page given up for good is waited on by none.
 import test from 'node:test'
@@ -12,10 +12,11 @@ import type { PlacementRows } from '../rows/rows.ts'
 import type { GpuCut } from '../../gpu/core/selection.ts'
 import { createSelectionUniforms } from '../../gpu/core/selection.ts'
 import { copySelectionUniforms } from '../../gpu/core/selectionCopy.ts'
-import { stampAsked } from '../../geometry/dag/asking.ts'
+import { askRow, createAskingRows, stampAsked, type AskingRows } from '../../geometry/dag/asking.ts'
 
-/** A runtime whose one root reads row 0 of `rows`: four pages, the first two the view asks. */
-function waiting() {
+/** A runtime whose one root reads row 0 of `rows`: four pages, the first two the view asks. Its
+ *  rows asked for are noted, or, given `list`, listed there as the camera's cut lists them. */
+function waiting(list?: AskingRows) {
   const rows = { capacity: 1 } as unknown as PlacementRows
   const pages = [0, 1, 2, 3].map((id) => ({ id, geometryPage: {} }))
   const listed: unknown[][] = []
@@ -32,7 +33,10 @@ function waiting() {
     gpu: { device: {}, cache: {} },
     run: {
       ...run,
-      gpuSelection: { askWorld: (w: number, on: boolean) => (listed.push([w, on]), state.since) },
+      gpuSelection: {
+        askWorld: (w: number, on: boolean, held?: number) =>
+          list ? askRow(list, w, 300, 1, held) : (listed.push([w, on]), state.since),
+      },
     },
     layout: {
       selectionRoots: [{ placement: { rows, index: 0 }, packedBase: 20, pages }],
@@ -69,6 +73,24 @@ test('a row is listed for the camera to walk, and waits for a readback cut after
   assert.equal(ask(), 'asked', 'the pages the view asks are resident; the others are not waited on')
   state.since = undefined
   assert.equal(ask(), 'waiting', 'the list full, it waits its turn')
+})
+
+test('a row whose pages landed after its readback was cut waits for one cut on them: the descent reaches the level past them only then', () => {
+  const device = { queue: { writeBuffer() {} } } as unknown as GPUDevice
+  const { ask, state, adopted } = waiting(createAskingRows(device, {} as GPUBuffer, 0))
+  state.resident = new Set([20])
+  assert.equal(ask(), 'waiting', 'listed: no readback cut on the list yet')
+  stampAsked(adopted, 1)
+  assert.equal(ask(), 'waiting', 'an asked page still to land')
+  state.resident = new Set([20, 21])
+  assert.equal(
+    ask(),
+    'waiting',
+    'its readback was cut before page 21 landed: it asked nothing past it',
+  )
+  stampAsked(adopted, 2)
+  assert.equal(ask(), 'asked', 'a readback cut on the pages it holds asks none still to land')
+  assert.equal(ask(), 'asked', 'asked again as it stands, it keeps its revision')
 })
 
 test('an asked page still to land holds it, unless given up for good or the budget holds the cut coarser', () => {
