@@ -41,53 +41,44 @@ export interface CubemapHolds {
 /** What a cube is copied from: the host's cube, or the backdrop's picture. */
 export type CopySource = GPUTexture | SkyLightBackdrop
 
-/** `source` resolved once, its kind read once: what its group is made again for, the group made of
- *  it — the host's cube read bilinearly, the backdrop's picture trilinearly (`backdropSampler`) —,
- *  the sine and the cosine of its turn — the light's own for the host's cube, the backdrop's for its
- *  picture, as the image shows it —, and the program it is copied with. */
-function resolved(
-  h: CubemapHolds,
-  source: CopySource,
-  input: SkyLightInputs,
-  made: CubemapPipelines,
-) {
+/** The group `source` is read through, made for it: the host's cube read bilinearly, the backdrop's
+ *  picture trilinearly (`backdropSampler`). */
+function sourceGroup(h: CubemapHolds, source: CopySource, made: CubemapPipelines) {
   const { device } = h.shared
   if ('view' in source)
-    return {
-      of: source.view,
-      turn: source.turn,
-      program: made.copyPanorama.ask(),
-      group: () =>
-        device.createBindGroup({
-          layout: made.layouts.panorama,
-          entries: [
-            { binding: 4, resource: source.view },
-            { binding: 5, resource: backdropSampler(device) },
-          ],
-        }),
-    }
-  const rotation = skyLightCubemapRotation(input.part)
-  return {
-    of: source,
-    turn: [Math.sin(rotation), Math.cos(rotation)] as const,
-    program: made.copy.ask(),
-    group: () =>
-      device.createBindGroup({
-        layout: made.layouts.source,
-        entries: [
-          {
-            binding: 0,
-            resource: source.createView({ dimension: 'cube', baseMipLevel: 0, mipLevelCount: 1 }),
-          },
-          { binding: 1, resource: (h.shared.sampler ??= postSamplers(device).clamped) },
-        ],
-      }),
-  }
+    return device.createBindGroup({
+      layout: made.layouts.panorama,
+      entries: [
+        { binding: 4, resource: source.view },
+        { binding: 5, resource: backdropSampler(device) },
+      ],
+    })
+  return device.createBindGroup({
+    layout: made.layouts.source,
+    entries: [
+      {
+        binding: 0,
+        resource: source.createView({ dimension: 'cube', baseMipLevel: 0, mipLevelCount: 1 }),
+      },
+      { binding: 1, resource: (h.shared.sampler ??= postSamplers(device).clamped) },
+    ],
+  })
+}
+
+/** What the faces of a copy are written with, filled again at each copy (`copyFacePass` reads it
+ *  then): a picture copied over the frames — a film's — allocates nothing. */
+const copy: { -readonly [K in keyof FaceCopy]: FaceCopy[K] } = {
+  pipeline: undefined,
+  source: undefined as unknown as GPUBindGroup,
+  block: undefined as unknown as GPUBindGroup,
+  turn: [0, 1],
+  scale: [1, 1, 1, 1],
 }
 
 /** Faces `first` to `end` of the captured cube written from `source` (`copyFaceMain`,
- *  `copyPanoramaFaceMain`), all six by default: its group made again for another source, the copy's
- *  block for other targets. */
+ *  `copyPanoramaFaceMain`), all six by default, its kind read once: its group made again for another
+ *  source, the copy's block for other targets; the sine and the cosine of its turn the backdrop's for
+ *  its picture, as the image shows it, the light's own for the host's cube. */
 export function copyFaces(
   h: CubemapHolds,
   encoder: GPUCommandEncoder,
@@ -99,16 +90,18 @@ export function copyFaces(
   end = CUBE_FACES,
 ) {
   const { device } = h.shared
-  const from = resolved(h, source, input, made)
-  if (h.copySource?.for !== from.of) h.copySource = { for: from.of, group: from.group() }
+  const picture = 'view' in source,
+    of = picture ? source.view : source
+  if (h.copySource?.for !== of) h.copySource = { for: of, group: sourceGroup(h, source, made) }
   if (h.shared.copyBlock?.for !== t)
     h.shared.copyBlock = { for: t, group: copyBlockGroup(device, made.layouts.block, t) }
-  const copy: FaceCopy = {
-    pipeline: from.program.get(),
-    source: h.copySource.group,
-    block: h.shared.copyBlock.group,
-    turn: from.turn,
-    scale: [1, 1, 1, 1],
+  copy.pipeline = (picture ? made.copyPanorama : made.copy).ask().get()
+  copy.source = h.copySource.group
+  copy.block = h.shared.copyBlock.group
+  if (picture) copy.turn = source.turn
+  else {
+    const rotation = skyLightCubemapRotation(input.part)
+    copy.turn = [Math.sin(rotation), Math.cos(rotation)]
   }
   for (let face = first; face < end; face++)
     copyFacePass(device, h.shared.words, encoder, t, input.part.light, face, copy)
