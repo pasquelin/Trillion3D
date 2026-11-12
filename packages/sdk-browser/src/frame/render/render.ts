@@ -3,7 +3,6 @@ import { cpuNow } from '../../diagnostic/time/stopwatch.ts'
 import type { ViewCamera } from '../../camera/world.ts'
 import { renderGpuCut } from './gpuCut.ts'
 import { shadowsFollowSurfaces } from '../../lighting/shadows/casters/followChanges.ts'
-import type { PageSurface } from '../../geometry/pages/surface.ts'
 import { uploadWorlds } from './worldUpload.ts'
 import { holdWebgpuFrame } from '../loop/hold.ts'
 import { countMainImage, taaRuns } from '../backend/state/renderScale.ts'
@@ -119,12 +118,6 @@ function enterImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number |
   return gpuDevice
 }
 
-/** The surfaces whose rows took the values a write in place held them from
- *  (`MaterialTable.followReleased`), all page surfaces: the shadow pages over their clusters cut
- *  them as they now are. */
-const shadowsFollowReleased = (rt: WebgpuPagesRuntime, surfaces: ReadonlySet<object>) =>
-  shadowsFollowSurfaces(rt, surfaces as ReadonlySet<PageSurface>)
-
 /** The scene inputs followed before the hold: the atlases' records, the surfaces' records, the
  *  live textures, the feedback output and the pipelines asked. */
 function followSceneInputs(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
@@ -145,8 +138,8 @@ function followSceneInputs(rt: WebgpuPagesRuntime, gpuDevice: GPUDevice) {
     followBlendScene(rt, gpuDevice)
   }
   // A surface whose rows took the values a write in place held them from, once the classes they
-  // move into landed (`materialHold.ts`): what its cutout casts is drawn again.
-  vis.materialTable.followReleased(shadowsFollowReleased, rt)
+  // move into landed (`materialHold.ts`): the shadow pages over its clusters cut it as it now is.
+  vis.materialTable.followReleased(shadowsFollowSurfaces, rt)
   followLiveTextures(rt)
   // The shadow settings are the view's quality: a change moves the view's revision before the hold.
   followShadowSettings(rt)
