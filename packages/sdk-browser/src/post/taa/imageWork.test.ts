@@ -99,11 +99,15 @@ async function afterStepOneAsked({ reduced, waves, refuses, view }: Run = {}) {
   const steps: number[] = [],
     pending: boolean[] = []
   for (let image = 0; image < 8; image++) {
-    measureBeforeTranslucency(rt, device.createCommandEncoder(), {} as GPUTextureView)
-    const measured = temporal.shading.step
-    // Its layers shown smaller from the image the step swaps at, its swap decided before them.
-    if (measured === 1) translucency.phase = 'shown'
-    frame(true)
+    let measured = 0
+    // The measure before the translucency inside the image, under its number, as the engine
+    // encodes it (`encodeClouds`): the image's measure and its pass are told one swap.
+    frame(true, (encoder) => {
+      measureBeforeTranslucency(rt, encoder, {} as GPUTextureView)
+      measured = temporal.shading.step
+      // Its layers shown smaller from the image the step swaps at, its swap decided before them.
+      if (measured === 1) translucency.phase = 'shown'
+    })
     assert.equal(temporal.shading.step, measured, `image ${image}: measured on the pass's targets`)
     assert.equal(encoded, image + 1, `image ${image} drawn`)
     assert.equal(pipelinesCompiling(device), false, `image ${image}: no frame waits for a program`)
