@@ -27,6 +27,9 @@ test('a 2D context hands back the gradients, patterns and pixels a browser’s d
   )
   assert.equal(brush.createImageData(3, 5).data.length, 60)
   assert.equal(brush.createImageData(read).data.length, 32)
+  // One number alone is no `ImageData`: a browser refuses it.
+  const lone = brush.createImageData as unknown as (width: number) => ImageData
+  assert.throws(() => lone.call(brush, 3), TypeError)
   assert.equal(brush.measureText('sky').width, 0)
 })
 
