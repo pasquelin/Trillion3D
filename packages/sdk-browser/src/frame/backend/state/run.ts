@@ -181,9 +181,9 @@ export interface WebgpuRunState extends WebgpuBudgetState {
    *  image's slot dates from, till the image leaves; NaN once it left, or under a view placed over
    *  the main canvas (`../../loop/hold.ts` `presentAtSlot`). */
   presentFrom: number
-  /** When the main image waiting for its slot goes on the canvas: its slot's last tick, half a
-   *  refresh early, where the frame pace spaces the frames (`../../render/encoder.ts`
-   *  `waitsForSlot`); NaN where none waits. */
+  /** When the main image waiting for its slot goes on the canvas: `presentsAfter` ticks after it
+   *  was drawn, half a refresh early, where the frame pace spaces the frames
+   *  (`../../render/encoder.ts` `waitsForSlot`); NaN where none waits. */
   presentDue: number
   /** Images submitted whose GPU work the device has not finished: the loop draws no further one
    *  past `DAG_READBACK_SLOTS` of them (`../../loop/interactiveFrame.ts`, `skipsWebgpuFrame`). */
