@@ -10,6 +10,7 @@ import {
   VSM_MAP_UNSEEN,
   VSM_PRESSURE_RISE,
   VSM_PRESSURE_FALL,
+  VSM_PRESSURE_MARGIN,
 } from './constants.ts'
 import { clamp, clampLowWins } from '../../../../../math/src/scalar/reals.ts'
 import { VsmLightCache, vsmCacheKey, type VsmShadowType } from './lightCache.ts'
@@ -45,6 +46,10 @@ export class VsmCacheManager {
   /** The pool pressure bias. */
   pressureBias = 0
   private lastFrameOverBudget = 0
+  /** The last feedback over the load: the bias its frame was drawn at and the share of the pool the
+   *  views asked there; and the share first measured at the bias the frames are drawn at since
+   *  (`asksLess`). Forgotten once the views ask a margin less. */
+  private edge: { bias: number; share: number; laterBias: number; later: number } | undefined
   /** The scene frame number of the frame being set up. */
   frameStamp = 0
   /** Previous frame's map count; null = no cache data. */
@@ -246,6 +251,13 @@ export class VsmCacheManager {
    * The page-management status feedback handler: `freePages` is the
    * GPU's last free physical page count (negative on overflow), `lastPressureBias` the bias that
    * frame used. Returns the new global bias, read by the next frame's setup and uniforms.
+   *
+   * A band, so that views whose asks sit at the load never sway across it, each move drawing every
+   * view again: the bias rises while the pool is past its load, toward the bias where the asks take
+   * a margin under it (`fit`, `VSM_PRESSURE_MARGIN`); it falls, after the calm frames, only while
+   * they take less than `fit` and ask a margin less than when the pool last overflowed, measured at
+   * one bias (`asksLess`). Between the two it holds. A demand that does not move settles at the
+   * coarser bias and stays; one that moves moves the bias once more.
    */
   readPoolFeedback(freePages: number, lastPressureBias: number) {
     this.lastFreePages = freePages
@@ -254,12 +266,18 @@ export class VsmCacheManager {
     // A load of 0 turns the dynamic resolution off: the bias stays where it is, held to its limit.
     if (load > 0) {
       const currentAllocation = Math.fround(1 - Math.fround(freePages / this.poolPages))
-      const allocationRatio = Math.fround(currentAllocation / load)
+      const fit = Math.fround(load * (1 - VSM_PRESSURE_MARGIN))
+      const allocationRatio = Math.fround(currentAllocation / fit)
       const targetBias = Math.fround(Math.max(0, lastPressureBias + Math.log2(allocationRatio)))
       if (currentAllocation > load) {
         this.lastFrameOverBudget = frameStamp
+        this.edge = { bias: lastPressureBias, share: currentAllocation, laterBias: NaN, later: 0 }
         this.pressureBias = approach(this.pressureBias, targetBias, VSM_PRESSURE_RISE)
-      } else if ((frameStamp - this.lastFrameOverBudget) >>> 0 > VSM_PRESSURE_CALM_FRAMES)
+      } else if (
+        this.asksLess(currentAllocation, lastPressureBias) &&
+        currentAllocation < fit &&
+        (frameStamp - this.lastFrameOverBudget) >>> 0 > VSM_PRESSURE_CALM_FRAMES
+      )
         this.pressureBias = approach(this.pressureBias, targetBias, VSM_PRESSURE_FALL)
     }
     this.pressureBias = clamp(
@@ -268,6 +286,23 @@ export class VsmCacheManager {
       this.shadows.shadowDynamicResolutionMaxResolutionLodBias,
     )
     return this.pressureBias
+  }
+
+  /** Whether the views, drawn at `bias`, ask the share `share` of the pool, a margin less than when
+   *  it last overflowed — none did, or the asks moved: a real change. Two shares measured at one
+   *  bias are compared, never one carried to another by a model: the overflow's own at its bias,
+   *  else the first measured at this bias since it. A real change forgets the overflow. */
+  private asksLess(share: number, bias: number) {
+    const edge = this.edge
+    if (!edge) return true
+    if (bias !== edge.bias && bias !== edge.laterBias) {
+      edge.laterBias = bias
+      edge.later = share
+    }
+    const was = bias === edge.bias ? edge.share : edge.later
+    if (share > Math.fround(was * (1 - VSM_PRESSURE_MARGIN))) return false
+    this.edge = undefined
+    return true
   }
 }
 

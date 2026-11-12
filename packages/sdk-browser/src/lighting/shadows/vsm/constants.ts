@@ -290,7 +290,8 @@ export const VSM_LOCAL_NEAR_PLANE = 1 * VSM_UNIT_PER_CM
 
 // Cache and budget. The ages and the dynamic resolution's limits are the view's shadow settings
 // (`shadowMapOptions.ts`); the global resolution bias, past the pool's load, rises (coarser) by half
-// the gap to its target a frame and falls by a tenth of it after 10 calm frames.
+// the gap to its target a frame and falls by a tenth of it after 10 calm frames, its target the
+// bias where the asks take a margin under the load (`VSM_PRESSURE_MARGIN`).
 /** The views whose instance cache state a map reads: a word holds a bit each, the cached-as-dynamic
  *  ones then the transitioned ones (`casters/castDiffWgsl.ts`). */
 export const VSM_VIEW_SLOTS = 16
@@ -301,6 +302,13 @@ export const VSM_PRESSURE_FALL = Math.fround(0.1)
  *  (`resolutionLodBiasStall.test.ts`), and under this bound a bias leaves every level where it was. */
 export const VSM_PRESSURE_BIAS_NONE = 2 ** -54
 export const VSM_PRESSURE_CALM_FRAMES = 10
+/** The band under the pool's load (`VsmCacheManager.readPoolFeedback`): the bias aims where the
+ *  asks take a sixteenth less than the load, and falls only once they ask a sixteenth less than at
+ *  the last overflow. A sixteenth is a tenth of a bias step (log2 16/15), wider than a page's
+ *  rounding of the count (one page of the pool) and than a still view's frame-to-frame sway, and
+ *  narrow enough that a pool a quarter free under the default load (0.85) still falls. Exact in
+ *  binary. */
+export const VSM_PRESSURE_MARGIN = 1 / 16
 
 /** WGSL mirror of the constants every VSM shader needs. */
 export const VSM_CONSTANTS_WGSL = wgslBlock(

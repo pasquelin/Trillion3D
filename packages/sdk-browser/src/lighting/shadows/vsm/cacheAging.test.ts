@@ -6,6 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   VSM_PRESSURE_CALM_FRAMES,
+  VSM_PRESSURE_MARGIN,
   VSM_POOL_PAGES,
   VSM_MAP_UNSEEN,
   VSM_MAX_SINGLE_PAGE_MAPS,
@@ -23,21 +24,20 @@ const VSM_STILL_FRAMES = VSM_DEFAULT_SHADOWS.shadowCacheFramesStaticThreshold,
 
 test('the global LOD bias: down fast past 85 % of the pool, up slowly after 10 calm frames, in [0, 2]', () => {
   const cache = new VsmCacheManager()
-  /** The bias rule, restated: the bias the next frame reads. */
+  /** The bias rule, restated: the bias the next frame reads, where the asks take a margin under
+   *  the load (`VSM_PRESSURE_MARGIN`). */
+  const fit = Math.fround(Math.fround(0.85) * (1 - VSM_PRESSURE_MARGIN))
   const target = (free: number, last: number) =>
     Math.fround(
       Math.max(
         0,
-        last +
-          Math.log2(
-            Math.fround(Math.fround(1 - Math.fround(free / VSM_POOL_PAGES)) / Math.fround(0.85)),
-          ),
+        last + Math.log2(Math.fround(Math.fround(1 - Math.fround(free / VSM_POOL_PAGES)) / fit)),
       ),
     )
-  // Full pool: allocation 1 > 0.85 → half way to log2(1 / 0.85).
+  // Full pool: allocation 1 > 0.85 → half way to log2(1 / (0.85 × 15/16)).
   cache.frameStamp = 1
   let bias = cache.readPoolFeedback(0, 0)
-  assert.ok(Math.abs(bias - 0.5 * Math.log2(1 / 0.85)) < 1e-6)
+  assert.ok(Math.abs(bias - 0.5 * Math.log2(1 / (0.85 * 0.9375))) < 1e-6)
   assert.equal(bias, Math.fround(0 + (target(0, 0) - 0) * 0.5))
   // An overflowing pool pushes it on, never past 2.
   for (let n = 2; n < 40; n++) {
