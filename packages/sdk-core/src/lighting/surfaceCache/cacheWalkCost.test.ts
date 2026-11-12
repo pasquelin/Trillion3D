@@ -106,6 +106,24 @@ test('a jump walks everything once, in one walk; a walk a share of it; a still i
   }
 })
 
+test('where most placements want cards at no distance, a move past every verdict held judges those alone', () => {
+  // 2 000 glass boxes, which no distance gives cards, and 20 opaque ones along the eye's line, 0 to 152 metres off.
+  const cache = createSurfaceCache(settings)
+  for (let id = 0; id < 2020; id++)
+    setPlacement(cache, id, {
+      world: [4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 4, 0, (id % 50) * 8, 1, Math.floor(id / 50) * 8, 1],
+      cards: BOX,
+      opaqueOrMasked: id < 20,
+    })
+  for (let i = 0; i < 20; i++) image(cache, [0, 170, 0])
+  // A kilometre: past the slack of every opaque box's verdict, the glass ones' held whatever the eye does.
+  const moved = image(cache, [100000, 170, 0])
+  assert.ok(
+    moved.read > 0 && moved.culled <= 20,
+    `a move judges ${moved.culled} of ${moved.placements} placements, ${moved.read} answers read`,
+  )
+})
+
 /** What the rays asked of `cache` in an image: a page of each level finer than its finest of the cards in the atlas,
  *  40 pages in all, each hit five times; none of them is there. */
 function finerPages(cache: SurfaceCache): Feedback {

@@ -107,10 +107,10 @@ export function followEyes(
 }
 
 /** The reading an answer true at the reading `travel` has now holds until, the eyes free to travel `room` centimetres
- *  (`roomOf`): whole steps of it, never past `MAX_READING`, which the odometer does not pass; the reading itself where
- *  none is left — the answer holds while no eye moves. `Infinity` for an answer no eye can change. */
+ *  (`roomOf`): whole steps of it, never past `MAX_READING`, which the odometer does not pass — so an answer no eye can
+ *  change is held there too, and counts among those a jump is weighed against (`createWatch`) —; the reading itself
+ *  where none is left — the answer holds while no eye moves. */
 export function heldUntil(travel: EyeTravel, room: number) {
-  if (room === Infinity) return Infinity
   return room > 0
     ? Math.min(travel.reading + Math.floor(room * STEPS_PER_CM), MAX_READING)
     : travel.reading
