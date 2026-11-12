@@ -23,8 +23,8 @@ pub(super) type Posed<'c> = [Option<&'c Channel>; POSE_PATHS];
 
 /// A clip read for sampling: its channels that move a node, each read once from its sampler's
 /// accessors (`channels.rs`), the channels posing each node it moves (by rank among
-/// `channels`), its duration — its last key over every channel, one of no node nor extension
-/// included, as the runtime measures a clip — and the rate its bank samples it at (`bake_rate`).
+/// `channels`), its duration — the clip's length (`Channels::last`), as the runtime measures a
+/// clip — and the rate its bank samples it at (`bake_rate`).
 pub(super) struct Clip {
     channels: Vec<Channel>,
     posing: BTreeMap<usize, [Option<usize>; POSE_PATHS]>,

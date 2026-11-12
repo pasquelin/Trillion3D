@@ -605,9 +605,9 @@ export class Mixer {
     ghost._blendOut = action._blendOut
     ghost.play()
   }
-  /** @internal Lets go of `action`, as an uncache of a cached action: stopped, no longer walked nor
-   *  handed out by `clipAction`, its bindings dropped — what a graph or a sequence disposed does
-   *  with the actions it made, so that one made again and again leaves the mixer as it found it. */
+  /** @internal Lets go of `action`: stopped, no longer walked nor handed out by `clipAction`, its
+   *  bindings dropped — what a graph or a sequence disposed does with the actions it made, so that
+   *  one made again and again leaves the mixer as it found it. */
   _forget(action: Action) {
     action.stop()
     const at = this.#actions.indexOf(action)

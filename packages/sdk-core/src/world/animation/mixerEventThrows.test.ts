@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 // A throw while the listeners' calls are held — a listener's own, or a page's setter or event read
 // on the way —: it reaches the page, what was held and not yet told is dropped untold (`drop`), the
-// hold is given back (`hold`), nothing is left held, and the next update tells as ever, a window
-// heard open closed once. Inside an update, one made while the rich update was on its way, a stop
+// hold is given back (`hold`), nothing is left held, and the next update tells what it passes, a
+// window heard open closed once. Inside an update, one made while the rich update was on its way, a stop
 // of all, a scrub, a seek, and a graph's update and forced state.
 import { Mixer } from './mixer.ts'
 import { Object3D } from '../object/object3d.ts'

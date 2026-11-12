@@ -219,7 +219,8 @@ test('what glTF or the compiler would refuse is told, never written', async () =
     animation.quaternionTrack('hip.quaternion', [-1, 1], [0, 0, 0, 1, 0, 0, 0, 1]),
     animation.quaternionTrack('hip.quaternion', [0, NaN], [0, 0, 0, 1, 0, 0, 0, 1]),
   ]
-  // The events the compiler would refuse: the table both sides read (`gltfAnimationEvents.test.ts`).
+  // The events the compiler would refuse are proven on the table both sides read
+  // (`gltfAnimationEvents.test.ts`).
   const clip = animation.clip('bad', 1, refused)
   const { glb, skipped } = await scene.exportGlb(undefined, { animations: [clip] })
   const { json } = readGlb(glb)

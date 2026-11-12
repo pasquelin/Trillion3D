@@ -83,9 +83,6 @@ fn seconds(value: Option<&Value>) -> Option<f64> {
 /// the list itself.
 fn told(animation: &Value, rank: usize, at: Option<usize>, why: &str) -> Value {
     let place = at.map(|at| format!("[{at}]")).unwrap_or_default();
-    let message = format!(
-        "animation {rank} ({:?}): extras.{EVENTS_EXTRA}{place} {why}: left out",
-        name_of(animation)
-    );
-    json!({"code": "ANIMATION_EVENT_IGNORED", "animation": rank, "message": message})
+    let what = format!("extras.{EVENTS_EXTRA}{place} {why}: left out");
+    animation_told("ANIMATION_EVENT_IGNORED", animation, rank, &what)
 }
