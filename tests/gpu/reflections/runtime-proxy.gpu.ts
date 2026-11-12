@@ -34,6 +34,8 @@ for (let index = 0; index < FAMILY_SIZE; index++)
       { timeout: 300_000 },
       async () => {
         const c = familyCase(index)
+        // Where a case's time goes, the page's play or the expectation's lobes (`ms`): what a shorter proof would cut.
+        const started = performance.now()
         const page = (await loadPage(
           resolve(import.meta.dirname, 'runtimeFamilyPage.ts'),
           'reflectionFamily',
@@ -42,6 +44,7 @@ for (let index = 0; index < FAMILY_SIZE; index++)
           index,
           limit: Number(process.env.TRILLION3D_HOLD ?? 400),
         })
+        const played = performance.now()
         if (result.error) console.log(`CASE ${index} ERROR ${String(result.error).slice(0, 600)}`)
         assert.equal(result.error, undefined, result.error)
         assert.deepEqual(result.errors, [])
@@ -53,6 +56,7 @@ for (let index = 0; index < FAMILY_SIZE; index++)
             JSON.stringify({ width, height, samples }),
           )
         const decided = expectedFloor(c, width, height)
+        const ms = [played - started, performance.now() - played].map(Math.round)
         const { passed, rate, worst, kinds, byFirst } = judge(decided, samples, c)
         rates.push(rate)
         console.log(
@@ -65,6 +69,7 @@ for (let index = 0; index < FAMILY_SIZE; index++)
             taa: c.temporal,
             frames,
             holds,
+            ms,
             decided: decided.length,
             passed,
             kinds,
