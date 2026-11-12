@@ -74,12 +74,15 @@ enum Error : uint32_t { NONE = 0, BODY_LIMIT = 1, UNKNOWN_BODY = 2, BAD_SHAPE = 
 /// so a record naming a body that left is never read as the one that took its slot.
 constexpr uint32_t INDEX_MASK = 16777215u;
 
+/// Set on REMOVE's slot word when the body leaves the world for good (layout.ts REMOVE_WAKES).
+constexpr uint32_t REMOVE_WAKES = 2147483648u;
+
 /// A query's miss and the id of no body (math constants.ts NO_INDEX).
 constexpr uint32_t MISS = 4294967295u;
 
 /// The digest of the layouts this header is printed from (layoutDigest.ts), which
 /// `jolt_layout_digest` answers: the page refuses a module built from another layout.
-constexpr uint32_t LAYOUT_DIGEST = 473298450u;
+constexpr uint32_t LAYOUT_DIGEST = 806020984u;
 
 /// Words of each command, record and table, and the vehicle tables' sizes (layout.ts,
 /// softLayout.ts, vehicleLayout.ts, ragdollLayout.ts).

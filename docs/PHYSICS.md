@@ -603,7 +603,7 @@ by member, whole, by name or at `createWorld`, before any session reads it. Defa
 
 A model loaded by `scene.load()` collides with its own triangles (cook: `physics.json`,
 [FORMAT.md](FORMAT.md)); tiles stream in around every moving body and the eye — the pawn in hand's
-(Unreal's view target's eyes), else the camera — up to simulation range, nearest first, within half of `budget.physics.memoryBytes`. Other format or engine-build cook:
+(Unreal's view target's eyes), else the camera — up to simulation range, nearest first, within half of `budget.physics.memoryBytes`. A tile streamed out wakes nothing: a body asleep on it sleeps on where it was, for the tile's return; a mesh taken out of the scene, or its `physics` taken away, wakes what rested on it. Other format or engine-build cook:
 `PHYSICS_FORMAT`; no cook: no collision. Tile or soft-body settings
 the server refuses: `RESOURCE_HTTP_ERROR` on `world.physics.error`
 ([Files over HTTP](sdk/create-a-world.md#files-over-http)).
