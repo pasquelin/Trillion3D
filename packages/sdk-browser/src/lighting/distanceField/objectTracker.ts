@@ -201,9 +201,9 @@ function frameTakes(table: ObjectTable) {
     instancesWritten = true
   return {
     /** The view distance's scale the draw distances are taken at from now on (`viewDistanceFactor`),
-     *  and whether an instance's cull it (`cutDrawDistanceCulling`, on where unsaid): another of
-     *  either writes the records of every placement that names one again. */
-    drawScale(scale: number, instances = true) {
+     *  and whether an instance's cull it (`cutDrawDistanceCulling`): another of either writes the
+     *  records of every placement that names one again. */
+    drawScale(scale: number, instances: boolean) {
       if (scale === scaleWritten && instances === instancesWritten) return
       scaleWritten = scale
       instancesWritten = instances

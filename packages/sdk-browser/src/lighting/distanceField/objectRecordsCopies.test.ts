@@ -93,9 +93,9 @@ test('the tracker names a copy that fades by its whole copy’s centre in the wo
     'carried by its world',
   )
   assert.equal(tracker.sourceOf(rankOf(still)).cullCentre, undefined, 'a copy of no fade group')
-  tracker.drawScale(1)
+  tracker.drawScale(1, true)
   assert.deepEqual([...tracker.takeUpload()], [], 'the scale it was written at: nothing')
-  tracker.drawScale(2)
+  tracker.drawScale(2, true)
   assert.deepEqual([...tracker.takeUpload()], [rankOf(drawn)], 'the one that names a distance')
   assert.equal(tracker.sourceOf(rankOf(drawn)).drawScale, 2)
   tracker.drawScale(2, false)
