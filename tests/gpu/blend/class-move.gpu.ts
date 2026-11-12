@@ -6,8 +6,10 @@
 //  - every image between a write and the one it settles in shows the quad once: its old class until
 //    the image its new records join, its new one from then on — never the ground alone (`missing`),
 //    never anything else (`other`): the quad twice, the additive copy over the opaque one, is
-//    brighter than either;
-//  - no image is held empty meanwhile: the new pass's programs compile while the old one draws;
+//    brighter than either; a capture of targets made again that no image drew yet is black; the
+//    old class after the new one is a flicker back — each `other` printed with its centre;
+//  - no image is held empty meanwhile: the new pass's programs compile while the old one draws —
+//    a held one printed by the answer it waited for (`heldOn`), beside the compiles asked late;
 //  - blended, the image is the image of a session opened on the quad blended at 0.5, to the bit,
 //    the first time and after the move back;
 //  - opaque again, it is the first image — the session compiled opaque —, to the bit, and the
@@ -24,8 +26,17 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 
-/** What one move's images were. */
-type Moved = { before: number; after: number; missing: number; other: number; heldEmpty: number }
+/** What one move's images were, each `other` with its centre, the held ones by their answer. */
+type Moved = {
+  before: number
+  after: number
+  missing: number
+  other: number
+  heldEmpty: number
+  others: { image: number; centre: number[] }[]
+  heldOn: Record<string, number>
+  asked: { count: number; last: string | null }
+}
 
 interface Result extends PageProofResult {
   reading?: {
@@ -58,8 +69,13 @@ test('a material moved into and out of the blend pass in a running session draws
   })) {
     assert.equal(moved.after, 8, `${name}: the new class never drew`)
     assert.equal(moved.missing, 0, `${name}: an image without the quad`)
-    assert.equal(moved.other, 0, `${name}: an image with neither class, or the quad twice`)
-    assert.equal(moved.heldEmpty, 0, `${name}: an image held empty`)
+    const why = `held on ${JSON.stringify(moved.heldOn)}, asked ${JSON.stringify(moved.asked)}`
+    assert.equal(
+      moved.other,
+      0,
+      `${name}: an image with neither class, or the quad twice: ${JSON.stringify(moved.others)}; ${why}`,
+    )
+    assert.equal(moved.heldEmpty, 0, `${name}: an image held empty, ${why}`)
   }
   assert.equal(reading.blendedFromOpened, 0, 'blended, the image differs from a session opened so')
   assert.equal(reading.opaqueFromFirst, 0, 'opaque again, the image differs from the first')
