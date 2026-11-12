@@ -117,7 +117,9 @@ test('a view presents at its rectangle: the canvas keeps its size and what it sh
   presenter.dispose()
 })
 
-test('the whole canvas and a view placed on it are drawn by one present program', async () => {
+/** A presenter over a canvas of 64 × 48 that hands one texture, its present program compiled: the
+ *  canvas, the fake device's passes, an encoder and an image to present. */
+async function settledPresenter() {
   const current = { createView: () => ({}) }
   const canvas = {
     width: 64,
@@ -129,6 +131,11 @@ test('the whole canvas and a view placed on it are drawn by one present program'
   const presenter = createGpuPresenter(device, canvas)
   await pipelinesSettled(device) // the program, asked as the presenter is made
   const image = { createView: () => ({}) } as GPUTexture
+  return { canvas, passes, encoder, presenter, image }
+}
+
+test('the whole canvas and a view placed on it are drawn by one present program', async () => {
+  const { passes, encoder, presenter, image } = await settledPresenter()
   presenter.present(encoder, image, 64, 48)
   presenter.present(encoder, image, 16, 8, { x: 8, y: 4, width: 16, height: 8 })
   const pipelineOf = (pass: (typeof passes)[number]) =>
@@ -141,17 +148,7 @@ test('the whole canvas and a view placed on it are drawn by one present program'
 })
 
 test('the canvas’s own view at a rectangle takes the canvas, clears it and places its image; a view after draws over the rest', async () => {
-  const current = { createView: () => ({}) }
-  const canvas = {
-    width: 64,
-    height: 48,
-    getContext: () => ({ configure() {}, getCurrentTexture: () => current, unconfigure() {} }),
-  } as unknown as HTMLCanvasElement
-  const { device, passes } = fakeDevice()
-  const encoder = device.createCommandEncoder()
-  const presenter = createGpuPresenter(device, canvas)
-  await pipelinesSettled(device)
-  const image = { createView: () => ({}) } as GPUTexture
+  const { canvas, passes, encoder, presenter, image } = await settledPresenter()
   const viewportOf = (pass: (typeof passes)[number]) =>
     pass.commands.find(([name]) => name === 'setViewport')?.[1].slice(0, 4)
   assert.equal(
@@ -171,17 +168,7 @@ test('the canvas’s own view at a rectangle takes the canvas, clears it and pla
 })
 
 test('a view placed on the canvas whose camera keeps its own shape fills its frame black, then its picture', async () => {
-  const current = { createView: () => ({}) }
-  const canvas = {
-    width: 64,
-    height: 48,
-    getContext: () => ({ configure() {}, getCurrentTexture: () => current, unconfigure() {} }),
-  } as unknown as HTMLCanvasElement
-  const { device, passes } = fakeDevice()
-  const encoder = device.createCommandEncoder()
-  const presenter = createGpuPresenter(device, canvas)
-  await pipelinesSettled(device)
-  const image = { createView: () => ({}) } as GPUTexture
+  const { passes, encoder, presenter, image } = await settledPresenter()
   presenter.present(encoder, image, 64, 48)
   const at = { x: 32, y: 10, width: 32, height: 8 },
     frame = { x: 32, y: 0, width: 32, height: 28 }
@@ -227,11 +214,9 @@ test('a canvas texture is taken only where the present program draws now: none w
   presenter.dispose()
 })
 
-// The frame-difference and atlas views take the canvas's texture and draw their own picture into it,
-// no display image (`composeImage`): once submitted, that texture is written. Before, it was still
-// handed back by the next frame dropped before its compose, which then presented the plain scene
-// over the picture the canvas showed.
-test('a canvas texture an image took is written once it is submitted, whatever it drew there: a frame dropped after hands none back', async () => {
+/** A presenter over a canvas of 8 × 8 that hands a new texture at each ask, its present program
+ *  still compiling, and the fake device it was made on. */
+function compilingPresenter() {
   const context = {
     configure() {},
     unconfigure() {},
@@ -239,7 +224,15 @@ test('a canvas texture an image took is written once it is submitted, whatever i
   }
   const canvas = { width: 8, height: 8, getContext: () => context } as unknown as HTMLCanvasElement
   const { device } = fakeDevice()
-  const presenter = createGpuPresenter(device, canvas)
+  return { device, presenter: createGpuPresenter(device, canvas) }
+}
+
+// The frame-difference and atlas views take the canvas's texture and draw their own picture into it,
+// no display image (`composeImage`): once submitted, that texture is written. Before, it was still
+// handed back by the next frame dropped before its compose, which then presented the plain scene
+// over the picture the canvas showed.
+test('a canvas texture an image took is written once it is submitted, whatever it drew there: a frame dropped after hands none back', async () => {
+  const { device, presenter } = compilingPresenter()
   presenter.targetView(8, 8)
   presenter.submitted()
   assert.equal(presenter.dropped(), undefined, 'nothing taken by the dropped frame')
@@ -253,14 +246,7 @@ test('a canvas texture an image took is written once it is submitted, whatever i
 // back first (`keepInto`): asking for it may compose it again and submit, so it is asked only where
 // the present program draws now.
 test('a view placed on the canvas asks no image to put back while the present program compiles', async () => {
-  const context = {
-    configure() {},
-    unconfigure() {},
-    getCurrentTexture: () => ({ createView: () => ({}) }),
-  }
-  const canvas = { width: 8, height: 8, getContext: () => context } as unknown as HTMLCanvasElement
-  const { device } = fakeDevice()
-  const presenter = createGpuPresenter(device, canvas)
+  const { device, presenter } = compilingPresenter()
   let asked = 0
   presenter.keepWith(() => (asked++, false))
   const image = { createView: () => ({}) } as GPUTexture

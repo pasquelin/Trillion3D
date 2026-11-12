@@ -187,6 +187,17 @@ test('a morph’s reach follows the palette’s stretch: kept while it stands, m
   assert.equal(frame.reach[0], 1)
 })
 
+/** `placed`'s skeleton made six bones, each stretched four times along x: longer than its record,
+ *  it writes its palette over the block past it. */
+function growPastRecord(placed: ReturnType<typeof morphedOnBone>['placed']) {
+  const bones = Array.from({ length: 6 }, () => object.group())
+  bones.forEach((bone) => {
+    bone.scale.set(4, 1, 1)
+    bone.updateMatrixWorld(true)
+  })
+  ;(placed.mesh as { skeleton: unknown }).skeleton = animation.skeleton(bones)
+}
+
 // A skeleton longer than its record writes over what follows: the neighbour's palette, which no
 // input of its own moved, reads back as what the block holds, never a stretch kept from before.
 test('a skeleton grown past its record leaves no kept stretch in the block it wrote over', () => {
@@ -195,12 +206,7 @@ test('a skeleton grown past its record leaves no kept stretch in the block it wr
   const frame = createDeformationFrame([placed, next.placed])
   frame.update()
   assert.equal(frame.reach[1], 1)
-  const bones = Array.from({ length: 6 }, () => object.group())
-  bones.forEach((bone) => {
-    bone.scale.set(4, 1, 1)
-    bone.updateMatrixWorld(true)
-  })
-  ;(placed.mesh as { skeleton: unknown }).skeleton = animation.skeleton(bones)
+  growPastRecord(placed)
   frame.update()
   assert.ok(frame.reach[1] > 1, `${frame.reach[1]}: its palette was written over`)
 })
@@ -215,12 +221,7 @@ test('a record walked again after it rested is walked in the block’s order: gr
   frame.rest(0, true)
   frame.update()
   frame.rest(0, false)
-  const bones = Array.from({ length: 6 }, () => object.group())
-  bones.forEach((bone) => {
-    bone.scale.set(4, 1, 1)
-    bone.updateMatrixWorld(true)
-  })
-  ;(placed.mesh as { skeleton: unknown }).skeleton = animation.skeleton(bones)
+  growPastRecord(placed)
   frame.update()
   assert.ok(frame.reach[1] > 1, `${frame.reach[1]}: its palette was written over that frame`)
 })
