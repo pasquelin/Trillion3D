@@ -25,12 +25,12 @@ import { buildInsights } from './report/insights.ts'
 import { mergePlays } from './report/merge.ts'
 import { engineSources, findPassSources } from './passes/passSource.ts'
 import { benchOptions, stamp } from './runs/options.ts'
-import { playScenario, type BenchPlay } from './runs/play.ts'
-import { slowSegments, worstPlay, type SlowSegment } from './report/slowPlays.ts'
+import { playScenario } from './runs/play.ts'
+import { repeatPlays } from './runs/repeatPlays.ts'
+import { slowSegments } from './report/slowPlays.ts'
 import { reportText } from './report/reportText.ts'
 import { loadTruths } from './truth/record.ts'
 import { withTruth } from './truth/judge.ts'
-import { appendAll } from '../../packages/math/src/sequence/lists.ts'
 
 const options = benchOptions()
 const label = `${options.name} ${options.scenario.name}${options.search}`
@@ -80,40 +80,22 @@ const out = measureOutput('bench-gpu')
 mkdirSync(out, { recursive: true })
 const variant = options.profileName === 'desktop' ? '' : `-${options.profileName}`
 const stem = join(out, `${stamp()}-${options.name}-${options.scenario.name}${variant}`)
-const plays: BenchPlay[] = []
 const args = process.argv.slice(2).filter((arg) => arg !== '--cpu-profile')
-/** `--recalibrate` measures the machine once: in the first play, the others read what it kept. */
-const later = args.filter((arg) => arg !== '--recalibrate')
-/** Plays play `k` in a process of its own (`runs/playChild.ts`, its file removed once read: a play
- *  that failed leaves no half run behind); its numbers. */
-function playOne(k: number) {
-  // The last play is the profiled one when the CPU is profiled: the others' timings stand
-  // without the profiler's cost.
-  const profiled = options.cpuProfile && k === options.repeat - 1
-  return playChild(
-    [...(k ? later : args), ...(profiled ? ['--cpu-profile'] : [])],
+/** Plays play `k` with `argv` in a process of its own (`runs/playChild.ts`, its file removed once
+ *  read: a play that failed leaves no half run behind); its numbers. */
+const playOne = (k: number, argv: string[]) =>
+  playChild(
+    argv,
     {},
     `${stem}-play${k + 1}.json`,
     `BENCH_PLAY: play ${k + 1} of ${label}`,
     options.timeoutS,
   )
-}
-/** The most plays played again for a slow segment (`report/slowPlays.ts`). */
-const MAX_REPLAYS = 2
-/** The slow segments of the plays played again. */
-const replayed: SlowSegment[] = []
-for (let k = 0; k < options.repeat; k++) plays.push(await playOne(k))
-for (let replays = 0; replays < MAX_REPLAYS; replays++) {
-  const slow = slowSegments(plays)
-  const worst = worstPlay(slow)
-  if (worst === null) break
-  appendAll(
-    replayed,
-    slow.filter((one) => one.play === worst),
-  )
-  console.error(`[bench] play ${worst + 1} ran a segment slow: played again`)
-  plays[worst] = await playOne(worst)
-}
+const { plays, replayed } = await repeatPlays(
+  args,
+  { repeat: options.repeat, profiled: options.cpuProfile },
+  playOne,
+)
 // The plays that ran a segment slow and were played again, and what is still slow in the last.
 const mergedPlays = mergePlays(plays, { replayed, slow: slowSegments(plays) })
 const merged = truths ? withTruth(mergedPlays, truths) : mergedPlays
