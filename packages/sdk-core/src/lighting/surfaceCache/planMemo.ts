@@ -1,7 +1,7 @@
 import { nextPow2 } from '../../../../math/src/scalar/integers.ts'
 import { clampLowWins } from '../../../../math/src/scalar/reals.ts'
 import { createMarkedList } from '../../../../math/src/sequence/markedList.ts'
-import { distanceSqVector3, dotVector3 } from '../../../../math/src/vector/vector.ts'
+import { distanceSqVector3 } from '../../../../math/src/vector/vector.ts'
 import {
   BIN_BASE_DISTANCE,
   DISTANCE_BINS,
@@ -113,21 +113,10 @@ export function noteLaw(
   holdLaw(cache, instance, lawRoom(instance, eyes))
 }
 
-/** The most the turn `rotation` of a mesh cards, three rows a unit long or none, can stretch a step: the root of one
- *  plus the largest sum over a row of what its dot products with the others hold (Gershgorin's bound of the
- *  rotation by its transpose), one for rows at right angles. A placement's axes may stand a little off them
- *  (`cardScene.ts`): an eye's step in the space of its mesh cards may then be a little longer than in the world. */
-function stretchOf(rotation: Float64Array) {
-  const xy = Math.abs(dotVector3(rotation, rotation, 0, 3)),
-    xz = Math.abs(dotVector3(rotation, rotation, 0, 6)),
-    yz = Math.abs(dotVector3(rotation, rotation, 3, 6))
-  return Math.sqrt(1 + Math.max(xy + xz, xy + yz, xz + yz))
-}
-
 /** The law's answers about `instance` wait while the eyes travel less than `room` centimetres in the space of its
- *  mesh cards: the odometer counts the world's, which the turn may stretch (`stretchOf`). */
+ *  mesh cards: the odometer counts the world's, which the turn may stretch (`MeshCardsInstance.stretch`). */
 export const holdLaw = (cache: SurfaceCache, instance: MeshCardsInstance, room: number) =>
-  cache.law.watch.arm(instance.index, heldUntil(cache.travel, room / stretchOf(instance.rotation)))
+  cache.law.watch.arm(instance.index, heldUntil(cache.travel, room / instance.stretch))
 
 /** The slack the law's own steps give a card at `distance` and `level`: the nearer of the two distances where the
  *  truncated texels leave their power of two, or the greatest distance; none where a cap or the fixed resolution
