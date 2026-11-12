@@ -24,7 +24,8 @@ export const WAYS: readonly Way[] = ['mixer', 'script', 'jump']
 export type Against = { differing: number; maxChannelError: number }
 
 /** Where an image differs from the reference: the differing pixels it draws darker and brighter, the box holding them
- *  (first column and row, last column and row), and a few of them with both colours. */
+ *  (first column and row, last column and row), and a few of them with both colours. Rows count from the image's
+ *  bottom, as the capture lays them (`captureImage`, bottom row first): row `y` is `height - 1 - y` from the top. */
 export type Where = {
   darker: number
   brighter: number
