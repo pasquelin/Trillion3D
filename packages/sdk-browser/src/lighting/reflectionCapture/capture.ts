@@ -72,8 +72,16 @@ export interface CaptureRun {
   readonly skyDistance?: number
 }
 
-export function createReflectionCaptures(device: GPUDevice, failed: (error: unknown) => void) {
-  const own = createReflectionCapturePipelines(device, failed)
+/** Whether a pipeline is compiled: a module's predicate, a look at the captures making none. */
+const isCompiled = (pipeline: { readonly ready: boolean }) => pipeline.ready
+
+/** `landed`: the capture's pipelines, started after the first image, settled (`createReflectionCapturePipelines`). */
+export function createReflectionCaptures(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  landed: () => void,
+) {
+  const own = createReflectionCapturePipelines(device, failed, landed)
   const stage: FilterStage = createFilterStage(device, own.cube.pipelines)
   const held = new Map<string, CaptureHeld>()
   const sampler = postSamplers(device)
@@ -112,10 +120,7 @@ export function createReflectionCaptures(device: GPUDevice, failed: (error: unkn
       1,
       MAX_REFLECTION_CAPTURES,
     )
-  const ready = () =>
-    [own.copy, own.sh, own.reference, own.halve, ...Object.values(own.cube.pipelines)].every(
-      (p) => p.ready,
-    )
+  const ready = () => own.all.every(isCompiled)
 
   /** The cube array made for the settings' side and the captures' number, or made again when either changed. */
   function targetsFor(side: number, count: number) {

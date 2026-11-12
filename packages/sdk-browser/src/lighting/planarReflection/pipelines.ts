@@ -29,14 +29,10 @@ const compositeTarget = (alpha: 'scene' | 'screen'): GPUColorTargetState => ({
   },
 })
 
-/**
- * THE PIPELINES OF THE PLANAR REFLECTIONS, asked at once, off the frame, a compile that fails handed to `failed`: the prefilter into the reflection image and the composite
- * over the reflection target, in its two blends (`compositeTarget`).
- */
-export function createPlanarPipelines(device: GPUDevice, failed: (error: unknown) => void) {
-  const { draw } = askedPipelines(device, failed)
+/** The groups of the prefilter — the mirrored view's lit image, its sampler and depth, the block — and of the composite — the screen's inputs, the block. */
+function planarLayouts(device: GPUDevice) {
   const FRAGMENT = GPUShaderStage.FRAGMENT
-  const layouts = {
+  return {
     prefilter: device.createBindGroupLayout({
       label: 'Trillion3D planar reflection prefilter',
       entries: [
@@ -58,6 +54,22 @@ export function createPlanarPipelines(device: GPUDevice, failed: (error: unknown
       ],
     }),
   }
+}
+
+/**
+ * THE PIPELINES OF THE PLANAR REFLECTIONS, compiled off the frame, a compile that fails handed to `failed`: the prefilter into the reflection image and the composite
+ * over the reflection target, in its two blends (`compositeTarget`). Made while the session loads, they are asked — its first image waits for them —; made after
+ * it, a mirror added later, they are started, no frame held (`askedPipelines`' `swaps`): the passes are skipped while they compile, the image showing no mirror
+ * meanwhile (`./held.ts`), and `landed` is called once they all settled, the views drawn again with them.
+ */
+export function createPlanarPipelines(
+  device: GPUDevice,
+  failed: (error: unknown) => void,
+  landed: () => void,
+) {
+  const made = askedPipelines(device, failed, true)
+  const { draw } = made
+  const layouts = planarLayouts(device)
   const prefilterModule = device.createShaderModule({
     label: 'Trillion3D planar reflection prefilter',
     code: PLANAR_PREFILTER_CODE,
@@ -74,7 +86,7 @@ export function createPlanarPipelines(device: GPUDevice, failed: (error: unknown
       compositeTarget(alpha),
       `Trillion3D planar reflection composite ${alpha}`,
     )
-  return {
+  const pipelines = {
     layouts,
     prefilter: draw(
       prefilterModule,
@@ -85,6 +97,10 @@ export function createPlanarPipelines(device: GPUDevice, failed: (error: unknown
     ),
     composite: { scene: composite('scene'), screen: composite('screen') },
   }
+  const all = [pipelines.prefilter, pipelines.composite.scene, pipelines.composite.screen]
+  // Started after the first image (`compiling`): heard once all settled, as no frame waits for them.
+  if (made.compiling()) void Promise.allSettled(all.map((p) => p.prepare())).then(landed)
+  return pipelines
 }
 
 /** What `createPlanarPipelines` made. */

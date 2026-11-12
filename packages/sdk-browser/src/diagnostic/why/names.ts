@@ -277,6 +277,7 @@ export const WHY_CAUSES = [
   'vertexPoolGrown',
   'inspection',
   'litProgram',
+  'reflectionPrograms',
   'feedbackVariant',
   'catalogueCover',
   'worldCover',

@@ -2682,6 +2682,10 @@ const STATS_WORDS: Record<string, { label: string; hint: string }> = {
   'cause.vertexPoolGrown': word('vertex pool grown', 'The vertex pool grew.'),
   'cause.inspection': word('inspection', 'An inspection changed.'),
   'cause.litProgram': word('lit program', "The lit image's program changed."),
+  'cause.reflectionPrograms': word(
+    'reflection programs',
+    'The programs of a planar reflection or a reflection capture landed.',
+  ),
   'cause.feedbackVariant': word('feedback variant', 'The texture feedback changed its variant.'),
   'cause.catalogueCover': word('catalogue cover', "The catalogue's cover changed."),
   'cause.worldCover': word('world cover', "The world's cover changed."),

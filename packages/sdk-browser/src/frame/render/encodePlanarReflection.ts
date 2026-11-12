@@ -260,8 +260,11 @@ export function renderPlanarReflections(rt: WebgpuPagesRuntime, camera: ViewCame
   if (rt.capture.capturing || rt.run.lost || !rt.gpu.cache) return
   state ??= (() => {
     const made = {
-      pipelines: createPlanarPipelines(device, (error) =>
-        rt.diag.diagnosticFailure('planar-reflection-failed', error),
+      // Started after the first image, no frame held: their landing draws the views again.
+      pipelines: createPlanarPipelines(
+        device,
+        (error) => rt.diag.diagnosticFailure('planar-reflection-failed', error),
+        () => rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms),
       ),
       held: new Map<string, Held>(),
       main: createEngineCamera(),

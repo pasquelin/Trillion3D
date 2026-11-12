@@ -2,6 +2,7 @@ import type { ResolvedReflectionCapture } from '../../../../sdk-core/src/scene/r
 import { readReflectionCaptureSettings } from '../../../../sdk-core/src/contracts/reflectionCaptureOptions.ts'
 import { createReflectionCaptures } from '../../lighting/reflectionCapture/capture.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { heldReflectionCaptures, reflectionCaptureHosts } from './reflectionCaptureState.ts'
 import { skyLightStateOf } from './skyLightState.ts'
 
@@ -46,11 +47,15 @@ export function reflectionCapturesSubmitted(rt: WebgpuPagesRuntime) {
     }
     return
   }
+  // Its programs started after the first image, no frame held: their landing draws the view again,
+  // whose image submitted looks at the captures once more.
   if (!captures)
     heldReflectionCaptures.set(
       rt,
-      (captures = createReflectionCaptures(device, (error) =>
-        rt.diag.diagnosticFailure('reflection-capture-failed', error),
+      (captures = createReflectionCaptures(
+        device,
+        (error) => rt.diag.diagnosticFailure('reflection-capture-failed', error),
+        () => rt.run.gate.resourcesChanged(CAUSE.reflectionPrograms),
       )),
     )
   if (answered.get(rt) !== store.recaptures) {

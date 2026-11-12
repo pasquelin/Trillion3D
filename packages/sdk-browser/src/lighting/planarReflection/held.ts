@@ -15,6 +15,7 @@ import { SCREEN_SPACE_BINDINGS } from '../screenSpaceTracing/rayCastWgsl.ts'
 import { writeCompositeBlock, writePrefilterBlock, type PrefilterView } from './block.ts'
 import type { PlanarPlane } from './mirror.ts'
 import type { PlanarPipelines } from './pipelines.ts'
+import type { PreparedPipeline } from '../deferred/fullscreen.ts'
 import {
   PLANAR_COMPOSITE_BINDING,
   PLANAR_COMPOSITE_LAYOUT,
@@ -53,6 +54,11 @@ export function createPlanarGpu(device: GPUDevice) {
 }
 export type PlanarGpu = ReturnType<typeof createPlanarGpu>
 
+/** `pipeline` once compiled, none while it compiles: a pass skips meanwhile, never asking it — a
+ *  mirror added after the first image holds no frame (`createPlanarPipelines`). */
+const landedOf = <P>(pipeline: PreparedPipeline<P>) =>
+  pipeline.ready ? pipeline.get() : undefined
+
 /** The reflection image of `gpu` at `size` pixels, made again where it is not that size; a new image holds nothing yet. */
 function imageOf(device: GPUDevice, gpu: PlanarGpu, width: number, height: number) {
   if (gpu.image?.size[0] === width && gpu.image.size[1] === height) return gpu.image
@@ -85,7 +91,7 @@ export function encodePlanarPrefilter(
   drawn: readonly number[],
   allocated: readonly number[],
 ) {
-  const pipeline = pipelines.prefilter.get()
+  const pipeline = landedOf(pipelines.prefilter)
   if (!pipeline || !depth) return
   const image = imageOf(device, gpu, drawn[0], drawn[1])
   writePrefilterBlock(gpu.prefilterBlock.words.f, reflection, plane, view, drawn, allocated)
@@ -138,7 +144,7 @@ export function encodePlanarComposite(
   target: GPUTextureView,
   blend: 'scene' | 'screen',
 ) {
-  const pipeline = pipelines.composite[blend].get()
+  const pipeline = landedOf(pipelines.composite[blend])
   const image = gpu.image
   if (!pipeline || !image || !gpu.drawn) return
   writeCompositeBlock(gpu.compositeBlock.words.f, reflection, plane, gpu.projection)
