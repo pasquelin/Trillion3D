@@ -34,7 +34,8 @@ export interface DirectLightResources extends Partial<ContractKey> {
   sunRanks?: GPUBuffer
   /** The virtual shadow maps a blend pass's fragments trace (`vsmTraceFactor`): this frame's page
    *  table, projection data and uniforms, the pool's first slice, and the projection's view and
-   *  blue noise. */
+   *  blue noise (`vsmConsumerResources`); and the pool's edge bounds, which the blends' group alone
+   *  binds, where its layout holds them (`vsmEdgesOrStandIn`). */
   vsm?: {
     pageTable: GPUBuffer
     projectionData: GPUBuffer
@@ -42,6 +43,7 @@ export interface DirectLightResources extends Partial<ContractKey> {
     pool: GPUBuffer
     view: GPUBuffer
     noise: GPUTextureView
+    edges: GPUBuffer
   }
   /** The virtual shadow maps' local lights' mask (`vsmEncode.ts`), a texel a pixel, four bits a light
    *  of the pixel's cell: bound at `DEFERRED_BINDINGS.vsmMask`. */
