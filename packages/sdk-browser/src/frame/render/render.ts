@@ -48,8 +48,15 @@ export function renderWebgpuPages(rt: WebgpuPagesRuntime, camera: ViewCamera, as
 function renderImage(rt: WebgpuPagesRuntime, camera: ViewCamera, aspect: number | undefined) {
   const { run, capture } = rt
   // An image asked while a capture draws aside is not drawn, never refused: every view keeps the
-  // image it shows, and the first frame after the capture draws the one owed (`captureDrawing`).
-  if (capture.capturing && !capture.surfaceRenderAllowed) return void captureDrawing(capture)
+  // image it shows, and the first frame after the capture draws the one owed (`captureDrawing`). A
+  // closed or lost session's is refused as ever (`enterImage`).
+  if (
+    capture.capturing &&
+    !capture.surfaceRenderAllowed &&
+    !run.lost &&
+    !rt.context.signal?.aborted
+  )
+    return void captureDrawing(capture)
   // A frame that holds its submit for its last image's slot is sent before any other image
   // begins: nothing reaches the device ahead of its work (`../loop/slot.ts`).
   releaseHeld(rt)
