@@ -1,6 +1,12 @@
 import { GraphStore, type Pin } from './graph.ts'
-import { NODE_SPECS, outputMasks, type NodeKind, type NodeProp } from './nodeSpecs.ts'
-import { graphError } from './valueType.ts'
+import {
+  NODE_SPECS,
+  declaredWidth,
+  outputMasks,
+  type NodeKind,
+  type NodeProp,
+} from './nodeSpecs.ts'
+import { graphError, maskFits, maskRefused, vectorType } from './valueType.ts'
 
 /** What a node takes where a wire may go: a wire, or a number, which is the node's own constant
  *  where it has one (`constA`) and a constant node otherwise; nothing keeps the node's default. */
@@ -38,11 +44,24 @@ export class WiredGraph extends GraphStore {
     return this.addNode('constant', { value })
   }
 
-  /** The output of `pin`'s node that is the components `mask` ('rgb', 'r', 'a'…). */
+  /** The output of `pin`'s node that is the components `mask` ('rgb', 'r', 'a'…): one past the
+   *  numbers a vector parameter holds is refused, naming the node, as its compile would. */
   channel(pin: Pin, mask: string): Pin {
     const node = this.nodes[pin.node]
     const at = outputMasks(node.kind, node.props).indexOf(mask)
     if (at < 0) throw graphError(`${node.kind} has no '${mask}' output`, { node: pin.node })
+    const width = declaredWidth(node.kind, node.props)
+    if (width !== undefined && !maskFits(mask, width))
+      throw maskRefused(vectorType(width), mask, { node: pin.node })
     return { node: pin.node, output: at }
+  }
+
+  /** The components of the value `pin` wires where its making says them: the letters its output
+   *  picks, two or more — one picked is a scalar, which offers every component —; none for a whole
+   *  value, whose width its compile finds. */
+  protected widthAt(pin: Pin) {
+    const node = this.nodes[pin?.node]
+    const letters = node ? outputMasks(node.kind, node.props)[pin.output] : undefined
+    return letters && letters.length > 1 ? letters.length : undefined
   }
 }

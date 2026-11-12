@@ -47,7 +47,7 @@ export class GraphInstance extends MaterialGraph {
     Object.defineProperty(this, 'closureRoot', { get: () => parent.closureRoot })
     Object.defineProperty(this, 'version', { get: () => this.writes + parent.version })
     Object.defineProperty(this, 'values', { get: () => this.mergedValues() })
-    for (const [name, value] of Object.entries(values)) this.set(name, value)
+    for (const [name, value] of Object.entries(values)) this.hold(name, value)
   }
 
   /** A write of its own: its version is its writes and its parent's. */
@@ -67,8 +67,9 @@ export class GraphInstance extends MaterialGraph {
     return this.merged.values
   }
 
-  /** Writes `value` over the parent's value of the parameter `name`. */
-  override set(name: string, value: ParameterValue) {
+  /** Holds `value` over the parent's value of the parameter `name`: what a write (`set`, checked
+   *  against the parent's nodes) keeps, and what a copy's values carry. */
+  protected override hold(name: string, value: ParameterValue) {
     const was = this.overrides.get(name)
     if (isTexture(value)) value._listeners?.subscribe(this.retold)
     this.overrides.set(name, value)
