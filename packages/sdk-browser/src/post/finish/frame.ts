@@ -29,7 +29,7 @@ import { localExposureOn } from '../exposure/meterParams.ts'
 import type { FusedBlend } from '../effects/webgpuKinds.ts'
 import type { SceneChain } from '../filters/sceneChain.ts'
 import { createFinish, GREY_BYTE, SCALES_BYTE, type Finish, type PostFrame } from './finish.ts'
-import { commitOnSubmit, isSettledEncoder } from '../../gpu/core/frameRetire.ts'
+import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 import { grainOn } from './filmParams.ts'
 import type { FinishInput } from './finishParams.ts'
 import { askLocalPrograms, localProgramsReady } from './local.ts'
@@ -96,16 +96,15 @@ export const finishAnimated = (rt: WebgpuPagesRuntime) => wanted(rt) && grainOn(
 
 /**
  * What a view's finishing showed: the settings its last image submitted was drawn with, which
- * `finishMoving` compares — the finishing's own (`Finish.used`, `usedFilm`, `usedBlur`) are the image
- * being encoded's, read by its passes, which a frame dropped never showed —, kept once that image is
- * submitted (`commitOnSubmit`; `open` its encoder till then). One a finishing, made at its first
+ * `finishMoving` compares between images — the finishing's own (`Finish.used`, `usedFilm`,
+ * `usedBlur`) are the image being encoded's, read by its passes, which a frame dropped never
+ * showed —, kept once that image is submitted (`commitOnSubmit`). One a finishing, made at its first
  * image; a view's images are encoded and settled one at a time.
  */
 type FinishShown = {
   used: ExposureValues
   film: FilmValues
   blur: GaussianBlurValues
-  open: GPUCommandEncoder | undefined
   keep: () => void
 }
 const shownOf = new WeakMap<Finish, FinishShown>()
@@ -118,12 +117,10 @@ function shownBy(finish: Finish) {
     used: {} as ExposureValues,
     film: {} as FilmValues,
     blur: {} as GaussianBlurValues,
-    open: undefined,
     keep() {
       Object.assign(shown.used, finish.used)
       Object.assign(shown.film, finish.usedFilm)
       Object.assign(shown.blur, finish.usedBlur)
-      shown.open = undefined
     },
   }
   shownOf.set(finish, shown)
@@ -145,16 +142,13 @@ function showsOnSubmit(
   const exposureMoved = readingDiffers(EXPOSURE_RULES, shown.used, settings),
     filmMoved = readingDiffers(FILM_RULES, shown.film, film),
     blurMoved = readingDiffers(GAUSSIAN_BLUR_RULES, shown.blur, blur)
-  if (!exposureMoved && !filmMoved && !blurMoved) return
-  shown.open = encoder
-  commitOnSubmit(encoder, shown.keep)
+  if (exposureMoved || filmMoved || blurMoved) commitOnSubmit(encoder, shown.keep)
 }
 
 /** Whether the finishing still has something to show: the tone table is not the one its settings
  *  ask for (`toneMoving`), the composition that carries the finishing is not compiled, or its
- *  settings are not the ones the last image submitted was drawn with (`FinishShown`) — the image
- *  being encoded's while its encoder is open —, so a view that rests is drawn again
- *  (`../../frame/loop/unsettled.ts`). */
+ *  settings are not the ones the last image submitted was drawn with (`FinishShown`), so a view that
+ *  rests is drawn again (`../../frame/loop/unsettled.ts`). */
 export function finishMoving(rt: WebgpuPagesRuntime) {
   const { gpu } = rt
   if (toneMoving(rt)) return true
@@ -162,12 +156,11 @@ export function finishMoving(rt: WebgpuPagesRuntime) {
   if (gpu.finishPending) return true
   const finish = gpu.finish
   if (!finish) return false
-  const shown = shownBy(finish),
-    open = !!shown.open && !isSettledEncoder(shown.open)
+  const shown = shownBy(finish)
   return (
-    readingDiffers(EXPOSURE_RULES, open ? finish.used : shown.used, exposureSettings(rt)) ||
-    readingDiffers(FILM_RULES, open ? finish.usedFilm : shown.film, filmSettings(rt)) ||
-    readingDiffers(GAUSSIAN_BLUR_RULES, open ? finish.usedBlur : shown.blur, blurSettings(rt))
+    readingDiffers(EXPOSURE_RULES, shown.used, exposureSettings(rt)) ||
+    readingDiffers(FILM_RULES, shown.film, filmSettings(rt)) ||
+    readingDiffers(GAUSSIAN_BLUR_RULES, shown.blur, blurSettings(rt))
   )
 }
 
