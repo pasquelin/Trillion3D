@@ -4,6 +4,7 @@
 // its neighbours' within two pixels or not —; and, for each two views, the points whose shadow
 // differs away from every shadow edge, with the clipmap level their distance to each camera falls
 // in: an arc is a level's sphere round the eye, `2^(level+1)` centimetres (`clipmap.ts`).
+import { perspectiveSlope } from '../../../packages/math/src/projection/camera.ts'
 import { Vector3 } from '../../../packages/sdk-core/src/world/math/vector3.ts'
 import { pixelLuminance } from './shadowScene.ts'
 import { crateCamera, firstHit, SIZE, type Box } from './crateScene.ts'
@@ -46,9 +47,9 @@ function nearEdge(view: ViewImages, i: number) {
 }
 
 /** The points of the crate `camera` shows at every `STRIDE`th pixel. */
-export function shownPoints(camera: Camera, boxes: readonly Box[]) {
+function shownPoints(camera: Camera, boxes: readonly Box[]) {
   const [width, height] = SIZE,
-    tanY = Math.tan((camera.fov * Math.PI) / 360),
+    tanY = perspectiveSlope(camera.fov),
     tanX = tanY * camera.aspect
   const points: Vector3[] = []
   for (let y = 0; y < height; y += STRIDE)
