@@ -91,7 +91,9 @@ function writeBendParams(state: BendState, list: BendDispatchList, inputs: BendI
   const { floats, words, stride } = state
   const { settings } = inputs
   const fadeScale = 1 / settings.fadeLength
-  list.dispatches.forEach((dispatch, k) => {
+  const { dispatches } = list
+  for (let k = 0; k < dispatches.length; k++) {
+    const dispatch = dispatches[k]
     const base = (k * stride) / 4
     floats.set(list.light, base + at.light)
     const wave = base + at.wave
@@ -109,7 +111,7 @@ function writeBendParams(state: BendState, list: BendDispatchList, inputs: BendI
       fadeScale,
     )
     vsmWriteDepthFromDeviceZ(floats, base + at.depthWords, inputs.viewToClip, inputs.perspective)
-  })
+  }
 }
 
 /**
