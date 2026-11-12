@@ -54,7 +54,8 @@ import {
 } from './encode.ts'
 import { createScreenProbeGroups, type ScreenProbeGroups } from './groups.ts'
 import { passRanks, type ScreenProbeInputs } from './groupParts.ts'
-import { createScreenProbeStore, type ScreenProbeStore } from './store.ts'
+import type { ScreenProbeStore } from './store.ts'
+import { screenProbeStoreOf } from './settingsOf.ts'
 import { SCREEN_CLOSURES_GATHERED, type ScreenProbeGeometry } from './screenProbeLayout.ts'
 import { ensureScreenProbeView, imageGeometry, type ScreenProbeView } from './view.ts'
 import { screenProbeVectors } from './vectorSource.ts'
@@ -586,7 +587,7 @@ function encodeTileOcclusion(
   encoder: GPUCommandEncoder,
   settingsOf: (base: ScreenProbeSettings, width: number) => ScreenProbeSettings | undefined,
 ) {
-  const store = (rt.bounce.screen ??= createScreenProbeStore())
+  const store = screenProbeStoreOf(rt)
   const settings = settingsOf(store.read(rt.context), rt.gpu.targetSize[0])
   if (!settings) {
     store.fieldOcclusion?.dispose()
@@ -680,8 +681,8 @@ export function placeScreenProbes(
   rt: WebgpuPagesRuntime,
   encoder: GPUCommandEncoder,
 ): PlacedProbes | undefined {
-  const { bounce, gpu } = rt
-  const store = (bounce.screen ??= createScreenProbeStore())
+  const { gpu } = rt
+  const store = screenProbeStoreOf(rt)
   const settings = store.read(rt.context)
   if (!screenProbesCast(rt)) {
     release(rt)
@@ -714,6 +715,8 @@ export function placeScreenProbes(
     cacheLightOf(rt, needed.device, settings),
     needed.surfaces.closures > 1,
   )
+  // Drawn without the probes while their kernels compile: their landing draws a view at rest again (`drawnWithout`).
+  store.drawnWithout ||= !kernels
   if (!kernels) return skip(store.reason ?? 'the screen probes are compiling')
   const { view, why } = ensureScreenProbeView(
     gpu.screenProbes,
@@ -777,7 +780,7 @@ const cacheLightOf = (rt: WebgpuPagesRuntime, device: GPUDevice, settings: Scree
  *  drawn without the probes meanwhile, never compiling a kernel itself. */
 export function askScreenProbes(rt: WebgpuPagesRuntime, device: GPUDevice) {
   if (!screenProbesCast(rt)) return
-  const store = (rt.bounce.screen ??= createScreenProbeStore())
+  const store = screenProbeStoreOf(rt)
   const settings = store.read(rt.context)
   store.kernelsFor(
     device,
