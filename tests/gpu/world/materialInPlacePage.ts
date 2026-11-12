@@ -15,6 +15,7 @@ import {
   changed,
   flatWorld,
   imageOf,
+  imagesAfter,
   type Image,
   type Look,
   type World,
@@ -28,6 +29,10 @@ const FRAMES = 6 * SLOW
 const LOOK: Look = { eye: [0, 2, 4], at: [0, 0, 0] }
 
 type Paint = ReturnType<typeof material.meshBasic>
+
+/** A frame drawn from the write on: its verdict, the answer it was held on, the box's pixels and
+ *  the compiles in flight. */
+export type Frame = { verdict: string; heldOn: string | null; box: number; compiling: number }
 
 /** The box's pixels: those not black, the background's. */
 function boxPixels({ body, w, h }: Image) {
@@ -65,19 +70,9 @@ function slowCompiles(device: GPUDevice) {
   }
 }
 
-/** The settled image of a world opened on a box worn with `paint`. */
-async function openedOn(paint: Paint) {
-  const { world, canvas, ready } = flatWorld('#000000')
-  try {
-    await ready
-    boxed(world, paint)
-    await changed(world, '', LOOK)
-    return await imageOf(world)
-  } finally {
-    world.dispose()
-    canvas.remove()
-  }
-}
+/** The settled image of a world opened on a box worn with `paint`, at the flat world's exposure. */
+const openedOn = async (paint: Paint) =>
+  (await imagesAfter([(world) => void boxed(world, paint)], LOOK, 1))[0]
 
 /**
  * A box worn with `make()`'s material drawn and settled, then `write` made to that material in
@@ -95,7 +90,7 @@ async function written(make: () => Paint, write: (paint: Paint) => void) {
     const before = boxPixels(await imageOf(world))
     const slow = slowCompiles(sessionOf(world).gpuDevice!)
     write(paint)
-    const frames: { verdict: string; heldOn: string | null; box: number; compiling: number }[] = []
+    const frames: Frame[] = []
     for (let frame = 0; frame < FRAMES; frame++) {
       slow.frame(frame)
       await animationFrame()
