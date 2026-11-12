@@ -3,7 +3,6 @@
 // the pools of one place — one effect's — by their sort order hint then their emitter's order, as
 // Niagara draws a system's renderers; nothing sorted within a pool (a sorted pool sorts itself,
 // `gpu/poolSort.ts`).
-import { distanceSqVector3 } from '../../../math/src/vector/vector.ts'
 import type { ParticlePool } from '../../../sdk-core/src/fluids/particles.ts'
 import { translucencyPassBit } from '../blend/translucencyPasses.ts'
 
@@ -100,7 +99,18 @@ export function drawOrder(
     sortLowestFirst(into, n, emitterOrderOf)
     sortLowestFirst(into, n, sortOrderHintOf)
   }
-  for (let k = 0; k < n; k++) keys[k] = distanceSqVector3(into[k].origin, eye)
+  // Each pool's squared distance to the eye, `distanceSqVector3`'s terms in its order, summed here:
+  // a number a call returns is boxed where V8 does not inline it.
+  const ex = eye[0],
+    ey = eye[1],
+    ez = eye[2]
+  for (let k = 0; k < n; k++) {
+    const o = into[k].origin,
+      dx = o[0] - ex,
+      dy = o[1] - ey,
+      dz = o[2] - ez
+    keys[k] = dx * dx + dy * dy + dz * dz
+  }
   sortInPlace(into, n)
   // Sorted again, stably, by their priorities, the lowest first, where one is not 0: those of one
   // priority stay far to near. An image of none pays nothing for them.
