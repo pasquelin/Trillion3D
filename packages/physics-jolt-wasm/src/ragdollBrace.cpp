@@ -162,7 +162,7 @@ uint32_t handsDown(const Rig &rig, Vec3 up) {
   for (int s = 0; s < 2; ++s) {
     const Arm &arm = r.arms[s];
     if (arm.lower < 0) continue;
-    const RagdollPartState &hand = rig.parts[arm.hand >= 0 ? arm.hand : arm.lower];
+    const RagdollPartState &hand = rig.parts[endOf(arm)];
     // Its end's centre: a radius back from its tip, toward its joint.
     Vec3 tip = handTip(rig, arm), end = tip - (tip - nowAt(hand, hand.joint)).NormalizedOr(up) * hand.radius;
     if ((end - r.impact).Dot(up) - hand.radius < TOUCH && castScene(rig, end, up * -(hand.radius + 2 * TOUCH)) >= 0)

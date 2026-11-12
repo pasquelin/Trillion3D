@@ -219,7 +219,7 @@ void holdGrip(Rig &rig, int s, Vec3 shoulder, Vec3 pole, float dt, Pose pose) {
   bool fast = gripsFast(t, s);
   if (t.grabStrength[s] > 0) {
     float felt = dt / std::max(rig.tuned[TUNE_BODY_REACTION], dt);
-    float width = 2 * rig.parts[arm.hand >= 0 ? arm.hand : arm.lower].radius;
+    float width = 2 * rig.parts[endOf(arm)].radius;
     float pull = fast ? jointPull(t.grip[s], FIXED) + jointTwist(t.grip[s], FIXED) / width : jointPull(t.grip[s], POINT);
     t.strain[s] += (pull / dt - t.strain[s]) * felt;
     if (t.strain[s] > t.grabStrength[s]) return releaseGrips(rig, handBit(s));
@@ -244,7 +244,7 @@ void holdGrip(Rig &rig, int s, Vec3 shoulder, Vec3 pole, float dt, Pose pose) {
 void closeOn(Rig &rig, int s, Vec3 point, Vec3 moving, Vec3 goal) {
   Targets &t = rig.reflexes.targets;
   const Arm &arm = rig.reflexes.arms[s];
-  int h = arm.hand >= 0 ? arm.hand : arm.lower;
+  int h = endOf(arm);
   const RagdollPartState &end = rig.parts[h];
   float near = rig.tuned[TUNE_GRAB_NEAR];
   Vec3 tip = handTip(rig, arm), speed = end.speed + end.spin.Cross(tip - end.nowCentre) - moving;
@@ -402,7 +402,7 @@ bool grabStep(Rig &rig, float dt, Pose pose) {
     bool within = out.Length() <= reach;
     t.far[s] = !within;
     if (within) t.reachedAt = world().step;
-    float radius = rig.parts[arm.hand >= 0 ? arm.hand : arm.lower].radius;
+    float radius = rig.parts[endOf(arm)].radius;
     bool laid = within && laidAt(rig, s, shoulder, point, radius, goal);
     reachTip(rig, arm, shoulder, within ? goal : shoulder + out.Normalized() * reach, pole, pose, laid ? radius : 0.0f);
     toneArm(rig, arm, GRAB_ARM, GRAB_ELBOW);

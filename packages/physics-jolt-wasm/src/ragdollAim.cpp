@@ -252,7 +252,7 @@ bool aimArm(Rig &rig, int s, Vec3 point, Vec3 up, float dt, Pose pose) {
   // Standing, the other hand goes to the support where the aim carries the weapon — held as one
   // with what holds it, it comes there too (`holdWeapons`) —, not where it is on its way.
   if (pose == Pose::Aimed) {
-    const RagdollPartState &bearer = rig.parts[arm.hand >= 0 ? arm.hand : arm.lower];
+    const RagdollPartState &bearer = rig.parts[endOf(arm)];
     Quat into = bearer.nowTurn.Conjugated();
     held = aimedAt(bearer, into * (held - bearer.now));
     heldTurn = (bearer.aimTurn * into * heldTurn).Normalized();
