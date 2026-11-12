@@ -116,8 +116,8 @@ export interface Guides {
    *   whether it is drawn in the `foreground`.
    */
   add(object: Object3D, options?: GuideAddOptions): GuideHandle
-  /** Removes every guide the page drew; a transform control's handles (`controls.transform`) stay,
-   *  the control's to draw and take away. */
+  /** Removes every guide the page drew; a transform control's handles (`controls.transform`) and a
+   *  spring arm's lag markers (`armDrawLagMarkers`) stay, the engine's own to draw and take away. */
   clear(): void
 }
 
@@ -139,7 +139,7 @@ const drawnBy = new WeakMap<GuideHandle, HeldEntry>(),
 export const guideOf = (handle: GuideHandle) => drawnBy.get(handle)
 /** The guides `guides` holds now, none for a set `createGuideSet` did not make. */
 export const guidesHeld = (guides: Guides) => heldBy.get(guides)
-/** `handle` made a guide the engine draws for itself — a transform control's handles —, which a
+/** `handle` made a guide the engine draws for itself — a transform control's handles, a spring arm's lag markers —, which a
  *  page's `clear` leaves: what drew it takes it away (`remove`). */
 export function engineGuide<H extends GuideHandle>(handle: H) {
   const entry = drawnBy.get(handle)
