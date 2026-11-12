@@ -136,7 +136,8 @@ test('of a face and a line drawn over it in one plane, a ray names the line whic
   const placed = { switches: 1 << PLACEMENT_LAYER_SHIFT }
   type Hit = { distance: number; lift: number; placement: number; found: boolean }
   const { rqPage } = shaderRun<{ rqPage(...args: unknown[]): Hit }>(RAY_QUERY_WGSL, ['rqPage'], {
-    params: { recordWord: 0 },
+    // The most a hit of the batch is lifted by: the line's own layer over its placement's.
+    params: { recordWord: 0, liftUnits: lineUnits + depthLayerUnits(1) },
     // Record 0 the face's, record 1 the line's: each in the pool, one quad.
     query: [1, RECORD_DRAWABLE, 0, 3, 1, lineFlags >>> 0, 0, 3],
     rqPlacements: [placed, placed],

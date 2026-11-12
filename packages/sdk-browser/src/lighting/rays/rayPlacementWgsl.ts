@@ -48,8 +48,11 @@ const DAG_STEPS = 4096,
  * its switches, `../../placement/coplanar/`) added, the sum capped at the deepest layer as the
  * decode caps it (`page.depthBias`); a unit is 2⁻²³ of the distance as it is a last bit of the
  * depth. Two surfaces of one plane are met at one distance to rounding, and the one the image shows
- * is the one a ray names. A walk compares those lifted distances; the hit keeps its lift, and the
- * answer gives its own distance (`rqAnswer`).
+ * is the one a ray names. The walks compare hits and pass boxes by one measure: a hit's lifted
+ * distance over the lowest lift any hit of the batch takes (`rqLowest`), never under its distance —
+ * a box entered past the best hit's measure holds no hit that beats it, however lifted, and where
+ * nothing is lifted the measure is the distance itself. The hit keeps that factor, and the answer
+ * gives its own distance (`rqAnswer`).
  */
 const RAY_TABLES_WGSL = wgslBlock(
   'RAY_TABLES_WGSL',
@@ -62,12 +65,16 @@ const RAY_TABLES_WGSL = wgslBlock(
   `@group(1) @binding(2) var<storage,read> indices:array<u32>;
 @group(1) @binding(3) var<storage,read> positions:array<f32>;
 @group(1) @binding(4) var<storage,read> rqPlacements:array<PlacementInfo>;
-/** What a hit of placement \`w\` on a cluster its own layer lifts by \`units\` multiplies its distance by:
- *  the placement's layer added, the sum capped at the deepest layer, as the decode sums them — 1 on layer 0. */
+/** The lowest a coplanar lift takes a hit's distance down to in this batch: that of the most depth
+ *  units any of its hits is lifted by (\`params.liftUnits\`) — 1 where none is. */
+fn rqLowest()->f32{return 1.0-f32(params.liftUnits)*${2 ** -23};}
+/** What a hit of placement \`w\` on a cluster its own layer lifts by \`units\` multiplies its distance by,
+ *  the measure the walks compare and prune by: its lift — the placement's layer added, the sum capped at
+ *  the deepest layer, as the decode sums them — over the batch's lowest (\`rqLowest\`), 1 or more. */
 fn rqLift(w:u32,units:u32)->f32{
  var layer=0u;
  if(w<arrayLength(&rqPlacements)){layer=placementLayer(rqPlacements[w].switches);}
- return 1.0-f32(min(units+layer*${DEPTH_LAYER_BIAS_UNITS}u,${MAX_DEPTH_LAYER * DEPTH_LAYER_BIAS_UNITS}u))*${2 ** -23};
+ return (1.0-f32(min(units+layer*${DEPTH_LAYER_BIAS_UNITS}u,${MAX_DEPTH_LAYER * DEPTH_LAYER_BIAS_UNITS}u))*${2 ** -23})/rqLowest();
 }`,
 )
 

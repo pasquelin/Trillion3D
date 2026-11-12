@@ -39,6 +39,8 @@ interface RecordTable {
   readonly block: ReturnType<typeof emptyGeometryBlock>
   readonly dirty: ReturnType<typeof createChangedRuns>
   words: Uint32Array<ArrayBuffer>
+  /** The most depth units a record's coplanar layer carries since the table was built. */
+  deepestUnits: number
   tables: CutTables | undefined
   /** What the table was built over beside the links: its records and the packing's pages. */
   recordCount: number
@@ -60,6 +62,8 @@ function writeRecord(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: nu
     finest = !prim.sources || prim.sources[p] < 0,
     ready = prim.readiness.isReady(p) && (finest || !prim.readiness.isChildReady(p))
   words[at] = geo && slot >= 0 ? slot + 1 : 0
+  const units = depthLayerUnits(rec.depthLayer)
+  t.deepestUnits = Math.max(t.deepestUnits, units)
   // A voxel page draws its bricks' boxes, no triangle of the surface: a ray takes the finer
   // clusters it stands for, never it — a far-field drawing, not a surface to hit.
   words[at + 1] =
@@ -67,7 +71,7 @@ function writeRecord(rt: WebgpuPagesCore, t: RecordTable, prim: Primitive, p: nu
     (geo && slot >= 0 && ready && !geo.voxel ? RECORD_DRAWABLE : 0) |
     (rec.material.sprite ? RECORD_NO_AREA : 0) |
     ((rec.material.lineWidth ?? 0) > 0 ? RECORD_LINE : 0) |
-    (depthLayerUnits(rec.depthLayer) << RECORD_DEPTH_SHIFT)
+    (units << RECORD_DEPTH_SHIFT)
   words[at + 2] = geo?.vertexBase ?? 0
   words[at + 3] = rowIndexCount(rec)
   t.dirty.mark(r)
@@ -87,6 +91,7 @@ function buildTable(rt: WebgpuPagesCore, t: RecordTable, next: CutTables) {
   t.prims.clear()
   t.dirty.clear()
   t.words = new Uint32Array(Math.max(1, next.recordCount) * RECORD_WORDS)
+  t.deepestUnits = 0
   // A placement's records are its share's first placement's (`PackedDag.shares`).
   for (const w of next.shares) {
     const links = next.cutLinks[w],
@@ -126,6 +131,7 @@ export function createRayRecords(rt: WebgpuPagesCore) {
     block: emptyGeometryBlock(),
     dirty: createChangedRuns(),
     words: new Uint32Array(0),
+    deepestUnits: 0,
     tables: undefined,
     recordCount: -1,
     packedCount: -1,
@@ -160,6 +166,11 @@ export function createRayRecords(rt: WebgpuPagesCore) {
     /** The words. */
     get words() {
       return t.words
+    },
+    /** The most depth units a record's coplanar layer carries (`RECORD_DEPTH_SHIFT`): what a hit's
+     *  own cluster lifts it by at most. */
+    get deepestUnits() {
+      return t.deepestUnits
     },
     /** The records written since the last call, increasing: a view the next call overwrites. */
     takeDirty: () => t.dirty.take(),

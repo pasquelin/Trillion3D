@@ -195,12 +195,15 @@ test('a line takes the deepest layer a placement holds, which its own lifts it a
   placed.push({ faces: quad(1.2, 1.2, 1.8, 1.8) })
   w.layers.place(3)
   assert.deepEqual(lifted(), [0, 2, 1, 2], 'a poster on the poster')
+  // What a ray's batch reads of the layers held (`../../lighting/rays/raySources.ts`).
+  assert.equal(w.layers.deepest, 2)
   placed[2].hidden = placed[3].hidden = true
   w.layers.move(2)
   w.layers.move(3)
   w.changes.length = 0
   assert.deepEqual(w.flush(), [0, 0, 0, 0], 'the posters gone')
   assert.ok(w.changes.includes(1), 'the line’s record written again')
+  assert.equal(w.layers.deepest, 0)
 })
 
 test('renderOrder: a page’s write is heard by the readers of the rows, its row carries it, a value not finite is refused', () => {

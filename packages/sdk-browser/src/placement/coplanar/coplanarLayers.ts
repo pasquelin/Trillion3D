@@ -416,6 +416,10 @@ export function createCoplanarLayers(source: CoplanarSource) {
     flush: (changed: Changed) => flush(s, changed),
     /** Placement `r`'s layer (`layerOf`). */
     layerOf: (r: number) => layerOf(s, r),
+    /** The deepest layer a placement holds as the last flush left it: the one the placements drawn over the faces take. */
+    get deepest() {
+      return s.overLayer
+    },
   })
 }
 

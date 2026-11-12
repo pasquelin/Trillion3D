@@ -36,9 +36,10 @@ import {
  * ray's origin and direction are taken there by the inverse of its world, so a parameter along it
  * is the world distance; `lineReach` is in that space too. The hit keeps the placement, the page,
  * the triangle's rank in it and its face normal in that space, as its winding turns it, and its
- * distance taken down by the cluster's own coplanar layer and its placement's, as the rasters lift
- * its depth (`rqLift`), and that lift: the nearer of two hits is the nearer of those, so of two
- * surfaces of one plane — a line drawn over a face among them — the one the image shows.
+ * distance in the walks' measure — taken down by the cluster's own coplanar layer and its
+ * placement's as the rasters lift its depth, over the lowest lift of the batch (`rqLift`) — and that
+ * factor: the nearer of two hits is the nearer of those, so of two surfaces of one plane — a line
+ * drawn over a face among them — the one the image shows.
  */
 export const RAY_PAGE_WGSL = wgslBlock(
   'RAY_PAGE_WGSL',
