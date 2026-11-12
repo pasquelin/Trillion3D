@@ -25,9 +25,11 @@ class Graph implements AnimationGraph, MixerDriver, Entering {
    *  `onEvent` tells, whether one listens or not. */
   onEventEnd: ((name: string, state: string) => void) | null = null
   /** Told each state entered, with the state left: once the update that entered it ended, after
-   *  the events, laps and closes it passed and before its ends (`onFinished`); one forced
-   *  (`setState`) before that call returns. A listener that disposes the graph, stops the mixer's
-   *  actions or forces a state finds the update whole. */
+   *  the events, laps and closes it passed and before its ends (`onFinished`). One forced
+   *  (`setState`) is told before that call returns when the page makes it; made inside an update
+   *  or by a listener — a parameter's function, `onEvent`, `onEnter` —, once that update or that
+   *  listener's round of calls ended (`flush`). A listener that disposes the graph, stops the
+   *  mixer's actions or forces a state finds the update whole. */
   onEnter: ((state: string, from: string) => void) | null = null
   readonly #parameters: GraphParameters
   readonly #states: StateRun[]
@@ -99,7 +101,7 @@ class Graph implements AnimationGraph, MixerDriver, Entering {
     return this.#machine.weightOf(this.#rankOf(name))
   }
   /** Goes to the state `name` whatever the ways say, fading over `seconds` — a script's forced
-   *  state; the machine's ways lead on from it. */
+   *  state; the machine's ways lead on from it. Its entry is told as `onEnter` says. */
   setState(name: string, seconds = 0) {
     const rank = this.#rankOf(name),
       from = told.count

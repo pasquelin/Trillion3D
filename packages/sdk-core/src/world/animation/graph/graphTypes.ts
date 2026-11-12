@@ -108,8 +108,10 @@ export interface AnimationGraph {
    *  @defaultValue null */
   onEventEnd: ((name: string, state: string) => void) | null
   /** Told each state entered, with the state left: once the update that entered it ended, after
-   *  the events, laps and closes it passed and before its ends (`Action.onFinished`); one forced
-   *  (`setState`) before that call returns. A listener that disposes the graph, stops the mixer's
+   *  the events, laps and closes it passed and before its ends (`Action.onFinished`). One forced
+   *  (`setState`) is told before that call returns when the page makes it; made inside an update
+   *  or by a listener — a parameter's function, `onEvent`, `onEnter` —, once that update or that
+   *  listener's round of calls ended. A listener that disposes the graph, stops the mixer's
    *  actions or forces a state finds the update whole.
    *  @defaultValue null */
   onEnter: ((state: string, from: string) => void) | null
@@ -121,7 +123,8 @@ export interface AnimationGraph {
   /** How much the state `name` counts now, 0 to 1 (`RangeError` for one it lacks). */
   stateWeight(name: string): number
   /** Goes to the state `name` whatever the ways say, fading over `seconds` (0) — a script's
-   *  forced state; the ways lead on from it (`RangeError` for one it lacks). */
+   *  forced state; the ways lead on from it (`RangeError` for one it lacks). Its entry is told to
+   *  `onEnter` as that says. */
   setState(name: string, seconds?: number): this
   /** Stops its clips and lets go of them and of its mixer: its states play no more, and a graph
    *  made again on the mixer finds it as this one did. */
