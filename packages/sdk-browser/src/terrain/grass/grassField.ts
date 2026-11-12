@@ -60,7 +60,7 @@ export type GrassField = {
   pending: boolean
   /** The copies outgrown, each drawn until its piece's new ones are (`handOver`). */
   leaving: Leaving[]
-  /** Whether the world draws a model's instances now: joined and shown (`ModelJoins.drawn`). */
+  /** Whether the world draws a model's instances now: joined and shown (`ModelJoins.shown`). */
   readonly drawn: (copies: ModelInstances) => boolean
 }
 

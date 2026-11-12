@@ -192,9 +192,8 @@ export function createTreeFollower(
   return {
     /** Whether the leaves hold the balls of the groups above instances' roots (`leafStride`). */
     parented: refit.parented,
-    /** Whether every group's box holds the cull points of its copies that fade (`TreeLeaves.copies`):
-     *  what the cut's variant for such copies waits for (`../cutCopies.ts`). A tree with no writer
-     *  of leaves is never fitted: no group names a distance. */
+    /** Whether every group's box holds its fading copies' cull points (`TreeLeaves.copies`), which
+     *  the cut's variant for copies waits for (`../cutCopies.ts`); no writer of leaves, no fit. */
     get holdsCopyPoints() {
       return !leaves || fitting.copies
     },
