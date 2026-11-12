@@ -129,7 +129,7 @@ export function rasterRegistry(output: GraphOutput, rules: RasterRules) {
         suffix: rules.suffix(program),
       }
     } catch (error) {
-      refuseGraph(error)
+      refuseGraph(error, program.graph)
       return undefined
     }
   }
