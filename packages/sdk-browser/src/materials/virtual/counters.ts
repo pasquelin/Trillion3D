@@ -7,92 +7,95 @@ import { resized } from '../../../../math/src/sequence/resized.ts'
  * Streamer counters, held flat by the pass and returned under the metrics contract: what image
  * feedback asked, what was served, what is missing. Nothing is estimated — a counter no pass has
  * fed is zero because nothing arrived, and a pool without a level reader publishes its reads as
- * `null`, never as zero.
+ * `null`, never as zero. A class: the counts a pass writes are its fields, its reads and writes of
+ * a few of them its methods, on its prototype.
  */
-export function createTileCounters() {
-  return {
-    uploadedBytes: 0,
-    served: 0,
-    /** The places a model's image, live or given back, was copied into where they lie
-     *  (`../texture/liveImages.ts`, `writtenImages`): no tile served, but what the surface cache's
-     *  cards follow as they follow tiles landing (`landed`). */
-    refreshed: 0,
-    /** What the surface cache's cards follow of the pages, as it lands
-     *  (`../../../lighting/surfaceCache/landingFollow.ts`): the tiles served, and the places a
-     *  model's image was copied into (`refreshed`). A method, as `verifying`: an accessor would make
-     *  the counters, which a pass writes, a dictionary. */
-    landed() {
-      return this.served + this.refreshed
-    },
-    /** The places any host picture was copied into (`./sources/sources.ts`, `refreshHost`): a
-     *  model's image, live or given back, and a page's canvas or video, which `refreshed` leaves out. */
-    copied: 0,
-    /** Every write of the atlases' texels a material reads: the tiles served and the places a host
-     *  picture was copied into. What a still classic sun's cascades follow, a masked caster's cutout
-     *  reading them (`noteShadowMoves`); the cards follow `landed`. A method, as `landed`. */
-    texelsWritten() {
-      return this.served + this.copied
-    },
-    /** The tiles the last pass left pending, waiting for their bytes or deferred to the next pass (`leave`). */
-    pending: 0,
-    /** Those of `pending` at the coarsest tile level of their texture: what the cache's cards read (`coarseMissing`), and what its light waits for. */
-    pendingCoarse: 0,
-    deferred: 0,
-    requested: 0,
-    atLevel: 0,
-    missingAverage: 0,
-    bytesLastFrame: 0,
-    scratches: 0,
-    /** The passes in a row that served no tile and left none pending. */
-    quiet: 0,
-    /** Whether the image's speaking pixels name what is missing and the view waits for the answer: a tile was served or left pending in the last `images` passes (`verifyImages`). */
-    verifying(images: number) {
-      return this.quiet < images
-    },
-    /** True when the last pass had tiles to serve. */
-    worked: false,
-    /** The tiles the last pass left pending at the coarsest tile level of their texture, counted by texture, a slot of each atlas: waiting for their bytes, or deferred
-     *  to the next pass (`leave`). `pendingCoarse` is their sum. Held flat, grown with the slots met, never made again per pass. */
-    missingCoarse: { color: new Uint32Array(0), data: new Uint32Array(0) },
-    /** A pass begins: no tile is pending yet. */
-    clearMissing() {
-      this.missingCoarse.color.fill(0)
-      this.missingCoarse.data.fill(0)
-      this.pending = 0
-      this.pendingCoarse = 0
-    },
-    /** A tile of texture `slot` of the atlas of `kind` is left pending, `coarse` where it is at the coarsest tile level of its texture: the one place a pending tile is counted. */
-    leave(kind: 'color' | 'data', slot: number, coarse: boolean) {
-      this.pending++
-      if (!coarse) return
-      const heldCoarse = (this.missingCoarse[kind] = resized(this.missingCoarse[kind], slot + 1))
-      heldCoarse[slot]++
-      this.pendingCoarse++
-    },
-    /** Whether the texture at `slot` of the atlas of `kind` has its coarsest tile level pending: what a card captured from a surface that wears it would read short. */
-    coarseMissing(kind: 'color' | 'data', slot: number) {
-      return this.missingCoarse[kind][slot] > 0
-    },
-    /** What the last pass cost, on the one clock its budget is read on — the `tilesPumpMs` CPU
-     *  step files it, never a second bracket — and the worst bounded pass of the session. Both are
-     *  `null` for a barrier pass: it lifts the budget and is not a frame's cost. */
-    lastMs: null as number | null,
-    peakMs: null as number | null,
-    pass(ms: number, unbounded: boolean) {
-      this.lastMs = unbounded ? null : ms
-      if (!unbounded && ms > (this.peakMs ?? -1)) this.peakMs = ms
-    },
-    /** The metrics of these counts, those every seat shares read from `shared` where a seat's are
-     *  its residency's tally. */
-    metrics(
-      atlases: readonly WebgpuTileAtlas[],
-      reads: { levels?: Pick<HeldLevels, 'inFlight' | 'fetched' | 'bytes'>; liveBytes: number },
-      family: string,
-      shared?: { readonly served: number; readonly scratches: number },
-    ) {
-      return tileMetrics(this, shared ?? this, atlases, reads, family)
-    },
+class TileCountsHeld {
+  uploadedBytes = 0
+  served = 0
+  /** The places a model's image, live or given back, was copied into where they lie
+   *  (`../texture/liveImages.ts`, `writtenImages`): no tile served, but what the surface cache's
+   *  cards follow as they follow tiles landing (`landed`). */
+  refreshed = 0
+  /** What the surface cache's cards follow of the pages, as it lands
+   *  (`../../../lighting/surfaceCache/landingFollow.ts`): the tiles served, and the places a
+   *  model's image was copied into (`refreshed`). */
+  landed() {
+    return this.served + this.refreshed
   }
+  /** The places any host picture was copied into (`./sources/sources.ts`, `refreshHost`): a
+   *  model's image, live or given back, and a page's canvas or video, which `refreshed` leaves out. */
+  copied = 0
+  /** Every write of the atlases' texels a material reads: the tiles served and the places a host
+   *  picture was copied into. What a still classic sun's cascades follow, a masked caster's cutout
+   *  reading them (`noteShadowMoves`); the cards follow `landed`. */
+  texelsWritten() {
+    return this.served + this.copied
+  }
+  /** The tiles the last pass left pending, waiting for their bytes or deferred to the next pass (`leave`). */
+  pending = 0
+  /** Those of `pending` at the coarsest tile level of their texture: what the cache's cards read (`coarseMissing`), and what its light waits for. */
+  pendingCoarse = 0
+  deferred = 0
+  requested = 0
+  atLevel = 0
+  missingAverage = 0
+  bytesLastFrame = 0
+  scratches = 0
+  /** The passes in a row that served no tile and left none pending. */
+  quiet = 0
+  /** Whether the image's speaking pixels name what is missing and the view waits for the answer: a tile was served or left pending in the last `images` passes (`verifyImages`). */
+  verifying(images: number) {
+    return this.quiet < images
+  }
+  /** True when the last pass had tiles to serve. */
+  worked = false
+  /** The tiles the last pass left pending at the coarsest tile level of their texture, counted by texture, a slot of each atlas: waiting for their bytes, or deferred
+   *  to the next pass (`leave`). `pendingCoarse` is their sum. Held flat, grown with the slots met, never made again per pass. */
+  missingCoarse = { color: new Uint32Array(0), data: new Uint32Array(0) }
+  /** A pass begins: no tile is pending yet. */
+  clearMissing() {
+    this.missingCoarse.color.fill(0)
+    this.missingCoarse.data.fill(0)
+    this.pending = 0
+    this.pendingCoarse = 0
+  }
+  /** A tile of texture `slot` of the atlas of `kind` is left pending, `coarse` where it is at the coarsest tile level of its texture: the one place a pending tile is counted. */
+  leave(kind: 'color' | 'data', slot: number, coarse: boolean) {
+    this.pending++
+    if (!coarse) return
+    const heldCoarse = (this.missingCoarse[kind] = resized(this.missingCoarse[kind], slot + 1))
+    heldCoarse[slot]++
+    this.pendingCoarse++
+  }
+  /** Whether the texture at `slot` of the atlas of `kind` has its coarsest tile level pending: what a card captured from a surface that wears it would read short. */
+  coarseMissing(kind: 'color' | 'data', slot: number) {
+    return this.missingCoarse[kind][slot] > 0
+  }
+  /** What the last pass cost, on the one clock its budget is read on — the `tilesPumpMs` CPU
+   *  step files it, never a second bracket — and the worst bounded pass of the session. Both are
+   *  `null` for a barrier pass: it lifts the budget and is not a frame's cost. */
+  lastMs: number | null = null
+  peakMs: number | null = null
+  pass(ms: number, unbounded: boolean) {
+    this.lastMs = unbounded ? null : ms
+    if (!unbounded && ms > (this.peakMs ?? -1)) this.peakMs = ms
+  }
+  /** The metrics of these counts, those every seat shares read from `shared` where a seat's are
+   *  its residency's tally. */
+  metrics(
+    atlases: readonly WebgpuTileAtlas[],
+    reads: { levels?: Pick<HeldLevels, 'inFlight' | 'fetched' | 'bytes'>; liveBytes: number },
+    family: string,
+    shared?: { readonly served: number; readonly scratches: number },
+  ) {
+    return tileMetrics(this, shared ?? this, atlases, reads, family)
+  }
+}
+
+/** The counters of a streamer, none fed yet. */
+export function createTileCounters() {
+  return new TileCountsHeld()
 }
 
 /** The counters a pass fed, read by the metrics. */
