@@ -261,7 +261,7 @@ function mountTransparent(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * it is widened by the scope the copies bring (`reachedBy`, their modes and what they need: the display layers, the holdout, the responsiveness, the transmission) and
  * everything that scope reaches is compiled with no frame waiting (`BlendModePipelines.prepare`). The frames then find it made when the scene's reach widens (`reach`).
  */
-export async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy[]) {
+async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy[]) {
   const { blendPipelines } = rt.vis
   if (!blendPipelines) return
   const lobed =
