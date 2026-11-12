@@ -135,6 +135,9 @@ export function settle(
 }
 
 /** Whether `node` is drawn until what its set brought draws (`leavers`), or held hidden until it
- *  draws itself (`awaited`). */
-export const waits = (leavings: Leavings, node: Object3D, side: 'leavers' | 'awaited') =>
-  leavings.some((list) => list[side].has(node))
+ *  draws itself (`awaited`). A walk that makes no closure: a hand-over asks it of each copy held
+ *  hidden at every frame a set waits (`holdCopies`). */
+export function waits(leavings: Leavings, node: Object3D, side: 'leavers' | 'awaited') {
+  for (let k = 0; k < leavings.length; k++) if (leavings[k]![side].has(node)) return true
+  return false
+}
