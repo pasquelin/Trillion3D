@@ -57,12 +57,13 @@ test('a display that rises from 60 to 120 Hz is the refresh half a second on, th
 test('a hidden page, a tick a third of a refresh late, a tick run twice and a script that outlasts a refresh leave the refresh', () => {
   const sixty = settledOn(HZ60)
   sixty.clock.given((sixty.at.now += 5000), 0)
-  give(sixty, 1, HZ60)
+  const hidden = [sixty.clock.display].concat(give(sixty, 1, HZ60))
   sixty.clock.given((sixty.at.now += HZ60 * (4 / 3)), 0)
   sixty.clock.given((sixty.at.now += HZ60 * (2 / 3)), 0)
   sixty.clock.given(sixty.at.now, 0)
-  const after = give(sixty, 1, HZ60),
-    moved = after.find((display) => Math.abs(display - HZ60) >= 0.01)
+  const moved = hidden
+    .concat(give(sixty, 1, HZ60))
+    .find((display) => Math.abs(display - HZ60) >= 0.01)
   assert.equal(moved, undefined, `${moved}`)
   // 10 ms of script a frame at 120 Hz: the browser gives every other refresh, the page's own doing.
   const busy = give(settledOn(HZ120), 2, HZ60, 1, 10)
