@@ -54,7 +54,10 @@ async function quadWithCapture() {
     sceneReflectionCapture: { count: 1, revision: 1, values: [], recaptures: 0 },
   })
   const captures = {
-    due: () => (seen.looks++, true),
+    due: () => {
+      seen.looks++
+      return true
+    },
     run: (host: { captureHdrViews: (job: HdrViewsJob) => Promise<void> }) => {
       seen.runs++
       return (seen.drawing = host.captureHdrViews(ROUGH))
@@ -111,9 +114,9 @@ test('two images sent in one step start the capture they found due once, nothing
   assert.deepEqual(seen.due, [], 'no capture waits for the slot: no view drawn for it')
 })
 
-test('the main view’s image sent while a capture draws — a frame held for its slot, sent at that capture’s first image — is looked at again once the slot is let go', async () => {
+test('the main view’s image sent while a capture draws is not looked at then, but again once the slot is let go', async () => {
   const { rt, seen } = await quadWithCapture()
-  // What the held frame's release does at the capture's first image (`releaseHeld`).
+  // The main view's image sent from inside the capture's drawing, as `releaseHeld` would send one.
   const page = captureAside(rt, SIZE, async () => onView(rt, rt.views.main, skyLightSubmitted))
   await page
   assert.equal(seen.looks, 0, 'not looked at while another capture draws')
