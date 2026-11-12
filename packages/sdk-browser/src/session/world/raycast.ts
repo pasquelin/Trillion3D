@@ -201,13 +201,19 @@ export const createWorldRaycast = (
     castThrough(world, at, options)) as WorldRaycast
 }
 
-/** `world.raycast` as a page calls it: a canvas point asking guides may meet one. */
+/** `world.raycast` as a page calls it: the scene's hit where no guide is asked, and along a ray,
+ *  which passes guides by; a guide's (`GuideIntersection`) too wherever options may ask guides — a
+ *  canvas point asking them, or options read as `RaycastOptions` —; the physics' hit asked so. */
 type WorldRaycast = {
   (
-    at: CanvasPoint,
-    options: RaycastOptions & { guides: boolean | readonly GuideHandle[] },
+    at: CanvasPoint | Ray,
+    options?: RaycastOptions & { guides?: false },
+  ): Promise<Intersection | null>
+  (at: Ray, options?: RaycastOptions): Promise<Intersection | null>
+  (
+    at: CanvasPoint | Ray,
+    options?: RaycastOptions,
   ): Promise<Intersection | GuideIntersection | null>
-  (at: CanvasPoint | Ray, options?: RaycastOptions): Promise<Intersection | null>
   (
     at: CanvasPoint | Ray,
     options: {

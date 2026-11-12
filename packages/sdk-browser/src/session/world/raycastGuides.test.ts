@@ -9,9 +9,9 @@ import { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
 import { object } from '../../../../sdk-core/src/world/object/index.ts'
 import { geometry } from '../../../../sdk-core/src/world/geometry/index.ts'
 import { createGuideSet, type Guides } from '../../guides/guideSet.ts'
-import type { EngineHit, GuideIntersection } from '../../api/query/types.ts'
+import type { EngineHit, GuideIntersection, Intersection } from '../../api/query/types.ts'
 import type { Engine } from '../engine/types.ts'
-import { createWorldRaycast } from './raycast.ts'
+import { createWorldRaycast, type RaycastOptions } from './raycast.ts'
 import { recordedRaycast } from './raycast.fixture.ts'
 import type { ViewRect, WorldView } from './views.ts'
 
@@ -68,6 +68,22 @@ test('guides unasked, or a ray, pass them by; those listed alone are met', async
   const near = bone(guides, true, 0, -5)
   assert.equal(guideOf(await raycast({ x: 200, y: 200 }, { guides: true })), near)
   assert.equal(guideOf(await raycast({ x: 200, y: 200 }, { guides: [drawn] })), drawn)
+})
+
+test('options read as RaycastOptions that ask guides say a guide may answer; along a ray, never', async () => {
+  const guides = createGuideSet()
+  const line = bone(guides, true)
+  const { raycast } = recordedRaycast({ answer: meshAt(2), guides })
+  // Options a page builds before it knows whether it asks guides.
+  const options: RaycastOptions = { linePixels: 5 }
+  options.guides = true
+  const hit = await raycast({ x: 220, y: 200 }, options)
+  assert.equal(hit && 'guide' in hit ? hit.guide : undefined, line)
+  // @ts-expect-error -- a guide's hit has no normal: the type names a guide among what answers
+  assert.equal(hit?.normal, undefined)
+  const ahead = new Ray(new Vector3(), new Vector3(0, 0, -1))
+  const alongRay: Intersection | null = await raycast(ahead, options)
+  assert.equal(alongRay?.distance, 2, 'a ray passes the guides by: the mesh')
 })
 
 /** A world's raycast over `canvas`, its camera at the origin, its guides `guides`, its engine
