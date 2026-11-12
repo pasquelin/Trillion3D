@@ -5,14 +5,17 @@
  * does compiles neither. The draw is `perLightPassWgsl` (its shadow its layer of the light's mask, its group layout the program's own,
  * `perLightLayoutEntries`), or, where the lights are projected in the one pass (`PerLightLights.mask` absent), the local lights' pass
  * for one light (the loop `one`, its shadow its lane of the packed mask, over the local pass's layout and the light's record,
- * `oneLightLayoutEntries`).
+ * `oneLightLayoutEntries`). The frame's entry swaps them in (`swappedIn`): asked before the session's first image, started after it,
+ * no frame held, the lit image lighting every local light by the batched loop until they land (`drawLights`).
  */
 import { wgslModule } from '../../../../math/src/wgsl/assemble.ts'
 import type { WgslDecl } from '../../../../math/src/wgsl/decl.ts'
 import { PER_LIGHT_RECORD_AT, recordOffset } from '../shadows/vsm/projection/perLightRecord.ts'
 import type { PerLightLights } from '../shadows/vsm/projection/perLightPass.ts'
 import type { ContractKey } from './contractCuts.ts'
-import { chainReady, preparedPipeline, type PreparedPipeline } from './fullscreen.ts'
+import { preparedPipeline, type PreparedPipeline } from './fullscreen.ts'
+import { compiledOrSwapped, type LandingGate } from './compileLedger.ts'
+import { CAUSE } from '../../diagnostic/why/names.ts'
 import { oneLightLayoutEntries, perLightLayoutEntries } from './layoutEntries.ts'
 import { localPassWgsl } from './lightPassWgsl.ts'
 import { PER_LIGHT_ENTRY, perLightPassWgsl } from './perLightPassWgsl.ts'
@@ -66,6 +69,21 @@ function classPipelines(
   )
 }
 
+/** Whether every pipeline of `set` is compiled: a pure read. */
+function allCompiled(set: ClassPipelines) {
+  for (let k = 0; k < set.length; k++) if (!set[k].ready) return false
+  return true
+}
+
+/** Whether every pipeline of `set` is compiled, each that is not swapped in (`compiledOrSwapped`), the lit program's landing told once it
+ *  lands: every one is walked, none left unasked behind a missing one. */
+function swappedSet(device: GPUDevice, set: ClassPipelines, landing: LandingGate) {
+  let compiled = true
+  for (let k = 0; k < set.length; k++)
+    if (!compiledOrSwapped(device, set[k], landing, CAUSE.litProgram)) compiled = false
+  return compiled
+}
+
 /** The pipelines of `set` that are compiled, by class, in `into`. */
 function compiledOf(set: ClassPipelines, into: (GPURenderPipeline | undefined)[]) {
   into.length = 0
@@ -86,31 +104,33 @@ function scissorToLight(
   pass.setScissorRect(ints[at], ints[at + 1], ints[at + 2] - ints[at], ints[at + 3] - ints[at + 1])
 }
 
-/** The per-light passes of a lit program (`createLitProgram`). */
-export function createPerLightProgram(device: GPUDevice, sources: PerLightSources) {
-  const { key, classes, label } = sources
-  // The group layouts are made with the pipelines that use them, at the first frame that takes the path.
+/** The group layouts of the per-light passes, made with the pipelines that use them, at the first frame that takes the path: the
+ *  per-light draw's (`perLight`), and the one-light local pass's, the lights reading the packed mask (`one`). */
+function perLightLayouts(device: GPUDevice, sources: PerLightSources) {
+  const { key, lobes, profiled, contact, volume } = sources
   let layout: GPUBindGroupLayout | undefined, oneLayout: GPUBindGroupLayout | undefined
-  const layoutOf = () =>
-    (layout ??= device.createBindGroupLayout({
-      entries: perLightLayoutEntries(
-        sources.lobes,
-        sources.profiled,
-        sources.contact,
-        sources.volume,
-      ),
-    }))
-  const oneLayoutOf = () =>
-    (oneLayout ??= device.createBindGroupLayout({
-      entries: oneLightLayoutEntries(
-        sources.lobes,
-        sources.profiled,
-        sources.contact,
-        !!key.sampled,
-        sources.volume,
-      ),
-    }))
-  const pipelinesOf = (
+  return {
+    perLight: () =>
+      (layout ??= device.createBindGroupLayout({
+        entries: perLightLayoutEntries(lobes, profiled, contact, volume),
+      })),
+    one: () =>
+      (oneLayout ??= device.createBindGroupLayout({
+        entries: oneLightLayoutEntries(lobes, profiled, contact, !!key.sampled, volume),
+      })),
+  }
+}
+
+/** The per-light passes' pipelines, a set by class each, made at its first ask: the batched local pass's without the shadowed lights
+ *  (`unbatched`), and the draws' (`draws`), the one-light local pass's where `packed`, else the per-light draw's. `compiled` reads
+ *  whether the sets the draws of `packed` need are made and compiled: a pure read, none made, asked nor started. */
+function perLightSets(
+  device: GPUDevice,
+  sources: PerLightSources,
+  layouts: ReturnType<typeof perLightLayouts>,
+) {
+  const { key, classes, label } = sources
+  const of = (
     wgsl: (tileClass: TileClass) => WgslDecl,
     entry: string,
     groupLayout: GPUBindGroupLayout,
@@ -120,50 +140,64 @@ export function createPerLightProgram(device: GPUDevice, sources: PerLightSource
   let unbatched: ClassPipelines | undefined,
     lights: ClassPipelines | undefined,
     one: ClassPipelines | undefined
+  return {
+    unbatched: () =>
+      (unbatched ??= of(
+        (c) => localPassWgsl(key, c, { loop: 'unbatched' }),
+        'localMain',
+        sources.localLayout,
+        'LOCAL_UNBATCHED',
+      )),
+    draws: (packed: boolean) =>
+      packed
+        ? (one ??= of(
+            (c) => localPassWgsl(key, c, { loop: 'one' }),
+            'localMain',
+            layouts.one(),
+            'LOCAL_ONE',
+          ))
+        : (lights ??= of(
+            (c) => perLightPassWgsl(key, c),
+            PER_LIGHT_ENTRY,
+            layouts.perLight(),
+            'PER_LIGHT',
+          )),
+    compiled(packed: boolean) {
+      const draws = packed ? one : lights
+      return !!unbatched && !!draws && allCompiled(unbatched) && allCompiled(draws)
+    },
+  }
+}
+
+/** The per-light passes of a lit program (`createLitProgram`). */
+export function createPerLightProgram(device: GPUDevice, sources: PerLightSources) {
+  const layouts = perLightLayouts(device, sources),
+    sets = perLightSets(device, sources, layouts)
   const compiledBatched: (GPURenderPipeline | undefined)[] = [],
     compiledLights: (GPURenderPipeline | undefined)[] = [],
     compiledOne: (GPURenderPipeline | undefined)[] = []
-  /** The pipelines the path asks, by class: the batched local pass's and the draws' (the one-light local pass's where `packed`). */
-  const unbatchedAsk = () =>
-    (unbatched ??= pipelinesOf(
-      (tileClass) => localPassWgsl(key, tileClass, { loop: 'unbatched' }),
-      'localMain',
-      sources.localLayout,
-      'LOCAL_UNBATCHED',
-    ))
-  const asks = (packed: boolean) => {
-    if (packed)
-      one ??= pipelinesOf(
-        (tileClass) => localPassWgsl(key, tileClass, { loop: 'one' }),
-        'localMain',
-        oneLayoutOf(),
-        'LOCAL_ONE',
-      )
-    else
-      lights ??= pipelinesOf(
-        (tileClass) => perLightPassWgsl(key, tileClass),
-        PER_LIGHT_ENTRY,
-        layoutOf(),
-        'PER_LIGHT',
-      )
-    return { unbatched: unbatchedAsk(), draws: packed ? one! : lights! }
-  }
   return {
     /** The group layout of the per-light draw. */
     get layout() {
-      return layoutOf()
+      return layouts.perLight()
     },
     /** The group layout of the one-light local pass (the lights read the packed mask). */
     get oneLayout() {
-      return oneLayoutOf()
+      return layouts.one()
     },
-    /** Whether the passes' pipelines are compiled, those of the draws that read the packed mask where `packed`; the frames wait for them otherwise. */
-    ready(packed: boolean) {
-      const { unbatched, draws } = asks(packed)
-      return chainReady(...unbatched, ...draws)
+    /** Whether the passes' pipelines are compiled — the batched local pass's and the draws', those that read the packed mask where
+     *  `packed` —, a pure read: none made, asked nor started. The frame that finds them missing lights every local light by the batched
+     *  loop (`drawLights`). */
+    ready: sets.compiled,
+    /** Whether the passes' pipelines are compiled; each that is not is swapped in (`compiledOrSwapped`): asked before the session's first
+     *  image, which waits for it, started after it, no frame held, `landing` told once it lands. Asked by the frame's entry for the
+     *  program the frame binds (`askPerLight`). */
+    swappedIn(packed: boolean, landing: LandingGate) {
+      const batch = swappedSet(device, sets.unbatched(), landing)
+      return swappedSet(device, sets.draws(packed), landing) && batch
     },
     /** The compiled pipelines of the batched local pass without the per-light lights, by class. */
-    unbatchedLocal: () => compiledOf(unbatchedAsk(), compiledBatched),
+    unbatchedLocal: () => compiledOf(sets.unbatched(), compiledBatched),
     /** Draws light `i` of `perLight` into `pass`, over the tiles `draws` lists: the light's record at its
      *  offset in `group`, the pixels the light reaches the only ones drawn. Returns the draws made. */
     drawLight(
@@ -177,7 +211,7 @@ export function createPerLightProgram(device: GPUDevice, sources: PerLightSource
       const packed = !perLight.mask
       return drawTileClasses(
         pass,
-        compiledOf(asks(packed).draws, packed ? compiledOne : compiledLights),
+        compiledOf(sets.draws(packed), packed ? compiledOne : compiledLights),
         draws,
       )
     },
