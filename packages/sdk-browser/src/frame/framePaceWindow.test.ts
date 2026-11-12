@@ -1,9 +1,10 @@
 // The rise the pace reads of its costs (`framePaceTrend.ts` `trendOf`): none on costs that hold,
 // whatever their value, their count and the time between them — a slope of the sums' rounding is
-// no rise —, none on a slope a spread hides, and the slope of costs that rise.
+// no rise —, none on a slope a spread hides, the slope of costs that rise, and the slope of a rise
+// that begins after costs that held, read from where it began.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRing, push } from './framePaceWindow.ts'
+import { createRing, push, slide } from './framePaceWindow.ts'
 import { trendOf } from './framePaceTrend.ts'
 
 /** A ring of `count` costs filed `every` ms apart from `from` ms, the `j`-th `gpu(j)` ms: the
@@ -42,4 +43,25 @@ test('a slope a spread hides reads no rise, and costs that rise read their slope
   // 2 ms a second, no sway: read as it is.
   const rising = trendFrom(80, 25, 4000, (j) => 20 + 0.002 * 25 * j)
   assert.ok(Math.abs(rising - 0.002) < 1e-9, `${rising} ms a ms`)
+})
+
+test('a drift that begins at its steepest after costs that held reads its slope from its sixth cost on, within 20 %: 20 ms drifting ±20 % over 20 s, a cost filed every 25 ms', () => {
+  // The pace grid's drift at 120 Hz, begun between two costs after two seconds of costs that held:
+  // the line through the window, most of it before the rise, reads its slope some ten times low.
+  const ring = createRing(),
+    trend = { slope: 0, every: 0 },
+    begins = 2010,
+    turn = (at: number) => (2 * Math.PI * Math.max(0, at - begins)) / 20000,
+    misread: string[] = []
+  for (let at = 0; at <= begins + 1000; at += 25) {
+    const cost = 20 * (1 + 0.2 * Math.sin(turn(at)))
+    push(ring, at, cost, cost, 0)
+    slide(ring, at)
+    trendOf(ring, trend)
+    const risen = Math.ceil((at - begins) / 25),
+      slope = ((20 * 0.2 * 2 * Math.PI) / 20000) * Math.cos(turn(at))
+    if (risen <= 0 ? trend.slope !== 0 : risen >= 6 && Math.abs(trend.slope / slope - 1) > 0.2)
+      misread.push(`${risen} costs into the rise: ${trend.slope} ms a ms for ${slope}`)
+  }
+  assert.deepEqual(misread, [], misread.slice(0, 8).join('\n'))
 })
