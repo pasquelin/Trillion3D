@@ -319,7 +319,7 @@ export async function createWebgpuBlendPipelines(
     items,
     options,
   )
-  const programs = await createForwardVariants((key) => blendProgram(setup, key), lit)
+  const programs = await createForwardVariants((key) => blendProgram(setup, key), lit, device)
   await prepareRadianceMarkStage(setup.radianceMark, items, radianceMark)
   await prepareFrontStage(
     setup.front,
@@ -624,7 +624,8 @@ async function blendProgram(setup: BlendProgramSetup, key: ContractKey): Promise
       reach.reach(next, true)
       return Promise.all([blendsCatchUp.prepare(), ...others()]).finally(reach.announce)
     },
-    lit: (frame, lobed) => setup.programs().pick(frame, lobed)?.pipelines,
+    lit: (frame, lobed) => setup.programs().drawnWith(frame, lobed).pipelines,
+    litSwapped: (frame, lobed) => setup.programs().swapped(frame, lobed),
     litAwaited: (frame, lobed) => setup.programs().awaited(frame, lobed),
     skyFace: createSkyFacePipelines(device, module, layout, selected, feedback),
     responsive: responsiveOf(transmission, responsiveBlends),
