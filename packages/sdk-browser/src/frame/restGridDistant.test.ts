@@ -15,16 +15,8 @@ import {
   sideKey,
   type Grid,
 } from './restGrid.fixture.ts'
-import {
-  assertGrid,
-  gridRow,
-  judgeChange,
-  judgeMoving,
-  judgeStood,
-  leftOut,
-  observe,
-  type GridRow,
-} from './restGridRows.fixture.ts'
+import { assertGrid, gridRow, leftOut, observe, type GridRow } from './restGridRows.fixture.ts'
+import { judgeChange, judgeMoving, judgeStood } from './restGridJudges.fixture.ts'
 import { changeRow, clockRow, openedRow } from './restGridCases.fixture.ts'
 import {
   BACK_LAMP,
