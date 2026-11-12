@@ -1,6 +1,7 @@
 // The reflections' temporal accumulation: where a pixel's history is read in the last image, by the surface's own
 // motion (`temporalOwnMotion`, run in JavaScript by `shaderRun`), whose vectors are read only against the image
-// just before and compared without either image's jitter, and the clamp its history is held in.
+// just before, the change of jitter between the two images taken out by `stillPast` alone, and the clamp its history
+// is held in.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shaderRun } from '../../materials/texture/shaderRun.fixture.ts'
@@ -23,20 +24,26 @@ const codec = shaderRun<{
   encodeOwnVector: (v: Vec2, own: boolean) => number
   withDepthStep: (word: number, step: number) => number
 }>(VECTOR_CODEC_WGSL, ['encodeOwnVector', 'withDepthStep'], {})
-/** `temporalOwnMotion` of a pixel whose vector word is `word`, on the surface `layer`, the view-projections
- *  jittered by `jitter` (this image's, then the last's). */
-const ownMotion = (word: number, layer = 0, jitter = [0, 0, 0, 0]) =>
-  shaderRun<{ temporalOwnMotion: (coord: Vec2, camera: Vec2) => Vec2 }>(
-    wgslModule(REFLECTION_TEMPORAL_WGSL),
-    ['temporalOwnMotion'],
-    {
-      REFLECTION_LAYER: layer,
-      reflectionView: { jitter },
-      temporalVectors: { load: () => [word, 0, 0, 0] },
-      textureDimensions: () => SIZE,
-      reflectionViewport: () => SIZE,
-    },
-  ).temporalOwnMotion
+/** `temporalOwnMotion` and `stillPast` on the shipped text, for a pixel whose vector word is `word`,
+ *  on the surface `layer`, the view-projections jittered by `jitter` (this image's, then the last's). */
+const motionRun = (word: number, layer = 0, jitter = [0, 0, 0, 0]) =>
+  shaderRun<{
+    temporalOwnMotion: (coord: Vec2, camera: number[]) => Vec2
+    stillPast: (clip: number[]) => Vec2
+  }>(wgslModule(REFLECTION_TEMPORAL_WGSL), ['temporalOwnMotion', 'stillPast'], {
+    REFLECTION_LAYER: layer,
+    reflectionView: { jitter },
+    temporalVectors: { load: () => [word, 0, 0, 0] },
+    textureDimensions: () => SIZE,
+    reflectionViewport: () => SIZE,
+  })
+/** The clip position, `w` 2, of the device position `ndc`. */
+const clipOf = ([x, y]: Vec2) => [2 * x, 2 * y, 0.5, 2]
+/** `temporalOwnMotion` of that pixel, its point seen at the device position `camera` before. */
+const ownMotion =
+  (word: number, layer = 0, jitter = [0, 0, 0, 0]) =>
+  (at: Vec2, camera: Vec2) =>
+    motionRun(word, layer, jitter).temporalOwnMotion(at, clipOf(camera))
 const near = (a: readonly number[], b: readonly number[], what: string) =>
   a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < 2e-3, `${what}: ${a} against ${b}`))
 
@@ -65,19 +72,28 @@ test('a dynamic pixel reads its history where its vector says it stood: the came
   )
 })
 
-test('the jitter of either image never reads as a dynamic surface’s own motion', () => {
-  // This image's jitter `c`, the last's `p`: the vectors are drawn without them; the jittered camera
-  // position carries the last's.
-  const [c, p]: Vec2[] = [
-    [0.01, -0.02],
-    [-0.03, 0.01],
-  ]
-  const own = ownMotion(codec.encodeOwnVector(moving, true), 0, [...c, ...p])
-  const jittered: Vec2 = [camera[0] + p[0], camera[1] + p[1]]
+test('a dynamic pixel’s histories are read where its vector carries its centre whatever the jitter of either image, taken out by `stillPast` alone', () => {
+  // This image's jitter (0.01, −0.02), the last's (−0.03, 0.01): the vectors are drawn without them.
+  const run = motionRun(codec.encodeOwnVector(moving, true), 0, [0.01, -0.02, -0.03, 0.01])
+  // The last, jittered, view-projection puts the pixel's point at `camera` plus the last jitter, the hit 0.2 right and 0.1 lower.
+  const seen: Vec2 = [camera[0] - 0.03, camera[1] + 0.01]
+  const own = run.temporalOwnMotion(coord, clipOf(seen))
+  // Where `temporalHistory` reads the history of a point at a clip position: `stillPast(clip) − own`.
+  const read = (at: Vec2) => run.stillPast(clipOf(at)).map((v, k) => v - own[k])
   near(
-    own(coord, jittered),
-    ownMotion(codec.encodeOwnVector(moving, true))(coord, [camera[0] + c[0], camera[1] + c[1]]),
-    'unjittered',
+    read(seen),
+    [here[0] - moving[0], here[1] - moving[1]],
+    'the surface: its centre less its vector',
+  )
+  near(
+    read([seen[0] + 0.2, seen[1] - 0.1]),
+    [here[0] - moving[0] + 0.2, here[1] - moving[1] - 0.1],
+    'the hit: carried by the same motion',
+  )
+  // No reading of the jitter beside `stillPast`'s.
+  assert.equal(
+    wgslModule(REFLECTION_TEMPORAL_WGSL).match(/reflectionView\.jitter/g)?.length,
+    1,
   )
 })
 
