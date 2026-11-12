@@ -43,7 +43,8 @@ export type SwappedProgram = {
  * frame's entry by `askBlendReach` through `compiledOrSwapped` on `device`): held for before the
  * session's first image alone, started after it, no frame held, the layers lit meanwhile without the
  * code the new light needs, and the view drawn again once it lands. The first program's failure falls
- * to the twin, whose own is the pass's (thrown); another's is said (`onFailure`), the program with
+ * to the twin, whose own is the pass's (thrown where nothing lights in its place); every other
+ * refusal, a twin's once the pass is made included, is said once (`onFailure`), the program with
  * every code path lighting in its place, compiled then.
  */
 export async function createForwardVariants<P>(
@@ -51,11 +52,14 @@ export async function createForwardVariants<P>(
   lit: ForwardLit | undefined,
   device?: GPUDevice,
 ) {
-  let failure: unknown
+  let failure: unknown,
+    prepared = false
   const variants = createLitVariants(
     (_bounce, key) =>
       build(key).catch((error: unknown) => {
-        if (isTwin(key)) failure = error
+        // While the pass is made, a twin's failure is the pass's own: thrown where nothing lights in its place, else said below. Once
+        // made, every refusal is said here, a twin's (a key of every code path, a lamp's) as another's: none in silence.
+        if (isTwin(key) && !prepared) failure = error
         else lit?.onFailure?.(error)
         throw error
       }),
@@ -75,6 +79,9 @@ export async function createForwardVariants<P>(
     (await variants.ready(false, false, cutsIn(first))) ??
     (await variants.ready(false, false, twinSet))
   if (!base) throw failure
+  prepared = true
+  // A twin refused while the pass was made, the program with every code path lighting in its place: said, as every refusal is.
+  if (failure !== undefined) lit?.onFailure?.(failure)
   const pick = (key: Partial<ContractKey>, lobed: boolean) =>
     variants.pick(false, false, withoutContactSet(cutsIn(key, lobed)))
   /** The program the pass drew with last: the last that served its frame's key. */
