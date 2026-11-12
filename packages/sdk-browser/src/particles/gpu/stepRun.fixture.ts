@@ -47,7 +47,7 @@ const rounded = (value: unknown): unknown =>
 
 /** What makes the program's arithmetic the GPU's: each operator's result and each exponential
  *  rounded to 32 bits (`rounded`), where `shaderRun` computes in doubles. */
-const F32 = {
+export const F32 = {
   $b: (op: string, a: never, b: never) => rounded(builtins.$b(op, a, b)),
   exp: (x: never) => rounded(builtins.exp(x)),
 }
@@ -94,14 +94,16 @@ const dead = (): RunParticle => ({
  * pool emptied at a restart or a skip ahead, its time ahead in steps — and runs each one's slots —
  * the window the last step left and its births — through the program of the pool's modules
  * (`modules`, read from its spawn by default), colliding with `depth` where it has one, its
- * arithmetic in 32 bits with `f32` (`F32`); `particles` holds the slots, `alive` the live ones.
+ * arithmetic in 32 bits with `f32` (`F32`, or the hooks it gives — a GPU's exponential, say);
+ * `particles` holds the slots, `alive` the live ones.
  */
 export function stepRun(
   pool: ParticlePool,
   modules: StepModules = stepModules(pool.spawn),
   depth?: RunDepth,
-  f32 = false,
+  f32: boolean | Partial<typeof F32> = false,
 ) {
+  const arithmetic = f32 === true ? F32 : f32 || {}
   const particles = Array.from({ length: pool.capacity }, dead)
   const words = new ArrayBuffer(STEP.words * 4),
     target = { floats: new Float32Array(words), uints: new Uint32Array(words) },
@@ -138,7 +140,7 @@ export function stepRun(
     const program = shaderRun<{ stepSlot: (i: number, s: object) => boolean }>(
       stepWgsl(false, modules),
       ['stepSlot'],
-      { step: s, ...scope(), ...(f32 ? F32 : {}) },
+      { step: s, ...scope(), ...arithmetic },
     )
     const slots = [
       ...Array.from({ length: window[1] }, (_, n) => window[0] + n),
