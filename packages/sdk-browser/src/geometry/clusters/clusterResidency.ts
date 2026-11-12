@@ -17,6 +17,7 @@ import { UNTESSELLATED } from '../../visibility/tessellation/rowWgsl.ts'
 import type { ClusterState } from './clusterState.ts'
 import type { createInfoWriter } from './infoWrite.ts'
 import { createInfoStage } from './infoStage.ts'
+import { MAPS, VIEWS, createShownPrimitives, type ShownRoot } from './shownPrimitives.ts'
 
 /** Where the cluster records go and which cluster each page's record is: the cut's buffers and
  *  tables, none before the cut exists (`GpuSelection.cutTables`, `GpuSelection.info`). */
@@ -34,12 +35,16 @@ export type InfoTarget = {
 
 /** What the pass keeps per cluster record that is written: a page that names it (plus one), the
  *  slot it was written at (plus one), the epoch of the surfaces it was written at, its class
- *  (plus one) in the image's classes and in the cards'. A record never written reads zero in each. */
+ *  (plus one) in the image's classes and in the cards', the clocks its raster outputs read while
+ *  the maps draw it (`clocksOf`), and its class and clocks again where they are counted while a
+ *  placement shows it (`drawnClassOf`, `casterClocksOf`). A record never written reads zero in each. */
 interface Records {
   clusters: ClusterState
   recordOf: (page: number) => PageRec | undefined
   write: ReturnType<typeof createInfoWriter>
+  roots: readonly ShownRoot[]
   classes: PresentClasses
+  drawnClasses: PresentClasses
   cardClasses: PresentClasses
   displacedClasses: PresentClasses
   casterClocks: PresentClasses
@@ -48,9 +53,16 @@ interface Records {
   slotOf: ReturnType<typeof createSparseInts>
   epochOf: ReturnType<typeof createSparseInts>
   classOf: ReturnType<typeof createSparseInts>
+  drawnClassOf: ReturnType<typeof createSparseInts>
   cardClassOf: ReturnType<typeof createSparseInts>
   displacedOf: ReturnType<typeof createSparseInts>
+  clocksOf: ReturnType<typeof createSparseInts>
   casterClocksOf: ReturnType<typeof createSparseInts>
+  shown: ReturnType<typeof createShownPrimitives>
+  /** Where the sync under way writes: what a page's primitive is read through (`baseOf`). */
+  at: InfoTarget | undefined
+  baseOf: (rank: number) => number
+  crossed: (base: number, length: number) => void
   bufferHeld: GPUBuffer | undefined
   epochHeld: number
   stage: ReturnType<typeof createInfoStage> | undefined
@@ -71,6 +83,41 @@ const noteWorn = (classes: PresentClasses, of: Records['classOf'], n: number, ke
   of.set(n, key + 1)
 }
 
+/** The first record of the primitive root `rank` places, under `target`: what every placement of
+ *  it shares (`infoShift`). */
+const baseOf = (target: InfoTarget, rank: number) =>
+  (target.placement.baseOfRoot[rank] + target.infoShift[rank]) >>> 0
+
+/** What the placements of packed page `page`'s primitive show (`VIEWS`, `MAPS`); both for a page
+ *  no root holds. */
+function shownAt(r: Records, target: InfoTarget, page: number) {
+  const rank = rootOfPacked(target.placement, page)
+  return rank < 0 ? VIEWS | MAPS : r.shown.shows(baseOf(target, rank))
+}
+
+/** Record `n` counted as its placements show it, `shows`: its class among the classes drawn while
+ *  a view draws it, the clocks its raster outputs read among the casters' while the maps do. */
+function countShown(r: Records, n: number, shows: number) {
+  noteWorn(r.drawnClasses, r.drawnClassOf, n, shows & VIEWS ? r.classOf.get(n) - 1 : -1)
+  const clocks = r.clocksOf.get(n)
+  noteWorn(r.casterClocks, r.casterClocksOf, n, shows & MAPS && clocks ? clocks : -1)
+}
+
+/** The records of the primitive whose first record is `base`, `length` of them, counted again:
+ *  what its placements show changed. */
+function crossedAt(r: Records, base: number, length: number) {
+  const shows = r.shown.shows(base)
+  for (let i = 0; i < length; i++) {
+    const n = (base + i) >>> 0
+    if (r.slotOf.get(n) !== 0) countShown(r, n, shows)
+  }
+}
+
+/** Every record written counted again: the placements were counted anew. */
+function countAllShown(r: Records, target: InfoTarget) {
+  r.pageOf.forEach((n, page) => countShown(r, n, shownAt(r, target, page - 1)))
+}
+
 /** Whether page record `rec` draws from a cluster record of its own: one the shadow maps draw
  *  (`castsIntoMaps`) — an opaque one, and a frosted blended one —, or the cards (`PageRec.carded`); another blended one draws from its
  *  slot itself (`../../blend/transparent/spans.ts`). */
@@ -88,8 +135,7 @@ const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: numbe
   r.stage!.put(n, written.words)
   if (drawsIntoCards(rec)) noteWorn(r.cardClasses, r.cardClassOf, n, written.classKey)
   // The clocks its shadow moves with, while the maps draw it: none for a record the cards alone draw.
-  const clocks = castsIntoMaps(rec) ? written.clocks : 0
-  noteWorn(r.casterClocks, r.casterClocksOf, n, clocks || -1)
+  r.clocksOf.set(n, castsIntoMaps(rec) ? written.clocks : 0)
   if (!rec.transparent) {
     noteWorn(r.classes, r.classOf, n, written.classKey)
     const flags = written.words[CLUSTER_INFO.at.flags]
@@ -101,6 +147,7 @@ const ensure = (r: Records, n: number, page: number, rec: PageRec, offset: numbe
     )
     clusters.surfaces.set(n, rec.material)
   }
+  countShown(r, n, shownAt(r, r.at!, page))
   if (held < 0) r.stage!.measure(n)
   r.pageOf.set(n, page + 1)
   r.slotOf.set(n, offset + 1)
@@ -112,10 +159,11 @@ const release = (r: Records, n: number) => {
   if (r.slotOf.get(n) === 0) return
   r.clusters.surfaces.drop(n)
   noteWorn(r.classes, r.classOf, n, -1)
+  noteWorn(r.drawnClasses, r.drawnClassOf, n, -1)
   noteWorn(r.cardClasses, r.cardClassOf, n, -1)
   noteWorn(r.displacedClasses, r.displacedOf, n, -1)
   noteWorn(r.casterClocks, r.casterClocksOf, n, -1)
-  for (const map of [r.pageOf, r.slotOf, r.epochOf]) map.set(n, 0)
+  for (const map of [r.pageOf, r.slotOf, r.epochOf, r.clocksOf]) map.set(n, 0)
 }
 
 /** Residency flag of a page, and the counts: the cut's candidates, the opaque pages — a blended
@@ -138,6 +186,7 @@ const rebuild = (r: Records, target: InfoTarget) => {
   const { clusters } = r
   for (const [classes, of] of [
     [r.classes, r.classOf],
+    [r.drawnClasses, r.drawnClassOf],
     [r.cardClasses, r.cardClassOf],
     [r.displacedClasses, r.displacedOf],
     [r.casterClocks, r.casterClocksOf],
@@ -145,7 +194,7 @@ const rebuild = (r: Records, target: InfoTarget) => {
     of.forEach((_, worn) => noteClass(classes, worn - 1, -1))
     of.clear()
   }
-  for (const map of [r.pageOf, r.slotOf, r.epochOf]) map.clear()
+  for (const map of [r.pageOf, r.slotOf, r.epochOf, r.clocksOf]) map.clear()
   clusters.surfaces.clear()
   const { pages, count } = clusters.residentPages()
   for (let i = 0; i < count; i++) {
@@ -198,9 +247,13 @@ const syncRecords = (r: Records) => {
   if (!r.cacheReady()) return false
   const target = r.target()
   if (!target) return false
+  r.at = target
   clusters.clearResidencyChanges()
   follower.sync()
   const rebuilt = target.buffer !== r.bufferHeld
+  // What the placements show, read before a record is counted under it: a cut made again moved
+  // every primitive's first record, and its records are all counted anew below.
+  if (r.shown.follow(r.roots, r.baseOf, rebuilt, r.crossed) && !rebuilt) countAllShown(r, target)
   if (!follower.dirty && !clusters.touched.count && !rebuilt && r.epochHeld === clusters.infoEpoch)
     return false
   follower.dirty = false
@@ -225,7 +278,10 @@ const recordBytes = (r: Records) =>
   r.epochOf.byteLength +
   r.classOf.byteLength +
   r.displacedOf.byteLength +
+  r.drawnClassOf.byteLength +
+  r.clocksOf.byteLength +
   r.casterClocksOf.byteLength +
+  r.shown.bytes +
   r.clusters.surfaces.hostBytes
 
 /**
@@ -247,18 +303,24 @@ const recordBytes = (r: Records) =>
  * of the cards shades, the blended clusters the cards draw among them (`drawsIntoCards`), and apart the
  * classes of those the tessellation takes — displaced, and none a line, a sprite or a voxel brick
  * (`UNTESSELLATED`) —, which shade through the displaced pipelines (`../../visibility/tessellation/prismFrame.ts`).
- * Beside them, the clocks the raster outputs of the shadow casters' surfaces read (`casterClocks`, a
- * tally of the masks of `InfoWritten.clocks` over the records the maps draw, `castsIntoMaps`): what a
- * resident caster's shadow moves with, gone with its record.
+ * Beside them, what a placement shows (`./shownPrimitives.ts`): the classes of the records a view
+ * draws (`drawnClasses`), and the clocks the raster outputs of the shadow casters' surfaces read
+ * (`casterClocks`, a tally of the masks of `InfoWritten.clocks` over the records the maps draw,
+ * `castsIntoMaps`) — what moves an image and a shadow. A record counts there while one placement
+ * of its primitive shows it — neither parked nor, for the views, hidden —, read as the roots are
+ * written (`rootsRevision`), and leaves with its record.
  */
 export function createClusterResidency(options: {
   clusters: ClusterState
   packedPages: PageList
+  /** The roots the pages are placed by, in the packing's ranks: what each shows is read off them. */
+  roots: readonly ShownRoot[]
   follower: { sync(): void; dirty: boolean }
   cacheReady: () => boolean
   target: () => InfoTarget | undefined
   write: ReturnType<typeof createInfoWriter>
   classes: PresentClasses
+  drawnClasses: PresentClasses
   cardClasses: PresentClasses
   displacedClasses: PresentClasses
   casterClocks: PresentClasses
@@ -273,9 +335,15 @@ export function createClusterResidency(options: {
     slotOf: createSparseInts(),
     epochOf: createSparseInts(),
     classOf: createSparseInts(),
+    drawnClassOf: createSparseInts(),
     cardClassOf: createSparseInts(),
     displacedOf: createSparseInts(),
+    clocksOf: createSparseInts(),
     casterClocksOf: createSparseInts(),
+    shown: createShownPrimitives(),
+    at: undefined,
+    baseOf: (rank) => baseOf(r.at!, rank),
+    crossed: (base, length) => crossedAt(r, base, length),
     bufferHeld: undefined,
     epochHeld: 0,
     stage: undefined,

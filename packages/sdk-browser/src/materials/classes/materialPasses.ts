@@ -3,7 +3,7 @@ import { followEmissiveAo } from '../../frame/prepare/emissiveAoLayer.ts'
 import { closureClears } from '../surface/closureClear.ts'
 import { encodeClosureTiles } from '../../visibility/closureTiles/closureTiles.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
-import { presentClassKeys } from '../../gpu/core/presentClasses.ts'
+import { presentClassKeys, presentMask } from '../../gpu/core/presentClasses.ts'
 import { readsTime } from '../graph/surfaceClasses.ts'
 import { isTimedApart } from '../../diagnostic/time/gpu/timedEncoder.ts'
 import {
@@ -96,7 +96,9 @@ export function encodeMaterialPasses(rt: WebgpuPagesRuntime, encoder: GPUCommand
     throw new Error('MATERIAL_RESOLVE_UNAVAILABLE')
   // The classes the resident clusters wear, counted as their records are written.
   const keys = presentClassKeys(vis.presentClasses)
-  vis.graphsAnimated = readsTime(keys)
+  // What moves the image with a clock: the graphs of the classes a view draws, and the raster
+  // outputs of the casters — one hidden while it casts moves its shadow alone.
+  vis.graphsAnimated = readsTime(presentClassKeys(vis.drawnClasses)) | presentMask(vis.casterClocks)
   // Its clusters' records are written: one that came to emit or occlude brings the layer before this resolve.
   followEmissiveAo(rt)
   // Read after the layer was followed: a surface that came to emit switched the classes
