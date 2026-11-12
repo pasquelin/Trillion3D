@@ -27,15 +27,33 @@ const DISTANT = { shadowDistantLightMode: 2 }
 /** The ticks a moving image is watched drawn at every tick. */
 const MOVING_TICKS = 20
 
-/** The plan stamp the shadow cache last set up (`VsmCacheManager.frameStamp`); -1 with no maps. */
-const stampOf = (grid: Grid) => grid.rt.lights.vsm?.state.cache.frameStamp ?? -1
-
-/** Whether a map of lamp `id` was drawn by a plan after `stamp` (`VsmLightCache.renderedFrame`). */
-function drawnAfter(grid: Grid, id: string, stamp: number) {
+/** What a probe holds from before a move: the shadow set's cache then — a pool regrown or a new list
+ *  of lights makes another set, its plan stamps from 0 again (`vsmRegrow.ts`, `vsmGrant.ts`) — and
+ *  the plan stamp it last set up (`VsmCacheManager.frameStamp`), -1 with no maps. */
+function beforeMove(grid: Grid) {
   const cache = grid.rt.lights.vsm?.state.cache
-  for (const entry of cache?.entries.values() ?? [])
-    if (entry.lightId === id && entry.renderedFrame > stamp) return true
-  return false
+  return { cache, stamp: cache?.frameStamp ?? -1 }
+}
+
+/** Whether lamp `id`'s shadow was drawn after the move (`VsmLightCache.renderedFrame`): by the set of
+ *  before, at a plan after its stamp, or by a set made since — made after the move, its every draw
+ *  is after it. With what the probe read, for a red row: the set kept or remade, the world watch's
+ *  `changedAt`, and each entry of the lamp's drawn plan, whether it is fully cached and owes a turn. */
+function drawnAfter(grid: Grid, id: string, before: ReturnType<typeof beforeMove>) {
+  const cache = grid.rt.lights.vsm?.state.cache
+  const kept = cache === before.cache,
+    after = kept ? before.stamp : -1
+  const entries = [...(cache?.entries.values() ?? [])].filter((entry) => entry.lightId === id)
+  const changedAt = cache?.world.changedAt ?? Number.NaN
+  const each = entries.map(
+    (entry) =>
+      `rendered ${entry.renderedFrame}, fullyCached ${entry.isFullyCached()}, owes ${entry.owesTurn(changedAt)}`,
+  )
+  const set = !cache ? 'gone' : kept ? 'kept' : 'remade'
+  return {
+    drawn: entries.some((entry) => entry.renderedFrame > after),
+    read: `set ${set}; stamp before ${before.stamp}; changedAt ${changedAt}; ${each.join(' | ') || 'no entry'}`,
+  }
 }
 
 /** R2 for a member moved under lamp `lamp`, shown by the views `shows`: the rule's row, and red
@@ -52,16 +70,17 @@ async function underLamp(
     rows,
     id,
     async () => {
-      const stamp = stampOf(grid),
+      const before = beforeMove(grid),
         at = memberOf(grid.scene, member).position
       const seen = await observe(grid, () => (at.x += 0.1))
       const made = judgeChange(id, seen, imagesToRest(grid, 2), shows)
-      const drawn = drawnAfter(grid, lamp, stamp)
+      const { drawn, read } = drawnAfter(grid, lamp, before)
+      const red = made.red || !drawn
       return {
         ...made,
-        expected: `${made.expected}; lamp ${lamp}'s shadow drawn after the move`,
-        observed: `${made.observed}; lamp ${lamp} drawn after the move: ${drawn}`,
-        red: made.red || !drawn,
+        expected: `${made.expected}; lamp ${lamp}'s shadow drawn after the move, by any set`,
+        observed: `${made.observed}; lamp ${lamp} drawn after the move: ${drawn}${red ? `; probe: ${read}` : ''}`,
+        red,
       }
     },
     grid,
