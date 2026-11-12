@@ -1,27 +1,23 @@
 // Page of the class move proof: the real WebGPU engine, a real device, a real reread image. A green
-// quad placed by a row, as a world places its models' meshes (`partition/rows.ts`), over a red
-// ground, at an exposure of one: the image's mean moving with the blend asks nothing of the
-// exposure. Its material, additive (`blending`) — a blended copy drawn over the opaque quad would
-// brighten it, so an image with the quad twice is seen —, is written blended at 0.5 in the running
-// session, as the material API writes it, then opaque again, then blended again; every image
-// between a write and the image that settles is read. The references: the first image, and a
-// session opened on the quad blended at 0.5. The passes each phase encodes are read off the device.
+// quad placed by a row over a red ground, at an exposure of one (`classMoveScene.ts`): the image's
+// mean moving with the blend asks nothing of the exposure. Its material, additive (`blending`) — a
+// blended copy drawn over the opaque quad would brighten it, so an image with the quad twice is
+// seen —, is written blended at 0.5 in the running session, as the material API writes it, then
+// opaque again, then blended again; every image between a write and the image that settles is
+// read, each drawn as a page draws it, until eight show the new class, within the time the proof
+// gives compiles (`compilesDeadline`): the programs a move compiles take the device's time, the old
+// class drawn meanwhile, never a count of images. The references: the first image, and a session
+// opened on the quad blended at 0.5. The passes each phase encodes are read off the device.
 // Last, a third session's first move, of a lit glass under the temporal pass, its translucency at
-// half the image: the images held while the volume, the smaller targets and their steps compile.
+// half the image: the images held while the volume, the smaller targets and their steps compile,
+// and how long the opaque glass was drawn before the blended one.
 import * as G from '../../../packages/sdk-browser/src/scene/host/graph/graph.fixture.ts'
-import { Matrix4 } from '../../../packages/sdk-core/src/world/math/matrix4.ts'
-import {
-  placedMesh,
-  sizeRows,
-  takeRow,
-  type RowLink,
-} from '../../../packages/sdk-browser/src/geometry/partition/rows.ts'
 import type { Engine } from '../../../packages/sdk-browser/src/session/engine/types.ts'
 import type { PageSurface } from '../../../packages/sdk-browser/src/geometry/pages/surface.ts'
+import type { EngineDiagnostic } from '../../../packages/sdk-browser/src/diagnostic/events/types.ts'
 import { write } from '../../../packages/sdk-browser/src/api/materialValues.ts'
 import type { AlphaMode } from '../../../packages/sdk-core/src/contracts/material.ts'
 import type { AlphaChange } from '../../../packages/sdk-browser/src/placement/engineSceneUpdates.ts'
-import { createSceneLightStore } from '../../../packages/sdk-core/src/scene/light/store.ts'
 import {
   BLEND_ORDER_PASS,
   TRANSPARENT_COMPACTION_PASS,
@@ -29,13 +25,12 @@ import {
   TRANSPARENT_OCCLUSION_PASS,
   TRANSPARENTS_PASS,
 } from '../../../packages/sdk-browser/src/diagnostic/time/stage/passLabels.ts'
-import { batisseur, cameraFace, engine, release } from '../../kit/device/sharedSceneProof.ts'
+import { cameraFace, release } from '../../kit/device/sharedSceneProof.ts'
 import { colorAt, HELD_WITHIN, untilHeld } from '../../kit/device/sceneImageProof.ts'
 import { runOnDevice } from '../../kit/device/deviceProof.ts'
+import { compilesDeadline } from '../../kit/device/frame.ts'
 import { compareImages } from '../../../packages/sdk-core/src/diagnostic/compareImages.ts'
-
-/** Half-width of the quad. */
-const HALF = 0.4
+import { fixedEngine, frame, HALF, heldSince, quadScene } from './classMoveScene.ts'
 
 /** The passes of the transparents: their compaction and occlusion, order and expansion, front
  *  layer and draws. */
@@ -56,35 +51,6 @@ const additiveQuad = (opacity?: number) =>
     ...(opacity === undefined ? {} : { transparent: true, opacity }),
   })
 
-/** A red ground, and a quad in `surface` drawn by one row of a placed mesh. */
-function quadScene(surface: PageSurface) {
-  const builder = batisseur()
-  const ground = G.basicSurface({ color: 0xff2020, side: G.DOUBLE_SIDE })
-  builder.place(ground, 'exact-clusters', 4, [0, 0, -2])
-  const quad = builder.place(surface, 'exact-clusters', HALF)
-  const scene = builder.fini()
-  const link = scene.associations.get(quad) as RowLink
-  const mesh = placedMesh([link], [quad])
-  sizeRows(new Map([[0, mesh]]), new Map([[0, 1]]))
-  const row = takeRow(mesh),
-    rows = link.placements!
-  rows.matrices.set(new Matrix4().elements, row * 16)
-  rows.live[row] = 1
-  return { scene, surface }
-}
-
-/** The real engine on `scene`, at an exposure of one, with `options`. */
-function fixedEngine(
-  scene: ReturnType<typeof quadScene>['scene'],
-  device: GPUDevice,
-  events: unknown[],
-  options: Parameters<typeof engine>[3] = {},
-) {
-  const sceneLights = createSceneLightStore()
-  sceneLights.setEnvironment({ exposure: 1 })
-  return engine(scene, device, (e) => events.push(e), { sceneLights, ...options })
-}
-
 /** The labels of every render and compute pass `device` encodes from now on, until `restore`. */
 function recordPasses(device: GPUDevice) {
   const labels = new Set<string>()
@@ -99,38 +65,6 @@ function recordPasses(device: GPUDevice) {
   }
   return { labels, restore: () => void (device.createCommandEncoder = create) }
 }
-
-/** One image drawn as a page draws it — no compile awaited —: its centre, the see-through meshes it
- *  drew, the images held empty so far and by the answer each waited for, and the compiles asked
- *  since the first image, the last by its label. A held image's capture is the last one read back,
- *  or, where its targets were made again, theirs, which no image drew yet — the canvas keeps
- *  showing the last one presented. */
-async function frame(backend: Engine, camera = cameraFace()) {
-  backend.render(camera)
-  backend.cpuFrameEnd()
-  await backend.flush()
-  const pixels = await backend.capture()
-  const metrics = backend.metrics()
-  return {
-    centre: colorAt(pixels, camera, 0, 0),
-    blended: metrics.transparentMeshes ?? 0,
-    heldEmpty: metrics.imagesHeldEmpty ?? 0,
-    byAnswer: metrics.heldEmptyByAnswer ?? {},
-    asked: metrics.programsAskedLate ?? 0,
-    lastAsked: metrics.lastProgramAskedLate ?? null,
-  }
-}
-
-/** The images held empty from census `from` to census `to`, by the answer each waited for. */
-const heldSince = (
-  from: Readonly<Record<string, number | undefined>>,
-  to: Readonly<Record<string, number | undefined>>,
-) =>
-  Object.fromEntries(
-    Object.entries(to)
-      .map(([answer, count]) => [answer, (count ?? 0) - (from[answer] ?? 0)] as const)
-      .filter(([, count]) => count > 0),
-  )
 
 /** The passes of the transparents `labels` hears over images drawn under a camera sliding a
  *  hair each image — none held, each encoded —, sorted. */
@@ -147,12 +81,13 @@ const near = (a: readonly number[], b: readonly number[]) =>
 /** The quad's colour before a write, the one it settles in, and the ground's. */
 type Colours = { before: number[]; after: number[]; ground: number[] }
 
-/** The images from `mode` written on `surface` until eight show its settled colour: each centre
- *  the quad's `before` — until the first `after` —, its `after`, the ground's alone (`missing`), or
- *  none of them (`other`: the additive quad twice is brighter than either, a capture of targets
- *  no image drew yet is black, the old class after the new one is a flicker back), each `other`
- *  with its image and centre; the images held empty meanwhile, by the answer each waited for
- *  (`heldOn`); and the compiles asked meanwhile, the last by its label. */
+/** The images from `mode` written on `surface` until eight show its settled colour, within the time
+ *  the proof gives compiles (`compilesDeadline`): each centre the quad's `before` — until the first
+ *  `after` —, its `after`, the ground's alone (`missing`), or none of them (`other`: the additive
+ *  quad twice is brighter than either, a capture of targets no image drew yet is black, the old
+ *  class after the new one is a flicker back), each `other` with its image and centre; the images
+ *  held empty meanwhile, by the answer each waited for (`heldOn`); and the compiles asked
+ *  meanwhile, the last by its label. */
 async function move(
   backend: Engine,
   surface: PageSurface,
@@ -172,9 +107,10 @@ async function move(
   write(surface, { alphaMode: mode, opacity }, mode)
   backend.refreshMaterials(true, alpha)
   const seen = { before: 0, after: 0, missing: 0, other: 0, heldEmpty: 0 }
-  const others: { image: number; centre: number[] }[] = []
+  const others: { image: number; centre: number[] }[] = [],
+    end = compilesDeadline()
   let last = start
-  for (let image = 0; image < 600 && seen.after < 8; image++) {
+  for (let image = 0; seen.after < 8 && performance.now() < end; image++) {
     last = await frame(backend)
     const { centre } = last
     seen.heldEmpty = last.heldEmpty - start.heldEmpty
@@ -191,25 +127,40 @@ async function move(
   return { ...seen, others, heldOn, asked }
 }
 
-/** The first move of the lit glass `surface` into blend at 0.5, the images drawn until eight drew it
- *  blended (`transparentMeshes`): how many did, the images held empty meanwhile by the answer each
- *  waited for, and the compiles asked late, the last by its label. */
-async function firstLitMove(backend: Engine, surface: PageSurface) {
+/** Why the session said it kept a class (`material-class-move`), among the `events` heard from the
+ *  `from`th on: none where every move asked of it landed. */
+const keptSince = (events: unknown[], from: number) =>
+  (events.slice(from) as EngineDiagnostic[])
+    .filter((event) => event.phase === 'material-class-move')
+    .map((event) => event.context.reason)
+
+/** The first move of the lit glass `surface` into blend at 0.5, its images drawn until eight drew
+ *  it blended (`transparentMeshes`), within the time the proof gives compiles (`compilesDeadline`):
+ *  those that drew none blended (`opaque`), the time from the write to the first that did
+ *  (`landedMs`: what a page shows the old class for), how many did, the images held empty meanwhile
+ *  by the answer each waited for, the compiles asked late, the last by its label, and why the
+ *  session kept the glass's class, where it said so (`keptSince`, `events`). */
+async function firstLitMove(backend: Engine, surface: PageSurface, events: unknown[]) {
   const alpha: AlphaChange = { surfaces: [surface], from: 'opaque', to: 'blend' }
   const refused = backend.materialClassRefusal(alpha)
   if (refused) throw new Error(`refused: ${refused}`)
-  const start = await frame(backend)
+  const start = await frame(backend),
+    heard = events.length,
+    written = performance.now()
   write(surface, { alphaMode: 'blend', opacity: 0.5 }, 'blend')
   backend.refreshMaterials(true, alpha)
-  let last = start,
-    after = 0
-  for (let image = 0; image < 600 && after < 8; image++) {
+  const lit = { opaque: 0, landedMs: 0, after: 0 },
+    end = compilesDeadline()
+  let last = start
+  while (lit.after < 8 && performance.now() < end) {
     last = await frame(backend)
-    if (last.blended > 0) after++
+    if (!last.blended) lit.opaque++
+    else if (++lit.after === 1) lit.landedMs = Math.round(performance.now() - written)
   }
   const asked = { count: last.asked - start.asked, last: last.lastAsked }
-  const heldEmpty = last.heldEmpty - start.heldEmpty
-  return { after, heldEmpty, heldOn: heldSince(start.byAnswer, last.byAnswer), asked }
+  const heldEmpty = last.heldEmpty - start.heldEmpty,
+    heldOn = heldSince(start.byAnswer, last.byAnswer)
+  return { ...lit, heldEmpty, heldOn, asked, kept: keptSince(events, heard) }
 }
 
 /** A session opened on a lit glass, opaque, under the temporal pass, its translucency drawn at
@@ -221,7 +172,7 @@ async function litReduced(device: GPUDevice, events: unknown[]) {
   try {
     await c.backend.prepare()
     for (let image = 0; image < 4; image++) await frame(c.backend)
-    return await firstLitMove(c.backend, lit.surface)
+    return await firstLitMove(c.backend, lit.surface, events)
   } finally {
     release(c.backend, c.canvas, lit.scene)
   }
