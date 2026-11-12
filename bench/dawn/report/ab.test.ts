@@ -1,11 +1,12 @@
 // An A/B's rounds as its verdict reads them: a segment a play held a frame of empty, read none of
 // its frames whole, or drew none of, gives that round no time, as its report strikes or doubts its
 // times, so the round is left out of the verdict — and its row names the rounds read and the plays
-// left out.
+// left out, by the words the report's legend explains.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { BenchOptions } from '../runs/options.ts'
 import type { BenchPlay } from '../runs/play.ts'
-import { compareRounds, roundsCell } from './ab.ts'
+import { abText, compareRounds, roundsCell } from './ab.ts'
 
 /** A play of one measured segment, `still`, its GPU median `ms` (none: no frame read whole), its
  *  frames held empty by answer, and the frames it drew. */
@@ -59,4 +60,18 @@ test('a round where a side drew no frame of a segment, its still image held, is 
   const [none] = compareRounds(a, [drewNone(), drewNone(), drewNone()], 0.05)
   assert.ok(none && 'failed' in none, 'a row, its verdict none')
   assert.equal(roundsCell(none, 3), '0 of 3 (B drew none 3)', 'B redrew the still view in no round')
+})
+
+test('the report’s legend names every cause a row’s rounds cell gives, by the word the cell writes', () => {
+  const options = { name: 'page', scenario: { name: 'still' } } as unknown as BenchOptions
+  const legend = abText(options, ['a', 'b'], [], 3, 0.05, '')
+  const cell = roundsCell(
+    { name: 'still', failed: '', read: 0, held: [1, 0], unread: [1, 0], still: [1, 0] },
+    3,
+  )
+  // `0 of 3 (A held 1, A no whole frame 1, A drew none 1)`: each cause without its side and count.
+  const causes = cell.slice(cell.indexOf('(') + 1, -1).split(', ')
+  assert.equal(causes.length, 3, cell)
+  for (const why of causes.map((one) => one.slice(2, -2)))
+    assert.ok(legend.includes(`(\`${why}\``), `the legend names \`${why}\``)
 })
