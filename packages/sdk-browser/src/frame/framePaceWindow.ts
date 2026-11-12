@@ -23,7 +23,7 @@ export const createRing = () => ({
   first: 0,
   count: 0,
 })
-type Ring = ReturnType<typeof createRing>
+export type Ring = ReturnType<typeof createRing>
 
 /** An entry taken at `at`: a frame's `work` (or its lateness), its `gpu` and `cpu` times. */
 export function push(ring: Ring, at: number, work: number, gpu = 0, cpu = 0) {
@@ -55,6 +55,10 @@ export function slide(ring: Ring, now: number) {
 
 /** The ring's `k`-th entry from its oldest. */
 const slot = (ring: Ring, k: number) => (ring.first + k) % CAPACITY
+
+/** When the ring's `k`-th entry from its oldest was taken, ms, and its GPU time. */
+export const timeOf = (ring: Ring, k: number) => ring.at[slot(ring, k)]
+export const gpuOf = (ring: Ring, k: number) => ring.values[slot(ring, k) * COLUMNS + GPU]
 
 /** Whether the ring's entries span the sample time. */
 export const spansSample = (ring: Ring) =>
@@ -156,8 +160,8 @@ export function measure(costs: Ring, k: number, reading: Reading) {
   reading.cpu = robustRead.high
 }
 
-/** How sure a rise must be to be read: its slope this many standard errors over none; and how far
- *  the costs' reading must pass a delay's bound to turn it (`errorOf`). */
+/** How sure a rise must be to be read (`framePaceTrend.ts`): its slope this many standard errors
+ *  over none; and how far the costs' reading must pass a delay's bound to turn it (`errorOf`). */
 export const SURE = 3
 
 /** The standard error of the GPU times' mean the pace reads (`measure`), ms: their spread over the
@@ -204,88 +208,5 @@ export function raise(reading: Reading, by: number, rises: boolean, out: Reading
   const high = reading.gpu
   shift(reading, by, out)
   if (!rises) out.gpu = Math.max(out.gpuMean, high)
-  return out
-}
-
-/** The rise the costs read (`trendOf`): their GPU time's slope, ms a ms, 0 for none, and the longest
- *  time between two costs filed, ms. */
-export type Trend = { slope: number; every: number }
-
-/**
- * The rise of the ring's GPU times, into `trend`, where four costs are filed at least: their
- * least-squares slope over the times they were filed, the costliest left out (one spike reads no
- * rise), where it stands `SURE` standard errors over none, else 0 — a cost that falls, sways
- * about its mean or holds reads none —, and the longest time between two costs filed, as long as
- * the next may take to be known. Fewer costs keep `trend`: a ring a rise has just cut reads the
- * rise before.
- */
-export function trendOf(costs: Ring, trend: Trend) {
-  const n = costs.count
-  if (n < 4) return
-  // Times from the newest, GPU times from the lower of the newest two (one of them is no spike):
-  // the sums keep their digits, and costs equal but the costliest, left out, sum to none — read as
-  // they are, their sums would cancel to a rounding whose residual, clamped at 0, leaves a slope of
-  // that rounding with no error to pass.
-  const last = slot(costs, n - 1),
-    newest = costs.at[last],
-    base = Math.min(
-      costs.values[last * COLUMNS + GPU],
-      costs.values[slot(costs, n - 2) * COLUMNS + GPU],
-    )
-  let top = 0,
-    every = 0,
-    t = 0,
-    y = 0,
-    tt = 0,
-    ty = 0,
-    yy = 0
-  for (let j = 0; j < n; j++) {
-    const i = slot(costs, j),
-      at = costs.at[i] - newest,
-      value = costs.values[i * COLUMNS + GPU],
-      gpu = value - base
-    if (value > costs.values[slot(costs, top) * COLUMNS + GPU]) top = j
-    if (j > 0) every = Math.max(every, costs.at[i] - costs.at[slot(costs, j - 1)])
-    t += at
-    y += gpu
-    tt += at * at
-    ty += at * gpu
-    yy += gpu * gpu
-  }
-  const costliest = slot(costs, top),
-    topAt = costs.at[costliest] - newest,
-    topGpu = costs.values[costliest * COLUMNS + GPU] - base,
-    m = n - 1
-  t -= topAt
-  y -= topGpu
-  tt -= topAt * topAt
-  ty -= topAt * topGpu
-  yy -= topGpu * topGpu
-  const sxx = tt - (t * t) / m,
-    sxy = ty - (t * y) / m,
-    slope = sxx > 0 ? sxy / sxx : 0,
-    error = Math.sqrt(Math.max(0, yy - (y * y) / m - slope * sxy) / (m - 2) / sxx)
-  trend.slope = slope > SURE * error ? slope : 0
-  trend.every = every
-}
-
-/**
- * `reading` carried by the rise `trend` to the last frame begun before the next cost is known —
- * the newest filed, the longest time between two and `lag` ms, from a frame's begin to its cost
- * filed —, into `out`: the GPU time's high raised by the slope from when it was filed, its mean from
- * when they were, as far as the high, the work that mean at least. The costs filed half a second
- * apart while a drift adds a millisecond in that time, the schedule kept on the reading as it is
- * would show the frames begun before the next its images late. No rise reads it as it is.
- */
-export function carry(costs: Ring, reading: Reading, trend: Trend, lag: number, out: Reading) {
-  const to = costs.at[slot(costs, costs.count - 1)] + trend.every + lag,
-    { slope } = trend
-  out.gpu = reading.gpu + slope * (to - reading.gpuHighAt)
-  out.gpuMean = Math.min(reading.gpuMean + slope * (to - reading.gpuAt), out.gpu)
-  out.work = Math.max(reading.work, out.gpuMean)
-  out.cpuMean = reading.cpuMean
-  out.cpu = reading.cpu
-  out.gpuAt = reading.gpuAt
-  out.gpuHighAt = reading.gpuHighAt
   return out
 }

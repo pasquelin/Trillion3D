@@ -1,6 +1,5 @@
 import { PAUSE_MS } from './refreshClock.ts'
 import {
-  carry,
   clearRing,
   createRing,
   errorOf,
@@ -14,11 +13,10 @@ import {
   slide,
   spansSample,
   SURE,
-  trendOf,
   WORK,
   type Reading,
-  type Trend,
 } from './framePaceWindow.ts'
+import { carry, trendOf, type Trend } from './framePaceTrend.ts'
 import {
   better,
   choose,

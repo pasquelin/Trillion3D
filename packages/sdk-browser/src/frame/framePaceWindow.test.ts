@@ -1,9 +1,10 @@
-// The rise the pace reads of its costs (`framePaceWindow.ts` `trendOf`): none on costs that hold,
+// The rise the pace reads of its costs (`framePaceTrend.ts` `trendOf`): none on costs that hold,
 // whatever their value, their count and the time between them — a slope of the sums' rounding is
 // no rise —, none on a slope a spread hides, and the slope of costs that rise.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRing, push, trendOf } from './framePaceWindow.ts'
+import { createRing, push } from './framePaceWindow.ts'
+import { trendOf } from './framePaceTrend.ts'
 
 /** A ring of `count` costs filed `every` ms apart from `from` ms, the `j`-th `gpu(j)` ms: the
  *  slope it reads. */
