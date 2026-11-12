@@ -34,7 +34,7 @@ test('a cut past a cap is read as any, its overflow said once a high-water mark'
         countWordOffset: 12,
         scratch: createDagOutputScratch(),
       },
-      { feedback, caps },
+      { listFeedback: feedback, listCaps: caps },
     )
   assert.ok(read(asking(20, 10)).parsed?.drawablePageIds, 'past a cap, read as any')
   assert.deepEqual(
@@ -70,7 +70,7 @@ test('a read hands back one record, written with each readback’s demand and dr
     readDagSlot(
       range,
       { bytes: 96, drawnWordOffset: 12, priorityWordOffset: 8, countWordOffset: 8, scratch },
-      { feedback, caps },
+      { listFeedback: feedback, listCaps: caps },
     )
   const first = read(readout(5, 3))
   assert.deepEqual([first.demand, first.parsed.drawablePageIds], [5, [41, 42, 43]])
