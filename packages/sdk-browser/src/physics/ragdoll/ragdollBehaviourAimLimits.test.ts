@@ -12,6 +12,7 @@ import {
   angleOf,
   centreOf,
   dot,
+  HUMANOID,
   made,
   minus,
   personJoints,
@@ -24,6 +25,7 @@ import {
   AHEAD,
   armsForward,
   at,
+  DEG,
   deg,
   frontOf,
   jointOf,
@@ -44,6 +46,11 @@ const SPEED = tuned('aim.speed')
 const SWEEP_SLACK = 1
 /** The clip's arms: hanging, 20° out from its sides. */
 const HANGING = [0.34, -0.94, 0]
+/** How far under its shoulder a hand let go of its aim hangs once the clip lowered it, at least, a
+ *  share of its arm (some 0.94 at rest); how near the second aim's point its eye line through the
+ *  tip ends, radians — `ragdollBehaviourAim.test.ts` holds a settled aim within 3°. */
+const HUNG = 0.5
+const THERE_WITHIN = 10 * DEG
 
 /** The humanoid with hands standing, balance on, its arms the clip's (`animate`, written on
  *  `model` each frame; the T pose without): its ragdoll, its reader, the frames' animation, its
@@ -72,8 +79,12 @@ test('aimed ahead, let go while the clip lowers the arm, then aimed aside: it sw
   ragdoll.aim(null, 1)
   run.run(Math.round(LOWERED / STEP), undefined, clip)
   const arm = () => minus(tipOf(ragdoll, hand), jointOf(ragdoll, shoulder))
+  // Let go, the clip lowered it: what the second aim sweeps from.
+  const hung = -arm().y
+  assert.ok(hung >= HUNG * HUMANOID.arm, `let go, its hand ${n(hung)} m under its shoulder`)
   let [before, fastest, when, frame] = [arm(), 0, 0, 0]
-  ragdoll.aim(eye.clone().add(new Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2).multiplyScalar(FAR)), 1)
+  const aside = eye.clone().add(new Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2).multiplyScalar(FAR))
+  ragdoll.aim(aside, 1)
   run.run(
     Math.round(AIM / STEP),
     () => {
@@ -89,6 +100,10 @@ test('aimed ahead, let go while the clip lowers the arm, then aimed aside: it sw
     fastest <= SPEED + SWEEP_SLACK,
     `its arm swept at ${n(fastest)} rad/s ${at(when)} after the second aim, ${SPEED} + ${SWEEP_SLACK} at most`,
   )
+  // And it got there: the eye line through its tip on the point aside.
+  const head = centreOf(ragdoll, rankOf(ragdoll, 'head'))
+  const off = angleOf(minus(tipOf(ragdoll, hand), head), minus(aside, head))
+  assert.ok(off <= THERE_WITHIN, `aimed aside, the eye line through its tip ${deg(off)} off`)
 })
 
 /** How near its eyes the near point is, metres; seconds the arm is given to get there; how far
