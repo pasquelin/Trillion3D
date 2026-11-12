@@ -263,13 +263,13 @@ function comingOf(p: FramePace, period: number) {
 /**
  * THE DELAY: the refreshes each image is shown after its frame began, a state on the costs as filed
  * — never on the rise they carry (`comingOf`), which comes and goes with a few costs. Each delay
- * holds a band of costs: up to the cost past which it holds no schedule under its own number of
- * refreshes (`upward`). The images a second of the schedules choose the schedule within a delay,
- * never the delay: two delays' least spacings climb the cost in steps that interleave, so that
- * their counts cross both ways within a millisecond of a cost that drifts. The band's two edges
- * are a margin apart and moved apart again by the reading's noise, `noise` ms (`errorOf`), so that
- * a reading that crosses one of them and back within its noise turns nothing: one turn a crossing.
- * (Out of its reach, the schedule leaves it at once: `within`.)
+ * holds a band of costs: while it shows a schedule under its own number of refreshes, the schedule
+ * in force kept with no margin (`upward`). The images a second of the schedules choose the schedule
+ * within a delay, never the delay but past its band: two delays' least spacings climb the cost in
+ * steps that interleave, so that their counts cross both ways within a millisecond of a cost that
+ * drifts. The band's two edges are a margin apart and moved apart again by the reading's noise,
+ * `noise` ms (`errorOf`), so that a reading that crosses one of them and back within its noise
+ * turns nothing: one turn a crossing. (Out of its reach, the schedule leaves it at once: `within`.)
  *
  * - Past its upper edge (`upward`), never while a fall is read: to the later delay.
  * - Under an earlier delay's edge, with no frame of the window late and no rise read — a delay
@@ -295,13 +295,19 @@ function turned(
   return upward(p, to, noise, period, held, most) ? delay : to
 }
 
-/** Whether `delay` is past its upper edge: no fall is read, the reading — lowered by its noise but
- *  where a rise is read — holds no schedule under `delay` refreshes there with no margin, and it
- *  shows `LATER_GAIN` more images at a later delay, into `fit`, than its least at `delay`
- *  (`better`). Never on a fall: where the delay holds only its whole refreshes, a later delay's
- *  least shrinks as the cost falls and its count passes the delay's — 24 ms at 120 Hz is whole 3
- *  at delay 3 to the bit, and at 23.8 ms delay 4's held 2.91 shows 3 % more. A delay that no longer
- *  holds the costs at all is left by its schedule (`within`). */
+/**
+ * Whether `delay` is past its upper edge, for the reading lowered by its noise but where a rise is
+ * read: no fall is read, the schedule the delay shows is its whole refreshes or none, and a later
+ * delay shows `LATER_GAIN` more images (`better`), into `fit`. What the delay shows: the schedule in
+ * force where it is the delay's and holds that reading with no margin — the band `within` keeps it
+ * in —, else the least at the delay with the margin, as `within` sizes it. A delay that still holds
+ * a fraction of its refreshes with no margin, but shows its whole refreshes, is so past its edge:
+ * 9.1 ms behind 2 ms of script at 144 Hz fits 1.5 refreshes at delay 2 with 0.6 ms to spare, shows
+ * whole 2, and delay 3 shows 1.45. Never on a fall: where the delay shows its whole refreshes, a
+ * later delay's least shrinks as the cost falls and passes it — 24 ms at 120 Hz is whole 3 at delay
+ * 3 to the bit, and at 23.8 ms delay 4's held 2.91 shows 3 % more. A delay that no longer holds the
+ * costs at all is left by its schedule (`within`).
+ */
 function upward(
   p: FramePace,
   delay: number,
@@ -313,9 +319,13 @@ function upward(
   const { reading, moved, fit, same, slotted } = p
   if (p.trend.falls) return false
   shift(reading, p.trend.slope > 0 ? 0 : -noise, moved)
-  if (stay(delay, moved, period, 0, slotted, held, same).spacing < delay) return false
+  const shown =
+    delay === delayOf(p) && holds(p, moved, period, slotted, held)
+      ? p
+      : stay(delay, moved, period, FRAME_MARGIN_MS, slotted, held, same)
+  if (shown.spacing < delay) return false
   choose(moved, period, FRAME_MARGIN_MS, slotted, held, most, fit)
-  return fit.spacing <= most && delayOf(fit) > delay && better(fit, same)
+  return fit.spacing <= most && delayOf(fit) > delay && better(fit, shown)
 }
 
 /** Whether `spacing` is a fraction of refreshes: neither whole nor none (Infinity). */

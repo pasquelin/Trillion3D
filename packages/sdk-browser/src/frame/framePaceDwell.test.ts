@@ -1,12 +1,13 @@
 // The pace following a cost that steps or drifts (`framePace.ts` `turned`, `within`), on a fake
 // display whose device runs each present at its slot (`cadence.fixture.ts`): a slower schedule taken
 // at once, a better one once the costlier costs left the window — one turn of the delay per bound a
-// cost crosses, none for a cost that sways about one.
+// cost crosses, none for a cost that sways about one, and the later delay where the one in force
+// shows only its whole refreshes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createScaleControl } from './scale/scaleControl.ts'
 import { HZ120 } from './scale/scaleFit.fixture.ts'
-import { delaysOf, intervals, run, turnsOf } from './cadence.fixture.ts'
+import { delaysOf, imagesPerSecond, intervals, run, turnsOf } from './cadence.fixture.ts'
 import { createFramePace, paceCost, paceFrame, presentsAfter } from './framePace.ts'
 import { allowed, SHARE_C } from './paceGridRule.fixture.ts'
 import { FALL_MS, FOLLOW_MS } from './paceGridTable.fixture.ts'
@@ -101,6 +102,20 @@ test('a step of +30 % is followed within a second at one turn of the delay: 20 m
   )
   assert.ok(turnsOf(ran.afters) <= 1, `${turnsOf(ran.afters)} turns`)
   assert.deepEqual(delays, [4], delays.join(' '))
+})
+
+test('a step to where its delay shows only its whole refreshes turns to the later delay that shows more: 7 ms to 9.1 behind 2 ms of script at 144 Hz, one image in twelve timed', () => {
+  // 9.1 ms behind its script fits 1.5 refreshes at delay 2 with 0.6 ms to spare, under the margin:
+  // delay 2 shows whole 2, 72 a second, where delay 3 holds 1.455 refreshes, 99 a second.
+  const period = 1000 / 144,
+    page = { period, cpu: () => 2, every: 12, present: PRESENT },
+    control = createScaleControl(undefined),
+    { at } = run(control, 6, () => 7, undefined, page),
+    followed = run(control, 1.25, () => 9.1, at, page),
+    after = run(control, 2, () => 9.1, followed.at, page),
+    rate = imagesPerSecond(after.begun)
+  assert.ok(rate >= 0.95 * (1000 / 10.1), `${rate} a second`)
+  assert.deepEqual(new Set(delaysOf(after, period)), new Set([3]))
 })
 
 test('a step of −30 % is followed within 2.75 s at one turn of the delay: 30 ms to 21 at 120 Hz, each image four on', () => {
