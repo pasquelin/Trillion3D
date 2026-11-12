@@ -44,7 +44,8 @@ export interface SurfaceHit {
   instanceId?: number
   /** The world point hit. */
   point: Vector3
-  /** The unit world normal of the triangle hit, as its winding orients it. */
+  /** The unit world normal of the triangle hit, as its winding orients it in the world, a mirror
+   *  included. */
   normal: Vector3
   /** Distance from the ray's origin to `point`, world units. */
   distance: number
@@ -99,8 +100,8 @@ const reciprocal = new Float64Array(3),
 
 /** The ray `o + t · d`, in a world of the model tested — copy `index`'s —, against each of its
  *  tiles nearer than the best hit whose node collides (`collides`, none: every node). Every number
- *  goes from array to array (`transformAffinePointFrom`, `transformDirectionFrom`): none through a
- *  call. */
+ *  goes from array to array (`transformAffinePointFrom`, `transformDirectionFrom`:
+ *  docs/engine/rules-across-files.md, "No garbage in a frame"). */
 function rayAgainst(o: Float64Array, d: Float64Array, index: number) {
   const { model, held, collides } = one
   for (let a = 0; a < 3; a++) reciprocal[a] = 1 / d[a]

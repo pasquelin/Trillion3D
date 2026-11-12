@@ -77,10 +77,11 @@ type TileFiles = Map<string, TileRead>
 /** What a load reads its tiles by: their files, their trees, and what stops it. */
 type TileReads = { files: TileFiles; trees: Map<TileRead, TileSurface>; signal: AbortSignal }
 
-/** `tile`'s file, asked once a load (`files`) under `signal`: every file of a model asked at once,
- *  before any tree is built. A refusal is the read's that awaits it: none goes unheard meanwhile. A
- *  tile that names no surface's address — cooked before stage 13 — is refused by name. */
-function tileFile(model: Model, tile: CookedTile, files: TileFiles, signal: AbortSignal) {
+/** `tile`'s file, asked once a load (`files`) under its `signal`: every file of a model asked at
+ *  once, before any tree is built. A refusal is the read's that awaits it: none goes unheard
+ *  meanwhile. A tile that names no surface's address — cooked before stage 13 — is refused by
+ *  name. */
+function tileFile(model: Model, tile: CookedTile, { files, signal }: TileReads) {
   const url: unknown = tile.surface?.url
   if (typeof url !== 'string')
     throw refused(model, 'its cook holds no surface (cooked before stage 13): recompile it')
@@ -98,8 +99,9 @@ function tileFile(model: Model, tile: CookedTile, files: TileFiles, signal: Abor
 /** `tile`'s surface and its tree, built once a load (`trees`) as its file arrives, the page's turn
  *  given back before each: the trees one after another, the files all on their way; none once
  *  `signal` stopped the read. */
-async function tileSurface(model: Model, tile: CookedTile, { files, trees, signal }: TileReads) {
-  const read = tileFile(model, tile, files, signal)
+async function tileSurface(model: Model, tile: CookedTile, reads: TileReads) {
+  const { trees, signal } = reads,
+    read = tileFile(model, tile, reads)
   const known = trees.get(read)
   if (known) return known
   const surface = await read
@@ -124,8 +126,7 @@ async function assemble(
   const placed = cooked.instances.filter((instance) => !model._skinned?.(instance.node))
   const reads: TileReads = { files: new Map(), trees: new Map(), signal }
   for (const instance of placed)
-    for (const tile of cooked.colliders[instance.collider].tiles)
-      tileFile(model, tile, reads.files, signal)
+    for (const tile of cooked.colliders[instance.collider].tiles) tileFile(model, tile, reads)
   const tiles: PlacedTile[] = [],
     parts: Part[] = []
   const box = new Float64Array(BOX_VALUES)

@@ -286,7 +286,7 @@ export class LoadedModel extends Object3D {
   #worldRoots: readonly WorldRootsHold[] = []
   /** Its partitions' placements, for a model placed again (`modelPartitions`). */
   #partitions: Readonly<ExplorerScene['partitions']> | undefined
-  /** What its cells draw (`drawnCells`), made on first ask. */
+  /** What its cells draw (`#drawnCells`), made on first ask. */
   #cells: ModelCollides | null | undefined
   /** The ranks of its file's nodes set to collide with nothing (`setNodeCollision`): none until
    *  one is; and how many times they changed. */
@@ -473,15 +473,16 @@ export class LoadedModel extends Object3D {
     return drawsThroughSkin(this.record.scene.nodes ?? [], index)
   }
   /** What of this model collides now, as the physics reads it: whether source node `node` does
-   *  (`holds`) — the cells that draw this model hold it (`drawnCells`) and no `setNodeCollision`
+   *  (`holds`) — the cells that draw this model hold it (`#drawnCells`) and no `setNodeCollision`
    *  set it aside —, and how many times that moved (`changes`). A body or a collider is made with
    *  what holds its node and let go of with it. `null` for a model no cell draws and none of whose
    *  nodes was ever set aside: every node collides, nothing read per node. Made once, its closures
-   *  apart (`#collidesAside`): a query asking it per model makes nothing, not even their scope. */
+   *  apart (`#drawnCells`, `#collidesAside`): a query asking it per model makes nothing, not even
+   *  their scope. */
   _collides(): ModelCollides | null {
-    const cells = this.drawnCells()
-    if (!this.#aside) return cells
-    return (this.#collides ??= this.#collidesAside(cells, this.#aside))
+    if (this.#cells === undefined) this.#cells = this.#drawnCells()
+    if (!this.#aside) return this.#cells
+    return (this.#collides ??= this.#collidesAside(this.#cells, this.#aside))
   }
   /** What collides once a node was set aside (`_collides`): the cells' answer, `aside` taken out. */
   #collidesAside(cells: ModelCollides | null, aside: Set<number>): ModelCollides {
@@ -496,14 +497,8 @@ export class LoadedModel extends Object3D {
   /** What the cells that draw this model draw now: how many times the set of source nodes they
    *  draw moved (`changes`), and whether they hold source node `node` (`holds`) — no cell draws
    *  it, the core does or it draws nothing, or a placed cell draws it as itself. `null` for a model
-   *  no cell draws. Made once, its closures apart (`#cellsDrawing`): a call that finds it made
-   *  makes nothing. */
-  private drawnCells(): ModelCollides | null {
-    if (this.#cells === undefined) this.#cells = this.#cellsDrawing()
-    return this.#cells
-  }
-  /** `drawnCells`, made. */
-  #cellsDrawing(): ModelCollides | null {
+   *  no cell draws. Made once, kept in `#cells` (`_collides`). */
+  #drawnCells(): ModelCollides | null {
     const partitions = modelPartitions(this)
     if (!partitions.length) return null
     const { streams } = this.record.scene

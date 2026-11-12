@@ -75,8 +75,9 @@ export class TerrainGrass {
  * Grass of `options` grown on `land` in `world` (`TerrainGrass`), its density the world's
  * (`world.foliage.grassDensityScale`) unless it scales with none: a new density grows it anew.
  * Refused by name (`INVALID_GRASS`): a layer the terrain does not paint, a variety drawing no
- * compiled model or out of its ranges, anything but a terrain standing in a world (`terrain.create`,
- * not disposed).
+ * compiled model, a field out of its range or of another kind — a range no list of two ordered
+ * numbers, a flag not `true` or `false`, a `name` no text —, anything but a terrain standing in a
+ * world (`terrain.create`, not disposed).
  */
 export function createGrass(world: World, land: Terrain, options: TerrainGrassOptions) {
   // The terrain's family arrived with the terrain: the state of a terrain it made, none else.
