@@ -18,6 +18,7 @@ import type { CustomDepthStencilWriteMask } from '../../contracts/customDepthAbi
 import type { ShadowCapsuleBody } from '../../contracts/capsuleShadowOptions.ts'
 import { EngineError } from '../../contracts/cache.ts'
 import { ObjectPhysics } from '../../physics/objectPhysics.ts'
+import { isSoftType } from '../../physics/soft/soft.ts'
 import type { PhysicsOption } from '../../physics/options.ts'
 
 /** Scratch values of the pose methods below — the world reads too: none of them allocates. */
@@ -448,9 +449,15 @@ export class Group extends Object3D {
     return this._physics ?? null
   }
   set physics(option: PhysicsOption | ObjectPhysics | null) {
+    // A soft body is refused from the raw option, before its settings are read as a body's.
+    const soft = typeof option === 'object' && option !== null && isSoftType(option.type)
     const body =
-      option === null || option instanceof ObjectPhysics ? option : new ObjectPhysics(option)
-    if (body && !declaredWhole(body))
+      option === null || option instanceof ObjectPhysics
+        ? option
+        : soft
+          ? null
+          : new ObjectPhysics(option)
+    if (soft || (body && !declaredWhole(body)))
       throw new EngineError(
         'PHYSICS_FAILED',
         `The group "${this.name}" has no geometry to take a shape from: declare its body's shape (a box, sphere, capsule or cylinder, or { type: 'compound', parts }), or set physics on a mesh.`,
