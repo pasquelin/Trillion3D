@@ -391,7 +391,7 @@ const VISIBILITY_SETTING_TOOLS: Trillion3dTool[] = [
   ),
   /* @__PURE__ */ settingTool(
     'trillion3d_set_cut',
-    "Changes from the next frame how the GPU cluster cut culls: its two-pass occlusion against the depth pyramid, its frustum and too-coarse culls, the draw distances objects name and their scale, whether a view's clip plane applies (off by default) and culls and whether its lists of hidden and shown objects apply, how an upscaled image's level of detail follows the display, and the GPU time budget that coarsens its screen error.",
+    "Changes from the next frame how the GPU cluster cut culls: its two-pass occlusion against the depth pyramid, its frustum and too-coarse culls, the draw distances objects name and their scale, whether a view's clip plane applies (off by default; decided when the world opens, a later write refused) and culls and whether its lists of hidden and shown objects apply, how an upscaled image's level of detail follows the display, and the GPU time budget that coarsens its screen error.",
     CUT_RULES,
   ),
   /* @__PURE__ */ settingTool(

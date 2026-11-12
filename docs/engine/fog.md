@@ -196,7 +196,7 @@ is reference's:
   Refused compile is said (`fog-local-cull-failed`, `fog-local-sky-failed`): volumes untiled, or
   without sky light term.
 - **Project switch.** `localFogVolumeSupport` (on default) read once, at session open
-  (`WebgpuPagesSetup.localFog`). Off: fog-laying programs made without local fog volume text
+  (`WebgpuPagesSetup.localFog`); a later write is refused by name, the value left. Off: fog-laying programs made without local fog volume text
   (`fogComposeWgsl(false)`, `fogGridWgsl(false)`, `AirShape.localFog`), culling and sky-term passes
   never made, no lists' buffer. Sky light cube face and reflection programs never have them.
 - **Differences from reference** (local fog volume tiles):
