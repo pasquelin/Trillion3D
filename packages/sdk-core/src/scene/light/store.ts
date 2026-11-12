@@ -108,10 +108,11 @@ function layoutReaders(table: LightTable) {
     /** Bumped with the epoch, except by a change that writes nothing a capture of the sky reads:
      *  a light that is neither held for an index of the air nor the sun the fog scatters — a lamp —
      *  added, changed or removed, the last light taking its slot included, or given a slice, a
-     *  function, a profile or an atlas slot; the draw ranges folded with the view; the lighting
-     *  view. Every change of a light the sky reads moves it, whichever field, its slice and the
-     *  view's settings folded into its lanes, and so do the environment and the air: what keys a
-     *  capture of the sky over its backdrop (`encodeSkyLight.ts`). */
+     *  function, a profile or an atlas slot; the environment's exposure, curve, sharpening,
+     *  vignette or irradiance; the draw ranges folded with the view; the lighting view. Every
+     *  change of a light the sky reads moves it, whichever field, its slice and the view's
+     *  settings folded into its lanes, and so do the fog and the air: what keys a capture of the
+     *  sky over its backdrop (`encodeSkyLight.ts`). */
     get skyInputsEpoch() {
       return table.epoch - table.notSky
     },

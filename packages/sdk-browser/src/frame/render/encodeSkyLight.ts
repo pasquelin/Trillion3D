@@ -121,7 +121,7 @@ function inputsOf(rt: WebgpuPagesRuntime, state: SkyLightState): SkyLightInputs 
     preExposure: capturePreExposure(rt),
     frame: rt.run.frame,
     // What the faces read of the lights: the air, its suns — whichever field, their slices —, the
-    // environment and the fog's sun; never a lamp.
+    // fog and its sun; never a lamp, nor the exposure or the finish laid on the image after.
     lit: rt.lights.store.skyInputsEpoch,
     position: source.position,
     air: around?.air,

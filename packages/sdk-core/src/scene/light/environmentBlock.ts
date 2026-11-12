@@ -4,6 +4,8 @@ import {
   SCENE_ENVIRONMENT_FLOATS,
   packEnvironment,
 } from '../core/environment.ts'
+import { sameSceneAtmosphere } from '../core/atmosphere.ts'
+import { sameSceneFog } from '../core/fog.ts'
 import { sameSceneEnvironment } from './equal.ts'
 
 /** What of an environment carries light: neither the fog, the sharpening nor the vignette does,
@@ -14,6 +16,14 @@ const transportOf = (e: SceneEnvironment) => ({
   sharpness: undefined,
   vignette: undefined,
 })
+
+/** Whether the environment `next` differs from the one held (`held`, none before the first) by what
+ *  a capture of the sky reads: the fog and the air. The exposure, the curve, the sharpening, the
+ *  vignette and the irradiance are laid on the image or on its surfaces, never on the sky's faces. */
+export const skyEnvironmentMoved = (held: SceneEnvironment | undefined, next: SceneEnvironment) =>
+  !held ||
+  !sameSceneFog(held.fog, next.fog) ||
+  !sameSceneAtmosphere(held.atmosphere, next.atmosphere)
 
 /** What `set` found: the environment it was given is the one held (`'same'`), differs from it by
  *  what carries no light only (`'untransported'`), or moves light transport (`'transported'`). */
