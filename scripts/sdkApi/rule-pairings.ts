@@ -29,18 +29,18 @@ export type Reading =
 
 /** What a rule entry mirrors: its rule, `field` of the table `table` reads, and its meaning, `key`
  *  of the object `meaning` reads. */
-export interface Mirror {
+interface Mirror {
   readonly table: Reading
   readonly field: string
   readonly meaning: Reading
   readonly key: string
 }
 
-export const tables = ruleTables()
+const tables = ruleTables()
 /** A declaration a rule's comment is put on: an entry of a table, or — for the rules of a table
  *  made at run time over the keys of an interface (`GradeWords`) — that interface's member;
  *  `table` the table's constant, none for a member. */
-export interface Target {
+interface Target {
   readonly file: string
   readonly source: ts.SourceFile
   readonly node: ts.Node
