@@ -67,7 +67,7 @@ export async function appendSurfaceTextures(rt: WebgpuPagesRuntime, surface: Pag
 export const closed = (rt: WebgpuPagesRuntime) => rt.signal.aborted || shut(rt)
 
 /** What a join answers for a source no rows place: its roots are one per row. */
-export const NO_ROWS = 'a source drawn by no rows'
+const NO_ROWS = 'a source drawn by no rows'
 
 /** What the join of a class move answers once a later write overtook it, or its source left,
  *  before the catalogue took its pages: nothing of it joined (`classMove.ts`). */
