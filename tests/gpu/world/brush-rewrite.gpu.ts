@@ -17,6 +17,7 @@ import {
   type PageProofResult,
 } from '../../kit/device/enginePageProof.ts'
 import { assertApart, type Apart } from './appendCases.ts'
+import { endedAwry, type MeshPlay } from './handOverJudge.ts'
 
 type Stroked = { reds: number[]; sessions: number; apart: Apart }
 
@@ -50,14 +51,18 @@ for (const [name, method] of [
     assertStroke(await run(method), name)
   })
 
-test('a chunk left static and cut again is drawn in every frame of a stroke, its last cut handed over on its one level then on its refined levels inside the play', async (t) => {
-  const stroked = (await run('runRecut')) as Stroked & { handOvers: number[]; refinedAfter: number }
-  t.diagnostic(`hand-overs at ${stroked.handOvers}, reds ${stroked.reds}`)
+test('a chunk left static and cut again is drawn in every frame of a stroke, its last cut drawn from its refined levels inside the play', async (t) => {
+  const stroked = (await run('runRecut')) as Stroked & MeshPlay & { refinedAfter: number }
+  t.diagnostic(
+    `hand-overs at ${stroked.handOvers}, to refined levels at ${stroked.refinedAt}, reds ${stroked.reds}`,
+  )
   assertStroke(stroked, 'left static and cut again')
-  // The play draws on past the last dab until both hand-overs of its cut fell, and as many frames
-  // again: none of them may lose the chunk.
-  const last = stroked.handOvers.filter((frame) => frame > stroked.refinedAfter)
-  assert.ok(last.length >= 2, `handed over at [${stroked.handOvers}]: the refined row never was`)
+  // The play draws on past the last dab until its last cut's refined levels draw it — on its one
+  // level first, or straight where both drew at one step (`seats.ts`, `handOver`: the newest row
+  // that draws) — and as many frames again: none of them may lose the chunk, and the settled world
+  // draws it from that row.
+  const awry = endedAwry(stroked, stroked.refinedAfter, true)
+  assert.equal(awry, undefined, `left static and cut again: ${awry}`)
 })
 
 test('a chunk edited once as it joins draws the edit', async () => {
