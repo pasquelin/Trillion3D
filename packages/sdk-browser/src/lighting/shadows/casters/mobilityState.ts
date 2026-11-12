@@ -5,10 +5,10 @@ import {
   MOBILITY_OFTEN_MOVING,
   MOBILITY_SHADOWLESS,
 } from '../mobilityBits.ts'
-import { createChangedRuns, type ChangedRuns } from '../../../geometry/residency/ranges.ts'
+import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { grownLength, resized } from '../../../../../math/src/sequence/resized.ts'
 import { bitWords } from '../../../../../math/src/scalar/integers.ts'
-import { setBit } from '../../../../../math/src/scalar/bits.ts'
+import { clearBit, setBit } from '../../../../../math/src/scalar/bits.ts'
 import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
 
 /**
@@ -27,10 +27,10 @@ import { rootWritten } from '../../../geometry/selection/rootsRevision.ts'
  * again, is no move; a NaN first element once a parent slot held it, unknown; `words`: one word a
  * placement (`MOBILITY_*`), what the GPU reads it by, and `disable` the distance word beside it; `wholeWords`: every word is written at the next
  * `writeRoots`; `arrived`: the first placement the layout added since the last full write, which
- * `arriveRank` weighs as it is written; `arrivals`: the placements that arrived since the diff's state
- * per view last ran over them (`clearArrivals`), a bit each (`bitWords`) — the words of it that hold a
- * set bit are `lit`, those the buffer the kernel reads does not hold yet are `unsent`
- * (`sendArrivals`); `left`: the placements parked or taken since they were last written, whose
+ * `arriveRank` weighs as it is written; `arrivals`: the placements that arrived and that no submitted
+ * run of the diff's state per view told yet (`mobilityArrivals.ts`), a bit each (`bitWords`) — the
+ * words of it that hold a set bit are `lit`, those the buffer the kernel reads does not hold yet are
+ * `unsent` (`sendArrivals`), those the image encoded last carries `carried`; `left`: the placements parked or taken since they were last written, whose
  * return is an arrival whatever the word they were written with says. `leads`: the parent slot each placement follows on the GPU
  * (`../../../placement/compose/gpuCompose.ts`), -1 for none — it takes no CPU pose while the parent
  * moves — sized by `follow` itself, since a link may come before `ensure`; per slot, `leadMoved`
@@ -59,6 +59,10 @@ export function createMobilityState() {
     arrivals: new Uint32Array(1),
     lit: createChangedRuns(),
     unsent: createChangedRuns(1),
+    /** The arrival bits the image encoded last carries, told once it is submitted, and their words
+     *  (`mobilityArrivals.ts`, `carryArrivals`). */
+    carried: new Uint32Array(1),
+    carriedWords: createChangedRuns(),
     left: new Uint8Array(0),
     leads: new Int32Array(0),
     leadMoved: new Uint32Array(0),
@@ -114,11 +118,13 @@ const movesOften = (cast: number) => !(cast & KEEPS_STATIC) && !!(cast & MOBILIT
  *  first image, its first box in the dynamic layer alone, and settles to static after the frames
  *  without a move as any other does. One that casts no shadow (`MOBILITY_SHADOWLESS`), or never
  *  invalidates them (`MOBILITY_CACHE_STATIC`), does not. Every arrival is told to the diff's memory
- *  (`arrivals`): an instance added to the scene starts with no cache state in any view. Its word
- *  is written by the caller. */
+ *  (`arrivals`): an instance added to the scene starts with no cache state in any view; one an image
+ *  carries unsubmitted arrives again for the next (`mobilityArrivals.ts`). Its word is written by the
+ *  caller. */
 export function arriveRank(s: MobilityState, rank: number, cast: number) {
   s.arrivals = resized(s.arrivals, bitWords(rank + 1))
   setBit(s.arrivals, rank)
+  clearBit(s.carried, rank)
   s.lit.mark(rank >>> 5)
   s.unsent.mark(rank >>> 5)
   if (s.moving[rank] === 1) return
@@ -130,52 +136,6 @@ export function arriveRank(s: MobilityState, rank: number, cast: number) {
  *  even between two writes. */
 export const returns = (s: MobilityState, rank: number, was: number, cast: number) =>
   !(cast & MOBILITY_SHADOWLESS) && (!!(was & MOBILITY_SHADOWLESS) || s.left[rank] === 1)
-
-/** Whether a placement arrived that the diff's state per view has not run over yet. */
-export const hasArrivals = (s: MobilityState) => s.lit.count > 0
-
-/** Hands `write` the words of `arrivals` the buffer the diff reads does not hold, from word `first`:
- *  those changed since they were last sent, or, `whole` (the buffer was made anew, zero), every word
- *  that holds a set bit. The buffer is then up to date. */
-export function sendArrivals(
-  s: MobilityState,
-  whole: boolean,
-  write: (first: number, words: Uint32Array<ArrayBuffer>) => void,
-) {
-  if (whole) markWords(s.lit, (word) => s.unsent.mark(word))
-  const { count, pairs } = s.unsent.runs()
-  for (let run = 0; run < count; run++)
-    write(pairs[2 * run], s.arrivals.subarray(pairs[2 * run], pairs[2 * run + 1] + 1))
-  s.unsent.clear()
-}
-
-/** The placements whose arrival the diff's state per view has not told yet marked in `into`: the set
- *  bits of the words `lit` lists, the walk of the diff reads them where they stand
- *  (`castDiffList.ts`). */
-export function markArrivals(s: MobilityState, into: ChangedRuns) {
-  const { count, pairs } = s.lit.runs()
-  for (let run = 0; run < count; run++)
-    for (let word = pairs[2 * run]; word <= pairs[2 * run + 1]; word++)
-      for (let bits = s.arrivals[word]; bits !== 0; bits &= bits - 1)
-        into.mark(word * 32 + 31 - Math.clz32(bits & -bits))
-}
-
-/** Calls `visit` with each word `words` lists, in increasing order. */
-function markWords(words: ChangedRuns, visit: (word: number) => void) {
-  const { count, pairs } = words.runs()
-  for (let run = 0; run < count; run++)
-    for (let word = pairs[2 * run]; word <= pairs[2 * run + 1]; word++) visit(word)
-}
-
-/** The diff's state per view ran over the arrivals: they are told, and forgotten. The words that held
- *  them are zero in the buffer once sent. */
-export function clearArrivals(s: MobilityState) {
-  markWords(s.lit, (word) => {
-    s.arrivals[word] = 0
-    s.unsent.mark(word)
-  })
-  s.lit.clear()
-}
 
 /** Every placement arrives again at the next write: the state the arrival path decides on — whether
  *  it moves — is gone, as the reference makes the state of its primitives anew when it recreates

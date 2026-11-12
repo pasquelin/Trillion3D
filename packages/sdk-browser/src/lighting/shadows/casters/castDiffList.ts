@@ -65,11 +65,13 @@ function stateRan(f: CastFollow) {
 }
 
 /** The command buffer that carries the last walk was submitted (`commitOnSubmit`): its state run
- *  counts. */
+ *  counts. Whether it ran the state, whose arrivals are then told (`mobilityArrivals.ts`). */
 export function walkSubmitted(f: CastFollow) {
+  const ran = f.pendingState
   f.walkPending = false
-  if (f.pendingState) stateRan(f)
   f.pendingState = false
+  if (ran) stateRan(f)
+  return ran
 }
 
 /** What a frame asks of the kernels: the placements, whether the diff runs, whether the state does. */

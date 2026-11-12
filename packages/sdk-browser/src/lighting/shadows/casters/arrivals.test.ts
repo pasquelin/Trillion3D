@@ -1,5 +1,5 @@
 // What a placement's word and its arrival tell the shadows beyond its mobility: the lighting channels
-// it carries (`castFlags.ts`), and the arrivals the diff's state per view clears (`mobilityState.ts`).
+// it carries (`castFlags.ts`), and the arrivals the diff's state per view clears (`mobilityArrivals.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -10,7 +10,7 @@ import {
 } from '../mobilityBits.ts'
 import { castFlagsOf } from './castFlags.ts'
 import { rootWordsTwin } from './rootWords.fixture.ts'
-import { createShadowMobility } from './mobility.ts'
+import { createShadowMobility, type ShadowMobility } from './mobility.ts'
 import { createChangedRuns } from '../../../geometry/residency/ranges.ts'
 import { PLACEMENT_CHANNELS_SHIFT } from '../../../geometry/dag/info/placementInfoLayout.ts'
 import {
@@ -20,6 +20,12 @@ import {
 
 /** The bits of the word the channels take (`MOBILITY_CHANNELS_SHIFT`). */
 const MOBILITY_CHANNELS = ALL_LIGHTING_CHANNELS_MASK << MOBILITY_CHANNELS_SHIFT
+
+/** An image ran the diff's state per view over the arrivals and was submitted: they are told. */
+const tell = (mobility: ShadowMobility) => {
+  mobility.carryArrivals()
+  mobility.clearArrivals()
+}
 
 // The object's lighting channels reach the word as the object holds them (stored: zero is the
 // default), in the three bits a light's maps read the placement's channels by; a change of them
@@ -60,7 +66,7 @@ test('the ranks that arrived are one set the diff reads, then clears', () => {
   upload()
   assert.equal(writes.length, written, 'a still upload writes nothing')
   assert.equal(mobility.hasArrivals(), true, 'kept until the diff ran')
-  mobility.clearArrivals()
+  tell(mobility)
   assert.equal(mobility.hasArrivals(), false)
   assert.ok(mobility.arrivals.every((word) => word === 0))
 })
@@ -83,7 +89,7 @@ test('the arrivals are sent by the words that changed', () => {
   assert.equal(sent.length, 1, 'nothing changed: nothing sent')
   // The state ran: the words that held bits go down as zeros with the next send, and a rank that
   // returns lands in its own.
-  mobility.clearArrivals()
+  tell(mobility)
   mobility.park(70)
   mobility.touch(70)
   write()
@@ -104,7 +110,7 @@ test('the ranks that arrived are marked for the diff’s walk, each once, until 
   }
   write()
   assert.deepEqual(marked(), [...Array(100).keys()], 'every placement of the layout')
-  mobility.clearArrivals()
+  tell(mobility)
   assert.deepEqual(marked(), [])
   for (const rank of [31, 32, 70, 95]) {
     mobility.park(rank)
@@ -113,8 +119,37 @@ test('the ranks that arrived are marked for the diff’s walk, each once, until 
   write()
   assert.deepEqual(marked(), [31, 32, 70, 95])
   assert.deepEqual(marked(), [31, 32, 70, 95], 'kept until the state ran')
-  mobility.clearArrivals()
+  tell(mobility)
   assert.deepEqual(marked(), [])
+})
+
+// An image carries the arrivals set when it is encoded and tells them once it is submitted
+// (`mobilityArrivals.ts`): one dropped tells none, the next carries them again; a placement that
+// arrives between an image's encoding and its submit — again, or new — is kept for the next.
+test('the arrivals an image carries are told once it is submitted, none by one dropped, those marked since kept', () => {
+  const mobility = createShadowMobility()
+  mobility.ensure(40, () => new Float64Array(16))
+  const write = () => mobility.writeRoots(() => {}, { castFlags: () => 0 })
+  const marked = () => {
+    const into = createChangedRuns()
+    mobility.markArrivals(into)
+    return [...into.take()]
+  }
+  write()
+  mobility.carryArrivals()
+  // That image dropped: the next carries every placement again.
+  mobility.carryArrivals()
+  mobility.park(3)
+  mobility.touch(3)
+  mobility.ensure(41, () => new Float64Array(16))
+  write()
+  mobility.clearArrivals()
+  assert.deepEqual(marked(), [3, 40], 'the one arriving again, the new one')
+  assert.equal(mobility.hasArrivals(), true)
+  mobility.clearArrivals()
+  assert.deepEqual(marked(), [3, 40], 'a submit that carried none tells none')
+  tell(mobility)
+  assert.equal(mobility.hasArrivals(), false)
 })
 
 // Roots a growth appends arrive as the reference's primitives added do — one often moving cached as
@@ -133,7 +168,7 @@ test('roots appended within the room the state holds arrive, them alone', () => 
     const ranks = [...Array(32 * mobility.arrivals.length).keys()].filter(
       (rank) => mobility.arrivals[rank >> 5]! & (1 << (rank & 31)),
     )
-    mobility.clearArrivals()
+    tell(mobility)
     return ranks
   }
   const grow = (placements: number) => mobility.ensure(placements, () => new Float64Array(16))

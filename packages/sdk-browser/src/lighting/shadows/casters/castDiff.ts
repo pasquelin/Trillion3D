@@ -85,8 +85,9 @@ export interface CastDiffAsk {
 }
 
 /** The diff of `casts` on one device: its parameters, its group over the buffers it names, those
- *  buffers, and what the submit of a walk's command buffer tells. */
-function createCastDiffGpu(device: GPUDevice, casts: CastChanges) {
+ *  buffers, and what the submit of a walk's command buffer tells — its state run counted, the
+ *  arrivals it carried from `mobility` told. */
+function createCastDiffGpu(device: GPUDevice, casts: CastChanges, mobility: ShadowMobility) {
   const params = device.createBuffer({
     label: `${LABEL}.params`,
     size: CAST_DIFF_PARAMS_BYTES,
@@ -109,7 +110,9 @@ function createCastDiffGpu(device: GPUDevice, casts: CastChanges) {
     /** The walk's parameters and the placements it lists (`castDiffList.ts`). */
     walk: passParams(`${LABEL}.walk`),
     ranks: undefined as GPUBuffer | undefined,
-    submitted: () => walkSubmitted(casts),
+    submitted: () => {
+      if (walkSubmitted(casts)) mobility.clearArrivals()
+    },
   }
 }
 type CastDiffGpu = ReturnType<typeof createCastDiffGpu>
@@ -183,8 +186,8 @@ function arrivalsBuffer(gpu: CastDiffGpu, mobility: ShadowMobility, some: boolea
 }
 
 /** The diff's GPU state for `device`, its parameters written, the walk of `ranks` sent — every
- *  placement for none — and the buffers it reads named: whether placements arrived, and the threads
- *  the walk takes. */
+ *  placement for none — and the buffers it reads named, the arrivals sent carried by the image when
+ *  it runs the state (`carryArrivals`): the threads the walk takes. */
 function stageCastDiff(
   device: GPUDevice,
   lights: WebgpuPagesRuntime['lights'],
@@ -198,15 +201,17 @@ function stageCastDiff(
   }: { boxes: GPUBuffer; words: GPUBuffer; state: GPUBuffer; worlds: GPUBuffer },
   ranks: Int32Array<ArrayBuffer> | undefined,
 ) {
+  const { mobility } = lights
   let gpu = gpus.get(casts)
   if (gpu?.device !== device) {
     if (gpu) destroyCastDiffGpu(gpu)
-    gpus.set(casts, (gpu = createCastDiffGpu(device, casts)))
+    gpus.set(casts, (gpu = createCastDiffGpu(device, casts, mobility)))
   }
   // The placements that arrived, one array the state per view reads; the buffer is bound whatever.
-  const { mobility } = lights
+  // Told once the image is submitted: one dropped leaves them to the next.
   const arrived = mobility.hasArrivals()
   const arrivals = arrivalsBuffer(gpu, mobility, arrived)
+  if (ask.state) mobility.carryArrivals()
   gpu.words[0] = ask.quiet ? 1 : 0
   gpu.words[1] = ask.views
   gpu.words[2] = arrived ? 1 : 0
@@ -224,7 +229,7 @@ function stageCastDiff(
   named[6].buffer = arrivals
   named[DIFF_BINDING].buffer = gpu.params
   named[RANKS_BINDING].buffer = gpu.ranks
-  return { gpu, arrived, listed }
+  return { gpu, listed }
 }
 
 /** `pipeline` over `held`'s group into `pass`, `groups` workgroups of the walk. */
@@ -243,7 +248,8 @@ function dispatchWalk(
 
 /** The diff over the placements the frame lists (`takeCastWalk`), into `steps`, a run of `encoder`:
  *  its parameters written, its group over the boxes the roots pass derived, the words, its memory
- *  and the list; the walk pending until `encoder` is submitted. Nothing while its kernel compiles:
+ *  and the list; the walk, its state run and the arrivals it carries pending until `encoder` is
+ *  submitted, a dropped one leaving them to the next. Nothing while its kernel compiles:
  *  the memory and the lists are then left as they are, and the next diff names what changed
  *  meanwhile. */
 export function encodeCastDiff(
@@ -272,7 +278,7 @@ export function encodeCastDiff(
     return
   }
   const ranks = takeCastWalk(casts, rt.rootBoxes?.derived, ask, lights.mobility.markArrivals)
-  const { gpu, arrived, listed } = stageCastDiff(
+  const { gpu, listed } = stageCastDiff(
     device,
     lights,
     casts,
@@ -288,7 +294,6 @@ export function encodeCastDiff(
     // The state after the diff: it reads the words the diff remembers, not its results.
     if (ask.state) dispatchWalk(device, pass, gpu.heldState, statePipeline, groups)
   }
-  if (ask.state && arrived) lights.mobility.clearArrivals()
   castsWalked(casts, ask, rt.rootBoxes?.written ?? 0)
   commitOnSubmit(encoder, gpu.submitted)
 }

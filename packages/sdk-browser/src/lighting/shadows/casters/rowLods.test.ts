@@ -6,7 +6,7 @@
 // as the reference invalidates an instance: the box a placement leaves in the layer it was cached
 // in, the box it enters in the layer it is cached in now (`castDiffWgsl.ts`, run in JavaScript).
 import { ComputeRun } from '../../../gpu/core/lazyComputePass.ts'
-import { commitSubmitted } from '../../../gpu/core/frameRetire.ts'
+import { commitSubmitted, dropSubmitted } from '../../../gpu/core/frameRetire.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeDevice } from '../../../../../../tests/kit/fakeDevice/fakeDevice.ts'
@@ -96,22 +96,29 @@ test('the roots grown ask the diff, and the memory keeps the placements it held'
   assert.notEqual(rt.lights.casts!.state, memory, 'made larger')
 })
 
+/** The words of the diff's last buffer of `buffers` labelled `name`. */
+function diffWords(buffers: ReturnType<typeof runtime>['buffers'], name: string) {
+  const { data } = buffers.findLast(({ label }) => label?.endsWith(`castDiff.${name}`))!
+  return [...new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)]
+}
+
+/** A frame of `rt` followed and its diff encoded on a command buffer of its own, not settled. */
+function encodeFrame(rt: WebgpuPagesRuntime, device: GPUDevice) {
+  const encoder = device.createCommandEncoder()
+  const steps = new ComputeRun().begin(encoder)
+  encodeCastDiff(rt, device, steps, followRoots(rt, device)!, encoder)
+  steps.end()
+  return encoder
+}
+
 test('the kernels walk every placement of a memory made anew, then the placement a word moved alone', async () => {
   const { rt, device, selectionRoots, buffers } = runtime()
   await prepareCastDiff(device)
-  /** The words of the diff's last buffer labelled `name`. */
-  const held = (name: string) => {
-    const { data } = buffers.findLast(({ label }) => label?.endsWith(`castDiff.${name}`))!
-    return [...new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4)]
-  }
+  const held = (name: string) => diffWords(buffers, name)
   /** A frame encoded and its command buffer submitted: the walk's placements, those it lists,
    *  whether it walks every one, and the placements listed. */
   const frame = () => {
-    const encoder = device.createCommandEncoder()
-    const steps = new ComputeRun().begin(encoder)
-    encodeCastDiff(rt, device, steps, followRoots(rt, device)!, encoder)
-    steps.end()
-    commitSubmitted(encoder)
+    commitSubmitted(encodeFrame(rt, device))
     const [roots, listed, whole] = held('walk')
     return [roots, listed, whole, held('ranks').slice(0, whole ? 0 : listed)]
   }
@@ -119,4 +126,19 @@ test('the kernels walk every placement of a memory made anew, then the placement
   assert.deepEqual(frame(), [6, 6, 1, []], 'the state’s second run')
   rt.lights.mobility.move(3, selectionRoots[3].world.elements, true)
   assert.deepEqual(frame(), [6, 1, 0, [3]], 'a word written: its placement')
+})
+
+test('the arrivals an image carried and dropped are read by the next one, one marked before its submit kept', async () => {
+  const { rt, device, selectionRoots, buffers } = runtime(4)
+  await prepareCastDiff(device)
+  // The first image: every placement arrived; its command buffer dropped, its state run not done.
+  dropSubmitted(encodeFrame(rt, device))
+  const next = encodeFrame(rt, device)
+  assert.equal(diffWords(buffers, 'params')[2], 1, 'the next image reads the arrivals still')
+  // A placement appended between that image's encoding and its submit arrives: kept for the next.
+  selectionRoots.push({ world: { elements: new Float64Array(16) }, pages: [{}] })
+  rt.rootWorlds!.held = 5
+  followRoots(rt, device)
+  commitSubmitted(next)
+  assert.deepEqual([...rt.lights.mobility.arrivals.subarray(0, 1)], [0b10000], 'the one since')
 })
