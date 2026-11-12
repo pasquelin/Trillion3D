@@ -152,22 +152,27 @@ test('a leave handler that writes the budget — its session ends and opens agai
   }
 })
 
-test('a listening body made again at a new scale while it touches hears its leave at the next frame, never inside the page’s write', async () => {
-  const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
-  try {
-    const [a, b] = [crate(world), crate(world)]
-    const heard: string[] = []
-    a.physics!.on('enter', () => heard.push('enter'))
-    a.physics!.on('leave', () => heard.push('leave'))
-    world.frame(1 / 60)
-    const was = world.physics.session()!.engineIdOf(a)
-    meet(world, a, b)
-    a.scale.setScalar(2)
-    assert.notEqual(world.physics.session()!.engineIdOf(a), was, 'made again at its new scale')
-    assert.deepEqual(heard, ['enter'], 'nothing told inside the write')
-    world.frame(1 / 60)
-    assert.deepEqual(heard, ['enter', 'leave'])
-  } finally {
-    world.restore()
+test('a listening body made again at a new scale while it touches hears its leave after the page’s write, never inside it: at the next tick before its events, or at the end of the next frame', async () => {
+  for (const next of ['tick', 'frame']) {
+    const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+    try {
+      const [a, b] = [crate(world), crate(world)]
+      const heard: string[] = []
+      a.physics!.on('enter', () => heard.push('enter'))
+      a.physics!.on('leave', () => heard.push('leave'))
+      world.frame(1 / 60)
+      const was = world.physics.session()!.engineIdOf(a)
+      meet(world, a, b)
+      a.scale.setScalar(2)
+      assert.notEqual(world.physics.session()!.engineIdOf(a), was, 'made again at its new scale')
+      assert.deepEqual(heard, ['enter'], `${next}: nothing told inside the write`)
+      // Its new body meets `b` again in the next tick, before any frame: its leave first.
+      if (next === 'tick') meet(world, a, b)
+      else world.frame(1 / 60)
+      const told = next === 'tick' ? ['enter', 'leave', 'enter'] : ['enter', 'leave']
+      assert.deepEqual(heard, told, next)
+    } finally {
+      world.restore()
+    }
   }
 })
