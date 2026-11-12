@@ -1,6 +1,7 @@
 // Where the LLM kit pairs each rule entry (`rule-tables.ts`) with its meaning, read off the types:
 // a call whose first two parameters are `rules` and `meanings` (`ruleProperties`, the sky's
-// `ruled`), a `parts` tuple `[RULES, MEANINGS]`, one rule's schema with its description
+// `ruled`), a `parts` tuple `[RULES, MEANINGS]`, a meanings table typed by its table's keys
+// (`Readonly<Record<keyof typeof RULES, string>>`, partial or not), one rule's schema with its description
 // (`ruleSchema(rules.x, '…')`, the compiler's schemas); an entry naming another table's entry
 // (`intensity: SKY_LIGHT_RULES.intensity`) pairs as that one, and a renamed table — an object of
 // the tables' files whose every property names an entry (`WORLD_STREAMING_SETTINGS`) — mirrors
@@ -216,12 +217,28 @@ function pairOne(call: ts.CallExpression, into: Map<string, Mirror[]>) {
   ])
 }
 
+/** The table a meanings table's type is keyed by — `Record<keyof typeof RULES, string>`, read only
+ *  or partial —, where it is written so: a meanings table no schema publishes yet pairs by it. */
+export function keyedBy(type: ts.TypeNode | undefined): ts.Identifier | null {
+  if (!type || !ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return null
+  const [first, second] = type.typeArguments ?? []
+  const name = type.typeName.text
+  if ((name === 'Readonly' || name === 'Partial') && first && !second) return keyedBy(first)
+  if (name !== 'Record' || second?.kind !== ts.SyntaxKind.StringKeyword) return null
+  const keys =
+    ts.isTypeOperatorNode(first!) && first.operator === ts.SyntaxKind.KeyOfKeyword && first.type
+  return keys && ts.isTypeQueryNode(keys) && ts.isIdentifier(keys.exprName) ? keys.exprName : null
+}
+
 /** Every pairing of a table with its meanings the LLM kit writes. */
 function pairings(): Map<string, Mirror[]> {
   const into = new Map<string, Mirror[]>()
   for (const source of program.getSourceFiles()) {
     if (!LLM.test(rel(source.fileName)) || /\.(test|fixture)\.ts$/.test(source.fileName)) continue
     const visit = (node: ts.Node) => {
+      const keys = ts.isVariableDeclaration(node) ? keyedBy(node.type) : null
+      if (keys && ts.isIdentifier((node as ts.VariableDeclaration).name))
+        pair(keys, (node as ts.VariableDeclaration).name as ts.Identifier, into)
       if (ts.isCallExpression(node)) {
         const names = checker.getResolvedSignature(node)?.parameters.map((one) => one.name) ?? []
         if (names[0] === 'rules' && names[1] === 'meanings' && node.arguments.length >= 2)
