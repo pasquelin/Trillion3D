@@ -52,8 +52,8 @@ type RuntimeNeeds = {
   flying: () => Promise<unknown> | undefined
   /** Moves what the frame steps ahead of the draw: controls, clips, physics. */
   step: () => void
-  /** The world's controls' loop (`ControlsLoop`): its frames wait for the pawn family while they
-   *  do, never for another world's. */
+  /** The world's controls' loop (`ControlsLoop`): its openings load the pawn family while they
+   *  wait for it, never another world's; no frame waits for it. */
   pawns: () => { readonly waiting: boolean }
   /** A headless world's parts: it opens no session (`WorldRuntimeInputs.headless`). */
   headless: HeadlessParts | undefined
@@ -126,8 +126,9 @@ const worldDisplay = (state: RuntimeNeeds['state'], modules: RuntimeNeeds['modul
   atmosphere: modules.sky.resolved?.atmosphere,
 })
 
-/** Whether the world's controls wait for the pawn family, read at each frame through `pawns`: they
- *  are made after the world's runtime. */
+/** Whether the world's controls wait for the pawn family, read by each opening through `pawns`
+ *  (`sessionFamilies`), which loads it with its scene — no frame waits for it: they are made after
+ *  the world's runtime. */
 const waitingOf = (pawns: RuntimeNeeds['pawns']) => ({
   get waiting() {
     return pawns().waiting

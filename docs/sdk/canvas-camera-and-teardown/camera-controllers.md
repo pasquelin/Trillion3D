@@ -221,10 +221,12 @@ a frame from its first step, the eyes before held until then — never a charact
 hand; `kind = 'pawn'` with none throws `NO_PAWN`, a target with no node `body` `INVALID_PAWN`. The
 character's and the pawns' controllers are a family of its own, fetched by the first world that
 plays one (`controlsPawn.test.ts`): a `possess` before it has come is taken at the call as after —
-`world.controls.pawn` reads it, an arm written then is that pawn's —, its controller made once the
-family has come, that world's frames — never another world's — waiting for it while it needs it
-(asked again as any family that failed, an idle world asked a frame for it); a world that never
-plays one fetches and steps none of it.
+`world.controls.pawn` reads it, an arm written then is that pawn's —, its controller made at the
+first frame once the family has come. No frame waits for it: the world draws on meanwhile, the
+camera where it stands; only a session opening while the controls wait for it loads it with its
+scene. A family that failed is told once on `world.diagnostic.error` (`FAMILY_LOAD_FAILED`) and
+asked again only as the page sets its controls again; a world that never plays one fetches and
+steps none of it.
 
 ```js
 const car = vehicle.car(chassis, { wheels })

@@ -9,6 +9,7 @@ import { frameQueue } from '../frame/schedule/frameQueue.fixture.ts'
 import { frameWaits, sessionFamilies } from './familyUse.ts'
 import { frameFamilies } from './frameFamilies.ts'
 import { startInteractiveExplorer } from './interactive.ts'
+import type { MeasuredWorldOptions } from './options.ts'
 
 const turn = () => new Promise((wake) => setImmediate(wake))
 
@@ -24,12 +25,16 @@ test('a plain frame draws with no family; pools, passes and guides name theirs',
   assert.ok(!frameFamilies(held).includes('guides'), 'a hidden guide draws nothing')
 })
 
-test('while a world’s controls wait for what the player drives, its frames wait for the pawn family, no other world’s', () => {
+test('while a world’s controls wait for what the player drives, its opening loads the pawn family and no frame waits for it', (t) => {
+  // The family on its way, never fetched here.
+  t.mock.method(families.pawn, 'get', () => undefined)
+  t.mock.method(families.pawn, 'settled', () => Promise.resolve())
   const pawns = { waiting: true }
-  assert.deepEqual(frameFamilies({ pawns }), ['pawn'])
-  assert.deepEqual(frameFamilies({}), [], 'another world waits for nothing')
+  const options: MeasuredWorldOptions = { manifestUrl: '', pawns }
+  assert.deepEqual(frameFamilies(options), [], 'no frame waits for it: each draws on')
+  assert.ok(sessionFamilies(options, false), 'an opening loads it with its scene')
   pawns.waiting = false
-  assert.deepEqual(frameFamilies({ pawns }), [], 'no longer waiting: no frame does')
+  assert.equal(sessionFamilies(options, false), undefined, 'no longer waiting: nor does an opening')
 })
 
 test("a session's own loop: the frame waits for its pools' code, neither stepped nor drawn", async () => {

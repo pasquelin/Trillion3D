@@ -1,7 +1,7 @@
-// The pawn family failing to load: the possession is kept, the world's frames ask the family again as
-// every family is asked while the world needs it — an idle one's asked a frame after the round that
-// failed —, and a world that no longer needs it waits for nothing; no rejection is left unhandled. No
-// fixture loads the family first.
+// The pawn family failing to load: the possession is kept, no frame waits for the family nor asks it
+// again — a round that failed is told once by the family, the next is the page's to ask, setting
+// its controls again —, and a world that no longer needs it waits for nothing; no rejection is left
+// unhandled. No fixture loads the family first.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Camera } from '../../../../../sdk-core/src/world/camera/camera.ts'
@@ -10,9 +10,10 @@ import { EngineError } from '../../../../../sdk-core/src/contracts/cache.ts'
 import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { families } from '../../host/families.ts'
 import { frameFamilies } from '../../frameFamilies.ts'
+import type { MeasuredWorldOptions } from '../../options.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
 
-test('a pawn family that fails to load keeps the possession, asked again while the world needs it', async (t) => {
+test('a pawn family that fails to load keeps the possession, holds no frame, and is asked again by the page alone', async (t) => {
   const unhandled: unknown[] = []
   process.on('unhandledRejection', (error) => void unhandled.push(error))
   assert.equal(families.pawn.arrived, false)
@@ -28,28 +29,30 @@ test('a pawn family that fails to load keeps the possession, asked again while t
     () => void asked.frames++,
   )
   const loop = controlsLoop(controls)
-  // A kind written asks no frame; the round failed, the controls ask one — an idle world's frames
-  // wait for the family and ask it again, as for any family.
+  // The options a session draws its frames with, the controls' loop among them.
+  const session: MeasuredWorldOptions = { manifestUrl: '', pawns: loop }
   controls.kind = 'character'
-  assert.equal(asked.frames, 0, 'a kind written asks no frame')
   await new Promise((done) => setTimeout(done, 0))
-  assert.deepEqual([load.mock.callCount(), asked.frames], [1, 1], 'the failed round asks a frame')
-  assert.deepEqual(frameFamilies({ pawns: loop }), ['pawn'], 'which waits for the family')
-  // Each frame asks the family again, once.
+  // The round failed: nothing to draw anew, no frame asked; the controls wait, no frame does.
+  assert.deepEqual([load.mock.callCount(), asked.frames], [1, 0], 'one round, no frame asked')
+  assert.deepEqual([loop.waiting, frameFamilies(session)], [true, []], 'no frame waits for it')
+  // The frames draw on and never ask the family again: no new round, no new refusal told.
   const gets = get.mock.callCount()
   loop.update(1 / 60)
   loop.update(1 / 60)
-  assert.equal(get.mock.callCount(), gets + 2, 'one ask a frame')
+  assert.deepEqual([get.mock.callCount(), load.mock.callCount()], [gets, 1], 'no ask from a frame')
   // A pawn taken meanwhile is taken at the call, its controller still waited for.
   const pawn = { body: new Object3D() }
   controls.possess(pawn)
   assert.deepEqual([controls.kind, controls.pawn], ['pawn', pawn], 'taken at the call')
-  // Given back to the character the world waits for, then to none: its frames wait for nothing.
+  // Given back to the character the world waits for, then to none: its controls wait for nothing.
   controls.unpossess()
   controls.kind = 'none'
-  assert.deepEqual([controls.kind, frameFamilies({ pawns: loop })], ['none', []])
-  // Taken again, and the family come at last: the pawn's controller made at the next frame.
+  assert.deepEqual([controls.kind, loop.waiting], ['none', false])
+  // Taken again — the page's ask —, and the family come at last: the controller made at the next
+  // frame.
   controls.possess(pawn)
+  assert.equal(load.mock.callCount(), 2, 'the page asked it again')
   get.mock.restore()
   load.mock.restore()
   await families.pawn.load()

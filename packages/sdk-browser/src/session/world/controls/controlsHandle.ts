@@ -195,7 +195,8 @@ export const controlsLoop = (controls: object) => loops.get(controls)!
  * handle asks for the first one, as for an `input` asking a move, and for a setting
  * that moves the camera of what the player drives (its body, head or spring arm); a paused controller,
  * or any other kind, leaves the scene still. The character and a pawn are the pawn family's
- * (`../../host/families.ts`): made once it has come, the world's frames waiting for it.
+ * (`../../host/families.ts`): made at the first frame once it has come, the world's frames drawn
+ * meanwhile with the camera where it stands; a session opening loads it with its scene.
  */
 export function worldControlsHandle(
   initial: WorldControls,

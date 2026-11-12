@@ -9,9 +9,14 @@ import { Object3D } from '../../../../../sdk-core/src/world/object/object3d.ts'
 import { fixtureSurface } from '../../../camera/controls/controls.fixture.ts'
 import { families } from '../../host/families.ts'
 import { frameFamilies } from '../../frameFamilies.ts'
+import type { MeasuredWorldOptions } from '../../options.ts'
 import { controlsLoop, worldControlsHandle } from './controlsHandle.ts'
+import type { ControlsLoop } from './controlsLoop.ts'
 import { armOf } from './possession.ts'
 import type { Pawn } from '../../../camera/pawn/pawn.ts'
+
+/** The options a session draws its frames with, the controls' loop among them (`pawns`). */
+const sessionOf = (pawns: ControlsLoop): MeasuredWorldOptions => ({ manifestUrl: '', pawns })
 
 /** `world.controls` of the orbit, its canvas counted for listeners, the frames it asks counted. */
 function orbit() {
@@ -71,7 +76,7 @@ test('before the pawn family as after: taken at the call, refused at the call, t
   plain.controls.kind = 'none'
   await families.pawn.settled()
   const plainLoop = controlsLoop(plain.controls)
-  assert.deepEqual([families.pawn.arrived, frameFamilies({ pawns: plainLoop })], [false, []])
+  assert.deepEqual([families.pawn.arrived, plainLoop.waiting], [false, false])
   // A target refused at the call.
   assert.throws(() => plain.controls.possess({ body: null } as never), { code: 'INVALID_PAWN' })
   // The family on its way: the possession taken at once, its controller waited for.
@@ -85,8 +90,9 @@ test('before the pawn family as after: taken at the call, refused at the call, t
   })
   assert.deepEqual(early.arms(), [7, 5], 'each arm written while its pawn was in hand')
   const pawns = controlsLoop(early.controls)
-  assert.deepEqual(frameFamilies({ pawns }), ['pawn'], 'its frames wait for it')
-  assert.deepEqual(frameFamilies({ pawns: plainLoop }), [], 'another world’s do not')
+  // Its controls wait for it, its frames never: they draw on with no controller (`frameFamilies`).
+  assert.deepEqual([pawns.waiting, frameFamilies(sessionOf(pawns))], [true, []], 'no frame waits')
+  assert.equal(plainLoop.waiting, false, 'another world’s controls wait for nothing')
   plain.controls.dispose()
   // Disposed before it comes — a new camera followed from the pawn's `onUnpossessed` meanwhile —:
   // the pawn let go, nothing waited for nor made once it has; a refusal still thrown.
@@ -102,7 +108,7 @@ test('before the pawn family as after: taken at the call, refused at the call, t
   // its controller.
   assert.deepEqual([early.asked.frames, asked.frames], [before[0] + 1, before[1]])
   controlsLoop(early.controls).update(1 / 60)
-  assert.equal(pawns.waiting, false, 'its controller made: its frames wait for nothing')
+  assert.equal(pawns.waiting, false, 'its controller made: its controls wait for nothing')
   assert.equal(surface.listeners(), 0, 'nothing made after the dispose')
   // The family come, the same sequence gives the same.
   const late = sequence()

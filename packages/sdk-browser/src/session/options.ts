@@ -156,7 +156,8 @@ export interface MeasuredWorldOptions extends SettingOptions {
   /** Particle pools, held by the world (`world.particles`). */
   particles?: readonly import('../../../sdk-core/src/fluids/particles.ts').ParticlePool[]
   /** The world's controls (`world.controls`), read live: while they wait for the pawn family — the
-   *  character or a pawn asked before it came —, the world's frames wait for it too. */
+   *  character or a pawn asked before it came —, a session opening loads it with its scene; once
+   *  open, no frame waits for it (`familyUse.ts`). */
   pawns?: { readonly waiting: boolean }
   /** Bounced light. On by default; `false` turns it off for the whole session. */
   bounce?: boolean
