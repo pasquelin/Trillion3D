@@ -10,6 +10,20 @@ export const grantSubgroups = (device: GPUDevice) =>
     subgroupMaxSize: 32,
   })
 
+/** `device`'s compute pipelines refused where `refuses` says, made at once or off the thread. */
+export function refusePipelines(
+  device: GPUDevice,
+  refuses: (descriptor: GPUComputePipelineDescriptor) => boolean,
+) {
+  const raw = device as unknown as Record<string, (d: GPUComputePipelineDescriptor) => unknown>
+  const create = raw.createComputePipeline.bind(device)
+  raw.createComputePipeline = (d) => {
+    if (refuses(d)) throw new Error('refused')
+    return create(d)
+  }
+  raw.createComputePipelineAsync = async (d) => raw.createComputePipeline(d)
+}
+
 /** The labels of the modules of the update (`resolve`) the `computePasses` set. */
 export const resolveLabelsOf = (computePasses: { commands: PassCommands }[]) =>
   computePasses.flatMap(({ commands }) =>

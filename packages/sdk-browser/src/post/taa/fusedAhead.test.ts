@@ -2,7 +2,7 @@
 // the blur's own flattening picks other texels. It is asked, the frames held, wherever the chain holds
 // a blur that draws, in the form of the view's projection (`askFusedVelocity`), at prepare, never first
 // by a move. The steps that read translucency drawn smaller than the image are started ahead
-// (`startTaaReach`).
+// (`startTaaReach`), on the grid step the targets are made for, none before they are made.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { taaInputs, taaShape, taaSlices } from './frame.fixture.ts'
@@ -23,20 +23,26 @@ import { effect } from '../../../../sdk-core/src/world/effect/index.ts'
 import type { WebgpuPagesRuntime } from '../../frame/backend/runtime.ts'
 import { startTaaReach } from './velocityFrame.ts'
 import { executionOf } from './waveOps.ts'
-import { FULL_ANALYSIS } from './levels.ts'
+import { FULL_ANALYSIS, type AnalysisStep } from './levels.ts'
 
 /** Room for the storage textures the fused velocity writes beside the plain one's. */
 const ROOMY = { limits: { maxStorageTexturesPerShaderStage: 8 } }
 
-/** A temporal pass on a device whose compiles land when the test says, its targets made and every
- *  program they asked landed. */
-async function landedPass() {
+/** A temporal pass on a device whose compiles land when the test says, made, no target yet. */
+async function madePass() {
   const gpu = gatedDevice(ROOMY)
   const making = createTemporalAntialiasing(gpu.device, createVelocity(gpu.device))
   let temporal: Awaited<typeof making> | undefined
   void making.then((made) => (temporal = made))
   while (!temporal) await gpu.land()
-  temporal.resize(taaShape(8, 4), 8, 4)
+  return { gpu, temporal }
+}
+
+/** `madePass`, its targets made on the analysis grid of `step` and every program they asked
+ *  landed. */
+async function landedPass(step: AnalysisStep = 1) {
+  const { gpu, temporal } = await madePass()
+  temporal.resize(taaShape(8, 4), 8, 4, step)
   while (pipelinesCompiling(gpu.device)) await gpu.land()
   return { gpu, temporal }
 }
@@ -114,6 +120,8 @@ test('a chain that holds a blur asks the fused velocity ahead, held, in the one 
 })
 
 test('the steps that read translucency drawn smaller than the image are started ahead, the relaxation where the thin geometry detection runs: the first image that binds them holds no frame', async () => {
+  // The targets on the render texels (the step 1), the step the thin geometry detection runs on;
+  // the grid of 2×2's, where it runs none and no relaxation is started, is held below.
   const { gpu, temporal } = await landedPass()
   const before = gpu.compiled.async
   // The transparents the test adds, held as a plain list: the runtime's type reads whole items, of
@@ -123,7 +131,6 @@ test('the steps that read translucency drawn smaller than the image are started 
     gpu: { temporal, translucency: { reduced: {} } },
     blendState: { blendGpu, retiredItems: 0 },
     context: {},
-    run: {},
   } as unknown as WebgpuPagesRuntime
   startTaaReach(rt, gpu.device)
   assert.equal(gpu.compiled.async, before, 'a scene without a transparent asks none')
@@ -132,20 +139,17 @@ test('the steps that read translucency drawn smaller than the image are started 
   // draws it at the next image, to find them made.
   rt.blendState.retiredItems = 1
   startTaaReach(rt, gpu.device)
-  assert.equal(gpu.compiled.async, before + 2, 'the rejection, resurrecting too: no relaxation')
+  assert.equal(gpu.compiled.async, before + 3, 'the relaxation and the rejection, resurrecting too')
   rt.blendState.retiredItems = 0
   startTaaReach(rt, gpu.device)
-  assert.equal(gpu.compiled.async, before + 2, 'drawn again: started already')
-  Object.assign(rt.context, { temporalThinGeometry: true })
-  startTaaReach(rt, gpu.device)
-  assert.equal(gpu.compiled.async, before + 3, 'the thin geometry detected: its relaxation')
+  assert.equal(gpu.compiled.async, before + 3, 'drawn again: started already')
   assert.equal(pipelinesCompiling(gpu.device), false, 'started, never held')
   await gpu.land()
   const run = executionOf(rt, gpu.device)
   const plain = await landedPass()
-  plain.temporal.startReduced(run, false, true)
+  plain.temporal.startReduced(run, false)
   const started = plain.gpu.compiled.async
-  plain.temporal.startReduced(run, true, true)
+  plain.temporal.startReduced(run, true)
   assert.equal(
     plain.gpu.compiled.async,
     started + 1,
@@ -155,5 +159,58 @@ test('the steps that read translucency drawn smaller than the image are started 
   const inputs = taaInputs({ reducedTranslucency: true })
   assert.equal(temporal.ready(inputs, taaSlices(), FULL_ANALYSIS, false, run), true)
   assert.equal(pipelinesCompiling(gpu.device), false, 'the image that binds them finds them made')
+  temporal.dispose()
+})
+
+test('the steps that read translucency drawn smaller are started on the grid step the targets hold, under the key that step binds, again where the step changes: its image finds them made, compiling nothing more', async () => {
+  const { gpu, temporal } = await landedPass(2)
+  const rt = {
+    gpu: { temporal, translucency: { reduced: {} } },
+    blendState: { blendGpu: [{}] },
+    context: {},
+  } as unknown as WebgpuPagesRuntime
+  // The step the targets hold changes during the session, as a swap remakes them (`drawnWork`).
+  for (const step of [2, 1] as const) {
+    temporal.resize(taaShape(8, 4), 8, 4, step)
+    while (pipelinesCompiling(gpu.device)) await gpu.land()
+    const before = gpu.compiled.async
+    startTaaReach(rt, gpu.device)
+    // The rejection, resurrecting too, and the relaxation where the thin geometry detection runs.
+    assert.equal(gpu.compiled.async - before, step === 1 ? 3 : 2, `step ${step}: those it binds`)
+    await gpu.land()
+    const started = gpu.compiled.async
+    // The analysis an image of this step draws: the thin geometry detection on the render texels.
+    const work = { ...FULL_ANALYSIS, thin: step === 1 }
+    const inputs = taaInputs({ reducedTranslucency: true })
+    const run = executionOf(rt, gpu.device)
+    for (const resurrects of [false, true]) {
+      const slices = { ...taaSlices(), resurrects }
+      const said = `step ${step}, ${resurrects ? '' : 'not '}resurrecting`
+      assert.equal(temporal.ready(inputs, slices, work, false, run), true, `${said}: made`)
+    }
+    assert.equal(gpu.compiled.async, started, `step ${step}: the programs bound are those started`)
+    assert.equal(pipelinesCompiling(gpu.device), false, `step ${step}: no frame waits`)
+  }
+  temporal.dispose()
+})
+
+// Before the targets are made their step is not known: a start then would take the grid's of 2×2,
+// whose programs no image binds where the first targets are made on the render texels.
+test('the smaller translucency’s steps: none before the targets, then their step’s', async () => {
+  const { gpu, temporal } = await madePass()
+  const rt = {
+    gpu: { temporal, translucency: { reduced: {} } },
+    blendState: { blendGpu: [{}] },
+    context: {},
+  } as unknown as WebgpuPagesRuntime
+  const before = gpu.compiled.async
+  startTaaReach(rt, gpu.device)
+  assert.equal(gpu.compiled.async, before, 'none before the targets are made')
+  // The first targets, made on the render texels, as the thin geometry detection asks.
+  temporal.resize(taaShape(8, 4), 8, 4, 1)
+  while (pipelinesCompiling(gpu.device)) await gpu.land()
+  const made = gpu.compiled.async
+  startTaaReach(rt, gpu.device)
+  assert.equal(gpu.compiled.async - made, 3, 'the relaxation and the rejection, resurrecting too')
   temporal.dispose()
 })

@@ -5,10 +5,10 @@ import assert from 'node:assert/strict'
 import { wgslSource } from '../../../../math/src/wgsl/source.fixture.ts'
 import { REJECT_SHADING_BINDINGS, rejectShadingShader } from './rejectionWgsl.ts'
 
-const REJECT = wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float'))
-const REJECT_HALF = wgslSource(rejectShadingShader('rgba8unorm', 'rgba16float', true))
+const REJECT = wgslSource(rejectShadingShader('rgba8unorm'))
+const REJECT_HALF = wgslSource(rejectShadingShader('rgba8unorm', true))
 const REJECT_WAVE = wgslSource(
-  rejectShadingShader('rgba8unorm', 'rgba16float', false, 'buffer', 'buffer', {
+  rejectShadingShader('rgba8unorm', false, {
     lanes: 32,
     pinned: false,
   }),
@@ -19,7 +19,7 @@ test('the measure runs inside the rejection, only where the level rejects by it 
     assert.match(text, /fn measureFlicker\(/)
     assert.match(
       text,
-      /var flick:Flicker;\n if\(flickerMeasured\(\)\)\{flick=measureFlicker\(pixel,place,writes,word,opaque,composed,layers,relax,relaxing&&thinAntiFlickers\(\),scale\);\}\n let cellError=flick\.error;/,
+      /var flick:Flicker;\n if\(flickerMeasured\(\)\)\{flick=measureFlicker\(pixel,place,writes,word,opaque,composed,layers,back,relax,relaxing&&thinAntiFlickers\(\),scale\);\}\n let cellError=flick\.error;/,
     )
     // The conditions are written once.
     assert.match(text, /fn flickerRejects\(\)->bool\{return view\.quality\.x>0\.0;\}/)
@@ -66,7 +66,7 @@ test('the rejection declares the flicker bindings its layout names, each once', 
     [...text.matchAll(/@binding\((\d+)\) var(?:<[^>]*>)? (\w+)/g)].map((m) => [Number(m[1]), m[2]])
   const found = declared(REJECT)
   for (const [at, name] of [
-    [REJECT_SHADING_BINDINGS.flicker, 'flicker'],
+    [REJECT_SHADING_BINDINGS.prevFlicker, 'prevFlicker'],
     [REJECT_SHADING_BINDINGS.measuredLuma, 'measuredLuma'],
     [REJECT_SHADING_BINDINGS.flickerOut, 'flickerOut'],
   ] as const)

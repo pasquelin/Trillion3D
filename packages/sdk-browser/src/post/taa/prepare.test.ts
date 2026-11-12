@@ -81,7 +81,7 @@ test('switched off, the history leaves its targets; on again, it is made at once
   await prepareTemporalAntialiasing(rt, rt.gpu.device!)
   const temporal = rt.gpu.temporal!
   Object.assign(rt.gpu, { hdrTexture: {}, displaySize: [4, 2] })
-  temporal.resize(taaShape(4, 2), 4, 2)
+  temporal.resize(taaShape(4, 2), 4, 2, 2)
   const bytes = temporal.historyBytes
   assert.ok(bytes > 0)
   rt.gpu.targetBytes = 1000 + bytes
