@@ -135,7 +135,8 @@ export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
     /** Exponent on the distance-field occlusion: above 1 darkens the occluded parts more.
      *  @defaultValue 1 */
     occlusionExponent: number('occlusionExponent', 1, ANY),
-    /** Least light the distance-field occlusion leaves, 0 to 1. @defaultValue 0 */
+    /** Least light the distance-field occlusion leaves, used from 0 to 1 (a value outside is
+     *  clamped to it). @defaultValue 0 */
     minOcclusion: number('minOcclusion', 0, ANY),
     /** Colour the occluded parts of the sky light take. Takes an array of 3 finite numbers, each of
      *  at least 0. @defaultValue [0, 0, 0] */

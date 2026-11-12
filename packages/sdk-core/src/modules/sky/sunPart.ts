@@ -61,8 +61,8 @@ export const SUN_LIGHT_RULES = /* @__PURE__ */ (() =>
      *  temperatureKelvin; on for a level's sun, off for the directional light component.
      *  @defaultValue true */
     useTemperature: flag('useTemperature', true),
-    /** Temperature in kelvin of the black body useTemperature takes the colour of, read between
-     *  1000 and 15000; 6500 is white. @defaultValue 6500 */
+    /** Temperature in kelvin of the black body useTemperature takes the colour of, used between
+     *  1000 and 15000 (a value outside is clamped to it); 6500 is white. @defaultValue 6500 */
     temperatureKelvin: number('temperatureKelvin', DEFAULT_TEMPERATURE_KELVIN, ANY),
     /** Apparent diameter of the sun's disk in degrees, 0 to 180: it sizes the soft shadow and the
      *  disk drawn in the sky. Takes a number from 0 to 180. @defaultValue 0.7357 */

@@ -118,12 +118,14 @@ export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
      *  of its depth: more avoids self-occlusion on slopes and shows less of a crease. Takes a
      *  finite number of at least 0. @defaultValue 3 */
     ambientOcclusionBias: nonNegative('ambientOcclusionBias', 3),
-    /** The quality the search runs at, from 0 to 100: it picks how many resolutions the disc search
-     *  runs at (1 below 35, 2 below 70, 3 over) and how many samples a pixel takes, the steps of
-     *  the horizon search's directions. Takes a number of at least 0. @defaultValue 50 */
+    /** The quality the search runs at, used from 0 to 100 (the ceiling ambientOcclusionMaxQuality,
+     *  100 at most, holds a higher value down): it picks how many resolutions the disc search runs
+     *  at (1 below 35, 2 below 70, 3 over) and how many samples a pixel takes, the steps of the
+     *  horizon search's directions. Takes a number of at least 0. @defaultValue 50 */
     ambientOcclusionQuality: number('ambientOcclusionQuality', 50, atLeast(0)),
-    /** How much of the coarser resolution is blended into the finer one, from 0.1 to 1. Takes a
-     *  number of at least 0.1. @defaultValue 0.6 */
+    /** How much of the coarser resolution is blended into the finer one, from 0.1 to 1 (a value
+     *  above 1 is used as written and extrapolates past the coarser result). Takes a number of at
+     *  least 0.1. @defaultValue 0.6 */
     ambientOcclusionMipBlend: number('ambientOcclusionMipBlend', 0.6, atLeast(0.1)),
     /** How the radius grows over each coarser resolution, a factor of at least 0.5; larger spreads
      *  the occlusion wider at the coarser levels. Takes a number of at least 0.5. @defaultValue
@@ -136,7 +138,7 @@ export const AMBIENT_OCCLUSION_RULES = /* @__PURE__ */ (() =>
     /** The resolutions the search runs at: 1 to 3, 0 none (no occlusion); -1 follows the quality.
      *  Takes a whole number from -1 to 3. @defaultValue -1 */
     ambientOcclusionLevels: integer('ambientOcclusionLevels', -1, [-1, 3]),
-    /** A ceiling on the quality, from 0 to 100; 100 holds none, and a negative value forces the
+    /** A ceiling on the quality, from -100 to 100; 100 holds none, and a negative value forces the
      *  quality its absolute value names. Takes a number from -100 to 100. @defaultValue 100 */
     ambientOcclusionMaxQuality: number('ambientOcclusionMaxQuality', 100, [-100, 100]),
     /** How fast the samples of the search climb the depth pyramid's coarser levels along the
