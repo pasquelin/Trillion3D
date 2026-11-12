@@ -4,7 +4,10 @@ The world draws a frame on every display tick while the page shows. A hidden pag
 and the frames' own cost space them: a scene the device cannot draw on every tick is begun every
 `s` ticks on average, `s` its frames' cost and 1 ms, on the whole ticks around it in the evenest
 order (2.25 ticks: 2, 2, 2, 3), each image shown a fixed number of ticks after its frame began.
-The 1 ms of margin assumes an image is shown at the first vsync after its work and its present's
+A tick is what the browser gives the page, held half a second: a display that falls to 60 Hz and a
+browser that gives every other refresh of 120 Hz are one 60-Hz tick, a display back at 120 Hz is
+followed the same, and the schedule is taken anew once; a hidden page, a tick late or run twice,
+or a script that outlasts its tick move nothing. The 1 ms of margin assumes an image is shown at the first vsync after its work and its present's
 copy end on the device — no compositor deadline before that vsync, the copy within the margin; a
 device proof that sees images a tick late on time by this rule says the margin is too short. Each
 copy is a quarter of it, and the device runs it before the next frame's work: a run of more than
