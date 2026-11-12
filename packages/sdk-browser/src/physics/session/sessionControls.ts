@@ -159,8 +159,8 @@ export function createSessionControls(c: SessionParts) {
     entered(node: Object3D) {
       if (hasBody(node) || isLoadedModel(node)) c.arrived?.push(node)
     },
-    /** A model's `collision` changed (its cook taken or let go of) or its ragdoll's: it is read
-     *  again, with the scene's bodies, before the next frame. */
+    /** A model's `collision` changed (its cook taken or let go of) or its ragdoll's, or a group's
+     *  `physics`: it is read again, with the scene's bodies, before the next frame. */
     collision(node: Object3D) {
       c.arrived?.push(node)
       s.dirty = true

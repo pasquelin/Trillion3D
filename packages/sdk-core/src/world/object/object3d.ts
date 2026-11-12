@@ -17,6 +17,8 @@ import type { LightingChannels } from '../../contracts/lightingChannelsAbi.ts'
 import type { CustomDepthStencilWriteMask } from '../../contracts/customDepthAbi.ts'
 import type { ShadowCapsuleBody } from '../../contracts/capsuleShadowOptions.ts'
 import { EngineError } from '../../contracts/cache.ts'
+import { ObjectPhysics } from '../../physics/objectPhysics.ts'
+import type { PhysicsOption } from '../../physics/options.ts'
 
 /** Scratch values of the pose methods below — the world reads too: none of them allocates. */
 const aim = new Vector3(),
@@ -419,26 +421,43 @@ defineOffsetSwitches(Object3D.prototype)
 /** Whether `node` is a light (`Light.isLight`), whose `castShadow` says whether the light casts. */
 const isLight = (node: Object3D) => (node as { isLight?: boolean }).isLight === true
 
-/** A node that only groups others. */
+/** Whether `body` holds its shape whole without a geometry, as a group's must: a declared
+ *  primitive, a compound of them or a height field — never one read from vertices (`'hull'`,
+ *  `'triangles'`), nor a soft body, whose vertices are a geometry's. */
+const declaredWhole = ({ soft, shape }: ObjectPhysics) =>
+  !soft && !!shape && shape.type !== 'hull' && shape.type !== 'triangles'
+
+/** A node that groups others: one body of the physics, its children moving with it, when its
+ *  `physics` declares a shape. */
 export class Group extends Object3D {
   /** Always `true`: tells a group apart. */ readonly isGroup = true as const
   /** The kind of node, `'Group'`. @defaultValue "Group" */ override type = 'Group'
+  declare private _physics?: ObjectPhysics | null
   /**
-   * Always `null`: a group has no shape of its own, so it is never a body. Setting a body on it
-   * throws `PHYSICS_FAILED` naming it, at the write, whatever it holds; its meshes are bodies of
-   * their own, and pieces that move as one are one mesh with a declared shape
-   * (`shape: { type: 'compound', parts }`).
+   * The group as one body of the world's physics, `null` when it is none: its children move with
+   * it, as a mesh's do, and its handlers hear its contacts. Set as a mesh's is, but with its shape
+   * declared — a box, sphere, capsule or cylinder, `{ type: 'compound', parts }` or a height field
+   * —: a group has no geometry to take one from. Set without one, with one read from vertices
+   * (`'hull'`, `'triangles'`) or as a soft body, it is refused at the write, `PHYSICS_FAILED`
+   * naming the group; a sphere, capsule or cylinder its scale stretches is refused, named, by the
+   * frame that would make it. A clone holds none, as a mesh's.
    * @defaultValue null
+   * @example pistol.physics = { type: 'dynamic', mass: 0.9, shape: { type: 'box', halfExtents: [0.02, 0.07, 0.1] } }
    */
-  get physics(): null {
-    return null
+  get physics(): ObjectPhysics | null {
+    return this._physics ?? null
   }
-  set physics(option: unknown) {
-    if (option === null || option === undefined) return
-    throw new EngineError(
-      'PHYSICS_FAILED',
-      `The group "${this.name}" has no shape of its own and cannot be a body: set physics on a mesh, its shape from its geometry or declared (shape: { type: 'compound', parts } for pieces that move as one).`,
-      { name: this.name },
-    )
+  set physics(option: PhysicsOption | ObjectPhysics | null) {
+    const body =
+      option === null || option instanceof ObjectPhysics ? option : new ObjectPhysics(option)
+    if (body && !declaredWhole(body))
+      throw new EngineError(
+        'PHYSICS_FAILED',
+        `The group "${this.name}" has no geometry to take a shape from: declare its body's shape (a box, sphere, capsule or cylinder, or { type: 'compound', parts }), or set physics on a mesh.`,
+        { name: this.name },
+      )
+    this._physics = body
+    // Nothing drawn changes: the physics reads it again at its next frame.
+    this._link?.collision?.(this)
   }
 }

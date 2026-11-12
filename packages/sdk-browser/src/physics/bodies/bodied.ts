@@ -14,11 +14,12 @@ import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
 import type { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import type { Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
 
-/** A mesh the simulation holds a body for. */
+/** A mesh the simulation holds a body for — or a group (`Group.physics`), read as one: its shape
+ *  declared, no geometry (`resolveShape`), no material (its matter the default, `physicsMatterOf`). */
 export type Bodied = Mesh & { physics: NonNullable<Mesh['physics']> }
 
-/** Whether `node` is a mesh with physics set. A world may hold objects of any kind, and only the
- *  ones the simulation was given a body for are stepped, posed and read back. */
+/** Whether `node` is a mesh or a group with physics set. A world may hold objects of any kind, and
+ *  only the ones the simulation was given a body for are stepped, posed and read back. */
 export const hasBody = (node: Object3D): node is Bodied =>
   (node as { physics?: unknown }).physics != null
 

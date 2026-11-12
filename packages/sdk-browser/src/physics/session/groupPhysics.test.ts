@@ -1,14 +1,111 @@
-// A group has no shape of its own, so it is never a body (`Group.physics`): a body set on one is
-// refused at the write, naming it, whatever it holds — meshes, nothing, or groups alone —, never
-// inside a frame, where a throw would stop the loop; the meshes it holds are bodies of their own.
+// A group is one body when its physics declares a shape, as a mesh is (`Group.physics`): made of
+// that shape, its children posed with it, its contacts heard, let go once cleared. One that
+// declares none — or one read from vertices it does not have, or a soft body — is refused at the
+// write, naming it, never inside a frame, where a throw would stop the loop; a declared primitive
+// its scale stretches is refused, named, by the frame. The meshes it holds are bodies of their own.
+// Realism: a pistol of two pieces, the body a ragdoll's hand holds, is one box that moves as one.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EngineError } from '../../../../sdk-core/src/contracts/cache.ts'
+import {
+  EVENT,
+  EVENT_WORDS,
+  MOTION,
+  OP,
+  POSE_WORDS,
+  SHAPE,
+} from '../../../../sdk-core/src/physics/layout.ts'
+import { ObjectPhysics } from '../../../../sdk-core/src/physics/objectPhysics.ts'
+import type { PhysicsOption } from '../../../../sdk-core/src/physics/options.ts'
 import { box } from '../../../../sdk-core/src/world/geometry/basic.ts'
 import { Material } from '../../../../sdk-core/src/world/material/material.ts'
 import { Mesh } from '../../../../sdk-core/src/world/object/mesh.ts'
 import { Group, type Object3D } from '../../../../sdk-core/src/world/object/object3d.ts'
+import { eventsAt, resultWords, type ToPhysics } from '../protocol.ts'
+import { idleTick, poseRecord } from '../worker.fixture.ts'
 import { liveOptions } from './liveOptions.fixture.ts'
+
+type World = Awaited<ReturnType<typeof liveOptions>>
+
+/** The pistol's body: a box round its slide and grip, as the site's example declares it. */
+const BODY = {
+  type: 'dynamic',
+  mass: 0.9,
+  shape: { type: 'box', halfExtents: [0.02, 0.07, 0.1] },
+} as const
+
+/** A pistol of two pieces, its slide 0.07 m above its origin, its body `BODY`, at height `y` in
+ *  `world`'s scene. */
+function pistol(world: World, y: number) {
+  const group = new Group()
+  group.name = 'pistol'
+  const slide = new Mesh(box(0.03, 0.03, 0.19), new Material('meshStandard'))
+  slide.position.set(0, 0.07, 0)
+  group.add(slide, new Mesh(box(0.03, 0.1, 0.05), new Material('meshStandard')))
+  group.position.set(0, y, 0)
+  group.physics = BODY
+  world.scene.add(group)
+  return { group, slide }
+}
+
+/** The ADD command of engine id `id` in the last commands `world` sent: its words and floats. */
+function addOf(world: World, id: number) {
+  const sent = world.sent.filter(({ message }) => message.type === 'commands').at(-1)!
+  const { words } = sent.message as Extract<ToPhysics, { type: 'commands' }>
+  const at = words.findIndex((word, i) => word === OP.add && words[i + 1] === id)
+  assert.ok(at >= 0, `an ADD of ${id}`)
+  const floats = new Float32Array(words.buffer, words.byteOffset + at * 4)
+  return { words: words.subarray(at), floats }
+}
+
+/** A tick of `world`'s worker of no step: its pose `records`, then its contact `events`. */
+function tick(world: World, records: Uint32Array[], events: number[][] = []) {
+  const { budget } = world.physics
+  const words = new Uint32Array(resultWords(budget))
+  records.forEach((record, r) => words.set(record, r * POSE_WORDS))
+  events.forEach((event, e) => words.set(event, eventsAt(budget) + e * EVENT_WORDS))
+  const counts = { poses: records.length, events: events.length }
+  world.workers.at(-1)!.onmessage({ data: { ...idleTick, buffer: words.buffer, ...counts } })
+}
+
+test('a group whose body declares its shape is one body, as a mesh is: made of that box and mass, its pieces posed with it, its contacts heard; cleared, let go; set again in the scene, made again', async () => {
+  const world = await liveOptions({ budget: { bodies: 8, contactEvents: 4 } })
+  try {
+    const crate = new Mesh(box(1, 1, 1), new Material('meshStandard'))
+    crate.physics = 'static'
+    world.scene.add(crate)
+    const { group, slide } = pistol(world, 2)
+    const heard: string[] = []
+    group.physics!.on('enter', ({ other }) => heard.push(`enter ${other === crate}`))
+    group.physics!.on('leave', ({ other }) => heard.push(`leave ${other === crate}`))
+    world.frame(1 / 60)
+    const session = world.physics.session()!
+    const id = session.engineIdOf(group)
+    const add = addOf(world, id)
+    assert.deepEqual([add.words[2], add.words[4]], [MOTION.dynamic, SHAPE.box], 'a dynamic box')
+    assert.deepEqual([...add.floats.subarray(13, 17)], [0.02, 0.07, 0.1, 0.9].map(Math.fround))
+    assert.equal(add.floats[7], 2, 'made where it stands')
+    // Where its body is, the group is drawn, and its pieces with it.
+    tick(world, [poseRecord(id, [0, 0.5, 0, 0, 0, 0, 1])])
+    world.frame(1 / 60)
+    slide.updateWorldMatrix(true, false)
+    assert.equal(group.position.y, 0.5)
+    assert.ok(Math.abs(slide.matrixWorld.elements[13] - 0.57) < 1e-6, 'its slide carried')
+    tick(world, [], [[EVENT.begin, id, session.engineIdOf(crate)]])
+    group.physics = null
+    world.frame(1 / 60)
+    assert.deepEqual(heard, ['enter true', 'leave true'], 'its handlers hear its contacts')
+    assert.equal(world.physics.handle.stats.bodies, 1, 'let go: the crate alone')
+    group.physics = BODY
+    world.frame(1 / 60)
+    const again = session.engineIdOf(group)
+    assert.ok(again !== -1 && again !== id, `made again: ${id} → ${again}`)
+    assert.equal(world.physics.handle.error, null)
+    assert.deepEqual([group.clone().physics, crate.clone().physics], [null, null], 'as a mesh’s')
+  } finally {
+    world.restore()
+  }
+})
 
 /** A box mesh, a static body when `body`. */
 function piece(body: boolean) {
@@ -24,7 +121,18 @@ const HOLDINGS: Record<string, () => Object3D[]> = {
   groups: () => [new Group(), new Group()],
 }
 
-test('a body set on a group is refused at the write, naming it, whatever it holds; the frames go on, its meshes bodies of their own', async () => {
+/** Bodies a group cannot stand on: no shape declared, as options or made already; a shape read
+ *  from vertices it does not have; a soft body, whose vertices are a geometry's. */
+const SHAPELESS: (PhysicsOption | ObjectPhysics)[] = [
+  { type: 'dynamic', mass: 2 },
+  'static',
+  new ObjectPhysics('kinematic'),
+  { type: 'dynamic', shape: { type: 'hull' } },
+  { type: 'static', shape: { type: 'triangles' } },
+  { type: 'cloth' },
+]
+
+test('a body of no declared shape set on a group is refused at the write, naming it, whatever it holds; the frames go on, its meshes bodies of their own', async () => {
   for (const [holds, children] of Object.entries(HOLDINGS)) {
     const world = await liveOptions({ budget: { bodies: 8 } })
     try {
@@ -37,7 +145,9 @@ test('a body set on a group is refused at the write, naming it, whatever it hold
         error instanceof EngineError &&
         error.code === 'PHYSICS_FAILED' &&
         error.message.includes(`"${group.name}"`)
-      assert.throws(() => (group.physics = { type: 'dynamic', mass: 2 }), refused, holds)
+      SHAPELESS.forEach((option, n) =>
+        assert.throws(() => (group.physics = option), refused, `${holds}: shapeless ${n}`),
+      )
       assert.equal(group.physics, null, `${holds}: no body`)
       group.physics = null
       world.frame(1 / 60)
@@ -49,5 +159,24 @@ test('a body set on a group is refused at the write, naming it, whatever it hold
     } finally {
       world.restore()
     }
+  }
+})
+
+test('a group whose declared sphere its scale stretches is refused, named, by the frame that would make it — never read from a geometry it does not have —, and the frames go on', async () => {
+  const world = await liveOptions({ budget: { bodies: 8 } })
+  try {
+    const group = new Group()
+    group.name = 'buoy'
+    group.scale.set(1, 2, 1)
+    group.physics = { type: 'dynamic', shape: { type: 'sphere', radius: 0.5 } }
+    world.scene.add(group)
+    world.frame(1 / 60)
+    const error = world.physics.handle.error
+    assert.equal(error?.code, 'PHYSICS_FAILED', String(error))
+    assert.ok(error?.message.includes('"buoy"'), error?.message)
+    world.frame(1 / 60)
+    assert.equal(world.physics.session()!.engineIdOf(group), -1)
+  } finally {
+    world.restore()
   }
 })
