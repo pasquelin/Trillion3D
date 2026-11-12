@@ -257,7 +257,7 @@ function setContactShadow(
     table.notTransport++
 }
 
-/** Changes a light. */
+/** Changes a light; whether it changed. */
 export function setLight(table: LightTable, id: string, patch: Partial<Omit<SceneLight, 'id'>>) {
   const slot = table.indexOf.get(id)
   const current = table.records.get(id)
@@ -267,8 +267,9 @@ export function setLight(table: LightTable, id: string, patch: Partial<Omit<Scen
   // A light reset identically is not a change: neither its revision nor the epoch
   // move, so the scheduler stales no shadow page and the held frame stays.
   if (sameSceneLight(current, merged)) {
-    if (!sameLightContactShadow(current, merged)) setContactShadow(table, slot, current, merged)
-    return
+    if (sameLightContactShadow(current, merged)) return false
+    setContactShadow(table, slot, current, merged)
+    return true
   }
   table.kinds.tally(current, -1)
   table.kinds.tally(merged, 1)
@@ -293,6 +294,7 @@ export function setLight(table: LightTable, id: string, patch: Partial<Omit<Scen
   )
   table.suns.changed(current, merged)
   table.epoch++
+  return true
 }
 
 /** Removes a light: the last one takes its slot. */
@@ -334,14 +336,15 @@ export function removeLight(table: LightTable, id: string) {
   table.epoch++
 }
 
-/** Sets the environment. */
+/** Sets the environment; whether it changed. */
 export function setTableEnvironment(table: LightTable, next: SceneEnvironment) {
   // Same rule as `setLight`: an exposure reset as-is does not stale the frame.
   const change = table.environment.set(validateSceneEnvironment(next))
-  if (change === 'same') return
+  if (change === 'same') return false
   if (change === 'untransported') table.notTransport++
   table.suns.environmentChanged()
   table.epoch++
+  return true
 }
 
 /** Turns the air on or off for the lights. */

@@ -74,18 +74,13 @@ function lightReads(inputs: Inputs, required: () => SceneLightStore) {
 function lightWrites(inputs: Inputs, required: () => SceneLightStore) {
   const { check, engine } = inputs
   const notify = () => engine.refreshSceneLights()
-  /** `write` made on the store; the engine asked to read it again where its epoch moved. A light,
-   *  the view or the environment written as the store holds them moves nothing (`setLight`,
-   *  `setTableEnvironment`) and asks the engine nothing: a page that writes them each frame rests. */
-  const written = (write: (store: SceneLightStore) => void) => {
-    check()
-    const store = required(),
-      epoch = store.epoch
-    write(store)
-    if (store.epoch !== epoch) notify()
-  }
+  // A light, the view or the environment written as the store holds them changes nothing (the
+  // store's answer) and asks the engine nothing: a page that writes them each frame rests.
   return {
-    setLightingView: (view: SceneLightingView) => written((store) => store.setView(view)),
+    setLightingView(view: SceneLightingView) {
+      check()
+      if (required().setView(view)) notify()
+    },
     addLight(light: SceneLight) {
       check()
       required().add(light)
@@ -97,15 +92,19 @@ function lightWrites(inputs: Inputs, required: () => SceneLightStore) {
       check()
       if (required().setSimpleLights(entries)) engine.refreshSimpleLights()
     },
-    setLight: (id: string, patch: Partial<Omit<SceneLight, 'id'>>) =>
-      written((store) => store.set(id, patch)),
+    setLight(id: string, patch: Partial<Omit<SceneLight, 'id'>>) {
+      check()
+      if (required().set(id, patch)) notify()
+    },
     removeLight(id: string) {
       check()
       required().remove(id)
       notify()
     },
-    setEnvironment: (environment: SceneEnvironment) =>
-      written((store) => store.setEnvironment(environment)),
+    setEnvironment(environment: SceneEnvironment) {
+      check()
+      if (required().setEnvironment(environment)) notify()
+    },
     /** The sky module's resolved parts for the engine to draw — the sky light's capture, the clouds
      *  and their shadows —, none when the module is off (`Engine.applySky`). Takes effect at the next
      *  frame. */
