@@ -4,6 +4,14 @@
 // shadow cache entry's state; the textures' term (`frame/loop/unsettled.ts` `texturesPending`): the tile pump's counters.
 import type { WebgpuPagesRuntime } from '../../../packages/sdk-browser/src/frame/backend/runtime.ts'
 
+/** What the plan said moved (`VsmShadowMoves`), the light store by its count of lights added and removed. */
+function movesOf(rt: WebgpuPagesRuntime) {
+  const moves = rt.lights.vsm?.state.maps.moves
+  if (!moves) return undefined
+  const { lights, settings, casters, tiles } = moves
+  return { members: lights.membersEpoch, settings, casters, tiles }
+}
+
 /** The shadows' settle and cache entries of `rt`'s last frame. */
 function shadowRest(rt: WebgpuPagesRuntime) {
   const vsm = rt.lights.vsm
@@ -19,7 +27,7 @@ function shadowRest(rt: WebgpuPagesRuntime) {
   return {
     ...{ frame, causeFrame, arrivalFrame, landedFrame, landedRendered, lodBias },
     ...{ countersOn: vsm.countersOn, invalidationThreads: vsm.stats.invalidationThreads },
-    moves: { ...vsm.state.maps.moves },
+    moves: movesOf(rt),
     entries,
   }
 }

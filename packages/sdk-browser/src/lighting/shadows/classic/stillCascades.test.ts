@@ -1,7 +1,8 @@
 // A classic sun without `shadowCsmCaching` (`stillCascades.ts`): its cascades are drawn whole on each frame anything
-// they show moved — the view, its size, the sun, its moving bias, a light, a setting, a caster — and kept as drawn on a
-// frame nothing did, so a still classic world's shadows settle; a sun that keeps no page for another reason is drawn
-// whole every frame as before.
+// they show moved — the view, its size, its target, the sun, its own light, its far shadow's edge, its moving bias, the
+// lights added or removed, a setting, a caster, a texture tile, the casters' cut — and kept as drawn on a frame nothing
+// did, another light's change among them, so a still classic world's shadows settle; a sun that keeps no page for
+// another reason is drawn whole every frame as before. What the plan notes of a frame: `stillCascadesNotes.test.ts`.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VsmCacheManager } from '../vsm/cacheManager.ts'
@@ -14,7 +15,7 @@ import {
   type VsmFramePlan,
   type VsmLightAllocation,
 } from '../vsm/frameSetup.ts'
-import { followShadowSettings, noteShadowMoves, vsmMapSettings } from '../vsm/frame/vsmFarShadow.ts'
+import { followCacheContent } from '../vsm/frame/cacheContent.ts'
 import {
   createVsmSettle,
   landVsmStats,
@@ -22,24 +23,23 @@ import {
   stampVsmStats,
   vsmUnsettled,
 } from '../../../frame/backend/state/vsmSettle.ts'
-import type { WebgpuPagesRuntime } from '../../../frame/backend/runtime.ts'
-import {
-  settingsWritten,
-  trackSettings,
-} from '../../../../../sdk-core/src/contracts/settingRules.ts'
+import { orthographicProjection } from '../../../../../math/src/projection/camera.ts'
 
-/** A runtime of what the plan's note reads: the shadow settings in `context`, the light store's `epoch`, the world's
- *  change boxes (`boxes()` of them) and a cast list whose room is asked each frame. */
-const noteRuntime = (context: Record<string, unknown>, boxes: () => number) => {
-  const lights = { store: { epoch: 9 }, changes: { count: boxes }, casts: { appended: true } }
-  const rt = { context, views: { active: {} }, run: { frame: 3, gate: { breakView() {} } }, lights }
-  return { rt, runtime: rt as unknown as WebgpuPagesRuntime }
+/** A light store of a still world, the sun in slot 0 and a lamp in slot 1. */
+const storeOf = () => ({
+  slotOf: (id: string) => ['sun', 'lamp'].indexOf(id),
+  ...{ revision: [3, 5], membersEpoch: 2, epoch: 9 },
+})
+type Store = ReturnType<typeof storeOf>
+/** The light of `slot` changed as the store's `setLight` changes one: its revision and the epoch. */
+const changeLight = (store: Store, slot: number) => {
+  store.revision[slot] = (store.revision[slot] ?? 0) + 1
+  store.epoch++
 }
-/** The moves the plan notes over `runtime` once its shadow settings are followed, as a frame does. */
-const noted = (runtime: WebgpuPagesRuntime, ask: { diff: boolean; state: boolean } | null) => {
-  followShadowSettings(runtime)
-  noteShadowMoves(runtime, ask)
-  return { ...vsmMapSettings(runtime).moves! }
+/** A light added as the store's `addLight` adds one: the count of the lights added and removed, and the epoch. */
+const addLight = (store: Store) => {
+  store.membersEpoch++
+  store.epoch++
 }
 
 type Shadows = Parameters<typeof mapsOf>[0]
@@ -48,32 +48,44 @@ type Inputs = {
   eye: number[]
   view: number[]
   projection: number[]
+  perspective: boolean
+  viewTarget?: number[]
   width: number
+  height: number
+  minScreenWidth?: number
   direction: number[]
+  edge: number
   movable: boolean
+  firstPerson?: boolean
   shadows: Shadows
-  moves: VsmShadowMoves | undefined
+  moves: (Omit<VsmShadowMoves, 'lights'> & { lights: Store }) | undefined
 }
 
 const CLASSIC: Shadows = { shadowVirtualEnable: false }
 const still = (shadows: Shadows = CLASSIC): Inputs => ({
-  ...{ eye: [1, 2, 3], view: VIEW, projection: PROJECTION, width: 1024 },
-  ...{ direction: SUN.direction, movable: false, shadows },
-  moves: { lights: 4, settings: 7, casters: false },
+  ...{ eye: [1, 2, 3], view: VIEW, projection: PROJECTION, perspective: true },
+  ...{ width: 1024, height: 768, direction: SUN.direction, edge: 0, movable: false, shadows },
+  moves: { lights: storeOf(), settings: 7, casters: false, tiles: 0 },
 })
 
 /** A sun set up frame after frame in one cache, each frame's lights marked rendered as the raster does: whether the
  *  frame drew it whole (`plan.uncachedDrawn`), its first level's flags, next-map flags and depths, and the plan. */
 function sun(cache = new VsmCacheManager()) {
   let n = 0
-  return (inputs: Inputs) => {
+  return (i: Inputs) => {
     cache.frameStamp = n
     const clipmap = createVsmClipmap(
       cache,
-      { ...SUN, direction: inputs.direction, movable: inputs.movable },
-      { view: inputs.view, projection: inputs.projection, perspective: true, eye: inputs.eye },
-      { width: inputs.width, height: 768 },
-      { ...mapsOf(inputs.shadows, n), moves: inputs.moves },
+      {
+        ...{ ...SUN, direction: i.direction, movable: i.movable },
+        ...{ cascades: { edge: i.edge }, firstPerson: i.firstPerson },
+      },
+      {
+        ...{ view: i.view, projection: i.projection, perspective: i.perspective, eye: i.eye },
+        viewTarget: i.viewTarget,
+      },
+      { width: i.width, height: i.height, minScreenWidth: i.minScreenWidth },
+      { ...mapsOf(i.shadows, n), moves: i.moves },
     )
     const plan = { frameStamp: n++, uncachedDrawn: false, overflow: false, projectionCount: 1 }
     markVirtualShadowRendered(plan as VsmFramePlan, [
@@ -90,7 +102,6 @@ function sun(cache = new VsmCacheManager()) {
     }
   }
 }
-
 /** Whether each of `frames` frames of `inputs` drew the sun whole. */
 const wholes = (frames: number, inputs: () => Inputs) => {
   const frame = sun()
@@ -114,27 +125,70 @@ test('a still classic sun is drawn whole, then once more as it turns cached, the
 
 const TURNED = [0.8, 0, -0.6, 0, 0, 1, 0, 0, 0.6, 0, 0.8, 0, 0, 0, 0, 1]
 const WIDER = [0.8, 0, 0, 0, 0, 0.8, 0, 0, 0, 0, -1, -1, 0, 0, -0.1, 0]
-const MOVES: [string, (inputs: Inputs) => void][] = [
+/** An orthographic view 20 m wide, its clipmaps centred on its target 5 m before its eye. */
+const framed = (i: Inputs): Inputs => ({
+  ...i,
+  ...{ projection: [...orthographicProjection(new Float64Array(16), -10, 10, -10, 10, 0.1, 100)] },
+  ...{ perspective: false, viewTarget: [0, 0, -5] },
+})
+/** A move of one input, and the view it is made from where it is not `still`'s. */
+const MOVES: [string, (inputs: Inputs) => void, ((inputs: Inputs) => Inputs)?][] = [
   ['the eye', (i) => void (i.eye = [1, 2, 3.001])],
   ['the view’s turn', (i) => void (i.view = TURNED)],
   ['the projection', (i) => void (i.projection = WIDER)],
   ['the view’s width', (i) => void (i.width = 800)],
+  ['the view’s height', (i) => void (i.height = 600)],
+  ['the floor of the view’s width', (i) => void (i.minScreenWidth = 512)],
+  ['an orthographic view’s target', (i) => void (i.viewTarget = [0, 0, -4]), framed],
+  ['the far shadow’s edge', (i) => void (i.edge = 40)],
   ['the sun’s direction', (i) => void (i.direction = [0.31, -0.9, 0.2])],
-  ['a light', (i) => void (i.moves!.lights = 5)],
+  ['the sun’s own light', (i) => changeLight(i.moves!.lights, 0)],
+  ['a light added or removed', (i) => addLight(i.moves!.lights)],
   ['a setting', (i) => void (i.moves!.settings = 8)],
   ['a caster', (i) => void (i.moves!.casters = true)],
+  ['a texture tile', (i) => void (i.moves!.tiles = 1)],
 ]
-for (const [name, move] of MOVES)
+for (const [name, move, from = (i: Inputs) => i] of MOVES)
   test(`a still classic sun is drawn whole uncached on the frame ${name} moved, then kept again`, () => {
     const frame = sun()
-    for (let k = 0; k < 4; k++) frame(still())
-    const moved = still()
+    for (let k = 0; k < 4; k++) frame(from(still()))
+    const moved = from(still())
     move(moved)
     const changed = frame(moved)
     assert.ok(changed.whole && changed.flags & VSM_MAP_UNCACHED, 'drawn whole and uncached at once')
     const after = () => ({ ...moved, moves: { ...moved.moves!, casters: false } })
     assert.deepEqual([frame(after()).whole, frame(after()).whole], [true, false])
   })
+
+test('a still classic sun is kept on the frames another light changes, a lamp flickering elsewhere', () => {
+  const frame = sun()
+  for (let k = 0; k < 4; k++) frame(still())
+  const lamp = still()
+  const flicker = () => {
+    changeLight(lamp.moves!.lights, 1)
+    return frame(lamp).whole
+  }
+  assert.deepEqual([flicker(), flicker(), flicker()], [false, false, false])
+})
+
+test('a still classic sun is drawn whole again, then kept, once the host’s pixel error moves the casters’ cut', () => {
+  const cache = new VsmCacheManager()
+  const frame = sun(cache)
+  const rt = {
+    ...{ context: {}, gpu: {}, services: { residency: { qualityScale: 1 } } },
+    vis: { materialTable: { displaced: { count: 0, ints: new Uint32Array(0) } } },
+    run: { frame: 0, gate: { pixelError: 1 } },
+    lights: { vsm: { state: { cache } } },
+  }
+  const drawn = () => {
+    rt.run.frame++
+    followCacheContent(rt as never)
+    return frame(still()).whole
+  }
+  assert.deepEqual([drawn(), drawn(), drawn(), drawn()], [true, true, false, false])
+  rt.run.gate.pixelError = 4
+  assert.deepEqual([drawn(), drawn(), drawn()], [true, true, false])
+})
 
 test('a movable sun is drawn whole while its moving bias falls, then kept', () => {
   const shadows = {
@@ -149,13 +203,25 @@ test('a movable sun is drawn whole while its moving bias falls, then kept', () =
 
 test('a sun that keeps no page for another reason, or no plan saying what moved, is drawn whole every frame', () => {
   const forced = { ...CLASSIC, shadowForceInvalidateDirectional: true }
+  const EVERY = [true, true, true, true]
   assert.deepEqual(
     wholes(4, () => still(forced)),
-    [true, true, true, true],
+    EVERY,
+    'forced',
   )
   assert.deepEqual(
     wholes(4, () => ({ ...still(), moves: undefined })),
-    [true, true, true, true],
+    EVERY,
+    'no plan',
+  )
+  // A classic sun's first-person clipmap and its prefiltered distant shadow keep no page, still or not.
+  const firstPerson = wholes(4, () => ({ ...still(), firstPerson: true }))
+  assert.deepEqual(firstPerson, EVERY, 'a first-person clipmap')
+  const prefiltered = { ...CLASSIC, shadowPrefilteredDistant: true }
+  assert.deepEqual(
+    wholes(4, () => still(prefiltered)),
+    EVERY,
+    'a prefiltered distant shadow',
   )
   // The cascades `shadowCsmCaching` keeps, and the virtual maps, follow the cache as before.
   const cached = { ...CLASSIC, shadowCsmCaching: true }
@@ -189,40 +255,3 @@ test('a still classic sun lets its shadows settle once a count read back late sa
   }
   assert.deepEqual(unsettled, [true, true, true, true, true, false, false, false, false, false])
 })
-
-const STILL = { diff: false, state: false }
-
-test('the plan notes a caster changed for a box the world declared or a run of the diff, never for the list’s room', () => {
-  let boxes = 0
-  const { rt, runtime } = noteRuntime({}, () => boxes)
-  // The list's room is asked each frame (`reserveCasts`): its flag says no caster changed.
-  const casters = (ask: typeof STILL | null) => noted(runtime, ask).casters
-  assert.deepEqual([casters(null), casters(STILL)], [false, false], 'a still world')
-  assert.equal(casters({ diff: true, state: false }), true, 'the diff runs')
-  assert.equal(casters({ diff: false, state: true }), true, 'the state per view runs')
-  boxes = 1
-  assert.equal(casters(STILL), true, 'a box the world declared')
-  boxes = 0
-  const first = noted(runtime, STILL)
-  rt.lights.store.epoch = 10
-  assert.deepEqual(noted(runtime, STILL), { ...first, lights: 10 }, 'a light')
-})
-
-// The proof kit's engines read a context whose writes are not tracked (`settingsRevision` NaN): their shadow settings'
-// revision stands while the settings do, and moves at a change, as a tracked context's.
-for (const [name, context] of [
-  ['not tracked', {}],
-  ['tracked', trackSettings({})],
-] as const)
-  test(`a still world's shadow settings, in a context ${name}, note one revision until one changes`, () => {
-    const { rt, runtime } = noteRuntime(context as Record<string, unknown>, () => 0)
-    const frames = [noted(runtime, STILL), noted(runtime, STILL), noted(runtime, STILL)]
-    assert.ok(Number.isFinite(frames[0]!.settings), 'a number')
-    assert.deepEqual(frames.slice(1), [frames[0], frames[0]], 'a still world notes no move')
-    // A host's write: a tracked context's writer says it (`settingsWritten`).
-    rt.context.shadowQuality = 0
-    settingsWritten()
-    const changed = noted(runtime, STILL)
-    assert.notEqual(changed.settings, frames[0]!.settings, 'a setting changed')
-    assert.deepEqual(noted(runtime, STILL), changed, 'then stands again')
-  })

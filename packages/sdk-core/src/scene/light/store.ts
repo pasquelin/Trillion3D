@@ -99,6 +99,10 @@ function layoutReaders(table: LightTable) {
     get epoch() {
       return table.epoch
     },
+    /** Bumped when a light is added or removed, which may move the slots; a change of a light moves its own `revision` alone. */
+    get membersEpoch() {
+      return table.membersEpoch
+    },
     /** Bumped with the epoch, except by a change of the fog alone or of a shadow slice alone: fog
      *  is a view-ray term and a slice where a light's maps are addressed, neither light transport,
      *  so what caches transported light (the bounce probes) keeps it. */
