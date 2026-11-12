@@ -65,6 +65,7 @@ larger of the image's GPU time and the engine's CPU time, plus 1 ms — fits, on
 least; none late, it comes back as soon as the two seconds' mean cost fits fewer refreshes, so a
 cost is paced at the fewest refreshes it fits within two seconds of settling. A scene the GPU draws
 in 22 ms at 120 Hz is drawn on every third refresh, never one, then three apart; one of 31.84 ms on
-every fourth (30 a second). Images withheld while the view loads pace nothing. `'auto'` render
-scale, while it can lower its cost, fits the cap's interval itself and is never paced; without GPU
-timestamps nothing is.
+every fourth (30 a second), each put on the canvas at its slot's last refresh so that it is shown
+four refreshes after the last whatever its work's jitter within the slot. Images withheld while the
+view loads pace nothing. `'auto'` render scale, while it can lower its cost, fits the cap's interval
+itself and is never paced; without GPU timestamps nothing is.

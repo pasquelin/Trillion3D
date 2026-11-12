@@ -23,8 +23,9 @@ type Page = { period?: number; steer?: boolean; cpu?: (k: number) => number; wit
  * still runs the last frame — its `cpu(k)` ms, the display's frame then gone —, its display frame
  * is left out (`skips`) or the display still queues `QUEUED` images; the image costs `gpu(k, s)` ms
  * of GPU time drawn at scale `s` — the controller's where `steer`, else 1 —, the GPU runs the images
- * one after the other, and each is shown at the first refresh after its end. Returns when each
- * image was begun — the world's time it draws — and shown.
+ * one after the other, and each is shown at the first refresh after its end, and after the tick it
+ * is put on the canvas at, its slot's last where the pace holds it (`presentsAfter`). Returns when
+ * each image was begun — the world's time it draws — and shown.
  */
 export function run(
   control: Control,
@@ -55,7 +56,9 @@ export function run(
       control.noteCpu(ms)
     }
     at.free = Math.max(at.free, at.busy ?? t) + cost
-    shown.push(Math.ceil(at.free / period - 1e-9) * period)
+    // Shown as its work ends, and not before the refresh after the tick it goes on the canvas at.
+    const ends = Math.ceil(at.free / period - 1e-9)
+    shown.push(Math.max(ends, k + control.presentsAfter + 1) * period)
     begun.push(t)
     control.drew(s, steer)
     late.push([cost, s])
