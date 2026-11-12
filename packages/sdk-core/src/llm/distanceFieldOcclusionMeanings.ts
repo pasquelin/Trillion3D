@@ -35,7 +35,7 @@ export const DISTANCE_FIELD_OCCLUSION_MEANINGS: Readonly<
   distanceFieldOcclusionSpecularMode:
     "How the specular light is occluded, 0 by the bent normal's length, 1 by the intersection of the reflection cone with the unoccluded one; 1 by default.",
   skyLightSpecularOcclusionStrength:
-    'The strength of the specular occlusion by that intersection, at least 0.1 where it is used; 1 by default.',
+    'The strength of the specular occlusion by that intersection, used from 0.1 up (a value below is raised to 0.1); 1 by default.',
   distanceFieldOcclusionObjectsPerCullTile:
     'The room a screen tile has for the meshes that reach it, at least 1; 512 by default.',
 }

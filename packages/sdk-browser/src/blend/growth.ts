@@ -45,8 +45,9 @@ import { contactShadowsOf, translucencyVolumeOf } from '../materials/surface/ble
 import { readSingleLayerWaterSetting } from '../../../sdk-core/src/contracts/singleLayerWaterOptions.ts'
 import { composeItems } from '../placement/compose/gpuCompose.ts'
 import { mountBlendResources, prepareBlendKernels } from './resources.ts'
+import { prepareJoiningStages, prepareLayerStages } from './frontPass.ts'
 import { lobedSurface } from './items.ts'
-import { activeResponsive } from '../frame/prepare/responsiveTarget.ts'
+import { joinsResponsive } from '../frame/prepare/responsiveTarget.ts'
 import { keyFor, worldVariant } from '../frame/prepare/contractLight.ts'
 import { wantsContractLighting } from '../frame/prepare/lit.ts'
 import { FULL_CONTRACT } from '../lighting/deferred/contractCuts.ts'
@@ -260,7 +261,7 @@ function mountTransparent(rt: WebgpuPagesRuntime, device: GPUDevice) {
  * THE ENTRY OF A LAYER: the copies do not join the pass before the programs that draw them are compiled, as a render proxy is not created while its pipeline states precache.
  * The lights' key the frame will light them with is read as `askBlendReach` reads it, their lobes from their surfaces (`lobedSurface`); the program of that key is made, then
  * it is widened by the scope the copies bring (`reachedBy`, their modes and what they need: the display layers, the holdout, the responsiveness, the transmission) and
- * everything that scope reaches is compiled with no frame waiting (`BlendModePipelines.prepare`). The frames then find it made when the scene's reach widens (`reach`).
+ * everything that scope reaches is compiled with no frame waiting (`BlendModePipelines.prepare`) in every program, with the stages their first image binds and the programs of the translucency targets that hold them (`prepareJoiningStages`). The frames then find it made when the scene's reach widens (`reach`).
  */
 async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy[]) {
   const { blendPipelines } = rt.vis
@@ -269,19 +270,24 @@ async function layersCompiled(rt: WebgpuPagesRuntime, copies: readonly BlendCopy
       rt.blendState.lobed || copies.some((copy) => lobedSurface(copy.surface, limitOf(rt.vis))),
     key = wantsContractLighting(rt) ? keyFor('blend', rt) : FULL_CONTRACT
   await blendPipelines.litAwaited(key, lobed)
-  const program = blendPipelines.lit(key, lobed)
-  const items = itemsOf(rt, copies)
-  if (program) {
-    const widened = reachedBy(items, !!activeResponsive(rt), rt.context.diagnosticGpuVariant)
-    await program.prepare(widened)
-  }
+  // Responsive where these mark (`joinsResponsive`): the items held, the programs are compiled for
+  // already, every build and every write of their records widening them by them
+  // (`programsResponsive`, `refreshBlendScene`).
+  const responsive = joinsResponsive(rt, copies),
+    widened = reachedBy(itemsOf(rt, copies), responsive, rt.context.diagnosticGpuVariant)
+  await Promise.all([
+    blendPipelines.lit(key, lobed)?.prepare(widened),
+    prepareJoiningStages(rt, copies),
+  ])
 }
 
 /**
  * What the copies need compiled before they join: the vertices of their pages no quantized page
  * covers (`loadUnpaged`), the kernels of the transparent pass, the compaction and the occlusion
- * test — none for a source that brings no copy, which draws in no pass of them. False when the
- * device refuses a kernel, the source then being refused (the next opening is told by name).
+ * test — none for a source that brings no copy, which draws in no pass of them —, the programs
+ * their own surfaces name started first, beside the blend programs' (`prepareLayerStages`). False
+ * when the device refuses a kernel, the source then being refused (the next opening is told by
+ * name).
  */
 export async function prepareBlendGrowth(
   rt: WebgpuPagesRuntime,
@@ -290,20 +296,24 @@ export async function prepareBlendGrowth(
   pages: readonly PageRec[],
 ) {
   await loadUnpaged(pages)
-  if (copies.length) await prepareBlendKernels(rt, device)
-  // The blend pass writes a front depth a pixel: the reflection's front depth target is made for it before the
-  // copies join (`sceneBlends`, `waitsForFrontDepth`).
-  if (copies.length) rt.blendState.frontGranted = true
+  if (!copies.length) return true
+  // Started, not awaited: `layersCompiled` awaits them with the stages their first image binds.
+  void prepareLayerStages(rt, copies).catch(() => undefined)
+  await prepareBlendKernels(rt, device)
   if (
     copies.some(transmits) &&
     !rt.vis.blendPipelines?.transmission &&
     !(await grantTransmission(rt, device, copies))
   )
     return false
-  if (copies.length && !(await grantGraphs(rt, device, copies))) return false
+  if (!(await grantGraphs(rt, device, copies))) return false
   // The layers' programs are compiled before they join: the frames wait for none of them.
-  if (copies.length) await layersCompiled(rt, copies).catch(() => undefined)
-  if (!copies.length || rt.blendState.compaction?.encode) return true
+  await layersCompiled(rt, copies).catch(() => undefined)
+  // The blend pass writes a front depth a pixel and its layers into the translucency targets: those
+  // are made for it before the copies join (`sceneBlends`, `waitsForFrontDepth`), once the programs
+  // they run are compiled (`prepareJoiningStages`), so the frame that makes them holds no image.
+  rt.blendState.frontGranted = true
+  if (rt.blendState.compaction?.encode) return true
   return mountTransparent(rt, device)
 }
 

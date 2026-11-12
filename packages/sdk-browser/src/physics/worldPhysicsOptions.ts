@@ -46,12 +46,21 @@ export interface WorldPhysicsOptions {
  *  below and published with the options and the running physics' fields
  *  (`OBJECT_DEFAULTS_SCHEMA.fields.WorldPhysicsOptions`, `PhysicsFields`). */
 export const WORLD_PHYSICS_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    positiveSetting('step', PHYSICS_STEP),
-    nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
-    nonNegativeSetting('timeScale', 1),
-    positiveSetting('simulationRange', 2000),
-  ]))()
+  rulesOf({
+    /** Seconds of one fixed step: the simulation's clock, whatever the display's rate. Takes a
+     *  finite number above 0. @defaultValue 0.016666666666666666 */
+    step: positiveSetting('step', PHYSICS_STEP),
+    /** The acceleration below which a contact does not bounce, m/s²: a landing slower than it times
+     *  the step rebounds not at all. Takes a finite number of at least 0. @defaultValue 10 */
+    restitutionThreshold: nonNegativeSetting('restitutionThreshold', DEFAULT_RESTITUTION_THRESHOLD),
+    /** Simulated seconds per real second: 0.25 is slow motion, 0 stands still like `paused`. Takes
+     *  a finite number of at least 0. @defaultValue 1 */
+    timeScale: nonNegativeSetting('timeScale', 1),
+    /** Metres around the camera within which bodies are simulated
+     *  (`world.physics.simulationRange`); `null` follows `camera.far`. Takes a finite number above
+     *  0. @defaultValue 2000 */
+    simulationRange: positiveSetting('simulationRange', 2000),
+  }))()
 
 /** `value` as the `name` option, refused where its rule (`WORLD_PHYSICS_RULES`) does not take it. */
 function ruled(name: keyof typeof WORLD_PHYSICS_RULES, value: number) {

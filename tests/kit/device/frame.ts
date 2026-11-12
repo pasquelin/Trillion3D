@@ -1,6 +1,6 @@
 // The page's next animation frame, wherever a proof's page runs: in Chrome, or on Dawn, whose page
-// browser (`onDawn.ts`) runs them sixty times a second as a browser does; and the wait for the
-// device's compiles before one is drawn.
+// browser (`onDawn.ts`) runs them sixty times a second as a browser does; the wait for the device's
+// compiles before one is drawn, and the instant a proof stops waiting for them.
 import { pipelinesSettled } from '../../../packages/sdk-browser/src/lighting/deferred/compileLedger.ts'
 
 /**
@@ -18,7 +18,7 @@ export const animationFrame = () => new Promise<number>((done) => requestAnimati
  * a wall-clock instant would draw another history in each run.
  */
 export async function compilesFlushed(device: GPUDevice | undefined) {
-  const deadline = performance.now() + COMPILES_WITHIN_MS
+  const deadline = compilesDeadline()
   for (let pending = pipelinesSettled(device); pending; pending = pipelinesSettled(device)) {
     let late: ReturnType<typeof setTimeout> | undefined
     const timeout = new Promise<never>((_, refuse) => {
@@ -45,3 +45,8 @@ export async function compiledFrame(device: GPUDevice | undefined) {
 /** How long the compiles a proof waits for may take, in all: a compile that never settles fails the
  *  proof by name rather than holding it to the runner's timeout. */
 const COMPILES_WITHIN_MS = 60_000
+
+/** The instant the compiles a proof waits for from now have settled by (`COMPILES_WITHIN_MS`): a
+ *  proof that draws while the engine compiles — a material moved into another pass, its old class
+ *  drawn meanwhile — waits as long, the device's time and not a count of images. */
+export const compilesDeadline = () => performance.now() + COMPILES_WITHIN_MS

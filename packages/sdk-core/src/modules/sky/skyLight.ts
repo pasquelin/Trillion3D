@@ -86,38 +86,105 @@ const OCCLUSION_COMBINES = ['minimum', 'multiply'] as const
  * illumination by the ray-traced reflections alone (and the second by nothing at all).
  */
 export const SKY_LIGHT_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    flag('realTimeCapture', true),
-    choice('mobility', 'movable', LIGHT_MOBILITY),
-    number('intensity', 1, ANY),
-    colour('color', [1, 1, 1]),
-    number('volumetricScatteringIntensity', 1, ANY),
-    integer('cubemapResolution', 128, atLeast(1)),
-    flag('lowerHemisphereIsSolidColor', false),
-    colour('lowerHemisphereColor', [0, 0, 0]),
-    number('lowerHemisphereCoverage', 1, [0, 1]),
-    choice('sourceType', 'capturedScene', SOURCE_TYPES),
-    number('sourceCubemapAngle', 0, ANY),
-    number('skyDistanceThreshold', 150000, ANY),
-    flag('captureEmissiveOnly', false),
-    number('occlusionMaxDistance', 1000, ANY),
-    number('contrast', 0, ANY),
-    number('occlusionExponent', 1, ANY),
-    number('minOcclusion', 0, ANY),
-    colour('occlusionTint', [0, 0, 0]),
-    choice('occlusionCombineMode', 'minimum', OCCLUSION_COMBINES),
-    flag('cloudAmbientOcclusion', false),
-    nonNegative('cloudAmbientOcclusionStrength', 1),
-    number('cloudAmbientOcclusionExtentKm', 150, atLeast(1)),
-    number('cloudAmbientOcclusionMapResolutionScale', 1, atLeast(0.25)),
-    number('cloudAmbientOcclusionApertureScale', 0.05, [0, 1]),
-    flag('affectsWorld', true),
-    flag('castShadows', true),
-    flag('castVolumetricShadow', true),
-    choice('castRayTracedShadow', 'useProjectSetting', CAST_RAY_TRACED_SHADOW_CHOICES),
-    integer('samplesPerPixel', 4, atLeast(1)),
-    flag('transmission', false),
-  ] as const))()
+  rulesOf({
+    /** Whether the sky is captured every time it changes (the real-time capture), where the light
+     *  is movable or stationary; on for a level's sky light, off for the component. @defaultValue
+     *  true */
+    realTimeCapture: flag('realTimeCapture', true),
+    /** How the light may change: 'movable' (a level's sky light), 'stationary' (the component's) or
+     *  'static'. Takes one of 'static', 'stationary', 'movable'. @defaultValue "movable" */
+    mobility: choice('mobility', 'movable', LIGHT_MOBILITY),
+    /** Factor on the light's colour: the light given is their product. @defaultValue 1 */
+    intensity: number('intensity', 1, ANY),
+    /** Colour of the light, times its intensity. Takes an array of 3 finite numbers, each of at
+     *  least 0. @defaultValue [1, 1, 1] */
+    color: colour('color', [1, 1, 1]),
+    /** How much of the sky light the volumetric fog scatters; read by the fog, not by the capture.
+     *  @defaultValue 1 */
+    volumetricScatteringIntensity: number('volumetricScatteringIntensity', 1, ANY),
+    /** Side in texels of the light's cube, made a power of two between 8 and the device's limits.
+     *  Takes a whole number of at least 1. @defaultValue 128 */
+    cubemapResolution: integer('cubemapResolution', 128, atLeast(1)),
+    /** Whether every direction below the horizon is lowerHemisphereColor, by
+     *  lowerHemisphereCoverage; off for a level's sky light (the sky's own), on for the component.
+     *  @defaultValue false */
+    lowerHemisphereIsSolidColor: flag('lowerHemisphereIsSolidColor', false),
+    /** Colour of the directions below the horizon, where that switch is on. Takes an array of 3
+     *  finite numbers, each of at least 0. @defaultValue [0, 0, 0] */
+    lowerHemisphereColor: colour('lowerHemisphereColor', [0, 0, 0]),
+    /** Share of the directions below the horizon the colour covers, 0 to 1: the sky and the clouds
+     *  show through the rest. Takes a number from 0 to 1. @defaultValue 1 */
+    lowerHemisphereCoverage: number('lowerHemisphereCoverage', 1, [0, 1]),
+    /** What a light that is no real-time capture lights with: 'capturedScene', the scene drawn from
+     *  the light's place, or 'specifiedCubemap', a picture. Takes one of 'capturedScene',
+     *  'specifiedCubemap'. @defaultValue "capturedScene" */
+    sourceType: choice('sourceType', 'capturedScene', SOURCE_TYPES),
+    /** Turn in degrees of a specified cubemap about the vertical; read only where the source is
+     *  one. @defaultValue 0 */
+    sourceCubemapAngle: number('sourceCubemapAngle', 0, ANY),
+    /** Near plane, in centimetres, of the faces of a captured scene: what is nearer is not
+     *  captured. @defaultValue 150000 */
+    skyDistanceThreshold: number('skyDistanceThreshold', 150000, ANY),
+    /** Whether a captured scene keeps only the light its surfaces emit. @defaultValue false */
+    captureEmissiveOnly: flag('captureEmissiveOnly', false),
+    /** Distance the distance-field occlusion of the sky light looks for occluders over.
+     *  @defaultValue 1000 */
+    occlusionMaxDistance: number('occlusionMaxDistance', 1000, ANY),
+    /** Contrast of the distance-field occlusion, from 0. @defaultValue 0 */
+    contrast: number('contrast', 0, ANY),
+    /** Exponent on the distance-field occlusion: above 1 darkens the occluded parts more.
+     *  @defaultValue 1 */
+    occlusionExponent: number('occlusionExponent', 1, ANY),
+    /** Least light the distance-field occlusion leaves, used from 0 to 1 (a value outside is
+     *  clamped to it). @defaultValue 0 */
+    minOcclusion: number('minOcclusion', 0, ANY),
+    /** Colour the occluded parts of the sky light take. Takes an array of 3 finite numbers, each of
+     *  at least 0. @defaultValue [0, 0, 0] */
+    occlusionTint: colour('occlusionTint', [0, 0, 0]),
+    /** How the distance-field occlusion meets the material's own: 'minimum' keeps the darker,
+     *  'multiply' multiplies them. Takes one of 'minimum', 'multiply'. @defaultValue "minimum" */
+    occlusionCombineMode: choice('occlusionCombineMode', 'minimum', OCCLUSION_COMBINES),
+    /** Whether the clouds occlude the sky within the air: a map, seen from above, that fades the
+     *  multiple scattering of the air's first light out under the clouds. @defaultValue false */
+    cloudAmbientOcclusion: flag('cloudAmbientOcclusion', false),
+    /** How much light the clouds’ occlusion map blocks, at least 0. Takes a finite number of at
+     *  least 0. @defaultValue 1 */
+    cloudAmbientOcclusionStrength: nonNegative('cloudAmbientOcclusionStrength', 1),
+    /** Radius in kilometres round the camera the clouds’ occlusion map covers, from 1. Takes a
+     *  number of at least 1. @defaultValue 150 */
+    cloudAmbientOcclusionExtentKm: number('cloudAmbientOcclusionExtentKm', 150, atLeast(1)),
+    /** Factor on the clouds' occlusion map's 512 texels a side, from 0.25. Takes a number of at
+     *  least 0.25. @defaultValue 1 */
+    cloudAmbientOcclusionMapResolutionScale: number(
+      'cloudAmbientOcclusionMapResolutionScale',
+      1,
+      atLeast(0.25),
+    ),
+    /** Cone, from the vertical, the occlusion map’s hemisphere filter takes in, 0 to 1: 0 one
+     *  direction, sharp; 1 the whole hemisphere, blurry. Takes a number from 0 to 1. @defaultValue
+     *  0.05 */
+    cloudAmbientOcclusionApertureScale: number('cloudAmbientOcclusionApertureScale', 0.05, [0, 1]),
+    /** Whether the light lights the scene at all. @defaultValue true */
+    affectsWorld: flag('affectsWorld', true),
+    /** Whether the sky light is shadowed by the distance-field occlusion. @defaultValue true */
+    castShadows: flag('castShadows', true),
+    /** Whether the sky light is shadowed in the volumetric fog. @defaultValue true */
+    castVolumetricShadow: flag('castVolumetricShadow', true),
+    /** Whether the light is lit by traced rays: 'useProjectSetting' as the project's
+     *  rayTracedSkyLight says, else 'enabled' or 'disabled'. Takes one of 'disabled',
+     *  'useProjectSetting', 'enabled'. @defaultValue "useProjectSetting" */
+    castRayTracedShadow: choice(
+      'castRayTracedShadow',
+      'useProjectSetting',
+      CAST_RAY_TRACED_SHADOW_CHOICES,
+    ),
+    /** Rays a pixel casts for the ray-traced sky light, never fewer than 2. Takes a whole number of
+     *  at least 1. @defaultValue 4 */
+    samplesPerPixel: integer('samplesPerPixel', 4, atLeast(1)),
+    /** Whether the light's diffuse light goes through the surfaces that let it, where it is movable
+     *  and casts shadows. @defaultValue false */
+    transmission: flag('transmission', false),
+  }))()
 
 /** The light's settings as resolved. */
 export type SkyLightSettings = SettingValues<typeof SKY_LIGHT_RULES>

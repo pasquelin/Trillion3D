@@ -6,7 +6,7 @@ import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import { frameTargetsAwaited, madePending } from '../prepare/targetGrant.ts'
 import { asidePending, swapAsideTargets } from '../prepare/targetsAside.ts'
 import { displayOwed } from '../prepare/displayMoving.ts'
-import { freshDisplay } from '../io/displayRead.ts'
+import { freshDisplay, placedOver } from '../io/displayRead.ts'
 import { deviceAnswering, targetsAwaitedOn } from './deviceAnswer.ts'
 import { NOISE_PHASE, unsettledMask } from './unsettled.ts'
 import { traceDrawnFrame, traceHeldOnAnswer } from '../../diagnostic/why/holdTrace.ts'
@@ -54,14 +54,6 @@ function recordHeldFrameWork(rt: WebgpuPagesRuntime, presented: boolean, submitM
   timing.cpuSample = undefined
 }
 
-/** Whether the main view is drawn and a view is placed at a rectangle of its canvas (`world.addView({ rect })`): that view's present draws over what the
- *  main view's took that frame, and keeps nothing of it the frame after (`presentOn`), so the main view presents at each frame, held or drawn. */
-function placedOver({ active, main, persistent }: WebgpuPagesRuntime['views']) {
-  if (active !== main) return false
-  for (let at = 0; at < persistent.length; at++) if (!persistent[at]!.ownsCanvas) return true
-  return false
-}
-
 /** Whether the held image was presented again: nothing is shown while nothing is drawn yet, targets are not granted or hold no image yet (`freshDisplay`: granted
  *  while the frames were held, the canvas keeping the one it shows), or the image is withheld — till the view has loaded, or while a load blocks on slow streaming
  *  (`firstImage.ts`); nor while its canvas still shows it as it was presented, whole or at its rectangle (`holds`) — a view placed on the main canvas holds
@@ -96,6 +88,8 @@ function presentHeld(rt: WebgpuPagesRuntime, device: GPUDevice, awaited: boolean
     active.frame,
   )
   device.queue.submit([encoder.finish()])
+  // Submitted: what it drew is what the canvas holds (`canvasRecord`).
+  presenter.submitted()
   run.imageRevision++
   return presented
 }

@@ -15,6 +15,7 @@ import {
 } from '../../diagnostic/time/stage/passLabels.ts'
 import { pipelinesSettled } from '../../lighting/deferred/compileLedger.ts'
 import { presentationOf } from './surfaceLighting.ts'
+import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
 
 const LIMITS = { maxBufferSize: 1 << 24, maxStorageBufferBindingSize: 1 << 24 }
 
@@ -82,7 +83,7 @@ test('an image with edges over it composes offscreen: they are drawn before it i
   const swapChain = { canvas: true } as unknown as GPUTextureView
   const rt = (diagnostic: string, meshEdges: ReturnType<typeof resolveMeshEdges>) =>
     ({
-      gpu: { presenter: { targetView: () => swapChain }, displaySize: [8, 4] },
+      gpu: { presenter: standInPresenter({ targetView: () => swapChain }), displaySize: [8, 4] },
       run: { diagnostic, meshEdges, imageWithheld: false },
       capture: { capturing: false },
       views: { active: {} },

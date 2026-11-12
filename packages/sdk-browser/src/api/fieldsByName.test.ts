@@ -93,9 +93,14 @@ test('a name or a value a material does not take is refused by name, the materia
   for (const [name, value, message] of refused)
     assert.throws(() => byName.set(made, name, value), message, name)
   assert.throws(() => byName.get(made, String('rougness')), /no field rougness/)
-  // Its member refuses what is no colour as well: `0.5` is no grey.
+  // Its member refuses what is no colour with the very TypeError: `0.5` is no grey.
   for (const value of [0.5, Number.NaN, -1])
-    assert.throws(() => Object.assign(made, { color: value }), /is no colour/)
+    assert.throws(
+      () => Object.assign(made, { color: value }),
+      new RegExp(
+        `^TypeError: material\\.color: must be a colour: .+, got ${String(value).replace('.', '\\.')}$`,
+      ),
+    )
   assert.deepEqual([made.roughness, made.color.toArray(), made.side], [1, [1, 1, 1], 'front'])
   assert.deepEqual([made.version, told.writes], [0, 0], 'nothing written')
 })
@@ -113,15 +118,12 @@ test('anything but a material, a light or a mesh is refused by name, a world sen
 test('a material number held to its rule is refused at the call, by name as by its member: a volume’s extinction, a shadow’s density', () => {
   for (const field of ['extinction', 'translucentShadowDensityScale']) {
     const made = material.volume()
-    const takes = 'must be a finite number of at least 0, got -1'
-    assert.throws(
-      () => byName.set(made, field, -1),
-      new RegExp(`^TypeError: material\\.${field}: ${takes}`),
+    // One refusal, its owner named: the TypeError of `Fields.set`, whichever way it is written.
+    const refusal = new RegExp(
+      `^TypeError: material\\.${field}: must be a finite number of at least 0, got -1$`,
     )
-    assert.throws(
-      () => Object.assign(made, { [field]: -1 }),
-      new RegExp(`^TypeError: ${field}: ${takes}`),
-    )
+    assert.throws(() => byName.set(made, field, -1), refusal)
+    assert.throws(() => Object.assign(made, { [field]: -1 }), refusal)
     assert.deepEqual([made.volumeOutputs().extinction, made.version], [0, 0], 'nothing written')
   }
 })

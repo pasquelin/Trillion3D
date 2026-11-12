@@ -54,10 +54,23 @@ export const DISPLACEMENT_EDGE_SPLITS = ['seams', 'always-duplicate'] as const
 
 /** The settings of the baked displacement but its maps, which are a list of objects. */
 export const DISPLACEMENT_BAKE_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    integerSetting('displacementUvChannel', 0, [0, MAX_DISPLACEMENT_UV_CHANNEL]),
-    choiceSetting('displacementEdgeSplit', 'seams', DISPLACEMENT_EDGE_SPLITS),
-  ]))()
+  rulesOf({
+    /** The set of texture coordinates the height maps are read at; a mesh without that set reads
+     *  (0, 0) everywhere (default 0). Takes a whole number from 0 to 7. @defaultValue 0 */
+    displacementUvChannel: integerSetting('displacementUvChannel', 0, [
+      0,
+      MAX_DISPLACEMENT_UV_CHANNEL,
+    ]),
+    /** How the tessellation shares the vertex it adds on an edge: seams, one for the triangles on
+     *  both sides unless a material or a texture coordinate differs across the edge, where each
+     *  side has its own; always-duplicate, one a side whatever the edge (default seams). Takes one
+     *  of 'seams', 'always-duplicate'. @defaultValue "seams" */
+    displacementEdgeSplit: choiceSetting(
+      'displacementEdgeSplit',
+      'seams',
+      DISPLACEMENT_EDGE_SPLITS,
+    ),
+  }))()
 
 /** The settings of the baked displacement, in order. */
 export const DISPLACEMENT_BAKE_SETTINGS = /* @__PURE__ */ (() =>
@@ -68,15 +81,21 @@ export type DisplacementEdgeSplit = (typeof DISPLACEMENT_EDGE_SPLITS)[number]
 
 /** A height map as the compiler reads it: the magnitude and the center left out where not named. */
 export type DisplacementMapWire = {
+  /** The image the height is read from, as a glTF texture info: `{ index }` alone. */
   texture: { index: number }
+  /** How far the height 1 lies from `center` along the normal, in centimetres; 0 where left out. */
   magnitude?: number
+  /** The height that stays on the surface; 0 where left out. */
   center?: number
 }
 
 /** A source's baked displacement settings as the compiler reads them, each left out when not named. */
 export type MeshDisplacementBakeSettingsWire = {
+  /** The height maps of the mesh, the first the one its triangles read; none where left out. */
   displacementMaps?: readonly DisplacementMapWire[]
+  /** The set of texture coordinates the maps are read at, from 0; 0 where left out. */
   displacementUvChannel?: number
+  /** How the tessellation shares the vertex it adds on an edge; the default where left out. */
   displacementEdgeSplit?: DisplacementEdgeSplit
 }
 

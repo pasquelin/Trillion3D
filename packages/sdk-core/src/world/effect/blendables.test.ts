@@ -20,8 +20,13 @@ test('a post-process material starts from the reference defaults', () => {
   })
 })
 
-test('a value a property does not take gives its default', () => {
-  const m = material.postProcess({ blendableLocation: 'nowhere' as never, stencilRefValue: 900 })
+test('a value a property does not take is refused by its maker and its member, as a write by name; one left unset gives its default', () => {
+  const refused = /^TypeError: material\.blendableLocation: must be one of 'sceneColorBeforeDof'/
+  assert.throws(() => material.postProcess({ blendableLocation: 'nowhere' as never }), refused)
+  const m = material.postProcess({ stencilRefValue: 900 })
+  assert.throws(() => (m.blendableLocation = 'nowhere' as never), refused)
+  assert.equal(m.blendableLocation, 'sceneColorAfterTonemapping', 'kept')
+  m.blendableLocation = undefined
   assert.equal(blendableOf(m).location, 'sceneColorAfterTonemapping')
   assert.equal(blendableOf(m).stencilRef, 255)
   assert.equal(STENCIL_COMPARES.length, 8)

@@ -2,7 +2,7 @@ import {
   choiceSetting as choice,
   flagSetting as flag,
   integerSetting as integer,
-  type SettingRule,
+  rulesOf,
 } from './settingRules.ts'
 
 /**
@@ -52,31 +52,114 @@ const LIGHT_GRID_MAX_RESOLUTION = 2048
 const LIGHT_GRID_MAX_COUNT = 65536
 
 /** The hit lighting's settings by field, each with the reference's default. */
-export const HIT_LIGHTING_RULES = [
-  flag('reflectionHardwareRayTracingHitLighting', false),
-  flag('reflectionHardwareRayTracingBucketMaterials', true),
-  choice('hardwareRayTracingLightingMode', 'surfaceCache', HIT_LIGHTING_MODES),
-  flag('hardwareRayTracingHitLightingAllowed', true),
-  flag('hardwareRayTracingHitLightingDirectLighting', true),
-  choice('hardwareRayTracingHitLightingShadowMode', 'soft', HIT_LIGHTING_SHADOW_MODES),
-  choice('hardwareRayTracingHitLightingSkylight', 'standalone', HIT_LIGHTING_SKYLIGHT_MODES),
-  flag('hardwareRayTracingHitLightingReflectionCaptures', false),
-  flag('hardwareRayTracingHitLightingForceOpaque', false),
-  choice(
+export const HIT_LIGHTING_RULES = /* @__PURE__ */ rulesOf({
+  /** Whether the reflection hits the surface cache cannot light (no card gave any light) are traced
+   *  again and lit where they stand, with the hit's own material and the scene's lights (off by
+   *  default). @defaultValue false */
+  reflectionHardwareRayTracingHitLighting: flag('reflectionHardwareRayTracingHitLighting', false),
+  /** Whether the traces of that second pass are sorted by material so that neighbouring threads
+   *  shade the same one (on by default). @defaultValue true */
+  reflectionHardwareRayTracingBucketMaterials: flag(
+    'reflectionHardwareRayTracingBucketMaterials',
+    true,
+  ),
+  /** 'surfaceCache' (the default) lights the reflection hits from the surface cache; 'hitLighting'
+   *  and 'hitLightingForReflections' light every hit of the reflections where it stands;
+   *  'hitLighting' alone lights the hits of the screen probes' rays and of the radiance cache's
+   *  rays the same way (the other two keep the surface cache for them). Takes one of
+   *  'surfaceCache', 'hitLighting', 'hitLightingForReflections'. @defaultValue "surfaceCache" */
+  hardwareRayTracingLightingMode: choice(
+    'hardwareRayTracingLightingMode',
+    'surfaceCache',
+    HIT_LIGHTING_MODES,
+  ),
+  /** Scalability switch (on by default): false forbids the hit lighting whatever the other settings
+   *  say. @defaultValue true */
+  hardwareRayTracingHitLightingAllowed: flag('hardwareRayTracingHitLightingAllowed', true),
+  /** Whether the scene's lights are evaluated at the hit (on by default), the material's whole
+   *  response toward the eye (diffuse and specular lobe); off, the surface cache's own light is
+   *  read as it stands (the sky light's terms alone when it is on). @defaultValue true */
+  hardwareRayTracingHitLightingDirectLighting: flag(
+    'hardwareRayTracingHitLightingDirectLighting',
+    true,
+  ),
+  /** 'off', 'hard' (a shadow ray to the light's centre) or 'soft' (the default: a ray to a point of
+   *  its source) for the lights evaluated at the hit. Takes one of 'off', 'hard', 'soft', true or
+   *  false. @defaultValue "soft" */
+  hardwareRayTracingHitLightingShadowMode: choice(
+    'hardwareRayTracingHitLightingShadowMode',
+    'soft',
+    HIT_LIGHTING_SHADOW_MODES,
+  ),
+  /** The sky light's unshadowed irradiance at the hit in place of the surface cache's indirect
+   *  light: 'off', 'on', or 'standalone' (the default: on only without surface-cache indirect
+   *  lighting, so never in this engine). Takes one of 'off', 'on', 'standalone', true or false.
+   *  @defaultValue "standalone" */
+  hardwareRayTracingHitLightingSkylight: choice(
+    'hardwareRayTracingHitLightingSkylight',
+    'standalone',
+    HIT_LIGHTING_SKYLIGHT_MODES,
+  ),
+  /** With the sky light on, whether the hit's specular is its reflectance on the reflected ray's
+   *  reading of the filtered sky cube (the reflection captures' only source here) in place of the
+   *  rough share of the irradiance (off by default). @defaultValue false */
+  hardwareRayTracingHitLightingReflectionCaptures: flag(
+    'hardwareRayTracingHitLightingReflectionCaptures',
+    false,
+  ),
+  /** Whether the trace of the hit lighting that meets the hit again skips the any-hit test of the
+   *  masks (off by default). @defaultValue false */
+  hardwareRayTracingHitLightingForceOpaque: flag('hardwareRayTracingHitLightingForceOpaque', false),
+  /** 'opaque' (every surface blocks), 'masked' (the default: masked surfaces are cut by their
+   *  alpha) or 'fractional' (masked surfaces are cut, translucent ones let through the share their
+   *  coverage leaves) for the shadow rays of the hit lighting. Takes one of 'opaque', 'masked',
+   *  'fractional'. @defaultValue "masked" */
+  hardwareRayTracingHitLightingShadowTranslucencyMode: choice(
     'hardwareRayTracingHitLightingShadowTranslucencyMode',
     'masked',
     HIT_LIGHTING_TRANSLUCENCY_MODES,
   ),
-  integer('reflectionMaxBounces', 1, [1, HIT_LIGHTING_MAX_BOUNCES]),
-  flag('reflectionRayTracedTranslucentRefractions', true),
-  integer('reflectionMaxRefractionBounces', 0, [0, HIT_LIGHTING_MAX_BOUNCES - 1]),
-  integer('rayTracingLightGridResolution', 256, [1, LIGHT_GRID_MAX_RESOLUTION]),
-  integer('rayTracingLightGridMaxCount', 128, [1, LIGHT_GRID_MAX_COUNT]),
-  integer('rayTracingLightGridAxis', -1, [-1, 3]),
-] as const satisfies readonly SettingRule[]
+  /** The most reflection rays a path of the hit lighting has, from 1 (the default: a single ray, no
+   *  mirror seen in a mirror) to 64: from a lit hit the path goes on along the hit's own specular
+   *  reflection while the surfaces it met are smooth enough for the reflections to trace, each hit
+   *  lit as the first and weighed by the top layer's reflectance met. Takes a whole number from 1
+   *  to 64. @defaultValue 1 */
+  reflectionMaxBounces: integer('reflectionMaxBounces', 1, [1, HIT_LIGHTING_MAX_BOUNCES]),
+  /** The project's switch (on by default) that lets the hit lighting trace through the translucent
+   *  surfaces: off, `reflectionMaxRefractionBounces` does nothing. @defaultValue true */
+  reflectionRayTracedTranslucentRefractions: flag(
+    'reflectionRayTracedTranslucentRefractions',
+    true,
+  ),
+  /** The refraction events a path of the hit lighting goes through after the first (0 by default:
+   *  the translucent surfaces are passed by). Takes a whole number from 0 to 63. @defaultValue 0 */
+  reflectionMaxRefractionBounces: integer('reflectionMaxRefractionBounces', 0, [
+    0,
+    HIT_LIGHTING_MAX_BOUNCES - 1,
+  ]),
+  /** The cells a side (256 by default, from 1 to 2048) of the 2D light grid that culls the lights
+   *  out of the hit lighting's loop: the box that holds the local lights' reach is cut in that many
+   *  cells a side along each axis, and a hit loops over the suns and the lights of its cell alone.
+   *  Takes a whole number from 1 to 2048. @defaultValue 256 */
+  rayTracingLightGridResolution: integer('rayTracingLightGridResolution', 256, [
+    1,
+    LIGHT_GRID_MAX_RESOLUTION,
+  ]),
+  /** The most lights a cell of the light grid keeps (128 by default, from 1 to 65536; the lesser of
+   *  it and the number of local lights is used). Takes a whole number from 1 to 65536.
+   *  @defaultValue 128 */
+  rayTracingLightGridMaxCount: integer('rayTracingLightGridMaxCount', 128, [
+    1,
+    LIGHT_GRID_MAX_COUNT,
+  ]),
+  /** The axis the light grid is projected along: 0 (x), 1 (y) or 2 (z) forces one, -1 (the default)
+   *  or 3 picks, cell by cell, the axis whose cell keeps the fewest lights. Takes a whole number
+   *  from -1 to 3. @defaultValue -1 */
+  rayTracingLightGridAxis: integer('rayTracingLightGridAxis', -1, [-1, 3]),
+})
 
 /** The fields of `HIT_LIGHTING_RULES`. */
-export type HitLightingField = (typeof HIT_LIGHTING_RULES)[number]['field']
+export type HitLightingField = keyof typeof HIT_LIGHTING_RULES
 
 /** The values of the settings above, as the reflections' resolved values hold them. */
 export interface HitLightingValues {

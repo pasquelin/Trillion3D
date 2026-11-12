@@ -104,11 +104,17 @@ export interface TableCell {
  *  whatever its HLOD level (`../../../../sdk-browser/src/geometry/partition/plan.ts`,
  *  `placedReach`). */
 export type PartitionGrid = {
+  /** The side of a cell, in metres. */
   cell: number
+  /** The distance from the view, in metres, within which a cell loads. */
   range: number
+  /** The load priority, the lower the sooner. */
   priority: number
+  /** The HLOD level of the actors the grid streams; 0 for the main grid. */
   level: number
+  /** Whether a load blocks on its slow streaming. */
   blocks: boolean
+  /** Whether cell files stream on the grid. */
   files: boolean
   /** Whether it is one of the main grids the objects stream on, the first grids of the root. */
   main: boolean

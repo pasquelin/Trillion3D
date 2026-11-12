@@ -6,6 +6,7 @@ import { fakeDevice } from '../../../../../tests/kit/fakeDevice/fakeDevice.ts'
 import type { WebgpuPagesRuntime } from '../backend/runtime.ts'
 import type { WebgpuTimingState } from '../backend/state/timing.ts'
 import type { GpuPassTimings } from '../../../../sdk-core/src/contracts/metrics.ts'
+import { standInPresenter } from '../../gpu/core/presenter.fixture.ts'
 
 /** An engine whose every `frameSettled` condition is true (`settledRt`), whose last two frames
  *  matched and whose last complete frame drew a lot, its steps and passes timed: that is what hold
@@ -36,7 +37,7 @@ export function heldFrame() {
   // The display holds the image the last full render composed.
   const displayTexture = {}
   Object.assign(gpu, {
-    presenter: { present: () => true, holds: () => false },
+    presenter: standInPresenter(),
     displayTexture,
     composedDisplay: displayTexture,
     cache: undefined,
@@ -47,7 +48,7 @@ export function heldFrame() {
     residency: { counters: { walkedRequests: 0, walkedUnits: 0 } },
   })
   Object.assign(rt.lights, { memory: { bias: 0, events: [] } })
-  Object.assign(rt.blendState, { visibleBlend: [] })
+  Object.assign(rt.blendState, { visibleBlend: [], retiredItems: 0 })
   // Two identical frames arm the hold.
   keepWebgpuFrame(rt as WebgpuPagesRuntime)
   keepWebgpuFrame(rt as WebgpuPagesRuntime)

@@ -9,6 +9,26 @@ import { registers, VALUE } from './registers.ts'
 import { compileSteps, stepAt, type StepChannel } from './stepChannel.ts'
 import { bindPath, optionalCurve, restores, sampleInto, type TrackRun } from './trackRun.ts'
 import type { BoolTrack, ColorTrack, EnumTrack, NumberTrack } from './sequenceTypes.ts'
+import { checkKeys, storeOf, type Store } from '../fields/fieldCheck.ts'
+
+/** What writes `owner`'s field `field` at each frame: its unchecked store (`storeOf`), the track's
+ *  keys checked once, when it is bound, as a write of the field checks them — Unreal's sequencer
+ *  sets a property without its editor's metadata —; a plain write where it holds none. */
+function writerOf(
+  owner: Record<string, unknown>,
+  field: string,
+  keys: readonly { value: unknown }[],
+) {
+  checkKeys(
+    owner,
+    field,
+    keys.map((key) => key.value),
+  )
+  const store = storeOf(owner, field)
+  return store
+    ? (value: unknown) => store.call(owner, value as never)
+    : (value: unknown) => void (owner[field] = value)
+}
 
 /** A field a step track writes, what it found there before its first write, and whether it gives
  *  it back at the end. */
@@ -16,12 +36,20 @@ class Written {
   readonly owner: Record<string, unknown>
   readonly field: string
   readonly restore: boolean
+  /** What writes the field (`writerOf`). */
+  readonly writer: (value: unknown) => void
   saved: unknown = undefined
   captured = false
-  constructor(owner: Record<string, unknown>, field: string, restore: boolean) {
+  constructor(
+    owner: Record<string, unknown>,
+    field: string,
+    restore: boolean,
+    write: (value: unknown) => void,
+  ) {
     this.owner = owner
     this.field = field
     this.restore = restore
+    this.writer = write
   }
   /** Writes `value` where it differs, keeping what was there before the first write. */
   put(value: unknown) {
@@ -30,10 +58,10 @@ class Written {
       this.saved = owner[field]
       this.captured = true
     }
-    if (owner[field] !== value) owner[field] = value
+    if (owner[field] !== value) this.writer(value)
   }
   release() {
-    if (this.captured && this.restore) this.owner[this.field] = this.saved
+    if (this.captured && this.restore) this.writer(this.saved)
     this.captured = false
   }
 }
@@ -46,6 +74,8 @@ class NumberRun implements TrackRun {
   readonly #owner: Record<string, number>
   readonly #field: string
   readonly #restore: boolean
+  /** Its field's unchecked store, its keys checked when bound (`writerOf`); none for a plain one. */
+  readonly #store: Store | undefined
   #saved = 0
   #captured = false
   constructor(
@@ -53,11 +83,13 @@ class NumberRun implements TrackRun {
     field: string,
     curve: CurveChannel,
     restore: boolean,
+    store: Store | undefined,
   ) {
     this.#owner = owner as Record<string, number>
     this.#field = field
     this.#curve = curve
     this.#restore = restore
+    this.#store = store
   }
   write() {
     if (!curveValue(this.#curve, this.#cursor, 0)) return
@@ -68,11 +100,16 @@ class NumberRun implements TrackRun {
       this.#saved = owner[field]
       this.#captured = true
     }
-    if (owner[field] !== value) owner[field] = value
+    if (owner[field] !== value) this.#put(value)
   }
   release() {
-    if (this.#captured && this.#restore) this.#owner[this.#field] = this.#saved
+    if (this.#captured && this.#restore) this.#put(this.#saved)
     this.#captured = false
+  }
+  /** Writes `value` through the field's store, else as a plain value. */
+  #put(value: number) {
+    if (this.#store) this.#store.call(this.#owner, value as never)
+    else this.#owner[this.#field] = value
   }
 }
 
@@ -85,8 +122,9 @@ class StepRun<T> extends Written implements TrackRun {
     field: string,
     steps: StepChannel<T>,
     restore: boolean,
+    write: (value: unknown) => void,
   ) {
-    super(owner, field, restore)
+    super(owner, field, restore, write)
     this.#steps = steps
   }
   write() {
@@ -148,11 +186,18 @@ function bindOf(track: NumberTrack | BoolTrack, kind: 'number' | 'boolean', what
 /** A number track compiled against its property. */
 export function numberRun(track: NumberTrack, what: string): TrackRun {
   const { owner, field } = bindOf(track, 'number', what)
+  // Its keys checked once, as a write of the field checks them: each frame writes its store.
+  checkKeys(
+    owner,
+    field,
+    track.channel.keys.map((key) => key.value),
+  )
   return new NumberRun(
     owner,
     field,
     compileCurve(track.channel, what),
     restores(track.completion, what),
+    storeOf(owner, field),
   )
 }
 
@@ -160,7 +205,8 @@ export function numberRun(track: NumberTrack, what: string): TrackRun {
 export function boolRun(track: BoolTrack, what: string): TrackRun {
   const { owner, field } = bindOf(track, 'boolean', what)
   const steps = compileSteps(track.channel, what, (value) => typeof value === 'boolean')
-  return new StepRun(owner, field, steps, restores(track.completion, what))
+  const write = writerOf(owner, field, track.channel.keys)
+  return new StepRun(owner, field, steps, restores(track.completion, what), write)
 }
 
 /** An enum track compiled against its property: every key one of its values. */
@@ -168,7 +214,8 @@ export function enumRun(track: EnumTrack, what: string): TrackRun {
   const { owner, field } = bindPath(track.target, track.property, what)
   const values = new Set(track.values)
   const steps = compileSteps(track.channel, what, (value) => values.has(value))
-  return new StepRun(owner, field, steps, restores(track.completion, what))
+  const write = writerOf(owner, field, track.channel.keys)
+  return new StepRun(owner, field, steps, restores(track.completion, what), write)
 }
 
 /** A colour track compiled against its colour. */

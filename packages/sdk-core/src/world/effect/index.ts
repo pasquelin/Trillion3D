@@ -30,7 +30,11 @@ export { Outline, type OutlineOptions } from './outline.ts'
 export { Blendables, type ChainedBlendable, type WeightedBlendable } from './blendables.ts'
 export { EffectChain, EffectPass, type EffectKind, type EffectStage } from './chain.ts'
 
-/** The `effect` family: the passes `world.effects` draws over the image. */
+/** The `effect` family: the passes `world.effects` draws over the image. Each member checks the
+ *  options it is given as a write by name checks them (`Fields.set`), and refuses one with its
+ *  `TypeError` before it makes anything (`effect.bloom({ intensity: -1 })`: `bloom.intensity: must be
+ *  a finite number of at least 0, got -1`), as a typed write of the field is refused
+ *  (`bloom.intensity = -1`). */
 export const effect = {
   /**
    * The blur of a lens: each pixel's depth gives it a circle of confusion and the image is blurred by

@@ -17,6 +17,7 @@ import { sayNotDrawnOnce } from './notDrawn.ts'
 import { heldMaterialCopy } from '../../../../../sdk-core/src/world/material/materialInstance.ts'
 import { domainNotDrawnOf } from './domainNotDrawn.ts'
 import { graphReadsVertexColor } from '../../../../../sdk-core/src/world/material/graph/vertexColorRead.ts'
+import type { MaterialGraph } from '../../../../../sdk-core/src/world/material/graph/api.ts'
 
 /** An entry of the table: the parameters as they were when the entry was made or repainted, the
  *  plain surfaces built from them, one per way its wearers read it (`RANK_READINGS`), and the
@@ -88,11 +89,13 @@ export type RepaintedEntry = { entry: MaterialEntry } & Repaint
  * another material had made. A parameter a material holds that no surface draws is told to
  * `notDrawn` by name, once a table (`notDrawn.ts`): the surface is drawn without it. A material of
  * a domain a mesh's surface does not draw is told to `domainNotDrawn`, once a domain
- * (`domainNotDrawn.ts`): the surface is drawn as the default material.
+ * (`domainNotDrawn.ts`): the surface is drawn as the default material. The graph of each copy it
+ * makes is told to `copied`: the world claims what is said of it (`claimGraph`).
  */
 export function createWorldMaterials(
   notDrawn: MaterialsState['notDrawn'] = () => {},
   domainNotDrawn: MaterialsState['domainNotDrawn'] = () => {},
+  copied: MaterialsState['copied'] = () => {},
 ) {
   const state: MaterialsState = {
     entries: new Map(),
@@ -105,8 +108,9 @@ export function createWorldMaterials(
     domainsSaid: new Set(),
     notDrawn,
     domainNotDrawn,
+    copied,
   }
-  const { entries, sources, repainted } = state
+  const { entries, repainted } = state
   return joined({
     counts: state.counts,
     entryOf: (material: Material): MaterialEntry => entryOf(state, material),
@@ -135,17 +139,7 @@ export function createWorldMaterials(
       return taken
     },
     /** Forgets the entries no session and no mesh uses any more, their surfaces given back. */
-    keep(used: ReadonlySet<MaterialEntry>) {
-      const dropped: MaterialEntry[] = []
-      for (const [key, entry] of entries)
-        if (!used.has(entry)) {
-          entries.delete(key)
-          sources.delete(entry)
-          repainted.delete(entry)
-          dropped.push(entry)
-        }
-      release(dropped)
-    },
+    keep: (used: ReadonlySet<MaterialEntry>) => keepUsed(state, used),
     /** The world is gone: every surface it built is given back. */
     dispose() {
       release(entries.values())
@@ -175,6 +169,23 @@ export type MaterialsState = {
    *  to. */
   domainsSaid: Set<string>
   domainNotDrawn: (domain: string, reason: string) => void
+  /** Told the graph of each copy the table makes. */
+  copied: (graph: MaterialGraph) => void
+}
+
+/** Forgets the entries of `state` that `used` does not hold — their sources and their repaint with
+ *  them —, their surfaces given back. */
+function keepUsed(state: MaterialsState, used: ReadonlySet<MaterialEntry>) {
+  const { entries, sources, repainted } = state
+  const dropped: MaterialEntry[] = []
+  for (const [key, entry] of entries)
+    if (!used.has(entry)) {
+      entries.delete(key)
+      sources.delete(entry)
+      repainted.delete(entry)
+      dropped.push(entry)
+    }
+  release(dropped)
 }
 
 /** Says each parameter `material` holds that no surface draws, and its domain where no surface
@@ -203,18 +214,17 @@ function entryOf(state: MaterialsState, material: Material): MaterialEntry {
     return held
   }
   let entry = entries.get(key)
-  if (!entry)
-    entries.set(
+  if (!entry) {
+    entry = {
+      id: state.ids++,
       key,
-      (entry = {
-        id: state.ids++,
-        key,
-        material: heldMaterialCopy(material),
-        surfaces: [],
-        variants: [],
-      }),
-    )
-  else if (last?.entry !== entry) state.counts.duplicates++
+      material: heldMaterialCopy(material),
+      surfaces: [],
+      variants: [],
+    }
+    entries.set(key, entry)
+    if (entry.material.graph) state.copied(entry.material.graph)
+  } else if (last?.entry !== entry) state.counts.duplicates++
   if (last && last.entry !== entry) sources.get(last.entry)?.delete(material)
   const from = sources.get(entry) ?? new Set<Material>()
   sources.set(entry, from.add(material))

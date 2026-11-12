@@ -17,11 +17,8 @@ import {
 } from '../../packages/sdk-core/src/physics/collisionChannels.ts'
 import { validateSceneAtmosphere } from '../../packages/sdk-core/src/scene/core/atmosphere.ts'
 import { MATERIAL_BOOKKEEPING } from '../../packages/sdk-core/src/world/material/material.ts'
-import {
-  FIELD_KINDS,
-  UNSET_FIELDS,
-  WORLD_READ_ONCE,
-} from '../../packages/sdk-core/src/world/fields/fieldTables.ts'
+import { FIELD_KINDS, UNSET_FIELDS } from '../../packages/sdk-core/src/world/fields/fieldTables.ts'
+import { WORLD_READ_ONCE } from '../../packages/sdk-core/src/world/fields/worldOptionTables.ts'
 import { WORLD_OPTION_PLACES } from '../../packages/sdk-core/src/llm/worldOptionPlaces.ts'
 import { EXPLORER_OPTIONS_SCHEMA } from '../../packages/sdk-core/src/llm/explorerOptionsSchema.ts'
 import { SETTING_FAMILIES } from '../../packages/sdk-core/src/runtime/settingFamilies.ts'
@@ -64,6 +61,17 @@ const kindOf = ({
         : { members: Object.keys(properties ?? {}) }
       : (names ?? (type === 'integer' ? 'number' : type))
 
+/** A kind of the table as the schema publishes it: a word or a branded object (`brand`) its word,
+ *  a value or a switch (`switchOr`) its value. */
+const publishedKind = (kind: unknown) =>
+  typeof kind !== 'object' || kind === null
+    ? kind
+    : 'brand' in kind
+      ? 'string'
+      : 'switchOr' in kind
+        ? kind.switchOr
+        : kind
+
 test('every field a form draws of each type is published with its declaration’s kind, names and meaning', () => {
   const declared = objectFields()
   for (const type of Object.keys(declared) as ObjectType[]) {
@@ -71,9 +79,11 @@ test('every field a form draws of each type is published with its declaration’
     const drawn = declared[type].filter(
       ({ name }) => type !== 'Material' || !MATERIAL_BOOKKEEPING.has(name),
     )
+    // A form draws what its field reads back, the kind published: a light's profile its id, a word
+    // its getter gives and its setter takes (the profile read beside it is a page's code's own).
     const said = drawn.map((field) => ({
       name: field.name,
-      kind: tableKind(field),
+      kind: publishedKind(tableKind(field)),
       description: field.description,
       nullable: field.optional,
       readOnly: field.readOnly,
@@ -136,7 +146,7 @@ test('a material, a light, a mesh and each effect pass take by name the fields t
       ([, schema]) => !schema.readOnly,
     )
     assert.deepEqual(
-      Object.entries(FIELD_KINDS[type]),
+      Object.entries(FIELD_KINDS[type]).map(([name, kind]) => [name, publishedKind(kind)]),
       written.map(([name, schema]) => [name, kindOf(schema)]),
       type,
     )
@@ -151,6 +161,10 @@ test('a material, a light, a mesh and each effect pass take by name the fields t
       'printed from the declarations as they stand: run `pnpm run generate:shared-rules`',
     )
   }
+  // A light's profile: its id, or the profile read, which its setter takes too, in its kind; a
+  // shadow distance: its metres, or the switch its rule reads beside them.
+  assert.deepEqual(FIELD_KINDS.Light.iesProfile, { brand: 'isLightProfile' })
+  assert.deepEqual(FIELD_KINDS.Light.distanceFieldShadowDistance, { switchOr: 'number' })
   assert.equal(OBJECT_DEFAULTS_SCHEMA.fields.Material.ior?.type, 'number', 'a kind’s own parameter')
   // A set of switches: the names its type declares, the engine's list of them, each published with
   // its meaning and its default, and no other taken.

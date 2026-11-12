@@ -1,5 +1,6 @@
 import type { MaterialGraph } from '../../../../sdk-core/src/world/material/graph/api.ts'
 import { errorText } from '../../../../sdk-core/src/runtime/errorText.ts'
+import { sayCompiled, sayRefusal } from './graphSaid.ts'
 
 /**
  * WHAT COMPILING A GRAPH GAVE, KEPT: a pass compiles the graph a surface, a volume or a light function
@@ -15,11 +16,19 @@ export interface GraphRefusal {
 /** The refusals made since they were last taken, once each (`takeGraphRefusals`). */
 const refused: string[] = []
 
-/** A graph a pass could not compile: named with the others. */
-export const refuseGraph = (error: unknown) => void refused.push(errorText(error))
+/** What a take of no refusal gives: the same empty list each frame, nothing made. */
+const NONE: readonly string[] = Object.freeze([])
+
+/** A graph a pass could not compile — whole, or its `output` alone, which a raster drops —: named
+ *  with the others, and said of the material wearing `graph` where it is given (`sayRefusal`). */
+export function refuseGraph(error: unknown, graph?: MaterialGraph, output: string | null = null) {
+  refused.push(errorText(error))
+  if (graph) sayRefusal(graph, error, output)
+}
 
 /** The refusals made since the last call: what the frame names once (`material-graph-refused`). */
-export const takeGraphRefusals = () => refused.splice(0)
+export const takeGraphRefusals = (): readonly string[] =>
+  refused.length ? refused.splice(0) : NONE
 
 /** Whether `made` is a refusal. */
 export const isRefusal = (made: unknown): made is GraphRefusal =>
@@ -31,7 +40,7 @@ const held = new WeakMap<MaterialGraph, Map<string, { shape: number; made: unkno
  * What `make` compiles of `graph` under the name `key` (what it is compiled for: the pass, the
  * blend), made at the first ask and again only when the graph's shape changes; the refusal `make`
  * threw, naming the node, where it does not compile — named with the others (`refuseGraph`) unless
- * `named` is false, the pass naming its own.
+ * `named` is false, the pass naming its own, and said of its material either way (`sayRefusal`).
  */
 export function compileKept<T>(
   graph: MaterialGraph,
@@ -48,8 +57,12 @@ export function compileKept<T>(
     made = make()
   } catch (error) {
     made = { error: errorText(error) }
-    if (named) refuseGraph(error)
+    slots.set(key, { shape: graph.shape, made })
+    if (named) refused.push(made.error)
+    sayRefusal(graph, error)
+    return made
   }
   slots.set(key, { shape: graph.shape, made })
+  sayCompiled(graph)
   return made
 }

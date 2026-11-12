@@ -13,7 +13,7 @@ import { PLACED_IN } from '../../../../sdk-core/src/world/fields/placedOption.ts
 import {
   WORLD_OPTION_MEMBERS,
   WORLD_READ_ONCE,
-} from '../../../../sdk-core/src/world/fields/fieldTables.ts'
+} from '../../../../sdk-core/src/world/fields/worldOptionTables.ts'
 import type { WorldSettings } from './settings.ts'
 import type { WorldParts } from './worldParts.ts'
 

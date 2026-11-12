@@ -98,18 +98,56 @@ function startOrder<Name extends string>(
   return order
 }
 
+/** The number each data value is named by in a key (`partsKey`), given at its first key. */
+const dataNames = new WeakMap<object, number>()
+let dataNamed = 0
+
+/** `value`, a field of data, named by its identity: its elements are never read. */
+function dataName(value: object) {
+  let name = dataNames.get(value)
+  if (name === undefined) dataNames.set(value, (name = ++dataNamed))
+  return `data ${name}`
+}
+
 /** `parts` as one string, its fields' keys sorted: two mergings of the same values read alike
  *  whatever order the sources gave their fields in. A texture (a backdrop's picture) is keyed by its
  *  identity (`Texture.id`, one a record for the session), not by what it holds: the frame follows
- *  its writes by its version. */
-const partsKey = (parts: ModuleState['parts']) =>
-  JSON.stringify(parts, (_, value: unknown) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+ *  its writes by its version. A field the module declares as data (`ModuleDescriptor.data`) — a
+ *  sky light's cube given as numbers, its `texels` — is keyed by its identity too, whatever holds
+ *  it, a typed array or a plain one, its elements never read: another array is a change, the same
+ *  one written again none, whatever was written into it, as the module reads a cube by its array
+ *  (`./sky/skyLightCubemap.ts`). Every other field is keyed by its value. A write costs the parts'
+ *  settings, never the data they hold. */
+function partsKey(descriptor: ModuleDescriptor, parts: ModuleState['parts']) {
+  const data = descriptor.data ?? [],
+    paths = new Map<unknown, string>()
+  return JSON.stringify(parts, function (this: unknown, key: string, value: unknown) {
+    if (!value || typeof value !== 'object') return value
+    const above = paths.get(this),
+      path = above ? `${above}.${key}` : key
+    if (data.includes(path)) return dataName(value)
     if (isTexture(value)) return `texture ${value.id}`
-    return Object.fromEntries(
-      Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-    )
+    const held = Array.isArray(value)
+      ? value
+      : Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    paths.set(held, path)
+    return held
   })
+}
+
+/** Stops the modules `names` of `running`, given in start order, through `hooks`: the last started
+ *  first, each taken out of `running` before its hook runs. */
+function stopModules<Name extends string, Context, Instance>(
+  running: Map<Name, { instance: Instance; parts: string }>,
+  hooks: Readonly<Record<Name, ModuleHooks<Context, Instance>>>,
+  names: readonly Name[],
+) {
+  for (const name of [...names].reverse()) {
+    const entry = running.get(name)!
+    running.delete(name)
+    hooks[name].stop(entry.instance)
+  }
+}
 
 /**
  * The manager of `descriptors`, started and stopped through `hooks` by module name. A module's value
@@ -129,24 +167,21 @@ export function createModuleManager<Name extends string, Context, Instance>(
   ) as Layers<Name>
   // In start order: a Map keeps its insertion order.
   const running = new Map<Name, { instance: Instance; parts: string }>()
+  // The modules a source wrote since the last apply: a module's parts are its own layers' alone
+  // (`partsOf`), so one running that none wrote holds the parts it had, never merged nor keyed again.
+  const written = new Set<Name>()
   const descriptorOf = (name: Name) => byName.get(name) ?? (missing([name]) as never)
   const partsOf = (name: Name) =>
     mergeModuleParts(
       descriptorOf(name),
       STRONGEST_FIRST.flatMap((source) => layers[source].get(name) || []),
     )
-  const stopAll = (names: readonly Name[]) => {
-    for (const name of [...names].reverse()) {
-      const entry = running.get(name)!
-      running.delete(name)
-      hooks[name].stop(entry.instance)
-    }
-  }
   const manager: ModuleManager<Name, Context> = {
     set(source, name, value) {
       const decision = resolveModuleOption(descriptorOf(name), value)
       if (decision === undefined) layers[source].delete(name)
       else layers[source].set(name, decision)
+      written.add(name)
     },
     clear: (source, name) => manager.set(source, name, null),
     state(name) {
@@ -157,19 +192,26 @@ export function createModuleManager<Name extends string, Context, Instance>(
     },
     apply(context) {
       const enabled = enabledModules(descriptors, byName, layers)
-      stopAll([...running.keys()].filter((name) => !enabled.has(name)))
+      stopModules(
+        running,
+        hooks,
+        [...running.keys()].filter((name) => !enabled.has(name)),
+      )
       for (const name of startOrder(descriptors, byName, enabled)) {
+        const entry = running.get(name)
+        if (entry && !written.has(name)) continue
         const parts = partsOf(name),
-          key = partsKey(parts),
-          entry = running.get(name)
+          key = partsKey(descriptorOf(name), parts)
         if (!entry) running.set(name, { instance: hooks[name].start(context, parts), parts: key })
         else if (entry.parts !== key) {
           hooks[name].update?.(entry.instance, parts)
           entry.parts = key
         }
+        // Told: a hook that threw leaves it written, told again at the next apply.
+        written.delete(name)
       }
     },
-    dispose: () => stopAll([...running.keys()]),
+    dispose: () => stopModules(running, hooks, [...running.keys()]),
   }
   return manager
 }

@@ -19,6 +19,13 @@
 import { isFiniteNumber } from '../../../../math/src/scalar/reals.ts'
 import { colourOf, objectOf, rangedFields, refuse, type FogRange } from './fogChecks.ts'
 import type { LinearRgb } from '../../contracts/material.ts'
+import {
+  atLeast,
+  linearRgbSetting,
+  nonNegativeSetting,
+  numberSetting,
+  rulesOf,
+} from '../../contracts/settingRules.ts'
 
 /** The fog's cubemap (`SceneHeightFog.cubemap`). */
 export interface SceneFogCubemap {
@@ -26,13 +33,18 @@ export interface SceneFogCubemap {
   size: number
   /** The six faces, `6 · size² · 3` linear numbers ≥ 0. */
   texels: ArrayLike<number>
-  /** The colour the lookup is multiplied by, linear RGB; white by default. */
+  /** Factor the colour read from the cubemap is multiplied by, per channel, at least 0: white
+   *  leaves it as it is. Takes an array of 3 finite numbers, each of at least 0. @defaultValue [1,
+   *  1, 1] */
   tint?: LinearRgb
-  /** The rotation of the cubemap about the vertical, degrees, in [0, 360]; 0 by default. */
+  /** Rotation of the cubemap about the vertical, in degrees, from 0 to 360. Takes a number from 0
+   *  to 360. @defaultValue 0 */
   turn?: number
-  /** From this distance on, metres, the cubemap is read at its sharpest; 1000 by default. */
+  /** Distance from the eye in metres from which a ray reads the cubemap at its sharpest; nearer, it
+   *  blends toward the average colour. Takes a finite number of at least 0. @defaultValue 1000 */
   sharpFrom?: number
-  /** Up to this distance, metres, only the average colour of the face is read; 10 by default. */
+  /** Distance from the eye in metres up to which a ray reads only the average colour of the
+   *  cubemap's faces around its direction. Takes a finite number of at least 0. @defaultValue 10 */
   averageUntil?: number
 }
 
@@ -82,9 +94,58 @@ const CUBEMAP_RANGES = {
   averageUntil: [0, Infinity],
 } as const satisfies Record<string, FogRange>
 
-/** A cubemap checked: a whole number of texels a face, the faces' numbers finite and ≥ 0, the
- *  colours of three, the distances and the turn within their ranges. The texels are kept, not
- *  copied. */
+/** The cubemap's settings by rule, its picture apart (`size`, `texels`: data a host gives, no
+ *  setting): their defaults (`CUBEMAP_DEFAULTS`) and the ranges a declaration is checked against,
+ *  what the sky's schema publishes (`../../llm/skySchema.ts`). */
+export const FOG_CUBEMAP_RULES = /* @__PURE__ */ (() =>
+  rulesOf({
+    /** Factor the colour read from the cubemap is multiplied by, per channel, at least 0: white
+     *  leaves it as it is. Takes an array of 3 finite numbers, each of at least 0. @defaultValue
+     *  [1, 1, 1] */
+    tint: linearRgbSetting('tint', CUBEMAP_DEFAULTS.tint, atLeast(0)),
+    /** Rotation of the cubemap about the vertical, in degrees, from 0 to 360. Takes a number from 0
+     *  to 360. @defaultValue 0 */
+    turn: numberSetting('turn', CUBEMAP_DEFAULTS.turn, CUBEMAP_RANGES.turn),
+    /** Distance from the eye in metres from which a ray reads the cubemap at its sharpest; nearer,
+     *  it blends toward the average colour. Takes a finite number of at least 0. @defaultValue
+     *  1000 */
+    sharpFrom: nonNegativeSetting('sharpFrom', CUBEMAP_DEFAULTS.sharpFrom),
+    /** Distance from the eye in metres up to which a ray reads only the average colour of the
+     *  cubemap's faces around its direction. Takes a finite number of at least 0. @defaultValue
+     *  10 */
+    averageUntil: nonNegativeSetting('averageUntil', CUBEMAP_DEFAULTS.averageUntil),
+  }))()
+
+/** A cube as data: `size` texels across a face, and its `texels` array. */
+type CubeTexels = { readonly size: number; readonly texels: ArrayLike<number> }
+
+/** The cube each texels array was read through into: a cube written again with the same array is
+ *  not read through again, and is one cube — what the engine makes of it is kept by it — until it
+ *  is given again (`renewCube`). The fog's cubemap and the sky light's (`skyLightCubemap.ts`). */
+const cubes = new WeakMap<object, CubeTexels>()
+
+/** The cube of `size` texels a face whose `texels` — of the length that size asks, checked by the
+ *  caller — are finite numbers ≥ 0, read through once while the array is the same; none where one
+ *  is not. The texels are kept, not copied. */
+export function checkedCube(size: number, texels: ArrayLike<number>): CubeTexels | undefined {
+  const known = cubes.get(texels)
+  if (known) return known
+  for (let i = 0; i < texels.length; i++) {
+    const value = texels[i]
+    if (!isFiniteNumber(value) || value < 0) return undefined
+  }
+  const cube = { size, texels }
+  cubes.set(texels, cube)
+  return cube
+}
+
+/** `texels`, written in place since they were given, are read through again at their next check:
+ *  another cube. */
+export const renewCube = (texels: ArrayLike<number>) => void cubes.delete(texels)
+
+/** A cubemap checked: a whole number of texels a face, the faces' numbers finite and ≥ 0 — read
+ *  through once while the array is the same (`checkedCube`) —, the colours of three, the distances
+ *  and the turn within their ranges. The texels are kept, not copied. */
 export function validateFogCubemap(cube: unknown, fog: unknown): SceneFogCubemap {
   const c = objectOf<SceneFogCubemap>(cube, 'cubemap', fog)
   if (!Number.isInteger(c.size) || c.size < 1 || c.size > CUBEMAP_MAX_SIZE)
@@ -93,9 +154,7 @@ export function validateFogCubemap(cube: unknown, fog: unknown): SceneFogCubemap
   const { texels } = c
   if (!texels || texels.length !== need)
     refuse(`cubemap.texels expects ${need} numbers, six faces of ${c.size}² texels`, fog)
-  for (let i = 0; i < need; i++)
-    if (!isFiniteNumber(texels[i]) || texels[i] < 0)
-      refuse('cubemap.texels expects finite numbers ≥ 0', fog)
+  if (!checkedCube(c.size, texels)) refuse('cubemap.texels expects finite numbers ≥ 0', fog)
   const out: SceneFogCubemap = { size: c.size, texels }
   if (c.tint !== undefined) out.tint = colourOf(c.tint, 'cubemap.tint', fog)
   rangedFields(c, out, CUBEMAP_RANGES, fog, 'cubemap.')

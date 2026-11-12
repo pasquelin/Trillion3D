@@ -1,4 +1,5 @@
 import type { Pin } from './graph.ts'
+import { maskFits, maskRefused, vectorType } from './valueType.ts'
 import { WiredGraph, type Wire } from './wired.ts'
 
 /** The nodes that compute: arithmetic, rounding, trigonometry, vectors, choices. */
@@ -172,6 +173,11 @@ export class MathGraph extends WiredGraph {
   }
   /** The components of `input` named in `mask` ('r', 'rg', 'rgb', 'a'…). */
   componentMask(input: Pin, mask: string) {
+    // A mask past the components its input's making says is refused here, the page's line on the
+    // stack, in the words its compile would refuse it with.
+    const width = this.widthAt(input)
+    if (width !== undefined && !maskFits(mask, width))
+      throw maskRefused(vectorType(width), mask, { node: this.nodes.length })
     const flags = Object.fromEntries([...'rgba'].map((c) => [c, mask.includes(c)]))
     return this.addNode('componentMask', flags, { input })
   }

@@ -4,11 +4,12 @@ import { createWorldRaycast } from './raycast.ts'
 import type { Engine } from '../engine/types.ts'
 import type { EngineHit, RayFilter, RayReach, RootTarget } from '../../api/query/types.ts'
 import type { LoadedModel } from './models/loadedModel.ts'
+import type { Guides } from '../../guides/guideSet.ts'
 
 /** A world's raycast over an engine that records what it is asked and answers `answer` (none by
- *  default), its scene holding the loaded `models`; no engine at all when `engine` is false. Its
- *  view is 400 pixels square, through a 50° camera or an orthographic one, overscanned by
- *  `overscan` (none by default). */
+ *  default), its scene holding the loaded `models`, its guides `guides`; no engine at all when
+ *  `engine` is false. Its view is 400 pixels square, through a 50° camera at the origin or an
+ *  orthographic one, overscanned by `overscan` (none by default). */
 export function recordedRaycast({
   engine = true,
   answer = null,
@@ -17,6 +18,7 @@ export function recordedRaycast({
   orthographic = false,
   overscan = 0,
   leftBehind,
+  guides,
 }: {
   engine?: boolean
   answer?: EngineHit | null
@@ -27,6 +29,8 @@ export function recordedRaycast({
   overscan?: number
   /** What the world draws still though its scene lost it (`contents.leftBehind`). */
   leftBehind?: RootTarget[]
+  /** The world's guides (`world.guides`). */
+  guides?: Guides
 } = {}) {
   const asked: Array<{ ray: Ray; filter?: RayFilter; bounds?: RayReach }> = []
   const castRay = (ray: Ray, filter?: RayFilter, bounds?: RayReach) => (
@@ -47,6 +51,7 @@ export function recordedRaycast({
     async () => engine,
     () => viewport,
     () => leftBehind,
+    guides,
   )
   return { raycast, asked }
 }

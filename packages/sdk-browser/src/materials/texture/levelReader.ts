@@ -37,8 +37,11 @@ export type TextureLevelAddress = {
 /** A level to read: one tile's record of a block level (`tileRecords.ts`), the level `size`
  *  texels wide and high. */
 export type TextureLevelRequest = TextureLevelAddress & {
+  /** The level's width and height, in texels. */
   size: readonly [width: number, height: number]
+  /** The tile's column in the level, from 0. */
   tx: number
+  /** The tile's row in the level, from 0. */
   ty: number
 }
 /** Where the levels read are held: the page cache, among its entries (`PageCache.level`), the

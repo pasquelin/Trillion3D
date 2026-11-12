@@ -5,7 +5,7 @@ import {
   transformPointRow,
   transformPointRowOf,
 } from '../../../../math/src/vector/vector.ts'
-import { CONTACT_SHADOW_VIEW_RULES } from '../../../../sdk-core/src/contracts/contactShadowOptions.ts'
+import { CONTACT_SHADOW_RULES } from '../../../../sdk-core/src/contracts/contactShadowOptions.ts'
 import { resolveSettingsStamped } from '../../../../sdk-core/src/contracts/settingRules.ts'
 import {
   NO_CONTACT_SHADOW_VIEW,
@@ -102,7 +102,7 @@ function reachOf(
 /** The lights the image marches, the suns first then the local lights nearest the eye, `BEND_MAX_LAYERS` at most. */
 function marchedLights(
   plan: NonNullable<NonNullable<NonNullable<WebgpuPagesRuntime['lights']>['vsm']>['plan']>,
-  store: NonNullable<WebgpuPagesRuntime['lights']>['store'],
+  store: LightStore,
   cam: EngineCamera,
   width: number,
   height: number,
@@ -148,7 +148,7 @@ function marchedLights(
   locals.sort((a, b) => a.distance - b.distance)
   return [...suns, ...locals].slice(
     0,
-    Math.min(contactView.contactShadowBendMaxLights, BEND_MAX_LAYERS),
+    Math.min(contactView.contactShadowMaxLights, BEND_MAX_LAYERS),
   )
 }
 
@@ -161,12 +161,15 @@ interface BendShared {
   settings: ReturnType<typeof bendSettingsOf>
 }
 
+/** The store of the lights the contact shadows are marched for. */
+type LightStore = NonNullable<WebgpuPagesRuntime['lights']>['store']
+
 /** One light's march into its layer; false where it is not marched (its pixels stay lit, as the layer was cleared to 1). */
 function marchLayer(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   cam: EngineCamera,
-  store: NonNullable<WebgpuPagesRuntime['lights']>['store'],
+  store: LightStore,
   output: GPUTextureView | undefined,
   { id, projection, min, max }: Marched,
   { depth, flags, width, height, settings }: BendShared,
@@ -191,6 +194,24 @@ function marchLayer(
   })
 }
 
+/** Every marched light into its layer of `layers`, in rank order; returns the marches encoded. */
+function marchLayers(
+  device: GPUDevice,
+  encoder: GPUCommandEncoder,
+  cam: EngineCamera,
+  store: LightStore,
+  layers: ReturnType<typeof bendTargetFor>['layers'],
+  marching: readonly Marched[],
+  shared: BendShared,
+) {
+  let count = 0
+  for (let layer = 0; layer < marching.length; layer++) {
+    const light = marching[layer]
+    if (light && marchLayer(device, encoder, cam, store, layers[layer], light, shared)) count++
+  }
+  return count
+}
+
 /**
  * THE SCREEN-SPACE CONTACT SHADOWS OF THE LIGHTS (`contactShadowMethod` 1), marched for each light that casts a contact shadow of its own (the suns first, then the local
  * lights nearest the eye, `BEND_MAX_LAYERS` in all) into a layer of the image's array (`bendTarget.ts`), over the depth the image was drawn with and before the
@@ -206,7 +227,7 @@ export function encodeBendContactShadows(
 ) {
   // No context: every setting is its default, the method 0.
   if (!rt.context) return 0
-  resolveSettingsStamped(CONTACT_SHADOW_VIEW_RULES, rt.context, contactView)
+  resolveSettingsStamped(CONTACT_SHADOW_RULES, rt.context, contactView)
   const { gpu } = rt
   const store = rt.lights?.store
   const flags = gpu?.surfaces?.views()[FLAGS_VIEW]
@@ -241,21 +262,11 @@ export function encodeBendContactShadows(
     target,
     marching.map((m) => m.rank),
   )
-  // Held in a constant: the narrowing of `gpu.depthView` does not reach into the closure below.
-  const depth = gpu.depthView
-  if (!depth) return 0
-  let count = 0
-  marching.forEach((m, layer) => {
-    if (
-      marchLayer(device, encoder, cam, store, target.layers[layer], m, {
-        depth,
-        flags,
-        width,
-        height,
-        settings,
-      })
-    )
-      count++
+  return marchLayers(device, encoder, cam, store, target.layers, marching, {
+    depth: gpu.depthView,
+    flags,
+    width,
+    height,
+    settings,
   })
-  return count
 }

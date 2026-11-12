@@ -46,6 +46,7 @@ export type SurfaceFacts = {
   forVertexTangents?: boolean
   /** A Phong surface's exponent and highlight colour, as declared. */
   shininess?: number
+  /** The highlight colour of a Phong surface, as declared. */
   specular?: [number, number, number]
 }
 

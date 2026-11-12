@@ -29,8 +29,9 @@ marks.remove()
   Unreal viewport draws its own widget; every view draws it unset. Packed apart, it draws again the
   views of that camera alone when it changes; a transform control draws its handles so.
 - Each call returns a handle: `setVisible(on)`, `setTransform(matrix)` (sixteen column-major numbers
-  or a matrix), `remove()`; `world.guides.clear()` removes all. Re-placing a guide at its pose
-  changes nothing, so a still view stays held.
+  or a matrix), `remove()`; `world.guides.clear()` removes all the page drew — a transform
+  control's handles and a spring arm's lag markers stay, drawn (and pressed), theirs to take away.
+  Re-placing a guide at its pose changes nothing, so a still view stays held.
 - `lines` and `points` take `colors`, one linear `r, g, b` an end or a dot in place of `color` (a
   segment shades from one end's to the other's), and their handle is rewritten in place:
   `setPositions(positions)`, `setColors(colors | null)`, `setColor(color)`. A rewrite that keeps the
@@ -52,6 +53,12 @@ brush.setPositions(movedDots) // same count: in place too
   admitted by the memory budget (`world.budget.gpu`): one it refuses, or a layer past that largest
   buffer, is said once as `content-refused` (`what: 'guides'`), the layer drawing what it held until
   there is room, and the session goes on.
+- Picked as drawn: `world.raycast(point, { guides: true })` — or a list of handles, `{ guides:
+  [bone, joint] }` — meets them at a canvas point, on the CPU at once, the foreground's before the
+  scene, a line within `linePixels` CSS pixels of its drawn edge; the hit names the handle
+  (`guide`), the node of the object `add` drew whose mesh was met (`object`), and the segment, dot
+  or triangle (`index`) ([picking](picking-moving-and-saving.md#raycast)). A transform control
+  picks its handles so.
 - No guide shown: pass neither built nor encoded. Positions are packed relative to the first guide
   in double precision, so a far guide keeps detail, in place — arrays grown, never reallocated per
   image — and uploaded once a change. Text labels not drawn.

@@ -28,7 +28,8 @@ import { preExposureOf } from '../exposure/pre.ts'
 import { localExposureOn } from '../exposure/meterParams.ts'
 import type { FusedBlend } from '../effects/webgpuKinds.ts'
 import type { SceneChain } from '../filters/sceneChain.ts'
-import { createFinish, GREY_BYTE, SCALES_BYTE, type PostFrame } from './finish.ts'
+import { createFinish, GREY_BYTE, SCALES_BYTE, type Finish, type PostFrame } from './finish.ts'
+import { commitOnSubmit } from '../../gpu/core/frameRetire.ts'
 import { grainOn } from './filmParams.ts'
 import type { FinishInput } from './finishParams.ts'
 import { askLocalPrograms, localProgramsReady } from './local.ts'
@@ -93,10 +94,61 @@ export function askLocalExposure(rt: WebgpuPagesRuntime, device: GPUDevice) {
  *  image composed again from its light, which is what a session opened with `drawConverged` does. */
 export const finishAnimated = (rt: WebgpuPagesRuntime) => wanted(rt) && grainOn(filmSettings(rt))
 
+/**
+ * What a view's finishing showed: the settings its last image submitted was drawn with, which
+ * `finishMoving` compares between images — the finishing's own (`Finish.used`, `usedFilm`,
+ * `usedBlur`) are the image being encoded's, read by its passes, which a frame dropped never
+ * showed —, kept once that image is submitted (`commitOnSubmit`). One a finishing, made at its first
+ * image; a view's images are encoded and settled one at a time.
+ */
+type FinishShown = {
+  used: ExposureValues
+  film: FilmValues
+  blur: GaussianBlurValues
+  keep: () => void
+}
+const shownOf = new WeakMap<Finish, FinishShown>()
+
+/** What `finish` showed (`FinishShown`). */
+function shownBy(finish: Finish) {
+  const held = shownOf.get(finish)
+  if (held) return held
+  const shown: FinishShown = {
+    used: {} as ExposureValues,
+    film: {} as FilmValues,
+    blur: {} as GaussianBlurValues,
+    keep() {
+      Object.assign(shown.used, finish.used)
+      Object.assign(shown.film, finish.usedFilm)
+      Object.assign(shown.blur, finish.usedBlur)
+    },
+  }
+  shownOf.set(finish, shown)
+  return shown
+}
+
+/** The settings of the image encoded into `encoder` — `settings`, `film` and `blur` — are what its
+ *  view shows once it is submitted, where they are not what it showed. Each reading is compared, so
+ *  that every one that moved lets its agreement go before its record is written again
+ *  (`readingDiffers`). */
+function showsOnSubmit(
+  finish: Finish,
+  encoder: GPUCommandEncoder,
+  settings: ExposureValues,
+  film: FilmValues,
+  blur: GaussianBlurValues,
+) {
+  const shown = shownBy(finish)
+  const exposureMoved = readingDiffers(EXPOSURE_RULES, shown.used, settings),
+    filmMoved = readingDiffers(FILM_RULES, shown.film, film),
+    blurMoved = readingDiffers(GAUSSIAN_BLUR_RULES, shown.blur, blur)
+  if (exposureMoved || filmMoved || blurMoved) commitOnSubmit(encoder, shown.keep)
+}
+
 /** Whether the finishing still has something to show: the tone table is not the one its settings
  *  ask for (`toneMoving`), the composition that carries the finishing is not compiled, or its
- *  settings are not the ones the last image was drawn with, so a view that rests is drawn again
- *  (`../../frame/loop/unsettled.ts`). */
+ *  settings are not the ones the last image submitted was drawn with (`FinishShown`), so a view that
+ *  rests is drawn again (`../../frame/loop/unsettled.ts`). */
 export function finishMoving(rt: WebgpuPagesRuntime) {
   const { gpu } = rt
   if (toneMoving(rt)) return true
@@ -104,10 +156,11 @@ export function finishMoving(rt: WebgpuPagesRuntime) {
   if (gpu.finishPending) return true
   const finish = gpu.finish
   if (!finish) return false
+  const shown = shownBy(finish)
   return (
-    readingDiffers(EXPOSURE_RULES, finish.used, exposureSettings(rt)) ||
-    readingDiffers(FILM_RULES, finish.usedFilm, filmSettings(rt)) ||
-    readingDiffers(GAUSSIAN_BLUR_RULES, finish.usedBlur, blurSettings(rt))
+    readingDiffers(EXPOSURE_RULES, shown.used, exposureSettings(rt)) ||
+    readingDiffers(FILM_RULES, shown.film, filmSettings(rt)) ||
+    readingDiffers(GAUSSIAN_BLUR_RULES, shown.blur, blurSettings(rt))
   )
 }
 
@@ -160,8 +213,8 @@ export function beginFinishScene(
  * layers drawn. Returns what the passes after it share (`PostFrame`); nothing for a view the
  * finishing leaves as it is, or the metering found nothing to finish (`scene` none). `settings` are
  * the image's (`exposureSettings`), read once for the meter as well; the film's (`filmSettings`)
- * are read here, once, and kept in the finishing for the group (`finishedGroup`) and for the next
- * image's comparison (`finishMoving`).
+ * are read here, once, and kept in the finishing for the group (`finishedGroup`), and, once the
+ * image is submitted, for the next image's comparison (`finishMoving`, `FinishShown`).
  */
 export function encodeFinish(
   rt: WebgpuPagesRuntime,
@@ -173,9 +226,12 @@ export function encodeFinish(
   const { gpu } = rt
   if (!scene || !wanted(rt) || !gpu.deferred || !gpu.finish) return undefined
   const finish = gpu.finish
+  const film = filmSettings(rt),
+    blur = blurSettings(rt)
   Object.assign(finish.used, settings)
-  Object.assign(finish.usedFilm, filmSettings(rt))
-  Object.assign(finish.usedBlur, blurSettings(rt))
+  Object.assign(finish.usedFilm, film)
+  Object.assign(finish.usedBlur, blur)
+  showsOnSubmit(finish, encoder, settings, film, blur)
   written.settings = settings
   written.preExposure = preExposureOf(rt).now
   finish.copyExposure(encoder, gpu.deferred.uniform, EXPOSURE_AT)

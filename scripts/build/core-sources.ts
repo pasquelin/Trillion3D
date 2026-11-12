@@ -46,8 +46,8 @@ interface NotInCore {
  */
 const NOT_IN_CORE: readonly NotInCore[] = [
   { name: 'measurement', under: ['sdk-browser/src/measurement/'], held: [] },
-  // A page fetches the fields' reflection data and checks with its first field by name
-  // (`fields` family): the core names them as types alone.
+  // A page fetches the fields' names, defaults and writes with its first field by name (`fields`
+  // family).
   {
     name: 'the fields by name',
     under: [
@@ -57,7 +57,13 @@ const NOT_IN_CORE: readonly NotInCore[] = [
       'sdk-browser/src/api/gridByNameCode',
       'sdk-browser/src/api/sourceByNameCode',
     ],
-    held: [],
+    held: [
+      // The one check of a value, which every maker runs on the options it is given before it
+      // makes anything (`light.spot({ ... })`): the fields' kinds and their rules.
+      'sdk-core/src/world/fields/fieldCheck.js',
+      'sdk-core/src/world/fields/fieldRanges.js',
+      'sdk-core/src/world/fields/fieldTables.js',
+    ],
   },
   // A page fetches the spline meshes with its first `object.splineMesh` (`splineMesh` family).
   { name: 'the spline meshes', under: ['sdk-core/src/world/spline/'], held: [] },

@@ -33,11 +33,17 @@ import { isTexture, type Texture } from '../../texture/contract.ts'
  *   texture's `colorSpace`, as a material's colour map reads them.
  */
 export const BACKDROP_RULES = /* @__PURE__ */ (() =>
-  rulesOf([
-    nonNegative('intensity', 1),
-    number('rotation', 0, ANY),
-    flag('visible', true),
-  ] as const))()
+  rulesOf({
+    /** Factor on the picture's light, in the image and in the sky light it gives (the HDRI
+     *  Backdrop's Intensity). Takes a finite number of at least 0. @defaultValue 1 */
+    intensity: nonNegative('intensity', 1),
+    /** Degrees the picture is turned about the up axis, counter-clockwise seen from above; the sky
+     *  light turns with it. @defaultValue 0 */
+    rotation: number('rotation', 0, ANY),
+    /** Whether the picture is drawn and lights the sky light; off, it stays on the device and the
+     *  light takes its own sky. @defaultValue true */
+    visible: flag('visible', true),
+  }))()
 
 /** The part as the frame reads it: its settings and its picture. */
 export interface BackdropPart {
