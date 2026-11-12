@@ -12,6 +12,7 @@ import { HALF_PI } from '../../../packages/math/src/constants.ts'
 import type { createWorld } from '../../../packages/sdk-browser/src/session/world/world.ts'
 import { geometry } from '../../../packages/sdk-core/src/world/geometry/index.ts'
 import { light } from '../../../packages/sdk-core/src/world/light/light.ts'
+import { DEPTH_SEED_LABEL } from '../../../packages/sdk-browser/src/visibility/raster/depthSeed.ts'
 import type { Proto } from '../../../bench/dawn/page/hook.ts'
 import { heldTargets, inWorld, raised } from './ownDepthPage.ts'
 import { place, pushed, surface } from './ownDepthScene.ts'
@@ -19,8 +20,9 @@ import type { TargetReading } from './readings.ts'
 
 /** A world's variant: drawn as the lots draw (`lot`), or without one of their steps: the cutout
  *  clusters unordered (`unordered`), an opaque row's depth read before its write (`readsOpaque`),
- *  the identifier phase's test an atomic load of the plane of keys (`atomicIds`). */
-export type RasterVariant = 'lot' | 'unordered' | 'readsOpaque' | 'atomicIds'
+ *  the identifier phase's test an atomic load of the plane of keys (`atomicIds`), the plane of keys
+ *  not seeded with the hardware raster's depth (`unseeded`: the seed's kernel writes nothing). */
+export type RasterVariant = 'lot' | 'unordered' | 'readsOpaque' | 'atomicIds' | 'unseeded'
 
 /** What a world read: its targets; how many modules of the software raster its device made, how many rewrites took and the ones
  *  whose step's text a module lacked; its errors. */
@@ -51,6 +53,13 @@ const REWRITES: Record<RasterVariant, readonly Rewrite[]> = {
     {
       label: RASTER_MODULE,
       lot: 'if(ids){return textureLoad(finalDepth,pixel,0).r==bitcast<f32>(key);}',
+      before: '',
+    },
+  ],
+  unseeded: [
+    {
+      label: DEPTH_SEED_LABEL,
+      lot: 'work[at]=max(work[at],bitcast<u32>(textureLoad(hwDepth,vec2i(p),0))&0x7fffffffu);',
       before: '',
     },
   ],
