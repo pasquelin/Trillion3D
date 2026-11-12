@@ -188,6 +188,41 @@ const layersOf = ({ filterHistory, resolve }: Targets) => ({
   },
 })
 
+/** The pass's `ready`: whether every program of its chain is compiled (`chainReady`), each missing
+ *  one asked, as `execution` runs it by default. */
+function createChainReady(
+  { analysis, update }: Pick<Targets, 'analysis' | 'update'>,
+  execution: TaaExecution,
+) {
+  return (
+    inputs: TaaInputs,
+    slices: FrameSlices,
+    work: AnalysisWork,
+    half: boolean,
+    run: TaaExecution = execution,
+  ) =>
+    chainReady(
+      ...analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
+      ...update.stages(inputs, half, run),
+    )
+}
+
+/** The pass's `swapTo`: how the programs an image of an analysis asks of the history made stand,
+ *  'compiled', 'refused' or 'compiling' (`drawnWork`). */
+function createSwapTo({ analysis, history }: Pick<Targets, 'analysis' | 'history'>) {
+  return (work: AnalysisWork, reduced: boolean, run: TaaExecution) => {
+    const { sequence } = history.shape!
+    const shaped = analysis.shapeStages({ sequence, step: analysisStepOf(work) })
+    for (const stage of shaped) stage?.start()
+    const chain = [
+      ...analysis.stages(work, false, run, reduced),
+      ...(sequence.storage > 1 ? analysis.stages(work, true, run, reduced) : []),
+    ]
+    if (chainCompiled(...chain) && !chainPending(...shaped)) return 'compiled'
+    return chain.some((stage) => stage?.unavailable) ? 'refused' : 'compiling'
+  }
+}
+
 /** The pass's members that are values or functions: the uniform, the histories' views, the shape
  *  memo, the frame inputs and state, and the encodings. */
 function passMembers(
@@ -226,17 +261,7 @@ function passMembers(
     /** Whether every program of the pass's chain is compiled — the analysis of `work`, the update
      *  and the resolve (`encode`'s arguments) —, each missing one asked: a pass whose steps read
      *  what the ones before wrote runs whole or not at all. */
-    ready: (
-      inputs: TaaInputs,
-      slices: FrameSlices,
-      work: AnalysisWork,
-      half: boolean,
-      run: TaaExecution = execution,
-    ) =>
-      chainReady(
-        ...analysis.stages(work, slices.resurrects, run, !!inputs.reducedTranslucency),
-        ...update.stages(inputs, half, run),
-      ),
+    ready: createChainReady(targets, execution),
     /** How the programs an image of the analysis `work` asks of the history made stand, each started
      *  where it was not and none asked, no frame waiting for them: those its targets ask where they
      *  are made for its step (`shapeStages`) settled — a twin the image never runs may be refused,
@@ -244,17 +269,7 @@ function passMembers(
      *  history that resurrects too where this one does, of translucency drawn smaller where
      *  `reduced` (`chainCompiled`); else one of these the device refused for good, or compiling. The
      *  analysis an image swaps to once they are (`drawnWork`). */
-    swapTo: (work: AnalysisWork, reduced: boolean, run: TaaExecution) => {
-      const { sequence } = history.shape!
-      const shaped = analysis.shapeStages({ sequence, step: analysisStepOf(work) })
-      for (const stage of shaped) stage?.start()
-      const chain = [
-        ...analysis.stages(work, false, run, reduced),
-        ...(sequence.storage > 1 ? analysis.stages(work, true, run, reduced) : []),
-      ]
-      if (chainCompiled(...chain) && !chainPending(...shaped)) return 'compiled'
-      return chain.some((stage) => stage?.unavailable) ? 'refused' : 'compiling'
-    },
+    swapTo: createSwapTo(targets),
     encode: createTaaEncoding({ analysis, update, history }, execution, standIns),
     /** Releases the targets with the frame targets, history gone, until the next `resize`. */
     release: targets.drop,
