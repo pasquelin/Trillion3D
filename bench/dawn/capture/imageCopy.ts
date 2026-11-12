@@ -2,7 +2,8 @@
 // browser image, so a bench bitmap's region is written with `writeTexture` — straight from the
 // bitmap's own rows when it is taken as it is, which a browser's copy costs the CPU nothing either,
 // else from its rows flipped, premultiplied or swapped once per bitmap. A bench canvas, whose 2D
-// context draws nothing (`../page/canvas.ts`), goes up as its blank pixels.
+// context draws nothing (`../page/canvas.ts`), goes up as its blank pixels; one a `webgpu` context
+// draws is refused, its image never sent blank.
 import { BenchBitmap, shapedPixels } from './images.ts'
 import { FakeCanvas } from '../page/canvas.ts'
 
@@ -24,11 +25,14 @@ const pair = (origin: GPUOrigin2D | undefined): [number, number] =>
     : [(origin as GPUOrigin2DDict)?.x ?? 0, (origin as GPUOrigin2DDict)?.y ?? 0]
 
 /** Patches `queue`'s prototype: a bench bitmap or canvas goes through `writeTexture`, anything else
- *  to Dawn. */
+ *  to Dawn. A canvas a `webgpu` context draws is refused by name: its image is no blank. */
 export function writeBitmap(queue: GPUQueue) {
   const original = queue.copyExternalImageToTexture
   queue.copyExternalImageToTexture = function (this: GPUQueue, source, destination, size) {
-    const bitmap = source.source instanceof FakeCanvas ? blankOf(source.source) : source.source
+    const canvas = source.source instanceof FakeCanvas ? source.source : null
+    if (canvas?.drawnOnGpu)
+      throw new Error('BENCH_IMAGE_COPY: a canvas a webgpu context draws is not copied')
+    const bitmap = canvas ? blankOf(canvas) : source.source
     if (!(bitmap instanceof BenchBitmap)) return original.call(this, source, destination, size)
     const extent = size as GPUExtent3DDict
     const [width, height = 1] = Array.isArray(size) ? size : [extent.width, extent.height ?? 1]
