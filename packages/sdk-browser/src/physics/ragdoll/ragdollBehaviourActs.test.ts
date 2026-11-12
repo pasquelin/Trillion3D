@@ -1,0 +1,253 @@
+// What a ragdoll is asked to do beyond its reflexes (`Ragdoll.act`, `RAGDOLL_ACTS`) does what its
+// row of the catalogue says, measured on the test humanoid: each row shown as its row says
+// (`staged`, `ragdoll.show`) beside the same body left alone — or shown with other params —, one
+// number a row that the behaviour moves and nothing else does (`PROOFS`). And the page writes an
+// act once: held and asked again as it stands, nothing; over by itself, each time it is asked.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { maxOf } from '../../../../math/src/sequence/lists.ts'
+import { OP } from '../../../../sdk-core/src/physics/layout.ts'
+import type { RagdollRole } from '../../../../sdk-core/src/physics/ragdoll/ragdollAsset.ts'
+import {
+  RAGDOLL_BEHAVIOURS,
+  ragdollBehaviour,
+  type RagdollBehaviourId,
+  type RagdollState,
+} from '../../../../sdk-core/src/physics/ragdoll/ragdollBehaviours.ts'
+import { RAGDOLL_ACT_FLAG } from '../../../../sdk-core/src/physics/ragdoll/ragdollLayout.ts'
+import type { Vector3 } from '../../../../sdk-core/src/world/math/vector3.ts'
+import { ragdollWorld } from './ragdoll.fixture.ts'
+import { centreOf, made, STEP } from './ragdollBehaviour.fixture.ts'
+import { n } from './ragdollBehaviourBody.fixture.ts'
+import { staged } from './ragdollBehaviourStand.fixture.ts'
+import type { Ragdoll, RagdollPerformParams } from './ragdollTypes.ts'
+import { ofOp, taken } from './ragdollWords.fixture.ts'
+
+/** The humanoid's own ways in the world: its front is -z, its right +x. */
+const WAYS = {
+  front: [0, 0, -1],
+  back: [0, 0, 1],
+  left: [-1, 0, 0],
+  right: [1, 0, 0],
+  up: [0, 1, 0],
+  down: [0, -1, 0],
+} as const
+type Way = keyof typeof WAYS
+const along = (v: Vector3, way: Way) => v.x * WAYS[way][0] + v.y * WAYS[way][1] + v.z * WAYS[way][2]
+
+/** A showing as it went: the ragdoll at its end, each part's capsule centre frame by frame, and
+ *  the frame it had fallen by (its last, if never). */
+interface Seen {
+  readonly ragdoll: Ragdoll
+  readonly frames: Vector3[][]
+  readonly fell: number
+}
+type Hook = (ragdoll: Ragdoll) => void
+
+/** The row `id` staged and run for its `within`: shown with `params`, or — `null` — left alone
+ *  with the reflexes its showing sets; `first` done to the body before either. */
+async function seen(id: string, params: RagdollPerformParams | null, first?: Hook): Promise<Seen> {
+  const row = ragdollBehaviour(id)
+  const { world, ragdoll, object } = await staged(row)
+  first?.(ragdoll)
+  if (params) ragdoll.show(id as RagdollBehaviourId, object ? { ...params, object } : params)
+  else ragdoll.reflexes = row.reflexes
+  const frames: Vector3[][] = []
+  let fell = -1
+  for (let f = 0; f < row.within / STEP; f++) {
+    world.run(1)
+    frames.push(ragdoll.asset.parts.map((_, k) => centreOf(ragdoll, k)))
+    if (fell < 0 && ragdoll.is('fallen')) fell = f
+  }
+  return { ragdoll, frames, fell: fell < 0 ? frames.length : fell }
+}
+
+/** One number of a showing, greater the more the behaviour shows. */
+interface Measure {
+  readonly what: string
+  readonly of: (seen: Seen) => number
+}
+/** The rank of the part of `role`, on `side` where the body has two. */
+const rank = ({ ragdoll }: Seen, role: RagdollRole, side: number) =>
+  ragdoll.parts.findIndex((part) => part.role === role && (part.side === side || !part.side))
+const last = (s: Seen) => s.frames[s.frames.length - 1]
+
+/** How far along `way` its part of `role` ends, m. */
+const ends = (role: RagdollRole, way: Way, side = 1): Measure => ({
+  what: `its ${role} ends ${way}`,
+  of: (s) => along(last(s)[rank(s, role, side)], way),
+})
+/** The farthest along `way` its part of `role` gets, m. */
+const reaches = (role: RagdollRole, way: Way, side = 1): Measure => ({
+  what: `its ${role} reaches ${way}`,
+  of: (s) => maxOf(s.frames.map((f) => along(f[rank(s, role, side)], way))),
+})
+/** How far its part of `role` travels about its pelvis — its pelvis, in the world —, m. */
+const travels = (role: RagdollRole, side = 1): Measure => ({
+  what: `its ${role} travels`,
+  of(s) {
+    const k = rank(s, role, side)
+    const about = (f: Vector3[]) => (k ? f[k].clone().sub(f[0]) : f[k])
+    return s.frames.reduce(
+      (sum, f, at) => sum + (at ? about(f).distanceTo(about(s.frames[at - 1])) : 0),
+      0,
+    )
+  },
+})
+/** How near — `-1`: how far — its parts of `a` and `b` end, m. */
+const closes = (a: RagdollRole, b: RagdollRole, sign = 1): Measure => ({
+  what: `its ${a} and its ${b} end ${sign > 0 ? 'nearer' : 'farther'}`,
+  of: (s) => -sign * last(s)[rank(s, a, 1)].distanceTo(last(s)[rank(s, b, 1)]),
+})
+/** Whether it ends in `state`. */
+const is = (state: RagdollState): Measure => ({
+  what: `it is ${state}`,
+  of: (s) => Number(s.ragdoll.is(state)),
+})
+/** `by` the other way: the less of it, the more the behaviour shows. */
+const less = (by: Measure): Measure => ({ what: `${by.what} less`, of: (s) => -by.of(s) })
+/** How soon it has fallen, s. */
+const sooner: Measure = { what: 'it has fallen sooner', of: (s) => -s.fell * STEP }
+/** How low its step's lift is tuned, in its legs. */
+const lower: Measure = { what: 'its step is tuned lower', of: (s) => -s.ragdoll.tuning.step.lift }
+
+/** A row's proof: `by` is `least` greater shown — with the params `shown` — than `plain` (left
+ *  alone unless params are given), `first` done to the body before either. */
+interface Proof {
+  readonly by: Measure
+  readonly least: number
+  readonly shown?: RagdollPerformParams
+  readonly plain?: RagdollPerformParams
+  readonly first?: Hook
+}
+const proof = (by: Measure, least: number, more: Omit<Proof, 'by' | 'least'> = {}): Proof => ({
+  by,
+  least,
+  ...more,
+})
+/** A point of the world to the humanoid's right; its arms circling, and its right arm aimed at its
+ *  own chest. */
+const ASIDE = { at: { x: 3, y: 1, z: 0 } }
+const circling: Hook = (ragdoll) => ragdoll.act('circleArms')
+const inward: Hook = (ragdoll) => ragdoll.aim(ragdoll.part('chest').position, 1)
+
+const PROOFS: Readonly<Record<string, Proof>> = {
+  lean: proof(ends('chest', 'front'), 0.03),
+  leanRandom: proof(travels('pelvis'), 0.03),
+  leanToPoint: proof(ends('chest', 'right'), 0.03, { shown: ASIDE }),
+  leanToObject: proof(ends('chest', 'right'), 0.03),
+  hipsLean: proof(ends('pelvis', 'right'), 0.03),
+  hipsLeanRandom: proof(travels('pelvis'), 0.03),
+  hipsLeanToPoint: proof(ends('pelvis', 'right'), 0.03, { shown: ASIDE }),
+  hipsLeanToObject: proof(ends('pelvis', 'right'), 0.02),
+  forceLean: proof(ends('chest', 'front'), 0.02),
+  forceLeanRandom: proof(travels('pelvis'), 0.03),
+  forceLeanToPoint: proof(ends('chest', 'right'), 0.02, { shown: ASIDE }),
+  forceLeanToObject: proof(ends('chest', 'right'), 0.02),
+  crouch: proof(ends('pelvis', 'down'), 0.15),
+  foetal: proof(closes('head', 'calf'), 0.2),
+  rollUp: proof(closes('head', 'calf'), 0.3),
+  tuck: proof(closes('head', 'calf'), 0.2),
+  pedalLegs: proof(travels('calf'), 0.5),
+  circleArms: proof(travels('hand'), 2),
+  shiver: proof(travels('hand'), 0.1),
+  electrocute: proof(travels('hand'), 1),
+  onFire: proof(travels('hand'), 1),
+  dazed: proof(travels('pelvis'), 0.1),
+  flinch: proof(reaches('hand', 'up'), 0.15),
+  dodge: proof(reaches('pelvis', 'left'), 0.15),
+  force: proof(ends('hand', 'front'), 0.05, { shown: { role: 'hand', toward: 'front' } }),
+  yanked: proof(reaches('hand', 'front'), 0.2),
+  dragged: proof(travels('pelvis'), 0.5),
+  lifted: proof(ends('calf', 'up'), 0.1),
+  blast: proof(ends('pelvis', 'back'), 0.5),
+  pushStream: proof(ends('chest', 'back'), 0.05),
+  zeroG: proof(is('floating'), 1),
+  recoil: proof(reaches('hand', 'back'), 0.05),
+  health: proof(ends('pelvis', 'down'), 0.03, { shown: { health: 0 } }),
+  selfAvoidance: proof(closes('hand', 'chest', -1), 0.02, { first: inward }),
+  injuredArm: proof(less(travels('hand')), 1, { first: circling }),
+  injuredLeg: proof(ends('pelvis', 'left'), 0.01),
+  fatigue: proof(ends('pelvis', 'down'), 0.05),
+  knockout: proof(sooner, 1, { shown: { seconds: 0 }, plain: { seconds: 3 } }),
+  headShot: proof(ends('head', 'down'), 0.5),
+  shotRelax: proof(sooner, 1, { shown: { seconds: 0.2 }, plain: { seconds: 4 } }),
+  friction: proof(travels('pelvis'), 0.1, { shown: { scale: 0 }, plain: { scale: 10 } }),
+  stiffness: proof(reaches('lowerArm', 'front', -1), 0.02, {
+    shown: { frequency: 1 },
+    plain: { frequency: 12 },
+  }),
+  partStrength: proof(less(travels('hand')), 1, { first: circling }),
+  balanceSettings: proof(reaches('calf', 'up'), 0.05, { shown: { lift: 0.3 }, plain: {} }),
+  balanceReset: proof(lower, 0.2, {
+    first: (ragdoll) => (ragdoll.tuning = { step: { lift: 0.3 } }),
+  }),
+}
+
+test('every row an act or a group of the tuning starts has its proof', () => {
+  const owed = RAGDOLL_BEHAVIOURS.filter(
+    ({ trigger: { kind } }) => kind === 'act' || kind === 'tuning',
+  )
+  assert.deepEqual(
+    owed.map((row) => row.id).filter((id) => !Object.hasOwn(PROOFS, id)),
+    [],
+  )
+})
+
+for (const [id, { by, least, shown = {}, plain = null, first }] of Object.entries(PROOFS))
+  test(`${id}: ${by.what}, ${least} more than ${plain ? 'with other params' : 'left alone'}`, async (t) => {
+    const got = by.of(await seen(id, shown, first)) - by.of(await seen(id, plain, first))
+    t.diagnostic(`${id}: ${by.what} ${n(got)}`)
+    assert.ok(got >= least, `${by.what}: ${n(got)} more, ${least} asked`)
+  })
+
+test('a held act is written once, again when it changes, is let go of or its ragdoll is made again; one over by itself each time it is asked', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = made(world)
+  /** The acts the next frame writes: each one's number and whether it is on. */
+  const written = () => {
+    world.frame(0)
+    return ofOp(taken(world.writer), OP.ragdollAct).map(({ words }) => [
+      words[2],
+      words[3] & RAGDOLL_ACT_FLAG.on,
+    ])
+  }
+  written()
+  ragdoll.act('crouch')
+  assert.deepEqual(written(), [[3, 1]])
+  ragdoll.act('crouch')
+  assert.deepEqual(written(), [], 'asked again as it stands')
+  assert.ok(ragdoll.acting('crouch'))
+  ragdoll.act('crouch', { weight: 0.5 })
+  assert.deepEqual(written(), [[3, 1]], 'its weight changed')
+  ragdoll.setAsset(ragdoll.asset)
+  world.frame()
+  assert.deepEqual(written(), [[3, 1]], 'made again')
+  ragdoll.act('crouch', null)
+  assert.deepEqual(written(), [[3, 0]])
+  assert.ok(!ragdoll.acting('crouch'))
+  for (let twice = 0; twice < 2; twice++) {
+    ragdoll.act('flinch', { toward: { x: 0, y: 0, z: -1 } })
+    assert.deepEqual(written(), [[11, 1]], 'a flinch starts each time')
+    assert.ok(!ragdoll.acting('flinch'), 'over by itself, it is not held')
+  }
+})
+
+test('an act refuses what it cannot take, the ragdoll left as it was', async () => {
+  const world = await ragdollWorld()
+  const { ragdoll } = made(world)
+  const refused: (() => void)[] = [
+    () => ragdoll.act('fly' as 'lean', {}),
+    () => ragdoll.act('lean'),
+    () => ragdoll.act('lean', { toward: { x: 0, y: 0, z: 0 } }),
+    () => ragdoll.act('lean', { toward: { x: NaN, y: 0, z: 0 } }),
+    () => ragdoll.act('crouch', { toward: { x: 1, y: 0, z: 0 } }),
+    () => ragdoll.act('crouch', { weight: 2 }),
+    () => ragdoll.act('crouch', { value: 1 }),
+    () => ragdoll.act('curl', { value: 2 }),
+    () => ragdoll.act('force', { toward: { x: 1, y: 0, z: 0 }, part: 99 }),
+    () => ragdoll.acting('fly' as 'lean'),
+  ]
+  for (const ask of refused) assert.throws(ask, RangeError, String(ask))
+  for (const name of ['lean', 'crouch', 'curl', 'force'] as const) assert.ok(!ragdoll.acting(name))
+})

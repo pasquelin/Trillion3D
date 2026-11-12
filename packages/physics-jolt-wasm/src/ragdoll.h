@@ -146,6 +146,10 @@ struct Rig {
   float tuned[TUNE_COUNT] = {};
 };
 
+/// The body's reaction time now, seconds: `body.reaction`, as many times longer as its acts slow
+/// it (`Acts::slow`).
+inline float reactionOf(const Rig &rig) { return rig.tuned[TUNE_BODY_REACTION] * rig.reflexes.acts.slow; }
+
 /// The rig whose id slot is `index`, or null.
 Rig *rigAt(uint32_t index);
 /// Sets each part's drive for a step of `dt` seconds from the page's targets and asks: the pose

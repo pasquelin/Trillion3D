@@ -23,25 +23,24 @@ uint32_t driveVisits = 0;
 
 namespace {
 
-/// A muscle of strength 1: its motor's spring, Hz, critically damped (its torque at most:
-/// `MUSCLE_LOADS`).
-constexpr float MUSCLE_HZ = 4.0f;
 /// A hold of 1 springs a part back toward its target at this frequency, Hz, critically damped,
 /// and carries its whole weight: a held part does not sag, and a hit of 5 m/s moves it some 10 cm.
 constexpr float HOLD_HZ = 3.0f;
 
-/// Turns the motors of the joint of `part` (the constraint `joint`) toward its drive.
-void driveJoint(SwingTwistConstraint &joint, const RagdollPartState &part, float dt) {
+/// Turns the motors of the joint of `part` (the constraint `joint`) toward its drive: a muscle of
+/// strength 1 a spring of `hertz`, its damping ratio `damping` (`RAGDOLL_TUNING`'s `muscle`), its
+/// torque at most `MUSCLE_LOADS` of its load.
+void driveJoint(SwingTwistConstraint &joint, const RagdollPartState &part, float hertz, float damping, float dt) {
   if (part.driveMuscle <= 0 || part.driveKinematic) {
     joint.SetSwingMotorState(EMotorState::Off);
     joint.SetTwistMotorState(EMotorState::Off);
     return;
   }
   // A spring stays below a quarter of the step's rate: stiffer, it would only ring.
-  float hertz = std::min(MUSCLE_HZ * part.driveMuscle, 0.25f / dt);
+  hertz = std::min(hertz * part.driveMuscle, 0.25f / dt);
   float torque = part.driveMuscle * MUSCLE_LOADS * part.load;
   for (MotorSettings *motor : {&joint.GetSwingMotorSettings(), &joint.GetTwistMotorSettings()}) {
-    motor->mSpringSettings = SpringSettings(ESpringMode::FrequencyAndDamping, hertz, 1.0f);
+    motor->mSpringSettings = SpringSettings(ESpringMode::FrequencyAndDamping, hertz, damping);
     motor->SetTorqueLimit(torque);
   }
   joint.SetSwingMotorState(EMotorState::Position);
@@ -147,12 +146,15 @@ void applyDrive(Rig &rig, float dt) {
   BodyInterface &bodies = w.system->GetBodyInterfaceNoLock();
   const BodyLockInterfaceNoLock &locks = w.system->GetBodyLockInterfaceNoLock();
   Vec3 gravity = w.system->GetGravity();
+  // What its holds carry is the share of its weight an act leaves it (`Acts::weigh`).
+  if (rig.reflexes.acts.live) gravity *= rig.reflexes.acts.weigh;
+  float hertz = rig.tuned[TUNE_MUSCLE_FREQUENCY], damping = rig.tuned[TUNE_MUSCLE_DAMPING];
   for (size_t i = 0; i < rig.parts.size(); ++i) {
     RagdollPartState &part = rig.parts[i];
     BodyID id = rig.ragdoll->GetBodyID(int(i));
     EMotionType type = part.driveKinematic ? EMotionType::Kinematic : EMotionType::Dynamic;
     if (part.motion != type) bodies.SetMotionType(id, part.motion = type, EActivation::Activate);
-    if (part.constraint) driveJoint(*part.constraint, part, dt);
+    if (part.constraint) driveJoint(*part.constraint, part, hertz, damping, dt);
     if (part.driveKinematic) {
       // Aimed, it moves with the reflexes' pose; else with the animation's, while it moves.
       if (rig.aimed) bodies.MoveKinematic(id, RVec3(part.aim), part.aimTurn, dt);

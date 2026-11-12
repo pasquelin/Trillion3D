@@ -6,7 +6,7 @@
  */
 import { TAU } from '../../../math/src/constants.ts'
 
-export const PHYSICS_LAYOUT_VERSION = 29
+export const PHYSICS_LAYOUT_VERSION = 30
 
 /** Command opcodes, the first word of each command. */
 export const OP = {
@@ -54,6 +54,8 @@ export const OP = {
   ragdollTune: 36,
   /** A made ragdoll's joints' limits set in place (`ragdoll/ragdollLayout.ts`). */
   ragdollLimits: 37,
+  /** What a ragdoll is asked to do beyond its reflexes (`ragdoll/ragdollLayout.ts`). */
+  ragdollAct: 38,
 } as const
 
 /**

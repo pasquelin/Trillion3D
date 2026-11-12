@@ -532,7 +532,7 @@ void shotStep(Rig &rig, float dt) {
     loseBalance(rig);
   // It lasts while a reaction is on, it kneels, or its spin turns it.
   bool spun = shot.spinLeft != 0 || shot.turned != 0;
-  if (shot.time > rig.tuned[TUNE_BODY_REACTION] + shotLasts(rig) && shot.kneel < 0 && !spun) shot.time = -1;
+  if (shot.time > reactionOf(rig) + shotLasts(rig) && shot.kneel < 0 && !spun) shot.time = -1;
 }
 
 void poseShot(Rig &rig, float dt, Pose pose) {
@@ -542,7 +542,7 @@ void poseShot(Rig &rig, float dt, Pose pose) {
   if (shot.time < 0 || shot.limp) return;
   Vec3 up = upward();
   poseSnap(rig, pose);
-  float since = shot.time - rig.tuned[TUNE_BODY_REACTION];
+  float since = shot.time - reactionOf(rig);
   // Where the wound is aimed, standing: what the hand reaches for is where the body is going.
   const RagdollPartState &struck = rig.parts[shot.part];
   Vec3 wound = pose == Pose::Aimed ? aimedAt(struck, shot.wound) : nowAt(struck, shot.wound);

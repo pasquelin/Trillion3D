@@ -89,7 +89,7 @@ const asked = new Float64Array(3)
 /** `at`, a point of the world, into `object`'s frame in place, its scale left out: turned about
  *  the object's place by the conjugate of its turn, `rotateByQuaternion`'s arithmetic written out
  *  so that no number leaves the call. */
-function toLocal(object: Object3D, at: Float64Array) {
+export function toLocal(object: Object3D, at: Float64Array) {
   const { position: p, quaternion: q } = worldPoseOf(object)
   const x = at[0] - p[0],
     y = at[1] - p[1],

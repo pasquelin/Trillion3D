@@ -132,7 +132,9 @@ export const RAGDOLL_STATE_WORDS = 3
  *  reached for (while one does), and down on its knees after a shot (until it falls on or
  *  stands) —; then the left hand gripping and the right hand gripping, each while its own grip
  *  holds, and a hand reaching for a grab's point within its reach, gripping nothing yet, at the
- *  step the state is written after: a grip on its way. */
+ *  step the state is written after: a grip on its way; then an act shaping its motion
+ *  (`RAGDOLL_ACT`: a lean held, a flinch until it is over), the body floating — nothing weighing on
+ *  it —, and hanging: off its feet, borne by its grips or by what lifts it. */
 export const RAGDOLL_STATUS = {
   asleep: 1,
   fallen: 2,
@@ -148,6 +150,9 @@ export const RAGDOLL_STATUS = {
   leftGripping: 2048,
   rightGripping: 4096,
   reaching: 8192,
+  acting: 16384,
+  floating: 32768,
+  hanging: 65536,
 } as const
 
 /**
@@ -204,3 +209,50 @@ export const RAGDOLL_TUNE_WORDS = 4
  */
 export const RAGDOLL_LIMITS_WORDS = 4
 export const RAGDOLL_LIMITS_PART_WORDS = 7
+
+/**
+ * RAGDOLL_ACT, what a ragdoll is asked to do beyond its reflexes (`Ragdoll.act`): `op, id, act,
+ * flags, body, part, x, y, z, weight, value` — `act` one of `RAGDOLL_ACT`; `flags` the bits of
+ * `RAGDOLL_ACT_FLAG` (`on` unset lets the act go); `body` the engine id of the body it is about
+ * (`NO_INDEX`: none) — what it leans toward, is pulled by —; `part` the rank of the part a force or
+ * a pull is on (`NO_INDEX`: none); `x, y, z` a way across the world, or with `point` a point of it
+ * — with a `body`, from that body's centre of mass in its frame, carried by it —; `weight` how much
+ * of it, from 0 to 1; and `value` the act's own number (`RAGDOLL_ACTS`), a length or a speed in
+ * metres. An act the module's table lacks, or a part the ragdoll lacks, is refused.
+ */
+export const RAGDOLL_ACT_WORDS = 11
+/** The acts by number, in the module's order (`ragdollActs.h`): an act is added at the end. */
+export const RAGDOLL_ACT = {
+  lean: 0,
+  hipsLean: 1,
+  forceLean: 2,
+  crouch: 3,
+  curl: 4,
+  pedal: 5,
+  circleArms: 6,
+  shiver: 7,
+  spasm: 8,
+  flail: 9,
+  sway: 10,
+  flinch: 11,
+  dodge: 12,
+  force: 13,
+  yank: 14,
+  drag: 15,
+  lift: 16,
+  blast: 17,
+  stream: 18,
+  weightless: 19,
+  recoil: 20,
+  health: 21,
+  avoid: 22,
+  injuredArm: 23,
+  injuredLeg: 24,
+  fatigue: 25,
+  giveWay: 26,
+  friction: 27,
+} as const
+/** The bits of RAGDOLL_ACT's `flags`: whether the act is set (unset: let go); the left side, the
+ *  right one; whether `x, y, z` is a point rather than a way; and whether its way is its own,
+ *  changing by itself. */
+export const RAGDOLL_ACT_FLAG = { on: 1, left: 2, right: 4, point: 8, random: 16 } as const

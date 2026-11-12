@@ -4,6 +4,7 @@
  * no ragdoll downloads none of it.
  */
 import type { CollisionOptions } from '../../../../sdk-core/src/physics/collisionChannels.ts'
+import type { RagdollActName } from '../../../../sdk-core/src/physics/ragdoll/ragdollActs.ts'
 import type {
   RagdollBehaviourId,
   RagdollState,
@@ -187,6 +188,30 @@ export interface RagdollGrabOptions {
   pull?: number
 }
 
+/** How a ragdoll is asked an act (`Ragdoll.act`): each act reads the options its entry of
+ *  `RAGDOLL_ACTS` takes (`takes`, `value`), and refuses another. */
+export interface RagdollActOptions {
+  /** How much of it: its share among the acts and reflexes at work. From 0 to 1.
+   *  @defaultValue 1 */
+  weight?: number
+  /** The way it goes, in the world: any length but none, its direction alone read. */
+  toward?: XYZLike
+  /** The point it is about, in the world, metres — with `object`, where the object carries it
+   *  from then on. */
+  at?: XYZLike
+  /** The object it is about, followed as it moves: its origin, or `at` on it. */
+  object?: Object3D
+  /** The part it is on, or its rank; left out, its chest. */
+  part?: RagdollPartControl | number
+  /** The side it is asked of: -1 the left, 1 the right, 0 both. @defaultValue 0 */
+  side?: -1 | 0 | 1
+  /** A way of its own, which wanders: instead of `toward`, `at` and `object`. */
+  random?: boolean
+  /** The act's own number, in its unit and bounds (`RAGDOLL_ACTS[name].value`): a speed in the
+   *  body's legs a second, a share of its weight, seconds. Left out, its default. */
+  value?: number
+}
+
 /** What `Ragdoll.perform` and `Ragdoll.show` are given for a behaviour of the catalogue
  *  (`RAGDOLL_BEHAVIOURS`): its params by name — a number, an option, a point of the world —, and
  *  the `object` its scene holds for it (a weapon, what an anchor is on). */
@@ -332,6 +357,9 @@ export interface Ragdoll {
    *  table lacks, or a value past its bounds, none set. */
   get tuning(): RagdollTuning
   set tuning(patch: RagdollTuningPatch)
+  /** Forgets every value the page set of its tuning: the defaults and its asset's `tuning` over
+   *  them again, written at the next frame; nothing to forget, nothing is sent. */
+  resetTuning(): void
   /** Its body's own measures at rest, metres: what its tuning's lengths are counted in, measured
    *  each time it is made, at its root's scale then. */
   readonly measures: RagdollMeasures
@@ -427,6 +455,24 @@ export interface Ragdoll {
   release(side?: -1 | 0 | 1): void
   /** Whether a hand grips (`'grabbed'`), until the last lets go (`'released'`). */
   readonly gripping: boolean
+  /** Asks the act `name` (`RAGDOLL_ACTS`: a lean, a crouch, a curl, a shiver, a pull on a part, a
+   *  blast…), or lets go of it (`null`): a body's doing beyond its reflexes, several at once, each
+   *  by its `weight` and eased in and out. One that lasts is held until let go of — asked again as
+   *  it stands, nothing changes: a page may ask it each frame, its point or its object moved —;
+   *  one over by itself (`lasts: 'once'`: a flinch, a blast) starts anew each time it is asked.
+   *  An `'active'` ragdoll's; a `'limp'` one takes what asks no balance of it — it curls up
+   *  where it lies, trembles, floats, is pushed, pulled or blown —, as it takes its fall's
+   *  reflexes. Asked before it is made, it starts with its bodies, and one held is kept over
+   *  `setAsset`. On an `object`, it follows the object. Throws `RangeError` for a name
+   *  `RAGDOLL_ACTS` lacks, an option the act does not take, one past its bounds, a point or a way
+   *  not finite, or none of what the act cannot do without, the ragdoll left as it was.
+   *  @param name - One of `RAGDOLL_ACTS`.
+   *  @param options - What the act is about; `null` lets go of it. */
+  act(name: RagdollActName, options?: RagdollActOptions | null): void
+  /** Whether the act `name` is held: asked, and neither let go of nor over by itself. Throws
+   *  `RangeError` for a name `RAGDOLL_ACTS` lacks.
+   *  @param name - One of `RAGDOLL_ACTS`. */
+  acting(name: RagdollActName): boolean
   /** Lets go: `'limp'`, its muscles slack, every part drawn as its blend asks — but for its fall's
    *  reflexes (`brace`, `protectHead`, `writhe`, `windmill`, `overWall`), which set to 0 leave a
    *  plain ragdoll. It stays down: only an `'active'` one gets up. */
@@ -445,12 +491,15 @@ export interface Ragdoll {
   /** Whether it is in `state` (`RAGDOLL_STATES`) as the simulation last told: `'standing'` — on
    *  its feet: neither `'limp'`, fallen, its balance lost, nor on its knees —, or one its
    *  reflexes tell, as `'stumbling'`, `'teetering'`, `'braced'`, `'kneeling'`, `'overWall'`,
-   *  `'faceDown'`, `'gripping'`. What a behaviour of the catalogue ends in (`ends`). Throws
+   *  `'faceDown'`, `'gripping'`, or its acts: `'acting'` while one is at work, `'floating'` with
+   *  no weight, `'hanging'` lifted off its feet. What a behaviour of the catalogue ends in
+   *  (`ends`). Throws
    *  `RangeError` for a state none of `RAGDOLL_STATES`.
    *  @param state - One of `RAGDOLL_STATES`. */
   is(state: RagdollState): boolean
   /** Starts the behaviour `id` of the catalogue (`RAGDOLL_BEHAVIOURS`) by its trigger — a
-   *  reflex's weight, a shot with one reaction, a call, a setting —, each of its params at the
+   *  reflex's weight, a shot with one reaction, a call, a setting, an act (`act`), a group of its
+   *  tuning —, each of its params at the
    *  row's default unless given: a push counted in the body's legs a second, a point by the body
    *  where none of the world is given, so a row does the same on any body; its hit or shot strikes
    *  the part of its role, on its capsule's side the push comes from, and its joints' limits are
