@@ -196,13 +196,30 @@ export function holds(now: Schedule, r: Reading, period: number, slotted: boolea
   return leastIn(delayOf(now), inHeld, r, period, 0, slotted) <= now.spacing + 1e-9
 }
 
+/** The least schedule at the delay of `now` that holds the `reading` with `margin` to spare, into
+ *  `out`: Infinity where none. */
+export function stay(
+  now: Schedule,
+  r: Reading,
+  period: number,
+  margin: number,
+  slotted: boolean,
+  held: boolean,
+  out: Schedule,
+) {
+  const delay = delayOf(now)
+  out.spacing = leastAt(delay, r, period, margin, slotted, held)
+  out.late = Math.ceil(out.spacing) < delay
+  return out
+}
+
 /** Whether `next` is a better schedule than `now`: at one delay, more images; a later delay,
- *  `LATER_GAIN` more at least; an earlier one, unless `now` shows that many more. Never both
- *  ways: no schedule turns to another and back. */
+ *  `LATER_GAIN` more at least; an earlier one, as many at least — a refresh of latency saved, no
+ *  image lost. Never both ways, and a band between: where the earlier delay shows fewer images
+ *  than the later, by less than `LATER_GAIN`, the delay in force stays, so a cost drifting across
+ *  that edge turns nothing. */
 export function better(next: Schedule, now: Schedule) {
   const turn = delayOf(next) - delayOf(now)
-  if (turn === 0) return next.spacing < now.spacing - 1e-9
-  return turn > 0
-    ? next.spacing * LATER_GAIN <= now.spacing
-    : next.spacing < now.spacing * LATER_GAIN
+  if (turn > 0) return next.spacing * LATER_GAIN <= now.spacing
+  return turn < 0 ? next.spacing <= now.spacing + 1e-9 : next.spacing < now.spacing - 1e-9
 }
