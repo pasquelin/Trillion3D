@@ -15,7 +15,13 @@ import {
 } from '../gpu/core/computeBindings.ts'
 import { preparedComputeStage } from '../gpu/core/computeStages.ts'
 import { ledgerAdmitted, ledgerRoom } from '../gpu/core/deviceLedger.ts'
-import { commitOnSubmit, isSettledEncoder, retire } from '../gpu/core/frameRetire.ts'
+import {
+  commitOnSubmit,
+  commitSubmitted,
+  isSettledEncoder,
+  retire,
+  submitCommands,
+} from '../gpu/core/frameRetire.ts'
 import { oncePerDevice } from '../gpu/core/oncePerDevice.ts'
 import { texelBytesOf } from '../gpu/core/textureBytes.ts'
 import { uniformBlock } from '../gpu/core/uniformBlock.ts'
@@ -210,7 +216,8 @@ function bakedFrom() {
  * lands them whether its pass runs or not, and may make the texture again at another size: from then
  * the table is what it baked for the passes encoded after it in its encoder (`staged`, while that
  * encoder is open), what it baked once that encoder is submitted (`commitOnSubmit`), and nothing known
- * once it is dropped — the next image bakes again, whatever it asks. One bake is open at a time: the
+ * once it is dropped (`dropped`) — the next image bakes again, whatever it asks, and an image composed
+ * again first has the last bake submitted baked back (`restore`). One bake is open at a time: the
  * images of a session are encoded and settled one after the other.
  */
 function bakedState() {
@@ -225,10 +232,15 @@ function bakedState() {
   }
   const pending = () => !!open && !isSettledEncoder(open)
   return joined({
+    baked,
     /** Whether the table, as the next pass encoded reads it, differs from what `values` and the rank
      *  `rank` ask. */
     moving: (values: ColorGradingValues, rank: number) =>
       pending() ? staged.moving(values, rank) : !intact || baked.moving(values, rank),
+    /** Whether a bake was dropped since the last one submitted: the table holds nothing known. */
+    get dropped() {
+      return !intact && !pending()
+    },
     /** Whether a bake was encoded at least once. */
     get any() {
       return !intact || baked.rank >= 0
@@ -272,6 +284,19 @@ function tableBakes(
       if (!pipeline) return false
       bake(encoder, values, rank, pipeline)
       return true
+    },
+    /** Where a bake was dropped with its frame since the last one submitted, bakes again what that
+     *  one baked, at its size, in a command buffer of its own submitted now: an image composed again
+     *  (`../frame/io/displayRead.ts`) reads the table as the image last submitted read it — the
+     *  texture, its words and the reader's uniform. Nothing otherwise. */
+    restore() {
+      const { baked } = state
+      if (!state.dropped || baked.rank < 0) return
+      const pipeline = own().programs.stage.get()
+      if (!pipeline) return
+      const encoder = device.createCommandEncoder({ label: TONE_TABLE_PASS })
+      bake(encoder, baked.values, baked.rank, pipeline)
+      if (submitCommands(device, encoder)) commitSubmitted(encoder)
     },
   }
 }
@@ -331,6 +356,8 @@ export function createToneLut(device: GPUDevice) {
     },
     /** Bakes the table into an encoder where `moving` says it differs (`tableBakes`). */
     encode: bakes.encode,
+    /** Bakes back what the last bake submitted baked where one was dropped since (`tableBakes`). */
+    restore: bakes.restore,
     dispose() {
       for (const held of [keeper.table?.texture, parts?.params.buffer, parts?.reading.buffer])
         held?.destroy()
